@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:abs">
+  <summary>Returns the absolute value of a number, keeping its numeric type: an
+    `xs:integer` stays an `xs:integer`, a `xs:double` stays a `xs:double`.</summary>
+  <usage>Use it where only the size of a difference matters, as in a
+    tolerance check: `abs($actual - $expected) le 0.005`.</usage>
+  <example>
+    <title>The type is kept</title>
+    <expression>abs(-42), abs(-3.50), abs(xs:double("-0"))</expression>
+    <result>42, 3.5, 0e0</result>
+  </example>
+  <example>
+    <title>Untyped input is converted to xs:double</title>
+    <context><balance>-12.5</balance></context>
+    <expression>abs(/balance)</expression>
+    <result>12.5e0</result>
+  </example>
+  <example>
+    <title>A string is not a number</title>
+    <expression>abs("-1")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The empty sequence gives the empty sequence: `abs(())` is `()`, not 0.</note>
+  <note>Values read from an untyped document are `xs:untypedAtomic` and become
+    `xs:double`, so `abs(/balance)` prints `1.25e1`; cast first
+    (`abs(xs:decimal(/balance))`) to stay in decimals.</note>
+  <see-also>fn:round fn:floor fn:ceiling fn:round-half-to-even</see-also>
+</function>

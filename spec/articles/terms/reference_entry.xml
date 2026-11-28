@@ -1,0 +1,4 @@
+<term id="reference_entry">
+  <name>reference_entry</name>
+  <definition>The hand-written developer prose of one function in the function reference of sxml.tinyactors.dev: website/reference/source/PREFIX/NAME.xml, a summary, examples that tools/reference/build.py runs with sxml, notes and related functions (tools/reference/AUTHORING.md).</definition>
+</term>

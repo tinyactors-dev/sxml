@@ -1,0 +1,2070 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function-sections source="qt4cg/qtspecs" commit="87d8fcce665d4e76aa7fc033045dd446ddccebf0">
+  <spec name="xpath-functions-40">
+    <function name="fn:empty">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-empty" />
+    </function>
+    <function name="fn:exists">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-exists" />
+    </function>
+    <function name="fn:foot">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-foot" />
+    </function>
+    <function name="fn:head">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-head" />
+    </function>
+    <function name="fn:identity">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-identity" />
+    </function>
+    <function name="fn:insert-before">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-insert-before" />
+    </function>
+    <function name="fn:insert-separator">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-insert-separator" />
+    </function>
+    <function name="fn:items-at">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-items-at" />
+    </function>
+    <function name="fn:remove">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-remove" />
+    </function>
+    <function name="fn:replicate">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-replicate" />
+    </function>
+    <function name="fn:reverse">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-reverse" />
+    </function>
+    <function name="fn:slice">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-slice" />
+    </function>
+    <function name="fn:subsequence">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-subsequence" />
+    </function>
+    <function name="fn:tail">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-tail" />
+    </function>
+    <function name="fn:trunk">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-trunk" />
+    </function>
+    <function name="fn:unordered">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-unordered" />
+    </function>
+    <function name="fn:void">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="general-seq-funcs">General functions on sequences</section>
+      <section id="func-void" />
+    </function>
+    <function name="fn:atomic-equal">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="comparing-sequences">Comparison functions</section>
+      <section id="func-atomic-equal" />
+    </function>
+    <function name="fn:compare">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="comparing-sequences">Comparison functions</section>
+      <section id="func-compare" />
+    </function>
+    <function name="fn:contains-subsequence">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="comparing-sequences">Comparison functions</section>
+      <section id="func-contains-subsequence" />
+    </function>
+    <function name="fn:deep-equal">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="comparing-sequences">Comparison functions</section>
+      <section id="func-deep-equal" />
+    </function>
+    <function name="fn:distinct-values">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="comparing-sequences">Comparison functions</section>
+      <section id="func-distinct-values" />
+    </function>
+    <function name="fn:duplicate-values">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="comparing-sequences">Comparison functions</section>
+      <section id="func-duplicate-values" />
+    </function>
+    <function name="fn:ends-with-subsequence">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="comparing-sequences">Comparison functions</section>
+      <section id="func-ends-with-subsequence" />
+    </function>
+    <function name="fn:index-of">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="comparing-sequences">Comparison functions</section>
+      <section id="func-index-of" />
+    </function>
+    <function name="fn:starts-with-subsequence">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="comparing-sequences">Comparison functions</section>
+      <section id="func-starts-with-subsequence" />
+    </function>
+    <function name="fn:exactly-one">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="cardinality-functions">Asserting cardinality</section>
+      <section id="func-exactly-one" />
+    </function>
+    <function name="fn:one-or-more">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="cardinality-functions">Asserting cardinality</section>
+      <section id="func-one-or-more" />
+    </function>
+    <function name="fn:zero-or-one">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="cardinality-functions">Asserting cardinality</section>
+      <section id="func-zero-or-one" />
+    </function>
+    <function name="fn:count">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="aggregate-functions">Aggregate functions</section>
+      <section id="func-count" />
+    </function>
+    <function name="fn:all-equal">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="aggregate-functions">Aggregate functions</section>
+      <section id="func-all-equal" />
+    </function>
+    <function name="fn:all-different">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="aggregate-functions">Aggregate functions</section>
+      <section id="func-all-different" />
+    </function>
+    <function name="fn:avg">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="aggregate-functions">Aggregate functions</section>
+      <section id="func-avg" />
+    </function>
+    <function name="fn:max">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="aggregate-functions">Aggregate functions</section>
+      <section id="func-max" />
+    </function>
+    <function name="fn:min">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="aggregate-functions">Aggregate functions</section>
+      <section id="func-min" />
+    </function>
+    <function name="fn:sum">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="aggregate-functions">Aggregate functions</section>
+      <section id="func-sum" />
+    </function>
+    <function name="fn:apply">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-apply" />
+    </function>
+    <function name="fn:do-until">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-do-until" />
+    </function>
+    <function name="fn:drop-while">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-drop-while" />
+    </function>
+    <function name="fn:every">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-every" />
+    </function>
+    <function name="fn:filter">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-filter" />
+    </function>
+    <function name="fn:fold-left">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-fold-left" />
+    </function>
+    <function name="fn:fold-right">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-fold-right" />
+    </function>
+    <function name="fn:for-each">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-for-each" />
+    </function>
+    <function name="fn:for-each-pair">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-for-each-pair" />
+    </function>
+    <function name="fn:generate">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-generate" />
+    </function>
+    <function name="fn:highest">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-highest" />
+    </function>
+    <function name="fn:index-where">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-index-where" />
+    </function>
+    <function name="fn:lowest">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-lowest" />
+    </function>
+    <function name="fn:partial-apply">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-partial-apply" />
+    </function>
+    <function name="fn:partition">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-partition" />
+    </function>
+    <function name="fn:scan">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-scan" />
+    </function>
+    <function name="fn:some">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-some" />
+    </function>
+    <function name="fn:sort">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-sort" />
+    </function>
+    <function name="fn:sort-by">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-sort-by" />
+    </function>
+    <function name="fn:sort-with">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-sort-with" />
+    </function>
+    <function name="fn:take-while">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-take-while" />
+    </function>
+    <function name="fn:transitive-closure">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-transitive-closure" />
+    </function>
+    <function name="fn:while-do">
+      <section id="sequence-functions">Processing sequences</section>
+      <section id="basic-hofs">Basic higher-order functions</section>
+      <section id="func-while-do" />
+    </function>
+    <function name="fn:true">
+      <section id="boolean-functions">Processing booleans</section>
+      <section id="boolean-constructors">Boolean constant functions</section>
+      <section id="func-true" />
+    </function>
+    <function name="fn:false">
+      <section id="boolean-functions">Processing booleans</section>
+      <section id="boolean-constructors">Boolean constant functions</section>
+      <section id="func-false" />
+    </function>
+    <function name="fn:boolean">
+      <section id="boolean-functions">Processing booleans</section>
+      <section id="boolean-value-functions">Functions on Boolean values</section>
+      <section id="func-boolean" />
+    </function>
+    <function name="fn:not">
+      <section id="boolean-functions">Processing booleans</section>
+      <section id="boolean-value-functions">Functions on Boolean values</section>
+      <section id="func-not" />
+    </function>
+    <function name="op:numeric-add">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="op.numeric">Arithmetic operators on numeric values</section>
+      <section id="func-numeric-add" />
+    </function>
+    <function name="op:numeric-subtract">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="op.numeric">Arithmetic operators on numeric values</section>
+      <section id="func-numeric-subtract" />
+    </function>
+    <function name="op:numeric-multiply">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="op.numeric">Arithmetic operators on numeric values</section>
+      <section id="func-numeric-multiply" />
+    </function>
+    <function name="op:numeric-divide">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="op.numeric">Arithmetic operators on numeric values</section>
+      <section id="func-numeric-divide" />
+    </function>
+    <function name="op:numeric-integer-divide">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="op.numeric">Arithmetic operators on numeric values</section>
+      <section id="func-numeric-integer-divide" />
+    </function>
+    <function name="op:numeric-mod">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="op.numeric">Arithmetic operators on numeric values</section>
+      <section id="func-numeric-mod" />
+    </function>
+    <function name="op:numeric-unary-plus">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="op.numeric">Arithmetic operators on numeric values</section>
+      <section id="func-numeric-unary-plus" />
+    </function>
+    <function name="op:numeric-unary-minus">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="op.numeric">Arithmetic operators on numeric values</section>
+      <section id="func-numeric-unary-minus" />
+    </function>
+    <function name="fn:divide-decimals">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="decimal-division">Decimal division</section>
+      <section id="func-divide-decimals" />
+    </function>
+    <function name="fn:abs">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="numeric-value-functions">Functions on numeric values</section>
+      <section id="func-abs" />
+    </function>
+    <function name="fn:ceiling">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="numeric-value-functions">Functions on numeric values</section>
+      <section id="func-ceiling" />
+    </function>
+    <function name="fn:floor">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="numeric-value-functions">Functions on numeric values</section>
+      <section id="func-floor" />
+    </function>
+    <function name="fn:round">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="numeric-value-functions">Functions on numeric values</section>
+      <section id="func-round" />
+    </function>
+    <function name="fn:round-half-to-even">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="numeric-value-functions">Functions on numeric values</section>
+      <section id="func-round-half-to-even" />
+    </function>
+    <function name="fn:is-NaN">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="testing-for-NaN">Testing for NaN</section>
+      <section id="func-is-NaN" />
+    </function>
+    <function name="fn:number">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="parsing-numbers">Parsing numbers</section>
+      <section id="func-number" />
+    </function>
+    <function name="fn:parse-integer">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="parsing-numbers">Parsing numbers</section>
+      <section id="func-parse-integer" />
+    </function>
+    <function name="fn:format-integer">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="formatting-integers">Formatting integers</section>
+      <section id="func-format-integer" />
+    </function>
+    <function name="fn:format-number">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="formatting-numbers">Formatting numbers</section>
+      <section id="func-format-number" />
+    </function>
+    <function name="math:pi">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-pi" />
+    </function>
+    <function name="math:e">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-e" />
+    </function>
+    <function name="math:acos">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-acos" />
+    </function>
+    <function name="math:asin">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-asin" />
+    </function>
+    <function name="math:atan">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-atan" />
+    </function>
+    <function name="math:atan2">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-atan2" />
+    </function>
+    <function name="math:cos">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-cos" />
+    </function>
+    <function name="math:cosh">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-cosh" />
+    </function>
+    <function name="math:exp">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-exp" />
+    </function>
+    <function name="math:exp10">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-exp10" />
+    </function>
+    <function name="math:log">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-log" />
+    </function>
+    <function name="math:log10">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-log10" />
+    </function>
+    <function name="math:pow">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-pow" />
+    </function>
+    <function name="math:sin">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-sin" />
+    </function>
+    <function name="math:sinh">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-sinh" />
+    </function>
+    <function name="math:sqrt">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-sqrt" />
+    </function>
+    <function name="math:tan">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-tan" />
+    </function>
+    <function name="math:tanh">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="trigonometry">Trigonometric and exponential functions</section>
+      <section id="func-math-tanh" />
+    </function>
+    <function name="fn:random-number-generator">
+      <section id="numeric-functions">Processing numerics</section>
+      <section id="random-numbers">Random Numbers</section>
+      <section id="func-random-number-generator" />
+    </function>
+    <function name="fn:codepoint-equal">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-compare">Comparison of strings</section>
+      <section id="func-codepoint-equal" />
+    </function>
+    <function name="fn:collation">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-compare">Comparison of strings</section>
+      <section id="func-collation" />
+    </function>
+    <function name="fn:collation-available">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-compare">Comparison of strings</section>
+      <section id="func-collation-available" />
+    </function>
+    <function name="fn:collation-key">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-compare">Comparison of strings</section>
+      <section id="func-collation-key" />
+    </function>
+    <function name="fn:contains-token">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-compare">Comparison of strings</section>
+      <section id="func-contains-token" />
+    </function>
+    <function name="fn:char">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-char" />
+    </function>
+    <function name="fn:characters">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-characters" />
+    </function>
+    <function name="fn:graphemes">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-graphemes" />
+    </function>
+    <function name="fn:codepoints-to-string">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-codepoints-to-string" />
+    </function>
+    <function name="fn:string-to-codepoints">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-string-to-codepoints" />
+    </function>
+    <function name="fn:concat">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-concat" />
+    </function>
+    <function name="fn:string-join">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-string-join" />
+    </function>
+    <function name="fn:pad-string">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-pad-string" />
+    </function>
+    <function name="fn:substring">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-substring" />
+    </function>
+    <function name="fn:index-of-substring">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-index-of-substring" />
+    </function>
+    <function name="fn:string-length">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-string-length" />
+    </function>
+    <function name="fn:normalize-space">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-normalize-space" />
+    </function>
+    <function name="fn:trim-space">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-trim-space" />
+    </function>
+    <function name="fn:normalize-unicode">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-normalize-unicode" />
+    </function>
+    <function name="fn:upper-case">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-upper-case" />
+    </function>
+    <function name="fn:lower-case">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-lower-case" />
+    </function>
+    <function name="fn:translate">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-translate" />
+    </function>
+    <function name="fn:hash">
+      <section id="string-functions">Processing strings</section>
+      <section id="string-value-functions">Functions on string values</section>
+      <section id="func-hash" />
+    </function>
+    <function name="fn:contains">
+      <section id="string-functions">Processing strings</section>
+      <section id="substring.functions">Functions based on substring matching</section>
+      <section id="func-contains" />
+    </function>
+    <function name="fn:starts-with">
+      <section id="string-functions">Processing strings</section>
+      <section id="substring.functions">Functions based on substring matching</section>
+      <section id="func-starts-with" />
+    </function>
+    <function name="fn:ends-with">
+      <section id="string-functions">Processing strings</section>
+      <section id="substring.functions">Functions based on substring matching</section>
+      <section id="func-ends-with" />
+    </function>
+    <function name="fn:substring-before">
+      <section id="string-functions">Processing strings</section>
+      <section id="substring.functions">Functions based on substring matching</section>
+      <section id="func-substring-before" />
+    </function>
+    <function name="fn:substring-after">
+      <section id="string-functions">Processing strings</section>
+      <section id="substring.functions">Functions based on substring matching</section>
+      <section id="func-substring-after" />
+    </function>
+    <function name="fn:substring-before-last">
+      <section id="string-functions">Processing strings</section>
+      <section id="substring.functions">Functions based on substring matching</section>
+      <section id="func-substring-before-last" />
+    </function>
+    <function name="fn:substring-after-last">
+      <section id="string-functions">Processing strings</section>
+      <section id="substring.functions">Functions based on substring matching</section>
+      <section id="func-substring-after-last" />
+    </function>
+    <function name="fn:matches">
+      <section id="string.match">Regular expressions</section>
+      <section id="regex-functions">Functions using regular expressions</section>
+      <section id="func-matches" />
+    </function>
+    <function name="fn:replace">
+      <section id="string.match">Regular expressions</section>
+      <section id="regex-functions">Functions using regular expressions</section>
+      <section id="func-replace" />
+    </function>
+    <function name="fn:tokenize">
+      <section id="string.match">Regular expressions</section>
+      <section id="regex-functions">Functions using regular expressions</section>
+      <section id="func-tokenize" />
+    </function>
+    <function name="fn:analyze-string">
+      <section id="string.match">Regular expressions</section>
+      <section id="regex-functions">Functions using regular expressions</section>
+      <section id="func-analyze-string" />
+    </function>
+    <function name="fn:matching-segments">
+      <section id="string.match">Regular expressions</section>
+      <section id="regex-functions">Functions using regular expressions</section>
+      <section id="func-matching-segments" />
+    </function>
+    <function name="fn:regex">
+      <section id="string.match">Regular expressions</section>
+      <section id="regex-functions">Functions using regular expressions</section>
+      <section id="func-regex" />
+    </function>
+    <function name="fn:decode-from-uri">
+      <section id="anyURI-functions">Processing URIs</section>
+      <section id="func-decode-from-uri" />
+    </function>
+    <function name="fn:encode-for-uri">
+      <section id="anyURI-functions">Processing URIs</section>
+      <section id="func-encode-for-uri" />
+    </function>
+    <function name="fn:escape-html-uri">
+      <section id="anyURI-functions">Processing URIs</section>
+      <section id="func-escape-html-uri" />
+    </function>
+    <function name="fn:iri-to-uri">
+      <section id="anyURI-functions">Processing URIs</section>
+      <section id="func-iri-to-uri" />
+    </function>
+    <function name="fn:resolve-uri">
+      <section id="anyURI-functions">Processing URIs</section>
+      <section id="func-resolve-uri" />
+    </function>
+    <function name="fn:parse-uri">
+      <section id="anyURI-functions">Processing URIs</section>
+      <section id="parse-build">Parsing and building URIs</section>
+      <section id="func-parse-uri" />
+    </function>
+    <function name="fn:build-uri">
+      <section id="anyURI-functions">Processing URIs</section>
+      <section id="parse-build">Parsing and building URIs</section>
+      <section id="func-build-uri" />
+    </function>
+    <function name="fn:years-from-duration">
+      <section id="durations">Processing durations</section>
+      <section id="component-extraction-durations">Extracting components of durations</section>
+      <section id="func-years-from-duration" />
+    </function>
+    <function name="fn:months-from-duration">
+      <section id="durations">Processing durations</section>
+      <section id="component-extraction-durations">Extracting components of durations</section>
+      <section id="func-months-from-duration" />
+    </function>
+    <function name="fn:days-from-duration">
+      <section id="durations">Processing durations</section>
+      <section id="component-extraction-durations">Extracting components of durations</section>
+      <section id="func-days-from-duration" />
+    </function>
+    <function name="fn:hours-from-duration">
+      <section id="durations">Processing durations</section>
+      <section id="component-extraction-durations">Extracting components of durations</section>
+      <section id="func-hours-from-duration" />
+    </function>
+    <function name="fn:minutes-from-duration">
+      <section id="durations">Processing durations</section>
+      <section id="component-extraction-durations">Extracting components of durations</section>
+      <section id="func-minutes-from-duration" />
+    </function>
+    <function name="fn:seconds-from-duration">
+      <section id="durations">Processing durations</section>
+      <section id="component-extraction-durations">Extracting components of durations</section>
+      <section id="func-seconds-from-duration" />
+    </function>
+    <function name="fn:seconds">
+      <section id="durations">Processing durations</section>
+      <section id="duration-construction">Constructing durations</section>
+      <section id="func-seconds" />
+    </function>
+    <function name="fn:duration-to-seconds">
+      <section id="durations">Processing durations</section>
+      <section id="duration-construction">Constructing durations</section>
+      <section id="func-duration-to-seconds" />
+    </function>
+    <function name="op:multiply-duration-by-number">
+      <section id="durations">Processing durations</section>
+      <section id="duration-arithmetic">Arithmetic operators on durations</section>
+      <section id="func-multiply-duration-by-number" />
+    </function>
+    <function name="op:divide-duration-by-number">
+      <section id="durations">Processing durations</section>
+      <section id="duration-arithmetic">Arithmetic operators on durations</section>
+      <section id="func-divide-duration-by-number" />
+    </function>
+    <function name="op:add-yearMonthDurations">
+      <section id="durations">Processing durations</section>
+      <section id="duration-arithmetic">Arithmetic operators on durations</section>
+      <section id="func-add-yearMonthDurations" />
+    </function>
+    <function name="op:subtract-yearMonthDurations">
+      <section id="durations">Processing durations</section>
+      <section id="duration-arithmetic">Arithmetic operators on durations</section>
+      <section id="func-subtract-yearMonthDurations" />
+    </function>
+    <function name="op:divide-yearMonthDuration-by-yearMonthDuration">
+      <section id="durations">Processing durations</section>
+      <section id="duration-arithmetic">Arithmetic operators on durations</section>
+      <section id="func-divide-yearMonthDuration-by-yearMonthDuration" />
+    </function>
+    <function name="op:add-dayTimeDurations">
+      <section id="durations">Processing durations</section>
+      <section id="duration-arithmetic">Arithmetic operators on durations</section>
+      <section id="func-add-dayTimeDurations" />
+    </function>
+    <function name="op:subtract-dayTimeDurations">
+      <section id="durations">Processing durations</section>
+      <section id="duration-arithmetic">Arithmetic operators on durations</section>
+      <section id="func-subtract-dayTimeDurations" />
+    </function>
+    <function name="op:divide-dayTimeDuration-by-dayTimeDuration">
+      <section id="durations">Processing durations</section>
+      <section id="duration-arithmetic">Arithmetic operators on durations</section>
+      <section id="func-divide-dayTimeDuration-by-dayTimeDuration" />
+    </function>
+    <function name="fn:dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="constructing-dateTime">Constructing a dateTime</section>
+      <section id="func-dateTime" />
+    </function>
+    <function name="fn:build-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="constructing-dateTime">Constructing a dateTime</section>
+      <section id="func-build-dateTime" />
+    </function>
+    <function name="fn:unix-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="constructing-dateTime">Constructing a dateTime</section>
+      <section id="func-unix-dateTime" />
+    </function>
+    <function name="fn:year-from-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-year-from-dateTime" />
+    </function>
+    <function name="fn:month-from-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-month-from-dateTime" />
+    </function>
+    <function name="fn:day-from-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-day-from-dateTime" />
+    </function>
+    <function name="fn:hours-from-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-hours-from-dateTime" />
+    </function>
+    <function name="fn:minutes-from-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-minutes-from-dateTime" />
+    </function>
+    <function name="fn:seconds-from-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-seconds-from-dateTime" />
+    </function>
+    <function name="fn:timezone-from-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-timezone-from-dateTime" />
+    </function>
+    <function name="fn:year-from-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-year-from-date" />
+    </function>
+    <function name="fn:month-from-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-month-from-date" />
+    </function>
+    <function name="fn:day-from-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-day-from-date" />
+    </function>
+    <function name="fn:days-in-month">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-days-in-month" />
+    </function>
+    <function name="fn:timezone-from-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-timezone-from-date" />
+    </function>
+    <function name="fn:hours-from-time">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-hours-from-time" />
+    </function>
+    <function name="fn:minutes-from-time">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-minutes-from-time" />
+    </function>
+    <function name="fn:seconds-from-time">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-seconds-from-time" />
+    </function>
+    <function name="fn:timezone-from-time">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-timezone-from-time" />
+    </function>
+    <function name="fn:parts-of-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="component-extraction-dateTime">Extracting components of dates and times</section>
+      <section id="func-parts-of-dateTime" />
+    </function>
+    <function name="fn:adjust-dateTime-to-timezone">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="timezone.functions">Adjusting timezones on dates and times</section>
+      <section id="func-adjust-dateTime-to-timezone" />
+    </function>
+    <function name="fn:adjust-date-to-timezone">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="timezone.functions">Adjusting timezones on dates and times</section>
+      <section id="func-adjust-date-to-timezone" />
+    </function>
+    <function name="fn:adjust-time-to-timezone">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="timezone.functions">Adjusting timezones on dates and times</section>
+      <section id="func-adjust-time-to-timezone" />
+    </function>
+    <function name="fn:civil-timezone">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="timezone.functions">Adjusting timezones on dates and times</section>
+      <section id="func-civil-timezone" />
+    </function>
+    <function name="op:subtract-dateTimes">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-subtract-dateTimes" />
+    </function>
+    <function name="op:subtract-dates">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-subtract-dates" />
+    </function>
+    <function name="op:subtract-times">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-subtract-times" />
+    </function>
+    <function name="op:add-yearMonthDuration-to-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-add-yearMonthDuration-to-dateTime" />
+    </function>
+    <function name="op:add-dayTimeDuration-to-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-add-dayTimeDuration-to-dateTime" />
+    </function>
+    <function name="op:subtract-yearMonthDuration-from-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-subtract-yearMonthDuration-from-dateTime" />
+    </function>
+    <function name="op:subtract-dayTimeDuration-from-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-subtract-dayTimeDuration-from-dateTime" />
+    </function>
+    <function name="op:add-yearMonthDuration-to-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-add-yearMonthDuration-to-date" />
+    </function>
+    <function name="op:add-dayTimeDuration-to-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-add-dayTimeDuration-to-date" />
+    </function>
+    <function name="op:subtract-yearMonthDuration-from-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-subtract-yearMonthDuration-from-date" />
+    </function>
+    <function name="op:subtract-dayTimeDuration-from-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-subtract-dayTimeDuration-from-date" />
+    </function>
+    <function name="op:add-dayTimeDuration-to-time">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-add-dayTimeDuration-to-time" />
+    </function>
+    <function name="op:subtract-dayTimeDuration-from-time">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="dateTime-arithmetic">Arithmetic operators on durations, dates, and times</section>
+      <section id="func-subtract-dayTimeDuration-from-time" />
+    </function>
+    <function name="fn:format-dateTime">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="formatting-dates-and-times">Formatting dates and times</section>
+      <section id="func-format-dateTime" />
+    </function>
+    <function name="fn:format-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="formatting-dates-and-times">Formatting dates and times</section>
+      <section id="func-format-date" />
+    </function>
+    <function name="fn:format-time">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="formatting-dates-and-times">Formatting dates and times</section>
+      <section id="func-format-time" />
+    </function>
+    <function name="fn:parse-ietf-date">
+      <section id="dates-times">Processing dates and times</section>
+      <section id="parsing-dates-and-times">Parsing dates and times</section>
+      <section id="func-parse-ietf-date" />
+    </function>
+    <function name="fn:QName">
+      <section id="QName-funcs">Processing QNames and NOTATIONS</section>
+      <section id="QName-constructors">Functions to create a QName</section>
+      <section id="func-QName" />
+    </function>
+    <function name="fn:parse-QName">
+      <section id="QName-funcs">Processing QNames and NOTATIONS</section>
+      <section id="QName-constructors">Functions to create a QName</section>
+      <section id="func-parse-QName" />
+    </function>
+    <function name="fn:resolve-QName">
+      <section id="QName-funcs">Processing QNames and NOTATIONS</section>
+      <section id="QName-constructors">Functions to create a QName</section>
+      <section id="func-resolve-QName" />
+    </function>
+    <function name="fn:prefix-from-QName">
+      <section id="QName-funcs">Processing QNames and NOTATIONS</section>
+      <section id="QName-functions">Functions and operators on QNames</section>
+      <section id="func-prefix-from-QName" />
+    </function>
+    <function name="fn:local-name-from-QName">
+      <section id="QName-funcs">Processing QNames and NOTATIONS</section>
+      <section id="QName-functions">Functions and operators on QNames</section>
+      <section id="func-local-name-from-QName" />
+    </function>
+    <function name="fn:namespace-uri-from-QName">
+      <section id="QName-funcs">Processing QNames and NOTATIONS</section>
+      <section id="QName-functions">Functions and operators on QNames</section>
+      <section id="func-namespace-uri-from-QName" />
+    </function>
+    <function name="fn:expanded-QName">
+      <section id="QName-funcs">Processing QNames and NOTATIONS</section>
+      <section id="QName-functions">Functions and operators on QNames</section>
+      <section id="func-expanded-QName" />
+    </function>
+    <function name="fn:base-uri">
+      <section id="node-functions">Processing nodes</section>
+      <section id="accessors">Accessors</section>
+      <section id="func-base-uri" />
+    </function>
+    <function name="fn:document-uri">
+      <section id="node-functions">Processing nodes</section>
+      <section id="accessors">Accessors</section>
+      <section id="func-document-uri" />
+    </function>
+    <function name="fn:location">
+      <section id="node-functions">Processing nodes</section>
+      <section id="accessors">Accessors</section>
+      <section id="func-location" />
+    </function>
+    <function name="fn:nilled">
+      <section id="node-functions">Processing nodes</section>
+      <section id="accessors">Accessors</section>
+      <section id="func-nilled" />
+    </function>
+    <function name="fn:node-name">
+      <section id="node-functions">Processing nodes</section>
+      <section id="accessors">Accessors</section>
+      <section id="func-node-name" />
+    </function>
+    <function name="fn:string">
+      <section id="node-functions">Processing nodes</section>
+      <section id="accessors">Accessors</section>
+      <section id="func-string" />
+    </function>
+    <function name="fn:data">
+      <section id="node-functions">Processing nodes</section>
+      <section id="accessors">Accessors</section>
+      <section id="func-data" />
+    </function>
+    <function name="fn:has-children">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-has-children" />
+    </function>
+    <function name="fn:in-scope-namespaces">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-in-scope-namespaces" />
+    </function>
+    <function name="fn:in-scope-prefixes">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-in-scope-prefixes" />
+    </function>
+    <function name="fn:lang">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-lang" />
+    </function>
+    <function name="fn:local-name">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-local-name" />
+    </function>
+    <function name="fn:name">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-name" />
+    </function>
+    <function name="fn:namespace-uri">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-namespace-uri" />
+    </function>
+    <function name="fn:namespace-uri-for-prefix">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-namespace-uri-for-prefix" />
+    </function>
+    <function name="fn:path">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-path" />
+    </function>
+    <function name="fn:root">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-root" />
+    </function>
+    <function name="fn:siblings">
+      <section id="node-functions">Processing nodes</section>
+      <section id="other-node-functions">Other properties of nodes</section>
+      <section id="func-siblings" />
+    </function>
+    <function name="fn:distinct-ordered-nodes">
+      <section id="node-functions">Processing nodes</section>
+      <section id="functions-on-node-sequences">Functions on sequences of nodes</section>
+      <section id="func-distinct-ordered-nodes" />
+    </function>
+    <function name="fn:innermost">
+      <section id="node-functions">Processing nodes</section>
+      <section id="functions-on-node-sequences">Functions on sequences of nodes</section>
+      <section id="func-innermost" />
+    </function>
+    <function name="fn:outermost">
+      <section id="node-functions">Processing nodes</section>
+      <section id="functions-on-node-sequences">Functions on sequences of nodes</section>
+      <section id="func-outermost" />
+    </function>
+    <function name="fn:id">
+      <section id="node-functions">Processing nodes</section>
+      <section id="fns-on-identifiers">Identifying nodes</section>
+      <section id="func-id" />
+    </function>
+    <function name="fn:element-with-id">
+      <section id="node-functions">Processing nodes</section>
+      <section id="fns-on-identifiers">Identifying nodes</section>
+      <section id="func-element-with-id" />
+    </function>
+    <function name="fn:idref">
+      <section id="node-functions">Processing nodes</section>
+      <section id="fns-on-identifiers">Identifying nodes</section>
+      <section id="func-idref" />
+    </function>
+    <function name="fn:generate-id">
+      <section id="node-functions">Processing nodes</section>
+      <section id="fns-on-identifiers">Identifying nodes</section>
+      <section id="func-generate-id" />
+    </function>
+    <function name="fn:update">
+      <section id="node-functions">Processing nodes</section>
+      <section id="updating-nodes">Updating nodes</section>
+      <section id="func-update" />
+    </function>
+    <function name="fn:function-lookup">
+      <section id="functions-on-functions">Processing function items</section>
+      <section id="func-function-lookup" />
+    </function>
+    <function name="fn:function-name">
+      <section id="functions-on-functions">Processing function items</section>
+      <section id="func-function-name" />
+    </function>
+    <function name="fn:function-arity">
+      <section id="functions-on-functions">Processing function items</section>
+      <section id="func-function-arity" />
+    </function>
+    <function name="fn:function-annotations">
+      <section id="functions-on-functions">Processing function items</section>
+      <section id="func-function-annotations" />
+    </function>
+    <function name="map:build">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-build" />
+    </function>
+    <function name="map:contains">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-contains" />
+    </function>
+    <function name="map:empty">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-empty" />
+    </function>
+    <function name="map:entries">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-entries" />
+    </function>
+    <function name="map:entry">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-entry" />
+    </function>
+    <function name="map:filter">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-filter" />
+    </function>
+    <function name="map:find">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-find" />
+    </function>
+    <function name="map:for-each">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-for-each" />
+    </function>
+    <function name="map:get">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-get" />
+    </function>
+    <function name="map:items">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-items" />
+    </function>
+    <function name="map:keys">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-keys" />
+    </function>
+    <function name="map:merge">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-merge" />
+    </function>
+    <function name="map:put">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-put" />
+    </function>
+    <function name="map:remove">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-remove" />
+    </function>
+    <function name="map:size">
+      <section id="maps">Processing maps</section>
+      <section id="map-functions">Functions that operate on maps</section>
+      <section id="func-map-size" />
+    </function>
+    <function name="fn:element-to-map-plan">
+      <section id="maps">Processing maps</section>
+      <section id="xml-to-json-mappings">Converting elements to maps</section>
+      <section id="func-element-to-map-plan" />
+    </function>
+    <function name="fn:element-to-map">
+      <section id="maps">Processing maps</section>
+      <section id="xml-to-json-mappings">Converting elements to maps</section>
+      <section id="func-element-to-map" />
+    </function>
+    <function name="fn:map-to-element">
+      <section id="maps">Processing maps</section>
+      <section id="xml-to-json-mappings">Converting elements to maps</section>
+      <section id="func-map-to-element" />
+    </function>
+    <function name="array:append">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-append" />
+    </function>
+    <function name="array:build">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-build" />
+    </function>
+    <function name="array:empty">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-empty" />
+    </function>
+    <function name="array:filter">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-filter" />
+    </function>
+    <function name="array:flatten">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-flatten" />
+    </function>
+    <function name="array:fold-left">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-fold-left" />
+    </function>
+    <function name="array:fold-right">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-fold-right" />
+    </function>
+    <function name="array:foot">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-foot" />
+    </function>
+    <function name="array:for-each">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-for-each" />
+    </function>
+    <function name="array:for-each-pair">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-for-each-pair" />
+    </function>
+    <function name="array:get">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-get" />
+    </function>
+    <function name="array:head">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-head" />
+    </function>
+    <function name="array:index-of">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-index-of" />
+    </function>
+    <function name="array:index-where">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-index-where" />
+    </function>
+    <function name="array:insert-before">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-insert-before" />
+    </function>
+    <function name="array:items">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-items" />
+    </function>
+    <function name="array:join">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-join" />
+    </function>
+    <function name="array:members">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-members" />
+    </function>
+    <function name="array:of-members">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-of-members" />
+    </function>
+    <function name="array:put">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-put" />
+    </function>
+    <function name="array:remove">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-remove" />
+    </function>
+    <function name="array:reverse">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-reverse" />
+    </function>
+    <function name="array:size">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-size" />
+    </function>
+    <function name="array:slice">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-slice" />
+    </function>
+    <function name="array:sort">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-sort" />
+    </function>
+    <function name="array:sort-by">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-sort-by" />
+    </function>
+    <function name="array:sort-with">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-sort-with" />
+    </function>
+    <function name="array:split">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-split" />
+    </function>
+    <function name="array:subarray">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-subarray" />
+    </function>
+    <function name="array:tail">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-tail" />
+    </function>
+    <function name="array:trunk">
+      <section id="arrays">Processing arrays</section>
+      <section id="array-functions">Functions that operate on arrays</section>
+      <section id="func-array-trunk" />
+    </function>
+    <function name="fn:jtree">
+      <section id="processing-jnodes">Processing JNodes</section>
+      <section id="functions-on-jnodes">Functions on JNodes</section>
+      <section id="func-jtree" />
+    </function>
+    <function name="fn:jkey">
+      <section id="processing-jnodes">Processing JNodes</section>
+      <section id="functions-on-jnodes">Functions on JNodes</section>
+      <section id="func-jkey" />
+    </function>
+    <function name="fn:jvalue">
+      <section id="processing-jnodes">Processing JNodes</section>
+      <section id="functions-on-jnodes">Functions on JNodes</section>
+      <section id="func-jvalue" />
+    </function>
+    <function name="fn:doc">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-doc" />
+    </function>
+    <function name="fn:doc-available">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-doc-available" />
+    </function>
+    <function name="fn:collection">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-collection" />
+    </function>
+    <function name="fn:uri-collection">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-uri-collection" />
+    </function>
+    <function name="fn:unparsed-text">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-unparsed-text" />
+    </function>
+    <function name="fn:unparsed-text-lines">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-unparsed-text-lines" />
+    </function>
+    <function name="fn:unparsed-text-available">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-unparsed-text-available" />
+    </function>
+    <function name="fn:unparsed-binary">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-unparsed-binary" />
+    </function>
+    <function name="fn:system-properties">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-system-properties" />
+    </function>
+    <function name="fn:environment-variable">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-environment-variable" />
+    </function>
+    <function name="fn:available-environment-variables">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="fns-on-docs">Accessing external information</section>
+      <section id="func-available-environment-variables" />
+    </function>
+    <function name="fn:parse-xml">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="xml-functions">Functions on XML Data</section>
+      <section id="func-parse-xml" />
+    </function>
+    <function name="fn:parse-xml-fragment">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="xml-functions">Functions on XML Data</section>
+      <section id="func-parse-xml-fragment" />
+    </function>
+    <function name="fn:serialize">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="xml-functions">Functions on XML Data</section>
+      <section id="func-serialize" />
+    </function>
+    <function name="fn:xsd-validator">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="xml-functions">Functions on XML Data</section>
+      <section id="func-xsd-validator" />
+    </function>
+    <function name="fn:parse-html">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="html-functions">Functions on HTML Data</section>
+      <section id="func-parse-html" />
+    </function>
+    <function name="fn:html-doc">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="html-functions">Functions on HTML Data</section>
+      <section id="func-html-doc" />
+    </function>
+    <function name="fn:parse-json">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="json-functions">Functions on JSON Data</section>
+      <section id="func-parse-json" />
+    </function>
+    <function name="fn:json-doc">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="json-functions">Functions on JSON Data</section>
+      <section id="func-json-doc" />
+    </function>
+    <function name="fn:json-to-xml">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="json-functions">Functions on JSON Data</section>
+      <section id="func-json-to-xml" />
+    </function>
+    <function name="fn:xml-to-json">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="json-functions">Functions on JSON Data</section>
+      <section id="func-xml-to-json" />
+    </function>
+    <function name="fn:parse-csv">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="csv-functions">Functions on CSV Data</section>
+      <section id="func-parse-csv" />
+    </function>
+    <function name="fn:csv-doc">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="csv-functions">Functions on CSV Data</section>
+      <section id="func-csv-doc" />
+    </function>
+    <function name="fn:csv-to-xml">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="csv-functions">Functions on CSV Data</section>
+      <section id="func-csv-to-xml" />
+    </function>
+    <function name="fn:invisible-xml">
+      <section id="parsing-and-serializing">External resources and data formats</section>
+      <section id="ixml-functions">Functions on Invisible XML</section>
+      <section id="func-invisible-xml" />
+    </function>
+    <function name="fn:load-xquery-module">
+      <section id="dynamic-loading">Dynamic evaluation</section>
+      <section id="func-load-xquery-module" />
+    </function>
+    <function name="fn:transform">
+      <section id="dynamic-loading">Dynamic evaluation</section>
+      <section id="func-transform" />
+    </function>
+    <function name="fn:op">
+      <section id="dynamic-loading">Dynamic evaluation</section>
+      <section id="func-op" />
+    </function>
+    <function name="fn:schema-type">
+      <section id="functions-on-types">Processing types</section>
+      <section id="functions-returning-type-information">Functions returning type information</section>
+      <section id="func-schema-type" />
+    </function>
+    <function name="fn:type-of">
+      <section id="functions-on-types">Processing types</section>
+      <section id="functions-returning-type-information">Functions returning type information</section>
+      <section id="func-type-of" />
+    </function>
+    <function name="fn:atomic-type-annotation">
+      <section id="functions-on-types">Processing types</section>
+      <section id="functions-returning-type-information">Functions returning type information</section>
+      <section id="func-atomic-type-annotation" />
+    </function>
+    <function name="fn:node-type-annotation">
+      <section id="functions-on-types">Processing types</section>
+      <section id="functions-returning-type-information">Functions returning type information</section>
+      <section id="func-node-type-annotation" />
+    </function>
+    <function name="fn:current-date">
+      <section id="context">Accessing the context</section>
+      <section id="func-current-date" />
+    </function>
+    <function name="fn:current-dateTime">
+      <section id="context">Accessing the context</section>
+      <section id="func-current-dateTime" />
+    </function>
+    <function name="fn:current-time">
+      <section id="context">Accessing the context</section>
+      <section id="func-current-time" />
+    </function>
+    <function name="fn:default-collation">
+      <section id="context">Accessing the context</section>
+      <section id="func-default-collation" />
+    </function>
+    <function name="fn:default-language">
+      <section id="context">Accessing the context</section>
+      <section id="func-default-language" />
+    </function>
+    <function name="fn:implicit-timezone">
+      <section id="context">Accessing the context</section>
+      <section id="func-implicit-timezone" />
+    </function>
+    <function name="fn:last">
+      <section id="context">Accessing the context</section>
+      <section id="func-last" />
+    </function>
+    <function name="fn:position">
+      <section id="context">Accessing the context</section>
+      <section id="func-position" />
+    </function>
+    <function name="fn:static-base-uri">
+      <section id="context">Accessing the context</section>
+      <section id="func-static-base-uri" />
+    </function>
+    <function name="fn:error">
+      <section id="errors-and-diagnostics">Errors and diagnostics</section>
+      <section id="errors">Raising errors</section>
+      <section id="func-error" />
+    </function>
+    <function name="fn:trace">
+      <section id="errors-and-diagnostics">Errors and diagnostics</section>
+      <section id="diagnostics">Diagnostic tracing</section>
+      <section id="func-trace" />
+    </function>
+    <function name="fn:message">
+      <section id="errors-and-diagnostics">Errors and diagnostics</section>
+      <section id="diagnostics">Diagnostic tracing</section>
+      <section id="func-message" />
+    </function>
+  </spec>
+  <spec name="xslt-40">
+    <function name="fn:apply-templates">
+      <section id="rules">Template Rules</section>
+      <section id="modes">Modes</section>
+      <section id="apply-templates-function">The apply-templates Function</section>
+      <section id="func-apply-templates" />
+    </function>
+    <function name="fn:current-group">
+      <section id="grouping">Grouping</section>
+      <section id="information-about-group">Accessing Information about the Current Group Value</section>
+      <section id="func-current-group" />
+    </function>
+    <function name="fn:current-grouping-key">
+      <section id="grouping">Grouping</section>
+      <section id="information-about-group">Accessing Information about the Current Group Value</section>
+      <section id="func-current-grouping-key" />
+    </function>
+    <function name="fn:current-merge-group">
+      <section id="merging">Merging</section>
+      <section id="current-merge-group-and-key">The Current Merge Group and Key</section>
+      <section id="func-current-merge-group" />
+    </function>
+    <function name="fn:current-merge-key-array">
+      <section id="merging">Merging</section>
+      <section id="current-merge-group-and-key">The Current Merge Group and Key</section>
+      <section id="func-current-merge-key-array" />
+    </function>
+    <function name="fn:current-merge-key">
+      <section id="merging">Merging</section>
+      <section id="current-merge-group-and-key">The Current Merge Group and Key</section>
+      <section id="func-current-merge-key" />
+    </function>
+    <function name="fn:regex-groups">
+      <section id="regular-expressions">Regular Expressions</section>
+      <section id="func-regex-group-functions">Captured Groups</section>
+      <section id="func-regex-groups" />
+    </function>
+    <function name="fn:regex-group">
+      <section id="regular-expressions">Regular Expressions</section>
+      <section id="func-regex-group-functions">Captured Groups</section>
+      <section id="func-regex-group" />
+    </function>
+    <function name="fn:stream-available">
+      <section id="source-document-instruction">The xsl:source-document instruction</section>
+      <section id="func-stream-available" />
+    </function>
+    <function name="fn:accumulator-before">
+      <section id="accumulators">Accumulators</section>
+      <section id="func-accumulator-before" />
+    </function>
+    <function name="fn:accumulator-after">
+      <section id="accumulators">Accumulators</section>
+      <section id="func-accumulator-after" />
+    </function>
+    <function name="fn:document">
+      <section id="add-func">Additional Functions</section>
+      <section id="func-document" />
+    </function>
+    <function name="fn:key">
+      <section id="add-func">Additional Functions</section>
+      <section id="key">Keys</section>
+      <section id="func-key" />
+    </function>
+    <function name="fn:map-for-key">
+      <section id="add-func">Additional Functions</section>
+      <section id="key">Keys</section>
+      <section id="func-map-for-key" />
+    </function>
+    <function name="fn:copy-of">
+      <section id="add-func">Additional Functions</section>
+      <section id="func-copy-of" />
+    </function>
+    <function name="fn:snapshot">
+      <section id="add-func">Additional Functions</section>
+      <section id="func-snapshot" />
+    </function>
+    <function name="fn:current">
+      <section id="add-func">Additional Functions</section>
+      <section id="misc-func">Miscellaneous Additional Functions</section>
+      <section id="func-current" />
+    </function>
+    <function name="fn:unparsed-entity-uri">
+      <section id="add-func">Additional Functions</section>
+      <section id="misc-func">Miscellaneous Additional Functions</section>
+      <section id="func-unparsed-entity-uri" />
+    </function>
+    <function name="fn:unparsed-entity-public-id">
+      <section id="add-func">Additional Functions</section>
+      <section id="misc-func">Miscellaneous Additional Functions</section>
+      <section id="func-unparsed-entity-public-id" />
+    </function>
+    <function name="fn:system-property">
+      <section id="add-func">Additional Functions</section>
+      <section id="misc-func">Miscellaneous Additional Functions</section>
+      <section id="func-system-property" />
+    </function>
+    <function name="fn:available-system-properties">
+      <section id="add-func">Additional Functions</section>
+      <section id="misc-func">Miscellaneous Additional Functions</section>
+      <section id="func-available-system-properties" />
+    </function>
+    <function name="fn:function-available">
+      <section id="extension">Extensibility and Fallback</section>
+      <section id="extension-functions">Extension Functions</section>
+      <section id="func-function-available" />
+    </function>
+    <function name="fn:type-available">
+      <section id="extension">Extensibility and Fallback</section>
+      <section id="extension-functions">Extension Functions</section>
+      <section id="func-type-available" />
+    </function>
+    <function name="fn:element-available">
+      <section id="extension">Extensibility and Fallback</section>
+      <section id="extension-instruction">Extension Instructions</section>
+      <section id="func-element-available" />
+    </function>
+    <function name="fn:character-map">
+      <section id="result-trees">Transformation Results</section>
+      <section id="serialization">Serialization</section>
+      <section id="character-map-function">The character-map function</section>
+      <section id="func-character-map" />
+    </function>
+    <function name="fn:current-output-uri">
+      <section id="result-trees">Transformation Results</section>
+      <section id="current-output-uri">The Current Output URI</section>
+      <section id="func-current-output-uri" />
+    </function>
+  </spec>
+  <spec name="expath-binary-40">
+    <function name="bin:hex">
+      <section id="constants">Defining constants and conversions</section>
+      <section id="func-bin-hex" />
+    </function>
+    <function name="bin:bin">
+      <section id="constants">Defining constants and conversions</section>
+      <section id="func-bin-bin" />
+    </function>
+    <function name="bin:octal">
+      <section id="constants">Defining constants and conversions</section>
+      <section id="func-bin-octal" />
+    </function>
+    <function name="bin:to-octets">
+      <section id="constants">Defining constants and conversions</section>
+      <section id="func-bin-to-octets" />
+    </function>
+    <function name="bin:from-octets">
+      <section id="constants">Defining constants and conversions</section>
+      <section id="func-bin-from-octets" />
+    </function>
+    <function name="bin:to-base64url">
+      <section id="constants">Defining constants and conversions</section>
+      <section id="func-bin-to-base64url" />
+    </function>
+    <function name="bin:from-base64url">
+      <section id="constants">Defining constants and conversions</section>
+      <section id="func-bin-from-base64url" />
+    </function>
+    <function name="bin:length">
+      <section id="basic-operations">Basic operations</section>
+      <section id="func-bin-length" />
+    </function>
+    <function name="bin:part">
+      <section id="basic-operations">Basic operations</section>
+      <section id="func-bin-part" />
+    </function>
+    <function name="bin:join">
+      <section id="basic-operations">Basic operations</section>
+      <section id="func-bin-join" />
+    </function>
+    <function name="bin:insert-before">
+      <section id="basic-operations">Basic operations</section>
+      <section id="func-bin-insert-before" />
+    </function>
+    <function name="bin:pad-left">
+      <section id="basic-operations">Basic operations</section>
+      <section id="func-bin-pad-left" />
+    </function>
+    <function name="bin:pad-right">
+      <section id="basic-operations">Basic operations</section>
+      <section id="func-bin-pad-right" />
+    </function>
+    <function name="bin:find">
+      <section id="basic-operations">Basic operations</section>
+      <section id="func-bin-find" />
+    </function>
+    <function name="bin:infer-encoding">
+      <section id="text-encoding">Text decoding and encoding</section>
+      <section id="func-bin-infer-encoding" />
+    </function>
+    <function name="bin:decode-string">
+      <section id="text-encoding">Text decoding and encoding</section>
+      <section id="func-bin-decode-string" />
+    </function>
+    <function name="bin:encode-string">
+      <section id="text-encoding">Text decoding and encoding</section>
+      <section id="func-bin-encode-string" />
+    </function>
+    <function name="bin:pack-double">
+      <section id="numeric-packing">Packing and unpacking of encoded numeric values</section>
+      <section id="func-bin-pack-double" />
+    </function>
+    <function name="bin:pack-float">
+      <section id="numeric-packing">Packing and unpacking of encoded numeric values</section>
+      <section id="func-bin-pack-float" />
+    </function>
+    <function name="bin:pack-integer">
+      <section id="numeric-packing">Packing and unpacking of encoded numeric values</section>
+      <section id="func-bin-pack-integer" />
+    </function>
+    <function name="bin:unpack-double">
+      <section id="numeric-packing">Packing and unpacking of encoded numeric values</section>
+      <section id="func-bin-unpack-double" />
+    </function>
+    <function name="bin:unpack-float">
+      <section id="numeric-packing">Packing and unpacking of encoded numeric values</section>
+      <section id="func-bin-unpack-float" />
+    </function>
+    <function name="bin:unpack-integer">
+      <section id="numeric-packing">Packing and unpacking of encoded numeric values</section>
+      <section id="func-bin-unpack-integer" />
+    </function>
+    <function name="bin:unpack-unsigned-integer">
+      <section id="numeric-packing">Packing and unpacking of encoded numeric values</section>
+      <section id="func-bin-unpack-unsigned-integer" />
+    </function>
+    <function name="bin:or">
+      <section id="bitwise">Bitwise operations</section>
+      <section id="func-bin-or" />
+    </function>
+    <function name="bin:xor">
+      <section id="bitwise">Bitwise operations</section>
+      <section id="func-bin-xor" />
+    </function>
+    <function name="bin:and">
+      <section id="bitwise">Bitwise operations</section>
+      <section id="func-bin-and" />
+    </function>
+    <function name="bin:not">
+      <section id="bitwise">Bitwise operations</section>
+      <section id="func-bin-not" />
+    </function>
+    <function name="bin:shift">
+      <section id="bitwise">Bitwise operations</section>
+      <section id="func-bin-shift" />
+    </function>
+    <function name="bin:rotate">
+      <section id="bitwise">Bitwise operations</section>
+      <section id="func-bin-rotate" />
+    </function>
+    <function name="bin:is-bit-set">
+      <section id="bitwise">Bitwise operations</section>
+      <section id="func-bin-is-bit-set" />
+    </function>
+    <function name="bin:set-bits">
+      <section id="bitwise">Bitwise operations</section>
+      <section id="func-bin-set-bits" />
+    </function>
+    <function name="bin:count-bits-set">
+      <section id="bitwise">Bitwise operations</section>
+      <section id="func-bin-count-bits-set" />
+    </function>
+  </spec>
+  <spec name="expath-file-40">
+    <function name="file:name">
+      <section id="props">File Properties</section>
+      <section id="func-file-name" />
+    </function>
+    <function name="file:last-modified">
+      <section id="props">File Properties</section>
+      <section id="func-file-last-modified" />
+    </function>
+    <function name="file:size">
+      <section id="props">File Properties</section>
+      <section id="func-file-size" />
+    </function>
+    <function name="file:exists">
+      <section id="props">File Properties</section>
+      <section id="func-file-exists" />
+    </function>
+    <function name="file:is-dir">
+      <section id="props">File Properties</section>
+      <section id="func-file-is-dir" />
+    </function>
+    <function name="file:is-file">
+      <section id="props">File Properties</section>
+      <section id="func-file-is-file" />
+    </function>
+    <function name="file:is-absolute">
+      <section id="props">File Properties</section>
+      <section id="func-file-is-absolute" />
+    </function>
+    <function name="file:copy">
+      <section id="entities">Manipulation of Files and Directories</section>
+      <section id="func-file-copy" />
+    </function>
+    <function name="file:create-dir">
+      <section id="entities">Manipulation of Files and Directories</section>
+      <section id="func-file-create-dir" />
+    </function>
+    <function name="file:create-temp-dir">
+      <section id="entities">Manipulation of Files and Directories</section>
+      <section id="func-file-create-temp-dir" />
+    </function>
+    <function name="file:create-temp-file">
+      <section id="entities">Manipulation of Files and Directories</section>
+      <section id="func-file-create-temp-file" />
+    </function>
+    <function name="file:delete">
+      <section id="entities">Manipulation of Files and Directories</section>
+      <section id="func-file-delete" />
+    </function>
+    <function name="file:move">
+      <section id="entities">Manipulation of Files and Directories</section>
+      <section id="func-file-move" />
+    </function>
+    <function name="file:append">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-append" />
+    </function>
+    <function name="file:append-binary">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-append-binary" />
+    </function>
+    <function name="file:append-text">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-append-text" />
+    </function>
+    <function name="file:append-text-lines">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-append-text-lines" />
+    </function>
+    <function name="file:read-binary">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-read-binary" />
+    </function>
+    <function name="file:read-text">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-read-text" />
+    </function>
+    <function name="file:read-text-lines">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-read-text-lines" />
+    </function>
+    <function name="file:write">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-write" />
+    </function>
+    <function name="file:write-binary">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-write-binary" />
+    </function>
+    <function name="file:write-text">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-write-text" />
+    </function>
+    <function name="file:write-text-lines">
+      <section id="in-out">Input/Output</section>
+      <section id="func-file-write-text-lines" />
+    </function>
+    <function name="file:parent">
+      <section id="paths">Paths</section>
+      <section id="func-file-parent" />
+    </function>
+    <function name="file:children">
+      <section id="paths">Paths</section>
+      <section id="func-file-children" />
+    </function>
+    <function name="file:descendants">
+      <section id="paths">Paths</section>
+      <section id="func-file-descendants" />
+    </function>
+    <function name="file:list">
+      <section id="paths">Paths</section>
+      <section id="func-file-list" />
+    </function>
+    <function name="file:list-roots">
+      <section id="paths">Paths</section>
+      <section id="func-file-list-roots" />
+    </function>
+    <function name="file:resolve-path">
+      <section id="paths">Paths</section>
+      <section id="func-file-resolve-path" />
+    </function>
+    <function name="file:path-to-native">
+      <section id="paths">Paths</section>
+      <section id="func-file-path-to-native" />
+    </function>
+    <function name="file:path-to-uri">
+      <section id="paths">Paths</section>
+      <section id="func-file-path-to-uri" />
+    </function>
+    <function name="file:dir-separator">
+      <section id="sys-props">System Properties</section>
+      <section id="func-file-dir-separator" />
+    </function>
+    <function name="file:line-separator">
+      <section id="sys-props">System Properties</section>
+      <section id="func-file-line-separator" />
+    </function>
+    <function name="file:path-separator">
+      <section id="sys-props">System Properties</section>
+      <section id="func-file-path-separator" />
+    </function>
+    <function name="file:temp-dir">
+      <section id="sys-props">System Properties</section>
+      <section id="func-file-temp-dir" />
+    </function>
+    <function name="file:base-dir">
+      <section id="sys-props">System Properties</section>
+      <section id="func-file-base-dir" />
+    </function>
+    <function name="file:current-dir">
+      <section id="sys-props">System Properties</section>
+      <section id="func-file-current-dir" />
+    </function>
+  </spec>
+</function-sections>

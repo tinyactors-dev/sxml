@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The schema of a function reference entry, website/reference/source/PREFIX/NAME.xml:
+  the hand-written developer prose of one function's page
+  (tools/reference/AUTHORING.md). tools/reference/build.py checks it.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:sxml:reference:entry"
+           targetNamespace="urn:sxml:reference:entry"
+           elementFormDefault="qualified">
+  <xs:simpleType name="text">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="error">
+    <xs:complexType>
+      <xs:attribute name="code" type="xs:NCName" use="required"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="function">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="summary">
+          <xs:simpleType>
+            <xs:restriction base="text">
+              <xs:maxLength value="600"/>
+            </xs:restriction>
+          </xs:simpleType>
+        </xs:element>
+        <xs:element name="usage" type="text" minOccurs="0" maxOccurs="2"/>
+        <xs:element name="example" minOccurs="1" maxOccurs="5">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="title" type="text" minOccurs="0"/>
+              <xs:element name="context" minOccurs="0">
+                <xs:complexType mixed="true">
+                  <xs:sequence>
+                    <xs:any processContents="skip" namespace="##any" minOccurs="0" maxOccurs="unbounded"/>
+                  </xs:sequence>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="variable" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:simpleContent>
+                    <xs:extension base="text">
+                      <xs:attribute name="name" type="xs:NCName" use="required"/>
+                    </xs:extension>
+                  </xs:simpleContent>
+                </xs:complexType>
+              </xs:element>
+              <xs:choice>
+                <xs:sequence>
+                  <xs:element name="expression" type="text"/>
+                  <xs:choice>
+                    <xs:element name="result" type="text"/>
+                    <xs:element ref="error"/>
+                  </xs:choice>
+                </xs:sequence>
+                <xs:sequence>
+                  <xs:element name="stylesheet" type="text"/>
+                  <xs:choice>
+                    <xs:element name="output" type="xs:string"/>
+                    <xs:element ref="error"/>
+                  </xs:choice>
+                </xs:sequence>
+              </xs:choice>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="note" type="text" minOccurs="0" maxOccurs="4"/>
+        <xs:element name="see-also" minOccurs="0">
+          <xs:simpleType>
+            <xs:list>
+              <xs:simpleType>
+                <xs:restriction base="xs:token">
+                  <xs:pattern value="[a-z][a-z-]*:[A-Za-z][A-Za-z0-9.-]*"/>
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:list>
+          </xs:simpleType>
+        </xs:element>
+        <xs:element name="extension" minOccurs="0">
+          <xs:complexType>
+            <xs:attribute name="title" type="text" use="required"/>
+            <xs:attribute name="url" type="xs:anyURI"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="name" type="xs:string" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

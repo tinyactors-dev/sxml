@@ -748,6 +748,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `record_type` | An item type whose instances are records; a list of fields |
 | `recorded_subtree` | The validated copy of an element and its descendants that the schema validator keeps while the element is open, for the XPath of assertions and identity constraints |
 | `redefinition` | A component that an xs:redefine or xs:override child gives in place of the component of its name in the document it refers to (XSD 1.1 Part 1, 4.2.4 and 4.2.5) |
+| `reference_entry` | The hand-written developer prose of one function in the function reference of sxml.tinyactors.dev: website/reference/source/PREFIX/NAME.xml, a summary, examples that tools/reference/build.py runs with sxml, notes and related functions (tools/reference/AUTHORING.md). |
 | `reference_node` | For the preceding and following axes from an attribute or namespace node: its parent element, whose position decides which nodes come before and after |
 | `reference_resolution` | Turning a relative reference into a URI against a base URI (RFC 3986, section 5.2) |
 | `regex` | A compiled regular expression of the F&O 4.0 dialect (F&O 4.0, section 6.1), immutable once compiled (`sxml_regex`); never `regexp` or `pattern` (`pattern` is the XSLT match pattern) |

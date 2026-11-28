@@ -19145,6 +19145,61 @@ reported; packet 8.17 had added a GCC step to the EXI gate after GCC's
   to spend few Actions minutes; the CPU-heavy verification (sanitizers,
   conformance, fuzzing) runs elsewhere.
 
+### D335. The function reference on sxml.tinyactors.dev (owner)
+
+**Summary**: The website has a reference page per function and a
+machine-readable functions.xml, generated from the specifications' function
+catalogs, the registered functions and the QT4 and XSLT 4.0 test evidence, with
+hand-written developer entries whose examples sxml runs.
+
+Recorded 2026-11-28, after D304.
+
+sxml.tinyactors.dev has a function reference at /reference/ (D304's site): one
+page per function that a specification sxml follows defines or that sxml
+registers, and the same data as one machine-readable file,
+/reference/functions.xml, with its schema beside it. The owner asked for it on
+2026-11-28, to track completion.
+
+Nothing in it is typed by hand but the prose. `tools/reference/build.py` joins
+three inventories:
+
+- **The specifications.** The function catalogs of F&O 4.0, XSLT 4.0, EXPath
+  Binary 4.0 and EXPath File 4.0, vendored in third_party/qtspecs at the
+  qt4cg/qtspecs commit in third_party/qtspecs.commit, with each function's spec
+  section (function-sections.xml, from tools/reference/extract_sections.py).
+  The op: functions are operators, not functions, and wait for a later kind.
+- **The registry.** sxml-function-registry (tests/reference) writes every row
+  of every `library_part` and of every optional feature's library functions,
+  the EXPath File feature included. A spec function with no row counts as
+  implemented when fn:function-lookup (XPath, XQuery) or function-available
+  (XSLT) finds it, or when its own test set passes.
+- **The evidence.** A run of tools/run-qt4.sh (XP40 and XQ40) and
+  tools/run-xslt.sh, summarized into website/reference/data/qt4.xml (`build.py
+  evidence`): a function's test sets are the one named for it (fn-abs,
+  map-merge; an XSLT 4.0 set under tests/fn/), the sets named for no function
+  that link to its section, a short table for XSLT instruction sets
+  (for-each-group gives fn:current-group), and its share of the expath-file set
+  by test-case name. The suite's links alone mislead: fn-tail links to
+  func-head. The specifications' examples run too, with sxml; one that needs
+  files, a decimal format or a document it does not define counts as not run.
+
+A function is **complete** when it is implemented, its arities and parameter
+names are the specification's, and every test and specification example that
+runs passes; **partial** when implemented otherwise; **missing** when not
+implemented. A declared parameter or result type that differs is recorded as a
+type note, not counted: only the tests can tell whether it is observable. A
+function is **documented** when it has a `reference_entry` whose examples all
+give their expected result.
+
+`build.py check` (mise run reference:check) fails when an entry is not valid
+against website/reference/source/entry.xsd, an example fails, a registered
+function is in no specification and has no entry with its definer, or a
+generated file is not what the build writes; `--complete` also fails for every
+undocumented function. The generated pages, the table of contents,
+functions.xml and the progress history (website/reference/data/progress.xml, a
+snapshot whenever a count changes) are committed, so the site builds without a
+C toolchain.
+
 ## Proposed
 
 - **Cheaper atomic string cells** (D322, perf-11; for a later perf packet

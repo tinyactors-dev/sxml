@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:analyze-string">
+  <summary>Splits a string by a regular expression into an
+    `fn:analyze-string-result` element whose `fn:match` and `fn:non-match`
+    children cover the whole string in order, with each captured group as an
+    `fn:group nr="N"` element.</summary>
+  <usage>Reach for it when you need the text around the matches as well as the
+    matches, or the captured groups as nodes, for example to mark up a string.
+    For the matches alone, `tokenize` or `replace` are shorter.</usage>
+  <example>
+    <title>Captured groups as elements</title>
+    <expression>analyze-string("2026-11-28", "(\d+)-(\d+)-(\d+)")</expression>
+    <result><![CDATA[
+<analyze-string-result xmlns="http://www.w3.org/2005/xpath-functions">
+  <match><group nr="1">2026</group>-<group nr="2">11</group>-<group nr="3">28</group></match>
+</analyze-string-result>
+]]></result>
+  </example>
+  <example>
+    <title>Reading the parts with path expressions</title>
+    <expression>analyze-string("a1b22c", "\d+")/fn:match ! string()</expression>
+    <result>"1", "22"</result>
+  </example>
+  <example>
+    <title>Flags work as in fn:matches</title>
+    <expression>count(analyze-string("Cat cat CAT", "cat", "i")/fn:match)</expression>
+    <result>3</result>
+  </example>
+  <note>The result elements are in the `fn` namespace
+    (`http://www.w3.org/2005/xpath-functions`), so a path into them needs the
+    prefix: `/fn:match`, not `/match`.</note>
+  <note>`string()` of the result is the input again: matches and non-matches
+    together hold every character exactly once.</note>
+  <see-also>fn:matches fn:tokenize fn:replace fn:matching-segments</see-also>
+</function>

@@ -146,6 +146,12 @@ if(SXML_BUILD_TESTS AND SXML_BUILD_APPS
     add_subdirectory(tests/qt4/driver)
 endif()
 
+# The function registry dump for the website's reference
+# (tests/reference, tools/reference/build.py).
+if(SXML_BUILD_TESTS AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/reference/CMakeLists.txt")
+    add_subdirectory(tests/reference)
+endif()
+
 # The XSLT 4.0 test-suite driver (D117): a sibling of the QT4 driver that
 # links its library, so it comes after it.
 if(SXML_BUILD_TESTS AND SXML_BUILD_APPS

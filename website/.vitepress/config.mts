@@ -1,5 +1,16 @@
 import { readFileSync } from 'node:fs'
-import { defineConfig } from 'vitepress'
+import { defineConfig, type DefaultTheme } from 'vitepress'
+
+// The function reference's table of contents, which
+// tools/reference/build.py writes with the pages it lists.
+// The landing page's XQuery grammar highlights the reference's examples.
+const xqueryGrammar = JSON.parse(
+  readFileSync(new URL('./theme/grammars/xquery.json', import.meta.url), 'utf8'),
+)
+
+const referenceSidebar = JSON.parse(
+  readFileSync(new URL('../reference/sidebar.json', import.meta.url), 'utf8'),
+) as DefaultTheme.SidebarItem[]
 
 // The version the page shows is the library's, read from
 // include/sxml/version.h at build time, so it is never typed twice.
@@ -23,6 +34,9 @@ export default defineConfig({
     'An XML toolchain in portable C: XML and HTML parsing, XPath 4.0, XQuery 4.0, XSLT 4.0 and XSD 1.1 from one small library with no dependencies.',
   lang: 'en',
   cleanUrls: true,
+  markdown: { languages: [xqueryGrammar] },
+  // The reference's data files are static files in public/, not pages.
+  ignoreDeadLinks: [/^\/reference\/functions\.(xml|xsd)$/],
   // The pipeline example's files (pipeline/AGENTS.md among them) are data, not pages.
   srcExclude: ['pipeline/**'],
   outDir: '../build/site',
@@ -39,7 +53,12 @@ export default defineConfig({
     logo: undefined,
     siteTitle: 'sxml',
     // /book/ is a separate static site, so the router must not handle it.
-    nav: [{ text: 'Book', link: '/book/', target: '_self' }],
+    nav: [
+      { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
+      { text: 'Book', link: '/book/', target: '_self' },
+    ],
+    sidebar: { '/reference/': referenceSidebar },
+    search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/tinyactors-dev/sxml' }],
     footer: {
       message: 'Released under the MIT License.',
