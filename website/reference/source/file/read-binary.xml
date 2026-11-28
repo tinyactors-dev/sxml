@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:read-binary">
+  <summary>Reads a file's bytes as an `xs:base64Binary`, all of them or a range given
+    by a 0-based offset and a length.</summary>
+  <usage>Use it for files that are not text, or to inspect a header before deciding how
+    to read the rest: the first bytes tell a PNG from a ZIP. The `bin:` functions take
+    the result apart.</usage>
+  <example>
+    <title>The whole file</title>
+    <expression>file:write-text("abc.txt", "ABC"), xs:hexBinary(file:read-binary("abc.txt"))</expression>
+    <result>xs:hexBinary("414243")</result>
+  </example>
+  <example>
+    <title>A range</title>
+    <expression>file:write-text("abcd.txt", "ABCD"),
+xs:hexBinary(file:read-binary("abcd.txt", 1, 2)), xs:hexBinary(file:read-binary("abcd.txt", 3)),
+xs:hexBinary(file:read-binary("abcd.txt", length := 1))</expression>
+    <result>xs:hexBinary("4243"), xs:hexBinary("44"), xs:hexBinary("41")</result>
+  </example>
+  <example>
+    <title>Past the end</title>
+    <expression>file:write-text("ab.txt", "AB"), file:read-binary("ab.txt", 1, 5)</expression>
+    <error code="out-of-range"/>
+  </example>
+  <note>The range must lie inside the file: a negative offset or length, or one that
+    reaches past the end, raises `file:out-of-range` rather than returning fewer
+    bytes.</note>
+  <see-also>file:write-binary file:append-binary file:size file:read-text fn:unparsed-binary</see-also>
+</function>

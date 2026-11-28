@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:append-text">
+  <summary>Adds a string to the end of a file exactly as it is, creating the file if it
+    is missing. The string is encoded in UTF-8 unless you name another encoding.</summary>
+  <usage>Use it for logs and other text that grows over a run. It adds no line end;
+    `file:append-text-lines` does, one per string.</usage>
+  <example>
+    <title>Two calls, one file</title>
+    <expression>file:append-text("todo.txt", "ship order 42"), file:append-text("todo.txt", ", bill it"),
+file:read-text("todo.txt")</expression>
+    <result>"ship order 42, bill it"</result>
+  </example>
+  <example>
+    <title>No escaping</title>
+    <expression><![CDATA[file:append-text("rule.txt", "total < 100"), file:read-text("rule.txt")]]></expression>
+    <result><![CDATA["total < 100"]]></result>
+  </example>
+  <example>
+    <title>The directory must exist</title>
+    <expression>file:append-text("logs/run.log", "started")</expression>
+    <error code="no-dir"/>
+  </example>
+  <note>Append in the encoding the file already has; nothing checks it. sxml supports
+    UTF-8, UTF-16, UTF-16BE, UTF-16LE, ISO-8859-1 and US-ASCII, and raises
+    `file:unknown-encoding` for any other name.</note>
+  <see-also>file:append-text-lines file:append file:write-text file:read-text</see-also>
+</function>

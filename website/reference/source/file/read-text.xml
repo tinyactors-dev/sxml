@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:read-text">
+  <summary>Reads a whole file as one string. It decodes UTF-8 unless the file starts
+    with a byte order mark or you name an encoding, and turns CR and CRLF line ends
+    into newlines.</summary>
+  <usage>Use it for text files a query processes as text: CSV, JSON, logs, templates.
+    For XML to navigate use `fn:doc`; for a sequence of lines use
+    `file:read-text-lines`.</usage>
+  <example>
+    <title>Read back what was written</title>
+    <expression>file:write-text("todo.txt", "ship order 42"), file:read-text("todo.txt")</expression>
+    <result>"ship order 42"</result>
+  </example>
+  <example>
+    <title>Line ends are normalized unless you ask not to</title>
+    <expression>file:write-text("dos.txt", "a&amp;#13;&amp;#10;b"),
+string-length(file:read-text("dos.txt")), string-length(file:read-text("dos.txt", { "normalize-newlines": false() }))</expression>
+    <result>3, 4</result>
+  </example>
+  <example>
+    <title>A named encoding</title>
+    <expression>file:write-text("latin.txt", "Zoë", "ISO-8859-1"), file:read-text("latin.txt", "iso-8859-1")</expression>
+    <result>"Zoë"</result>
+  </example>
+  <example>
+    <title>Bytes that do not decode</title>
+    <expression>file:write-binary("bad.txt", xs:hexBinary("41FF42")), file:read-text("bad.txt")</expression>
+    <error code="io-error"/>
+  </example>
+  <note>With `{ "fallback": true() }` a byte sequence that does not decode, or a
+    character XML does not allow, becomes U+FFFD instead of raising `file:io-error`.</note>
+  <note>The second argument may be an encoding name or an options map with `encoding`,
+    `normalize-newlines` and `fallback`. A byte order mark is never part of the result.</note>
+  <see-also>file:read-text-lines file:read-binary file:write-text fn:unparsed-text bin:infer-encoding</see-also>
+</function>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:append">
+  <summary>Serializes a value, as `fn:serialize` would, and adds the result to the end
+    of a file, creating the file if it is missing. The options are the serialization
+    parameters, with the XML method by default.</summary>
+  <usage>Use it to grow a file of XML fragments or JSON lines one record at a time.
+    For plain strings use `file:append-text`, which writes them unchanged.</usage>
+  <example>
+    <title>Collecting fragments</title>
+    <expression>file:append("events.xml", &lt;event id="1"/&gt;), file:append("events.xml", &lt;event id="2"/&gt;),
+file:read-text("events.xml")</expression>
+    <result>'&lt;event id="1"/&gt;&lt;event id="2"/&gt;'</result>
+  </example>
+  <example>
+    <title>JSON lines</title>
+    <expression>for $order in ({ "id": 1 }, { "id": 2 })
+return (file:append("orders.jsonl", $order, { "method": "json" }), file:append-text("orders.jsonl", "&amp;#10;")),
+file:read-text-lines("orders.jsonl")</expression>
+    <result>'{"id":1}', '{"id":2}'</result>
+  </example>
+  <example>
+    <title>Strings are escaped unless the method is text</title>
+    <expression><![CDATA[file:append("log.txt", "a < b"), file:append("log.txt", " | a < b", { "method": "text" }),
+file:read-text("log.txt")]]></expression>
+    <result><![CDATA["a &amp;lt; b | a < b"]]></result>
+  </example>
+  <note>Each call serializes its value on its own and adds no separator, so write
+    line ends or other separators between records yourself.</note>
+  <note>The file is created but its directory is not: a missing parent directory raises
+    `file:no-dir`.</note>
+  <see-also>file:append-text file:write fn:serialize</see-also>
+</function>

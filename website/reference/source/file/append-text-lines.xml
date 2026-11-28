@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:append-text-lines">
+  <summary>Adds strings to the end of a file, each followed by the operating system's
+    line separator, creating the file if it is missing.</summary>
+  <usage>Use it for a log or any line-oriented file that grows: each call adds complete
+    lines, so `file:read-text-lines` later gives back exactly the strings written.</usage>
+  <example>
+    <title>Lines from two calls</title>
+    <expression>file:append-text-lines("audit.log", ("order 42 paid", "order 42 shipped")),
+file:append-text-lines("audit.log", "order 43 paid"),
+file:read-text-lines("audit.log")</expression>
+    <result>"order 42 paid", "order 42 shipped", "order 43 paid"</result>
+  </example>
+  <example>
+    <title>Values must be strings</title>
+    <expression>file:append-text-lines("n.txt", (1 to 3) ! string()), file:read-text("n.txt") eq string-join(1 to 3, file:line-separator()) || file:line-separator()</expression>
+    <result>true()</result>
+  </example>
+  <note>An empty sequence creates the file, if missing, and adds nothing.</note>
+  <note>The separator is `file:line-separator()`: a newline on Linux and macOS, a
+    carriage return and newline on Windows.</note>
+  <see-also>file:write-text-lines file:append-text file:read-text-lines file:line-separator</see-also>
+</function>

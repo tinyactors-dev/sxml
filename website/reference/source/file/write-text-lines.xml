@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:write-text-lines">
+  <summary>Writes a sequence of strings to a file, one per line, each followed by the
+    operating system's line separator, replacing what was there.</summary>
+  <usage>Use it for line-oriented output (a list of identifiers, a log, a simple
+    report); `file:read-text-lines` reads such a file back into the same
+    sequence. To add lines to a file, use `file:append-text-lines`.</usage>
+  <example>
+    <title>A round trip</title>
+    <expression>file:write-text-lines("ids.txt", ("A1", "B2", "C3")), file:read-text-lines("ids.txt")</expression>
+    <result>"A1", "B2", "C3"</result>
+  </example>
+  <example>
+    <title>The last line is terminated too</title>
+    <expression>file:write-text-lines("ids.txt", ("A1", "B2")),
+file:read-text("ids.txt") eq "A1" || file:line-separator() || "B2" || file:line-separator()</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Numbers must be made strings first</title>
+    <expression>file:write-text-lines("n.txt", (1 to 3) ! string()), file:read-text-lines("n.txt")</expression>
+    <result>"1", "2", "3"</result>
+  </example>
+  <note>The separator is `file:line-separator()`: a newline on Linux and macOS, a
+    carriage return and newline on Windows. An empty sequence writes an empty file.</note>
+  <see-also>file:read-text-lines file:append-text-lines file:write-text file:line-separator</see-also>
+</function>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:append-binary">
+  <summary>Adds bytes to the end of a file, creating the file if it is missing.</summary>
+  <usage>Use it to build a binary file piece by piece, such as records of fixed size
+    made with the `bin:` functions. To change bytes in the middle of a file, use
+    `file:write-binary` with an offset.</usage>
+  <example>
+    <title>Bytes from two calls</title>
+    <expression>file:append-binary("data.bin", xs:hexBinary("4142")), file:append-binary("data.bin", xs:hexBinary("43")),
+xs:hexBinary(file:read-binary("data.bin"))</expression>
+    <result>xs:hexBinary("414243")</result>
+  </example>
+  <example>
+    <title>Not into a directory</title>
+    <expression>file:create-dir("data"), file:append-binary("data", xs:hexBinary("00"))</expression>
+    <error code="is-dir"/>
+  </example>
+  <note>Either binary type is accepted: `xs:hexBinary` and `xs:base64Binary` hold the
+    same bytes.</note>
+  <see-also>file:write-binary file:read-binary file:append-text</see-also>
+</function>

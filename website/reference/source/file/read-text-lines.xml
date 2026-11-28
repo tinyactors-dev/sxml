@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:read-text-lines">
+  <summary>Reads a file as a sequence of strings, one per line, without the line ends.
+    LF, CR and CRLF all end a line, and a final line end adds no empty string.</summary>
+  <usage>Use it for line-oriented files: logs, lists of identifiers, simple CSV. It
+    decodes like `file:read-text` and takes the same encoding name or options
+    (`encoding`, `fallback`).</usage>
+  <example>
+    <title>Every kind of line end</title>
+    <expression>file:write-text("mixed.txt", "one&amp;#13;&amp;#10;two&amp;#13;three&amp;#10;"), file:read-text-lines("mixed.txt")</expression>
+    <result>"one", "two", "three"</result>
+  </example>
+  <example>
+    <title>Empty lines are kept</title>
+    <expression>file:write-text("gap.txt", "a&amp;#10;&amp;#10;b"), file:read-text-lines("gap.txt")</expression>
+    <result>"a", "", "b"</result>
+  </example>
+  <example>
+    <title>Filtering a log</title>
+    <expression>file:write-text-lines("app.log", ("INFO start", "ERROR disk full", "INFO stop")),
+file:read-text-lines("app.log")[starts-with(., "ERROR")]</expression>
+    <result>"ERROR disk full"</result>
+  </example>
+  <note>An empty file gives the empty sequence. A missing file raises
+    `file:not-found`.</note>
+  <see-also>file:read-text file:write-text-lines file:append-text-lines fn:unparsed-text-lines</see-also>
+</function>

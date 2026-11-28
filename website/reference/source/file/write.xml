@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:write">
+  <summary>Serializes a value, as `fn:serialize` would, and writes the result to a file,
+    replacing what was there. The options choose the output method (XML by default),
+    indentation, the encoding and the other serialization parameters.</summary>
+  <usage>Use it to save XML, HTML or JSON produced by a query: an element, a document,
+    a map. For a string that must be written exactly as it is, use `file:write-text`,
+    or pass `{ "method": "text" }`.</usage>
+  <example>
+    <title>An element, indented</title>
+    <expression>file:write("order.xml", &lt;order id="7"&gt;&lt;item sku="A1"/&gt;&lt;/order&gt;, { "indent": true() }),
+file:read-text("order.xml")</expression>
+    <result>'&lt;order id="7"&gt;&amp;#10;  &lt;item sku="A1"/&gt;&amp;#10;&lt;/order&gt;'</result>
+  </example>
+  <example>
+    <title>A map as JSON</title>
+    <expression>file:write("totals.json", { "orders": 3, "paid": true() }, { "method": "json" }),
+file:read-text("totals.json")</expression>
+    <result>'{"orders":3,"paid":true}'</result>
+  </example>
+  <example>
+    <title>Strings are escaped by the XML method</title>
+    <expression><![CDATA[file:write("note.txt", "1 < 2"), file:read-text("note.txt"),
+file:write("note.txt", "1 < 2", { "method": "text" }), file:read-text("note.txt")]]></expression>
+    <result><![CDATA["1 &amp;lt; 2", "1 < 2"]]></result>
+  </example>
+  <example>
+    <title>The directory must exist</title>
+    <expression>file:write("out/order.xml", &lt;order/&gt;)</expression>
+    <error code="no-dir"/>
+  </example>
+  <note>A sequence of atomic values is written separated by spaces: `file:write("n.txt",
+    1 to 3)` writes `1 2 3`.</note>
+  <note>The missing parent directory is not created; call `file:create-dir` first.</note>
+  <see-also>file:write-text file:append fn:serialize file:create-dir</see-also>
+</function>

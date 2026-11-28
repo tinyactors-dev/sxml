@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:write-binary">
+  <summary>Writes bytes to a file. Without `$offset` it replaces the file; with one it
+    overwrites the bytes from that 0-based position, keeps the rest and extends the
+    file when needed.</summary>
+  <usage>Use it for data that is not text: images, archives, bytes built with the
+    `bin:` functions. An `xs:hexBinary` value is accepted as well as an
+    `xs:base64Binary`.</usage>
+  <example>
+    <title>Bytes in, bytes out</title>
+    <expression>file:write-binary("data.bin", xs:hexBinary("414243")), file:read-text("data.bin")</expression>
+    <result>"ABC"</result>
+  </example>
+  <example>
+    <title>Patching in place</title>
+    <expression>file:write-binary("data.bin", xs:hexBinary("414243")),
+file:write-binary("data.bin", xs:hexBinary("44"), 2),
+file:write-binary("data.bin", xs:hexBinary("4546"), 3),
+file:read-text("data.bin")</expression>
+    <result>"ABDEF"</result>
+  </example>
+  <example>
+    <title>The offset cannot leave a gap</title>
+    <expression>file:write-binary("data.bin", xs:hexBinary("4142")), file:write-binary("data.bin", xs:hexBinary("43"), 3)</expression>
+    <error code="out-of-range"/>
+  </example>
+  <note>The offset may be at most the file's size; writing at the size appends. A
+    missing file is treated as empty, so only offset 0 works for it.</note>
+  <see-also>file:read-binary file:append-binary file:write-text bin:hex</see-also>
+</function>
