@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:regex">
+  <summary>Checks a regular expression and its flags once and returns a
+    record of functions that apply it: `matches`, `replace`, `tokenize`,
+    `analyze-string` and `matching-segments`, plus its `pattern` and
+    `flags`.</summary>
+  <usage>Use it when one pattern is applied to many strings, or passed
+    around as a value: the pattern is checked when `regex` is called, and
+    the functions take only the string (and, for `replace`, the
+    replacement).</usage>
+  <example>
+    <title>Filtering with a compiled pattern</title>
+    <expression>let $r := regex("^a.*a$") return ("alpha", "beta", "delta")[$r?matches(.)]</expression>
+    <result>"alpha"</result>
+  </example>
+  <example>
+    <title>Replacing with a function</title>
+    <expression>let $r := regex("[0-9]+") return ("Chapter 1", "Appendix 12") ! $r?replace(., fn { . + 1 })</expression>
+    <result>"Chapter 2", "Appendix 13"</result>
+  </example>
+  <example>
+    <title>Flags are given once</title>
+    <expression>let $r := regex(",\s*and\s+|,\s*", "i") return $r?tokenize("red, green, AND blue")</expression>
+    <result>"red", "green", "blue"</result>
+  </example>
+  <example>
+    <title>An invalid pattern fails at once</title>
+    <expression>regex("(")</expression>
+    <error code="FORX0002"/>
+  </example>
+  <note>`?pattern` and `?flags` give back the arguments, so code that
+    receives a compiled pattern can still show or log it.</note>
+  <see-also>fn:matches fn:replace fn:tokenize fn:matching-segments fn:analyze-string</see-also>
+</function>

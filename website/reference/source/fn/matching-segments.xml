@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:matching-segments">
+  <summary>Returns one map per match of a regular expression in a string,
+    with the matched `substring`, its `position`, and its captured `groups`
+    keyed by number or by name.</summary>
+  <usage>Use it to extract values with their positions, or several groups of
+    each match, as maps you can query with `?`. It is the map-based
+    counterpart of `analyze-string`, which returns XML elements and also
+    keeps the text between the matches.</usage>
+  <example>
+    <title>Each match and where it starts</title>
+    <expression>matching-segments("The cat sat", "\w+") ! (?substring || "@" || ?position)</expression>
+    <result>"The@1", "cat@5", "sat@9"</result>
+  </example>
+  <example>
+    <title>A record with its groups</title>
+    <expression>matching-segments("A1,C15", "([A-Z])([0-9]+)")[2]</expression>
+    <result>{ "substring": "C15", "position": 4, "groups": {
+      1: { "value": "C", "position": 4, "nr": 1, "name": () },
+      2: { "value": "15", "position": 5, "nr": 2, "name": () } } }</result>
+  </example>
+  <example>
+    <title>Named groups are keyed by name</title>
+    <expression><![CDATA[matching-segments("2026-11", "(?<year>\d+)-(?<month>\d+)")?groups?month?value]]></expression>
+    <result>"11"</result>
+  </example>
+  <example>
+    <title>No match, no records</title>
+    <expression>empty(matching-segments("no digits", "\d+"))</expression>
+    <result>true()</result>
+  </example>
+  <note>A pattern that can match the empty string returns zero-length
+    matches too: `matching-segments((), "b?")` is one record with an empty
+    `substring`.</note>
+  <see-also>fn:analyze-string fn:matches fn:replace fn:tokenize fn:regex</see-also>
+</function>

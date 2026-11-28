@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:matches">
+  <summary>Tests whether a string contains a match for a regular expression,
+    with optional flags such as `i` for case-insensitive matching.</summary>
+  <usage>The pattern matches anywhere in the string unless you anchor it:
+    write `^...$` to test the whole string, as in a validation. For a plain
+    substring, `contains` is simpler and needs no escaping of `.` or
+    `$`.</usage>
+  <example>
+    <title>Anywhere, or the whole string with ^ and $</title>
+    <expression>matches("x2026-11-28x", "\d{4}-\d{2}-\d{2}"), matches("x2026-11-28x", "^\d{4}-\d{2}-\d{2}$")</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Flags: i ignores case, q takes the pattern literally</title>
+    <expression>matches("Hello", "^hello$", "i"), matches("a.b", "a.b", "q"), matches("axb", "a.b", "q")</expression>
+    <result>true(), true(), false()</result>
+  </example>
+  <example>
+    <title>Filtering elements by their text</title>
+    <context><contacts><email>ann@example.org</email><email>not an address</email></contacts></context>
+    <expression>//email[matches(., "^[^@\s]+@[^@\s]+$")] ! string()</expression>
+    <result>"ann@example.org"</result>
+  </example>
+  <example>
+    <expression>matches("a", "(")</expression>
+    <error code="FORX0002"/>
+  </example>
+  <note>The flags are `s` (`.` matches a newline), `m` (`^` and `$` match at
+    line ends), `i`, `x` (whitespace in the pattern is ignored), `q` and `c`;
+    any other letter raises `FORX0001`.</note>
+  <note>The empty sequence is the empty string: `matches((), "a")` is false,
+    and an empty pattern matches every string.</note>
+  <see-also>fn:contains fn:replace fn:tokenize fn:matching-segments fn:regex fn:analyze-string</see-also>
+</function>

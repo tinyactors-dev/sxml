@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:replace">
+  <summary>Replaces every match of a regular expression in a string, either
+    with a replacement string that can refer to captured groups (`$1`,
+    `$&lt;name&gt;`) or with the result of a function called for each
+    match.</summary>
+  <usage>Use a replacement string to rearrange text, `"$3.$2.$1"`, and a
+    function when the replacement must be computed, as in renumbering or
+    changing case. For replacing single characters one for one, `translate`
+    is simpler.</usage>
+  <example>
+    <title>Rearranging captured groups</title>
+    <expression>replace("2026-11-28", "(\d+)-(\d+)-(\d+)", "$3.$2.$1")</expression>
+    <result>"28.11.2026"</result>
+  </example>
+  <example>
+    <title>Named groups</title>
+    <expression><![CDATA[replace("2026-11-28", "(?<y>\d+)-(?<m>\d+)-(?<d>\d+)", "$<d>/$<m>/$<y>")]]></expression>
+    <result>"28/11/2026"</result>
+  </example>
+  <example>
+    <title>A function computes each replacement</title>
+    <expression>replace("hello world", "(\w)(\w*)", fn($match, $groups) { upper-case($groups(1)) || $groups(2) })</expression>
+    <result>"Hello World"</result>
+  </example>
+  <example>
+    <title>A dot matches any character: escape it, or use the q flag</title>
+    <expression>replace("a.b.c", ".", "-"), replace("a.b.c", "\.", "-"), replace("a.b.c", ".", "-", "q")</expression>
+    <result>"-----", "a-b-c", "a-b-c"</result>
+  </example>
+  <example>
+    <title>A literal $ in the replacement must be escaped</title>
+    <expression>replace("price: 5", ": ", ": $")</expression>
+    <error code="FORX0004"/>
+  </example>
+  <note>In a replacement string `$` and `\` are special: write `\$` and `\\`
+    for the characters themselves, or pass the `q` flag, which makes both the
+    pattern and the replacement literal.</note>
+  <see-also>fn:translate fn:matches fn:tokenize fn:analyze-string fn:regex</see-also>
+</function>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:random-number-generator">
+  <summary>Returns a random number generator as a record: `number`, a double
+    from 0 up to 1, `next()` for the following generator, `take($n)` for
+    several numbers at once, and `permute($seq)` to shuffle a
+    sequence.</summary>
+  <usage>XPath has no mutable state, so a generator does not change: it holds
+    one number, and `?next()` returns a new generator with the next one. Use
+    `?take(10)` when you know how many numbers you need, and `?permute` to
+    shuffle or draw a sample, as in `$rng?permute($items)[1 to 3]`.</usage>
+  <usage>Pass a seed (any atomic value) to get the same numbers on every
+    run, for tests and reproducible samples. Without one, each run uses a
+    different seed.</usage>
+  <example>
+    <title>A number from 0 up to 1</title>
+    <expression>let $n := random-number-generator(42)?number return $n ge 0 and $n lt 1</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>The same seed gives the same numbers</title>
+    <expression>deep-equal(random-number-generator(42)?take(5), random-number-generator(42)?take(5))</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Ten rolls of a die</title>
+    <expression>random-number-generator(7)?take(10) ! (xs:integer(floor(. * 6)) + 1) => every(fn($roll) { $roll = 1 to 6 })</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>A shuffle keeps every item</title>
+    <expression>random-number-generator(1)?permute(1 to 5) => sort()</expression>
+    <result>1, 2, 3, 4, 5</result>
+  </example>
+  <note>A generator is a value: asking it twice gives the same answer.
+    `$rng?number` and `$rng?next()?number` differ, but `$rng?next()?number`
+    called twice is the same number. Thread the generator through a
+    recursion or a fold to draw an unknown number of values.</note>
+  <note>The specification promises nothing about the quality of the numbers:
+    do not use them for passwords or keys.</note>
+  <see-also>fn:sort fn:subsequence</see-also>
+</function>

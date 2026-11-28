@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:tokenize">
+  <summary>Splits a string into a sequence of strings at each match of a
+    regular expression; with no pattern, it splits at runs of whitespace
+    and ignores leading and trailing whitespace.</summary>
+  <usage>Use it to read lists from text: comma-separated values, words, or
+    lines (`tokenize($text, "\r?\n")`). For a separator that is a fixed
+    string with regex characters such as `.` or `|`, pass the `q` flag.</usage>
+  <example>
+    <title>Whitespace, the one-argument form</title>
+    <expression>tokenize("  red  green blue ")</expression>
+    <result>"red", "green", "blue"</result>
+  </example>
+  <example>
+    <title>A separator keeps empty fields</title>
+    <expression>tokenize("a,b,,c", ","), tokenize("a, b,c", ",\s*")</expression>
+    <result>"a", "b", "", "c", "a", "b", "c"</result>
+  </example>
+  <example>
+    <title>A literal separator with the q flag</title>
+    <expression>tokenize("1.2.3", ".", "q")</expression>
+    <result>"1", "2", "3"</result>
+  </example>
+  <example>
+    <title>A separator at an end gives an empty token</title>
+    <expression>tokenize("a,b,", ",")</expression>
+    <result>"a", "b", ""</result>
+  </example>
+  <note>The empty string gives the empty sequence, not one empty string:
+    `tokenize("", ",")` is `()`.</note>
+  <note>A pattern that matches the empty string splits between characters:
+    `tokenize("abc", "")` is `"a", "b", "c"`, the same as
+    `characters("abc")`.</note>
+  <see-also>fn:characters fn:string-join fn:matching-segments fn:analyze-string fn:replace</see-also>
+</function>
