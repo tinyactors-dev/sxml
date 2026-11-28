@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:insert-before">
+  <summary>Returns a binary value with extra octets inserted at a zero-based
+    offset; the octets from the offset on move up.</summary>
+  <usage>Use it to splice a field into existing data. An offset of 0 puts the
+    extra octets in front and an offset equal to the length appends them; to
+    concatenate several values, `bin:join` is simpler.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:insert-before(bin:hex("FFFF"), 1, bin:hex("00")))</expression>
+    <result>xs:hexBinary("FF00FF")</result>
+  </example>
+  <example>
+    <title>At the end</title>
+    <expression>xs:hexBinary(bin:insert-before(bin:hex("FFFF"), 2, bin:hex("00")))</expression>
+    <result>xs:hexBinary("FFFF00")</result>
+  </example>
+  <example>
+    <title>Past the end</title>
+    <expression>bin:insert-before(bin:hex("FFFF"), 3, bin:hex("00"))</expression>
+    <error code="index-out-of-range"/>
+  </example>
+  <note>An empty `$extra` returns the value unchanged; an empty `$value`
+    gives the empty sequence.</note>
+  <see-also>bin:join bin:part bin:pad-left</see-also>
+</function>

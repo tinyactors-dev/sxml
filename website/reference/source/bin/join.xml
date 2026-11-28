@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:join">
+  <summary>Concatenates a sequence of binary values, in order, into one.</summary>
+  <usage>Use it to assemble a binary record from its fields, for example a
+    header made with `bin:pack-integer` and a body made with
+    `bin:encode-string`.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:join((bin:hex("0000"), bin:hex("FFFF"), bin:hex("0000"))))</expression>
+    <result>xs:hexBinary("0000FFFF0000")</result>
+  </example>
+  <example>
+    <title>A length-prefixed string</title>
+    <expression>let $body := bin:encode-string("hello")
+return xs:hexBinary(bin:join((bin:pack-integer(bin:length($body), 2), $body)))</expression>
+    <result>xs:hexBinary("000568656C6C6F")</result>
+  </example>
+  <note>The empty sequence gives an empty binary value. `xs:hexBinary` and
+    `xs:base64Binary` values can be mixed; the result is an
+    `xs:base64Binary`.</note>
+  <see-also>bin:part bin:insert-before bin:pack-integer</see-also>
+</function>

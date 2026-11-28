@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:find">
+  <summary>Returns the zero-based offset of the first occurrence of a binary
+    pattern at or after a given offset, or the empty sequence when there is
+    none.</summary>
+  <usage>Use it to locate a marker or delimiter in binary data, then cut around
+    it with `bin:part`. To find the next occurrence, search again from the
+    found offset plus one.</usage>
+  <example>
+    <expression>bin:find(bin:hex("AABBCCDD"), 0, bin:hex("DD"))</expression>
+    <result>3</result>
+  </example>
+  <example>
+    <title>Searching from an offset</title>
+    <expression>bin:find(bin:hex("AABBCCDDBBCC"), 2, bin:hex("BBCC"))</expression>
+    <result>4</result>
+  </example>
+  <example>
+    <title>Not found</title>
+    <expression>bin:find(bin:hex("AABBCCDD"), 0, bin:hex("FF"))</expression>
+    <result>()</result>
+  </example>
+  <example>
+    <title>The start offset must lie inside the value</title>
+    <expression>bin:find(bin:hex("AABB"), 3, bin:hex("AA"))</expression>
+    <error code="index-out-of-range"/>
+  </example>
+  <note>An empty pattern is found at once: the result is `$offset`.</note>
+  <see-also>bin:part bin:length fn:index-of</see-also>
+</function>

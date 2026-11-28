@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:part">
+  <summary>Returns the octets of a binary value from a zero-based offset,
+    either a given number of them or all the rest.</summary>
+  <usage>Use it to cut fields out of a binary record or to read a file's magic
+    number: `bin:part($data, 0, 4) eq bin:hex("25504446")` tests for a PDF.
+    To read a number at an offset directly, use `bin:unpack-integer`.</usage>
+  <example>
+    <title>The first four octets</title>
+    <expression>xs:hexBinary(bin:part(bin:hex("11223344556677"), 0, 4))</expression>
+    <result>xs:hexBinary("11223344")</result>
+  </example>
+  <example>
+    <title>Everything from offset 4</title>
+    <expression>xs:hexBinary(bin:part(bin:hex("11223344556677"), 4))</expression>
+    <result>xs:hexBinary("556677")</result>
+  </example>
+  <example>
+    <title>The range must lie inside the value</title>
+    <expression>bin:part(bin:hex("1122"), 1, 2)</expression>
+    <error code="index-out-of-range"/>
+  </example>
+  <note>Unlike `fn:subsequence`, the offset counts from 0 and a range past the
+    end is an error, not a shorter result. A negative size raises
+    `negative-size`.</note>
+  <see-also>bin:length bin:find bin:insert-before bin:unpack-integer</see-also>
+</function>

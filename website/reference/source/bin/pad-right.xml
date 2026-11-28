@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:pad-right">
+  <summary>Returns a binary value with a number of copies of an octet, zero by
+    default, added at the end.</summary>
+  <usage>Use it for fixed-width fields that are filled at the end, such as a
+    name padded with spaces or NUL octets in a binary record.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:pad-right(bin:hex("FFFF"), 3))</expression>
+    <result>xs:hexBinary("FFFF000000")</result>
+  </example>
+  <example>
+    <title>A text field padded with spaces</title>
+    <expression>bin:pad-right(bin:encode-string("AB"), 3, 32) => bin:decode-string()</expression>
+    <result>"AB   "</result>
+  </example>
+  <example>
+    <expression>bin:pad-right(bin:hex("FF"), -1)</expression>
+    <error code="negative-size"/>
+  </example>
+  <see-also>bin:pad-left bin:part</see-also>
+</function>

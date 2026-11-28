@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:unpack-float">
+  <summary>Reads an `xs:float` from the 4 octets at a zero-based offset, in
+    IEEE 754 form, big-endian unless you ask for little-endian.</summary>
+  <usage>Use it to read 32-bit floating-point fields of a binary format. The
+    result is an `xs:float`; cast it to `xs:double` or `xs:decimal` before
+    arithmetic with other numbers if you need to.</usage>
+  <example>
+    <expression>bin:unpack-float(bin:hex("3FC00000"), 0)</expression>
+    <result>xs:float(1.5)</result>
+  </example>
+  <example>
+    <title>At an offset</title>
+    <expression>bin:unpack-float(bin:hex("00 3FC00000"), 1)</expression>
+    <result>xs:float(1.5)</result>
+  </example>
+  <example>
+    <title>A round trip</title>
+    <expression>bin:unpack-float(bin:pack-float(xs:float(0.1)), 0) eq xs:float(0.1)</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Fewer than 4 octets</title>
+    <expression>bin:unpack-float(bin:hex("3FC000"), 0)</expression>
+    <error code="index-out-of-range"/>
+  </example>
+  <see-also>bin:pack-float bin:unpack-double</see-also>
+</function>

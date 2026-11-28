@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:unpack-integer">
+  <summary>Reads a signed two's-complement integer from a given number of
+    octets at a zero-based offset, big-endian unless you ask for
+    little-endian.</summary>
+  <usage>Use it for signed fields of a binary format. For a field that is
+    unsigned, such as a length or a CRC, use `bin:unpack-unsigned-integer`:
+    here a set top bit makes the result negative.</usage>
+  <example>
+    <expression>bin:unpack-integer(bin:hex("0100"), 0, 2)</expression>
+    <result>256</result>
+  </example>
+  <example>
+    <title>The top bit is the sign</title>
+    <expression>bin:unpack-integer(bin:hex("FFFF"), 0, 2)</expression>
+    <result>-1</result>
+  </example>
+  <example>
+    <title>At an offset, little-endian</title>
+    <expression>bin:unpack-integer(bin:hex("00 FEFF"), 1, 2, "LE")</expression>
+    <result>-2</result>
+  </example>
+  <example>
+    <title>The octets must exist</title>
+    <expression>bin:unpack-integer(bin:hex("FF"), 0, 2)</expression>
+    <error code="index-out-of-range"/>
+  </example>
+  <note>sxml's integers have no fixed size, so any `$size` works:
+    `integer-too-large` is never raised. A size of 0 gives 0.</note>
+  <see-also>bin:unpack-unsigned-integer bin:pack-integer bin:part</see-also>
+</function>

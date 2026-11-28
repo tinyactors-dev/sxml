@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:bin">
+  <summary>Builds a binary value from a string of 0 and 1 digits, ignoring
+    spaces and underscores and padding on the left with zero bits to a whole
+    number of octets.</summary>
+  <usage>Use it for bit masks and flag patterns written the way a data sheet
+    shows them, such as `bin:bin("1000_0001")`; combine the result with
+    `bin:and`, `bin:or` or `bin:is-bit-set`.</usage>
+  <example>
+    <title>Groups of four bits</title>
+    <expression>xs:hexBinary(bin:bin("1101_0001_1101_0101"))</expression>
+    <result>xs:hexBinary("D1D5")</result>
+  </example>
+  <example>
+    <title>Short input is padded to a whole octet</title>
+    <expression>xs:hexBinary(bin:bin("101"))</expression>
+    <result>xs:hexBinary("05")</result>
+  </example>
+  <example>
+    <expression>bin:bin("1021")</expression>
+    <error code="non-numeric-character"/>
+  </example>
+  <note>The padding goes on the left, so `bin:bin("1")` is the octet 01, not
+    80: the string is read as a number, most significant bit first.</note>
+  <see-also>bin:hex bin:octal bin:is-bit-set bin:set-bits</see-also>
+</function>

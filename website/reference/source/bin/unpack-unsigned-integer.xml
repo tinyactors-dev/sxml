@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:unpack-unsigned-integer">
+  <summary>Reads an unsigned integer from a given number of octets at a
+    zero-based offset, big-endian unless you ask for little-endian.</summary>
+  <usage>Use it for lengths, counts, checksums and other fields that are never
+    negative. For signed fields, use `bin:unpack-integer`.</usage>
+  <example>
+    <title>Signed and unsigned readings of the same octets</title>
+    <expression>bin:unpack-integer(bin:hex("FFFF"), 0, 2), bin:unpack-unsigned-integer(bin:hex("FFFF"), 0, 2)</expression>
+    <result>-1, 65535</result>
+  </example>
+  <example>
+    <title>A little-endian 32-bit field at offset 1</title>
+    <expression>bin:unpack-unsigned-integer(bin:hex("00 78563412"), 1, 4, "LE")</expression>
+    <result>305419896</result>
+  </example>
+  <example>
+    <title>Wider than 64 bits</title>
+    <expression>bin:unpack-unsigned-integer(bin:hex("FFFFFFFFFFFFFFFFFF"), 0, 9)</expression>
+    <result>4722366482869645213695</result>
+  </example>
+  <note>sxml's integers have no fixed size, so any `$size` works:
+    `integer-too-large` is never raised.</note>
+  <see-also>bin:unpack-integer bin:pack-integer</see-also>
+</function>

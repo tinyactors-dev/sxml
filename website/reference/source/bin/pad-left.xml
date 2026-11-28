@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:pad-left">
+  <summary>Returns a binary value with a number of copies of an octet, zero by
+    default, added in front.</summary>
+  <usage>Use it to bring a big-endian number to a fixed width, for example to
+    pad a value to the size a format expects. It adds `$count` octets; it
+    does not pad to a total length, so compute the count from `bin:length`.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:pad-left(bin:hex("FFFF"), 3))</expression>
+    <result>xs:hexBinary("000000FFFF")</result>
+  </example>
+  <example>
+    <title>Padding to a width of 8 octets</title>
+    <expression>let $v := bin:hex("0102")
+return xs:hexBinary(bin:pad-left($v, 8 - bin:length($v), 255))</expression>
+    <result>xs:hexBinary("FFFFFFFFFFFF0102")</result>
+  </example>
+  <example>
+    <expression>bin:pad-left(bin:hex("FF"), -1)</expression>
+    <error code="negative-size"/>
+  </example>
+  <note>An octet outside 0 to 255 is a type error (`XPTY0004`).</note>
+  <see-also>bin:pad-right bin:pack-integer bin:insert-before</see-also>
+</function>

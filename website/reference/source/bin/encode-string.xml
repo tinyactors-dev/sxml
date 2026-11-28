@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:encode-string">
+  <summary>Encodes a string into binary data in a given encoding, UTF-8 by
+    default, without adding a byte order mark.</summary>
+  <usage>Use it before writing text into a binary format, hashing or
+    Base64-encoding it, or measuring its size in octets with
+    `bin:length`.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:encode-string("né"))</expression>
+    <result>xs:hexBinary("6EC3A9")</result>
+  </example>
+  <example>
+    <title>UTF-16 means big-endian, with no mark</title>
+    <expression>xs:hexBinary(bin:encode-string("AB", "UTF-16"))</expression>
+    <result>xs:hexBinary("00410042")</result>
+  </example>
+  <example>
+    <title>A mark only when the string has one</title>
+    <expression>xs:hexBinary(bin:encode-string(char(0xFEFF) || "AB", "UTF-16LE"))</expression>
+    <result>xs:hexBinary("FFFE41004200")</result>
+  </example>
+  <example>
+    <title>A character the encoding cannot hold</title>
+    <expression>bin:encode-string("€", "ISO-8859-1")</expression>
+    <error code="conversion-error"/>
+  </example>
+  <note>sxml supports UTF-8, UTF-16, UTF-16BE, UTF-16LE, ISO-8859-1 and
+    US-ASCII; another name raises `unknown-encoding`.</note>
+  <see-also>bin:decode-string bin:length bin:to-base64url</see-also>
+</function>

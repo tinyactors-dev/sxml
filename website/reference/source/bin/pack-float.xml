@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:pack-float">
+  <summary>Writes an `xs:float` as its 4-octet IEEE 754 binary form,
+    big-endian unless you ask for little-endian.</summary>
+  <usage>Use it for binary formats with 32-bit floating-point fields, such as
+    sensor readings or audio samples. For 64-bit fields use
+    `bin:pack-double`.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:pack-float(1.5))</expression>
+    <result>xs:hexBinary("3FC00000")</result>
+  </example>
+  <example>
+    <title>0.1 is rounded to the nearest float</title>
+    <expression>xs:hexBinary(bin:pack-float(0.1, "LE"))</expression>
+    <result>xs:hexBinary("CDCCCC3D")</result>
+  </example>
+  <note>A decimal or double argument is converted to `xs:float`, so it can
+    lose precision.</note>
+  <see-also>bin:unpack-float bin:pack-double</see-also>
+</function>

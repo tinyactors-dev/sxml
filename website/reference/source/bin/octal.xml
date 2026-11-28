@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:octal">
+  <summary>Builds a binary value from a string of octal digits: each digit
+    becomes three bits, up to two leading zero bits are dropped, and the bits
+    are padded on the left to whole octets. Spaces and underscores are
+    ignored.</summary>
+  <usage>Use it when the data you read is written in octal, such as Unix file
+    modes. For several separate octal numbers, convert each one and join the
+    results: `tokenize($s) =!> bin:octal() => bin:join()`.</usage>
+  <example>
+    <title>Three digits, one octet</title>
+    <expression>xs:hexBinary(bin:octal("377"))</expression>
+    <result>xs:hexBinary("FF")</result>
+  </example>
+  <example>
+    <title>A larger value takes two octets</title>
+    <expression>xs:hexBinary(bin:octal("777"))</expression>
+    <result>xs:hexBinary("01FF")</result>
+  </example>
+  <example>
+    <title>A leading zero is significant</title>
+    <expression>xs:hexBinary(bin:octal("0155"))</expression>
+    <result>xs:hexBinary("006D")</result>
+  </example>
+  <example>
+    <expression>bin:octal("128")</expression>
+    <error code="non-numeric-character"/>
+  </example>
+  <note>The whole string is one number: `bin:octal("177 177")` is not two
+    octets 7F 7F but the bits of `177177` packed together.</note>
+  <see-also>bin:hex bin:bin bin:join</see-also>
+</function>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:from-octets">
+  <summary>Builds a binary value from a sequence of integers, each one an octet
+    from 0 to 255.</summary>
+  <usage>The inverse of `bin:to-octets`: compute bytes as numbers, then turn
+    them into a binary value to write, encode or compare.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:from-octets((17, 34, 170, 255)))</expression>
+    <result>xs:hexBinary("1122AAFF")</result>
+  </example>
+  <example>
+    <title>Codepoints of ASCII text are its UTF-8 octets</title>
+    <expression>bin:from-octets(string-to-codepoints("Hi")) => bin:decode-string()</expression>
+    <result>"Hi"</result>
+  </example>
+  <example>
+    <title>An integer outside 0 to 255</title>
+    <expression>bin:from-octets((1, 256))</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The empty sequence gives an empty binary value, not the empty
+    sequence.</note>
+  <see-also>bin:to-octets bin:hex bin:join</see-also>
+</function>

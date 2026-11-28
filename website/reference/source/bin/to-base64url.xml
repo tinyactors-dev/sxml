@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:to-base64url">
+  <summary>Returns a binary value as Base64url text: Base64 with `-` and `_`
+    in place of `+` and `/`, and with no `=` padding.</summary>
+  <usage>Use it for tokens and identifiers that go into URLs, file names or
+    JSON Web Tokens, where `+`, `/` and `=` would need escaping. For plain
+    Base64, `string(xs:base64Binary($value))` is enough.</usage>
+  <example>
+    <title>Base64 and Base64url side by side</title>
+    <expression>string(bin:hex("FBFF")), bin:to-base64url(bin:hex("FBFF"))</expression>
+    <result>"+/8=", "-_8"</result>
+  </example>
+  <example>
+    <title>A JWT segment</title>
+    <expression>bin:to-base64url(bin:encode-string('{"alg":"HS256"}'))</expression>
+    <result>"eyJhbGciOiJIUzI1NiJ9"</result>
+  </example>
+  <note>The empty sequence gives the empty sequence.</note>
+  <see-also>bin:from-base64url bin:encode-string</see-also>
+</function>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:infer-encoding">
+  <summary>Looks at the start of encoded text for a byte order mark and
+    returns a record of the encoding to decode it with and the offset at which
+    the text begins.</summary>
+  <usage>Use it when you need to know the encoding itself, for example to
+    report it or to decode only part of the data. To get the text,
+    `bin:decode-string` applies the same rules and needs no separate
+    call.</usage>
+  <example>
+    <title>No byte order mark: UTF-8 from offset 0</title>
+    <expression>bin:infer-encoding(bin:hex("41 42 43"))</expression>
+    <result>{ "encoding": "UTF-8", "offset": 0 }</result>
+  </example>
+  <example>
+    <title>A little-endian UTF-16 byte order mark</title>
+    <expression>bin:infer-encoding(bin:hex("FFFE 4100 4200"))</expression>
+    <result>{ "encoding": "UTF-16LE", "offset": 2 }</result>
+  </example>
+  <example>
+    <title>UTF-16 without a mark is big-endian</title>
+    <expression>bin:infer-encoding(bin:hex("0041 0042"), "UTF-16")</expression>
+    <result>{ "encoding": "UTF-16BE", "offset": 0 }</result>
+  </example>
+  <example>
+    <expression>bin:infer-encoding(bin:hex("41"), "EBCDIC")</expression>
+    <error code="unknown-encoding"/>
+  </example>
+  <note>A byte order mark only counts when it fits the encoding you name:
+    with `"ISO-8859-1"`, the octets EF BB BF are three characters and the
+    offset stays 0.</note>
+  <note>sxml supports UTF-8, UTF-16, UTF-16BE, UTF-16LE, ISO-8859-1 and
+    US-ASCII. Without a byte order mark or an encoding it assumes UTF-8.</note>
+  <see-also>bin:decode-string bin:encode-string</see-also>
+</function>

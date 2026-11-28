@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:length">
+  <summary>Returns the number of octets in a binary value.</summary>
+  <usage>Use it for size checks and to compute offsets for `bin:part` and
+    `bin:find`. The size of encoded text in octets differs from
+    `string-length`, which counts characters.</usage>
+  <example>
+    <expression>bin:length(bin:hex("FFFF"))</expression>
+    <result>2</result>
+  </example>
+  <example>
+    <title>Octets, not characters</title>
+    <expression>string-length("né"), bin:length(bin:encode-string("né"))</expression>
+    <result>2, 3</result>
+  </example>
+  <note>The argument is required: `bin:length(())` is a type error
+    (`XPTY0004`).</note>
+  <see-also>bin:part bin:to-octets fn:string-length</see-also>
+</function>

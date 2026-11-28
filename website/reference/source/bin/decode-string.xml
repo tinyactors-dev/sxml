@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:decode-string">
+  <summary>Decodes binary data as text in a given encoding, UTF-8 by default,
+    optionally only a range of it. A byte order mark at the start chooses the
+    encoding and is skipped.</summary>
+  <usage>Use it to read text out of binary data: a file read with
+    `file:read-binary`, a decoded Base64 field, a string field of a binary
+    record (with `$offset` and `$size`).</usage>
+  <example>
+    <expression>bin:decode-string(bin:hex("41 42 43"))</expression>
+    <result>"ABC"</result>
+  </example>
+  <example>
+    <title>The byte order mark decides, and is not part of the text</title>
+    <expression>bin:decode-string(bin:hex("FFFE 4100 4200 4300"))</expression>
+    <result>"ABC"</result>
+  </example>
+  <example>
+    <title>A range, with keyword arguments</title>
+    <expression>bin:decode-string(bin:hex("41 42 43"), offset := 1, size := 1)</expression>
+    <result>"B"</result>
+  </example>
+  <example>
+    <title>Latin-1 is not UTF-8</title>
+    <expression>bin:decode-string(bin:hex("E9"), "ISO-8859-1"), bin:decode-string(bin:hex("C3A9"))</expression>
+    <result>"é", "é"</result>
+  </example>
+  <example>
+    <title>Octets that are not valid in the encoding</title>
+    <expression>bin:decode-string(bin:hex("E9"))</expression>
+    <error code="conversion-error"/>
+  </example>
+  <note>A character that XML does not allow, such as NUL, also raises
+    `conversion-error`: strip it with `bin:part` or work with
+    `bin:to-octets`.</note>
+  <see-also>bin:encode-string bin:infer-encoding bin:part</see-also>
+</function>

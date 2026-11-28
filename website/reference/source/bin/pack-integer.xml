@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:pack-integer">
+  <summary>Writes an integer as a two's-complement binary value of a given
+    number of octets, big-endian unless you ask for little-endian.</summary>
+  <usage>Use it to build binary headers and records: lengths, counts, ids.
+    Negative values are written in two's complement, so the same call serves
+    signed and unsigned fields; read them back with `bin:unpack-integer` or
+    `bin:unpack-unsigned-integer`.</usage>
+  <example>
+    <title>Big-endian by default</title>
+    <expression>xs:hexBinary(bin:pack-integer(256, 2))</expression>
+    <result>xs:hexBinary("0100")</result>
+  </example>
+  <example>
+    <title>Little-endian</title>
+    <expression>xs:hexBinary(bin:pack-integer(256, 4, "LE"))</expression>
+    <result>xs:hexBinary("00010000")</result>
+  </example>
+  <example>
+    <title>Negative numbers</title>
+    <expression>xs:hexBinary(bin:pack-integer(-2, 4))</expression>
+    <result>xs:hexBinary("FFFFFFFE")</result>
+  </example>
+  <example>
+    <title>Too large for the size: the high octets are dropped</title>
+    <expression>xs:hexBinary(bin:pack-integer(65537, 2))</expression>
+    <result>xs:hexBinary("0001")</result>
+  </example>
+  <note>There is no overflow check: the value is taken modulo 256 to the
+    power of `$size`. Check the range yourself if a silent wrap would be a
+    bug.</note>
+  <note>The order is one of `"most-significant-first"`, `"big-endian"`,
+    `"BE"`, `"least-significant-first"`, `"little-endian"` or `"LE"`; any
+    other string is a type error (`XPTY0004`).</note>
+  <see-also>bin:unpack-integer bin:unpack-unsigned-integer bin:pack-double bin:join</see-also>
+</function>

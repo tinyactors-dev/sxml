@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:hex">
+  <summary>Builds a binary value from hexadecimal digits, ignoring spaces and
+    underscores and adding a leading zero when the digit count is odd. The
+    result is an `xs:base64Binary`.</summary>
+  <usage>Use it to write binary constants readably, such as magic numbers or
+    test data: `bin:hex("25504446")` for `%PDF`. Unlike `xs:hexBinary("…")`,
+    it accepts separators and an odd number of digits.</usage>
+  <example>
+    <title>Separators are allowed</title>
+    <expression>bin:hex("1122_3F4E")</expression>
+    <result>xs:base64Binary("ESI/Tg==")</result>
+  </example>
+  <example>
+    <title>An odd digit count gets a leading zero</title>
+    <expression>xs:hexBinary(bin:hex("1 FF"))</expression>
+    <result>xs:hexBinary("01FF")</result>
+  </example>
+  <example>
+    <title>Only hexadecimal digits</title>
+    <expression>bin:hex("CAFEX")</expression>
+    <error code="non-numeric-character"/>
+  </example>
+  <note>The result is an `xs:base64Binary`, so sxml prints it in Base64. Cast
+    it with `xs:hexBinary(…)` to see the digits again; the two binary types
+    compare equal with `eq`.</note>
+  <note>The empty sequence gives the empty sequence; the empty string gives an
+    empty binary value.</note>
+  <see-also>bin:bin bin:octal bin:from-octets bin:to-octets</see-also>
+</function>

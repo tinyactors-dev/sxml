@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:unpack-double">
+  <summary>Reads an `xs:double` from the 8 octets at a zero-based offset, in
+    IEEE 754 form, big-endian unless you ask for little-endian.</summary>
+  <usage>Use it to read 64-bit floating-point fields of a binary format. The
+    data must hold 8 octets from the offset; for 4-octet fields use
+    `bin:unpack-float`.</usage>
+  <example>
+    <expression>bin:unpack-double(bin:hex("3FF8000000000000"), 0)</expression>
+    <result>1.5e0</result>
+  </example>
+  <example>
+    <title>Little-endian</title>
+    <expression>bin:unpack-double(bin:hex("000000000000F83F"), 0, "LE")</expression>
+    <result>1.5e0</result>
+  </example>
+  <example>
+    <title>Fewer than 8 octets</title>
+    <expression>bin:unpack-double(bin:hex("3FF80000"), 0)</expression>
+    <error code="index-out-of-range"/>
+  </example>
+  <see-also>bin:pack-double bin:unpack-float bin:unpack-integer</see-also>
+</function>

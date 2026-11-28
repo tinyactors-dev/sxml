@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:from-base64url">
+  <summary>Decodes Base64url text into a binary value. Padding is optional and
+    whitespace is ignored.</summary>
+  <usage>Use it to read URL-safe tokens, such as the segments of a JSON Web
+    Token. Text in standard Base64 (with `+` and `/`) is refused: cast it
+    with `xs:base64Binary` instead.</usage>
+  <example>
+    <title>Decoding a JWT header</title>
+    <expression>bin:from-base64url("eyJhbGciOiJIUzI1NiJ9") => bin:decode-string() => parse-json()</expression>
+    <result>{ "alg": "HS256" }</result>
+  </example>
+  <example>
+    <title>With or without padding</title>
+    <expression>bin:from-base64url("-_8") eq bin:from-base64url("-_8=")</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>The standard alphabet is refused</title>
+    <expression>bin:from-base64url("+/8=")</expression>
+    <error code="conversion-error"/>
+  </example>
+  <see-also>bin:to-base64url bin:decode-string</see-also>
+</function>
