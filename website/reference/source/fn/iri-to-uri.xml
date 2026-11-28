@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="fn:iri-to-uri">
   <summary>Turns an IRI into a URI by percent-encoding, as UTF-8, the
-    characters a URI may not contain: non-ASCII characters, spaces and
-    `&lt;&gt;"{}|\^` and backquote. Delimiters and existing `%` escapes are
+    characters a URI may not contain: non-ASCII and control characters,
+    spaces, and `&lt;&gt;"{}|\^` and backquote. Delimiters and existing `%` escapes are
     kept.</summary>
   <usage>Use it on a whole URI or IRI written by a person, such as one with
     accented letters or spaces in its path, to get a URI that other software

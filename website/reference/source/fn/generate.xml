@@ -2,7 +2,9 @@
 <function xmlns="urn:sxml:reference:entry" name="fn:generate">
   <summary>Produces a sequence from an initial value and a step function: the
     initial value, then the step applied to it, then the step applied to
-    that, and so on, until the step returns `()`. sxml does not implement it
+    that, and so on, until the step returns `()`. The step also receives the
+    position of the current state, starting at 1, as an optional second
+    argument. sxml does not implement it
     yet.</summary>
   <usage>In the specification it is the way to build a sequence whose
     length is not known in advance, possibly unbounded, such as
@@ -10,16 +12,17 @@
     `do-until` with a sequence as the state, or a recursive function, do the
     same job for a bounded sequence.</usage>
   <example>
-    <title>Not available in sxml</title>
-    <expression>generate(1, fn($x) { $x * 2 })[1 to 8]</expression>
-    <error code="XPST0017"/>
-  </example>
-  <example>
     <title>The same sequence with while-do</title>
     <expression>while-do(1, fn($seq) { foot($seq) lt 100 }, fn($seq) { ($seq, foot($seq) * 2) })</expression>
     <result>1, 2, 4, 8, 16, 32, 64, 128</result>
   </example>
-  <note>sxml does not implement `fn:generate` yet: a call raises `XPST0017`
-    (no function with this name and arity).</note>
+  <deviation>
+    <expression>generate(1, fn($x) { $x * 2 })[1 to 8]</expression>
+    <error code="XPST0017"/>
+    <description>The specification defines `fn:generate($init, $step)`, which
+      here would return `1, 2, 4, 8, 16, 32, 64, 128`. sxml does not implement
+      it yet: a call raises `XPST0017` (no function with this name and
+      arity).</description>
+  </deviation>
   <see-also>fn:while-do fn:do-until fn:fold-left</see-also>
 </function>

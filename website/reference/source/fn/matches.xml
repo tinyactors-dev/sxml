@@ -27,8 +27,8 @@
     <error code="FORX0002"/>
   </example>
   <note>The flags are `s` (`.` matches a newline), `m` (`^` and `$` match at
-    line ends), `i`, `x` (whitespace in the pattern is ignored), `q` and `c`;
-    any other letter raises `FORX0001`.</note>
+    line ends), `i`, `x` (whitespace outside character classes is ignored),
+    `q` and `c`; any other character raises `FORX0001`.</note>
   <note>The empty sequence is the empty string: `matches((), "a")` is false,
     and an empty pattern matches every string.</note>
   <see-also>fn:contains fn:replace fn:tokenize fn:matching-segments fn:regex fn:analyze-string</see-also>
