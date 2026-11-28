@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:encode-for-uri">
+  <summary>Percent-encodes every character of a string except letters, digits
+    and `-_.~`, so that the string can be put safely into one path segment or
+    one query value of a URI.</summary>
+  <usage>Apply it to each piece of data you insert into a URI, never to the
+    whole URI: it encodes `/`, `?`, `&amp;` and `:` as well. To clean up a
+    URI that is already put together, use `iri-to-uri`; to build one from
+    parts, `build-uri`.</usage>
+  <example>
+    <title>Encoding a search term for a query string</title>
+    <expression>"https://example.org/search?q=" || encode-for-uri(`fish &amp; chips`)</expression>
+    <result>"https://example.org/search?q=fish%20%26%20chips"</result>
+  </example>
+  <example>
+    <title>Delimiters and non-ASCII characters are encoded, as UTF-8</title>
+    <expression>encode-for-uri("a b/c?d=é")</expression>
+    <result>"a%20b%2Fc%3Fd%3D%C3%A9"</result>
+  </example>
+  <example>
+    <title>Not for whole URIs</title>
+    <expression>encode-for-uri("http://example.org/")</expression>
+    <result>"http%3A%2F%2Fexample.org%2F"</result>
+  </example>
+  <note>Encoding twice encodes the `%` again: `encode-for-uri("100%25")` is
+    `"100%2525"`. Encode raw data once; `decode-from-uri` reverses it.</note>
+  <note>A space becomes `%20`, not `+`. The empty sequence gives the empty
+    string.</note>
+  <see-also>fn:decode-from-uri fn:iri-to-uri fn:escape-html-uri fn:build-uri</see-also>
+</function>

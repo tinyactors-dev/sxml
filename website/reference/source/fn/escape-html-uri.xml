@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:escape-html-uri">
+  <summary>Percent-encodes, as UTF-8, every character outside printable ASCII
+    and leaves everything else alone, spaces included, as HTML browsers do with
+    URI attributes.</summary>
+  <usage>Use it when writing `href` and `src` attributes for HTML, where
+    non-ASCII characters must be escaped but the rest of the URI, even a
+    `javascript:` one, must stay as written. For a URI that must be strictly
+    valid, use `iri-to-uri`, which also encodes spaces and `&lt;`, `&gt;`.</usage>
+  <example>
+    <title>Only non-ASCII characters change</title>
+    <expression>escape-html-uri("https://example.org/Los Angeles/~bébé")</expression>
+    <result>"https://example.org/Los Angeles/~b%C3%A9b%C3%A9"</result>
+  </example>
+  <example>
+    <title>Compared with iri-to-uri</title>
+    <expression>escape-html-uri("/a b/é"), iri-to-uri("/a b/é")</expression>
+    <result>"/a b/%C3%A9", "/a%20b/%C3%A9"</result>
+  </example>
+  <note>The HTML output method applies this escaping to URI attributes
+    itself, so you rarely need to call it when serializing HTML.</note>
+  <see-also>fn:iri-to-uri fn:encode-for-uri</see-also>
+</function>

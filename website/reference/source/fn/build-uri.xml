@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:build-uri">
+  <summary>Puts a URI together from a map of its parts, the inverse of
+    `parse-uri`, percent-encoding `path-segments` and `query-parameters` as
+    needed.</summary>
+  <usage>Use it to build links from data without hand-written escaping, or
+    to change one part of an existing URI: parse it, replace the field, build
+    it again.</usage>
+  <example>
+    <title>From parts, with encoding</title>
+    <expression>build-uri({ "scheme": "https", "host": "example.org", "path-segments": ("", "shop", "red shoes"), "query-parameters": { "size": "42" } })</expression>
+    <result>"https://example.org/shop/red%20shoes?size=42"</result>
+  </example>
+  <example>
+    <title>Changing the query of a parsed URI</title>
+    <expression>build-uri(map:put(parse-uri("https://example.org/list?page=1"), "query-parameters", { "page": "2" }))</expression>
+    <result>"https://example.org/list?page=2"</result>
+  </example>
+  <example>
+    <title>Adding a fragment</title>
+    <expression>build-uri(map:put(parse-uri("https://example.org/a"), "fragment", "top"))</expression>
+    <result>"https://example.org/a#top"</result>
+  </example>
+  <example>
+    <title>Dropping a default port</title>
+    <expression>build-uri({ "scheme": "https", "host": "example.org", "port": 443, "path": "/" }, { "omit-default-ports": true() })</expression>
+    <result>"https://example.org/"</result>
+  </example>
+  <note>`path-segments` wins over `path`, and `query-parameters` over
+    `query`. A map from `parse-uri` has both, so replacing only `path` or
+    `query` changes nothing: `build-uri(map:put(parse-uri("https://example.org/a"),
+    "path", "/b"))` is still `"https://example.org/a"`. Replace the
+    segments or parameters, or remove them with `map:remove`.</note>
+  <note>A `path` given as a string is used as it is, not encoded: a space in
+    it stays a space.</note>
+  <see-also>fn:parse-uri fn:encode-for-uri fn:resolve-uri</see-also>
+</function>

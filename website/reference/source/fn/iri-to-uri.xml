@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:iri-to-uri">
+  <summary>Turns an IRI into a URI by percent-encoding, as UTF-8, the
+    characters a URI may not contain: non-ASCII characters, spaces and
+    `&lt;&gt;"{}|\^` and backquote. Delimiters and existing `%` escapes are
+    kept.</summary>
+  <usage>Use it on a whole URI or IRI written by a person, such as one with
+    accented letters or spaces in its path, to get a URI that other software
+    accepts. To put data into a URI, encode each piece with
+    `encode-for-uri` instead.</usage>
+  <example>
+    <title>Accents and spaces are encoded, delimiters kept</title>
+    <expression>iri-to-uri("https://example.org/Los Angeles/~bébé?q=1#top")</expression>
+    <result>"https://example.org/Los%20Angeles/~b%C3%A9b%C3%A9?q=1#top"</result>
+  </example>
+  <example>
+    <title>Applying it twice changes nothing more</title>
+    <expression>iri-to-uri("a b"), iri-to-uri(iri-to-uri("a b"))</expression>
+    <result>"a%20b", "a%20b"</result>
+  </example>
+  <note>A `%` is left as it is, since it may start an escape: a file name
+    such as `100%.txt` must have its `%` replaced by `%25` first.</note>
+  <note>It does not check that the input is a valid IRI.</note>
+  <see-also>fn:encode-for-uri fn:escape-html-uri fn:resolve-uri fn:parse-uri</see-also>
+</function>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:resolve-uri">
+  <summary>Resolves a relative URI reference against a base URI, as a browser
+    resolves a link, and returns the absolute result as an
+    `xs:anyURI`.</summary>
+  <usage>Use it to turn links in a document into absolute URIs, for example
+    `resolve-uri(@href, base-uri(.))`. With one argument, the base is the
+    static base URI of the query or stylesheet, which depends on where it is
+    run from.</usage>
+  <example>
+    <title>A sibling, a parent and the root</title>
+    <expression>resolve-uri("b.xml", "http://example.org/docs/a.xml"), resolve-uri("../x", "http://example.org/a/b/c"), resolve-uri("/", "http://example.org/a/b")</expression>
+    <result>xs:anyURI("http://example.org/docs/b.xml"), xs:anyURI("http://example.org/a/x"), xs:anyURI("http://example.org/")</result>
+  </example>
+  <example>
+    <title>An absolute reference is returned as it is</title>
+    <expression>resolve-uri("https://other.org/x", "http://example.org/")</expression>
+    <result>xs:anyURI("https://other.org/x")</result>
+  </example>
+  <example>
+    <title>Queries and fragments</title>
+    <expression>resolve-uri("?page=2", "http://example.org/list"), resolve-uri("#top", "http://example.org/list")</expression>
+    <result>xs:anyURI("http://example.org/list?page=2"), xs:anyURI("http://example.org/list#top")</result>
+  </example>
+  <example>
+    <title>The base must be absolute</title>
+    <expression>resolve-uri("x", "relative/")</expression>
+    <error code="FORG0002"/>
+  </example>
+  <note>The last segment of the base is replaced unless it ends with `/`:
+    against `http://example.org/docs`, `a.xml` resolves to
+    `http://example.org/a.xml`, not `.../docs/a.xml`.</note>
+  <note>A relative reference given as the empty sequence gives the empty
+    sequence.</note>
+  <see-also>fn:base-uri fn:static-base-uri fn:parse-uri fn:build-uri fn:iri-to-uri</see-also>
+</function>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:decode-from-uri">
+  <summary>Replaces the `%XX` escapes in a string with the characters they
+    encode, reading the escaped bytes as UTF-8; the inverse of
+    `encode-for-uri`.</summary>
+  <usage>Use it on a path segment or a query value taken from a URI. To read
+    all the parts of a URI at once, decoded, `parse-uri` is simpler: its
+    `path-segments` and `query-parameters` are decoded already.</usage>
+  <example>
+    <expression>decode-from-uri("caf%C3%A9%20au%20lait")</expression>
+    <result>"café au lait"</result>
+  </example>
+  <example>
+    <title>A plus sign stays a plus sign</title>
+    <expression>decode-from-uri("a+b"), decode-from-uri(translate("a+b", "+", " "))</expression>
+    <result>"a+b", "a b"</result>
+  </example>
+  <example>
+    <title>Broken escapes become U+FFFD, not an error</title>
+    <expression>decode-from-uri("100%"), decode-from-uri("%FF")</expression>
+    <result>"100&#xFFFD;", "&#xFFFD;"</result>
+  </example>
+  <note>HTML forms encode spaces as `+`; this function does not decode that.
+    Translate `+` to a space first, as in the example, or use `parse-uri`,
+    whose `query-parameters` apply form decoding.</note>
+  <note>The empty sequence gives the empty string.</note>
+  <see-also>fn:encode-for-uri fn:parse-uri fn:iri-to-uri</see-also>
+</function>

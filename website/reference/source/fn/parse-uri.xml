@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parse-uri">
+  <summary>Splits a URI, or a file name, into a map of its parts: `scheme`,
+    `host`, `port`, `path`, `query`, `fragment`, and decoded
+    `path-segments` and `query-parameters`.</summary>
+  <usage>Use it instead of regular expressions to read the parts of a URI,
+    for example a query parameter of a link. To change a part and put the
+    URI together again, modify the map and pass it to `build-uri`.</usage>
+  <example>
+    <title>Host, port and path</title>
+    <expression>let $u := parse-uri("https://ann@example.org:8443/shop/cart#top") return ($u?scheme, $u?userinfo, $u?host, $u?port, $u?path, $u?fragment)</expression>
+    <result>"https", "ann", "example.org", 8443, "/shop/cart", "top"</result>
+  </example>
+  <example>
+    <title>Query parameters, decoded; a repeated key keeps every value</title>
+    <expression>parse-uri(`https://example.org/search?q=fish+%26+chips&amp;tag=a&amp;tag=b`)?query-parameters</expression>
+    <result>{ "q": `fish &amp; chips`, "tag": ("a", "b") }</result>
+  </example>
+  <example>
+    <title>Path segments, decoded</title>
+    <expression>parse-uri("https://example.org/docs/my%20file.xml")?path-segments</expression>
+    <result>"", "docs", "my file.xml"</result>
+  </example>
+  <example>
+    <title>A Windows file name becomes a file: URI</title>
+    <expression>parse-uri("C:\Users\ann\a.xml") ! (?scheme, ?filepath)</expression>
+    <result>"file", "C:/Users/ann/a.xml"</result>
+  </example>
+  <note>Every field is present in the map; the parts the URI lacks are the
+    empty sequence. `absolute` is true only for a URI with a scheme and no
+    fragment, and is otherwise the empty sequence, not false.</note>
+  <note>`path-segments` starts with an empty string when the path starts with
+    `/`, so that `string-join($segments, "/")` gives the path again.</note>
+  <see-also>fn:build-uri fn:resolve-uri fn:decode-from-uri fn:encode-for-uri</see-also>
+</function>
