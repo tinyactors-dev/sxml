@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:is-bit-set">
+  <summary>Tells whether the bit at a zero-based position is 1. Position 0 is
+    the most significant bit of the first octet.</summary>
+  <usage>Use it to read flags from a binary field. The numbering runs from the
+    start of the value, not from the low end of a number: in a two-octet
+    big-endian value, bit 0 of the number is position 15.</usage>
+  <example>
+    <expression>bin:is-bit-set(bin:hex("80"), 0), bin:is-bit-set(bin:hex("80"), 7)</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>The last bit of two octets</title>
+    <expression>bin:is-bit-set(bin:hex("0001"), 15)</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Past the last bit</title>
+    <expression>bin:is-bit-set(bin:hex("80"), 8)</expression>
+    <error code="index-out-of-range"/>
+  </example>
+  <note>The empty sequence gives the empty sequence.</note>
+  <see-also>bin:set-bits bin:count-bits-set bin:and</see-also>
+</function>

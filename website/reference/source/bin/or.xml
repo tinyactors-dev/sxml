@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:or">
+  <summary>Returns the bitwise OR of two binary values of the same length: a
+    bit is set in the result when it is set in either argument.</summary>
+  <usage>Use it to combine flags or to set the bits of a mask. To set
+    individual bits by position, `bin:set-bits` is more direct.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:or(bin:hex("1200"), bin:hex("0034")))</expression>
+    <result>xs:hexBinary("1234")</result>
+  </example>
+  <example>
+    <title>The lengths must match</title>
+    <expression>bin:or(bin:hex("11"), bin:hex("1122"))</expression>
+    <error code="differing-length-arguments"/>
+  </example>
+  <note>If either argument is the empty sequence, the result is the empty
+    sequence. Pad the shorter value with `bin:pad-left` first if the lengths
+    differ.</note>
+  <see-also>bin:and bin:xor bin:not bin:set-bits</see-also>
+</function>

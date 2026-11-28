@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:shift">
+  <summary>Shifts all the bits of a binary value left (positive `$by`) or right
+    (negative `$by`), filling with zero bits and keeping the length; bits
+    shifted out are lost.</summary>
+  <usage>Use it to move bit fields into place or to multiply and divide by
+    powers of two within a fixed width. The value is treated as one big-endian
+    number, so bits cross octet boundaries. When no bit may be lost, use
+    `bin:rotate`.</usage>
+  <example>
+    <title>Across octet boundaries</title>
+    <expression>xs:hexBinary(bin:shift(bin:hex("000001"), 17))</expression>
+    <result>xs:hexBinary("020000")</result>
+  </example>
+  <example>
+    <title>A negative count shifts right</title>
+    <expression>xs:hexBinary(bin:shift(bin:hex("F0"), -4))</expression>
+    <result>xs:hexBinary("0F")</result>
+  </example>
+  <example>
+    <title>Bits shifted out are gone</title>
+    <expression>xs:hexBinary(bin:shift(bin:hex("80"), 1))</expression>
+    <result>xs:hexBinary("00")</result>
+  </example>
+  <note>A shift by at least the number of bits gives all zeros of the same
+    length; the empty sequence gives the empty sequence.</note>
+  <see-also>bin:rotate bin:and bin:or</see-also>
+</function>

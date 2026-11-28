@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:not">
+  <summary>Returns a binary value of the same length with every bit
+    inverted.</summary>
+  <usage>Use it to build the complement of a mask, for example to clear the
+    bits of a mask with `bin:and($value, bin:not($mask))`.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:not(bin:hex("00FF")))</expression>
+    <result>xs:hexBinary("FF00")</result>
+  </example>
+  <example>
+    <title>Clearing the bits of a mask</title>
+    <expression>xs:hexBinary(bin:and(bin:hex("FF"), bin:not(bin:hex("0F"))))</expression>
+    <result>xs:hexBinary("F0")</result>
+  </example>
+  <note>The empty sequence gives the empty sequence.</note>
+  <see-also>bin:and bin:or bin:xor bin:set-bits</see-also>
+</function>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:and">
+  <summary>Returns the bitwise AND of two binary values of the same length: a
+    bit is set in the result only when it is set in both arguments.</summary>
+  <usage>Use it to mask: keep the bits a mask selects and clear the rest, as
+    in extracting a network address from an IPv4 address and its netmask.
+    To test a single bit, `bin:is-bit-set` is simpler.</usage>
+  <example>
+    <title>192.168.10.23 masked with 255.255.255.0</title>
+    <expression>bin:to-octets(bin:and(bin:from-octets((192, 168, 10, 23)), bin:from-octets((255, 255, 255, 0))))</expression>
+    <result>(192, 168, 10, 0)</result>
+  </example>
+  <example>
+    <title>The lengths must match</title>
+    <expression>bin:and(bin:hex("C0A80A17"), bin:hex("FFFF"))</expression>
+    <error code="differing-length-arguments"/>
+  </example>
+  <note>If either argument is the empty sequence, the result is the empty
+    sequence.</note>
+  <see-also>bin:or bin:xor bin:not bin:is-bit-set</see-also>
+</function>

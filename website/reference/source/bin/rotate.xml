@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:rotate">
+  <summary>Rotates the bits of a binary value left (positive `$by`) or right
+    (negative `$by`): bits that leave one end come back at the other, and the
+    length stays the same.</summary>
+  <usage>Use it for algorithms that rotate words, such as hash functions and
+    checksums. Rotating by a multiple of 8 moves whole octets; when the bits
+    that leave should be dropped instead, use `bin:shift`.</usage>
+  <example>
+    <title>Left and right</title>
+    <expression>xs:hexBinary(bin:rotate(bin:hex("81"), 1)), xs:hexBinary(bin:rotate(bin:hex("81"), -1))</expression>
+    <result>xs:hexBinary("03"), xs:hexBinary("C0")</result>
+  </example>
+  <example>
+    <title>By one octet</title>
+    <expression>xs:hexBinary(bin:rotate(bin:hex("1234"), 8))</expression>
+    <result>xs:hexBinary("3412")</result>
+  </example>
+  <example>
+    <title>The count wraps around the bit length</title>
+    <expression>bin:rotate(bin:hex("1234"), 16) eq bin:hex("1234")</expression>
+    <result>true()</result>
+  </example>
+  <note>The empty sequence gives the empty sequence, and an empty binary
+    value stays empty.</note>
+  <see-also>bin:shift bin:xor</see-also>
+</function>

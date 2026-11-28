@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:count-bits-set">
+  <summary>Returns how many bits of a binary value are 1, also known as the
+    population count.</summary>
+  <usage>Use it to count the flags set in a bit field, or with `bin:xor` to
+    count how many bits two values of the same length differ in (the Hamming
+    distance).</usage>
+  <example>
+    <expression>bin:count-bits-set(bin:hex("FF_FF_FF_FF"))</expression>
+    <result>32</result>
+  </example>
+  <example>
+    <title>Hamming distance</title>
+    <expression>bin:count-bits-set(bin:xor(bin:hex("1F"), bin:hex("10")))</expression>
+    <result>4</result>
+  </example>
+  <note>An empty binary value gives 0; the empty sequence gives the empty
+    sequence.</note>
+  <see-also>bin:is-bit-set bin:xor</see-also>
+</function>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:set-bits">
+  <summary>Returns a binary value with the bits at the given zero-based
+    positions set to 1, or cleared to 0 when `$set` is false. Position 0 is
+    the most significant bit of the first octet.</summary>
+  <usage>Use it to change flags by position without building a mask for
+    `bin:or` or `bin:and`. The order of the positions does not matter, and a
+    repeated position counts once.</usage>
+  <example>
+    <title>Setting the first and last bit</title>
+    <expression>xs:hexBinary(bin:set-bits(bin:hex("00"), (0, 7), true()))</expression>
+    <result>xs:hexBinary("81")</result>
+  </example>
+  <example>
+    <title>Clearing them</title>
+    <expression>xs:hexBinary(bin:set-bits(bin:hex("FF"), (0, 7), false()))</expression>
+    <result>xs:hexBinary("7E")</result>
+  </example>
+  <example>
+    <title>Every position must exist</title>
+    <expression>bin:set-bits(bin:hex("00"), 8, true())</expression>
+    <error code="index-out-of-range"/>
+  </example>
+  <note>No positions returns the value unchanged; the empty sequence as
+    `$value` gives the empty sequence.</note>
+  <see-also>bin:is-bit-set bin:or bin:and</see-also>
+</function>

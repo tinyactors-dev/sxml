@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="bin:xor">
+  <summary>Returns the bitwise exclusive OR of two binary values of the same
+    length: a bit is set in the result when the arguments differ there.</summary>
+  <usage>Use it to toggle bits, to compare two values bit by bit, or to apply
+    and remove a key: XOR with the same key twice gives the original back.
+    `bin:count-bits-set(bin:xor($a, $b))` is the Hamming distance.</usage>
+  <example>
+    <expression>xs:hexBinary(bin:xor(bin:hex("FF00"), bin:hex("0F0F")))</expression>
+    <result>xs:hexBinary("F00F")</result>
+  </example>
+  <example>
+    <title>Applying a key twice</title>
+    <expression>let $key := bin:hex("123456")
+return xs:hexBinary(bin:xor(bin:xor(bin:hex("C0FFEE"), $key), $key))</expression>
+    <result>xs:hexBinary("C0FFEE")</result>
+  </example>
+  <example>
+    <expression>bin:xor(bin:hex("11"), bin:hex("1122"))</expression>
+    <error code="differing-length-arguments"/>
+  </example>
+  <note>If either argument is the empty sequence, the result is the empty
+    sequence.</note>
+  <see-also>bin:or bin:and bin:not bin:count-bits-set</see-also>
+</function>
