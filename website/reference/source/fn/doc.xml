@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="fn:doc">
   <summary>Reads and parses the XML document at a URI and returns its document
-    node. A relative URI is resolved against the base URI of the query or
-    stylesheet, so with the `sxml` command `doc("orders.xml")` reads a file next
-    to it.</summary>
+    node. A relative URI is resolved against the base URI: with `sxml xquery`
+    that is the working directory, with `sxml transform` the stylesheet's
+    location.</summary>
   <usage>The usual way to bring a second input into a query: a lookup table, a
     configuration file, the previous version of a document. Guard with
     `doc-available` when a missing or broken file is a normal case, not an
