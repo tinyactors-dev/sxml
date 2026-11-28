@@ -4,9 +4,9 @@
   <evidence-run spec="XQ40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
   <evidence-run spec="XT40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
   <totals>
-    <group name="all" functions="408" implemented="406" complete="375" partial="31" missing="2" documented="387" />
+    <group name="all" functions="408" implemented="406" complete="375" partial="31" missing="2" documented="408" />
     <group name="F&amp;O 4.0" functions="305" implemented="303" complete="285" partial="18" missing="2" documented="305" />
-    <group name="XSLT 4.0" functions="26" implemented="26" complete="16" partial="10" missing="0" documented="5" />
+    <group name="XSLT 4.0" functions="26" implemented="26" complete="16" partial="10" missing="0" documented="26" />
     <group name="EXPath Binary 4.0" functions="33" implemented="33" complete="33" partial="0" missing="0" documented="33" />
     <group name="EXPath File 4.0" functions="38" implemented="38" complete="35" partial="3" missing="0" documented="38" />
     <group name="sxml extensions" functions="6" implemented="6" complete="6" partial="0" missing="0" documented="6" />
@@ -7864,7 +7864,7 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
       <output>ok</output>
     </example>
   </function>
-  <function id="fn:apply-templates" namespace="http://www.w3.org/2005/xpath-functions" name="apply-templates" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-apply-templates" section="The apply-templates Function" page="/reference/fn/apply-templates">
+  <function id="fn:apply-templates" namespace="http://www.w3.org/2005/xpath-functions" name="apply-templates" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-apply-templates" section="The apply-templates Function" page="/reference/fn/apply-templates">
     <signature arity-min="1" arity-max="2">
       <parameter name="select" type="item()*" required="true" />
       <parameter name="options" type="map(*)?" required="false" default="{}" />
@@ -7872,7 +7872,33 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
     </signature>
     <implementation registered="false" served-by="compiler (found by its tests only)" />
     <tests suite="xslt40" test-sets="apply-templates-fn" passed="5" failed="0" errors="0" not-run="0" />
-    <spec-summary>Applies template rules to selected items.</spec-summary>
+    <summary>Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as the `xsl:apply-templates` instruction does. New in XSLT 4.0.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="apply-templates(orders/order) =&gt; string-join(',')"/&gt;
+  &lt;/xsl:template&gt;
+  &lt;xsl:template match="order"&gt;
+    &lt;xsl:sequence select="'#' || @id"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>#1,#2,#3</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:mode name="label" visibility="public"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="apply-templates(orders/order[1], { 'mode': #label, 'params': { #prefix: 'Order ' } })"/&gt;
+  &lt;/xsl:template&gt;
+  &lt;xsl:template match="order" mode="label"&gt;
+    &lt;xsl:param name="prefix" select="''"/&gt;
+    &lt;xsl:sequence select="$prefix || @id"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>Order 1</output>
+    </example>
   </function>
   <function id="fn:current-group" namespace="http://www.w3.org/2005/xpath-functions" name="current-group" status="partial" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-current-group" section="Accessing Information about the Current Group Value" page="/reference/fn/current-group">
     <signature arity-min="0" arity-max="0">
@@ -8081,7 +8107,7 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
       <error code="XTDE3510" />
     </example>
   </function>
-  <function id="fn:regex-groups" namespace="http://www.w3.org/2005/xpath-functions" name="regex-groups" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-regex-groups" section="Captured Groups" languages="xslt" page="/reference/fn/regex-groups">
+  <function id="fn:regex-groups" namespace="http://www.w3.org/2005/xpath-functions" name="regex-groups" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-regex-groups" section="Captured Groups" languages="xslt" page="/reference/fn/regex-groups">
     <signature arity-min="0" arity-max="0">
       <result type="map((xs:integer | xs:string), fn:captured-group-record)" />
     </signature>
@@ -8089,45 +8115,202 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
       <type-note>result: the specification declares map((xs:integer | xs:string), fn:captured-group-record), sxml map(*)</type-note>
     </implementation>
     <tests suite="xslt40" test-sets="regex" passed="65" failed="0" errors="0" not-run="4" />
-    <spec-summary>Returns the set of captured groups associated with a matching segment during evaluation of the xsl:analyze-string instruction.</spec-summary>
+    <summary>Returns the captured groups of the current match in an `xsl:matching-substring` as a map: keys are group numbers, or names for named groups, and each value is a record with the group's `value`, its `position` in the input, its `nr` and its `name`. New in XSLT 4.0.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:analyze-string select="'Due 2026-11-28'" regex="(\d+)-(\d+)-(\d+)"&gt;
+      &lt;xsl:matching-substring&gt;
+        &lt;xsl:for-each select="1 to 3"&gt;
+          &lt;xsl:value-of select="regex-groups()(current())?value, regex-groups()(current())?position"/&gt;
+          &lt;xsl:text&gt;;&lt;/xsl:text&gt;
+        &lt;/xsl:for-each&gt;
+      &lt;/xsl:matching-substring&gt;
+    &lt;/xsl:analyze-string&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>2026 5;11 10;28 13;</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:map="http://www.w3.org/2005/xpath-functions/map"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:analyze-string select="'ab'" regex="a(x)?(b)"&gt;
+      &lt;xsl:matching-substring&gt;
+        &lt;xsl:value-of select="map:keys(regex-groups())"/&gt;
+      &lt;/xsl:matching-substring&gt;
+    &lt;/xsl:analyze-string&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>0 2</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:map="http://www.w3.org/2005/xpath-functions/map"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:analyze-string select="'2026-11'" regex="(?&amp;lt;year&amp;gt;\d+)-(?&amp;lt;month&amp;gt;\d+)"&gt;
+      &lt;xsl:matching-substring&gt;
+        &lt;xsl:value-of select="map:keys(regex-groups()), regex-groups()?month?nr"/&gt;
+      &lt;/xsl:matching-substring&gt;
+    &lt;/xsl:analyze-string&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>0 year month 2</output>
+    </example>
   </function>
-  <function id="fn:regex-group" namespace="http://www.w3.org/2005/xpath-functions" name="regex-group" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-regex-group" section="Captured Groups" languages="xslt" page="/reference/fn/regex-group">
+  <function id="fn:regex-group" namespace="http://www.w3.org/2005/xpath-functions" name="regex-group" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-regex-group" section="Captured Groups" languages="xslt" page="/reference/fn/regex-group">
     <signature arity-min="1" arity-max="1">
       <parameter name="group" type="(xs:integer | xs:string)" required="true" />
       <result type="xs:string" />
     </signature>
     <implementation registered="true" source="part:xslt" />
     <tests suite="xslt40" test-sets="regex" passed="65" failed="0" errors="0" not-run="4" />
-    <spec-summary>Returns the string captured by a capturing subexpression of the regular expression used during evaluation of the xsl:analyze-string instruction.</spec-summary>
+    <summary>Returns the text a capturing group matched, inside the `xsl:matching-substring` of an `xsl:analyze-string`: `regex-group(1)` for the first group, `regex-group(0)` for the whole match. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:analyze-string select="'Due 2026-11-28, paid 2026-12-01'" regex="(\d+)-(\d+)-(\d+)"&gt;
+      &lt;xsl:matching-substring&gt;
+        &lt;xsl:value-of select="regex-group(3), regex-group(2), regex-group(1)" separator="."/&gt;
+      &lt;/xsl:matching-substring&gt;
+      &lt;xsl:non-matching-substring&gt;
+        &lt;xsl:value-of select="."/&gt;
+      &lt;/xsl:non-matching-substring&gt;
+    &lt;/xsl:analyze-string&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>Due 28.11.2026, paid 01.12.2026</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:analyze-string select="'order 4711'" regex="order (?&amp;lt;id&amp;gt;\d+)"&gt;
+      &lt;xsl:matching-substring&gt;
+        &lt;xsl:value-of select="regex-group('id')"/&gt;
+      &lt;/xsl:matching-substring&gt;
+    &lt;/xsl:analyze-string&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>4711</output>
+    </example>
   </function>
-  <function id="fn:stream-available" namespace="http://www.w3.org/2005/xpath-functions" name="stream-available" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-stream-available" section="The xsl:source-document instruction" languages="xslt" page="/reference/fn/stream-available">
+  <function id="fn:stream-available" namespace="http://www.w3.org/2005/xpath-functions" name="stream-available" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-stream-available" section="The xsl:source-document instruction" languages="xslt" page="/reference/fn/stream-available">
     <signature arity-min="1" arity-max="1">
       <parameter name="uri" type="xs:string?" required="true" />
       <result type="xs:boolean" />
     </signature>
     <implementation registered="true" source="part:xslt" />
     <tests suite="xslt40" test-sets="stream-available" passed="6" failed="0" errors="0" not-run="0" />
-    <spec-summary>Determines, as far as possible, whether a document is available for streamed processing using xsl:source-document.</spec-summary>
+    <summary>Tells whether a document at a URI can be read with `xsl:source-document streamable="yes"`: it exists and is well-formed at least up to the end of its first start tag. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="stream-available('input.xml'), stream-available('missing.xml')"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>true false</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:if test="stream-available('input.xml')"&gt;
+      &lt;xsl:source-document href="input.xml" streamable="yes"&gt;
+        &lt;xsl:value-of select="count(orders/order)"/&gt;
+      &lt;/xsl:source-document&gt;
+    &lt;/xsl:if&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>2</output>
+    </example>
   </function>
-  <function id="fn:accumulator-before" namespace="http://www.w3.org/2005/xpath-functions" name="accumulator-before" status="partial" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-accumulator-before" section="Accumulators" page="/reference/fn/accumulator-before">
+  <function id="fn:accumulator-before" namespace="http://www.w3.org/2005/xpath-functions" name="accumulator-before" status="partial" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-accumulator-before" section="Accumulators" page="/reference/fn/accumulator-before">
     <signature arity-min="1" arity-max="1">
       <parameter name="name" type="(xs:string | xs:QName)" required="true" />
       <result type="item()*" />
     </signature>
     <implementation registered="false" served-by="compiler" />
     <tests suite="xslt40" test-sets="accumulator" passed="107" failed="2" errors="0" not-run="0" />
-    <spec-summary>Returns the pre-descent value of the selected accumulator at the context node.</spec-summary>
+    <summary>Returns the value an `xsl:accumulator` has when the document traversal reaches the context node, before its descendants are visited. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:accumulator name="chapter-no" initial-value="0"&gt;
+    &lt;xsl:accumulator-rule match="chapter" select="$value + 1"/&gt;
+  &lt;/xsl:accumulator&gt;
+  &lt;xsl:accumulator name="paras" initial-value="0"&gt;
+    &lt;xsl:accumulator-rule match="para" select="$value + 1"/&gt;
+  &lt;/xsl:accumulator&gt;
+  &lt;xsl:mode use-accumulators="#all"/&gt;
+  &lt;xsl:template match="chapter"&gt;
+    &lt;xsl:text&gt;Chapter &lt;/xsl:text&gt;
+    &lt;xsl:value-of select="accumulator-before('chapter-no')"/&gt;
+    &lt;xsl:text&gt; starts after &lt;/xsl:text&gt;
+    &lt;xsl:value-of select="accumulator-before('paras')"/&gt;
+    &lt;xsl:text&gt; paragraphs. &lt;/xsl:text&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>Chapter 1 starts after 0 paragraphs. Chapter 2 starts after 2 paragraphs. </output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:accumulator name="paras" initial-value="0"&gt;
+    &lt;xsl:accumulator-rule match="para" select="$value + 1"/&gt;
+  &lt;/xsl:accumulator&gt;
+  &lt;xsl:template match="chapter"&gt;
+    &lt;xsl:value-of select="accumulator-before('paras')"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <error code="XTDE3362" />
+    </example>
   </function>
-  <function id="fn:accumulator-after" namespace="http://www.w3.org/2005/xpath-functions" name="accumulator-after" status="partial" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-accumulator-after" section="Accumulators" page="/reference/fn/accumulator-after">
+  <function id="fn:accumulator-after" namespace="http://www.w3.org/2005/xpath-functions" name="accumulator-after" status="partial" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-accumulator-after" section="Accumulators" page="/reference/fn/accumulator-after">
     <signature arity-min="1" arity-max="1">
       <parameter name="name" type="(xs:string | xs:QName)" required="true" />
       <result type="item()*" />
     </signature>
     <implementation registered="false" served-by="compiler" />
     <tests suite="xslt40" test-sets="accumulator" passed="107" failed="2" errors="0" not-run="0" />
-    <spec-summary>Returns the post-descent value of the selected accumulator at the context node.</spec-summary>
+    <summary>Returns the value an `xsl:accumulator` has when the document traversal leaves the context node, after all its descendants were visited. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:accumulator name="paras" initial-value="0"&gt;
+    &lt;xsl:accumulator-rule match="para" select="$value + 1"/&gt;
+  &lt;/xsl:accumulator&gt;
+  &lt;xsl:mode use-accumulators="paras"/&gt;
+  &lt;xsl:template match="chapter"&gt;
+    &lt;xsl:value-of select="title"/&gt;
+    &lt;xsl:text&gt;: &lt;/xsl:text&gt;
+    &lt;xsl:value-of select="accumulator-after('paras') - accumulator-before('paras')"/&gt;
+    &lt;xsl:text&gt;; &lt;/xsl:text&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>A: 2; B: 1; </output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:accumulator name="depth" initial-value="0"&gt;
+    &lt;xsl:accumulator-rule match="*" phase="start" select="$value + 1"/&gt;
+    &lt;xsl:accumulator-rule match="*" phase="end" select="$value - 1"/&gt;
+  &lt;/xsl:accumulator&gt;
+  &lt;xsl:mode use-accumulators="#all"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="//title[1] ! (accumulator-before('depth'), accumulator-after('depth'))"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>3 2 3 2</output>
+    </example>
   </function>
-  <function id="fn:document" namespace="http://www.w3.org/2005/xpath-functions" name="document" status="partial" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-document" section="Additional Functions" languages="xslt" page="/reference/fn/document">
+  <function id="fn:document" namespace="http://www.w3.org/2005/xpath-functions" name="document" status="partial" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-document" section="Additional Functions" languages="xslt" page="/reference/fn/document">
     <signature arity-min="1" arity-max="2">
       <parameter name="uri-sequence" type="item()*" required="true" />
       <parameter name="options" type="(map(*)|node())?" required="false" default="map{}" />
@@ -8137,9 +8320,40 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
       <type-note>parameter $options: the specification declares (map(*)|node())?, sxml (node() | map(*))?</type-note>
     </implementation>
     <tests suite="xslt40" test-sets="document" passed="95" failed="4" errors="0" not-run="0" />
-    <spec-summary>Provides access to XML documents identified by a URI.</spec-summary>
+    <summary>XSLT's way to read other XML documents: takes one or more URIs (or nodes holding them) and returns their document nodes, without duplicates and in document order. `document('')` is the stylesheet itself.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:my="urn:example:months" exclude-result-prefixes="my"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;my:month n="1"&gt;January&lt;/my:month&gt;
+  &lt;my:month n="2"&gt;February&lt;/my:month&gt;
+  &lt;my:month n="3"&gt;March&lt;/my:month&gt;
+  &lt;xsl:template match="order"&gt;
+    &lt;xsl:value-of select="document('')/*/my:month[@n = current()/@month]"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>March</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="count(document(catalog/include/@href))"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>1</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="count(document('missing.xml'))"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <error code="FODC0002" />
+    </example>
   </function>
-  <function id="fn:key" namespace="http://www.w3.org/2005/xpath-functions" name="key" status="partial" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-key" section="Keys" page="/reference/fn/key">
+  <function id="fn:key" namespace="http://www.w3.org/2005/xpath-functions" name="key" status="partial" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-key" section="Keys" page="/reference/fn/key">
     <signature arity-min="2" arity-max="3">
       <parameter name="key-name" type="(xs:string | xs:QName)" required="true" />
       <parameter name="key-value" type="xs:anyAtomicType*" required="true" />
@@ -8148,9 +8362,48 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
     </signature>
     <implementation registered="false" served-by="compiler" />
     <tests suite="xslt40" test-sets="key" passed="101" failed="2" errors="0" not-run="1" />
-    <spec-summary>Returns the nodes within a document or subtree that match a supplied key value.</spec-summary>
+    <summary>Returns the nodes an `xsl:key` declaration indexes under one or more values, in document order. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:key name="book" match="book" use="@id"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:for-each select="//loan"&gt;
+      &lt;xsl:value-of select="@book, exists(key('book', @book))"/&gt;
+      &lt;xsl:text&gt;; &lt;/xsl:text&gt;
+    &lt;/xsl:for-each&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>b3 true; b9 false; </output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:key name="by-author" match="book" use="@author"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="key('by-author', 'ann')/@id"/&gt;
+    &lt;xsl:text&gt; | &lt;/xsl:text&gt;
+    &lt;xsl:value-of select="key('by-author', ('ann', 'bob'))/@id"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>b1 b3 | b1 b2 b3</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:key name="tag" match="item" use="tokenize(@tags)"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:variable name="items"&gt;
+      &lt;item tags="new sale"/&gt;
+      &lt;item tags="sale"/&gt;
+    &lt;/xsl:variable&gt;
+    &lt;xsl:value-of select="count(key('tag', 'sale', $items)), count(key('tag', 'sale'))"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>2 0</output>
+    </example>
   </function>
-  <function id="fn:map-for-key" namespace="http://www.w3.org/2005/xpath-functions" name="map-for-key" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-map-for-key" section="Keys" page="/reference/fn/map-for-key">
+  <function id="fn:map-for-key" namespace="http://www.w3.org/2005/xpath-functions" name="map-for-key" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-map-for-key" section="Keys" page="/reference/fn/map-for-key">
     <signature arity-min="1" arity-max="2">
       <parameter name="key-name" type="(xs:string | xs:QName)" required="true" />
       <parameter name="top" type="(document-node() | element())?" required="false" default="/" />
@@ -8158,35 +8411,118 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
     </signature>
     <implementation registered="false" served-by="compiler" />
     <tests suite="xslt40" test-sets="map-for-key" passed="8" failed="0" errors="0" not-run="0" />
-    <spec-summary>Delivers the content of a key, for a specific document or subtree, as a map.</spec-summary>
+    <summary>Returns the whole index of an `xsl:key` as a map, from each key value to the nodes indexed under it, for a document or a subtree. New in XSLT 4.0.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:map="http://www.w3.org/2005/xpath-functions/map"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:key name="by-author" match="book" use="@author"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="map:for-each(map-for-key('by-author'), fn($author, $books) { $author || '=' || count($books) })"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>ann=2 bob=1</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:key name="by-author" match="book" use="@author"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="map-for-key('by-author')('ann')/@id"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>b1 b3</output>
+    </example>
   </function>
-  <function id="fn:copy-of" namespace="http://www.w3.org/2005/xpath-functions" name="copy-of" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-copy-of" section="Additional Functions" page="/reference/fn/copy-of">
+  <function id="fn:copy-of" namespace="http://www.w3.org/2005/xpath-functions" name="copy-of" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-copy-of" section="Additional Functions" page="/reference/fn/copy-of">
     <signature arity-min="0" arity-max="1">
       <parameter name="input" type="item()*" required="false" default="." />
       <result type="item()*" />
     </signature>
     <implementation registered="false" served-by="compiler" />
     <tests suite="xslt40" test-sets="copy-of" passed="13" failed="0" errors="0" not-run="0" />
-    <spec-summary>Returns a deep copy of the sequence supplied as the `$input` argument, or of the context item if the argument is absent.</spec-summary>
+    <summary>Returns a deep copy of each item of its argument, or of the context item: nodes become new, parentless trees, other items come back unchanged. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:variable name="book" select="//book[2]"/&gt;
+    &lt;xsl:value-of select="copy-of($book) is $book, copy-of($book)/@id, count(copy-of($book)/..)"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>false b2 0</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:for-each select="//book"&gt;
+      &lt;xsl:value-of select="count(copy-of()/preceding-sibling::*)"/&gt;
+    &lt;/xsl:for-each&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>000</output>
+    </example>
   </function>
-  <function id="fn:snapshot" namespace="http://www.w3.org/2005/xpath-functions" name="snapshot" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-snapshot" section="Additional Functions" page="/reference/fn/snapshot">
+  <function id="fn:snapshot" namespace="http://www.w3.org/2005/xpath-functions" name="snapshot" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-snapshot" section="Additional Functions" page="/reference/fn/snapshot">
     <signature arity-min="0" arity-max="1">
       <parameter name="input" type="item()*" required="false" default="." />
       <result type="item()*" />
     </signature>
     <implementation registered="false" served-by="compiler" />
     <tests suite="xslt40" test-sets="snapshot" passed="35" failed="0" errors="0" not-run="0" />
-    <spec-summary>Returns a copy of a sequence, retaining copies of the ancestors and descendants of any node in the input sequence, together with their attributes and namespaces.</spec-summary>
+    <summary>Copies each node of its argument (or the context item) together with copies of its ancestors and their attributes, but not its siblings or the ancestors' other children. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:variable name="book" select="//book[2]"/&gt;
+    &lt;xsl:value-of select="snapshot($book)/../@name, count(copy-of($book)/..)"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>city 0</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="count(//book[2]/../*), count(snapshot(//book[2])/../*)"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>3 1</output>
+    </example>
   </function>
-  <function id="fn:current" namespace="http://www.w3.org/2005/xpath-functions" name="current" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-current" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/current">
+  <function id="fn:current" namespace="http://www.w3.org/2005/xpath-functions" name="current" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-current" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/current">
     <signature arity-min="0" arity-max="0">
       <result type="item()" />
     </signature>
     <implementation registered="true" source="part:xslt" />
     <tests suite="xslt40" test-sets="current" passed="2" failed="0" errors="0" not-run="1" />
-    <spec-summary>Returns the item that is the context item for the evaluation of the containing XPath expression</spec-summary>
+    <summary>Returns the item that was the context item when the XPath expression began, before predicates and path steps changed it. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:for-each select="library/author"&gt;
+      &lt;xsl:value-of select="@name, count(//book[@author = current()/@name])"/&gt;
+      &lt;xsl:text&gt;; &lt;/xsl:text&gt;
+    &lt;/xsl:for-each&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>ann 2; bob 1; </output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="author"&gt;
+    &lt;xsl:value-of select="count(//book[@author = ./@name]), count(//book[@author = current()/@name])"/&gt;
+  &lt;/xsl:template&gt;
+  &lt;xsl:template match="text()"/&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>0 1</output>
+    </example>
   </function>
-  <function id="fn:unparsed-entity-uri" namespace="http://www.w3.org/2005/xpath-functions" name="unparsed-entity-uri" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-unparsed-entity-uri" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/unparsed-entity-uri">
+  <function id="fn:unparsed-entity-uri" namespace="http://www.w3.org/2005/xpath-functions" name="unparsed-entity-uri" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-unparsed-entity-uri" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/unparsed-entity-uri">
     <signature arity-min="1" arity-max="2">
       <parameter name="entity-name" type="xs:string" required="true" />
       <parameter name="doc" type="node()" required="false" default="." />
@@ -8194,18 +8530,52 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
     </signature>
     <implementation registered="true" source="part:xslt" />
     <tests suite="xslt40" test-sets="unparsed-entity-uri" passed="12" failed="0" errors="0" not-run="0" />
-    <spec-summary>Returns the URI (system identifier) of an unparsed entity</spec-summary>
+    <summary>Returns the absolute URI (the system identifier, resolved against the document's base URI) of an unparsed entity declared in the DTD of the context node's document, or a zero-length URI when there is none. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:for-each select="//product"&gt;
+      &lt;xsl:value-of select="tokenize(unparsed-entity-uri(@picture), '/')[last()]"/&gt;
+      &lt;xsl:text&gt; &lt;/xsl:text&gt;
+    &lt;/xsl:for-each&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>logo.png photo.png </output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="string-length(unparsed-entity-uri('banner'))"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>0</output>
+    </example>
   </function>
-  <function id="fn:unparsed-entity-public-id" namespace="http://www.w3.org/2005/xpath-functions" name="unparsed-entity-public-id" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-unparsed-entity-public-id" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/unparsed-entity-public-id">
+  <function id="fn:unparsed-entity-public-id" namespace="http://www.w3.org/2005/xpath-functions" name="unparsed-entity-public-id" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-unparsed-entity-public-id" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/unparsed-entity-public-id">
     <signature arity-min="1" arity-max="2">
       <parameter name="entity-name" type="xs:string" required="true" />
       <parameter name="doc" type="node()" required="false" default="." />
       <result type="xs:string" />
     </signature>
     <implementation registered="true" source="part:xslt" />
-    <spec-summary>Returns the public identifier of an unparsed entity</spec-summary>
+    <summary>Returns the public identifier of an unparsed entity declared in the DTD of the context node's document, or the empty string when the entity has none or does not exist. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:for-each select="//product"&gt;
+      &lt;xsl:text&gt;[&lt;/xsl:text&gt;
+      &lt;xsl:value-of select="unparsed-entity-public-id(@picture)"/&gt;
+      &lt;xsl:text&gt;]&lt;/xsl:text&gt;
+    &lt;/xsl:for-each&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>[][-//Example//Photo//EN]</output>
+    </example>
   </function>
-  <function id="fn:system-property" namespace="http://www.w3.org/2005/xpath-functions" name="system-property" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-system-property" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/system-property">
+  <function id="fn:system-property" namespace="http://www.w3.org/2005/xpath-functions" name="system-property" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-system-property" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/system-property">
     <signature arity-min="1" arity-max="1">
       <parameter name="name" type="(xs:string | xs:QName)" required="true" />
       <result type="xs:string" />
@@ -8214,17 +8584,67 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
       <type-note>parameter $name: the specification declares (xs:string | xs:QName), sxml xs:anyAtomicType</type-note>
     </implementation>
     <tests suite="xslt40" test-sets="system-property" passed="23" failed="0" errors="0" not-run="6" />
-    <spec-summary>Returns the value of a system property</spec-summary>
+    <summary>Returns one property of the XSLT processor as a string, by a name in the XSLT namespace such as `xsl:version` or `xsl:vendor`, or the empty string for a name it does not know. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="system-property('xsl:version'), system-property('xsl:vendor')"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>4.0 sxml</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:if test="system-property('xsl:supports-streaming') = 'yes'"&gt;streaming&lt;/xsl:if&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>streaming</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="string-length(system-property('xsl:no-such-property'))"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>0</output>
+    </example>
   </function>
-  <function id="fn:available-system-properties" namespace="http://www.w3.org/2005/xpath-functions" name="available-system-properties" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-available-system-properties" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/available-system-properties">
+  <function id="fn:available-system-properties" namespace="http://www.w3.org/2005/xpath-functions" name="available-system-properties" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-available-system-properties" section="Miscellaneous Additional Functions" languages="xslt" page="/reference/fn/available-system-properties">
     <signature arity-min="0" arity-max="0">
       <result type="xs:QName*" />
     </signature>
     <implementation registered="true" source="part:xslt" />
     <tests suite="xslt40" test-sets="available-system-properties" passed="29" failed="0" errors="0" not-run="0" />
-    <spec-summary>Returns a list of system property names that are suitable for passing to the `system-property` function, as a sequence of QNames.</spec-summary>
+    <summary>Returns the names of the system properties the XSLT processor knows, as `xs:QName` values, so that each can be read with `system-property`. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:for-each select="available-system-properties()[local-name-from-QName(.) = ('version', 'vendor', 'supports-streaming')]"&gt;
+      &lt;xsl:value-of select="local-name-from-QName(.)"/&gt;
+      &lt;xsl:text&gt;=&lt;/xsl:text&gt;
+      &lt;xsl:value-of select="system-property('Q{' || namespace-uri-from-QName(.) || '}' || local-name-from-QName(.))"/&gt;
+      &lt;xsl:text&gt;; &lt;/xsl:text&gt;
+    &lt;/xsl:for-each&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>version=4.0; vendor=sxml; supports-streaming=yes; </output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="distinct-values(available-system-properties() ! namespace-uri-from-QName(.))"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>http://www.w3.org/1999/XSL/Transform</output>
+    </example>
   </function>
-  <function id="fn:function-available" namespace="http://www.w3.org/2005/xpath-functions" name="function-available" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-function-available" section="Extension Functions" languages="xslt" page="/reference/fn/function-available">
+  <function id="fn:function-available" namespace="http://www.w3.org/2005/xpath-functions" name="function-available" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-function-available" section="Extension Functions" languages="xslt" page="/reference/fn/function-available">
     <signature arity-min="1" arity-max="2">
       <parameter name="name" type="(xs:string | xs:QName)" required="true" />
       <parameter name="arity" type="xs:integer?" required="false" default="()" />
@@ -8234,9 +8654,42 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
       <type-note>parameter $name: the specification declares (xs:string | xs:QName), sxml xs:anyAtomicType</type-note>
     </implementation>
     <tests suite="xslt40" test-sets="function-available" passed="12" failed="0" errors="0" not-run="2" />
-    <spec-summary>Determines whether a particular function is or is not available for use. The function is particularly useful for calling within an `[xsl:]use-when` attribute (see ) to test whether a particular is available.</spec-summary>
+    <summary>Tells whether a function of a given name, and optionally a given arity, can be called: a built-in function, a stylesheet function, or an extension function such as the EXSLT ones. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="function-available('parse-csv'), function-available('parse-csv', 1), function-available('parse-csv', 9)"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>true true false</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema"
+    xmlns:f="urn:example:functions" xmlns:exsl="http://exslt.org/common"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:function name="f:double" as="xs:integer"&gt;
+    &lt;xsl:param name="n" as="xs:integer"/&gt;
+    &lt;xsl:sequence select="$n * 2"/&gt;
+  &lt;/xsl:function&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="function-available('f:double', 1), function-available('f:double', 2), function-available('exsl:node-set')"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>true false true</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="function-available('undeclared:f')"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <error code="XTDE1400" />
+    </example>
   </function>
-  <function id="fn:type-available" namespace="http://www.w3.org/2005/xpath-functions" name="type-available" status="partial" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-type-available" section="Extension Functions" languages="xslt" page="/reference/fn/type-available">
+  <function id="fn:type-available" namespace="http://www.w3.org/2005/xpath-functions" name="type-available" status="partial" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-type-available" section="Extension Functions" languages="xslt" page="/reference/fn/type-available">
     <signature arity-min="1" arity-max="1">
       <parameter name="name" type="(xs:string | xs:QName)" required="true" />
       <result type="xs:boolean" />
@@ -8245,9 +8698,19 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
       <type-note>parameter $name: the specification declares (xs:string | xs:QName), sxml xs:anyAtomicType</type-note>
     </implementation>
     <tests suite="xslt40" test-sets="type-available" passed="5" failed="1" errors="0" not-run="2" />
-    <spec-summary>Used to control how a stylesheet behaves if a particular schema type is or is not available in the static context.</spec-summary>
+    <summary>Tells whether a schema type of a given name is known to the stylesheet: a built-in type such as `xs:integer` or one from an imported schema. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:my="urn:example:types"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="type-available('xs:integer'), type-available('xs:dateTimeStamp'), type-available('my:order-id')"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>true true false</output>
+    </example>
   </function>
-  <function id="fn:element-available" namespace="http://www.w3.org/2005/xpath-functions" name="element-available" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-element-available" section="Extension Instructions" languages="xslt" page="/reference/fn/element-available">
+  <function id="fn:element-available" namespace="http://www.w3.org/2005/xpath-functions" name="element-available" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-element-available" section="Extension Instructions" languages="xslt" page="/reference/fn/element-available">
     <signature arity-min="1" arity-max="1">
       <parameter name="name" type="(xs:string | xs:QName)" required="true" />
       <result type="xs:boolean" />
@@ -8255,23 +8718,80 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
     <implementation registered="true" source="part:xslt">
       <type-note>parameter $name: the specification declares (xs:string | xs:QName), sxml xs:anyAtomicType</type-note>
     </implementation>
-    <spec-summary>Determines whether a particular instruction is or is not available for use. The function is particularly useful for calling within an `[xsl:]use-when` attribute (see ) to test whether a particular is available.</spec-summary>
+    <summary>Tells whether the processor implements an XSLT element, such as `xsl:for-each-group`, or an extension instruction of a given name. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:my="urn:example:extensions"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="element-available('xsl:for-each-group'), element-available('xsl:switch'), element-available('xsl:no-such-instruction'), element-available('my:render')"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>true true false false</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:switch select="2" use-when="element-available('xsl:switch')"&gt;
+      &lt;xsl:when test="2"&gt;switch&lt;/xsl:when&gt;
+    &lt;/xsl:switch&gt;
+    &lt;xsl:text use-when="not(element-available('xsl:switch'))"&gt;choose&lt;/xsl:text&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>switch</output>
+    </example>
   </function>
-  <function id="fn:character-map" namespace="http://www.w3.org/2005/xpath-functions" name="character-map" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-character-map" section="The character-map function" languages="xslt" page="/reference/fn/character-map">
+  <function id="fn:character-map" namespace="http://www.w3.org/2005/xpath-functions" name="character-map" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-character-map" section="The character-map function" languages="xslt" page="/reference/fn/character-map">
     <signature arity-min="1" arity-max="1">
       <parameter name="name" type="xs:QName" required="true" />
       <result type="map(xs:string, xs:string)?" />
     </signature>
     <implementation registered="true" source="part:output" />
-    <spec-summary>Delivers the content of a character map declared using xsl:character-map.</spec-summary>
+    <summary>Returns the mappings of an `xsl:character-map` declared in the stylesheet as a map from each character to its replacement string, ready for the `use-character-maps` parameter of `serialize`; the empty sequence if there is no map of that name. New in XSLT 4.0.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:character-map name="jsp"&gt;
+    &lt;xsl:output-character character="«" string="&amp;lt;%"/&gt;
+    &lt;xsl:output-character character="»" string="%&amp;gt;"/&gt;
+  &lt;/xsl:character-map&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:variable name="page"&gt;&lt;p&gt;«= name »&lt;/p&gt;&lt;/xsl:variable&gt;
+    &lt;xsl:value-of select="serialize($page, { 'use-character-maps': character-map(#jsp) })"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>&lt;p&gt;&lt;%= name %&gt;&lt;/p&gt;</output>
+    </example>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:character-map name="jsp"&gt;
+    &lt;xsl:output-character character="«" string="&amp;lt;%"/&gt;
+  &lt;/xsl:character-map&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="character-map(#jsp)('«'), empty(character-map(#other))"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>&lt;% true</output>
+    </example>
   </function>
-  <function id="fn:current-output-uri" namespace="http://www.w3.org/2005/xpath-functions" name="current-output-uri" status="complete" documented="false" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-current-output-uri" section="The Current Output URI" languages="xslt" page="/reference/fn/current-output-uri">
+  <function id="fn:current-output-uri" namespace="http://www.w3.org/2005/xpath-functions" name="current-output-uri" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-current-output-uri" section="The Current Output URI" languages="xslt" page="/reference/fn/current-output-uri">
     <signature arity-min="0" arity-max="0">
       <result type="xs:anyURI?" />
     </signature>
     <implementation registered="true" source="part:output" />
     <tests suite="xslt40" test-sets="current-output-uri" passed="19" failed="0" errors="0" not-run="1" />
-    <spec-summary>Returns the value of the .</spec-summary>
+    <summary>Returns the absolute URI of the result the stylesheet is writing at this point: the principal output's, or inside `xsl:result-document` the URI its `href` resolves to. Empty when the output has no URI. XSLT only.</summary>
+    <example verdict="pass">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="empty(current-output-uri())"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>true</output>
+    </example>
   </function>
   <function id="bin:hex" namespace="http://expath.org/ns/binary" name="hex" status="complete" documented="true" spec="expath-binary-40" anchor="https://qt4cg.org/specifications/expath-binary-40/Overview.html#func-bin-hex" section="Defining constants and conversions" languages="xpath xquery xslt" page="/reference/bin/hex">
     <signature arity-min="1" arity-max="1">

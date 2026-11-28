@@ -15,16 +15,16 @@ In the table of contents, a dot's colour is the status: <span class="ref-dot ref
 
 - **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 406 / 408 (100 %)
 - **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 92%"></span></span> 375 / 408 (92 %)
-- **Documented:** <span class="ref-bar"><span style="width: 95%"></span></span> 387 / 408 (95 %)
+- **Documented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
 
 | Group | Functions | Implemented | Complete | Partial | Not implemented | Documented |
 |---|--:|--:|--:|--:|--:|--:|
 | F&O 4.0 | 305 | 303 | 285 | 18 | 2 | 305 |
-| XSLT 4.0 | 26 | 26 | 16 | 10 | 0 | 5 |
+| XSLT 4.0 | 26 | 26 | 16 | 10 | 0 | 26 |
 | EXPath Binary 4.0 | 33 | 33 | 33 | 0 | 0 | 33 |
 | EXPath File 4.0 | 38 | 38 | 35 | 3 | 0 | 38 |
 | sxml extensions | 6 | 6 | 6 | 0 | 0 | 6 |
-| **All** | **408** | **406** | **375** | **31** | **2** | **387** |
+| **All** | **408** | **406** | **375** | **31** | **2** | **408** |
 
 QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13fa042652` of 2026-11-28; XT40 at commit `bb13fa042652` of 2026-11-28. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
 
@@ -32,6 +32,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 
 | Date | Functions | Implemented | Complete | Documented |
 |---|--:|--:|--:|--:|
+| 2026-11-28 | 408 | 406 | 375 | 408 |
 | 2026-11-28 | 408 | 406 | 375 | 387 |
 | 2026-11-28 | 408 | 406 | 373 | 3 |
 | 2026-11-28 | 408 | 405 | 372 | 3 |
@@ -359,32 +360,32 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 
 | Function | Status | Documented | Summary |
 |---|---|---|---|
-| [fn:apply-templates](/reference/fn/apply-templates) | <span class="ref-badge ref-complete">Complete</span> | — |  |
+| [fn:apply-templates](/reference/fn/apply-templates) | <span class="ref-badge ref-complete">Complete</span> | yes | Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as … |
 | [fn:current-group](/reference/fn/current-group) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the items of the group that `xsl:for-each-group` is processing, in their original order. XSLT only. |
 | [fn:current-grouping-key](/reference/fn/current-grouping-key) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the key shared by the items of the group that `xsl:for-each-group` is processing, when it groups with … |
 | [fn:current-merge-group](/reference/fn/current-merge-group) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the items that share the current merge key inside an `xsl:merge-action`: all of them, or with a source name … |
 | [fn:current-merge-key-array](/reference/fn/current-merge-key-array) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the merge key of the group an `xsl:merge-action` is processing as an array, one member per `xsl:merge-key`, … |
 | [fn:current-merge-key](/reference/fn/current-merge-key) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the merge key of the group an `xsl:merge-action` is processing, as a flat sequence of atomic items: one per … |
-| [fn:regex-groups](/reference/fn/regex-groups) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:regex-group](/reference/fn/regex-group) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:stream-available](/reference/fn/stream-available) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:accumulator-before](/reference/fn/accumulator-before) | <span class="ref-badge ref-partial">Partial</span> | — |  |
-| [fn:accumulator-after](/reference/fn/accumulator-after) | <span class="ref-badge ref-partial">Partial</span> | — |  |
-| [fn:document](/reference/fn/document) | <span class="ref-badge ref-partial">Partial</span> | — |  |
-| [fn:key](/reference/fn/key) | <span class="ref-badge ref-partial">Partial</span> | — |  |
-| [fn:map-for-key](/reference/fn/map-for-key) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:copy-of](/reference/fn/copy-of) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:snapshot](/reference/fn/snapshot) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:current](/reference/fn/current) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:unparsed-entity-uri](/reference/fn/unparsed-entity-uri) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:unparsed-entity-public-id](/reference/fn/unparsed-entity-public-id) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:system-property](/reference/fn/system-property) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:available-system-properties](/reference/fn/available-system-properties) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:function-available](/reference/fn/function-available) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:type-available](/reference/fn/type-available) | <span class="ref-badge ref-partial">Partial</span> | — |  |
-| [fn:element-available](/reference/fn/element-available) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:character-map](/reference/fn/character-map) | <span class="ref-badge ref-complete">Complete</span> | — |  |
-| [fn:current-output-uri](/reference/fn/current-output-uri) | <span class="ref-badge ref-complete">Complete</span> | — |  |
+| [fn:regex-groups](/reference/fn/regex-groups) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the captured groups of the current match in an `xsl:matching-substring` as a map: keys are group numbers, or … |
+| [fn:regex-group](/reference/fn/regex-group) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the text a capturing group matched, inside the `xsl:matching-substring` of an `xsl:analyze-string`: … |
+| [fn:stream-available](/reference/fn/stream-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether a document at a URI can be read with `xsl:source-document streamable="yes"`: it exists and is … |
+| [fn:accumulator-before](/reference/fn/accumulator-before) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the value an `xsl:accumulator` has when the document traversal reaches the context node, before its … |
+| [fn:accumulator-after](/reference/fn/accumulator-after) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the value an `xsl:accumulator` has when the document traversal leaves the context node, after all its … |
+| [fn:document](/reference/fn/document) | <span class="ref-badge ref-partial">Partial</span> | yes | XSLT's way to read other XML documents: takes one or more URIs (or nodes holding them) and returns their document … |
+| [fn:key](/reference/fn/key) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the nodes an `xsl:key` declaration indexes under one or more values, in document order. XSLT only. |
+| [fn:map-for-key](/reference/fn/map-for-key) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the whole index of an `xsl:key` as a map, from each key value to the nodes indexed under it, for a document … |
+| [fn:copy-of](/reference/fn/copy-of) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns a deep copy of each item of its argument, or of the context item: nodes become new, parentless trees, other … |
+| [fn:snapshot](/reference/fn/snapshot) | <span class="ref-badge ref-complete">Complete</span> | yes | Copies each node of its argument (or the context item) together with copies of its ancestors and their attributes, … |
+| [fn:current](/reference/fn/current) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the item that was the context item when the XPath expression began, before predicates and path steps changed … |
+| [fn:unparsed-entity-uri](/reference/fn/unparsed-entity-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the absolute URI (the system identifier, resolved against the document's base URI) of an unparsed entity … |
+| [fn:unparsed-entity-public-id](/reference/fn/unparsed-entity-public-id) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the public identifier of an unparsed entity declared in the DTD of the context node's document, or the empty … |
+| [fn:system-property](/reference/fn/system-property) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns one property of the XSLT processor as a string, by a name in the XSLT namespace such as `xsl:version` or … |
+| [fn:available-system-properties](/reference/fn/available-system-properties) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the names of the system properties the XSLT processor knows, as `xs:QName` values, so that each can be read … |
+| [fn:function-available](/reference/fn/function-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether a function of a given name, and optionally a given arity, can be called: a built-in function, a … |
+| [fn:type-available](/reference/fn/type-available) | <span class="ref-badge ref-partial">Partial</span> | yes | Tells whether a schema type of a given name is known to the stylesheet: a built-in type such as `xs:integer` or one … |
+| [fn:element-available](/reference/fn/element-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether the processor implements an XSLT element, such as `xsl:for-each-group`, or an extension instruction of … |
+| [fn:character-map](/reference/fn/character-map) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the mappings of an `xsl:character-map` declared in the stylesheet as a map from each character to its … |
+| [fn:current-output-uri](/reference/fn/current-output-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the absolute URI of the result the stylesheet is writing at this point: the principal output's, or inside … |
 
 ### EXPath Binary 4.0
 
