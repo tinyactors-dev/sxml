@@ -480,26 +480,29 @@ def block_text(element) -> str:
     return "\n".join(line[common:].rstrip() for line in lines)
 
 
-def context_document(element) -> str | None:
-    """An example's <context>: its child elements as an XML document (out
-    of the entry's namespace, which they inherit), or its text when it is
-    written as text (CDATA)."""
-    if element is None:
-        return None
-    children = list(element)
-    if not children:
-        return block_text(element) or None
-    import copy
+CONTEXT_ELEMENT = re.compile(r"<context(?:\s[^>]*)?>(.*?)</context>", re.S)
+CDATA = re.compile(r"\s*<!\[CDATA\[(.*?)\]\]>\s*", re.S)
 
-    parts = []
-    for child in children:
-        clone = copy.deepcopy(child)
-        for node in clone.iter():
-            if isinstance(node.tag, str) and node.tag.startswith(f"{{{ENTRY_NS}}}"):
-                node.tag = node.tag[len(ENTRY_NS) + 2 :]
-        clone.tail = None
-        parts.append(ET.tostring(clone, encoding="unicode"))
-    return "\n".join(parts)
+
+def context_documents(path: Path) -> list[str]:
+    """The <context> elements of an entry, in order, as the text the file
+    holds: reserializing parsed nodes would drop namespace declarations
+    that only a QName in content uses, and rename prefixes. Text written as
+    CDATA is taken as it is."""
+    texts = []
+    for match in CONTEXT_ELEMENT.finditer(path.read_text(encoding="utf-8")):
+        raw = match.group(1)
+        cdata = CDATA.fullmatch(raw)
+        text = cdata.group(1) if cdata else raw
+        lines = text.split("\n")
+        while lines and not lines[0].strip():
+            lines.pop(0)
+        while lines and not lines[-1].strip():
+            lines.pop()
+        indents = [len(line) - len(line.lstrip()) for line in lines if line.strip()]
+        common = min(indents) if indents else 0
+        texts.append("\n".join(line[common:].rstrip() for line in lines))
+    return texts
 
 
 def load_entry(path: Path) -> dict:
@@ -522,6 +525,7 @@ def load_entry(path: Path) -> dict:
     elif len(summary) > SUMMARY_MAXIMUM:
         problems.append(f"<summary> is {len(summary)} characters; at most {SUMMARY_MAXIMUM}")
     examples = []
+    contexts = iter(context_documents(path))
     for example in root.findall(q("example")):
         expression = block_text(example.find(q("expression")))
         stylesheet = block_text(example.find(q("stylesheet")))
@@ -543,7 +547,7 @@ def load_entry(path: Path) -> dict:
                 "stylesheet": stylesheet or None,
                 "expected": block_text(expected) if expected is not None else None,
                 "error_code": error.get("code") if error is not None else None,
-                "context": context_document(example.find(q("context"))),
+                "context": next(contexts) if example.find(q("context")) is not None else None,
                 "variables": [(v.get("name"), block_text(v)) for v in example.findall(q("variable"))],
             }
         )
@@ -878,6 +882,11 @@ class Runner:
 
 def verdict(check: dict, error_code: str | None) -> tuple[str, str]:
     output = check["stdout"].strip()
+    if check["status"] != 0 and error_code is not None and re.search(
+        rf"\berr:{re.escape(error_code.split(':')[-1])}\b", check["stderr"]
+    ):
+        # A static error (in the prolog, say) is raised before try/catch runs.
+        return "pass", ""
     if check["status"] != 0:
         detail = check["stderr"].strip().splitlines()
         return "error", (detail[0] if detail else f"exit {check['status']}")
