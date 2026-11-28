@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:delete">
+  <summary>Deletes a file or an empty directory; with `$recursive` set to `true()`, a
+    directory and everything in it. A path that does not exist is ignored.</summary>
+  <usage>Use it to clean up temporary output. Because a missing path is not an error,
+    it needs no `file:exists` guard.</usage>
+  <example>
+    <title>A file, then a path that is already gone</title>
+    <expression>file:write-text("draft.txt", "x"), file:delete("draft.txt"), file:delete("draft.txt"),
+file:exists("draft.txt")</expression>
+    <result>false()</result>
+  </example>
+  <example>
+    <title>A directory with content needs the flag</title>
+    <expression>file:create-dir("build/tmp"), file:write-text("build/tmp/a.o", ""),
+file:delete("build", true()), file:exists("build")</expression>
+    <result>false()</result>
+  </example>
+  <example>
+    <title>Without it, a non-empty directory stays</title>
+    <expression>file:create-dir("build/tmp"), file:delete("build")</expression>
+    <error code="is-dir"/>
+  </example>
+  <note>A recursive delete cannot be undone, and an error halfway leaves part of the
+    tree removed.</note>
+  <see-also>file:create-dir file:create-temp-dir file:move file:exists</see-also>
+</function>

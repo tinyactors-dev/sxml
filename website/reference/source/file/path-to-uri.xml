@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:path-to-uri">
+  <summary>Turns a file system path into a `file:` URI, as an `xs:anyURI`. A relative
+    path is resolved against the current directory, and characters such as spaces are
+    percent-encoded. The path need not exist.</summary>
+  <usage>Use it where a URI is expected rather than a path: `fn:doc`,
+    `fn:unparsed-text`, `fn:collection`, or a link written into an output document.</usage>
+  <example>
+    <title>An absolute path</title>
+    <expression>file:path-to-uri("/srv/shop/orders.xml")</expression>
+    <result>xs:anyURI("file:///srv/shop/orders.xml")</result>
+  </example>
+  <example>
+    <title>Spaces are encoded</title>
+    <expression>file:path-to-uri("/srv/my orders/2026.xml")</expression>
+    <result>xs:anyURI("file:///srv/my%20orders/2026.xml")</result>
+  </example>
+  <example>
+    <title>Reading a written file with fn:doc</title>
+    <expression>file:write("order.xml", &lt;order id="7"/&gt;), doc(file:path-to-uri("order.xml"))/order/@id/string()</expression>
+    <result>"7"</result>
+  </example>
+  <note>The result is not checked against the file system: a URI is returned for any
+    path.</note>
+  <see-also>file:path-to-native file:resolve-path fn:doc fn:resolve-uri</see-also>
+</function>

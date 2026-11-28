@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:dir-separator">
+  <summary>Returns the character that separates the segments of a path on this
+    operating system: `/` on Linux and macOS, `\` on Windows.</summary>
+  <usage>Use it to build or take apart paths in code meant to run everywhere, or to
+    recognize the directories in a listing, whose paths end with it.</usage>
+  <example>
+    <title>On Linux and macOS</title>
+    <expression>file:dir-separator()</expression>
+    <result>"/"</result>
+  </example>
+  <example>
+    <title>Directories in a listing</title>
+    <expression>file:create-dir("in/sub"), file:write-text("in/a.txt", ""),
+file:list("in")[ends-with(., file:dir-separator())]</expression>
+    <result>"sub/"</result>
+  </example>
+  <note>To join a directory and a name, `file:resolve-path($name, $dir)` needs no
+    separator at all.</note>
+  <see-also>file:path-separator file:line-separator file:resolve-path file:list</see-also>
+</function>

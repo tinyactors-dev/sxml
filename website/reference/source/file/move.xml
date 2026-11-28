@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:move">
+  <summary>Moves or renames a file or a directory. An existing target file is
+    overwritten; an existing target directory receives the source under its own
+    name. Afterwards the source is gone.</summary>
+  <usage>Use it to rename a file, or to publish one atomically: write to a temporary
+    name in the same directory, then move it over the final name, so readers never see
+    a half-written file.</usage>
+  <example>
+    <title>A rename</title>
+    <expression>file:write-text("report.tmp", "done"), file:move("report.tmp", "report.txt"),
+file:exists("report.tmp"), file:read-text("report.txt")</expression>
+    <result>false(), "done"</result>
+  </example>
+  <example>
+    <title>Into a directory</title>
+    <expression>file:write-text("42.xml", "&lt;order/&gt;"), file:create-dir("done"),
+file:move("42.xml", "done"), file:exists("42.xml"), file:list("done")</expression>
+    <result>false(), "42.xml"</result>
+  </example>
+  <example>
+    <title>A missing source</title>
+    <expression>file:move("missing.xml", "done.xml")</expression>
+    <error code="not-found"/>
+  </example>
+  <note>Moving a directory into one that already has a subdirectory of the same name
+    raises `file:is-dir`, and into itself `file:cyclic`; unlike `file:copy`, it does not
+    merge.</note>
+  <note>sxml does not yet create missing parent directories of the target, as the 4.0
+    specification asks: call `file:create-dir` first.</note>
+  <see-also>file:copy file:delete file:create-dir file:create-temp-file</see-also>
+</function>

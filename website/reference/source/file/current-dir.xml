@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:current-dir">
+  <summary>Returns the absolute path of the current working directory, ending with a
+    separator. Every relative path given to a `file:` function is resolved against
+    it.</summary>
+  <usage>Use it to turn a relative path into an absolute one for output or for another
+    program; `file:resolve-path` does that in one call. For files that belong with
+    the query, use `file:base-dir` instead, which does not change with the directory
+    the query is run from.</usage>
+  <example>
+    <title>Relative paths start here</title>
+    <expression>file:resolve-path(".") = file:current-dir(), file:parent("report.csv") = file:current-dir()</expression>
+    <result>true(), true()</result>
+  </example>
+  <example>
+    <title>An absolute directory path</title>
+    <expression>file:is-absolute(file:current-dir()), ends-with(file:current-dir(), file:dir-separator())</expression>
+    <result>true(), true()</result>
+  </example>
+  <note>The value depends on how the program was started, so do not print it in
+    tests or compare it with a fixed string.</note>
+  <see-also>file:base-dir file:resolve-path file:temp-dir file:parent</see-also>
+</function>

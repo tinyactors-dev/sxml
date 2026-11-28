@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:path-separator">
+  <summary>Returns the character that separates the entries of a list of paths, as in
+    the `PATH` environment variable: `:` on Linux and macOS, `;` on Windows.</summary>
+  <usage>Use it to split or build such a list, for example a search path passed to the
+    query as a string parameter.</usage>
+  <example>
+    <title>On Linux and macOS</title>
+    <expression>file:path-separator()</expression>
+    <result>":"</result>
+  </example>
+  <example>
+    <title>Splitting a search path</title>
+    <expression>tokenize("/usr/local/share/xml:/usr/share/xml", file:path-separator())</expression>
+    <result>"/usr/local/share/xml", "/usr/share/xml"</result>
+  </example>
+  <note>It is not the separator inside one path; that is `file:dir-separator`.</note>
+  <see-also>file:dir-separator file:line-separator fn:tokenize</see-also>
+</function>

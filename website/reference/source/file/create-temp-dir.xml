@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:create-temp-dir">
+  <summary>Creates a new, empty directory with a unique name and returns its absolute
+    path, ending with a separator. The name starts with `$prefix` and ends with
+    `$suffix`; it is made in `$dir`, or in the system's temporary directory.</summary>
+  <usage>Use it for scratch space that must not collide with another run, such as
+    unpacking an archive or staging output before moving it into place. Delete it
+    yourself when done: nothing removes it automatically.</usage>
+  <example>
+    <title>A fresh directory, here</title>
+    <expression>let $work := file:create-temp-dir("build-", dir := ".")
+return (file:is-dir($work), starts-with(file:name($work), "build-"), empty(file:list($work)))</expression>
+    <result>true(), true(), true()</result>
+  </example>
+  <example>
+    <title>Every call gives a new one</title>
+    <expression>file:create-temp-dir(dir := ".") ne file:create-temp-dir(dir := ".")</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Use it, then clean up</title>
+    <expression>let $work := file:create-temp-dir(dir := ".")
+return (file:write-text($work || "part.txt", "x"), file:size($work, true()), file:delete($work, true()), file:exists($work))</expression>
+    <result>1, false()</result>
+  </example>
+  <example>
+    <title>The parent must exist</title>
+    <expression>file:create-temp-dir(dir := "missing")</expression>
+    <error code="no-dir"/>
+  </example>
+  <note>The part of the name between prefix and suffix is chosen by sxml and differs
+    from run to run; do not rely on its form.</note>
+  <see-also>file:create-temp-file file:temp-dir file:delete file:create-dir</see-also>
+</function>

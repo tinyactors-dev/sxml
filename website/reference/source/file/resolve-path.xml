@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:resolve-path">
+  <summary>Turns a path into a normalized absolute one: a relative path is resolved
+    against `$base` or the current directory, and `.` and `..` segments are removed.
+    The path need not exist.</summary>
+  <usage>Use it to make the relative names `file:list` returns usable, by resolving
+    them against the listed directory, or to compare paths from different sources. For
+    the canonical path of an existing file, with symbolic links followed, use
+    `file:path-to-native`.</usage>
+  <example>
+    <title>Against a base directory</title>
+    <expression>file:resolve-path("hilda/notes.txt", "/home/"), file:resolve-path("../hilda/./notes.txt", "/home/sam/")</expression>
+    <result>"/home/hilda/notes.txt", "/home/hilda/notes.txt"</result>
+  </example>
+  <example>
+    <title>A base without a trailing separator is a file</title>
+    <expression>file:resolve-path("data.bin", "/srv/import"), file:resolve-path("data.bin", "/srv/import/")</expression>
+    <result>"/srv/data.bin", "/srv/import/data.bin"</result>
+  </example>
+  <example>
+    <title>Entries of a listing</title>
+    <expression>file:create-dir("in"), file:write-text("in/a.txt", "A"),
+file:list("in") ! file:resolve-path(., file:resolve-path("in")) ! file:read-text(.)</expression>
+    <result>"A"</result>
+  </example>
+  <example>
+    <title>The base must be absolute</title>
+    <expression>file:resolve-path("a.txt", "in/")</expression>
+    <error code="is-relative"/>
+  </example>
+  <note>An absolute `$path` ignores `$base`. A path that names an existing directory
+    gets a trailing separator, so the result can serve as the `$base` of a further call.</note>
+  <note>sxml drops a trailing separator of a path that does not exist, although the 4.0
+    specification keeps it: `file:resolve-path("x/", "/srv/")` gives `/srv/x`.</note>
+  <see-also>file:path-to-native file:path-to-uri file:is-absolute file:current-dir file:list</see-also>
+</function>

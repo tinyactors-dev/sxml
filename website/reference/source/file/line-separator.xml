@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:line-separator">
+  <summary>Returns the line end of this operating system: a newline (`&amp;#10;`) on
+    Linux and macOS, a carriage return and newline on Windows.</summary>
+  <usage>It is the line end `file:write-text-lines` and `file:append-text-lines` write.
+    Use it when you build multi-line text yourself and want the platform's
+    convention; for files that must be the same everywhere, write `&amp;#10;`
+    explicitly.</usage>
+  <example>
+    <title>On Linux and macOS</title>
+    <expression>string-to-codepoints(file:line-separator())</expression>
+    <result>10</result>
+  </example>
+  <example>
+    <title>What the line functions write</title>
+    <expression>file:write-text-lines("a.txt", ("x", "y")), file:read-text("a.txt") eq "x" || file:line-separator() || "y" || file:line-separator()</expression>
+    <result>true()</result>
+  </example>
+  <note>Reading needs no such care: `file:read-text` turns CR and CRLF into newlines,
+    and `file:read-text-lines` splits at any of them.</note>
+  <see-also>file:write-text-lines file:append-text-lines file:read-text-lines file:dir-separator</see-also>
+</function>

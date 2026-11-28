@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:base-dir">
+  <summary>Returns the directory of the query's static base URI as an absolute path,
+    ending with a separator, or the empty sequence when that URI is not a `file:`
+    URI or is not set.</summary>
+  <usage>Use it to find files that ship with a query or stylesheet, such as a lookup
+    table next to it, whatever the directory it is run from. For paths given by the
+    user on the command line, the current directory (`file:current-dir`) is usually
+    what is meant.</usage>
+  <example>
+    <title>The directory of the base URI</title>
+    <expression>declare base-uri "file:///srv/app/main.xq";
+file:base-dir()</expression>
+    <result>"/srv/app/"</result>
+  </example>
+  <example>
+    <title>A base URI that names a directory</title>
+    <expression>declare base-uri "file:///srv/app/";
+file:base-dir()</expression>
+    <result>"/srv/app/"</result>
+  </example>
+  <example>
+    <title>No file directory</title>
+    <expression>declare base-uri "https://example.com/queries/main.xq";
+empty(file:base-dir())</expression>
+    <result>true()</result>
+  </example>
+  <note>With `sxml xquery` and `sxml xpath` the static base URI is the current
+    directory, so there `file:base-dir()` equals `file:current-dir()` unless the
+    query declares another base URI.</note>
+  <see-also>file:current-dir fn:static-base-uri file:resolve-path</see-also>
+</function>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:create-dir">
+  <summary>Creates a directory together with any missing parent directories. A
+    directory that already exists is left as it is.</summary>
+  <usage>Call it before writing into a directory that may not exist yet: the write
+    functions create files but not directories. It is safe to call every time.</usage>
+  <example>
+    <title>Parents are created, repeats are harmless</title>
+    <expression>file:create-dir("out/2026/11"), file:create-dir("out/2026/11"), file:is-dir("out/2026")</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Then write into it</title>
+    <expression>file:create-dir("out/reports"), file:write-text("out/reports/day.txt", "ok"), file:list("out", true()) => sort()</expression>
+    <result>"reports/", "reports/day.txt"</result>
+  </example>
+  <example>
+    <title>A file in the way</title>
+    <expression>file:write-text("out", "x"), file:create-dir("out/reports")</expression>
+    <error code="exists"/>
+  </example>
+  <see-also>file:create-temp-dir file:delete file:is-dir file:write-text</see-also>
+</function>

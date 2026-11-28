@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:path-to-native">
+  <summary>Returns the canonical path of an existing file or directory: absolute, in
+    the operating system's form, with `.`, `..` and symbolic links resolved.
+    Directories end with a separator.</summary>
+  <usage>Use it to tell whether two paths name the same file, or to hand a path to
+    another program. Unlike `file:resolve-path`, it looks at the file system: the path
+    must exist, and links are followed to their target.</usage>
+  <example>
+    <title>Two spellings, one file</title>
+    <expression>file:create-dir("data"), file:write-text("data/a.txt", "A"),
+file:path-to-native("data/a.txt") = file:path-to-native("./data/../data/a.txt")</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Relative to the current directory</title>
+    <expression>file:create-dir("data"), file:path-to-native("data") = file:current-dir() || "data/"</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>A file URI is a path too</title>
+    <expression>file:path-to-native("file:///")</expression>
+    <result>"/"</result>
+  </example>
+  <example>
+    <title>The path must exist</title>
+    <expression>file:path-to-native("missing.txt")</expression>
+    <error code="not-found"/>
+  </example>
+  <see-also>file:resolve-path file:path-to-uri file:current-dir file:exists</see-also>
+</function>

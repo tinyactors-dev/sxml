@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:create-temp-file">
+  <summary>Creates a new, empty file with a unique name and returns its absolute path.
+    The name starts with `$prefix` and ends with `$suffix`; it is made in `$dir`, or in
+    the system's temporary directory.</summary>
+  <usage>Use it for intermediate results, or to publish a file safely: write the
+    temporary file in the target's directory, then `file:move` it over the final name.
+    Nothing deletes it automatically.</usage>
+  <example>
+    <title>An empty file with a chosen suffix</title>
+    <expression>let $file := file:create-temp-file("export-", ".csv", ".")
+return (file:is-file($file), file:size($file), starts-with(file:name($file), "export-"), ends-with($file, ".csv"))</expression>
+    <result>true(), 0, true(), true()</result>
+  </example>
+  <example>
+    <title>Write, then move into place</title>
+    <expression>let $draft := file:create-temp-file(dir := ".")
+return (file:write-text($draft, "final"), file:move($draft, "report.txt"), file:read-text("report.txt"))</expression>
+    <result>"final"</result>
+  </example>
+  <example>
+    <title>The directory must exist</title>
+    <expression>file:create-temp-file(dir := "missing")</expression>
+    <error code="no-dir"/>
+  </example>
+  <note>Without `$dir` the file goes to `file:temp-dir()`. The part of the name between
+    prefix and suffix is chosen by sxml; do not rely on its form.</note>
+  <see-also>file:create-temp-dir file:temp-dir file:move file:delete</see-also>
+</function>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:copy">
+  <summary>Copies a file, or a directory with everything in it, to a target path. An
+    existing target file is overwritten; an existing target directory receives the
+    copy under the source's name.</summary>
+  <usage>Use it for backups and for staging files before a transformation writes over
+    them. Missing parent directories of the target are created, and nothing asks
+    before a file is overwritten, so choose the target with care.</usage>
+  <example>
+    <title>A file under a new name</title>
+    <expression>file:write-text("order.xml", "&lt;order/&gt;"), file:copy("order.xml", "backup/order-1.xml"),
+file:read-text("backup/order-1.xml"), file:exists("order.xml")</expression>
+    <result>"&lt;order/&gt;", true()</result>
+  </example>
+  <example>
+    <title>Into an existing directory</title>
+    <expression>file:write-text("order.xml", "&lt;order/&gt;"), file:create-dir("archive"),
+file:copy("order.xml", "archive"), file:list("archive")</expression>
+    <result>"order.xml"</result>
+  </example>
+  <example>
+    <title>A directory tree</title>
+    <expression>file:create-dir("site/img"), file:write-text("site/img/logo.svg", "&lt;svg/&gt;"),
+file:copy("site", "public"), sort(file:list("public", true()))</expression>
+    <result>"img/", "img/logo.svg"</result>
+  </example>
+  <example>
+    <title>Not into itself</title>
+    <expression>file:create-dir("site/img"), file:copy("site", "site/img/copy")</expression>
+    <error code="cyclic"/>
+  </example>
+  <note>When the target directory already holds a directory of the source's name, the
+    two are merged: files of the same name are overwritten, other entries kept. A
+    missing source raises `file:not-found`.</note>
+  <note>There is no rollback: an error halfway leaves what was already copied.</note>
+  <see-also>file:move file:delete file:create-dir file:list</see-also>
+</function>
