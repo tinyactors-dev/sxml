@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="map:find">
   <summary>Searches maps and arrays at any depth for entries with a given key
-    and returns all their values as one array, outer entries before the entries nested inside them.</summary>
+    and returns all their values as one array, depth first: in entry and
+    member order, each entry's value before the matches nested inside
+    it.</summary>
   <usage>Use it to pull a field out of parsed JSON without knowing where it
     is nested. When you know the path, a lookup such as `$json?items?*?id`
     is clearer and cheaper, and JNode paths say where a match was found.</usage>

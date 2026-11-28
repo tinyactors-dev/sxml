@@ -3,8 +3,8 @@
   <summary>Returns the arc tangent of a number: the angle in radians, between
     -π/2 and π/2, whose tangent it is.</summary>
   <usage>To get the angle of a point or a direction from its two coordinates,
-    use `math:atan2($y, $x)`: `math:atan($y div $x)` loses the quadrant and
-    fails when `$x` is 0.</usage>
+    use `math:atan2($y, $x)`: `math:atan($y div $x)` loses the quadrant, and
+    the division raises `FOAR0001` when `$x` is an integer or decimal 0.</usage>
   <example>
     <expression>math:atan(0), math:atan(1) eq math:pi() div 4</expression>
     <result>0e0, true()</result>

@@ -4,8 +4,9 @@
     sequence of lines, one string per line, without the line endings. LF, CR
     and CRLF all end a line.</summary>
   <usage>The natural way to process line-oriented files: logs, lists,
-    simple key-value files. It takes the same options as `unparsed-text`
-    (`encoding`, `fallback`).</usage>
+    simple key-value files. It takes the `encoding` and `fallback` options of
+    `unparsed-text`; there is no `normalize-newlines`, since every kind of
+    line ending already ends a line.</usage>
   <example>
     <title>Every kind of line ending</title>
     <expression><![CDATA[file:write-text("list.txt", "alpha&#10;beta&#13;&#10;gamma&#10;"),

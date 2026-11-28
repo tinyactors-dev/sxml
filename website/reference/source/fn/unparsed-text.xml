@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="fn:unparsed-text">
   <summary>Reads a text resource at a URI and returns its whole content as one
-    string, decoded from UTF-8 unless an encoding is given. Nothing is parsed:
+    string, decoded from UTF-8 (or UTF-16, when a byte order mark says so)
+    unless an encoding is given. Nothing is parsed:
     markup in the file is just characters.</summary>
   <usage>Use it for files that are not XML: a CSS or SQL file to embed, a log
     to search with `analyze-string`, a template. For a file you want line by
@@ -35,8 +36,9 @@ unparsed-text("latin1.txt")]]></expression>
   <note>Line endings are kept as they are in the file unless
     `normalize-newlines` is true. A byte order mark is not part of the
     result.</note>
-  <note>A missing file raises `FOUT1170`; a control character such as U+0001
-    or bytes that do not decode raise `FOUT1190`. The `fallback` option
+  <note>A missing file raises `FOUT1170`. A control character such as U+0001,
+    or bytes that do not decode in the encoding given, raise `FOUT1190`; bytes
+    that are not UTF-8 when no encoding was given raise `FOUT1200`. The `fallback` option
     replaces what does not decode with U+FFFD instead. The second argument may
     also be the encoding name alone: `unparsed-text($uri, "iso-8859-1")`.</note>
   <see-also>fn:unparsed-text-lines fn:unparsed-text-available fn:unparsed-binary fn:json-doc fn:csv-doc file:read-text</see-also>

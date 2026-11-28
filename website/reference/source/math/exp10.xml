@@ -20,7 +20,7 @@
     <result>1000e0</result>
   </example>
   <note>The result is an `xs:double` even for whole powers: `math:exp10(2)`
-    prints `1.0e2`. Write `xs:integer(math:exp10(2))` or use `10 * 10` when
+    is not an `xs:integer`, and adaptive output shows it as `1.0e2`. Write `xs:integer(math:exp10(2))` or use `10 * 10` when
     you need an integer.</note>
   <see-also>math:log10 math:exp math:pow</see-also>
 </function>
