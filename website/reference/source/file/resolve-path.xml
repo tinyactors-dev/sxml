@@ -30,7 +30,11 @@ file:list("in") ! file:resolve-path(., file:resolve-path("in")) ! file:read-text
   </example>
   <note>An absolute `$path` ignores `$base`. A path that names an existing directory
     gets a trailing separator, so the result can serve as the `$base` of a further call.</note>
-  <note>sxml drops a trailing separator of a path that does not exist, although the 4.0
-    specification keeps it: `file:resolve-path("x/", "/srv/")` gives `/srv/x`.</note>
+  <deviation>
+    <expression>file:resolve-path("x/", "/srv/")</expression>
+    <result>"/srv/x"</result>
+    <description>EXPath File 4.0 keeps the trailing separator of a path that does
+      not exist (`/srv/x/`). sxml drops it.</description>
+  </deviation>
   <see-also>file:path-to-native file:path-to-uri file:is-absolute file:current-dir file:list</see-also>
 </function>

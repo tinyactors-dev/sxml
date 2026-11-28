@@ -35,7 +35,12 @@ file:descendants("site", { "depth": 0 })</expression>
   </example>
   <note>The order is whatever the file system gives; sort the result when it matters.
     A missing directory raises `file:not-found`, a file `file:no-dir`.</note>
-  <note>sxml names the first parameter `$path`, not `$dir` as the 4.0 specification
-    does, so call it with a positional argument.</note>
+  <deviation>
+    <expression>file:descendants(dir := ".")</expression>
+    <error code="XPST0017"/>
+    <description>EXPath File 4.0 names the first parameter `$dir`; sxml names it
+      `$path`, so the keyword argument `dir :=` is refused. Pass the directory
+      positionally.</description>
+  </deviation>
   <see-also>file:children file:list file:is-file file:is-dir</see-also>
 </function>

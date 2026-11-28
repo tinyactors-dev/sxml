@@ -140,6 +140,9 @@
                   </xs:choice>
                 </xs:sequence>
                 <xs:attribute name="verdict" type="xs:string" use="required"/>
+                <!-- Present on an example that records where sxml differs from
+                     the specification today: what the specification says. -->
+                <xs:attribute name="deviation" type="xs:string"/>
               </xs:complexType>
             </xs:element>
           </xs:sequence>

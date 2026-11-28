@@ -13,6 +13,52 @@
       <xs:minLength value="1"/>
     </xs:restriction>
   </xs:simpleType>
+  <xs:complexType name="example">
+  <xs:sequence>
+    <xs:element name="title" type="text" minOccurs="0"/>
+    <xs:element name="context" minOccurs="0">
+      <xs:complexType mixed="true">
+        <xs:sequence>
+          <xs:any processContents="skip" namespace="##any" minOccurs="0" maxOccurs="unbounded"/>
+        </xs:sequence>
+      </xs:complexType>
+    </xs:element>
+    <xs:element name="variable" minOccurs="0" maxOccurs="unbounded">
+      <xs:complexType>
+        <xs:simpleContent>
+          <xs:extension base="text">
+            <xs:attribute name="name" type="xs:NCName" use="required"/>
+          </xs:extension>
+        </xs:simpleContent>
+      </xs:complexType>
+    </xs:element>
+    <xs:choice>
+      <xs:sequence>
+        <xs:element name="expression" type="text"/>
+        <xs:choice>
+          <xs:element name="result" type="text"/>
+          <xs:element ref="error"/>
+        </xs:choice>
+      </xs:sequence>
+      <xs:sequence>
+        <xs:element name="stylesheet" type="text"/>
+        <xs:choice>
+          <xs:element name="output" type="xs:string"/>
+          <xs:element ref="error"/>
+        </xs:choice>
+      </xs:sequence>
+    </xs:choice>
+  </xs:sequence>
+  </xs:complexType>
+  <xs:complexType name="deviation">
+    <xs:complexContent>
+      <xs:extension base="example">
+        <xs:sequence>
+          <xs:element name="description" type="text"/>
+        </xs:sequence>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
   <xs:element name="error">
     <xs:complexType>
       <xs:attribute name="code" type="xs:NCName" use="required"/>
@@ -29,46 +75,9 @@
           </xs:simpleType>
         </xs:element>
         <xs:element name="usage" type="text" minOccurs="0" maxOccurs="2"/>
-        <xs:element name="example" minOccurs="1" maxOccurs="5">
-          <xs:complexType>
-            <xs:sequence>
-              <xs:element name="title" type="text" minOccurs="0"/>
-              <xs:element name="context" minOccurs="0">
-                <xs:complexType mixed="true">
-                  <xs:sequence>
-                    <xs:any processContents="skip" namespace="##any" minOccurs="0" maxOccurs="unbounded"/>
-                  </xs:sequence>
-                </xs:complexType>
-              </xs:element>
-              <xs:element name="variable" minOccurs="0" maxOccurs="unbounded">
-                <xs:complexType>
-                  <xs:simpleContent>
-                    <xs:extension base="text">
-                      <xs:attribute name="name" type="xs:NCName" use="required"/>
-                    </xs:extension>
-                  </xs:simpleContent>
-                </xs:complexType>
-              </xs:element>
-              <xs:choice>
-                <xs:sequence>
-                  <xs:element name="expression" type="text"/>
-                  <xs:choice>
-                    <xs:element name="result" type="text"/>
-                    <xs:element ref="error"/>
-                  </xs:choice>
-                </xs:sequence>
-                <xs:sequence>
-                  <xs:element name="stylesheet" type="text"/>
-                  <xs:choice>
-                    <xs:element name="output" type="xs:string"/>
-                    <xs:element ref="error"/>
-                  </xs:choice>
-                </xs:sequence>
-              </xs:choice>
-            </xs:sequence>
-          </xs:complexType>
-        </xs:element>
+        <xs:element name="example" type="example" minOccurs="1" maxOccurs="5"/>
         <xs:element name="note" type="text" minOccurs="0" maxOccurs="4"/>
+        <xs:element name="deviation" type="deviation" minOccurs="0" maxOccurs="4"/>
         <xs:element name="see-also" minOccurs="0">
           <xs:simpleType>
             <xs:list>

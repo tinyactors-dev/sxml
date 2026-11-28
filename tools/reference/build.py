@@ -514,7 +514,7 @@ def load_entry(path: Path) -> dict:
     q = lambda name: f"{{{ENTRY_NS}}}{name}"
     if root.tag != q("function"):
         raise ReferenceError(f"{path.relative_to(ROOT)}: the root must be {{{ENTRY_NS}}}function")
-    allowed = {"summary", "usage", "example", "note", "see-also", "signature", "extension"}
+    allowed = {"summary", "usage", "example", "note", "deviation", "see-also", "signature", "extension"}
     for child in root:
         name = child.tag.split("}")[-1]
         if not child.tag.startswith(f"{{{ENTRY_NS}}}") or name not in allowed:
@@ -526,19 +526,20 @@ def load_entry(path: Path) -> dict:
         problems.append(f"<summary> is {len(summary)} characters; at most {SUMMARY_MAXIMUM}")
     examples = []
     contexts = iter(context_documents(path))
-    for example in root.findall(q("example")):
+    for example in [child for child in root if child.tag in (q("example"), q("deviation"))]:
+        kind = "deviation" if example.tag == q("deviation") else "example"
         expression = block_text(example.find(q("expression")))
         stylesheet = block_text(example.find(q("stylesheet")))
         result = example.find(q("result"))
         output = example.find(q("output"))
         error = example.find(q("error"))
         if bool(expression) == bool(stylesheet):
-            problems.append("an <example> needs exactly one of <expression> or <stylesheet>")
+            problems.append(f"an <{kind}> needs exactly one of <expression> or <stylesheet>")
             continue
         expected = result if expression else output
         if (expected is None) == (error is None):
             want = "<result>" if expression else "<output>"
-            problems.append(f"an <example> needs exactly one of {want} or <error code=...>")
+            problems.append(f"an <{kind}> needs exactly one of {want} or <error code=...>")
             continue
         examples.append(
             {
@@ -549,9 +550,14 @@ def load_entry(path: Path) -> dict:
                 "error_code": error.get("code") if error is not None else None,
                 "context": next(contexts) if example.find(q("context")) is not None else None,
                 "variables": [(v.get("name"), block_text(v)) for v in example.findall(q("variable"))],
+                # For a <deviation>: what the specification says instead;
+                # its expected result is what sxml does today.
+                "deviation": text_of(example.find(q("description"))) if kind == "deviation" else None,
             }
         )
-    if not examples:
+        if kind == "deviation" and not examples[-1]["deviation"]:
+            problems.append("a <deviation> needs a <description> of what the specification says")
+    if not [e for e in examples if e["deviation"] is None]:
         problems.append("no <example>")
     extension = root.find(q("extension"))
     entry = {
@@ -763,10 +769,36 @@ def split_prolog(expression: str) -> tuple[list[str], str]:
 
 
 def expected_expression(text: str) -> str:
-    """The catalogs write some results as words: true, false."""
+    """The catalogs write some results as words (true, false), and a
+    sequence of nodes as the nodes one after another, with no commas."""
     stripped = text.strip()
     if stripped in ("true", "false"):
         return stripped + "()"
+    if stripped.startswith("<"):
+        try:
+            wrapper = ET.fromstring(f"<wrapper>{stripped}</wrapper>")
+        except ET.ParseError:
+            return text
+        children = list(wrapper)
+        if len(children) > 1 and not (wrapper.text or "").strip() and all(not (c.tail or "").strip() for c in children):
+            pieces = []
+            rest = stripped
+            depth = 0
+            start = 0
+            # Split the text at the ends of the top-level elements.
+            for match in re.finditer(r"<(/?)[^>]*?(/?)>", rest):
+                closing, empty = match.group(1), match.group(2)
+                if match.group(0).startswith(("<?", "<!")):
+                    continue
+                if closing:
+                    depth -= 1
+                elif not empty:
+                    depth += 1
+                if depth == 0:
+                    pieces.append(rest[start : match.end()].strip())
+                    start = match.end()
+            if len(pieces) == len(children):
+                return ",\n".join(pieces)
     return text
 
 
@@ -1271,6 +1303,8 @@ def make_xml(functions: list[Function], runs: list[dict]) -> str:
             ET.SubElement(element, "summary").text = function.entry["summary"]
             for example, result in zip(function.entry["examples"], function.entry_results):
                 example_element = ET.SubElement(element, "example", verdict=result.get("verdict", ""))
+                if example["deviation"] is not None:
+                    example_element.set("deviation", example["deviation"])
                 if example["stylesheet"]:
                     ET.SubElement(example_element, "stylesheet").text = example["stylesheet"]
                 else:
@@ -1348,6 +1382,8 @@ def make_page(function: Function, by_id: dict[str, Function]) -> str:
         lines.append("## Examples")
         lines.append("")
         for example, result in zip(function.entry["examples"], function.entry_results):
+            if example["deviation"] is not None:
+                continue
             if example["title"]:
                 lines.append(f"### {markdown_text(example['title'])}")
                 lines.append("")
@@ -1380,6 +1416,29 @@ def make_page(function: Function, by_id: dict[str, Function]) -> str:
                 lines.append(f"raises `err:{example['error_code'].split(':')[-1]}`.")
             else:
                 lines.append("sxml prints:")
+                lines.append("")
+                lines.append(code_block(result.get("output", ""), "text"))
+            lines.append("")
+    deviations = [
+        (example, result)
+        for example, result in zip(function.entry["examples"], function.entry_results)
+        if example["deviation"] is not None
+    ] if function.entry else []
+    if deviations:
+        lines.append("## Where sxml differs from the specification")
+        lines.append("")
+        for example, result in deviations:
+            lines.append(markdown_text(example["deviation"]))
+            lines.append("")
+            if example["stylesheet"]:
+                lines.append(code_block(example["stylesheet"], "xml"))
+            else:
+                lines.append(code_block(example["expression"]))
+            lines.append("")
+            if example["error_code"]:
+                lines.append(f"sxml today raises `err:{example['error_code'].split(':')[-1]}`.")
+            else:
+                lines.append("sxml today prints:")
                 lines.append("")
                 lines.append(code_block(result.get("output", ""), "text"))
             lines.append("")
@@ -1612,7 +1671,13 @@ def assemble(jobs: int, only: set[str] | None = None, today: str | None = None):
         function.documented = entry_ok
         if function.entry:
             for example, result in zip(function.entry["examples"], function.entry_results):
-                if result.get("verdict") != "pass":
+                if result.get("verdict") != "pass" and example["deviation"] is not None:
+                    problems.append(
+                        f"{entry_path(function.id).relative_to(ROOT)}: sxml no longer behaves as the <deviation> "
+                        f"`{(example['expression'] or example['stylesheet'])[:80]}` says ({result.get('detail', '')[:200]}): "
+                        "if sxml now follows the specification, remove the deviation (and any note about it)"
+                    )
+                elif result.get("verdict") != "pass":
                     problems.append(
                         f"{entry_path(function.id).relative_to(ROOT)}: the example `{(example['expression'] or example['stylesheet'])[:80]}` "
                         f"{result.get('verdict')}: {result.get('detail', '')[:400]}"

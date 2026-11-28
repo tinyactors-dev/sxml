@@ -24,5 +24,12 @@ return (if ($flags/*[1]) then "exists" else "missing",
         if (jvalue($flags/*[1])) then "true" else "false")</expression>
     <result>"exists", "false"</result>
   </example>
+  <deviation>
+    <expression>jvalue(1)</expression>
+    <error code="XPTY0004"/>
+    <description>F&amp;O 4.0 declares `$input as item()?` and returns an item
+      that is not a JNode unchanged, so `jvalue(1)` is `1`. sxml declares
+      `jnode()?` and raises a type error for any other item.</description>
+  </deviation>
   <see-also>fn:jkey fn:jtree fn:data</see-also>
 </function>

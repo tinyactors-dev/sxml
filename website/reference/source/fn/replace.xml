@@ -36,5 +36,12 @@
   <note>In a replacement string `$` and `\` are special: write `\$` and `\\`
     for the characters themselves, or pass the `q` flag, which makes both the
     pattern and the replacement literal.</note>
+  <deviation>
+    <expression>replace("abc", "b")</expression>
+    <error code="XPST0017"/>
+    <description>F&amp;O 4.0 gives `$replacement` the default `""`, so
+      `replace("abc", "b")` removes the matches and returns `"ac"`. sxml has no
+      two-argument form yet: pass `""` explicitly.</description>
+  </deviation>
   <see-also>fn:translate fn:matches fn:tokenize fn:analyze-string fn:regex</see-also>
 </function>

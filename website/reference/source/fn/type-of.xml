@@ -25,5 +25,12 @@
   <note>A node's type annotation is not shown: an element is
     `"element()"` whether it was validated or not. Use
     `node-type-annotation` for that.</note>
+  <deviation>
+    <expression>type-of(parse-uri("http://example.com/"))</expression>
+    <result>"map(*)"</result>
+    <description>F&amp;O 4.0 names the record type of a value that one of its
+      functions returns: `"Q{http://www.w3.org/2005/xpath-functions}uri-structure-record"`
+      here. sxml gives `"map(*)"`.</description>
+  </deviation>
   <see-also>fn:atomic-type-annotation fn:node-type-annotation fn:schema-type fn:trace</see-also>
 </function>

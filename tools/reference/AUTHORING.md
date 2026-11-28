@@ -52,6 +52,7 @@ order:
 | `usage` | 0–2 | When to reach for it, or which neighbour to use instead. A paragraph each. |
 | `example` | 1–5 | Runnable examples, simplest first (below). |
 | `note` | 0–4 | Pitfalls, edge cases, sxml specifics: the empty sequence, errors, collations, performance. One short paragraph each. |
+| `deviation` | 0–4 | Where sxml differs from the specification today (below). |
 | `see-also` | 0–1 | Space-separated names of related functions, `prefix:name`, each one the reference has. |
 | `extension` | sxml extensions only | `<extension title="EXSLT Common" url="https://exslt.org/exsl/"/>`: who defines a function no W3C or EXPath specification defines. |
 
@@ -88,6 +89,29 @@ No other markup, no links (use `see-also`), no `{{`.
 - The page shows the expression and **what sxml prints** for it (the
   adaptive serialization), taken from a real run, so choose examples whose
   printed form teaches something.
+
+### Deviations
+
+Where sxml does not do what the specification says, never write an example
+that shows the wrong behaviour as if it were right, and never write a plain
+note: a note goes stale silently when sxml is fixed. Write a `<deviation>`:
+an example whose expected result is **what sxml does today**, with a
+description of what the specification says instead.
+
+```xml
+<deviation>
+  <expression>unix-dateTime(-1000)</expression>
+  <error code="XPTY0004"/>
+  <description>The specification declares `$value as xs:integer?` and makes a
+    negative value an instant before 1970. sxml declares
+    `xs:nonNegativeInteger?`, so a negative value raises a type error.</description>
+</deviation>
+```
+
+The page shows it under "Where sxml differs from the specification". When
+sxml is fixed, the check fails ("sxml no longer behaves as the <deviation>
+says"), and whoever fixed sxml removes the deviation. Report every
+deviation as a finding too.
 
 ## Workflow
 
