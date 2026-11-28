@@ -3,8 +3,9 @@
   <summary>Returns the directory of the query's static base URI as an absolute path,
     ending with a separator, or the empty sequence when that URI is not a `file:`
     URI or is not set.</summary>
-  <usage>Use it to find files that ship with a query or stylesheet, such as a lookup
-    table next to it, whatever the directory it is run from. For paths given by the
+  <usage>Use it to find files that ship with a query, such as a lookup table next
+    to it, when the query's static base URI is its own location, for example one
+    set with `declare base-uri`. For paths given by the
     user on the command line, the current directory (`file:current-dir`) is usually
     what is meant.</usage>
   <example>
@@ -26,7 +27,8 @@ empty(file:base-dir())</expression>
     <result>true()</result>
   </example>
   <note>With `sxml xquery` and `sxml xpath` the static base URI is the current
-    directory, so there `file:base-dir()` equals `file:current-dir()` unless the
-    query declares another base URI.</note>
+    directory, even for a query read from a file in another directory, so there
+    `file:base-dir()` equals `file:current-dir()` unless the query declares
+    another base URI.</note>
   <see-also>file:current-dir fn:static-base-uri file:resolve-path</see-also>
 </function>

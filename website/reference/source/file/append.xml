@@ -28,5 +28,13 @@ file:read-text("log.txt")]]></expression>
     line ends or other separators between records yourself.</note>
   <note>The file is created but its directory is not: a missing parent directory raises
     `file:no-dir`.</note>
+  <deviation>
+    <expression><![CDATA[file:append("log.xml", <a/>, { "byte-order-mark": true() }), file:append("log.xml", <b/>, { "byte-order-mark": true() }), bin:length(file:read-binary("log.xml"))]]></expression>
+    <result>14</result>
+    <description>The specification writes no byte order mark to a non-empty
+      file, whatever the `byte-order-mark` parameter says. sxml writes one on
+      every call that asks for it, so the second record starts with
+      `EF BB BF` (11 octets expected, 14 written).</description>
+  </deviation>
   <see-also>file:append-text file:write fn:serialize</see-also>
 </function>

@@ -40,8 +40,9 @@ return exi:serialize(<order><!-- rush --></order>, { "options": $options, "inclu
     matter.</note>
   <note>The other options are `include-cookie`, `include-options`,
     `include-schema-id`, `canonical`, `omit-options-document`, `utc-time`
-    and `self-contained-elements`. A map, an array or a function cannot be
-    encoded (`SENR0001`). In a stylesheet, declare
+    and `self-contained-elements`. A map, a function or an attribute node
+    raises `SENR0001`; an atomic value, the empty sequence or more than one
+    element raises `unrepresentable`, since a stream holds one element. In a stylesheet, declare
     `xmlns:exi="urn:sxml:exi"`.</note>
   <see-also>exi:parse fn:serialize bin:length</see-also>
   <extension title="sxml: compact XML with EXI" url="https://sxml.tinyactors.dev/book/exi.html"/>
