@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:timezone-from-date">
+  <summary>Returns the timezone of an `xs:date` as an `xs:dayTimeDuration`
+    offset from UTC, or the empty sequence for a date written without one.</summary>
+  <example>
+    <expression>timezone-from-date(xs:date("2026-11-28+01:00"))</expression>
+    <result>xs:dayTimeDuration("PT1H")</result>
+  </example>
+  <example>
+    <title>Most dates have no timezone</title>
+    <expression>timezone-from-date(xs:date("2026-11-28"))</expression>
+    <result>()</result>
+  </example>
+  <note>It accepts only an `xs:date`; `timezone-from-dateTime` accepts every
+    date and time type in 4.0.</note>
+  <see-also>fn:timezone-from-dateTime fn:timezone-from-time fn:adjust-date-to-timezone</see-also>
+</function>

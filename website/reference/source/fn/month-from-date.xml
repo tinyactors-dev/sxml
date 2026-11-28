@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:month-from-date">
+  <summary>Returns the month of an `xs:date` as an integer from 1 to 12.</summary>
+  <example>
+    <expression>month-from-date(xs:date("2026-02-01"))</expression>
+    <result>2</result>
+  </example>
+  <example>
+    <title>Picking the invoices of one quarter</title>
+    <context><invoices><invoice date="2026-01-31"/><invoice date="2026-04-02"/><invoice date="2026-03-15"/></invoices></context>
+    <expression>//invoice[month-from-date(xs:date(@date)) = 1 to 3]/@date ! string()</expression>
+    <result>"2026-01-31", "2026-03-15"</result>
+  </example>
+  <example>
+    <title>A string must be cast first</title>
+    <expression>month-from-date("2026-02-01")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>It accepts only an `xs:date`; `month-from-dateTime` accepts every date
+    and time type in 4.0.</note>
+  <see-also>fn:year-from-date fn:day-from-date fn:month-from-dateTime fn:days-in-month</see-also>
+</function>

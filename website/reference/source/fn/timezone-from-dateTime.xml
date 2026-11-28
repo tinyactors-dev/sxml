@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:timezone-from-dateTime">
+  <summary>Returns the timezone written in a date or time value as an
+    `xs:dayTimeDuration` offset from UTC, or the empty sequence when the value
+    has none. In 4.0 it accepts every date and time type.</summary>
+  <usage>Use it to tell whether a value carries a timezone at all:
+    `empty(timezone-from-dateTime($t))` is true for a local time, which
+    comparisons then read in the implicit timezone.</usage>
+  <example>
+    <expression>timezone-from-dateTime(xs:dateTime("2026-11-28T09:30:00-05:00"))</expression>
+    <result>xs:dayTimeDuration("-PT5H")</result>
+  </example>
+  <example>
+    <title>Z is a zero offset</title>
+    <expression>timezone-from-dateTime(xs:dateTime("2026-11-28T09:30:00Z"))</expression>
+    <result>xs:dayTimeDuration("PT0S")</result>
+  </example>
+  <example>
+    <title>No timezone, no result</title>
+    <expression>timezone-from-dateTime(xs:dateTime("2026-11-28T09:30:00"))</expression>
+    <result>()</result>
+  </example>
+  <note>The result is an offset, not a named zone such as Europe/Berlin: the
+    same zone has different offsets in summer and winter. `civil-timezone`
+    looks up the offset of a named zone.</note>
+  <see-also>fn:adjust-dateTime-to-timezone fn:implicit-timezone fn:civil-timezone fn:timezone-from-date</see-also>
+</function>

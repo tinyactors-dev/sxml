@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:seconds-from-time">
+  <summary>Returns the seconds of an `xs:time` as an `xs:decimal`, keeping the
+    fraction of a second.</summary>
+  <example>
+    <expression>seconds-from-time(xs:time("09:05:30.125"))</expression>
+    <result>30.125</result>
+  </example>
+  <example>
+    <title>Whole seconds</title>
+    <expression>floor(seconds-from-time(xs:time("09:05:30.125")))</expression>
+    <result>30</result>
+  </example>
+  <note>It accepts only an `xs:time`; for an `xs:dateTime` use
+    `seconds-from-dateTime`.</note>
+  <see-also>fn:minutes-from-time fn:hours-from-time fn:seconds-from-dateTime</see-also>
+</function>

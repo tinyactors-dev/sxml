@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:build-dateTime">
+  <summary>Builds a date, time or Gregorian value from a map of its parts
+    (`year`, `month`, `day`, `hours`, `minutes`, `seconds`, `timezone`); which
+    parts are present decides the type of the result.</summary>
+  <usage>The inverse of `parts-of-dateTime`: take a value apart, change one
+    field with `map:put`, and build it again. It also saves assembling a
+    lexical string from numbers with padding and separators.</usage>
+  <example>
+    <title>The parts present decide the type</title>
+    <expression>build-dateTime({ "year": 2026, "month": 11, "day": 28 }),
+build-dateTime({ "year": 2026 }),
+build-dateTime({ "hours": 9, "minutes": 30, "seconds": 1.5 })</expression>
+    <result>xs:date("2026-11-28"), xs:gYear("2026"), xs:time("09:30:01.5")</result>
+  </example>
+  <example>
+    <title>The first day of the same month</title>
+    <expression>parts-of-dateTime(xs:date("2026-11-28"))
+=> map:put("day", 1)
+=> build-dateTime()</expression>
+    <result>xs:date("2026-11-01")</result>
+  </example>
+  <example>
+    <title>A day the month does not have</title>
+    <expression>build-dateTime({ "year": 2026, "month": 2, "day": 30 })</expression>
+    <error code="FORG0001"/>
+  </example>
+  <example>
+    <title>A year and a day make no type</title>
+    <expression>build-dateTime({ "year": 2026, "day": 3 })</expression>
+    <error code="FODT0005"/>
+  </example>
+  <note>With all seven parts the result is an `xs:dateTimeStamp`. Parts not
+    needed may be absent or the empty sequence; midnight is hours 0, not 24.</note>
+  <see-also>fn:parts-of-dateTime fn:dateTime fn:unix-dateTime</see-also>
+</function>

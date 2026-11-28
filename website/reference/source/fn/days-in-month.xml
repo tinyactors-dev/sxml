@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:days-in-month">
+  <summary>Returns how many days the month of a date, dateTime or year-month
+    has: 28, 29, 30 or 31, with February's leap years counted.</summary>
+  <usage>Use it for month-end arithmetic and for leap-year tests, instead of a
+    hand-written table of month lengths.</usage>
+  <example>
+    <title>February in a leap year and in a common year</title>
+    <expression>days-in-month(xs:date("2028-02-10")), days-in-month(xs:date("2026-02-10"))</expression>
+    <result>29, 28</result>
+  </example>
+  <example>
+    <title>A year and a month are enough</title>
+    <expression>days-in-month(xs:gYearMonth("2026-04"))</expression>
+    <result>30</result>
+  </example>
+  <example>
+    <title>A month without a year has no length</title>
+    <expression>days-in-month(xs:gMonth("--02"))</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The empty sequence gives the empty sequence.</note>
+  <see-also>fn:day-from-date fn:month-from-date fn:build-dateTime</see-also>
+</function>

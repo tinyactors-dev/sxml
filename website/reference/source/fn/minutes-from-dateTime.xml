@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:minutes-from-dateTime">
+  <summary>Returns the minutes of a date or time value, from 0 to 59, as
+    written in the value's own timezone. In 4.0 it accepts every date and time
+    type.</summary>
+  <example>
+    <expression>minutes-from-dateTime(xs:dateTime("2026-11-28T09:45:10"))</expression>
+    <result>45</result>
+  </example>
+  <example>
+    <title>A half-hour timezone moves the minutes</title>
+    <expression>let $t := xs:dateTime("2026-11-28T09:00:00+05:30")
+return (minutes-from-dateTime($t),
+        minutes-from-dateTime(adjust-dateTime-to-timezone($t, xs:dayTimeDuration("PT0S"))))</expression>
+    <result>0, 30</result>
+  </example>
+  <example>
+    <title>A date has no minutes</title>
+    <expression>minutes-from-dateTime(xs:date("2026-11-28"))</expression>
+    <result>()</result>
+  </example>
+  <see-also>fn:hours-from-dateTime fn:seconds-from-dateTime fn:minutes-from-time</see-also>
+</function>

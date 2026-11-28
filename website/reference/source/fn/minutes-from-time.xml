@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:minutes-from-time">
+  <summary>Returns the minutes of an `xs:time`, from 0 to 59.</summary>
+  <example>
+    <expression>minutes-from-time(xs:time("09:05:00"))</expression>
+    <result>5</result>
+  </example>
+  <example>
+    <title>Minutes since midnight</title>
+    <expression>let $t := xs:time("09:05:00")
+return hours-from-time($t) * 60 + minutes-from-time($t)</expression>
+    <result>545</result>
+  </example>
+  <note>It accepts only an `xs:time`; for an `xs:dateTime` use
+    `minutes-from-dateTime`. The empty sequence gives the empty sequence.</note>
+  <see-also>fn:hours-from-time fn:seconds-from-time fn:minutes-from-dateTime</see-also>
+</function>

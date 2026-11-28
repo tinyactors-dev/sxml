@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:unix-dateTime">
+  <summary>Converts a Unix timestamp in milliseconds to an `xs:dateTimeStamp`
+    in UTC; with no argument it returns the epoch, 1970-01-01T00:00:00Z.</summary>
+  <usage>Use it for timestamps from JSON APIs, logs and JavaScript's
+    `Date.now()`, which count milliseconds. A timestamp in seconds must be
+    multiplied by 1000 first.</usage>
+  <example>
+    <title>Milliseconds since the epoch</title>
+    <expression>unix-dateTime(1795858200000)</expression>
+    <result>xs:dateTime("2026-11-28T09:30:00Z")</result>
+  </example>
+  <example>
+    <title>Fractions of a second are kept</title>
+    <expression>unix-dateTime(1500)</expression>
+    <result>xs:dateTime("1970-01-01T00:00:01.5Z")</result>
+  </example>
+  <example>
+    <title>The other way: a dateTime to Unix milliseconds</title>
+    <expression>(xs:dateTime("2026-11-28T09:30:00Z") - unix-dateTime()) div seconds(0.001)</expression>
+    <result>1795858200000</result>
+  </example>
+  <note>The empty sequence counts as 0 and gives the epoch, not the empty
+    sequence.</note>
+  <note>sxml accepts only non-negative values: an instant before 1970, such
+    as `unix-dateTime(-1000)`, raises `XPTY0004`, although the specification
+    allows it.</note>
+  <see-also>fn:build-dateTime fn:dateTime fn:seconds</see-also>
+</function>

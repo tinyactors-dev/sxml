@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:year-from-date">
+  <summary>Returns the year of an `xs:date` as an integer, negative for years
+    before 1 CE.</summary>
+  <usage>It takes an `xs:date` only. `year-from-dateTime` reads the year of
+    any date or time type in 4.0, including dates, so it is the one to use when
+    the input type varies.</usage>
+  <example>
+    <expression>year-from-date(xs:date("2026-11-28+01:00"))</expression>
+    <result>2026</result>
+  </example>
+  <example>
+    <title>Years before 1 CE</title>
+    <expression>year-from-date(xs:date("-0044-03-15"))</expression>
+    <result>-44</result>
+  </example>
+  <example>
+    <title>An xs:dateTime is not an xs:date</title>
+    <expression>year-from-date(xs:dateTime("2026-11-28T09:30:00"))</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The empty sequence gives the empty sequence.</note>
+  <see-also>fn:month-from-date fn:day-from-date fn:year-from-dateTime</see-also>
+</function>

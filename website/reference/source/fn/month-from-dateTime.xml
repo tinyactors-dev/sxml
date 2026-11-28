@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:month-from-dateTime">
+  <summary>Returns the month of a date or time value as an integer from 1 to
+    12. In 4.0 it accepts every date and time type, and gives the empty
+    sequence for one without a month.</summary>
+  <example>
+    <expression>month-from-dateTime(xs:dateTime("2026-11-28T09:30:00"))</expression>
+    <result>11</result>
+  </example>
+  <example>
+    <title>Gregorian types work too</title>
+    <expression>month-from-dateTime(xs:gMonthDay("--02-29"))</expression>
+    <result>2</result>
+  </example>
+  <example>
+    <title>Counting orders per month</title>
+    <context><orders><order placed="2026-01-05T10:00:00"/><order placed="2026-01-20T16:00:00"/><order placed="2026-02-02T08:00:00"/></orders></context>
+    <expression>for $m in 1 to 2
+return count(//order[month-from-dateTime(xs:dateTime(@placed)) = $m])</expression>
+    <result>2, 1</result>
+  </example>
+  <note>The month is read in the value's own timezone. To get a month name
+    rather than a number, use `format-dateTime($value, "[MNn]")`.</note>
+  <see-also>fn:year-from-dateTime fn:day-from-dateTime fn:month-from-date fn:format-dateTime</see-also>
+</function>

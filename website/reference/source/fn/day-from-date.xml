@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:day-from-date">
+  <summary>Returns the day of the month of an `xs:date`, from 1 to 31.</summary>
+  <example>
+    <expression>day-from-date(xs:date("2026-11-28"))</expression>
+    <result>28</result>
+  </example>
+  <example>
+    <title>The last day of the same month</title>
+    <expression>let $d := xs:date("2026-11-28")
+return $d + xs:dayTimeDuration("P1D") * (days-in-month($d) - day-from-date($d))</expression>
+    <result>xs:date("2026-11-30")</result>
+  </example>
+  <note>It accepts only an `xs:date`; for an `xs:dateTime` use
+    `day-from-dateTime`. The empty sequence gives the empty sequence.</note>
+  <see-also>fn:month-from-date fn:year-from-date fn:day-from-dateTime fn:days-in-month</see-also>
+</function>

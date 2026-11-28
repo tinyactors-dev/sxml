@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:year-from-dateTime">
+  <summary>Returns the year of a date or time value as an `xs:integer`. In 4.0
+    it takes any of the date and time types, so it also reads the year of an
+    `xs:date` or an `xs:gYearMonth`.</summary>
+  <usage>Use it to group or filter by year, such as
+    `//order[year-from-dateTime(xs:dateTime(@placed)) = 2026]`. The year is
+    read in the value's own timezone; adjust the value first to read it in
+    another.</usage>
+  <example>
+    <expression>year-from-dateTime(xs:dateTime("2026-11-28T09:30:00-05:00"))</expression>
+    <result>2026</result>
+  </example>
+  <example>
+    <title>Any type that has a year</title>
+    <expression>year-from-dateTime(xs:date("2026-11-28")),
+year-from-dateTime(xs:gYearMonth("1999-05"))</expression>
+    <result>2026, 1999</result>
+  </example>
+  <example>
+    <title>A type without a year gives the empty sequence</title>
+    <expression>year-from-dateTime(xs:gMonth("--11"))</expression>
+    <result>()</result>
+  </example>
+  <example>
+    <title>A string must be cast first</title>
+    <expression>year-from-dateTime("2026-11-28T09:30:00")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>Midnight written as `24:00:00` belongs to the next day:
+    `year-from-dateTime(xs:dateTime("2026-12-31T24:00:00"))` is 2027.</note>
+  <see-also>fn:month-from-dateTime fn:day-from-dateTime fn:year-from-date fn:parts-of-dateTime</see-also>
+</function>

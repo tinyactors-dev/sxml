@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:hours-from-time">
+  <summary>Returns the hour of an `xs:time`, from 0 to 23, in the time's own
+    timezone.</summary>
+  <example>
+    <expression>hours-from-time(xs:time("23:59:59-03:00"))</expression>
+    <result>23</result>
+  </example>
+  <example>
+    <title>24:00:00 is midnight, hour 0</title>
+    <expression>hours-from-time(xs:time("24:00:00"))</expression>
+    <result>0</result>
+  </example>
+  <example>
+    <title>Opening hours from attributes</title>
+    <context><shop opens="08:30:00" closes="18:00:00"/></context>
+    <expression>hours-from-time(xs:time(/shop/@closes)) - hours-from-time(xs:time(/shop/@opens))</expression>
+    <result>10</result>
+  </example>
+  <note>It accepts only an `xs:time`; for an `xs:dateTime` use
+    `hours-from-dateTime`. To get a duration between two times, subtract them:
+    `xs:time("18:00:00") - xs:time("08:30:00")`.</note>
+  <see-also>fn:minutes-from-time fn:seconds-from-time fn:hours-from-dateTime</see-also>
+</function>

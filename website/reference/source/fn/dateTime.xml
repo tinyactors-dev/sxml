@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:dateTime">
+  <summary>Joins an `xs:date` and an `xs:time` into one `xs:dateTime`,
+    carrying over the timezone that either of them has.</summary>
+  <usage>Use it when a date and a time arrive separately, for example as two
+    attributes, and you need one instant to compare or to subtract.</usage>
+  <example>
+    <title>A date and a time from two attributes</title>
+    <context><booking date="2026-11-28" time="09:30:00"/></context>
+    <expression>dateTime(xs:date(/booking/@date), xs:time(/booking/@time))</expression>
+    <result>xs:dateTime("2026-11-28T09:30:00")</result>
+  </example>
+  <example>
+    <title>One timezone is enough</title>
+    <expression>dateTime(xs:date("2026-11-28+01:00"), xs:time("09:30:00"))</expression>
+    <result>xs:dateTime("2026-11-28T09:30:00+01:00")</result>
+  </example>
+  <example>
+    <title>Two different timezones are an error</title>
+    <expression>dateTime(xs:date("2026-11-28+01:00"), xs:time("09:30:00+02:00"))</expression>
+    <error code="FORG0008"/>
+  </example>
+  <note>If either argument is the empty sequence, the result is the empty
+    sequence.</note>
+  <note>`xs:time("24:00:00")` is the same value as `00:00:00`, so it gives
+    midnight at the start of the date, not of the next day.</note>
+  <see-also>fn:build-dateTime fn:adjust-dateTime-to-timezone fn:parts-of-dateTime</see-also>
+</function>

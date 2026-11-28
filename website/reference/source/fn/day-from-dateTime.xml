@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:day-from-dateTime">
+  <summary>Returns the day of the month of a date or time value, from 1 to 31,
+    as it reads in the value's own timezone. In 4.0 it accepts every date and
+    time type.</summary>
+  <usage>The day depends on the timezone the value is written in. To compare
+    days across timezones, bring the values to one timezone first with
+    `adjust-dateTime-to-timezone`.</usage>
+  <example>
+    <expression>day-from-dateTime(xs:dateTime("2026-11-28T09:30:00"))</expression>
+    <result>28</result>
+  </example>
+  <example>
+    <title>The same instant is the next day in UTC</title>
+    <expression>let $t := xs:dateTime("2026-11-28T23:30:00-05:00")
+return (day-from-dateTime($t),
+        day-from-dateTime(adjust-dateTime-to-timezone($t, xs:dayTimeDuration("PT0S"))))</expression>
+    <result>28, 29</result>
+  </example>
+  <example>
+    <title>A type without a day</title>
+    <expression>day-from-dateTime(xs:gYearMonth("2026-11"))</expression>
+    <result>()</result>
+  </example>
+  <see-also>fn:month-from-dateTime fn:year-from-dateTime fn:day-from-date fn:days-in-month</see-also>
+</function>
