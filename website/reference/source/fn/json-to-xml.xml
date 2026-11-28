@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:json-to-xml">
+  <summary>Parses a JSON text into XML: one element per JSON value (`map`,
+    `array`, `string`, `number`, `boolean`, `null`) in the `fn` namespace, with
+    object keys in `key` attributes.</summary>
+  <usage>Choose it over `parse-json` when you want to process JSON with XML
+    tools: template rules in XSLT, path expressions over the whole structure,
+    or a lossless round trip through `xml-to-json`. A key that repeats in an
+    object is kept twice, where `parse-json` keeps one value.</usage>
+  <example>
+    <title>Every JSON value becomes an element</title>
+    <expression><![CDATA[json-to-xml('{"id": 7, "tags": ["new"], "note": null, "paid": true}')]]></expression>
+    <result><![CDATA[<map xmlns="http://www.w3.org/2005/xpath-functions"><number key="id">7</number><array key="tags"><string>new</string></array><null key="note"/><boolean key="paid">true</boolean></map>]]></result>
+  </example>
+  <example>
+    <title>Finding values with a path</title>
+    <expression><![CDATA[json-to-xml('{"order": {"lines": [{"sku": "A1"}, {"sku": "B2"}]}}')//fn:string[@key = "sku"] ! string()]]></expression>
+    <result>"A1", "B2"</result>
+  </example>
+  <example>
+    <title>Duplicate keys are kept</title>
+    <expression><![CDATA[count(json-to-xml('{"a": 1, "a": 2}')/fn:map/fn:number)]]></expression>
+    <result>2</result>
+  </example>
+  <example>
+    <title>Not JSON</title>
+    <expression>json-to-xml("{")</expression>
+    <error code="FOJS0001"/>
+  </example>
+  <note>The elements are in `http://www.w3.org/2005/xpath-functions`, so paths
+    need the `fn` prefix: `//fn:string`, not `//string`. Numbers stay text in
+    the element; nothing is converted to `xs:double`.</note>
+  <note>With `"escape": true()` a string keeps JSON escapes such as `\u0001`
+    and the element gets `escaped="true"`, so `xml-to-json` writes them back
+    unchanged.</note>
+  <see-also>fn:xml-to-json fn:parse-json fn:json-doc</see-also>
+</function>

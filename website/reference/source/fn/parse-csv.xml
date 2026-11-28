@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parse-csv">
+  <summary>Parses CSV text into a record: `rows` holds one array of strings
+    per row, and with a header the `columns` names, a `column-index` map from
+    name to position, and a `get(row, column)` function.</summary>
+  <usage>Use it for spreadsheet exports and other comma- (or semicolon-, or
+    tab-) separated data held in a string; `csv-doc` reads a file and
+    `csv-to-xml` gives elements instead. Set `"header": true()` to address
+    columns by name rather than by position.</usage>
+  <example>
+    <title>Rows as arrays of strings</title>
+    <expression>parse-csv("sku,qty&#10;A1,3&#10;B2,5")?rows</expression>
+    <result>["sku", "qty"], ["A1", "3"], ["B2", "5"]</result>
+  </example>
+  <example>
+    <title>A header row gives names</title>
+    <expression><![CDATA[let $csv := parse-csv("name,city&#10;Bob,Berlin&#10;Alice,Aachen", { "header": true() })
+return ($csv?columns, $csv?get(2, "city"))]]></expression>
+    <result>"name", "city", "Aachen"</result>
+  </example>
+  <example>
+    <title>Another separator, and a quoted field</title>
+    <expression><![CDATA[parse-csv('Bob;"Berlin; Mitte";10115', { "separator": ";" })?rows]]></expression>
+    <result>["Bob", "Berlin; Mitte", "10115"]</result>
+  </example>
+  <example>
+    <title>A quote that is not closed</title>
+    <expression><![CDATA[parse-csv('a,"b')]]></expression>
+    <error code="FOCV0001"/>
+  </example>
+  <note>Every field is an `xs:string`: cast to a number yourself
+    (`xs:integer($row?2)`). With a header, `rows` holds only the data rows.
+    CR and CRLF line endings are treated as LF.</note>
+  <note>`select-columns` picks and reorders columns (`(3, 1)`), and
+    `trim-whitespace` strips spaces around unquoted fields. A separator or
+    quote option that is not a single character raises `FOCV0002`.</note>
+  <see-also>fn:csv-doc fn:csv-to-xml fn:parse-json fn:tokenize</see-also>
+</function>

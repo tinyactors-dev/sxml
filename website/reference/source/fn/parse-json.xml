@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parse-json">
+  <summary>Parses a JSON text into XDM values: objects become maps, arrays
+    become arrays, strings `xs:string`, numbers `xs:double`, `true` and
+    `false` booleans, and `null` the empty sequence.</summary>
+  <usage>Use it for JSON held in a string, such as an API response or a
+    field in a document; `json-doc` reads a file. Navigate the result with the
+    lookup operator: `?items?*?sku`. When you want XML elements to match with
+    templates instead, use `json-to-xml`.</usage>
+  <example>
+    <title>Objects, arrays and lookups</title>
+    <expression><![CDATA[parse-json('{"id": 7, "items": [{"sku": "A1"}, {"sku": "B2"}]}')?items?*?sku]]></expression>
+    <result>"A1", "B2"</result>
+  </example>
+  <example>
+    <title>Numbers are doubles, and null is empty</title>
+    <expression><![CDATA[parse-json('{"price": 1.50, "note": null}')]]></expression>
+    <result>{ "price": 1.5e0, "note": () }</result>
+  </example>
+  <example>
+    <title>Keeping decimals exact</title>
+    <expression><![CDATA[parse-json('[7, 1.50, 1e3]', { "number-format": "adaptive" })]]></expression>
+    <result>[7, 1.5, 1e3]</result>
+  </example>
+  <example>
+    <title>A value for null that does not vanish</title>
+    <expression><![CDATA[parse-json('[1, null, 3]', { "null": "NULL" })]]></expression>
+    <result>[1e0, "NULL", 3e0]</result>
+  </example>
+  <example>
+    <title>Not JSON</title>
+    <expression><![CDATA[parse-json("{id: 7}")]]></expression>
+    <error code="FOJS0001"/>
+  </example>
+  <note>Because `null` is the empty sequence, `?*` over an array drops nulls
+    and shifts the positions after them; the `null` option gives them a
+    value. `"number-format": "decimal"` reads every number as `xs:decimal`, so
+    large integers keep all their digits.</note>
+  <note>A key repeated in one object keeps its first value; set
+    `"duplicates": "reject"` to raise `FOJS0003` instead, or `"use-last"`. The
+    keys keep the order of the input.</note>
+  <see-also>fn:json-doc fn:json-to-xml fn:serialize fn:parse-csv</see-also>
+</function>

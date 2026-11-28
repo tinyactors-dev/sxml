@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:invisible-xml">
+  <summary>Compiles an Invisible XML grammar into a parser function. Calling
+    the function on a string parses it by the grammar and returns the parse
+    as an XML document.</summary>
+  <usage>Use it to give structure to text formats that are neither XML nor
+    JSON: dates, identifiers, small configuration languages, log lines.
+    Compile the grammar once, keep the function in a variable, and call it for
+    every input.</usage>
+  <example>
+    <title>A grammar for year and month</title>
+    <expression><![CDATA[let $date := invisible-xml("date: year, -'-', month. year: ['0'-'9']+. month: ['0'-'9']+.")
+return $date("2026-11")]]></expression>
+    <result><![CDATA[<date><year>2026</year><month>11</month></date>]]></result>
+  </example>
+  <example>
+    <title>A nonterminal as an attribute</title>
+    <expression><![CDATA[invisible-xml("date: @year, -'-', month. year: ['0'-'9']+. month: ['0'-'9']+.")("2026-11")]]></expression>
+    <result><![CDATA[<date year="2026"><month>11</month></date>]]></result>
+  </example>
+  <example>
+    <title>Input the grammar does not match</title>
+    <expression><![CDATA[invisible-xml("date: year, -'-', month. year: ['0'-'9']+. month: ['0'-'9']+.")("2026/11")
+  /*/@*:state/string()]]></expression>
+    <result>"failed"</result>
+  </example>
+  <example>
+    <title>Failing loudly instead</title>
+    <expression><![CDATA[invisible-xml("year: ['0'-'9']+.", { "fail-on-error": true() })("20x6")]]></expression>
+    <error code="FOIX0002"/>
+  </example>
+  <note>Input that does not match is not an error by default: the parser
+    returns a document whose root has `ixml:state="failed"` (in the namespace
+    `http://invisiblexml.org/NS`) and says where parsing stopped. A grammar
+    that is not valid ixml raises `FOIX0001` when `invisible-xml` is
+    called.</note>
+  <note>`invisible-xml(())` is a parser for the ixml grammar language itself:
+    it turns a grammar into its XML form.</note>
+  <see-also>fn:analyze-string fn:parse-xml fn:parse-csv</see-also>
+</function>

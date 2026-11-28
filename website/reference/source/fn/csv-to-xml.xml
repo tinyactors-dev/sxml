@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:csv-to-xml">
+  <summary>Parses CSV text into XML: a `csv` element with a `row` per row and a
+    `field` per field, all in the `fn` namespace; with a header, each field
+    names its column in a `column` attribute.</summary>
+  <usage>Choose it over `parse-csv` when the next step is XML processing:
+    template rules in XSLT, or path expressions such as
+    `//fn:field[@column = "city"]`. It takes the options of
+    `parse-csv`.</usage>
+  <example>
+    <title>Rows and fields as elements</title>
+    <expression>csv-to-xml("a,b&#10;c,d")</expression>
+    <result><![CDATA[<csv xmlns="http://www.w3.org/2005/xpath-functions"><rows><row><field>a</field><field>b</field></row><row><field>c</field><field>d</field></row></rows></csv>]]></result>
+  </example>
+  <example>
+    <title>With a header, fields name their column</title>
+    <expression>csv-to-xml("name,city&#10;Bob,Berlin", { "header": true() })</expression>
+    <result><![CDATA[<csv xmlns="http://www.w3.org/2005/xpath-functions"><columns><column>name</column><column>city</column></columns><rows><row><field column="name">Bob</field><field column="city">Berlin</field></row></rows></csv>]]></result>
+  </example>
+  <example>
+    <title>Selecting by column name</title>
+    <expression>csv-to-xml("name,city&#10;Bob,Berlin&#10;Alice,Aachen", { "header": true() })//fn:field[@column = "city"] ! string()</expression>
+    <result>"Berlin", "Aachen"</result>
+  </example>
+  <note>The elements are in `http://www.w3.org/2005/xpath-functions`: paths
+    need the `fn` prefix.</note>
+  <see-also>fn:parse-csv fn:csv-doc fn:json-to-xml</see-also>
+</function>

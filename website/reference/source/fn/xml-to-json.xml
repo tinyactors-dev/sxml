@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:xml-to-json">
+  <summary>Writes the XML representation of JSON (the `fn:map`, `fn:array`,
+    `fn:string`, `fn:number`, `fn:boolean` and `fn:null` elements that
+    `json-to-xml` produces) as a JSON string.</summary>
+  <usage>Use it at the end of an XML pipeline that builds JSON: transform
+    `json-to-xml` output with templates, or construct the elements directly,
+    then serialize. When you build maps and arrays instead, use
+    `serialize($value, { "method": "json" })`.</usage>
+  <example>
+    <title>Elements to JSON</title>
+    <expression><![CDATA[xml-to-json(<map xmlns="http://www.w3.org/2005/xpath-functions">
+  <string key="name">Ann</string><number key="age">40</number>
+</map>)]]></expression>
+    <result>'{"name":"Ann","age":40}'</result>
+  </example>
+  <example>
+    <title>A round trip</title>
+    <expression><![CDATA[xml-to-json(json-to-xml('{"id": 7, "tags": ["new"], "note": null}'))]]></expression>
+    <result>'{"id":7,"tags":["new"],"note":null}'</result>
+  </example>
+  <example>
+    <title>The slash is escaped unless you say otherwise</title>
+    <expression><![CDATA[xml-to-json(<string xmlns="http://www.w3.org/2005/xpath-functions">a/b</string>),
+xml-to-json(<string xmlns="http://www.w3.org/2005/xpath-functions">a/b</string>, { "escape-solidus": false() })]]></expression>
+    <result>'"a\/b"', '"a/b"'</result>
+  </example>
+  <example>
+    <title>Elements in no namespace are not JSON</title>
+    <expression><![CDATA[xml-to-json(<map><string key="name">Ann</string></map>)]]></expression>
+    <error code="FOJS0006"/>
+  </example>
+  <note>The input must follow the schema exactly: the `fn` namespace, a `key`
+    on each member of a map, a valid number in `fn:number`. Anything else
+    raises `FOJS0006`. `"indent": true()` writes one member per line.</note>
+  <see-also>fn:json-to-xml fn:serialize fn:parse-json</see-also>
+</function>

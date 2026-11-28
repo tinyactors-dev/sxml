@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:json-doc">
+  <summary>Reads a JSON file at a URI and parses it as `parse-json` does,
+    returning maps, arrays and atomic values.</summary>
+  <usage>The JSON counterpart of `doc`: a configuration file, a data export, a
+    fixture for a test. It takes the options of `parse-json`.</usage>
+  <example>
+    <title>Reading a field of every array member</title>
+    <expression><![CDATA[file:write-text("order.json", '{"id": 7, "items": [{"sku": "A1"}, {"sku": "B2"}]}'),
+json-doc("order.json")?items?*?sku]]></expression>
+    <result>"A1", "B2"</result>
+  </example>
+  <example>
+    <title>A file that is not there</title>
+    <expression>json-doc("missing.json")</expression>
+    <error code="FOUT1170"/>
+  </example>
+  <note>A missing or unreadable file raises `FOUT1170`; a file that is not
+    JSON raises `FOJS0001`. `json-doc(())` is the empty sequence.</note>
+  <see-also>fn:parse-json fn:doc fn:unparsed-text fn:csv-doc</see-also>
+</function>

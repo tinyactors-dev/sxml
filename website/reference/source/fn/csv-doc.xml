@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:csv-doc">
+  <summary>Reads a CSV file at a URI and parses it as `parse-csv` does,
+    returning the record with its `rows` and, with a header, its column
+    names.</summary>
+  <usage>The usual way to read a spreadsheet export or a data dump. It takes
+    the options of `parse-csv` (`header`, `separator`, ...).</usage>
+  <example>
+    <title>Summing a column</title>
+    <expression><![CDATA[file:write-text("stock.csv", "sku,qty&#10;A1,3&#10;B2,5&#10;"),
+sum(csv-doc("stock.csv", { "header": true() })?rows ! xs:integer(?2))]]></expression>
+    <result>8</result>
+  </example>
+  <example>
+    <title>A file that is not there</title>
+    <expression>csv-doc("missing.csv")</expression>
+    <error code="FOUT1170"/>
+  </example>
+  <note>A final newline in the file adds no row. `csv-doc(())` is the empty
+    sequence.</note>
+  <see-also>fn:parse-csv fn:csv-to-xml fn:json-doc fn:unparsed-text-lines</see-also>
+</function>
