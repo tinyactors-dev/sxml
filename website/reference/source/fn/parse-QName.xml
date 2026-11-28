@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parse-QName">
+  <summary>Turns the text of a name, `item`, `prefix:item` or
+    `Q{uri}item`, into an `xs:QName`, resolving a prefix against the
+    namespaces declared in the query.</summary>
+  <usage>Use it for names that arrive as strings, such as a function or
+    element name in a configuration value. Write them as `Q{uri}local` to be
+    independent of prefix declarations; the result is then the same as
+    `QName(uri, local)`.</usage>
+  <example>
+    <title>The three forms</title>
+    <expression>("Q{http://example.com/ns}item", "xs:integer", "item") ! expanded-QName(parse-QName(.))</expression>
+    <result>"Q{http://example.com/ns}item", "Q{http://www.w3.org/2001/XMLSchema}integer", "Q{}item"</result>
+  </example>
+  <example>
+    <title>A prefix inside a URI-qualified name is kept</title>
+    <expression>prefix-from-QName(parse-QName("Q{http://example.com/ns}ex:item"))</expression>
+    <result>"ex"</result>
+  </example>
+  <example>
+    <title>An undeclared prefix</title>
+    <expression>parse-QName("nope:item")</expression>
+    <error code="FONS0004"/>
+  </example>
+  <example>
+    <title>Not a name</title>
+    <expression>parse-QName("1st")</expression>
+    <error code="FOCA0002"/>
+  </example>
+  <note>An unprefixed name is in no namespace, whatever the default element
+    namespace. Surrounding whitespace is ignored, and `()` gives `()`.</note>
+  <see-also>fn:QName fn:resolve-QName fn:expanded-QName</see-also>
+</function>

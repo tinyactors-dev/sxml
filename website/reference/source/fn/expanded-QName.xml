@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:expanded-QName">
+  <summary>Writes an `xs:QName` as `Q{uri}local`, the text form that names it
+    without depending on any prefix.</summary>
+  <usage>Use it to print, log or use as a map key a name whose prefix is
+    irrelevant or unknown: two names with the same expanded form are the
+    same name. `parse-QName` reads the form back.</usage>
+  <example>
+    <title>In a namespace and in none</title>
+    <expression>expanded-QName(QName("http://example.com/ns", "ex:item")), expanded-QName(QName("", "item"))</expression>
+    <result>"Q{http://example.com/ns}item", "Q{}item"</result>
+  </example>
+  <example>
+    <title>Counting elements by name, ignoring prefixes</title>
+    <context><![CDATA[<root xmlns:a="http://example.com/ns" xmlns:b="http://example.com/ns"><a:x/><b:x/><x/></root>]]></context>
+    <expression>distinct-values(/root/* ! expanded-QName(node-name()))</expression>
+    <result>"Q{http://example.com/ns}x", "Q{}x"</result>
+  </example>
+  <note>The URI is not escaped: a namespace URI containing `{` or `}` gives a
+    string that `parse-QName` cannot read back.</note>
+  <see-also>fn:parse-QName fn:QName fn:node-name fn:namespace-uri-from-QName</see-also>
+</function>

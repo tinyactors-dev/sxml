@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:prefix-from-QName">
+  <summary>Returns the prefix of an `xs:QName`, as an `xs:NCName`, or the
+    empty sequence when the name has none.</summary>
+  <usage>The prefix is only a hint kept with the name for serialization; it
+    plays no part in comparing names. Use the namespace URI, with
+    `namespace-uri-from-QName`, to decide what a name means.</usage>
+  <example>
+    <title>With and without a prefix</title>
+    <expression>prefix-from-QName(QName("http://example.com/ns", "ex:item")),
+prefix-from-QName(QName("http://example.com/ns", "item"))</expression>
+    <result>"ex"</result>
+  </example>
+  <example>
+    <title>The prefix of an element's name</title>
+    <context><![CDATA[<ex:order xmlns:ex="http://example.com/ns"/>]]></context>
+    <expression>prefix-from-QName(node-name(/*))</expression>
+    <result>"ex"</result>
+  </example>
+  <note>The argument must be an `xs:QName`, not a string; for a string, use
+    `substring-before($name, ":")` or parse it first.</note>
+  <see-also>fn:local-name-from-QName fn:namespace-uri-from-QName fn:QName fn:node-name</see-also>
+</function>

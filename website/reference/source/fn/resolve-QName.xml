@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:resolve-QName">
+  <summary>Turns a `prefix:local` string into an `xs:QName` by looking the
+    prefix up in the namespaces in scope on a given element.</summary>
+  <usage>Use it for names stored as content, a "QName in content", such as
+    an `xsi:type` or `type="ex:Order"` attribute: the prefix means what the
+    document declared, not what the query declared. For names whose
+    prefixes belong to the query, use `parse-QName`.</usage>
+  <example>
+    <title>A type name in an attribute</title>
+    <context><![CDATA[<doc xmlns:ex="http://example.com/ns"><field type="ex:Order"/></doc>]]></context>
+    <expression>resolve-QName(string(//field/@type), //field) => expanded-QName()</expression>
+    <result>"Q{http://example.com/ns}Order"</result>
+  </example>
+  <example>
+    <title>An unprefixed name takes the default namespace</title>
+    <context><![CDATA[<doc xmlns="http://example.com/default"><field/></doc>]]></context>
+    <expression>resolve-QName("Plain", /*:doc/*:field) => expanded-QName()</expression>
+    <result>"Q{http://example.com/default}Plain"</result>
+  </example>
+  <example>
+    <title>A prefix the element does not know</title>
+    <expression><![CDATA[resolve-QName("nope:x", <a/>)]]></expression>
+    <error code="FONS0004"/>
+  </example>
+  <note>Unlike `parse-QName`, an unprefixed name gets the element's default
+    namespace if it has one. When it should stay in no namespace, use
+    `QName("", $value)` for names without a colon.</note>
+  <see-also>fn:parse-QName fn:QName fn:in-scope-namespaces fn:namespace-uri-for-prefix</see-also>
+</function>

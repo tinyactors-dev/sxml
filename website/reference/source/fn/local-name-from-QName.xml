@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:local-name-from-QName">
+  <summary>Returns the local part of an `xs:QName`, the name without prefix
+    or namespace, as an `xs:NCName`.</summary>
+  <usage>For a node, `local-name($node)` gives the same string directly.
+    Use this function when you already hold a QName, for example one built
+    with `QName` or read with `resolve-QName`.</usage>
+  <example>
+    <title>The local part</title>
+    <expression>local-name-from-QName(QName("http://example.com/ns", "ex:item"))</expression>
+    <result>"item"</result>
+  </example>
+  <example>
+    <title>From an element's name</title>
+    <context><![CDATA[<ex:order xmlns:ex="http://example.com/ns"/>]]></context>
+    <expression>local-name-from-QName(node-name(/*)) eq local-name(/*)</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>A string is not a QName</title>
+    <expression>local-name-from-QName("ex:item")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <see-also>fn:prefix-from-QName fn:namespace-uri-from-QName fn:local-name fn:node-name</see-also>
+</function>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:namespace-uri-from-QName">
+  <summary>Returns the namespace URI of an `xs:QName`, as an `xs:anyURI`;
+    the zero-length URI when the name is in no namespace.</summary>
+  <usage>Use it to tell names from different vocabularies apart, for example
+    to dispatch on the namespace of an element's name. For a node,
+    `namespace-uri($node)` is shorter.</usage>
+  <example>
+    <title>A namespace, and none</title>
+    <expression>namespace-uri-from-QName(QName("http://example.com/ns", "ex:item")),
+namespace-uri-from-QName(QName("", "item"))</expression>
+    <result>xs:anyURI("http://example.com/ns"), xs:anyURI("")</result>
+  </example>
+  <example>
+    <title>The namespace of a built-in type name</title>
+    <expression>namespace-uri-from-QName(xs:QName("xs:integer"))</expression>
+    <result>xs:anyURI("http://www.w3.org/2001/XMLSchema")</result>
+  </example>
+  <note>A name in no namespace gives `""`, not `()`; only `()` as argument
+    gives `()`.</note>
+  <see-also>fn:local-name-from-QName fn:prefix-from-QName fn:namespace-uri fn:expanded-QName</see-also>
+</function>
