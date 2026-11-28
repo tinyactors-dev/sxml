@@ -945,7 +945,8 @@ def transform_verdict(run: dict, example: dict) -> tuple[str, str]:
     """A stylesheet example: its output, whitespace collapsed, must be the
     expected output; or it must fail with the expected error."""
     if example["error_code"] is not None:
-        if run["status"] != 0 and f"err:{example['error_code']}" in run["stderr"]:
+        code = re.escape(example["error_code"])
+        if run["status"] != 0 and re.search(rf"(err:|Q\{{http://www\.w3\.org/2005/xqt-errors\}}){code}\b", run["stderr"]):
             return "pass", ""
         return "fail", (run["stderr"].strip() or run["stdout"].strip())[:400]
     if run["status"] != 0:
