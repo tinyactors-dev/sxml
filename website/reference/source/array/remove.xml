@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:remove">
+  <summary>Returns a copy of an array without the members at the given
+    positions; the other members keep their order.</summary>
+  <usage>Pair it with `array:index-where` to drop members by a test, or use
+    `array:filter` directly. Unlike `fn:remove`, a position outside the
+    array is an error, not ignored.</usage>
+  <example>
+    <expression>array:remove(["a", "b", "c", "d"], (1, 3))</expression>
+    <result>[ "b", "d" ]</result>
+  </example>
+  <example>
+    <title>No positions, no change</title>
+    <expression>array:remove(["a", "b"], ())</expression>
+    <result>[ "a", "b" ]</result>
+  </example>
+  <example>
+    <title>Out of bounds</title>
+    <expression>array:remove(["a"], 2)</expression>
+    <error code="FOAY0001"/>
+  </example>
+  <note>A position given twice removes one member: `array:remove(["a", "b"],
+    (1, 1))` is `[ "b" ]`.</note>
+  <see-also>array:filter array:index-where array:put map:remove fn:remove</see-also>
+</function>

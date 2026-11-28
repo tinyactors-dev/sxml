@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:split">
+  <summary>Turns an array into a sequence of single-member arrays, one for
+    each member, so members that are sequences stay apart.</summary>
+  <usage>Use it to iterate over members with path or `for` expressions:
+    `for $m in array:split($a) return ...` where `$m?*` is the member.
+    `array:join` puts the pieces back together.</usage>
+  <example>
+    <expression>array:split([1, (2, 3), ()])</expression>
+    <result>[1], [ (2, 3) ], [ () ]</result>
+  </example>
+  <example>
+    <title>A sum for each member</title>
+    <expression>array:split([ (1, 1), (2, 4), (3, 9) ]) ! sum(?*)</expression>
+    <result>2, 6, 12</result>
+  </example>
+  <example>
+    <title>Split and join are inverses</title>
+    <expression>array:join(array:split([1, (2, 3)]))</expression>
+    <result>[ 1, (2, 3) ]</result>
+  </example>
+  <note>The empty array gives the empty sequence, not `[]`.</note>
+  <see-also>array:join array:members array:items</see-also>
+</function>

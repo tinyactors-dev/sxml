@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:sort">
+  <summary>Returns the members of an array in ascending order of a sort key,
+    by default the member's atomized value, optionally with a collation for
+    strings. Members with equal keys keep their order.</summary>
+  <usage>For descending order or several keys, use `array:sort-by`; for an
+    order no key expresses, `array:sort-with`.</usage>
+  <example>
+    <expression>array:sort([3, 1, 2])</expression>
+    <result>[ 1, 2, 3 ]</result>
+  </example>
+  <example>
+    <title>A key function</title>
+    <expression>array:sort([1, -2, 5, -10], (), abs#1)</expression>
+    <result>[ 1, -2, 5, -10 ]</result>
+  </example>
+  <example>
+    <title>Strings by codepoint, or by a collation</title>
+    <expression>array:sort(["b", "a", "B"]),
+array:sort(["b", "a", "B"], "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")</expression>
+    <result>[ "B", "a", "b" ], [ "a", "b", "B" ]</result>
+  </example>
+  <example>
+    <title>Keys that do not compare</title>
+    <expression>array:sort([1, "a"])</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>A member that is a sequence is compared item by item, so `()` sorts
+    first: `array:sort([(3, 1), (2, 9), ()])` is `[ (), (2, 9), (3, 1) ]`.</note>
+  <see-also>array:sort-by array:sort-with fn:sort array:reverse</see-also>
+</function>

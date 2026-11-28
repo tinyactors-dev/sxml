@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:trunk">
+  <summary>Returns an array of all members but the last.</summary>
+  <usage>The counterpart of `array:foot`, as `array:tail` is of
+    `array:head`: use it to process an array from the end, or to drop a
+    trailing member such as an empty last line.</usage>
+  <example>
+    <expression>array:trunk([5, 6, 7]), array:trunk([5])</expression>
+    <result>[ 5, 6 ], []</result>
+  </example>
+  <example>
+    <title>The empty array has no trunk</title>
+    <expression>array:trunk([])</expression>
+    <error code="FOAY0001"/>
+  </example>
+  <see-also>array:foot array:tail array:remove fn:trunk</see-also>
+</function>

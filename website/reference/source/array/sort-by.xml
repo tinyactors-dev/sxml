@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:sort-by">
+  <summary>Sorts the members of an array by one or more sort keys, each a
+    record with a `key` function, an `order` (`ascending` or `descending`)
+    and a `collation`. Later keys break ties of earlier ones.</summary>
+  <usage>The general form of `array:sort`: use it for descending order and
+    for sorting records by several fields, as an `order by` clause does.</usage>
+  <example>
+    <title>Descending; ties keep their order</title>
+    <expression>array:sort-by([ { "n": "pen", "p": 2 }, { "n": "ink", "p": 7 }, { "n": "pad", "p": 2 } ],
+  { "key": fn { ?p }, "order": "descending" })</expression>
+    <result>[ { "n": "ink", "p": 7 }, { "n": "pen", "p": 2 }, { "n": "pad", "p": 2 } ]</result>
+  </example>
+  <example>
+    <title>Two keys</title>
+    <expression>array:sort-by([ { "n": "pen", "p": 2 }, { "n": "ink", "p": 7 }, { "n": "pad", "p": 2 } ],
+  ({ "key": fn { ?p } }, { "key": fn { ?n } }))</expression>
+    <result>[ { "n": "pad", "p": 2 }, { "n": "pen", "p": 2 }, { "n": "ink", "p": 7 } ]</result>
+  </example>
+  <example>
+    <title>A record without a key sorts by value</title>
+    <expression>array:sort-by([3, 1, 2], { "order": "descending" })</expression>
+    <result>[ 3, 2, 1 ]</result>
+  </example>
+  <see-also>array:sort array:sort-with fn:sort-by</see-also>
+</function>

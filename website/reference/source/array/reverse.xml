@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:reverse">
+  <summary>Returns an array with the same members in reverse order. Each
+    member keeps its own items in their order.</summary>
+  <usage>Note the difference from `fn:reverse`, which on an array does
+    nothing: an array is one item, so `reverse([1, 2])` is `[1, 2]`.</usage>
+  <example>
+    <expression>array:reverse([1, (2, 3), 4])</expression>
+    <result>[ 4, (2, 3), 1 ]</result>
+  </example>
+  <example>
+    <title>fn:reverse sees one item</title>
+    <expression>reverse([1, 2]), array:reverse([1, 2])</expression>
+    <result>[ 1, 2 ], [ 2, 1 ]</result>
+  </example>
+  <see-also>fn:reverse array:sort array:slice</see-also>
+</function>

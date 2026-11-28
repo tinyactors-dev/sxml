@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:slice">
+  <summary>Selects members by start, end and step, like Python's slices:
+    negative positions count from the end, a negative step goes backwards,
+    and the end is inclusive.</summary>
+  <usage>Reach for it to take the last few members (`start := -3`) or every
+    other one (`step := 2`). It never raises an out-of-bounds error, which
+    makes it forgiving where `array:subarray` is strict. Arguments are
+    easiest to read by keyword.</usage>
+  <example>
+    <expression>array:slice(["a", "b", "c", "d", "e"], start := 2, end := 4)</expression>
+    <result>[ "b", "c", "d" ]</result>
+  </example>
+  <example>
+    <title>From the end</title>
+    <expression>array:slice(["a", "b", "c", "d", "e"], start := -2)</expression>
+    <result>[ "d", "e" ]</result>
+  </example>
+  <example>
+    <title>A step, forwards and backwards</title>
+    <expression>array:slice(["a", "b", "c", "d", "e"], start := 2, step := 2),
+array:slice(["a", "b", "c", "d", "e"], start := 5, end := 1, step := -2)</expression>
+    <result>[ "b", "d" ], [ "e", "c", "a" ]</result>
+  </example>
+  <note>An end before the start reverses: `start := 4, end := 2` gives the
+    fourth, third and second members. A start past the end of the array
+    therefore counts back from the last member instead of giving `[]`.</note>
+  <see-also>array:subarray fn:slice array:reverse</see-also>
+</function>

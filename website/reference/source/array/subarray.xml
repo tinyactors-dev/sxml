@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:subarray">
+  <summary>Returns the members from a start position, either to the end or
+    for a given number of members. Positions outside the array are errors.</summary>
+  <usage>Use it when an out-of-range request is a bug you want reported.
+    For forgiving selection, negative positions or steps, use `array:slice`.</usage>
+  <example>
+    <expression>array:subarray(["a", "b", "c", "d"], 2), array:subarray(["a", "b", "c", "d"], 2, 2)</expression>
+    <result>[ "b", "c", "d" ], [ "b", "c" ]</result>
+  </example>
+  <example>
+    <title>Starting just past the end gives the empty array</title>
+    <expression>array:subarray(["a", "b", "c", "d"], 5)</expression>
+    <result>[]</result>
+  </example>
+  <example>
+    <title>Asking for too many</title>
+    <expression>array:subarray(["a", "b", "c", "d"], 4, 2)</expression>
+    <error code="FOAY0001"/>
+  </example>
+  <example>
+    <title>A negative length</title>
+    <expression>array:subarray(["a", "b"], 1, -1)</expression>
+    <error code="FOAY0002"/>
+  </example>
+  <see-also>array:slice array:head array:tail fn:subsequence</see-also>
+</function>

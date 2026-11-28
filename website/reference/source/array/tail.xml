@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:tail">
+  <summary>Returns an array of all members but the first.</summary>
+  <usage>With `array:head`, it takes an array apart from the front, as in
+    recursive processing.</usage>
+  <example>
+    <expression>array:tail([5, 6, 7]), array:tail([5])</expression>
+    <result>[ 6, 7 ], []</result>
+  </example>
+  <example>
+    <title>The empty array has no tail</title>
+    <expression>array:tail([])</expression>
+    <error code="FOAY0001"/>
+  </example>
+  <note>Unlike `fn:tail`, which gives `()` for an empty sequence, this
+    raises an error for an empty array.</note>
+  <see-also>array:head array:trunk array:remove fn:tail</see-also>
+</function>

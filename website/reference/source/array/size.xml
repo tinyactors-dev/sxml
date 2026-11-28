@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:size">
+  <summary>Returns the number of members in an array. A member that is a
+    sequence, even an empty one, counts once.</summary>
+  <usage>`count($array)` is 1 for any array, the array being one item;
+    `count($array?*)` counts the items inside, which is not the same either.</usage>
+  <example>
+    <title>Members, items and the array</title>
+    <expression>array:size([1, (2, 3), ()]), count([1, (2, 3), ()]?*), count([1, (2, 3), ()])</expression>
+    <result>3, 3, 1</result>
+  </example>
+  <example>
+    <expression>array:size([])</expression>
+    <result>0</result>
+  </example>
+  <see-also>array:empty map:size fn:count</see-also>
+</function>

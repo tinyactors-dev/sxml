@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:sort-with">
+  <summary>Sorts the members of an array with comparator functions: each
+    returns a negative integer, zero or a positive integer for "before",
+    "equal" and "after". Later comparators break ties of earlier ones.</summary>
+  <usage>Use it when the order is easiest to write as a comparison of two
+    members, such as `compare#2` or a difference of numbers. When the order
+    is by a key, `array:sort-by` is simpler.</usage>
+  <example>
+    <title>Descending by a difference</title>
+    <expression>array:sort-with([3, 1, 2], fn($a, $b) { $b - $a })</expression>
+    <result>[ 3, 2, 1 ]</result>
+  </example>
+  <example>
+    <title>By length, then alphabetically</title>
+    <expression>array:sort-with(["pear", "fig", "kiwi", "apple"],
+  (fn($a, $b) { string-length($a) - string-length($b) }, compare#2))</expression>
+    <result>[ "fig", "kiwi", "pear", "apple" ]</result>
+  </example>
+  <note>The sort is stable: members the comparators call equal keep their
+    order, so `["pear", "fig", "kiwi"]` sorted by length alone keeps
+    `"pear"` before `"kiwi"`.</note>
+  <see-also>array:sort-by array:sort fn:sort-with fn:compare</see-also>
+</function>
