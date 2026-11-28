@@ -293,8 +293,20 @@ def read_variable(variable) -> tuple[str, str] | None:
     return (name, text)
 
 
+def load_errata() -> dict[tuple[str, str], str]:
+    """tools/reference/spec-errata.xml: (function, expression) -> why the
+    specification's example is wrong."""
+    root = ET.parse(ROOT / "tools/reference/spec-errata.xml").getroot()
+    return {
+        (erratum.get("function"), erratum.get("expression").strip()): " ".join("".join(erratum.itertext()).split())
+        for erratum in root.findall("erratum")
+    }
+
+
 def load_spec_functions() -> dict[str, Function]:
     sections = load_sections()
+    errata = load_errata()
+    used_errata = set()
     functions: dict[str, Function] = {}
     for spec_name, spec in SPECS.items():
         root = ET.parse(QTSPECS / spec["catalog"]).getroot()
@@ -354,8 +366,17 @@ def load_spec_functions() -> dict[str, Function]:
                     if value is not None and variable.get("id"):
                         local_variables[variable.get("id")] = value
                 for test in examples.iter(FOS + "test"):
-                    function.spec_examples.append(read_spec_test(test, local_variables))
+                    example = read_spec_test(test, local_variables)
+                    reason = errata.get((function_id, example.expression.strip()))
+                    if reason is not None:
+                        used_errata.add((function_id, example.expression.strip()))
+                        example.runnable = False
+                        example.reason = f"an erratum in the specification: {reason}"
+                    function.spec_examples.append(example)
             functions[function_id] = function
+    unused = set(errata) - used_errata
+    if unused:
+        raise ReferenceError(f"tools/reference/spec-errata.xml names examples the catalogs do not have: {sorted(unused)}")
     return functions
 
 
@@ -1404,6 +1425,14 @@ def make_page(function: Function, by_id: dict[str, Function]) -> str:
             lines.append("")
             lines.append(code_block(result["detail"][:600], "text"))
             lines.append("")
+        lines.append(":::")
+        lines.append("")
+    errata = [example for example in function.spec_examples if example.reason.startswith("an erratum")]
+    for example in errata:
+        lines.append("::: info An example of the specification that is wrong")
+        lines.append(code_block(example.expression))
+        lines.append("")
+        lines.append(markdown_text(example.reason[len("an erratum in the specification: "):]))
         lines.append(":::")
         lines.append("")
     if function.entry and function.entry["see_also"]:

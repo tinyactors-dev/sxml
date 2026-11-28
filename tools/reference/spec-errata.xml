@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Examples in the vendored specification catalogs (third_party/qtspecs)
+  that are wrong in the specification itself. tools/reference/build.py
+  does not run them; the function's page counts them as not run and says
+  why. Each entry names the function, the example's expression exactly as
+  the catalog writes it, and the reason, checked by hand: add one only with
+  the rule that shows the example wrong.
+-->
+<errata>
+  <erratum function="bin:unpack-unsigned-integer"
+           expression="bin:unpack-integer(bin:hex('FEFF'), 0, 2, &quot;LE&quot;)">The example
+    calls bin:unpack-integer, not bin:unpack-unsigned-integer, and expects
+    65279, the big-endian reading of FEFF. Little-endian FEFF is -2 signed
+    (bin:unpack-integer) and 65534 unsigned (EXPath Binary 4.0, 6.2).</erratum>
+</errata>
