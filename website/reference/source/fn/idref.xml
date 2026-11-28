@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:idref">
+  <summary>Finds the attributes and elements of a document that refer to the
+    given IDs: those typed `IDREF` or `IDREFS` (by the DTD or a schema) whose
+    value contains one of them. It is `id` in the opposite direction.</summary>
+  <usage>Use it to answer "who points at this?", such as the items that
+    reference a given product. The result is the referring attribute or
+    element; step to its parent (`idref($id)/..`) for the element that carries
+    an attribute reference.</usage>
+  <example>
+    <title>The referring attributes and their elements</title>
+    <expression><![CDATA[let $doc := parse-xml('<!DOCTYPE doc [<!ATTLIST item code ID #IMPLIED refs IDREFS #IMPLIED>]>
+<doc><item code="a1"/><item code="b2" refs="a1 c3"/><item code="c3" refs="a1"/></doc>')
+return idref("a1", $doc) ! ../@code ! string()]]></expression>
+    <result>"b2", "c3"</result>
+  </example>
+  <example>
+    <title>Untyped attributes are not references</title>
+    <expression><![CDATA[idref("a1", parse-xml('<doc><item ref="a1"/></doc>'))]]></expression>
+    <result>()</result>
+  </example>
+  <example>
+    <title>The tree must have a document node</title>
+    <expression><![CDATA[idref("a1", <doc/>)]]></expression>
+    <error code="FODC0001"/>
+  </example>
+  <note>Unlike `id`, each string is one ID: `idref("a1 b2")` looks for nothing,
+    since `a1 b2` is not a valid ID.</note>
+  <see-also>fn:id fn:element-with-id</see-also>
+</function>

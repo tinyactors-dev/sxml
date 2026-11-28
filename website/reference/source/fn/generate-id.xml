@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:generate-id">
+  <summary>Returns a short string that identifies a node: the same node always
+    gives the same string within one run, different nodes give different
+    strings, and the string is a valid XML name.</summary>
+  <usage>Use it to make anchors and links in generated HTML
+    (`id="{generate-id($section)}"` and `href="#{generate-id($section)}"`), or
+    as a map key standing for a node. To test whether two nodes are the same,
+    `$a is $b` is simpler.</usage>
+  <example>
+    <title>Same node, same ID; different nodes, different IDs</title>
+    <expression><![CDATA[let $doc := parse-xml("<a><b/><b/></a>")
+return (generate-id($doc//b[1]) eq generate-id(($doc//b)[1]),
+        generate-id($doc//b[1]) eq generate-id($doc//b[2]))]]></expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Always an XML name</title>
+    <expression><![CDATA[parse-xml("<a><b/><b/></a>")//b ! generate-id() ! (. castable as xs:NCName)]]></expression>
+    <result>true(), true()</result>
+  </example>
+  <example>
+    <title>The empty sequence gives ""</title>
+    <expression>generate-id(())</expression>
+    <result>""</result>
+  </example>
+  <note>The strings are not stable: do not store them or compare them across
+    runs. Nor are they guaranteed to differ from IDs already in the
+    document.</note>
+  <see-also>fn:id fn:path</see-also>
+</function>

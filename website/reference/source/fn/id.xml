@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:id">
+  <summary>Finds the elements of a document whose ID matches one of the given
+    strings, each of which may hold several whitespace-separated IDs. The
+    result is in document order, without duplicates.</summary>
+  <usage>Use it to follow ID references, such as `id(@ref)` for an
+    `IDREF` attribute. An ID is an `xml:id` attribute, an attribute declared
+    `ID` in the DTD, or a value a schema types as `xs:ID`; an attribute merely
+    called `id` is not one. For a plain attribute, use a predicate
+    (`//*[@id = $ref]`) or a key in XSLT.</usage>
+  <example>
+    <title>xml:id attributes, several IDs in one string</title>
+    <expression><![CDATA[let $doc := parse-xml('<doc><item xml:id="a1">A</item><item xml:id="b2">B</item></doc>')
+return id("b2 a1 missing", $doc) ! string()]]></expression>
+    <result>"A", "B"</result>
+  </example>
+  <example>
+    <title>An attribute declared ID in the DTD</title>
+    <expression><![CDATA[let $doc := parse-xml('<!DOCTYPE doc [<!ATTLIST item code ID #IMPLIED>]><doc><item code="a1">A</item></doc>')
+return id("a1", $doc) ! string()]]></expression>
+    <result>"A"</result>
+  </example>
+  <example>
+    <title>An attribute named id is not an ID</title>
+    <expression><![CDATA[id("a1", parse-xml('<doc><item id="a1"/></doc>'))]]></expression>
+    <result>()</result>
+  </example>
+  <example>
+    <title>The tree must have a document node</title>
+    <expression><![CDATA[id("a1", <doc><item xml:id="a1"/></doc>)]]></expression>
+    <error code="FODC0001"/>
+  </example>
+  <note>When a schema types an element itself as `xs:ID` (as in
+    `&lt;code>a1&lt;/code>`), `id` returns that element, not the one it identifies;
+    `element-with-id` returns its parent.</note>
+  <see-also>fn:element-with-id fn:idref fn:key fn:generate-id</see-also>
+</function>

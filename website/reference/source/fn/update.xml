@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:update">
+  <summary>Returns a modified copy of a node tree, map or array: the function
+    you pass selects nodes inside it, and an actions map says what happens to
+    each (`delete`, `replace`, `replace-value`, `rename`, `insert-before`,
+    `insert-after`). The input itself is not changed.</summary>
+  <usage>In the specification it is the functional way to edit a tree from
+    XPath, without XQuery Update: for example
+    `$order => update(fn { .//price }, { "replace-value": fn { . * 2 } })`
+    doubles every price, and maps and arrays are edited through their JNodes the
+    same way.</usage>
+  <usage>sxml does not implement it yet. In XQuery, use the copy-modify
+    expression of XQuery Update instead
+    (`copy $c := $order modify delete node $c//draft return $c`); for maps and
+    arrays, `map:remove`, `map:put` and `array:put`.</usage>
+  <example>
+    <title>Not available in sxml yet</title>
+    <expression>empty(function-lookup(#fn:update, 3))</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>The XQuery Update equivalent for nodes works</title>
+    <expression><![CDATA[copy $c := <book><title>Silent Spring</title><draft/></book>
+modify delete node $c/draft
+return $c]]></expression>
+    <result><![CDATA[<book><title>Silent Spring</title></book>]]></result>
+  </example>
+  <note>sxml does not implement `fn:update` yet: a call such as
+    `update($order, fn { .//draft }, { "delete": () })` raises the static
+    error `XPST0017`, and `function-lookup` finds nothing.</note>
+  <see-also>map:remove map:put array:put fn:jtree</see-also>
+</function>

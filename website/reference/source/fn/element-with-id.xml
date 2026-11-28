@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:element-with-id">
+  <summary>Finds the elements of a document identified by the given IDs, like
+    `id`, except where a schema types a child element as `xs:ID`: then it
+    returns the element that child identifies, its parent.</summary>
+  <usage>For IDs held in attributes (`xml:id`, DTD-declared `ID` attributes) it
+    returns exactly what `id` returns. Prefer it in schema-aware code where an
+    ID is an element, such as `&lt;item>&lt;code>a1&lt;/code>...&lt;/item>` with `code` of
+    type `xs:ID`: `element-with-id("a1")` is the `item`, `id("a1")` the
+    `code`.</usage>
+  <example>
+    <title>With attribute IDs it is id</title>
+    <expression><![CDATA[let $doc := parse-xml('<doc><item xml:id="a1">A</item><item xml:id="b2">B</item></doc>')
+return element-with-id(("b2", "a1"), $doc) ! string()]]></expression>
+    <result>"A", "B"</result>
+  </example>
+  <example>
+    <title>The tree must have a document node</title>
+    <expression><![CDATA[element-with-id("a1", <doc><item xml:id="a1"/></doc>)]]></expression>
+    <error code="FODC0001"/>
+  </example>
+  <note>An element is typed `xs:ID` only by schema validation (`import schema`
+    and `validate` in XQuery), so in untyped documents the two functions never
+    differ.</note>
+  <see-also>fn:id fn:idref</see-also>
+</function>
