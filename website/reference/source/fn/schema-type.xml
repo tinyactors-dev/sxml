@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:schema-type">
+  <summary>Looks up a schema type by name, such as `#xs:integer`, and returns a
+    record describing it: its name, variety, base and primitive types, and
+    functions that test or cast a value against it. An unknown name gives the
+    empty sequence.</summary>
+  <usage>Use it to ask questions about types at run time: whether a type
+    exists in the static context, how types derive from each other, or whether
+    a value is valid for a type named in data, with `?matches` and
+    `?constructor`.</usage>
+  <example>
+    <title>Walking up the type hierarchy</title>
+    <expression>schema-type(#xs:positiveInteger)?base-type()?name,
+schema-type(#xs:long)?primitive-type()?name</expression>
+    <result>#xs:nonNegativeInteger, #xs:decimal</result>
+  </example>
+  <example>
+    <title>Testing and casting against a type named at run time</title>
+    <variable name="type">"integer"</variable>
+    <expression>let $t := schema-type(QName("http://www.w3.org/2001/XMLSchema", $type))
+return ($t?matches(23), $t?matches("23"), $t?constructor("42"))</expression>
+    <result>true(), false(), 42</result>
+  </example>
+  <example>
+    <title>A union type and its members</title>
+    <expression>schema-type(#xs:numeric)?variety, schema-type(#xs:numeric)?members()?name</expression>
+    <result>"union", #xs:double, #xs:float, #xs:decimal</result>
+  </example>
+  <example>
+    <title>A type that is not known</title>
+    <expression>schema-type(QName("urn:example", "order-type"))</expression>
+    <result>()</result>
+  </example>
+  <note>`?matches` tests the value as it is, without casting: the string
+    `"23"` does not match `xs:integer`. `?constructor` casts.</note>
+  <see-also>fn:atomic-type-annotation fn:node-type-annotation fn:type-of</see-also>
+</function>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:function-annotations">
+  <summary>Returns the annotations of a function item, such as `%private` or
+    an application's own `%local:deprecated("0.1")`, as a sequence of
+    single-entry maps from the annotation's QName to its values.</summary>
+  <usage>Use it to read metadata an application attaches to functions, for
+    example to find the deprecated functions of a module. When the names are
+    unique, `map:merge` turns the result into one map.</usage>
+  <example>
+    <title>An annotation with values</title>
+    <expression>map:merge(function-annotations(%local:deprecated("0.1", "0.2") fn() { }))</expression>
+    <result>{ #local:deprecated: ("0.1", "0.2") }</result>
+  </example>
+  <example>
+    <title>An annotation without values maps to the empty sequence</title>
+    <expression>declare %private function local:inc($c) { $c + 1 };
+function-annotations(local:inc#1)</expression>
+    <result>{ #Q{http://www.w3.org/2012/xquery}private: () }</result>
+  </example>
+  <example>
+    <title>Built-in functions have none</title>
+    <expression>function-annotations(upper-case#1)</expression>
+    <result>()</result>
+  </example>
+  <note>The result is a sequence, not one map, because a function may carry
+    the same annotation twice; their order is kept.</note>
+  <see-also>fn:function-name fn:function-arity map:merge</see-also>
+</function>

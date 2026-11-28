@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:function-lookup">
+  <summary>Finds a function by its name and arity at run time and returns it as
+    a function item, or the empty sequence when there is no such function.</summary>
+  <usage>Use it when the name of the function to call is only known at run
+    time, such as an operation named in the input, or to call a function of a
+    library module only if the version imported has it: a static call to a
+    missing function is a compile-time error, a lookup is not.</usage>
+  <example>
+    <title>Choosing a function by name</title>
+    <expression>for $op in ("upper-case", "lower-case")
+return function-lookup(QName("http://www.w3.org/2005/xpath-functions", $op), 1)("Mixed")</expression>
+    <result>"MIXED", "mixed"</result>
+  </example>
+  <example>
+    <title>The arity must match</title>
+    <expression>exists(function-lookup(#fn:upper-case, 1)), exists(function-lookup(#fn:upper-case, 2))</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Functions the query declares are found too</title>
+    <expression>declare function local:twice($x) { 2 * $x };
+function-lookup(xs:QName("local:twice"), 1)(21)</expression>
+    <result>42</result>
+  </example>
+  <note>A function that needs the focus, such as `fn:name#0`, looked up where
+    there is no context value raises `XPDY0002` when it is called.</note>
+  <note>`#fn:upper-case` is a QName literal, a shorter way to write
+    `xs:QName("fn:upper-case")`.</note>
+  <see-also>fn:function-name fn:function-arity fn:apply</see-also>
+</function>

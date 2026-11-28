@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:atomic-type-annotation">
+  <summary>Returns the schema type of one atomic value as a type record (the
+    same record `schema-type` gives), from which `?name` reads its type name.</summary>
+  <usage>Reach for it when the type itself is the data: to report it, or to
+    test another value against the same type with `?matches`. For a quick
+    look at a value's type, `type-of` is simpler.</usage>
+  <example>
+    <expression>atomic-type-annotation(23)?name, atomic-type-annotation(xs:byte(1))?name</expression>
+    <result>#xs:integer, #xs:byte</result>
+  </example>
+  <example>
+    <title>Does another value have the same type?</title>
+    <expression>let $x := 23, $y := 93.7
+return atomic-type-annotation($x)?matches($y)</expression>
+    <result>false()</result>
+  </example>
+  <example>
+    <title>A node is atomized first</title>
+    <context><qty>5</qty></context>
+    <expression>atomic-type-annotation(/qty)?name</expression>
+    <result>#xs:untypedAtomic</result>
+  </example>
+  <example>
+    <title>Exactly one value</title>
+    <expression>atomic-type-annotation((1, 2))</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <see-also>fn:node-type-annotation fn:schema-type fn:type-of</see-also>
+</function>

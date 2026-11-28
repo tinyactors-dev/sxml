@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:function-arity">
+  <summary>Returns how many arguments a function item takes. A map or an array
+    is a function of one argument, its key or index.</summary>
+  <usage>Use it in higher-order code that accepts callbacks of different
+    shapes, to decide how many arguments to pass.</usage>
+  <example>
+    <expression>function-arity(substring#2), function-arity(fn($a, $b, $c) { $a })</expression>
+    <result>2, 3</result>
+  </example>
+  <example>
+    <title>A partial application takes the remaining arguments</title>
+    <expression>function-arity(substring(?, 2))</expression>
+    <result>1</result>
+  </example>
+  <example>
+    <title>Maps and arrays</title>
+    <expression>function-arity({ "a": 1 }), function-arity([1, 2, 3])</expression>
+    <result>1, 1</result>
+  </example>
+  <example>
+    <title>Calling with the arity it reports</title>
+    <variable name="callbacks">(upper-case#1, concat#2)</variable>
+    <expression>for $f in $callbacks
+return if (function-arity($f) = 1) then $f("a") else $f("a", "b")</expression>
+    <result>"A", "ab"</result>
+  </example>
+  <note>A function with optional parameters has a function item per arity:
+    `concat#3` has arity 3, and `function-arity` of it says 3.</note>
+  <see-also>fn:function-name fn:function-lookup fn:apply</see-also>
+</function>

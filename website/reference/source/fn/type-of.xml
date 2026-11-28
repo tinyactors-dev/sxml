@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:type-of">
+  <summary>Describes the type of any value as a sequence-type string, such as
+    `"xs:integer+"` or `"(xs:integer|xs:decimal)+"`, for debugging and
+    messages.</summary>
+  <usage>Use it in trace output and error messages to show what a value
+    actually is. To branch on a type, use `instance of` or a `typeswitch`:
+    the string is one matching type, not necessarily the most specific one.</usage>
+  <example>
+    <title>Atomic values, with an occurrence indicator</title>
+    <expression>type-of(1), type-of(1 to 5), type-of((1, 2.5, 3))</expression>
+    <result>"xs:integer", "xs:integer+", "(xs:integer|xs:decimal)+"</result>
+  </example>
+  <example>
+    <title>Nodes are described by their kind</title>
+    <context><order id="7">3 items<item/></order></context>
+    <expression>type-of(/order), type-of(/order/@id), type-of(/order/node())</expression>
+    <result>"element()", "attribute()", "(text()|element())+"</result>
+  </example>
+  <example>
+    <title>Maps, arrays, functions and nothing</title>
+    <expression>type-of({ "a": 1 }), type-of([1, 2]), type-of(upper-case#1), type-of(())</expression>
+    <result>"map(*)", "array(*)", "fn(*)", "empty-sequence()"</result>
+  </example>
+  <note>A node's type annotation is not shown: an element is
+    `"element()"` whether it was validated or not. Use
+    `node-type-annotation` for that.</note>
+  <see-also>fn:atomic-type-annotation fn:node-type-annotation fn:schema-type fn:trace</see-also>
+</function>

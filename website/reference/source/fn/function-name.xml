@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:function-name">
+  <summary>Returns the name of a function item as an `xs:QName`, or the empty
+    sequence for an anonymous function, a partial application, a map or an
+    array.</summary>
+  <usage>Useful for logging and debugging higher-order code: which function
+    was passed in. Two function items cannot be compared with `=`, but their
+    names can.</usage>
+  <example>
+    <title>A named function reference</title>
+    <expression>function-name(substring#2)</expression>
+    <result>xs:QName("fn:substring")</result>
+  </example>
+  <example>
+    <title>Anonymous functions have no name</title>
+    <expression>function-name(fn($x) { $x + 1 }), function-name(substring(?, 2))</expression>
+    <result>()</result>
+  </example>
+  <example>
+    <title>Constructor functions are named after their type</title>
+    <expression>function-name(xs:integer#1)</expression>
+    <result>xs:QName("xs:integer")</result>
+  </example>
+  <see-also>fn:function-arity fn:function-lookup fn:function-annotations</see-also>
+</function>

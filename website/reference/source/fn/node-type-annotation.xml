@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:node-type-annotation">
+  <summary>Returns the type annotation of an element or attribute as a type
+    record: `xs:untyped` and `xs:untypedAtomic` for nodes that were not
+    validated, the schema's type for nodes that were.</summary>
+  <usage>Use it to find out whether, and against which type, a node was
+    validated, for example after `json-to-xml` with validation or a document
+    read with a schema.</usage>
+  <example>
+    <title>Unvalidated nodes</title>
+    <context><order id="7"/></context>
+    <expression>node-type-annotation(/order)?name, node-type-annotation(/order/@id)?name</expression>
+    <result>#xs:untyped, #xs:untypedAtomic</result>
+  </example>
+  <example>
+    <title>Validated nodes carry the schema's types</title>
+    <expression>let $x := json-to-xml("[23, 24]", { "validate": true() })
+let $type := node-type-annotation($x//fn:number[1])
+return ($type?name, $type?base-type()?name)</expression>
+    <result>#fn:numberType, #fn:finiteNumberType</result>
+  </example>
+  <example>
+    <title>Only elements and attributes have annotations</title>
+    <context><order id="7">text</order></context>
+    <expression>node-type-annotation(/order/text())</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <see-also>fn:atomic-type-annotation fn:schema-type fn:type-of</see-also>
+</function>
