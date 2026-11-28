@@ -21,7 +21,15 @@
     <expression>partial-apply(substring#3, { 1: "orders", 2: 1, 3: 3 })()</expression>
     <result>"ord"</result>
   </example>
-  <note>Keys below 1 or above the function's arity are ignored, not
-    rejected, so a misspelled position fails silently.</note>
+  <note>Keys above the function's arity are ignored, not rejected, so a
+    misspelled position fails silently.</note>
+  <deviation>
+    <expression>partial-apply(concat#3, { 0: "x" })</expression>
+    <error code="XPTY0004"/>
+    <description>The specification declares `$arguments` as
+      `map(xs:integer, item()*)` and ignores keys below 1, as it ignores keys
+      above the arity. sxml raises a type error for a key of 0 or
+      less.</description>
+  </deviation>
   <see-also>fn:apply fn:function-arity</see-also>
 </function>

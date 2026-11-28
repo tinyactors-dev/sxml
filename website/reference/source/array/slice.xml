@@ -23,7 +23,7 @@ array:slice(["a", "b", "c", "d", "e"], start := 5, end := 1, step := -2)</expres
     <result>[ "b", "d" ], [ "e", "c", "a" ]</result>
   </example>
   <note>An end before the start reverses: `start := 4, end := 2` gives the
-    fourth, third and second members. A start past the end of the array
-    therefore counts back from the last member instead of giving `[]`.</note>
+    fourth, third and second members. So a start past the end of the array
+    does not give `[]`: `start := 7` on five members gives `[ "e" ]`.</note>
   <see-also>array:subarray fn:slice array:reverse</see-also>
 </function>

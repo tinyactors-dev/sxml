@@ -4,8 +4,8 @@
     misnested tags, and returns a document node whose elements are in the
     XHTML namespace.</summary>
   <usage>Use it for real-world HTML that `parse-xml` would reject: scraped
-    pages, HTML e-mail, a CMS field. The tree always has `html`, `head` and
-    `body` elements, whatever the input left out. Read a file with
+    pages, HTML e-mail, a CMS field. The tree always has `html` and `head` elements and a `body`
+    (or, for a frameset page, a `frameset`), whatever the input left out. Read a file with
     `html-doc`.</usage>
   <example>
     <title>Tags closed and elements added as a browser would</title>

@@ -2,7 +2,7 @@
 <function xmlns="urn:sxml:reference:entry" name="bin:octal">
   <summary>Builds a binary value from a string of octal digits: each digit
     becomes three bits, up to two leading zero bits are dropped, and the bits
-    are padded on the left to whole octets. Spaces and underscores are
+    are padded on the left to whole octets. Whitespace and underscores are
     ignored.</summary>
   <usage>Use it when the data you read is written in octal, such as Unix file
     modes. For several separate octal numbers, convert each one and join the
