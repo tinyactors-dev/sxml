@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:codepoint-equal">
+  <summary>Compares two strings character by character, by Unicode codepoint,
+    ignoring the default collation; returns the empty sequence when either
+    argument is empty.</summary>
+  <usage>Use it where equality must be exact whatever collation is in force,
+    for example when comparing identifiers or keys in a module that declares
+    a case-insensitive default collation. With the codepoint collation as
+    the default, `eq` gives the same answer.</usage>
+  <example>
+    <title>Exact, case-sensitive comparison</title>
+    <expression>codepoint-equal("abc", "abc"), codepoint-equal("abc", "ABC")</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Canonically equivalent is not equal</title>
+    <expression>codepoint-equal("é", normalize-unicode("é", "NFD"))</expression>
+    <result>false()</result>
+  </example>
+  <example>
+    <title>An empty argument gives no answer</title>
+    <expression>codepoint-equal((), "abc")</expression>
+    <result>()</result>
+  </example>
+  <note>The result is `()`, not `false()`, when an argument is empty; wrap
+    the call in `boolean()` or test with `= true()` if you need a boolean.</note>
+  <see-also>fn:compare fn:deep-equal fn:normalize-unicode fn:collation</see-also>
+</function>

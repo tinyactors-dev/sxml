@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:collation">
+  <summary>Builds a Unicode Collation Algorithm collation URI from a map of
+    properties such as `lang`, `strength` and `numeric`, so you need not
+    write the query string by hand.</summary>
+  <usage>Pass the result wherever a function takes a collation: `compare`,
+    `sort`, `distinct-values`, `contains`, `collation-key`. Building the URI
+    with this function avoids spelling mistakes in the keywords and converts
+    booleans to the `yes` and `no` the URI syntax expects.</usage>
+  <example>
+    <title>The URI it builds</title>
+    <expression>collation({ "lang": "de", "strength": "primary" })</expression>
+    <result>"http://www.w3.org/2013/collation/UCA?lang=de;strength=primary"</result>
+  </example>
+  <example>
+    <title>Numbers inside strings sort by value</title>
+    <expression>sort(("item10", "item9", "item1"), collation({ "numeric": true() }))</expression>
+    <result>"item1", "item9", "item10"</result>
+  </example>
+  <example>
+    <title>Primary strength ignores case and accents</title>
+    <expression>compare("Résumé", "resume", collation({ "strength": "primary" }))</expression>
+    <result>0</result>
+  </example>
+  <note>The function only builds the string; it does not check that the
+    collation exists. Test it with `collation-available` before relying on
+    it.</note>
+  <note>With no options, `collation({})` is the bare
+    `http://www.w3.org/2013/collation/UCA`, the root collation.</note>
+  <see-also>fn:collation-available fn:collation-key fn:compare fn:sort fn:default-collation</see-also>
+</function>

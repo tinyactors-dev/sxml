@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:contains-token">
+  <summary>Tests whether a whitespace-separated list of tokens, such as an
+    HTML `class` attribute, contains a given token as a whole word.</summary>
+  <usage>Use it instead of `contains` for lists of names: `contains(@class,
+    "nav")` also matches `navbar`, while `contains-token(@class, "nav")`
+    matches only the token `nav`. It replaces the XPath 1.0 idiom
+    `contains(concat(" ", normalize-space(@class), " "), " nav ")`.</usage>
+  <example>
+    <title>Whole tokens only</title>
+    <expression>contains-token("btn btn-primary", "btn"), contains-token("btn-primary", "btn")</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Selecting by class</title>
+    <context><ul><li class="item active">a</li><li class="item">b</li><li class="inactive">c</li></ul></context>
+    <expression>//li[contains-token(@class, "active")] ! string()</expression>
+    <result>"a"</result>
+  </example>
+  <example>
+    <title>The token is trimmed, a sequence is searched whole</title>
+    <expression>contains-token(("red green", "blue"), " blue ")</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Case-insensitive with a collation</title>
+    <expression>contains-token("Draft Final", "final",
+  "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")</expression>
+    <result>true()</result>
+  </example>
+  <note>A token that is empty or only whitespace never matches, so
+    `contains-token("a", "")` is `false()`. A token with inner whitespace,
+    such as `"a b"`, cannot match either.</note>
+  <see-also>fn:contains fn:tokenize fn:index-of</see-also>
+</function>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:collation-key">
+  <summary>Turns a string into an opaque `xs:base64Binary` key such that two
+    strings that the collation considers equal get equal keys, and keys
+    order as the strings do under that collation.</summary>
+  <usage>Map keys are compared by codepoints, never by a collation. Use the
+    collation key as the map key when you want "Apple" and "apple" (or
+    "resume" and "Résumé") to land on the same entry.</usage>
+  <example>
+    <title>Equal under the collation, equal keys</title>
+    <expression>let $c := collation({ "strength": "primary" })
+return collation-key("Résumé", $c) eq collation-key("resume", $c)</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Grouping map keys case-insensitively</title>
+    <expression>let $c := collation({ "strength": "secondary" })
+return map:build(("Apple", "apple", "APPLE", "pear"), collation-key(?, $c)) => map:size()</expression>
+    <result>2</result>
+  </example>
+  <example>
+    <title>An unknown collation</title>
+    <expression>collation-key("a", "http://example.com/my-collation")</expression>
+    <error code="FOCH0002"/>
+  </example>
+  <note>The bytes of a key are sxml's own and may change between versions;
+    compare keys with each other, never store them or compare them with
+    keys made elsewhere.</note>
+  <note>The value must be a single string: `collation-key(())` is a type
+    error, not the empty sequence.</note>
+  <see-also>fn:collation fn:compare map:build fn:distinct-values</see-also>
+</function>

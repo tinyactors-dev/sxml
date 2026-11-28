@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:graphemes">
+  <summary>Splits a string into its user-perceived characters (extended
+    grapheme clusters of Unicode UAX #29): a letter with its combining
+    accents, an emoji with its modifiers, a flag, or CR LF each stay one
+    string.</summary>
+  <usage>Use it when the result is shown to people: truncating a title for
+    display, counting characters a user typed, reversing text. Cutting with
+    `substring` or `characters` can separate an accent from its letter or
+    split a flag in two.</usage>
+  <example>
+    <title>A combining accent stays with its letter</title>
+    <expression>graphemes("e" || char(0x301) || "x") ! string-length(.)</expression>
+    <result>2, 1</result>
+  </example>
+  <example>
+    <title>Flags and skin tones</title>
+    <expression>count(graphemes("🇩🇪🇫🇷")), string-length("🇩🇪🇫🇷"), count(graphemes("👍🏽"))</expression>
+    <result>2, 4, 1</result>
+  </example>
+  <example>
+    <title>Truncating for display</title>
+    <expression>subsequence(graphemes("Cafe" || char(0x301) || " au lait"), 1, 4) => string-join()</expression>
+    <result>"Cafe" || char(0x301)</result>
+  </example>
+  <note>The empty string and the empty sequence both give the empty
+    sequence.</note>
+  <see-also>fn:characters fn:string-length fn:substring fn:normalize-unicode</see-also>
+</function>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:string-to-codepoints">
+  <summary>Returns the Unicode codepoint of each character of a string, as a
+    sequence of integers.</summary>
+  <usage>Use it to inspect characters by number: to find control
+    characters, test whether text is ASCII, or compute on characters
+    together with `codepoints-to-string`.</usage>
+  <example>
+    <title>One integer per character</title>
+    <expression>string-to-codepoints("Héllo")</expression>
+    <result>72, 233, 108, 108, 111</result>
+  </example>
+  <example>
+    <title>Characters outside the Basic Multilingual Plane are one codepoint</title>
+    <expression>string-to-codepoints("😀")</expression>
+    <result>128512</result>
+  </example>
+  <example>
+    <title>Is it ASCII?</title>
+    <expression>every $c in string-to-codepoints("naïve") satisfies $c lt 128</expression>
+    <result>false()</result>
+  </example>
+  <note>The empty string and the empty sequence both give the empty
+    sequence.</note>
+  <see-also>fn:codepoints-to-string fn:characters fn:char</see-also>
+</function>

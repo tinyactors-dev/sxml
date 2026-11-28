@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:characters">
+  <summary>Splits a string into a sequence of one-character strings, one per
+    Unicode codepoint.</summary>
+  <usage>Use it to process a string character by character with the
+    sequence functions: `reverse`, `distinct-values`, `filter`, `for-each`.
+    For what a reader sees as one character (an accented letter written
+    with a combining mark, an emoji with a skin tone), use `graphemes`.</usage>
+  <example>
+    <title>One string per character</title>
+    <expression>characters("añb")</expression>
+    <result>"a", "ñ", "b"</result>
+  </example>
+  <example>
+    <title>Reversing a string</title>
+    <expression>characters("stressed") => reverse() => string-join()</expression>
+    <result>"desserts"</result>
+  </example>
+  <example>
+    <title>Codepoints, not what the eye sees</title>
+    <expression>count(characters("e" || char(0x301))), count(graphemes("e" || char(0x301)))</expression>
+    <result>2, 1</result>
+  </example>
+  <note>The empty string and the empty sequence both give the empty
+    sequence.</note>
+  <see-also>fn:graphemes fn:string-to-codepoints fn:string-length fn:substring</see-also>
+</function>

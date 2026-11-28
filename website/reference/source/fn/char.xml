@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:char">
+  <summary>Returns the character for a codepoint, an HTML5 entity name such
+    as `"nbsp"` or `"eacute"`, or one of the escapes `\n`, `\r`, `\t`, `\b`
+    and `\f`.</summary>
+  <usage>Use it to write invisible or hard-to-type characters readably, in a
+    way that works the same in XPath, XQuery and XSLT: `char("\t")` instead
+    of `codepoints-to-string(9)` or `&amp;#9;`, which XPath does not
+    understand.</usage>
+  <example>
+    <title>By name, by escape, by codepoint</title>
+    <expression>char("eacute"), char("\t") => string-to-codepoints(), char(0x20AC)</expression>
+    <result>"é", 9, "€"</result>
+  </example>
+  <example>
+    <title>A tab-separated line</title>
+    <expression>string-join(("id", "name", "price"), char("\t")) => string-length()</expression>
+    <result>13</result>
+  </example>
+  <example>
+    <title>Some names stand for more than one codepoint</title>
+    <expression>char("NotEqualTilde") => string-to-codepoints()</expression>
+    <result>8770, 824</result>
+  </example>
+  <note>Entity names are case-sensitive and written without `&amp;` and
+    `;`: `char("Eacute")` is "É", `char("eacute")` is "é".</note>
+  <note>Only the five escapes are recognized; `char("A")` or
+    `char("#x41")` is an error. Use a codepoint, `char(0x41)`, instead.</note>
+  <see-also>fn:codepoints-to-string fn:string-to-codepoints fn:characters</see-also>
+</function>

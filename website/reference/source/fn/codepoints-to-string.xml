@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:codepoints-to-string">
+  <summary>Builds a string from a sequence of Unicode codepoints, the inverse
+    of `string-to-codepoints`.</summary>
+  <usage>Use it together with `string-to-codepoints` for arithmetic on
+    characters, such as a Caesar shift or a check digit. For a single
+    character written as a constant, `char` is more readable.</usage>
+  <example>
+    <title>Codepoints to text</title>
+    <expression>codepoints-to-string((72, 105, 0x1F600))</expression>
+    <result>"Hi😀"</result>
+  </example>
+  <example>
+    <title>Arithmetic on characters</title>
+    <expression>codepoints-to-string(string-to-codepoints("abc") ! (. - 32))</expression>
+    <result>"ABC"</result>
+  </example>
+  <example>
+    <title>No codepoints, the empty string</title>
+    <expression>codepoints-to-string(())</expression>
+    <result>""</result>
+  </example>
+  <example>
+    <title>Not a character</title>
+    <expression>codepoints-to-string((0, 0xD800))</expression>
+    <error code="FOCH0001"/>
+  </example>
+  <note>Zero, surrogates (`0xD800` to `0xDFFF`) and values past `0x10FFFF`
+    raise `FOCH0001`.</note>
+  <see-also>fn:string-to-codepoints fn:char fn:characters</see-also>
+</function>

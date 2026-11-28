@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:collation-available">
+  <summary>Tells whether sxml recognizes a collation URI, so that a query can
+    choose a fallback before a call that would fail with `FOCH0002`.</summary>
+  <usage>Use it to guard code that takes its collation from outside, such as
+    a user's language setting: test the URI first and fall back to the
+    default collation when it is not available.</usage>
+  <example>
+    <title>Built-in collations</title>
+    <expression>collation-available("http://www.w3.org/2005/xpath-functions/collation/codepoint"),
+collation-available(collation({ "lang": "de" }))</expression>
+    <result>true(), true()</result>
+  </example>
+  <example>
+    <title>An unknown URI</title>
+    <expression>collation-available("http://example.com/my-collation")</expression>
+    <result>false()</result>
+  </example>
+  <example>
+    <title>Choosing a fallback</title>
+    <variable name="wanted">"http://example.com/my-collation"</variable>
+    <expression>let $c := if (collation-available($wanted)) then $wanted else default-collation()
+return compare("a", "b", $c)</expression>
+    <result>-1</result>
+  </example>
+  <note>A UCA collation for a language sxml does not know is still available
+    unless it says `fallback=no`: sxml then falls back to the root collation.</note>
+  <see-also>fn:collation fn:default-collation fn:compare</see-also>
+</function>
