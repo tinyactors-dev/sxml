@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:system-property">
+  <summary>Returns one property of the XSLT processor as a string, by a name in
+    the XSLT namespace such as `xsl:version` or `xsl:vendor`, or the empty
+    string for a name it does not know. XSLT only.</summary>
+  <usage>Use it to adapt a stylesheet to the processor or to stamp the output
+    with what made it. Yes-or-no properties such as
+    `xsl:supports-streaming` return `"yes"` or `"no"`, as strings. In XSLT
+    4.0, `system-properties()` returns typed values in a map instead.</usage>
+  <example>
+    <title>Version and vendor</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="system-property('xsl:version'), system-property('xsl:vendor')"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>4.0 sxml</output>
+  </example>
+  <example>
+    <title>Feature checks are strings</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:if test="system-property('xsl:supports-streaming') = 'yes'">streaming</xsl:if>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>streaming</output>
+  </example>
+  <example>
+    <title>An unknown property is empty, not an error</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="string-length(system-property('xsl:no-such-property'))"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>0</output>
+  </example>
+  <note>The name is a lexical QName or an EQName
+    (`'Q{http://www.w3.org/1999/XSL/Transform}vendor'`).</note>
+  <note>`xsl:version` is `4.0` even in a stylesheet that declares
+    `version="3.0"`: it describes the processor, not the stylesheet.</note>
+  <see-also>fn:available-system-properties fn:system-properties fn:function-available fn:element-available</see-also>
+</function>

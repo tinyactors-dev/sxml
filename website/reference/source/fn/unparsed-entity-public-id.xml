@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:unparsed-entity-public-id">
+  <summary>Returns the public identifier of an unparsed entity declared in the
+    DTD of the context node's document, or the empty string when the entity
+    has none or does not exist. XSLT only.</summary>
+  <usage>The companion of `unparsed-entity-uri` for entities declared with
+    `PUBLIC`: a catalog-based system can map the public identifier to a
+    local copy of the resource.</usage>
+  <example>
+    <title>Only entities declared PUBLIC have one</title>
+    <context><![CDATA[<!DOCTYPE catalog [
+  <!NOTATION png SYSTEM "image/png">
+  <!ENTITY logo SYSTEM "logo.png" NDATA png>
+  <!ENTITY photo PUBLIC "-//Example//Photo//EN" "photo.png" NDATA png>
+  <!ATTLIST product picture ENTITY #IMPLIED>
+]>
+<catalog><product picture="logo"/><product picture="photo"/></catalog>]]></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each select="//product">
+      <xsl:text>[</xsl:text>
+      <xsl:value-of select="unparsed-entity-public-id(@picture)"/>
+      <xsl:text>]</xsl:text>
+    </xsl:for-each>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>[][-//Example//Photo//EN]</output>
+  </example>
+  <note>The result is an `xs:string`, never the empty sequence: an
+    undeclared entity and one with only a system identifier both give
+    `""`.</note>
+  <see-also>fn:unparsed-entity-uri</see-also>
+</function>

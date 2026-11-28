@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:character-map">
+  <summary>Returns the mappings of an `xsl:character-map` declared in the
+    stylesheet as a map from each character to its replacement string, ready
+    for the `use-character-maps` parameter of `serialize`; the empty sequence
+    if there is no map of that name. New in XSLT 4.0.</summary>
+  <usage>Character maps write characters as text that the serializer would
+    otherwise escape, such as the `&lt;%` delimiters of a template language.
+    `xsl:output use-character-maps` applies a map to the principal result;
+    this function lets `serialize` apply the same map to a value inside the
+    stylesheet.</usage>
+  <example>
+    <title>The same map for serialize</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:character-map name="jsp">
+    <xsl:output-character character="«" string="&lt;%"/>
+    <xsl:output-character character="»" string="%&gt;"/>
+  </xsl:character-map>
+  <xsl:template match="/">
+    <xsl:variable name="page"><p>«= name »</p></xsl:variable>
+    <xsl:value-of select="serialize($page, { 'use-character-maps': character-map(#jsp) })"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output><![CDATA[<p><%= name %></p>]]></output>
+  </example>
+  <example>
+    <title>Looking up one character, and a map that is not there</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:character-map name="jsp">
+    <xsl:output-character character="«" string="&lt;%"/>
+  </xsl:character-map>
+  <xsl:template match="/">
+    <xsl:value-of select="character-map(#jsp)('«'), empty(character-map(#other))"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output><![CDATA[<% true]]></output>
+  </example>
+  <note>The argument is an `xs:QName`, most simply a QName literal such as
+    `#jsp`, not a string.</note>
+  <see-also>fn:serialize</see-also>
+</function>

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:unparsed-entity-uri">
+  <summary>Returns the absolute URI (the system identifier, resolved against
+    the document's base URI) of an unparsed entity declared in the DTD of the
+    context node's document, or a zero-length URI when there is none. XSLT
+    only.</summary>
+  <usage>Only for documents that reference binary files the SGML way: an
+    attribute of type `ENTITY` names an entity declared with `NDATA`, and
+    the entity holds the file's location. Most XML today uses plain URI
+    attributes instead.</usage>
+  <example>
+    <title>Resolving ENTITY attributes</title>
+    <context><![CDATA[<!DOCTYPE catalog [
+  <!NOTATION png SYSTEM "image/png">
+  <!ENTITY logo SYSTEM "logo.png" NDATA png>
+  <!ENTITY photo PUBLIC "-//Example//Photo//EN" "photo.png" NDATA png>
+  <!ATTLIST product picture ENTITY #IMPLIED>
+]>
+<catalog><product picture="logo"/><product picture="photo"/></catalog>]]></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each select="//product">
+      <xsl:value-of select="tokenize(unparsed-entity-uri(@picture), '/')[last()]"/>
+      <xsl:text> </xsl:text>
+    </xsl:for-each>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>logo.png photo.png</output>
+  </example>
+  <example>
+    <title>An entity that is not declared</title>
+    <context><![CDATA[<!DOCTYPE catalog [
+  <!NOTATION png SYSTEM "image/png">
+  <!ENTITY logo SYSTEM "logo.png" NDATA png>
+  <!ENTITY photo PUBLIC "-//Example//Photo//EN" "photo.png" NDATA png>
+  <!ATTLIST product picture ENTITY #IMPLIED>
+]>
+<catalog><product picture="logo"/><product picture="photo"/></catalog>]]></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="string-length(unparsed-entity-uri('banner'))"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>0</output>
+  </example>
+  <note>The second argument names a node of another document to look in;
+    otherwise the context node's document is used. A node in a tree whose root
+    is not a document node, such as a parentless element, raises
+    `XTDE1370`.</note>
+  <see-also>fn:unparsed-entity-public-id fn:resolve-uri</see-also>
+</function>

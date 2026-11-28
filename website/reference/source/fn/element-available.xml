@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:element-available">
+  <summary>Tells whether the processor implements an XSLT element, such as
+    `xsl:for-each-group`, or an extension instruction of a given name. XSLT
+    only.</summary>
+  <usage>Use it in `use-when` to choose between a newer instruction and a
+    fallback, so a stylesheet runs on older processors too. Within an
+    instruction, `xsl:fallback` does the same job.</usage>
+  <example>
+    <title>XSLT elements and an unknown extension</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:my="urn:example:extensions">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="element-available('xsl:for-each-group'), element-available('xsl:switch'), element-available('xsl:no-such-instruction'), element-available('my:render')"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>true true false false</output>
+  </example>
+  <example>
+    <title>Choosing code at compile time</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:switch select="2" use-when="element-available('xsl:switch')">
+      <xsl:when test="2">switch</xsl:when>
+    </xsl:switch>
+    <xsl:text use-when="not(element-available('xsl:switch'))">choose</xsl:text>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>switch</output>
+  </example>
+  <note>A name with no prefix is in no namespace and gives `false`: write
+    `xsl:for-each`, not `for-each`. Declarations such as `xsl:output` count as
+    XSLT elements in 4.0, so they give `true` too.</note>
+  <see-also>fn:function-available fn:type-available fn:system-property</see-also>
+</function>

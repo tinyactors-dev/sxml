@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:type-available">
+  <summary>Tells whether a schema type of a given name is known to the
+    stylesheet: a built-in type such as `xs:integer` or one from an imported
+    schema. XSLT only.</summary>
+  <usage>Use it in `use-when` to guard code that needs a type only some
+    processors or schemas provide, such as XSD 1.1 types or the types of an
+    `xsl:import-schema`.</usage>
+  <example>
+    <title>Built-in and unknown types</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:my="urn:example:types">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="type-available('xs:integer'), type-available('xs:dateTimeStamp'), type-available('my:order-id')"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>true true false</output>
+  </example>
+  <note>A name without a prefix is in no namespace (the default namespace for
+    elements and types), so `type-available('integer')` is false: write
+    `'xs:integer'`, with the `xs` prefix declared.</note>
+  <see-also>fn:function-available fn:element-available fn:xsd-validator</see-also>
+</function>

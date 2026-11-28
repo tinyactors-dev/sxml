@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:current-output-uri">
+  <summary>Returns the absolute URI of the result the stylesheet is writing
+    at this point: the principal output's, or inside `xsl:result-document`
+    the URI its `href` resolves to. Empty when the output has no URI. XSLT
+    only.</summary>
+  <usage>Use it to compute links between result documents (a relative path
+    from one page to another) or to report which file is being written. Pass
+    it as a tunnel parameter when a nested result document needs the outer
+    one's URI.</usage>
+  <example>
+    <title>Writing to standard output there is no URI</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="empty(current-output-uri())"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>true</output>
+  </example>
+  <note>With the `sxml` command, the principal output has a URI only when
+    `--output=FILE` names a file, and `xsl:result-document href` is written,
+    with the URI under it, only with `--result-directory=DIR`.</note>
+  <note>Inside a stylesheet function, a global variable or a pattern the
+    current output URI is absent, so the call returns the empty sequence
+    there.</note>
+  <see-also>fn:resolve-uri fn:base-uri fn:static-base-uri</see-also>
+</function>
