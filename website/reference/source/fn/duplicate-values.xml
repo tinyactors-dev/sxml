@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:duplicate-values">
+  <summary>Returns the atomic values that occur more than once in a sequence,
+    each once, in the order of their second occurrence.</summary>
+  <usage>Use it to report what breaks a uniqueness rule, such as repeated
+    ids or order numbers. For a yes/no answer, `all-different` is the
+    test.</usage>
+  <example>
+    <expression>duplicate-values(("b", "a", "b", "c", "a", "b"))</expression>
+    <result>"b", "a"</result>
+  </example>
+  <example>
+    <title>Repeated ids in a document</title>
+    <context><items><item id="A1"/><item id="B2"/><item id="A1"/></items></context>
+    <expression>duplicate-values(//item/@id) ! string()</expression>
+    <result>"A1"</result>
+  </example>
+  <example>
+    <title>No duplicates, no result</title>
+    <expression>duplicate-values((1, 2, 3))</expression>
+    <result>()</result>
+  </example>
+  <note>The value returned is the second occurrence, which matters when equal
+    values differ in type: `duplicate-values((1, 2, 1.0))` returns the
+    `xs:decimal` 1.0.</note>
+  <see-also>fn:distinct-values fn:all-different fn:index-of</see-also>
+</function>

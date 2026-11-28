@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:all-different">
+  <summary>Tells whether no two atomic values of a sequence are equal; `true`
+    for the empty sequence and for one value.</summary>
+  <usage>The check for unique keys: ids, order numbers, email addresses. When
+    it fails, `duplicate-values` tells you which values repeat.</usage>
+  <example>
+    <expression>all-different((1, 2, 3)), all-different((1, 2, 1.0))</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Are the ids unique?</title>
+    <context><items><item id="A1"/><item id="B2"/><item id="A1"/></items></context>
+    <expression>all-different(//item/@id), duplicate-values(//item/@id) ! string()</expression>
+    <result>false(), "A1"</result>
+  </example>
+  <example>
+    <title>A string and a number are different values</title>
+    <expression>all-different((1, "1"))</expression>
+    <result>true()</result>
+  </example>
+  <see-also>fn:all-equal fn:duplicate-values fn:distinct-values</see-also>
+</function>

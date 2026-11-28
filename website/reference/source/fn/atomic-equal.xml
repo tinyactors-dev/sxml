@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:atomic-equal">
+  <summary>Tells whether two atomic values are the same value, by the rules
+    maps use for their keys: any two values can be compared, `NaN` equals
+    itself, and the answer never depends on a collation or timezone.</summary>
+  <usage>Use it where `eq` would raise an error for values of different
+    types or give a context-dependent answer: comparing keys, values read
+    from JSON, or values of unknown type. Strings are compared by codepoint,
+    numbers by their mathematical value whatever their type.</usage>
+  <example>
+    <title>Numbers by value, strings and numbers never equal</title>
+    <expression>atomic-equal(1, 1.0), atomic-equal(1, "1")</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>No error where eq raises one</title>
+    <expression>1 eq "1"</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <example>
+    <title>NaN equals itself</title>
+    <expression>atomic-equal(xs:double("NaN"), xs:double("NaN")), xs:double("NaN") eq xs:double("NaN")</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>A value with a timezone never equals one without</title>
+    <expression>atomic-equal(xs:date("2026-01-01"), xs:date("2026-01-01Z"))</expression>
+    <result>false()</result>
+  </example>
+  <note>Each argument must be exactly one atomic value: the empty sequence
+    raises `XPTY0004`.</note>
+  <note>Nodes are atomized to `xs:untypedAtomic`, which compares as a string:
+    `atomic-equal(&lt;a>1&lt;/a>, "1")` is `true`, `atomic-equal(&lt;a>1&lt;/a>, 1)` is
+    `false`. Cast the node's value first to compare it as a number.</note>
+  <see-also>fn:deep-equal fn:compare fn:codepoint-equal fn:distinct-values</see-also>
+</function>

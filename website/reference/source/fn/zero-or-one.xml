@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:zero-or-one">
+  <summary>Returns its argument if it has at most one item, and raises
+    `FORG0003` if it has more.</summary>
+  <usage>Use it for optional values that must not repeat, such as an
+    optional `discount` element: the call passes `()` and a single item
+    through and fails on a second one, which would otherwise be silently
+    ignored or cause an error far from its cause.</usage>
+  <example>
+    <expression>zero-or-one(()), zero-or-one("x")</expression>
+    <result>"x"</result>
+  </example>
+  <example>
+    <title>An optional element</title>
+    <context><order><discount>5</discount></order></context>
+    <expression>number(zero-or-one(/order/discount))</expression>
+    <result>5e0</result>
+  </example>
+  <example>
+    <title>Two items are an error</title>
+    <expression>zero-or-one((1, 2))</expression>
+    <error code="FORG0003"/>
+  </example>
+  <see-also>fn:exactly-one fn:one-or-more fn:head</see-also>
+</function>

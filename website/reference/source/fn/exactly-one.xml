@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:exactly-one">
+  <summary>Returns its argument if it is exactly one item, and raises
+    `FORG0005` if it is empty or has more than one.</summary>
+  <usage>Use it to state an assumption about the data, so that a document
+    that breaks it fails with a clear error at that point instead of giving
+    a wrong answer later: `exactly-one(/order/customer)`. It also tells a
+    static type checker that the value is a single item.</usage>
+  <example>
+    <expression>exactly-one("A1")</expression>
+    <result>"A1"</result>
+  </example>
+  <example>
+    <title>Asserting a single element</title>
+    <context><order><customer>ada</customer></order></context>
+    <expression>string(exactly-one(/order/customer))</expression>
+    <result>"ada"</result>
+  </example>
+  <example>
+    <title>None, or more than one, is an error</title>
+    <expression>exactly-one(())</expression>
+    <error code="FORG0005"/>
+  </example>
+  <example>
+    <expression>exactly-one((1, 2))</expression>
+    <error code="FORG0005"/>
+  </example>
+  <see-also>fn:zero-or-one fn:one-or-more fn:count fn:error</see-also>
+</function>

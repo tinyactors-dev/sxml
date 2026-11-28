@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:all-equal">
+  <summary>Tells whether all the atomic values of a sequence are equal to one
+    another; `true` for the empty sequence and for one value.</summary>
+  <usage>Use it to check that a set of records agree, such as all the lines of
+    an order having the same currency. Values compare as in
+    `distinct-values`, so strings and numbers are never equal and no error is
+    raised.</usage>
+  <example>
+    <expression>all-equal((1, 1.0, 1e0)), all-equal(("a", "b"))</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Do all lines use one currency?</title>
+    <context><order><line currency="EUR"/><line currency="EUR"/></order></context>
+    <expression>all-equal(/order/line/@currency)</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>With a collation</title>
+    <expression>all-equal(("paid", "PAID"), "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")</expression>
+    <result>true()</result>
+  </example>
+  <note>`all-equal(())` is `true`: guard with `exists` when an empty input
+    should fail the check.</note>
+  <see-also>fn:all-different fn:distinct-values fn:atomic-equal</see-also>
+</function>

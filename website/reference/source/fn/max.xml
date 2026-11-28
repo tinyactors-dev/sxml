@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:max">
+  <summary>Returns the largest of a sequence of comparable atomic values:
+    numbers, strings (by collation), dates, times or durations; `()` for the
+    empty sequence.</summary>
+  <usage>For the item with the largest key, such as the order with the
+    highest total rather than the total itself, use `highest`.</usage>
+  <example>
+    <expression>max((3, 10, 2))</expression>
+    <result>10</result>
+  </example>
+  <example>
+    <title>Untyped values compare as numbers, strings as strings</title>
+    <context><prices><p>3</p><p>10</p></prices></context>
+    <expression>max(/prices/p), max(/prices/p ! string())</expression>
+    <result>10e0, "3"</result>
+  </example>
+  <example>
+    <title>Dates</title>
+    <expression>max((xs:date("2026-01-15"), xs:date("2026-03-01")))</expression>
+    <result>xs:date("2026-03-01")</result>
+  </example>
+  <example>
+    <title>Values of different kinds</title>
+    <expression>max((1, "a"))</expression>
+    <error code="FORG0006"/>
+  </example>
+  <note>`NaN` wins: if any value is `NaN`, the result is `NaN`.</note>
+  <note>Mixed numeric types are promoted, so `max((1, 2.5e0))` is the
+    `xs:double` 2.5.</note>
+  <see-also>fn:min fn:highest fn:sort fn:avg</see-also>
+</function>

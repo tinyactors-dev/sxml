@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:avg">
+  <summary>Returns the mean of a sequence of numbers or of durations; `()`
+    for the empty sequence.</summary>
+  <usage>Values read from a document are untyped and are averaged as
+    `xs:double`. Integers and decimals give an `xs:decimal`, durations a
+    duration of the same kind.</usage>
+  <example>
+    <expression>avg((1, 2)), avg((1, 2, 4))</expression>
+    <result>1.5, 2.333333333333333333333333333333333</result>
+  </example>
+  <example>
+    <title>The mean price of an order's lines</title>
+    <context><order><line price="3"/><line price="4"/></order></context>
+    <expression>avg(/order/line/@price)</expression>
+    <result>3.5e0</result>
+  </example>
+  <example>
+    <title>Durations</title>
+    <expression>avg((xs:dayTimeDuration("PT1H"), xs:dayTimeDuration("PT2H")))</expression>
+    <result>xs:dayTimeDuration("PT1H30M")</result>
+  </example>
+  <example>
+    <title>Strings cannot be averaged</title>
+    <expression>avg(("a", "b"))</expression>
+    <error code="FORG0006"/>
+  </example>
+  <note>The empty sequence gives `()`, not 0 or `NaN`: write
+    `(avg($x), 0)[1]` when a number is needed.</note>
+  <see-also>fn:sum fn:count fn:max fn:min</see-also>
+</function>

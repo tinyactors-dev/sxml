@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:deep-equal">
+  <summary>Tells whether two sequences hold the same items in the same order,
+    comparing nodes by their names, attributes and content, maps and arrays
+    by their entries, and atomic values by value.</summary>
+  <usage>Use it to compare documents, query results or JSON values as a
+    whole, as a test assertion would. An options map (new in 4.0) relaxes the
+    rules: `"whitespace": "strip"` ignores whitespace-only text,
+    `"ordered": false()` ignores the order of the top-level items,
+    `"comments": true()` makes comments count.</usage>
+  <example>
+    <title>Values, nodes and maps</title>
+    <expression>deep-equal((1, 2), (1.0, 2e0)), deep-equal(&lt;a x="1"/>, &lt;a x="1">&lt;/a>), deep-equal({ "a": 1, "b": 2 }, { "b": 2, "a": 1 })</expression>
+    <result>true(), true(), true()</result>
+  </example>
+  <example>
+    <title>Order matters in sequences and arrays</title>
+    <expression>deep-equal([1, 2], [2, 1]), deep-equal(("a", "b"), ("b", "a"), { "ordered": false() })</expression>
+    <result>false(), true()</result>
+  </example>
+  <example>
+    <title>Indentation is content unless you strip it</title>
+    <variable name="indented">parse-xml("&lt;order>&#10;  &lt;item/>&#10;&lt;/order>")</variable>
+    <variable name="compact">parse-xml("&lt;order>&lt;item/>&lt;/order>")</variable>
+    <expression>deep-equal($indented, $compact), deep-equal($indented, $compact, { "whitespace": "strip" })</expression>
+    <result>false(), true()</result>
+  </example>
+  <example>
+    <title>A string is not a number</title>
+    <expression>deep-equal(1, "1"), deep-equal(&lt;n>1&lt;/n>, 1)</expression>
+    <result>false(), false()</result>
+  </example>
+  <note>Comments and processing instructions are ignored by default, and so
+    are namespace declarations that no name uses; whether two nodes are the
+    same node never counts.</note>
+  <note>The third argument may instead be a collation URI, as in 3.1, which
+    is then used to compare strings.</note>
+  <see-also>fn:atomic-equal fn:compare fn:distinct-values fn:contains-subsequence</see-also>
+</function>

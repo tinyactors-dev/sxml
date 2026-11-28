@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:one-or-more">
+  <summary>Returns its argument if it has at least one item, and raises
+    `FORG0004` if it is the empty sequence.</summary>
+  <usage>Use it to assert that something required is present, such as the
+    lines of an order, so that a missing part fails loudly where it is
+    read.</usage>
+  <example>
+    <expression>one-or-more((1, 2))</expression>
+    <result>1, 2</result>
+  </example>
+  <example>
+    <title>An order must have lines</title>
+    <context><order><line qty="2"/><line qty="1"/></order></context>
+    <expression>sum(one-or-more(/order/line/@qty))</expression>
+    <result>3e0</result>
+  </example>
+  <example>
+    <title>The empty sequence is an error</title>
+    <expression>one-or-more(())</expression>
+    <error code="FORG0004"/>
+  </example>
+  <see-also>fn:exactly-one fn:zero-or-one fn:exists</see-also>
+</function>

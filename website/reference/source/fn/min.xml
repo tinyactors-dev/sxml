@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:min">
+  <summary>Returns the smallest of a sequence of comparable atomic values:
+    numbers, strings (by collation), dates, times or durations; `()` for the
+    empty sequence.</summary>
+  <usage>For the item with the smallest key, such as the cheapest product
+    rather than its price, use `lowest`.</usage>
+  <example>
+    <expression>min((3, 10, 2))</expression>
+    <result>2</result>
+  </example>
+  <example>
+    <title>Strings use the collation: by codepoint, upper case first</title>
+    <expression>min(("apple", "Banana")), min(("apple", "Banana"), "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")</expression>
+    <result>"Banana", "apple"</result>
+  </example>
+  <example>
+    <title>The earliest date in a document</title>
+    <context><orders><order date="2026-03-01"/><order date="2026-01-15"/></orders></context>
+    <expression>min(/orders/order/@date ! xs:date(.))</expression>
+    <result>xs:date("2026-01-15")</result>
+  </example>
+  <example>
+    <title>The empty sequence gives the empty sequence</title>
+    <expression>min(())</expression>
+    <result>()</result>
+  </example>
+  <note>Untyped values are compared as `xs:double`, so a date in an attribute
+    must be cast to `xs:date` first, as above; uncast, it raises
+    `FORG0001`.</note>
+  <see-also>fn:max fn:lowest fn:sort</see-also>
+</function>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:distinct-values">
+  <summary>Removes duplicate atomic values from a sequence, keeping the first
+    of each set of equal values, in the order they first appear.</summary>
+  <usage>Use it for "the different values of": the categories used in a
+    catalog, the customers who ordered. It works on atomized values, so
+    nodes become their string values; to keep whole nodes, group them with
+    `group by` in XQuery or `xsl:for-each-group` in XSLT.</usage>
+  <example>
+    <expression>distinct-values(("b", "a", "b", "c", "a"))</expression>
+    <result>"b", "a", "c"</result>
+  </example>
+  <example>
+    <title>The different values of an attribute</title>
+    <context><orders><order customer="ada"/><order customer="bo"/><order customer="ada"/></orders></context>
+    <expression>distinct-values(/orders/order/@customer)</expression>
+    <result>xs:untypedAtomic("ada"), xs:untypedAtomic("bo")</result>
+  </example>
+  <example>
+    <title>Numbers are equal across types, strings are not numbers</title>
+    <expression>count(distinct-values((1, 1.0, 1e0, "1")))</expression>
+    <result>2</result>
+  </example>
+  <example>
+    <title>A collation decides which strings are equal</title>
+    <expression>distinct-values(("a", "A", "b"), "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")</expression>
+    <result>"a", "b"</result>
+  </example>
+  <note>`NaN` counts as equal to itself here, so several `NaN` values leave
+    one.</note>
+  <see-also>fn:duplicate-values fn:all-different fn:index-of fn:deep-equal</see-also>
+</function>

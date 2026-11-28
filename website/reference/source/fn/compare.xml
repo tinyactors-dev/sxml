@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:compare">
+  <summary>Orders two atomic values: returns -1, 0 or 1 as the first is less
+    than, equal to or greater than the second. Strings are compared with a
+    collation, numbers by value, and `()` on either side gives `()`.</summary>
+  <usage>Use it where you need the three-way answer, typically in a
+    comparator for `sort-with`. For a yes/no test the operators `lt`, `eq`
+    and `gt` are shorter. Pass a collation as the third argument to compare
+    strings by other rules than codepoints.</usage>
+  <example>
+    <expression>compare("apple", "banana"), compare("b", "a"), compare("a", "a")</expression>
+    <result>-1, 1, 0</result>
+  </example>
+  <example>
+    <title>Numbers by value, strings character by character</title>
+    <expression>compare(3, 10), compare("3", "10")</expression>
+    <result>-1, 1</result>
+  </example>
+  <example>
+    <title>A case-insensitive collation</title>
+    <expression>compare("a", "B"), compare("a", "B", "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")</expression>
+    <result>1, -1</result>
+  </example>
+  <example>
+    <title>Values of different kinds cannot be ordered</title>
+    <expression>compare(1, "a")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The default collation compares by Unicode codepoint, so every
+    upper-case ASCII letter sorts before every lower-case one.</note>
+  <note>Unlike `lt`, it gives a total order on numbers: `NaN` is equal to
+    itself and less than every other number, so
+    `compare(xs:double("NaN"), 1)` is -1.</note>
+  <see-also>fn:sort-with fn:atomic-equal fn:codepoint-equal fn:collation</see-also>
+</function>

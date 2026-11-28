@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:contains-subsequence">
+  <summary>Tells whether a sequence contains another sequence as an unbroken
+    run of adjacent items, compared with `deep-equal` or with a function you
+    give.</summary>
+  <usage>It does for sequences what `contains` does for strings: finding a
+    run of tokens, path steps or values in order. The empty sequence is
+    contained in every sequence. For the two ends only, use
+    `starts-with-subsequence` or `ends-with-subsequence`.</usage>
+  <example>
+    <title>The items must be adjacent</title>
+    <expression>contains-subsequence(1 to 10, (4, 5, 6)), contains-subsequence(1 to 10, (4, 6))</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>A run of words</title>
+    <expression>contains-subsequence(tokenize("please ship it today"), ("ship", "it"))</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Your own comparison</title>
+    <expression>contains-subsequence(("Paid", "Shipped"), ("PAID", "SHIPPED"), fn($a, $b) { upper-case($a) eq $b })</expression>
+    <result>true()</result>
+  </example>
+  <note>The comparison function gets an item of `$input` first and an item of
+    `$subsequence` second.</note>
+  <see-also>fn:starts-with-subsequence fn:ends-with-subsequence fn:index-of fn:deep-equal fn:contains</see-also>
+</function>

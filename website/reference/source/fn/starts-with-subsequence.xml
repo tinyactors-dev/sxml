@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:starts-with-subsequence">
+  <summary>Tells whether a sequence begins with the items of another
+    sequence, compared with `deep-equal` or with a function you give.</summary>
+  <usage>Use it to test a prefix of tokens or path steps, as `starts-with`
+    tests a prefix of characters. The empty sequence is a prefix of every
+    sequence.</usage>
+  <example>
+    <expression>starts-with-subsequence(("GET", "/orders", "HTTP/1.1"), "GET")</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>A path prefix</title>
+    <expression>starts-with-subsequence(tokenize("api/v2/orders/17", "/"), ("api", "v2")),
+starts-with-subsequence(tokenize("api/v1/orders", "/"), ("api", "v2"))</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Numbers are compared by value</title>
+    <expression>starts-with-subsequence((1, 2, 3), (1.0, 2e0))</expression>
+    <result>true()</result>
+  </example>
+  <see-also>fn:ends-with-subsequence fn:contains-subsequence fn:starts-with fn:head</see-also>
+</function>

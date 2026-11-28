@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:ends-with-subsequence">
+  <summary>Tells whether a sequence ends with the items of another sequence,
+    compared with `deep-equal` or with a function you give.</summary>
+  <usage>Use it to test a suffix of tokens or path steps, as `ends-with`
+    tests a suffix of characters. The empty sequence is a suffix of every
+    sequence.</usage>
+  <example>
+    <expression>ends-with-subsequence((1, 2, 3), (2, 3))</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>The last steps of a path</title>
+    <expression>ends-with-subsequence(tokenize("shop/orders/17/invoice", "/"), ("17", "invoice"))</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Your own comparison</title>
+    <expression>ends-with-subsequence(("a.XML", "b.Xml"), (".xml", ".xml"), fn($item, $suffix) { ends-with(lower-case($item), $suffix) })</expression>
+    <result>true()</result>
+  </example>
+  <see-also>fn:starts-with-subsequence fn:contains-subsequence fn:ends-with fn:foot</see-also>
+</function>

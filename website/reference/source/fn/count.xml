@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:count">
+  <summary>Returns the number of items in a sequence.</summary>
+  <usage>Use it for "how many": the lines of an order, the matches of a path.
+    To test for none or some, `empty` and `exists` say it more directly than
+    `count($x) = 0`.</usage>
+  <example>
+    <context><order><line/><line/><line/></order></context>
+    <expression>count(/order/line)</expression>
+    <result>3</result>
+  </example>
+  <example>
+    <title>Sequences are flat; an array is one item</title>
+    <expression>count((1, (), (2, 3))), count([1, 2, 3])</expression>
+    <result>3, 1</result>
+  </example>
+  <example>
+    <title>Counting distinct values</title>
+    <expression>count(distinct-values(("a", "b", "a")))</expression>
+    <result>2</result>
+  </example>
+  <note>For the members of an array use `array:size`, for the entries of a
+    map `map:size`; for characters in a string, `string-length`.</note>
+  <see-also>fn:empty fn:exists array:size map:size fn:string-length</see-also>
+</function>
