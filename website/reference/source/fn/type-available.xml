@@ -19,8 +19,8 @@
 ]]></stylesheet>
     <output>true true false</output>
   </example>
-  <note>A name without a prefix is in no namespace (the default namespace for
-    elements and types), so `type-available('integer')` is false: write
-    `'xs:integer'`, with the `xs` prefix declared.</note>
+  <note>A name without a prefix takes the default namespace for elements
+    and types, normally no namespace, so `type-available('integer')` is
+    false: write `'xs:integer'`, with the `xs` prefix declared.</note>
   <see-also>fn:function-available fn:element-available fn:xsd-validator</see-also>
 </function>
