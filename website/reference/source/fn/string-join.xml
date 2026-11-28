@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:string-join">
+  <summary>Joins the items of a sequence into one string, converting each to
+    a string and putting the separator, if one is given, between
+    neighbours.</summary>
+  <usage>It is the usual way to turn a list into text: comma-separated
+    values, a path from its steps, a line of a report. Without a separator
+    the items are run together.</usage>
+  <example>
+    <title>With and without a separator</title>
+    <expression>string-join(("a", "b", "c"), ", "), string-join(("a", "b", "c"))</expression>
+    <result>"a, b, c", "abc"</result>
+  </example>
+  <example>
+    <title>Numbers are converted</title>
+    <expression>string-join(1 to 5, "+") || "=" || sum(1 to 5)</expression>
+    <result>"1+2+3+4+5=15"</result>
+  </example>
+  <example>
+    <title>The text of several nodes</title>
+    <context><tags><tag>xml</tag><tag>xpath</tag><tag>xslt</tag></tags></context>
+    <expression>string-join(//tag, " | ")</expression>
+    <result>"xml | xpath | xslt"</result>
+  </example>
+  <example>
+    <title>Nothing to join</title>
+    <expression>string-join((), ", ")</expression>
+    <result>""</result>
+  </example>
+  <note>The separator must be a string; `string-join($items, 1)` is a type
+    error. Write `string-join($items, "1")` or `string(1)`.</note>
+  <see-also>fn:concat fn:tokenize fn:string</see-also>
+</function>

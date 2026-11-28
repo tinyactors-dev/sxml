@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:index-of-substring">
+  <summary>Returns the character position of every place where a substring
+    starts in a string, in ascending order, including overlapping matches;
+    the empty sequence when there is none.</summary>
+  <usage>Use it where you need the position itself, for example to cut
+    with `substring`. To find the first or the last occurrence, take `head`
+    or `foot` of the result. `index-of` is a different function: it finds
+    items in a sequence, not text in a string.</usage>
+  <example>
+    <title>Every occurrence, overlapping ones too</title>
+    <expression>index-of-substring("banana", "an"), index-of-substring("banana", "ana")</expression>
+    <result>2, 4, 2, 4</result>
+  </example>
+  <example>
+    <title>The last separator</title>
+    <expression>foot(index-of-substring("2026-09-29", "-"))</expression>
+    <result>8</result>
+  </example>
+  <example>
+    <title>No match</title>
+    <expression>index-of-substring("banana", "x")</expression>
+    <result>()</result>
+  </example>
+  <note>Comparison is always by codepoint; there is no collation argument,
+    so the match is case-sensitive.</note>
+  <note>An empty substring matches at every position from 1 to
+    `string-length($value) + 1`.</note>
+  <see-also>fn:index-of fn:contains fn:substring-before fn:substring fn:analyze-string</see-also>
+</function>

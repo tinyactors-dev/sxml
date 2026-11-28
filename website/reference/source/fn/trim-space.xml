@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:trim-space">
+  <summary>Removes whitespace from the start, the end or both ends of a
+    string, leaving the whitespace between other characters as it is.</summary>
+  <usage>Use it where inner spacing matters, such as code, addresses or
+    preformatted lines, and only the surrounding whitespace should go. To
+    also collapse inner runs, use `normalize-space`.</usage>
+  <example>
+    <title>Both ends by default, inner spaces kept</title>
+    <expression>trim-space("  Albert  Camus  ")</expression>
+    <result>"Albert  Camus"</result>
+  </example>
+  <example>
+    <title>One side only</title>
+    <expression>trim-space("  x  ", { "side": "start" }) || "|", trim-space("  x  ", { "side": "end" }) || "|"</expression>
+    <result>"x  |", "  x|"</result>
+  </example>
+  <example>
+    <title>A non-breaking space is not whitespace</title>
+    <expression>trim-space(char("nbsp") || "x ") => string-to-codepoints()</expression>
+    <result>160, 120</result>
+  </example>
+  <note>The empty sequence gives `""`. With no argument the function trims
+    the string value of the context item.</note>
+  <see-also>fn:normalize-space fn:replace fn:string</see-also>
+</function>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:normalize-space">
+  <summary>Removes leading and trailing whitespace and collapses every inner
+    run of spaces, tabs and line breaks to a single space.</summary>
+  <usage>Use it to compare or display text taken from indented XML, where
+    line breaks and indentation are not part of the meaning. To strip the
+    ends only and keep inner spacing, use `trim-space`.</usage>
+  <example>
+    <title>Inner runs collapse</title>
+    <expression>normalize-space("  Albert&#10;    Camus  ")</expression>
+    <result>"Albert Camus"</result>
+  </example>
+  <example>
+    <title>Comparing indented content</title>
+    <context><title>
+    The Plague
+  </title></context>
+    <expression>normalize-space(/title) = "The Plague", /title = "The Plague"</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>The context item by default</title>
+    <context><list><item> a </item><item>   </item><item>b</item></list></context>
+    <expression>//item[normalize-space()] ! normalize-space()</expression>
+    <result>"a", "b"</result>
+  </example>
+  <note>Only space, tab, carriage return and line feed count as whitespace; a
+    non-breaking space (`char("nbsp")`) is kept.</note>
+  <see-also>fn:trim-space fn:normalize-unicode fn:tokenize fn:replace</see-also>
+</function>

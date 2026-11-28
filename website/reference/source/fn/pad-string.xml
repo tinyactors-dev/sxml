@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:pad-string">
+  <summary>Extends a value to a given number of characters by adding a
+    padding string at its end, its start or both sides; a value that is
+    already long enough is returned unchanged.</summary>
+  <usage>Use it to align text in fixed-width output, such as a plain-text
+    table or a fixed-width record. To format a number with leading zeros,
+    `format-integer($n, "000000")` also controls the sign and grouping.</usage>
+  <example>
+    <title>Spaces at the end by default</title>
+    <expression>pad-string("abc", 6) || "|"</expression>
+    <result>"abc   |"</result>
+  </example>
+  <example>
+    <title>Leading zeros</title>
+    <expression>pad-string(42, 6, { "padding": "0", "side": "start" })</expression>
+    <result>"000042"</result>
+  </example>
+  <example>
+    <title>A plain-text table</title>
+    <expression>for $row in (["Apple", 3], ["Kiwi", 12])
+return pad-string($row?1, 8, { "padding": "." }) || pad-string($row?2, 3, { "side": "start" })</expression>
+    <result>"Apple...  3", "Kiwi.... 12"</result>
+  </example>
+  <example>
+    <title>It never truncates</title>
+    <expression>pad-string("abcdef", 3)</expression>
+    <result>"abcdef"</result>
+  </example>
+  <note>An empty `padding` raises `FORG0001`. A longer padding string is
+    repeated and cut to fit, so padding "x" to 5 with "ab" gives "xabab".</note>
+  <note>Lengths count codepoints, not what a terminal shows: a combining
+    accent counts as one character, and wide CJK characters as one.</note>
+  <see-also>fn:format-integer fn:format-number fn:string-length fn:substring</see-also>
+</function>

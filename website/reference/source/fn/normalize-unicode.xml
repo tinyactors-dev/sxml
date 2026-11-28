@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:normalize-unicode">
+  <summary>Rewrites a string into a Unicode normalization form (NFC by
+    default, or NFD, NFKC, NFKD, FULLY-NORMALIZED), so that text that looks
+    the same is made of the same codepoints.</summary>
+  <usage>Normalize both sides before comparing or using text as a key when
+    it may come from different sources: "é" can be one codepoint or "e"
+    followed by a combining accent, and `eq` tells them apart. NFKC also
+    folds compatibility characters such as ligatures and circled digits,
+    which suits search but loses formatting.</usage>
+  <example>
+    <title>Composed and decomposed forms</title>
+    <expression>let $decomposed := "e" || char(0x301)
+return ("é" eq $decomposed, "é" eq normalize-unicode($decomposed))</expression>
+    <result>false(), true()</result>
+  </example>
+  <example>
+    <title>NFD splits accents off</title>
+    <expression>string-length(normalize-unicode("é", "NFD"))</expression>
+    <result>2</result>
+  </example>
+  <example>
+    <title>Compatibility forms</title>
+    <expression>normalize-unicode("ﬁle ①", "NFKC")</expression>
+    <result>"file 1"</result>
+  </example>
+  <example>
+    <title>An unknown form</title>
+    <expression>normalize-unicode("x", "NFX")</expression>
+    <error code="FOCH0003"/>
+  </example>
+  <note>The form name is case-insensitive and trimmed (`" nfd "` works); the
+    empty string leaves the value unchanged.</note>
+  <see-also>fn:codepoint-equal fn:string-length fn:graphemes fn:collation</see-also>
+</function>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:string-length">
+  <summary>Returns the number of characters (Unicode codepoints) in a value's
+    string form; with no argument, in the string value of the context
+    item.</summary>
+  <usage>Use it for length checks and with `substring`, whose positions
+    count the same characters. To count what a reader sees as characters,
+    use `count(graphemes($s))`; for the size in bytes, encode the string
+    first.</usage>
+  <example>
+    <title>Codepoints, not bytes</title>
+    <expression>string-length("héllo"), string-length("😀"), string-length("")</expression>
+    <result>5, 1, 0</result>
+  </example>
+  <example>
+    <title>The context item by default</title>
+    <context><codes><code>AB12</code><code>X9</code></codes></context>
+    <expression>//code[string-length() gt 3] ! string()</expression>
+    <result>"AB12"</result>
+  </example>
+  <example>
+    <title>A combining accent is a character of its own</title>
+    <expression>string-length("e" || char(0x301)), count(graphemes("e" || char(0x301)))</expression>
+    <result>2, 1</result>
+  </example>
+  <note>Other values are converted to strings first: `string-length(123)` is
+    3, and `string-length(())` is 0.</note>
+  <see-also>fn:graphemes fn:characters fn:substring fn:normalize-unicode</see-also>
+</function>

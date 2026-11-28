@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:concat">
+  <summary>Joins the string values of its arguments, in order, into one
+    string; numbers, dates and nodes are converted to strings, and empty
+    arguments add nothing.</summary>
+  <usage>The `||` operator does the same for two operands and reads better
+    in most expressions: `$first || " " || $last`. To join the items of one
+    sequence with a separator, use `string-join`.</usage>
+  <example>
+    <title>Mixed types, an empty argument</title>
+    <expression>concat("Order ", 42, (), " of ", xs:date("2026-11-28"))</expression>
+    <result>"Order 42 of 2026-11-28"</result>
+  </example>
+  <example>
+    <title>Node values are atomized</title>
+    <context><name><first>Ada</first><last>Lovelace</last></name></context>
+    <expression>concat(/name/first, " ", /name/last)</expression>
+    <result>"Ada Lovelace"</result>
+  </example>
+  <example>
+    <title>In 4.0 an argument may be a sequence</title>
+    <expression>concat(("a", "b"), "c"), concat()</expression>
+    <result>"abc", ""</result>
+  </example>
+  <note>Items of a sequence argument are joined with nothing between them;
+    `concat((1, 2, 3))` is `"123"`. Use `string-join` when you need a
+    separator.</note>
+  <see-also>fn:string-join fn:string fn:substring</see-also>
+</function>
