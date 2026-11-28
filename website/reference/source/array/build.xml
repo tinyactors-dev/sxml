@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:build">
+  <summary>Makes an array with one member per input item, each member the
+    result of a function applied to the item (by default the item itself).</summary>
+  <usage>Use it when each member should be a sequence, which the array
+    constructor `array { }` cannot do: `array { 1 to 3 ! (1 to .) }` flattens
+    into six members, `array:build` keeps three.</usage>
+  <example>
+    <expression>array:build(1 to 3, fn { . * . })</expression>
+    <result>[ 1, 4, 9 ]</result>
+  </example>
+  <example>
+    <title>Each result, a sequence, is one member</title>
+    <expression>array:build(1 to 3, fn { 1 to . })</expression>
+    <result>[ 1, (1, 2), (1, 2, 3) ]</result>
+  </example>
+  <example>
+    <title>The position as a second argument</title>
+    <expression>array:build(("pen", "ink"), fn($item, $pos) { $pos || ". " || $item })</expression>
+    <result>[ "1. pen", "2. ink" ]</result>
+  </example>
+  <example>
+    <title>Without a function: one item per member</title>
+    <expression>array:build(("a", "b"))</expression>
+    <result>[ "a", "b" ]</result>
+  </example>
+  <see-also>array:for-each array:of-members map:build fn:for-each</see-also>
+</function>

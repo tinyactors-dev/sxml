@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:foot">
+  <summary>Returns the last member of an array, which may be a sequence.</summary>
+  <usage>Shorter than `$array(array:size($array))`. Its counterpart for the
+    rest of the array is `array:trunk`.</usage>
+  <example>
+    <expression>array:foot([5, 6, 7, 8])</expression>
+    <result>8</result>
+  </example>
+  <example>
+    <title>A member that is a sequence</title>
+    <expression>array:foot([ ("a", "b"), ("c", "d") ])</expression>
+    <result>"c", "d"</result>
+  </example>
+  <example>
+    <title>The empty array has no last member</title>
+    <expression>array:foot([])</expression>
+    <error code="FOAY0001"/>
+  </example>
+  <see-also>array:head array:trunk array:get fn:foot</see-also>
+</function>

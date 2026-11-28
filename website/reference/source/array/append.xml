@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:append">
+  <summary>Returns a copy of an array with one new member added at the end.
+    The new member may be any sequence, including the empty one.</summary>
+  <usage>Note that a sequence is added as one member: to add several
+    members, join arrays with `array:join` instead.</usage>
+  <example>
+    <title>A sequence becomes one member</title>
+    <expression>array:append([1, 2], (3, 4))</expression>
+    <result>[ 1, 2, (3, 4) ]</result>
+  </example>
+  <example>
+    <title>Several members: join instead</title>
+    <expression>array:join(([1, 2], [3, 4]))</expression>
+    <result>[ 1, 2, 3, 4 ]</result>
+  </example>
+  <example>
+    <title>Even the empty sequence is a member</title>
+    <expression>array:size(array:append([], ()))</expression>
+    <result>1</result>
+  </example>
+  <see-also>array:insert-before array:join array:put map:put</see-also>
+</function>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:for-each-pair">
+  <summary>Walks two arrays side by side and returns an array of the
+    results of a function called with each pair of members. The result is
+    as long as the shorter array.</summary>
+  <usage>Use it to zip arrays, such as column headers with a row of values.</usage>
+  <example>
+    <expression>array:for-each-pair(["a", "b", "c"], [1, 2], fn($x, $y) { $x || $y })</expression>
+    <result>[ "a1", "b2" ]</result>
+  </example>
+  <example>
+    <title>Headers and a row into a map</title>
+    <expression>map:merge(array:for-each-pair(["sku", "qty"], ["P1", 3], map:entry#2)?*)</expression>
+    <result>{ "sku": "P1", "qty": 3 }</result>
+  </example>
+  <note>Extra members of the longer array are ignored without an error. The
+    function may take a third parameter, the position.</note>
+  <see-also>array:for-each fn:for-each-pair</see-also>
+</function>

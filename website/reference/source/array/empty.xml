@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:empty">
+  <summary>Tells whether an array has no members.</summary>
+  <usage>`empty($array)` tests the sequence, not the array: it is false for
+    `[]`, which is one item. An array whose one member is `()` is not empty
+    either.</usage>
+  <example>
+    <expression>array:empty([]), array:empty([ () ]), empty([])</expression>
+    <result>true(), false(), false()</result>
+  </example>
+  <see-also>array:size map:empty fn:empty</see-also>
+</function>

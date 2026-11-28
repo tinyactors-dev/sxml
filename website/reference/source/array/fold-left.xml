@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:fold-left">
+  <summary>Walks an array from the first member to the last, calling a
+    function with the result so far and the next member, and returns the
+    final result.</summary>
+  <usage>The array counterpart of `fn:fold-left`, for when each member is a
+    sequence that must stay whole. On a flat array, `fold-left($array?*, ...)`
+    does the same.</usage>
+  <example>
+    <title>A sum</title>
+    <expression>array:fold-left([1, 2, 3], 0, fn($acc, $m) { $acc + $m })</expression>
+    <result>6</result>
+  </example>
+  <example>
+    <title>Members are passed whole</title>
+    <expression>array:fold-left([ (1, 2), 3, () ], 0, fn($acc, $m) { $acc + count($m) })</expression>
+    <result>3</result>
+  </example>
+  <example>
+    <title>Left to right</title>
+    <expression>array:fold-left(["a", "b", "c"], "", fn($acc, $m) { $acc || $m })</expression>
+    <result>"abc"</result>
+  </example>
+  <note>The accumulator comes first: `fn($acc, $member)`. In
+    `array:fold-right` the order is the other way round.</note>
+  <see-also>array:fold-right fn:fold-left array:for-each</see-also>
+</function>

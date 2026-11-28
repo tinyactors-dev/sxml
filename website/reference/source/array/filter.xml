@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:filter">
+  <summary>Returns an array of the members for which a predicate returns
+    true, in their original order.</summary>
+  <usage>The predicate sees each member whole, so members that are
+    sequences can be tested as sequences, which a filter on the flattened
+    items (`$array?*[...]`) cannot do.</usage>
+  <example>
+    <expression>array:filter([1, 2, 3, 4], fn { . mod 2 = 0 })</expression>
+    <result>[ 2, 4 ]</result>
+  </example>
+  <example>
+    <title>Testing members that are sequences</title>
+    <expression>array:filter([ (1, 2), (), 3 ], exists#1)</expression>
+    <result>[ (1, 2), 3 ]</result>
+  </example>
+  <example>
+    <title>By position</title>
+    <expression>array:filter(["a", "b", "c"], fn($m, $pos) { $pos ne 2 })</expression>
+    <result>[ "a", "c" ]</result>
+  </example>
+  <see-also>array:index-where array:for-each fn:filter map:filter</see-also>
+</function>

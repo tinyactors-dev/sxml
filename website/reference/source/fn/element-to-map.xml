@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:element-to-map">
+  <summary>Converts an element and everything below it into a map shaped
+    for JSON output: the element's name is the one key, attributes become
+    `@name` entries, repeated children become arrays and mixed content an
+    array of strings and maps.</summary>
+  <usage>Use it to turn XML into JSON without writing the conversion by
+    hand: `serialize(element-to-map($doc), { "method": "json" })`. Each
+    element's layout is chosen from that element alone; when documents of
+    one kind must all convert the same way (a list of one item still an
+    array), pass a plan from `fn:element-to-map-plan` as the `plan` option.</usage>
+  <example>
+    <title>Attributes, a record, a list</title>
+    <expression>element-to-map(&lt;order id="A1">&lt;line sku="P1"/>&lt;line sku="P2"/>&lt;/order>)</expression>
+    <result>{ "order": { "@id": "A1", "line": [ { "@sku": "P1" }, { "@sku": "P2" } ] } }</result>
+  </example>
+  <example>
+    <title>Text content and the content key</title>
+    <expression>element-to-map(&lt;price currency="USD">12.16&lt;/price>),
+element-to-map(&lt;price currency="USD">12.16&lt;/price>,
+  { "attribute-marker": "", "content-key": "value" })</expression>
+    <result>{ "price": { "@currency": "USD", "#content": 12.16 } },
+{ "price": { "currency": "USD", "value": 12.16 } }</result>
+  </example>
+  <example>
+    <title>Mixed content</title>
+    <expression>element-to-map(&lt;p>Hello &lt;b>world&lt;/b>!&lt;/p>)</expression>
+    <result>{ "p": [ "Hello ", { "b": "world" }, "!" ] }</result>
+  </example>
+  <example>
+    <title>A plan that prescribes a type</title>
+    <expression>element-to-map(&lt;a>haha&lt;/a>, { "plan": { "a": { "layout": "simple", "type": "boolean" } } })</expression>
+    <error code="FOJS0010"/>
+  </example>
+  <note>Without a plan, the shape depends on the data: `&lt;a>&lt;b>1&lt;/b>&lt;/a>`
+    gives `{ "a": { "b": 1 } }` but `&lt;a>&lt;b>1&lt;/b>&lt;b>2&lt;/b>&lt;/a>` gives
+    `{ "a": [ 1, 2 ] }`. Consumers that expect one shape need a plan.</note>
+  <note>Element content that looks like a number becomes a number (`12.16`
+    above); other text stays `xs:untypedAtomic`. The `liberal` option keeps
+    content a plan's type cannot be cast to instead of raising `FOJS0010`.</note>
+  <note>`name-format` (`default`, `local`, `eqname`, `lexical`) chooses how
+    namespaced names appear in the keys; `escape-names` decodes `_xHHHH_`
+    escapes such as `first_x0020_name`.</note>
+  <see-also>fn:element-to-map-plan fn:map-to-element fn:xml-to-json fn:serialize</see-also>
+</function>

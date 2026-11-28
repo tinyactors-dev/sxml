@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:map-to-element">
+  <summary>Builds an element from a single-entry map in the shape
+    `fn:element-to-map` produces: the key is the element name, `@name`
+    entries become attributes, nested maps child elements, arrays
+    repeated children or mixed content.</summary>
+  <usage>Use it to turn JSON (after `parse-json`) back into XML, or to undo
+    `fn:element-to-map`. Pass the same options, and the same plan, that the
+    conversion to a map used: a list layout keeps no child names, so
+    without a plan saying the child name it cannot be rebuilt.</usage>
+  <example>
+    <title>Attributes and content</title>
+    <expression>map-to-element({ "price": { "@currency": "USD", "#content": 12.16 } })</expression>
+    <result>&lt;price currency="USD">12.16&lt;/price></result>
+  </example>
+  <example>
+    <title>From parsed JSON</title>
+    <expression>map-to-element(parse-json('{ "order": { "@id": "A1", "line": [ { "@sku": "P1" }, { "@sku": "P2" } ] } }'))</expression>
+    <result>&lt;order id="A1">&lt;line sku="P1"/>&lt;line sku="P2"/>&lt;/order></result>
+  </example>
+  <example>
+    <title>A list needs its child name from a plan</title>
+    <expression>map-to-element({ "list": [ 1, 2 ] },
+  { "plan": { "list": { "layout": "list", "child": "item" } } })</expression>
+    <result>&lt;list>&lt;item>1&lt;/item>&lt;item>2&lt;/item>&lt;/list></result>
+  </example>
+  <example>
+    <title>Not the shape element-to-map makes</title>
+    <expression>map-to-element({ "a": 1, "b": 2 })</expression>
+    <error code="FOJS0009"/>
+  </example>
+  <note>A key that is not an XML name, such as `"first name"`, raises
+    `FOJS0009`; with `{ "escape-names": true() }` it is written as
+    `first_x0020_name` instead.</note>
+  <see-also>fn:element-to-map fn:element-to-map-plan fn:json-to-xml fn:parse-json</see-also>
+</function>

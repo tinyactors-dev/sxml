@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:for-each">
+  <summary>Returns a new array of the same size, each member replaced by the
+    result of a function applied to it.</summary>
+  <usage>The array version of `fn:for-each`: it keeps one member per input
+    member, so a function returning a sequence (or nothing) still gives one
+    member. To get a flat sequence instead, map over `$array?*`.</usage>
+  <example>
+    <expression>array:for-each([1, 2, 3], fn { . * 10 })</expression>
+    <result>[ 10, 20, 30 ]</result>
+  </example>
+  <example>
+    <title>Results stay one member each</title>
+    <expression>array:for-each(["a b", "c"], tokenize#1)</expression>
+    <result>[ ("a", "b"), "c" ]</result>
+  </example>
+  <example>
+    <title>The position as a second argument</title>
+    <expression>array:for-each(["pen", "ink"], fn($m, $pos) { $pos || ":" || $m })</expression>
+    <result>[ "1:pen", "2:ink" ]</result>
+  </example>
+  <see-also>array:for-each-pair array:build array:filter fn:for-each map:for-each</see-also>
+</function>

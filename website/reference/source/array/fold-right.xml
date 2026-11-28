@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:fold-right">
+  <summary>Walks an array from the last member to the first, calling a
+    function with each member and the result so far, and returns the
+    final result.</summary>
+  <usage>Use it when the result is built from the end, such as a list made
+    by prepending. For most sums and counts, `array:fold-left` is the usual
+    choice.</usage>
+  <example>
+    <title>Right to left</title>
+    <expression>array:fold-right(["a", "b", "c"], "", fn($m, $acc) { $acc || $m })</expression>
+    <result>"cba"</result>
+  </example>
+  <example>
+    <title>Prepending keeps the order</title>
+    <expression>array:fold-right([1, 2, 3], [], fn($m, $acc) { array:insert-before($acc, 1, $m * 10) })</expression>
+    <result>[ 10, 20, 30 ]</result>
+  </example>
+  <note>The member comes first and the accumulator second: `fn($member,
+    $acc)`, the reverse of `array:fold-left`.</note>
+  <see-also>array:fold-left fn:fold-right</see-also>
+</function>

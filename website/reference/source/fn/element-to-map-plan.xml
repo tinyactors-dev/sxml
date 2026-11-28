@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:element-to-map-plan">
+  <summary>Looks at sample documents or elements and returns a conversion
+    plan for `fn:element-to-map`: for each element name its layout (and the
+    list's child, the simple content's type), and for each attribute name
+    its type.</summary>
+  <usage>Without a plan, `fn:element-to-map` decides each element's layout
+    from that element alone, so a list with one item comes out as a record.
+    Build a plan from representative samples once, adjust or store it as
+    JSON, and pass it as the `plan` option so that every document of the
+    kind converts to the same shape.</usage>
+  <example>
+    <title>A list and its typed items</title>
+    <expression>element-to-map-plan(&lt;a>&lt;b>3&lt;/b>&lt;b>4&lt;/b>&lt;/a>)</expression>
+    <result>{ "a": { "layout": "list", "child": "b", "type": () },
+  "b": { "layout": "simple", "child": (), "type": "integer" } }</result>
+  </example>
+  <example>
+    <title>Attributes are planned under their @name</title>
+    <expression>element-to-map-plan((&lt;a x="2">red&lt;/a>, &lt;a x="3">blue&lt;/a>))</expression>
+    <result>{ "a": { "layout": "simple-plus", "child": (), "type": () },
+  "@x": { "type": "integer" } }</result>
+  </example>
+  <example>
+    <title>The plan keeps a one-item list an array</title>
+    <expression>element-to-map(&lt;a>&lt;b>1&lt;/b>&lt;/a>),
+element-to-map(&lt;a>&lt;b>1&lt;/b>&lt;/a>,
+  { "plan": element-to-map-plan(&lt;a>&lt;b>1&lt;/b>&lt;b>2&lt;/b>&lt;/a>) })</expression>
+    <result>{ "a": { "b": 1 } }, { "a": [ 1 ] }</result>
+  </example>
+  <note>The plan is only as good as the samples: samples of different
+    structure give a looser layout (`sequence` or `mixed`), and a document
+    whose element does not fit its planned layout (a list of `b` that holds
+    a `z`) makes `fn:element-to-map` raise `FOJS0008`.</note>
+  <see-also>fn:element-to-map fn:map-to-element</see-also>
+</function>

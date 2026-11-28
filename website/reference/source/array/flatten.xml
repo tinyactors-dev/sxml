@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:flatten">
+  <summary>Replaces every array in a sequence by its members, at any depth,
+    and returns the resulting flat sequence of items.</summary>
+  <usage>Use it to get all leaf values out of nested arrays such as parsed
+    JSON matrices. For one level only, `$array?*` (or `array:items`) is
+    enough; maps are left alone either way.</usage>
+  <example>
+    <expression>array:flatten([1, [2, [3, 4]], (5, [6])])</expression>
+    <result>1, 2, 3, 4, 5, 6</result>
+  </example>
+  <example>
+    <title>One level against all levels</title>
+    <expression>count([[1, 2], [3]]?*), count(array:flatten([[1, 2], [3]]))</expression>
+    <result>2, 3</result>
+  </example>
+  <example>
+    <title>Maps are not looked into</title>
+    <expression>array:flatten([{ "a": [1] }])</expression>
+    <result>{ "a": [1] }</result>
+  </example>
+  <see-also>array:items array:join map:find</see-also>
+</function>
