@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:subsequence">
+  <summary>Returns a contiguous run of items given a start position and an
+    optional length; without a length, it runs to the end.</summary>
+  <usage>The classic way to page through results:
+    `subsequence($rows, ($page - 1) * $size + 1, $size)`. For runs counted
+    from the end, steps or reversed order, `slice` is more flexible.</usage>
+  <example>
+    <expression>subsequence(("a", "b", "c", "d"), 2, 2)</expression>
+    <result>"b", "c"</result>
+  </example>
+  <example>
+    <title>Without a length, to the end</title>
+    <expression>subsequence(("a", "b", "c", "d"), 3)</expression>
+    <result>"c", "d"</result>
+  </example>
+  <example>
+    <title>The second page of three</title>
+    <expression>subsequence(1 to 10, (2 - 1) * 3 + 1, 3)</expression>
+    <result>4, 5, 6</result>
+  </example>
+  <example>
+    <title>A start before 1 shortens the run</title>
+    <expression>subsequence(("a", "b", "c", "d"), 0, 2)</expression>
+    <result>"a"</result>
+  </example>
+  <note>The positions are rounded, then the items kept are those with
+    `position() ge round($start)` and `position() lt round($start) +
+    round($length)`: a start of 0 with a length of 2 keeps only item 1, and
+    `1.5` rounds to 2.</note>
+  <see-also>fn:slice fn:items-at fn:head fn:tail fn:remove</see-also>
+</function>

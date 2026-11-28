@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:reverse">
+  <summary>Returns the items of a sequence in reverse order.</summary>
+  <usage>Use it for "newest first" or for walking ancestors from the top:
+    `reverse(ancestor::*)` is in document order already, so it gives the
+    nearest ancestor first.</usage>
+  <example>
+    <expression>reverse(("a", "b", "c"))</expression>
+    <result>"c", "b", "a"</result>
+  </example>
+  <example>
+    <title>Nodes, newest first</title>
+    <context><log><entry n="1"/><entry n="2"/><entry n="3"/></log></context>
+    <expression>reverse(/log/entry) ! string(@n)</expression>
+    <result>"3", "2", "1"</result>
+  </example>
+  <example>
+    <title>An array is one item</title>
+    <expression>reverse([1, 2, 3]), array:reverse([1, 2, 3])</expression>
+    <result>[1, 2, 3], [3, 2, 1]</result>
+  </example>
+  <note>To reverse the members of an array, use `array:reverse`; to reverse
+    a string, `string-join(reverse(characters($s)))`.</note>
+  <see-also>array:reverse fn:sort fn:slice</see-also>
+</function>

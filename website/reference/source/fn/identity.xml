@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:identity">
+  <summary>Returns its argument unchanged.</summary>
+  <usage>On its own it does nothing; it exists to be passed where a function
+    is required and no change is wanted, such as the key of `sort`, or the
+    "do nothing" choice among several functions.</usage>
+  <example>
+    <expression>identity((3, 1, 2))</expression>
+    <result>3, 1, 2</result>
+  </example>
+  <example>
+    <title>A key function that keeps each item as it is</title>
+    <expression>sort((3, 1, 2), (), identity#1)</expression>
+    <result>1, 2, 3</result>
+  </example>
+  <example>
+    <title>Choosing "no change" as one of several functions</title>
+    <expression><![CDATA[
+for $upper in (true(), false())
+return for-each(("a", "b"), if ($upper) then upper-case#1 else identity#1)
+]]></expression>
+    <result>"A", "B", "a", "b"</result>
+  </example>
+  <see-also>fn:void fn:for-each fn:sort</see-also>
+</function>

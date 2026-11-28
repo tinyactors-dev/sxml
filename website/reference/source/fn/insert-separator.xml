@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:insert-separator">
+  <summary>Puts a separator between each pair of adjacent items of a
+    sequence; the separator may be any items, including nodes.</summary>
+  <usage>Where `string-join` builds one string, `insert-separator` keeps the
+    items as they are, so it suits markup: list elements separated by `&lt;br/>`
+    or by `", "` text, without turning them into strings.</usage>
+  <example>
+    <expression>insert-separator(("a", "b", "c"), "|")</expression>
+    <result>"a", "|", "b", "|", "c"</result>
+  </example>
+  <example>
+    <title>Elements separated by an element</title>
+    <expression><![CDATA[<p>{ insert-separator((<b>red</b>, <b>green</b>), <br/>) }</p>]]></expression>
+    <result><![CDATA[<p><b>red</b><br/><b>green</b></p>]]></result>
+  </example>
+  <example>
+    <title>The separator can be a sequence</title>
+    <expression>insert-separator((1, 2, 3), (0, 0))</expression>
+    <result>1, 0, 0, 2, 0, 0, 3</result>
+  </example>
+  <note>One item, or none, gets no separator.</note>
+  <see-also>fn:string-join fn:insert-before</see-also>
+</function>

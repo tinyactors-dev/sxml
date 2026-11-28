@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:foot">
+  <summary>Returns the last item of a sequence, or `()` when the sequence is
+    empty.</summary>
+  <usage>It is the same as `$input[last()]`, written as a function, and the
+    counterpart of `head`. `trunk` gives everything but the last item.</usage>
+  <example>
+    <expression>foot(("a", "b", "c"))</expression>
+    <result>"c"</result>
+  </example>
+  <example>
+    <title>The last step of a path</title>
+    <expression>foot(tokenize("orders/2026/11/invoice.xml", "/"))</expression>
+    <result>"invoice.xml"</result>
+  </example>
+  <example>
+    <title>The empty sequence gives the empty sequence</title>
+    <expression>foot(())</expression>
+    <result>()</result>
+  </example>
+  <note>An array is one item, so `foot([1, 2])` returns the whole array; use
+    `array:foot` for its last member.</note>
+  <see-also>fn:trunk fn:head fn:tail array:foot</see-also>
+</function>

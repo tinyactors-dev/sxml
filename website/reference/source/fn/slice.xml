@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:slice">
+  <summary>Selects items by a start position, an inclusive end position and a
+    step, as Python's slices do; negative positions count from the end and a
+    negative step walks backwards.</summary>
+  <usage>Use it for "the last three", "every other one" or a reversed range,
+    which `subsequence` cannot express. Omitted or zero arguments mean "from
+    the start", "to the end" and "a step of 1", so name the ones you give:
+    `slice($in, step := 2)`.</usage>
+  <example>
+    <title>From the second to the fourth item</title>
+    <expression>slice(("a", "b", "c", "d", "e"), 2, 4)</expression>
+    <result>"b", "c", "d"</result>
+  </example>
+  <example>
+    <title>The last two, and every other item</title>
+    <expression>slice(("a", "b", "c", "d", "e"), -2), slice(("a", "b", "c", "d", "e"), step := 2)</expression>
+    <result>"d", "e", "a", "c", "e"</result>
+  </example>
+  <example>
+    <title>A start after the end walks backwards</title>
+    <expression>slice(("a", "b", "c", "d", "e"), 4, 2)</expression>
+    <result>"d", "c", "b"</result>
+  </example>
+  <example>
+    <title>All but the last three</title>
+    <expression>slice(1 to 10, end := -4)</expression>
+    <result>1 to 7</result>
+  </example>
+  <note>Unlike Python, the end is inclusive and positions start at 1:
+    `slice($in, 2, 4)` is `$in[position() = 2 to 4]`.</note>
+  <see-also>fn:subsequence fn:items-at fn:reverse array:slice</see-also>
+</function>

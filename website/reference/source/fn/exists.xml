@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:exists">
+  <summary>Tells whether a sequence has at least one item: the opposite of
+    `empty`.</summary>
+  <usage>Use it when a condition means "is there one?", such as
+    `exists(@id)`. Unlike `boolean`, it does not look at the item itself, so
+    `exists(0)` and `exists("")` are `true`, and it never raises an error
+    for a sequence of several atomic values.</usage>
+  <example>
+    <title>Any item counts, whatever its value</title>
+    <expression>exists(()), exists(""), exists(0), exists(false())</expression>
+    <result>false(), true(), true(), true()</result>
+  </example>
+  <example>
+    <title>Does an element have an attribute?</title>
+    <context><item sku="A1" price="3"/></context>
+    <expression>exists(/item/@price), exists(/item/@discount)</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Unlike boolean, several atomic values are fine</title>
+    <expression>exists((1, 2))</expression>
+    <result>true()</result>
+  </example>
+  <note>`boolean((1, 2))` raises `FORG0006`, but `exists((1, 2))` is `true`:
+    write `exists` when you mean "not empty".</note>
+  <see-also>fn:empty fn:boolean fn:count</see-also>
+</function>

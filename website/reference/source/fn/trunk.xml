@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:trunk">
+  <summary>Returns every item of a sequence except the last; `()` when the
+    sequence has one item or none.</summary>
+  <usage>The counterpart of `tail` at the other end: `trunk` and `foot`
+    together are the whole sequence, as `head` and `tail` are.</usage>
+  <example>
+    <expression>trunk(("a", "b", "c"))</expression>
+    <result>"a", "b"</result>
+  </example>
+  <example>
+    <title>The folder part of a path</title>
+    <expression>string-join(trunk(tokenize("orders/2026/invoice.xml", "/")), "/")</expression>
+    <result>"orders/2026"</result>
+  </example>
+  <example>
+    <title>Short sequences give the empty sequence</title>
+    <expression>trunk("a"), trunk(())</expression>
+    <result>()</result>
+  </example>
+  <see-also>fn:foot fn:tail fn:head array:trunk</see-also>
+</function>

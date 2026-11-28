@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:unordered">
+  <summary>Returns the items of a sequence in an order the processor may
+    choose, telling it that the order does not matter.</summary>
+  <usage>A hint for optimizers, wrapped around an expression whose order the
+    caller will not use, as in `count(unordered(//item))`. sxml returns its
+    argument unchanged, items in their original order.</usage>
+  <example>
+    <expression>unordered((3, 1, 2))</expression>
+    <result>3, 1, 2</result>
+  </example>
+  <example>
+    <title>Where the order cannot matter</title>
+    <context><order><item price="3"/><item price="4"/></order></context>
+    <expression>sum(unordered(/order/item/@price))</expression>
+    <result>7e0</result>
+  </example>
+  <note>Do not rely on the order of the result: another processor may
+    return the items in any order.</note>
+  <see-also>fn:sort fn:reverse</see-also>
+</function>

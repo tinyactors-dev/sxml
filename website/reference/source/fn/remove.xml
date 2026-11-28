@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:remove">
+  <summary>Returns a sequence without the items at the given positions;
+    positions out of range are ignored.</summary>
+  <usage>Use it to drop items by position. To drop items by value, use a
+    filter (`$input[. ne "x"]`) or `except` for nodes; to drop a run at either
+    end, `tail`, `trunk` or `subsequence`.</usage>
+  <example>
+    <expression>remove(("a", "b", "c"), 2)</expression>
+    <result>"a", "c"</result>
+  </example>
+  <example>
+    <title>Several positions at once</title>
+    <expression>remove(("a", "b", "c", "d"), (1, 3))</expression>
+    <result>"b", "d"</result>
+  </example>
+  <example>
+    <title>Positions that do not exist change nothing</title>
+    <expression>remove(("a", "b"), (0, 9))</expression>
+    <result>"a", "b"</result>
+  </example>
+  <see-also>fn:insert-before fn:items-at fn:tail fn:subsequence array:remove</see-also>
+</function>

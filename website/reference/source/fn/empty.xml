@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:empty">
+  <summary>Tells whether a sequence has no items at all: `true` for `()`,
+    `false` for anything else, even an empty string or an empty array.</summary>
+  <usage>Use it to test whether a path found anything, as in
+    `if (empty(//error)) then ...`. Its opposite is `exists`; prefer either
+    one to `count($x) = 0`, which says the same thing less directly.</usage>
+  <example>
+    <title>Only the empty sequence is empty</title>
+    <expression>empty(()), empty(""), empty([]), empty(0)</expression>
+    <result>true(), false(), false(), false()</result>
+  </example>
+  <example>
+    <title>Did a path select anything?</title>
+    <context><order><item sku="A1"/></order></context>
+    <expression>empty(/order/discount), empty(/order/item)</expression>
+    <result>true(), false()</result>
+  </example>
+  <note>An empty string, an empty array and an empty map are each one item, so
+    `empty` is `false` for them. To test for a string with no characters, use
+    `$s = ""` or `not(string($s))`; for an array, `array:size($a) = 0`.</note>
+  <see-also>fn:exists fn:count fn:boolean fn:not</see-also>
+</function>

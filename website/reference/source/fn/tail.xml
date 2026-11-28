@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:tail">
+  <summary>Returns every item of a sequence except the first; `()` when the
+    sequence has one item or none.</summary>
+  <usage>The usual partner of `head` in a recursive function that takes a
+    sequence apart one item at a time. For a plain loop, `fold-left` or
+    `for-each` say the same without recursion.</usage>
+  <example>
+    <expression>tail(("a", "b", "c"))</expression>
+    <result>"b", "c"</result>
+  </example>
+  <example>
+    <title>Skipping a header row</title>
+    <expression>tail(tokenize("sku,qty&#10;A1,3&#10;B2,4", "&#10;"))</expression>
+    <result>"A1,3", "B2,4"</result>
+  </example>
+  <example>
+    <title>Short sequences give the empty sequence</title>
+    <expression>tail("a"), tail(())</expression>
+    <result>()</result>
+  </example>
+  <see-also>fn:head fn:trunk fn:foot fn:subsequence fn:remove</see-also>
+</function>

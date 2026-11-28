@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:replicate">
+  <summary>Repeats a sequence a given number of times, end to end.</summary>
+  <usage>Handy for padding and filler: `string-join(replicate("-", 20))`
+    draws a rule, `replicate(0, $n)` makes a row of zeros.</usage>
+  <example>
+    <expression>replicate(("a", "b"), 3)</expression>
+    <result>"a", "b", "a", "b", "a", "b"</result>
+  </example>
+  <example>
+    <title>A rule of dashes</title>
+    <expression>string-join(replicate("-", 10))</expression>
+    <result>"----------"</result>
+  </example>
+  <example>
+    <title>A count of zero gives the empty sequence</title>
+    <expression>replicate("a", 0)</expression>
+    <result>()</result>
+  </example>
+  <example>
+    <title>A negative count is a type error</title>
+    <expression>replicate("a", -1)</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>Nodes are not copied: the result holds the same node several times,
+    so a union such as `replicate(/, 3) | ()` has one node again.</note>
+  <see-also>fn:insert-separator fn:string-join</see-also>
+</function>

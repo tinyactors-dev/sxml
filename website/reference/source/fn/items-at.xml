@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:items-at">
+  <summary>Picks the items at the given positions, in the order the positions
+    are listed; positions out of range are skipped.</summary>
+  <usage>Use it instead of a filter when the positions are not contiguous,
+    should come out in another order, or repeat: `$input[(4, 1)]` returns the
+    items in their original order, `items-at($input, (4, 1))` in the order
+    asked.</usage>
+  <example>
+    <title>The order of the positions is kept</title>
+    <expression>items-at(("a", "b", "c", "d"), (4, 1))</expression>
+    <result>"d", "a"</result>
+  </example>
+  <example>
+    <title>Repeated and missing positions</title>
+    <expression>items-at(("a", "b", "c"), (2, 2, 9))</expression>
+    <result>"b", "b"</result>
+  </example>
+  <example>
+    <title>Compared with a filter</title>
+    <expression>("a", "b", "c", "d")[(4, 1)]</expression>
+    <result>"a", "d"</result>
+  </example>
+  <see-also>fn:subsequence fn:slice fn:index-of fn:index-where fn:remove</see-also>
+</function>

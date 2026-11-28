@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:insert-before">
+  <summary>Returns a copy of a sequence with other items inserted before a
+    given position; a position past the end appends them, one below 1
+    prepends them.</summary>
+  <usage>Use it for an insertion at a computed position. To add at either
+    end, the comma operator is shorter: `($first, $input)`,
+    `($input, $last)`.</usage>
+  <example>
+    <expression>insert-before(("a", "b", "c"), 2, "x")</expression>
+    <result>"a", "x", "b", "c"</result>
+  </example>
+  <example>
+    <title>Out-of-range positions clamp to the ends</title>
+    <expression>insert-before(("a", "b"), 0, "x"), insert-before(("a", "b"), 10, "y")</expression>
+    <result>"x", "a", "b", "a", "b", "y"</result>
+  </example>
+  <example>
+    <title>Several items at once</title>
+    <expression>insert-before((1, 4), 2, (2, 3))</expression>
+    <result>1, 2, 3, 4</result>
+  </example>
+  <note>The input is not changed: sequences are values, and the function
+    returns a new one.</note>
+  <see-also>fn:remove fn:insert-separator fn:subsequence array:insert-before</see-also>
+</function>
