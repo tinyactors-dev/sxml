@@ -24,7 +24,7 @@ fn:parse-html(
 
 ## When to use it
 
-Use it for real-world HTML that `parse-xml` would reject: scraped pages, HTML e-mail, a CMS field. The tree always has `html`, `head` and `body` elements, whatever the input left out. Read a file with `html-doc`.
+Use it for real-world HTML that `parse-xml` would reject: scraped pages, HTML e-mail, a CMS field. The tree always has `html` and `head` elements and a `body` (or, for a frameset page, a `frameset`), whatever the input left out. Read a file with `html-doc`.
 
 ## Examples
 

@@ -68,7 +68,7 @@ sxml prints:
 
 ## Notes
 
-- An end before the start reverses: `start := 4, end := 2` gives the fourth, third and second members. A start past the end of the array therefore counts back from the last member instead of giving `[]`.
+- An end before the start reverses: `start := 4, end := 2` gives the fourth, third and second members. So a start past the end of the array does not give `[]`: `start := 7` on five members gives `[ "e" ]`.
 
 ## Conformance
 

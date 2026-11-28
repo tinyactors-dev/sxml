@@ -83,8 +83,8 @@ sxml prints:
 
 ## Notes
 
-- Every field is present in the map; the parts the URI lacks are the empty sequence. `absolute` is true only for a URI with a scheme and no fragment, and is otherwise the empty sequence, not false.
-- `path-segments` starts with an empty string when the path starts with `/`, so that `string-join($segments, "/")` gives the path again.
+- Every field is present in the map; the parts the URI lacks are the empty sequence. `absolute` is true only for a hierarchical URI with a scheme and no fragment (so not for `mailto:`), and is otherwise the empty sequence, not false.
+- `path-segments` starts with an empty string when the path starts with `/`, so `string-join($segments, "/")` gives the path back, but decoded: `/docs/my file.xml` where `path` is `/docs/my%20file.xml`.
 
 ## Conformance
 

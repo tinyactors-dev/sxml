@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Builds a binary value from a string of octal digits: each digit becomes three bits, up to two leading zero bits are dropped, and the bits are padded on the left to whole octets. Spaces and underscores are ignored.
+Builds a binary value from a string of octal digits: each digit becomes three bits, up to two leading zero bits are dropped, and the bits are padded on the left to whole octets. Whitespace and underscores are ignored.
 
 - **Specification:** [EXPath Binary Module 4.0, Defining constants and conversions](https://qt4cg.org/specifications/expath-binary-40/Overview.html#func-bin-octal)
 - **Namespace:** `http://expath.org/ns/binary`

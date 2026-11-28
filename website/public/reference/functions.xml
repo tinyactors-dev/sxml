@@ -1344,6 +1344,10 @@ return filter(({ "status": "paid" }, { "status": "open" }), $paid)</expression>
       <expression>partial-apply(substring#3, { 1: "orders", 2: 1, 3: 3 })()</expression>
       <output>"ord"</output>
     </example>
+    <example verdict="pass" deviation="The specification declares `$arguments` as `map(xs:integer, item()*)` and ignores keys below 1, as it ignores keys above the arity. sxml raises a type error for a key of 0 or less.">
+      <expression>partial-apply(concat#3, { 0: "x" })</expression>
+      <error code="XPTY0004" />
+    </example>
   </function>
   <function id="fn:partition" namespace="http://www.w3.org/2005/xpath-functions" name="partition" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-partition" section="Basic higher-order functions" languages="xpath xquery xslt" page="/reference/fn/partition">
     <signature arity-min="2" arity-max="2">
@@ -8845,7 +8849,7 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
     <implementation registered="true" source="feature:expath-binary" />
     <tests suite="qt4" test-sets="bin-octal" passed="18" failed="0" errors="0" not-run="0" />
     <spec-examples total="6" passed="6" failed="0" not-run="0" />
-    <summary>Builds a binary value from a string of octal digits: each digit becomes three bits, up to two leading zero bits are dropped, and the bits are padded on the left to whole octets. Spaces and underscores are ignored.</summary>
+    <summary>Builds a binary value from a string of octal digits: each digit becomes three bits, up to two leading zero bits are dropped, and the bits are padded on the left to whole octets. Whitespace and underscores are ignored.</summary>
     <example verdict="pass">
       <expression>xs:hexBinary(bin:octal("377"))</expression>
       <output>xs:hexBinary("FF")</output>

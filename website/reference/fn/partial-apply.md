@@ -61,9 +61,19 @@ sxml prints:
 "ord"
 ```
 
+## Where sxml differs from the specification
+
+The specification declares `$arguments` as `map(xs:integer, item()*)` and ignores keys below 1, as it ignores keys above the arity. sxml raises a type error for a key of 0 or less.
+
+```xquery
+partial-apply(concat#3, { 0: "x" })
+```
+
+sxml today raises `err:XPTY0004`.
+
 ## Notes
 
-- Keys below 1 or above the function's arity are ignored, not rejected, so a misspelled position fails silently.
+- Keys above the function's arity are ignored, not rejected, so a misspelled position fails silently.
 
 ## Conformance
 
