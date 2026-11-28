@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parse-xml">
+  <summary>Parses a string (or bytes) holding a complete XML document and
+    returns a new document node, which you can navigate like any input
+    document.</summary>
+  <usage>Use it when XML arrives as text: a JSON field, a database column, an
+    escaped payload inside another document. The text must be a whole
+    well-formed document with exactly one root element; for a mix of elements
+    and text use `parse-xml-fragment`, and for HTML `parse-html`.</usage>
+  <example>
+    <title>Navigating the parsed document</title>
+    <expression><![CDATA[parse-xml('<order id="7"><item/><item/></order>')/order/@id/string()]]></expression>
+    <result>"7"</result>
+  </example>
+  <example>
+    <title>Unescaping an embedded payload</title>
+    <context><message><body>&lt;order total="12.50"/&gt;</body></message></context>
+    <expression>parse-xml(/message/body)/order/@total/string()</expression>
+    <result>"12.50"</result>
+  </example>
+  <example>
+    <title>Whitespace stripped on request</title>
+    <expression><![CDATA[parse-xml("<order> <item/> </order>", { "strip-space": "all" })]]></expression>
+    <result><![CDATA[<order><item/></order>]]></result>
+  </example>
+  <example>
+    <title>Two root elements are not a document</title>
+    <expression><![CDATA[parse-xml("<item/><item/>")]]></expression>
+    <error code="FODC0006"/>
+  </example>
+  <note>Each call makes a new tree: `parse-xml("&lt;a/&gt;") is
+    parse-xml("&lt;a/&gt;")` is `false`. The document's base URI is the
+    query's static base URI unless the `base-uri` option gives one.</note>
+  <note>The empty sequence gives the empty sequence. An internal DTD subset is
+    read, so entities it declares are expanded.</note>
+  <see-also>fn:parse-xml-fragment fn:serialize fn:parse-html fn:doc</see-also>
+</function>

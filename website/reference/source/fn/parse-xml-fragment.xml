@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parse-xml-fragment">
+  <summary>Parses a string of XML content that need not be a whole document:
+    any number of elements, text in between, or no element at all. Returns a
+    document node whose children are the parsed nodes.</summary>
+  <usage>Use it for mixed content stored as text, such as a rich-text field
+    holding `&lt;b&gt;x&lt;/b&gt; and &lt;i&gt;y&lt;/i&gt;`, where
+    `parse-xml` would refuse the missing single root.</usage>
+  <example>
+    <title>Elements and text, no single root</title>
+    <expression><![CDATA[count(parse-xml-fragment("<b>x</b> and <i>y</i>")/node())]]></expression>
+    <result>3</result>
+  </example>
+  <example>
+    <title>Text alone is content too</title>
+    <expression>parse-xml-fragment("just text") instance of document-node()</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Tags must still balance</title>
+    <expression><![CDATA[parse-xml-fragment("<b>bold")]]></expression>
+    <error code="FODC0006"/>
+  </example>
+  <note>The fragment may start with a text declaration
+    (`&lt;?xml version="1.0" encoding="UTF-8"?&gt;`) but not a DOCTYPE, and it
+    may use only the predefined entities. The empty string gives an empty
+    document node.</note>
+  <see-also>fn:parse-xml fn:serialize fn:parse-html</see-also>
+</function>

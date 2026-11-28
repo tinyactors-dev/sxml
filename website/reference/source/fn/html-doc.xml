@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:html-doc">
+  <summary>Reads an HTML file at a URI and parses it as a browser would,
+    returning a document node with elements in the XHTML namespace. It is
+    `unparsed-binary` followed by `parse-html`.</summary>
+  <usage>Use it to extract data from saved web pages or generated HTML
+    reports. It takes the options of `parse-html`, including `encoding` for
+    files that do not declare their own.</usage>
+  <example>
+    <title>The items of a list in a page</title>
+    <expression><![CDATA[file:write-text("page.html", "<h1>Menu</h1><ul><li>Tea<li>Coffee</ul>"),
+html-doc("page.html")//*:li ! string()]]></expression>
+    <result>"Tea", "Coffee"</result>
+  </example>
+  <example>
+    <title>A file that is not there</title>
+    <expression>html-doc("missing.html")</expression>
+    <error code="FOUT1170"/>
+  </example>
+  <note>The elements are in the XHTML namespace, so paths need `*:` or a
+    namespace declaration: `//*:li`, not `//li`. `html-doc(())` is the empty
+    sequence.</note>
+  <see-also>fn:parse-html fn:doc fn:unparsed-binary</see-also>
+</function>

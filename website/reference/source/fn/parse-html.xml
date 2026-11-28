@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parse-html">
+  <summary>Parses HTML the way a web browser does, repairing unclosed and
+    misnested tags, and returns a document node whose elements are in the
+    XHTML namespace.</summary>
+  <usage>Use it for real-world HTML that `parse-xml` would reject: scraped
+    pages, HTML e-mail, a CMS field. The tree always has `html`, `head` and
+    `body` elements, whatever the input left out. Read a file with
+    `html-doc`.</usage>
+  <example>
+    <title>Tags closed and elements added as a browser would</title>
+    <expression><![CDATA[parse-html("<p>One<p>Two<br>three")]]></expression>
+    <result><![CDATA[<html xmlns="http://www.w3.org/1999/xhtml"><head/><body><p>One</p><p>Two<br/>three</p></body></html>]]></result>
+  </example>
+  <example>
+    <title>Paths need the XHTML namespace</title>
+    <expression><![CDATA[count(parse-html("<p>One<p>Two")//p), parse-html("<p>One<p>Two")//*:p ! string()]]></expression>
+    <result>0, "One", "Two"</result>
+  </example>
+  <example>
+    <title>Strict parsing</title>
+    <expression><![CDATA[parse-html("<p>Two</b>", { "fail-on-error": true() })]]></expression>
+    <error code="FODC0011"/>
+  </example>
+  <note>`//p` finds nothing because the elements are in
+    `http://www.w3.org/1999/xhtml`: write `//*:p`, or declare the namespace as
+    the default element namespace. Element and attribute names are lowercased,
+    and entities such as `&amp;copy;` are decoded.</note>
+  <note>`fail-on-error` follows the HTML standard's notion of a parse error,
+    so even a document without `&lt;!DOCTYPE html&gt;` fails with it. The input
+    may also be bytes; the `encoding` option then names their encoding.</note>
+  <see-also>fn:html-doc fn:parse-xml fn:serialize</see-also>
+</function>

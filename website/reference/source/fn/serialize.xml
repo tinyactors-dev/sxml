@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:serialize">
+  <summary>Turns a value into a string, the way a query's output would be
+    written: XML markup by default, or JSON, HTML, text, CSV or the adaptive
+    form, chosen with serialization parameters in a map.</summary>
+  <usage>Use it to embed markup as text (an XML payload inside a JSON field, a
+    snippet in a log message) or to produce JSON from maps and arrays with
+    `{ "method": "json" }`. It is the inverse of `parse-xml` and `parse-json`
+    for the values they produce.</usage>
+  <example>
+    <title>An element as XML text</title>
+    <expression><![CDATA[serialize(<order id="7"><item>pen</item></order>)]]></expression>
+    <result><![CDATA['<order id="7"><item>pen</item></order>']]></result>
+  </example>
+  <example>
+    <title>Maps and arrays as JSON</title>
+    <expression>serialize({ "id": 7, "items": [1, 2], "paid": true() }, { "method": "json" })</expression>
+    <result>'{"id":7,"items":[1,2],"paid":true}'</result>
+  </example>
+  <example>
+    <title>Indented</title>
+    <expression><![CDATA[serialize(<order><item/></order>, { "indent": true() })]]></expression>
+    <result><![CDATA['<order>&#10;  <item/>&#10;</order>']]></result>
+  </example>
+  <example>
+    <title>The default xml method has no form for a map</title>
+    <expression>serialize({ "id": 7 })</expression>
+    <error code="SENR0001"/>
+  </example>
+  <note>The default method is `xml`, which writes no XML declaration (ask for one
+    with `"omit-xml-declaration": false()`) and
+    separates adjacent atomic items with a space: `serialize((1, "two"))` is
+    `"1 two"`. Use `{ "method": "adaptive" }` for a readable rendering of any
+    value, maps and functions included.</note>
+  <note>The parameters may also be given as an
+    `output:serialization-parameters` element, as in XSLT and XQuery
+    declarations. An unknown method raises `SEPM0016`.</note>
+  <see-also>fn:parse-xml fn:parse-json fn:xml-to-json fn:string</see-also>
+</function>

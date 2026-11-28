@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:xsd-validator">
+  <summary>Builds a validation function from an XSD schema. Calling that
+    function on a document, element or attribute returns a record whose
+    `is-valid` says whether the node is valid, with a typed copy of it in
+    `typed-node`.</summary>
+  <usage>Use it to validate inside an expression, against a schema chosen at
+    run time, without declaring it in the query: check incoming messages and
+    route the invalid ones, or report every problem at once. Give the schema as
+    `xs:schema` elements (`schema`) or as files (`schema-location`); set
+    `return-error-details` to get a message per error.</usage>
+  <example>
+    <title>Valid or not</title>
+    <variable name="schema"><![CDATA[<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="order">
+    <xs:complexType>
+      <xs:attribute name="total" type="xs:decimal" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>]]></variable>
+    <expression><![CDATA[let $validate := xsd-validator({ "schema": $schema })
+return ($validate(<order total="12.50"/>)?is-valid, $validate(<order total="lots"/>)?is-valid)]]></expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Why it is invalid</title>
+    <variable name="schema"><![CDATA[<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="order">
+    <xs:complexType>
+      <xs:attribute name="total" type="xs:decimal" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>]]></variable>
+    <expression><![CDATA[xsd-validator({ "schema": $schema, "return-error-details": true() })
+  (<order total="lots"/>)?error-details?message]]></expression>
+    <result>"attribute 'total' has the value 'lots', which is not valid for type 'xs:decimal'"</result>
+  </example>
+  <example>
+    <title>The typed node carries the schema's types</title>
+    <variable name="schema"><![CDATA[<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="order">
+    <xs:complexType>
+      <xs:attribute name="total" type="xs:decimal" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>]]></variable>
+    <expression><![CDATA[xsd-validator({ "schema": $schema })(<order total="12.50"/>)?typed-node/@total + 1]]></expression>
+    <result>13.5</result>
+  </example>
+  <example>
+    <title>Against a type, with no schema document</title>
+    <expression><![CDATA[xsd-validator({ "type": #xs:integer })(<quantity>12</quantity>)?is-valid]]></expression>
+    <result>true()</result>
+  </example>
+  <note>Invalid input is not an error: the record says `is-valid: false()`.
+    `error-details` is empty unless `return-error-details` is true, and
+    `typed-node` is empty when the node is invalid. A schema that is itself
+    wrong (a reference to a type it does not define) raises `FODC0015` when the
+    validator is called.</note>
+  <see-also>fn:parse-xml fn:doc fn:type-available</see-also>
+</function>
