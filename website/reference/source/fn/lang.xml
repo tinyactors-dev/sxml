@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:lang">
+  <summary>Tests whether a node's language, given by the nearest `xml:lang`
+    attribute on it or an ancestor, is the language you name or a sublanguage
+    of it, ignoring case: `en` matches `en-US`.</summary>
+  <usage>Use it to pick the translation for a reader, as in
+    `//title[lang("de")]`. The node is the context item unless you pass it as
+    the second argument.</usage>
+  <example>
+    <title>Inherited, caseless, by prefix up to a hyphen</title>
+    <expression><![CDATA[<div xml:lang="en-US"><p/></div>/p ! (lang("en"), lang("EN-us"), lang("en-GB"), lang("fr"))]]></expression>
+    <result>true(), true(), false(), false()</result>
+  </example>
+  <example>
+    <title>Choosing a translation</title>
+    <expression><![CDATA[<titles><t xml:lang="en">Order</t><t xml:lang="de">Bestellung</t></titles>/t[lang("de")] ! string()]]></expression>
+    <result>"Bestellung"</result>
+  </example>
+  <example>
+    <title>No xml:lang anywhere</title>
+    <expression><![CDATA[lang("en", <p/>)]]></expression>
+    <result>false()</result>
+  </example>
+  <example>
+    <title>Without a context item</title>
+    <expression>lang("en")</expression>
+    <error code="XPDY0002"/>
+  </example>
+  <note>`lang("en-US")` does not match `xml:lang="en"`: the attribute must be
+    the named language or longer.</note>
+  <see-also>fn:default-language</see-also>
+</function>

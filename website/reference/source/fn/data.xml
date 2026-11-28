@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:data">
+  <summary>Atomizes a sequence: nodes are replaced by their typed values,
+    arrays are flattened into their members' atomic values, and atomic items
+    are kept.</summary>
+  <usage>Atomization happens implicitly wherever an atomic value is expected
+    (arithmetic, comparisons, function arguments), so call `data` when you want
+    it explicitly: to pass atomic values on, to flatten an array, or to see the
+    type a node's value has. In an untyped document that type is
+    `xs:untypedAtomic`.</usage>
+  <example>
+    <title>Arrays are flattened</title>
+    <expression>data([ [ 1, 2 ], [ 3, 4 ] ])</expression>
+    <result>1, 2, 3, 4</result>
+  </example>
+  <example>
+    <title>Untyped nodes give xs:untypedAtomic</title>
+    <expression><![CDATA[data(<item price="3"/>/@price) instance of xs:untypedAtomic]]></expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>An element's typed value is its text</title>
+    <expression><![CDATA[data(<a><b>1</b><b>2</b></a>)]]></expression>
+    <result>xs:untypedAtomic("12")</result>
+  </example>
+  <example>
+    <title>Maps and functions cannot be atomized</title>
+    <expression>data({ "a": 1 })</expression>
+    <error code="FOTY0013"/>
+  </example>
+  <note>Unlike `string`, `data` takes any number of items and keeps types: a
+    number stays a number.</note>
+  <see-also>fn:string fn:nilled fn:jvalue</see-also>
+</function>

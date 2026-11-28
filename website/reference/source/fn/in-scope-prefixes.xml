@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:in-scope-prefixes">
+  <summary>Returns the prefixes of every namespace binding in force on an
+    element, as strings: `""` stands for the default namespace, and `"xml"` is
+    always among them.</summary>
+  <usage>It is `map:keys(in-scope-namespaces($element))`. Use
+    `in-scope-namespaces` when you need the URIs too, and
+    `namespace-uri-for-prefix` to look one prefix up.</usage>
+  <example>
+    <expression><![CDATA[sort(in-scope-prefixes(<a xmlns="urn:d" xmlns:z="urn:z"/>))]]></expression>
+    <result>"", "xml", "z"</result>
+  </example>
+  <example>
+    <title>An element with no declarations still has xml</title>
+    <expression><![CDATA[in-scope-prefixes(<a/>)]]></expression>
+    <result>"xml"</result>
+  </example>
+  <example>
+    <expression>in-scope-prefixes(())</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The order of the prefixes is not defined; sort them when the order
+    matters.</note>
+  <see-also>fn:in-scope-namespaces fn:namespace-uri-for-prefix</see-also>
+</function>

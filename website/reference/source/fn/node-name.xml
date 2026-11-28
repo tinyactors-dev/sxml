@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:node-name">
+  <summary>Returns the name of an element, attribute or processing instruction
+    as an `xs:QName`, keeping its prefix and namespace URI; unnamed nodes
+    (text, comments, documents) give the empty sequence.</summary>
+  <usage>Use it when the namespace matters: compare names with
+    `node-name($e) eq QName("http://example.com/ns", "item")`, or rebuild an
+    element under the same name with `element { node-name($e) } { ... }`. For a
+    string, use `name` (prefixed) or `local-name` (without the prefix).</usage>
+  <example>
+    <title>The parts of the QName</title>
+    <expression><![CDATA[let $name := node-name(<ex:item xmlns:ex="http://example.com/ns"/>)
+return (prefix-from-QName($name), namespace-uri-from-QName($name), local-name-from-QName($name))]]></expression>
+    <result>"ex", "http://example.com/ns", "item"</result>
+  </example>
+  <example>
+    <title>Names compare by namespace and local name, not by prefix</title>
+    <expression><![CDATA[node-name(<a:item xmlns:a="urn:x"/>) eq node-name(<b:item xmlns:b="urn:x"/>)]]></expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Copying an element under its own name</title>
+    <expression><![CDATA[let $e := <price currency="EUR">12</price>
+return element { node-name($e) } { $e/@*, "13" }]]></expression>
+    <result><![CDATA[<price currency="EUR">13</price>]]></result>
+  </example>
+  <example>
+    <title>Unnamed nodes</title>
+    <expression>node-name(text { "x" }), node-name(comment { "x" }), node-name(document { () })</expression>
+    <result>()</result>
+  </example>
+  <note>For a namespace node the result is the prefix as a QName with no
+    namespace, and the empty sequence for the default namespace.</note>
+  <see-also>fn:name fn:local-name fn:namespace-uri fn:QName</see-also>
+</function>

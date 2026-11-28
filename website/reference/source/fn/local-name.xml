@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:local-name">
+  <summary>Returns a node's name without its prefix, as a string: `item` for
+    `ex:item`. Nodes without a name, and the empty sequence, give `""`.</summary>
+  <usage>Handy for matching elements whatever their namespace, as in
+    `//*[local-name() = "item"]`, though the wildcard step `//*:item` says the
+    same more directly. To tell namespaces apart, use `namespace-uri` alongside
+    it, or compare `node-name` values.</usage>
+  <example>
+    <expression><![CDATA[local-name(<ex:item xmlns:ex="http://example.com/ns"/>)]]></expression>
+    <result>"item"</result>
+  </example>
+  <example>
+    <title>Attributes and processing instructions</title>
+    <expression><![CDATA[local-name(attribute xml:lang { "en" }), local-name(<?render fast?>)]]></expression>
+    <result>"lang", "render"</result>
+  </example>
+  <example>
+    <title>Unnamed nodes and no node at all</title>
+    <expression>local-name(text { "x" }), local-name(())</expression>
+    <result>"", ""</result>
+  </example>
+  <example>
+    <expression>local-name("item")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <see-also>fn:name fn:namespace-uri fn:node-name</see-also>
+</function>

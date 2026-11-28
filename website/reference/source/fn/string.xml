@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:string">
+  <summary>Converts one item to an `xs:string`: a node gives its string value
+    (all its descendant text, concatenated), an atomic item is cast, and the
+    empty sequence gives `""`.</summary>
+  <usage>Use it when you want text regardless of markup, such as the words of
+    a paragraph with inline elements, or in a path step (`//title ! string()`)
+    to get strings instead of nodes. For the typed value of a node, use `data`;
+    to join several items, use `string-join`.</usage>
+  <example>
+    <title>The string value ignores markup</title>
+    <expression><![CDATA[string(<p>There <b>lived</b> a hobbit.</p>)]]></expression>
+    <result>"There lived a hobbit."</result>
+  </example>
+  <example>
+    <title>Atomic items are cast, the empty sequence is ""</title>
+    <expression>string(23), string(1e0), string(false()), string(())</expression>
+    <result>"23", "1", "false", ""</result>
+  </example>
+  <example>
+    <title>One item only</title>
+    <expression>string((1, 2))</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <example>
+    <title>Maps, arrays and functions have no string value</title>
+    <expression>string([ "a" ])</expression>
+    <error code="FOTY0014"/>
+  </example>
+  <note>A sequence of nodes needs a step per node: `//item ! string()` gives
+    one string each, while `string(//item)` raises `XPTY0004` as soon as there
+    are two.</note>
+  <see-also>fn:data fn:string-join fn:normalize-space fn:serialize</see-also>
+</function>

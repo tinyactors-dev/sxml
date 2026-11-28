@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:document-uri">
+  <summary>Returns the URI a document node was loaded from, or the empty
+    sequence for anything else: a document built in the query or parsed from a
+    string, or a node that is not a document node.</summary>
+  <usage>Use it to report which file a node came from, as in
+    `document-uri(root($node))`. To resolve relative links inside the document,
+    use `base-uri`, which also follows `xml:base`.</usage>
+  <example>
+    <title>A document read with doc()</title>
+    <expression>file:write-text("order.xml", "&lt;order/&gt;"),
+ends-with(document-uri(doc("order.xml")), "/order.xml")</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Documents without a location, and other nodes</title>
+    <expression><![CDATA[document-uri(parse-xml("<a/>")), document-uri(document { <a/> }), document-uri(<a/>)]]></expression>
+    <result>()</result>
+  </example>
+  <note>The argument must be a node: `document-uri("order.xml")` raises
+    `XPTY0004`. Call `doc` first.</note>
+  <see-also>fn:base-uri fn:doc fn:root</see-also>
+</function>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:nilled">
+  <summary>Tells whether an element has been marked nil by schema validation:
+    `true` for a nillable element carrying `xsi:nil="true"`, `false` for any
+    other element, and the empty sequence for other nodes.</summary>
+  <usage>Only meaningful for schema-validated input, where it separates an
+    element that is explicitly nil from one that is merely empty. In an
+    untyped document, test the attribute itself:
+    `@xsi:nil = ("true", "1")`.</usage>
+  <example>
+    <title>Untyped elements are never nilled</title>
+    <expression><![CDATA[nilled(<price xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:nil="true"/>)]]></expression>
+    <result>false()</result>
+  </example>
+  <example>
+    <title>Only elements have the property</title>
+    <expression>nilled(attribute id { 1 }), nilled(text { "x" })</expression>
+    <result>()</result>
+  </example>
+  <example>
+    <expression>nilled("price")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <see-also>fn:data fn:has-children</see-also>
+</function>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:in-scope-namespaces">
+  <summary>Returns every namespace binding in force on an element as a map from
+    prefix to namespace URI, with `""` as the key of the default namespace. The
+    `xml` prefix is always there.</summary>
+  <usage>Use it to resolve prefixes that occur in content, such as a QName in
+    an attribute value (`xsi:type="ex:Order"`), or to copy an element's
+    namespace context elsewhere. For a single prefix,
+    `namespace-uri-for-prefix` is shorter.</usage>
+  <example>
+    <title>Bindings are inherited from ancestors</title>
+    <expression><![CDATA[in-scope-namespaces(<a xmlns="http://example.org/one" xmlns:z="http://example.org/two"><b/></a>/*:b)]]></expression>
+    <result>{ "": "http://example.org/one", "z": "http://example.org/two", "xml": "http://www.w3.org/XML/1998/namespace" }</result>
+  </example>
+  <example>
+    <title>An inner binding wins</title>
+    <expression><![CDATA[in-scope-namespaces(<a xmlns:p="urn:outer"><b xmlns:p="urn:inner"/></a>/b)?p]]></expression>
+    <result>"urn:inner"</result>
+  </example>
+  <example>
+    <title>Only elements have namespaces</title>
+    <expression>in-scope-namespaces(text { "x" })</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The argument is required and must be one element: the empty sequence
+    raises `XPTY0004`. The order of the map's entries is not defined; sxml
+    lists `xml` first.</note>
+  <see-also>fn:in-scope-prefixes fn:namespace-uri-for-prefix fn:resolve-QName</see-also>
+</function>

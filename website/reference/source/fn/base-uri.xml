@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:base-uri">
+  <summary>Returns the URI that relative references inside a node are resolved
+    against: its `xml:base` attributes, resolved up the ancestors, on top of
+    the URI of the document the node came from.</summary>
+  <usage>Pass it to `resolve-uri` to turn a relative link found in a document
+    (an `href`, an `src`) into an absolute URI. For the URI the document itself
+    was loaded from, use `document-uri`, which ignores `xml:base`.</usage>
+  <example>
+    <title>xml:base attributes nest</title>
+    <expression><![CDATA[base-uri(<a xml:base="http://example.com/docs/"><b xml:base="ch1/"/></a>/b)]]></expression>
+    <result>xs:anyURI("http://example.com/docs/ch1/")</result>
+  </example>
+  <example>
+    <title>Resolving a relative link</title>
+    <expression><![CDATA[let $doc := <doc xml:base="http://example.com/docs/"><img src="pics/a.png"/></doc>
+return resolve-uri($doc/img/@src, base-uri($doc/img))]]></expression>
+    <result>xs:anyURI("http://example.com/docs/pics/a.png")</result>
+  </example>
+  <example>
+    <title>A parentless attribute or text node has none</title>
+    <expression>base-uri(attribute id { 1 }), base-uri(text { "x" })</expression>
+    <result>()</result>
+  </example>
+  <example>
+    <expression>base-uri(1)</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>An element or document built in a query, with no `xml:base`, takes the
+    query's static base URI, which is the working directory unless the query
+    declares one with `declare base-uri`.</note>
+  <see-also>fn:resolve-uri fn:document-uri fn:static-base-uri</see-also>
+</function>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:has-children">
+  <summary>Returns `true` if a node has at least one child node of any kind
+    (element, text, comment or processing instruction); attributes do not
+    count. A JNode for a map or array has children when it has entries.</summary>
+  <usage>It means the same as `exists($node/node())`, and is written this way
+    so that a streaming XSLT stylesheet can test for children without a second
+    downward selection. Outside streaming, either form will do.</usage>
+  <example>
+    <expression><![CDATA[has-children(<p>One</p>), has-children(<p/>), has-children(<p id="x"/>)]]></expression>
+    <result>true(), false(), false()</result>
+  </example>
+  <example>
+    <title>The empty sequence gives false</title>
+    <expression>has-children(())</expression>
+    <result>false()</result>
+  </example>
+  <example>
+    <title>Arrays wrapped in a JNode</title>
+    <expression>has-children(jtree([ 1, 2 ])), has-children(jtree([]))</expression>
+    <result>true(), false()</result>
+  </example>
+  <see-also>fn:exists fn:empty fn:jtree</see-also>
+</function>

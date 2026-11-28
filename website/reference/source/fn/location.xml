@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:location"><summary>Returns where a parsed node sits in its source text, as a record of
+    `system-id`, `public-id`, `line-number` and `column-number`, or the empty
+    sequence when the node was not read by the XML parser.</summary>
+  <usage>Use it in validation and linting code to point at the offending line
+    of an input file. In sxml the line and column are those of the `&lt;` that
+    starts an element, or of the first character of a text node.</usage>
+  <example>
+    <title>Line and column of a parsed element</title>
+    <expression><![CDATA[location(parse-xml("<order>
+  <item/>
+</order>")//item)]]></expression>
+    <result>{ "system-id": (), "public-id": (), "line-number": 2, "column-number": 3 }</result>
+  </example>
+  <example>
+    <title>A document read from a file names it</title>
+    <expression>file:write-text("order.xml", "&lt;order/&gt;"),
+location(doc("order.xml")/order)?system-id => ends-with("/order.xml")</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Constructed nodes have no location</title>
+    <expression>location(&lt;item/&gt;)</expression>
+    <result>()</result>
+  </example>
+  <note>The command line keeps locations only when it needs them: `sxml xpath`
+    and `sxml xquery` keep them automatically when the expression calls
+    `location`, and `--locations=always` or `never` overrides that.</note>
+  <see-also>fn:path fn:parse-xml fn:doc fn:base-uri</see-also>
+</function>
