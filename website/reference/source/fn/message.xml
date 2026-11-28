@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:message">
+  <summary>Writes a value, with an optional label, to a diagnostic output and
+    returns the empty sequence. sxml writes the label, a colon and the value
+    (by the adaptive method) to standard error.</summary>
+  <usage>Use it to log something alongside the result, such as a warning about
+    unexpected data, without changing what the expression returns:
+    `if ($price lt 1000) then true() else message($price, "unexpected price")`.
+    To see a value that is part of the result, `trace` returns it as
+    well.</usage>
+  <example>
+    <title>Nothing is returned</title>
+    <expression>count(message("checked 3 orders", "audit"))</expression>
+    <result>0</result>
+  </example>
+  <example>
+    <title>A warning inside a predicate</title>
+    <expression><![CDATA[let $books := (<book price="12"/>, <book price="1200"/>)
+return $books[if (xs:decimal(@price) lt 1000) then true()
+              else message(@price, "unexpected price")] ! string(@price)]]></expression>
+    <result>"12"</result>
+  </example>
+  <example>
+    <title>In XSLT too</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:sequence select="message('seen', 'note'), 'ok'"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>ok</output>
+  </example>
+  <note>The empty sequence is false in a predicate, so the second example's
+    `message` both logs and drops the expensive book.</note>
+  <see-also>fn:trace fn:error</see-also>
+</function>

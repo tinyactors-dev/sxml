@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:error">
+  <summary>Raises a dynamic error on purpose, with an error code (a QName), a
+    description, and any value you want to hand to whoever catches it. It
+    never returns.</summary>
+  <usage>Use it to reject bad input with an error your own code or the caller
+    can recognise: give it a QName in a namespace you own, and catch it with
+    `try { ... } catch prefix:name { ... }`, where `$err:description` and
+    `$err:value` hold what you passed. Without a code it raises `FOER0000`.</usage>
+  <example>
+    <title>Raise and catch an application error</title>
+    <expression><![CDATA[declare namespace ord = "urn:orders";
+try {
+  error(QName("urn:orders", "ord:empty"), "the order has no items", 7)
+} catch ord:empty {
+  $err:description, $err:value
+}]]></expression>
+    <result>"the order has no items", 7</result>
+  </example>
+  <example>
+    <title>The default code</title>
+    <expression>try { error() } catch * { $err:code }</expression>
+    <result>QName("http://www.w3.org/2005/xqt-errors", "err:FOER0000")</result>
+  </example>
+  <example>
+    <title>Uncaught, the call fails with the code given</title>
+    <expression>error(xs:QName("err:FOAR0001"))</expression>
+    <error code="FOAR0001"/>
+  </example>
+  <note>Its type is `xs:error`, which matches nothing, so `error()` can stand
+    in any expression: `if ($qty ge 0) then $qty else error(...)` keeps the
+    type of `$qty`.</note>
+  <note>The prefix in the QName you pass and the one in the `catch` clause need
+    not be the same; the namespace URI and local name are what match.</note>
+  <see-also>fn:trace fn:message</see-also>
+</function>

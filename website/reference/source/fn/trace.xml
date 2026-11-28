@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:trace">
+  <summary>Returns its input unchanged and, as a side effect, writes it to a
+    diagnostic output with an optional label. sxml writes the label, a colon
+    and the value (by the adaptive method) to standard error.</summary>
+  <usage>Wrap an expression in it while debugging to see an intermediate
+    value without changing the result; it fits in an arrow chain:
+    `//book[@price > 100] => trace("expensive") => count()`. To log something
+    that is not part of the result, use `message`, which returns nothing.</usage>
+  <example>
+    <title>The value passes through</title>
+    <expression>(1, 2) => trace("n") => sum()</expression>
+    <result>3</result>
+  </example>
+  <example>
+    <title>Nodes pass through too</title>
+    <expression><![CDATA[trace(<order id="7"/>, "order")/@id ! string()]]></expression>
+    <result>"7"</result>
+  </example>
+  <note>sxml adds `: ` after the label itself (the first example writes
+    `n: 1 2`), so a label that ends with a colon shows two.</note>
+  <note>What is written, and in what order, may change with the optimizer;
+    trace output is for people, not for programs to parse.</note>
+  <see-also>fn:message fn:error</see-also>
+</function>
