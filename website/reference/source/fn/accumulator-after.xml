@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:accumulator-after">
+  <summary>Returns the value an `xsl:accumulator` has when the document
+    traversal leaves the context node, after all its descendants were
+    visited. XSLT only.</summary>
+  <usage>Use it for totals over a subtree: the paragraphs of a chapter are
+    `accumulator-after('paras') - accumulator-before('paras')`.</usage>
+  <example>
+    <title>Paragraphs per chapter</title>
+    <context><book><chapter><title>A</title><para/><para/></chapter><chapter><title>B</title><para/></chapter></book></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:accumulator name="paras" initial-value="0">
+    <xsl:accumulator-rule match="para" select="$value + 1"/>
+  </xsl:accumulator>
+  <xsl:mode use-accumulators="paras"/>
+  <xsl:template match="chapter">
+    <xsl:value-of select="title"/>
+    <xsl:text>: </xsl:text>
+    <xsl:value-of select="accumulator-after('paras') - accumulator-before('paras')"/>
+    <xsl:text>; </xsl:text>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>A: 2; B: 1;</output>
+  </example>
+  <example>
+    <title>Rules for the start and the end of a node</title>
+    <context><book><chapter><title>A</title><para/><para/></chapter><chapter><title>B</title><para/></chapter></book></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:accumulator name="depth" initial-value="0">
+    <xsl:accumulator-rule match="*" phase="start" select="$value + 1"/>
+    <xsl:accumulator-rule match="*" phase="end" select="$value - 1"/>
+  </xsl:accumulator>
+  <xsl:mode use-accumulators="#all"/>
+  <xsl:template match="/">
+    <xsl:value-of select="//title[1] ! (accumulator-before('depth'), accumulator-after('depth'))"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>3 2 3 2</output>
+  </example>
+  <note>The rules with `phase="end"` (the default is `start`) run when
+    the traversal leaves a node, so they change `accumulator-after` of that
+    node but not its `accumulator-before`.</note>
+  <see-also>fn:accumulator-before</see-also>
+</function>

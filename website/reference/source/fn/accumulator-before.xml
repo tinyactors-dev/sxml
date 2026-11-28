@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:accumulator-before">
+  <summary>Returns the value an `xsl:accumulator` has when the document
+    traversal reaches the context node, before its descendants are visited.
+    XSLT only.</summary>
+  <usage>Accumulators compute running values over a document in document
+    order: a chapter number, a count of the paragraphs so far, the titles seen
+    up to here. `accumulator-before` reads the value at the start of a node,
+    `accumulator-after` at its end. In a streamed transform they replace
+    `preceding::` axes, which cannot stream.</usage>
+  <example>
+    <title>Numbering and counting so far</title>
+    <context><book><chapter><title>A</title><para/><para/></chapter><chapter><title>B</title><para/></chapter></book></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:accumulator name="chapter-no" initial-value="0">
+    <xsl:accumulator-rule match="chapter" select="$value + 1"/>
+  </xsl:accumulator>
+  <xsl:accumulator name="paras" initial-value="0">
+    <xsl:accumulator-rule match="para" select="$value + 1"/>
+  </xsl:accumulator>
+  <xsl:mode use-accumulators="#all"/>
+  <xsl:template match="chapter">
+    <xsl:text>Chapter </xsl:text>
+    <xsl:value-of select="accumulator-before('chapter-no')"/>
+    <xsl:text> starts after </xsl:text>
+    <xsl:value-of select="accumulator-before('paras')"/>
+    <xsl:text> paragraphs. </xsl:text>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>Chapter 1 starts after 0 paragraphs. Chapter 2 starts after 2 paragraphs.</output>
+  </example>
+  <example>
+    <title>The accumulator must apply to the document</title>
+    <context><book><chapter><title>A</title><para/><para/></chapter><chapter><title>B</title><para/></chapter></book></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:accumulator name="paras" initial-value="0">
+    <xsl:accumulator-rule match="para" select="$value + 1"/>
+  </xsl:accumulator>
+  <xsl:template match="chapter">
+    <xsl:value-of select="accumulator-before('paras')"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <error code="XTDE3362"/>
+  </example>
+  <note>An accumulator applies to the principal input only if the initial
+    mode lists it: `xsl:mode use-accumulators="#all"` or its name. The
+    default is none, so forgetting it raises `XTDE3362`. For documents read
+    with `xsl:source-document`, use its own `use-accumulators`
+    attribute.</note>
+  <note>The name is a QName or a string holding one; a name no
+    `xsl:accumulator` declares raises `XTDE3340`.</note>
+  <see-also>fn:accumulator-after fn:current</see-also>
+</function>

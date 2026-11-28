@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:apply-templates">
+  <summary>Applies the stylesheet's template rules to items from inside an
+    XPath expression and returns what they produce, as the
+    `xsl:apply-templates` instruction does. New in XSLT 4.0.</summary>
+  <usage>Use it where an instruction cannot go: in a `select`, a predicate, a
+    function argument, or to process the results further
+    (`apply-templates(order) => string-join(",")`). Unlike the instruction it
+    can choose the mode and the parameter names at run time, from values in
+    the `mode` and `params` options.</usage>
+  <example>
+    <title>Template results as values</title>
+    <context><orders><order id="1"/><order id="2"/><order id="3"/></orders></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="apply-templates(orders/order) => string-join(',')"/>
+  </xsl:template>
+  <xsl:template match="order">
+    <xsl:sequence select="'#' || @id"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>#1,#2,#3</output>
+  </example>
+  <example>
+    <title>A mode and a parameter</title>
+    <context><orders><order id="1"/><order id="2"/></orders></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:mode name="label" visibility="public"/>
+  <xsl:template match="/">
+    <xsl:value-of select="apply-templates(orders/order[1], { 'mode': #label, 'params': { #prefix: 'Order ' } })"/>
+  </xsl:template>
+  <xsl:template match="order" mode="label">
+    <xsl:param name="prefix" select="''"/>
+    <xsl:sequence select="$prefix || @id"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>Order 1</output>
+  </example>
+  <note>Without a `mode` option the function uses the unnamed mode, not the
+    stylesheet's `default-mode`. Declare a named mode with
+    `xsl:mode visibility="public"` to use it here, as the specification asks;
+    a mode the stylesheet does not declare raises `XTDE0565`.</note>
+  <note>Parameter names in `params` and `tunnel-params` are QNames:
+    `{ #prefix: 'Order ' }`; a string key such as `'prefix'` binds no parameter.</note>
+  <see-also>fn:current fn:current-group</see-also>
+</function>

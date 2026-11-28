@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:stream-available">
+  <summary>Tells whether a document at a URI can be read with
+    `xsl:source-document streamable="yes"`: it exists and is well-formed at
+    least up to the end of its first start tag. XSLT only.</summary>
+  <usage>Use it to test for an optional large input before streaming it, the
+    way `doc-available` guards `doc`. It checks only the start of the
+    document, so a `true` result does not promise that the whole file is
+    well-formed.</usage>
+  <example>
+    <title>The input document, and one that is not there</title>
+    <context><orders><order/></orders></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="stream-available('input.xml'), stream-available('missing.xml')"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>true false</output>
+  </example>
+  <example>
+    <title>A guard before streaming</title>
+    <context><orders><order/><order/></orders></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:if test="stream-available('input.xml')">
+      <xsl:source-document href="input.xml" streamable="yes">
+        <xsl:value-of select="count(orders/order)"/>
+      </xsl:source-document>
+    </xsl:if>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>2</output>
+  </example>
+  <note>A relative URI is resolved against the stylesheet's base URI, not the
+    input document's. A file that starts well but is broken later still gives
+    `true`; `stream-available(())` is `false`.</note>
+  <see-also>fn:doc-available fn:document fn:doc</see-also>
+</function>
