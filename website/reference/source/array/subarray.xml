@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="array:subarray">
   <summary>Returns the members from a start position, either to the end or
-    for a given number of members. Positions outside the array are errors.</summary>
+    for a given number of members. A range that runs outside the array, or a
+    negative length, is an error.</summary>
   <usage>Use it when an out-of-range request is a bug you want reported.
     For forgiving selection, negative positions or steps, use `array:slice`.</usage>
   <example>

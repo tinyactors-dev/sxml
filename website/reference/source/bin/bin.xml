@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="bin:bin">
   <summary>Builds a binary value from a string of 0 and 1 digits, ignoring
-    spaces and underscores and padding on the left with zero bits to a whole
+    whitespace and underscores and padding on the left with zero bits to a whole
     number of octets.</summary>
   <usage>Use it for bit masks and flag patterns written the way a data sheet
     shows them, such as `bin:bin("1000_0001")`; combine the result with

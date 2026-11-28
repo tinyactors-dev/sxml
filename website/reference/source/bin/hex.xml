@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="bin:hex">
-  <summary>Builds a binary value from hexadecimal digits, ignoring spaces and
-    underscores and adding a leading zero when the digit count is odd. The
+  <summary>Builds a binary value from hexadecimal digits, ignoring whitespace
+    and underscores and adding a leading zero when the digit count is odd. The
     result is an `xs:base64Binary`.</summary>
   <usage>Use it to write binary constants readably, such as magic numbers or
     test data: `bin:hex("25504446")` for `%PDF`. Unlike `xs:hexBinary("…")`,

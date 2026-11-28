@@ -2,7 +2,7 @@
 <function xmlns="urn:sxml:reference:entry" name="bin:decode-string">
   <summary>Decodes binary data as text in a given encoding, UTF-8 by default,
     optionally only a range of it. A byte order mark at the start chooses the
-    encoding and is skipped.</summary>
+    encoding and is skipped, unless the encoding you name rules it out.</summary>
   <usage>Use it to read text out of binary data: a file read with
     `file:read-binary`, a decoded Base64 field, a string field of a binary
     record (with `$offset` and `$size`).</usage>
