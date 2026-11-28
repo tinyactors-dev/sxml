@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="tree-sitter:languages">
+  <summary>Returns the names of the programming languages `tree-sitter:parse`
+    can read, sorted and each once: the grammars built into sxml and any
+    added when sxml runs.</summary>
+  <usage>Use it to check that a language is there before parsing, or to pick
+    a language from a file extension at run time. The names are the ones
+    `tree-sitter:parse` takes as its second argument.</usage>
+  <example>
+    <title>Testing for a language</title>
+    <expression>"python" = tree-sitter:languages()</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>The built-in grammars</title>
+    <expression>tree-sitter:languages()</expression>
+    <result>("c", "css", "go", "html", "javascript", "json", "markdown",
+      "markdown_inline", "python", "tsx", "typescript")</result>
+  </example>
+  <note>JSX is part of `javascript`; TSX has a grammar of its own, `tsx`.
+    `markdown_inline` is the grammar of the text inside Markdown blocks.</note>
+  <note>A grammar loaded at run time (the `sxml` command's
+    `--code-language` option) is listed too, so the list depends on how sxml
+    was started.</note>
+  <see-also>tree-sitter:parse</see-also>
+  <extension title="sxml: source code as XML" url="https://sxml.tinyactors.dev/book/source-code.html"/>
+</function>

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="tree-sitter:parse">
+  <summary>Parses program source code with a tree-sitter grammar and returns
+    its syntax tree as an XML document: one element per named node, the
+    tokens and spaces as text, so the string value is the source
+    itself.</summary>
+  <usage>Use it to query code with XPath, XQuery or XSLT: which functions a
+    module exports, where a function is called, which comments say TODO. The
+    element names are the grammar's node kinds (`function_declaration`,
+    `identifier`), a `field` attribute names the node's role, and
+    `highlight` says what the language's highlighting query makes of
+    it.</usage>
+  <example>
+    <title>A JSON value as a syntax tree</title>
+    <expression>tree-sitter:parse('[1, 2]', "json", { "highlights": false() })</expression>
+    <result><![CDATA[<document><array>[<number>1</number>, <number>2</number>]</array></document>]]></result>
+  </example>
+  <example>
+    <title>The names of the functions a script declares</title>
+    <expression>tree-sitter:parse('function add(a, b) { return a + b }', "javascript")
+  //function_declaration/*[@field = "name"] ! string()</expression>
+    <result>"add"</result>
+  </example>
+  <example>
+    <title>Where each element is, with positions</title>
+    <expression>tree-sitter:parse('x = 1', "python", { "positions": true() })//integer ! (@line, @column) ! string()</expression>
+    <result>("1", "5")</result>
+  </example>
+  <example>
+    <title>A language sxml does not have</title>
+    <expression>tree-sitter:parse('MOVE 1 TO X.', "cobol")</expression>
+    <error code="unknown-language"/>
+  </example>
+  <note>A syntax error is no error: the tree has an `ERROR` element around
+    what the grammar could not place and an element with `missing="true"`
+    for a token it expected. Test for `//(ERROR | *[@missing])` before
+    trusting the tree.</note>
+  <note>Tokens that carry a highlight or a field become `sxml:token`
+    elements in the `urn:sxml` namespace; the other elements are in no
+    namespace. The options are `highlights` (default true), `positions`
+    (default false) and `injections` (default true: code inside code, such as
+    a script in HTML, is parsed with its own grammar).</note>
+  <note>The empty sequence as `$source` gives the empty sequence. An XSLT
+    stylesheet declares `xmlns:tree-sitter="urn:sxml:tree-sitter"`.</note>
+  <see-also>tree-sitter:languages fn:unparsed-text fn:parse-xml</see-also>
+  <extension title="sxml: source code as XML" url="https://sxml.tinyactors.dev/book/source-code.html"/>
+</function>

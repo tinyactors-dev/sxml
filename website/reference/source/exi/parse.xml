@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="exi:parse">
+  <summary>Decodes an EXI stream, the W3C's compact binary form of XML, into
+    a document node.</summary>
+  <usage>Use it to read EXI data inside a query or stylesheet, for example a
+    file loaded with `file:read-binary` or a stream made by
+    `exi:serialize`. When the stream's header does not carry its options,
+    pass the ones it was written with in the `options` entry, the EXI
+    options document (a `header` element in
+    `http://www.w3.org/2009/exi`).</usage>
+  <example>
+    <title>A round trip</title>
+    <expression><![CDATA[exi:parse(exi:serialize(<order id="A-1"><total>9.50</total></order>))]]></expression>
+    <result><![CDATA[<order id="A-1"><total>9.50</total></order>]]></result>
+  </example>
+  <example>
+    <title>Decoding with the options the stream was written with</title>
+    <expression><![CDATA[let $options := <header xmlns="http://www.w3.org/2009/exi">
+  <lesscommon><preserve><comments/></preserve></lesscommon>
+</header>
+let $stream := exi:serialize(<order><!-- rush --></order>, { "options": $options })
+return exi:parse($stream, { "options": $options })]]></expression>
+    <result><![CDATA[<order><!-- rush --></order>]]></result>
+  </example>
+  <example>
+    <title>Octets that are not EXI</title>
+    <expression>exi:parse(bin:hex("00"))</expression>
+    <error code="malformed"/>
+  </example>
+  <note>Decoding with other options than the encoder used gives an error or
+    a different document, not a warning: EXI streams do not describe
+    themselves unless they include their options.</note>
+  <note>Without the `prefixes` preserve option the names keep their
+    namespaces but not their prefixes, so the decoder makes up `ns0`,
+    `ns1`. The empty sequence gives the empty sequence.</note>
+  <see-also>exi:serialize fn:parse-xml file:read-binary</see-also>
+  <extension title="sxml: compact XML with EXI" url="https://sxml.tinyactors.dev/book/exi.html"/>
+</function>
