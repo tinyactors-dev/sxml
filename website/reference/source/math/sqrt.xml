@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:sqrt">
+  <summary>Returns the non-negative square root of a number as an
+    `xs:double`.</summary>
+  <usage>Use it for distances, `math:sqrt($dx * $dx + $dy * $dy)`, and
+    standard deviations. Other roots are `math:pow($x, 1 div $n)`.</usage>
+  <example>
+    <expression>math:sqrt(16), math:sqrt(2)</expression>
+    <result>4e0, 1.4142135623730951e0</result>
+  </example>
+  <example>
+    <title>The distance between two points</title>
+    <expression>let $dx := 3, $dy := 4 return math:sqrt($dx * $dx + $dy * $dy)</expression>
+    <result>5e0</result>
+  </example>
+  <example>
+    <title>A negative number has no real root</title>
+    <expression>math:sqrt(-1)</expression>
+    <result>xs:double("NaN")</result>
+  </example>
+  <note>The result is a double: `math:sqrt(2) * math:sqrt(2)` is
+    2.0000000000000004, so compare with a tolerance. A string is not
+    accepted (`math:sqrt("4")` raises `XPTY0004`), but untyped text from a
+    document is converted.</note>
+  <see-also>math:pow math:exp math:log</see-also>
+</function>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:cosh">
+  <summary>Returns the hyperbolic cosine of a number, (e^x + e^-x) / 2.</summary>
+  <usage>It appears in the shape of a hanging cable (the catenary) and in
+    some statistical and physics formulas. It is even, so `math:cosh(-$x)`
+    equals `math:cosh($x)`, and it is never below 1.</usage>
+  <example>
+    <expression>math:cosh(0), math:cosh(-1) eq math:cosh(1)</expression>
+    <result>1e0, true()</result>
+  </example>
+  <example>
+    <title>The definition, checked</title>
+    <expression>round(math:cosh(1), 12) eq round((math:exp(1) + math:exp(-1)) div 2, 12)</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>It overflows to infinity for large arguments</title>
+    <expression>math:cosh(1000)</expression>
+    <result>xs:double("INF")</result>
+  </example>
+  <see-also>math:sinh math:tanh math:exp math:cos</see-also>
+</function>

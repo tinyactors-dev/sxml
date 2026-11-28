@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:cos">
+  <summary>Returns the cosine of an angle given in radians.</summary>
+  <usage>The angle is in radians: convert degrees with
+    `$degrees * math:pi() div 180`. Use it with `math:sin` to place points on a
+    circle, as in an SVG chart: `$cx + $r * math:cos($angle)`.</usage>
+  <example>
+    <expression>math:cos(0), math:cos(math:pi())</expression>
+    <result>1e0, -1e0</result>
+  </example>
+  <example>
+    <title>60 degrees, rounded to hide the double's error</title>
+    <expression>round(math:cos(60 * math:pi() div 180), 10)</expression>
+    <result>0.5e0</result>
+  </example>
+  <example>
+    <title>Not exactly zero at a right angle</title>
+    <expression>math:cos(math:pi() div 2) ne 0, round(math:cos(math:pi() div 2), 10)</expression>
+    <result>true(), 0e0</result>
+  </example>
+  <note>Infinity and NaN give NaN; the empty sequence gives the empty
+    sequence.</note>
+  <see-also>math:sin math:tan math:acos math:pi math:cosh</see-also>
+</function>

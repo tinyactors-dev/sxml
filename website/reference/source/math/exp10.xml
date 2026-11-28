@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:exp10">
+  <summary>Returns 10 raised to the given power, which may be negative or
+    fractional; the inverse of `math:log10`.</summary>
+  <usage>Use it for scales in powers of ten, such as decibels or
+    orders of magnitude: `math:exp10($db div 10)` turns decibels into a power
+    ratio.</usage>
+  <example>
+    <expression>math:exp10(2), math:exp10(-1), math:exp10(0)</expression>
+    <result>100e0, 0.1e0, 1e0</result>
+  </example>
+  <example>
+    <title>A fractional power: the square root of 10</title>
+    <expression>math:exp10(0.5) eq math:sqrt(10)</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Undoing log10</title>
+    <expression>math:exp10(math:log10(1000))</expression>
+    <result>1000e0</result>
+  </example>
+  <note>The result is an `xs:double` even for whole powers: `math:exp10(2)`
+    prints `1.0e2`. Write `xs:integer(math:exp10(2))` or use `10 * 10` when
+    you need an integer.</note>
+  <see-also>math:log10 math:exp math:pow</see-also>
+</function>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:tanh">
+  <summary>Returns the hyperbolic tangent of a number, `sinh(x) div cosh(x)`,
+    a value between -1 and 1.</summary>
+  <usage>It squashes any number into the range -1 to 1, which is why it is
+    used as an activation function in neural networks and to soften a
+    score.</usage>
+  <example>
+    <expression>math:tanh(0), round(math:tanh(1), 6)</expression>
+    <result>0e0, 0.761594e0</result>
+  </example>
+  <example>
+    <title>Large arguments approach 1 and -1</title>
+    <expression>math:tanh(100), math:tanh(-100)</expression>
+    <result>1e0, -1e0</result>
+  </example>
+  <example>
+    <title>Unlike sinh and cosh, it does not overflow</title>
+    <expression>math:tanh(1000)</expression>
+    <result>1e0</result>
+  </example>
+  <see-also>math:sinh math:cosh math:tan</see-also>
+</function>

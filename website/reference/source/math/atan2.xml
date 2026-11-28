@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:atan2">
+  <summary>Returns the angle in radians, from -π to π, between the positive
+    x-axis and the point (`$x`, `$y`). Note the order: `$y` comes
+    first.</summary>
+  <usage>Use it for the direction of a vector or a bearing between two
+    points: unlike `math:atan($y div $x)`, it knows the quadrant from the signs
+    of both coordinates and works when `$x` is 0.</usage>
+  <example>
+    <title>The four quadrants</title>
+    <expression>(math:atan2(1, 1), math:atan2(1, -1), math:atan2(-1, -1), math:atan2(-1, 1)) ! round(. * 180 div math:pi())</expression>
+    <result>45e0, 135e0, -135e0, -45e0</result>
+  </example>
+  <example>
+    <title>Straight up, where atan would divide by zero</title>
+    <expression>math:atan2(3, 0) eq math:pi() div 2</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Both arguments are required</title>
+    <expression>math:atan2((), 1)</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>Neither argument may be the empty sequence, so a missing coordinate is
+    an error, not an empty result. The sign of a zero `$y` matters: `math:atan2(0e0, -1)` is π and
+    `math:atan2(-0e0, -1)` is -π.</note>
+  <see-also>math:atan math:pi math:sqrt</see-also>
+</function>

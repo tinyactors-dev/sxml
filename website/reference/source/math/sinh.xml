@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:sinh">
+  <summary>Returns the hyperbolic sine of a number, (e^x - e^-x) / 2.</summary>
+  <usage>It appears in physics and in some map projections (Mercator's
+    inverse uses `math:sinh`). It is odd: `math:sinh(-$x)` is
+    `-math:sinh($x)`.</usage>
+  <example>
+    <expression>math:sinh(0), math:sinh(-1) eq -math:sinh(1)</expression>
+    <result>0e0, true()</result>
+  </example>
+  <example>
+    <title>The definition, checked</title>
+    <expression>round(math:sinh(1), 12) eq round((math:exp(1) - math:exp(-1)) div 2, 12)</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>It overflows to infinity for large arguments</title>
+    <expression>math:sinh(1000), math:sinh(-1000)</expression>
+    <result>xs:double("INF"), xs:double("-INF")</result>
+  </example>
+  <see-also>math:cosh math:tanh math:exp math:sin</see-also>
+</function>

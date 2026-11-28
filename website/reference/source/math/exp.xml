@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:exp">
+  <summary>Returns e raised to the given power, the inverse of
+    `math:log`.</summary>
+  <usage>Use it for continuous growth and decay, as in `$amount *
+    math:exp($rate * $years)`, and to undo a natural logarithm. For powers of
+    10 use `math:exp10`, for other bases `math:pow`.</usage>
+  <example>
+    <expression>math:exp(0), math:exp(1) eq math:e()</expression>
+    <result>1e0, true()</result>
+  </example>
+  <example>
+    <title>Continuous compounding: 1000 at 5 % for 10 years</title>
+    <expression>round(1000 * math:exp(0.05 * 10), 2)</expression>
+    <result>1648.72e0</result>
+  </example>
+  <example>
+    <title>Large and very negative powers</title>
+    <expression>math:exp(1000), math:exp(-1000)</expression>
+    <result>xs:double("INF"), 0e0</result>
+  </example>
+  <see-also>math:log math:exp10 math:pow math:e</see-also>
+</function>

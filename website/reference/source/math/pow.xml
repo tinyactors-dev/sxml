@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:pow">
+  <summary>Raises a number to a power, which may be negative or fractional,
+    and returns an `xs:double`.</summary>
+  <usage>XPath has no power operator, so this is how you write x². The result
+    is always a double, so round it before showing money, as in the compound
+    interest example.</usage>
+  <example>
+    <expression>math:pow(2, 10), math:pow(10, -2), math:pow(-2, 3)</expression>
+    <result>1024e0, 0.01e0, -8e0</result>
+  </example>
+  <example>
+    <title>Compound interest: 1000 at 5 % for 10 years</title>
+    <expression>round(1000 * math:pow(1.05, 10), 2)</expression>
+    <result>1628.89e0</result>
+  </example>
+  <example>
+    <title>A fractional power of a negative number has no real value</title>
+    <expression>math:pow(2, 0.5) eq math:sqrt(2), math:pow(-8, 1 div 3)</expression>
+    <result>true(), xs:double("NaN")</result>
+  </example>
+  <example>
+    <title>Zero to a negative power</title>
+    <expression>math:pow(0, -1)</expression>
+    <result>xs:double("INF")</result>
+  </example>
+  <note>The exponent may be any numeric type, but the base becomes an
+    `xs:double`, and so does the result: `math:pow(2, 10)` prints `1.024e3`,
+    and large results lose digits: `xs:integer(math:pow(3, 40))` is
+    12157665459056928768, while 3 to the power 40 is 12157665459056928801.</note>
+  <see-also>math:sqrt math:exp math:exp10 math:log</see-also>
+</function>

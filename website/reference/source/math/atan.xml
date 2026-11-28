@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:atan">
+  <summary>Returns the arc tangent of a number: the angle in radians, between
+    -π/2 and π/2, whose tangent it is.</summary>
+  <usage>To get the angle of a point or a direction from its two coordinates,
+    use `math:atan2($y, $x)`: `math:atan($y div $x)` loses the quadrant and
+    fails when `$x` is 0.</usage>
+  <example>
+    <expression>math:atan(0), math:atan(1) eq math:pi() div 4</expression>
+    <result>0e0, true()</result>
+  </example>
+  <example>
+    <title>Infinity gives a right angle</title>
+    <expression>math:atan(xs:double("INF")) eq math:pi() div 2</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>atan cannot tell opposite directions apart</title>
+    <expression>math:atan(1 div 1) eq math:atan(-1 div -1), math:atan2(1, 1) eq math:atan2(-1, -1)</expression>
+    <result>true(), false()</result>
+  </example>
+  <see-also>math:atan2 math:tan math:asin math:acos</see-also>
+</function>

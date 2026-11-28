@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:log">
+  <summary>Returns the natural logarithm (base e) of a number.</summary>
+  <usage>Use it for growth rates, log scales and logarithms to any base:
+    `math:log($x) div math:log(2)` is the base-2 logarithm. For base 10 use
+    `math:log10`.</usage>
+  <example>
+    <expression>math:log(1), math:log(math:e())</expression>
+    <result>0e0, 1e0</result>
+  </example>
+  <example>
+    <title>A logarithm to base 2: the bits needed for 1000 values</title>
+    <expression>ceiling(math:log(1000) div math:log(2))</expression>
+    <result>10e0</result>
+  </example>
+  <example>
+    <title>Zero and negative numbers</title>
+    <expression>math:log(0), math:log(-1)</expression>
+    <result>xs:double("-INF"), xs:double("NaN")</result>
+  </example>
+  <note>Zero gives negative infinity and a negative number NaN; neither is an
+    error, so check the input when it may not be positive.</note>
+  <see-also>math:log10 math:exp math:pow math:e</see-also>
+</function>

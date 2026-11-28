@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:e">
+  <summary>Returns Euler's number e, the base of the natural logarithm, as
+    the closest `xs:double`.</summary>
+  <usage>You rarely need the constant itself: `math:exp($x)` is e to the
+    power `$x`, and `math:log` is the logarithm to base e.</usage>
+  <example>
+    <expression>math:e()</expression>
+    <result>2.718281828459045e0</result>
+  </example>
+  <example>
+    <title>The same value as exp(1) and the inverse of log</title>
+    <expression>math:e() eq math:exp(1), math:log(math:e())</expression>
+    <result>true(), 1e0</result>
+  </example>
+  <see-also>math:exp math:log math:pi</see-also>
+</function>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:acos">
+  <summary>Returns the arc cosine of a number: the angle in radians, from 0 to
+    π, whose cosine it is.</summary>
+  <usage>Use it to recover an angle from a cosine, such as the angle between
+    two vectors from their dot product. Multiply by `180 div math:pi()` for
+    degrees.</usage>
+  <example>
+    <expression>math:acos(1), math:acos(0) eq math:pi() div 2</expression>
+    <result>0e0, true()</result>
+  </example>
+  <example>
+    <title>In degrees</title>
+    <expression>round(math:acos(0.5) * 180 div math:pi(), 6)</expression>
+    <result>60e0</result>
+  </example>
+  <example>
+    <title>Outside -1 to 1 there is no angle</title>
+    <expression>math:acos(2)</expression>
+    <result>xs:double("NaN")</result>
+  </example>
+  <note>An argument outside -1 to 1 gives NaN, not an error; the empty
+    sequence gives the empty sequence.</note>
+  <see-also>math:cos math:asin math:atan math:pi</see-also>
+</function>

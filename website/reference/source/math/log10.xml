@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:log10">
+  <summary>Returns the base-10 logarithm of a number.</summary>
+  <usage>Use it for orders of magnitude, such as the number of digits of a
+    positive integer, `floor(math:log10($n)) + 1`, or for choosing the step
+    of a chart axis.</usage>
+  <example>
+    <expression>math:log10(1000), math:log10(0.001)</expression>
+    <result>3e0, -3e0</result>
+  </example>
+  <example>
+    <title>Digits of an integer</title>
+    <expression>floor(math:log10(98765)) + 1</expression>
+    <result>5e0</result>
+  </example>
+  <example>
+    <title>Zero and negative numbers</title>
+    <expression>math:log10(0), math:log10(-10)</expression>
+    <result>xs:double("-INF"), xs:double("NaN")</result>
+  </example>
+  <note>Zero gives negative infinity and a negative number NaN, not an
+    error.</note>
+  <see-also>math:exp10 math:log math:pow</see-also>
+</function>

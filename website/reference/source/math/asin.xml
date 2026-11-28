@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:asin">
+  <summary>Returns the arc sine of a number: the angle in radians, from -π/2
+    to π/2, whose sine it is.</summary>
+  <usage>Use it to recover an angle from a sine, as in the haversine formula
+    for distances on a sphere. Multiply by `180 div math:pi()` for
+    degrees.</usage>
+  <example>
+    <expression>math:asin(0), math:asin(1) eq math:pi() div 2</expression>
+    <result>0e0, true()</result>
+  </example>
+  <example>
+    <title>In degrees</title>
+    <expression>round(math:asin(0.5) * 180 div math:pi(), 6)</expression>
+    <result>30e0</result>
+  </example>
+  <example>
+    <title>Outside -1 to 1 there is no angle</title>
+    <expression>math:asin(-2)</expression>
+    <result>xs:double("NaN")</result>
+  </example>
+  <note>An argument outside -1 to 1 gives NaN, not an error.</note>
+  <see-also>math:sin math:acos math:atan math:pi</see-also>
+</function>

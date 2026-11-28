@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:tan">
+  <summary>Returns the tangent of an angle given in radians.</summary>
+  <usage>The angle is in radians: convert degrees with
+    `$degrees * math:pi() div 180`. A slope given as an angle becomes a
+    gradient: a 45-degree slope rises 1 for every 1 along.</usage>
+  <example>
+    <expression>math:tan(0), round(math:tan(math:pi() div 4), 10)</expression>
+    <result>0e0, 1e0</result>
+  </example>
+  <example>
+    <title>No infinity at a right angle</title>
+    <expression>math:tan(math:pi() div 2) gt 1e16</expression>
+    <result>true()</result>
+  </example>
+  <note>`math:pi() div 2` is not exactly a right angle as a double, so its
+    tangent is a large finite number (about `1.6e16`), not infinity.</note>
+  <see-also>math:atan math:atan2 math:sin math:cos math:tanh</see-also>
+</function>

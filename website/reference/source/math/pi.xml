@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="math:pi">
+  <summary>Returns π, the ratio of a circle's circumference to its diameter,
+    as the closest `xs:double`.</summary>
+  <usage>Use it for circles and for converting between degrees and radians:
+    the trigonometric functions take radians, so `30 * math:pi() div 180` is
+    30 degrees.</usage>
+  <example>
+    <expression>math:pi()</expression>
+    <result>3.141592653589793e0</result>
+  </example>
+  <example>
+    <title>Degrees to radians</title>
+    <expression>round(math:sin(30 * math:pi() div 180), 10)</expression>
+    <result>0.5e0</result>
+  </example>
+  <example>
+    <title>The area of a circle of radius 2, to two places</title>
+    <expression>round(math:pi() * math:pow(2, 2), 2)</expression>
+    <result>12.57e0</result>
+  </example>
+  <note>The value is a double, so results built from it carry rounding
+    errors: `math:sin(math:pi())` is about `1.2e-16`, not 0. Round before
+    comparing or printing.</note>
+  <see-also>math:e math:sin math:cos math:atan2</see-also>
+</function>
