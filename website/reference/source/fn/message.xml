@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="fn:message">
   <summary>Writes a value, with an optional label, to a diagnostic output and
-    returns the empty sequence. sxml writes the label, a colon and the value
-    (by the adaptive method) to standard error.</summary>
+    returns the empty sequence. sxml writes the value (by the adaptive
+    method) to standard error, after the label and a colon when there is a
+    label.</summary>
   <usage>Use it to log something alongside the result, such as a warning about
     unexpected data, without changing what the expression returns:
     `if ($price lt 1000) then true() else message($price, "unexpected price")`.

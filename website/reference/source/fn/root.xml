@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="fn:root">
   <summary>Returns the top of the tree a node belongs to: the document node for
-    a parsed document, the outermost element for a tree built without one, or
+    a parsed document, the outermost element for a tree built without one (a node
+    with no parent is its own root), or
     the root JNode for a value navigated with `jtree`.</summary>
   <usage>Use it to go from any node to its whole document, for instance to
     look something up elsewhere in it: `root($item)//customer[@id = $item/@customer]`.

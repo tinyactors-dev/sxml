@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="fn:reverse">
   <summary>Returns the items of a sequence in reverse order.</summary>
-  <usage>Use it for "newest first" or for walking ancestors from the top:
-    `reverse(ancestor::*)` is in document order already, so it gives the
-    nearest ancestor first.</usage>
+  <usage>Use it for "newest first" or for walking ancestors from the nearest
+    one up: `ancestor::*` comes in document order, outermost first, so
+    `reverse(ancestor::*)` gives the parent first.</usage>
   <example>
     <expression>reverse(("a", "b", "c"))</expression>
     <result>"c", "b", "a"</result>

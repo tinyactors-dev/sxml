@@ -2,8 +2,9 @@
 <function xmlns="urn:sxml:reference:entry" name="fn:seconds-from-dateTime">
   <summary>Returns the seconds of a date or time value as an `xs:decimal`,
     fractional part included. In 4.0 it accepts every date and time type.</summary>
-  <usage>Unlike the other component functions it returns an `xs:decimal`, not
-    an integer; take `floor()` of it for whole seconds.</usage>
+  <usage>Unlike the year, month, day, hours and minutes functions it returns
+    an `xs:decimal`, not an integer; take `floor()` of it for whole
+    seconds.</usage>
   <example>
     <title>Fractions of a second are kept</title>
     <expression>seconds-from-dateTime(xs:dateTime("2026-11-28T09:30:07.250"))</expression>

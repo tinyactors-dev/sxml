@@ -26,7 +26,7 @@
     <error code="FORG0006"/>
   </example>
   <note>`NaN` wins: if any value is `NaN`, the result is `NaN`.</note>
-  <note>Mixed numeric types are promoted, so `max((1, 2.5e0))` is the
-    `xs:double` 2.5.</note>
+  <note>Mixed numeric types are compared by value, but the result keeps its
+    own type: `max((1e0, 2))` is the `xs:integer` 2, not a double.</note>
   <see-also>fn:min fn:highest fn:sort fn:avg</see-also>
 </function>
