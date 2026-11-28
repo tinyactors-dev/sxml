@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:translate">
+  <summary>Replaces characters one for one: each character of the second
+    argument is replaced by the character at the same position in the
+    third, or removed when the third is shorter.</summary>
+  <usage>Use it for character-level substitution and deletion, such as
+    changing a separator or stripping punctuation. For replacing words or
+    patterns, use `replace`; for case, `upper-case` and `lower-case`.</usage>
+  <example>
+    <title>Swap a separator</title>
+    <expression>translate("2026-11-28", "-", "/")</expression>
+    <result>"2026/11/28"</result>
+  </example>
+  <example>
+    <title>Characters without a partner are removed</title>
+    <expression>translate("(030) 123-456", "()- ", "")</expression>
+    <result>"030123456"</result>
+  </example>
+  <example>
+    <title>Mapping and removing at once</title>
+    <expression>translate("--aaa--", "abc-", "ABC")</expression>
+    <result>"AAA"</result>
+  </example>
+  <note>A character repeated in the second argument uses its first
+    position: `translate("aa", "aa", "xy")` is "xx".</note>
+  <note>It works on single codepoints; it cannot turn "ß" into "ss" or
+    replace a substring. Extra characters in the third argument are
+    ignored.</note>
+  <see-also>fn:replace fn:upper-case fn:lower-case fn:normalize-unicode</see-also>
+</function>

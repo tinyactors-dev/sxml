@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:ends-with">
+  <summary>Tests whether a string ends with another, by codepoints or under a
+    collation.</summary>
+  <usage>Use it for suffixes such as file extensions or domain names. When
+    the case of the suffix may vary, pass a case-insensitive collation
+    rather than lower-casing the string.</usage>
+  <example>
+    <title>A suffix test</title>
+    <expression>ends-with("report.xml", ".xml"), ends-with("report.xml", ".json")</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>File names of one kind</title>
+    <variable name="files">("a.xml", "b.XML", "c.json")</variable>
+    <expression>$files[ends-with(., ".xml", "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")]</expression>
+    <result>"a.xml", "b.XML"</result>
+  </example>
+  <note>Every string ends with `""`, and an empty sequence counts as `""`,
+    so `ends-with($name, ())` is true.</note>
+  <see-also>fn:starts-with fn:contains fn:substring-after-last fn:matches</see-also>
+</function>

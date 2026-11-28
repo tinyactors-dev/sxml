@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:lower-case">
+  <summary>Converts every letter of a string to lower case with Unicode's
+    full case mappings, independent of language.</summary>
+  <usage>Use it to normalize identifiers that are case-insensitive by
+    convention, such as e-mail domains, HTML element names or map keys.
+    To compare two strings ignoring case, a collation says it directly:
+    `compare($a, $b, collation({ "strength": "secondary" }))`.</usage>
+  <example>
+    <title>Accented capitals too</title>
+    <expression>lower-case("ÀÉÎ Order")</expression>
+    <result>"àéî order"</result>
+  </example>
+  <example>
+    <title>A case-insensitive match</title>
+    <context><users><user email="Ada@Example.COM"/><user email="bob@example.com"/></users></context>
+    <expression>//user[lower-case(@email) = "ada@example.com"] => count()</expression>
+    <result>1</result>
+  </example>
+  <example>
+    <title>A mapping may lengthen the string</title>
+    <expression>string-to-codepoints(lower-case("İ"))</expression>
+    <result>105, 775</result>
+  </example>
+  <note>The empty sequence gives `""`; a number or other non-string value
+    is a type error, so write `lower-case(string($n))`.</note>
+  <see-also>fn:upper-case fn:translate fn:compare fn:collation-key</see-also>
+</function>

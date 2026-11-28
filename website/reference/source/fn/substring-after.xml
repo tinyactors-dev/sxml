@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:substring-after">
+  <summary>Returns the part of a string after the first occurrence of a
+    separator, or `""` when the separator does not occur.</summary>
+  <usage>Use it to drop a known prefix or the first field of a value: the
+    domain of an e-mail address, the value of a `key=value` pair. To cut
+    after the last occurrence, use `substring-after-last`.</usage>
+  <example>
+    <title>After the first separator</title>
+    <expression>substring-after("ada@example.com", "@"), substring-after("a=b=c", "=")</expression>
+    <result>"example.com", "b=c"</result>
+  </example>
+  <example>
+    <title>No separator, nothing</title>
+    <expression>substring-after("abc", "x")</expression>
+    <result>""</result>
+  </example>
+  <example>
+    <title>The values of key=value pairs</title>
+    <expression>("lang=de", "unit=kg") ! substring-after(., "=")</expression>
+    <result>"de", "kg"</result>
+  </example>
+  <note>A missing separator gives `""`, not the whole string; with an empty
+    separator the whole string is returned.</note>
+  <see-also>fn:substring-before fn:substring-after-last fn:tokenize fn:substring</see-also>
+</function>

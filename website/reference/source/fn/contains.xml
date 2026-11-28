@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:contains">
+  <summary>Tests whether a string contains another anywhere, as a run of
+    characters, by codepoints or under a collation.</summary>
+  <usage>Use it for plain substring tests. To match a whole word in a list
+    such as a `class` attribute, use `contains-token`; for patterns, use
+    `matches`; for the position of the match, `index-of-substring`.</usage>
+  <example>
+    <title>A substring test</title>
+    <expression>contains("banana", "nan"), contains("banana", "NAN")</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Filtering nodes</title>
+    <context><books><title>XPath in Practice</title><title>Learning XSLT</title></books></context>
+    <expression>//title[contains(., "XSLT")] ! string()</expression>
+    <result>"Learning XSLT"</result>
+  </example>
+  <example>
+    <title>Ignoring case with a collation</title>
+    <expression>contains("Hello World", "world", collation({ "strength": "secondary" }))</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>The empty string is in every string</title>
+    <expression>contains("abc", ""), contains((), "")</expression>
+    <result>true(), true()</result>
+  </example>
+  <note>An empty sequence counts as `""`, so `contains($s, ())` is always
+    true, which can hide a misspelt path in the second argument.</note>
+  <note>An unknown collation URI raises `FOCH0002`.</note>
+  <see-also>fn:contains-token fn:starts-with fn:ends-with fn:matches fn:index-of-substring</see-also>
+</function>

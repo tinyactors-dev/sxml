@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:substring-before">
+  <summary>Returns the part of a string before the first occurrence of a
+    separator, or `""` when the separator does not occur.</summary>
+  <usage>Use it to take the first field of a delimited value, such as the
+    year of a date or the user of an e-mail address. To cut at the last
+    occurrence, use `substring-before-last`; for many fields, `tokenize`.</usage>
+  <example>
+    <title>Up to the first separator</title>
+    <expression>substring-before("2026-11-28", "-"), substring-before("ada@example.com", "@")</expression>
+    <result>"2026", "ada"</result>
+  </example>
+  <example>
+    <title>No separator, nothing</title>
+    <expression>substring-before("abc", "x")</expression>
+    <result>""</result>
+  </example>
+  <example>
+    <title>Splitting a prefixed name</title>
+    <context><item ref="cat:42"/></context>
+    <expression>substring-before(/item/@ref, ":"), substring-after(/item/@ref, ":")</expression>
+    <result>"cat", "42"</result>
+  </example>
+  <note>A missing separator gives `""`, not the whole string, so it cannot
+    be told apart from a separator at the start. Test with `contains` first
+    when the difference matters.</note>
+  <see-also>fn:substring-after fn:substring-before-last fn:tokenize fn:substring</see-also>
+</function>

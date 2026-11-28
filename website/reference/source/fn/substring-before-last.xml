@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:substring-before-last">
+  <summary>Returns the part of a string before the last occurrence of a
+    separator, or `""` when the separator does not occur.</summary>
+  <usage>Use it to drop the last field: the file name from a path, the
+    extension from a file name. Before XPath 4.0 this needed `replace` with
+    a regular expression or a recursive function.</usage>
+  <example>
+    <title>The directory of a path, a name without its extension</title>
+    <expression>substring-before-last("docs/guide/intro.xml", "/"), substring-before-last("archive.tar.gz", ".")</expression>
+    <result>"docs/guide", "archive.tar"</result>
+  </example>
+  <example>
+    <title>Overlapping occurrences: the last one that starts</title>
+    <expression>substring-before-last("aaa", "aa")</expression>
+    <result>"a"</result>
+  </example>
+  <example>
+    <title>No separator, nothing</title>
+    <expression>substring-before-last("intro", ".")</expression>
+    <result>""</result>
+  </example>
+  <note>A missing separator gives `""`, not the whole string: a file name
+    without an extension disappears. Guard with `contains` when that can
+    happen.</note>
+  <see-also>fn:substring-after-last fn:substring-before fn:tokenize fn:replace</see-also>
+</function>

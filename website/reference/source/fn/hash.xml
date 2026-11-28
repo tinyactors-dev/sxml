@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:hash">
+  <summary>Computes a digest or checksum of a string (as UTF-8) or of binary
+    data, with MD5 by default or SHA-1, SHA-256, BLAKE3 or CRC-32, and
+    returns it as `xs:hexBinary`.</summary>
+  <usage>Use it for checksums, cache keys and detecting changed content, for
+    example to compare a document's serialization with a stored digest. For
+    anything security-related choose SHA-256 or BLAKE3; MD5 and SHA-1 are
+    broken, and CRC-32 is only an error check.</usage>
+  <example>
+    <title>MD5 by default, other algorithms by name</title>
+    <expression>hash("abc"), hash("abc", "SHA-256")</expression>
+    <result>xs:hexBinary("900150983CD24FB0D6963F7D28E17F72"),
+xs:hexBinary("BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD")</result>
+  </example>
+  <example>
+    <title>Lower-case hex, or base64</title>
+    <expression>hash("abc", "sha-1") => string() => lower-case(),
+hash("abc", "SHA-256") => xs:base64Binary() => string()</expression>
+    <result>"a9993e364706816aba3e25717850c26c9cd0d89d",
+"ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0="</result>
+  </example>
+  <example>
+    <title>A CRC-32 checksum</title>
+    <expression>hash("abc", "CRC-32")</expression>
+    <result>xs:hexBinary("352441C2")</result>
+  </example>
+  <example>
+    <title>An unsupported algorithm</title>
+    <expression>hash("abc", "SHA-512")</expression>
+    <error code="FOHA0001"/>
+  </example>
+  <note>The algorithm name is case-insensitive. sxml supports exactly the
+    five the specification requires: MD5, SHA-1, SHA-256, BLAKE3 and CRC-32.</note>
+  <note>A node is atomized to its string value, so markup is not hashed: to
+    hash a document as XML, hash `serialize($doc)`. The empty sequence gives
+    the empty sequence, while `hash("")` is the digest of no bytes.</note>
+  <see-also>fn:serialize fn:string bin:encode-string</see-also>
+</function>

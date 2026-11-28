@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:upper-case">
+  <summary>Converts every letter of a string to upper case with Unicode's
+    full case mappings, which may change its length: "ß" becomes "SS".</summary>
+  <usage>Use it to display text in capitals or to normalize codes that are
+    case-insensitive by convention, such as currency or country codes. For
+    case-insensitive comparison, a collation (`compare`, `contains` with
+    the html-ascii-case-insensitive or a UCA collation) is more correct
+    than converting both sides.</usage>
+  <example>
+    <title>Letters change, others stay</title>
+    <expression>upper-case("order #42, eur")</expression>
+    <result>"ORDER #42, EUR"</result>
+  </example>
+  <example>
+    <title>A mapping may lengthen the string</title>
+    <expression>upper-case("straße"), string-length(upper-case("straße"))</expression>
+    <result>"STRASSE", 7</result>
+  </example>
+  <example>
+    <title>A number is not a string</title>
+    <expression>upper-case(123)</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The mapping ignores the language: Turkish dotless and dotted i are
+    not treated specially. The empty sequence gives `""`.</note>
+  <see-also>fn:lower-case fn:translate fn:compare fn:collation</see-also>
+</function>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:starts-with">
+  <summary>Tests whether a string begins with another, by codepoints or
+    under a collation.</summary>
+  <usage>Use it for prefixes: URL schemes, identifiers with a namespace
+    prefix, keys of one kind. For a pattern rather than a fixed prefix, use
+    `matches($s, "^...")`.</usage>
+  <example>
+    <title>A prefix test</title>
+    <expression>starts-with("tattoo", "tat"), starts-with("tattoo", "att")</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Selecting by prefix</title>
+    <context><links><a href="https://example.com/"/><a href="mailto:ada@example.com"/><a href="https://example.org/"/></links></context>
+    <expression>count(//a[starts-with(@href, "https:")])</expression>
+    <result>2</result>
+  </example>
+  <example>
+    <title>Case-insensitive</title>
+    <expression>starts-with("HTTPS://example.com", "https:", "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")</expression>
+    <result>true()</result>
+  </example>
+  <note>Every string starts with `""`, and an empty sequence counts as
+    `""`: `starts-with((), "a")` is false, `starts-with("a", ())` is true.</note>
+  <see-also>fn:ends-with fn:contains fn:substring-after fn:matches</see-also>
+</function>
