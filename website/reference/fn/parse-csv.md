@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Parses CSV text into a record: `rows` holds one array of strings per row, and with a header the `columns` names, a `column-index` map from name to position, and a `get(row, column)` function.
+Parses CSV text into a record: `rows` holds one array of strings per row and `get(row, column)` reads one field; with a header, `columns` holds the names and `column-index` maps a name to its position.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Functions on CSV Data](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-parse-csv)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -79,7 +79,7 @@ raises `err:FOCV0001`.
 ## Notes
 
 - Every field is an `xs:string`: cast to a number yourself (`xs:integer($row?2)`). With a header, `rows` holds only the data rows. CR and CRLF line endings are treated as LF.
-- `select-columns` picks and reorders columns (`(3, 1)`), and `trim-whitespace` strips spaces around unquoted fields. A separator or quote option that is not a single character raises `FOCV0002`.
+- `select-columns` picks and reorders columns (`(3, 1)`), and `trim-whitespace` strips leading and trailing whitespace (tabs too) from unquoted fields. A separator or quote option that is not a single character raises `FOCV0002`.
 
 ## Conformance
 

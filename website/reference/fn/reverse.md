@@ -21,7 +21,7 @@ fn:reverse($input as item()*) as item()*
 
 ## When to use it
 
-Use it for "newest first" or for walking ancestors from the top: `reverse(ancestor::*)` is in document order already, so it gives the nearest ancestor first.
+Use it for "newest first" or for walking ancestors from the nearest one up: `ancestor::*` comes in document order, outermost first, so `reverse(ancestor::*)` gives the parent first.
 
 ## Examples
 

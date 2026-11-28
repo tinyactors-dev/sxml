@@ -80,7 +80,7 @@ raises `err:FORG0006`.
 ## Notes
 
 - `NaN` wins: if any value is `NaN`, the result is `NaN`.
-- Mixed numeric types are promoted, so `max((1, 2.5e0))` is the `xs:double` 2.5.
+- Mixed numeric types are compared by value, but the result keeps its own type: `max((1e0, 2))` is the `xs:integer` 2, not a double.
 
 ## Conformance
 

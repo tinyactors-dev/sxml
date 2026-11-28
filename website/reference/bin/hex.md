@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Builds a binary value from hexadecimal digits, ignoring spaces and underscores and adding a leading zero when the digit count is odd. The result is an `xs:base64Binary`.
+Builds a binary value from hexadecimal digits, ignoring whitespace and underscores and adding a leading zero when the digit count is odd. The result is an `xs:base64Binary`.
 
 - **Specification:** [EXPath Binary Module 4.0, Defining constants and conversions](https://qt4cg.org/specifications/expath-binary-40/Overview.html#func-bin-hex)
 - **Namespace:** `http://expath.org/ns/binary`

@@ -63,7 +63,7 @@ sxml prints:
 
 ## Notes
 
-- The result is an `xs:double` even for whole powers: `math:exp10(2)` prints `1.0e2`. Write `xs:integer(math:exp10(2))` or use `10 * 10` when you need an integer.
+- The result is an `xs:double` even for whole powers: `math:exp10(2)` is not an `xs:integer`, and adaptive output shows it as `1.0e2`. Write `xs:integer(math:exp10(2))` or use `10 * 10` when you need an integer.
 
 ## Conformance
 

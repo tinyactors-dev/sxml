@@ -75,7 +75,7 @@ raises `err:io-error`.
 ## Notes
 
 - With `{ "fallback": true() }` a byte sequence that does not decode, or a character XML does not allow, becomes U+FFFD instead of raising `file:io-error`.
-- The second argument may be an encoding name or an options map with `encoding`, `normalize-newlines` and `fallback`. A byte order mark is never part of the result.
+- The second argument may be an encoding name or an options map with `encoding`, `normalize-newlines` and `fallback`. A byte order mark is not part of the result, unless you name an encoding it does not belong to: under `ISO-8859-1` a UTF-8 mark is read as the three characters `ï»¿`.
 
 ## Conformance
 

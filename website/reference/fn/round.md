@@ -25,7 +25,7 @@ fn:round(
 
 ## When to use it
 
-The default mode, `"half-to-ceiling"`, rounds 2.5 to 3 and -2.5 to -2. Pass a third argument for other conventions: `"half-to-even"` (banker's rounding, the same as `round-half-to-even`), `"half-away-from-zero"` (the school rule), or `"floor"`, `"ceiling"`, `"toward-zero"` and `"away-from-zero"` to truncate.
+The default mode, `"half-to-ceiling"`, rounds 2.5 to 3 and -2.5 to -2. Pass a third argument for other conventions: `"half-to-even"` (banker's rounding, the same as `round-half-to-even`), `"half-away-from-zero"` (the school rule), or `"floor"`, `"ceiling"`, `"toward-zero"` and `"away-from-zero"` to round every value in one direction, not only halves.
 
 For money, keep amounts in `xs:decimal`: then 1.005 rounds to 1.01. The double 1.005e0 is really 1.00499..., so it rounds to 1.
 

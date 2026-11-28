@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Reads and parses the XML document at a URI and returns its document node. A relative URI is resolved against the base URI of the query or stylesheet, so with the `sxml` command `doc("orders.xml")` reads a file next to it.
+Reads and parses the XML document at a URI and returns its document node. A relative URI is resolved against the base URI: with `sxml xquery` that is the working directory, with `sxml transform` the stylesheet's location.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Accessing external information](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-doc)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`

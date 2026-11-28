@@ -81,7 +81,7 @@ The stylesheet:
 
 ## Notes
 
-- Outside a predicate, `current()` and `.` are the same item. Not available in XQuery or plain XPath (`XPST0017`); there, bind the outer item to a variable (`let $author := .`).
+- Until a path step, a predicate or `!` changes the focus, `current()` and `.` are the same item. Not available in XQuery or plain XPath (`XPST0017`); there, bind the outer item to a variable (`let $author := .`).
 
 ## Conformance
 

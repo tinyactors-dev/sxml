@@ -23,7 +23,7 @@ fn:seconds-from-dateTime(
 
 ## When to use it
 
-Unlike the other component functions it returns an `xs:decimal`, not an integer; take `floor()` of it for whole seconds.
+Unlike the year, month, day, hours and minutes functions it returns an `xs:decimal`, not an integer; take `floor()` of it for whole seconds.
 
 ## Examples
 

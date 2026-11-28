@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Searches maps and arrays at any depth for entries with a given key and returns all their values as one array, outer entries before the entries nested inside them.
+Searches maps and arrays at any depth for entries with a given key and returns all their values as one array, depth first: in entry and member order, each entry's value before the matches nested inside it.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Functions that operate on maps](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-map-find)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions/map`

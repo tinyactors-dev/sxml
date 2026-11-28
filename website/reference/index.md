@@ -182,7 +182,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:decode-from-uri](/reference/fn/decode-from-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Replaces the `%XX` escapes in a string with the characters they encode, reading the escaped bytes as UTF-8; the … |
 | [fn:encode-for-uri](/reference/fn/encode-for-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Percent-encodes every character of a string except letters, digits and `-_.~`, so that the string can be put safely … |
 | [fn:escape-html-uri](/reference/fn/escape-html-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Percent-encodes, as UTF-8, every character outside printable ASCII and leaves everything else alone, spaces … |
-| [fn:iri-to-uri](/reference/fn/iri-to-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns an IRI into a URI by percent-encoding, as UTF-8, the characters a URI may not contain: non-ASCII characters, … |
+| [fn:iri-to-uri](/reference/fn/iri-to-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns an IRI into a URI by percent-encoding, as UTF-8, the characters a URI may not contain: non-ASCII and control … |
 | [fn:resolve-uri](/reference/fn/resolve-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Resolves a relative URI reference against a base URI, as a browser resolves a link, and returns the absolute result … |
 | [fn:parse-uri](/reference/fn/parse-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Splits a URI, or a file name, into a map of its parts: `scheme`, `host`, `port`, `path`, `query`, `fragment`, and … |
 | [fn:build-uri](/reference/fn/build-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Puts a URI together from a map of its parts, the inverse of `parse-uri`, percent-encoding `path-segments` and … |
@@ -204,7 +204,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:minutes-from-dateTime](/reference/fn/minutes-from-dateTime) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the minutes of a date or time value, from 0 to 59, as written in the value's own timezone. In 4.0 it accepts … |
 | [fn:seconds-from-dateTime](/reference/fn/seconds-from-dateTime) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the seconds of a date or time value as an `xs:decimal`, fractional part included. In 4.0 it accepts every … |
 | [fn:timezone-from-dateTime](/reference/fn/timezone-from-dateTime) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the timezone written in a date or time value as an `xs:dayTimeDuration` offset from UTC, or the empty … |
-| [fn:year-from-date](/reference/fn/year-from-date) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the year of an `xs:date` as an integer, negative for years before 1 CE. |
+| [fn:year-from-date](/reference/fn/year-from-date) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the year of an `xs:date` as an integer: year `0000` is 1 BCE, and earlier years are negative. |
 | [fn:month-from-date](/reference/fn/month-from-date) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the month of an `xs:date` as an integer from 1 to 12. |
 | [fn:day-from-date](/reference/fn/day-from-date) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the day of the month of an `xs:date`, from 1 to 31. |
 | [fn:days-in-month](/reference/fn/days-in-month) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns how many days the month of a date, dateTime or year-month has: 28, 29, 30 or 31, with February's leap years … |
@@ -265,7 +265,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [map:entries](/reference/map/entries) | <span class="ref-badge ref-complete">Complete</span> | yes | Splits a map into a sequence of single-entry maps, one per entry, in the map's order. |
 | [map:entry](/reference/map/entry) | <span class="ref-badge ref-complete">Complete</span> | yes | Makes a map with exactly one entry, from a key and a value. |
 | [map:filter](/reference/map/filter) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns a map with only the entries for which a predicate, called with each key and value, returns true. The order … |
-| [map:find](/reference/map/find) | <span class="ref-badge ref-complete">Complete</span> | yes | Searches maps and arrays at any depth for entries with a given key and returns all their values as one array, outer … |
+| [map:find](/reference/map/find) | <span class="ref-badge ref-complete">Complete</span> | yes | Searches maps and arrays at any depth for entries with a given key and returns all their values as one array, depth … |
 | [map:for-each](/reference/map/for-each) | <span class="ref-badge ref-complete">Complete</span> | yes | Calls a function with each key and value of a map, in the map's order, and returns the concatenated results as a … |
 | [map:get](/reference/map/get) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the value stored under a key, or the empty sequence (or a default you give) when the map has no such key. |
 | [map:items](/reference/map/items) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the values of all entries of a map, in the map's order, concatenated into one sequence. |
@@ -305,7 +305,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [array:sort-by](/reference/array/sort-by) | <span class="ref-badge ref-complete">Complete</span> | yes | Sorts the members of an array by one or more sort keys, each a record with a `key` function, an `order` (`ascending` … |
 | [array:sort-with](/reference/array/sort-with) | <span class="ref-badge ref-complete">Complete</span> | yes | Sorts the members of an array with comparator functions: each returns a negative integer, zero or a positive integer … |
 | [array:split](/reference/array/split) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns an array into a sequence of single-member arrays, one for each member, so members that are sequences stay apart. |
-| [array:subarray](/reference/array/subarray) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the members from a start position, either to the end or for a given number of members. Positions outside the … |
+| [array:subarray](/reference/array/subarray) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the members from a start position, either to the end or for a given number of members. A range that runs … |
 | [array:tail](/reference/array/tail) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns an array of all members but the first. |
 | [array:trunk](/reference/array/trunk) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns an array of all members but the last. |
 | [fn:jtree](/reference/fn/jtree) | <span class="ref-badge ref-complete">Complete</span> | yes | Wraps a value, usually a map or an array such as parsed JSON, in a root JNode, so that path expressions can walk it: … |
@@ -315,7 +315,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:doc-available](/reference/fn/doc-available) | <span class="ref-badge ref-partial">Partial</span> | yes | Tells whether `doc` would succeed for a URI: `true` when the resource can be read and parses as a well-formed XML … |
 | [fn:collection](/reference/fn/collection) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the documents of a collection named by a URI. For sxml the URI names a directory, and the result is the … |
 | [fn:uri-collection](/reference/fn/uri-collection) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the URIs of a collection's resources without reading them. For sxml the URI names a directory, and the … |
-| [fn:unparsed-text](/reference/fn/unparsed-text) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a text resource at a URI and returns its whole content as one string, decoded from UTF-8 unless an encoding is … |
+| [fn:unparsed-text](/reference/fn/unparsed-text) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a text resource at a URI and returns its whole content as one string, decoded from UTF-8 (or UTF-16, when a … |
 | [fn:unparsed-text-lines](/reference/fn/unparsed-text-lines) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a text resource like `unparsed-text` and returns it as a sequence of lines, one string per line, without the … |
 | [fn:unparsed-text-available](/reference/fn/unparsed-text-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether `unparsed-text` would succeed for a URI and encoding: `true` when the resource can be read and decodes … |
 | [fn:unparsed-binary](/reference/fn/unparsed-binary) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a resource at a URI and returns its bytes, unchanged, as one `xs:base64Binary` item. |
@@ -332,7 +332,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:json-doc](/reference/fn/json-doc) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a JSON file at a URI and parses it as `parse-json` does, returning maps, arrays and atomic values. |
 | [fn:json-to-xml](/reference/fn/json-to-xml) | <span class="ref-badge ref-partial">Partial</span> | yes | Parses a JSON text into XML: one element per JSON value (`map`, `array`, `string`, `number`, `boolean`, `null`) in … |
 | [fn:xml-to-json](/reference/fn/xml-to-json) | <span class="ref-badge ref-partial">Partial</span> | yes | Writes the XML representation of JSON (the `fn:map`, `fn:array`, `fn:string`, `fn:number`, `fn:boolean` and … |
-| [fn:parse-csv](/reference/fn/parse-csv) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses CSV text into a record: `rows` holds one array of strings per row, and with a header the `columns` names, a … |
+| [fn:parse-csv](/reference/fn/parse-csv) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses CSV text into a record: `rows` holds one array of strings per row and `get(row, column)` reads one field; … |
 | [fn:csv-doc](/reference/fn/csv-doc) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a CSV file at a URI and parses it as `parse-csv` does, returning the record with its `rows` and, with a … |
 | [fn:csv-to-xml](/reference/fn/csv-to-xml) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses CSV text into XML: a `csv` element with a `row` per row and a `field` per field, all in the `fn` namespace; … |
 | [fn:invisible-xml](/reference/fn/invisible-xml) | <span class="ref-badge ref-complete">Complete</span> | yes | Compiles an Invisible XML grammar into a parser function. Calling the function on a string parses it by the grammar … |
@@ -354,7 +354,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:static-base-uri](/reference/fn/static-base-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the base URI of the query or stylesheet itself, against which relative URIs in `doc`, `resolve-uri` and … |
 | [fn:error](/reference/fn/error) | <span class="ref-badge ref-complete">Complete</span> | yes | Raises a dynamic error on purpose, with an error code (a QName), a description, and any value you want to hand to … |
 | [fn:trace](/reference/fn/trace) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns its input unchanged and, as a side effect, writes it to a diagnostic output with an optional label. sxml … |
-| [fn:message](/reference/fn/message) | <span class="ref-badge ref-complete">Complete</span> | yes | Writes a value, with an optional label, to a diagnostic output and returns the empty sequence. sxml writes the … |
+| [fn:message](/reference/fn/message) | <span class="ref-badge ref-complete">Complete</span> | yes | Writes a value, with an optional label, to a diagnostic output and returns the empty sequence. sxml writes the value … |
 
 ### XSLT 4.0
 
@@ -391,8 +391,8 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 
 | Function | Status | Documented | Summary |
 |---|---|---|---|
-| [bin:hex](/reference/bin/hex) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a binary value from hexadecimal digits, ignoring spaces and underscores and adding a leading zero when the … |
-| [bin:bin](/reference/bin/bin) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a binary value from a string of 0 and 1 digits, ignoring spaces and underscores and padding on the left with … |
+| [bin:hex](/reference/bin/hex) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a binary value from hexadecimal digits, ignoring whitespace and underscores and adding a leading zero when … |
+| [bin:bin](/reference/bin/bin) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a binary value from a string of 0 and 1 digits, ignoring whitespace and underscores and padding on the left … |
 | [bin:octal](/reference/bin/octal) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a binary value from a string of octal digits: each digit becomes three bits, up to two leading zero bits are … |
 | [bin:to-octets](/reference/bin/to-octets) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the octets of a binary value as a sequence of integers from 0 to 255, in order. |
 | [bin:from-octets](/reference/bin/from-octets) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a binary value from a sequence of integers, each one an octet from 0 to 255. |

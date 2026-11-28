@@ -26,7 +26,7 @@ fn:slice(
 
 ## When to use it
 
-Use it for "the last three", "every other one" or a reversed range, which `subsequence` cannot express. Omitted or zero arguments mean "from the start", "to the end" and "a step of 1", so name the ones you give: `slice($in, step := 2)`.
+Use it for "the last three", "every other one" or a reversed range, which `subsequence` cannot express. An omitted or zero start and end mean "from the start" and "to the end" (the other way round for a negative step), and an omitted or zero step is 1, or -1 when the start is after the end. Name the arguments you give: `slice($in, step := 2)`.
 
 ## Examples
 

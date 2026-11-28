@@ -65,7 +65,7 @@ sxml prints:
 ## Notes
 
 - `?product-name` looks up the string `"product-name"` and finds nothing: write the key as a QName literal, `?(#product-name)`.
-- sxml reports `#xpath-version` 4 and `#xsd-version` 1.1, and every `#supports-...` flag in its map is true, including the binary and file libraries.
+- sxml reports `#xpath-version` 4 and `#xsd-version` 1.1. Each `#supports-...` flag says whether that feature is enabled for the run: the `sxml` program enables them all, except that `#supports-file-library` is true only with `--allow-file-access`.
 
 ## Conformance
 

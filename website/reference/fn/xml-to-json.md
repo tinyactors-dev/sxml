@@ -75,7 +75,7 @@ raises `err:FOJS0006`.
 
 ## Notes
 
-- The input must follow the schema exactly: the `fn` namespace, a `key` on each member of a map, a valid number in `fn:number`. Anything else raises `FOJS0006`. `"indent": true()` writes one member per line.
+- The input must follow the schema exactly: the `fn` namespace, a `key` on each member of a map, a valid number in `fn:number`, no key twice in one map. Anything else raises `FOJS0006`, except an invalid escape sequence in a string marked `escaped="true"`, which raises `FOJS0007`. `"indent": true()` writes one member per line.
 
 ## Conformance
 

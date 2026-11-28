@@ -83,7 +83,7 @@ true()
 ## Notes
 
 - By default a stream keeps elements, attributes and text, and drops comments, processing instructions, the document type and namespace prefixes; preserve them through the options document when they matter.
-- The other options are `include-cookie`, `include-options`, `include-schema-id`, `canonical`, `omit-options-document`, `utc-time` and `self-contained-elements`. A map, an array or a function cannot be encoded (`SENR0001`). In a stylesheet, declare `xmlns:exi="urn:sxml:exi"`.
+- The other options are `include-cookie`, `include-options`, `include-schema-id`, `canonical`, `omit-options-document`, `utc-time` and `self-contained-elements`. A map, a function or an attribute node raises `SENR0001`; an atomic value, the empty sequence or more than one element raises `unrepresentable`, since a stream holds one element. In a stylesheet, declare `xmlns:exi="urn:sxml:exi"`.
 
 ## Conformance
 

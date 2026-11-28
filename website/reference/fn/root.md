@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Returns the top of the tree a node belongs to: the document node for a parsed document, the outermost element for a tree built without one, or the root JNode for a value navigated with `jtree`.
+Returns the top of the tree a node belongs to: the document node for a parsed document, the outermost element for a tree built without one (a node with no parent is its own root), or the root JNode for a value navigated with `jtree`.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Other properties of nodes](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-root)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`

@@ -63,9 +63,23 @@ file:append-text("logs/run.log", "started")
 
 raises `err:no-dir`.
 
+## Where sxml differs from the specification
+
+The specification writes no byte order mark to a non-empty file. sxml writes one on every `UTF-16` append, so the second call adds `FE FF` in the middle of the file (6 octets expected, 8 written). Use `UTF-16BE` or `UTF-16LE` to append without one.
+
+```xquery
+file:append-text("log.txt", "a", "UTF-16"), file:append-text("log.txt", "b", "UTF-16"), bin:length(file:read-binary("log.txt"))
+```
+
+sxml today prints:
+
+```text
+8
+```
+
 ## Notes
 
-- Append in the encoding the file already has; nothing checks it. sxml supports UTF-8, UTF-16, UTF-16BE, UTF-16LE, ISO-8859-1 and US-ASCII, and raises `file:unknown-encoding` for any other name.
+- Append in the encoding the file already has; nothing checks it. sxml supports UTF-8, UTF-16, UTF-16BE, UTF-16LE, ISO-8859-1 and US-ASCII (names in any case, and a few aliases such as `latin1`), and raises `file:unknown-encoding` for others.
 
 ## Conformance
 

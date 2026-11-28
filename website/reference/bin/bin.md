@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Builds a binary value from a string of 0 and 1 digits, ignoring spaces and underscores and padding on the left with zero bits to a whole number of octets.
+Builds a binary value from a string of 0 and 1 digits, ignoring whitespace and underscores and padding on the left with zero bits to a whole number of octets.
 
 - **Specification:** [EXPath Binary Module 4.0, Defining constants and conversions](https://qt4cg.org/specifications/expath-binary-40/Overview.html#func-bin-bin)
 - **Namespace:** `http://expath.org/ns/binary`

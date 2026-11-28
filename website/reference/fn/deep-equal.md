@@ -98,7 +98,7 @@ false()
 
 ## Notes
 
-- Comments and processing instructions are ignored by default, and so are namespace declarations that no name uses; whether two nodes are the same node never counts.
+- Comments and processing instructions are ignored by default, and so are prefixes and namespace declarations: names compare by namespace URI and local name. Whether two nodes are the same node never counts.
 - The third argument may instead be a collation URI, as in 3.1, which is then used to compare strings.
 
 ## Conformance

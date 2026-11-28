@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Reads a text resource at a URI and returns its whole content as one string, decoded from UTF-8 unless an encoding is given. Nothing is parsed: markup in the file is just characters.
+Reads a text resource at a URI and returns its whole content as one string, decoded from UTF-8 (or UTF-16, when a byte order mark says so) unless an encoding is given. Nothing is parsed: markup in the file is just characters.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Accessing external information](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-unparsed-text)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -81,7 +81,7 @@ raises `err:FOUT1200`.
 ## Notes
 
 - Line endings are kept as they are in the file unless `normalize-newlines` is true. A byte order mark is not part of the result.
-- A missing file raises `FOUT1170`; a control character such as U+0001 or bytes that do not decode raise `FOUT1190`. The `fallback` option replaces what does not decode with U+FFFD instead. The second argument may also be the encoding name alone: `unparsed-text($uri, "iso-8859-1")`.
+- A missing file raises `FOUT1170`. A control character such as U+0001, or bytes that do not decode in the encoding given, raise `FOUT1190`; bytes that are not UTF-8 when no encoding was given raise `FOUT1200`. The `fallback` option replaces what does not decode with U+FFFD instead. The second argument may also be the encoding name alone: `unparsed-text($uri, "iso-8859-1")`.
 
 ## Conformance
 

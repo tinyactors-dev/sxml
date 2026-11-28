@@ -60,7 +60,7 @@ raises `err:XPTY0004`.
 ## Notes
 
 - The result has the argument's type: `ceiling(1.2)` is the `xs:decimal` 2, not an `xs:integer`. Cast with `xs:integer(...)` when you need one.
-- A value read from an untyped document becomes an `xs:double`, and negative doubles round up to negative zero: `ceiling(-0.5e0)` prints `-0.0e0`.
+- A value read from an untyped document becomes an `xs:double`, and a double between -1 and 0 rounds up to negative zero: `ceiling(-0.5e0)` prints `-0.0e0`.
 
 ## Conformance
 

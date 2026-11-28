@@ -1226,11 +1226,7 @@ return filter(({ "status": "paid" }, { "status": "open" }), $paid)</expression>
       <result type="item()*" />
     </signature>
     <implementation registered="false" />
-    <summary>Produces a sequence from an initial value and a step function: the initial value, then the step applied to it, then the step applied to that, and so on, until the step returns `()`. sxml does not implement it yet.</summary>
-    <example verdict="pass">
-      <expression>generate(1, fn($x) { $x * 2 })[1 to 8]</expression>
-      <error code="XPST0017" />
-    </example>
+    <summary>Produces a sequence from an initial value and a step function: the initial value, then the step applied to it, then the step applied to that, and so on, until the step returns `()`. The step also receives the position of the current state, starting at 1, as an optional second argument. sxml does not implement it yet.</summary>
     <example verdict="pass">
       <expression>while-do(1, fn($seq) { foot($seq) lt 100 }, fn($seq) { ($seq, foot($seq) * 2) })</expression>
       <output>1
@@ -1241,6 +1237,10 @@ return filter(({ "status": "paid" }, { "status": "open" }), $paid)</expression>
 32
 64
 128</output>
+    </example>
+    <example verdict="pass" deviation="The specification defines `fn:generate($init, $step)`, which here would return `1, 2, 4, 8, 16, 32, 64, 128`. sxml does not implement it yet: a call raises `XPST0017` (no function with this name and arity).">
+      <expression>generate(1, fn($x) { $x * 2 })[1 to 8]</expression>
+      <error code="XPST0017" />
     </example>
   </function>
   <function id="fn:highest" namespace="http://www.w3.org/2005/xpath-functions" name="highest" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-highest" section="Basic higher-order functions" languages="xpath xquery xslt" page="/reference/fn/highest">
@@ -3542,7 +3542,7 @@ false()</output>
     <implementation registered="true" source="part:uri" />
     <tests suite="qt4" test-sets="fn-iri-to-uri" passed="46" failed="0" errors="0" not-run="1" />
     <spec-examples total="2" passed="2" failed="0" not-run="0" />
-    <summary>Turns an IRI into a URI by percent-encoding, as UTF-8, the characters a URI may not contain: non-ASCII characters, spaces and `&lt;&gt;"{}|\^` and backquote. Delimiters and existing `%` escapes are kept.</summary>
+    <summary>Turns an IRI into a URI by percent-encoding, as UTF-8, the characters a URI may not contain: non-ASCII and control characters, spaces, and `&lt;&gt;"{}|\^` and backquote. Delimiters and existing `%` escapes are kept.</summary>
     <example verdict="pass">
       <expression>iri-to-uri("https://example.org/Los Angeles/~bébé?q=1#top")</expression>
       <output>"https://example.org/Los%20Angeles/~b%C3%A9b%C3%A9?q=1#top"</output>
@@ -4098,7 +4098,7 @@ return (minutes-from-dateTime($t),
     <implementation registered="true" source="part:context" />
     <tests suite="qt4" test-sets="fn-year-from-date" passed="29" failed="0" errors="0" not-run="0" />
     <spec-examples total="3" passed="3" failed="0" not-run="0" />
-    <summary>Returns the year of an `xs:date` as an integer, negative for years before 1 CE.</summary>
+    <summary>Returns the year of an `xs:date` as an integer: year `0000` is 1 BCE, and earlier years are negative.</summary>
     <example verdict="pass">
       <expression>year-from-date(xs:date("2026-11-28+01:00"))</expression>
       <output>2026</output>
@@ -5088,7 +5088,7 @@ return path($doc//sku, { "origin": $doc/order, "indexes": false() })</expression
     </signature>
     <implementation registered="true" source="part:node" />
     <tests suite="qt4" test-sets="fn-root" passed="43" failed="0" errors="0" not-run="0" />
-    <summary>Returns the top of the tree a node belongs to: the document node for a parsed document, the outermost element for a tree built without one, or the root JNode for a value navigated with `jtree`.</summary>
+    <summary>Returns the top of the tree a node belongs to: the document node for a parsed document, the outermost element for a tree built without one (a node with no parent is its own root), or the root JNode for a value navigated with `jtree`.</summary>
     <example verdict="pass">
       <expression>let $doc := parse-xml('&lt;a&gt;&lt;b id="1"/&gt;&lt;/a&gt;')
 return root($doc//@id) is $doc</expression>
@@ -5599,7 +5599,7 @@ false()</output>
     <implementation registered="true" source="part:map" />
     <tests suite="qt4" test-sets="map-find" passed="12" failed="0" errors="0" not-run="0" />
     <spec-examples total="4" passed="4" failed="0" not-run="0" />
-    <summary>Searches maps and arrays at any depth for entries with a given key and returns all their values as one array, outer entries before the entries nested inside them.</summary>
+    <summary>Searches maps and arrays at any depth for entries with a given key and returns all their values as one array, depth first: in entry and member order, each entry's value before the matches nested inside it.</summary>
     <example verdict="pass">
       <expression>map:find(({ "id": 1, "kids": [ { "id": 2 } ] }, [ { "id": 3 } ]), "id")</expression>
       <output>[1,2,3]</output>
@@ -6557,7 +6557,7 @@ array:sort(["b", "a", "B"], "http://www.w3.org/2005/xpath-functions/collation/ht
     <implementation registered="true" source="part:array" />
     <tests suite="qt4" test-sets="array-subarray" passed="24" failed="0" errors="0" not-run="0" />
     <spec-examples total="7" passed="7" failed="0" not-run="0" />
-    <summary>Returns the members from a start position, either to the end or for a given number of members. Positions outside the array are errors.</summary>
+    <summary>Returns the members from a start position, either to the end or for a given number of members. A range that runs outside the array, or a negative length, is an error.</summary>
     <example verdict="pass">
       <expression>array:subarray(["a", "b", "c", "d"], 2), array:subarray(["a", "b", "c", "d"], 2, 2)</expression>
       <output>["b","c","d"]
@@ -6707,7 +6707,7 @@ return (if ($flags/*[1]) then "exists" else "missing",
     </signature>
     <implementation registered="true" source="part:node" />
     <tests suite="qt4" test-sets="fn-doc" passed="74" failed="0" errors="0" not-run="1" />
-    <summary>Reads and parses the XML document at a URI and returns its document node. A relative URI is resolved against the base URI of the query or stylesheet, so with the `sxml` command `doc("orders.xml")` reads a file next to it.</summary>
+    <summary>Reads and parses the XML document at a URI and returns its document node. A relative URI is resolved against the base URI: with `sxml xquery` that is the working directory, with `sxml transform` the stylesheet's location.</summary>
     <example verdict="pass">
       <expression>file:write("order.xml", &lt;order&gt;&lt;item price="3"/&gt;&lt;item price="4"/&gt;&lt;/order&gt;),
 sum(doc("order.xml")//@price)</expression>
@@ -6831,7 +6831,7 @@ uri-collection("orders?recurse=yes") ! substring-after(., "/orders/")</expressio
     </signature>
     <implementation registered="true" source="part:resource" />
     <tests suite="qt4" test-sets="fn-unparsed-text" passed="94" failed="0" errors="0" not-run="13" />
-    <summary>Reads a text resource at a URI and returns its whole content as one string, decoded from UTF-8 unless an encoding is given. Nothing is parsed: markup in the file is just characters.</summary>
+    <summary>Reads a text resource at a URI and returns its whole content as one string, decoded from UTF-8 (or UTF-16, when a byte order mark says so) unless an encoding is given. Nothing is parsed: markup in the file is just characters.</summary>
     <example verdict="pass">
       <expression>file:write-text("note.txt", "&lt;b&gt;bold&lt;/b&gt;"),
 unparsed-text("note.txt")</expression>
@@ -7250,7 +7250,7 @@ xml-to-json(&lt;string xmlns="http://www.w3.org/2005/xpath-functions"&gt;a/b&lt;
     <implementation registered="true" source="part:csv" />
     <tests suite="qt4" test-sets="fn-parse-csv" passed="124" failed="0" errors="0" not-run="0" />
     <spec-examples total="16" passed="16" failed="0" not-run="0" />
-    <summary>Parses CSV text into a record: `rows` holds one array of strings per row, and with a header the `columns` names, a `column-index` map from name to position, and a `get(row, column)` function.</summary>
+    <summary>Parses CSV text into a record: `rows` holds one array of strings per row and `get(row, column)` reads one field; with a header, `columns` holds the names and `column-index` maps a name to its position.</summary>
     <example verdict="pass">
       <expression>parse-csv("sku,qty
 A1,3
@@ -7847,7 +7847,7 @@ try {
     <implementation registered="true" source="part:error" />
     <tests suite="qt4" test-sets="fn-message" passed="15" failed="0" errors="0" not-run="0" />
     <spec-examples total="1" passed="0" failed="0" not-run="1" />
-    <summary>Writes a value, with an optional label, to a diagnostic output and returns the empty sequence. sxml writes the label, a colon and the value (by the adaptive method) to standard error.</summary>
+    <summary>Writes a value, with an optional label, to a diagnostic output and returns the empty sequence. sxml writes the value (by the adaptive method) to standard error, after the label and a colon when there is a label.</summary>
     <example verdict="pass">
       <expression>count(message("checked 3 orders", "audit"))</expression>
       <output>0</output>
@@ -7899,6 +7899,19 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
   &lt;xsl:template match="order" mode="label"&gt;
     &lt;xsl:param name="prefix" select="''"/&gt;
     &lt;xsl:sequence select="$prefix || @id"/&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>Order 1</output>
+    </example>
+    <example verdict="pass" deviation="Modes are private by default, and the specification makes a call that selects a private mode a dynamic error (`XTDE0565`). sxml raises it only for a mode the stylesheet does not declare, and accepts a declared private mode.">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:mode name="label"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:value-of select="apply-templates(orders/order, { 'mode': #label })"/&gt;
+  &lt;/xsl:template&gt;
+  &lt;xsl:template match="order" mode="label"&gt;
+    &lt;xsl:sequence select="'Order ' || @id"/&gt;
   &lt;/xsl:template&gt;
 &lt;/xsl:stylesheet&gt;</stylesheet>
       <output>Order 1</output>
@@ -8201,6 +8214,19 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
   &lt;/xsl:template&gt;
 &lt;/xsl:stylesheet&gt;</stylesheet>
       <output>4711</output>
+    </example>
+    <example verdict="pass" deviation="XSLT 4.0 reads a named group only by its name: its number gives `&quot;&quot;`, as `regex-groups()` has no entry for that number. sxml also returns the named group's text for its number.">
+      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
+  &lt;xsl:output method="text"/&gt;
+  &lt;xsl:template match="/"&gt;
+    &lt;xsl:analyze-string select="'order 4711'" regex="order (?&amp;lt;id&amp;gt;\d+)"&gt;
+      &lt;xsl:matching-substring&gt;
+        &lt;xsl:value-of select="'[' || regex-group(1) || ']'"/&gt;
+      &lt;/xsl:matching-substring&gt;
+    &lt;/xsl:analyze-string&gt;
+  &lt;/xsl:template&gt;
+&lt;/xsl:stylesheet&gt;</stylesheet>
+      <output>[4711]</output>
     </example>
   </function>
   <function id="fn:stream-available" namespace="http://www.w3.org/2005/xpath-functions" name="stream-available" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-stream-available" section="The xsl:source-document instruction" languages="xslt" page="/reference/fn/stream-available">
@@ -8805,7 +8831,7 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
     <implementation registered="true" source="feature:expath-binary" />
     <tests suite="qt4" test-sets="bin-hex" passed="21" failed="0" errors="0" not-run="0" />
     <spec-examples total="2" passed="2" failed="0" not-run="0" />
-    <summary>Builds a binary value from hexadecimal digits, ignoring spaces and underscores and adding a leading zero when the digit count is odd. The result is an `xs:base64Binary`.</summary>
+    <summary>Builds a binary value from hexadecimal digits, ignoring whitespace and underscores and adding a leading zero when the digit count is odd. The result is an `xs:base64Binary`.</summary>
     <example verdict="pass">
       <expression>bin:hex("1122_3F4E")</expression>
       <output>xs:base64Binary("ESI/Tg==")</output>
@@ -8827,7 +8853,7 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
     <implementation registered="true" source="feature:expath-binary" />
     <tests suite="qt4" test-sets="bin-bin" passed="19" failed="0" errors="0" not-run="0" />
     <spec-examples total="3" passed="3" failed="0" not-run="0" />
-    <summary>Builds a binary value from a string of 0 and 1 digits, ignoring spaces and underscores and padding on the left with zero bits to a whole number of octets.</summary>
+    <summary>Builds a binary value from a string of 0 and 1 digits, ignoring whitespace and underscores and padding on the left with zero bits to a whole number of octets.</summary>
     <example verdict="pass">
       <expression>xs:hexBinary(bin:bin("1101_0001_1101_0101"))</expression>
       <output>xs:hexBinary("D1D5")</output>
@@ -9156,7 +9182,7 @@ return xs:hexBinary(bin:pad-left($v, 8 - bin:length($v), 255))</expression>
     <implementation registered="true" source="feature:expath-binary" />
     <tests suite="qt4" test-sets="bin-decode-string" passed="79" failed="0" errors="0" not-run="0" />
     <spec-examples total="7" passed="7" failed="0" not-run="0" />
-    <summary>Decodes binary data as text in a given encoding, UTF-8 by default, optionally only a range of it. A byte order mark at the start chooses the encoding and is skipped.</summary>
+    <summary>Decodes binary data as text in a given encoding, UTF-8 by default, optionally only a range of it. A byte order mark at the start chooses the encoding and is skipped, unless the encoding you name rules it out.</summary>
     <example verdict="pass">
       <expression>bin:decode-string(bin:hex("41 42 43"))</expression>
       <output>"ABC"</output>
@@ -9931,6 +9957,10 @@ file:read-text-lines("orders.jsonl")</expression>
 file:read-text("log.txt")</expression>
       <output>"a &amp;lt; b | a &lt; b"</output>
     </example>
+    <example verdict="pass" deviation="The specification writes no byte order mark to a non-empty file, whatever the `byte-order-mark` parameter says. sxml writes one on every call that asks for it, so the second record starts with `EF BB BF` (11 octets expected, 14 written).">
+      <expression>file:append("log.xml", &lt;a/&gt;, { "byte-order-mark": true() }), file:append("log.xml", &lt;b/&gt;, { "byte-order-mark": true() }), bin:length(file:read-binary("log.xml"))</expression>
+      <output>14</output>
+    </example>
   </function>
   <function id="file:append-binary" namespace="http://expath.org/ns/file" name="append-binary" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-append-binary" section="Input/Output" languages="xpath xquery xslt" page="/reference/file/append-binary">
     <signature arity-min="2" arity-max="2">
@@ -9976,6 +10006,10 @@ file:read-text("todo.txt")</expression>
       <expression>file:append-text("logs/run.log", "started")</expression>
       <error code="no-dir" />
     </example>
+    <example verdict="pass" deviation="The specification writes no byte order mark to a non-empty file. sxml writes one on every `UTF-16` append, so the second call adds `FE FF` in the middle of the file (6 octets expected, 8 written). Use `UTF-16BE` or `UTF-16LE` to append without one.">
+      <expression>file:append-text("log.txt", "a", "UTF-16"), file:append-text("log.txt", "b", "UTF-16"), bin:length(file:read-binary("log.txt"))</expression>
+      <output>8</output>
+    </example>
   </function>
   <function id="file:append-text-lines" namespace="http://expath.org/ns/file" name="append-text-lines" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-append-text-lines" section="Input/Output" languages="xpath xquery xslt" page="/reference/file/append-text-lines">
     <signature arity-min="2" arity-max="3">
@@ -9999,6 +10033,10 @@ file:read-text-lines("audit.log")</expression>
     <example verdict="pass">
       <expression>file:append-text-lines("n.txt", (1 to 3) ! string()), file:read-text("n.txt") eq string-join(1 to 3, file:line-separator()) || file:line-separator()</expression>
       <output>true()</output>
+    </example>
+    <example verdict="pass" deviation="The specification writes no byte order mark to a non-empty file. sxml writes one on every `UTF-16` append, so the second call adds `FE FF` in the middle of the file (10 octets expected, 12 written). Use `UTF-16BE` or `UTF-16LE` to append without one.">
+      <expression>file:append-text-lines("log.txt", "a", "UTF-16"), file:append-text-lines("log.txt", "b", "UTF-16"), bin:length(file:read-binary("log.txt"))</expression>
+      <output>12</output>
     </example>
   </function>
   <function id="file:read-binary" namespace="http://expath.org/ns/file" name="read-binary" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-read-binary" section="Input/Output" languages="xpath xquery xslt" page="/reference/file/read-binary">

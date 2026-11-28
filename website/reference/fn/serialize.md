@@ -24,7 +24,7 @@ fn:serialize(
 
 ## When to use it
 
-Use it to embed markup as text (an XML payload inside a JSON field, a snippet in a log message) or to produce JSON from maps and arrays with `{ "method": "json" }`. It is the inverse of `parse-xml` and `parse-json` for the values they produce.
+Use it to embed markup as text (an XML payload inside a JSON field, a snippet in a log message) or to produce JSON from maps and arrays with `{ "method": "json" }`. `parse-xml` and `parse-json` read such text back into nodes and maps.
 
 ## Examples
 

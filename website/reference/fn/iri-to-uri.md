@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Turns an IRI into a URI by percent-encoding, as UTF-8, the characters a URI may not contain: non-ASCII characters, spaces and `<>"{}|\^` and backquote. Delimiters and existing `%` escapes are kept.
+Turns an IRI into a URI by percent-encoding, as UTF-8, the characters a URI may not contain: non-ASCII and control characters, spaces, and `<>"{}|\^` and backquote. Delimiters and existing `%` escapes are kept.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Processing URIs](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-iri-to-uri)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`

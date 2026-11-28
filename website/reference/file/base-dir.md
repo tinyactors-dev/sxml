@@ -22,7 +22,7 @@ file:base-dir() as xs:string?
 
 ## When to use it
 
-Use it to find files that ship with a query or stylesheet, such as a lookup table next to it, whatever the directory it is run from. For paths given by the user on the command line, the current directory (`file:current-dir`) is usually what is meant.
+Use it to find files that ship with a query, such as a lookup table next to it, when the query's static base URI is its own location, for example one set with `declare base-uri`. For paths given by the user on the command line, the current directory (`file:current-dir`) is usually what is meant.
 
 ## Examples
 
@@ -67,7 +67,7 @@ true()
 
 ## Notes
 
-- With `sxml xquery` and `sxml xpath` the static base URI is the current directory, so there `file:base-dir()` equals `file:current-dir()` unless the query declares another base URI.
+- With `sxml xquery` and `sxml xpath` the static base URI is the current directory, even for a query read from a file in another directory, so there `file:base-dir()` equals `file:current-dir()` unless the query declares another base URI.
 
 ## Conformance
 

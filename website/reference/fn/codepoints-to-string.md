@@ -71,7 +71,7 @@ raises `err:FOCH0001`.
 
 ## Notes
 
-- Zero, surrogates (`0xD800` to `0xDFFF`) and values past `0x10FFFF` raise `FOCH0001`.
+- Any integer that is not an XML 1.1 character raises `FOCH0001`: zero and negative numbers, surrogates (`0xD800` to `0xDFFF`), `0xFFFE`, `0xFFFF` and values past `0x10FFFF`.
 
 ## Conformance
 

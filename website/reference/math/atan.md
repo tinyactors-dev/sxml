@@ -21,7 +21,7 @@ math:atan($value as xs:double?) as xs:double?
 
 ## When to use it
 
-To get the angle of a point or a direction from its two coordinates, use `math:atan2($y, $x)`: `math:atan($y div $x)` loses the quadrant and fails when `$x` is 0.
+To get the angle of a point or a direction from its two coordinates, use `math:atan2($y, $x)`: `math:atan($y div $x)` loses the quadrant, and the division raises `FOAR0001` when `$x` is an integer or decimal 0.
 
 ## Examples
 

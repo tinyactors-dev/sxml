@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Writes a value, with an optional label, to a diagnostic output and returns the empty sequence. sxml writes the label, a colon and the value (by the adaptive method) to standard error.
+Writes a value, with an optional label, to a diagnostic output and returns the empty sequence. sxml writes the value (by the adaptive method) to standard error, after the label and a colon when there is a label.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Diagnostic tracing](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-message)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`

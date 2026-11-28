@@ -26,7 +26,7 @@ file:write-text-lines(
 
 ## When to use it
 
-Use it for line-oriented output (a list of identifiers, a log, a simple report); `file:read-text-lines` reads such a file back into the same sequence. To add lines to a file, use `file:append-text-lines`.
+Use it for line-oriented output (a list of identifiers, a log, a simple report); `file:read-text-lines` reads such a file back into the same sequence, as long as no string holds a line end itself. To add lines to a file, use `file:append-text-lines`.
 
 ## Examples
 

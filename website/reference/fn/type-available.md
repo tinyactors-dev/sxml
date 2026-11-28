@@ -47,7 +47,7 @@ true true false
 
 ## Notes
 
-- A name without a prefix is in no namespace (the default namespace for elements and types), so `type-available('integer')` is false: write `'xs:integer'`, with the `xs` prefix declared.
+- A name without a prefix takes the default namespace for elements and types, normally no namespace, so `type-available('integer')` is false: write `'xs:integer'`, with the `xs` prefix declared.
 
 ## Conformance
 

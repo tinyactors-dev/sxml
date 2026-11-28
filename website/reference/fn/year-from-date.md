@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Returns the year of an `xs:date` as an integer, negative for years before 1 CE.
+Returns the year of an `xs:date` as an integer: year `0000` is 1 BCE, and earlier years are negative.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Extracting components of dates and times](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-year-from-date)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`

@@ -82,7 +82,7 @@ raises `err:FORX0002`.
 
 ## Notes
 
-- The flags are `s` (`.` matches a newline), `m` (`^` and `$` match at line ends), `i`, `x` (whitespace in the pattern is ignored), `q` and `c`; any other letter raises `FORX0001`.
+- The flags are `s` (`.` matches a newline), `m` (`^` and `$` match at line ends), `i`, `x` (whitespace outside character classes is ignored), `q` and `c`; any other character raises `FORX0001`.
 - The empty sequence is the empty string: `matches((), "a")` is false, and an empty pattern matches every string.
 
 ## Conformance

@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Returns the members from a start position, either to the end or for a given number of members. Positions outside the array are errors.
+Returns the members from a start position, either to the end or for a given number of members. A range that runs outside the array, or a negative length, is an error.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Functions that operate on arrays](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-array-subarray)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions/array`

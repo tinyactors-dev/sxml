@@ -26,7 +26,7 @@ file:append-text-lines(
 
 ## When to use it
 
-Use it for a log or any line-oriented file that grows: each call adds complete lines, so `file:read-text-lines` later gives back exactly the strings written.
+Use it for a log or any line-oriented file that grows: each call adds complete lines, so `file:read-text-lines` later gives back the strings written, as long as none holds a line end itself.
 
 ## Examples
 
@@ -56,6 +56,20 @@ sxml prints:
 
 ```text
 true()
+```
+
+## Where sxml differs from the specification
+
+The specification writes no byte order mark to a non-empty file. sxml writes one on every `UTF-16` append, so the second call adds `FE FF` in the middle of the file (10 octets expected, 12 written). Use `UTF-16BE` or `UTF-16LE` to append without one.
+
+```xquery
+file:append-text-lines("log.txt", "a", "UTF-16"), file:append-text-lines("log.txt", "b", "UTF-16"), bin:length(file:read-binary("log.txt"))
+```
+
+sxml today prints:
+
+```text
+12
 ```
 
 ## Notes

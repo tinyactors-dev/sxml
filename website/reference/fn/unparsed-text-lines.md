@@ -24,7 +24,7 @@ fn:unparsed-text-lines(
 
 ## When to use it
 
-The natural way to process line-oriented files: logs, lists, simple key-value files. It takes the same options as `unparsed-text` (`encoding`, `fallback`).
+The natural way to process line-oriented files: logs, lists, simple key-value files. It takes the `encoding` and `fallback` options of `unparsed-text`; there is no `normalize-newlines`, since every kind of line ending already ends a line.
 
 ## Examples
 

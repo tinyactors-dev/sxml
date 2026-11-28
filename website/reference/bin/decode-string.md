@@ -7,7 +7,7 @@ outline: [2, 3]
 
 <span class="ref-badge ref-complete">Complete</span>
 
-Decodes binary data as text in a given encoding, UTF-8 by default, optionally only a range of it. A byte order mark at the start chooses the encoding and is skipped.
+Decodes binary data as text in a given encoding, UTF-8 by default, optionally only a range of it. A byte order mark at the start chooses the encoding and is skipped, unless the encoding you name rules it out.
 
 - **Specification:** [EXPath Binary Module 4.0, Text decoding and encoding](https://qt4cg.org/specifications/expath-binary-40/Overview.html#func-bin-decode-string)
 - **Namespace:** `http://expath.org/ns/binary`

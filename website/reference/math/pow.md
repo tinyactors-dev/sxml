@@ -76,7 +76,7 @@ INF
 
 ## Notes
 
-- The exponent may be any numeric type, but the base becomes an `xs:double`, and so does the result: `math:pow(2, 10)` prints `1.024e3`, and large results lose digits: `xs:integer(math:pow(3, 40))` is 12157665459056928768, while 3 to the power 40 is 12157665459056928801.
+- The exponent may be any numeric type, but the base becomes an `xs:double`, and so does the result: adaptive output shows `math:pow(2, 10)` as `1.024e3`, and large results lose digits: `xs:integer(math:pow(3, 40))` is 12157665459056928768, while 3 to the power 40 is 12157665459056928801.
 
 ## Conformance
 
