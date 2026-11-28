@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:current-merge-key">
+  <summary>Returns the merge key of the group an `xsl:merge-action` is
+    processing, as a flat sequence of atomic items: one per `xsl:merge-key`
+    when each key is a single value. XSLT only.</summary>
+  <usage>Use it to label the output of each merge group, as
+    `current-grouping-key` does for `xsl:for-each-group`. When a merge key
+    may be empty or hold several values, the flat sequence loses where one key
+    ends; use `current-merge-key-array` then.</usage>
+  <example>
+    <title>The key of each group</title>
+    <context><stock><warehouse><item sku="A1" qty="3"/><item sku="C3" qty="1"/></warehouse><shop><item sku="A1" qty="2"/><item sku="B2" qty="4"/></shop></stock></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:merge>
+      <xsl:merge-source select="stock/warehouse/item">
+        <xsl:merge-key select="@sku"/>
+      </xsl:merge-source>
+      <xsl:merge-source select="stock/shop/item">
+        <xsl:merge-key select="@sku"/>
+      </xsl:merge-source>
+      <xsl:merge-action>
+        <xsl:value-of select="current-merge-key()"/>
+        <xsl:text> </xsl:text>
+      </xsl:merge-action>
+    </xsl:merge>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>A1 B2 C3</output>
+  </example>
+  <example>
+    <title>Two merge keys</title>
+    <context><![CDATA[<sales><sale region="eu" year="2025" amount="3"/><sale region="eu" year="2025" amount="4"/><sale region="eu" year="2026" amount="1"/><sale region="us" year="2025" amount="9"/></sales>]]></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:merge>
+      <xsl:merge-source select="sales/sale">
+        <xsl:merge-key select="@region"/>
+        <xsl:merge-key select="@year"/>
+      </xsl:merge-source>
+      <xsl:merge-action>
+        <xsl:value-of select="current-merge-key()" separator="/"/>
+        <xsl:text>;</xsl:text>
+      </xsl:merge-action>
+    </xsl:merge>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>eu/2025;eu/2026;us/2025;</output>
+  </example>
+  <example>
+    <title>Outside a merge action</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="current-merge-key()"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <error code="XTDE3510"/>
+  </example>
+  <note>The key is taken from the first item of the group, atomized, with
+    untyped values as `xs:string`.</note>
+  <see-also>fn:current-merge-key-array fn:current-merge-group fn:current-grouping-key</see-also>
+</function>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:current-group">
+  <summary>Returns the items of the group that `xsl:for-each-group` is
+    processing, in their original order. XSLT only.</summary>
+  <usage>Inside `xsl:for-each-group`, the context item is only the first item
+    of the group; `current-group()` gives all of them, to count, sum or process
+    with `xsl:apply-templates`. Pair it with `current-grouping-key()` to label
+    the group.</usage>
+  <example>
+    <title>Totals per customer</title>
+    <context><orders><order customer="ann" total="10"/><order customer="bob" total="5"/><order customer="ann" total="7"/></orders></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each-group select="orders/order" group-by="@customer">
+      <xsl:value-of select="current-grouping-key(), count(current-group()), sum(current-group()/@total)"/>
+      <xsl:text>;</xsl:text>
+    </xsl:for-each-group>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>ann 2 17;bob 1 5;</output>
+  </example>
+  <example>
+    <title>Groups that start at a marker</title>
+    <context><log><start/><line/><line/><start/><line/></log></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each-group select="log/*" group-starting-with="start">
+      <xsl:value-of select="count(current-group())"/>
+      <xsl:text>;</xsl:text>
+    </xsl:for-each-group>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>3;2;</output>
+  </example>
+  <example>
+    <title>Outside xsl:for-each-group there is no group</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="count(current-group())"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <error code="XTDE1061"/>
+  </example>
+  <note>A stylesheet function called from the group body does not see the
+    group (it raises `XTDE1061`): pass `current-group()` to it as an
+    argument. In XQuery and plain XPath the function does not exist
+    (`XPST0017`); XQuery's `group by` rebinds the grouped variables
+    instead.</note>
+  <see-also>fn:current-grouping-key fn:current-merge-group fn:current</see-also>
+</function>

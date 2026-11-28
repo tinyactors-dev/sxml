@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:current-grouping-key">
+  <summary>Returns the key shared by the items of the group that
+    `xsl:for-each-group` is processing, when it groups with `group-by` or
+    `group-adjacent`. XSLT only.</summary>
+  <usage>Use it to label each group: a heading, a key in a summary, an
+    attribute of a wrapper element. With `composite="yes"` the key is a
+    sequence of values, one per key expression.</usage>
+  <example>
+    <title>Runs of adjacent items</title>
+    <context><orders><order id="1" customer="ann"/><order id="2" customer="bob"/><order id="3" customer="bob"/></orders></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each-group select="orders/order" group-adjacent="@customer">
+      <xsl:value-of select="current-grouping-key()"/>
+      <xsl:text>: </xsl:text>
+      <xsl:value-of select="current-group()/@id" separator=","/>
+      <xsl:text>; </xsl:text>
+    </xsl:for-each-group>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>ann: 1; bob: 2,3;</output>
+  </example>
+  <example>
+    <title>A composite key</title>
+    <context><orders><order customer="ann" total="10"/><order customer="bob" total="5"/><order customer="ann" total="7"/></orders></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each-group select="orders/order" group-by="@customer, @total &gt; 6" composite="yes">
+      <xsl:text>(</xsl:text>
+      <xsl:value-of select="current-grouping-key()"/>
+      <xsl:text>)</xsl:text>
+    </xsl:for-each-group>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>(ann true)(bob false)</output>
+  </example>
+  <example>
+    <title>group-starting-with has no key</title>
+    <context><log><start/><line/></log></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each-group select="log/*" group-starting-with="start">
+      <xsl:value-of select="current-grouping-key()"/>
+    </xsl:for-each-group>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <error code="XTDE1071"/>
+  </example>
+  <note>The key is atomized and untyped values become `xs:string`, so a key
+    read from an attribute is a string even when it looks like a number.
+    Outside a group, and in `group-starting-with`, `group-ending-with` and
+    `split-when` groups, the key is absent and the call raises
+    `XTDE1071`.</note>
+  <see-also>fn:current-group fn:current-merge-key</see-also>
+</function>
