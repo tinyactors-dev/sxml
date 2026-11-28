@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:boolean">
+  <summary>Returns the effective boolean value of a sequence: false for the
+    empty sequence, a zero or NaN number, an empty string and `false()`;
+    true for any sequence that starts with a node, and for every other single
+    string, number or boolean.</summary>
+  <usage>Conditions (`if`, predicates, `where`, `and`, `or`) apply this rule
+    themselves, so call `boolean()` only to turn the rule into a value you
+    keep, such as an attribute or a map entry. To read the text `"false"` or
+    `"0"` as false, cast with `xs:boolean` instead.</usage>
+  <example>
+    <title>What counts as false</title>
+    <expression>boolean(()), boolean(0), boolean(""), boolean(xs:double("NaN"))</expression>
+    <result>false(), false(), false(), false()</result>
+  </example>
+  <example>
+    <title>Any non-empty string is true</title>
+    <expression>boolean("0"), boolean("false"), xs:boolean("false")</expression>
+    <result>true(), true(), false()</result>
+  </example>
+  <example>
+    <title>A sequence that starts with a node is true</title>
+    <context><order><item/><item/></order></context>
+    <expression>boolean(//item), boolean(//missing)</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Two atomic values have no effective boolean value</title>
+    <expression>boolean((1, 2))</expression>
+    <error code="FORG0006"/>
+  </example>
+  <note>Maps, arrays, functions, dates and sequences of more than one atomic
+    value raise `FORG0006`: `boolean([])` is an error, not false. Test an
+    array with `array:empty` or `array:size`.</note>
+  <see-also>fn:not fn:true fn:false fn:exists fn:empty</see-also>
+</function>

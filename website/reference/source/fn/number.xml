@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:number">
+  <summary>Converts a value to an `xs:double`, returning NaN instead of
+    raising an error when it cannot be converted. Without an argument it
+    converts the context value.</summary>
+  <usage>Use it on input you do not trust, then test the result with
+    `is-NaN`. When the value must be a number and anything else is a mistake,
+    cast with `xs:double(...)` or `xs:decimal(...)` instead: a failed cast
+    raises `FORG0001` where `number()` quietly gives NaN.</usage>
+  <example>
+    <title>Strings to doubles</title>
+    <expression>number("12"), number(" 1e3 "), number("INF")</expression>
+    <result>12e0, 1000e0, xs:double("INF")</result>
+  </example>
+  <example>
+    <title>What does not convert is NaN, not an error</title>
+    <expression>number("twelve"), number("1,5"), number(())</expression>
+    <result>xs:double("NaN"), xs:double("NaN"), xs:double("NaN")</result>
+  </example>
+  <example>
+    <title>The context value, in a path step</title>
+    <context><order><item price="3.5"/><item price="4"/></order></context>
+    <expression>//@price ! number()</expression>
+    <result>3.5e0, 4e0</result>
+  </example>
+  <example>
+    <expression>number((1, 2))</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The result is always an `xs:double`, so decimals lose exactness:
+    sum prices with `sum(//@price ! xs:decimal(.))`, not with `number()`.</note>
+  <note>`true()` converts to 1 and `false()` to 0; a date or another
+    non-numeric type gives NaN.</note>
+  <see-also>fn:is-NaN fn:parse-integer fn:string fn:boolean</see-also>
+</function>

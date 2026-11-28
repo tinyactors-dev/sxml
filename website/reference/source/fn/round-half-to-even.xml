@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:round-half-to-even">
+  <summary>Rounds a number to a given number of decimal places, sending a
+    value exactly halfway to the neighbour whose last digit is even
+    (banker's rounding).</summary>
+  <usage>Use it when many rounded values are summed, as in invoices and
+    statistics: rounding halves to even does not push the total up the way
+    always rounding halves up does. It is the same as
+    `round($v, $precision, "half-to-even")`.</usage>
+  <example>
+    <title>Halves go to the even neighbour</title>
+    <expression>round-half-to-even(2.5), round-half-to-even(3.5), round-half-to-even(-2.5)</expression>
+    <result>2, 4, -2</result>
+  </example>
+  <example>
+    <title>Decimal places, and tens with a negative precision</title>
+    <expression>round-half-to-even(2.345, 2), round-half-to-even(12350, -2)</expression>
+    <result>2.34, 12400</result>
+  </example>
+  <example>
+    <title>A double is rarely exactly halfway</title>
+    <expression>round-half-to-even(35.425, 2), round-half-to-even(35.425e0, 2)</expression>
+    <result>35.42, 35.42e0</result>
+  </example>
+  <note>Only an exact half is rounded to even. The double `35.425e0` is
+    35.42499...; it rounds down for that reason, not because 2 is even. Keep
+    values in `xs:decimal` for predictable results.</note>
+  <see-also>fn:round fn:floor fn:ceiling fn:format-number</see-also>
+</function>

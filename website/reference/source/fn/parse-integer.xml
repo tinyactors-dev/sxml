@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parse-integer">
+  <summary>Reads an integer written in any base from 2 to 36, such as
+    hexadecimal or binary, ignoring whitespace and underscores anywhere in
+    the text.</summary>
+  <usage>Use it for hexadecimal colour codes, octal permissions, binary flags
+    or numbers written with digit separators (`1_000_000`). For plain decimal
+    text, `xs:integer(...)` does the same but refuses whitespace and
+    underscores inside the number.</usage>
+  <example>
+    <title>Other bases</title>
+    <expression>parse-integer("ff", 16), parse-integer("377", 8), parse-integer("101", 2)</expression>
+    <result>255, 255, 5</result>
+  </example>
+  <example>
+    <title>Spaces and underscores are ignored, a sign is allowed</title>
+    <expression>parse-integer(" 1 000 000 "), parse-integer("-FFFF_FFFF", 16)</expression>
+    <result>1000000, -4294967295</result>
+  </example>
+  <example>
+    <title>A prefix such as 0x is not a digit</title>
+    <expression>parse-integer("0x1F", 16)</expression>
+    <error code="FORG0012"/>
+  </example>
+  <example>
+    <title>Strip the prefix first</title>
+    <expression>parse-integer(substring-after("0x1F", "0x"), 16)</expression>
+    <result>31</result>
+  </example>
+  <note>A radix outside 2 to 36 raises `FORG0011`; an empty string, a decimal
+    point or a letter beyond the radix raises `FORG0012`. The empty sequence
+    gives the empty sequence.</note>
+  <see-also>fn:format-integer fn:number</see-also>
+</function>

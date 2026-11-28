@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:false">
+  <summary>Returns the boolean value false. XPath has no literal for it, so
+    `false()` is how you write the constant.</summary>
+  <usage>Use it for a fixed `xs:boolean`: a default, a map entry or an option
+    value such as `{ "indent": false() }`. To negate a condition, use
+    `not()`.</usage>
+  <example>
+    <expression>false(), false() instance of xs:boolean</expression>
+    <result>false(), true()</result>
+  </example>
+  <example>
+    <title>A string is not a boolean</title>
+    <expression>boolean("false"), xs:boolean("false") eq false()</expression>
+    <result>true(), true()</result>
+  </example>
+  <note>The string `"false"` has the effective boolean value true, because it
+    is not empty. Cast it with `xs:boolean("false")` to get `false()`.</note>
+  <see-also>fn:true fn:boolean fn:not</see-also>
+</function>

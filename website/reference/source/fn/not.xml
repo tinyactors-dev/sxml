@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:not">
+  <summary>Returns true when the effective boolean value of its argument is
+    false, and false when it is true: the negation of `boolean()`.</summary>
+  <usage>XPath has no negation operator, so this function is how a
+    condition is negated: `item[not(@price)]` selects items without a price
+    attribute. For "no item at all", `empty($items)` says the same as
+    `not($items)` and reads better.</usage>
+  <example>
+    <title>Selecting what lacks an attribute</title>
+    <context><order><item price="3"/><item/></order></context>
+    <expression>count(//item[not(@price)])</expression>
+    <result>1</result>
+  </example>
+  <example>
+    <title>Negating the effective boolean value</title>
+    <expression>not(()), not(""), not(0), not("false")</expression>
+    <result>true(), true(), true(), false()</result>
+  </example>
+  <example>
+    <expression>not((1, 2))</expression>
+    <error code="FORG0006"/>
+  </example>
+  <note>`not($a = $b)` and `$a != $b` differ when either side is a sequence:
+    `not((1, 2) = 1)` is false, but `(1, 2) != 1` is true, because `2` differs
+    from `1`.</note>
+  <see-also>fn:boolean fn:empty fn:exists fn:true fn:false</see-also>
+</function>

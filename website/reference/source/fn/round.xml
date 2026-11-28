@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:round">
+  <summary>Rounds a number to a given number of decimal places (whole numbers
+    by default, tens or hundreds with a negative precision), with halves
+    rounded up unless a rounding mode says otherwise.</summary>
+  <usage>The default mode, `"half-to-ceiling"`, rounds 2.5 to 3 and -2.5 to
+    -2. Pass a third argument for other conventions: `"half-to-even"`
+    (banker's rounding, the same as `round-half-to-even`),
+    `"half-away-from-zero"` (the school rule), or `"floor"`, `"ceiling"`,
+    `"toward-zero"` and `"away-from-zero"` to truncate.</usage>
+  <usage>For money, keep amounts in `xs:decimal`: then 1.005 rounds to 1.01.
+    The double 1.005e0 is really 1.00499..., so it rounds to 1.</usage>
+  <example>
+    <title>Halves go up, toward positive infinity</title>
+    <expression>round(2.5), round(-2.5), round(2.4)</expression>
+    <result>3, -2, 2</result>
+  </example>
+  <example>
+    <title>Decimal places and powers of ten</title>
+    <expression>round(3.14159, 2), round(8452, -2)</expression>
+    <result>3.14, 8500</result>
+  </example>
+  <example>
+    <title>Rounding modes</title>
+    <expression>round(-2.5, 0, "half-away-from-zero"), round(2.5, 0, "half-to-even"), round(2.567, 1, "floor")</expression>
+    <result>-3, 2, 2.5</result>
+  </example>
+  <example>
+    <title>Doubles round their exact binary value</title>
+    <expression>round(1.005, 2), round(1.005e0, 2)</expression>
+    <result>1.01, 1e0</result>
+  </example>
+  <example>
+    <expression>round(2.5, 0, "up")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The result keeps the argument's type: `round(2.4)` is the
+    `xs:decimal` 2, and a double stays a double.</note>
+  <see-also>fn:round-half-to-even fn:floor fn:ceiling fn:format-number fn:divide-decimals</see-also>
+</function>

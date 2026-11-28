@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:format-integer">
+  <summary>Formats an integer as text by a picture: padded digits, grouping
+    separators, Roman numerals, letters, words, ordinals ("3rd", "Third"), or
+    digits in another base.</summary>
+  <usage>Use it for numbering in documents (section "iv", appendix "B",
+    "Chapter Twenty-One"), invoice numbers padded to a width (`"000001"`), and
+    hexadecimal output (`"16^xx"`). For numbers with fractions, percentages
+    or a decimal separator, use `format-number`.</usage>
+  <example>
+    <title>Padding and grouping</title>
+    <expression>format-integer(7, "001"), format-integer(1234567, "#,##0")</expression>
+    <result>"007", "1,234,567"</result>
+  </example>
+  <example>
+    <title>Roman numerals, letters and words</title>
+    <expression>format-integer(14, "I"), format-integer(28, "A"), format-integer(21, "Ww")</expression>
+    <result>"XIV", "AB", "Twenty-one"</result>
+  </example>
+  <example>
+    <title>Ordinals, with the ;o modifier</title>
+    <expression>format-integer(22, "1;o"), format-integer(3, "Ww;o")</expression>
+    <result>"22nd", "Third"</result>
+  </example>
+  <example>
+    <title>Another base: the radix before ^, digits as x or X</title>
+    <expression>format-integer(255, "16^xx"), format-integer(48879, "16^XXXX"), format-integer(5, "2^xxxx")</expression>
+    <result>"ff", "BEEF", "0101"</result>
+  </example>
+  <example>
+    <expression>format-integer(12, "")</expression>
+    <error code="FODF1310"/>
+  </example>
+  <note>The third argument selects the language for words and ordinals:
+    `format-integer(5, "w", "fr")` is `"cinq"`.</note>
+  <note>A picture without a digit is not a digit pattern, so it falls back to
+    plain digits:
+    `format-integer(1500000, "#_###")` is `"1500000"`, not `"1_500_000"`.
+    Write `"#_##0"`.</note>
+  <note>The value must be an integer: `format-integer(1.5, "1")` raises
+    `XPTY0004`. Round first with `round` or `floor`.</note>
+  <see-also>fn:format-number fn:parse-integer fn:string</see-also>
+</function>

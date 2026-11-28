@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:true">
+  <summary>Returns the boolean value true. XPath has no literal for it, so
+    `true()` is how you write the constant.</summary>
+  <usage>Use it where an expression needs a fixed `xs:boolean`: a default
+    for a parameter, a value in a map, or an option such as
+    `{ "indent": true() }`. To test whether something is true, use the value
+    itself in the condition, not a comparison with `true()`.</usage>
+  <example>
+    <expression>true(), true() instance of xs:boolean</expression>
+    <result>true(), true()</result>
+  </example>
+  <example>
+    <title>A boolean option for serialization</title>
+    <expression>serialize(<![CDATA[<a><b/></a>]]>, { "indent": true() }) => contains("&#10;")</expression>
+    <result>true()</result>
+  </example>
+  <note>`"true"` is a string, not a boolean: `"false"` is a non-empty string,
+    so its effective boolean value is true. Write `true()` or
+    `xs:boolean("true")`.</note>
+  <see-also>fn:false fn:boolean fn:not</see-also>
+</function>

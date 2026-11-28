@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:floor">
+  <summary>Rounds a number down to the nearest whole number, toward negative
+    infinity, keeping its numeric type.</summary>
+  <usage>Use it for whole units completed, such as full boxes from a stock
+    count: `floor($items div 12)`. For integers alone, `idiv` gives the same
+    for positive numbers without leaving decimals; for a number of decimal
+    places, use `round($v, $places, "floor")`.</usage>
+  <example>
+    <title>Down means toward negative infinity</title>
+    <expression>floor(1.7), floor(-1.2), floor(4)</expression>
+    <result>1, -2, 4</result>
+  </example>
+  <example>
+    <title>Untyped input becomes xs:double</title>
+    <context><stock>27.9</stock></context>
+    <expression>floor(/stock)</expression>
+    <result>27e0</result>
+  </example>
+  <example>
+    <title>Special doubles stay as they are</title>
+    <expression>floor(xs:double("NaN")), floor(xs:double("-INF"))</expression>
+    <result>xs:double("NaN"), xs:double("-INF")</result>
+  </example>
+  <note>`floor` and `idiv` differ for negative numbers: `floor(-7 div 2)` is
+    -4, while `-7 idiv 2` truncates toward zero to -3.</note>
+  <note>The result has the argument's type: `floor(2.7)` is the `xs:decimal`
+    2, not an `xs:integer`.</note>
+  <see-also>fn:ceiling fn:round fn:round-half-to-even fn:divide-decimals</see-also>
+</function>

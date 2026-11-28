@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:is-NaN">
+  <summary>Tests whether a value is the floating-point NaN ("not a number"),
+    the value `number()` returns for text that is not a number.</summary>
+  <usage>Use it after `number()` to find input that did not convert. A
+    comparison cannot do this: NaN is not equal to anything, itself
+    included, so `$x = xs:double("NaN")` is always false.</usage>
+  <example>
+    <title>Finding values that are not numbers</title>
+    <context><prices><price>12.50</price><price>n/a</price></prices></context>
+    <expression>//price[is-NaN(number())] ! string()</expression>
+    <result>"n/a"</result>
+  </example>
+  <example>
+    <title>Only a float or double NaN counts</title>
+    <expression>is-NaN(math:sqrt(-1)), is-NaN("NaN"), is-NaN(23)</expression>
+    <result>true(), false(), false()</result>
+  </example>
+  <example>
+    <title>NaN is not equal to itself</title>
+    <expression>xs:double("NaN") = xs:double("NaN")</expression>
+    <result>false()</result>
+  </example>
+  <note>The argument is a single atomic value: `is-NaN(())` raises
+    `XPTY0004` instead of returning false.</note>
+  <see-also>fn:number fn:boolean</see-also>
+</function>

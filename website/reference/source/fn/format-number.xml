@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:format-number">
+  <summary>Formats a number as text by a picture such as `"#,##0.00"`:
+    minimum digits, decimal places, grouping, percent and per-mille,
+    exponents, and a separate picture for negative numbers.</summary>
+  <usage>Use it for amounts and statistics in reports. In the picture `0` is
+    a digit that is always shown, `#` a digit shown only when needed, and the
+    value is rounded half-to-even to the places the picture has. Change the
+    separators with the options map, as for European amounts: `{
+    "decimal-separator": ",", "grouping-separator": "." }`.</usage>
+  <usage>For whole numbers in words, Roman numerals or another base, use
+    `format-integer` instead.</usage>
+  <example>
+    <title>Two decimal places and thousands separators</title>
+    <expression>format-number(1234.5, "#,##0.00"), format-number(12, "00000")</expression>
+    <result>"1,234.50", "00012"</result>
+  </example>
+  <example>
+    <title>Percentages, and a picture for negative numbers</title>
+    <expression>format-number(0.256, "0.0%"), format-number(-3.5, "0.0;(0.0)")</expression>
+    <result>"25.6%", "(3.5)"</result>
+  </example>
+  <example>
+    <title>Other separators, through the options map</title>
+    <expression>format-number(1234.5, "#.##0,00", { "decimal-separator": ",", "grouping-separator": "." })</expression>
+    <result>"1.234,50"</result>
+  </example>
+  <example>
+    <title>A marker in the picture, another character in the output</title>
+    <expression>format-number(1234567.5, "#,##0.00", { "grouping-separator": ",:’" })</expression>
+    <result>"1’234’567.50"</result>
+  </example>
+  <example>
+    <title>Halves round to even</title>
+    <expression>format-number(2.5, "0"), format-number(3.5, "0")</expression>
+    <result>"2", "4"</result>
+  </example>
+  <note>The separators in the picture must be the decimal format's: with the
+    default format, `"#.##0,00"` is not a European picture but an error
+    (`FODF1310`). Change the separators in the options, or declare a decimal
+    format (`declare decimal-format` in XQuery, `xsl:decimal-format` in XSLT)
+    and pass its name as the third argument.</note>
+  <note>The empty sequence is formatted as NaN: `format-number((), "0")` is
+    `"NaN"`, and infinity is `"Infinity"`.</note>
+  <see-also>fn:format-integer fn:round-half-to-even fn:round fn:string</see-also>
+</function>

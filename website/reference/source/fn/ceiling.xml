@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:ceiling">
+  <summary>Rounds a number up to the nearest whole number, toward positive
+    infinity, keeping its numeric type.</summary>
+  <usage>Use it to count whole units needed to hold a quantity, as in the
+    number of pages for a list: `ceiling(count($rows) div 20)`. To round to
+    a number of decimal places, use `round($v, $places, "ceiling")`.</usage>
+  <example>
+    <title>Up means toward positive infinity</title>
+    <expression>ceiling(1.2), ceiling(-1.8), ceiling(4)</expression>
+    <result>2, -1, 4</result>
+  </example>
+  <example>
+    <title>Pages needed for 45 rows, 20 to a page</title>
+    <expression>ceiling(45 div 20)</expression>
+    <result>3</result>
+  </example>
+  <example>
+    <expression>ceiling("1.5")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The result has the argument's type: `ceiling(1.2)` is the
+    `xs:decimal` 2, not an `xs:integer`. Cast with `xs:integer(...)` when you
+    need one.</note>
+  <note>A value read from an untyped document becomes an `xs:double`, and
+    negative doubles round up to negative zero: `ceiling(-0.5e0)` prints `-0.0e0`.</note>
+  <see-also>fn:floor fn:round fn:round-half-to-even fn:abs</see-also>
+</function>
