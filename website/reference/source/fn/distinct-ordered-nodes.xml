@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:distinct-ordered-nodes">
+  <summary>Removes repeated nodes from a sequence (by identity, not by value)
+    and puts the rest in document order: what a path step or the `|` operator
+    does to its result, as a function.</summary>
+  <usage>Use it after combining node sequences with `,`, which keeps
+    duplicates and the order you wrote, when you want the result of a union
+    instead. It works on JNodes too. For atomic values, use `distinct-values`.</usage>
+  <example>
+    <title>Duplicates go, document order comes back</title>
+    <expression><![CDATA[let $x := parse-xml("<a><b><c/></b><c/></a>")
+return distinct-ordered-nodes(($x//c, $x//b, $x//a, $x//b)) ! name()]]></expression>
+    <result>"a", "b", "c", "c"</result>
+  </example>
+  <example>
+    <title>The same JNode reached twice</title>
+    <expression><![CDATA[let $j := jtree([ "x", "y" ])
+return distinct-ordered-nodes(($j/*[2], $j/*[1], $j/*[2])) ! jvalue(.)]]></expression>
+    <result>"x", "y"</result>
+  </example>
+  <example>
+    <title>Only nodes</title>
+    <expression>distinct-ordered-nodes((1, 2))</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>Two equal-looking nodes are still distinct: the two `c` elements above
+    are both kept.</note>
+  <see-also>fn:distinct-values fn:innermost fn:outermost</see-also>
+</function>

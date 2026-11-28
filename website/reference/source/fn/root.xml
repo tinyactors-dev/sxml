@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:root">
+  <summary>Returns the top of the tree a node belongs to: the document node for
+    a parsed document, the outermost element for a tree built without one, or
+    the root JNode for a value navigated with `jtree`.</summary>
+  <usage>Use it to go from any node to its whole document, for instance to
+    look something up elsewhere in it: `root($item)//customer[@id = $item/@customer]`.
+    The leading `/` of a path means `root(.)` treated as a document node, so
+    `root()` also works where `/` would raise an error because the tree has no
+    document node.</usage>
+  <example>
+    <title>A parsed document's root is its document node</title>
+    <expression><![CDATA[let $doc := parse-xml('<a><b id="1"/></a>')
+return root($doc//@id) is $doc]]></expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>A constructed element without a document</title>
+    <expression><![CDATA[root(<order><item/></order>/item) ! name()]]></expression>
+    <result>"order"</result>
+  </example>
+  <example>
+    <title>JNodes have a root too</title>
+    <expression>jvalue(root(jtree({ "a": { "b": 1 } })/a/b))</expression>
+    <result>{ "a": { "b": 1 } }</result>
+  </example>
+  <example>
+    <expression>root(1)</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>`root(())` is the empty sequence.</note>
+  <see-also>fn:path fn:jtree fn:document-uri</see-also>
+</function>

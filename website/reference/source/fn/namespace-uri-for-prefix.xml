@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:namespace-uri-for-prefix">
+  <summary>Looks a prefix up among the namespaces in scope on an element and
+    returns the URI it is bound to, or the empty sequence when it is unbound.
+    `""` or `()` asks for the default namespace.</summary>
+  <usage>Use it to interpret a prefixed name that appears in content rather than
+    in markup, such as `type="ex:Rush"`: split off the prefix and look it up on
+    the element that carries the value. `resolve-QName` does both steps in one
+    call.</usage>
+  <example>
+    <expression><![CDATA[let $e := <a xmlns="urn:one" xmlns:z="urn:two"/>
+return (namespace-uri-for-prefix("z", $e), namespace-uri-for-prefix("", $e))]]></expression>
+    <result>xs:anyURI("urn:two"), xs:anyURI("urn:one")</result>
+  </example>
+  <example>
+    <title>Resolving a QName in an attribute value</title>
+    <expression><![CDATA[let $e := <order xmlns:ex="urn:example" type="ex:Rush"/>
+return namespace-uri-for-prefix(substring-before($e/@type, ":"), $e)]]></expression>
+    <result>xs:anyURI("urn:example")</result>
+  </example>
+  <example>
+    <title>An unbound prefix</title>
+    <expression><![CDATA[namespace-uri-for-prefix("q", <a/>)]]></expression>
+    <result>()</result>
+  </example>
+  <example>
+    <title>The prefix must be a valid NCName</title>
+    <expression><![CDATA[namespace-uri-for-prefix("1a", <a/>)]]></expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>The element comes second, and it is required: there is no form that
+    uses the context item.</note>
+  <see-also>fn:in-scope-namespaces fn:resolve-QName fn:namespace-uri</see-also>
+</function>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:path">
+  <summary>Returns an XPath expression, as a string, that selects a node from
+    the root of its tree: `/Q{}order[1]/Q{}item[2]`. Options make it shorter
+    (prefixes, lexical names, no positions) or relative to an ancestor.</summary>
+  <usage>Use it in error reports and diffs to say exactly which node is meant.
+    The default form, with `Q{uri}` names and positions, is unambiguous; for
+    output a person reads, `{ "lexical": true() }` gives plain names, and
+    `{ "indexes": false() }` drops the positions.</usage>
+  <example>
+    <title>The default form: expanded names and positions</title>
+    <expression><![CDATA[path(parse-xml("<order><item/><item><sku>A</sku></item></order>")//sku)]]></expression>
+    <result>"/Q{}order[1]/Q{}item[2]/Q{}sku[1]"</result>
+  </example>
+  <example>
+    <title>Prefixes from a namespace map</title>
+    <expression><![CDATA[path(parse-xml('<o xmlns="urn:x"><i n="1"/></o>')//@n, { "namespaces": { "x": "urn:x" } })]]></expression>
+    <result>"/x:o[1]/x:i[1]/@n"</result>
+  </example>
+  <example>
+    <title>Relative to an ancestor, without positions</title>
+    <expression><![CDATA[let $doc := parse-xml("<order><item><sku>A</sku></item></order>")
+return path($doc//sku, { "origin": $doc/order, "indexes": false() })]]></expression>
+    <result>"Q{}item/Q{}sku"</result>
+  </example>
+  <example>
+    <title>A tree without a document node starts with root()</title>
+    <expression><![CDATA[path(<order><item/></order>/item, { "lexical": true() })]]></expression>
+    <result>"fn:root()/item[1]"</result>
+  </example>
+  <note>An `origin` that is not an ancestor of the node raises `FOPA0001`. A
+    document node gives `"/"`.</note>
+  <see-also>fn:name fn:root fn:location fn:generate-id</see-also>
+</function>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:siblings">
+  <summary>Returns a node together with all its siblings, that is every child of
+    its parent, in document order. A node without a parent, and an attribute,
+    give just the node itself.</summary>
+  <usage>A shorthand for
+    `$node/(preceding-sibling::node() | following-sibling-or-self::node())`.
+    Remember that text nodes are siblings too; filter with `[self::*]` to keep
+    only elements.</usage>
+  <example>
+    <title>Text and processing instructions count</title>
+    <expression><![CDATA[siblings(<p>A<b/>text<?pi x?></p>/b) ! (if (self::text()) then "text" else name())]]></expression>
+    <result>"text", "b", "text", "pi"</result>
+  </example>
+  <example>
+    <title>Only the elements</title>
+    <expression><![CDATA[siblings(<list><item n="1"/><item n="2"/>, <item n="3"/></list>/item[2])[self::*]/@n ! string()]]></expression>
+    <result>"1", "2", "3"</result>
+  </example>
+  <example>
+    <title>Attributes have no siblings</title>
+    <expression><![CDATA[siblings(<p x="X" y="Y"/>/@x) ! string()]]></expression>
+    <result>"X"</result>
+  </example>
+  <example>
+    <title>Members of an array, through jtree</title>
+    <expression>siblings(jtree([ 1, 2, 3 ])/*[2]) ! jvalue(.)</expression>
+    <result>1, 2, 3</result>
+  </example>
+  <see-also>fn:has-children fn:root fn:jtree</see-also>
+</function>

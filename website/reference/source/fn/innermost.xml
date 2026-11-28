@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:innermost">
+  <summary>Keeps the nodes of a sequence that contain no other node of the
+    sequence, in document order without duplicates: of a set of nested
+    sections, the deepest ones.</summary>
+  <usage>Use it to find the leaves of a nested structure among selected nodes,
+    for example the most specific `div` around each piece of text. The
+    opposite is `outermost`.</usage>
+  <example>
+    <title>The deepest of nested elements</title>
+    <expression><![CDATA[parse-xml('<div id="a"><div id="b"><div id="c"/></div></div>')//div
+=> innermost() => for-each(fn { string(@id) })]]></expression>
+    <result>"c"</result>
+  </example>
+  <example>
+    <title>Two branches, one leaf each</title>
+    <expression><![CDATA[let $doc := parse-xml('<s n="1"><s n="2"/><s n="3"><s n="4"/></s></s>')
+return innermost($doc//s) ! string(@n)]]></expression>
+    <result>"2", "4"</result>
+  </example>
+  <example>
+    <title>An attribute counts as inside its element</title>
+    <expression><![CDATA[let $doc := parse-xml('<s id="1"><s id="2"/></s>')
+return innermost(($doc//s, $doc//@id)) ! name()]]></expression>
+    <result>"id", "id"</result>
+  </example>
+  <see-also>fn:outermost fn:distinct-ordered-nodes</see-also>
+</function>
