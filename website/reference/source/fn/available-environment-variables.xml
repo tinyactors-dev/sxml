@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:available-environment-variables">
+  <summary>Returns the names of the environment variables the evaluation can
+    read with `environment-variable`, in no particular order.</summary>
+  <usage>sxml never reads the operating system's environment. The `sxml`
+    command exposes no variables, so this is the empty sequence there; a C
+    program that embeds sxml lists the variables it wants to expose in its
+    dynamic context configuration, and only those appear.</usage>
+  <example>
+    <title>The sxml command exposes none</title>
+    <expression>available-environment-variables()</expression>
+    <result>()</result>
+  </example>
+  <see-also>fn:environment-variable fn:system-properties</see-also>
+</function>

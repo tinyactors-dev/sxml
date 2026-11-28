@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:collection">
+  <summary>Returns the documents of a collection named by a URI. For sxml the
+    URI names a directory, and the result is the document node of every
+    `.xml` file in it, sorted by file name.</summary>
+  <usage>Use it to process a set of files in one query: every order in a
+    folder, every chapter of a book. Parameters after `?`, separated by `;`,
+    choose the files: `select=*.xhtml` changes the file pattern (default
+    `*.xml`), `recurse=yes` takes subdirectories too. `uri-collection` gives
+    the URIs without parsing the files.</usage>
+  <example>
+    <title>Every XML file of a directory</title>
+    <expression><![CDATA[file:create-dir("orders"),
+file:write("orders/b.xml", <order id="2"/>),
+file:write("orders/a.xml", <order id="1"/>),
+file:write-text("orders/notes.txt", "not XML"),
+collection("orders")/order/@id/string()]]></expression>
+    <result>"1", "2"</result>
+  </example>
+  <example>
+    <title>The same nodes as doc</title>
+    <expression><![CDATA[file:create-dir("orders"),
+file:write("orders/a.xml", <order/>),
+doc("orders/a.xml") is collection("orders")[1]]]></expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>A directory that does not exist</title>
+    <expression>collection("no-such-directory")</expression>
+    <error code="FODC0002"/>
+  </example>
+  <note>`collection()` with no argument is the default collection, which the
+    `sxml` command takes from `--collection=DIR`; without that option it
+    raises `FODC0002`.</note>
+  <note>A file the selection takes that is not well-formed XML makes the whole
+    call fail with `FODC0002`; narrow the selection with `select=` when the
+    directory holds other files.</note>
+  <see-also>fn:uri-collection fn:doc fn:document-uri</see-also>
+</function>

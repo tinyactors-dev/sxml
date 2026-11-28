@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:doc">
+  <summary>Reads and parses the XML document at a URI and returns its document
+    node. A relative URI is resolved against the base URI of the query or
+    stylesheet, so with the `sxml` command `doc("orders.xml")` reads a file next
+    to it.</summary>
+  <usage>The usual way to bring a second input into a query: a lookup table, a
+    configuration file, the previous version of a document. Guard with
+    `doc-available` when a missing or broken file is a normal case, not an
+    error. For text, JSON or CSV files use `unparsed-text`, `json-doc` or
+    `csv-doc`.</usage>
+  <example>
+    <title>Reading a file the query wrote</title>
+    <expression><![CDATA[file:write("order.xml", <order><item price="3"/><item price="4"/></order>),
+sum(doc("order.xml")//@price)]]></expression>
+    <result>7e0</result>
+  </example>
+  <example>
+    <title>The same URI gives the same node</title>
+    <expression><![CDATA[file:write("order.xml", <order/>),
+doc("order.xml") is doc("order.xml")]]></expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Whitespace-only text nodes kept or stripped</title>
+    <expression><![CDATA[file:write-text("order.xml", "<order>&#10;  <item/>&#10;</order>"),
+count(doc("order.xml")/order/node()),
+count(doc("order.xml", { "strip-space": "all" })/order/node())]]></expression>
+    <result>3, 1</result>
+  </example>
+  <example>
+    <title>A file that is not there</title>
+    <expression>doc("missing.xml")</expression>
+    <error code="FODC0002"/>
+  </example>
+  <note>`doc(())` is the empty sequence. A file that exists but is not
+    well-formed raises `FODC0002` too; `doc-available` returns `false` for
+    both.</note>
+  <note>Calls are stable: within one evaluation every call with the same URI
+    returns the same document node, even if the file changes in between. Values
+    read from the document are untyped, so `sum` gives an `xs:double`.</note>
+  <see-also>fn:doc-available fn:collection fn:parse-xml fn:document fn:unparsed-text fn:json-doc</see-also>
+</function>

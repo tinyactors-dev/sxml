@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:unparsed-binary">
+  <summary>Reads a resource at a URI and returns its bytes, unchanged, as one
+    `xs:base64Binary` item.</summary>
+  <usage>Use it for images, archives or any file whose bytes matter: embed it
+    as base64, take its hash, or take it apart with the `bin:` functions. For
+    text, `unparsed-text` decodes the bytes for you.</usage>
+  <example>
+    <title>The bytes as base64 and as hex</title>
+    <expression><![CDATA[file:write-binary("logo.bin", xs:hexBinary("89504E47")),
+unparsed-binary("logo.bin"), xs:hexBinary(unparsed-binary("logo.bin"))]]></expression>
+    <result>xs:base64Binary("iVBORw=="), xs:hexBinary("89504E47")</result>
+  </example>
+  <example>
+    <title>Reading a field with bin:</title>
+    <expression><![CDATA[file:write-binary("header.bin", xs:hexBinary("0102002A")),
+bin:unpack-unsigned-integer(unparsed-binary("header.bin"), 2, 2, "big-endian")]]></expression>
+    <result>42</result>
+  </example>
+  <example>
+    <title>A file that is not there</title>
+    <expression>unparsed-binary("missing.bin")</expression>
+    <error code="FOUT1170"/>
+  </example>
+  <note>A byte order mark is kept: this is the file's exact content.
+    `unparsed-binary(())` is the empty sequence.</note>
+  <see-also>fn:unparsed-text file:read-binary bin:length bin:part</see-also>
+</function>

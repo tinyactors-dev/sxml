@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:unparsed-text-lines">
+  <summary>Reads a text resource like `unparsed-text` and returns it as a
+    sequence of lines, one string per line, without the line endings. LF, CR
+    and CRLF all end a line.</summary>
+  <usage>The natural way to process line-oriented files: logs, lists,
+    simple key-value files. It takes the same options as `unparsed-text`
+    (`encoding`, `fallback`).</usage>
+  <example>
+    <title>Every kind of line ending</title>
+    <expression><![CDATA[file:write-text("list.txt", "alpha&#10;beta&#13;&#10;gamma&#10;"),
+unparsed-text-lines("list.txt")]]></expression>
+    <result>"alpha", "beta", "gamma"</result>
+  </example>
+  <example>
+    <title>Counting matching lines of a log</title>
+    <expression><![CDATA[file:write-text("app.log", "INFO start&#10;ERROR disk full&#10;INFO retry&#10;ERROR disk full"),
+count(unparsed-text-lines("app.log")[starts-with(., "ERROR")])]]></expression>
+    <result>2</result>
+  </example>
+  <note>A newline at the end of the file does not add an empty last line, but
+    an empty line in the middle is an empty string. An empty file gives the
+    empty sequence.</note>
+  <see-also>fn:unparsed-text fn:unparsed-text-available fn:tokenize file:read-text-lines</see-also>
+</function>

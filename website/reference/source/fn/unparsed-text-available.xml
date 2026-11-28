@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:unparsed-text-available">
+  <summary>Tells whether `unparsed-text` would succeed for a URI and encoding:
+    `true` when the resource can be read and decodes to permitted characters,
+    `false` otherwise, without raising an error.</summary>
+  <usage>Use it before `unparsed-text` or `unparsed-text-lines` when a missing
+    or undecodable file is a normal case. Pass the same encoding or options you
+    will read with, since the answer depends on them.</usage>
+  <example>
+    <title>Missing, not UTF-8, and readable</title>
+    <expression><![CDATA[file:write-binary("latin1.txt", xs:hexBinary("E9")),
+unparsed-text-available("missing.txt"),
+unparsed-text-available("latin1.txt"),
+unparsed-text-available("latin1.txt", { "encoding": "iso-8859-1" })]]></expression>
+    <result>false(), false(), true()</result>
+  </example>
+  <note>A directory is not a text resource: `unparsed-text-available` is
+    `false` for it.</note>
+  <see-also>fn:unparsed-text fn:unparsed-text-lines fn:doc-available file:exists</see-also>
+</function>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:doc-available">
+  <summary>Tells whether `doc` would succeed for a URI: `true` when the resource
+    can be read and parses as a well-formed XML document, `false` otherwise,
+    without raising an error.</summary>
+  <usage>Use it to make an optional input optional:
+    `if (doc-available($uri)) then doc($uri) else $defaults`.</usage>
+  <example>
+    <title>A missing file and one that is not well-formed</title>
+    <expression><![CDATA[file:write-text("broken.xml", "<order>"),
+file:write("order.xml", <order/>),
+doc-available("missing.xml"), doc-available("broken.xml"), doc-available("order.xml")]]></expression>
+    <result>false(), false(), true()</result>
+  </example>
+  <example>
+    <title>A fallback for an optional file</title>
+    <expression><![CDATA[let $uri := "settings.xml"
+return if (doc-available($uri)) then doc($uri)/settings/@lang/string() else "en"]]></expression>
+    <result>"en"</result>
+  </example>
+  <note>`doc-available(())` is `false`, while `doc(())` is the empty
+    sequence.</note>
+  <see-also>fn:doc fn:unparsed-text-available</see-also>
+</function>

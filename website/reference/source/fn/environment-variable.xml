@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:environment-variable">
+  <summary>Returns the value of an environment variable of the evaluation, or
+    the empty sequence when there is no variable of that name.</summary>
+  <usage>Which variables a query sees is up to the application that runs it.
+    sxml never reads the operating system's environment: the `sxml` command
+    passes none, so the result is always the empty sequence there, and a C
+    program lists the variables it chooses to expose in its dynamic context
+    configuration. Pass settings to a query as external variables instead;
+    they are explicit and typed.</usage>
+  <example>
+    <title>An absent variable</title>
+    <expression>environment-variable("ORDERS_DIRECTORY")</expression>
+    <result>()</result>
+  </example>
+  <example>
+    <title>A default for an absent variable</title>
+    <expression>(environment-variable("ORDERS_DIRECTORY"), "orders")[1]</expression>
+    <result>"orders"</result>
+  </example>
+  <note>Even `HOME` or `PATH` give the empty sequence from the `sxml` command:
+    this keeps queries from reading secrets out of the environment.</note>
+  <see-also>fn:available-environment-variables fn:system-properties</see-also>
+</function>

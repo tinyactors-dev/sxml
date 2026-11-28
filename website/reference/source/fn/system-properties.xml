@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:system-properties">
+  <summary>Returns a map describing the processor: the XPath and XSD versions it
+    implements, its name and version, and which optional features it supports.
+    The keys are QNames, such as `#product-name`.</summary>
+  <usage>Use it to adapt a query to the processor it runs on, or to log what
+    ran it. Test a feature flag rather than a product name where you can:
+    `system-properties()?(#supports-invisible-xml)`. In XSLT,
+    `system-property` reads one property by name.</usage>
+  <example>
+    <title>Reading one property</title>
+    <expression>system-properties()?(#product-name)</expression>
+    <result>"sxml"</result>
+  </example>
+  <example>
+    <title>Which features are there</title>
+    <expression>system-properties()?(#schema-aware), system-properties()?(#supports-file-library)</expression>
+    <result>true(), true()</result>
+  </example>
+  <example>
+    <title>The keys are QNames, not strings</title>
+    <expression>system-properties()?product-name</expression>
+    <result>()</result>
+  </example>
+  <note>`?product-name` looks up the string `"product-name"` and finds
+    nothing: write the key as a QName literal, `?(#product-name)`.</note>
+  <note>sxml reports `#xpath-version` 4 and `#xsd-version` 1.1, and every
+    `#supports-...` flag in its map is true, including the binary and file
+    libraries.</note>
+  <see-also>fn:system-property fn:available-system-properties fn:function-available</see-also>
+</function>
