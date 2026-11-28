@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:current-time">
+  <summary>Returns the time of day at which the evaluation started, in the
+    implicit timezone, as an `xs:time`: the time part of `current-dateTime()`.</summary>
+  <example>
+    <expression>current-time() instance of xs:time</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>The time part of the current dateTime</title>
+    <expression>current-time() eq xs:time(current-dateTime())</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Formatted for a page footer</title>
+    <expression>matches(format-time(current-time(), "[H01]:[m01]"), "^\d\d:\d\d$")</expression>
+    <result>true()</result>
+  </example>
+  <note>Like `current-dateTime`, it is fixed for the whole evaluation; two
+    calls never differ.</note>
+  <see-also>fn:current-dateTime fn:current-date fn:format-time</see-also>
+</function>

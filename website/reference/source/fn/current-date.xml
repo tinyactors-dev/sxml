@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:current-date">
+  <summary>Returns today's date, in the implicit timezone, as an `xs:date`
+    with that timezone: the date part of `current-dateTime()`.</summary>
+  <usage>Use it to compare with dates in the data, such as due dates and
+    birthdays; comparing an `xs:date` with `current-dateTime()` would be a
+    type error.</usage>
+  <example>
+    <expression>current-date() instance of xs:date</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>The date part of the current dateTime</title>
+    <expression>current-date() eq xs:date(current-dateTime())</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Overdue invoices</title>
+    <context><invoices><invoice due="2001-01-31"/><invoice due="2999-12-31"/></invoices></context>
+    <expression>count(//invoice[xs:date(@due) lt current-date()])</expression>
+    <result>1</result>
+  </example>
+  <note>"Today" is the day in the implicit timezone, which is UTC by default
+    in sxml: near midnight it can differ from the local calendar day.</note>
+  <see-also>fn:current-dateTime fn:current-time fn:format-date</see-also>
+</function>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:position">
+  <summary>Returns the position, counted from 1, of the context item in the
+    sequence being processed: inside a predicate, after `!`, or in an
+    `xsl:for-each` or `xsl:apply-templates`.</summary>
+  <usage>Use it to number items or to select by position range, as in
+    `$rows[position() le 10]`. A plain number in a predicate, `$rows[3]`, is
+    short for `[position() = 3]`.</usage>
+  <example>
+    <title>Numbering the items</title>
+    <expression>("apple", "pear") ! (position() || ". " || .)</expression>
+    <result>"1. apple", "2. pear"</result>
+  </example>
+  <example>
+    <title>All but the first</title>
+    <expression>(10, 20, 30)[position() gt 1]</expression>
+    <result>(20, 30)</result>
+  </example>
+  <example>
+    <title>Position among the selected nodes</title>
+    <context><list><item>a</item><note/><item>b</item></list></context>
+    <expression>/list/item ! position()</expression>
+    <result>(1, 2)</result>
+  </example>
+  <example>
+    <title>No focus, no position</title>
+    <expression>position()</expression>
+    <error code="XPDY0002"/>
+  </example>
+  <note>In a FLWOR expression `position()` is not the loop counter; bind one
+    with `for $x at $i in ...`.</note>
+  <see-also>fn:last fn:index-of fn:subsequence</see-also>
+</function>

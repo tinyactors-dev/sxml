@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:current-dateTime">
+  <summary>Returns the moment the evaluation started, as an
+    `xs:dateTimeStamp` in the implicit timezone. Every call within one query
+    or transformation returns the same value.</summary>
+  <usage>Use it for timestamps in generated output and for comparing dates
+    in the data with now, such as `//subscription[xs:dateTime(@ends) lt
+    current-dateTime()]`. It does not advance while the query runs, so it
+    cannot time an expression.</usage>
+  <example>
+    <title>The same value everywhere in one evaluation</title>
+    <expression>current-dateTime() eq current-dateTime()</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>It always has a timezone</title>
+    <expression>current-dateTime() instance of xs:dateTimeStamp,
+timezone-from-dateTime(current-dateTime()) eq implicit-timezone()</expression>
+    <result>true(), true()</result>
+  </example>
+  <example>
+    <title>Days until a deadline</title>
+    <expression>days-from-duration(xs:date("2099-01-01") - current-date()) gt 0</expression>
+    <result>true()</result>
+  </example>
+  <note>The value comes from the clock the host gives sxml. The default clock
+    is the system's UTC clock, and the implicit timezone is UTC, so the
+    `sxml` program prints a time ending in `Z`.</note>
+  <see-also>fn:current-date fn:current-time fn:implicit-timezone fn:format-dateTime</see-also>
+</function>

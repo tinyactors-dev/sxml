@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:default-collation">
+  <summary>Returns the URI of the collation that string comparisons, sorting
+    and functions such as `compare` and `distinct-values` use when no
+    collation is passed.</summary>
+  <usage>sxml's default is the Unicode codepoint collation, which compares
+    characters by number: case-sensitive, with `"B"` before `"a"`. An XQuery
+    prolog can change it with `declare default collation`.</usage>
+  <example>
+    <title>The codepoint collation by default</title>
+    <expression>default-collation()</expression>
+    <result>"http://www.w3.org/2005/xpath-functions/collation/codepoint"</result>
+  </example>
+  <example>
+    <title>Changing it in an XQuery prolog</title>
+    <expression>declare default collation "http://www.w3.org/2013/collation/UCA?strength=primary";
+default-collation(), "a" = "A"</expression>
+    <result>"http://www.w3.org/2013/collation/UCA?strength=primary", true()</result>
+  </example>
+  <note>A collation URI sxml does not support in `declare default collation`
+    is a static error, `XQST0038`.</note>
+  <see-also>fn:compare fn:collation fn:default-language</see-also>
+</function>

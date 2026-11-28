@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:last">
+  <summary>Returns the number of items in the sequence being processed: the
+    context size inside a predicate, after `!`, or in an `xsl:for-each`.</summary>
+  <usage>Its most common use is selecting the last item, `$items[last()]`,
+    and testing for it, `position() = last()`, for example to leave out a
+    separator after the last entry.</usage>
+  <example>
+    <title>The last item</title>
+    <expression>(10, 20, 30)[last()]</expression>
+    <result>30</result>
+  </example>
+  <example>
+    <title>The size of the sequence being processed</title>
+    <expression>("a", "b", "c") ! (. || "/" || last())</expression>
+    <result>"a/3", "b/3", "c/3"</result>
+  </example>
+  <example>
+    <title>A separator between items only</title>
+    <context><tags><tag>red</tag><tag>green</tag><tag>blue</tag></tags></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each select="tags/tag">
+      <xsl:value-of select="."/>
+      <xsl:if test="position() != last()">, </xsl:if>
+    </xsl:for-each>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>red, green, blue</output>
+  </example>
+  <example>
+    <title>No focus, no size</title>
+    <expression>last()</expression>
+    <error code="XPDY0002"/>
+  </example>
+  <note>In a path step the size is that of each step's own result:
+    `//item[last()]` is the last `item` child of each parent, not the last
+    item of the document. Write `(//item)[last()]` for that.</note>
+  <see-also>fn:position fn:count fn:foot</see-also>
+</function>

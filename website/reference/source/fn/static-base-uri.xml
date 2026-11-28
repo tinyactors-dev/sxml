@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:static-base-uri">
+  <summary>Returns the base URI of the query or stylesheet itself, against
+    which relative URIs in `doc`, `resolve-uri` and `unparsed-text` are
+    resolved.</summary>
+  <usage>Use it to find files that live next to the query, or in a message
+    that says which module failed. The `sxml` program sets it to the query
+    file, or to the working directory for an `--expression`; an XQuery prolog
+    can set it with `declare base-uri`.</usage>
+  <example>
+    <title>Set by the prolog</title>
+    <expression>declare base-uri "http://example.com/orders/";
+static-base-uri(), resolve-uri("42.xml")</expression>
+    <result>xs:anyURI("http://example.com/orders/"), xs:anyURI("http://example.com/orders/42.xml")</result>
+  </example>
+  <example>
+    <title>resolve-uri with one argument uses it</title>
+    <expression>resolve-uri("data/input.xml") eq resolve-uri("data/input.xml", static-base-uri())</expression>
+    <result>true()</result>
+  </example>
+  <note>It is not the base URI of the document being processed: for that,
+    use `base-uri(/)`.</note>
+  <see-also>fn:resolve-uri fn:base-uri fn:doc</see-also>
+</function>

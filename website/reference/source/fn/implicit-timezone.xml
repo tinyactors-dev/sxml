@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:implicit-timezone">
+  <summary>Returns the implicit timezone of the evaluation as an
+    `xs:dayTimeDuration`: the offset that dates and times without a timezone
+    are taken to have when they are compared or converted.</summary>
+  <usage>Values without a timezone are compared as if they had this one, so
+    the result of comparing a local time with a UTC time depends on it. The
+    host sets it through the clock; the default is UTC.</usage>
+  <example>
+    <expression>implicit-timezone() instance of xs:dayTimeDuration</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>The current time is given in it</title>
+    <expression>timezone-from-dateTime(current-dateTime()) eq implicit-timezone()</expression>
+    <result>true()</result>
+  </example>
+  <note>sxml's default clock gives `PT0S`, UTC, whatever the operating
+    system's timezone (the `TZ` variable is not read). A program that embeds
+    sxml can give its own clock with another offset.</note>
+  <see-also>fn:current-dateTime fn:adjust-dateTime-to-timezone fn:timezone-from-dateTime fn:civil-timezone</see-also>
+</function>

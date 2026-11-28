@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:default-language">
+  <summary>Returns the language of the evaluation, an `xs:language` such as
+    `"en"`, which `format-date`, `format-integer` and the other formatting
+    functions use when they are given no language.</summary>
+  <usage>sxml's default is `"en"`; a program that embeds sxml can set
+    another for each evaluation. Pass a language to the formatting function
+    when the output must not depend on that setting.</usage>
+  <example>
+    <expression>default-language()</expression>
+    <result>"en"</result>
+  </example>
+  <example>
+    <title>The formatting functions follow it</title>
+    <expression>format-date(xs:date("2026-03-28"), "[MNn]") eq
+format-date(xs:date("2026-03-28"), "[MNn]", default-language())</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <expression>default-language() instance of xs:language</expression>
+    <result>true()</result>
+  </example>
+  <see-also>fn:format-date fn:format-integer fn:default-collation</see-also>
+</function>
