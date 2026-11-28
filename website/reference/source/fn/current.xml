@@ -36,7 +36,8 @@
 ]]></stylesheet>
     <output>0 1</output>
   </example>
-  <note>Outside a predicate, `current()` and `.` are the same item. Not
+  <note>Until a path step, a predicate or `!` changes the focus,
+    `current()` and `.` are the same item. Not
     available in XQuery or plain XPath (`XPST0017`); there, bind the outer
     item to a variable (`let $author := .`).</note>
   <see-also>fn:key fn:current-group fn:apply-templates</see-also>

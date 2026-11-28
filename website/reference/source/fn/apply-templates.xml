@@ -48,5 +48,25 @@
     a mode the stylesheet does not declare raises `XTDE0565`.</note>
   <note>Parameter names in `params` and `tunnel-params` are QNames:
     `{ #prefix: 'Order ' }`; a string key such as `'prefix'` binds no parameter.</note>
+  <deviation>
+    <context><orders><order id="1"/></orders></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:mode name="label"/>
+  <xsl:template match="/">
+    <xsl:value-of select="apply-templates(orders/order, { 'mode': #label })"/>
+  </xsl:template>
+  <xsl:template match="order" mode="label">
+    <xsl:sequence select="'Order ' || @id"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>Order 1</output>
+    <description>Modes are private by default, and the specification makes a
+      call that selects a private mode a dynamic error (`XTDE0565`). sxml
+      raises it only for a mode the stylesheet does not declare, and accepts a
+      declared private mode.</description>
+  </deviation>
   <see-also>fn:current fn:current-group</see-also>
 </function>
