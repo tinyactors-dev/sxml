@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:years-from-duration">
+  <summary>Returns the years component of a duration after its months are
+    carried into years, so `P20Y15M` gives 21; negative for a negative
+    duration.</summary>
+  <usage>Use it to show a duration in parts, together with
+    `months-from-duration`. It is not a total: for the length of a
+    `xs:yearMonthDuration` in months, divide it by `xs:yearMonthDuration("P1M")`.</usage>
+  <example>
+    <title>Months carry into years</title>
+    <expression>years-from-duration(xs:duration("P20Y15M")), months-from-duration(xs:duration("P20Y15M"))</expression>
+    <result>21, 3</result>
+  </example>
+  <example>
+    <title>The sign of the duration</title>
+    <expression>years-from-duration(xs:yearMonthDuration("-P15M"))</expression>
+    <result>-1</result>
+  </example>
+  <example>
+    <title>Days never become years</title>
+    <expression>years-from-duration(xs:dayTimeDuration("P400D"))</expression>
+    <result>0</result>
+  </example>
+  <note>A year has no fixed number of days, so the day and time part of a
+    duration never contributes, however large.</note>
+  <note>The argument must be a duration; a string such as `"P1Y"` is a type
+    error, so write `xs:duration("P1Y")`.</note>
+  <see-also>fn:months-from-duration fn:days-from-duration fn:year-from-date</see-also>
+</function>

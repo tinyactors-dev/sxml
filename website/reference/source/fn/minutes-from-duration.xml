@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:minutes-from-duration">
+  <summary>Returns the minutes component of a duration, 0 to 59 (negative
+    for a negative duration), after whole hours are taken out.</summary>
+  <usage>Use it to format a duration as hours and minutes. For the total in
+    minutes, divide by `xs:dayTimeDuration("PT1M")`.</usage>
+  <example>
+    <title>Minutes past the hour</title>
+    <expression>minutes-from-duration(xs:duration("PT90M")), hours-from-duration(xs:duration("PT90M"))</expression>
+    <result>30, 1</result>
+  </example>
+  <example>
+    <title>A clock-style display</title>
+    <expression>let $d := xs:dayTimeDuration("PT2H5M")
+return hours-from-duration($d) || ":" || format-integer(minutes-from-duration($d), "00")</expression>
+    <result>"2:05"</result>
+  </example>
+  <example>
+    <title>Negative durations</title>
+    <expression>minutes-from-duration(xs:duration("-PT5H6M"))</expression>
+    <result>-6</result>
+  </example>
+  <see-also>fn:hours-from-duration fn:seconds-from-duration fn:duration-to-seconds fn:minutes-from-time</see-also>
+</function>

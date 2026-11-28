@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:hours-from-duration">
+  <summary>Returns the hours component of a duration, 0 to 23 (negative for
+    a negative duration), after its seconds and minutes are carried up and
+    whole days taken out.</summary>
+  <usage>It is the hours part, not the total: `PT123H` gives 3, because 120
+    hours are 5 days. For the total length in hours, divide the duration by
+    `xs:dayTimeDuration("PT1H")`.</usage>
+  <example>
+    <title>A part, not a total</title>
+    <expression>hours-from-duration(xs:duration("PT123H")), xs:dayTimeDuration("PT123H") div xs:dayTimeDuration("PT1H")</expression>
+    <result>3, 123</result>
+  </example>
+  <example>
+    <title>The parts of 5000 seconds</title>
+    <expression>let $d := xs:dayTimeDuration("PT5000S")
+return (hours-from-duration($d), minutes-from-duration($d), seconds-from-duration($d))</expression>
+    <result>1, 23, 20</result>
+  </example>
+  <example>
+    <title>Negative durations</title>
+    <expression>hours-from-duration(xs:dayTimeDuration("-PT26H"))</expression>
+    <result>-2</result>
+  </example>
+  <note>A `xs:yearMonthDuration` gives 0.</note>
+  <see-also>fn:minutes-from-duration fn:days-from-duration fn:duration-to-seconds fn:hours-from-time</see-also>
+</function>

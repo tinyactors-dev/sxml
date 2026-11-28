@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:seconds-from-duration">
+  <summary>Returns the seconds component of a duration as an `xs:decimal`,
+    fractions included, after whole minutes are taken out: under 60, and
+    negative for a negative duration.</summary>
+  <usage>It is the seconds part only. For the length of a whole
+    `xs:dayTimeDuration` in seconds, use `duration-to-seconds`.</usage>
+  <example>
+    <title>Fractions are kept</title>
+    <expression>seconds-from-duration(xs:duration("PT1M30.5S"))</expression>
+    <result>30.5</result>
+  </example>
+  <example>
+    <title>Part versus total</title>
+    <expression>seconds-from-duration(xs:dayTimeDuration("-PT256S")), duration-to-seconds(xs:dayTimeDuration("-PT256S"))</expression>
+    <result>-16, -256</result>
+  </example>
+  <note>A `xs:yearMonthDuration` gives 0.</note>
+  <see-also>fn:duration-to-seconds fn:minutes-from-duration fn:seconds fn:seconds-from-time</see-also>
+</function>

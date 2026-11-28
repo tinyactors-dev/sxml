@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:days-from-duration">
+  <summary>Returns the days component of a duration, with hours, minutes and
+    seconds carried into days first, so `P3DT55H` gives 5.</summary>
+  <usage>Use it to show the difference of two dates or times in parts, with
+    `hours-from-duration` and the others. The days are not converted to
+    months or years, so for a difference of dates it is the whole number
+    of days.</usage>
+  <example>
+    <title>Hours carry into days</title>
+    <expression>days-from-duration(xs:duration("P3DT55H")), hours-from-duration(xs:duration("P3DT55H"))</expression>
+    <result>5, 7</result>
+  </example>
+  <example>
+    <title>The parts of an elapsed time</title>
+    <expression>let $elapsed := xs:dateTime("2026-11-28T18:00:00") - xs:dateTime("2026-11-27T09:30:00")
+return (days-from-duration($elapsed), hours-from-duration($elapsed), minutes-from-duration($elapsed))</expression>
+    <result>1, 8, 30</result>
+  </example>
+  <example>
+    <title>Days between two dates</title>
+    <expression>days-from-duration(xs:date("2027-01-01") - xs:date("2026-11-28"))</expression>
+    <result>34</result>
+  </example>
+  <note>Years and months are never turned into days: `days-from-duration(xs:duration("P1Y"))`
+    is 0.</note>
+  <see-also>fn:hours-from-duration fn:months-from-duration fn:duration-to-seconds fn:day-from-date</see-also>
+</function>

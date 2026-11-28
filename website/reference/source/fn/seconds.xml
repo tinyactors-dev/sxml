@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:seconds">
+  <summary>Turns a number of seconds, fractions allowed, into an
+    `xs:dayTimeDuration`.</summary>
+  <usage>Use it to do arithmetic on dates and times with numbers you have in
+    seconds: timeouts, durations from a log, Unix timestamps. Add the result
+    to an `xs:dateTime`, or multiply it. `duration-to-seconds` goes the
+    other way.</usage>
+  <example>
+    <title>Seconds as a duration</title>
+    <expression>seconds(90), seconds(0.001), seconds(86400)</expression>
+    <result>xs:dayTimeDuration("PT1M30S"), xs:dayTimeDuration("PT0.001S"), xs:dayTimeDuration("P1D")</result>
+  </example>
+  <example>
+    <title>A Unix timestamp as a date and time</title>
+    <expression>xs:dateTime("1970-01-01T00:00:00Z") + seconds(1764288000)</expression>
+    <result>xs:dateTime("2025-11-28T00:00:00Z")</result>
+  </example>
+  <example>
+    <title>A deadline</title>
+    <expression>xs:dateTime("2026-11-28T09:00:00") + seconds(45 * 60)</expression>
+    <result>xs:dateTime("2026-11-28T09:45:00")</result>
+  </example>
+  <example>
+    <title>NaN is not a number of seconds</title>
+    <expression>seconds(number("NaN"))</expression>
+    <error code="FOCA0002"/>
+  </example>
+  <note>A negative number gives a negative duration, `seconds(-1.5)` is
+    `-PT1.5S`, and `()` gives `()`.</note>
+  <see-also>fn:duration-to-seconds fn:seconds-from-duration fn:current-dateTime</see-also>
+</function>

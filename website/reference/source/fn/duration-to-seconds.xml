@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:duration-to-seconds">
+  <summary>Returns the whole length of an `xs:dayTimeDuration` in seconds, as
+    an `xs:decimal`, fractions and sign included.</summary>
+  <usage>Use it to turn the difference of two times into a number for
+    arithmetic, comparison with a threshold, or output to a system that
+    counts seconds. `seconds-from-duration` gives only the seconds part.</usage>
+  <example>
+    <title>The total, not a part</title>
+    <expression>duration-to-seconds(xs:dayTimeDuration("PT1H30M")), duration-to-seconds(xs:dayTimeDuration("-P1DT0.5S"))</expression>
+    <result>5400, -86400.5</result>
+  </example>
+  <example>
+    <title>Elapsed time between two timestamps</title>
+    <expression>duration-to-seconds(xs:dateTime("2026-11-28T18:00:00") - xs:dateTime("2026-11-28T17:59:00.25"))</expression>
+    <result>59.75</result>
+  </example>
+  <example>
+    <title>Years and months have no length in seconds</title>
+    <expression>duration-to-seconds(xs:duration("P1Y"))</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>An `xs:duration` with only days and times, such as
+    `xs:duration("PT5S")`, is accepted: it is converted to
+    `xs:dayTimeDuration`. One with years or months is a type error.</note>
+  <see-also>fn:seconds fn:seconds-from-duration fn:days-from-duration</see-also>
+</function>
