@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:while-do">
+  <summary>Applies a function to a value repeatedly as long as a condition
+    holds, testing before each step, and returns the first value for which
+    the condition is false.</summary>
+  <usage>A loop without recursion. Since the test comes first, an input that
+    already fails it is returned unchanged; `do-until` runs the action at
+    least once. Both functions also get the iteration number, starting at
+    1.</usage>
+  <example>
+    <title>Doubling while at most 100</title>
+    <expression>while-do(1, fn($x) { $x le 100 }, fn($x) { $x * 2 })</expression>
+    <result>128</result>
+  </example>
+  <example>
+    <title>The test comes first</title>
+    <expression>while-do(1000, fn($x) { $x le 100 }, fn($x) { $x * 2 })</expression>
+    <result>1000</result>
+  </example>
+  <example>
+    <title>Removing a prefix as often as it occurs</title>
+    <expression>while-do("re-re-order", starts-with(?, "re-"), substring(?, 4))</expression>
+    <result>"order"</result>
+  </example>
+  <example>
+    <title>A fixed number of steps</title>
+    <expression>while-do(2, fn($x, $pos) { $pos le 3 }, fn($x) { $x * $x })</expression>
+    <result>256</result>
+  </example>
+  <see-also>fn:do-until fn:fold-left fn:take-while</see-also>
+</function>

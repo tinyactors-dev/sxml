@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:fold-right">
+  <summary>Combines the items of a sequence from right to left: starting from
+    an initial value, it calls a function with each item, last first, and the
+    result so far, and returns the last result.</summary>
+  <usage>Use it when the operation groups from the right, as nesting does:
+    wrapping items one inside the next, or building a list back to front.
+    For most other work `fold-left` is the natural choice.</usage>
+  <example>
+    <title>The grouping is from the right</title>
+    <expression>fold-right((1, 2, 3), "0", fn($x, $acc) { "(" || $x || "+" || $acc || ")" })</expression>
+    <result>"(1+(2+(3+0)))"</result>
+  </example>
+  <example>
+    <title>Nesting elements, the first outermost</title>
+    <expression>fold-right(("order", "line", "price"), (), fn($name, $inner) { element { $name } { $inner } })</expression>
+    <result><![CDATA[<order><line><price/></line></order>]]></result>
+  </example>
+  <note>The function takes the item first and the accumulator second, the
+    reverse of `fold-left`.</note>
+  <see-also>fn:fold-left fn:scan fn:reverse</see-also>
+</function>

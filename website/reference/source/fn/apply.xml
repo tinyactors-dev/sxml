@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:apply">
+  <summary>Calls a function with its arguments taken from the members of an
+    array: the first member is the first argument, and so on.</summary>
+  <usage>Use it when the arguments are built at run time, or when the
+    function's arity is not known where the call is written, such as a
+    dispatch table of handlers taking different numbers of arguments. When
+    the arguments are known, a plain dynamic call `$f($a, $b)` is
+    clearer.</usage>
+  <example>
+    <expression>apply(concat#3, ["a", "b", "c"])</expression>
+    <result>"abc"</result>
+  </example>
+  <example>
+    <title>A member can be a whole sequence</title>
+    <expression>apply(sum#1, [(1, 2, 3)])</expression>
+    <result>6</result>
+  </example>
+  <example>
+    <title>Extra members are ignored</title>
+    <expression>apply(upper-case#1, ["paid", "ignored"])</expression>
+    <result>"PAID"</result>
+  </example>
+  <example>
+    <title>Too few members is an error</title>
+    <expression>apply(substring#2, ["orders"])</expression>
+    <error code="FOAP0001"/>
+  </example>
+  <see-also>fn:partial-apply fn:function-arity fn:for-each</see-also>
+</function>

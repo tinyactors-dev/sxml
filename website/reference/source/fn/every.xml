@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:every">
+  <summary>Tells whether a condition holds for every item of a sequence;
+    without a condition, whether every item is true by its effective boolean
+    value. `true` for the empty sequence.</summary>
+  <usage>The function form of `every $x in ... satisfies ...`, handy in a
+    pipeline or with a named predicate. The predicate may also take the
+    item's position as a second argument.</usage>
+  <example>
+    <expression>every((1, 3, 5), fn($x) { $x mod 2 = 1 })</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Is every line paid?</title>
+    <context><order><line status="paid"/><line status="open"/></order></context>
+    <expression>every(/order/line, fn($line) { $line/@status = "paid" })</expression>
+    <result>false()</result>
+  </example>
+  <example>
+    <title>Without a predicate, each item's boolean value</title>
+    <expression>every((1, "x", true())), every((1, "", 3))</expression>
+    <result>true(), false()</result>
+  </example>
+  <note>`every(())` is `true`: an empty order has every line paid. Guard with
+    `exists` where that would be wrong.</note>
+  <see-also>fn:some fn:filter fn:all-equal fn:boolean</see-also>
+</function>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:some">
+  <summary>Tells whether a condition holds for at least one item of a
+    sequence; without a condition, whether any item is true by its effective
+    boolean value. `false` for the empty sequence.</summary>
+  <usage>The function form of `some $x in ... satisfies ...`. The predicate
+    may also take the item's position as a second argument.</usage>
+  <example>
+    <expression>some((1, 2, 3), fn($x) { $x gt 2 })</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Is any line out of stock?</title>
+    <context><order><line stock="4"/><line stock="0"/></order></context>
+    <expression>some(/order/line, fn($line) { $line/@stock = 0 })</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Without a predicate, each item's boolean value</title>
+    <expression>some((0, "", false())), some((0, "", 1))</expression>
+    <result>false(), true()</result>
+  </example>
+  <see-also>fn:every fn:exists fn:filter fn:index-where</see-also>
+</function>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:fold-left">
+  <summary>Combines the items of a sequence from left to right: starting from
+    an initial value, it calls a function with the result so far and the next
+    item, and returns the last result.</summary>
+  <usage>The general loop with an accumulator: running totals, building a
+    map, applying a list of edits in order. For sums and counts the built-ins
+    (`sum`, `count`) are shorter; to keep every intermediate result, use
+    `scan`.</usage>
+  <example>
+    <expression>fold-left((1, 2, 3), 0, fn($total, $x) { $total + $x })</expression>
+    <result>6</result>
+  </example>
+  <example>
+    <title>The grouping is from the left</title>
+    <expression>fold-left((1, 2, 3), "0", fn($acc, $x) { "(" || $acc || "+" || $x || ")" })</expression>
+    <result>"(((0+1)+2)+3)"</result>
+  </example>
+  <example>
+    <title>Counting words into a map</title>
+    <expression>fold-left(tokenize("to be or not to be"), {}, fn($counts, $word) { map:put($counts, $word, ($counts($word), 0)[1] + 1) })?be</expression>
+    <result>2</result>
+  </example>
+  <note>The function takes the accumulator first and the item second; for
+    `fold-right` it is the other way round.</note>
+  <see-also>fn:fold-right fn:scan fn:for-each fn:sum fn:do-until</see-also>
+</function>

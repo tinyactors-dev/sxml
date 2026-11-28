@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:partition">
+  <summary>Splits a sequence into consecutive groups, returned as arrays: a
+    new group starts at each item for which a function, given the group so
+    far and the item, returns `true`.</summary>
+  <usage>Use it for groups of adjacent items: fixed-size batches, runs of
+    consecutive numbers, the lines between blank lines. The function sees the
+    current group, so it can decide by its size or its last item. For groups
+    by a key regardless of position, use `group by` or
+    `xsl:for-each-group`.</usage>
+  <example>
+    <title>Batches of three</title>
+    <expression>partition(1 to 7, fn($group, $x) { count($group) eq 3 })</expression>
+    <result>[1, 2, 3], [4, 5, 6], [7]</result>
+  </example>
+  <example>
+    <title>Runs of consecutive numbers</title>
+    <expression>partition((1, 2, 4, 5, 6, 9), fn($group, $x) { $x ne foot($group) + 1 })</expression>
+    <result>[1, 2], [4, 5, 6], [9]</result>
+  </example>
+  <example>
+    <title>Each array's members are one group</title>
+    <expression>partition(("a", "b", "c", "d"), fn($group, $x) { count($group) eq 2 }) ! string-join(?*)</expression>
+    <result>"ab", "cd"</result>
+  </example>
+  <note>The first item always starts the first group; the function is not
+    called for it.</note>
+  <see-also>fn:scan fn:fold-left fn:filter</see-also>
+</function>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:sort-by">
+  <summary>Sorts a sequence by one or more sort keys, each a record with a
+    `key` function, an `order` (`"ascending"` or `"descending"`) and a
+    `collation`; later keys break ties of earlier ones.</summary>
+  <usage>The function form of an XQuery `order by` clause or of
+    `xsl:sort`: use it for descending order and for several keys. With a
+    single ascending key, `sort` is enough.</usage>
+  <example>
+    <title>Descending</title>
+    <expression>sort-by((3, 1, 2), { "order": "descending" })</expression>
+    <result>3, 2, 1</result>
+  </example>
+  <example>
+    <title>By priority, highest first, then by name</title>
+    <context><tickets><t id="b" priority="2"/><t id="a" priority="2"/><t id="c" priority="1"/></tickets></context>
+    <expression><![CDATA[
+sort-by(/tickets/t, (
+  { "key": fn($t) { xs:integer($t/@priority) }, "order": "descending" },
+  { "key": fn($t) { string($t/@id) } }
+)) ! string(@id)
+]]></expression>
+    <result>"a", "b", "c"</result>
+  </example>
+  <example>
+    <title>A collation for one key</title>
+    <expression>sort-by(("b", "C", "a"), { "collation": "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive" })</expression>
+    <result>"a", "b", "C"</result>
+  </example>
+  <note>A missing `key` is `data#1`, so untyped values from a document sort
+    as strings; cast in the key function to sort them as numbers or
+    dates.</note>
+  <see-also>fn:sort fn:sort-with fn:highest fn:lowest</see-also>
+</function>

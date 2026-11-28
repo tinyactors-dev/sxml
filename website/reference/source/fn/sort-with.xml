@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:sort-with">
+  <summary>Sorts a sequence with comparator functions that take two items and
+    return a negative, zero or positive integer; later comparators break ties
+    of earlier ones, and the sort is stable.</summary>
+  <usage>Use it when the order is easiest to express as "which of these two
+    comes first", as in Java's or JavaScript's sort, or to reuse `compare`.
+    When each item has a key, `sort` or `sort-by` is simpler.</usage>
+  <example>
+    <title>Descending, by swapping the arguments</title>
+    <expression>sort-with((3, 1, 2), fn($a, $b) { compare($b, $a) })</expression>
+    <result>3, 2, 1</result>
+  </example>
+  <example>
+    <title>By length, then alphabetically</title>
+    <expression>sort-with(("bb", "a", "ccc", "ab"), (fn($a, $b) { compare(string-length($a), string-length($b)) }, compare#2))</expression>
+    <result>"a", "ab", "bb", "ccc"</result>
+  </example>
+  <example>
+    <title>By age, then name</title>
+    <context><people><person name="Josipa" age="8"/><person name="Jade" age="6"/><person name="Jie" age="8"/></people></context>
+    <expression>sort-with(/people/person, (fn($a, $b) { compare(xs:integer($a/@age), xs:integer($b/@age)) }, fn($a, $b) { compare($a/@name, $b/@name) })) ! string(@name)</expression>
+    <result>"Jade", "Jie", "Josipa"</result>
+  </example>
+  <note>A comparator must be consistent (if a comes before b and b before c,
+    then a before c); one that is not gives an order that depends on the
+    sorting algorithm.</note>
+  <see-also>fn:sort fn:sort-by fn:compare</see-also>
+</function>

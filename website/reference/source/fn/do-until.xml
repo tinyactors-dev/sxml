@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:do-until">
+  <summary>Applies a function to a value repeatedly and stops as soon as a
+    condition on the new value is true; the action always runs at least
+    once.</summary>
+  <usage>A loop without recursion, for iterating to a fixed point or a
+    threshold. Both functions also get the iteration number, starting at 1.
+    When the input may already satisfy the condition and should then come
+    back unchanged, use `while-do`, which tests first.</usage>
+  <example>
+    <title>Doubling until past 100</title>
+    <expression>do-until(1, fn($x) { $x * 2 }, fn($x) { $x gt 100 })</expression>
+    <result>128</result>
+  </example>
+  <example>
+    <title>The action runs before the first test</title>
+    <expression>do-until(1000, fn($x) { $x * 2 }, fn($x) { $x gt 100 })</expression>
+    <result>2000</result>
+  </example>
+  <example>
+    <title>Using the iteration number</title>
+    <expression>do-until((), fn($seq, $pos) { ($seq, $pos) }, fn($seq, $pos) { $pos ge 3 })</expression>
+    <result>1, 2, 3</result>
+  </example>
+  <note>The value may be any sequence, so the state can be several items,
+    or a map for named parts.</note>
+  <see-also>fn:while-do fn:fold-left</see-also>
+</function>

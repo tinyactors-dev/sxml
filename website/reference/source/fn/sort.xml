@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:sort">
+  <summary>Sorts a sequence in ascending order, by the items' atomized values
+    or by a key function; strings use a collation, and the sort is
+    stable.</summary>
+  <usage>Pass `()` as the collation to keep the default and give a key as the
+    third argument: `sort($orders, (), fn($o) { xs:decimal($o/@total) })`. For
+    descending order or several keys with different directions, use
+    `sort-by`; for a comparator function, `sort-with`.</usage>
+  <example>
+    <expression>sort((3, 1, 2))</expression>
+    <result>1, 2, 3</result>
+  </example>
+  <example>
+    <title>Untyped values sort as strings</title>
+    <context><prices><p v="10"/><p v="9"/><p v="100"/></prices></context>
+    <expression>sort(/prices/p/@v) ! string(), sort(/prices/p, (), fn($p) { xs:integer($p/@v) }) ! string(@v)</expression>
+    <result>"10", "100", "9", "9", "10", "100"</result>
+  </example>
+  <example>
+    <title>A key function</title>
+    <expression>sort((1, -2, 5, -10), (), abs#1)</expression>
+    <result>1, -2, 5, -10</result>
+  </example>
+  <example>
+    <title>A case-insensitive collation</title>
+    <expression>sort(("b", "C", "a")), sort(("b", "C", "a"), "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")</expression>
+    <result>"C", "a", "b", "a", "b", "C"</result>
+  </example>
+  <note>Values that cannot be compared, such as a number and a string, raise
+    `XPTY0004`.</note>
+  <note>To reverse the order, wrap the call in `reverse`, or use `sort-by`
+    with `"order": "descending"`, which keeps equal items in their original
+    order.</note>
+  <see-also>fn:sort-by fn:sort-with fn:reverse fn:highest fn:lowest</see-also>
+</function>

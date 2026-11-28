@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:take-while">
+  <summary>Returns the leading items of a sequence for which a condition
+    holds, stopping at the first item that fails it.</summary>
+  <usage>Use it to read up to a marker: the header lines before the first
+    data row, the items before the first error. Unlike `filter`, it stops at
+    the first failing item. Its counterpart `drop-while` returns the
+    rest.</usage>
+  <example>
+    <expression>take-while((1, 2, 5, 3), fn($x) { $x lt 3 })</expression>
+    <result>1, 2</result>
+  </example>
+  <example>
+    <title>The comment lines at the top</title>
+    <expression>take-while(("# export", "# v2", "A1,3", "# end"), starts-with(?, "#"))</expression>
+    <result>"# export", "# v2"</result>
+  </example>
+  <example>
+    <title>Up to the first blank line</title>
+    <expression>take-while(tokenize("Subject: hi&#10;From: ada&#10;&#10;body", "&#10;"), fn($line) { $line ne "" })</expression>
+    <result>"Subject: hi", "From: ada"</result>
+  </example>
+  <see-also>fn:drop-while fn:filter fn:index-where fn:head</see-also>
+</function>

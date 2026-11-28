@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:for-each-pair">
+  <summary>Walks two sequences side by side, calling a function on the first
+    items of both, then the second items, and so on, and returns all the
+    results; it stops at the end of the shorter sequence.</summary>
+  <usage>Use it to combine parallel lists: headers with values, quantities
+    with prices, a sequence with itself shifted by one. The function may take
+    the position as a third argument.</usage>
+  <example>
+    <expression>for-each-pair((1, 2, 3), (10, 20), fn($a, $b) { $a + $b })</expression>
+    <result>11, 22</result>
+  </example>
+  <example>
+    <title>Quantities times prices</title>
+    <expression>sum(for-each-pair((2, 1, 3), (9.5, 4, 1.25), fn($qty, $price) { $qty * $price }))</expression>
+    <result>26.75</result>
+  </example>
+  <example>
+    <title>Differences between neighbours</title>
+    <variable name="readings">(3, 7, 12, 14)</variable>
+    <expression>for-each-pair(tail($readings), $readings, fn($next, $prev) { $next - $prev })</expression>
+    <result>4, 5, 2</result>
+  </example>
+  <see-also>fn:for-each fn:fold-left array:for-each-pair</see-also>
+</function>

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:for-each">
+  <summary>Calls a function on each item of a sequence and returns all the
+    results, in order, as one sequence.</summary>
+  <usage>It is the function form of the simple map operator: `for-each($x,
+    $f)` is `$x ! $f(.)`. Reach for it when the function is a value passed
+    in, or when you want the item's position, which the function may take as
+    a second argument.</usage>
+  <example>
+    <expression>for-each(1 to 3, fn($x) { $x * $x })</expression>
+    <result>1, 4, 9</result>
+  </example>
+  <example>
+    <title>A named function</title>
+    <expression>for-each(("paid", "open"), upper-case#1)</expression>
+    <result>"PAID", "OPEN"</result>
+  </example>
+  <example>
+    <title>With the position</title>
+    <expression>for-each(("a", "b"), fn($x, $pos) { $pos || ":" || $x })</expression>
+    <result>"1:a", "2:b"</result>
+  </example>
+  <note>Results are concatenated: a function that returns two items for each
+    input gives twice as many items, and one that returns `()` drops the
+    item.</note>
+  <see-also>fn:for-each-pair fn:filter fn:fold-left array:for-each</see-also>
+</function>

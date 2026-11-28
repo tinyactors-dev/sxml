@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:transitive-closure">
+  <summary>Returns every node reachable from a start node by applying a step
+    function one or more times, in document order and without duplicates;
+    cycles are handled.</summary>
+  <usage>Use it to follow references to any depth: the parts a product needs,
+    directly or through its sub-parts, the managers above an employee, the
+    modules a module imports. For plain tree navigation the axes
+    (`descendant::`, `ancestor::`) are shorter.</usage>
+  <example>
+    <title>Every part a bike needs</title>
+    <context><parts><part id="bike" uses="frame wheel"/><part id="wheel" uses="hub spoke"/><part id="frame"/><part id="hub"/><part id="spoke"/></parts></context>
+    <expression>transitive-closure(//part[@id = "bike"], fn($p) { $p/../part[@id = tokenize($p/@uses)] }) ! string(@id)</expression>
+    <result>"wheel", "frame", "hub", "spoke"</result>
+  </example>
+  <example>
+    <title>A cycle ends; the start node is included only when it is reached again</title>
+    <context><g><n id="a" to="b"/><n id="b" to="a"/><n id="c" to="a"/></g></context>
+    <expression>transitive-closure(//n[@id = "a"], fn($n) { $n/../n[@id = $n/@to] }) ! string(@id), transitive-closure(//n[@id = "c"], fn($n) { $n/../n[@id = $n/@to] }) ! string(@id)</expression>
+    <result>"a", "b", "a", "b"</result>
+  </example>
+  <example>
+    <title>No step, nothing reached</title>
+    <expression>transitive-closure(&lt;order/>, fn($n) { $n/* })</expression>
+    <result>()</result>
+  </example>
+  <note>The result is in document order, not in the order the steps found
+    the nodes.</note>
+  <see-also>fn:while-do fn:do-until fn:id</see-also>
+</function>

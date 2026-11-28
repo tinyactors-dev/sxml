@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:highest">
+  <summary>Returns the items of a sequence whose key is the largest; all of
+    them when several tie. The key is the item's atomized value unless you
+    give a key function.</summary>
+  <usage>Where `max` returns the largest value, `highest` returns the items
+    that have it: the order with the largest total, the longest name. Pass
+    `()` as the collation to keep the default and give a key as the third
+    argument.</usage>
+  <example>
+    <title>Ties are all returned</title>
+    <expression>highest((3, 10, 2, 10))</expression>
+    <result>10, 10</result>
+  </example>
+  <example>
+    <title>The longest word</title>
+    <expression>highest(("apple", "fig", "kiwi"), (), string-length#1)</expression>
+    <result>"apple"</result>
+  </example>
+  <example>
+    <title>The most expensive product, not its price</title>
+    <context><products><p name="pen" price="2"/><p name="desk" price="140"/><p name="lamp" price="35"/></products></context>
+    <expression>highest(/products/p, (), fn($p) { $p/@price }) ! string(@name)</expression>
+    <result>"desk"</result>
+  </example>
+  <note>Untyped keys, such as attribute values, are compared as numbers, as
+    in `max`; `sort` compares them as strings. So the key `$p/@price` above
+    finds 140, not "35", but an untyped key that is not a number raises
+    `FORG0001`: give a key function that returns a string when you mean
+    text.</note>
+  <see-also>fn:lowest fn:max fn:sort</see-also>
+</function>

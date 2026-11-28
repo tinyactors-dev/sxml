@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:drop-while">
+  <summary>Skips the leading items of a sequence for which a condition holds
+    and returns the rest, from the first item that fails it.</summary>
+  <usage>Use it to skip a header or a run of blank lines. Unlike `filter`, it
+    stops testing at the first failing item, so later items that match are
+    kept. Its counterpart `take-while` returns the part this function
+    drops.</usage>
+  <example>
+    <expression>drop-while((1, 2, 5, 3), fn($x) { $x lt 3 })</expression>
+    <result>5, 3</result>
+  </example>
+  <example>
+    <title>Skipping comment lines at the top</title>
+    <expression>drop-while(("# export", "# v2", "A1,3", "# end"), starts-with(?, "#"))</expression>
+    <result>"A1,3", "# end"</result>
+  </example>
+  <example>
+    <title>By position</title>
+    <expression>drop-while(10 to 15, fn($x, $pos) { $pos le 3 })</expression>
+    <result>13, 14, 15</result>
+  </example>
+  <see-also>fn:take-while fn:filter fn:index-where fn:subsequence</see-also>
+</function>

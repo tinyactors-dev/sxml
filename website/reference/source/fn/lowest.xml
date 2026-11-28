@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:lowest">
+  <summary>Returns the items of a sequence whose key is the smallest; all of
+    them when several tie. The key is the item's atomized value unless you
+    give a key function.</summary>
+  <usage>Where `min` returns the smallest value, `lowest` returns the items
+    that have it: the cheapest offer, the earliest booking. Pass `()` as the
+    collation to keep the default and give a key as the third
+    argument.</usage>
+  <example>
+    <expression>lowest((3, 1, 2, 1))</expression>
+    <result>1, 1</result>
+  </example>
+  <example>
+    <title>The shortest word</title>
+    <expression>lowest(("apple", "fig", "kiwi"), (), string-length#1)</expression>
+    <result>"fig"</result>
+  </example>
+  <example>
+    <title>The earliest booking</title>
+    <context><bookings><b id="1" date="2026-03-01"/><b id="2" date="2026-01-15"/></bookings></context>
+    <expression>lowest(/bookings/b, (), fn($b) { xs:date($b/@date) }) ! string(@id)</expression>
+    <result>"2"</result>
+  </example>
+  <example>
+    <title>The empty sequence gives the empty sequence</title>
+    <expression>lowest(())</expression>
+    <result>()</result>
+  </example>
+  <note>Untyped keys are compared as numbers, as in `min`, so an untyped key
+    that is not a number, such as a date in an attribute, raises `FORG0001`:
+    cast it in the key function, as above.</note>
+  <see-also>fn:highest fn:min fn:sort</see-also>
+</function>
