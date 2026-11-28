@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:parent">
+  <summary>Returns the absolute path of the directory that contains a path, ending
+    with a separator, or the empty sequence for a root. A relative path is resolved
+    against the current directory first.</summary>
+  <usage>Use it to write a file next to another one, or to walk up a directory tree
+    until it returns the empty sequence. The path need not exist.</usage>
+  <example>
+    <title>Files and directories</title>
+    <expression>file:parent("/srv/shop/orders/42.xml"), file:parent("/srv/shop/orders/")</expression>
+    <result>"/srv/shop/orders/", "/srv/shop/"</result>
+  </example>
+  <example>
+    <title>A relative path is made absolute</title>
+    <expression>file:parent("report.csv") = file:current-dir()</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>A root has no parent</title>
+    <expression>empty(file:parent("/"))</expression>
+    <result>true()</result>
+  </example>
+  <note>The path is normalized as `file:resolve-path` does it, so `..` segments are
+    removed before the last segment is dropped: `file:parent("a/b/../c")` is the
+    absolute path of `a/`.</note>
+  <see-also>file:name file:resolve-path file:children file:current-dir</see-also>
+</function>

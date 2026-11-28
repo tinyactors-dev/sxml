@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:list">
+  <summary>Lists the entries of a directory as paths relative to it, optionally the
+    whole tree below it, and optionally only names that match a glob pattern such as
+    `*.xml`.</summary>
+  <usage>Use it when names relative to the directory are what you want, for display or
+    to rebuild the same layout elsewhere. To use the entries in further calls, either
+    resolve them with `file:resolve-path($entry, $dir)` or take `file:children` or
+    `file:descendants`, which return paths that include the directory.</usage>
+  <example>
+    <title>Relative paths, directories with a trailing separator</title>
+    <expression>file:create-dir("docs/img"), file:write-text("docs/a.txt", "a"),
+file:write-text("docs/img/b.txt", "b"),
+sort(file:list("docs")), sort(file:list("docs", true()))</expression>
+    <result>"a.txt", "img/", "a.txt", "img/", "img/b.txt"</result>
+  </example>
+  <example>
+    <title>A pattern matches names, at every level</title>
+    <expression>file:create-dir("docs/img"), file:write-text("docs/a.txt", "a"),
+file:write-text("docs/img/b.txt", "b"), file:write-text("docs/img/logo.png", "p"),
+sort(file:list("docs", true(), "*.txt"))</expression>
+    <result>"a.txt", "img/b.txt"</result>
+  </example>
+  <example>
+    <title>The pattern without recursion</title>
+    <expression>file:write-text("a.txt", "a"), file:write-text("ab.txt", "ab"),
+file:list(".", pattern := "?.txt")</expression>
+    <result>"a.txt"</result>
+  </example>
+  <note>The pattern is matched against the last segment of each path, with `*` for any
+    run of characters and `?` for one. In sxml the match is case-sensitive: `*.txt`
+    does not match `README.TXT`.</note>
+  <note>The order is whatever the file system gives; sort the result when it matters.
+    A missing directory raises `file:not-found`, a file `file:no-dir`.</note>
+  <see-also>file:children file:descendants file:resolve-path file:name</see-also>
+</function>

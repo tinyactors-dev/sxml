@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:is-file">
+  <summary>Tells whether a path names an existing regular file. A directory, a missing
+    path or one that cannot be checked gives `false`, never an error.</summary>
+  <usage>Use it before `file:read-text` or `file:read-binary` when a directory may sit
+    where a file is expected, or to keep only files from a listing.</usage>
+  <example>
+    <title>A file, a directory, nothing</title>
+    <expression>file:create-dir("in"), file:write-text("in/order.xml", "&lt;order/&gt;"),
+file:is-file("in/order.xml"), file:is-file("in"), file:is-file("in/missing.xml")</expression>
+    <result>true(), false(), false()</result>
+  </example>
+  <example>
+    <title>Only the files of a directory tree</title>
+    <expression>file:create-dir("in/2026"), file:write-text("in/2026/a.xml", "&lt;a/&gt;"),
+file:descendants("in")[file:is-file(.)]</expression>
+    <result>"in/2026/a.xml"</result>
+  </example>
+  <see-also>file:is-dir file:exists file:size file:descendants</see-also>
+</function>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:is-absolute">
+  <summary>Tells whether a path is absolute, that is, names a location without
+    reference to the current directory. It looks at the text only; the file system
+    is not consulted.</summary>
+  <usage>Use it to decide whether a path from a configuration file or a parameter has
+    to be resolved first; `file:resolve-path` does that resolution and gives an
+    absolute path either way.</usage>
+  <example>
+    <title>Relative and absolute paths</title>
+    <expression>file:is-absolute("data/orders.xml"), file:is-absolute("./orders.xml"), file:is-absolute("/var/data")</expression>
+    <result>false(), false(), true()</result>
+  </example>
+  <example>
+    <title>A file URI is absolute</title>
+    <expression>file:is-absolute("file:///var/data/orders.xml")</expression>
+    <result>true()</result>
+  </example>
+  <note>The answer depends on the operating system: on Linux and macOS `C:/data` is
+    a relative path, on Windows `/data` is not absolute.</note>
+  <see-also>file:resolve-path file:path-to-native file:current-dir</see-also>
+</function>

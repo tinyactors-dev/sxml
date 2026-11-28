@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:list-roots">
+  <summary>Returns the root directories of the file system: a single `/` on Linux and
+    macOS, the drive roots such as `C:\` on Windows.</summary>
+  <usage>Use it as the starting point of a tool that lets someone browse the whole file
+    system, or to find out which kind of system a query runs on.</usage>
+  <example>
+    <title>On Linux and macOS</title>
+    <expression>file:list-roots()</expression>
+    <result>"/"</result>
+  </example>
+  <note>The result depends on the machine, so code meant to run everywhere should
+    not assume a single root.</note>
+  <see-also>file:dir-separator file:list file:is-absolute</see-also>
+</function>

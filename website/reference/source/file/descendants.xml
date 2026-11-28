@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:descendants">
+  <summary>Returns the paths of every file and directory below a directory, at any
+    depth. Options limit the depth, filter the result, or keep the walk out of
+    subdirectories.</summary>
+  <usage>Use it to process a whole tree, such as every XML file of a project. Prefer
+    the `recurse` option to `filter` for skipping large subtrees: `filter` only drops
+    entries from the result, while the walk still visits everything below.</usage>
+  <example>
+    <title>A whole tree</title>
+    <expression>file:create-dir("site/img"), file:write-text("site/index.html", "&lt;p/&gt;"),
+file:write-text("site/img/logo.svg", "&lt;svg/&gt;"),
+sort(file:descendants("site"))</expression>
+    <result>"site/img/", "site/img/logo.svg", "site/index.html"</result>
+  </example>
+  <example>
+    <title>Only some files</title>
+    <expression><![CDATA[file:create-dir("site/img"), file:write-text("site/index.html", "<p/>"),
+file:write-text("site/img/logo.svg", "<svg/>"),
+file:descendants("site", { "filter": fn($path) { ends-with($path, ".svg") } })]]></expression>
+    <result>"site/img/logo.svg"</result>
+  </example>
+  <example>
+    <title>Skipping a subtree</title>
+    <expression><![CDATA[file:create-dir("app/node_modules/x"), file:write-text("app/main.js", ""),
+file:write-text("app/node_modules/x/index.js", ""),
+sort(file:descendants("app", { "recurse": fn($dir) { not(ends-with($dir, "node_modules/")) } }))]]></expression>
+    <result>"app/main.js", "app/node_modules/"</result>
+  </example>
+  <example>
+    <title>One level only</title>
+    <expression>file:create-dir("site/img"), file:write-text("site/img/logo.svg", ""),
+file:descendants("site", { "depth": 0 })</expression>
+    <result>"site/img/"</result>
+  </example>
+  <note>The order is whatever the file system gives; sort the result when it matters.
+    A missing directory raises `file:not-found`, a file `file:no-dir`.</note>
+  <note>sxml names the first parameter `$path`, not `$dir` as the 4.0 specification
+    does, so call it with a positional argument.</note>
+  <see-also>file:children file:list file:is-file file:is-dir</see-also>
+</function>

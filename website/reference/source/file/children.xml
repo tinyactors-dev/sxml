@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:children">
+  <summary>Returns the paths of the files and directories directly inside a directory,
+    each made of the directory path and the entry's name; directory paths end with a
+    separator.</summary>
+  <usage>Use it when the result is passed straight to other `file:` functions: each
+    path can be read or tested as it is. For names relative to the directory, or a
+    name pattern, use `file:list`; to go down the tree, `file:descendants`.</usage>
+  <example>
+    <title>Paths you can use directly</title>
+    <expression>file:create-dir("inbox/archive"), file:write-text("inbox/1.eml", "Hi"),
+sort(file:children("inbox")), file:children("inbox")[file:is-file(.)] ! file:read-text(.)</expression>
+    <result>"inbox/1.eml", "inbox/archive/", "Hi"</result>
+  </example>
+  <example>
+    <title>A file is not a directory</title>
+    <expression>file:write-text("1.eml", "Hi"), file:children("1.eml")</expression>
+    <error code="no-dir"/>
+  </example>
+  <note>The order is whatever the file system gives; sort the result when order
+    matters. `.` and `..` are never returned.</note>
+  <note>The paths keep the form of the argument: `file:children("./inbox")` returns
+    paths starting with `./inbox/`. A missing directory raises `file:not-found`.</note>
+  <note>sxml names the parameter `$path`, not `$dir` as the 4.0 specification does, so
+    call it with a positional argument.</note>
+  <see-also>file:list file:descendants file:parent file:is-dir</see-also>
+</function>

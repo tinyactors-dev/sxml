@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:exists">
+  <summary>Tells whether anything, a file or a directory, is at a path. It never
+    raises an error: a path that cannot be checked counts as missing.</summary>
+  <usage>Use it to guard a read or to skip work already done. When the kind of
+    entry matters, use `file:is-file` or `file:is-dir`, which also say no for
+    the other kind.</usage>
+  <example>
+    <title>Before and after writing</title>
+    <expression>file:exists("cache.txt"), file:write-text("cache.txt", "warm"), file:exists("cache.txt")</expression>
+    <result>false(), true()</result>
+  </example>
+  <example>
+    <title>Directories count too</title>
+    <expression>file:exists("."), file:exists("/")</expression>
+    <result>true(), true()</result>
+  </example>
+  <note>Checking first and then reading is not atomic: another process may remove the
+    file in between. Where that matters, read and catch `file:not-found` instead.</note>
+  <see-also>file:is-file file:is-dir file:read-text fn:doc-available</see-also>
+</function>

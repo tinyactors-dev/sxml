@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:is-dir">
+  <summary>Tells whether a path names an existing directory. A file, a missing path or
+    one that cannot be checked gives `false`, never an error.</summary>
+  <usage>Use it to tell the entries that `file:children` or `file:descendants` return
+    apart, or to check a target before `file:copy` or `file:move` puts something
+    into it.</usage>
+  <example>
+    <title>A directory, a file, nothing</title>
+    <expression>file:create-dir("out"), file:write-text("out/log.txt", "ok"),
+file:is-dir("out"), file:is-dir("out/log.txt"), file:is-dir("missing")</expression>
+    <result>true(), false(), false()</result>
+  </example>
+  <example>
+    <title>The root is a directory</title>
+    <expression>file:is-dir("/")</expression>
+    <result>true()</result>
+  </example>
+  <note>Directory paths that `file:list`, `file:children` and `file:descendants` return
+    end with a separator, so `ends-with($path, file:dir-separator())` tells them apart
+    without another look at the disk.</note>
+  <see-also>file:is-file file:exists file:create-dir file:children</see-also>
+</function>

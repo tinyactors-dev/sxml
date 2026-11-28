@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:name">
+  <summary>Gives the last segment of a path, the name of the file or directory it
+    points to, by looking at the text alone: nothing is resolved or checked on disk.</summary>
+  <usage>Use it to label paths that `file:list`, `file:children` or
+    `file:descendants` returned, or to take the file name out of a `file:` URI.
+    It works on any string, so the path need not exist.</usage>
+  <example>
+    <title>Files, directories and roots</title>
+    <expression>file:name("reports/2026/summary.csv"), file:name("reports/"), file:name("/")</expression>
+    <result>"summary.csv", "reports", ""</result>
+  </example>
+  <example>
+    <title>A file URI is decoded</title>
+    <expression>file:name("file:///srv/data/my%20file.txt")</expression>
+    <result>"my file.txt"</result>
+  </example>
+  <example>
+    <title>No normalization</title>
+    <expression>file:name("dir/..")</expression>
+    <result>".."</result>
+  </example>
+  <note>The trailing directory separator is dropped, so the name of a directory
+    is the same with or without it. A root, and the empty string, have the name `""`.</note>
+  <note>For the directory part, use `file:parent`, which also makes the path absolute.</note>
+  <see-also>file:parent file:resolve-path file:list file:children</see-also>
+</function>

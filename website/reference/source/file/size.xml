@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="file:size">
+  <summary>Returns the size of a file in bytes. For a directory it returns 0, or with
+    `$recursive` set to `true()` the total size of every file below it.</summary>
+  <usage>Use it to skip empty or oversized files before reading them, or with
+    `$recursive` to measure a whole directory tree.</usage>
+  <example>
+    <title>Bytes, not characters</title>
+    <expression>file:write-text("note.txt", "café"), file:size("note.txt"), string-length(file:read-text("note.txt"))</expression>
+    <result>5, 4</result>
+  </example>
+  <example>
+    <title>A directory, flat and recursive</title>
+    <expression>file:create-dir("logs/old"), file:write-text("logs/a.log", "12345"),
+file:write-text("logs/old/b.log", "123"),
+file:size("logs"), file:size("logs", true())</expression>
+    <result>0, 8</result>
+  </example>
+  <example>
+    <title>A missing path is an error</title>
+    <expression>file:size("missing.log")</expression>
+    <error code="not-found"/>
+  </example>
+  <note>The recursive total counts only the files; the directories themselves add nothing.</note>
+  <see-also>file:last-modified file:is-file file:read-binary file:descendants</see-also>
+</function>
