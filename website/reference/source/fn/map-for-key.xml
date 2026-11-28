@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:map-for-key">
+  <summary>Returns the whole index of an `xsl:key` as a map, from each key
+    value to the nodes indexed under it, for a document or a subtree. New in
+    XSLT 4.0.</summary>
+  <usage>Use it when you need the keys themselves, not one lookup: to list
+    every value, count the nodes per value, or pass the index to a function.
+    `map-for-key('k')($v)` is the same as `key('k', $v)`.</usage>
+  <example>
+    <title>Every author and their books</title>
+    <context><library><book id="b1" author="ann"/><book id="b2" author="bob"/><book id="b3" author="ann"/><loan book="b3"/><loan book="b9"/></library></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:map="http://www.w3.org/2005/xpath-functions/map">
+  <xsl:output method="text"/>
+  <xsl:key name="by-author" match="book" use="@author"/>
+  <xsl:template match="/">
+    <xsl:value-of select="map:for-each(map-for-key('by-author'), fn($author, $books) { $author || '=' || count($books) })"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>ann=2 bob=1</output>
+  </example>
+  <example>
+    <title>A lookup in the map</title>
+    <context><library><book id="b1" author="ann"/><book id="b2" author="bob"/><book id="b3" author="ann"/><loan book="b3"/><loan book="b9"/></library></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:key name="by-author" match="book" use="@author"/>
+  <xsl:template match="/">
+    <xsl:value-of select="map-for-key('by-author')('ann')/@id"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>b1 b3</output>
+  </example>
+  <note>The order of the map's entries is not defined; sort the keys when the
+    order matters. The key must use the codepoint collation and not be
+    `composite="yes"`.</note>
+  <see-also>fn:key map:keys map:for-each</see-also>
+</function>

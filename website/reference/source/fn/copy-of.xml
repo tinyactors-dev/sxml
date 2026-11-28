@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:copy-of">
+  <summary>Returns a deep copy of each item of its argument, or of the context
+    item: nodes become new, parentless trees, other items come back unchanged.
+    XSLT only.</summary>
+  <usage>Its main use is streaming: a copy of the current node can be kept and
+    navigated freely after the stream has moved on, as in
+    `xsl:for-each select="copy-of(record)"`. Outside streaming it cuts a node
+    off from its tree, so `..` and the sibling axes find nothing. When you
+    need the ancestors too, use `snapshot`.</usage>
+  <example>
+    <title>A copy is a new node without a parent</title>
+    <context><library name="city"><book id="b1" author="ann"/><book id="b2" author="bob"/><book id="b3" author="ann"/></library></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:variable name="book" select="//book[2]"/>
+    <xsl:value-of select="copy-of($book) is $book, copy-of($book)/@id, count(copy-of($book)/..)"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>false b2 0</output>
+  </example>
+  <example>
+    <title>Copying the context item</title>
+    <context><library name="city"><book id="b1" author="ann"/><book id="b2" author="bob"/><book id="b3" author="ann"/></library></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each select="//book">
+      <xsl:value-of select="count(copy-of()/preceding-sibling::*)"/>
+    </xsl:for-each>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>000</output>
+  </example>
+  <note>Atomic items, maps and arrays are returned as they are; only nodes are
+    copied. Not available in XQuery or plain XPath (`XPST0017`).</note>
+  <see-also>fn:snapshot fn:current</see-also>
+</function>

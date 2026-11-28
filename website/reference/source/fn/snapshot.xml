@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:snapshot">
+  <summary>Copies each node of its argument (or the context item) together
+    with copies of its ancestors and their attributes, but not its siblings or
+    the ancestors' other children. XSLT only.</summary>
+  <usage>Use it in streaming when a kept node must still answer questions about
+    where it came from: `snapshot(record)/ancestor::file/@name` works on the
+    copy, while the copy from `copy-of` has no ancestors at all.</usage>
+  <example>
+    <title>The ancestors come with the copy</title>
+    <context><library name="city"><book id="b1" author="ann"/><book id="b2" author="bob"/><book id="b3" author="ann"/></library></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:variable name="book" select="//book[2]"/>
+    <xsl:value-of select="snapshot($book)/../@name, count(copy-of($book)/..)"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>city 0</output>
+  </example>
+  <example>
+    <title>But not the siblings</title>
+    <context><library name="city"><book id="b1" author="ann"/><book id="b2" author="bob"/><book id="b3" author="ann"/></library></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="count(//book[2]/../*), count(snapshot(//book[2])/../*)"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>3 1</output>
+  </example>
+  <note>A snapshot of an attribute keeps its parent element:
+    `snapshot($book/@id)/..` is a copy of the book. Atomic items, maps and
+    arrays are returned unchanged.</note>
+  <see-also>fn:copy-of</see-also>
+</function>

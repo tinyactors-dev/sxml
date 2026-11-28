@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:current">
+  <summary>Returns the item that was the context item when the XPath expression
+    began, before predicates and path steps changed it. XSLT only.</summary>
+  <usage>The classic use is a predicate that compares a node to the item being
+    processed: inside `//book[@author = current()/@name]`, a plain `.` would
+    be the book. In a template's match pattern, `current()` is the node being
+    matched.</usage>
+  <example>
+    <title>Comparing with the outer context</title>
+    <context><library><author name="ann"/><author name="bob"/><book author="ann"/><book author="ann"/><book author="bob"/></library></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:for-each select="library/author">
+      <xsl:value-of select="@name, count(//book[@author = current()/@name])"/>
+      <xsl:text>; </xsl:text>
+    </xsl:for-each>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>ann 2; bob 1;</output>
+  </example>
+  <example>
+    <title>Not the same as the dot</title>
+    <context><library><author name="ann"/><book author="ann"/></library></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="author">
+    <xsl:value-of select="count(//book[@author = ./@name]), count(//book[@author = current()/@name])"/>
+  </xsl:template>
+  <xsl:template match="text()"/>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>0 1</output>
+  </example>
+  <note>Outside a predicate, `current()` and `.` are the same item. Not
+    available in XQuery or plain XPath (`XPST0017`); there, bind the outer
+    item to a variable (`let $author := .`).</note>
+  <see-also>fn:key fn:current-group fn:apply-templates</see-also>
+</function>

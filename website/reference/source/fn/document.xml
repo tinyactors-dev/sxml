@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:document">
+  <summary>XSLT's way to read other XML documents: takes one or more URIs (or
+    nodes holding them) and returns their document nodes, without duplicates
+    and in document order. `document('')` is the stylesheet itself.</summary>
+  <usage>Prefer `doc` for one URI in a string. `document` earns its place when
+    the URIs come from the input: `document(//include/@href)` resolves each
+    `href` against the base URI of the document it appears in, not the
+    stylesheet's, and reads them all in one call.</usage>
+  <example>
+    <title>A lookup table inside the stylesheet</title>
+    <context><order month="3"/></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+    xmlns:my="urn:example:months" exclude-result-prefixes="my">
+  <xsl:output method="text"/>
+  <my:month n="1">January</my:month>
+  <my:month n="2">February</my:month>
+  <my:month n="3">March</my:month>
+  <xsl:template match="order">
+    <xsl:value-of select="document('')/*/my:month[@n = current()/@month]"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>March</output>
+  </example>
+  <example>
+    <title>URIs taken from the input</title>
+    <context><catalog><include href="input.xml"/><include href="input.xml"/></catalog></context>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="count(document(catalog/include/@href))"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <output>1</output>
+  </example>
+  <example>
+    <title>A file that is not there</title>
+    <stylesheet><![CDATA[
+<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:output method="text"/>
+  <xsl:template match="/">
+    <xsl:value-of select="count(document('missing.xml'))"/>
+  </xsl:template>
+</xsl:stylesheet>
+]]></stylesheet>
+    <error code="FODC0002"/>
+  </example>
+  <note>The second argument sets the base URI for relative URIs: a node (its
+    base URI is used) or, in XSLT 4.0, an options map such as
+    `{ 'base-uri': ... }` with the options of `doc`.</note>
+  <note>Two URIs naming the same document give one document node: the
+    second example reads `input.xml` twice and counts 1.</note>
+  <see-also>fn:doc fn:doc-available fn:stream-available fn:resolve-uri</see-also>
+</function>
