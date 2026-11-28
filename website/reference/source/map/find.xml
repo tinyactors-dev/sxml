@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:find">
+  <summary>Searches maps and arrays at any depth for entries with a given key
+    and returns all their values as one array, outer entries before the entries nested inside them.</summary>
+  <usage>Use it to pull a field out of parsed JSON without knowing where it
+    is nested. When you know the path, a lookup such as `$json?items?*?id`
+    is clearer and cheaper, and JNode paths say where a match was found.</usage>
+  <example>
+    <title>At every depth, inside arrays too</title>
+    <expression>map:find(({ "id": 1, "kids": [ { "id": 2 } ] }, [ { "id": 3 } ]), "id")</expression>
+    <result>[ 1, 2, 3 ]</result>
+  </example>
+  <example>
+    <title>Each value is one member, even an empty one</title>
+    <expression>map:find({ "a": (), "b": { "a": (4, 5) } }, "a")</expression>
+    <result>[ (), (4, 5) ]</result>
+  </example>
+  <example>
+    <title>Nothing found</title>
+    <expression>map:find(parse-json('{ "x": 1 }'), "y")</expression>
+    <result>[]</result>
+  </example>
+  <note>The result is always an array, so test `array:empty`, not
+    `empty`, for "not found".</note>
+  <see-also>map:get map:contains array:flatten</see-also>
+</function>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:build">
+  <summary>Builds a map from a sequence by computing a key (and optionally a
+    value) for each item. Items whose keys are equal are grouped: by default
+    their values are concatenated under one entry.</summary>
+  <usage>Reach for it to index or group a sequence in one call: records by id,
+    words by first letter, orders by customer. To combine maps you already
+    have, use `map:merge`.</usage>
+  <example>
+    <title>Grouping by a computed key</title>
+    <expression>map:build(("apple", "avocado", "banana"), substring(?, 1, 1))</expression>
+    <result>{ "a": ("apple", "avocado"), "b": "banana" }</result>
+  </example>
+  <example>
+    <title>An index of elements by an attribute</title>
+    <context><orders><order id="A1" total="20"/><order id="B7" total="35"/></orders></context>
+    <expression>map:build(//order, fn { string(@id) }, fn { number(@total) })?B7</expression>
+    <result>35e0</result>
+  </example>
+  <example>
+    <title>Combining duplicates with a function</title>
+    <expression>map:build(("apple", "avocado", "banana"), substring(?, 1, 1),
+  string-length#1, { "duplicates": fn($a, $b) { $a + $b } })</expression>
+    <result>{ "a": 12, "b": 6 }</result>
+  </example>
+  <example>
+    <title>Refusing duplicates</title>
+    <expression>map:build((1, 2), fn { "k" }, (), { "duplicates": "reject" })</expression>
+    <error code="FOJS0003"/>
+  </example>
+  <note>The key function may return several keys (the item is added under
+    each) or none (the item is left out). The `duplicates` option takes the
+    same values as for `map:merge`: `combine` (the default here),
+    `use-first`, `use-last`, `use-any`, `reject` or a function.</note>
+  <note>Both callbacks are also given the item's position as a second
+    argument, so `fn($item, $pos) { $pos }` numbers the items.</note>
+  <see-also>map:merge map:entry fn:partition array:build</see-also>
+</function>

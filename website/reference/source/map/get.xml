@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:get">
+  <summary>Returns the value stored under a key, or the empty sequence (or a
+    default you give) when the map has no such key.</summary>
+  <usage>The lookup operator `$map?key` and `$map("key")` do the same for
+    one map; `map:get` is the form to use with a computed key in a pipeline,
+    or when you need a default.</usage>
+  <example>
+    <expression>map:get({ "pen": 2, "ink": 7 }, "ink")</expression>
+    <result>7</result>
+  </example>
+  <example>
+    <title>A default for a missing key</title>
+    <expression>map:get({ "pen": 2 }, "pad"), map:get({ "pen": 2 }, "pad", 0)</expression>
+    <result>0</result>
+  </example>
+  <example>
+    <title>The default is not used for a key that is present</title>
+    <expression>map:get({ "note": () }, "note", "none")</expression>
+    <result>()</result>
+  </example>
+  <note>Numeric keys match by value, so `map:get({ 1: "x" }, 1.0e0)` is
+    `"x"`; a string never matches a number.</note>
+  <see-also>map:contains map:find map:put array:get</see-also>
+</function>

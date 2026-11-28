@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:remove">
+  <summary>Returns a copy of a map without the entries for the given keys.
+    Keys the map does not have are ignored.</summary>
+  <usage>Use it to drop known keys, such as internal fields before
+    serializing. To drop entries by a test on their keys or values, use
+    `map:filter`.</usage>
+  <example>
+    <expression>map:remove({ "a": 1, "b": 2, "c": 3 }, ("a", "c", "zz"))</expression>
+    <result>{ "b": 2 }</result>
+  </example>
+  <example>
+    <title>No keys, no change</title>
+    <expression>map:remove({ "a": 1 }, ())</expression>
+    <result>{ "a": 1 }</result>
+  </example>
+  <see-also>map:filter map:put map:contains array:remove</see-also>
+</function>

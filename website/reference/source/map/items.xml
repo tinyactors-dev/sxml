@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:items">
+  <summary>Returns the values of all entries of a map, in the map's order,
+    concatenated into one sequence.</summary>
+  <usage>The same as `$map?*`. Since the values are concatenated, an empty
+    value vanishes and a multi-item value is spread out; use
+    `map:for-each` or `map:entries` when you need to keep values apart.</usage>
+  <example>
+    <expression>map:items({ "a": 1, "b": (2, 3), "c": () })</expression>
+    <result>1, 2, 3</result>
+  </example>
+  <example>
+    <title>Summing a map's values</title>
+    <expression>sum(map:items({ "pen": 2, "ink": 7 }))</expression>
+    <result>9</result>
+  </example>
+  <see-also>map:keys map:entries array:items</see-also>
+</function>

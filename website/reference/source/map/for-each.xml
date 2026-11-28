@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:for-each">
+  <summary>Calls a function with each key and value of a map, in the map's
+    order, and returns the concatenated results as a sequence.</summary>
+  <usage>Use it to turn a map into something else: lines of text, elements,
+    a sum. The result is a sequence, not a map; to change the values and
+    keep a map, wrap the call in `map:merge` with `map:entry`, or use
+    `map:build` over `map:keys`.</usage>
+  <example>
+    <expression>map:for-each({ "pen": 2, "ink": 7 }, fn($k, $v) { $k || "=" || $v })</expression>
+    <result>"pen=2", "ink=7"</result>
+  </example>
+  <example>
+    <title>Back into a map with new values</title>
+    <expression>map:merge(map:for-each({ "pen": 2, "ink": 7 }, fn($k, $v) { map:entry($k, $v * 10) }))</expression>
+    <result>{ "pen": 20, "ink": 70 }</result>
+  </example>
+  <example>
+    <title>Elements from entries</title>
+    <expression>map:for-each({ "sku": "P1", "qty": 3 }, fn($k, $v) { element { $k } { $v } })</expression>
+    <result>(&lt;sku>P1&lt;/sku>, &lt;qty>3&lt;/qty>)</result>
+  </example>
+  <note>The function may also take a third parameter, the entry's position.</note>
+  <see-also>map:filter map:entries map:keys array:for-each fn:for-each</see-also>
+</function>

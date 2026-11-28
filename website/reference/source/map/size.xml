@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:size">
+  <summary>Returns the number of entries in a map.</summary>
+  <usage>`count($map)` is always 1, because a map is a single item: use
+    `map:size` to count its entries.</usage>
+  <example>
+    <title>Entries, not items</title>
+    <expression>map:size({ "a": (1, 2, 3), "b": () }), count({ "a": (1, 2, 3), "b": () })</expression>
+    <result>2, 1</result>
+  </example>
+  <example>
+    <expression>map:size({})</expression>
+    <result>0</result>
+  </example>
+  <see-also>map:empty map:keys array:size</see-also>
+</function>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:contains">
+  <summary>Tells whether a map has an entry for a key, whatever its value,
+    even when the value is the empty sequence.</summary>
+  <usage>Use it instead of testing `exists($map?key)`, which cannot tell a
+    missing key from a key whose value is `()`.</usage>
+  <example>
+    <title>A key with an empty value is still there</title>
+    <expression>map:contains({ "note": () }, "note"), exists({ "note": () }?note)</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Numbers are compared by value</title>
+    <expression>map:contains({ 1: "one" }, 1.0), map:contains({ "1": "one" }, 1)</expression>
+    <result>true(), false()</result>
+  </example>
+  <note>Keys match as `fn:atomic-equal` decides: `1` and `1.0` are the same
+    key, the string `"1"` and the integer `1` are not, and string comparison
+    is by codepoint, so `"A"` does not find `"a"`.</note>
+  <see-also>map:get map:keys map:size</see-also>
+</function>

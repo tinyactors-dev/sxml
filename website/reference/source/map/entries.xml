@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:entries">
+  <summary>Splits a map into a sequence of single-entry maps, one per entry,
+    in the map's order.</summary>
+  <usage>Use it to process entries with ordinary sequence operations
+    (filtering, sorting, `for`) and put them back together with `map:merge`.
+    For a key and its value as two arguments, `map:for-each` is often simpler.</usage>
+  <example>
+    <expression>map:entries({ "a": 1, "b": (2, 3) })</expression>
+    <result>{ "a": 1 }, { "b": (2, 3) }</result>
+  </example>
+  <example>
+    <title>Round trip through map:merge</title>
+    <expression>map:merge(reverse(map:entries({ "a": 1, "b": 2 })))</expression>
+    <result>{ "b": 2, "a": 1 }</result>
+  </example>
+  <example>
+    <title>The empty map has no entries</title>
+    <expression>count(map:entries({}))</expression>
+    <result>0</result>
+  </example>
+  <see-also>map:entry map:merge map:for-each map:keys</see-also>
+</function>

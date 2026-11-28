@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:entry">
+  <summary>Makes a map with exactly one entry, from a key and a value.</summary>
+  <usage>Its use is building maps whose keys are computed, typically as
+    `map:merge(for ... return map:entry(...))`. A literal key is shorter as a
+    map constructor: `{ "a": 1 }`.</usage>
+  <example>
+    <expression>map:entry("sizes", (1, 2, 3))</expression>
+    <result>{ "sizes": (1, 2, 3) }</result>
+  </example>
+  <example>
+    <title>Computed keys, merged into one map</title>
+    <expression>map:merge(for $w in ("ink", "paper") return map:entry($w, string-length($w)))</expression>
+    <result>{ "ink": 3, "paper": 5 }</result>
+  </example>
+  <example>
+    <title>The key must be a single atomic value</title>
+    <expression>map:entry(("a", "b"), 1)</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <see-also>map:merge map:put map:entries map:build</see-also>
+</function>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:merge">
+  <summary>Combines a sequence of maps into one. When two maps share a key,
+    the `duplicates` option decides what happens; by default the first
+    map's value wins.</summary>
+  <usage>Use it to apply defaults (`map:merge(($given, $defaults))`), to
+    assemble a map from computed `map:entry` calls, or to put back the
+    output of `map:entries`. To build a map straight from a sequence of
+    items, `map:build` is one step shorter.</usage>
+  <example>
+    <title>The first value wins by default</title>
+    <expression>map:merge(({ "a": 1, "b": 2 }, { "b": 3, "c": 4 }))</expression>
+    <result>{ "a": 1, "b": 2, "c": 4 }</result>
+  </example>
+  <example>
+    <title>Options over defaults</title>
+    <variable name="defaults">{ "indent": false(), "method": "xml" }</variable>
+    <variable name="given">{ "indent": true() }</variable>
+    <expression>map:merge(($given, $defaults), { "duplicates": "use-first" })</expression>
+    <result>{ "indent": true(), "method": "xml" }</result>
+  </example>
+  <example>
+    <title>Keeping or combining every value</title>
+    <expression>map:merge(({ "a": 1 }, { "a": 2 }), { "duplicates": "combine" }),
+map:merge(({ "a": 1 }, { "a": 2 }), { "duplicates": fn($x, $y) { $x + $y } })</expression>
+    <result>{ "a": (1, 2) }, { "a": 3 }</result>
+  </example>
+  <example>
+    <title>Refusing duplicates</title>
+    <expression>map:merge(({ "a": 1 }, { "a": 2 }), { "duplicates": "reject" })</expression>
+    <error code="FOJS0003"/>
+  </example>
+  <note>The `duplicates` values are `use-first` (the default), `use-last`,
+    `use-any`, `combine`, `reject`, or a function of the two values that
+    returns the value to keep. Note that `map:build` defaults to
+    `combine` instead.</note>
+  <note>`map:merge(())` is the empty map `{}`.</note>
+  <see-also>map:build map:put map:entry map:entries</see-also>
+</function>

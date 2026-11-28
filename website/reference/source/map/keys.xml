@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:keys">
+  <summary>Returns the keys of a map as a sequence of atomic values, in the
+    map's order.</summary>
+  <usage>Maps keep their entries in the order they were added, so the keys
+    of a map constructor come back as written. Sort them (`sort(map:keys($m))`)
+    when the output must not depend on how the map was built.</usage>
+  <example>
+    <title>Insertion order</title>
+    <expression>map:keys({ "z": 1, "y": 2, "x": 3 })</expression>
+    <result>"z", "y", "x"</result>
+  </example>
+  <example>
+    <title>A new key goes last; replacing a value keeps its place</title>
+    <expression>map:keys(map:put(map:put({ "z": 1, "y": 2 }, "a", 3), "z", 0))</expression>
+    <result>"z", "y", "a"</result>
+  </example>
+  <example>
+    <title>Keys keep their types</title>
+    <expression>map:keys({ 1: "x", "1": "y" }) ! (. instance of xs:integer)</expression>
+    <result>true(), false()</result>
+  </example>
+  <see-also>map:items map:contains map:size map:for-each</see-also>
+</function>

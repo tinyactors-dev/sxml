@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:filter">
+  <summary>Returns a map with only the entries for which a predicate,
+    called with each key and value, returns true. The order of the kept
+    entries is unchanged.</summary>
+  <usage>Use it to select entries by their values or by a test on the key.
+    To drop known keys, `map:remove` is simpler.</usage>
+  <example>
+    <title>By value</title>
+    <expression>map:filter({ "pen": 2, "ink": 7, "pad": 4 }, fn($k, $v) { $v ge 4 })</expression>
+    <result>{ "ink": 7, "pad": 4 }</result>
+  </example>
+  <example>
+    <title>By key</title>
+    <expression>map:filter({ "id": 1, "_rev": 3, "name": "x" }, fn($k) { not(starts-with($k, "_")) })</expression>
+    <result>{ "id": 1, "name": "x" }</result>
+  </example>
+  <example>
+    <title>By position</title>
+    <expression>map:filter({ "a": 1, "b": 2, "c": 3 }, fn($k, $v, $pos) { $pos ne 2 })</expression>
+    <result>{ "a": 1, "c": 3 }</result>
+  </example>
+  <note>The predicate may declare fewer parameters than three: a function of
+    the key alone, or of the key and value, is accepted.</note>
+  <see-also>map:remove map:for-each fn:filter array:filter</see-also>
+</function>

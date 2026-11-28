@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="map:empty">
+  <summary>Tells whether a map has no entries.</summary>
+  <usage>It reads better than `map:size($m) eq 0`. A map is never "empty"
+    as a sequence: `empty({})` is false, because the map itself is one item.</usage>
+  <example>
+    <expression>map:empty({}), map:empty({ "a": 1 })</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>Not the same as fn:empty</title>
+    <expression>map:empty({}), empty({})</expression>
+    <result>true(), false()</result>
+  </example>
+  <example>
+    <title>An entry whose value is empty still counts</title>
+    <expression>map:empty({ "a": () })</expression>
+    <result>false()</result>
+  </example>
+  <see-also>map:size array:empty fn:empty</see-also>
+</function>
