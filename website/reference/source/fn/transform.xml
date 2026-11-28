@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:transform">
+  <summary>Runs an XSLT stylesheet from inside XPath or XQuery and returns its
+    results as a map: the principal result under the key `output`, secondary
+    result documents under their URIs.</summary>
+  <usage>Use it when a query needs a stylesheet's work as one step of a larger
+    job, for example to render a document it has just assembled. The options
+    map names the stylesheet (`stylesheet-node`, `stylesheet-text` or
+    `stylesheet-location`), the input (`source-node`), how to start
+    (`initial-template`, `initial-mode`), the parameters
+    (`stylesheet-params`, keyed by QName) and the form of the results
+    (`delivery-format`: `document`, `serialized` or `raw`).</usage>
+  <example>
+    <title>A stylesheet built in the query, applied to a document</title>
+    <expression><![CDATA[let $xsl := <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:param name="currency" select="'EUR'"/>
+  <xsl:template match="/">
+    <total><xsl:value-of select="sum(//@price), $currency"/></total>
+  </xsl:template>
+</xsl:stylesheet>
+return transform({
+  "stylesheet-node": $xsl,
+  "source-node": document { <order><item price="3"/><item price="4"/></order> },
+  "stylesheet-params": { QName("", "currency"): "USD" }
+})?output]]></expression>
+    <result><![CDATA[<total>7 USD</total>]]></result>
+  </example>
+  <example>
+    <title>A stylesheet file, with no source: the initial template runs</title>
+    <expression><![CDATA[file:write-text("hello.xsl", '<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:template name="xsl:initial-template"><hello/></xsl:template>
+</xsl:stylesheet>'),
+transform({ "stylesheet-location": "hello.xsl" })?output]]></expression>
+    <result><![CDATA[<hello/>]]></result>
+  </example>
+  <example>
+    <title>Results as a string</title>
+    <expression><![CDATA[transform({
+  "stylesheet-text": '<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"><xsl:output omit-xml-declaration="yes"/><xsl:template match="/"><n><xsl:value-of select="count(//*)"/></n></xsl:template></xsl:stylesheet>',
+  "source-node": parse-xml("<a><b/></a>"),
+  "delivery-format": "serialized"
+})?output]]></expression>
+    <result>"&lt;n>2&lt;/n>"</result>
+  </example>
+  <example>
+    <title>No stylesheet given</title>
+    <expression><![CDATA[transform({ "source-node": document { <a/> } })]]></expression>
+    <error code="FOXT0002"/>
+  </example>
+  <note>An error inside the stylesheet keeps its XSLT code: a
+    `xsl:message terminate="yes"` surfaces as `XTMM9000`, which `try`/`catch`
+    can catch in the calling query.</note>
+  <note>Inside a direct element constructor in XQuery, curly braces are
+    XQuery's: an attribute value template meant for XSLT must be written with
+    doubled braces, or use `xsl:value-of` as above.</note>
+  <see-also>fn:load-xquery-module fn:parse-xml fn:serialize</see-also>
+</function>

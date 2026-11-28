@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:load-xquery-module">
+  <summary>Compiles an XQuery library module at run time, from a string or a
+    file, and returns its public functions and global variables as maps keyed
+    by QName, ready to call.</summary>
+  <usage>Use it for plug-ins and rules that are not known when the main query
+    is written: business rules kept in a database, a module chosen by
+    configuration, or code generated on the fly. When the module is fixed, a
+    static `import module` is simpler and catches errors earlier.</usage>
+  <usage>The result has two entries: `functions`, a map from each function's
+    QName to a map from arity to function item, and `variables`, a map from
+    each variable's QName to its value. `variables` in the options supplies
+    external variables.</usage>
+  <example>
+    <title>A module from a string, with an external variable</title>
+    <expression><![CDATA[let $module := load-xquery-module("urn:tax", {
+  "content": 'module namespace t = "urn:tax";
+              declare variable $t:rate external := 0.2;
+              declare function t:gross($net) { $net * (1 + $t:rate) };',
+  "variables": { QName("urn:tax", "rate"): 0.1 }
+})
+return $module?functions?(QName("urn:tax", "gross"))?1(100)]]></expression>
+    <result>110</result>
+  </example>
+  <example>
+    <title>A module from a file</title>
+    <expression><![CDATA[file:write-text("rules.xqm", 'module namespace r = "urn:rules"; declare function r:limit() { 42 };'),
+load-xquery-module("urn:rules", { "location-hints": "rules.xqm" })?functions?(QName("urn:rules", "limit"))?0()]]></expression>
+    <result>42</result>
+  </example>
+  <example>
+    <title>One function item per arity</title>
+    <expression><![CDATA[let $module := load-xquery-module("urn:a", {
+  "content": 'module namespace a = "urn:a"; declare function a:add($x, $y := 1) { $x + $y };'
+})
+return map:keys($module?functions?(QName("urn:a", "add")))]]></expression>
+    <result>1, 2</result>
+  </example>
+  <example>
+    <title>A static error in the module</title>
+    <expression><![CDATA[load-xquery-module("urn:a", { "content": 'module namespace a = "urn:a"; declare function a:f() { $undeclared };' })]]></expression>
+    <error code="FOQM0003"/>
+  </example>
+  <note>The namespace you ask for must be the module's target namespace:
+    otherwise the call raises `FOQM0002`, as it does when no module is found.
+    An empty URI raises `FOQM0001`.</note>
+  <see-also>fn:transform fn:function-lookup</see-also>
+</function>

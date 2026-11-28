@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:jkey">
+  <summary>Returns the key under which a JNode sits in its parent: the map key
+    for an entry of a map, the 1-based position for a member of an array, and
+    the empty sequence for a root JNode.</summary>
+  <usage>Use it after a path search through JSON to report or act on where the
+    matches were, for example the positions of the array members that pass a
+    test. It takes the context item when called without an argument, so
+    `=!> jkey()` and `! jkey()` read naturally at the end of a path.</usage>
+  <example>
+    <title>Positions of the integers in an array</title>
+    <expression>[ 1, 3, 4.5, 7, "eight", 10 ]/jnode(*, xs:integer) ! jkey()</expression>
+    <result>1, 2, 4, 6</result>
+  </example>
+  <example>
+    <title>Map keys, only for entries that exist</title>
+    <expression>{ "Mo": "Monday", "Tu": "Tuesday", "We": "Wednesday" }/child::{ "Mo", "We", "Fr" } ! jkey()</expression>
+    <result>"Mo", "We"</result>
+  </example>
+  <example>
+    <title>A root JNode has no key</title>
+    <expression>jkey(jtree({ "a": 1 }))</expression>
+    <result>()</result>
+  </example>
+  <example>
+    <title>Only JNodes have keys</title>
+    <expression>jkey("Mo")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <see-also>fn:jvalue fn:jtree fn:path map:keys</see-also>
+</function>

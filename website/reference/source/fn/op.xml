@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:op">
+  <summary>Turns the name of a binary operator, such as `"+"`, `"||"` or
+    `"union"`, into a function of two arguments that applies it:
+    `op("+")` is `fn($x, $y) { $x + $y }`.</summary>
+  <usage>Use it wherever a two-argument callback is wanted and an operator
+    does the job: `fold-left`, `for-each-pair`, `sort-with`, or a
+    `duplicates` combiner. It also lets a program choose the operator at run
+    time, as in `op($rule?compare)($value, $rule?limit)`.</usage>
+  <example>
+    <title>Pairwise sums</title>
+    <expression>for-each-pair(21 to 25, 1 to 5, op("+"))</expression>
+    <result>22, 24, 26, 28, 30</result>
+  </example>
+  <example>
+    <title>A product with fold-left</title>
+    <expression>fold-left(1 to 5, 1, op("*"))</expression>
+    <result>120</result>
+  </example>
+  <example>
+    <title>An operator chosen by data</title>
+    <expression>let $rule := { "compare": "&lt;=", "limit": 100 }
+return op($rule?compare)(80, $rule?limit)</expression>
+    <result>true()</result>
+  </example>
+  <example>
+    <title>Not an operator</title>
+    <expression>op("**")</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <note>`op("and")`, `op("or")` and `op("otherwise")` are ordinary function
+    calls: both arguments are evaluated first, so an error in the second one is
+    raised even where the operator itself would not look at it.</note>
+  <see-also>fn:for-each-pair fn:fold-left fn:sort-with</see-also>
+</function>

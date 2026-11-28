@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:jvalue">
+  <summary>Unwraps a JNode, returning the map entry's value or array member it
+    stands for: a string, a number, or a whole map or array.</summary>
+  <usage>Often unnecessary: arithmetic, comparisons and functions that want an
+    atomic value, a map or an array unwrap a JNode by themselves
+    (`jtree({ "a": 1 })/a + 1` is 2). Call it where nothing does: in a
+    condition, before `count` or `deep-equal`, or to return the plain values
+    of a search.</usage>
+  <example>
+    <title>The values of a search</title>
+    <expression>{ "customer": { "name": "Ada" }, "items": [ { "name": "pen" } ] }//name ! jvalue()</expression>
+    <result>"Ada", "pen"</result>
+  </example>
+  <example>
+    <title>A member that is an array comes back whole</title>
+    <expression>[ [ 4, 18 ], [ 30, 4, 22 ] ]/descendant::jnode(*, array(*))[. > 25] ! jvalue()</expression>
+    <result>[ 30, 4, 22 ]</result>
+  </example>
+  <example>
+    <title>In a condition the JNode is not unwrapped</title>
+    <expression>let $flags := [ false() ]
+return (if ($flags/*[1]) then "exists" else "missing",
+        if (jvalue($flags/*[1])) then "true" else "false")</expression>
+    <result>"exists", "false"</result>
+  </example>
+  <see-also>fn:jkey fn:jtree fn:data</see-also>
+</function>
