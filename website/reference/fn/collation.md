@@ -5,11 +5,9 @@ outline: [2, 3]
 
 # fn:collation
 
-<span class="ref-badge ref-complete">Complete</span> <span class="ref-badge ref-undocumented">Not documented yet</span>
+<span class="ref-badge ref-complete">Complete</span>
 
-> Constructs a collation URI with requested properties.
->
-> — the summary in [F&O 4.0](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-collation)
+Builds a Unicode Collation Algorithm collation URI from a map of properties such as `lang`, `strength` and `numeric`, so you need not write the query string by hand.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Comparison of strings](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-collation)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -21,7 +19,60 @@ outline: [2, 3]
 fn:collation($options as map(*)) as xs:string
 ```
 
+## When to use it
+
+Pass the result wherever a function takes a collation: `compare`, `sort`, `distinct-values`, `contains`, `collation-key`. Building the URI with this function avoids spelling mistakes in the keywords and converts booleans to the `yes` and `no` the URI syntax expects.
+
+## Examples
+
+### The URI it builds
+
+```xquery
+collation({ "lang": "de", "strength": "primary" })
+```
+
+sxml prints:
+
+```text
+"http://www.w3.org/2013/collation/UCA?lang=de;strength=primary"
+```
+
+### Numbers inside strings sort by value
+
+```xquery
+sort(("item10", "item9", "item1"), collation({ "numeric": true() }))
+```
+
+sxml prints:
+
+```text
+"item1"
+"item9"
+"item10"
+```
+
+### Primary strength ignores case and accents
+
+```xquery
+compare("Résumé", "resume", collation({ "strength": "primary" }))
+```
+
+sxml prints:
+
+```text
+0
+```
+
+## Notes
+
+- The function only builds the string; it does not check that the collation exists. Test it with `collation-available` before relying on it.
+- With no options, `collation({})` is the bare `http://www.w3.org/2013/collation/UCA`, the root collation.
+
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-collation`): 89 passed, 0 failed, 0 errors, 0 not run
 - **The specification's examples:** 2 passed, 0 failed, 2 not run here
+
+## See also
+
+[fn:collation-available](/reference/fn/collation-available), [fn:collation-key](/reference/fn/collation-key), [fn:compare](/reference/fn/compare), [fn:sort](/reference/fn/sort), [fn:default-collation](/reference/fn/default-collation)

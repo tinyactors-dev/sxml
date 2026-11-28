@@ -5,11 +5,9 @@ outline: [2, 3]
 
 # fn:update
 
-<span class="ref-badge ref-missing">Not implemented</span> <span class="ref-badge ref-undocumented">Not documented yet</span>
+<span class="ref-badge ref-missing">Not implemented</span>
 
-> Returns a copy of a tree in which selected nodes have been deleted, replaced, renamed, or given new content, or in which nodes have been inserted next to them.
->
-> — the summary in [F&O 4.0](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-update)
+Returns a modified copy of a node tree, map or array: the function you pass selects nodes inside it, and an actions map says what happens to each (`delete`, `replace`, `replace-value`, `rename`, `insert-before`, `insert-after`). The input itself is not changed.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Updating nodes](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-update)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -23,6 +21,44 @@ fn:update(
   $actions as map(enum('delete', 'replace', 'replace-value', 'rename', 'insert-before', 'insert-after'), item()*)
 ) as (node() | map(*) | array(*))
 ```
+
+## When to use it
+
+In the specification it is the functional way to edit a tree from XPath, without XQuery Update: for example `$order => update(fn { .//price }, { "replace-value": fn { . * 2 } })` doubles every price, and maps and arrays are edited through their JNodes the same way.
+
+sxml does not implement it yet. In XQuery, use the copy-modify expression of XQuery Update instead (`copy $c := $order modify delete node $c//draft return $c`); for maps and arrays, `map:remove`, `map:put` and `array:put`.
+
+## Examples
+
+### Not available in sxml yet
+
+```xquery
+empty(function-lookup(#fn:update, 3))
+```
+
+sxml prints:
+
+```text
+true()
+```
+
+### The XQuery Update equivalent for nodes works
+
+```xquery
+copy $c := <book><title>Silent Spring</title><draft/></book>
+modify delete node $c/draft
+return $c
+```
+
+sxml prints:
+
+```text
+<book><title>Silent Spring</title></book>
+```
+
+## Notes
+
+- sxml does not implement `fn:update` yet: a call such as `update($order, fn { .//draft }, { "delete": () })` raises the static error `XPST0017`, and `function-lookup` finds nothing.
 
 ## Conformance
 
@@ -501,3 +537,7 @@ example.xq:4:1: err:XPST0017: no function with this name and arity is known
 ```
 
 :::
+
+## See also
+
+[map:remove](/reference/map/remove), [map:put](/reference/map/put), [array:put](/reference/array/put), [fn:jtree](/reference/fn/jtree)

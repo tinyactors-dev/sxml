@@ -5,11 +5,9 @@ outline: [2, 3]
 
 # fn:available-environment-variables
 
-<span class="ref-badge ref-complete">Complete</span> <span class="ref-badge ref-undocumented">Not documented yet</span>
+<span class="ref-badge ref-complete">Complete</span>
 
-> Returns a list of environment variable names that are suitable for passing to `fn:environment-variable`, as a (possibly empty) sequence of strings.
->
-> — the summary in [F&O 4.0](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-available-environment-variables)
+Returns the names of the environment variables the evaluation can read with `environment-variable`, in no particular order.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Accessing external information](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-available-environment-variables)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -21,6 +19,28 @@ outline: [2, 3]
 fn:available-environment-variables() as xs:string*
 ```
 
+## When to use it
+
+sxml never reads the operating system's environment. The `sxml` command exposes no variables, so this is the empty sequence there; a C program that embeds sxml lists the variables it wants to expose in its dynamic context configuration, and only those appear.
+
+## Examples
+
+### The sxml command exposes none
+
+```xquery
+available-environment-variables()
+```
+
+sxml prints:
+
+```text
+
+```
+
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-available-environment-variables`): 11 passed, 0 failed, 0 errors, 0 not run
+
+## See also
+
+[fn:environment-variable](/reference/fn/environment-variable), [fn:system-properties](/reference/fn/system-properties)

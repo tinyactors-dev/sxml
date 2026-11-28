@@ -5,11 +5,9 @@ outline: [2, 3]
 
 # fn:partial-apply
 
-<span class="ref-badge ref-complete">Complete</span> <span class="ref-badge ref-undocumented">Not documented yet</span>
+<span class="ref-badge ref-complete">Complete</span>
 
-> Performs partial application of a function item by binding values to selected arguments.
->
-> — the summary in [F&O 4.0](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-partial-apply)
+Fixes some arguments of a function, given as a map from argument position to value, and returns a function of the remaining arguments.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Basic higher-order functions](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-partial-apply)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -21,7 +19,57 @@ outline: [2, 3]
 fn:partial-apply($function as fn(*), $arguments as map(xs:integer, item()*)) as fn(*)
 ```
 
+## When to use it
+
+It does what the placeholder syntax `$f(?, "x", ?)` does, but works when the arity or the positions to fix are only known at run time. With a literal call, the placeholder syntax is shorter.
+
+## Examples
+
+### Fixing the second argument
+
+```xquery
+let $join := partial-apply(concat#3, { 2: "-" }) return $join("A1", "2026")
+```
+
+sxml prints:
+
+```text
+"A1-2026"
+```
+
+### The result has fewer parameters
+
+```xquery
+function-arity(partial-apply(substring#3, { 2: 1, 3: 3 }))
+```
+
+sxml prints:
+
+```text
+1
+```
+
+### Every argument fixed
+
+```xquery
+partial-apply(substring#3, { 1: "orders", 2: 1, 3: 3 })()
+```
+
+sxml prints:
+
+```text
+"ord"
+```
+
+## Notes
+
+- Keys below 1 or above the function's arity are ignored, not rejected, so a misspelled position fails silently.
+
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-partial-apply`): 17 passed, 0 failed, 0 errors, 0 not run
 - **The specification's examples:** 1 passed, 0 failed, 0 not run here
+
+## See also
+
+[fn:apply](/reference/fn/apply), [fn:function-arity](/reference/fn/function-arity)

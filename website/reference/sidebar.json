@@ -13,239 +13,239 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:empty",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:empty",
     "link": "/reference/fn/empty"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:exists",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:exists",
     "link": "/reference/fn/exists"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:foot",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:foot",
     "link": "/reference/fn/foot"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:head",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:head",
     "link": "/reference/fn/head"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:identity",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:identity",
     "link": "/reference/fn/identity"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:insert-before",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:insert-before",
     "link": "/reference/fn/insert-before"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:insert-separator",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:insert-separator",
     "link": "/reference/fn/insert-separator"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:items-at",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:items-at",
     "link": "/reference/fn/items-at"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:remove",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:remove",
     "link": "/reference/fn/remove"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:replicate",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:replicate",
     "link": "/reference/fn/replicate"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:reverse",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:reverse",
     "link": "/reference/fn/reverse"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:slice",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:slice",
     "link": "/reference/fn/slice"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:subsequence",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:subsequence",
     "link": "/reference/fn/subsequence"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:tail",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:tail",
     "link": "/reference/fn/tail"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:trunk",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:trunk",
     "link": "/reference/fn/trunk"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:unordered",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:unordered",
     "link": "/reference/fn/unordered"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:void",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:void",
     "link": "/reference/fn/void"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:atomic-equal",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:atomic-equal",
     "link": "/reference/fn/atomic-equal"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:compare",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:compare",
     "link": "/reference/fn/compare"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:contains-subsequence",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:contains-subsequence",
     "link": "/reference/fn/contains-subsequence"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:deep-equal",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:deep-equal",
     "link": "/reference/fn/deep-equal"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:distinct-values",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:distinct-values",
     "link": "/reference/fn/distinct-values"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:duplicate-values",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:duplicate-values",
     "link": "/reference/fn/duplicate-values"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:ends-with-subsequence",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:ends-with-subsequence",
     "link": "/reference/fn/ends-with-subsequence"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:index-of",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:index-of",
     "link": "/reference/fn/index-of"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:starts-with-subsequence",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:starts-with-subsequence",
     "link": "/reference/fn/starts-with-subsequence"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:exactly-one",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:exactly-one",
     "link": "/reference/fn/exactly-one"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:one-or-more",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:one-or-more",
     "link": "/reference/fn/one-or-more"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:zero-or-one",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:zero-or-one",
     "link": "/reference/fn/zero-or-one"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:count",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:count",
     "link": "/reference/fn/count"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:all-equal",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:all-equal",
     "link": "/reference/fn/all-equal"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:all-different",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:all-different",
     "link": "/reference/fn/all-different"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:avg",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:avg",
     "link": "/reference/fn/avg"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:max",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:max",
     "link": "/reference/fn/max"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:min",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:min",
     "link": "/reference/fn/min"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:sum",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:sum",
     "link": "/reference/fn/sum"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:apply",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:apply",
     "link": "/reference/fn/apply"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:do-until",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:do-until",
     "link": "/reference/fn/do-until"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:drop-while",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:drop-while",
     "link": "/reference/fn/drop-while"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:every",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:every",
     "link": "/reference/fn/every"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:filter",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:filter",
     "link": "/reference/fn/filter"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:fold-left",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:fold-left",
     "link": "/reference/fn/fold-left"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:fold-right",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:fold-right",
     "link": "/reference/fn/fold-right"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:for-each",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:for-each",
     "link": "/reference/fn/for-each"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:for-each-pair",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:for-each-pair",
     "link": "/reference/fn/for-each-pair"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-missing ref-dot-undocumented\"></span>fn:generate",
+    "text": "<span class=\"ref-dot ref-dot-missing\"></span>fn:generate",
     "link": "/reference/fn/generate"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:highest",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:highest",
     "link": "/reference/fn/highest"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:index-where",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:index-where",
     "link": "/reference/fn/index-where"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:lowest",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:lowest",
     "link": "/reference/fn/lowest"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:partial-apply",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:partial-apply",
     "link": "/reference/fn/partial-apply"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:partition",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:partition",
     "link": "/reference/fn/partition"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:scan",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:scan",
     "link": "/reference/fn/scan"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:some",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:some",
     "link": "/reference/fn/some"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:sort",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:sort",
     "link": "/reference/fn/sort"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:sort-by",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:sort-by",
     "link": "/reference/fn/sort-by"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:sort-with",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:sort-with",
     "link": "/reference/fn/sort-with"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:take-while",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:take-while",
     "link": "/reference/fn/take-while"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:transitive-closure",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:transitive-closure",
     "link": "/reference/fn/transitive-closure"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:while-do",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:while-do",
     "link": "/reference/fn/while-do"
    }
   ]
@@ -255,19 +255,19 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:true",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:true",
     "link": "/reference/fn/true"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:false",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:false",
     "link": "/reference/fn/false"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:boolean",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:boolean",
     "link": "/reference/fn/boolean"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:not",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:not",
     "link": "/reference/fn/not"
    }
   ]
@@ -277,7 +277,7 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:divide-decimals",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:divide-decimals",
     "link": "/reference/fn/divide-decimals"
    },
    {
@@ -285,115 +285,115 @@
     "link": "/reference/fn/abs"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:ceiling",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:ceiling",
     "link": "/reference/fn/ceiling"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:floor",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:floor",
     "link": "/reference/fn/floor"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:round",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:round",
     "link": "/reference/fn/round"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:round-half-to-even",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:round-half-to-even",
     "link": "/reference/fn/round-half-to-even"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:is-NaN",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:is-NaN",
     "link": "/reference/fn/is-NaN"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:number",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:number",
     "link": "/reference/fn/number"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parse-integer",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parse-integer",
     "link": "/reference/fn/parse-integer"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:format-integer",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:format-integer",
     "link": "/reference/fn/format-integer"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:format-number",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:format-number",
     "link": "/reference/fn/format-number"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:pi",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:pi",
     "link": "/reference/math/pi"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:e",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:e",
     "link": "/reference/math/e"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:acos",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:acos",
     "link": "/reference/math/acos"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:asin",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:asin",
     "link": "/reference/math/asin"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:atan",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:atan",
     "link": "/reference/math/atan"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:atan2",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:atan2",
     "link": "/reference/math/atan2"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:cos",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:cos",
     "link": "/reference/math/cos"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:cosh",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:cosh",
     "link": "/reference/math/cosh"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:exp",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:exp",
     "link": "/reference/math/exp"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:exp10",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:exp10",
     "link": "/reference/math/exp10"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:log",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:log",
     "link": "/reference/math/log"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:log10",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:log10",
     "link": "/reference/math/log10"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:pow",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:pow",
     "link": "/reference/math/pow"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:sin",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:sin",
     "link": "/reference/math/sin"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:sinh",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:sinh",
     "link": "/reference/math/sinh"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:sqrt",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:sqrt",
     "link": "/reference/math/sqrt"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:tan",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:tan",
     "link": "/reference/math/tan"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>math:tanh",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>math:tanh",
     "link": "/reference/math/tanh"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:random-number-generator",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:random-number-generator",
     "link": "/reference/fn/random-number-generator"
    }
   ]
@@ -403,123 +403,123 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:codepoint-equal",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:codepoint-equal",
     "link": "/reference/fn/codepoint-equal"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:collation",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:collation",
     "link": "/reference/fn/collation"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:collation-available",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:collation-available",
     "link": "/reference/fn/collation-available"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:collation-key",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:collation-key",
     "link": "/reference/fn/collation-key"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:contains-token",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:contains-token",
     "link": "/reference/fn/contains-token"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:char",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:char",
     "link": "/reference/fn/char"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:characters",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:characters",
     "link": "/reference/fn/characters"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:graphemes",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:graphemes",
     "link": "/reference/fn/graphemes"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:codepoints-to-string",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:codepoints-to-string",
     "link": "/reference/fn/codepoints-to-string"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:string-to-codepoints",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:string-to-codepoints",
     "link": "/reference/fn/string-to-codepoints"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:concat",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:concat",
     "link": "/reference/fn/concat"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:string-join",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:string-join",
     "link": "/reference/fn/string-join"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:pad-string",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:pad-string",
     "link": "/reference/fn/pad-string"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:substring",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:substring",
     "link": "/reference/fn/substring"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:index-of-substring",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:index-of-substring",
     "link": "/reference/fn/index-of-substring"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:string-length",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:string-length",
     "link": "/reference/fn/string-length"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:normalize-space",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:normalize-space",
     "link": "/reference/fn/normalize-space"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:trim-space",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:trim-space",
     "link": "/reference/fn/trim-space"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:normalize-unicode",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:normalize-unicode",
     "link": "/reference/fn/normalize-unicode"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:upper-case",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:upper-case",
     "link": "/reference/fn/upper-case"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:lower-case",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:lower-case",
     "link": "/reference/fn/lower-case"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:translate",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:translate",
     "link": "/reference/fn/translate"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:hash",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:hash",
     "link": "/reference/fn/hash"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:contains",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:contains",
     "link": "/reference/fn/contains"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:starts-with",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:starts-with",
     "link": "/reference/fn/starts-with"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:ends-with",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:ends-with",
     "link": "/reference/fn/ends-with"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:substring-before",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:substring-before",
     "link": "/reference/fn/substring-before"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:substring-after",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:substring-after",
     "link": "/reference/fn/substring-after"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:substring-before-last",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:substring-before-last",
     "link": "/reference/fn/substring-before-last"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:substring-after-last",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:substring-after-last",
     "link": "/reference/fn/substring-after-last"
    }
   ]
@@ -529,15 +529,15 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:matches",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:matches",
     "link": "/reference/fn/matches"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:replace",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:replace",
     "link": "/reference/fn/replace"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:tokenize",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:tokenize",
     "link": "/reference/fn/tokenize"
    },
    {
@@ -545,11 +545,11 @@
     "link": "/reference/fn/analyze-string"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:matching-segments",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:matching-segments",
     "link": "/reference/fn/matching-segments"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:regex",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:regex",
     "link": "/reference/fn/regex"
    }
   ]
@@ -559,31 +559,31 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:decode-from-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:decode-from-uri",
     "link": "/reference/fn/decode-from-uri"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:encode-for-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:encode-for-uri",
     "link": "/reference/fn/encode-for-uri"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:escape-html-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:escape-html-uri",
     "link": "/reference/fn/escape-html-uri"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:iri-to-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:iri-to-uri",
     "link": "/reference/fn/iri-to-uri"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:resolve-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:resolve-uri",
     "link": "/reference/fn/resolve-uri"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parse-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parse-uri",
     "link": "/reference/fn/parse-uri"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:build-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:build-uri",
     "link": "/reference/fn/build-uri"
    }
   ]
@@ -593,35 +593,35 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:years-from-duration",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:years-from-duration",
     "link": "/reference/fn/years-from-duration"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:months-from-duration",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:months-from-duration",
     "link": "/reference/fn/months-from-duration"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:days-from-duration",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:days-from-duration",
     "link": "/reference/fn/days-from-duration"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:hours-from-duration",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:hours-from-duration",
     "link": "/reference/fn/hours-from-duration"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:minutes-from-duration",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:minutes-from-duration",
     "link": "/reference/fn/minutes-from-duration"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:seconds-from-duration",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:seconds-from-duration",
     "link": "/reference/fn/seconds-from-duration"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:seconds",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:seconds",
     "link": "/reference/fn/seconds"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:duration-to-seconds",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:duration-to-seconds",
     "link": "/reference/fn/duration-to-seconds"
    }
   ]
@@ -631,115 +631,115 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:dateTime",
     "link": "/reference/fn/dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:build-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:build-dateTime",
     "link": "/reference/fn/build-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:unix-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:unix-dateTime",
     "link": "/reference/fn/unix-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:year-from-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:year-from-dateTime",
     "link": "/reference/fn/year-from-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:month-from-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:month-from-dateTime",
     "link": "/reference/fn/month-from-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:day-from-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:day-from-dateTime",
     "link": "/reference/fn/day-from-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:hours-from-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:hours-from-dateTime",
     "link": "/reference/fn/hours-from-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:minutes-from-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:minutes-from-dateTime",
     "link": "/reference/fn/minutes-from-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:seconds-from-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:seconds-from-dateTime",
     "link": "/reference/fn/seconds-from-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:timezone-from-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:timezone-from-dateTime",
     "link": "/reference/fn/timezone-from-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:year-from-date",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:year-from-date",
     "link": "/reference/fn/year-from-date"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:month-from-date",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:month-from-date",
     "link": "/reference/fn/month-from-date"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:day-from-date",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:day-from-date",
     "link": "/reference/fn/day-from-date"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:days-in-month",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:days-in-month",
     "link": "/reference/fn/days-in-month"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:timezone-from-date",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:timezone-from-date",
     "link": "/reference/fn/timezone-from-date"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:hours-from-time",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:hours-from-time",
     "link": "/reference/fn/hours-from-time"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:minutes-from-time",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:minutes-from-time",
     "link": "/reference/fn/minutes-from-time"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:seconds-from-time",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:seconds-from-time",
     "link": "/reference/fn/seconds-from-time"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:timezone-from-time",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:timezone-from-time",
     "link": "/reference/fn/timezone-from-time"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parts-of-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parts-of-dateTime",
     "link": "/reference/fn/parts-of-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:adjust-dateTime-to-timezone",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:adjust-dateTime-to-timezone",
     "link": "/reference/fn/adjust-dateTime-to-timezone"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:adjust-date-to-timezone",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:adjust-date-to-timezone",
     "link": "/reference/fn/adjust-date-to-timezone"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:adjust-time-to-timezone",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:adjust-time-to-timezone",
     "link": "/reference/fn/adjust-time-to-timezone"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:civil-timezone",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:civil-timezone",
     "link": "/reference/fn/civil-timezone"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:format-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:format-dateTime",
     "link": "/reference/fn/format-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:format-date",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:format-date",
     "link": "/reference/fn/format-date"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:format-time",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:format-time",
     "link": "/reference/fn/format-time"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parse-ietf-date",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parse-ietf-date",
     "link": "/reference/fn/parse-ietf-date"
    }
   ]
@@ -749,31 +749,31 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:QName",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:QName",
     "link": "/reference/fn/QName"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parse-QName",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parse-QName",
     "link": "/reference/fn/parse-QName"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:resolve-QName",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:resolve-QName",
     "link": "/reference/fn/resolve-QName"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:prefix-from-QName",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:prefix-from-QName",
     "link": "/reference/fn/prefix-from-QName"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:local-name-from-QName",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:local-name-from-QName",
     "link": "/reference/fn/local-name-from-QName"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:namespace-uri-from-QName",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:namespace-uri-from-QName",
     "link": "/reference/fn/namespace-uri-from-QName"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:expanded-QName",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:expanded-QName",
     "link": "/reference/fn/expanded-QName"
    }
   ]
@@ -783,107 +783,107 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:base-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:base-uri",
     "link": "/reference/fn/base-uri"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:document-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:document-uri",
     "link": "/reference/fn/document-uri"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:location",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:location",
     "link": "/reference/fn/location"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:nilled",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:nilled",
     "link": "/reference/fn/nilled"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:node-name",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:node-name",
     "link": "/reference/fn/node-name"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:string",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:string",
     "link": "/reference/fn/string"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:data",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:data",
     "link": "/reference/fn/data"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:has-children",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:has-children",
     "link": "/reference/fn/has-children"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:in-scope-namespaces",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:in-scope-namespaces",
     "link": "/reference/fn/in-scope-namespaces"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:in-scope-prefixes",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:in-scope-prefixes",
     "link": "/reference/fn/in-scope-prefixes"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:lang",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:lang",
     "link": "/reference/fn/lang"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:local-name",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:local-name",
     "link": "/reference/fn/local-name"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:name",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:name",
     "link": "/reference/fn/name"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:namespace-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:namespace-uri",
     "link": "/reference/fn/namespace-uri"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:namespace-uri-for-prefix",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:namespace-uri-for-prefix",
     "link": "/reference/fn/namespace-uri-for-prefix"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:path",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:path",
     "link": "/reference/fn/path"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:root",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:root",
     "link": "/reference/fn/root"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:siblings",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:siblings",
     "link": "/reference/fn/siblings"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:distinct-ordered-nodes",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:distinct-ordered-nodes",
     "link": "/reference/fn/distinct-ordered-nodes"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:innermost",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:innermost",
     "link": "/reference/fn/innermost"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:outermost",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:outermost",
     "link": "/reference/fn/outermost"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:id",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:id",
     "link": "/reference/fn/id"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:element-with-id",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:element-with-id",
     "link": "/reference/fn/element-with-id"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:idref",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:idref",
     "link": "/reference/fn/idref"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:generate-id",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:generate-id",
     "link": "/reference/fn/generate-id"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-missing ref-dot-undocumented\"></span>fn:update",
+    "text": "<span class=\"ref-dot ref-dot-missing\"></span>fn:update",
     "link": "/reference/fn/update"
    }
   ]
@@ -893,19 +893,19 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:function-lookup",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:function-lookup",
     "link": "/reference/fn/function-lookup"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:function-name",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:function-name",
     "link": "/reference/fn/function-name"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:function-arity",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:function-arity",
     "link": "/reference/fn/function-arity"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:function-annotations",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:function-annotations",
     "link": "/reference/fn/function-annotations"
    }
   ]
@@ -915,75 +915,75 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:build",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:build",
     "link": "/reference/map/build"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:contains",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:contains",
     "link": "/reference/map/contains"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:empty",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:empty",
     "link": "/reference/map/empty"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:entries",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:entries",
     "link": "/reference/map/entries"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:entry",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:entry",
     "link": "/reference/map/entry"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:filter",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:filter",
     "link": "/reference/map/filter"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:find",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:find",
     "link": "/reference/map/find"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:for-each",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:for-each",
     "link": "/reference/map/for-each"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:get",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:get",
     "link": "/reference/map/get"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:items",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:items",
     "link": "/reference/map/items"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:keys",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:keys",
     "link": "/reference/map/keys"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:merge",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:merge",
     "link": "/reference/map/merge"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:put",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:put",
     "link": "/reference/map/put"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:remove",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:remove",
     "link": "/reference/map/remove"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>map:size",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>map:size",
     "link": "/reference/map/size"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:element-to-map-plan",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:element-to-map-plan",
     "link": "/reference/fn/element-to-map-plan"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:element-to-map",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:element-to-map",
     "link": "/reference/fn/element-to-map"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:map-to-element",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:map-to-element",
     "link": "/reference/fn/map-to-element"
    }
   ]
@@ -993,127 +993,127 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:append",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:append",
     "link": "/reference/array/append"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:build",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:build",
     "link": "/reference/array/build"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:empty",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:empty",
     "link": "/reference/array/empty"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:filter",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:filter",
     "link": "/reference/array/filter"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:flatten",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:flatten",
     "link": "/reference/array/flatten"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:fold-left",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:fold-left",
     "link": "/reference/array/fold-left"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:fold-right",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:fold-right",
     "link": "/reference/array/fold-right"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:foot",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:foot",
     "link": "/reference/array/foot"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:for-each",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:for-each",
     "link": "/reference/array/for-each"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:for-each-pair",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:for-each-pair",
     "link": "/reference/array/for-each-pair"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:get",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:get",
     "link": "/reference/array/get"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:head",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:head",
     "link": "/reference/array/head"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:index-of",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:index-of",
     "link": "/reference/array/index-of"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:index-where",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:index-where",
     "link": "/reference/array/index-where"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:insert-before",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:insert-before",
     "link": "/reference/array/insert-before"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:items",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:items",
     "link": "/reference/array/items"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:join",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:join",
     "link": "/reference/array/join"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:members",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:members",
     "link": "/reference/array/members"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:of-members",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:of-members",
     "link": "/reference/array/of-members"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:put",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:put",
     "link": "/reference/array/put"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:remove",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:remove",
     "link": "/reference/array/remove"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:reverse",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:reverse",
     "link": "/reference/array/reverse"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:size",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:size",
     "link": "/reference/array/size"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:slice",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:slice",
     "link": "/reference/array/slice"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:sort",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:sort",
     "link": "/reference/array/sort"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:sort-by",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:sort-by",
     "link": "/reference/array/sort-by"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:sort-with",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:sort-with",
     "link": "/reference/array/sort-with"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:split",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:split",
     "link": "/reference/array/split"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:subarray",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:subarray",
     "link": "/reference/array/subarray"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:tail",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:tail",
     "link": "/reference/array/tail"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>array:trunk",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>array:trunk",
     "link": "/reference/array/trunk"
    }
   ]
@@ -1123,15 +1123,15 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:jtree",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:jtree",
     "link": "/reference/fn/jtree"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:jkey",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:jkey",
     "link": "/reference/fn/jkey"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:jvalue",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:jvalue",
     "link": "/reference/fn/jvalue"
    }
   ]
@@ -1141,103 +1141,103 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:doc",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:doc",
     "link": "/reference/fn/doc"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:doc-available",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:doc-available",
     "link": "/reference/fn/doc-available"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:collection",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:collection",
     "link": "/reference/fn/collection"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:uri-collection",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:uri-collection",
     "link": "/reference/fn/uri-collection"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:unparsed-text",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:unparsed-text",
     "link": "/reference/fn/unparsed-text"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:unparsed-text-lines",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:unparsed-text-lines",
     "link": "/reference/fn/unparsed-text-lines"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:unparsed-text-available",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:unparsed-text-available",
     "link": "/reference/fn/unparsed-text-available"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:unparsed-binary",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:unparsed-binary",
     "link": "/reference/fn/unparsed-binary"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:system-properties",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:system-properties",
     "link": "/reference/fn/system-properties"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:environment-variable",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:environment-variable",
     "link": "/reference/fn/environment-variable"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:available-environment-variables",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:available-environment-variables",
     "link": "/reference/fn/available-environment-variables"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parse-xml",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parse-xml",
     "link": "/reference/fn/parse-xml"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parse-xml-fragment",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parse-xml-fragment",
     "link": "/reference/fn/parse-xml-fragment"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:serialize",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:serialize",
     "link": "/reference/fn/serialize"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:xsd-validator",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:xsd-validator",
     "link": "/reference/fn/xsd-validator"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parse-html",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parse-html",
     "link": "/reference/fn/parse-html"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:html-doc",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:html-doc",
     "link": "/reference/fn/html-doc"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parse-json",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parse-json",
     "link": "/reference/fn/parse-json"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:json-doc",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:json-doc",
     "link": "/reference/fn/json-doc"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:json-to-xml",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:json-to-xml",
     "link": "/reference/fn/json-to-xml"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:xml-to-json",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:xml-to-json",
     "link": "/reference/fn/xml-to-json"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:parse-csv",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:parse-csv",
     "link": "/reference/fn/parse-csv"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:csv-doc",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:csv-doc",
     "link": "/reference/fn/csv-doc"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:csv-to-xml",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:csv-to-xml",
     "link": "/reference/fn/csv-to-xml"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:invisible-xml",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:invisible-xml",
     "link": "/reference/fn/invisible-xml"
    }
   ]
@@ -1247,15 +1247,15 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:load-xquery-module",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:load-xquery-module",
     "link": "/reference/fn/load-xquery-module"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:transform",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:transform",
     "link": "/reference/fn/transform"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:op",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:op",
     "link": "/reference/fn/op"
    }
   ]
@@ -1265,19 +1265,19 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:schema-type",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:schema-type",
     "link": "/reference/fn/schema-type"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:type-of",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:type-of",
     "link": "/reference/fn/type-of"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:atomic-type-annotation",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:atomic-type-annotation",
     "link": "/reference/fn/atomic-type-annotation"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:node-type-annotation",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:node-type-annotation",
     "link": "/reference/fn/node-type-annotation"
    }
   ]
@@ -1287,39 +1287,39 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:current-date",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:current-date",
     "link": "/reference/fn/current-date"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:current-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:current-dateTime",
     "link": "/reference/fn/current-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:current-time",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:current-time",
     "link": "/reference/fn/current-time"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:default-collation",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:default-collation",
     "link": "/reference/fn/default-collation"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:default-language",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:default-language",
     "link": "/reference/fn/default-language"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:implicit-timezone",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:implicit-timezone",
     "link": "/reference/fn/implicit-timezone"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:last",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:last",
     "link": "/reference/fn/last"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:position",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:position",
     "link": "/reference/fn/position"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:static-base-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:static-base-uri",
     "link": "/reference/fn/static-base-uri"
    }
   ]
@@ -1329,15 +1329,15 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:error",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:error",
     "link": "/reference/fn/error"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:trace",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:trace",
     "link": "/reference/fn/trace"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>fn:message",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:message",
     "link": "/reference/fn/message"
    }
   ]
@@ -1357,11 +1357,11 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:current-group",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-group",
     "link": "/reference/fn/current-group"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:current-grouping-key",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-grouping-key",
     "link": "/reference/fn/current-grouping-key"
    }
   ]
@@ -1371,15 +1371,15 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:current-merge-group",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-merge-group",
     "link": "/reference/fn/current-merge-group"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:current-merge-key-array",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-merge-key-array",
     "link": "/reference/fn/current-merge-key-array"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>fn:current-merge-key",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-merge-key",
     "link": "/reference/fn/current-merge-key"
    }
   ]
@@ -1505,31 +1505,31 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:hex",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:hex",
     "link": "/reference/bin/hex"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:bin",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:bin",
     "link": "/reference/bin/bin"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:octal",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:octal",
     "link": "/reference/bin/octal"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:to-octets",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:to-octets",
     "link": "/reference/bin/to-octets"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:from-octets",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:from-octets",
     "link": "/reference/bin/from-octets"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:to-base64url",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:to-base64url",
     "link": "/reference/bin/to-base64url"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:from-base64url",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:from-base64url",
     "link": "/reference/bin/from-base64url"
    }
   ]
@@ -1539,31 +1539,31 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:length",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:length",
     "link": "/reference/bin/length"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:part",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:part",
     "link": "/reference/bin/part"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:join",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:join",
     "link": "/reference/bin/join"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:insert-before",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:insert-before",
     "link": "/reference/bin/insert-before"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:pad-left",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:pad-left",
     "link": "/reference/bin/pad-left"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:pad-right",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:pad-right",
     "link": "/reference/bin/pad-right"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:find",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:find",
     "link": "/reference/bin/find"
    }
   ]
@@ -1573,15 +1573,15 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:infer-encoding",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:infer-encoding",
     "link": "/reference/bin/infer-encoding"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:decode-string",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:decode-string",
     "link": "/reference/bin/decode-string"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:encode-string",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:encode-string",
     "link": "/reference/bin/encode-string"
    }
   ]
@@ -1591,31 +1591,31 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:pack-double",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:pack-double",
     "link": "/reference/bin/pack-double"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:pack-float",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:pack-float",
     "link": "/reference/bin/pack-float"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:pack-integer",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:pack-integer",
     "link": "/reference/bin/pack-integer"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:unpack-double",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:unpack-double",
     "link": "/reference/bin/unpack-double"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:unpack-float",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:unpack-float",
     "link": "/reference/bin/unpack-float"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:unpack-integer",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:unpack-integer",
     "link": "/reference/bin/unpack-integer"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>bin:unpack-unsigned-integer",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:unpack-unsigned-integer",
     "link": "/reference/bin/unpack-unsigned-integer"
    }
   ]
@@ -1625,39 +1625,39 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:or",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:or",
     "link": "/reference/bin/or"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:xor",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:xor",
     "link": "/reference/bin/xor"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:and",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:and",
     "link": "/reference/bin/and"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:not",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:not",
     "link": "/reference/bin/not"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:shift",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:shift",
     "link": "/reference/bin/shift"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:rotate",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:rotate",
     "link": "/reference/bin/rotate"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:is-bit-set",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:is-bit-set",
     "link": "/reference/bin/is-bit-set"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:set-bits",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:set-bits",
     "link": "/reference/bin/set-bits"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>bin:count-bits-set",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>bin:count-bits-set",
     "link": "/reference/bin/count-bits-set"
    }
   ]
@@ -1667,31 +1667,31 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:name",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:name",
     "link": "/reference/file/name"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:last-modified",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:last-modified",
     "link": "/reference/file/last-modified"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:size",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:size",
     "link": "/reference/file/size"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:exists",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:exists",
     "link": "/reference/file/exists"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:is-dir",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:is-dir",
     "link": "/reference/file/is-dir"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:is-file",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:is-file",
     "link": "/reference/file/is-file"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:is-absolute",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:is-absolute",
     "link": "/reference/file/is-absolute"
    }
   ]
@@ -1701,27 +1701,27 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:copy",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:copy",
     "link": "/reference/file/copy"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:create-dir",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:create-dir",
     "link": "/reference/file/create-dir"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:create-temp-dir",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:create-temp-dir",
     "link": "/reference/file/create-temp-dir"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:create-temp-file",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:create-temp-file",
     "link": "/reference/file/create-temp-file"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:delete",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:delete",
     "link": "/reference/file/delete"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:move",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:move",
     "link": "/reference/file/move"
    }
   ]
@@ -1731,47 +1731,47 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:append",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:append",
     "link": "/reference/file/append"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:append-binary",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:append-binary",
     "link": "/reference/file/append-binary"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:append-text",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:append-text",
     "link": "/reference/file/append-text"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:append-text-lines",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:append-text-lines",
     "link": "/reference/file/append-text-lines"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:read-binary",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:read-binary",
     "link": "/reference/file/read-binary"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:read-text",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:read-text",
     "link": "/reference/file/read-text"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:read-text-lines",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:read-text-lines",
     "link": "/reference/file/read-text-lines"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:write",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:write",
     "link": "/reference/file/write"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:write-binary",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:write-binary",
     "link": "/reference/file/write-binary"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:write-text",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:write-text",
     "link": "/reference/file/write-text"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:write-text-lines",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:write-text-lines",
     "link": "/reference/file/write-text-lines"
    }
   ]
@@ -1781,35 +1781,35 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:parent",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:parent",
     "link": "/reference/file/parent"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>file:children",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>file:children",
     "link": "/reference/file/children"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>file:descendants",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>file:descendants",
     "link": "/reference/file/descendants"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:list",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:list",
     "link": "/reference/file/list"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:list-roots",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:list-roots",
     "link": "/reference/file/list-roots"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial ref-dot-undocumented\"></span>file:resolve-path",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>file:resolve-path",
     "link": "/reference/file/resolve-path"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:path-to-native",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:path-to-native",
     "link": "/reference/file/path-to-native"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:path-to-uri",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:path-to-uri",
     "link": "/reference/file/path-to-uri"
    }
   ]
@@ -1819,27 +1819,27 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:dir-separator",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:dir-separator",
     "link": "/reference/file/dir-separator"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:line-separator",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:line-separator",
     "link": "/reference/file/line-separator"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:path-separator",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:path-separator",
     "link": "/reference/file/path-separator"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:temp-dir",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:temp-dir",
     "link": "/reference/file/temp-dir"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:base-dir",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:base-dir",
     "link": "/reference/file/base-dir"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>file:current-dir",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:current-dir",
     "link": "/reference/file/current-dir"
    }
   ]
@@ -1853,7 +1853,7 @@
     "link": "/reference/exsl/node-set"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>exsl:object-type",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>exsl:object-type",
     "link": "/reference/exsl/object-type"
    }
   ]
@@ -1863,11 +1863,11 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>tree-sitter:languages",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>tree-sitter:languages",
     "link": "/reference/tree-sitter/languages"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>tree-sitter:parse",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>tree-sitter:parse",
     "link": "/reference/tree-sitter/parse"
    }
   ]
@@ -1877,11 +1877,11 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>exi:parse",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>exi:parse",
     "link": "/reference/exi/parse"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete ref-dot-undocumented\"></span>exi:serialize",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>exi:serialize",
     "link": "/reference/exi/serialize"
    }
   ]

@@ -5,11 +5,9 @@ outline: [2, 3]
 
 # fn:slice
 
-<span class="ref-badge ref-complete">Complete</span> <span class="ref-badge ref-undocumented">Not documented yet</span>
+<span class="ref-badge ref-complete">Complete</span>
 
-> Returns a sequence containing selected items from a supplied input sequence based on their position.
->
-> — the summary in [F&O 4.0](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-slice)
+Selects items by a start position, an inclusive end position and a step, as Python's slices do; negative positions count from the end and a negative step walks backwards.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, General functions on sequences](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-slice)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -26,7 +24,83 @@ fn:slice(
 ) as item()*
 ```
 
+## When to use it
+
+Use it for "the last three", "every other one" or a reversed range, which `subsequence` cannot express. Omitted or zero arguments mean "from the start", "to the end" and "a step of 1", so name the ones you give: `slice($in, step := 2)`.
+
+## Examples
+
+### From the second to the fourth item
+
+```xquery
+slice(("a", "b", "c", "d", "e"), 2, 4)
+```
+
+sxml prints:
+
+```text
+"b"
+"c"
+"d"
+```
+
+### The last two, and every other item
+
+```xquery
+slice(("a", "b", "c", "d", "e"), -2), slice(("a", "b", "c", "d", "e"), step := 2)
+```
+
+sxml prints:
+
+```text
+"d"
+"e"
+"a"
+"c"
+"e"
+```
+
+### A start after the end walks backwards
+
+```xquery
+slice(("a", "b", "c", "d", "e"), 4, 2)
+```
+
+sxml prints:
+
+```text
+"d"
+"c"
+"b"
+```
+
+### All but the last three
+
+```xquery
+slice(1 to 10, end := -4)
+```
+
+sxml prints:
+
+```text
+1
+2
+3
+4
+5
+6
+7
+```
+
+## Notes
+
+- Unlike Python, the end is inclusive and positions start at 1: `slice($in, 2, 4)` is `$in[position() = 2 to 4]`.
+
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-slice`): 104 passed, 0 failed, 0 errors, 0 not run
 - **The specification's examples:** 24 passed, 0 failed, 0 not run here
+
+## See also
+
+[fn:subsequence](/reference/fn/subsequence), [fn:items-at](/reference/fn/items-at), [fn:reverse](/reference/fn/reverse), [array:slice](/reference/array/slice)

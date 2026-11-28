@@ -5,11 +5,9 @@ outline: [2, 3]
 
 # fn:unparsed-text-lines
 
-<span class="ref-badge ref-complete">Complete</span> <span class="ref-badge ref-undocumented">Not documented yet</span>
+<span class="ref-badge ref-complete">Complete</span>
 
-> The `fn:unparsed-text-lines` function reads an external resource (for example, a file) and returns its contents as a sequence of strings, one for each line of text in the string representation of the resource.
->
-> — the summary in [F&O 4.0](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-unparsed-text-lines)
+Reads a text resource like `unparsed-text` and returns it as a sequence of lines, one string per line, without the line endings. LF, CR and CRLF all end a line.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Accessing external information](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-unparsed-text-lines)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -24,6 +22,48 @@ fn:unparsed-text-lines(
 ) as xs:string*
 ```
 
+## When to use it
+
+The natural way to process line-oriented files: logs, lists, simple key-value files. It takes the same options as `unparsed-text` (`encoding`, `fallback`).
+
+## Examples
+
+### Every kind of line ending
+
+```xquery
+file:write-text("list.txt", "alpha&#10;beta&#13;&#10;gamma&#10;"),
+unparsed-text-lines("list.txt")
+```
+
+sxml prints:
+
+```text
+"alpha"
+"beta"
+"gamma"
+```
+
+### Counting matching lines of a log
+
+```xquery
+file:write-text("app.log", "INFO start&#10;ERROR disk full&#10;INFO retry&#10;ERROR disk full"),
+count(unparsed-text-lines("app.log")[starts-with(., "ERROR")])
+```
+
+sxml prints:
+
+```text
+2
+```
+
+## Notes
+
+- A newline at the end of the file does not add an empty last line, but an empty line in the middle is an empty string. An empty file gives the empty sequence.
+
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-unparsed-text-lines`): 58 passed, 0 failed, 0 errors, 6 not run
+
+## See also
+
+[fn:unparsed-text](/reference/fn/unparsed-text), [fn:unparsed-text-available](/reference/fn/unparsed-text-available), [fn:tokenize](/reference/fn/tokenize), [file:read-text-lines](/reference/file/read-text-lines)

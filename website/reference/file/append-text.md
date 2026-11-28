@@ -5,11 +5,9 @@ outline: [2, 3]
 
 # file:append-text
 
-<span class="ref-badge ref-complete">Complete</span> <span class="ref-badge ref-undocumented">Not documented yet</span>
+<span class="ref-badge ref-complete">Complete</span>
 
-> Appends a string to a file.
->
-> — the summary in [EXPath File 4.0](https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-append-text)
+Adds a string to the end of a file exactly as it is, creating the file if it is missing. The string is encoded in UTF-8 unless you name another encoding.
 
 - **Specification:** [EXPath File Module 4.0, Input/Output](https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-append-text)
 - **Namespace:** `http://expath.org/ns/file`
@@ -26,7 +24,54 @@ file:append-text(
 ) as empty-sequence()
 ```
 
+## When to use it
+
+Use it for logs and other text that grows over a run. It adds no line end; `file:append-text-lines` does, one per string.
+
+## Examples
+
+### Two calls, one file
+
+```xquery
+file:append-text("todo.txt", "ship order 42"), file:append-text("todo.txt", ", bill it"),
+file:read-text("todo.txt")
+```
+
+sxml prints:
+
+```text
+"ship order 42, bill it"
+```
+
+### No escaping
+
+```xquery
+file:append-text("rule.txt", "total < 100"), file:read-text("rule.txt")
+```
+
+sxml prints:
+
+```text
+"total < 100"
+```
+
+### The directory must exist
+
+```xquery
+file:append-text("logs/run.log", "started")
+```
+
+raises `err:no-dir`.
+
+## Notes
+
+- Append in the encoding the file already has; nothing checks it. sxml supports UTF-8, UTF-16, UTF-16BE, UTF-16LE, ISO-8859-1 and US-ASCII, and raises `file:unknown-encoding` for any other name.
+
 ## Conformance
 
 - **W3C QT4 test suite** (`expath-file (file:append-text)`): 12 passed, 0 failed, 0 errors, 0 not run
 - **The specification's examples:** 0 passed, 0 failed, 1 not run here
+
+## See also
+
+[file:append-text-lines](/reference/file/append-text-lines), [file:append](/reference/file/append), [file:write-text](/reference/file/write-text), [file:read-text](/reference/file/read-text)

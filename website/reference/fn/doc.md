@@ -5,11 +5,9 @@ outline: [2, 3]
 
 # fn:doc
 
-<span class="ref-badge ref-complete">Complete</span> <span class="ref-badge ref-undocumented">Not documented yet</span>
+<span class="ref-badge ref-complete">Complete</span>
 
-> Retrieves a document using a URI supplied as an `xs:string`, and returns the corresponding document node.
->
-> — the summary in [F&O 4.0](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-doc)
+Reads and parses the XML document at a URI and returns its document node. A relative URI is resolved against the base URI of the query or stylesheet, so with the `sxml` command `doc("orders.xml")` reads a file next to it.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Accessing external information](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-doc)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -21,6 +19,70 @@ outline: [2, 3]
 fn:doc($source as xs:string?, $options as map(*)? := {}) as document-node()?
 ```
 
+## When to use it
+
+The usual way to bring a second input into a query: a lookup table, a configuration file, the previous version of a document. Guard with `doc-available` when a missing or broken file is a normal case, not an error. For text, JSON or CSV files use `unparsed-text`, `json-doc` or `csv-doc`.
+
+## Examples
+
+### Reading a file the query wrote
+
+```xquery
+file:write("order.xml", <order><item price="3"/><item price="4"/></order>),
+sum(doc("order.xml")//@price)
+```
+
+sxml prints:
+
+```text
+7.0e0
+```
+
+### The same URI gives the same node
+
+```xquery
+file:write("order.xml", <order/>),
+doc("order.xml") is doc("order.xml")
+```
+
+sxml prints:
+
+```text
+true()
+```
+
+### Whitespace-only text nodes kept or stripped
+
+```xquery
+file:write-text("order.xml", "<order>&#10;  <item/>&#10;</order>"),
+count(doc("order.xml")/order/node()),
+count(doc("order.xml", { "strip-space": "all" })/order/node())
+```
+
+sxml prints:
+
+```text
+3
+1
+```
+
+### A file that is not there
+
+```xquery
+doc("missing.xml")
+```
+
+raises `err:FODC0002`.
+
+## Notes
+
+- `doc(())` is the empty sequence. A file that exists but is not well-formed raises `FODC0002` too; `doc-available` returns `false` for both.
+- Calls are stable: within one evaluation every call with the same URI returns the same document node, even if the file changes in between. Values read from the document are untyped, so `sum` gives an `xs:double`.
+
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-doc`): 74 passed, 0 failed, 0 errors, 1 not run
+
+## See also
+
+[fn:doc-available](/reference/fn/doc-available), [fn:collection](/reference/fn/collection), [fn:parse-xml](/reference/fn/parse-xml), [fn:document](/reference/fn/document), [fn:unparsed-text](/reference/fn/unparsed-text), [fn:json-doc](/reference/fn/json-doc)

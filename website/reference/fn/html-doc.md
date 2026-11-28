@@ -5,11 +5,9 @@ outline: [2, 3]
 
 # fn:html-doc
 
-<span class="ref-badge ref-partial">Partial</span> <span class="ref-badge ref-undocumented">Not documented yet</span>
+<span class="ref-badge ref-partial">Partial</span>
 
-> Reads an external resource containing HTML, and returns the result of parsing the resource as HTML.
->
-> — the summary in [F&O 4.0](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-html-doc)
+Reads an HTML file at a URI and parses it as a browser would, returning a document node with elements in the XHTML namespace. It is `unparsed-binary` followed by `parse-html`.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Functions on HTML Data](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-html-doc)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -21,6 +19,42 @@ outline: [2, 3]
 fn:html-doc($source as xs:string?, $options as map(*)? := {}) as document-node(*:html)?
 ```
 
+## When to use it
+
+Use it to extract data from saved web pages or generated HTML reports. It takes the options of `parse-html`, including `encoding` for files that do not declare their own.
+
+## Examples
+
+### The items of a list in a page
+
+```xquery
+file:write-text("page.html", "<h1>Menu</h1><ul><li>Tea<li>Coffee</ul>"),
+html-doc("page.html")//*:li ! string()
+```
+
+sxml prints:
+
+```text
+"Tea"
+"Coffee"
+```
+
+### A file that is not there
+
+```xquery
+html-doc("missing.html")
+```
+
+raises `err:FOUT1170`.
+
+## Notes
+
+- The elements are in the XHTML namespace, so paths need `*:` or a namespace declaration: `//*:li`, not `//li`. `html-doc(())` is the empty sequence.
+
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-html-doc`): 9 passed, 1 failed, 0 errors, 0 not run
+
+## See also
+
+[fn:parse-html](/reference/fn/parse-html), [fn:doc](/reference/fn/doc), [fn:unparsed-binary](/reference/fn/unparsed-binary)
