@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:format-dateTime">
+  <summary>Formats an `xs:dateTime` as text from a picture string such as
+    `"[D] [MNn] [Y]"`: each bracketed marker names a component and how to write
+    it (digits, words, names, ordinals), and the text between them is copied.</summary>
+  <usage>Use it whenever a date must be shown to people: the picture says
+    what a format string says in other languages, with names of months and
+    days in the language you ask for. For the plain ISO form, `string($t)` is
+    enough.</usage>
+  <example>
+    <title>Fixed-width digits</title>
+    <expression>format-dateTime(xs:dateTime("2026-11-28T09:05:07"), "[Y0001]-[M01]-[D01] [H01]:[m01]")</expression>
+    <result>"2026-11-28 09:05"</result>
+  </example>
+  <example>
+    <title>Names and ordinals</title>
+    <expression>format-dateTime(xs:dateTime("2026-11-28T15:05:00"), "[FNn], [D1o] [MNn] [Y] at [h1]:[m01] [PN]")</expression>
+    <result>"Saturday, 28th November 2026 at 3:05 PM"</result>
+  </example>
+  <example>
+    <title>In another language</title>
+    <expression>format-dateTime(xs:dateTime("2026-03-28T09:05:00"), "[FNn], [D]. [MNn] [Y]", "de")</expression>
+    <result>"Samstag, 28. März 2026"</result>
+  </example>
+  <example>
+    <title>A picture with an unknown component</title>
+    <expression>format-dateTime(xs:dateTime("2026-11-28T09:05:07"), "[Q]")</expression>
+    <error code="FOFD1340"/>
+  </example>
+  <note>The letters are case-sensitive: `[M]` is the month and `[m]` the
+    minute, `[H]` the hour of a 24-hour clock and `[h]` of a 12-hour clock.
+    `[MNn,3-3]` abbreviates the month name to three letters; `[Y01]` gives a
+    two-digit year.</note>
+  <note>A literal bracket is written twice: `"[[[Y]]]"` gives `"[2026]"`. For
+    a language it has no names for, sxml falls back to English and marks the
+    result with a `[Language: en]` prefix.</note>
+  <see-also>fn:format-date fn:format-time fn:format-integer fn:parse-ietf-date</see-also>
+</function>

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parse-ietf-date">
+  <summary>Reads a date in the formats of HTTP and e-mail headers, such as
+    `"Sat, 28 Nov 2026 09:30:00 GMT"`, and returns it as an `xs:dateTime` with
+    a timezone.</summary>
+  <usage>Use it for `Date`, `Last-Modified` and `Expires` headers, RSS
+    `pubDate` elements and mail headers. For ISO 8601 text such as
+    `"2026-11-28T09:30:00Z"` cast with `xs:dateTime()` instead: this function
+    refuses it.</usage>
+  <example>
+    <title>An HTTP date</title>
+    <expression>parse-ietf-date("Sat, 28 Nov 2026 09:30:00 GMT")</expression>
+    <result>xs:dateTime("2026-11-28T09:30:00Z")</result>
+  </example>
+  <example>
+    <title>Offsets and zone names</title>
+    <expression>parse-ietf-date("28 Nov 2026 09:30 +0100"),
+parse-ietf-date("Sat, 28 Nov 2026 09:30:00 EST")</expression>
+    <result>xs:dateTime("2026-11-28T09:30:00+01:00"), xs:dateTime("2026-11-28T09:30:00-05:00")</result>
+  </example>
+  <example>
+    <title>The asctime form</title>
+    <expression>parse-ietf-date("Sat Nov 28 09:30:00 2026")</expression>
+    <result>xs:dateTime("2026-11-28T09:30:00Z")</result>
+  </example>
+  <example>
+    <title>ISO 8601 is not an IETF date</title>
+    <expression>parse-ietf-date("2026-11-28T09:30:00Z")</expression>
+    <error code="FORG0010"/>
+  </example>
+  <note>A two-digit year has 1900 added: `"28-Nov-26"` is 1926, not 2026.
+    The day name is ignored, even when it is the wrong day.</note>
+  <note>Without a timezone the result is in UTC. Names of months, days and
+    zones are matched without regard to case.</note>
+  <see-also>fn:format-dateTime fn:dateTime fn:unix-dateTime</see-also>
+</function>

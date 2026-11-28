@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:format-time">
+  <summary>Formats an `xs:time` as text from a picture string, with the same
+    markers as `format-dateTime` for hours, minutes, seconds, fractions of a
+    second, AM/PM and the timezone.</summary>
+  <example>
+    <title>A 12-hour clock</title>
+    <expression>format-time(xs:time("15:05:00"), "[h1]:[m01] [Pn]")</expression>
+    <result>"3:05 pm"</result>
+  </example>
+  <example>
+    <title>Fractions of a second and the timezone</title>
+    <expression>format-time(xs:time("15:05:00.5+02:00"), "[H01]:[m01]:[s01].[f1] [Z0000]")</expression>
+    <result>"15:05:00.5 +0200"</result>
+  </example>
+  <example>
+    <title>Midnight on a 12-hour clock is 12 am</title>
+    <expression>format-time(xs:time("00:05:00"), "[h]:[m01] [P]")</expression>
+    <result>"12:05 am"</result>
+  </example>
+  <example>
+    <title>A time has no day</title>
+    <expression>format-time(xs:time("15:05:00"), "[D]")</expression>
+    <error code="FOFD1350"/>
+  </example>
+  <note>`[m]` is minutes and `[M]` the month: `[M]` in a time picture raises
+    `FOFD1350`.</note>
+  <see-also>fn:format-dateTime fn:format-date fn:hours-from-time</see-also>
+</function>

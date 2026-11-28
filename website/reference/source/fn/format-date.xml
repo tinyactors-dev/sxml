@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:format-date">
+  <summary>Formats an `xs:date` as text from a picture string, with the same
+    markers as `format-dateTime` for the year, month, day, weekday, week and
+    day of the year.</summary>
+  <usage>Use it for dates shown to people, from `"28/11/2026"` to
+    `"twenty-eighth of November"`. A picture that names a time component, such
+    as the hour, is an error for a date.</usage>
+  <example>
+    <title>A numeric date</title>
+    <expression>format-date(xs:date("2026-11-28"), "[D01]/[M01]/[Y0001]")</expression>
+    <result>"28/11/2026"</result>
+  </example>
+  <example>
+    <title>A US-style long date</title>
+    <expression>format-date(xs:date("2026-11-28"), "[MNn] [D], [Y]")</expression>
+    <result>"November 28, 2026"</result>
+  </example>
+  <example>
+    <title>Words, ISO week and day of the year</title>
+    <expression>format-date(xs:date("2026-11-28"), "[Dwo] of [MNn]"),
+format-date(xs:date("2026-11-28"), "[Y]-W[W01], day [d]")</expression>
+    <result>"twenty-eighth of November", "2026-W48, day 332"</result>
+  </example>
+  <example>
+    <title>A date has no hours</title>
+    <expression>format-date(xs:date("2026-11-28"), "[H01]")</expression>
+    <error code="FOFD1350"/>
+  </example>
+  <note>The first argument must be an `xs:date`: a string such as
+    `"2026-11-28"` raises `XPTY0004`; cast it with `xs:date()` first. The
+    empty sequence gives the empty sequence.</note>
+  <see-also>fn:format-dateTime fn:format-time fn:format-integer</see-also>
+</function>

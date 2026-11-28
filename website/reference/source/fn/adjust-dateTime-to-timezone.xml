@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:adjust-dateTime-to-timezone">
+  <summary>Expresses an `xs:dateTime` in another timezone. A value with a
+    timezone keeps its instant and gets a new local time; a value without one
+    keeps its local time and gets the timezone attached.</summary>
+  <usage>Use it to show a time in a reader's timezone, or to bring values to
+    UTC before reading components such as the day. With `()` as the timezone
+    it removes the timezone and keeps the local time.</usage>
+  <example>
+    <title>The same instant, another local time</title>
+    <expression>adjust-dateTime-to-timezone(xs:dateTime("2026-11-28T09:30:00-05:00"), xs:dayTimeDuration("PT1H"))</expression>
+    <result>xs:dateTime("2026-11-28T15:30:00+01:00")</result>
+  </example>
+  <example>
+    <title>A local time gets a timezone attached</title>
+    <expression>adjust-dateTime-to-timezone(xs:dateTime("2026-11-28T09:30:00"), xs:dayTimeDuration("PT1H"))</expression>
+    <result>xs:dateTime("2026-11-28T09:30:00+01:00")</result>
+  </example>
+  <example>
+    <title>Dropping the timezone</title>
+    <expression>adjust-dateTime-to-timezone(xs:dateTime("2026-11-28T09:30:00-05:00"), ())</expression>
+    <result>xs:dateTime("2026-11-28T09:30:00")</result>
+  </example>
+  <example>
+    <title>Offsets go from -14 to +14 hours, in whole minutes</title>
+    <expression>adjust-dateTime-to-timezone(xs:dateTime("2026-11-28T09:30:00Z"), xs:dayTimeDuration("PT15H"))</expression>
+    <error code="FODT0003"/>
+  </example>
+  <note>With one argument it adjusts to the implicit timezone, which depends
+    on the environment sxml runs in; pass the timezone explicitly for a
+    reproducible result.</note>
+  <note>For a named zone with summer time, look up the offset first:
+    `adjust-dateTime-to-timezone($t, civil-timezone($t, "Europe/Berlin"))`.</note>
+  <see-also>fn:adjust-date-to-timezone fn:adjust-time-to-timezone fn:civil-timezone fn:timezone-from-dateTime</see-also>
+</function>

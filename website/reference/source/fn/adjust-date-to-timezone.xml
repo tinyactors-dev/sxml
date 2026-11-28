@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:adjust-date-to-timezone">
+  <summary>Gives an `xs:date` another timezone. A date with a timezone is read
+    as its first instant, midnight, and moved, so the day can change; a date
+    without one simply gets the timezone attached.</summary>
+  <example>
+    <title>Midnight in Paris is the evening before in New York</title>
+    <expression>adjust-date-to-timezone(xs:date("2026-11-28+01:00"), xs:dayTimeDuration("-PT5H"))</expression>
+    <result>xs:date("2026-11-27-05:00")</result>
+  </example>
+  <example>
+    <title>A date without a timezone keeps its day</title>
+    <expression>adjust-date-to-timezone(xs:date("2026-11-28"), xs:dayTimeDuration("-PT5H"))</expression>
+    <result>xs:date("2026-11-28-05:00")</result>
+  </example>
+  <example>
+    <title>Removing the timezone</title>
+    <expression>adjust-date-to-timezone(xs:date("2026-11-28+01:00"), ())</expression>
+    <result>xs:date("2026-11-28")</result>
+  </example>
+  <note>The day shifts only towards the west: moving midnight to a timezone
+    further east keeps the same day, a later hour of it.</note>
+  <note>With one argument it uses the implicit timezone of the environment;
+    pass the timezone explicitly for a reproducible result.</note>
+  <see-also>fn:adjust-dateTime-to-timezone fn:adjust-time-to-timezone fn:timezone-from-date</see-also>
+</function>

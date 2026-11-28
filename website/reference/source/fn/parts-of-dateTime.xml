@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:parts-of-dateTime">
+  <summary>Takes a date, time or Gregorian value apart into a map with the keys
+    `year`, `month`, `day`, `hours`, `minutes`, `seconds` and `timezone`; a part
+    the type does not have is the empty sequence.</summary>
+  <usage>Reach for it when you need several components at once instead of
+    calling `year-from-dateTime`, `month-from-dateTime` and the rest one by one,
+    or to change one component and rebuild the value with `build-dateTime`.</usage>
+  <example>
+    <title>Every part of a dateTime</title>
+    <expression>parts-of-dateTime(xs:dateTime("2026-11-28T09:30:07.5-05:00"))</expression>
+    <result>{ "year": 2026, "month": 11, "day": 28, "hours": 9, "minutes": 30,
+  "seconds": 7.5, "timezone": xs:dayTimeDuration("-PT5H") }</result>
+  </example>
+  <example>
+    <title>Missing parts are empty, not absent</title>
+    <expression>parts-of-dateTime(xs:gYearMonth("2026-11"))</expression>
+    <result>{ "year": 2026, "month": 11, "day": (), "hours": (), "minutes": (),
+  "seconds": (), "timezone": () }</result>
+  </example>
+  <example>
+    <title>Reading one field</title>
+    <expression>parts-of-dateTime(xs:time("09:30:00"))?hours</expression>
+    <result>9</result>
+  </example>
+  <note>Every key is present in the map, so `map:contains($parts, "day")` is
+    always true; test `empty($parts?day)` instead.</note>
+  <see-also>fn:build-dateTime fn:year-from-dateTime fn:seconds-from-dateTime</see-also>
+</function>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="fn:adjust-time-to-timezone">
+  <summary>Gives an `xs:time` another timezone: a time with a timezone is
+    converted to the same moment's clock time there, wrapping around midnight;
+    a time without one gets the timezone attached.</summary>
+  <example>
+    <title>A call at 09:30 in New York is 23:30 in Tokyo</title>
+    <expression>adjust-time-to-timezone(xs:time("09:30:00-05:00"), xs:dayTimeDuration("PT9H"))</expression>
+    <result>xs:time("23:30:00+09:00")</result>
+  </example>
+  <example>
+    <title>A local time gets the timezone attached</title>
+    <expression>adjust-time-to-timezone(xs:time("09:30:00"), xs:dayTimeDuration("PT9H"))</expression>
+    <result>xs:time("09:30:00+09:00")</result>
+  </example>
+  <example>
+    <title>Removing the timezone</title>
+    <expression>adjust-time-to-timezone(xs:time("09:30:00+09:00"), ())</expression>
+    <result>xs:time("09:30:00")</result>
+  </example>
+  <note>A time has no date, so the change of day is lost: use
+    `adjust-dateTime-to-timezone` when the day matters.</note>
+  <note>With one argument it uses the implicit timezone of the environment.</note>
+  <see-also>fn:adjust-dateTime-to-timezone fn:adjust-date-to-timezone fn:timezone-from-time</see-also>
+</function>
