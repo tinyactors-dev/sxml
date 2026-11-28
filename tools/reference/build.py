@@ -840,8 +840,19 @@ class Runner:
         return results  # type: ignore[return-value]
 
     def save(self):
+        # Several checks may run at once (one per author): merge with what
+        # is there and replace the file in one rename.
         CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps(self.cache))
+        try:
+            current = json.loads(CACHE.read_text())
+            if current.get("program") == self.program_hash:
+                current["results"].update(self.cache["results"])
+                self.cache = current
+        except (OSError, ValueError):
+            pass
+        temporary = CACHE.with_name(f"{CACHE.name}.{os.getpid()}")
+        temporary.write_text(json.dumps(self.cache))
+        temporary.replace(CACHE)
 
 
 def verdict(check: dict, error_code: str | None) -> tuple[str, str]:
