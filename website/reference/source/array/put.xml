@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:put">
+  <summary>Returns a copy of an array with the member at one position
+    replaced by a new value. The array keeps its size.</summary>
+  <usage>Arrays are immutable: bind the result. `array:put` cannot grow an
+    array; use `array:append` or `array:insert-before` for that.</usage>
+  <example>
+    <expression>array:put(["a", "b", "c"], 2, ("d", "e"))</expression>
+    <result>[ "a", ("d", "e"), "c" ]</result>
+  </example>
+  <example>
+    <title>No new positions</title>
+    <expression>array:put([], 1, "x")</expression>
+    <error code="FOAY0001"/>
+  </example>
+  <see-also>array:get array:insert-before array:append map:put</see-also>
+</function>

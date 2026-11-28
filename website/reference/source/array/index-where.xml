@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:index-where">
+  <summary>Returns the positions of the members for which a predicate
+    returns true, in ascending order.</summary>
+  <usage>Use it to find where matching members are, for example to
+    `array:remove` them or to look up the same positions in a parallel
+    array. To get the members themselves, `array:filter` is direct.</usage>
+  <example>
+    <expression>array:index-where([10, 25, 30], fn { . gt 20 })</expression>
+    <result>2, 3</result>
+  </example>
+  <example>
+    <title>Members that are empty</title>
+    <expression>array:index-where([ (), 1, () ], empty#1)</expression>
+    <result>1, 3</result>
+  </example>
+  <example>
+    <title>Removing what matches</title>
+    <expression>let $a := ["pen", "", "ink", ""]
+return array:remove($a, array:index-where($a, fn { . eq "" }))</expression>
+    <result>[ "pen", "ink" ]</result>
+  </example>
+  <note>The predicate may take a second parameter, the position.</note>
+  <see-also>array:index-of array:filter fn:index-where</see-also>
+</function>

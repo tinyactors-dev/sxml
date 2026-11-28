@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:of-members">
+  <summary>Builds an array from a sequence of JNodes, one member per JNode,
+    each member the JNode's value. The inverse of `array:members`.</summary>
+  <usage>Use it to reassemble an array after taking it apart with
+    `array:members`, or with `jtree()` to make members that are
+    sequences. For plain items, `array:build` is simpler.</usage>
+  <example>
+    <title>Members that are sequences</title>
+    <expression>array:of-members((1 to 3) ! jtree((., . * .)))</expression>
+    <result>[ (1, 1), (2, 4), (3, 9) ]</result>
+  </example>
+  <example>
+    <title>Reordering members</title>
+    <expression>array:of-members(reverse(array:members([ (1, 2), 3 ])))</expression>
+    <result>[ 3, (1, 2) ]</result>
+  </example>
+  <example>
+    <title>Items that are not JNodes</title>
+    <expression>array:of-members((1, 2))</expression>
+    <error code="XPTY0004"/>
+  </example>
+  <see-also>array:members array:build array:join</see-also>
+</function>

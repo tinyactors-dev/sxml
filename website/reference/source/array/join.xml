@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:join">
+  <summary>Concatenates a sequence of arrays into one array whose members
+    are all their members, in order.</summary>
+  <usage>The array counterpart of sequence concatenation: use it to add
+    several members at once, or to put back arrays made by `array:split`.</usage>
+  <example>
+    <expression>array:join(([1, 2], [3], []))</expression>
+    <result>[ 1, 2, 3 ]</result>
+  </example>
+  <example>
+    <title>No arrays give the empty array</title>
+    <expression>array:join(())</expression>
+    <result>[]</result>
+  </example>
+  <example>
+    <title>Nested arrays are not joined</title>
+    <expression>array:join(([[1]], [[2]]))</expression>
+    <result>[ [1], [2] ]</result>
+  </example>
+  <see-also>array:append array:split array:flatten</see-also>
+</function>

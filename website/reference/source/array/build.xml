@@ -3,7 +3,7 @@
   <summary>Makes an array with one member per input item, each member the
     result of a function applied to the item (by default the item itself).</summary>
   <usage>Use it when each member should be a sequence, which the array
-    constructor `array { }` cannot do: `array { 1 to 3 ! (1 to .) }` flattens
+    constructor `array { }` cannot do: `array { (1 to 3) ! (1 to .) }` flattens
     into six members, `array:build` keeps three.</usage>
   <example>
     <expression>array:build(1 to 3, fn { . * . })</expression>

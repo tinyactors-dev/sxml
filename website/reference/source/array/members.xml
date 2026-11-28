@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:members">
+  <summary>Returns the members of an array as a sequence of JNodes, one per
+    member: `jvalue()` gives the member's value, a sequence kept whole,
+    and `jkey()` its position.</summary>
+  <usage>Use it to process members as separate items with ordinary
+    sequence operations, then rebuild an array with `array:of-members`.
+    When you only need the values, `array:split` (single-member arrays)
+    or `$array?*` (flat items) may be simpler.</usage>
+  <example>
+    <title>Values and positions</title>
+    <expression>array:members(["a", "b"]) ! (jkey() || "=" || jvalue())</expression>
+    <result>"1=a", "2=b"</result>
+  </example>
+  <example>
+    <title>Each member stays whole</title>
+    <expression>array:members([ (1, 1), (2, 4), (3, 9) ]) ! sum(jvalue())</expression>
+    <result>2, 6, 12</result>
+  </example>
+  <example>
+    <title>A round trip</title>
+    <expression>array:of-members(array:members([1, (2, 3), ()]))</expression>
+    <result>[ 1, (2, 3), () ]</result>
+  </example>
+  <note>The items are JNodes, not maps or arrays: read a member's value
+    with `jvalue()`.</note>
+  <see-also>array:of-members array:split array:items</see-also>
+</function>

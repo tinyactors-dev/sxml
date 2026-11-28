@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:insert-before">
+  <summary>Returns a copy of an array with a new member inserted at a
+    position; the members from that position on move one place up.</summary>
+  <usage>Position 1 prepends, and one past the last member appends, as
+    `array:append` does. The new member is one member even when it is a
+    sequence.</usage>
+  <example>
+    <expression>array:insert-before(["a", "b", "c"], 2, ("x", "y"))</expression>
+    <result>[ "a", ("x", "y"), "b", "c" ]</result>
+  </example>
+  <example>
+    <title>Prepending</title>
+    <expression>array:insert-before([2, 3], 1, 1)</expression>
+    <result>[ 1, 2, 3 ]</result>
+  </example>
+  <example>
+    <title>Past the end plus one</title>
+    <expression>array:insert-before(["a"], 3, "z")</expression>
+    <error code="FOAY0001"/>
+  </example>
+  <see-also>array:append array:put array:remove fn:insert-before</see-also>
+</function>

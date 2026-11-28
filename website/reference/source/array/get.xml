@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:get">
+  <summary>Returns the member at a position, counting from 1. A position
+    outside the array is an error, unless a third argument gives a default
+    to return instead.</summary>
+  <usage>`$array(2)` and `$array?2` do the same as the two-argument form.
+    Use `array:get` with a default where a missing member is expected, as
+    in optional columns of a row.</usage>
+  <example>
+    <expression>array:get(["a", ("b", "c")], 2)</expression>
+    <result>"b", "c"</result>
+  </example>
+  <example>
+    <title>A default instead of an error</title>
+    <expression>array:get(["a"], 2, "none")</expression>
+    <result>"none"</result>
+  </example>
+  <example>
+    <title>Out of bounds</title>
+    <expression>array:get(["a"], 2)</expression>
+    <error code="FOAY0001"/>
+  </example>
+  <note>Positions start at 1: `array:get($a, 0)` is always out of bounds.</note>
+  <see-also>array:head array:foot array:put map:get fn:items-at</see-also>
+</function>

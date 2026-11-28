@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:index-of">
+  <summary>Returns the positions of the members that are deep-equal to a
+    target value, in ascending order.</summary>
+  <usage>The target is compared with each member as a whole, so it can find
+    a member that is a sequence. For a test other than equality, use
+    `array:index-where`.</usage>
+  <example>
+    <expression>array:index-of([10, 20, 30, 20], 20)</expression>
+    <result>2, 4</result>
+  </example>
+  <example>
+    <title>Members that are sequences</title>
+    <expression>array:index-of([ (), 1, (5, 6) ], (5, 6))</expression>
+    <result>3</result>
+  </example>
+  <example>
+    <title>With a collation</title>
+    <expression>array:index-of(["a", "B"], "b",
+  "http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive")</expression>
+    <result>2</result>
+  </example>
+  <note>Comparison is `deep-equal`, not `=`: the string `"1"` does not
+    match the integer `1`.</note>
+  <see-also>array:index-where fn:index-of array:get</see-also>
+</function>

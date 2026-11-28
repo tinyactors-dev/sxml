@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:items">
+  <summary>Returns the members of an array concatenated into one sequence;
+    the boundaries between members are lost.</summary>
+  <usage>The same as `$array?*`. It goes one level down only: nested arrays
+    stay arrays (use `array:flatten` for all levels). To keep members
+    apart, use `array:members` or `array:split`.</usage>
+  <example>
+    <expression>array:items([1, (2, 3), [4]])</expression>
+    <result>1, 2, 3, [4]</result>
+  </example>
+  <example>
+    <title>An empty member vanishes</title>
+    <expression>count(array:items([1, (), 2]))</expression>
+    <result>2</result>
+  </example>
+  <see-also>array:flatten array:members array:split map:items</see-also>
+</function>

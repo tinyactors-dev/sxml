@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="array:head">
+  <summary>Returns the first member of an array, which may be a sequence.</summary>
+  <usage>Together with `array:tail` it takes an array apart from the front,
+    as in recursive functions. It is the same as `$array(1)`.</usage>
+  <example>
+    <expression>array:head([5, 6, 7])</expression>
+    <result>5</result>
+  </example>
+  <example>
+    <title>The whole first member</title>
+    <expression>array:head([ (1, 2), 3 ])</expression>
+    <result>1, 2</result>
+  </example>
+  <example>
+    <title>The empty array has no head</title>
+    <expression>array:head([])</expression>
+    <error code="FOAY0001"/>
+  </example>
+  <note>Unlike `fn:head`, which gives `()` for an empty sequence, this
+    raises an error for an empty array: test `array:empty` first.</note>
+  <see-also>array:tail array:foot array:get fn:head</see-also>
+</function>
