@@ -26,5 +26,6 @@ location(doc("order.xml")/order)?system-id => ends-with("/order.xml")</expressio
   <note>The command line keeps locations only when it needs them: `sxml xpath`
     and `sxml xquery` keep them automatically when the expression calls
     `location`, and `--locations=always` or `never` overrides that.</note>
+  <note>Schema validation preserves the source locations carried by the input tree.</note>
   <see-also>fn:path fn:parse-xml fn:doc fn:base-uri</see-also>
 </function>

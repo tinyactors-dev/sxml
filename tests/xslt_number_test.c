@@ -360,7 +360,7 @@ static void test_analyze_string(sxml_test_state *state) {
                     "regex-group(\"year\"), regex-group(0), regex-group(9), "
                     "regex-groups()?year?value'/></xsl:matching-substring>"
                     "</xsl:analyze-string>"),
-         "\"2002\" \"23\" \"2002\" \"23 March 2002\" \"\" \"2002\""},
+         "\"\" \"23\" \"2002\" \"23 March 2002\" \"\" \"2002\""},
         /* No captured groups outside xsl:matching-substring. */
         {STYLESHEET("<xsl:analyze-string select='\"ab\"' regex='(a)'>"
                     "<xsl:non-matching-substring select='\"[\" || regex-group(1) || \"]\", "

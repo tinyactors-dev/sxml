@@ -65,6 +65,7 @@ sxml prints:
 
 ## Notes
 
+- Recognized options must match their declared types and allowed values. An invalid strength or case order raises `XPTY0004`.
 - The function only builds the string; it does not check that the collation exists. Test it with `collation-available` before relying on it.
 - With no options, `collation({})` is the bare `http://www.w3.org/2013/collation/UCA`, the root collation.
 

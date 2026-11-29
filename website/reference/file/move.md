@@ -62,15 +62,17 @@ file:move("missing.xml", "done.xml")
 
 raises `err:not-found`.
 
-## Where sxml differs from the specification
-
-EXPath File 4.0 creates the missing parent directories of the target. sxml does not yet: create them with `file:create-dir` first.
+### Create the destination’s parent directories
 
 ```xquery
-file:write-text("a.txt", "x"), file:move("a.txt", "new/dir/b.txt")
+file:write-text("a.txt", "x"), file:move("a.txt", "new/dir/b.txt"), file:read-text("new/dir/b.txt")
 ```
 
-sxml today raises `err:io-error`.
+sxml prints:
+
+```text
+"x"
+```
 
 ## Notes
 

@@ -67,6 +67,7 @@ sxml prints:
 ## Notes
 
 - The command line keeps locations only when it needs them: `sxml xpath` and `sxml xquery` keep them automatically when the expression calls `location`, and `--locations=always` or `never` overrides that.
+- Schema validation preserves the source locations carried by the input tree.
 
 ## Conformance
 

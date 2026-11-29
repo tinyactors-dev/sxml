@@ -1471,6 +1471,9 @@ SXML_NODISCARD sxml_status sxml_ast_add_flags(sxml_ast *ast,
  */
 void sxml_ast_move_source_spans(sxml_ast *ast, sxml_ast_source_span origin);
 
+/* Generated expressions have no position in the caller's source file. */
+void sxml_ast_clear_source_spans(sxml_ast *ast);
+
 /* The place of span, a span inside a text whose origin is as for
    sxml_ast_move_source_spans, in the document the text came from. */
 sxml_ast_source_span sxml_ast_moved_source_span(sxml_ast_source_span span,

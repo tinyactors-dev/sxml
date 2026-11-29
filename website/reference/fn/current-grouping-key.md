@@ -108,6 +108,7 @@ The stylesheet:
 
 ## Notes
 
+- A template invoked from a non-streamed group body can read its grouping key.
 - The key is atomized and untyped values become `xs:string`, so a key read from an attribute is a string even when it looks like a number. Outside a group, and in `group-starting-with`, `group-ending-with` and `split-when` groups, the key is absent and the call raises `XTDE1071`.
 
 ## Conformance

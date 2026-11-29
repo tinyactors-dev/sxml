@@ -47,7 +47,7 @@ true
 ## Notes
 
 - With the `sxml` command, the principal output has a URI only when `--output=FILE` names a file, and `xsl:result-document href` is written, with the URI under it, only with `--result-directory=DIR`.
-- Inside a stylesheet function, a global variable or a pattern the current output URI is absent, so the call returns the empty sequence there.
+- In a stylesheet function, dynamic function call, global variable or pattern, the current output URI is absent, so the call returns the empty sequence there.
 
 ## Conformance
 

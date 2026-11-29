@@ -71,4 +71,26 @@ npm ci --prefix bindings/javascript &amp;&amp; ctest --preset wasm -R javascript
       </item>
     </list>
   </section>
+  <section id="development-snapshots">
+    <title>Development snapshots</title>
+    <p>Use this process to publish builds of main between versioned releases. A snapshot identifies one source commit and the time its build started. Its artifacts are published as a GitHub prerelease.</p>
+    <list ordered="true">
+      <item>
+        <p>Select an exact commit on main and require a successful CI run for that commit. Check it out by full SHA, start from a clean tree, and initialize the pinned submodules.</p>
+      </item>
+      <item>
+        <p>Record the full SHA and the build start time in UTC, using <code>YYYYMMDDTHHMMSSZ</code>. Use <code>dev-YYYYMMDDTHHMMSSZ-SHA12</code> for the tag, prerelease title, and archive filename prefix. Keep the library API version from the selected commit.</p>
+      </item>
+      <item>
+        <p>Run <code>mise run dist</code> from the selected commit. Smoke-test each target where its runner is available and verify the archive checksums. Include <code>build.json</code> with <code>commit</code>, <code>builtAt</code> in ISO 8601 UTC, <code>version</code>, the CI run URL, and the target list. Attach the same manifest and <code>SHA256SUMS</code> alongside the archives.</p>
+      </item>
+      <item>
+        <p>Publish the tag against the full SHA and create the release with <code>gh release create --prerelease --latest=false --verify-tag</code>. Keep published tags and assets immutable. If a build needs correction, publish a new snapshot under a new timestamp. For a rolling download link, select the newest successful prerelease by timestamp and keep its immutable release URL in the manifest.</p>
+      </item>
+      <item>
+        <p>Publish matching documentation by dispatching <code>site.yml</code> with the full SHA as <code>ref</code>. The home page identifies the source commit and site build timestamp. Verify <code>/build.json</code> on the public site after the deployment finishes. Use the previous successful SHA to roll the documentation back.</p>
+      </item>
+    </list>
+    <p>Start with a manually dispatched job so maintainers can choose which commits to publish. A later scheduled workflow can select the newest green main commit and skip it when a snapshot already exists. Snapshot archives are distributed through GitHub Releases. Stable npm versions continue through the release checklist.</p>
+  </section>
 </document>

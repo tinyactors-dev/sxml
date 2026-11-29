@@ -24,7 +24,6 @@
 #include "sxml/serialize.h"
 #include "sxml/string.h"
 #include "sxml/types.h"
-#include "sxml/version.h"
 #include "xdm_internal.h"
 #include "system_property_internal.h"
 #include "schema_scope_internal.h"
@@ -1443,114 +1442,92 @@ static sxml_status call_parse_xml_fragment(const sxml_function_call *call,
 
 /* ------------------------------------------------- fn:system-properties */
 
-/* The properties fn:system-properties reports (src/system_property.c):
-   those with an F&O name. */
-#define SXML_SYSTEM_PROPERTY_CAPACITY 32U
+/* At most two names per row in the system property table. */
+#define SXML_SYSTEM_PROPERTY_CAPACITY 64U
 
-/* Whether function is in the function table of call's dynamic context:
-   what a KNOWN_FUNCTION property says (F&O 4.0, 17.1.9). */
-typedef struct function_presence {
-    bool is_known;
-} function_presence;
+/* Adds one of the names of a property with its typed value (F&O 4.0,
+   section 17.1.9). */
+typedef struct system_property_entry {
+    sxml_well_known_namespace namespace_uri;
+    sxml_byte_view local_name;
+    sxml_builtin_type type;
+    sxml_atomic_datum datum;
+} system_property_entry;
 
-static sxml_status find_known_function(const sxml_function_call *call,
-                                       const sxml_system_property_function *function,
-                                       function_presence *presence) {
-    presence->is_known = false;
-    const sxml_function_table table = call->dynamic_context == NULL
-                                          ? (sxml_function_table){.state = NULL, .operations = NULL}
-                                          : call->dynamic_context->function_table;
-    if (table.operations == NULL) {
-        return SXML_STATUS_OK;
-    }
+static sxml_status make_system_property_entry(sxml_item_heap *heap,
+                                               const system_property_entry *property,
+                                               sxml_map_entry *entry) {
     sxml_name_identifier name = {.index = 0};
     sxml_status status = sxml_name_pool_intern_name(
-        sxml_item_heap_get_name_pool(call->item_heap),
-        &(sxml_name_request){
-            .namespace_uri = sxml_well_known_namespace_identifier(function->function_namespace),
-            .local_name = function->local_name},
+        sxml_item_heap_get_name_pool(heap),
+        &(sxml_name_request){.namespace_uri = {.index = property->namespace_uri},
+                             .local_name = property->local_name},
         &name);
-    sxml_function_entry entry;
-    memset(&entry, 0, sizeof(entry));
-    entry.entry_kind = SXML_FUNCTION_ENTRY_KIND_NONE;
+    sxml_item key = {.representation = 0};
+    sxml_item value = {.representation = 0};
     if (status == SXML_STATUS_OK) {
-        status = sxml_function_table_find(
-            table, &(sxml_function_query){.function_name = name, .arity = function->arity},
-            &entry);
+        status = sxml_atomic_item_make(
+            heap,
+            &(sxml_atomic_item_request){
+                .type = sxml_builtin_type_identifier(SXML_TYPE_XS_QNAME),
+                .datum = {.datum_kind = SXML_DATUM_KIND_QNAME,
+                          .datum_details = {.qname = {.expanded_name = name,
+                                                      .namespace_prefix = {.index = 0}}}}},
+            &key);
     }
-    presence->is_known =
-        status == SXML_STATUS_OK && entry.entry_kind != SXML_FUNCTION_ENTRY_KIND_NONE;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_atomic_item_make(
+            heap,
+            &(sxml_atomic_item_request){.type = sxml_builtin_type_identifier(property->type),
+                                        .datum = property->datum},
+            &value);
+    }
+    if (status == SXML_STATUS_OK) {
+        *entry = (sxml_map_entry){.key = key, .value = sxml_sequence_from_item(value)};
+    } else {
+        sxml_item_release(key);
+    }
     return status;
 }
 
 /* fn:system-properties() as map(xs:QName, xs:anyAtomicType) (F&O 4.0,
-   section 17.1.9): the built-in properties, keyed by no-namespace QNames. */
+   section 17.1.9): the built-in properties, augmented in XSLT. */
 static sxml_status call_system_properties(const sxml_function_call *call,
                                           sxml_sequence *result) {
     sxml_map_entry entries[SXML_SYSTEM_PROPERTY_CAPACITY];
     size_t entry_count = 0;
-    sxml_name_pool *name_pool = sxml_item_heap_get_name_pool(call->item_heap);
+    const sxml_ir_static_context *context =
+        call->dynamic_context == NULL
+            ? NULL
+            : sxml_dynamic_context_get_static_context(call->dynamic_context);
+    const bool is_xslt = context != NULL && context->package_number != 0;
     sxml_status status = SXML_STATUS_OK;
     const sxml_system_property_view properties = sxml_system_properties();
     for (size_t property_index = 0;
          status == SXML_STATUS_OK && property_index < properties.property_count;
          property_index += 1) {
         const sxml_system_property *property = &properties.properties[property_index];
-        if (property->function_name.byte_count == 0 ||
-            entry_count == SXML_SYSTEM_PROPERTY_CAPACITY) {
-            continue;
-        }
-        sxml_atomic_datum datum = property->value;
-        if (property->value_kind == SXML_SYSTEM_PROPERTY_VALUE_KNOWN_FUNCTION) {
-            function_presence presence = {.is_known = false};
-            status = find_known_function(call, &property->known_function, &presence);
-            if (status != SXML_STATUS_OK) {
+        sxml_atomic_datum datum;
+        status = sxml_system_property_read_value(call, property, &datum);
+        const system_property_entry names[] = {
+            {.namespace_uri = SXML_NAMESPACE_NONE, .local_name = property->function_name,
+             .type = property->value_type, .datum = datum},
+            {.namespace_uri = SXML_NAMESPACE_XSLT, .local_name = property->xslt_name,
+             .type = property->value_type, .datum = datum},
+        };
+        for (size_t name_index = 0; status == SXML_STATUS_OK && name_index < (is_xslt ? 2U : 1U);
+             name_index += 1) {
+            if (names[name_index].local_name.byte_count == 0) {
+                continue;
+            }
+            if (entry_count == SXML_SYSTEM_PROPERTY_CAPACITY) {
+                status = SXML_STATUS_LIMIT_EXCEEDED;
                 break;
             }
-            datum.datum_details.boolean = presence.is_known;
-        } else if (property->value_kind == SXML_SYSTEM_PROPERTY_VALUE_OPTIONAL_FEATURE) {
-            const sxml_evaluation_environment *environment =
-                sxml_processor_get_evaluation_environment(call->dynamic_context);
-            datum.datum_details.boolean =
-                environment != NULL &&
-                sxml_processor_find_optional_feature(environment->processor,
-                                                     property->optional_feature_kind) != NULL;
-        } else if (property->value_kind == SXML_SYSTEM_PROPERTY_VALUE_PRODUCT_VERSION) {
-            datum.datum_details.string.utf8 = sxml_byte_view_from_c_string(sxml_version_text());
-            datum.datum_details.string.codepoint_count = datum.datum_details.string.utf8.byte_count;
-            datum.datum_details.string.is_ascii = true;
+            status = make_system_property_entry(call->item_heap, &names[name_index],
+                                                &entries[entry_count]);
+            entry_count += status == SXML_STATUS_OK ? 1U : 0U;
         }
-        sxml_name_identifier name = {.index = 0};
-        status = sxml_name_pool_intern_name(
-            name_pool,
-            &(sxml_name_request){.namespace_uri = {.index = SXML_NAMESPACE_NONE},
-                                 .local_name = property->function_name},
-            &name);
-        sxml_item key = {.representation = 0};
-        sxml_item value = {.representation = 0};
-        if (status == SXML_STATUS_OK) {
-            status = sxml_atomic_item_make(
-                call->item_heap,
-                &(sxml_atomic_item_request){
-                    .type = sxml_builtin_type_identifier(SXML_TYPE_XS_QNAME),
-                    .datum = {.datum_kind = SXML_DATUM_KIND_QNAME,
-                              .datum_details = {.qname = {.expanded_name = name,
-                                                          .namespace_prefix = {.index = 0}}}}},
-                &key);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_atomic_item_make(
-                call->item_heap,
-                &(sxml_atomic_item_request){.type = sxml_builtin_type_identifier(property->value_type),
-                                            .datum = datum},
-                &value);
-        }
-        if (status != SXML_STATUS_OK) {
-            sxml_item_release(key);
-            break;
-        }
-        entries[entry_count] = (sxml_map_entry){.key = key, .value = sxml_sequence_from_item(value)};
-        entry_count += 1;
     }
     sxml_item map = {.representation = 0};
     if (status == SXML_STATUS_OK) {
@@ -1648,7 +1625,7 @@ static const sxml_native_function json_functions[] = {
              SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT | SXML_NATIVE_FUNCTION_IS_NONDETERMINISTIC,
              call_parse_xml_fragment),
     {.function_namespace = SXML_NAMESPACE_FUNCTIONS,
-     .properties = 0,
+     .properties = SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT,
      .local_name = SXML_BYTE_VIEW_INITIALIZER("system-properties"),
      .parameters = {NULL, 0},
      .result_type = SXML_BYTE_VIEW_INITIALIZER("map(xs:QName, xs:anyAtomicType)"),

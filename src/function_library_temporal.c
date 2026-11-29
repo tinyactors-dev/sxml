@@ -1111,7 +1111,7 @@ static sxml_status call_duration_to_seconds(const sxml_function_call *call,
     return status;
 }
 
-/* fn:unix-dateTime($value as xs:nonNegativeInteger? := 0) as
+/* fn:unix-dateTime($value as xs:integer? := 0) as
    xs:dateTimeStamp (F&O 4.0, section 9.4.3): xs:dateTime('1970-01-01T00:
    00:00Z') + ($value otherwise 0) * seconds(0.001); FODT0001 beyond the
    supported years. */
@@ -1132,8 +1132,9 @@ static sxml_status call_unix_date_time(const sxml_function_call *call,
     if (milliseconds.is_too_large) {
         return sxml_function_library_report(call, &date_overflow_error);
     }
-    const int64_t whole_seconds = (int64_t)(milliseconds.whole / 1000U);
-    const int32_t nanoseconds = (int32_t)(milliseconds.whole % 1000U) * 1000000;
+    const int32_t sign = milliseconds.is_negative ? -1 : 1;
+    const int64_t whole_seconds = sign * (int64_t)(milliseconds.whole / 1000U);
+    const int32_t nanoseconds = sign * (int32_t)(milliseconds.whole % 1000U) * 1000000;
     sxml_item epoch = {.representation = 0};
     status = make_gregorian_item(
         call->item_heap,
@@ -1659,7 +1660,7 @@ static const sxml_function_parameter seconds_parameters[] = {
 static const sxml_function_parameter duration_parameters[] = {
     SXML_REQUIRED_PARAMETER("value", "xs:dayTimeDuration?")};
 static const sxml_function_parameter unix_parameters[] = {
-    SXML_OPTIONAL_PARAMETER("value", "xs:nonNegativeInteger?")};
+    SXML_OPTIONAL_PARAMETER("value", "xs:integer?")};
 static const sxml_function_parameter string_parameters[] = {
     SXML_REQUIRED_PARAMETER("value", "xs:string?")};
 

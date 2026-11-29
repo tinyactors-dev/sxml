@@ -1512,8 +1512,8 @@ static sxml_sequence_type parameter_type_of(const sxml_call_signature *signature
 }
 
 /* Binds the entries of the map to the parameters they name, coerced to
-   the parameter types (F&O 4.0, 2.5.13: keys beyond the arity are
-   ignored). */
+   the parameter types (F&O 4.0, 2.5.13: keys outside 1 to the arity
+   are ignored). */
 static sxml_status bind_partial_arguments(const sxml_function_call *call,
                                           const sxml_call_signature *signature,
                                           partial_binding *binding) {
@@ -1529,11 +1529,8 @@ static sxml_status bind_partial_arguments(const sxml_function_call *call,
         if (status == SXML_STATUS_OK) {
             status = read_integer(entry.key, &position);
         }
-        if (status == SXML_STATUS_OK && position < 1) {
-            status = sxml_higher_order_report_error(call->error_record,
-                                                    SXML_HIGHER_ORDER_ERROR_WRONG_TYPE);
-        }
-        if (status != SXML_STATUS_OK || (uint64_t)position > binding->parameter_count) {
+        if (status != SXML_STATUS_OK || position < 1 ||
+            (uint64_t)position > binding->parameter_count) {
             continue;
         }
         const size_t parameter_index = (size_t)position - 1;
@@ -3212,6 +3209,7 @@ typedef enum operator_code {
     SXML_OPERATOR_FUNCTION_INTERSECT,
     SXML_OPERATOR_FUNCTION_RANGE,
     SXML_OPERATOR_FUNCTION_OTHERWISE,
+    SXML_OPERATOR_FUNCTION_BUT_WITH,
 } operator_code;
 
 static const struct {
@@ -3254,6 +3252,7 @@ static const struct {
     {SXML_BYTE_VIEW_INITIALIZER("intersect"), SXML_OPERATOR_FUNCTION_INTERSECT},
     {SXML_BYTE_VIEW_INITIALIZER("to"), SXML_OPERATOR_FUNCTION_RANGE},
     {SXML_BYTE_VIEW_INITIALIZER("otherwise"), SXML_OPERATOR_FUNCTION_OTHERWISE},
+    {SXML_BYTE_VIEW_INITIALIZER("but with"), SXML_OPERATOR_FUNCTION_BUT_WITH},
 };
 
 /* The two operands of an operator function's call, atomized. */
@@ -3545,6 +3544,33 @@ static sxml_status apply_logical(const sxml_function_call *call, operator_code c
     return status;
 }
 
+/* F&O 4.0, 18.4: fn:op("but with") applies the same coercions and
+   record update as the XPath 4.0 operator. */
+static sxml_status apply_but_with(const sxml_function_call *call, sxml_sequence *result) {
+    const sxml_builtin_type types[] = {SXML_TYPE_RECORD, SXML_TYPE_MAP};
+    sxml_sequence arguments[2] = {sxml_sequence_empty(), sxml_sequence_empty()};
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t index = 0; status == SXML_STATUS_OK && index < 2; index += 1) {
+        status = sxml_evaluator_coerce(
+            call->dynamic_context,
+            &(sxml_coercion_request){
+                .value = call_argument(call, index),
+                .sequence_type = {.item_type = sxml_builtin_type_identifier(types[index]),
+                                  .occurrence = SXML_OCCURRENCE_EXACTLY_ONE},
+                .role = SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT,
+                .error_record = call->error_record},
+            &arguments[index]);
+    }
+    if (status == SXML_STATUS_OK) {
+        sxml_function_call update = *call;
+        update.arguments = (sxml_sequence_view){.sequences = arguments, .sequence_count = 2};
+        status = sxml_but_with_function.call(&update, result);
+    }
+    sxml_sequence_release(arguments[0]);
+    sxml_sequence_release(arguments[1]);
+    return status;
+}
+
 /* The body of fn:op's functions: fn($x, $y) { $x op $y }, the operator's
    code captured as an xs:integer. */
 static sxml_status call_operator_function(const sxml_function_call *call,
@@ -3561,7 +3587,7 @@ static sxml_status call_operator_function(const sxml_function_call *call,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (code_number < 0 || code_number > (int64_t)SXML_OPERATOR_FUNCTION_OTHERWISE) {
+    if (code_number < 0 || code_number > (int64_t)SXML_OPERATOR_FUNCTION_BUT_WITH) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     const operator_code code = (operator_code)code_number;
@@ -3629,6 +3655,8 @@ static sxml_status call_operator_function(const sxml_function_call *call,
         release_operands(&operands);
         return status;
     }
+    case SXML_OPERATOR_FUNCTION_BUT_WITH:
+        return apply_but_with(call, result);
     case SXML_OPERATOR_FUNCTION_OTHERWISE: {
         const sxml_sequence chosen = sequence_is_empty(left) ? right : left;
         sxml_sequence_retain(chosen);

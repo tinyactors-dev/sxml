@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:unix-dateTime
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Converts a Unix timestamp in milliseconds to an `xs:dateTimeStamp` in UTC; with no argument it returns the epoch, 1970-01-01T00:00:00Z.
 
@@ -61,15 +61,17 @@ sxml prints:
 1795858200000
 ```
 
-## Where sxml differs from the specification
-
-The specification declares `$value as xs:integer?` and makes a negative value an instant before 1970 (`unix-dateTime(-1000)` is 1969-12-31T23:59:59Z). sxml declares `xs:nonNegativeInteger?`, so a negative value raises a type error.
+### Before the epoch
 
 ```xquery
 unix-dateTime(-1000)
 ```
 
-sxml today raises `err:XPTY0004`.
+sxml prints:
+
+```text
+xs:dateTimeStamp("1969-12-31T23:59:59Z")
+```
 
 ## Notes
 
@@ -78,27 +80,7 @@ sxml today raises `err:XPTY0004`.
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-unix-dateTime`): 22 passed, 0 failed, 0 errors, 0 not run
-- **The specification's examples:** 3 passed, 1 failed, 0 not run here
-- **Declared type:** parameter $value: the specification declares xs:integer?, sxml xs:nonNegativeInteger?
-
-::: details The specification's examples that fail
-```xquery
-unix-dateTime(-1000 * 60 * 60 * 24)
-```
-
-The specification expects:
-
-```text
-xs:dateTime('1969-12-31T00:00:00Z')
-```
-
-sxml gives:
-
-```text
-ERROR http://www.w3.org/2005/xqt-errors XPTY0004 The value does not match the required type (XPath 4.0, section 3.4, coercion rules)
-```
-
-:::
+- **The specification's examples:** 4 passed, 0 failed, 0 not run here
 
 ## See also
 

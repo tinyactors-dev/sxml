@@ -74,15 +74,17 @@ op("**")
 
 raises `err:XPTY0004`.
 
-## Where sxml differs from the specification
-
-F&O 4.0 lists `"but with"` among the operators `fn:op` knows. sxml does not know it yet.
+### Update a record field
 
 ```xquery
-op("but with")
+op("but with")(parse-uri("https://example.org/a"), { "path": "/b" })?path
 ```
 
-sxml today raises `err:XPTY0004`.
+sxml prints:
+
+```text
+"/b"
+```
 
 ## Notes
 

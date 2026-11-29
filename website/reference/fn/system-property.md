@@ -86,6 +86,7 @@ The stylesheet:
 
 - The name is a lexical QName or an EQName (`'Q{http://www.w3.org/1999/XSL/Transform}vendor'`).
 - `xsl:version` is `4.0` even in a stylesheet that declares `version="3.0"`: it describes the processor, not the stylesheet.
+- The binary-library, file-library and decimal arithmetic mode flags return `yes` or `no`.
 
 ## Conformance
 

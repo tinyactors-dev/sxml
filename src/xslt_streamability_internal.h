@@ -52,6 +52,10 @@
  * never rejects a stylesheet on a guess.
  */
 
+/* Whether an invocation is inside a declared-streamable construct. */
+bool sxml_xslt_is_inside_streamable_construct(const sxml_xslt_ast *ast,
+                                               sxml_xslt_ast_node_index node);
+
 typedef struct sxml_xslt_streamability_request {
     /* A sealed AST, borrowed for the call. */
     const sxml_xslt_ast *ast;

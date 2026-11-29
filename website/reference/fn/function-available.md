@@ -87,6 +87,7 @@ The stylesheet:
 ## Notes
 
 - A name with no prefix is looked up in the standard function namespace, so `function-available('abs')` is true. The `fn` prefix is not declared in a stylesheet unless you declare it; an EQName such as `'Q{urn:example:functions}double'` needs no declaration.
+- `apply-templates` is available at arities 1 and 2 in XSLT.
 
 ## Conformance
 

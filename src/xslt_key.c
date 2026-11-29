@@ -1036,6 +1036,7 @@ static sxml_status parse_snippet(sxml_xslt_function_table *table, sxml_byte_view
                                   .error_record = table->lowering->error_record},
         ast);
     if (status == SXML_STATUS_OK) {
+        sxml_ast_clear_source_spans(*ast);
         table->snippets[table->snippet_count] = *ast;
         table->snippet_count += 1;
     }
@@ -1441,7 +1442,7 @@ static void write_index_use(sxml_xslt_snippet_text *text, stylesheet_function_ki
     if (key->is_composite || key->collation.byte_count != 0) {
         SXML_XSLT_SNIPPET_APPEND(
             text, " return error(QName(\"http://www.w3.org/2005/xqt-errors\", "
-                  "\"XTDE1262\"), \"fn:map-for-key names a composite key or one with a "
+                  "\"err:XTDE1262\"), \"fn:map-for-key names a composite key or one with a "
                   "collation other than the codepoint collation (XSLT 4.0, 20.2.3)\")");
         return;
     }
@@ -1467,7 +1468,7 @@ static void write_key_text(const sxml_xslt_function_table *table, function_ident
         SXML_XSLT_SNIPPET_APPEND(
             text, "let $top := if (exists($top)) then $top else if ($context instance of node()) "
                   "then root($context) else error(QName(\"http://www.w3.org/2005/xqt-errors\", "
-                  "\"XTDE1270\"), \"fn:map-for-key is called with an empty $top where there is "
+                  "\"err:XTDE1270\"), \"fn:map-for-key is called with an empty $top where there is "
                   "no context node (XSLT 4.0, 20.2.3)\") return ");
     }
     SXML_XSLT_SNIPPET_APPEND(text, "let $name := Q{}key-name($key-name), $root := root(");
@@ -1478,7 +1479,7 @@ static void write_key_text(const sxml_xslt_function_table *table, function_ident
        node (or of $top) is not a document node. */
     SXML_XSLT_SNIPPET_APPEND(
         text, "if (not($root instance of document-node())) then "
-              "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"XTDE1270\"), "
+              "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"err:XTDE1270\"), "
               "\"fn:key or fn:map-for-key is called where the root of the tree is not "
               "a document node (XSLT 4.0, 20.2.2)\") else ");
     SXML_XSLT_SNIPPET_APPEND(text, "(");
@@ -1499,7 +1500,7 @@ static void write_key_text(const sxml_xslt_function_table *table, function_ident
         SXML_XSLT_SNIPPET_APPEND(text, ") else ");
     }
     SXML_XSLT_SNIPPET_APPEND(
-        text, "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"XTDE1260\"), "
+        text, "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"err:XTDE1260\"), "
               "\"no xsl:key declares the name given to fn:key or fn:map-for-key (XSLT 4.0, "
               "20.2.2)\"))");
     if (is_map_for_key(kind)) {
@@ -1669,11 +1670,9 @@ static sxml_status lower_snapshot(sxml_xslt_function_table *table, table_functio
  *     return if ($which eq 0) then APPLY_TEMPLATES(#current)
  *            else if ($which eq 1) then APPLY_TEMPLATES(unnamed) ...
  *
- * The modes are the named modes the package declares with xsl:mode, of
- * any visibility (the draft's "explicitly declared in the containing
- * package"; its note on private modes is read as for used packages, as
- * the suite does, D262); another name raises XTDE0565, a string other
- * than "#current" and "#unnamed" XPTY0004 (the option's type).
+ * The named modes are those declared or accepted by the package and
+ * visible to the function (6.9.3.1). Another name raises XTDE0565, and a
+ * string other than "#current" and "#unnamed" raises XPTY0004.
  */
 
 /* Writes the text of $which. */
@@ -1695,12 +1694,12 @@ static void write_which_text(const sxml_xslt_function_table *table, uint32_t pac
         SXML_XSLT_SNIPPET_APPEND(text, " else ");
     }
     SXML_XSLT_SNIPPET_APPEND(
-        text, "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"XTDE0565\"), "
-              "\"fn:apply-templates selects a mode the package does not declare (XSLT 4.0, "
+        text, "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"err:XTDE0565\"), "
+              "\"fn:apply-templates selects an undeclared or private mode (XSLT 4.0, "
               "6.9.3.1)\")) "
               "else if (string($m) eq \"#current\") then 0 "
               "else if (string($m) eq \"#unnamed\") then 1 "
-              "else error(QName(\"http://www.w3.org/2005/xqt-errors\", \"XPTY0004\"), "
+              "else error(QName(\"http://www.w3.org/2005/xqt-errors\", \"err:XPTY0004\"), "
               "\"the mode option of fn:apply-templates is no xs:QName, #current or #unnamed "
               "(XSLT 4.0, 6.9.3.1)\")");
 }
@@ -1908,19 +1907,26 @@ static sxml_status lower_apply_templates(sxml_xslt_function_table *table,
         }
     }
     if (status == SXML_STATUS_OK) {
-        /* 10.1.6: the tunnel parameters received, overlaid by those
-           supplied. */
+        /* A function call clears the grouping context (14.2), while
+           forwarding the caller's other tunnel parameters (10.1.6). */
+#define SXML_XSLT_RECEIVED_TUNNEL                                                       \
+    "Q{http://www.w3.org/2005/xpath-functions/map}remove($m, "                    \
+    "(#Q{http://www.w3.org/1999/XSL/Transform}current-group, "                    \
+    "#Q{http://www.w3.org/1999/XSL/Transform}current-grouping-key))"
         status = bind_text(
             (text_binding){
                 .table = table,
                 .text = has_options
                             ? SXML_BYTE_VIEW_FROM_LITERAL(
-                                  "Q{http://www.w3.org/2005/xpath-functions/map}merge(($received, "
-                                  "$options?tunnel-params), {\"duplicates\": \"use-last\"})")
+                                  "let $m := Q{http://www.w3.org/2005/xpath-functions/map}"
+                                  "merge(($received, $options?tunnel-params), "
+                                  "{\"duplicates\": \"use-last\"}) return " SXML_XSLT_RECEIVED_TUNNEL)
                             : SXML_BYTE_VIEW_FROM_LITERAL(
-                                  "Q{http://www.w3.org/2005/xpath-functions/map}merge($received)"),
+                                  "let $m := Q{http://www.w3.org/2005/xpath-functions/map}"
+                                  "merge($received) return " SXML_XSLT_RECEIVED_TUNNEL),
                 .block = &block},
             &dispatch.tunnel);
+#undef SXML_XSLT_RECEIVED_TUNNEL
     }
     sxml_xslt_snippet_text_release(&text);
     if (status == SXML_STATUS_OK && has_options) {

@@ -82,32 +82,9 @@ The stylesheet:
 Order 1
 ```
 
-## Where sxml differs from the specification
-
-Modes are private by default, and the specification makes a call that selects a private mode a dynamic error (`XTDE0565`). sxml raises it only for a mode the stylesheet does not declare, and accepts a declared private mode.
-
-```xml
-<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
-  <xsl:output method="text"/>
-  <xsl:mode name="label"/>
-  <xsl:template match="/">
-    <xsl:value-of select="apply-templates(orders/order, { 'mode': #label })"/>
-  </xsl:template>
-  <xsl:template match="order" mode="label">
-    <xsl:sequence select="'Order ' || @id"/>
-  </xsl:template>
-</xsl:stylesheet>
-```
-
-sxml today prints:
-
-```text
-Order 1
-```
-
 ## Notes
 
-- Without a `mode` option the function uses the unnamed mode, not the stylesheet's `default-mode`. Declare a named mode with `xsl:mode visibility="public"` to use it here, as the specification asks; a mode the stylesheet does not declare raises `XTDE0565`.
+- Without a `mode` option the function uses the unnamed mode, not the stylesheet's `default-mode`. Modes declared in an implicit `xsl:stylesheet` package are public by default. In an explicit `xsl:package`, declare a named mode with visibility `public` to select it by name. A private or undeclared named mode raises `XTDE0565`.
 - Parameter names in `params` and `tunnel-params` are QNames: `{ #prefix: 'Order ' }`; a string key such as `'prefix'` binds no parameter.
 
 ## Conformance

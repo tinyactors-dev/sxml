@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # file:descendants
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns the paths of every file and directory below a directory, at any depth. Options limit the depth, filter the result, or keep the walk out of subdirectories.
 
@@ -84,15 +84,17 @@ sxml prints:
 "site/img/"
 ```
 
-## Where sxml differs from the specification
-
-EXPath File 4.0 names the first parameter `$dir`; sxml names it `$path`, so the keyword argument `dir :=` is refused. Pass the directory positionally.
+### Name the directory argument
 
 ```xquery
-file:descendants(dir := ".")
+file:create-dir("inbox/sub"), count(file:descendants(dir := "inbox"))
 ```
 
-sxml today raises `err:XPST0017`.
+sxml prints:
+
+```text
+1
+```
 
 ## Notes
 
@@ -102,7 +104,6 @@ sxml today raises `err:XPST0017`.
 
 - **W3C QT4 test suite** (`expath-file (file:descendants)`): 19 passed, 0 failed, 0 errors, 0 not run
 - **The specification's examples:** 0 passed, 0 failed, 5 not run here
-- **Signature differs:** parameter $dir is $path in sxml
 
 ## See also
 

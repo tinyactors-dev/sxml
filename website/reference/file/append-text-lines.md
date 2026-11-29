@@ -58,24 +58,11 @@ sxml prints:
 true()
 ```
 
-## Where sxml differs from the specification
-
-The specification writes no byte order mark to a non-empty file. sxml writes one on every `UTF-16` append, so the second call adds `FE FF` in the middle of the file (10 octets expected, 12 written). Use `UTF-16BE` or `UTF-16LE` to append without one.
-
-```xquery
-file:append-text-lines("log.txt", "a", "UTF-16"), file:append-text-lines("log.txt", "b", "UTF-16"), bin:length(file:read-binary("log.txt"))
-```
-
-sxml today prints:
-
-```text
-12
-```
-
 ## Notes
 
 - An empty sequence creates the file, if missing, and adds nothing.
 - The separator is `file:line-separator()`: a newline on Linux and macOS, a carriage return and newline on Windows.
+- A byte order mark can be written at the start of an empty file. Appending to a non-empty file adds no byte order mark.
 
 ## Conformance
 

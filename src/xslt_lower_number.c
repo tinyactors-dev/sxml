@@ -1137,6 +1137,16 @@ static const char captured_groups_text[] =
     "segment?substring, 'position': " NUMBER_VARIABLE "segment?position, 'nr': 0}), "
     NUMBER_VARIABLE "segment?groups))";
 
+/* XSLT stylesheets before 4.0 access named groups by number as well
+   (XT40 analyze-string-406). The 4.0 groups map only has the named key. */
+static const char legacy_captured_groups_text[] =
+    "Q{http://www.w3.org/2005/xpath-functions/map}merge(("
+    "Q{http://www.w3.org/2005/xpath-functions/map}entry(0, map{'value': "
+    NUMBER_VARIABLE "segment?substring, 'position': " NUMBER_VARIABLE "segment?position, 'nr': 0}), "
+    NUMBER_VARIABLE "segment?groups, "
+    "for $group in " NUMBER_VARIABLE "segment?groups?* return "
+    "Q{http://www.w3.org/2005/xpath-functions/map}entry($group?nr, $group)))";
+
 /* The steps of xsl:analyze-string (frame->step). */
 typedef enum analyze_step {
     SXML_ANALYZE_STEP_START,
@@ -1311,6 +1321,52 @@ static sxml_status put_tunnel_entry(sxml_xpath_lowerer *lowerer,
         pass->tunnel_parameters);
 }
 
+/* A singleton array distinguishes a present empty grouping key from
+   an absent key in the tunnel parameters (XSLT 4.0, 14.2.2). */
+static sxml_status pass_grouping_context(sxml_xpath_lowerer *lowerer,
+                                         const sxml_xslt_dynamic_context_pass *pass) {
+    const char *const names[] = {"current-group", "current-grouping-key"};
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t index = 0; status == SXML_STATUS_OK && index < 2; index += 1) {
+        sxml_name_identifier name = {0};
+        if (!sxml_name_pool_find_name(
+                lowerer->name_pool,
+                &(sxml_name_request){.namespace_uri = {.index = SXML_NAMESPACE_XSLT},
+                                     .local_name = sxml_byte_view_from_c_string(names[index])},
+                &name)) {
+            continue;
+        }
+        sxml_xpath_context_variable_lookup lookup;
+        sxml_xpath_lowerer_find_context_variable(lowerer, name, &lookup);
+        if (!lookup.is_in_scope &&
+            (!pass->clears_grouping_context ||
+             lookup.received.atom_kind == SXML_IR_ATOM_KIND_NONE)) {
+            continue;
+        }
+        sxml_ir_atom value = {.atom_kind = SXML_IR_ATOM_KIND_NONE};
+        if (!pass->clears_grouping_context && lookup.atom.atom_kind != SXML_IR_ATOM_KIND_NONE) {
+            sxml_ir_atom_list members = {0};
+            status = sxml_ir_unit_add_atoms(
+                lowerer->unit, (sxml_ir_atom_view){.atoms = &lookup.atom, .atom_count = 1},
+                &members);
+            if (status == SXML_STATUS_OK) {
+                status = bind(lowerer,
+                              (binding){.block = pass->block,
+                                        .expression = {
+                                            .expression_kind = SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR,
+                                            .array_constructor = {
+                                                .array_form = SXML_IR_ARRAY_FORM_SQUARE,
+                                                .members = members}}},
+                              &value);
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = put_tunnel_entry(lowerer, pass, (tunnel_entry){.name = name, .value = value});
+        }
+    }
+    return status;
+}
+
 sxml_status sxml_xslt_lowering_pass_dynamic_context(sxml_xpath_lowerer *lowerer,
                                                     const sxml_xslt_dynamic_context_pass *pass) {
     sxml_name_identifier name = {0};
@@ -1325,6 +1381,9 @@ sxml_status sxml_xslt_lowering_pass_dynamic_context(sxml_xpath_lowerer *lowerer,
     if (lookup.is_in_scope) {
         status = put_tunnel_entry(lowerer, pass,
                                   (tunnel_entry){.name = name, .value = lookup.atom});
+    }
+    if (status == SXML_STATUS_OK) {
+        status = pass_grouping_context(lowerer, pass);
     }
     if (status != SXML_STATUS_OK || !sxml_xpath_lowerer_is_output_uri_cleared(lowerer)) {
         return status;
@@ -1564,17 +1623,23 @@ static sxml_status continue_analyze_string(sxml_xpath_lowering_machine *machine,
                             .block = &locals->body_block,
                             .atom = &locals->matches});
     }
-    case SXML_ANALYZE_STEP_CAPTURED_GROUPS:
+    case SXML_ANALYZE_STEP_CAPTURED_GROUPS: {
         frame->step = SXML_ANALYZE_STEP_MATCHING;
         locals->branch_blocks[0] = (sxml_xpath_lowering_block){.first = {0}, .open_let = {0}};
+        const sxml_xslt_ast *ast = locals->head.lowering->ast;
+        const sxml_xslt_ast_node *instruction = sxml_xslt_ast_get_node(ast, node);
+        const double version =
+            sxml_xslt_ast_get_static_context(ast, instruction->static_context)->version;
         return call_analyze_text(
             machine, locals,
-            &(analyze_text){.text = captured_groups_text,
+            &(analyze_text){.text = version < 4.0 ? legacy_captured_groups_text
+                                                 : captured_groups_text,
                             .variables = {{.local_name = "segment", .atom = locals->segment}},
                             .variable_count = 1,
                             .mappings = no_mappings,
                             .block = &locals->branch_blocks[0],
                             .atom = &locals->captured_groups});
+    }
     case SXML_ANALYZE_STEP_MATCHING: {
         frame->step = SXML_ANALYZE_STEP_NON_MATCHING;
         locals->scope_mark = lowerer->scope_entry_count;

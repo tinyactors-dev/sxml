@@ -20,15 +20,12 @@
     <expression>(xs:dateTime("2026-11-28T09:30:00Z") - unix-dateTime()) div seconds(0.001)</expression>
     <result>1795858200000</result>
   </example>
+  <example>
+    <title>Before the epoch</title>
+    <expression>unix-dateTime(-1000)</expression>
+    <result>xs:dateTime("1969-12-31T23:59:59Z")</result>
+  </example>
   <note>The empty sequence counts as 0 and gives the epoch, not the empty
     sequence.</note>
-  <deviation>
-    <expression>unix-dateTime(-1000)</expression>
-    <error code="XPTY0004"/>
-    <description>The specification declares `$value as xs:integer?` and makes a
-      negative value an instant before 1970 (`unix-dateTime(-1000)` is
-      1969-12-31T23:59:59Z). sxml declares `xs:nonNegativeInteger?`, so a
-      negative value raises a type error.</description>
-  </deviation>
   <see-also>fn:build-dateTime fn:dateTime fn:seconds</see-also>
 </function>

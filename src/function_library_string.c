@@ -1467,68 +1467,131 @@ static const sxml_static_error collation_option_error = {
     .error_status = SXML_STATUS_TYPE_ERROR,
     .code_local_name = SXML_BYTE_VIEW_INITIALIZER("XPTY0004"),
     .description = SXML_BYTE_VIEW_INITIALIZER(
-        "An option of fn:collation has a key that is not a string or a value that is "
-        "not a single atomic item (F&O 4.0, section 5.2.9)"),
+        "A key or value of fn:collation does not match the declared option type "
+        "(F&O 4.0, section 5.2.9)"),
 };
 
-/* append_collation_parameter after the value's atomization. */
-static sxml_status append_collation_entry(const sxml_function_call *call,
-                                          sxml_library_text *text, sxml_map_entry entry) {
-    sxml_atomic_datum key_datum;
-    if (sxml_atomic_item_get_datum(entry.key, &key_datum) != SXML_STATUS_OK ||
-        key_datum.datum_kind != SXML_DATUM_KIND_STRING ||
-        sxml_sequence_get_representation(entry.value) !=
-            SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
-        sxml_item_get_kind(entry.value.content) != SXML_ITEM_KIND_ATOMIC) {
-        return sxml_function_library_report(call, &collation_option_error);
+/* The declared options of fn:collation (F&O 4.0, section 5.2.9).
+   A missing enumeration permits any value of the declared type. */
+static const sxml_byte_view collation_base =
+    SXML_BYTE_VIEW_INITIALIZER("http://www.w3.org/2013/collation/UCA");
+
+typedef struct collation_option {
+    sxml_byte_view name;
+    sxml_builtin_type type;
+    bool allows_empty;
+    const char *choices[11];
+} collation_option;
+
+static const collation_option collation_options[] = {
+    {.name = SXML_BYTE_VIEW_INITIALIZER("fallback"), .type = SXML_TYPE_XS_BOOLEAN},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("lang"), .type = SXML_TYPE_XS_LANGUAGE},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("version"), .type = SXML_TYPE_XS_STRING,
+     .allows_empty = true},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("strength"), .type = SXML_TYPE_XS_STRING,
+     .allows_empty = true,
+     .choices = {"primary", "secondary", "tertiary", "quaternary", "identical",
+                 "1", "2", "3", "4", "5"}},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("maxVariable"), .type = SXML_TYPE_XS_STRING,
+     .choices = {"space", "punct", "symbol", "currency"}},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("alternate"), .type = SXML_TYPE_XS_STRING,
+     .choices = {"non-ignorable", "shifted", "blanked", "currency"}},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("backwards"), .type = SXML_TYPE_XS_BOOLEAN},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("normalization"), .type = SXML_TYPE_XS_BOOLEAN},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("caseLevel"), .type = SXML_TYPE_XS_BOOLEAN},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("caseFirst"), .type = SXML_TYPE_XS_STRING,
+     .choices = {"upper", "lower"}},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("numeric"), .type = SXML_TYPE_XS_BOOLEAN},
+    {.name = SXML_BYTE_VIEW_INITIALIZER("reorder"), .type = SXML_TYPE_XS_STRING},
+};
+
+static const collation_option *find_collation_option(sxml_byte_view name) {
+    for (size_t index = 0; index < sizeof(collation_options) / sizeof(collation_options[0]);
+         index += 1) {
+        if (sxml_byte_view_equals(collation_options[index].name, name)) {
+            return &collation_options[index];
+        }
     }
-    sxml_status status = sxml_function_library_text_append(text, key_datum.datum_details.string.utf8);
-    if (status == SXML_STATUS_OK) {
-        status = sxml_function_library_text_append(text, SXML_BYTE_VIEW_FROM_LITERAL("="));
-    }
-    sxml_atomic_datum value_datum;
-    if (status == SXML_STATUS_OK &&
-        sxml_atomic_item_get_datum(entry.value.content, &value_datum) == SXML_STATUS_OK &&
-        value_datum.datum_kind == SXML_DATUM_KIND_BOOLEAN) {
-        return sxml_function_library_text_append(
-            text, value_datum.datum_details.boolean ? SXML_BYTE_VIEW_FROM_LITERAL("yes")
-                                                     : SXML_BYTE_VIEW_FROM_LITERAL("no"));
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_function_library_text_append_atomic(text, entry.value.content);
-    }
-    return status;
+    return NULL;
 }
 
-/* Appends one keyword=value parameter for a map entry of fn:collation:
-   the key's string, "=", and the value's string, with true and false as
-   yes and no. A node value is atomized first, as the option parameter
-   conventions' coercion does (fn-contains-47: an attribute). */
+static bool collation_value_allowed(const collation_option *option, sxml_atomic_datum datum) {
+    if (option == NULL || option->choices[0] == NULL) {
+        return true;
+    }
+    for (size_t index = 0; option->choices[index] != NULL; index += 1) {
+        if (datum.datum_kind == SXML_DATUM_KIND_STRING &&
+            sxml_byte_view_equals(datum.datum_details.string.utf8,
+                                  sxml_byte_view_from_c_string(option->choices[index]))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static sxml_status append_collation_parameter(const sxml_function_call *call,
                                               sxml_library_text *text,
                                               sxml_map_entry entry) {
-    sxml_sequence atomized = sxml_sequence_empty();
-    if (call->dynamic_context != NULL &&
-        sxml_sequence_get_representation(entry.value) ==
-            SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
-        sxml_item_get_kind(entry.value.content) == SXML_ITEM_KIND_NODE) {
-        const sxml_status status = sxml_evaluator_atomize(
-            call->dynamic_context,
-            &(sxml_atomization_request){.value = entry.value, .error_record = call->error_record},
-            &atomized);
-        if (status != SXML_STATUS_OK) {
-            return status;
-        }
-        entry.value = atomized;
+    sxml_atomic_datum key;
+    const sxml_builtin_type key_type = sxml_atomic_item_get_primitive_type(entry.key).index;
+    if ((key_type != SXML_TYPE_XS_STRING && key_type != SXML_TYPE_XS_ANY_URI &&
+         key_type != SXML_TYPE_XS_UNTYPED_ATOMIC) ||
+        sxml_atomic_item_get_datum(entry.key, &key) != SXML_STATUS_OK) {
+        return sxml_function_library_report(call, &collation_option_error);
     }
-    const sxml_status status = append_collation_entry(call, text, entry);
-    sxml_sequence_release(atomized);
+    const sxml_byte_view name = key.datum_details.string.utf8;
+    const collation_option *option = find_collation_option(name);
+    sxml_sequence value = sxml_sequence_empty();
+    sxml_status status = sxml_evaluator_coerce(
+        call->dynamic_context,
+        &(sxml_coercion_request){
+            .value = entry.value,
+            .sequence_type = {
+                .item_type = sxml_builtin_type_identifier(option == NULL ? SXML_TYPE_XS_ANY_ATOMIC_TYPE
+                                                                         : option->type),
+                .occurrence = option == NULL || option->allows_empty
+                                  ? SXML_OCCURRENCE_ZERO_OR_ONE
+                                  : SXML_OCCURRENCE_EXACTLY_ONE},
+            .role = SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT,
+            .error_record = call->error_record},
+        &value);
+    if (status != SXML_STATUS_OK || sxml_sequence_get_representation(value) ==
+                                       SXML_SEQUENCE_REPRESENTATION_EMPTY) {
+        return status;
+    }
+    sxml_atomic_datum datum;
+    status = sxml_atomic_item_get_datum(value.content, &datum);
+    if (status == SXML_STATUS_OK && !collation_value_allowed(option, datum)) {
+        status = sxml_function_library_report(call, &collation_option_error);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_function_library_text_append(
+            text, text->byte_count == collation_base.byte_count ? SXML_BYTE_VIEW_FROM_LITERAL("?")
+                                                                : SXML_BYTE_VIEW_FROM_LITERAL(";"));
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_function_library_text_append(text, name);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_function_library_text_append(text, SXML_BYTE_VIEW_FROM_LITERAL("="));
+    }
+    if (status == SXML_STATUS_OK) {
+        status = datum.datum_kind == SXML_DATUM_KIND_BOOLEAN
+                     ? sxml_function_library_text_append(
+                           text, datum.datum_details.boolean ? SXML_BYTE_VIEW_FROM_LITERAL("yes")
+                                                             : SXML_BYTE_VIEW_FROM_LITERAL("no"))
+                     : sxml_function_library_text_append_atomic(text, value.content);
+    }
+    sxml_sequence_release(value);
     return status;
 }
 
 /* fn:collation($options) (F&O 4.0, section 5.2.9): the UCA collation URI
    with one keyword=value parameter per entry, in entry order. */
 static sxml_status call_collation(const sxml_function_call *call, sxml_sequence *result) {
+    if (call->dynamic_context == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
     sxml_optional_item options;
     sxml_status status = sxml_function_library_read_optional_item(call, 0, &options);
     size_t entry_count = 0;
@@ -1537,18 +1600,12 @@ static sxml_status call_collation(const sxml_function_call *call, sxml_sequence 
     }
     sxml_library_text text = {.item_heap = call->item_heap};
     if (status == SXML_STATUS_OK) {
-        status = sxml_function_library_text_append(
-            &text, SXML_BYTE_VIEW_FROM_LITERAL("http://www.w3.org/2013/collation/UCA"));
+        status = sxml_function_library_text_append(&text, collation_base);
     }
     for (size_t entry_index = 0; status == SXML_STATUS_OK && entry_index < entry_count;
          entry_index += 1) {
         sxml_map_entry entry;
         status = sxml_map_get_entry(options.item, entry_index, &entry);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_function_library_text_append(
-                &text, entry_index == 0 ? SXML_BYTE_VIEW_FROM_LITERAL("?")
-                                        : SXML_BYTE_VIEW_FROM_LITERAL(";"));
-        }
         if (status == SXML_STATUS_OK) {
             status = append_collation_parameter(call, &text, entry);
         }
@@ -1623,7 +1680,8 @@ static const sxml_function_parameter index_of_substring_parameters[] = {
     SXML_REQUIRED_PARAMETER("value", "xs:string?"),
     SXML_REQUIRED_PARAMETER("substring", "xs:string?")};
 static const sxml_native_function string_functions[] = {
-    SXML_FUNCTION_ROW("collation", collation_parameters, "xs:string", 0, call_collation),
+    SXML_FUNCTION_ROW("collation", collation_parameters, "xs:string",
+                      SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT, call_collation),
     SXML_FUNCTION_ROW("collation-available", collation_available_parameters, "xs:boolean", 0,
                       call_collation_available),
     SXML_FUNCTION_ROW("collation-key", collation_key_parameters, "xs:base64Binary", 0,

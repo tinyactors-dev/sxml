@@ -1123,6 +1123,7 @@ static sxml_status parse_snippet(sxml_xslt_accumulator_table *table, sxml_byte_v
                                   .error_record = table->lowering->error_record},
         ast);
     if (status == SXML_STATUS_OK) {
+        sxml_ast_clear_source_spans(*ast);
         table->snippets[table->snippet_count] = *ast;
         table->snippet_count += 1;
     }
@@ -1757,7 +1758,7 @@ static void write_function_text(const sxml_xslt_accumulator_table *table,
     SXML_XSLT_SNIPPET_APPEND(
         text, "if (not($context instance of node()) or $context instance of attribute() "
               "or $context instance of namespace-node()) then "
-              "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"XTTE3360\"), "
+              "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"err:XTTE3360\"), "
               "\"fn:accumulator-before or fn:accumulator-after is called where the context "
               "item is not a node, or is an attribute or namespace node (XSLT 4.0, "
               "19.6)\") else let $name := Q{}accumulator-name($name), "
@@ -1802,7 +1803,7 @@ static void write_function_text(const sxml_xslt_accumulator_table *table,
         SXML_XSLT_SNIPPET_APPEND(text, " else ");
     }
     SXML_XSLT_SNIPPET_APPEND(
-        text, "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"XTDE3340\"), "
+        text, "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"err:XTDE3340\"), "
               "\"no xsl:accumulator declares the name given to fn:accumulator-before or "
               "fn:accumulator-after (XSLT 4.0, 19.6)\")");
 }

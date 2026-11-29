@@ -6147,34 +6147,37 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
     return sxml_machine_finish(context, value);
 }
 
-/* Puts the source span of the expression of the task on top into the
-   error record, unless the error already has a location. */
+/* Uses the nearest expression with a source span. Generated code
+   lacks a span, so its errors point to the surrounding expression. */
 static void sxml_machine_locate_error(sxml_dynamic_context *context,
                                       sxml_status status) {
     sxml_error_record *record = context->error_record;
     if (record == NULL || !sxml_status_has_error_record(status) ||
-        record->diagnostic.location.line_number != 0 ||
-        context->task_stack.task_count == 0) {
+        record->diagnostic.location.line_number != 0) {
         return;
     }
-    const sxml_evaluator_task *task = sxml_machine_top(context);
-    if (task->function == NULL || task->expression.value == 0) {
-        return;
+    const sxml_evaluator_task_stack *stack = &context->task_stack;
+    for (size_t task_count = stack->task_count; task_count != 0; task_count -= 1) {
+        const sxml_evaluator_task *task = &stack->tasks[task_count - 1];
+        if (task->function == NULL || task->expression.value == 0) {
+            continue;
+        }
+        const sxml_ir_unit *unit = task->function->unit;
+        const sxml_ir_source_span span =
+            sxml_ir_unit_get_expression(unit, task->expression)->source_span;
+        if (span.line_number == 0) {
+            continue;
+        }
+        const uint32_t module_number = sxml_task_module_number(task);
+        record->diagnostic.location = (sxml_source_location){
+            .source_name = module_number != 0 && module_number < unit->module_count
+                               ? unit->modules[module_number].source_name
+                               : unit->source_name,
+            .line_number = span.line_number,
+            .column_number = span.column_number,
+            .byte_offset = span.byte_offset};
+        break;
     }
-    const sxml_ir_unit *unit = task->function->unit;
-    const sxml_ir_source_span span =
-        sxml_ir_unit_get_expression(unit, task->expression)->source_span;
-    if (span.line_number == 0) {
-        return;
-    }
-    const uint32_t module_number = task->function->module_number;
-    record->diagnostic.location = (sxml_source_location){
-        .source_name = module_number != 0 && module_number < unit->module_count
-                           ? unit->modules[module_number].source_name
-                           : unit->source_name,
-        .line_number = span.line_number,
-        .column_number = span.column_number,
-        .byte_offset = span.byte_offset};
 }
 
 /* An error raised by the top task of a machine loop with base base_count. */

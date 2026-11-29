@@ -14,15 +14,29 @@ cd "$repository_root"
 
 site_directory="$repository_root/build/site"
 remote=${SXML_SITE_REMOTE:-$(git remote get-url origin)}
+SXML_SITE_COMMIT=$(git rev-parse HEAD)
+SXML_SITE_BUILT_AT=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+SXML_SITE_DIRTY=false
 source_commit=$(git rev-parse --short HEAD)
 if [ -n "$(git status --porcelain -- website docs/book)" ]; then
     source_commit="$source_commit with uncommitted changes"
+    SXML_SITE_DIRTY=true
 fi
+export SXML_SITE_COMMIT SXML_SITE_BUILT_AT SXML_SITE_DIRTY
 
 rm -rf "$site_directory"
 npm ci --prefix website --no-audit --no-fund
 npm run --prefix website build
 mdbook build docs/book --dest-dir ../../build/site/book
+node -e '
+    const { SXML_SITE_COMMIT, SXML_SITE_BUILT_AT, SXML_SITE_DIRTY } = process.env
+    const metadata = {
+        commit: SXML_SITE_COMMIT,
+        builtAt: SXML_SITE_BUILT_AT,
+        dirty: SXML_SITE_DIRTY === "true",
+    }
+    require("node:fs").writeFileSync(process.argv[1], JSON.stringify(metadata, null, 2) + "\n")
+' "$site_directory/build.json"
 
 publish_directory=$(mktemp -d)
 trap 'rm -rf "$publish_directory"' EXIT

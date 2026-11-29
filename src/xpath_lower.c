@@ -798,6 +798,7 @@ typedef struct context_variable_read {
     sxml_byte_view parameter_name;
     sxml_xpath_lowering_block *block;
     sxml_ast_node_index node;
+    bool leaves_missing_unbound;
 } context_variable_read;
 
 void sxml_xpath_lowerer_find_context_variable(const sxml_xpath_lowerer *lowerer,
@@ -912,6 +913,10 @@ static sxml_status read_context_variable(sxml_xpath_lowerer *state,
             (sxml_xpath_lowering_expression_in_block){.block = request.block,
                                                       .expression = lookup_expression},
             atom);
+    }
+    if (request.leaves_missing_unbound) {
+        *atom = (sxml_ir_atom){.atom_kind = SXML_IR_ATOM_KIND_NONE};
+        return SXML_STATUS_OK;
     }
     sxml_ir_expression_index empty = {0};
     status = sxml_xpath_lowerer_add_empty_sequence(state, request.node, &empty);
@@ -2103,6 +2108,7 @@ typedef struct closure_body {
     sxml_ir_function_index function;
     sxml_ir_expression body;
     sxml_ast_node_index node;
+    uint32_t local_slot_count;
 } closure_body;
 
 /* Sets a closure's body and writes the FUNCTION_DEFINITION that makes it. */
@@ -2120,6 +2126,7 @@ static sxml_status finish_closure(sxml_xpath_lowerer *state, closure_body reques
         .index = request.function,
         .function = *sxml_ir_unit_get_function(state->unit, request.function)};
     replacement.function.body = body;
+    replacement.function.slot_count += request.local_slot_count;
     status = sxml_ir_unit_replace_function(state->unit, &replacement);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -2968,22 +2975,25 @@ static size_t find_parameter(const sxml_function_entry *entry,
  * (xsl:for-each-group, xsl:merge; src/xslt_lower_group.c). XTSE0080
  * keeps that namespace out of the names of the stylesheet's variables.
  * Where none is in scope in the current function (outside the
- * instruction, in a pattern, a called template or function, an inline
- * function) the value is absent: the call raises the function's error
- * when evaluated (XSLT 4.0, 14.2, 15.5).
+ * instruction) the current group and grouping key can come from the
+ * caller's tunnel parameters. Otherwise absent values raise the
+ * function's error when evaluated (XSLT 4.0, 14.2, 15.5).
  */
 typedef struct context_function {
     const char *local_name;
     const char *absent_code;
     const char *description;
+    bool is_grouping_context;
 } context_function;
 
 static const context_function context_functions[] = {
     {.local_name = "current-group",
      .absent_code = "XTDE1061",
+     .is_grouping_context = true,
      .description = "There is no current group (XSLT 4.0, 14.2.1)"},
     {.local_name = "current-grouping-key",
      .absent_code = "XTDE1071",
+     .is_grouping_context = true,
      .description = "There is no current grouping key (XSLT 4.0, 14.2.2)"},
     {.local_name = "current-merge-group",
      .absent_code = "XTDE3480",
@@ -3079,16 +3089,112 @@ typedef struct context_call {
     const context_function *function;
 } context_call;
 
+/* A tunneled grouping value is an array with a single member. An absent
+   value is the empty sequence, which selects the function's error. */
+typedef struct received_grouping_value {
+    context_call call;
+    sxml_ir_atom value;
+    sxml_ir_slot test_slot;
+} received_grouping_value;
+
+static sxml_status read_received_grouping_value(sxml_xpath_lowerer *state,
+                                                 received_grouping_value received,
+                                                 sxml_ir_expression *expression) {
+    const sxml_ast_node_index node = received.call.node;
+    sxml_ir_expression_index present = {0};
+    sxml_status status = sxml_xpath_lowerer_add_expression(
+        state,
+        (sxml_xpath_lowering_expression_to_add){
+            .node = node,
+            .expression = {.expression_kind = SXML_IR_EXPRESSION_KIND_INSTANCE_OF,
+                           .type_test = {
+                               .value = received.value,
+                               .sequence_type = {
+                                   .item_type = sxml_builtin_type_identifier(SXML_TYPE_ARRAY),
+                                   .occurrence = SXML_OCCURRENCE_EXACTLY_ONE}}}},
+        &present);
+    sxml_ir_atom one = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_add_item_constant(
+            state, sxml_atomic_item_from_integer(1), &one);
+    }
+    sxml_ir_expression_index value = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_add_expression(
+            state,
+            (sxml_xpath_lowering_expression_to_add){
+                .node = node,
+                .expression = {.expression_kind = SXML_IR_EXPRESSION_KIND_LOOKUP,
+                               .lookup = {.value = received.value, .key = one}}},
+            &value);
+    }
+    sxml_ir_expression_index absent = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_add_expression(
+            state,
+            (sxml_xpath_lowering_expression_to_add){
+                .node = node, .expression = absent_context_raise(received.call.function)},
+            &absent);
+    }
+    sxml_ir_expression_index conditional = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_add_expression(
+            state,
+            (sxml_xpath_lowering_expression_to_add){
+                .node = node,
+                .expression = {.expression_kind = SXML_IR_EXPRESSION_KIND_CONDITIONAL,
+                               .conditional = {
+                                   .condition = sxml_ir_slot_atom(received.test_slot),
+                                   .then_branch = value,
+                                   .else_branch = absent}}},
+            &conditional);
+    }
+    if (status == SXML_STATUS_OK) {
+        *expression = (sxml_ir_expression){
+            .expression_kind = SXML_IR_EXPRESSION_KIND_LET,
+            .let = {.variable = received.test_slot, .bound_expression = present, .body = conditional}};
+    }
+    return status;
+}
+
 static sxml_status lower_context_function(sxml_xpath_lowerer *state, context_call call,
                                           sxml_ir_expression_index *expression) {
     sxml_ir_expression value = absent_context_raise(call.function);
     sxml_ir_atom atom = {0};
+    sxml_xpath_lowering_block block = {0};
+    sxml_status status = SXML_STATUS_OK;
     if (find_context_value(state, call.function, &atom)) {
         value = (sxml_ir_expression){.expression_kind = SXML_IR_EXPRESSION_KIND_ATOM, .atom = atom};
+    } else if (call.function->is_grouping_context) {
+        status = read_context_variable(
+            state, (context_variable_read){
+                       .parameter_name = sxml_byte_view_from_c_string(call.function->local_name),
+                       .block = &block,
+                       .node = call.node,
+                       .leaves_missing_unbound = true},
+            &atom);
+        if (status == SXML_STATUS_OK && atom.atom_kind != SXML_IR_ATOM_KIND_NONE) {
+            sxml_ir_slot test_slot = {0};
+            status = sxml_xpath_lowerer_add_slot(state, &test_slot);
+            if (status == SXML_STATUS_OK) {
+                status = read_received_grouping_value(
+                    state,
+                    (received_grouping_value){.call = call, .value = atom, .test_slot = test_slot},
+                    &value);
+            }
+        }
     }
-    return sxml_xpath_lowerer_add_expression(
-        state, (sxml_xpath_lowering_expression_to_add){.node = call.node, .expression = value},
-        expression);
+    sxml_ir_expression_index result = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_add_expression(
+            state, (sxml_xpath_lowering_expression_to_add){.node = call.node, .expression = value},
+            &result);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_finish_block(
+            state, (sxml_xpath_lowering_block_result){.block = block, .result = result}, expression);
+    }
+    return status;
 }
 
 /*
@@ -3116,7 +3222,7 @@ static bool is_current_output_uri(sxml_xpath_lowerer *state, sxml_ast_node_index
                                  SXML_BYTE_VIEW_FROM_LITERAL("current-output-uri"));
 }
 
-sxml_status sxml_xpath_lowerer_clear_output_uri(sxml_xpath_lowerer *lowerer) {
+static sxml_status push_cleared_output_uri(sxml_xpath_lowerer *lowerer) {
     sxml_name_identifier name = {0};
     sxml_status status = sxml_name_pool_intern_name(
         lowerer->name_pool,
@@ -3126,10 +3232,14 @@ sxml_status sxml_xpath_lowerer_clear_output_uri(sxml_xpath_lowerer *lowerer) {
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    status = sxml_xpath_lowerer_push_variable(
+    return sxml_xpath_lowerer_push_variable(
         lowerer, (sxml_xpath_lowering_scope_entry){.variable_name = name,
                                                    .function_level = lowerer->function->function_level,
                                                    .atom = {.atom_kind = SXML_IR_ATOM_KIND_NONE}});
+}
+
+sxml_status sxml_xpath_lowerer_clear_output_uri(sxml_xpath_lowerer *lowerer) {
+    const sxml_status status = push_cleared_output_uri(lowerer);
     /* 17.2.2: no captured groups in those functions either; the entry
        hides what an enclosing template has in scope (D262). */
     return status == SXML_STATUS_OK
@@ -3366,14 +3476,30 @@ static sxml_status lower_context_function_reference(sxml_xpath_lowerer *state,
                                                     sxml_ir_expression_index *expression) {
     sxml_ir_atom value = {0};
     const bool is_present = find_context_value(state, reference.function, &value);
+    sxml_xpath_lowering_block block = {0};
+    sxml_status status = SXML_STATUS_OK;
+    if (!is_present && reference.function->is_grouping_context) {
+        status = read_context_variable(
+            state,
+            (context_variable_read){
+                .parameter_name = sxml_byte_view_from_c_string(reference.function->local_name),
+                .block = &block,
+                .node = reference.node,
+                .leaves_missing_unbound = true},
+            &value);
+    }
     sxml_type_identifier signature = {0};
-    sxml_status status = sxml_xpath_lowerer_register_signature(
-        state,
-        (sxml_xpath_lowering_signature_request){
-            .parameter_types = {.sequence_types = NULL, .sequence_type_count = 0},
-            .result_type = {.item_type = sxml_builtin_type_identifier(SXML_TYPE_ITEM),
-                            .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE}},
-        &signature);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_register_signature(
+            state,
+            (sxml_xpath_lowering_signature_request){
+                .parameter_types = {.sequence_types = NULL, .sequence_type_count = 0},
+                .result_type = {.item_type = sxml_builtin_type_identifier(SXML_TYPE_ITEM),
+                                .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE}},
+            &signature);
+    }
+    const bool captures_value = value.atom_kind != SXML_IR_ATOM_KIND_NONE;
+    const bool captures_tunnel_value = !is_present && captures_value;
     sxml_ir_function_index function = {0};
     if (status == SXML_STATUS_OK) {
         status = add_closure_function(
@@ -3383,23 +3509,39 @@ static sxml_status lower_context_function_reference(sxml_xpath_lowerer *state,
                               .signature = signature,
                               .parameter_count = 0,
                               .captured_atoms = {.atoms = &value,
-                                                 .atom_count = is_present ? 1U : 0U}},
+                                                 .atom_count = captures_value ? 1U : 0U}},
             &function);
     }
-    if (status != SXML_STATUS_OK) {
-        return status;
+    sxml_ir_expression body = absent_context_raise(reference.function);
+    const sxml_ir_atom captured = sxml_ir_slot_atom((sxml_ir_slot){.value = 1});
+    if (status == SXML_STATUS_OK && is_present) {
+        body = (sxml_ir_expression){.expression_kind = SXML_IR_EXPRESSION_KIND_ATOM,
+                                    .atom = captured};
+    } else if (status == SXML_STATUS_OK && captures_tunnel_value) {
+        status = read_received_grouping_value(
+            state,
+            (received_grouping_value){
+                .call = {.node = reference.node, .function = reference.function},
+                .value = captured,
+                .test_slot = {.value = 2}},
+            &body);
     }
-    return finish_closure(
-        state,
-        (closure_body){.function = function,
-                       .body = is_present
-                                   ? (sxml_ir_expression){.expression_kind =
-                                                              SXML_IR_EXPRESSION_KIND_ATOM,
-                                                          .atom = sxml_ir_slot_atom((sxml_ir_slot){
-                                                              .value = 1})}
-                                   : absent_context_raise(reference.function),
-                       .node = reference.node},
-        expression);
+    sxml_ir_expression_index closure = {0};
+    if (status == SXML_STATUS_OK) {
+        status = finish_closure(
+            state,
+            (closure_body){.function = function,
+                           .body = body,
+                           .node = reference.node,
+                           .local_slot_count = captures_tunnel_value ? 1U : 0U},
+            &closure);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_finish_block(
+            state, (sxml_xpath_lowering_block_result){.block = block, .result = closure},
+            expression);
+    }
+    return status;
 }
 
 /* Whether a reference to entry of arity leaves out a parameter whose
@@ -8358,6 +8500,10 @@ static sxml_status begin_inline_function(sxml_xpath_lowering_machine *machine,
                   .fixed_value = sxml_ir_slot_atom((sxml_ir_slot){.value = 1})},
     };
     sxml_xpath_lowerer_enter_function(state, &locals->function_frame);
+    /* XSLT 4.0, 26.3.1: a dynamic function call has no current output URI. */
+    if (state->language == SXML_LANGUAGE_XSLT) {
+        status = push_cleared_output_uri(state);
+    }
     for (size_t name_index = 0;
          status == SXML_STATUS_OK && has_signature && name_index < parameter_count;
          name_index += 1) {

@@ -42,7 +42,6 @@
 #include "xslt_accumulator_internal.h"
 #include "xslt_lower_internal.h"
 #include "system_property_internal.h"
-#include "sxml/version.h"
 #include "xslt_static_internal.h"
 #include "xml_internal.h"
 #include "xinclude_internal.h"
@@ -223,18 +222,15 @@ static const sxml_static_error type_name_error = {
 
 /* A property's value as fn:system-property gives it: an xs:boolean is yes
    or no, a decimal its text (24.2.1). */
-static sxml_byte_view system_property_text(const sxml_system_property *property) {
-    if (property->value_kind == SXML_SYSTEM_PROPERTY_VALUE_PRODUCT_VERSION) {
-        return sxml_byte_view_from_c_string(sxml_version_text());
+static sxml_byte_view system_property_text(sxml_atomic_datum datum) {
+    if (datum.datum_kind == SXML_DATUM_KIND_BOOLEAN) {
+        return datum.datum_details.boolean ? SXML_BYTE_VIEW_FROM_LITERAL("yes")
+                                            : SXML_BYTE_VIEW_FROM_LITERAL("no");
     }
-    if (property->value.datum_kind == SXML_DATUM_KIND_BOOLEAN) {
-        return property->value.datum_details.boolean ? SXML_BYTE_VIEW_FROM_LITERAL("yes")
-                                                     : SXML_BYTE_VIEW_FROM_LITERAL("no");
+    if (datum.datum_kind == SXML_DATUM_KIND_DECIMAL) {
+        return datum.datum_details.decimal_text;
     }
-    if (property->value.datum_kind == SXML_DATUM_KIND_DECIMAL) {
-        return property->value.datum_details.decimal_text;
-    }
-    return property->value.datum_details.string.utf8;
+    return datum.datum_details.string.utf8;
 }
 
 /* fn:system-property($name) (XSLT 4.0, 24.2.1): the zero-length string
@@ -263,7 +259,13 @@ static sxml_status call_system_property(const sxml_function_call *call, sxml_seq
         const sxml_system_property *property = &properties.properties[property_index];
         if (property->xslt_name.byte_count > 0 &&
             sxml_byte_view_equals(property->xslt_name, parts.local_name)) {
-            value = system_property_text(property);
+            sxml_atomic_datum datum;
+            status = sxml_system_property_read_value(call, property, &datum);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            value = system_property_text(datum);
+            break;
         }
     }
     return sxml_function_library_make_string(call->item_heap, value, result);
@@ -335,6 +337,7 @@ static bool is_lowered_function(const sxml_function_call *call, sxml_function_qu
     } lowered[] = {
         {"key", 2, 3},      {"map-for-key", 1, 2},        {"copy-of", 0, 1},
         {"snapshot", 0, 1}, {"accumulator-before", 1, 1}, {"accumulator-after", 1, 1},
+        {"apply-templates", 1, 2},
         {"current-group", 0, 0}, {"current-grouping-key", 0, 0},
         {"current-merge-group", 0, 1}, {"current-merge-key", 0, 0},
         {"current-merge-key-array", 0, 0},
@@ -953,49 +956,6 @@ static sxml_status read_record_field(record_field_read request, sxml_map_lookup 
     return status;
 }
 
-/* The first entry of a groups map whose record's nr equals an integer
-   key; none for other keys. */
-static sxml_status find_group_by_number(map_key_lookup request, const sxml_function_call *call,
-                                        sxml_map_lookup *found) {
-    sxml_atomic_datum wanted;
-    sxml_status status = sxml_atomic_item_get_datum(request.key, &wanted);
-    if (status != SXML_STATUS_OK || wanted.datum_kind != SXML_DATUM_KIND_INTEGER) {
-        return status;
-    }
-    size_t entry_count = 0;
-    status = sxml_map_get_size(request.map, &entry_count);
-    for (size_t entry_index = 0; status == SXML_STATUS_OK && entry_index < entry_count;
-         entry_index += 1) {
-        sxml_map_entry entry;
-        status = sxml_map_get_entry(request.map, entry_index, &entry);
-        sxml_item record = {.representation = 0};
-        if (status == SXML_STATUS_OK) {
-            status = sxml_sequence_get_item(
-                entry.value, (sxml_item_request){.item_index = 0, .error_record = NULL}, &record);
-        }
-        sxml_map_lookup number = {.is_found = false};
-        if (status == SXML_STATUS_OK) {
-            status = read_record_field(
-                (record_field_read){.call = call, .record = record, .field_name = "nr"}, &number);
-        }
-        sxml_item number_item = {.representation = 0};
-        if (status != SXML_STATUS_OK || !number.is_found ||
-            sxml_sequence_get_item(number.entry.value,
-                                   (sxml_item_request){.item_index = 0, .error_record = NULL},
-                                   &number_item) != SXML_STATUS_OK) {
-            continue;
-        }
-        sxml_atomic_datum datum;
-        if (sxml_atomic_item_get_datum(number_item, &datum) == SXML_STATUS_OK &&
-            datum.datum_kind == SXML_DATUM_KIND_INTEGER &&
-            datum.datum_details.integer == wanted.datum_details.integer) {
-            *found = (sxml_map_lookup){.is_found = true, .entry_index = entry_index, .entry = entry};
-            return SXML_STATUS_OK;
-        }
-    }
-    return status;
-}
-
 /* fn:regex-group($group as (xs:integer | xs:string)) as xs:string
    (17.2.2): regex-groups()?$group?value, else "". */
 static sxml_status call_regex_group(const sxml_function_call *call, sxml_sequence *result) {
@@ -1008,12 +968,6 @@ static sxml_status call_regex_group(const sxml_function_call *call, sxml_sequenc
     sxml_map_lookup entry = {.is_found = false};
     if (status == SXML_STATUS_OK && group.has_item && groups.has_item) {
         status = look_up_key((map_key_lookup){.map = groups.item, .key = group.item}, &entry);
-    }
-    if (status == SXML_STATUS_OK && !entry.is_found && group.has_item && groups.has_item) {
-        /* A named group by its number too, as XSLT 3.0 had it (QT4
-           analyze-string-406): the entry whose record has that nr. */
-        status = find_group_by_number(
-            (map_key_lookup){.map = groups.item, .key = group.item}, call, &entry);
     }
     sxml_map_lookup value = {.is_found = false};
     if (status == SXML_STATUS_OK && entry.is_found) {

@@ -4,11 +4,11 @@
   <evidence-run spec="XQ40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
   <evidence-run spec="XT40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
   <totals>
-    <group name="all" functions="408" implemented="406" complete="375" partial="31" missing="2" documented="408" />
-    <group name="F&amp;O 4.0" functions="305" implemented="303" complete="285" partial="18" missing="2" documented="305" />
+    <group name="all" functions="408" implemented="406" complete="381" partial="25" missing="2" documented="408" />
+    <group name="F&amp;O 4.0" functions="305" implemented="303" complete="289" partial="14" missing="2" documented="305" />
     <group name="XSLT 4.0" functions="26" implemented="26" complete="16" partial="10" missing="0" documented="26" />
     <group name="EXPath Binary 4.0" functions="33" implemented="33" complete="33" partial="0" missing="0" documented="33" />
-    <group name="EXPath File 4.0" functions="38" implemented="38" complete="35" partial="3" missing="0" documented="38" />
+    <group name="EXPath File 4.0" functions="38" implemented="38" complete="37" partial="1" missing="0" documented="38" />
     <group name="sxml extensions" functions="6" implemented="6" complete="6" partial="0" missing="0" documented="6" />
   </totals>
   <function id="fn:empty" namespace="http://www.w3.org/2005/xpath-functions" name="empty" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-empty" section="General functions on sequences" languages="xpath xquery xslt" page="/reference/fn/empty">
@@ -1344,9 +1344,9 @@ return filter(({ "status": "paid" }, { "status": "open" }), $paid)</expression>
       <expression>partial-apply(substring#3, { 1: "orders", 2: 1, 3: 3 })()</expression>
       <output>"ord"</output>
     </example>
-    <example verdict="pass" deviation="The specification declares `$arguments` as `map(xs:integer, item()*)` and ignores keys below 1, as it ignores keys above the arity. sxml raises a type error for a key of 0 or less.">
-      <expression>partial-apply(concat#3, { 0: "x" })</expression>
-      <error code="XPTY0004" />
+    <example verdict="pass">
+      <expression>partial-apply(concat#3, { 0: "x", 4: "y" })("a", "b", "c")</expression>
+      <output>"abc"</output>
     </example>
   </function>
   <function id="fn:partition" namespace="http://www.w3.org/2005/xpath-functions" name="partition" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-partition" section="Basic higher-order functions" languages="xpath xquery xslt" page="/reference/fn/partition">
@@ -3303,7 +3303,7 @@ false()</output>
       <error code="FORX0002" />
     </example>
   </function>
-  <function id="fn:replace" namespace="http://www.w3.org/2005/xpath-functions" name="replace" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-replace" section="Functions using regular expressions" languages="xpath xquery xslt" page="/reference/fn/replace">
+  <function id="fn:replace" namespace="http://www.w3.org/2005/xpath-functions" name="replace" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-replace" section="Functions using regular expressions" languages="xpath xquery xslt" page="/reference/fn/replace">
     <signature arity-min="2" arity-max="4">
       <parameter name="value" type="xs:string?" required="true" />
       <parameter name="pattern" type="xs:string" required="true" />
@@ -3311,9 +3311,7 @@ false()</output>
       <parameter name="flags" type="xs:string?" required="false" default="&quot;&quot;" />
       <result type="xs:string" />
     </signature>
-    <implementation registered="true" source="part:regex">
-      <difference>arities: the specification has 2, 3, 4, sxml 3, 4</difference>
-    </implementation>
+    <implementation registered="true" source="part:regex" />
     <tests suite="qt4" test-sets="fn-replace" passed="188" failed="0" errors="0" not-run="10" />
     <spec-examples total="16" passed="16" failed="0" not-run="0" />
     <summary>Replaces every match of a regular expression in a string, either with a replacement string that can refer to captured groups (`$1`, `$&lt;name&gt;`) or with the result of a function called for each match.</summary>
@@ -3338,10 +3336,6 @@ false()</output>
     <example verdict="pass">
       <expression>replace("price: 5", ": ", ": $")</expression>
       <error code="FORX0004" />
-    </example>
-    <example verdict="pass" deviation="F&amp;O 4.0 gives `$replacement` the default `&quot;&quot;`, so `replace(&quot;abc&quot;, &quot;b&quot;)` removes the matches and returns `&quot;ac&quot;`. sxml has no two-argument form yet: pass `&quot;&quot;` explicitly.">
-      <expression>replace("abc", "b")</expression>
-      <error code="XPST0017" />
     </example>
   </function>
   <function id="fn:tokenize" namespace="http://www.w3.org/2005/xpath-functions" name="tokenize" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-tokenize" section="Functions using regular expressions" languages="xpath xquery xslt" page="/reference/fn/tokenize">
@@ -3894,16 +3888,14 @@ xs:time("09:30:01.5")</output>
       <error code="FODT0005" />
     </example>
   </function>
-  <function id="fn:unix-dateTime" namespace="http://www.w3.org/2005/xpath-functions" name="unix-dateTime" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-unix-dateTime" section="Constructing a dateTime" languages="xpath xquery xslt" page="/reference/fn/unix-dateTime">
+  <function id="fn:unix-dateTime" namespace="http://www.w3.org/2005/xpath-functions" name="unix-dateTime" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-unix-dateTime" section="Constructing a dateTime" languages="xpath xquery xslt" page="/reference/fn/unix-dateTime">
     <signature arity-min="0" arity-max="1">
       <parameter name="value" type="xs:integer?" required="false" default="0" />
       <result type="xs:dateTimeStamp" />
     </signature>
-    <implementation registered="true" source="part:temporal">
-      <type-note>parameter $value: the specification declares xs:integer?, sxml xs:nonNegativeInteger?</type-note>
-    </implementation>
+    <implementation registered="true" source="part:temporal" />
     <tests suite="qt4" test-sets="fn-unix-dateTime" passed="22" failed="0" errors="0" not-run="0" />
-    <spec-examples total="4" passed="3" failed="1" not-run="0" />
+    <spec-examples total="4" passed="4" failed="0" not-run="0" />
     <summary>Converts a Unix timestamp in milliseconds to an `xs:dateTimeStamp` in UTC; with no argument it returns the epoch, 1970-01-01T00:00:00Z.</summary>
     <example verdict="pass">
       <expression>unix-dateTime(1795858200000)</expression>
@@ -3917,9 +3909,9 @@ xs:time("09:30:01.5")</output>
       <expression>(xs:dateTime("2026-11-28T09:30:00Z") - unix-dateTime()) div seconds(0.001)</expression>
       <output>1795858200000</output>
     </example>
-    <example verdict="pass" deviation="The specification declares `$value as xs:integer?` and makes a negative value an instant before 1970 (`unix-dateTime(-1000)` is 1969-12-31T23:59:59Z). sxml declares `xs:nonNegativeInteger?`, so a negative value raises a type error.">
+    <example verdict="pass">
       <expression>unix-dateTime(-1000)</expression>
-      <error code="XPTY0004" />
+      <output>xs:dateTimeStamp("1969-12-31T23:59:59Z")</output>
     </example>
   </function>
   <function id="fn:year-from-dateTime" namespace="http://www.w3.org/2005/xpath-functions" name="year-from-dateTime" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-year-from-dateTime" section="Extracting components of dates and times" languages="xpath xquery xslt" page="/reference/fn/year-from-dateTime">
@@ -6667,17 +6659,15 @@ array:sort(["b", "a", "B"], "http://www.w3.org/2005/xpath-functions/collation/ht
       <error code="XPTY0004" />
     </example>
   </function>
-  <function id="fn:jvalue" namespace="http://www.w3.org/2005/xpath-functions" name="jvalue" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-jvalue" section="Functions on JNodes" languages="xpath xquery xslt" page="/reference/fn/jvalue">
+  <function id="fn:jvalue" namespace="http://www.w3.org/2005/xpath-functions" name="jvalue" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-jvalue" section="Functions on JNodes" languages="xpath xquery xslt" page="/reference/fn/jvalue">
     <signature arity-min="0" arity-max="1">
       <parameter name="input" type="item()?" required="false" default="." />
       <result type="item()*" />
     </signature>
-    <implementation registered="true" source="part:jnode">
-      <type-note>parameter $input: the specification declares item()?, sxml jnode()?</type-note>
-    </implementation>
+    <implementation registered="true" source="part:jnode" />
     <tests suite="qt4" test-sets="fn-jvalue" passed="16" failed="0" errors="0" not-run="0" />
-    <spec-examples total="4" passed="3" failed="1" not-run="0" />
-    <summary>Unwraps a JNode, returning the map entry's value or array member it stands for: a string, a number, or a whole map or array.</summary>
+    <spec-examples total="4" passed="4" failed="0" not-run="0" />
+    <summary>Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through unchanged.</summary>
     <example verdict="pass">
       <expression>{ "customer": { "name": "Ada" }, "items": [ { "name": "pen" } ] }//name ! jvalue()</expression>
       <output>"Ada"
@@ -6694,9 +6684,9 @@ return (if ($flags/*[1]) then "exists" else "missing",
       <output>"exists"
 "false"</output>
     </example>
-    <example verdict="pass" deviation="F&amp;O 4.0 declares `$input as item()?` and returns an item that is not a JNode unchanged, so `jvalue(1)` is `1`. sxml declares `jnode()?` and raises a type error for any other item.">
+    <example verdict="pass">
       <expression>jvalue(1)</expression>
-      <error code="XPTY0004" />
+      <output>1</output>
     </example>
   </function>
   <function id="fn:doc" namespace="http://www.w3.org/2005/xpath-functions" name="doc" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-doc" section="Accessing external information" languages="xpath xquery xslt" page="/reference/fn/doc">
@@ -7461,9 +7451,9 @@ return op($rule?compare)(80, $rule?limit)</expression>
       <expression>op("**")</expression>
       <error code="XPTY0004" />
     </example>
-    <example verdict="pass" deviation="F&amp;O 4.0 lists `&quot;but with&quot;` among the operators `fn:op` knows. sxml does not know it yet.">
-      <expression>op("but with")</expression>
-      <error code="XPTY0004" />
+    <example verdict="pass">
+      <expression>op("but with")(parse-uri("https://example.org/a"), { "path": "/b" })?path</expression>
+      <output>"/b"</output>
     </example>
   </function>
   <function id="fn:schema-type" namespace="http://www.w3.org/2005/xpath-functions" name="schema-type" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-schema-type" section="Functions returning type information" languages="xpath xquery xslt" page="/reference/fn/schema-type">
@@ -7500,14 +7490,14 @@ false()
       <output />
     </example>
   </function>
-  <function id="fn:type-of" namespace="http://www.w3.org/2005/xpath-functions" name="type-of" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-type-of" section="Functions returning type information" languages="xpath xquery xslt" page="/reference/fn/type-of">
+  <function id="fn:type-of" namespace="http://www.w3.org/2005/xpath-functions" name="type-of" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-type-of" section="Functions returning type information" languages="xpath xquery xslt" page="/reference/fn/type-of">
     <signature arity-min="1" arity-max="1">
       <parameter name="value" type="item()*" required="true" />
       <result type="xs:string" />
     </signature>
     <implementation registered="true" source="part:type" />
     <tests suite="qt4" test-sets="fn-type-of" passed="35" failed="0" errors="0" not-run="1" />
-    <spec-examples total="14" passed="13" failed="1" not-run="0" />
+    <spec-examples total="14" passed="14" failed="0" not-run="0" />
     <summary>Describes the type of any value as a sequence-type string, such as `"xs:integer+"` or `"(xs:integer|xs:decimal)+"`, for debugging and messages.</summary>
     <example verdict="pass">
       <expression>type-of(1), type-of(1 to 5), type-of((1, 2.5, 3))</expression>
@@ -7528,9 +7518,9 @@ false()
 "fn(*)"
 "empty-sequence()"</output>
     </example>
-    <example verdict="pass" deviation="F&amp;O 4.0 names the record type of a value that one of its functions returns: `&quot;Q{http://www.w3.org/2005/xpath-functions}uri-structure-record&quot;` here. sxml gives `&quot;map(*)&quot;`.">
+    <example verdict="pass">
       <expression>type-of(parse-uri("http://example.com/"))</expression>
-      <output>"map(*)"</output>
+      <output>"Q{http://www.w3.org/2005/xpath-functions}uri-structure-record"</output>
     </example>
   </function>
   <function id="fn:atomic-type-annotation" namespace="http://www.w3.org/2005/xpath-functions" name="atomic-type-annotation" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-atomic-type-annotation" section="Functions returning type information" languages="xpath xquery xslt" page="/reference/fn/atomic-type-annotation">
@@ -7874,7 +7864,7 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
       <parameter name="options" type="map(*)?" required="false" default="{}" />
       <result type="item()*" />
     </signature>
-    <implementation registered="false" served-by="compiler (found by its tests only)" />
+    <implementation registered="false" served-by="compiler" />
     <tests suite="xslt40" test-sets="apply-templates-fn" passed="5" failed="0" errors="0" not-run="0" />
     <summary>Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as the `xsl:apply-templates` instruction does. New in XSLT 4.0.</summary>
     <example verdict="pass">
@@ -7899,19 +7889,6 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
   &lt;xsl:template match="order" mode="label"&gt;
     &lt;xsl:param name="prefix" select="''"/&gt;
     &lt;xsl:sequence select="$prefix || @id"/&gt;
-  &lt;/xsl:template&gt;
-&lt;/xsl:stylesheet&gt;</stylesheet>
-      <output>Order 1</output>
-    </example>
-    <example verdict="pass" deviation="Modes are private by default, and the specification makes a call that selects a private mode a dynamic error (`XTDE0565`). sxml raises it only for a mode the stylesheet does not declare, and accepts a declared private mode.">
-      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
-  &lt;xsl:output method="text"/&gt;
-  &lt;xsl:mode name="label"/&gt;
-  &lt;xsl:template match="/"&gt;
-    &lt;xsl:value-of select="apply-templates(orders/order, { 'mode': #label })"/&gt;
-  &lt;/xsl:template&gt;
-  &lt;xsl:template match="order" mode="label"&gt;
-    &lt;xsl:sequence select="'Order ' || @id"/&gt;
   &lt;/xsl:template&gt;
 &lt;/xsl:stylesheet&gt;</stylesheet>
       <output>Order 1</output>
@@ -8214,19 +8191,6 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
   &lt;/xsl:template&gt;
 &lt;/xsl:stylesheet&gt;</stylesheet>
       <output>4711</output>
-    </example>
-    <example verdict="pass" deviation="XSLT 4.0 reads a named group only by its name: its number gives `&quot;&quot;`, as `regex-groups()` has no entry for that number. sxml also returns the named group's text for its number.">
-      <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
-  &lt;xsl:output method="text"/&gt;
-  &lt;xsl:template match="/"&gt;
-    &lt;xsl:analyze-string select="'order 4711'" regex="order (?&amp;lt;id&amp;gt;\d+)"&gt;
-      &lt;xsl:matching-substring&gt;
-        &lt;xsl:value-of select="'[' || regex-group(1) || ']'"/&gt;
-      &lt;/xsl:matching-substring&gt;
-    &lt;/xsl:analyze-string&gt;
-  &lt;/xsl:template&gt;
-&lt;/xsl:stylesheet&gt;</stylesheet>
-      <output>[4711]</output>
     </example>
   </function>
   <function id="fn:stream-available" namespace="http://www.w3.org/2005/xpath-functions" name="stream-available" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-stream-available" section="The xsl:source-document instruction" languages="xslt" page="/reference/fn/stream-available">
@@ -9922,9 +9886,9 @@ file:move("42.xml", "done"), file:exists("42.xml"), file:list("done")</expressio
       <expression>file:move("missing.xml", "done.xml")</expression>
       <error code="not-found" />
     </example>
-    <example verdict="pass" deviation="EXPath File 4.0 creates the missing parent directories of the target. sxml does not yet: create them with `file:create-dir` first.">
-      <expression>file:write-text("a.txt", "x"), file:move("a.txt", "new/dir/b.txt")</expression>
-      <error code="io-error" />
+    <example verdict="pass">
+      <expression>file:write-text("a.txt", "x"), file:move("a.txt", "new/dir/b.txt"), file:read-text("new/dir/b.txt")</expression>
+      <output>"x"</output>
     </example>
   </function>
   <function id="file:append" namespace="http://expath.org/ns/file" name="append" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-append" section="Input/Output" languages="xpath xquery xslt" page="/reference/file/append">
@@ -9956,10 +9920,6 @@ file:read-text-lines("orders.jsonl")</expression>
       <expression>file:append("log.txt", "a &lt; b"), file:append("log.txt", " | a &lt; b", { "method": "text" }),
 file:read-text("log.txt")</expression>
       <output>"a &amp;lt; b | a &lt; b"</output>
-    </example>
-    <example verdict="pass" deviation="The specification writes no byte order mark to a non-empty file, whatever the `byte-order-mark` parameter says. sxml writes one on every call that asks for it, so the second record starts with `EF BB BF` (11 octets expected, 14 written).">
-      <expression>file:append("log.xml", &lt;a/&gt;, { "byte-order-mark": true() }), file:append("log.xml", &lt;b/&gt;, { "byte-order-mark": true() }), bin:length(file:read-binary("log.xml"))</expression>
-      <output>14</output>
     </example>
   </function>
   <function id="file:append-binary" namespace="http://expath.org/ns/file" name="append-binary" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-append-binary" section="Input/Output" languages="xpath xquery xslt" page="/reference/file/append-binary">
@@ -10006,10 +9966,6 @@ file:read-text("todo.txt")</expression>
       <expression>file:append-text("logs/run.log", "started")</expression>
       <error code="no-dir" />
     </example>
-    <example verdict="pass" deviation="The specification writes no byte order mark to a non-empty file. sxml writes one on every `UTF-16` append, so the second call adds `FE FF` in the middle of the file (6 octets expected, 8 written). Use `UTF-16BE` or `UTF-16LE` to append without one.">
-      <expression>file:append-text("log.txt", "a", "UTF-16"), file:append-text("log.txt", "b", "UTF-16"), bin:length(file:read-binary("log.txt"))</expression>
-      <output>8</output>
-    </example>
   </function>
   <function id="file:append-text-lines" namespace="http://expath.org/ns/file" name="append-text-lines" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-append-text-lines" section="Input/Output" languages="xpath xquery xslt" page="/reference/file/append-text-lines">
     <signature arity-min="2" arity-max="3">
@@ -10033,10 +9989,6 @@ file:read-text-lines("audit.log")</expression>
     <example verdict="pass">
       <expression>file:append-text-lines("n.txt", (1 to 3) ! string()), file:read-text("n.txt") eq string-join(1 to 3, file:line-separator()) || file:line-separator()</expression>
       <output>true()</output>
-    </example>
-    <example verdict="pass" deviation="The specification writes no byte order mark to a non-empty file. sxml writes one on every `UTF-16` append, so the second call adds `FE FF` in the middle of the file (10 octets expected, 12 written). Use `UTF-16BE` or `UTF-16LE` to append without one.">
-      <expression>file:append-text-lines("log.txt", "a", "UTF-16"), file:append-text-lines("log.txt", "b", "UTF-16"), bin:length(file:read-binary("log.txt"))</expression>
-      <output>12</output>
     </example>
   </function>
   <function id="file:read-binary" namespace="http://expath.org/ns/file" name="read-binary" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-read-binary" section="Input/Output" languages="xpath xquery xslt" page="/reference/file/read-binary">
@@ -10267,14 +10219,12 @@ file:read-text("ids.txt") eq "A1" || file:line-separator() || "B2" || file:line-
       <output>true()</output>
     </example>
   </function>
-  <function id="file:children" namespace="http://expath.org/ns/file" name="children" status="partial" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-children" section="Paths" languages="xpath xquery xslt" page="/reference/file/children">
+  <function id="file:children" namespace="http://expath.org/ns/file" name="children" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-children" section="Paths" languages="xpath xquery xslt" page="/reference/file/children">
     <signature arity-min="1" arity-max="1">
       <parameter name="dir" type="xs:string" required="true" />
       <result type="xs:string*" />
     </signature>
-    <implementation registered="true" source="feature:expath-file">
-      <difference>parameter $dir is $path in sxml</difference>
-    </implementation>
+    <implementation registered="true" source="feature:expath-file" />
     <tests suite="qt4" test-sets="expath-file (file:children)" passed="4" failed="0" errors="0" not-run="0" />
     <spec-examples total="2" passed="0" failed="0" not-run="2" />
     <summary>Returns the paths of the files and directories directly inside a directory, each made of the directory path and the entry's name; directory paths end with a separator.</summary>
@@ -10289,20 +10239,18 @@ sort(file:children("inbox")), file:children("inbox")[file:is-file(.)] ! file:rea
       <expression>file:write-text("1.eml", "Hi"), file:children("1.eml")</expression>
       <error code="no-dir" />
     </example>
-    <example verdict="pass" deviation="EXPath File 4.0 names the parameter `$dir`; sxml names it `$path`, so the keyword argument `dir :=` is refused. Pass the directory positionally.">
-      <expression>file:children(dir := ".")</expression>
-      <error code="XPST0017" />
+    <example verdict="pass">
+      <expression>file:create-dir("inbox"), file:write-text("inbox/a.txt", "a"), count(file:children(dir := "inbox"))</expression>
+      <output>1</output>
     </example>
   </function>
-  <function id="file:descendants" namespace="http://expath.org/ns/file" name="descendants" status="partial" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-descendants" section="Paths" languages="xpath xquery xslt" page="/reference/file/descendants">
+  <function id="file:descendants" namespace="http://expath.org/ns/file" name="descendants" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-descendants" section="Paths" languages="xpath xquery xslt" page="/reference/file/descendants">
     <signature arity-min="1" arity-max="2">
       <parameter name="dir" type="xs:string" required="true" />
       <parameter name="options" type="map(*)?" required="false" default="{}" />
       <result type="xs:string*" />
     </signature>
-    <implementation registered="true" source="feature:expath-file">
-      <difference>parameter $dir is $path in sxml</difference>
-    </implementation>
+    <implementation registered="true" source="feature:expath-file" />
     <tests suite="qt4" test-sets="expath-file (file:descendants)" passed="19" failed="0" errors="0" not-run="0" />
     <spec-examples total="5" passed="0" failed="0" not-run="5" />
     <summary>Returns the paths of every file and directory below a directory, at any depth. Options limit the depth, filter the result, or keep the walk out of subdirectories.</summary>
@@ -10332,9 +10280,9 @@ sort(file:descendants("app", { "recurse": fn($dir) { not(ends-with($dir, "node_m
 file:descendants("site", { "depth": 0 })</expression>
       <output>"site/img/"</output>
     </example>
-    <example verdict="pass" deviation="EXPath File 4.0 names the first parameter `$dir`; sxml names it `$path`, so the keyword argument `dir :=` is refused. Pass the directory positionally.">
-      <expression>file:descendants(dir := ".")</expression>
-      <error code="XPST0017" />
+    <example verdict="pass">
+      <expression>file:create-dir("inbox/sub"), count(file:descendants(dir := "inbox"))</expression>
+      <output>1</output>
     </example>
   </function>
   <function id="file:list" namespace="http://expath.org/ns/file" name="list" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-list" section="Paths" languages="xpath xquery xslt" page="/reference/file/list">
@@ -10413,9 +10361,9 @@ file:list("in") ! file:resolve-path(., file:resolve-path("in")) ! file:read-text
       <expression>file:resolve-path("a.txt", "in/")</expression>
       <error code="is-relative" />
     </example>
-    <example verdict="pass" deviation="EXPath File 4.0 keeps the trailing separator of a path that does not exist (`/srv/x/`). sxml drops it.">
+    <example verdict="pass">
       <expression>file:resolve-path("x/", "/srv/")</expression>
-      <output>"/srv/x"</output>
+      <output>"/srv/x/"</output>
     </example>
   </function>
   <function id="file:path-to-native" namespace="http://expath.org/ns/file" name="path-to-native" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-path-to-native" section="Paths" languages="xpath xquery xslt" page="/reference/file/path-to-native">

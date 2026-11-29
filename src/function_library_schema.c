@@ -175,6 +175,10 @@ static sxml_status plan_validation(const sxml_function_call *call,
    xs:untyped, attributes xs:untypedAtomic (XDM 4.0, 6.2.4, 6.3.4). */
 static sxml_status copy_untyped(const sxml_function_call *call, sxml_node_reference node,
                                 sxml_item *copy) {
+    /* The copy keeps the input's source locations (D318). */
+    sxml_source_location location = {.line_number = 0};
+    const bool keeps_locations =
+        sxml_node_get_location(node, &location) == SXML_STATUS_OK && location.line_number != 0;
     sxml_arena_tree *arena_tree = NULL;
     sxml_status status = sxml_arena_tree_create(
         sxml_item_heap_as_allocator(call->item_heap),
@@ -185,7 +189,7 @@ static sxml_status copy_untyped(const sxml_function_call *call, sxml_node_refere
             .maximum_node_count = 0,
             .maximum_depth = 0,
             .maximum_text_byte_count = 0,
-            .keeps_locations = false,
+            .keeps_locations = keeps_locations,
             .duplicate_attribute_policy = SXML_DUPLICATE_ATTRIBUTE_POLICY_REJECT,
             .is_destroyed_when_unreferenced = true,
             .error_record = NULL,
@@ -667,6 +671,10 @@ static sxml_status copy_untyped_atomic(const sxml_function_call *call, sxml_node
     if (status != SXML_STATUS_OK || description.node_kind != SXML_NODE_KIND_ELEMENT) {
         return status == SXML_STATUS_OK ? copy_untyped(call, node, copy) : status;
     }
+    /* The copy keeps the input's source locations (D318). */
+    sxml_source_location location = {.line_number = 0};
+    const bool keeps_locations =
+        sxml_node_get_location(node, &location) == SXML_STATUS_OK && location.line_number != 0;
     sxml_arena_tree *arena_tree = NULL;
     status = sxml_arena_tree_create(
         sxml_item_heap_as_allocator(call->item_heap),
@@ -677,7 +685,7 @@ static sxml_status copy_untyped_atomic(const sxml_function_call *call, sxml_node
             .maximum_node_count = 0,
             .maximum_depth = 0,
             .maximum_text_byte_count = 0,
-            .keeps_locations = false,
+            .keeps_locations = keeps_locations,
             .duplicate_attribute_policy = SXML_DUPLICATE_ATTRIBUTE_POLICY_REJECT,
             .is_destroyed_when_unreferenced = true,
             .error_record = NULL,

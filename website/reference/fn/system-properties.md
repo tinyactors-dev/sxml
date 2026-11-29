@@ -65,7 +65,8 @@ sxml prints:
 ## Notes
 
 - `?product-name` looks up the string `"product-name"` and finds nothing: write the key as a QName literal, `?(#product-name)`.
-- sxml reports `#xpath-version` 4 and `#xsd-version` 1.1. Each `#supports-...` flag says whether that feature is enabled for the run: the `sxml` program enables them all, except that `#supports-file-library` is true only with `--allow-file-access`.
+- sxml reports `#xpath-version` 4 and `#xsd-version` 1.1. Each `#supports-...` flag describes a capability. Decimal arithmetic mode reports false. In the query commands, file-library support requires `--allow-file-access`.
+- In XSLT the map also includes keys in the XSLT namespace, such as `#xsl:version`. The map represents capability flags as booleans.
 
 ## Conformance
 

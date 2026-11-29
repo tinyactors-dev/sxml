@@ -71,24 +71,11 @@ sxml prints:
 "a &lt; b | a < b"
 ```
 
-## Where sxml differs from the specification
-
-The specification writes no byte order mark to a non-empty file, whatever the `byte-order-mark` parameter says. sxml writes one on every call that asks for it, so the second record starts with `EF BB BF` (11 octets expected, 14 written).
-
-```xquery
-file:append("log.xml", <a/>, { "byte-order-mark": true() }), file:append("log.xml", <b/>, { "byte-order-mark": true() }), bin:length(file:read-binary("log.xml"))
-```
-
-sxml today prints:
-
-```text
-14
-```
-
 ## Notes
 
 - Each call serializes its value on its own and adds no separator, so write line ends or other separators between records yourself.
 - The file is created but its directory is not: a missing parent directory raises `file:no-dir`.
+- A byte order mark can be written at the start of an empty file. Appending to a non-empty file adds no byte order mark.
 
 ## Conformance
 

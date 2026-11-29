@@ -352,6 +352,7 @@ static sxml_status parse_kept(const sxml_xslt_lowering *lowering, sxml_byte_view
     if (status != SXML_STATUS_OK) {
         return status;
     }
+    sxml_ast_clear_source_spans(made);
     *ast = made;
     return sxml_xslt_lowering_keep_ast(lowering, made);
 }
@@ -472,7 +473,7 @@ static sxml_status call_text(sxml_xpath_lowering_machine *machine, const text_ca
         &frame);
 }
 
-#define XTDE0030_CODE "QName('http://www.w3.org/2005/xqt-errors', 'XTDE0030')"
+#define XTDE0030_CODE "QName('http://www.w3.org/2005/xqt-errors', 'err:XTDE0030')"
 
 /* 13.1: order is "ascending" or "descending" (XTDE0030). */
 static const char order_text[] =
@@ -2232,7 +2233,7 @@ static const char merge_key_array_text[] =
    of one key, one per source. */
 static const char merge_key_attribute_text[] =
     "if (count(distinct-values(" GROUP_VARIABLE "values ! normalize-space(.))) gt 1) then "
-    "error(QName('http://www.w3.org/2005/xqt-errors', 'XTDE2210'), 'Corresponding merge keys "
+    "error(QName('http://www.w3.org/2005/xqt-errors', 'err:XTDE2210'), 'Corresponding merge keys "
     "of two merge sources differ in lang, order, collation, case-order or data-type "
     "(XSLT 4.0, 15.4)') else ()";
 /* 15.4, XTDE2220: each input sequence of a merge source (one per anchor)
@@ -2246,7 +2247,7 @@ static const char merge_order_text[] =
     "tuples, {}, function($seen, $t) { "
     "let $n := Q{http://www.w3.org/2005/xpath-functions/array}size($t), "
     "$k := $t(1) || ' ' || $t($n - 1), $p := $t($n) return "
-    "if ($seen($k) gt $p) then error(QName('http://www.w3.org/2005/xqt-errors', 'XTDE2220'), "
+    "if ($seen($k) gt $p) then error(QName('http://www.w3.org/2005/xqt-errors', 'err:XTDE2220'), "
     "'The input of a merge source is not in merge-key order (XSLT 4.0, 15.4)') "
     "else Q{http://www.w3.org/2005/xpath-functions/map}put($seen, $k, $p) })) ge 0) "
     "then " GROUP_VARIABLE "tuples else ()";
@@ -2262,7 +2263,7 @@ static const char merge_sources_text[] =
     "if (empty($s)) then $g "
     "else if (Q{http://www.w3.org/2005/xpath-functions/map}contains($m, $s) and "
     "not(starts-with($s, '#'))) then $m($s) "
-    "else error(QName('http://www.w3.org/2005/xqt-errors', 'XTDE3490'), "
+    "else error(QName('http://www.w3.org/2005/xqt-errors', 'err:XTDE3490'), "
     "'No xsl:merge-source of the merge has this name (XSLT 4.0, 15.5.1)') }";
 /* 15.3: the documents for-each-source names, relative to the base URI. */
 static const char merge_documents_text[] =

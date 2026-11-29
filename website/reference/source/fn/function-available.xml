@@ -54,5 +54,6 @@
     so `function-available('abs')` is true. The `fn` prefix is not declared in
     a stylesheet unless you declare it; an EQName such as
     `'Q{urn:example:functions}double'` needs no declaration.</note>
+  <note>`apply-templates` is available at arities 1 and 2 in XSLT.</note>
   <see-also>fn:element-available fn:type-available fn:system-property fn:function-lookup</see-also>
 </function>

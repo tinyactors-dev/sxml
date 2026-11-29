@@ -2648,7 +2648,7 @@ static const sxml_function_parameter replace_parameters[] = {
     SXML_REQUIRED_PARAMETER("value", "xs:string?"),
     SXML_REQUIRED_PARAMETER("pattern", "xs:string"),
     /* F&O 4.0, section 6.3.2. */
-    SXML_REQUIRED_PARAMETER("replacement",
+    SXML_OPTIONAL_PARAMETER("replacement",
                             "(xs:string | fn(xs:untypedAtomic, map((xs:integer | xs:string), "
                             "xs:untypedAtomic)) as item()?)?"),
     SXML_OPTIONAL_PARAMETER("flags", "xs:string?")};

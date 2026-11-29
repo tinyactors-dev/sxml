@@ -1455,6 +1455,12 @@ static sxml_status copy_directory_contents(const file_access *access, const tran
     return status;
 }
 
+/* EXPath File 4.0, 3.1 and 3.6: a new target may need its parent. */
+static sxml_status create_parent_directories(const file_access *access, sxml_byte_view path) {
+    const size_t parent = parent_length(access->conventions, path);
+    return create_directories(access, view_span(path, (byte_span){.start = 0, .end = parent}));
+}
+
 /* file:copy($source, $target) (3.1). */
 static sxml_status call_copy(const sxml_function_call *call, sxml_sequence *result) {
     *result = sxml_sequence_empty();
@@ -1481,16 +1487,7 @@ static sxml_status call_copy(const sxml_function_call *call, sxml_sequence *resu
             } else {
                 /* "If $target does not exist, it will be created" (3.1):
                    its directory too. */
-                const size_t parent =
-                    parent_length(access.conventions, text_view(&paths.destination));
-                sxml_library_text parent_path = text_empty(call->item_heap);
-                status = copy_text(view_span(text_view(&paths.destination),
-                                             (byte_span){.start = 0, .end = parent}),
-                                   &parent_path);
-                if (status == SXML_STATUS_OK) {
-                    status = create_directories(&access, text_view(&parent_path));
-                }
-                sxml_function_library_text_release(&parent_path);
+                status = create_parent_directories(&access, text_view(&paths.destination));
             }
             if (status == SXML_STATUS_OK) {
                 status = copy_file(&access,
@@ -1520,6 +1517,9 @@ static sxml_status call_move(const sxml_function_call *call, sxml_sequence *resu
                    paths.source_description.file_kind == SXML_FILE_KIND_DIRECTORY &&
                    destination.file_kind != SXML_FILE_KIND_NONE) {
             status = report(call, &exists_error);
+        }
+        if (status == SXML_STATUS_OK && destination.file_kind == SXML_FILE_KIND_NONE) {
+            status = create_parent_directories(&access, text_view(&paths.destination));
         }
         if (status == SXML_STATUS_OK) {
             status = host_result(
@@ -1565,24 +1565,24 @@ typedef struct octet_write {
     sxml_file_write_mode write_mode;
 } octet_write;
 
-static sxml_status write_octets_to_argument(const file_access *access, octet_write write) {
-    sxml_library_text absolute = text_empty(access->call->item_heap);
+static sxml_status read_write_target(const file_access *access, sxml_library_text *absolute,
+                                     sxml_file_description *description) {
     sxml_status status = require_file_system(access);
     if (status == SXML_STATUS_OK) {
-        status = read_absolute(access, 0, &absolute);
-    }
-    sxml_file_description description;
-    if (status == SXML_STATUS_OK) {
-        status = check_writable(access, text_view(&absolute), &description);
+        status = read_absolute(access, 0, absolute);
     }
     if (status == SXML_STATUS_OK) {
-        status = write_file(access, &(sxml_file_write_request){.path = text_view(&absolute),
-                                                               .content = write.content,
-                                                               .write_mode = write.write_mode,
-                                                               .offset = 0});
+        status = check_writable(access, text_view(absolute), description);
     }
-    sxml_function_library_text_release(&absolute);
     return status;
+}
+
+static sxml_status write_octets_to_path(const file_access *access, sxml_byte_view path,
+                                       octet_write write) {
+    return write_file(access, &(sxml_file_write_request){.path = path,
+                                                       .content = write.content,
+                                                       .write_mode = write.write_mode,
+                                                       .offset = 0});
 }
 
 /* file:write and file:append ($file, $value, $options) (4.1, 4.8): the
@@ -1590,7 +1590,9 @@ static sxml_status write_octets_to_argument(const file_access *access, octet_wri
 static sxml_status write_serialized(const sxml_function_call *call, sxml_file_write_mode mode) {
     const file_access access = access_of(call);
     const sxml_allocator allocator = sxml_item_heap_as_allocator(call->item_heap);
-    sxml_status status = require_file_system(&access);
+    sxml_library_text absolute = text_empty(call->item_heap);
+    sxml_file_description description;
+    sxml_status status = read_write_target(&access, &absolute, &description);
     sxml_serialization_parameter_reader *reader = NULL;
     if (status == SXML_STATUS_OK) {
         status = sxml_serialization_parameter_reader_create(
@@ -1609,6 +1611,11 @@ static sxml_status write_serialized(const sxml_function_call *call, sxml_file_wr
                 .error_record = call->error_record},
             &parameters);
     }
+    /* EXPath File 4.0, 4.1: a byte order mark belongs only at the start. */
+    if (status == SXML_STATUS_OK && mode == SXML_FILE_WRITE_MODE_APPEND &&
+        description.byte_count != 0) {
+        parameters.byte_order_mark = SXML_SERIALIZATION_FLAG_NO;
+    }
     sxml_output_buffer *output = NULL;
     if (status == SXML_STATUS_OK) {
         status = sxml_output_buffer_create(
@@ -1625,12 +1632,13 @@ static sxml_status write_serialized(const sxml_function_call *call, sxml_file_wr
             sxml_output_buffer_as_output_stream(output));
     }
     if (status == SXML_STATUS_OK) {
-        status = write_octets_to_argument(
-            &access,
+        status = write_octets_to_path(
+            &access, text_view(&absolute),
             (octet_write){.content = sxml_output_buffer_get_bytes(output), .write_mode = mode});
     }
     sxml_output_buffer_destroy(output);
     sxml_serialization_parameter_reader_destroy(reader);
+    sxml_function_library_text_release(&absolute);
     return status;
 }
 
@@ -1706,12 +1714,15 @@ typedef struct text_write {
 static sxml_status write_text(const sxml_function_call *call, text_write write) {
     const file_access access = access_of(call);
     sxml_xml_encoding_family family = SXML_XML_ENCODING_FAMILY_UTF8;
-    sxml_status status = require_file_system(&access);
+    sxml_library_text absolute = text_empty(call->item_heap);
+    sxml_file_description description;
+    sxml_status status = read_write_target(&access, &absolute, &description);
     if (status == SXML_STATUS_OK) {
         status = read_encoding(call, 2, &family);
     }
     sxml_library_text octets = text_empty(call->item_heap);
-    if (status == SXML_STATUS_OK) {
+    if (status == SXML_STATUS_OK &&
+        (write.write_mode != SXML_FILE_WRITE_MODE_APPEND || description.byte_count == 0)) {
         status = append_byte_order_mark(family, &octets);
     }
     if (status == SXML_STATUS_OK && !write.writes_lines) {
@@ -1748,10 +1759,11 @@ static sxml_status write_text(const sxml_function_call *call, text_write write) 
         }
     }
     if (status == SXML_STATUS_OK) {
-        status = write_octets_to_argument(
-            &access, (octet_write){.content = text_view(&octets), .write_mode = write.write_mode});
+        status = write_octets_to_path(
+            &access, text_view(&absolute), (octet_write){.content = text_view(&octets), .write_mode = write.write_mode});
     }
     sxml_function_library_text_release(&octets);
+    sxml_function_library_text_release(&absolute);
     return status;
 }
 
@@ -1796,12 +1808,18 @@ static sxml_status read_binary_argument(const sxml_function_call *call, sxml_byt
 static sxml_status call_append_binary(const sxml_function_call *call, sxml_sequence *result) {
     *result = sxml_sequence_empty();
     const file_access access = access_of(call);
+    sxml_library_text absolute = text_empty(call->item_heap);
+    sxml_file_description description;
     sxml_byte_view octets = {.bytes = NULL, .byte_count = 0};
     sxml_status status = read_binary_argument(call, &octets);
     if (status == SXML_STATUS_OK) {
-        status = write_octets_to_argument(
-            &access, (octet_write){.content = octets, .write_mode = SXML_FILE_WRITE_MODE_APPEND});
+        status = read_write_target(&access, &absolute, &description);
     }
+    if (status == SXML_STATUS_OK) {
+        status = write_octets_to_path(
+            &access, text_view(&absolute), (octet_write){.content = octets, .write_mode = SXML_FILE_WRITE_MODE_APPEND});
+    }
+    sxml_function_library_text_release(&absolute);
     return status;
 }
 
@@ -2346,7 +2364,7 @@ static sxml_status mark_directory(const file_access *access, sxml_library_text *
    its parent when it does not end with a separator. */
 static sxml_status call_resolve_path(const sxml_function_call *call, sxml_sequence *result) {
     const file_access access = access_of(call);
-    sxml_string path;
+    sxml_string path = {0};
     optional_string base;
     sxml_status status = read_string(call, 0, &path);
     if (status == SXML_STATUS_OK) {
@@ -2385,7 +2403,11 @@ static sxml_status call_resolve_path(const sxml_function_call *call, sxml_sequen
         sxml_function_library_text_release(&combined);
     }
     if (status == SXML_STATUS_OK) {
-        status = mark_directory(&access, &resolved);
+        /* EXPath File 4.0, 5.6: preserve an explicit trailing separator
+           even when the resolved directory does not exist. */
+        status = ends_with_separator(access.conventions, path.utf8)
+                     ? append_separator(access.conventions, &resolved)
+                     : mark_directory(&access, &resolved);
     }
     if (status == SXML_STATUS_OK) {
         status = make_text_result(call, text_view(&resolved), result);
@@ -3022,8 +3044,11 @@ static const sxml_function_parameter read_text_parameters[] = {
     SXML_REQUIRED_PARAMETER("file", "xs:string"),
     SXML_OPTIONAL_PARAMETER("options", "(xs:string | map(*))?"),
 };
+static const sxml_function_parameter directory_parameters[] = {
+    SXML_REQUIRED_PARAMETER("dir", "xs:string"),
+};
 static const sxml_function_parameter descendants_parameters[] = {
-    SXML_REQUIRED_PARAMETER("path", "xs:string"),
+    SXML_REQUIRED_PARAMETER("dir", "xs:string"),
     SXML_OPTIONAL_PARAMETER("options", "map(*)?"),
 };
 static const sxml_function_parameter list_parameters[] = {
@@ -3079,7 +3104,7 @@ static const sxml_native_function file_functions[] = {
     SXML_FILE_ROW("write-text-lines", text_lines_parameters, "empty-sequence()",
                   SXML_FILE_EFFECTS, call_write_text_lines),
     SXML_FILE_ROW("parent", path_parameters, "xs:string?", SXML_FILE_EFFECTS, call_parent),
-    SXML_FILE_ROW("children", path_parameters, "xs:string*", SXML_FILE_EFFECTS, call_children),
+    SXML_FILE_ROW("children", directory_parameters, "xs:string*", SXML_FILE_EFFECTS, call_children),
     {.function_namespace = SXML_NAMESPACE_EXPATH_FILE,
      .properties = SXML_FILE_EFFECTS | (uint32_t)SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS,
      .local_name = SXML_BYTE_VIEW_INITIALIZER("descendants"),

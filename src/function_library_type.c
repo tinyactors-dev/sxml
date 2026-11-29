@@ -81,8 +81,16 @@ static sxml_status append_item_type(const sxml_function_call *call, sxml_library
     switch (sxml_item_get_kind(item)) {
     case SXML_ITEM_KIND_JSON_NODE:
         return sxml_function_library_text_append(text, SXML_BYTE_VIEW_FROM_LITERAL("jnode()"));
-    case SXML_ITEM_KIND_MAP:
+    case SXML_ITEM_KIND_MAP: {
+        const sxml_type_identifier type = sxml_item_get_type_annotation(item);
+        sxml_type_description description;
+        if (sxml_type_registry_describe_type(registry_of(call), type, &description) ==
+                SXML_STATUS_OK &&
+            description.variety == SXML_TYPE_VARIETY_RECORD && description.type_name.index != 0) {
+            return append_type_name(call, text, description.type_name);
+        }
         return sxml_function_library_text_append(text, SXML_BYTE_VIEW_FROM_LITERAL("map(*)"));
+    }
     case SXML_ITEM_KIND_ARRAY:
         return sxml_function_library_text_append(text, SXML_BYTE_VIEW_FROM_LITERAL("array(*)"));
     case SXML_ITEM_KIND_FUNCTION:

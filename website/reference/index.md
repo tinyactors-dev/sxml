@@ -14,17 +14,17 @@ This page is generated (`tools/reference/build.py`) from the specifications' fun
 In the table of contents, a dot's colour is the status: <span class="ref-dot ref-dot-complete"></span>complete, <span class="ref-dot ref-dot-partial"></span>partial, <span class="ref-dot ref-dot-missing"></span>not implemented; a hollow dot (<span class="ref-dot ref-dot-complete ref-dot-undocumented"></span>) is a function not documented yet.
 
 - **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 406 / 408 (100 %)
-- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 92%"></span></span> 375 / 408 (92 %)
+- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 93%"></span></span> 381 / 408 (93 %)
 - **Documented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
 
 | Group | Functions | Implemented | Complete | Partial | Not implemented | Documented |
 |---|--:|--:|--:|--:|--:|--:|
-| F&O 4.0 | 305 | 303 | 285 | 18 | 2 | 305 |
+| F&O 4.0 | 305 | 303 | 289 | 14 | 2 | 305 |
 | XSLT 4.0 | 26 | 26 | 16 | 10 | 0 | 26 |
 | EXPath Binary 4.0 | 33 | 33 | 33 | 0 | 0 | 33 |
-| EXPath File 4.0 | 38 | 38 | 35 | 3 | 0 | 38 |
+| EXPath File 4.0 | 38 | 38 | 37 | 1 | 0 | 38 |
 | sxml extensions | 6 | 6 | 6 | 0 | 0 | 6 |
-| **All** | **408** | **406** | **375** | **31** | **2** | **408** |
+| **All** | **408** | **406** | **381** | **25** | **2** | **408** |
 
 QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13fa042652` of 2026-11-28; XT40 at commit `bb13fa042652` of 2026-11-28. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
 
@@ -32,6 +32,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 
 | Date | Functions | Implemented | Complete | Documented |
 |---|--:|--:|--:|--:|
+| 2026-11-29 | 408 | 406 | 381 | 408 |
 | 2026-11-28 | 408 | 406 | 375 | 408 |
 | 2026-11-28 | 408 | 406 | 375 | 387 |
 | 2026-11-28 | 408 | 406 | 373 | 3 |
@@ -174,7 +175,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:substring-before-last](/reference/fn/substring-before-last) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the part of a string before the last occurrence of a separator, or `""` when the separator does not occur. |
 | [fn:substring-after-last](/reference/fn/substring-after-last) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the part of a string after the last occurrence of a separator, or `""` when the separator does not occur. |
 | [fn:matches](/reference/fn/matches) | <span class="ref-badge ref-complete">Complete</span> | yes | Tests whether a string contains a match for a regular expression, with optional flags such as `i` for … |
-| [fn:replace](/reference/fn/replace) | <span class="ref-badge ref-partial">Partial</span> | yes | Replaces every match of a regular expression in a string, either with a replacement string that can refer to … |
+| [fn:replace](/reference/fn/replace) | <span class="ref-badge ref-complete">Complete</span> | yes | Replaces every match of a regular expression in a string, either with a replacement string that can refer to … |
 | [fn:tokenize](/reference/fn/tokenize) | <span class="ref-badge ref-complete">Complete</span> | yes | Splits a string into a sequence of strings at each match of a regular expression; with no pattern, it splits at runs … |
 | [fn:analyze-string](/reference/fn/analyze-string) | <span class="ref-badge ref-partial">Partial</span> | yes | Splits a string by a regular expression into an `fn:analyze-string-result` element whose `fn:match` and … |
 | [fn:matching-segments](/reference/fn/matching-segments) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns one map per match of a regular expression in a string, with the matched `substring`, its `position`, and its … |
@@ -196,7 +197,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:duration-to-seconds](/reference/fn/duration-to-seconds) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the whole length of an `xs:dayTimeDuration` in seconds, as an `xs:decimal`, fractions and sign included. |
 | [fn:dateTime](/reference/fn/dateTime) | <span class="ref-badge ref-complete">Complete</span> | yes | Joins an `xs:date` and an `xs:time` into one `xs:dateTime`, carrying over the timezone that either of them has. |
 | [fn:build-dateTime](/reference/fn/build-dateTime) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a date, time or Gregorian value from a map of its parts (`year`, `month`, `day`, `hours`, `minutes`, … |
-| [fn:unix-dateTime](/reference/fn/unix-dateTime) | <span class="ref-badge ref-partial">Partial</span> | yes | Converts a Unix timestamp in milliseconds to an `xs:dateTimeStamp` in UTC; with no argument it returns the epoch, … |
+| [fn:unix-dateTime](/reference/fn/unix-dateTime) | <span class="ref-badge ref-complete">Complete</span> | yes | Converts a Unix timestamp in milliseconds to an `xs:dateTimeStamp` in UTC; with no argument it returns the epoch, … |
 | [fn:year-from-dateTime](/reference/fn/year-from-dateTime) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the year of a date or time value as an `xs:integer`. In 4.0 it takes any of the date and time types, so it … |
 | [fn:month-from-dateTime](/reference/fn/month-from-dateTime) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the month of a date or time value as an integer from 1 to 12. In 4.0 it accepts every date and time type, … |
 | [fn:day-from-dateTime](/reference/fn/day-from-dateTime) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the day of the month of a date or time value, from 1 to 31, as it reads in the value's own timezone. In 4.0 … |
@@ -310,7 +311,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [array:trunk](/reference/array/trunk) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns an array of all members but the last. |
 | [fn:jtree](/reference/fn/jtree) | <span class="ref-badge ref-complete">Complete</span> | yes | Wraps a value, usually a map or an array such as parsed JSON, in a root JNode, so that path expressions can walk it: … |
 | [fn:jkey](/reference/fn/jkey) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the key under which a JNode sits in its parent: the map key for an entry of a map, the 1-based position for … |
-| [fn:jvalue](/reference/fn/jvalue) | <span class="ref-badge ref-partial">Partial</span> | yes | Unwraps a JNode, returning the map entry's value or array member it stands for: a string, a number, or a whole map … |
+| [fn:jvalue](/reference/fn/jvalue) | <span class="ref-badge ref-complete">Complete</span> | yes | Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through … |
 | [fn:doc](/reference/fn/doc) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads and parses the XML document at a URI and returns its document node. A relative URI is resolved against the … |
 | [fn:doc-available](/reference/fn/doc-available) | <span class="ref-badge ref-partial">Partial</span> | yes | Tells whether `doc` would succeed for a URI: `true` when the resource can be read and parses as a well-formed XML … |
 | [fn:collection](/reference/fn/collection) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the documents of a collection named by a URI. For sxml the URI names a directory, and the result is the … |
@@ -340,7 +341,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:transform](/reference/fn/transform) | <span class="ref-badge ref-partial">Partial</span> | yes | Runs an XSLT stylesheet from inside XPath or XQuery and returns its results as a map: the principal result under the … |
 | [fn:op](/reference/fn/op) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns the name of a binary operator, such as `"+"`, `"&#124;&#124;"` or `"union"`, into a function of two arguments that … |
 | [fn:schema-type](/reference/fn/schema-type) | <span class="ref-badge ref-complete">Complete</span> | yes | Looks up a schema type by name, such as `#xs:integer`, and returns a record describing it: its name, variety, base … |
-| [fn:type-of](/reference/fn/type-of) | <span class="ref-badge ref-partial">Partial</span> | yes | Describes the type of any value as a sequence-type string, such as `"xs:integer+"` or `"(xs:integer&#124;xs:decimal)+"`, … |
+| [fn:type-of](/reference/fn/type-of) | <span class="ref-badge ref-complete">Complete</span> | yes | Describes the type of any value as a sequence-type string, such as `"xs:integer+"` or `"(xs:integer&#124;xs:decimal)+"`, … |
 | [fn:atomic-type-annotation](/reference/fn/atomic-type-annotation) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the schema type of one atomic value as a type record (the same record `schema-type` gives), from which … |
 | [fn:node-type-annotation](/reference/fn/node-type-annotation) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the type annotation of an element or attribute as a type record: `xs:untyped` and `xs:untypedAtomic` for … |
 | [fn:current-date](/reference/fn/current-date) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns today's date, in the implicit timezone, as an `xs:date` with that timezone: the date part of … |
@@ -454,8 +455,8 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [file:write-text](/reference/file/write-text) | <span class="ref-badge ref-complete">Complete</span> | yes | Writes a string to a file exactly as it is, in UTF-8 or the encoding you name, replacing what was there. Nothing is … |
 | [file:write-text-lines](/reference/file/write-text-lines) | <span class="ref-badge ref-complete">Complete</span> | yes | Writes a sequence of strings to a file, one per line, each followed by the operating system's line separator, … |
 | [file:parent](/reference/file/parent) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the absolute path of the directory that contains a path, ending with a separator, or the empty sequence for … |
-| [file:children](/reference/file/children) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the paths of the files and directories directly inside a directory, each made of the directory path and the … |
-| [file:descendants](/reference/file/descendants) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the paths of every file and directory below a directory, at any depth. Options limit the depth, filter the … |
+| [file:children](/reference/file/children) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the paths of the files and directories directly inside a directory, each made of the directory path and the … |
+| [file:descendants](/reference/file/descendants) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the paths of every file and directory below a directory, at any depth. Options limit the depth, filter the … |
 | [file:list](/reference/file/list) | <span class="ref-badge ref-complete">Complete</span> | yes | Lists the entries of a directory as paths relative to it, optionally the whole tree below it, and optionally only … |
 | [file:list-roots](/reference/file/list-roots) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the root directories of the file system: a single `/` on Linux and macOS, the drive roots such as `C:\` on … |
 | [file:resolve-path](/reference/file/resolve-path) | <span class="ref-badge ref-partial">Partial</span> | yes | Turns a path into a normalized absolute one: a relative path is resolved against `$base` or the current directory, … |

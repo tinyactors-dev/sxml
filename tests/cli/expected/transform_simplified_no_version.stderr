@@ -1,0 +1,1 @@
+xslt/simplified-no-version.xsl:1:1: err:XTSE0150: A literal result element used as a stylesheet must have xsl:version (XSLT 4.0, 3.7)

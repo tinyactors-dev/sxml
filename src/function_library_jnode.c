@@ -7,10 +7,8 @@
  * Golden file: src/function_library_math.c (rows, leaf bodies); rows as
  * in src/function_library_internal.h.
  *
- * Arguments reach the bodies coerced to jnode()? (XPath 4.0, section 3.4);
- * a call without $input passes the context value, which the call coerces
- * the same way (XPDY0002 when it is absent, XPTY0004 when it is not a
- * JNode).
+ * A call without $input passes the context item (XPDY0002 when absent).
+ * fn:jkey requires a JNode and fn:jvalue also accepts ordinary items.
  */
 #include "function_library_core_internal.h"
 
@@ -40,8 +38,8 @@ static sxml_status call_jkey(const sxml_function_call *call, sxml_sequence *resu
     return SXML_STATUS_OK;
 }
 
-/* fn:jvalue($input as jnode()? := .) as item()* (F&O 4.0, section
-   16.1.3): the ·jvalue· as it is (contained JNodes are not unwrapped). */
+/* fn:jvalue($input as item()? := .) as item()* (F&O 4.0, section 16.1.3):
+   the ·jvalue· of a JNode, or the input itself for any other item. */
 static sxml_status call_jvalue(const sxml_function_call *call, sxml_sequence *result) {
     sxml_optional_item input;
     sxml_status status = sxml_function_library_read_optional_item(call, 0, &input);
@@ -50,6 +48,11 @@ static sxml_status call_jvalue(const sxml_function_call *call, sxml_sequence *re
         return status;
     }
     sxml_json_node_description description;
+    if (sxml_item_get_kind(input.item) != SXML_ITEM_KIND_JSON_NODE) {
+        sxml_item_retain(input.item);
+        *result = sxml_sequence_from_item(input.item);
+        return SXML_STATUS_OK;
+    }
     status = sxml_json_node_describe(input.item, &description);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -84,9 +87,13 @@ static const sxml_function_parameter jnode_parameters[] = {
     SXML_CONTEXT_PARAMETER("input", "jnode()?"),
 };
 
+static const sxml_function_parameter jvalue_parameters[] = {
+    SXML_CONTEXT_PARAMETER("input", "item()?"),
+};
+
 static const sxml_native_function jnode_functions[] = {
     SXML_FUNCTION_ROW("jkey", jnode_parameters, "xs:anyAtomicType?", 0, call_jkey),
-    SXML_FUNCTION_ROW("jvalue", jnode_parameters, "item()*", 0, call_jvalue),
+    SXML_FUNCTION_ROW("jvalue", jvalue_parameters, "item()*", 0, call_jvalue),
 };
 
 static const sxml_function_parameter item_node_parameters[] = {

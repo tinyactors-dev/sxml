@@ -1,0 +1,1 @@
+xslt/private-function-mode.xsl:4:20: err:XTDE0565: fn:apply-templates selects an undeclared or private mode (XSLT 4.0, 6.9.3.1)

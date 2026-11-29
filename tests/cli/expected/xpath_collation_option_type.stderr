@@ -1,0 +1,1 @@
+expression:1:1: err:XPTY0004: A key or value of fn:collation does not match the declared option type (F&O 4.0, section 5.2.9)

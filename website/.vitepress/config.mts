@@ -12,6 +12,12 @@ const referenceSidebar = JSON.parse(
   readFileSync(new URL('../reference/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
 
+const siteCommit = process.env.SXML_SITE_COMMIT
+const siteBuiltAt = process.env.SXML_SITE_BUILT_AT
+const siteBuild = siteCommit && siteBuiltAt
+  ? { commit: siteCommit, builtAt: siteBuiltAt, dirty: process.env.SXML_SITE_DIRTY === 'true' }
+  : undefined
+
 // The version the page shows is the library's, read from
 // include/sxml/version.h at build time, so it is never typed twice.
 function sxmlVersion(): string {
@@ -50,6 +56,7 @@ export default defineConfig({
   ],
   themeConfig: {
     sxmlVersion: sxmlVersion(),
+    sxmlBuild: siteBuild,
     logo: undefined,
     siteTitle: 'sxml',
     // /book/ is a separate static site, so the router must not handle it.

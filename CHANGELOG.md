@@ -20,6 +20,22 @@ release are in `docs/RELEASE.md`.
   expression are equal in optimized builds too (`xslt_value_template`
   failed in release).
 
+- Schema validation preserves the source locations on the input tree.
+  Dynamic XSLT errors use stable source names and report the relevant
+  expression or instruction.
+- XPath and XQuery functions handle two-argument `replace`, pre-epoch
+  timestamps, ordinary items passed to `jvalue`, the `but with` operator,
+  out-of-range partial-application positions, named record types, and
+  declared collation option types.
+- XSLT selects visible modes, recognizes both `apply-templates` arities,
+  passes non-streamed grouping context into called templates, clears the
+  output URI in dynamic function calls, keys named regex groups by name
+  in XSLT 4.0, and requires `xsl:version` on simplified literal result
+  stylesheets. System properties include the XSLT namespace and capability flags.
+- EXPath File uses the `dir` keyword for directory listing, creates missing
+  parent directories on move, preserves explicit trailing separators, and
+  suppresses byte order marks when appending to non-empty files.
+
 ## [0.3.0] - 2026-11-27
 
 EXI 1.0 and Canonical EXI (Phase 8, D333): every alignment, compression

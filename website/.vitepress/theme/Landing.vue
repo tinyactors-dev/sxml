@@ -79,6 +79,12 @@ const targets = [
           <a class="sx-btn sx-btn--primary" href="/book/" target="_self">Read the book <span aria-hidden="true">→</span></a>
           <a class="sx-btn" href="https://github.com/tinyactors-dev/sxml">Source on GitHub</a>
         </div>
+        <p v-if="theme.sxmlBuild" class="sx-sub">
+          Documentation built from
+          <a :href="`https://github.com/tinyactors-dev/sxml/commit/${theme.sxmlBuild.commit}`"><code>{{ theme.sxmlBuild.commit.slice(0, 12) }}</code></a>
+          <span v-if="theme.sxmlBuild.dirty"> with local changes</span> on
+          <time :datetime="theme.sxmlBuild.builtAt">{{ theme.sxmlBuild.builtAt }}</time>.
+        </p>
       </div>
       <div class="sx-wrap sx-hero__plate">
         <h2 class="sx-h3">Hold a coding agent to your AGENTS.md</h2>

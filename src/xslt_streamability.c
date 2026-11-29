@@ -1639,6 +1639,7 @@ static const built_in built_ins[] = {
     BUILT_IN(SXML_NAMESPACE_FUNCTIONS, "random-number-generator", "A", SXML_STREAM_IMPLICIT_NONE, SXML_STREAM_USAGE_NONE, SXML_STREAM_RESULT_FUNCTION),
     BUILT_IN(SXML_NAMESPACE_FUNCTIONS, "regex-group", "A", SXML_STREAM_IMPLICIT_NONE, SXML_STREAM_USAGE_NONE, SXML_STREAM_RESULT_ATOMIC),
     BUILT_IN(SXML_NAMESPACE_FUNCTIONS, "remove", "TA", SXML_STREAM_IMPLICIT_NONE, SXML_STREAM_USAGE_NONE, SXML_STREAM_RESULT_TRANSMITTED),
+    BUILT_IN(SXML_NAMESPACE_FUNCTIONS, "replace", "AA", SXML_STREAM_IMPLICIT_NONE, SXML_STREAM_USAGE_NONE, SXML_STREAM_RESULT_STRING),
     BUILT_IN(SXML_NAMESPACE_FUNCTIONS, "replace", "AAA", SXML_STREAM_IMPLICIT_NONE, SXML_STREAM_USAGE_NONE, SXML_STREAM_RESULT_STRING),
     BUILT_IN(SXML_NAMESPACE_FUNCTIONS, "replace", "AAAA", SXML_STREAM_IMPLICIT_NONE, SXML_STREAM_USAGE_NONE, SXML_STREAM_RESULT_STRING),
     BUILT_IN(SXML_NAMESPACE_FUNCTIONS, "resolve-QName", "AI", SXML_STREAM_IMPLICIT_NONE, SXML_STREAM_USAGE_NONE, SXML_STREAM_RESULT_ATOMIC),
@@ -5585,6 +5586,31 @@ static bool is_in_streamable_mode(const sxml_xslt_ast *ast, sxml_xslt_ast_node_i
         if (token.kind == SXML_XSLT_AST_NAME_TOKEN_KIND_ALL ? has_streamable_mode(ast)
                                                            : token.kind != SXML_XSLT_AST_NAME_TOKEN_KIND_CURRENT &&
                                                                  is_streamable_mode(ast, resolve_mode(ast, node, token))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool sxml_xslt_is_inside_streamable_construct(const sxml_xslt_ast *ast,
+                                               sxml_xslt_ast_node_index node) {
+    for (sxml_xslt_ast_node_index ancestor = sxml_xslt_ast_get_node(ast, node)->parent;
+         ancestor.value != 0; ancestor = sxml_xslt_ast_get_node(ast, ancestor)->parent) {
+        const sxml_xslt_ast_kind kind = sxml_xslt_ast_get_node(ast, ancestor)->kind;
+        if (kind == SXML_XSLT_AST_KIND_TEMPLATE &&
+            find_xslt_attribute(ast, ancestor, SXML_XSLT_AST_ATTRIBUTE_MATCH) != NULL &&
+            is_in_streamable_mode(ast, ancestor)) {
+            return true;
+        }
+        if ((kind == SXML_XSLT_AST_KIND_SOURCE_DOCUMENT ||
+             kind == SXML_XSLT_AST_KIND_ATTRIBUTE_SET ||
+             kind == SXML_XSLT_AST_KIND_ACCUMULATOR ||
+             kind == SXML_XSLT_AST_KIND_MERGE_SOURCE) &&
+            is_true_attribute(ast, ancestor, SXML_XSLT_AST_ATTRIBUTE_STREAMABLE)) {
+            return true;
+        }
+        if (kind == SXML_XSLT_AST_KIND_FUNCTION &&
+            function_category(ast, ancestor) != SXML_XSLT_AST_KEYWORD_UNCLASSIFIED) {
             return true;
         }
     }

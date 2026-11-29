@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="fn:jvalue">
   <summary>Unwraps a JNode, returning the map entry's value or array member it
-    stands for: a string, a number, or a whole map or array.</summary>
+    stands for. An ordinary item passes through unchanged.</summary>
   <usage>Often unnecessary: arithmetic, comparisons and functions that want an
     atomic value, a map or an array unwrap a JNode by themselves
     (`jtree({ "a": 1 })/a + 1` is 2). Call it where nothing does: in a
@@ -24,12 +24,10 @@ return (if ($flags/*[1]) then "exists" else "missing",
         if (jvalue($flags/*[1])) then "true" else "false")</expression>
     <result>"exists", "false"</result>
   </example>
-  <deviation>
+  <example>
+    <title>An ordinary item passes through</title>
     <expression>jvalue(1)</expression>
-    <error code="XPTY0004"/>
-    <description>F&amp;O 4.0 declares `$input as item()?` and returns an item
-      that is not a JNode unchanged, so `jvalue(1)` is `1`. sxml declares
-      `jnode()?` and raises a type error for any other item.</description>
-  </deviation>
+    <result>1</result>
+  </example>
   <see-also>fn:jkey fn:jtree fn:data</see-also>
 </function>

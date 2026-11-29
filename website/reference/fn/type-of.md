@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:type-of
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Describes the type of any value as a sequence-type string, such as `"xs:integer+"` or `"(xs:integer|xs:decimal)+"`, for debugging and messages.
 
@@ -74,18 +74,16 @@ sxml prints:
 "empty-sequence()"
 ```
 
-## Where sxml differs from the specification
-
-F&O 4.0 names the record type of a value that one of its functions returns: `"Q{http://www.w3.org/2005/xpath-functions}uri-structure-record"` here. sxml gives `"map(*)"`.
+### A named record
 
 ```xquery
 type-of(parse-uri("http://example.com/"))
 ```
 
-sxml today prints:
+sxml prints:
 
 ```text
-"map(*)"
+"Q{http://www.w3.org/2005/xpath-functions}uri-structure-record"
 ```
 
 ## Notes
@@ -95,26 +93,7 @@ sxml today prints:
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-type-of`): 35 passed, 0 failed, 0 errors, 1 not run
-- **The specification's examples:** 13 passed, 1 failed, 0 not run here
-
-::: details The specification's examples that fail
-```xquery
-type-of(parse-uri('http://example.com/'))
-```
-
-The specification expects:
-
-```text
-"Q{http://www.w3.org/2005/xpath-functions}uri-structure-record"
-```
-
-sxml gives:
-
-```text
-FAIL "map(*)" <> "Q{http://www.w3.org/2005/xpath-functions}uri-structure-record"
-```
-
-:::
+- **The specification's examples:** 14 passed, 0 failed, 0 not run here
 
 ## See also
 

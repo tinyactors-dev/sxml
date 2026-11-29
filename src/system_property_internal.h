@@ -8,6 +8,7 @@
  * string values) report, so the two never disagree (D163). Internal to
  * sxml; defined in src/system_property.c.
  */
+#include "function_library_internal.h"
 #include "optional_feature_internal.h"
 #include "sxml/name.h"
 #include "sxml/types.h"
@@ -63,3 +64,8 @@ typedef struct sxml_system_property_view {
 
 /* Every system property. */
 sxml_system_property_view sxml_system_properties(void);
+
+/* Computes the typed value where the property is requested. */
+SXML_NODISCARD sxml_status sxml_system_property_read_value(const sxml_function_call *call,
+                                                          const sxml_system_property *property,
+                                                          sxml_atomic_datum *datum);

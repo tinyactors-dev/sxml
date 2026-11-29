@@ -5,9 +5,9 @@ outline: [2, 3]
 
 # fn:jvalue
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
-Unwraps a JNode, returning the map entry's value or array member it stands for: a string, a number, or a whole map or array.
+Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through unchanged.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Functions on JNodes](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-jvalue)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -65,41 +65,22 @@ sxml prints:
 "false"
 ```
 
-## Where sxml differs from the specification
-
-F&O 4.0 declares `$input as item()?` and returns an item that is not a JNode unchanged, so `jvalue(1)` is `1`. sxml declares `jnode()?` and raises a type error for any other item.
+### An ordinary item passes through
 
 ```xquery
 jvalue(1)
 ```
 
-sxml today raises `err:XPTY0004`.
+sxml prints:
+
+```text
+1
+```
 
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-jvalue`): 16 passed, 0 failed, 0 errors, 0 not run
-- **The specification's examples:** 3 passed, 1 failed, 0 not run here
-- **Declared type:** parameter $input: the specification declares item()?, sxml jnode()?
-
-::: details The specification's examples that fail
-```xquery
-let $data := { "a": 1, "b": [ 2, 3 ] }
-return ($data/a, $data?b?*, $data/b/*) ! jvalue()
-```
-
-The specification expects:
-
-```text
-1, 2, 3, 2, 3
-```
-
-sxml gives:
-
-```text
-ERROR http://www.w3.org/2005/xqt-errors XPTY0004 The value does not match the required type (XPath 4.0, section 3.4, coercion rules)
-```
-
-:::
+- **The specification's examples:** 4 passed, 0 failed, 0 not run here
 
 ## See also
 

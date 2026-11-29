@@ -97,6 +97,7 @@ The stylesheet:
 
 ## Notes
 
+- A template invoked from a non-streamed group body can read the current group.
 - A stylesheet function called from the group body does not see the group (it raises `XTDE1061`): pass `current-group()` to it as an argument. In XQuery and plain XPath the function does not exist (`XPST0017`); XQuery's `group by` rebinds the grouped variables instead.
 
 ## Conformance

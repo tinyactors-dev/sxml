@@ -1526,9 +1526,9 @@ static void test_xml_fragments_and_properties(sxml_test_state *state) {
          "http://example.com/"},
         /* 17.1.9 */
         {"let $p := system-properties() return ($p?#xpath-version, $p?#product-name, "
-         "$p?#schema-aware, map:size($p), $p?#unknown, "
+         "$p?#schema-aware, map:size($p), $p?#unknown, $p?#supports-arithmetic-mode-decimal, "
          "every $k in map:keys($p) satisfies $k instance of xs:QName)",
-         "4 \"sxml\" true 14 true"},
+         "4 \"sxml\" true 15 false true"},
     };
     expect_all(state, cases, SXML_TEST_COUNT(cases));
 }

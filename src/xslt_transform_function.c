@@ -259,9 +259,10 @@ static bool state_holds_text(const transform_state *state, sxml_byte_view text) 
             (sxml_option_lookup){.values = &state->options,
                                  .option_index = SXML_TRANSFORM_OPTION_PACKAGE_NAME})
             .utf8};
+    const uintptr_t address = (uintptr_t)text.bytes;
     for (size_t held_index = 0; held_index < sizeof held / sizeof held[0]; held_index += 1) {
-        if (held[held_index].bytes != NULL && text.bytes >= held[held_index].bytes &&
-            text.bytes < held[held_index].bytes + held[held_index].byte_count + 1) {
+        const uintptr_t start = (uintptr_t)held[held_index].bytes;
+        if (start != 0 && address >= start && address - start <= held[held_index].byte_count) {
             return true;
         }
     }
@@ -278,6 +279,8 @@ static void release_transform_state(void *opaque_state) {
         sxml_dynamic_context_drop_unit_extension(
             state->dynamic_context, sxml_xslt_machine_transformation_get_extension(state->running));
     }
+    /* Releasing the invocation first rehomes any location whose name is
+       owned by a unit built just for this invocation. */
     sxml_xslt_machine_transformation_destroy(state->running);
     state->running = NULL;
     sxml_error_record *record = state->error_record;

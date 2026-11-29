@@ -4048,6 +4048,15 @@ static sxml_status compute_static_context(stylesheet_reader *reader, const conte
                                                   .source_span = location_of(
                                                       request->source.tree,
                                                       request->source.element)});
+    } else if (request->is_simplified_root && !is_xslt) {
+        return raise_error(reader, (reader_error){
+                                       .error_code = "XTSE0150",
+                                       .description = "A literal result element used as a "
+                                                      "stylesheet must have xsl:version "
+                                                      "(XSLT 4.0, 3.7)",
+                                       .module = request->module,
+                                       .source_span = location_of(request->source.tree,
+                                                                  request->source.element)});
     }
 
     sxml_namespace_uri_identifier xpath_default_namespace =

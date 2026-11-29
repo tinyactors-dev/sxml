@@ -50,6 +50,7 @@
 ]]></stylesheet>
     <error code="XTDE1061"/>
   </example>
+  <note>A template invoked from a non-streamed group body can read the current group.</note>
   <note>A stylesheet function called from the group body does not see the
     group (it raises `XTDE1061`): pass `current-group()` to it as an
     argument. In XQuery and plain XPath the function does not exist

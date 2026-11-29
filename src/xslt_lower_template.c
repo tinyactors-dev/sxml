@@ -177,7 +177,7 @@ static const char *const snippet_texts[SXML_SNIPPET_COUNT] = {
         "if (. instance of jnode()) then child::* "
         "else if (. instance of node()) then child::node() "
         "else if (. instance of (map(*) | array(*))) then jtree(.)/child::* "
-        "else error(QName('http://www.w3.org/2005/xqt-errors', 'XTTE0510'), "
+        "else error(QName('http://www.w3.org/2005/xqt-errors', 'err:XTTE0510'), "
         "'xsl:apply-templates without select is evaluated with a context item that is not "
         "a node, a map or an array (XSLT 4.0, 6.6)')",
     /* 6.9.4 (D179): what typed="yes" (strict, lax) and typed="no" do not
@@ -192,7 +192,7 @@ static const char *const snippet_texts[SXML_SNIPPET_COUNT] = {
         "not(. instance of (element(*, Q{http://www.w3.org/2001/XMLSchema}untyped) | "
         "attribute(*, Q{http://www.w3.org/2001/XMLSchema}untypedAtomic))))",
     [SXML_SNIPPET_RAISE_TYPED_MODE] =
-        "error(QName('http://www.w3.org/2005/xqt-errors', 'XTTE3100'), "
+        "error(QName('http://www.w3.org/2005/xqt-errors', 'err:XTTE3100'), "
         "'xsl:apply-templates selects an item the typed attribute of its mode does not allow "
         "(XSLT 4.0, 6.9.4)')",
 };
@@ -1697,9 +1697,11 @@ static sxml_status continue_parameter_maps(sxml_xpath_lowering_machine *machine,
         /* 17.2.2: the captured groups an enclosing xsl:matching-substring
            or xsl:non-matching-substring sets pass on (D262). */
         status = sxml_xslt_lowering_pass_dynamic_context(
-            lowerer, &(sxml_xslt_dynamic_context_pass){.block = frame->block,
-                                                       .tunnel_parameters =
-                                                           locals->tunnel_parameters});
+            lowerer, &(sxml_xslt_dynamic_context_pass){
+                         .block = frame->block,
+                         .tunnel_parameters = locals->tunnel_parameters,
+                         .clears_grouping_context = sxml_xslt_is_inside_streamable_construct(
+                             lowering->ast, locals->head.node)});
     }
     if (status == SXML_STATUS_OK) {
         /* 26.2.6: templates called in temporary output state stay in it
@@ -4892,7 +4894,26 @@ bool sxml_xslt_lowering_find_selectable_mode(const sxml_xslt_lowering *lowering,
     size_t position = 0;
     for (size_t mode_index = 0; mode_index < templates->mode_count; mode_index += 1) {
         const mode_entry *mode = &templates->modes[mode_index];
-        if (mode->mode_name.index == 0 || !mode->is_declared || mode->package != query.package) {
+        if (mode->mode_name.index == 0 || !mode->is_declared) {
+            continue;
+        }
+        const sxml_xslt_component_reference reference = {
+            .component_kind = SXML_XSLT_COMPONENT_KIND_MODE,
+            .component_name = mode->mode_name,
+            .arity = 0,
+            .package = query.package};
+        const sxml_xslt_visibility visibility =
+            sxml_xslt_package_get_reference_visibility(lowering, &reference);
+        /* XSLT 4.0, 6.9.3.1: an explicitly selected mode must be declared
+           or accepted into this package and visible to the function.
+           XSLT 4.0, 3.4: xsl:stylesheet exposes its modes by default. */
+        if (visibility == SXML_XSLT_VISIBILITY_NONE ||
+            visibility == SXML_XSLT_VISIBILITY_PRIVATE ||
+            visibility == SXML_XSLT_VISIBILITY_HIDDEN) {
+            continue;
+        }
+        const sxml_xslt_component_binding binding = sxml_xslt_package_bind(lowering, &reference);
+        if (binding.package != mode->package) {
             continue;
         }
         if (position == query.position) {

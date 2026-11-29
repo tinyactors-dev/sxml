@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:replace
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Replaces every match of a regular expression in a string, either with a replacement string that can refer to captured groups (`$1`, `$<name>`) or with the result of a function called for each match.
 
@@ -88,25 +88,15 @@ replace("price: 5", ": ", ": $")
 
 raises `err:FORX0004`.
 
-## Where sxml differs from the specification
-
-F&O 4.0 gives `$replacement` the default `""`, so `replace("abc", "b")` removes the matches and returns `"ac"`. sxml has no two-argument form yet: pass `""` explicitly.
-
-```xquery
-replace("abc", "b")
-```
-
-sxml today raises `err:XPST0017`.
-
 ## Notes
 
+- Omit the replacement to remove matches.
 - In a replacement string `$` and `\` are special: write `\$` and `\\` for the characters themselves, or pass the `q` flag, which makes both the pattern and the replacement literal.
 
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-replace`): 188 passed, 0 failed, 0 errors, 10 not run
 - **The specification's examples:** 16 passed, 0 failed, 0 not run here
-- **Signature differs:** arities: the specification has 2, 3, 4, sxml 3, 4
 
 ## See also
 

@@ -28,14 +28,13 @@ return op($rule?compare)(80, $rule?limit)</expression>
     <expression>op("**")</expression>
     <error code="XPTY0004"/>
   </example>
+  <example>
+    <title>Update a record field</title>
+    <expression>op("but with")(parse-uri("https://example.org/a"), { "path": "/b" })?path</expression>
+    <result>"/b"</result>
+  </example>
   <note>`op("and")`, `op("or")` and `op("otherwise")` are ordinary function
     calls: both arguments are evaluated first, so an error in the second one is
     raised even where the operator itself would not look at it.</note>
-  <deviation>
-    <expression>op("but with")</expression>
-    <error code="XPTY0004"/>
-    <description>F&amp;O 4.0 lists `"but with"` among the operators `fn:op`
-      knows. sxml does not know it yet.</description>
-  </deviation>
   <see-also>fn:for-each-pair fn:fold-left fn:sort-with</see-also>
 </function>

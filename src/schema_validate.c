@@ -2521,6 +2521,10 @@ static sxml_status copy_through_validator(const sxml_schema *schema,
     if (status != SXML_STATUS_OK) {
         return status;
     }
+    /* A validated copy keeps its source locations (D318). */
+    sxml_source_location location = {.line_number = 0};
+    const bool keeps_locations =
+        sxml_node_get_location(node, &location) == SXML_STATUS_OK && location.line_number != 0;
     /* As sxml_processor_parse_document's trees: destroyed with the last
        reference (D39). */
     status = sxml_arena_tree_create(
@@ -2532,7 +2536,7 @@ static sxml_status copy_through_validator(const sxml_schema *schema,
             .maximum_node_count = processor->limits.maximum_tree_node_count,
             .maximum_depth = 0,
             .maximum_text_byte_count = processor->limits.maximum_tree_text_byte_count,
-            .keeps_locations = false,
+            .keeps_locations = keeps_locations,
             .duplicate_attribute_policy = SXML_DUPLICATE_ATTRIBUTE_POLICY_REJECT,
             .is_destroyed_when_unreferenced = true,
             .error_record = NULL,

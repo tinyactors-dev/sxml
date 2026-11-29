@@ -73,18 +73,16 @@ file:resolve-path("a.txt", "in/")
 
 raises `err:is-relative`.
 
-## Where sxml differs from the specification
-
-EXPath File 4.0 keeps the trailing separator of a path that does not exist (`/srv/x/`). sxml drops it.
+### Keep an explicit trailing separator
 
 ```xquery
 file:resolve-path("x/", "/srv/")
 ```
 
-sxml today prints:
+sxml prints:
 
 ```text
-"/srv/x"
+"/srv/x/"
 ```
 
 ## Notes
@@ -110,7 +108,7 @@ The specification expects:
 sxml gives:
 
 ```text
-FAIL "/tmp/sxml-reference-9r6_jzyk/C:/missing" <> "C:\missing\"
+FAIL "/tmp/sxml-reference-lnysg8_d/C:/missing/" <> "C:\missing\"
 ```
 
 :::

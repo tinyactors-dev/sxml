@@ -12,6 +12,11 @@
  */
 #include "system_property_internal.h"
 
+#include "evaluator_internal.h"
+#include "function_library_internal.h"
+#include "processor_internal.h"
+#include "sxml/version.h"
+
 #define SXML_TEXT_PROPERTY(function_text, xslt_text, value_text)                         \
     {.function_name = SXML_BYTE_VIEW_INITIALIZER(function_text),                          \
      .xslt_name = SXML_BYTE_VIEW_INITIALIZER(xslt_text),                                  \
@@ -39,9 +44,9 @@
 
 /* An F&O property that is true when a function is known where it is
    asked. */
-#define SXML_KNOWN_FUNCTION_PROPERTY(function_text, namespace_value, local_text, arity_value) \
+#define SXML_KNOWN_FUNCTION_PROPERTY(function_text, xslt_text, namespace_value, local_text, arity_value) \
     {.function_name = SXML_BYTE_VIEW_INITIALIZER(function_text),                          \
-     .xslt_name = SXML_BYTE_VIEW_INITIALIZER(""),                                         \
+     .xslt_name = SXML_BYTE_VIEW_INITIALIZER(xslt_text),                                         \
      .value_kind = SXML_SYSTEM_PROPERTY_VALUE_KNOWN_FUNCTION,                             \
      .value = {.datum_kind = SXML_DATUM_KIND_BOOLEAN},                                    \
      .value_type = SXML_TYPE_XS_BOOLEAN,                                                  \
@@ -99,21 +104,95 @@ static const sxml_system_property sxml_system_property_table[] = {
        sxml_invisible_xml_feature (packet 7.18, D215). */
     SXML_OPTIONAL_FEATURE_PROPERTY("supports-invisible-xml",
                                    SXML_OPTIONAL_FEATURE_KIND_INVISIBLE_XML),
-    SXML_KNOWN_FUNCTION_PROPERTY("supports-dynamic-xquery", SXML_NAMESPACE_FUNCTIONS,
+    SXML_KNOWN_FUNCTION_PROPERTY("supports-dynamic-xquery", "", SXML_NAMESPACE_FUNCTIONS,
                                  "load-xquery-module", 1),
     /* The optional feature sxml_xslt_transform_feature (D203). */
-    SXML_KNOWN_FUNCTION_PROPERTY("supports-dynamic-xslt", SXML_NAMESPACE_FUNCTIONS, "transform",
+    SXML_KNOWN_FUNCTION_PROPERTY("supports-dynamic-xslt", "", SXML_NAMESPACE_FUNCTIONS, "transform",
                                  1),
     /* The optional feature sxml_expath_binary_feature (D198). */
-    SXML_KNOWN_FUNCTION_PROPERTY("supports-binary-library", SXML_NAMESPACE_EXPATH_BINARY, "hex",
-                                 1),
+    SXML_KNOWN_FUNCTION_PROPERTY("supports-binary-library", "supports-binary-library",
+                                 SXML_NAMESPACE_EXPATH_BINARY, "hex", 1),
     /* The optional feature sxml_expath_file_feature (D200). */
-    SXML_KNOWN_FUNCTION_PROPERTY("supports-file-library", SXML_NAMESPACE_EXPATH_FILE, "exists",
-                                 1),
+    SXML_KNOWN_FUNCTION_PROPERTY("supports-file-library", "supports-file-library",
+                                 SXML_NAMESPACE_EXPATH_FILE, "exists", 1),
+    /* sxml does not implement the decimal arithmetic mode (F&O 4.0, 17.1.9). */
+    SXML_BOOLEAN_PROPERTY("supports-arithmetic-mode-decimal", "supports-arithmetic-mode-decimal",
+                          false),
 };
 
 sxml_system_property_view sxml_system_properties(void) {
     return (sxml_system_property_view){
         .properties = sxml_system_property_table,
         .property_count = sizeof(sxml_system_property_table) / sizeof(sxml_system_property_table[0])};
+}
+
+/* A KNOWN_FUNCTION property describes a function in the static context
+   (F&O 4.0, 17.1.9). In XSLT, the processor's table is the fallback
+   for the stylesheet's own table (src/xslt_key.c). */
+static sxml_status read_known_function(const sxml_function_call *call,
+                                        const sxml_system_property_function *function,
+                                        sxml_atomic_datum *datum) {
+    datum->datum_details.boolean = false;
+    const sxml_dynamic_context *context = call->dynamic_context;
+    if (context == NULL) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_ir_static_context *static_context = sxml_dynamic_context_get_static_context(context);
+    const sxml_evaluation_environment *environment =
+        sxml_processor_get_evaluation_environment(context);
+    const sxml_function_table tables[] = {
+        context->function_table,
+        static_context != NULL && static_context->package_number != 0 && environment != NULL
+            ? sxml_processor_get_function_table(environment->processor)
+            : (sxml_function_table){.state = NULL, .operations = NULL},
+    };
+    sxml_name_identifier name = {.index = 0};
+    sxml_status status = sxml_name_pool_intern_name(
+        sxml_item_heap_get_name_pool(call->item_heap),
+        &(sxml_name_request){
+            .namespace_uri = sxml_well_known_namespace_identifier(function->function_namespace),
+            .local_name = function->local_name},
+        &name);
+    for (size_t index = 0; status == SXML_STATUS_OK && index < sizeof(tables) / sizeof(tables[0]);
+         index += 1) {
+        if (tables[index].operations == NULL) {
+            continue;
+        }
+        sxml_function_entry entry = {.entry_kind = SXML_FUNCTION_ENTRY_KIND_NONE};
+        status = sxml_function_table_find(
+            tables[index], &(sxml_function_query){.function_name = name, .arity = function->arity},
+            &entry);
+        if (status == SXML_STATUS_OK && entry.entry_kind != SXML_FUNCTION_ENTRY_KIND_NONE) {
+            datum->datum_details.boolean = true;
+            break;
+        }
+    }
+    return status;
+}
+
+sxml_status sxml_system_property_read_value(const sxml_function_call *call,
+                                             const sxml_system_property *property,
+                                             sxml_atomic_datum *datum) {
+    *datum = property->value;
+    switch (property->value_kind) {
+    case SXML_SYSTEM_PROPERTY_VALUE_GIVEN:
+        break;
+    case SXML_SYSTEM_PROPERTY_VALUE_KNOWN_FUNCTION:
+        return read_known_function(call, &property->known_function, datum);
+    case SXML_SYSTEM_PROPERTY_VALUE_OPTIONAL_FEATURE: {
+        const sxml_evaluation_environment *environment =
+            sxml_processor_get_evaluation_environment(call->dynamic_context);
+        datum->datum_details.boolean =
+            environment != NULL &&
+            sxml_processor_find_optional_feature(environment->processor,
+                                                 property->optional_feature_kind) != NULL;
+        break;
+    }
+    case SXML_SYSTEM_PROPERTY_VALUE_PRODUCT_VERSION:
+        datum->datum_details.string.utf8 = sxml_byte_view_from_c_string(sxml_version_text());
+        datum->datum_details.string.codepoint_count = datum->datum_details.string.utf8.byte_count;
+        datum->datum_details.string.is_ascii = true;
+        break;
+    }
+    return SXML_STATUS_OK;
 }

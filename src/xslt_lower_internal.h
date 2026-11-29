@@ -1094,13 +1094,15 @@ SXML_NODISCARD sxml_status sxml_xslt_lowering_bind_received_output_state(
 typedef struct sxml_xslt_dynamic_context_pass {
     sxml_xpath_lowering_block *block;
     sxml_ir_atom *tunnel_parameters;
+    bool clears_grouping_context;
 } sxml_xslt_dynamic_context_pass;
 
 /* The dynamic context the templates an instruction calls inherit (D262),
    put in the map *pass->tunnel_parameters (in/out), bound in pass->block:
    where xsl:matching-substring or xsl:non-matching-substring of the
    function being lowered sets the current captured groups, them as the
-   entry Q{XSLT}regex-groups (17.2.2); where the current output URI is
+   entry Q{XSLT}regex-groups (17.2.2); the current group and grouping key
+   outside declared-streamable constructs (14.2); where the output URI is
    cleared (a stylesheet function, a global), true as the entry
    Q{XSLT}current-output-uri (26.3.1). Otherwise leaves it as it is.
    src/xslt_lower_number.c. */

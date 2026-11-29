@@ -533,7 +533,7 @@
     "link": "/reference/fn/matches"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:replace",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:replace",
     "link": "/reference/fn/replace"
    },
    {
@@ -639,7 +639,7 @@
     "link": "/reference/fn/build-dateTime"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:unix-dateTime",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:unix-dateTime",
     "link": "/reference/fn/unix-dateTime"
    },
    {
@@ -1131,7 +1131,7 @@
     "link": "/reference/fn/jkey"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:jvalue",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:jvalue",
     "link": "/reference/fn/jvalue"
    }
   ]
@@ -1269,7 +1269,7 @@
     "link": "/reference/fn/schema-type"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:type-of",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:type-of",
     "link": "/reference/fn/type-of"
    },
    {
@@ -1785,11 +1785,11 @@
     "link": "/reference/file/parent"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>file:children",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:children",
     "link": "/reference/file/children"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>file:descendants",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:descendants",
     "link": "/reference/file/descendants"
    },
    {

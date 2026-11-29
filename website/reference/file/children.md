@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # file:children
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns the paths of the files and directories directly inside a directory, each made of the directory path and the entry's name; directory paths end with a separator.
 
@@ -49,15 +49,17 @@ file:write-text("1.eml", "Hi"), file:children("1.eml")
 
 raises `err:no-dir`.
 
-## Where sxml differs from the specification
-
-EXPath File 4.0 names the parameter `$dir`; sxml names it `$path`, so the keyword argument `dir :=` is refused. Pass the directory positionally.
+### Name the directory argument
 
 ```xquery
-file:children(dir := ".")
+file:create-dir("inbox"), file:write-text("inbox/a.txt", "a"), count(file:children(dir := "inbox"))
 ```
 
-sxml today raises `err:XPST0017`.
+sxml prints:
+
+```text
+1
+```
 
 ## Notes
 
@@ -68,7 +70,6 @@ sxml today raises `err:XPST0017`.
 
 - **W3C QT4 test suite** (`expath-file (file:children)`): 4 passed, 0 failed, 0 errors, 0 not run
 - **The specification's examples:** 0 passed, 0 failed, 2 not run here
-- **Signature differs:** parameter $dir is $path in sxml
 
 ## See also
 

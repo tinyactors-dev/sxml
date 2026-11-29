@@ -90,3 +90,37 @@ do.
    The npm name `sxml` belongs to another project. The package is named
    `@tinyactors/sxml` (D239).
 8. **After the release**, open a new "unreleased" section in `CHANGELOG.md`.
+
+## Development snapshots
+
+Use this process to publish builds of main between versioned releases. A
+snapshot identifies one source commit and the time its build started. Its
+artifacts are published as a GitHub prerelease.
+
+1. Select an exact commit on main and require a successful CI run for that
+   commit. Check it out by full SHA, start from a clean tree, and initialize
+   the pinned submodules.
+2. Record the full SHA and the build start time in UTC, using
+   `YYYYMMDDTHHMMSSZ`. Use `dev-YYYYMMDDTHHMMSSZ-SHA12` for the tag, prerelease
+   title, and archive filename prefix. Keep the library API version from the
+   selected commit.
+3. Run `mise run dist` from the selected commit. Smoke-test each target where
+   its runner is available and verify the archive checksums. Include
+   `build.json` with `commit`, `builtAt` in ISO 8601 UTC, `version`, the CI run
+   URL, and the target list. Attach the same manifest and `SHA256SUMS`
+   alongside the archives.
+4. Publish the tag against the full SHA and create the release with `gh release
+   create --prerelease --latest=false --verify-tag`. Keep published tags and
+   assets immutable. If a build needs correction, publish a new snapshot under
+   a new timestamp. For a rolling download link, select the newest successful
+   prerelease by timestamp and keep its immutable release URL in the manifest.
+5. Publish matching documentation by dispatching `site.yml` with the full SHA
+   as `ref`. The home page identifies the source commit and site build
+   timestamp. Verify `/build.json` on the public site after the deployment
+   finishes. Use the previous successful SHA to roll the documentation back.
+
+Start with a manually dispatched job so maintainers can choose which commits to
+publish. A later scheduled workflow can select the newest green main commit and
+skip it when a snapshot already exists. Snapshot archives are distributed
+through GitHub Releases. Stable npm versions continue through the release
+checklist.

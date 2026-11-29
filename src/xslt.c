@@ -1547,8 +1547,18 @@ bool sxml_xslt_stylesheet_holds_text(const sxml_xslt_stylesheet *stylesheet, sxm
     if (stylesheet == NULL || text.bytes == NULL) {
         return false;
     }
-    if (stylesheet->unit != NULL && text.bytes == stylesheet->unit->source_name.bytes) {
-        return true;
+    const sxml_ir_unit *unit = stylesheet->unit;
+    if (unit != NULL) {
+        if (text.bytes == unit->source_name.bytes) {
+            return true;
+        }
+        /* Expression diagnostics may borrow the name from the IR
+           module, a separate copy of the URI held by the AST. */
+        for (uint32_t module_index = 1; module_index < unit->module_count; module_index += 1) {
+            if (text.bytes == unit->modules[module_index].source_name.bytes) {
+                return true;
+            }
+        }
     }
     const sxml_xslt_ast *ast = stylesheet->ast;
     for (uint32_t module_index = 1; ast != NULL && module_index < ast->module_count;

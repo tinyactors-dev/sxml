@@ -23,14 +23,13 @@ file:move("42.xml", "done"), file:exists("42.xml"), file:list("done")</expressio
     <expression>file:move("missing.xml", "done.xml")</expression>
     <error code="not-found"/>
   </example>
+  <example>
+    <title>Create the destination’s parent directories</title>
+    <expression>file:write-text("a.txt", "x"), file:move("a.txt", "new/dir/b.txt"), file:read-text("new/dir/b.txt")</expression>
+    <result>"x"</result>
+  </example>
   <note>Moving a directory into one that already has a subdirectory of the same name
     raises `file:is-dir`, and into itself `file:cyclic`; unlike `file:copy`, it does not
     merge.</note>
-  <deviation>
-    <expression>file:write-text("a.txt", "x"), file:move("a.txt", "new/dir/b.txt")</expression>
-    <error code="io-error"/>
-    <description>EXPath File 4.0 creates the missing parent directories of the
-      target. sxml does not yet: create them with `file:create-dir` first.</description>
-  </deviation>
   <see-also>file:copy file:delete file:create-dir file:create-temp-file</see-also>
 </function>

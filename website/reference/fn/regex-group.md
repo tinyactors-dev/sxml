@@ -74,32 +74,9 @@ The stylesheet:
 4711
 ```
 
-## Where sxml differs from the specification
-
-XSLT 4.0 reads a named group only by its name: its number gives `""`, as `regex-groups()` has no entry for that number. sxml also returns the named group's text for its number.
-
-```xml
-<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
-  <xsl:output method="text"/>
-  <xsl:template match="/">
-    <xsl:analyze-string select="'order 4711'" regex="order (?&lt;id&gt;\d+)">
-      <xsl:matching-substring>
-        <xsl:value-of select="'[' || regex-group(1) || ']'"/>
-      </xsl:matching-substring>
-    </xsl:analyze-string>
-  </xsl:template>
-</xsl:stylesheet>
-```
-
-sxml today prints:
-
-```text
-[4711]
-```
-
 ## Notes
 
-- It never fails: a group that does not exist or did not take part in the match gives `""`, as does any call in `xsl:non-matching-substring` or outside `xsl:analyze-string`. Named groups (XSLT 4.0) are read by name, `regex-group('id')`.
+- It never fails: a group that does not exist or did not take part in the match gives `""`, as does any call in `xsl:non-matching-substring` or outside `xsl:analyze-string`. Named groups (XSLT 4.0) are read by name, `regex-group('id')`. With XSLT 4.0, looking up a named group by number returns the empty string.
 
 ## Conformance
 

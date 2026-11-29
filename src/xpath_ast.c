@@ -329,6 +329,12 @@ void sxml_ast_move_source_spans(sxml_ast *ast, sxml_ast_source_span origin) {
     }
 }
 
+void sxml_ast_clear_source_spans(sxml_ast *ast) {
+    for (uint32_t node_index = 1; node_index < ast->node_count; node_index += 1) {
+        ast->nodes[node_index].source_span = (sxml_ast_source_span){0};
+    }
+}
+
 sxml_status sxml_ast_append_text(sxml_ast *ast, sxml_byte_view bytes,
                                  sxml_ast_text *text) {
     const bool extends_text = text->byte_count != 0;

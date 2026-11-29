@@ -188,6 +188,8 @@ sxml_add_cli_test(xpath_error_node EXIT_CODE 1 ARGUMENTS xpath --locations=alway
 sxml_add_cli_test(xpath_error_node_automatic EXIT_CODE 1 ARGUMENTS xpath --context-item=books.xml "error(QName('http://www.w3.org/2005/xqt-errors', 'err:FOER0000'), 'no price', //book[2])")
 sxml_add_cli_test(xpath_error_doc_node EXIT_CODE 1 ARGUMENTS xpath --locations=always "error(QName('http://www.w3.org/2005/xqt-errors', 'err:FOER0000'), 'no price', doc('books.xml')//book[1])")
 sxml_add_cli_test(xquery_location EXIT_CODE 0 ARGUMENTS xquery --context-item=books.xml "--expression=//book ! location(.)?line-number")
+sxml_add_cli_test(xquery_validated_location EXIT_CODE 0 ARGUMENTS xquery --context-item=schematron/order.xml validated-location.xq)
+sxml_add_cli_test(xquery_validated_location_never EXIT_CODE 0 ARGUMENTS xquery --locations=never --context-item=schematron/order.xml validated-location.xq)
 sxml_add_cli_test(transform_location EXIT_CODE 0 ARGUMENTS transform xslt/location.xsl books.xml)
 sxml_add_cli_test(transform_location_never EXIT_CODE 0 GOLDEN transform_location_never ARGUMENTS transform --locations=never xslt/location.xsl books.xml)
 sxml_add_cli_test(xpath_context_not_well_formed EXIT_CODE 1 ARGUMENTS xpath --context-item=mismatched-tag.xml ".")
@@ -222,6 +224,10 @@ sxml_add_cli_test(xpath_format_language EXIT_CODE 0 ARGUMENTS xpath "let $semico
 sxml_add_cli_test(transform_number_lang EXIT_CODE 0 ARGUMENTS transform xslt/number-lang.xsl books.xml)
 # fn:transform, one of the optional features the query commands name (D203).
 sxml_add_cli_test(xquery_transform EXIT_CODE 0 ARGUMENTS xquery "--expression=transform({'stylesheet-location': 'xslt/modes.xsl', 'source-node': doc('books.xml'), 'initial-mode': QName('', 'titles'), 'delivery-format': 'serialized'})?output")
+sxml_add_cli_test(xquery_inline_transform_error EXIT_CODE 1 ARGUMENTS xquery inline-transform-error.xq)
+sxml_add_cli_test(xquery_file_conformance EXIT_CODE 0 WORKSPACE FILES file-conformance.xq ARGUMENTS xquery --allow-file-access file-conformance.xq)
+sxml_add_cli_test(xpath_function_conformance EXIT_CODE 0 ARGUMENTS xpath "replace('abc', 'b') eq 'ac', unix-dateTime(-1) eq xs:dateTime('1969-12-31T23:59:59.999Z'), jvalue(42) eq 42, partial-apply(concat#3, {0: 'x', -1: 'y', 4: 'z'})('a', 'b', 'c') eq 'abc', type-of(parse-uri('https://example.org/a')) eq 'Q{http://www.w3.org/2005/xpath-functions}uri-structure-record', op('but with')(parse-uri('https://example.org/a'), {'path': '/b'})?path eq '/b'")
+sxml_add_cli_test(xpath_collation_option_type EXIT_CODE 1 ARGUMENTS xpath "collation({'strength': 'nope'})")
 sxml_add_cli_test(xpath_file_access EXIT_CODE 0 ARGUMENTS xpath --allow-file-access "file:exists('books.xml'), file:is-dir('xslt'), file:is-file('xslt'), file:read-text-lines('books.xml')[1]")
 sxml_add_cli_test(xpath_file_access_denied EXIT_CODE 1 ARGUMENTS xpath "file:exists('books.xml')")
 sxml_add_cli_test(xquery_file_write EXIT_CODE 0 ARGUMENTS xquery --allow-file-access --method=adaptive "--expression=let $file := file:create-temp-file('sxml-cli-', '.txt') return (file:write-text($file, codepoints-to-string((99, 97, 102, 233))), file:read-text($file), file:size($file), file:delete($file), file:exists($file))")
@@ -303,6 +309,9 @@ sxml_add_cli_test(transform_schema_param EXIT_CODE 0 ARGUMENTS transform --param
 sxml_add_cli_test(transform_schema_param_error EXIT_CODE 1 ARGUMENTS transform --param=price=-1 xslt/schema-param.xsl)
 # fn:trace and fn:message beside xsl:message on standard error (D271).
 sxml_add_cli_test(transform_trace EXIT_CODE 0 ARGUMENTS transform xslt/trace.xsl)
+sxml_add_cli_test(transform_function_conformance EXIT_CODE 0 WORKSPACE FILES xslt/function-conformance.xsl books.xml ARGUMENTS transform --output=out.txt xslt/function-conformance.xsl books.xml)
+sxml_add_cli_test(transform_private_function_mode EXIT_CODE 1 ARGUMENTS transform xslt/private-function-mode.xsl books.xml)
+sxml_add_cli_test(transform_simplified_no_version EXIT_CODE 1 ARGUMENTS transform xslt/simplified-no-version.xsl books.xml)
 sxml_add_cli_test(transform_static_error EXIT_CODE 1 ARGUMENTS transform xslt/broken.xsl books.xml)
 # Every compile error on a line of its own (D320): reading, then static
 # analysis of each template rule and function.

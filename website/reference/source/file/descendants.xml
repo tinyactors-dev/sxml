@@ -33,14 +33,12 @@ sort(file:descendants("app", { "recurse": fn($dir) { not(ends-with($dir, "node_m
 file:descendants("site", { "depth": 0 })</expression>
     <result>"site/img/"</result>
   </example>
+  <example>
+    <title>Name the directory argument</title>
+    <expression>file:create-dir("inbox/sub"), count(file:descendants(dir := "inbox"))</expression>
+    <result>1</result>
+  </example>
   <note>The order is whatever the file system gives; sort the result when it matters.
     A missing directory raises `file:not-found`, a file `file:no-dir`.</note>
-  <deviation>
-    <expression>file:descendants(dir := ".")</expression>
-    <error code="XPST0017"/>
-    <description>EXPath File 4.0 names the first parameter `$dir`; sxml names it
-      `$path`, so the keyword argument `dir :=` is refused. Pass the directory
-      positionally.</description>
-  </deviation>
   <see-also>file:children file:list file:is-file file:is-dir</see-also>
 </function>

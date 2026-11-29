@@ -172,6 +172,7 @@ uint32_t sxml_host_schema_compile(sxml_host_schema *schema,
 
 /* What one validation holds while it runs. */
 typedef struct sxml_host_validation {
+    bool keeps_locations;
     sxml_arena_tree *arena_tree;
     sxml_schema_validator *validator;
     /* dm:base-uri of an element to validate, the base URI of its copy. */
@@ -261,7 +262,7 @@ static sxml_status sxml_host_start_validation(sxml_host_schema *schema,
                 .maximum_node_count = 0,
                 .maximum_depth = 0,
                 .maximum_text_byte_count = 0,
-                .keeps_locations = request->node == NULL,
+                .keeps_locations = validation->keeps_locations,
                 .duplicate_attribute_policy = SXML_DUPLICATE_ATTRIBUTE_POLICY_REJECT,
                 .is_destroyed_when_unreferenced = true,
                 .error_record = NULL,
@@ -298,6 +299,10 @@ static sxml_status sxml_host_validate_copy(sxml_host_schema *schema,
             &(sxml_node_value_request){.node = node, .error_record = NULL}, &validation->base_uri);
     }
     if (status == SXML_STATUS_OK) {
+        /* A validated copy keeps its source locations (D318). */
+        sxml_source_location location = {.line_number = 0};
+        validation->keeps_locations =
+            sxml_node_get_location(node, &location) == SXML_STATUS_OK && location.line_number != 0;
         status = sxml_host_start_validation(schema, request, validation);
     }
     if (status == SXML_STATUS_OK) {
@@ -319,6 +324,7 @@ static sxml_status sxml_host_validate_text(sxml_host_schema *schema,
                                            const sxml_host_validate_request *request,
                                            sxml_host_validation *validation) {
     sxml_host_processor *processor = schema->owner;
+    validation->keeps_locations = true;
     sxml_xml_parser *parser = NULL;
     sxml_status status = sxml_xml_parser_create(
         processor->allocator,
