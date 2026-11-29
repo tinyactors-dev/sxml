@@ -148,6 +148,9 @@ static uint32_t construction_flags_of(const sxml_xpath_lowerer *state) {
         node_of(state, construction)->detail.keyword == SXML_AST_KEYWORD_PRESERVE) {
         flags |= (uint32_t)SXML_IR_CONSTRUCTION_PRESERVES_TYPES;
     }
+    if (state->static_context->constructs_untyped_elements) {
+        flags |= (uint32_t)SXML_IR_CONSTRUCTION_UNTYPED_ELEMENTS;
+    }
     const sxml_ast_node_index copy_namespaces =
         find_prolog_declaration(state, SXML_AST_KIND_COPY_NAMESPACES_DECLARATION);
     if (copy_namespaces.value != 0) {

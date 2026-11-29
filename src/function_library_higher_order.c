@@ -809,6 +809,66 @@ sxml_status sxml_traversal_step(const sxml_native_step_request *request,
     return status;
 }
 
+/* fn:generate (F&O 4.0): make only the prefix demanded by the caller. */
+typedef struct generate_state {
+    sxml_sequence_builder *builder;
+    sxml_sequence arguments[2];
+    sxml_item function_item;
+    uint64_t position;
+} generate_state;
+
+static void release_generate_state(void *storage) {
+    generate_state *state = storage;
+    sxml_sequence_builder_destroy(state->builder);
+    release_call_arguments(state->arguments, 2);
+}
+
+static sxml_status step_generate(const sxml_native_step_request *request,
+                                 sxml_native_step *step) {
+    generate_state *state = request->state;
+    const sxml_function_call *call = request->call;
+    sxml_sequence current = request->call_result;
+    if (request->step_number == 0) {
+        sxml_status status = sxml_sequence_get_item(
+            call_argument(call, 1), (sxml_item_request){.error_record = call->error_record},
+            &state->function_item);
+        if (status == SXML_STATUS_OK) {
+            status = create_builder(call, &state->builder);
+        }
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        current = call_argument(call, 0);
+        sxml_sequence_retain(current);
+    }
+    sxml_item item = {0};
+    sxml_status status = sxml_sequence_get_item(
+        current, (sxml_item_request){.error_record = call->error_record}, &item);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_builder_append_item(state->builder, item);
+    } else if (status == SXML_STATUS_INDEX_OUT_OF_RANGE && request->step_number != 0) {
+        status = SXML_STATUS_OK;
+    }
+    if (status == SXML_STATUS_OK && item.representation != SXML_ITEM_REPRESENTATION_NONE) {
+        state->position += 1;
+        if (state->position != request->item_demand) {
+            release_call_arguments(state->arguments, 2);
+            state->arguments[0] = current;
+            state->arguments[1] = position_sequence(state->position);
+            return request_call((requested_call){.function_item = state->function_item,
+                                                 .arguments = state->arguments,
+                                                 .argument_count = 2},
+                                step);
+        }
+    }
+    sxml_sequence_release(current);
+    sxml_sequence value = sxml_sequence_empty();
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_builder_finish(state->builder, &value);
+    }
+    return status == SXML_STATUS_OK ? finish_with(value, step) : status;
+}
+
 /* ---------------------------------------------------------------- Folds */
 
 void sxml_fold_release_state(void *state) {
@@ -3757,6 +3817,13 @@ static const sxml_resumable_native_body apply_body = {
     .state_alignment = alignof(single_call_state),
 };
 
+static const sxml_resumable_native_body generate_body = {
+    .step = step_generate,
+    .release_state = release_generate_state,
+    .state_byte_count = sizeof(generate_state),
+    .state_alignment = alignof(generate_state),
+};
+
 static const sxml_resumable_native_body do_until_body = {
     .step = step_do_until,
     .release_state = release_loop_state,
@@ -3794,6 +3861,8 @@ static const sxml_resumable_native_body transitive_closure_body = {
 
 static const sxml_function_parameter apply_parameters[] = {
     PARAMETER("function", "fn(*)"), PARAMETER("arguments", "array(*)")};
+static const sxml_function_parameter generate_parameters[] = {
+    PARAMETER("init", "item()"), PARAMETER("step", "fn(item(), xs:integer) as item()?")};
 static const sxml_function_parameter do_until_parameters[] = {
     PARAMETER("input", "item()*"),
     PARAMETER("action", "fn(item()*, xs:integer) as item()*"),
@@ -3863,6 +3932,7 @@ static const sxml_native_function higher_order_functions[] = {
     RESUMABLE("fold-right", fold_right_parameters, "item()*", fold_right_body),
     RESUMABLE("for-each", for_each_parameters, "item()*", for_each_body),
     RESUMABLE("for-each-pair", for_each_pair_parameters, "item()*", for_each_pair_body),
+    RESUMABLE("generate", generate_parameters, "item()*", generate_body),
     RESUMABLE("highest", extreme_parameters, "item()*", highest_body),
     RESUMABLE("index-where", predicate_parameters, "xs:integer*", index_where_body),
     RESUMABLE("lowest", extreme_parameters, "item()*", lowest_body),

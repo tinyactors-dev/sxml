@@ -976,6 +976,9 @@ typedef enum sxml_ir_construction_flag {
        list, and namespace fixup; copy-namespaces applies to existing nodes
        copied, D263). */
     SXML_IR_CONSTRUCTION_OWN_NAMESPACES = 1U << 7U,
+    /* Newly constructed elements are xs:untyped even when copies keep
+       their types (F&O 4.0, Updating XNodes). */
+    SXML_IR_CONSTRUCTION_UNTYPED_ELEMENTS = 1U << 8U,
 } sxml_ir_construction_flag;
 
 /* Every bit of sxml_ir_construction_flag. */
@@ -987,7 +990,8 @@ typedef enum sxml_ir_construction_flag {
      (uint32_t)SXML_IR_CONSTRUCTION_CDATA_SECTION |                           \
      (uint32_t)SXML_IR_CONSTRUCTION_DISABLES_OUTPUT_ESCAPING |                \
      (uint32_t)SXML_IR_CONSTRUCTION_PRINCIPAL_RESULT |                       \
-     (uint32_t)SXML_IR_CONSTRUCTION_OWN_NAMESPACES)
+     (uint32_t)SXML_IR_CONSTRUCTION_OWN_NAMESPACES |                          \
+     (uint32_t)SXML_IR_CONSTRUCTION_UNTYPED_ELEMENTS)
 
 /*
  * The node constructor kinds and SHALLOW_COPY. Which fields apply:

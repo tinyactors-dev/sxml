@@ -2551,6 +2551,7 @@ static void write_construction_flags(text_writer *writer, uint32_t flags) {
         {(uint32_t)SXML_IR_CONSTRUCTION_DISABLES_OUTPUT_ESCAPING, " disables-output-escaping"},
         {(uint32_t)SXML_IR_CONSTRUCTION_PRINCIPAL_RESULT, " principal-result"},
         {(uint32_t)SXML_IR_CONSTRUCTION_OWN_NAMESPACES, " own-namespaces"},
+        {(uint32_t)SXML_IR_CONSTRUCTION_UNTYPED_ELEMENTS, " untyped-elements"},
     };
     for (size_t flag_index = 0;
          flag_index < sizeof(flag_names) / sizeof(flag_names[0]);

@@ -68,6 +68,14 @@ sxml_generate_lowering_part_registry("${CMAKE_CURRENT_SOURCE_DIR}/src"
 list(APPEND SXML_SOURCES ${sxml_library_part_sources} ${sxml_evaluator_part_sources}
     ${sxml_lowering_part_sources})
 
+# Embed the fn:update implementation so installed libraries need no source files.
+set(sxml_update_query "${CMAKE_CURRENT_SOURCE_DIR}/src/function_library_update.xq")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${sxml_update_query}")
+file(READ "${sxml_update_query}" sxml_update_query_hex HEX)
+string(REGEX REPLACE "(..)" "0x\\1,\n" sxml_update_query_bytes "${sxml_update_query_hex}")
+file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/function_library_update_query.inc"
+    CONTENT "\${sxml_update_query_bytes}")
+
 if(SXML_BUILD_SHARED)
     add_library(sxml SHARED ${SXML_SOURCES})
     target_compile_definitions(sxml PUBLIC SXML_SHARED)
@@ -77,7 +85,7 @@ endif()
 target_compile_definitions(sxml PRIVATE SXML_BUILDING_LIBRARY)
 target_include_directories(sxml
     PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include"
-    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_BINARY_DIR}/generated")
 # The XML, XPath, JSON and XQuery parsers are generated tree-sitter
 # grammars (D12, D15, D111); decimal arithmetic is libmpdec once
 # third_party/mpdecimal/ is vendored (D42, D49).

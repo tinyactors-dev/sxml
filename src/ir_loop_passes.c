@@ -50,7 +50,7 @@
  */
 #include "ir_pass_internal.h"
 
-#include "function_library_internal.h"
+#include "function_library_core_internal.h"
 #include "memory_internal.h"
 #include "xdm_internal.h"
 
@@ -2711,25 +2711,166 @@ static bool path_map_is_ordered(const loop_pass *pass, path_map_question questio
     return false;
 }
 
-/* A constant positive integer k that a FILTER's predicate is, reading no
-   focus: the FILTER reads k items of its input; 0 otherwise. */
-static uint32_t constant_position_of(const loop_pass *pass, const sxml_ir_filter *filter) {
+/* A constant atom, possibly read through one or more LET slots. */
+static sxml_ir_constant_index demand_constant(const loop_pass *pass,
+                                               const slot_census *census, sxml_ir_atom atom) {
+    for (size_t depth = 0; depth < pass->unit->expression_count; depth += 1) {
+        if (atom.atom_kind == SXML_IR_ATOM_KIND_CONSTANT) {
+            return atom.constant;
+        }
+        const sxml_ir_expression_index let = single_let_of(census, atom);
+        if (let.value == 0) {
+            break;
+        }
+        const sxml_ir_expression bound =
+            expression_at(pass, expression_at(pass, let).let.bound_expression);
+        if (bound.expression_kind != SXML_IR_EXPRESSION_KIND_ATOM) {
+            break;
+        }
+        atom = bound.atom;
+    }
+    return (sxml_ir_constant_index){.value = 0};
+}
+
+/* A static integer position within the range of the demand field. */
+static uint32_t demand_position(sxml_sequence value) {
+    if (sxml_sequence_get_representation(value) == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
+        sxml_item_get_representation(value.content) == SXML_ITEM_REPRESENTATION_INTEGER &&
+        value.content.payload.integer >= 1 && value.content.payload.integer <= INT32_MAX) {
+        return (uint32_t)value.content.payload.integer;
+    }
+    return 0;
+}
+
+/* The last position a constant numeric or range predicate can select. */
+static uint32_t constant_position_of(const loop_pass *pass, const slot_census *census,
+                                     const sxml_ir_filter *filter) {
     if (filter->focus.context_value.value != 0 || filter->focus.context_position.value != 0 ||
         filter->focus.context_size.value != 0) {
         return 0;
     }
-    const sxml_ir_expression predicate = expression_at(pass, filter->predicate);
-    if (predicate.expression_kind != SXML_IR_EXPRESSION_KIND_ATOM ||
-        predicate.atom.atom_kind != SXML_IR_ATOM_KIND_CONSTANT) {
+    sxml_ir_expression predicate = expression_at(pass, filter->predicate);
+    while (predicate.expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+        predicate = expression_at(pass, predicate.let.body);
+    }
+    sxml_ir_atom position = {.atom_kind = SXML_IR_ATOM_KIND_NONE};
+    if (predicate.expression_kind == SXML_IR_EXPRESSION_KIND_ATOM) {
+        position = predicate.atom;
+    } else if (predicate.expression_kind == SXML_IR_EXPRESSION_KIND_BINARY &&
+               predicate.binary.operator == SXML_IR_BINARY_OPERATOR_RANGE) {
+        position = predicate.binary.right_operand;
+    }
+    const sxml_ir_constant_index constant = demand_constant(pass, census, position);
+    return constant.value == 0 ? 0 :
+        demand_position(sxml_ir_unit_get_constant(pass->unit, constant));
+}
+
+/* Length of a constant sequence, including a literal range or list. The
+   returned demand is at least one because zero means unbounded. */
+static uint32_t constant_sequence_demand(const loop_pass *pass, const slot_census *census,
+                                         sxml_ir_atom atom) {
+    const sxml_ir_constant_index constant = demand_constant(pass, census, atom);
+    uint64_t count = 0;
+    if (constant.value != 0) {
+        const sxml_sequence value = sxml_ir_unit_get_constant(pass->unit, constant);
+        if (sxml_sequence_get_representation(value) == SXML_SEQUENCE_REPRESENTATION_LAZY ||
+            sxml_sequence_count(value, NULL, &count) != SXML_STATUS_OK) {
+            return 0;
+        }
+    } else {
+        const sxml_ir_expression_index let = single_let_of(census, atom);
+        if (let.value == 0) {
+            return 0;
+        }
+        const sxml_ir_expression bound =
+            expression_at(pass, expression_at(pass, let).let.bound_expression);
+        if (bound.expression_kind == SXML_IR_EXPRESSION_KIND_BINARY &&
+            bound.binary.operator == SXML_IR_BINARY_OPERATOR_RANGE) {
+            const sxml_ir_constant_index first = demand_constant(pass, census, bound.binary.left_operand);
+            const sxml_ir_constant_index last = demand_constant(pass, census, bound.binary.right_operand);
+            const uint32_t start = first.value == 0 ? 0 :
+                demand_position(sxml_ir_unit_get_constant(pass->unit, first));
+            const uint32_t end = last.value == 0 ? 0 :
+                demand_position(sxml_ir_unit_get_constant(pass->unit, last));
+            if (start == 0 || end == 0) {
+                return 0;
+            }
+            count = end >= start ? (uint64_t)end - start + 1 : 0;
+        } else if (bound.expression_kind == SXML_IR_EXPRESSION_KIND_SEQUENCE) {
+            const sxml_ir_atom_view members = sxml_ir_unit_get_atoms(pass->unit, bound.sequence);
+            for (size_t index = 0; index < members.atom_count; index += 1) {
+                const sxml_ir_constant_index item = demand_constant(pass, census, members.atoms[index]);
+                if (item.value == 0 || sxml_sequence_get_representation(
+                        sxml_ir_unit_get_constant(pass->unit, item)) !=
+                            SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM) {
+                    return 0;
+                }
+            }
+            count = members.atom_count;
+        } else {
+            return 0;
+        }
+    }
+    return count == 0 ? 1 : count <= INT32_MAX ? (uint32_t)count : 0;
+}
+
+/* A native sequence operation with a statically bounded input prefix. */
+static uint32_t native_prefix_demand(const loop_pass *pass, const slot_census *census,
+                                     const sxml_ir_static_call *call) {
+    const sxml_native_function *row = call->target.native_function;
+    if (row == NULL || row->function_namespace != SXML_NAMESPACE_FUNCTIONS) {
         return 0;
     }
-    const sxml_sequence value = sxml_ir_unit_get_constant(pass->unit, predicate.atom.constant);
-    if (sxml_sequence_get_representation(value) != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
-        sxml_item_get_representation(value.content) != SXML_ITEM_REPRESENTATION_INTEGER ||
-        value.content.payload.integer < 1 || value.content.payload.integer > INT32_MAX) {
+    const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(pass->unit, call->arguments);
+    if (arguments.atom_count == 1) {
+        return native_argument_demand(row);
+    }
+    const bool starts_with = sxml_byte_view_equals(
+        row->local_name, SXML_BYTE_VIEW_FROM_LITERAL("starts-with-subsequence"));
+    const bool subsequence = sxml_byte_view_equals(
+        row->local_name, SXML_BYTE_VIEW_FROM_LITERAL("subsequence"));
+    const bool slice = sxml_byte_view_equals(row->local_name, SXML_BYTE_VIEW_FROM_LITERAL("slice"));
+    const bool items_at = sxml_byte_view_equals(
+        row->local_name, SXML_BYTE_VIEW_FROM_LITERAL("items-at"));
+    if ((!starts_with && !subsequence && !slice && !items_at) || arguments.atom_count < 2 ||
+        arguments.atom_count > 4) {
         return 0;
     }
-    return (uint32_t)value.content.payload.integer;
+    if (starts_with) {
+        return constant_sequence_demand(pass, census, arguments.atoms[1]);
+    }
+    sxml_sequence bounds[4] = {0};
+    for (size_t index = 1; index < arguments.atom_count; index += 1) {
+        const sxml_ir_constant_index constant = demand_constant(pass, census, arguments.atoms[index]);
+        if (constant.value == 0) {
+            return 0;
+        }
+        bounds[index] = sxml_ir_unit_get_constant(pass->unit, constant);
+    }
+    if (items_at) {
+        return demand_position(bounds[1]);
+    } else if (subsequence && arguments.atom_count == 3) {
+        sxml_position_span positions;
+        if (sxml_function_library_read_position_span(
+                &(sxml_function_call){.item_heap = pass->unit->item_heap,
+                                      .arguments = {.sequences = bounds, .sequence_count = 3}},
+                (sxml_position_arguments){.start_argument = 1, .length_argument = 2},
+                &positions) == SXML_STATUS_OK) {
+            if (positions.is_empty) {
+                return 1;
+            }
+            if (positions.has_end && positions.end_index <= INT32_MAX) {
+                return (uint32_t)positions.end_index;
+            }
+        }
+    } else if (slice && arguments.atom_count >= 3) {
+        const uint32_t start = demand_position(bounds[1]);
+        const uint32_t end = demand_position(bounds[2]);
+        if (start != 0 && end != 0) {
+            return start > end ? start : end;
+        }
+    }
+    return 0;
 }
 
 /* Notes a read of atom that reads its first demand items (0: every
@@ -2752,20 +2893,19 @@ static void note_fixed_reads(const loop_pass *pass, demand_state *state,
     const sxml_ir_expression *expression = sxml_ir_unit_get_expression(pass->unit, member->index);
     const sxml_ir_expression_kind kind = expression->expression_kind;
     if (kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
-        expression->static_call.target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
-        expression->static_call.arguments.atom_count == 1) {
+        expression->static_call.target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
         const sxml_ir_atom_view arguments =
             sxml_ir_unit_get_atoms(pass->unit, expression->static_call.arguments);
-        if (arguments.atom_count != 1 || arguments.atoms == NULL) {
+        if (arguments.atom_count == 0 || arguments.atoms == NULL) {
             return;
         }
         note_known_read(state, arguments.atoms[0],
-                        native_argument_demand(expression->static_call.target.native_function));
+                        native_prefix_demand(pass, state->census, &expression->static_call));
     } else if (kind == SXML_IR_EXPRESSION_KIND_CONDITIONAL) {
         note_known_read(state, expression->conditional.condition, DEMAND_OF_BOOLEAN);
     } else if (kind == SXML_IR_EXPRESSION_KIND_FILTER) {
         note_known_read(state, expression->filter.input,
-                        constant_position_of(pass, &expression->filter));
+                        constant_position_of(pass, state->census, &expression->filter));
     }
 }
 

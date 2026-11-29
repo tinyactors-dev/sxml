@@ -13,18 +13,18 @@ This page is generated (`tools/reference/build.py`) from the specifications' fun
 
 In the table of contents, a dot's colour is the status: <span class="ref-dot ref-dot-complete"></span>complete, <span class="ref-dot ref-dot-partial"></span>partial, <span class="ref-dot ref-dot-missing"></span>not implemented; a hollow dot (<span class="ref-dot ref-dot-complete ref-dot-undocumented"></span>) is a function not documented yet.
 
-- **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 406 / 408 (100 %)
-- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 93%"></span></span> 381 / 408 (93 %)
+- **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
+- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 94%"></span></span> 383 / 408 (94 %)
 - **Documented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
 
 | Group | Functions | Implemented | Complete | Partial | Not implemented | Documented |
 |---|--:|--:|--:|--:|--:|--:|
-| F&O 4.0 | 305 | 303 | 289 | 14 | 2 | 305 |
+| F&O 4.0 | 305 | 305 | 291 | 14 | 0 | 305 |
 | XSLT 4.0 | 26 | 26 | 16 | 10 | 0 | 26 |
 | EXPath Binary 4.0 | 33 | 33 | 33 | 0 | 0 | 33 |
 | EXPath File 4.0 | 38 | 38 | 37 | 1 | 0 | 38 |
 | sxml extensions | 6 | 6 | 6 | 0 | 0 | 6 |
-| **All** | **408** | **406** | **381** | **25** | **2** | **408** |
+| **All** | **408** | **408** | **383** | **25** | **0** | **408** |
 
 QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13fa042652` of 2026-11-28; XT40 at commit `bb13fa042652` of 2026-11-28. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
 
@@ -32,6 +32,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 
 | Date | Functions | Implemented | Complete | Documented |
 |---|--:|--:|--:|--:|
+| 2026-11-29 | 408 | 408 | 383 | 408 |
 | 2026-11-29 | 408 | 406 | 381 | 408 |
 | 2026-11-28 | 408 | 406 | 375 | 408 |
 | 2026-11-28 | 408 | 406 | 375 | 387 |
@@ -96,7 +97,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:fold-right](/reference/fn/fold-right) | <span class="ref-badge ref-complete">Complete</span> | yes | Combines the items of a sequence from right to left: starting from an initial value, it calls a function with each … |
 | [fn:for-each](/reference/fn/for-each) | <span class="ref-badge ref-complete">Complete</span> | yes | Calls a function on each item of a sequence and returns all the results, in order, as one sequence. |
 | [fn:for-each-pair](/reference/fn/for-each-pair) | <span class="ref-badge ref-complete">Complete</span> | yes | Walks two sequences side by side, calling a function on the first items of both, then the second items, and so on, … |
-| [fn:generate](/reference/fn/generate) | <span class="ref-badge ref-missing">Not implemented</span> | yes | Produces a sequence from an initial value and a step function: the initial value, then the step applied to it, then … |
+| [fn:generate](/reference/fn/generate) | <span class="ref-badge ref-complete">Complete</span> | yes | Produces a sequence from an initial item and a step function. Each step receives the current item and its position, … |
 | [fn:highest](/reference/fn/highest) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the items of a sequence whose key is the largest; all of them when several tie. The key is the item's … |
 | [fn:index-where](/reference/fn/index-where) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the positions of the items of a sequence for which a predicate is true, in ascending order. |
 | [fn:lowest](/reference/fn/lowest) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the items of a sequence whose key is the smallest; all of them when several tie. The key is the item's … |
@@ -255,7 +256,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [fn:element-with-id](/reference/fn/element-with-id) | <span class="ref-badge ref-complete">Complete</span> | yes | Finds the elements of a document identified by the given IDs, like `id`, except where a schema types a child element … |
 | [fn:idref](/reference/fn/idref) | <span class="ref-badge ref-complete">Complete</span> | yes | Finds the attributes and elements of a document that refer to the given IDs: those typed `IDREF` or `IDREFS` (by the … |
 | [fn:generate-id](/reference/fn/generate-id) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns a short string that identifies a node: the same node always gives the same string within one run, different … |
-| [fn:update](/reference/fn/update) | <span class="ref-badge ref-missing">Not implemented</span> | yes | Returns a modified copy of a node tree, map or array: the function you pass selects nodes inside it, and an actions … |
+| [fn:update](/reference/fn/update) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns an updated copy of an XML tree or JNode, map or array. A selector chooses attributes and descendants of the … |
 | [fn:function-lookup](/reference/fn/function-lookup) | <span class="ref-badge ref-complete">Complete</span> | yes | Finds a function by its name and arity at run time and returns it as a function item, or the empty sequence when … |
 | [fn:function-name](/reference/fn/function-name) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the name of a function item as an `xs:QName`, or the empty sequence for an anonymous function, a partial … |
 | [fn:function-arity](/reference/fn/function-arity) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns how many arguments a function item takes. A map or an array is a function of one argument, its key or index. |

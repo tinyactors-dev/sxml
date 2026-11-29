@@ -341,6 +341,9 @@ struct sxml_dynamic_context {
     sxml_evaluator_global_table *global_tables;
     size_t global_table_count;
     size_t global_table_capacity;
+    /* The private fn:update implementation function, owned for this
+       evaluation. Its unit's globals live in the tables above. */
+    sxml_sequence update_implementation;
     /* Receives the error of the evaluation running; may be NULL. */
     sxml_error_record *error_record;
     /* The static base URI of the unit being evaluated (XPath 4.0, section

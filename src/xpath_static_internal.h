@@ -139,6 +139,9 @@ typedef struct sxml_xpath_static_context {
        other predeclared prefixes: XSLT's applicable static namespaces
        (XSLT 4.0, 3.1, 5.3.1, 9.7, 10.5.1; D261). False for XPath and XQuery. */
     bool omits_predeclared_namespaces;
+    /* fn:update constructs untyped elements while preserving copied
+       descendants' annotations (F&O 4.0, Updating XNodes). */
+    bool constructs_untyped_elements;
 } sxml_xpath_static_context;
 
 /* Writes a static error: the error code is err:code_local_name. */

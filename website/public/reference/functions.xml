@@ -4,8 +4,8 @@
   <evidence-run spec="XQ40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
   <evidence-run spec="XT40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
   <totals>
-    <group name="all" functions="408" implemented="406" complete="381" partial="25" missing="2" documented="408" />
-    <group name="F&amp;O 4.0" functions="305" implemented="303" complete="289" partial="14" missing="2" documented="305" />
+    <group name="all" functions="408" implemented="408" complete="383" partial="25" missing="0" documented="408" />
+    <group name="F&amp;O 4.0" functions="305" implemented="305" complete="291" partial="14" missing="0" documented="305" />
     <group name="XSLT 4.0" functions="26" implemented="26" complete="16" partial="10" missing="0" documented="26" />
     <group name="EXPath Binary 4.0" functions="33" implemented="33" complete="33" partial="0" missing="0" documented="33" />
     <group name="EXPath File 4.0" functions="38" implemented="38" complete="37" partial="1" missing="0" documented="38" />
@@ -1219,16 +1219,16 @@ return filter(({ "status": "paid" }, { "status": "open" }), $paid)</expression>
 2</output>
     </example>
   </function>
-  <function id="fn:generate" namespace="http://www.w3.org/2005/xpath-functions" name="generate" status="missing" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-generate" section="Basic higher-order functions" page="/reference/fn/generate">
+  <function id="fn:generate" namespace="http://www.w3.org/2005/xpath-functions" name="generate" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-generate" section="Basic higher-order functions" languages="xpath xquery xslt" page="/reference/fn/generate">
     <signature arity-min="2" arity-max="2">
       <parameter name="init" type="item()" required="true" />
       <parameter name="step" type="fn(item(), xs:integer) as item()?" required="true" />
       <result type="item()*" />
     </signature>
-    <implementation registered="false" />
-    <summary>Produces a sequence from an initial value and a step function: the initial value, then the step applied to it, then the step applied to that, and so on, until the step returns `()`. The step also receives the position of the current state, starting at 1, as an optional second argument. sxml does not implement it yet.</summary>
+    <implementation registered="true" source="part:higher_order" />
+    <summary>Produces a sequence from an initial item and a step function. Each step receives the current item and its position, starting at 1. An empty step result ends the sequence.</summary>
     <example verdict="pass">
-      <expression>while-do(1, fn($seq) { foot($seq) lt 100 }, fn($seq) { ($seq, foot($seq) * 2) })</expression>
+      <expression>generate(1, fn { . * 2 })[1 to 8]</expression>
       <output>1
 2
 4
@@ -1238,9 +1238,13 @@ return filter(({ "status": "paid" }, { "status": "open" }), $paid)</expression>
 64
 128</output>
     </example>
-    <example verdict="pass" deviation="The specification defines `fn:generate($init, $step)`, which here would return `1, 2, 4, 8, 16, 32, 64, 128`. sxml does not implement it yet: a call raises `XPST0017` (no function with this name and arity).">
-      <expression>generate(1, fn($x) { $x * 2 })[1 to 8]</expression>
-      <error code="XPST0017" />
+    <example verdict="pass">
+      <expression>generate(1, fn($value, $position) { if ($position lt 5) { $value + $position } })</expression>
+      <output>1
+2
+4
+7
+11</output>
     </example>
   </function>
   <function id="fn:highest" namespace="http://www.w3.org/2005/xpath-functions" name="highest" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-highest" section="Basic higher-order functions" languages="xpath xquery xslt" page="/reference/fn/highest">
@@ -5315,25 +5319,27 @@ true()</output>
       <output>""</output>
     </example>
   </function>
-  <function id="fn:update" namespace="http://www.w3.org/2005/xpath-functions" name="update" status="missing" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-update" section="Updating nodes" page="/reference/fn/update">
+  <function id="fn:update" namespace="http://www.w3.org/2005/xpath-functions" name="update" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-update" section="Updating nodes" languages="xpath xquery xslt" page="/reference/fn/update">
     <signature arity-min="3" arity-max="3">
       <parameter name="value" type="(node() | map(*) | array(*))" required="true" />
       <parameter name="select" type="fn($node as node()) as node()*" required="true" />
       <parameter name="actions" type="map(enum('delete', 'replace', 'replace-value', 'rename', 'insert-before', 'insert-after'), item()*)" required="true" />
       <result type="(node() | map(*) | array(*))" />
     </signature>
-    <implementation registered="false" />
-    <spec-examples total="25" passed="0" failed="25" not-run="0" />
-    <summary>Returns a modified copy of a node tree, map or array: the function you pass selects nodes inside it, and an actions map says what happens to each (`delete`, `replace`, `replace-value`, `rename`, `insert-before`, `insert-after`). The input itself is not changed.</summary>
+    <implementation registered="true" source="part:update" />
+    <spec-examples total="25" passed="25" failed="0" not-run="0" />
+    <summary>Returns an updated copy of an XML tree or JNode, map or array. A selector chooses attributes and descendants of the supplied node, or JNodes within a map or array, to update.</summary>
     <example verdict="pass">
-      <expression>empty(function-lookup(#fn:update, 3))</expression>
-      <output>true()</output>
+      <expression>update({ 'price': 39 }, fn { .//price }, { 'replace-value': fn { . * 2 } })</expression>
+      <output>{"price":78}</output>
     </example>
     <example verdict="pass">
-      <expression>copy $c := &lt;book&gt;&lt;title&gt;Silent Spring&lt;/title&gt;&lt;draft/&gt;&lt;/book&gt;
-modify delete node $c/draft
-return $c</expression>
-      <output>&lt;book&gt;&lt;title&gt;Silent Spring&lt;/title&gt;&lt;/book&gt;</output>
+      <expression>update(&lt;item&gt;&lt;price cur="EUR"&gt;39&lt;/price&gt;&lt;/item&gt;, fn { ./price }, { 'replace-value': fn { . * 2 } })</expression>
+      <output>&lt;item&gt;&lt;price cur="EUR"&gt;78&lt;/price&gt;&lt;/item&gt;</output>
+    </example>
+    <example verdict="pass">
+      <expression>update(&lt;a&gt;&lt;x&gt;&lt;x&gt;1&lt;/x&gt;&lt;/x&gt;&lt;/a&gt;, fn { .//x }, { 'replace-value': fn { if (empty(parent::node())) then string(.) || 'x' else error() } })</expression>
+      <output>&lt;a&gt;&lt;x&gt;1xx&lt;/x&gt;&lt;/a&gt;</output>
     </example>
   </function>
   <function id="fn:function-lookup" namespace="http://www.w3.org/2005/xpath-functions" name="function-lookup" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-function-lookup" section="Processing function items" languages="xpath xquery xslt" page="/reference/fn/function-lookup">

@@ -1,32 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="fn:update">
-  <summary>Returns a modified copy of a node tree, map or array: the function
-    you pass selects nodes inside it, and an actions map says what happens to
-    each (`delete`, `replace`, `replace-value`, `rename`, `insert-before`,
-    `insert-after`). The input itself is not changed.</summary>
-  <usage>In the specification it is the functional way to edit a tree from
-    XPath, without XQuery Update: for example
-    `$order => update(fn { .//price }, { "replace-value": fn { . * 2 } })`
-    doubles every price, and maps and arrays are edited through their JNodes the
-    same way.</usage>
-  <usage>sxml does not implement it yet. In XQuery, use the copy-modify
-    expression of XQuery Update instead
-    (`copy $c := $order modify delete node $c//draft return $c`); for maps and
-    arrays, `map:remove`, `map:put` and `array:put`.</usage>
+  <summary>Returns an updated copy of an XML tree or JNode, map or array. A
+    selector chooses attributes and descendants of the supplied node, or
+    JNodes within a map or array, to update.</summary>
+  <usage>Supply one or more actions in a map with keys `delete`, `replace`,
+    `replace-value`, `rename`, `insert-before` or `insert-after`. An action
+    can take a literal operand or a function. That function receives a
+    detached copy of the selected node with its descendant updates already
+    applied. The supplied value retains its original contents.</usage>
   <example>
-    <title>Not available in sxml yet</title>
-    <expression>empty(function-lookup(#fn:update, 3))</expression>
-    <result>true()</result>
+    <title>Double a map entry's value</title>
+    <expression>update({ 'price': 39 }, fn { .//price }, { 'replace-value': fn { . * 2 } })</expression>
+    <result>{ 'price': 78 }</result>
   </example>
   <example>
-    <title>The XQuery Update equivalent for nodes works</title>
-    <expression><![CDATA[copy $c := <book><title>Silent Spring</title><draft/></book>
-modify delete node $c/draft
-return $c]]></expression>
-    <result><![CDATA[<book><title>Silent Spring</title></book>]]></result>
+    <title>Replace an element's text while retaining its attributes</title>
+    <expression>update(&lt;item&gt;&lt;price cur="EUR"&gt;39&lt;/price&gt;&lt;/item&gt;, fn { ./price }, { 'replace-value': fn { . * 2 } })</expression>
+    <result>&lt;item&gt;&lt;price cur="EUR"&gt;78&lt;/price&gt;&lt;/item&gt;</result>
   </example>
-  <note>sxml does not implement `fn:update` yet: a call such as
-    `update($order, fn { .//draft }, { "delete": () })` raises the static
-    error `XPST0017`, and `function-lookup` finds nothing.</note>
-  <see-also>map:remove map:put array:put fn:jtree</see-also>
+  <example>
+    <title>Read the updated child from a detached copy</title>
+    <expression>update(&lt;a&gt;&lt;x&gt;&lt;x&gt;1&lt;/x&gt;&lt;/x&gt;&lt;/a&gt;, fn { .//x }, { 'replace-value': fn { if (empty(parent::node())) then string(.) || 'x' else error() } })</expression>
+    <result>&lt;a&gt;&lt;x&gt;1xx&lt;/x&gt;&lt;/a&gt;</result>
+  </example>
+  <see-also>fn:jtree fn:jkey fn:jvalue map:put array:put</see-also>
 </function>

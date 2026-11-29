@@ -193,7 +193,7 @@
     "link": "/reference/fn/for-each-pair"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-missing\"></span>fn:generate",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:generate",
     "link": "/reference/fn/generate"
    },
    {
@@ -883,7 +883,7 @@
     "link": "/reference/fn/generate-id"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-missing\"></span>fn:update",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:update",
     "link": "/reference/fn/update"
    }
   ]

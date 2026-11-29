@@ -250,6 +250,7 @@ sxml_status sxml_dynamic_context_initialize(
         .global_tables = NULL,
         .global_table_count = 0,
         .global_table_capacity = 0,
+        .update_implementation = sxml_sequence_empty(),
         .error_record = NULL,
         .static_base_uri = {.bytes = NULL, .byte_count = 0},
         .current_mode = {.value = 0},
@@ -6436,6 +6437,8 @@ sxml_evaluator_global_table *sxml_evaluator_find_global_table(
 
 /* Releases the global tables of the evaluation and their units. */
 static void sxml_release_global_tables(sxml_dynamic_context *context) {
+    sxml_sequence_release(context->update_implementation);
+    context->update_implementation = sxml_sequence_empty();
     for (size_t table_index = 0; table_index < context->global_table_count;
          table_index += 1) {
         sxml_evaluator_global_table *table = &context->global_tables[table_index];

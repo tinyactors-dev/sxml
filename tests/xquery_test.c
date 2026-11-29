@@ -285,6 +285,47 @@ static const query_case query_cases[] = {
                 "declare namespace my = 'http://my'; declare type my:int as xs:integer; 3 "
                 "instance of my:int",
                 "true"),
+    QUERY_VALUE("generate-positions",
+                "generate(1, fn($value, $position) { if ($position lt 5) { $value + $position } })",
+                "1 2 4 7 11"),
+    QUERY_VALUE("generate-single-item-slices",
+                "let $input := (1, 2, 3) return generate(subsequence($input, 1, 1), "
+                "fn($value) { subsequence($input, $value + 1, 1) })",
+                "1 2 3"),
+    QUERY_VALUE("generate-bounded-predicate",
+                "generate(1, fn { if (. lt 8) then . + 1 else error() })[6 to 8]", "6 7 8"),
+    QUERY_VALUE("generate-bounded-consumers",
+                "let $step := fn { if (. lt 8) then . + 1 else error() } return ("
+                "slice(generate(1, $step), 2, 8, 3), subsequence(generate(1, $step), 7, 2), "
+                "starts-with-subsequence(generate(1, $step), 1 to 8))",
+                "2 5 8 7 8 true"),
+    QUERY_VALUE("update-detached-bottom-up",
+                "let $input := <a><x><x>1</x></x></a> "
+                "return ($input, update($input, fn { .//x }, {'replace-value': fn { "
+                "if (empty(parent::node())) then string(.) || 'x' else error() }}))",
+                "<a><x><x>1</x></x></a><a><x>1xx</x></a>"),
+    QUERY_VALUE("update-keyed-root-and-repeat",
+                "let $input := jtree({'book': {'note': 1}})/book "
+                "let $update := update#3 "
+                "let $renamed := $update($input, fn { ./note }, {'rename': 'memo'}) "
+                "let $result := $update($renamed, fn { ./memo }, {'replace-value': 2}) "
+                "return (empty($result/parent::node()), jkey($result), $result/memo ! jvalue(.))",
+                "true book 2"),
+    QUERY_VALUE("update-processing-instruction-whitespace",
+                "update(<a><?target original?></a>, fn { processing-instruction() }, "
+                "{'replace-value': '  spaced'}) ! string(processing-instruction())",
+                "  spaced"),
+    QUERY_VALUE("update-element-types",
+                "declare construction preserve; "
+                "let $r := update(<a><keep/><change/></a>, fn { ./change }, {'rename': #changed}) "
+                "return ($r instance of element(a, xs:untyped), "
+                "$r/keep instance of element(keep, xs:anyType), "
+                "$r/changed instance of element(changed, xs:untyped))",
+                "true true true"),
+    QUERY_ERROR("update-synthetic-item",
+                "update(jtree([1]), fn { */item::node() }, {'delete': ()})", "FOUP0003"),
+    QUERY_ERROR("update-duplicate-map-key",
+                "update({'a': 1, 'b': 2}, fn { * }, {'rename': 'duplicate'})", "FOUP0004"),
     QUERY_ERROR("VarDecl-circular", "declare variable $a := $b; declare variable $b := $a; $a",
                 "XQDY0054"),
     QUERY_ERROR("FunctionDecl-duplicate",

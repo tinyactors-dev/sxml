@@ -9,6 +9,11 @@ release are in `docs/RELEASE.md`.
 
 ## [Unreleased]
 
+### Added
+
+- `fn:generate` produces finite sequences or bounded prefixes of unbounded
+  sequences. `fn:update` edits copies of XML trees, JNodes, maps and arrays.
+
 ### Changed
 
 - **Clang is the compiler sxml is checked with** (D334): the `debug-gcc`

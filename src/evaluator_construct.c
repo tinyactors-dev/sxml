@@ -1119,7 +1119,8 @@ static bool sxml_construct_flags_allow_delivery(sxml_construct_flag_pair pair) {
        (D231), nor whether an element keeps only its own namespaces, which
        its start says (D263). */
     const uint32_t ignored = preserves | (uint32_t)SXML_IR_CONSTRUCTION_PRINCIPAL_RESULT |
-                             (uint32_t)SXML_IR_CONSTRUCTION_OWN_NAMESPACES;
+                             (uint32_t)SXML_IR_CONSTRUCTION_OWN_NAMESPACES |
+                             (uint32_t)SXML_IR_CONSTRUCTION_UNTYPED_ELEMENTS;
     return (pair.receiver_flags & ~ignored) == (pair.own_flags & ~ignored) &&
            ((pair.receiver_flags & preserves) != 0 || (pair.own_flags & preserves) == 0);
 }
@@ -1930,12 +1931,13 @@ typedef struct sxml_construct_element_start {
     sxml_type_identifier type_annotation;
 } sxml_construct_element_start;
 
-/* A constructed element's type annotation: xs:untyped under construction
-   strip, xs:anyType under preserve (XQuery 4.0, section 4.12.1.3). */
+/* A constructed element's type annotation: xs:anyType under construction
+   preserve (XQuery 4.0, 4.12.1.3), unless fn:update builds it untyped. */
 static sxml_type_identifier sxml_construct_element_type(
     const sxml_ir_node_construction *construction) {
-    if ((construction->construction_flags & (uint32_t)SXML_IR_CONSTRUCTION_PRESERVES_TYPES) !=
-        0) {
+    const uint32_t flags = construction->construction_flags;
+    if ((flags & (uint32_t)SXML_IR_CONSTRUCTION_PRESERVES_TYPES) != 0 &&
+        (flags & (uint32_t)SXML_IR_CONSTRUCTION_UNTYPED_ELEMENTS) == 0) {
         return sxml_builtin_type_identifier(SXML_TYPE_XS_ANY_TYPE);
     }
     return (sxml_type_identifier){.index = SXML_TYPE_NONE};
