@@ -21,6 +21,9 @@ release are in `docs/RELEASE.md`.
 
 ### Fixed
 
+- `fn:generate` can stop at a bound computed at runtime by a positional
+  predicate, `subsequence`, `slice`, `items-at`, or `starts-with-subsequence`.
+
 - Every byte of an XPath AST node is defined, so two ASTs of one
   expression are equal in optimized builds too (`xslt_value_template`
   failed in release).

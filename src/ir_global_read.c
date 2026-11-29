@@ -234,6 +234,19 @@ static sxml_status collect_reads(const sxml_ir_unit *unit, const sxml_ir_express
     if (status == SXML_STATUS_OK) {
         status = add_list_reads(unit, reads, found.list);
     }
+    if (status == SXML_STATUS_OK && expression->expression_kind == SXML_IR_EXPRESSION_KIND_FILTER &&
+        expression->has_nonempty_deferred_input && expression->filter.focus.context_position.value != 0 &&
+        expression->filter.focus.context_value.value == 0) {
+        const sxml_ir_expression *predicate = sxml_ir_unit_get_expression(unit, expression->filter.predicate);
+        if (predicate->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY) {
+            /* A positional comparison can determine the generator's bound
+               once its fixed operands have been initialized. */
+            status = add_read(unit, reads, predicate->binary.left_operand);
+            if (status == SXML_STATUS_OK) {
+                status = add_read(unit, reads, predicate->binary.right_operand);
+            }
+        }
+    }
     if (status == SXML_STATUS_OK &&
         expression->expression_kind == SXML_IR_EXPRESSION_KIND_MAP_CONSTRUCTOR) {
         const sxml_ir_map_entry_view entries =

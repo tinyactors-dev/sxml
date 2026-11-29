@@ -299,6 +299,43 @@ static const query_case query_cases[] = {
                 "slice(generate(1, $step), 2, 8, 3), subsequence(generate(1, $step), 7, 2), "
                 "starts-with-subsequence(generate(1, $step), 1 to 8))",
                 "2 5 8 7 8 true"),
+    QUERY_VALUE("generate-runtime-bounded-consumers",
+                "declare function local:prefix($n as xs:integer) { "
+                "let $step := fn { if (. lt $n) then . + 1 else error() } "
+                "return (subsequence(generate(1, $step), 1, $n), "
+                "slice(generate(1, $step), 0, $n, 2), slice(generate(1, $step), $n, 0, -2), "
+                "items-at(generate(1, $step), ($n, 1)), "
+                "starts-with-subsequence(generate(1, $step), 1 to $n)) }; local:prefix(4)",
+                "1 2 3 4 1 3 4 2 4 1 true"),
+    QUERY_VALUE("generate-runtime-predicates",
+                "declare variable $limit := 3; "
+                "let $take := fn($n as xs:integer) { "
+                "let $step := fn { if (. lt $n + 1) then . + 1 else error() } "
+                "return (generate(1, $step)[1 to ($n + 1)], generate(1, $step)[$n + 1], "
+                "generate(1, $step)[position() le $n + 1], "
+                "generate(1, $step)[position() le $limit]) } return $take($limit)",
+                "1 2 3 4 4 1 2 3 4 1 2 3"),
+    QUERY_VALUE("generate-runtime-named-reference",
+                "let $take := fn($n as xs:integer) { "
+                "let $generator := generate#2 "
+                "let $values := $generator(1, fn { if (. lt $n) then . + 1 else error() }) "
+                "return $values[1 to $n] } return $take(3)",
+                "1 2 3"),
+    QUERY_VALUE("generate-runtime-empty-prefix",
+                "let $take := fn($n as xs:integer) { "
+                "(subsequence(generate(1, fn { error() }), 1, $n), "
+                "generate(1, fn { error() })[1 to $n]) } return $take(0)", ""),
+    QUERY_VALUE("generate-multiply-read-finite-value",
+                "declare function local:take($n as xs:integer) { "
+                "let $source := generate(1, fn { if (. lt 4) then . + 1 else () }) "
+                "return (subsequence($source, 1, $n), count($source)) }; local:take(2)",
+                "1 2 4"),
+    QUERY_VALUE("deferred-filter-empty-input",
+                "declare function local:empty() { () }; local:empty()[error()]", ""),
+    QUERY_ERROR("generate-error-within-runtime-prefix",
+                "let $take := fn($n as xs:integer) { "
+                "subsequence(generate(1, fn { error(#err:FOER0000) }), 1, $n) } return $take(2)",
+                "FOER0000"),
     QUERY_VALUE("update-detached-bottom-up",
                 "let $input := <a><x><x>1</x></x></a> "
                 "return ($input, update($input, fn { .//x }, {'replace-value': fn { "

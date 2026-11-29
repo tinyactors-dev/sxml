@@ -542,6 +542,9 @@ typedef struct sxml_ir_let {
        the construction and variable holds the empty sequence; elsewhere
        it is an ordinary LET. */
     bool is_content;
+    /* The sole reader is a bounded consumer in this LET's body. The
+       evaluator starts bound_expression when the consumer requests it. */
+    bool is_deferred;
 } sxml_ir_let;
 
 /* CONDITIONAL. */
@@ -1267,6 +1270,11 @@ typedef struct sxml_ir_expression {
        is read. Set by the demand pass (src/ir_loop_passes.c); not shown in
        the text form. */
     uint32_t item_demand;
+    /* The local input slot of a FILTER or STATIC_CALL that can request its
+       producer after evaluating the other operands. Zero for ordinary inputs. */
+    sxml_ir_slot deferred_input;
+    /* A FILTER whose deferred input always returns at least one item. */
+    bool has_nonempty_deferred_input;
     union {
         sxml_ir_atom atom;
         sxml_ir_let let;

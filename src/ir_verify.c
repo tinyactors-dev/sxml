@@ -678,6 +678,29 @@ static sxml_status check_merge(verifier *checker, const sxml_ir_merge *merge) {
     return status;
 }
 
+static sxml_status check_deferred_input(verifier *checker, const sxml_ir_expression *expression) {
+    sxml_ir_atom input = {.atom_kind = SXML_IR_ATOM_KIND_NONE};
+    if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_FILTER) {
+        input = expression->filter.input;
+        if (expression->filter.focus.context_size.value != 0 || expression->filter.index.key.value != 0) {
+            return report(checker, "a deferred filter has an incompatible focus or index");
+        }
+    } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
+               !expression->has_nonempty_deferred_input) {
+        const sxml_ir_static_call *call = &expression->static_call;
+        const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(checker->unit, call->arguments);
+        if (call->target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
+            call->target.native_function != NULL && call->target.native_function->input_demand != NULL &&
+            arguments.atom_count >= 2 && arguments.atom_count <= 4) {
+            input = arguments.atoms[0];
+        }
+    }
+    if (input.atom_kind != SXML_IR_ATOM_KIND_SLOT || input.slot.value != expression->deferred_input.value) {
+        return report(checker, "a deferred expression must read its designated local input");
+    }
+    return SXML_STATUS_OK;
+}
+
 static sxml_status visit_expression(verifier *checker,
                                     sxml_ir_expression_index index) {
     checker->expression = index;
@@ -690,6 +713,12 @@ static sxml_status visit_expression(verifier *checker,
     checker->is_reached[index.value] = true;
     const sxml_ir_expression *expression =
         sxml_ir_unit_get_expression(checker->unit, index);
+    if (expression->deferred_input.value != 0 || expression->has_nonempty_deferred_input) {
+        const sxml_status status = check_deferred_input(checker, expression);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
     sxml_status status = SXML_STATUS_OK;
     switch (expression->expression_kind) {
     case SXML_IR_EXPRESSION_KIND_NONE:
@@ -699,6 +728,9 @@ static sxml_status visit_expression(verifier *checker,
         return check_required_atom(checker, expression->atom);
     case SXML_IR_EXPRESSION_KIND_LET: {
         const sxml_ir_slot variable = expression->let.variable;
+        if (expression->let.is_deferred && expression->let.is_content) {
+            return report(checker, "a content let cannot defer its value");
+        }
         if (variable.value == 0 ||
             variable.value > current_function(checker)->slot_count) {
             return report(checker, "a let binds no slot of the function");

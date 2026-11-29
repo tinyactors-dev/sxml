@@ -1246,6 +1246,16 @@ return filter(({ "status": "paid" }, { "status": "open" }), $paid)</expression>
 7
 11</output>
     </example>
+    <example verdict="pass">
+      <expression>let $take := fn($n as xs:integer) {
+  subsequence(generate(1, fn { . * 2 }), 1, $n)
+}
+return $take(4)</expression>
+      <output>1
+2
+4
+8</output>
+    </example>
   </function>
   <function id="fn:highest" namespace="http://www.w3.org/2005/xpath-functions" name="highest" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-highest" section="Basic higher-order functions" languages="xpath xquery xslt" page="/reference/fn/highest">
     <signature arity-min="1" arity-max="3">

@@ -207,6 +207,16 @@ static sxml_status call_subsequence(const sxml_function_call *call,
                      result);
 }
 
+static sxml_status subsequence_input_demand(const sxml_function_call *call, uint64_t *demand) {
+    sxml_position_span positions;
+    const sxml_status status = sxml_function_library_read_position_span(
+        call, (sxml_position_arguments){.start_argument = 1, .length_argument = 2}, &positions);
+    if (status == SXML_STATUS_OK) {
+        *demand = positions.is_empty ? 1 : positions.has_end ? positions.end_index : 0;
+    }
+    return status;
+}
+
 /* fn:reverse($input) (F&O 4.0, section 14.1.12): a range in either order
    reverses in O(1) (D143), anything else into a new sequence. */
 static sxml_status call_reverse(const sxml_function_call *call, sxml_sequence *result) {
@@ -1249,6 +1259,15 @@ static sxml_status step_starts_with_subsequence(const sxml_native_step_request *
     return step_subsequence(request, step, SXML_SUBSEQUENCE_QUESTION_STARTS_WITH);
 }
 
+static sxml_status starts_with_input_demand(const sxml_function_call *call, uint64_t *demand) {
+    const sxml_status status = sxml_sequence_count(sxml_function_library_get_argument(call, 1),
+                                                   call->error_record, demand);
+    if (status == SXML_STATUS_OK && *demand == 0) {
+        *demand = 1;
+    }
+    return status;
+}
+
 static sxml_status step_ends_with_subsequence(const sxml_native_step_request *request,
                                               sxml_native_step *step) {
     return step_subsequence(request, step, SXML_SUBSEQUENCE_QUESTION_ENDS_WITH);
@@ -1390,6 +1409,45 @@ typedef struct slice_bounds {
     int64_t step;
 } slice_bounds;
 
+static sxml_status read_slice_bounds(const sxml_function_call *call, slice_bounds *bounds) {
+    sxml_status status = read_clamped_integer(
+        call, (integer_argument){.argument_index = 1, .default_value = 0}, &bounds->start);
+    if (status == SXML_STATUS_OK) {
+        status = read_clamped_integer(
+            call, (integer_argument){.argument_index = 2, .default_value = 0}, &bounds->end);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = read_clamped_integer(
+            call, (integer_argument){.argument_index = 3, .default_value = 0}, &bounds->step);
+    }
+    return status;
+}
+
+/* A zero bound defaults to the first item or the end, according to the
+   direction (F&O 4.0, fn:slice). Negative positions need the input size. */
+static sxml_status slice_input_demand(const sxml_function_call *call, uint64_t *demand) {
+    slice_bounds bounds;
+    const sxml_status status = read_slice_bounds(call, &bounds);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (bounds.start == 0 && bounds.step >= 0) {
+        bounds.start = 1;
+    }
+    if (bounds.end == 0 && bounds.step < 0) {
+        bounds.end = 1;
+    }
+    *demand = 0;
+    if (bounds.start > 0 && bounds.end > 0) {
+        *demand = (uint64_t)(bounds.start > bounds.end ? bounds.start : bounds.end);
+        if ((bounds.step > 0 && bounds.end < bounds.start) ||
+            (bounds.step < 0 && bounds.start < bounds.end)) {
+            *demand = 1;
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
 /* $S and $E of fn:slice for a positive or negative $step. A negative
    bound gives at least INT64_MIN + 2 (item_count is at least 1), so it
    can be negated. */
@@ -1414,19 +1472,10 @@ static int64_t negate_bound(int64_t bound) {
 static sxml_status call_slice(const sxml_function_call *call, sxml_sequence *result) {
     const sxml_sequence input = sxml_function_library_get_argument(call, 0);
     uint64_t unsigned_count = 0;
-    slice_bounds requested = {.start = 0, .end = 0, .step = 0};
+    slice_bounds requested;
     sxml_status status = sxml_sequence_count(input, call->error_record, &unsigned_count);
     if (status == SXML_STATUS_OK) {
-        status = read_clamped_integer(
-            call, (integer_argument){.argument_index = 1, .default_value = 0}, &requested.start);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = read_clamped_integer(
-            call, (integer_argument){.argument_index = 2, .default_value = 0}, &requested.end);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = read_clamped_integer(
-            call, (integer_argument){.argument_index = 3, .default_value = 0}, &requested.step);
+        status = read_slice_bounds(call, &requested);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -1537,6 +1586,23 @@ static sxml_status call_items_at(const sxml_function_call *call, sxml_sequence *
     }
     sxml_sequence_builder_destroy(builder);
     return status;
+}
+
+static sxml_status items_at_input_demand(const sxml_function_call *call, uint64_t *demand) {
+    sxml_sequence_iterator iterator =
+        sxml_sequence_iterator_start(sxml_function_library_get_argument(call, 1));
+    *demand = 1;
+    for (;;) {
+        sxml_iteration_step step;
+        const sxml_status status = sxml_sequence_iterator_next(&iterator, call->error_record, &step);
+        if (status != SXML_STATUS_OK || !step.has_item) {
+            return status;
+        }
+        if (sxml_item_get_representation(step.item) == SXML_ITEM_REPRESENTATION_INTEGER &&
+            step.item.payload.integer > 0 && (uint64_t)step.item.payload.integer > *demand) {
+            *demand = (uint64_t)step.item.payload.integer;
+        }
+    }
 }
 
 /* fn:replicate($input, $count) (F&O 4.0, section 14.1.11): (1 to $count) !
@@ -1837,7 +1903,7 @@ static const sxml_function_parameter subsequence_question_parameters[] = {
     SXML_REQUIRED_PARAMETER("subsequence", "item()*"),
     SXML_OPTIONAL_PARAMETER("compare", "(fn(item(), item()) as xs:boolean?)?")};
 
-#define SXML_SUBSEQUENCE_ROW(name_text, body)                                  \
+#define SXML_SUBSEQUENCE_ROW(name_text, body, demand)                          \
     {.function_namespace = SXML_NAMESPACE_FUNCTIONS,                           \
      .properties = SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS,                  \
      .local_name = SXML_BYTE_VIEW_INITIALIZER(name_text),                      \
@@ -1846,7 +1912,17 @@ static const sxml_function_parameter subsequence_question_parameters[] = {
                         sizeof(subsequence_question_parameters[0])},           \
      .result_type = SXML_BYTE_VIEW_INITIALIZER("xs:boolean"),                  \
      .call = NULL,                                                             \
-     .resumable_body = &(body)}
+     .resumable_body = &(body),                                                \
+     .input_demand = (demand)}
+
+#define SXML_BOUNDED_SEQUENCE_ROW(name_text, parameter_array, body, demand)    \
+    {.function_namespace = SXML_NAMESPACE_FUNCTIONS,                          \
+     .local_name = SXML_BYTE_VIEW_INITIALIZER(name_text),                      \
+     .parameters = {(parameter_array),                                       \
+                    sizeof(parameter_array) / sizeof((parameter_array)[0])}, \
+     .result_type = SXML_BYTE_VIEW_INITIALIZER("item()*"),                     \
+     .call = (body),                                                          \
+     .input_demand = (demand)}
 
 static const sxml_native_function sequence_functions[] = {
     SXML_NULLARY_FUNCTION_ROW("true", "xs:boolean", 0, call_true),
@@ -1859,8 +1935,8 @@ static const sxml_native_function sequence_functions[] = {
     SXML_FUNCTION_ROW("exists", input_parameters, "xs:boolean", 0, call_exists),
     SXML_FUNCTION_ROW("head", input_parameters, "item()?", 0, call_head),
     SXML_FUNCTION_ROW("tail", input_parameters, "item()*", 0, call_tail),
-    SXML_FUNCTION_ROW("subsequence", subsequence_parameters, "item()*", 0,
-                      call_subsequence),
+    SXML_BOUNDED_SEQUENCE_ROW("subsequence", subsequence_parameters, call_subsequence,
+                              subsequence_input_demand),
     SXML_FUNCTION_ROW("reverse", input_parameters, "item()*", 0, call_reverse),
     SXML_FUNCTION_ROW("zero-or-one", input_parameters, "item()?", 0, call_zero_or_one),
     SXML_FUNCTION_ROW("one-or-more", input_parameters, "item()+", 0, call_one_or_more),
@@ -1886,16 +1962,17 @@ static const sxml_native_function sequence_functions[] = {
      .result_type = SXML_BYTE_VIEW_INITIALIZER("item()*"),
      .call = NULL,
      .resumable_body = &sort_body},
-    SXML_SUBSEQUENCE_ROW("starts-with-subsequence", starts_with_subsequence_body),
-    SXML_SUBSEQUENCE_ROW("ends-with-subsequence", ends_with_subsequence_body),
-    SXML_SUBSEQUENCE_ROW("contains-subsequence", contains_subsequence_body),
+    SXML_SUBSEQUENCE_ROW("starts-with-subsequence", starts_with_subsequence_body,
+                         starts_with_input_demand),
+    SXML_SUBSEQUENCE_ROW("ends-with-subsequence", ends_with_subsequence_body, NULL),
+    SXML_SUBSEQUENCE_ROW("contains-subsequence", contains_subsequence_body, NULL),
     SXML_FUNCTION_ROW("identity", input_parameters, "item()*", 0, call_identity),
     SXML_FUNCTION_ROW("unordered", input_parameters, "item()*", 0, call_identity),
     SXML_FUNCTION_ROW("void", void_parameters, "empty-sequence()", 0, call_void),
     SXML_FUNCTION_ROW("foot", input_parameters, "item()?", 0, call_foot),
     SXML_FUNCTION_ROW("trunk", input_parameters, "item()*", 0, call_trunk),
-    SXML_FUNCTION_ROW("slice", slice_parameters, "item()*", 0, call_slice),
-    SXML_FUNCTION_ROW("items-at", items_at_parameters, "item()*", 0, call_items_at),
+    SXML_BOUNDED_SEQUENCE_ROW("slice", slice_parameters, call_slice, slice_input_demand),
+    SXML_BOUNDED_SEQUENCE_ROW("items-at", items_at_parameters, call_items_at, items_at_input_demand),
     SXML_FUNCTION_ROW("replicate", replicate_parameters, "item()*", 0, call_replicate),
     SXML_FUNCTION_ROW("insert-separator", insert_separator_parameters, "item()*", 0,
                       call_insert_separator),

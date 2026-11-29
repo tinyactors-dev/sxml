@@ -350,6 +350,10 @@ typedef struct sxml_native_function {
        (static const data); NULL otherwise. A row has call or
        resumable_body, never both. */
     const sxml_resumable_native_body *resumable_body;
+    /* How much of argument 0 is needed given the other arguments, which
+       have already been coerced. The demand is zero when the whole input
+       is needed. NULL when a row does not compute a runtime demand. */
+    sxml_status (*input_demand)(const sxml_function_call *call, uint64_t *demand);
 } sxml_native_function;
 
 typedef struct sxml_native_function_view {

@@ -3,10 +3,10 @@
   <summary>Produces a sequence from an initial item and a step function. Each
     step receives the current item and its position, starting at 1. An
     empty step result ends the sequence.</summary>
-  <usage>Use a one-argument step when the position is unnecessary. To consume an
-    unbounded sequence, use a bounded prefix the compiler can recognize, such
-    as a literal position, range predicate or `subsequence` with constant
-    bounds. Reading the entire result requires a terminating step.</usage>
+  <usage>Use a one-argument step when the position is unnecessary. To consume a bounded
+    prefix of an unbounded sequence, pass the generator to a positional predicate,
+    `subsequence`, or `slice`. The bound can come from a runtime parameter.
+    Operations that read the entire result require a terminating step.</usage>
   <example>
     <title>Take the first eight powers of two</title>
     <expression>generate(1, fn { . * 2 })[1 to 8]</expression>
@@ -16,6 +16,14 @@
     <title>Use the step position and stop explicitly</title>
     <expression>generate(1, fn($value, $position) { if ($position lt 5) { $value + $position } })</expression>
     <result>1, 2, 4, 7, 11</result>
+  </example>
+  <example>
+    <title>Use a bound supplied at runtime</title>
+    <expression>let $take := fn($n as xs:integer) {
+  subsequence(generate(1, fn { . * 2 }), 1, $n)
+}
+return $take(4)</expression>
+    <result>1, 2, 4, 8</result>
   </example>
   <see-also>fn:subsequence fn:slice fn:while-do fn:do-until</see-also>
 </function>

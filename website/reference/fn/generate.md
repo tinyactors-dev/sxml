@@ -21,7 +21,7 @@ fn:generate($init as item(), $step as fn(item(), xs:integer) as item()?) as item
 
 ## When to use it
 
-Use a one-argument step when the position is unnecessary. To consume an unbounded sequence, use a bounded prefix the compiler can recognize, such as a literal position, range predicate or `subsequence` with constant bounds. Reading the entire result requires a terminating step.
+Use a one-argument step when the position is unnecessary. To consume a bounded prefix of an unbounded sequence, pass the generator to a positional predicate, `subsequence`, or `slice`. The bound can come from a runtime parameter. Operations that read the entire result require a terminating step.
 
 ## Examples
 
@@ -58,6 +58,24 @@ sxml prints:
 4
 7
 11
+```
+
+### Use a bound supplied at runtime
+
+```xquery
+let $take := fn($n as xs:integer) {
+  subsequence(generate(1, fn { . * 2 }), 1, $n)
+}
+return $take(4)
+```
+
+sxml prints:
+
+```text
+1
+2
+4
+8
 ```
 
 ## Conformance

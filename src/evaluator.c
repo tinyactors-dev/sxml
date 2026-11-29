@@ -15,12 +15,14 @@
  * simple map). The machine is described in src/evaluator_internal.h.
  */
 #include "cast_internal.h"
+#include "decimal_internal.h"
 #include "evaluator_internal.h"
 #include "evaluator_machine_internal.h"
 #include "function_library_core_internal.h"
 #include "operator_internal.h"
 #include "xdm_internal.h"
 
+#include <math.h>
 #include <stdalign.h>
 #include <string.h>
 
@@ -971,6 +973,17 @@ static sxml_evaluator_task sxml_expression_task(const sxml_ir_function *function
     return task;
 }
 
+/* A runtime demand can tighten the prefix already known by the compiler. */
+static uint64_t sxml_expression_item_demand(const sxml_evaluator_task *task) {
+    if (task->delivers_content) {
+        return 0;
+    }
+    const uint32_t fixed = sxml_ir_unit_get_expression(task->function->unit,
+                                                       task->expression)->item_demand;
+    return task->item_demand == 0 || (fixed != 0 && fixed < task->item_demand)
+        ? fixed : task->item_demand;
+}
+
 /* Releases the arguments of a CALL task. */
 static void sxml_release_arguments(sxml_dynamic_context *context,
                                    sxml_call_state *call) {
@@ -1028,6 +1041,7 @@ static void sxml_release_sort_state(sxml_dynamic_context *context,
 /* Releases what task holds (not the task's place on the stack). */
 static void sxml_machine_release_task(sxml_dynamic_context *context,
                                       sxml_evaluator_task *task) {
+    sxml_sequence_release(task->prepared_predicate);
     if (task->counts_depth) {
         context->evaluation_depth -= 1;
         task->counts_depth = false;
@@ -1250,6 +1264,9 @@ static sxml_status sxml_machine_read_atom(sxml_dynamic_context *context,
     case SXML_EVALUATOR_SLOT_STATE_BEING_COMPUTED:
         return sxml_error_record_report(context->error_record,
                                         &sxml_circular_variable_error);
+    case SXML_EVALUATOR_SLOT_STATE_DEFERRED:
+        /* Only the consumer selected by the demand pass may read it. */
+        return SXML_STATUS_INVALID_ARGUMENT;
     case SXML_EVALUATOR_SLOT_STATE_BOUND:
         break;
     }
@@ -1382,6 +1399,7 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
         task = sxml_machine_top(context);
     }
     const size_t task_count = context->task_stack.task_count;
+    const uint64_t item_demand = task->item_demand;
     sxml_evaluator_task *below =
         task_count >= 2 ? &context->task_stack.tasks[task_count - 2] : NULL;
     const bool is_tail_call = below != NULL && task->function != NULL &&
@@ -1419,6 +1437,7 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
     if (status == SXML_STATUS_OK) {
         sxml_machine_fill_frame(context, frame_base, call);
         sxml_evaluator_task body = sxml_expression_task(callee, frame_base, callee->body);
+        body.item_demand = item_demand;
         /* The body of a delivering call delivers (D166): its value would
            reach the receiver unchanged. */
         body.delivers_content = sxml_machine_top(context)->delivers_content;
@@ -1496,17 +1515,9 @@ static sxml_status sxml_machine_start_native_steps(sxml_dynamic_context *context
     record->row = row;
     record->state = body->state_byte_count == 0 ? NULL : (uint8_t *)memory + state_offset;
     record->step_number = 0;
-    /* A static call (no function item) has its expression's item demand
-       (D259), unless it delivers into a construction (D166). */
-    record->item_demand = 0;
-    if (task->details.call.function_item.representation == 0 && task->function != NULL &&
-        task->expression.value != 0 && !task->delivers_content) {
-        const sxml_ir_expression *expression =
-            sxml_ir_unit_get_expression(task->function->unit, task->expression);
-        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL) {
-            record->item_demand = expression->item_demand;
-        }
-    }
+    /* The call carries its own demand, never the demand of a caller that
+       only supplied its source location (D259). */
+    record->item_demand = task->delivers_content ? 0 : task->item_demand;
     record->call = (sxml_function_call){
         .function_item = task->details.call.function_item,
         .arguments = {.sequences = record->arguments, .sequence_count = argument_count},
@@ -3371,9 +3382,8 @@ static sxml_status sxml_loop_take_demand(sxml_dynamic_context *context,
                                          const sxml_ir_map *map) {
     const bool is_path = map != NULL && (map->flags & SXML_IR_MAP_REQUIRES_NODES) != 0;
     sxml_evaluator_task *task = sxml_machine_top(context);
-    const sxml_ir_expression *expression =
-        sxml_ir_unit_get_expression(task->function->unit, task->expression);
-    if (expression->item_demand == 0 || task->delivers_content) {
+    const uint64_t demand = sxml_expression_item_demand(task);
+    if (demand == 0) {
         return SXML_STATUS_OK;
     }
     if (is_path) {
@@ -3384,7 +3394,7 @@ static sxml_status sxml_loop_take_demand(sxml_dynamic_context *context,
             return status;
         }
     }
-    task->details.loop.item_demand = expression->item_demand;
+    task->details.loop.item_demand = demand;
     return SXML_STATUS_OK;
 }
 
@@ -4290,6 +4300,10 @@ static bool sxml_filter_read_fixed_atom(sxml_dynamic_context *context, sxml_ir_a
     return true;
 }
 
+static sxml_ir_expression_index sxml_past_global_reads(sxml_dynamic_context *context,
+                                                        const sxml_ir_function *function,
+                                                        sxml_ir_expression_index index);
+
 /*
  * Recognizes a positional filter (glossary `positional_filter`): a FILTER
  * whose predicate compares the context position with an atom the FILTER
@@ -4306,8 +4320,10 @@ static void sxml_filter_find_positions(sxml_dynamic_context *context,
                                        sxml_positional_filter *positional) {
     positional->is_positional = false;
     const sxml_evaluator_task *task = sxml_machine_top(context);
+    const sxml_ir_expression_index predicate_index =
+        sxml_past_global_reads(context, task->function, filter->predicate);
     const sxml_ir_expression *predicate =
-        sxml_ir_unit_get_expression(task->function->unit, filter->predicate);
+        sxml_ir_unit_get_expression(task->function->unit, predicate_index);
     const sxml_ir_slot position_slot = filter->focus.context_position;
     if (predicate->expression_kind != SXML_IR_EXPRESSION_KIND_BINARY || position_slot.value == 0 ||
         filter->index.key.value != 0) {
@@ -4385,6 +4401,27 @@ typedef struct sxml_position_filter {
     bool is_handled;
 } sxml_position_filter;
 
+static sxml_status sxml_filter_finish_positions(sxml_dynamic_context *context,
+                                                sxml_position_interval positions) {
+    const sxml_sequence input = sxml_machine_top(context)->details.loop.input;
+    const int64_t first_position = positions.first_position < 1 ? 1 : positions.first_position;
+    sxml_sequence value = sxml_sequence_empty();
+    if (positions.last_position >= first_position) {
+        const sxml_status status = sxml_sequence_make_slice(
+            context->item_heap,
+            &(sxml_item_span){.input = input,
+                              .first_index = (uint64_t)first_position - 1,
+                              .has_end = positions.last_position != INT64_MAX,
+                              .end_index = (uint64_t)positions.last_position,
+                              .error_record = context->error_record},
+            &value);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    return sxml_machine_finish(context, value);
+}
+
 static sxml_status sxml_filter_by_positions(sxml_dynamic_context *context,
                                             const sxml_ir_filter *filter,
                                             sxml_position_filter *outcome) {
@@ -4402,23 +4439,121 @@ static sxml_status sxml_filter_by_positions(sxml_dynamic_context *context,
         return SXML_STATUS_OK;
     }
     outcome->is_handled = true;
-    const sxml_position_interval positions = positional.positions;
-    const int64_t first_position = positions.first_position < 1 ? 1 : positions.first_position;
-    sxml_sequence value = sxml_sequence_empty();
-    if (positions.last_position >= first_position) {
-        const sxml_status status = sxml_sequence_make_slice(
-            context->item_heap,
-            &(sxml_item_span){.input = input,
-                              .first_index = (uint64_t)first_position - 1,
-                              .has_end = positions.last_position != INT64_MAX,
-                              .end_index = (uint64_t)positions.last_position,
-                              .error_record = context->error_record},
-            &value);
+    return sxml_filter_finish_positions(context, positional.positions);
+}
+
+/* An integer range is represented by its ends, even when very large. */
+static sxml_status sxml_predicate_range_bounds(sxml_sequence value,
+                                               sxml_error_record *error_record,
+                                               sxml_position_interval *positions) {
+    uint64_t count = 0;
+    sxml_status status = sxml_sequence_count(value, error_record, &count);
+    sxml_item first = {0};
+    sxml_item last = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_get_item(value, (sxml_item_request){.error_record = error_record},
+                                        &first);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_get_item(value,
+            (sxml_item_request){.item_index = count - 1, .error_record = error_record}, &last);
+    }
+    if (status == SXML_STATUS_OK) {
+        const int64_t start = first.payload.integer;
+        const int64_t end = last.payload.integer;
+        *positions = (sxml_position_interval){.first_position = start <= end ? start : end,
+                                              .last_position = start <= end ? end : start};
+    }
+    return status;
+}
+
+static bool sxml_is_predicate_range(sxml_sequence value) {
+    const sxml_sequence_representation kind = sxml_sequence_get_representation(value);
+    return kind == SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE ||
+           kind == SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE;
+}
+
+/* Largest possible integer position equal to this number. Floating point
+   comparisons promote the position, so at large magnitudes several adjacent
+   integers may match. The next floating-point value gives a safe bound. */
+static sxml_status sxml_numeric_position_demand(sxml_item item, uint64_t *demand) {
+    sxml_atomic_datum datum;
+    const sxml_status status = sxml_atomic_item_get_datum(item, &datum);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    *demand = 1;
+    if (datum.datum_kind == SXML_DATUM_KIND_INTEGER) {
+        if (datum.datum_details.integer > 1) {
+            *demand = (uint64_t)datum.datum_details.integer;
+        }
+    } else if (datum.datum_kind == SXML_DATUM_KIND_DECIMAL) {
+        const sxml_decimal *decimal = sxml_atomic_item_get_decimal(item);
+        if (decimal != NULL && !sxml_decimal_is_negative(decimal) &&
+            sxml_decimal_is_integer(decimal)) {
+            int64_t position = 0;
+            if (sxml_decimal_to_integer(decimal, &position) != SXML_STATUS_OK) {
+                *demand = INT64_MAX;
+            } else if (position > 1) {
+                *demand = (uint64_t)position;
+            }
+        }
+    } else if (datum.datum_kind == SXML_DATUM_KIND_FLOAT ||
+               datum.datum_kind == SXML_DATUM_KIND_DOUBLE) {
+        const bool is_float = datum.datum_kind == SXML_DATUM_KIND_FLOAT;
+        const double value = is_float ? (double)datum.datum_details.float_number
+                                      : datum.datum_details.double_number;
+        if (value > 1.0 && isfinite(value) && trunc(value) == value) {
+            const double bound = value < (is_float ? 0x1p24 : 0x1p53) ? value
+                : (is_float ? (double)nextafterf(datum.datum_details.float_number, INFINITY)
+                            : nextafter(value, INFINITY));
+            *demand = bound < 0x1p63 ? (uint64_t)bound : INT64_MAX;
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_prepared_predicate_demand(sxml_dynamic_context *context,
+                                                  sxml_sequence value, uint64_t *demand) {
+    if (sxml_is_predicate_range(value)) {
+        sxml_position_interval positions;
+        const sxml_status status = sxml_predicate_range_bounds(value, context->error_record,
+                                                               &positions);
+        if (status == SXML_STATUS_OK) {
+            *demand = positions.last_position > 1 ? (uint64_t)positions.last_position : 1;
+        }
+        return status;
+    }
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(value);
+    sxml_iteration_step step;
+    sxml_status status = sxml_sequence_iterator_next(&iterator, context->error_record, &step);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (!step.has_item || !sxml_atomic_item_is_numeric(step.item)) {
+        sxml_effective_boolean_value truth;
+        status = sxml_evaluator_compute_effective_boolean_value(value, context->error_record, &truth);
+        if (status == SXML_STATUS_OK) {
+            *demand = truth.is_true ? sxml_expression_item_demand(sxml_machine_top(context)) : 1;
+        }
+        return status;
+    }
+    *demand = 1;
+    do {
+        if (!sxml_atomic_item_is_numeric(step.item)) {
+            return sxml_error_record_report(context->error_record, &sxml_numeric_predicate_error);
+        }
+        uint64_t position = 0;
+        status = sxml_numeric_position_demand(step.item, &position);
         if (status != SXML_STATUS_OK) {
             return status;
         }
-    }
-    return sxml_machine_finish(context, value);
+        if (position > *demand) {
+            *demand = position;
+        }
+        status = sxml_sequence_iterator_next(&iterator, context->error_record, &step);
+    } while (status == SXML_STATUS_OK && step.has_item);
+    return status;
 }
 
 static sxml_status sxml_make_leaf_value(sxml_dynamic_context *context,
@@ -4748,6 +4883,51 @@ static sxml_status sxml_filter_advance(sxml_dynamic_context *context,
     return status;
 }
 
+static sxml_status sxml_filter_apply_prepared(sxml_dynamic_context *context) {
+    sxml_evaluator_task *task = sxml_machine_top(context);
+    const sxml_sequence predicate = task->prepared_predicate;
+    if (sxml_is_predicate_range(predicate)) {
+        sxml_position_interval positions;
+        const sxml_status status = sxml_predicate_range_bounds(predicate, context->error_record,
+                                                               &positions);
+        return status == SXML_STATUS_OK ? sxml_filter_finish_positions(context, positions) : status;
+    }
+    const sxml_sequence_representation kind = sxml_sequence_get_representation(predicate);
+    if (kind == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
+        kind == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
+        sxml_constant_filter outcome = {.is_handled = false};
+        const sxml_status status = sxml_filter_by_constant(context, predicate, &outcome);
+        if (status != SXML_STATUS_OK || outcome.is_handled) {
+            return status;
+        }
+    }
+    sxml_loop_state *loop = &task->details.loop;
+    for (;;) {
+        sxml_iteration_step step;
+        sxml_status status = sxml_sequence_iterator_next(&loop->iterator, context->error_record, &step);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (!step.has_item || sxml_loop_has_enough(loop)) {
+            return sxml_loop_finish(context);
+        }
+        status = sxml_dynamic_context_charge_steps(context, 1);
+        sxml_predicate_outcome outcome = {.selects = false};
+        if (status == SXML_STATUS_OK) {
+            loop->position += 1;
+            status = sxml_predicate_selects(context,
+                (sxml_predicate_test){.value = predicate, .position = loop->position}, &outcome);
+        }
+        if (status == SXML_STATUS_OK && outcome.selects) {
+            sxml_item_retain(step.item);
+            status = sxml_loop_append(context, loop, sxml_sequence_from_item(step.item));
+        }
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+}
+
 /* FILTER (XPath 4.0, section 4.4.1). A predicate whose focus slots are
    all unused (it does not depend on the focus) has the same value for
    every item, so it is computed once and applied as a constant one is:
@@ -4778,21 +4958,8 @@ static sxml_status sxml_machine_step_filter(sxml_dynamic_context *context,
         return sxml_filter_select_inline(context, filter, inline_predicate);
     }
     if ((task->phase & SXML_FILTER_PHASE_ONCE) != 0) {
-        task->phase &= ~(uint32_t)SXML_FILTER_PHASE_ONCE;
-        const sxml_sequence value = sxml_machine_take_value(context);
-        sxml_constant_filter once_filter = {.is_handled = false};
-        /* Several items (a sequence of numbers selects several positions,
-           section 4.4.1) go to the loop. */
-        const sxml_sequence_representation representation =
-            sxml_sequence_get_representation(value);
-        if (representation == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
-            representation == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
-            status = sxml_filter_by_constant(context, value, &once_filter);
-        }
-        sxml_sequence_release(value);
-        if (status != SXML_STATUS_OK || once_filter.is_handled) {
-            return status;
-        }
+        task->prepared_predicate = sxml_machine_take_value(context);
+        return sxml_filter_apply_prepared(context);
     } else if (task->phase == 0) {
         const sxml_ir_expression *predicate =
             sxml_ir_unit_get_expression(task->function->unit, filter->predicate);
@@ -4809,6 +4976,9 @@ static sxml_status sxml_machine_step_filter(sxml_dynamic_context *context,
             return status;
         }
         task = sxml_machine_top(context);
+        if (task->has_prepared_predicate) {
+            return sxml_filter_apply_prepared(context);
+        }
         sxml_position_filter position_filter = {.is_handled = false};
         status = sxml_filter_by_positions(context, filter, &position_filter);
         if (status != SXML_STATUS_OK || position_filter.is_handled) {
@@ -5433,6 +5603,7 @@ static sxml_status sxml_leaf_call_arguments(sxml_dynamic_context *context,
 static sxml_status sxml_start_static_call(sxml_dynamic_context *context,
                                           const sxml_ir_static_call *static_call) {
     sxml_evaluator_task *task = sxml_machine_top(context);
+    task->item_demand = sxml_expression_item_demand(task);
     const sxml_ir_function_target target = static_call->target;
     sxml_status status = SXML_STATUS_OK;
     switch (target.target_kind) {
@@ -5720,6 +5891,8 @@ static sxml_status sxml_start_dynamic_call(sxml_dynamic_context *context,
             sxml_sequence_release(functions);
             return status;
         }
+        sxml_evaluator_task *task = sxml_machine_top(context);
+        task->item_demand = sxml_expression_item_demand(task);
         /* functions owns the one item; the call takes it over. */
         sxml_machine_become_call(
             context, &(sxml_call_state){.function_item = functions.content,
@@ -6041,14 +6214,171 @@ static sxml_status sxml_machine_step_global_read(sxml_dynamic_context *context,
                      .global_number = read->global.value});
 }
 
+/* A deferred local binding is invisible to ordinary reads. Its consumer
+   requests the producer in the original frame, on this same machine. */
+static void sxml_machine_defer_binding(sxml_dynamic_context *context,
+                                        const sxml_ir_let *let) {
+    const sxml_evaluator_task *task = sxml_machine_top(context);
+    sxml_evaluator_slot *slot = &context->frame_stack.slots[task->frame_base + let->variable.value - 1];
+    sxml_sequence_release(slot->value);
+    *slot = (sxml_evaluator_slot){.slot_state = SXML_EVALUATOR_SLOT_STATE_DEFERRED,
+                                 .deferred_expression = let->bound_expression};
+}
+
+static sxml_status sxml_native_input_demand(sxml_dynamic_context *context,
+                                            const sxml_ir_static_call *call,
+                                            uint64_t *demand) {
+    const sxml_ir_atom_view atoms = sxml_ir_unit_get_atoms(
+        sxml_machine_top(context)->function->unit, call->arguments);
+    sxml_sequence arguments[4] = {0};
+    if (atoms.atom_count > sizeof(arguments) / sizeof(arguments[0])) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    for (size_t index = 1; index < atoms.atom_count; index += 1) {
+        const sxml_status status = sxml_machine_read_atom(context, atoms.atoms[index], &arguments[index]);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    return call->target.native_function->input_demand(
+        &(sxml_function_call){.item_heap = context->item_heap,
+                              .dynamic_context = context,
+                              .error_record = context->error_record,
+                              .arguments = {.sequences = arguments, .sequence_count = atoms.atom_count}},
+        demand);
+}
+
+/* A producer of unknown cardinality may be empty, so do not evaluate its
+   predicate in advance. A bound already in the frame can still be used
+   when recognizing it needs no call, coercion, or new evaluation. */
+static uint64_t sxml_filter_input_demand(sxml_dynamic_context *context,
+                                         const sxml_ir_filter *filter) {
+    sxml_positional_filter positional;
+    sxml_filter_find_positions(context, filter, &positional);
+    if (positional.is_positional) {
+        if (positional.positions.last_position == INT64_MAX) {
+            return 0;
+        }
+        return positional.positions.last_position > 1 ?
+            (uint64_t)positional.positions.last_position : 1;
+    }
+    if (filter->focus.context_value.value != 0 || filter->focus.context_position.value != 0) {
+        return 0;
+    }
+    const sxml_evaluator_task *task = sxml_machine_top(context);
+    const sxml_ir_expression *predicate =
+        sxml_ir_unit_get_expression(task->function->unit, filter->predicate);
+    sxml_sequence value = sxml_sequence_empty();
+    if (predicate->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY &&
+        predicate->binary.operator == SXML_IR_BINARY_OPERATOR_RANGE) {
+        sxml_sequence first = sxml_sequence_empty();
+        if (!sxml_filter_read_fixed_atom(context, predicate->binary.left_operand, &first) ||
+            sxml_sequence_get_representation(first) != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
+            sxml_item_get_representation(first.content) != SXML_ITEM_REPRESENTATION_INTEGER ||
+            !sxml_filter_read_fixed_atom(context, predicate->binary.right_operand, &value) ||
+            sxml_sequence_get_representation(value) != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
+            sxml_item_get_representation(value.content) != SXML_ITEM_REPRESENTATION_INTEGER) {
+            return 0;
+        }
+        return value.content.payload.integer >= first.content.payload.integer &&
+                value.content.payload.integer > 1 ? (uint64_t)value.content.payload.integer : 1;
+    }
+    if (predicate->expression_kind != SXML_IR_EXPRESSION_KIND_ATOM ||
+        !sxml_filter_read_fixed_atom(context, predicate->atom, &value)) {
+        return 0;
+    }
+    if (sxml_is_predicate_range(value)) {
+        sxml_position_interval positions;
+        if (sxml_predicate_range_bounds(value, NULL, &positions) == SXML_STATUS_OK) {
+            return positions.last_position > 1 ? (uint64_t)positions.last_position : 1;
+        }
+    }
+    uint64_t demand = 0;
+    if (sxml_sequence_get_representation(value) == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
+        sxml_atomic_item_is_numeric(value.content) &&
+        sxml_numeric_position_demand(value.content, &demand) == SXML_STATUS_OK) {
+        return demand;
+    }
+    return 0;
+}
+
+enum {
+    SXML_EXPRESSION_PHASE_PREPARING_PREDICATE = 16,
+    SXML_EXPRESSION_PHASE_READING_DEFERRED_INPUT = 17,
+};
+
+typedef struct sxml_deferred_input_step {
+    bool is_handled;
+} sxml_deferred_input_step;
+
+static sxml_status sxml_machine_read_deferred_input(sxml_dynamic_context *context,
+                                                    const sxml_ir_expression *expression,
+                                                    sxml_deferred_input_step *outcome) {
+    sxml_evaluator_task *task = sxml_machine_top(context);
+    const sxml_evaluator_slot *slot = NULL;
+    const sxml_status status = sxml_machine_find_slot(
+        context, sxml_ir_slot_atom(expression->deferred_input), &slot);
+    if (status != SXML_STATUS_OK || slot == NULL ||
+        slot->slot_state != SXML_EVALUATOR_SLOT_STATE_DEFERRED) {
+        return status;
+    }
+    outcome->is_handled = true;
+    if (task->phase == SXML_EXPRESSION_PHASE_READING_DEFERRED_INPUT) {
+        sxml_machine_bind(context, (sxml_slot_binding){.frame_base = task->frame_base,
+                                                       .slot = expression->deferred_input},
+                          sxml_machine_take_value(context));
+        task->phase = 0;
+        return SXML_STATUS_OK;
+    }
+    if (task->phase == 0 && expression->has_nonempty_deferred_input &&
+        expression->filter.focus.context_value.value == 0 &&
+        expression->filter.focus.context_position.value == 0) {
+        task->phase = SXML_EXPRESSION_PHASE_PREPARING_PREDICATE;
+        const sxml_evaluator_task predicate = sxml_expression_task(task->function, task->frame_base,
+                                                                   expression->filter.predicate);
+        return sxml_machine_push_operand(context, &predicate);
+    }
+    uint64_t demand = 0;
+    sxml_status demand_status = SXML_STATUS_OK;
+    if (task->phase == SXML_EXPRESSION_PHASE_PREPARING_PREDICATE) {
+        task->prepared_predicate = sxml_machine_take_value(context);
+        task->has_prepared_predicate = true;
+        demand_status = sxml_prepared_predicate_demand(context, task->prepared_predicate, &demand);
+    } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL) {
+        demand_status = sxml_native_input_demand(context, &expression->static_call, &demand);
+    } else {
+        demand = sxml_filter_input_demand(context, &expression->filter);
+    }
+    if (demand_status != SXML_STATUS_OK) {
+        return demand_status;
+    }
+    sxml_evaluator_task operand = sxml_expression_task(task->function, task->frame_base,
+                                                        slot->deferred_expression);
+    operand.item_demand = demand;
+    task->phase = SXML_EXPRESSION_PHASE_READING_DEFERRED_INPUT;
+    return sxml_machine_push_operand(context, &operand);
+}
+
 /* Runs the EXPRESSION task on top for one step. */
 static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
     sxml_evaluator_task *task = sxml_machine_top(context);
     const sxml_ir_expression *expression =
         sxml_ir_unit_get_expression(task->function->unit, task->expression);
+    if (expression->deferred_input.value != 0) {
+        sxml_deferred_input_step step = {.is_handled = false};
+        const sxml_status status = sxml_machine_read_deferred_input(context, expression, &step);
+        if (status != SXML_STATUS_OK || step.is_handled) {
+            return status;
+        }
+    }
     switch (expression->expression_kind) {
     case SXML_IR_EXPRESSION_KIND_LET:
         if (task->phase == 0) {
+            if (expression->let.is_deferred) {
+                sxml_machine_defer_binding(context, &expression->let);
+                task->expression = expression->let.body;
+                return SXML_STATUS_OK;
+            }
             const sxml_ir_expression *body =
                 sxml_ir_unit_get_expression(task->function->unit, expression->let.body);
             if (body->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&

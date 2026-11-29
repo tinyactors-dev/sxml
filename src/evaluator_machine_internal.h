@@ -212,6 +212,11 @@ struct sxml_evaluator_task {
     /* EXPRESSION and PART: what it evaluates; others: where they come
        from, for error locations (0 when unknown). */
     sxml_ir_expression_index expression;
+    /* The runtime item demand of a deferred input (zero for all). */
+    uint64_t item_demand;
+    /* An independent predicate evaluated before requesting the input. */
+    sxml_sequence prepared_predicate;
+    bool has_prepared_predicate;
     /* True for a task that counts in the evaluation depth. */
     bool counts_depth;
     /* True for a catching task (see "Catching"). */

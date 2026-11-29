@@ -90,12 +90,15 @@ typedef enum sxml_evaluator_slot_state {
        XQDY0054 (a circular definition). */
     SXML_EVALUATOR_SLOT_STATE_BEING_COMPUTED,
     SXML_EVALUATOR_SLOT_STATE_BOUND,
+    /* A local LET waiting for its single consumer to request its value. */
+    SXML_EVALUATOR_SLOT_STATE_DEFERRED,
 } sxml_evaluator_slot_state;
 
 /* One variable's place: an owned value when bound. */
 typedef struct sxml_evaluator_slot {
     sxml_sequence value;
     sxml_evaluator_slot_state slot_state;
+    sxml_ir_expression_index deferred_expression;
 } sxml_evaluator_slot;
 
 typedef struct sxml_evaluator_slot_view {

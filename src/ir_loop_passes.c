@@ -1825,7 +1825,13 @@ static sxml_status hoist_loop(loop_pass *pass, sxml_ir_expression_index index) {
            LET the predicate never ran, and raise its error. The guard
            rule holds only for loops that run their body for the first
            item of every non-empty input (packet 4.21). */
-        if (expression.filter.index.key.value != 0) {
+        if (expression.filter.index.key.value != 0 ||
+            (expression.filter.focus.context_value.value == 0 &&
+             expression.filter.focus.context_position.value == 0 &&
+             expression.filter.focus.context_size.value == 0)) {
+            /* The evaluator already computes independent predicates once.
+               Keeping them in the filter also lets it determine the input
+               demand before starting a generator. */
             return SXML_STATUS_OK;
         }
         loop.input = expression.filter.input;
@@ -3126,6 +3132,190 @@ static void settle_demands(const loop_pass *pass, demand_state *state) {
     }
 }
 
+/* Moving a producer into its sole reader must stay in the same frame and
+   on the same LET chain. In particular it must not run under another focus,
+   inside a loop, or under a different error handler. */
+static bool consumer_follows_binding(const demand_state *state, size_t reader,
+                                     sxml_ir_expression_index binding) {
+    while (reader != 0) {
+        const demand_member *member = member_at(state, reader);
+        if (member->role != SXML_DEMAND_ROLE_LET_BODY &&
+            member->role != SXML_DEMAND_ROLE_LET_BOUND && member->role != SXML_DEMAND_ROLE_BRANCH) {
+            return false;
+        }
+        reader = member->parent;
+        if (member_at(state, reader)->index.value == binding.value) {
+            return member->role == SXML_DEMAND_ROLE_LET_BODY;
+        }
+    }
+    return false;
+}
+
+typedef struct demand_producer {
+    bool accepts_demand;
+    bool starts_with_an_item;
+} demand_producer;
+
+static bool target_is_generate(sxml_ir_function_target target) {
+    return target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
+           target.native_function->function_namespace == SXML_NAMESPACE_FUNCTIONS &&
+           sxml_byte_view_equals(target.native_function->local_name,
+                                 SXML_BYTE_VIEW_FROM_LITERAL("generate"));
+}
+
+static demand_producer describe_demand_producer(const loop_pass *pass,
+                                                const slot_census *census,
+                                                sxml_ir_expression_index index) {
+    sxml_ir_expression expression = expression_at(pass, index);
+    while (expression.expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+        expression = expression_at(pass, expression.let.body);
+    }
+    if (expression.expression_kind == SXML_IR_EXPRESSION_KIND_DYNAMIC_CALL) {
+        const sxml_ir_expression_index binding =
+            single_let_of(census, expression.dynamic_call.function_item);
+        bool starts_with_an_item = false;
+        if (binding.value != 0) {
+            const sxml_ir_expression function =
+                expression_at(pass, expression_at(pass, binding).let.bound_expression);
+            starts_with_an_item = function.expression_kind == SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE &&
+                                  target_is_generate(function.function_reference.target);
+        }
+        return (demand_producer){.accepts_demand = true, .starts_with_an_item = starts_with_an_item};
+    }
+    if (expression.expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL) {
+        const sxml_ir_function_target target = expression.static_call.target;
+        if (target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) {
+            return (demand_producer){.accepts_demand = true};
+        }
+        if (target_is_generate(target)) {
+            return (demand_producer){.accepts_demand = true, .starts_with_an_item = true};
+        }
+    }
+    return (demand_producer){0};
+}
+
+static sxml_ir_atom runtime_demand_input(const loop_pass *pass,
+                                         const sxml_ir_expression *expression) {
+    if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_FILTER &&
+        expression->filter.focus.context_size.value == 0 && expression->filter.index.key.value == 0) {
+        return expression->filter.input;
+    }
+    if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
+        expression->static_call.target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+        const sxml_native_function *row = expression->static_call.target.native_function;
+        const sxml_ir_atom_view arguments =
+            sxml_ir_unit_get_atoms(pass->unit, expression->static_call.arguments);
+        if (row->input_demand != NULL && arguments.atom_count > 1 && arguments.atom_count <= 4) {
+            return arguments.atoms[0];
+        }
+    }
+    return (sxml_ir_atom){.atom_kind = SXML_IR_ATOM_KIND_NONE};
+}
+
+typedef struct input_guard_search {
+    size_t reader;
+    sxml_ir_expression_index binding;
+    sxml_ir_slot input;
+} input_guard_search;
+
+/* Hoisting a bound out of a positional predicate guards it with a
+   nonemptiness check. A generator always yields its initial item, so that
+   check need not consume its input before the filter can set the demand. */
+static sxml_ir_expression_index find_input_guard(const loop_pass *pass, const demand_state *state,
+                                                 input_guard_search search) {
+    size_t member_number = search.reader;
+    while (member_number != 0) {
+        const demand_member *member = member_at(state, member_number);
+        member_number = member->parent;
+        const sxml_ir_expression_index index = member_at(state, member_number)->index;
+        if (index.value == search.binding.value) {
+            break;
+        }
+        const sxml_ir_expression parent = expression_at(pass, index);
+        if (member->role != SXML_DEMAND_ROLE_LET_BODY || parent.let.is_content) {
+            continue;
+        }
+        const sxml_ir_expression guard = expression_at(pass, parent.let.bound_expression);
+        if (guard.expression_kind != SXML_IR_EXPRESSION_KIND_QUANTIFIED ||
+            guard.quantified.quantifier != SXML_IR_QUANTIFIER_SOME ||
+            guard.quantified.input.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
+            guard.quantified.input.slot.value != search.input.value) {
+            continue;
+        }
+        const sxml_ir_expression condition = expression_at(pass, guard.quantified.condition);
+        if (condition.expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
+            condition.atom.atom_kind == SXML_IR_ATOM_KIND_CONSTANT) {
+            const sxml_sequence value = sxml_ir_unit_get_constant(pass->unit, condition.atom.constant);
+            sxml_atomic_datum datum;
+            if (sxml_sequence_get_representation(value) == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
+                sxml_atomic_item_get_datum(value.content, &datum) == SXML_STATUS_OK &&
+                datum.datum_kind == SXML_DATUM_KIND_BOOLEAN && datum.datum_details.boolean) {
+                return parent.let.bound_expression;
+            }
+        }
+    }
+    return (sxml_ir_expression_index){0};
+}
+
+/* F&O 4.0, fn:generate: start a producer only after its bounded reader
+   knows the bounds. The ordinary LET and call remain the fallback for
+   other uses of the same expression. */
+static sxml_status defer_demand_input(loop_pass *pass, const demand_state *state,
+                                      size_t reader) {
+    const demand_member *member = member_at(state, reader);
+    if (member->is_in_stream) {
+        return SXML_STATUS_OK;
+    }
+    sxml_ir_expression consumer = expression_at(pass, member->index);
+    const sxml_ir_atom input = runtime_demand_input(pass, &consumer);
+    const sxml_ir_expression_index binding = single_let_of(state->census, input);
+    if (binding.value == 0 || state->slot_demands[input.slot.value] != 0 ||
+        !consumer_follows_binding(state, reader, binding)) {
+        return SXML_STATUS_OK;
+    }
+    const uint32_t reads = read_count_of(state->census, input.slot);
+    if (reads > 2) {
+        return SXML_STATUS_OK;
+    }
+    sxml_ir_expression producer = expression_at(pass, binding);
+    if (producer.let.is_content) {
+        return SXML_STATUS_OK;
+    }
+    const demand_producer description =
+        describe_demand_producer(pass, state->census, producer.let.bound_expression);
+    if (!description.accepts_demand) {
+        return SXML_STATUS_OK;
+    }
+    consumer.has_nonempty_deferred_input =
+        consumer.expression_kind == SXML_IR_EXPRESSION_KIND_FILTER && description.starts_with_an_item;
+    if (reads != 1) {
+        if (reads != 2 || !consumer.has_nonempty_deferred_input) {
+            return SXML_STATUS_OK;
+        }
+        const sxml_ir_expression_index guard_index = find_input_guard(pass, state,
+            (input_guard_search){.reader = reader, .binding = binding, .input = input.slot});
+        if (guard_index.value == 0) {
+            return SXML_STATUS_OK;
+        }
+        const sxml_ir_expression guard = expression_at(pass, guard_index);
+        const sxml_ir_expression truth = expression_at(pass, guard.quantified.condition);
+        const sxml_status status = sxml_ir_unit_replace_expression(pass->unit,
+            &(sxml_ir_expression_replacement){.index = guard_index, .expression = truth});
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    consumer.deferred_input = input.slot;
+    producer.let.is_deferred = true;
+    sxml_status status = sxml_ir_unit_replace_expression(pass->unit,
+        &(sxml_ir_expression_replacement){.index = binding, .expression = producer});
+    if (status == SXML_STATUS_OK) {
+        status = sxml_ir_unit_replace_expression(pass->unit,
+            &(sxml_ir_expression_replacement){.index = member->index, .expression = consumer});
+    }
+    return status;
+}
+
 /* Sets the item demands of the body of the function at function_number. */
 static sxml_status set_function_demands(loop_pass *pass, uint32_t function_number) {
     slot_census census = {.uses = NULL, .use_count = 0};
@@ -3191,6 +3381,10 @@ static sxml_status set_function_demands(loop_pass *pass, uint32_t function_numbe
         status = sxml_ir_unit_replace_expression(
             pass->unit,
             &(sxml_ir_expression_replacement){.index = member->index, .expression = changed});
+    }
+    for (size_t reader = 0; status == SXML_STATUS_OK && reader < state.members.element_count;
+         reader += 1) {
+        status = defer_demand_input(pass, &state, reader);
     }
     if (memory != NULL) {
         sxml_allocator_release(pass->allocator, memory);
