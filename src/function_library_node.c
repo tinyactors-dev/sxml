@@ -239,36 +239,14 @@ static sxml_status call_distinct_ordered_nodes(const sxml_function_call *call,
         result);
 }
 
-/* Loads the document uri_reference names as fn:doc does with options:
-   *document_node, owned, is the loader's node, its XInclude result, the
-   validated copy of that, or the stripped copy of that (validation
-   first: strip-space "all" keeps the whitespace of elements of simple
-   content, F&O 4.0, 17.2.1). On failure *document_node is released. */
-typedef struct document_loading {
-    sxml_byte_view uri_reference;
-    const sxml_document_options *options;
-    /* Where load errors go; NULL leaves them unreported (fn:doc-available
-       asks only whether a document comes back). */
-    sxml_error_record *error_record;
-} document_loading;
-
-static sxml_status load_document_with_options(const sxml_function_call *call,
-                                              const document_loading *loading,
-                                              sxml_item *document_node) {
+/* XInclude and schema validation (F&O 4.0, 17.1.1) precede stripping
+   because strip-space="all" keeps whitespace of simple content (17.2.1). */
+static sxml_status postprocess_document(const sxml_function_call *call,
+                                        const sxml_document_loading *loading,
+                                        sxml_item *document_node) {
     const sxml_document_options *options = loading->options;
-    *document_node = (sxml_item){.representation = 0};
-    sxml_status status = sxml_dynamic_context_load_document(
-        call->dynamic_context,
-        &(sxml_document_request){
-            .uri_reference = loading->uri_reference,
-            .base_uri = sxml_dynamic_context_get_static_base_uri(call->dynamic_context),
-            .error_record = loading->error_record,
-            .blocks_external_resources = !options->trusts_external,
-            .validates_dtd = options->validates_dtd,
-            .skips_preparation = options->keeps_space,
-            .preparation_number = sxml_function_library_preparation_number(call)},
-        document_node);
-    if (status == SXML_STATUS_OK && options->processes_xinclude) {
+    sxml_status status = SXML_STATUS_OK;
+    if (options->processes_xinclude) {
         /* F&O 4.0, 17.1.1: xinclude (src/xinclude_internal.h). */
         status = sxml_function_library_process_xinclude(
             call,
@@ -302,14 +280,90 @@ static sxml_status load_document_with_options(const sxml_function_call *call,
     return status;
 }
 
+static const uint8_t document_postprocessing_computation = 0;
+
+/* The loaded node identifies the input and its raw parsing options.
+   Include the lexical schema scope when validation uses it (17.1.1). */
+static sxml_status postprocessing_key(const sxml_function_call *call,
+                                      const sxml_document_options *options,
+                                      sxml_evaluation_memo_key *key) {
+    const bool validates = sxml_sequence_get_representation(options->xsd_validation) !=
+                           SXML_SEQUENCE_REPRESENTATION_EMPTY;
+    const sxml_ir_static_context *scope =
+        validates ? sxml_dynamic_context_get_static_context(call->dynamic_context) : NULL;
+    const sxml_sequence members[] = {
+        sxml_sequence_from_item(key->subject),
+        options->xsd_validation,
+        sxml_sequence_from_item(sxml_atomic_item_from_integer((int64_t)(uintptr_t)scope)),
+    };
+    key->computation = &document_postprocessing_computation;
+    key->computation_number = (options->processes_xinclude ? 1U : 0U) |
+                              (options->strips_space ? 2U : 0U) |
+                              (options->trusts_external ? 4U : 0U) |
+                              (options->uses_schema_location_hints ? 8U : 0U);
+    return sxml_array_make(
+        call->item_heap,
+        (sxml_sequence_view){.sequences = members, .sequence_count = sizeof members / sizeof members[0]},
+        &key->subject);
+}
+
+sxml_status sxml_function_library_load_document_with_options(
+    const sxml_function_call *call, const sxml_document_loading *loading, sxml_item *document_node) {
+    const sxml_document_options *options = loading->options;
+    *document_node = (sxml_item){.representation = 0};
+    sxml_status status = sxml_dynamic_context_load_document(
+        call->dynamic_context,
+        &(sxml_document_request){
+            .uri_reference = loading->uri_reference,
+            .base_uri = loading->base_uri,
+            .error_record = loading->error_record,
+            .blocks_external_resources = !options->trusts_external,
+            .validates_dtd = options->validates_dtd,
+            .skips_preparation = options->keeps_space,
+            .preparation_number = sxml_function_library_preparation_number(call)},
+        document_node);
+    if (status != SXML_STATUS_OK ||
+        (!options->processes_xinclude && !options->strips_space &&
+         sxml_sequence_get_representation(options->xsd_validation) ==
+             SXML_SEQUENCE_REPRESENTATION_EMPTY)) {
+        return status;
+    }
+    if (options->allows_unstable_result) {
+        return postprocess_document(call, loading, document_node);
+    }
+    sxml_evaluation_memo_key key = {.subject = *document_node};
+    status = postprocessing_key(call, options, &key);
+    if (status != SXML_STATUS_OK) {
+        sxml_item_release(*document_node);
+        return status;
+    }
+    sxml_sequence kept = sxml_sequence_empty();
+    if (sxml_dynamic_context_find_memo(call->dynamic_context, &key, &kept)) {
+        sxml_item_release(*document_node);
+        *document_node = kept.content;
+        sxml_item_retain(*document_node);
+    } else {
+        status = postprocess_document(call, loading, document_node);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_dynamic_context_store_memo(
+                call->dynamic_context,
+                &(sxml_evaluation_memo_entry){.key = key,
+                                             .value = sxml_sequence_from_item(*document_node)});
+            if (status != SXML_STATUS_OK) {
+                sxml_item_release(*document_node);
+            }
+        }
+    }
+    sxml_item_release(key.subject);
+    return status;
+}
+
 /* fn:doc($source, $options := {}) (F&O 4.0, section 17.1.1): through the
    document loader, which gives the same node for the same URI within an
    evaluation; a relative URI is resolved against the static base URI
    (D88). The options are fn:parse-xml's (sxml_function_library_read_
-   document_options): strip-space="all" gives a stripped copy, a new tree
-   on every call; xsd-validation other than "skip" the validated copy of
-   that (F&O 4.0, 17.1.1 and 17.2.1, as fn:parse-xml); the rest the
-   loader's one way of parsing honours or rejects. */
+   document_options). For stable calls, the evaluation keeps transformed
+   copies in its memo in addition to the loader's parsed trees. */
 static sxml_status call_doc(const sxml_function_call *call, sxml_sequence *result) {
     if (call->dynamic_context == NULL) {
         return sxml_function_library_report(call, &no_dynamic_context_error);
@@ -335,11 +389,13 @@ static sxml_status call_doc(const sxml_function_call *call, sxml_sequence *resul
     }
     sxml_item document_node = {.representation = 0};
     if (status == SXML_STATUS_OK) {
-        status = load_document_with_options(
+        status = sxml_function_library_load_document_with_options(
             call,
-            &(document_loading){.uri_reference = uri_reference.utf8,
-                                .options = &options,
-                                .error_record = call->error_record},
+            &(sxml_document_loading){
+                .uri_reference = uri_reference.utf8,
+                .base_uri = sxml_dynamic_context_get_static_base_uri(call->dynamic_context),
+                .options = &options,
+                .error_record = call->error_record},
             &document_node);
     }
     sxml_sequence_release(options.xsd_validation);
@@ -394,11 +450,13 @@ static sxml_status call_doc_available(const sxml_function_call *call, sxml_seque
         status = sxml_function_library_read_string_argument(call, 0, &uri_reference);
         sxml_item document_node = {.representation = 0};
         if (status == SXML_STATUS_OK) {
-            status = load_document_with_options(
+            status = sxml_function_library_load_document_with_options(
                 call,
-                &(document_loading){.uri_reference = uri_reference.utf8,
-                                    .options = &options,
-                                    .error_record = NULL},
+                &(sxml_document_loading){
+                    .uri_reference = uri_reference.utf8,
+                    .base_uri = sxml_dynamic_context_get_static_base_uri(call->dynamic_context),
+                    .options = &options,
+                    .error_record = NULL},
                 &document_node);
         }
         if (status == SXML_STATUS_OK) {

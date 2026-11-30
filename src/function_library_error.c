@@ -10,6 +10,7 @@
 #include "function_library_core_internal.h"
 #include "processor_internal.h"
 #include "sxml/processor.h"
+#include "xpath_api_internal.h"
 
 /* fn:error($code := (), $description := (), $value := ()) (F&O 4.0,
    section 3.1.1): raises the error; without a code it is err:FOER0000.
@@ -109,7 +110,11 @@ static sxml_status send_trace_event(const sxml_function_call *call,
    (F&O 4.0, section 21.2.1): returns $input; the trace sink receives it
    with the label. */
 static sxml_status call_trace(const sxml_function_call *call, sxml_sequence *result) {
-    const sxml_status status = send_trace_event(call, SXML_TRACE_EVENT_KIND_TRACE);
+    const sxml_unit_evaluation_extension *extension =
+        sxml_dynamic_context_get_unit_extension(call->dynamic_context);
+    const sxml_status status = extension != NULL && extension->discards_trace
+                                   ? SXML_STATUS_OK
+                                   : send_trace_event(call, SXML_TRACE_EVENT_KIND_TRACE);
     if (status != SXML_STATUS_OK) {
         return status;
     }

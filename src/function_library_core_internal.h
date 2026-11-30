@@ -451,6 +451,8 @@ typedef struct sxml_document_options {
     /* use-xsi-schema-location=true: the document's schema location hints
        join the validation's schemas (D278). */
     bool uses_schema_location_hints;
+    /* stable=false allows a fresh result on every call (F&O 4.0, 17.1.1). */
+    bool allows_unstable_result;
 } sxml_document_options;
 
 /*
@@ -462,6 +464,20 @@ typedef struct sxml_document_options {
  */
 SXML_NODISCARD sxml_status sxml_function_library_read_document_options(
     const sxml_function_call *call, size_t argument_index, sxml_document_options *options);
+
+typedef struct sxml_document_loading {
+    sxml_byte_view uri_reference;
+    sxml_byte_view base_uri;
+    const sxml_document_options *options;
+    /* NULL when checking availability without reporting load errors. */
+    sxml_error_record *error_record;
+} sxml_document_loading;
+
+/* Loads and applies the options shared by fn:doc and XSLT's fn:document.
+   The result is owned on success. */
+SXML_NODISCARD sxml_status sxml_function_library_load_document_with_options(
+    const sxml_function_call *call, const sxml_document_loading *loading,
+    sxml_item *document_node);
 
 /* The document preparation the documents call loads go through: its
    static context's package (sxml_ir_static_context.package_number;

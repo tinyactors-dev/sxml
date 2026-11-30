@@ -75,6 +75,8 @@ typedef struct sxml_unit_evaluation_extension {
     /* xsl:message hands nothing to the trace sink (fn:transform's
        enable-messages false, F&O 4.0, 18.3). */
     bool discards_messages;
+    /* fn:transform's enable-trace=false (F&O 4.0, 18.3). */
+    bool discards_trace;
     /* xsl:assert is not evaluated (fn:transform's enable-assertions,
        false by default, F&O 4.0, 18.3; XSLT 4.0, 23.2). */
     bool disables_assertions;

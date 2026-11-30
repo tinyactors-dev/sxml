@@ -1041,11 +1041,11 @@ sxml_loader_find_available_document(const sxml_processor_document_loader *loader
     return (sxml_document_lookup){.is_found = false, .document_node = {.representation = 0}};
 }
 
-/* A kept document's key: its URI and the preparation it went through
-   (4.2.2: each XSLT package strips by its own declarations). */
+/* A kept document's key (F&O 4.0, 17.1.1): its URI, parsing options
+   and the preparation it went through (XSLT 4.0, 4.2.2). */
 typedef struct sxml_kept_document_key {
     sxml_byte_view uri;
-    uint32_t preparation_number;
+    sxml_document_cache_options options;
 } sxml_kept_document_key;
 
 static sxml_document_lookup sxml_loader_find_document(const sxml_processor_document_loader *loader,
@@ -1059,7 +1059,11 @@ static sxml_document_lookup sxml_loader_find_document(const sxml_processor_docum
          document_index += 1) {
         const sxml_processor_loaded_document *document =
             &loader->loaded_documents[document_index];
-        if (document->preparation_number == key.preparation_number &&
+        const sxml_document_cache_options options = document->options;
+        if (options.preparation_number == key.options.preparation_number &&
+            options.allows_external_resources == key.options.allows_external_resources &&
+            options.validates_dtd == key.options.validates_dtd &&
+            options.skips_preparation == key.options.skips_preparation &&
             sxml_byte_view_equals((sxml_byte_view){.bytes = document->uri_bytes,
                                                    .byte_count = document->uri_byte_count},
                                   uri)) {
@@ -1072,10 +1076,9 @@ static sxml_document_lookup sxml_loader_find_document(const sxml_processor_docum
 
 /* A document to keep for the rest of the evaluation. */
 typedef struct sxml_loaded_document_request {
-    sxml_byte_view uri;
+    sxml_kept_document_key key;
     /* Retained by the loader. */
     sxml_item document_node;
-    uint32_t preparation_number;
 } sxml_loaded_document_request;
 
 /* An array of the loader that grows by doubling. */
@@ -1133,16 +1136,16 @@ static sxml_status sxml_loader_keep_document(sxml_processor_document_loader *loa
         return status;
     }
     uint8_t *uri_memory = NULL;
-    status = sxml_loader_copy_uri(allocator, request->uri, &uri_memory);
+    status = sxml_loader_copy_uri(allocator, request->key.uri, &uri_memory);
     if (status != SXML_STATUS_OK) {
         return status;
     }
     sxml_item_retain(request->document_node);
     loader->loaded_documents[loader->loaded_document_count] =
         (sxml_processor_loaded_document){.uri_bytes = uri_memory,
-                                         .uri_byte_count = request->uri.byte_count,
+                                         .uri_byte_count = request->key.uri.byte_count,
                                          .document_node = request->document_node,
-                                         .preparation_number = request->preparation_number};
+                                         .options = request->key.options};
     loader->loaded_document_count += 1;
     return SXML_STATUS_OK;
 }
@@ -1561,17 +1564,15 @@ static sxml_status sxml_loader_load_document(void *state,
     const sxml_byte_view absolute_uri = sxml_uri_has_scheme(resolution.uri)
                                             ? resolution.uri
                                             : (sxml_byte_view){.bytes = NULL, .byte_count = 0};
-    /* strip-space="none" with a preparation: not the kept, prepared
-       document but a new unprepared one. An available document is given
-       as configured (XSLT configures its stripped copies, 4.2.2). */
-    const bool is_unprepared =
-        request->skips_preparation && loader->configuration.document_preparation.operations != NULL;
-    const sxml_document_lookup lookup =
-        is_unprepared ? sxml_loader_find_available_document(loader, resolution.uri)
-                      : sxml_loader_find_document(
-                            loader, (sxml_kept_document_key){
-                                        .uri = resolution.uri,
-                                        .preparation_number = request->preparation_number});
+    const sxml_kept_document_key key = {
+        .uri = resolution.uri,
+        .options = {
+            .preparation_number = request->preparation_number,
+            .allows_external_resources = !request->blocks_external_resources,
+            .validates_dtd = request->validates_dtd,
+            .skips_preparation = request->skips_preparation &&
+                                 loader->configuration.document_preparation.operations != NULL}};
+    const sxml_document_lookup lookup = sxml_loader_find_document(loader, key);
     sxml_item node = {.representation = 0};
     if (lookup.is_found) {
         sxml_item_retain(lookup.document_node);
@@ -1582,12 +1583,10 @@ static sxml_status sxml_loader_load_document(void *state,
             &(sxml_resolution_exchange){
                 .request = request, .absolute_uri = absolute_uri, .resource = NULL},
             &node);
-        if (status == SXML_STATUS_OK && !is_unprepared) {
+        if (status == SXML_STATUS_OK) {
             status = sxml_loader_keep_document(
                 loader, &(sxml_loaded_document_request){
-                            .uri = resolution.uri,
-                            .document_node = node,
-                            .preparation_number = request->preparation_number});
+                            .key = key, .document_node = node});
             if (status != SXML_STATUS_OK) {
                 sxml_item_release(node);
             }
@@ -1628,7 +1627,8 @@ sxml_status sxml_processor_document_loader_open_streamed(
                                                     .validates_dtd = false};
     const sxml_document_lookup lookup = sxml_loader_find_document(
         loader,
-        (sxml_kept_document_key){.uri = document->resolution.uri, .preparation_number = 0});
+        (sxml_kept_document_key){.uri = document->resolution.uri,
+                                 .options = {.allows_external_resources = true}});
     const sxml_resource_resolver resolver = loader->configuration.evaluation_environment.resource_resolver;
     if (lookup.is_found || resolver.operations == NULL || resolver.operations->resolve == NULL) {
         return sxml_loader_load_document(loader, &document_request, &document->document_node);
@@ -2096,7 +2096,7 @@ static sxml_status sxml_loader_keep_collection_documents(sxml_processor_document
             continue;
         }
         const sxml_document_lookup lookup = sxml_loader_find_document(
-            loader, (sxml_kept_document_key){.uri = tree.document_uri, .preparation_number = 0});
+            loader, (sxml_kept_document_key){.uri = tree.document_uri});
         sxml_node_reference found = {.tree = NULL, .node_index = {0}, .namespace_number = 0};
         if (lookup.is_found) {
             /* Another tree unless the collection gave the loaded node. */
@@ -2107,7 +2107,7 @@ static sxml_status sxml_loader_keep_collection_documents(sxml_processor_document
             continue;
         }
         status = sxml_loader_keep_document(
-            loader, &(sxml_loaded_document_request){.uri = tree.document_uri,
+            loader, &(sxml_loaded_document_request){.key = {.uri = tree.document_uri},
                                                     .document_node = step.item});
         if (status != SXML_STATUS_OK) {
             break;

@@ -169,6 +169,7 @@ sxml_add_cli_test(xquery_relative_html_doc EXIT_CODE 0 ARGUMENTS xquery --method
 # fallback included; without trust-external, FODC0016.
 sxml_add_cli_test(xquery_xinclude EXIT_CODE 0 ARGUMENTS xquery "--expression=doc('xinclude/book.xml', {'xinclude': true(), 'trust-external': true()})")
 sxml_add_cli_test(xquery_xinclude_untrusted EXIT_CODE 1 ARGUMENTS xquery "--expression=doc('xinclude/book.xml', {'xinclude': true()})")
+sxml_add_cli_test(xquery_document_cache_options EXIT_CODE 0 ARGUMENTS xquery document-cache-options.xq)
 sxml_add_cli_test(xpath_dynamic_error EXIT_CODE 1 ARGUMENTS xpath "error(QName('http://www.w3.org/2005/xqt-errors', 'err:FOER0000'), 'stop here')")
 sxml_add_cli_test(xpath_type_error EXIT_CODE 1 ARGUMENTS xpath "(1, 2) eq 1")
 sxml_add_cli_test(xpath_no_focus EXIT_CODE 1 ARGUMENTS xpath "count(//x)")
@@ -276,6 +277,7 @@ sxml_add_cli_test(xquery_collection_bad_option EXIT_CODE 2 ARGUMENTS xquery "--c
 sxml_add_cli_test(transform_collection_default EXIT_CODE 0 ARGUMENTS transform --collection=collection xslt/collection.xsl)
 # fn:trace and fn:message write to standard error (D271).
 sxml_add_cli_test(xquery_trace EXIT_CODE 0 ARGUMENTS xquery "--expression=trace(1 + 1, 'sum'), message(('a', 'b'))")
+sxml_add_cli_test(xquery_transform_trace EXIT_CODE 0 ARGUMENTS xquery transform-trace.xq)
 sxml_add_cli_test(xpath_trace EXIT_CODE 0 ARGUMENTS xpath "trace(//book/@id/string(), 'ids')" --context-item=books.xml)
 # The --context-item document's document-uri and base-uri are the file's URI (D271).
 sxml_add_cli_test(xpath_context_item_document_uri EXIT_CODE 0 ARGUMENTS xpath --context-item=books.xml "document-uri(/) = resolve-uri('books.xml'), base-uri(/) = document-uri(/), ends-with(document-uri(/), '/books.xml')")

@@ -280,16 +280,23 @@ typedef struct sxml_evaluation_environment {
 
 /* ----------------------------------------------------- Document loader */
 
+/* The parsing and preparation settings that affect a kept document. */
+typedef struct sxml_document_cache_options {
+    uint32_t preparation_number;
+    bool allows_external_resources;
+    bool validates_dtd;
+    bool skips_preparation;
+} sxml_document_cache_options;
+
 /* One document fn:doc loaded in this evaluation, by the URI it was asked
-   for (absolute when the static base URI allowed resolving it). */
+   for (absolute when the static base URI allowed resolving it) and its options. */
 typedef struct sxml_processor_loaded_document {
     /* Allocated from the processor's allocator. */
     uint8_t *uri_bytes;
     size_t uri_byte_count;
     /* Owned. */
     sxml_item document_node;
-    /* The preparation it went through (sxml_preparation_request). */
-    uint32_t preparation_number;
+    sxml_document_cache_options options;
 } sxml_processor_loaded_document;
 
 /* One collection fn:collection or fn:uri-collection read in this

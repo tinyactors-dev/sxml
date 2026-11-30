@@ -149,8 +149,7 @@ typedef struct sxml_document_request {
     bool validates_dtd;
     /* strip-space="none" (F&O 4.0, 17.1.1): the document as parsed,
        without the host's document preparation (XSLT's xsl:strip-space,
-       4.2.2). The loader keeps only prepared documents, so with a
-       preparation each such call reads a new tree (D274). */
+       4.2.2). The loader keeps prepared and unprepared documents separately. */
     bool skips_preparation;
     /* The document preparation to apply (the caller's static context's
        package, sxml_ir_static_context.package_number); 0 for the default. The

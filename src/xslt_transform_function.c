@@ -1265,6 +1265,8 @@ static sxml_status prime_transformation(const sxml_function_call *call, transfor
             .transformation = request,
             .discards_messages = sxml_function_library_option_is_false((sxml_option_lookup){
                 .values = &state->options, .option_index = SXML_TRANSFORM_OPTION_ENABLE_MESSAGES}),
+            .discards_trace = sxml_function_library_option_is_false((sxml_option_lookup){
+                .values = &state->options, .option_index = SXML_TRANSFORM_OPTION_ENABLE_TRACE}),
             /* 18.3: enable-assertions is false by default. */
             .disables_assertions = !sxml_function_library_option_is_true((sxml_option_lookup){
                 .values = &state->options,

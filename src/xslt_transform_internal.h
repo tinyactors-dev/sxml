@@ -46,6 +46,8 @@ typedef struct sxml_xslt_machine_transformation_request {
     const sxml_xslt_transformation_request *transformation;
     /* xsl:message hands nothing to the trace sink. */
     bool discards_messages;
+    /* fn:trace hands nothing to the trace sink. */
+    bool discards_trace;
     /* xsl:assert is not evaluated. */
     bool disables_assertions;
 } sxml_xslt_machine_transformation_request;

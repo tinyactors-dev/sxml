@@ -44,7 +44,6 @@
 #include "system_property_internal.h"
 #include "xslt_static_internal.h"
 #include "xml_internal.h"
-#include "xinclude_internal.h"
 
 #include <stdalign.h>
 #include <stdbool.h>
@@ -659,12 +658,12 @@ static sxml_status call_document(const sxml_function_call *call, sxml_sequence *
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    const sxml_byte_view xsd_validation = text_of(options.xsd_validation);
     sxml_sequence_builder *builder = NULL;
     status = sxml_sequence_builder_create(
         sxml_item_heap_as_allocator(call->item_heap),
         &(sxml_sequence_builder_configuration){.item_heap = call->item_heap}, &builder);
     if (status != SXML_STATUS_OK) {
+        sxml_sequence_release(options.xsd_validation);
         return status;
     }
     sxml_sequence_iterator iterator =
@@ -693,44 +692,15 @@ static sxml_status call_document(const sxml_function_call *call, sxml_sequence *
         }
         sxml_item document_node = {.representation = 0};
         if (status == SXML_STATUS_OK) {
-            status = sxml_dynamic_context_load_document(
-                call->dynamic_context,
-                &(sxml_document_request){.uri_reference = uri_reference,
-                                         .base_uri = base_uri,
-                                         .error_record = call->error_record,
-                                         .blocks_external_resources = !options.trusts_external,
-                                         .validates_dtd = options.validates_dtd,
-                                         .skips_preparation = options.keeps_space,
-                                         .preparation_number =
-                                             sxml_function_library_preparation_number(call)},
-                &document_node);
-        }
-        release_document_reference(&reference);
-        if (status == SXML_STATUS_OK && options.processes_xinclude) {
-            /* fn:doc's xinclude option (F&O 4.0, 17.1.1). */
-            status = sxml_function_library_process_xinclude(
+            status = sxml_function_library_load_document_with_options(
                 call,
-                &(sxml_xinclude_request){.trusts_external = options.trusts_external,
+                &(sxml_document_loading){.uri_reference = uri_reference,
+                                         .base_uri = base_uri,
+                                         .options = &options,
                                          .error_record = call->error_record},
                 &document_node);
         }
-        /* Validation first, as fn:doc's (F&O 4.0, 17.2.1): strip-space
-           "all" keeps the whitespace of elements of simple content. */
-        if (status == SXML_STATUS_OK && xsd_validation.byte_count > 0) {
-            status = sxml_schema_scope_validate_document(
-                call,
-                &(sxml_schema_scope_document_validation){
-                    .xsd_validation = xsd_validation,
-                    .uses_schema_location_hints = options.uses_schema_location_hints},
-                &document_node);
-        }
-        if (status == SXML_STATUS_OK && options.strips_space) {
-            sxml_sequence stripped = sxml_sequence_empty();
-            status = sxml_function_library_strip_document(call, document_node, &stripped);
-            sxml_item_release(document_node);
-            document_node =
-                status == SXML_STATUS_OK ? stripped.content : (sxml_item){.representation = 0};
-        }
+        release_document_reference(&reference);
         if (status == SXML_STATUS_OK) {
             status = sxml_sequence_builder_append_item(builder, document_node);
             sxml_item_release(document_node);

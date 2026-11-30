@@ -1133,6 +1133,10 @@ sxml_status sxml_function_library_read_document_options(const sxml_function_call
     options->uses_schema_location_hints =
         status == SXML_STATUS_OK && values.is_present[SXML_XML_OPTION_USE_XSI_SCHEMA_LOCATION] &&
         json_option_is_true(&values, SXML_XML_OPTION_USE_XSI_SCHEMA_LOCATION);
+    options->allows_unstable_result =
+        status == SXML_STATUS_OK &&
+        sxml_function_library_option_is_false(
+            (sxml_option_lookup){.values = &values, .option_index = SXML_XML_OPTION_STABLE});
     options->xsd_validation = sxml_sequence_empty();
     if (status == SXML_STATUS_OK && values.is_present[SXML_XML_OPTION_XSD_VALIDATION] &&
         !json_text_is(json_option_text(&values, SXML_XML_OPTION_XSD_VALIDATION),

@@ -1475,6 +1475,7 @@ sxml_status sxml_xslt_machine_transformation_create(
     if (status == SXML_STATUS_OK) {
         sxml_transformation_describe(&running->transformation, &context, &running->extension);
         running->extension.discards_messages = request->discards_messages;
+        running->extension.discards_trace = request->discards_trace;
         running->extension.disables_assertions = request->disables_assertions;
         const sxml_ir_unit *unit = running->transformation.unit;
         running->global_slot_count =
