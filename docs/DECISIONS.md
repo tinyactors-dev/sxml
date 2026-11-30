@@ -19246,3 +19246,31 @@ C toolchain.
     ID signing, notarization and Authenticode wait for the owner's
     certificates.
   - The repository stays where it is until the owner says it moves (D239).
+
+- **Pass F&O 4.0 collection options through the resource resolver** F&O 4.0
+  sections 17.1.3 and 17.1.4 let the caller specify recursion, member URI
+  matching and, for fn:collection, how members are parsed. The request in
+  `include/sxml/processor.h` identifies a collection but cannot carry those
+  options. A resolver can return a sequence of parsed items without member
+  URIs, so the library cannot reliably filter it or reparse its members after
+  the call. D298 keeps the CLI on the public resolver contract.
+
+  Add an opt-in collection resolver interface without changing the layouts of
+  the existing resolver, request or configuration structs. The new interface
+  should receive the resolved collection identity and normalized traversal
+  options and supply ordered member URIs and optional resource type hints. The
+  existing resolver remains the path for collections of already prepared items.
+  A resolver asked for a requested form it cannot supply should report that
+  limitation.
+
+  Use the same enumeration and URI matching for both functions. Apply matching
+  before opening a member. For fn:collection, route identified resources
+  through the existing document functions and their option readers, skipping
+  only member errors when ignore-errors is true. Keep stable results for the
+  lifetime of the evaluation, keyed by resolved collection identity and
+  effective options. The existing directory selection query parameters remain
+  available for callers who use them.
+
+  The change belongs in the resource and function-library layers. It needs no
+  new IR instruction or evaluator protocol. Track the public contract and
+  implementation together under tinyactors:sxml:22.
