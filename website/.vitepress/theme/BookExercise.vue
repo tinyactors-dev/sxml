@@ -1,20 +1,27 @@
 <script setup lang="ts">
-import { ref, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { withBase } from 'vitepress'
-import type { Exercise, ExerciseRun } from './book-exercise.worker'
+import XmlEditor from './XmlEditor.vue'
+import { exerciseRuntime } from './book-exercise-runtime'
+import type { Exercise, ExerciseMessage, ExerciseRun } from './book-exercise.worker'
 
 const props = defineProps<{ config: Exercise; expanded?: boolean; alternateXml?: string; alternateIsValid?: boolean }>()
 const { engine, source, file, resources = [], method } = props.config
 const hasInput = source !== undefined || props.config.inputXml !== undefined
 const language = { xpath: 'XPath', xquery: 'XQuery', xslt: 'XSLT', xsd: 'XSD', mcp: 'MCP' }[engine]
+const xmlProgram = engine === 'xsd' || engine === 'xslt'
+const programRows = props.expanded ? Math.min(16, props.config.program.split('\n').length + 1) : file ? 10 : 5
 const program = ref(props.config.program)
 const input = ref(props.config.inputXml ?? '')
 const output = ref<string>()
 const error = ref('')
 const phase = ref<'idle' | 'loading' | 'running'>('idle')
+const mounted = ref(false)
+const panel = ref<HTMLDetailsElement>()
 let defaults: { program: string; source?: string; resources: Record<string, string> } | undefined
 let pending: AbortController | undefined
 let worker: Worker | undefined
+let workerPreparation: Promise<void> | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 
 async function readAsset(path: string, signal: AbortSignal) {
@@ -24,13 +31,66 @@ async function readAsset(path: string, signal: AbortSignal) {
   return response.text()
 }
 
+function finish() {
+  clearTimeout(timer)
+  phase.value = 'idle'
+}
+
 function stop() {
   pending?.abort()
   pending = undefined
   worker?.terminate()
   worker = undefined
-  clearTimeout(timer)
-  phase.value = 'idle'
+  workerPreparation = undefined
+  finish()
+}
+
+function getWorker() {
+  if (worker) return worker
+  const target = new Worker(new URL('./book-exercise.worker.ts', import.meta.url), { type: 'module' })
+  worker = target
+  target.onmessage = ({ data }) => {
+    if (worker !== target) return
+    if (data.startupError) {
+      if (phase.value === 'running') error.value = data.startupError
+      stop()
+      return
+    }
+    if (phase.value !== 'running') return
+    output.value = data.output
+    error.value = data.error ?? ''
+    if (engine === 'mcp') stop()
+    else finish()
+  }
+  target.onerror = () => {
+    if (worker !== target) return
+    if (phase.value === 'running') {
+      error.value = 'The browser could not start sxml. Try running the example again.'
+    }
+    stop()
+  }
+  return target
+}
+
+function prepareWorker(target: Worker) {
+  workerPreparation ??= exerciseRuntime().then(runtime => {
+    if (worker === target) {
+      target.postMessage({ kind: 'warm', runtime } satisfies ExerciseMessage)
+    }
+  }).catch(error => {
+    if (worker === target) workerPreparation = undefined
+    throw error
+  })
+  return workerPreparation
+}
+
+async function warm() {
+  if (engine === 'mcp' || worker) return
+  try {
+    await prepareWorker(getWorker())
+  } catch {
+    // The Run action can retry startup and report any failure.
+  }
 }
 
 async function prepare() {
@@ -52,38 +112,37 @@ async function prepare() {
   } catch (problem) {
     if (!controller.signal.aborted) error.value = problem instanceof Error ? problem.message : String(problem)
   } finally {
-    if (pending === controller) stop()
+    if (pending === controller) {
+      pending = undefined
+      finish()
+    }
   }
 }
 
 async function run() {
   if (phase.value !== 'idle') return
   await prepare()
-  if (!defaults || phase.value !== 'idle') return
+  if (!mounted.value || !defaults || phase.value !== 'idle') return
   error.value = ''
   output.value = undefined
   phase.value = 'running'
+  let target: Worker | undefined
   try {
-    worker = new Worker(new URL('./book-exercise.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = ({ data }) => {
-      output.value = data.output
-      error.value = data.error ?? ''
-      stop()
-    }
-    worker.onerror = () => {
-      error.value = 'The browser could not start sxml. Try running the example again.'
-      stop()
-    }
+    target = getWorker()
     const job: ExerciseRun = { engine, program: program.value, method,
       variables: props.config.variables,
       module: props.config.module ? new URL(withBase(props.config.module), location.origin).href : undefined,
       source: hasInput ? input.value : undefined, resources: defaults.resources }
-    worker.postMessage(job)
     timer = setTimeout(() => {
       error.value = 'The run timed out. Try a smaller expression or input.'
       stop()
     }, 30_000)
+    if (engine !== 'mcp') await prepareWorker(target)
+    if (worker === target) {
+      target.postMessage({ kind: 'run', job } satisfies ExerciseMessage)
+    }
   } catch (problem) {
+    if (worker !== target) return
     error.value = problem instanceof Error ? problem.message : String(problem)
     stop()
   }
@@ -100,21 +159,30 @@ function setInput(xml: string) {
   error.value = ''
 }
 
-function open(event: Event) {
-  if ((event.currentTarget as HTMLDetailsElement).open) void prepare()
+function open() {
+  if (!mounted.value || !panel.value?.open) return
+  if (file || source || resources.length) void prepare()
+  void warm()
 }
-onUnmounted(stop)
+onMounted(() => {
+  mounted.value = true
+  open()
+})
+onUnmounted(() => {
+  mounted.value = false
+  stop()
+})
 </script>
 
 <template>
-  <details class="book-exercise vp-raw" :open="expanded || undefined" @toggle="open">
+  <details ref="panel" class="book-exercise vp-raw" :open="expanded || undefined" @toggle="open">
     <summary>{{ expanded ? 'Schema validator' : 'Try it in your browser' }} <small v-if="!expanded">{{ language }}</small></summary>
     <div class="exercise-panel">
       <div class="exercise-editors" :class="{ 'exercise-editors-expanded': expanded }">
         <label class="exercise-field">
           {{ expanded ? 'Schema (XSD)' : language }}
-          <textarea v-model="program"
-            :rows="expanded ? Math.min(16, config.program.split('\n').length + 1) : file ? 10 : 5"
+          <XmlEditor v-if="xmlProgram" v-model="program" :rows="programRows" :disabled="phase !== 'idle'" />
+          <textarea v-else v-model="program" :rows="programRows"
             wrap="soft" spellcheck="false" :disabled="phase !== 'idle'"></textarea>
         </label>
         <details v-if="hasInput" class="exercise-input" :open="expanded || undefined">
@@ -126,12 +194,11 @@ onUnmounted(stop)
               :aria-pressed="input === alternateXml" @click="setInput(alternateXml)"
             >{{ alternateIsValid ? 'Alternate XML' : 'Invalid XML' }}</button>
           </div>
-          <textarea v-model="input" :rows="expanded ? 5 : 8" wrap="soft" spellcheck="false"
-            :disabled="phase !== 'idle'" aria-label="Input XML"></textarea>
+          <XmlEditor v-model="input" :rows="expanded ? 5 : 8" :disabled="phase !== 'idle'" label="Input XML" />
         </details>
       </div>
       <div class="exercise-controls">
-        <button v-if="phase === 'idle'" type="button" @click="run">{{ expanded ? 'Validate XML' : 'Run ' + language }}</button>
+        <button v-if="phase === 'idle'" type="button" :disabled="!mounted" @click="run">{{ expanded ? 'Validate XML' : 'Run ' + language }}</button>
         <button v-else type="button" @click="stop">Stop</button>
         <button type="button" :disabled="phase !== 'idle'" @click="reset">Reset</button>
         <span v-if="phase !== 'idle'" role="status">{{ phase === 'loading' ? 'Loading examples…' : 'Running…' }}</span>
