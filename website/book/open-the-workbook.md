@@ -2,27 +2,66 @@
 
 # Open the workbook
 
-Click cell `D2` in the spreadsheet. Its formula is visible in the formula bar. The compiler reads the same formula from a ZIP member inside the workbook.
+In the previous chapter, the first payment included 1,000 in interest. Here we’ll find where that number comes from. Stay in the extracted example directory and use the original `loan.xlsx`.
 
-```sh
-unzip -p loan.xlsx xl/worksheets/sheet1.xml > sheet.xml
-sxml xpath --context-item=sheet.xml '//*:c[@r="D2"]/*:f/string()'
-```
+## Follow the sheet relationship
 
-```text
-"IF(B3=0,ROUND(B2/B4,2),ROUND(-PMT(B3/12,B4,B2),2))"
-```
-
-A worksheet cell has an address in `r`. A formula is a child named `f`. A numeric input has a child named `v`. A spreadsheet can also store its last calculated answer in `v` beside a formula. The compiler takes the formula as the program. The verifier uses recalculated values as expected results.
-
-## Find the inputs
+An `.xlsx` file is a ZIP package. The workbook part names the sheets. It points to each worksheet through a relationship ID. Read the name and ID in `xl/workbook.xml`.
 
 ```sh
 unzip -p loan.xlsx xl/workbook.xml > workbook.xml
-sxml xpath --context-item=workbook.xml   '//*:definedName ! concat(@name," = ",string(.))'
+sxml xpath --context-item=workbook.xml '//*:sheet ! concat(@name, "  ", @*:id)'
 ```
 
-The name `MonthlyExtra` points to `Loan!$B$5`. The interface names that field and sets its label and input bounds. Most other cells stay internal, even though they are necessary to calculate the result.
+```text
+"Loan  rId1"
+```
 
-The package links its sheet to a worksheet part through a relationship. This compiler checks that the input has a single sheet named `Loan` and that its relationship points to the supported part.
+Look up that ID in the workbook’s relationships part.
+
+```sh
+unzip -p loan.xlsx xl/_rels/workbook.xml.rels > relationships.xml
+sxml xpath --context-item=relationships.xml '//*:Relationship[@Id="rId1"]/@Target/string()'
+```
+
+```text
+"worksheets/sheet1.xml"
+```
+
+The target is relative to `xl/workbook.xml`, so the package member is `xl/worksheets/sheet1.xml`. An ID such as `rId1` is local to its relationship file. The workbook compiler checks the sheet name and relationship before reading its supported worksheet part.
+
+## Read the first payment row
+
+```sh
+unzip -p loan.xlsx xl/worksheets/sheet1.xml > sheet.xml
+sxml xpath --context-item=sheet.xml   '//*:c[@r = ("A11","B11","C11","D11","E11")] ! concat(@r, "  ", string((*:f, *:v)[1]))'
+```
+
+```text
+"A11  1"
+"B11  B2"
+"C11  IF(B11=0,0,IF(A11>=$B$4,ROUND(B11+D11,2),MIN(ROUND(B11+D11,2),ROUND($D$2+$B$5,2))))"
+"D11  ROUND(B11*$B$3/12,2)"
+"E11  MAX(0,ROUND(B11+D11-C11,2))"
+```
+
+Each cell is a `c` element with its address in `r`. The XPath name test `*:c` matches the local name in any namespace. Here it lets us read the worksheet without depending on the prefix the spreadsheet chose. The compiler uses the full SpreadsheetML namespace when it reads the file.
+
+The query takes the formula child `f` first and falls back to the value child `v`. Row 11 shows the distinction. `A11` stores the number 1. `B11` reads `B2` for the opening balance. `D11` multiplies that balance by the annual rate in `B3`, divides by twelve, and rounds to cents. A saved workbook may also contain a cached `v` alongside `f`. To compile the workbook, we need the formula that will run again when an input changes.
+
+## Find the inputs by name
+
+```sh
+sxml xpath --context-item=workbook.xml   '//*:definedName[@name = ("Principal","AnnualRate","MonthlyExtra")] ! concat(@name," = ",string(.))'
+```
+
+```text
+"Principal = Loan!$B$2"
+"AnnualRate = Loan!$B$3"
+"MonthlyExtra = Loan!$B$5"
+```
+
+`interface-base.xml` refers to these names. When the compiler resolves `MonthlyExtra`, it finds `B5`. In the web app, changing the field bound to that name supplies a new value for that cell.
+
+You can now extract a formula and identify which file gives a cell its meaning. Next, [give the formula a grammar](/book/formula-grammar) so the compiler can find its reads and operators without relying on string searches.
 
