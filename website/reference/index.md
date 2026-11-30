@@ -14,24 +14,25 @@ This page is generated (`tools/reference/build.py`) from the specifications' fun
 In the table of contents, a dot's colour is the status: <span class="ref-dot ref-dot-complete"></span>complete, <span class="ref-dot ref-dot-partial"></span>partial, <span class="ref-dot ref-dot-missing"></span>not implemented; a hollow dot (<span class="ref-dot ref-dot-complete ref-dot-undocumented"></span>) is a function not documented yet.
 
 - **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
-- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 94%"></span></span> 384 / 408 (94 %)
+- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 93%"></span></span> 380 / 408 (93 %)
 - **Documented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
 
 | Group | Functions | Implemented | Complete | Partial | Not implemented | Documented |
 |---|--:|--:|--:|--:|--:|--:|
-| F&O 4.0 | 305 | 305 | 291 | 14 | 0 | 305 |
-| XSLT 4.0 | 26 | 26 | 16 | 10 | 0 | 26 |
+| F&O 4.0 | 305 | 305 | 289 | 16 | 0 | 305 |
+| XSLT 4.0 | 26 | 26 | 15 | 11 | 0 | 26 |
 | EXPath Binary 4.0 | 33 | 33 | 33 | 0 | 0 | 33 |
-| EXPath File 4.0 | 38 | 38 | 38 | 0 | 0 | 38 |
+| EXPath File 4.0 | 38 | 38 | 37 | 1 | 0 | 38 |
 | sxml extensions | 6 | 6 | 6 | 0 | 0 | 6 |
-| **All** | **408** | **408** | **384** | **24** | **0** | **408** |
+| **All** | **408** | **408** | **380** | **28** | **0** | **408** |
 
-QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13fa042652` of 2026-11-28; XT40 at commit `bb13fa042652` of 2026-11-28. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
+QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba985c8897` of 2026-11-30; XT40 at commit `71ba985c8897` of 2026-11-30. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
 
 ## History
 
 | Date | Functions | Implemented | Complete | Documented |
 |---|--:|--:|--:|--:|
+| 2026-11-30 | 408 | 408 | 380 | 408 |
 | 2026-11-30 | 408 | 408 | 384 | 408 |
 | 2026-11-29 | 408 | 408 | 383 | 408 |
 | 2026-11-29 | 408 | 406 | 381 | 408 |
@@ -147,7 +148,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [math:tanh](/reference/math/tanh) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the hyperbolic tangent of a number, `sinh(x) div cosh(x)`, a value between -1 and 1. |
 | [fn:random-number-generator](/reference/fn/random-number-generator) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns a random number generator as a record: `number`, a double from 0 up to 1, `next()` for the following … |
 | [fn:codepoint-equal](/reference/fn/codepoint-equal) | <span class="ref-badge ref-complete">Complete</span> | yes | Compares two strings character by character, by Unicode codepoint, ignoring the default collation; returns the empty … |
-| [fn:collation](/reference/fn/collation) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a Unicode Collation Algorithm collation URI from a map of properties such as `lang`, `strength` and … |
+| [fn:collation](/reference/fn/collation) | <span class="ref-badge ref-partial">Partial</span> | yes | Builds a Unicode Collation Algorithm collation URI from a map of properties such as `lang`, `strength` and … |
 | [fn:collation-available](/reference/fn/collation-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether sxml recognizes a collation URI, so that a query can choose a fallback before a call that would fail … |
 | [fn:collation-key](/reference/fn/collation-key) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns a string into an opaque `xs:base64Binary` key such that two strings that the collation considers equal get … |
 | [fn:contains-token](/reference/fn/contains-token) | <span class="ref-badge ref-complete">Complete</span> | yes | Tests whether a whitespace-separated list of tokens, such as an HTML `class` attribute, contains a given token as a … |
@@ -313,16 +314,16 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [array:trunk](/reference/array/trunk) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns an array of all members but the last. |
 | [fn:jtree](/reference/fn/jtree) | <span class="ref-badge ref-complete">Complete</span> | yes | Wraps a value, usually a map or an array such as parsed JSON, in a root JNode, so that path expressions can walk it: … |
 | [fn:jkey](/reference/fn/jkey) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the key under which a JNode sits in its parent: the map key for an entry of a map, the 1-based position for … |
-| [fn:jvalue](/reference/fn/jvalue) | <span class="ref-badge ref-complete">Complete</span> | yes | Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through … |
+| [fn:jvalue](/reference/fn/jvalue) | <span class="ref-badge ref-partial">Partial</span> | yes | Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through … |
 | [fn:doc](/reference/fn/doc) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads and parses the XML document at a URI and returns its document node. A relative URI is resolved against the … |
-| [fn:doc-available](/reference/fn/doc-available) | <span class="ref-badge ref-partial">Partial</span> | yes | Tells whether `doc` would succeed for a URI: `true` when the resource can be read and parses as a well-formed XML … |
+| [fn:doc-available](/reference/fn/doc-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether `doc` would succeed for a URI: `true` when the resource can be read and parses as a well-formed XML … |
 | [fn:collection](/reference/fn/collection) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the documents of a collection named by a URI. For sxml the URI names a directory, and the result is the … |
 | [fn:uri-collection](/reference/fn/uri-collection) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the URIs of a collection's resources without reading them. For sxml the URI names a directory, and the … |
 | [fn:unparsed-text](/reference/fn/unparsed-text) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a text resource at a URI and returns its whole content as one string, decoded from UTF-8 (or UTF-16, when a … |
 | [fn:unparsed-text-lines](/reference/fn/unparsed-text-lines) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a text resource like `unparsed-text` and returns it as a sequence of lines, one string per line, without the … |
 | [fn:unparsed-text-available](/reference/fn/unparsed-text-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether `unparsed-text` would succeed for a URI and encoding: `true` when the resource can be read and decodes … |
 | [fn:unparsed-binary](/reference/fn/unparsed-binary) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a resource at a URI and returns its bytes, unchanged, as one `xs:base64Binary` item. |
-| [fn:system-properties](/reference/fn/system-properties) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns a map describing the processor: the XPath and XSD versions it implements, its name and version, and which … |
+| [fn:system-properties](/reference/fn/system-properties) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns a map describing the processor: the XPath and XSD versions it implements, its name and version, and which … |
 | [fn:environment-variable](/reference/fn/environment-variable) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the value of an environment variable of the evaluation, or the empty sequence when there is no variable of … |
 | [fn:available-environment-variables](/reference/fn/available-environment-variables) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the names of the environment variables the evaluation can read with `environment-variable`, in no particular … |
 | [fn:parse-xml](/reference/fn/parse-xml) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses a string (or bytes) holding a complete XML document and returns a new document node, which you can navigate … |
@@ -363,7 +364,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 
 | Function | Status | Documented | Summary |
 |---|---|---|---|
-| [fn:apply-templates](/reference/fn/apply-templates) | <span class="ref-badge ref-complete">Complete</span> | yes | Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as … |
+| [fn:apply-templates](/reference/fn/apply-templates) | <span class="ref-badge ref-partial">Partial</span> | yes | Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as … |
 | [fn:current-group](/reference/fn/current-group) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the items of the group that `xsl:for-each-group` is processing, in their original order. XSLT only. |
 | [fn:current-grouping-key](/reference/fn/current-grouping-key) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the key shared by the items of the group that `xsl:for-each-group` is processing, when it groups with … |
 | [fn:current-merge-group](/reference/fn/current-merge-group) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the items that share the current merge key inside an `xsl:merge-action`: all of them, or with a source name … |
@@ -447,7 +448,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [file:move](/reference/file/move) | <span class="ref-badge ref-complete">Complete</span> | yes | Moves or renames a file or a directory. An existing target file is overwritten; an existing target directory … |
 | [file:append](/reference/file/append) | <span class="ref-badge ref-complete">Complete</span> | yes | Serializes a value, as `fn:serialize` would, and adds the result to the end of a file, creating the file if it is … |
 | [file:append-binary](/reference/file/append-binary) | <span class="ref-badge ref-complete">Complete</span> | yes | Adds bytes to the end of a file, creating the file if it is missing. |
-| [file:append-text](/reference/file/append-text) | <span class="ref-badge ref-complete">Complete</span> | yes | Adds a string to the end of a file exactly as it is, creating the file if it is missing. The string is encoded in … |
+| [file:append-text](/reference/file/append-text) | <span class="ref-badge ref-partial">Partial</span> | yes | Adds a string to the end of a file exactly as it is, creating the file if it is missing. The string is encoded in … |
 | [file:append-text-lines](/reference/file/append-text-lines) | <span class="ref-badge ref-complete">Complete</span> | yes | Adds strings to the end of a file, each followed by the operating system's line separator, creating the file if it … |
 | [file:read-binary](/reference/file/read-binary) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a file's bytes as an `xs:base64Binary`, all of them or a range given by a 0-based offset and a length. |
 | [file:read-text](/reference/file/read-text) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a whole file as one string. It decodes UTF-8 unless the file starts with a byte order mark or you name an … |

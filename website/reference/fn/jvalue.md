@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:jvalue
 
-<span class="ref-badge ref-complete">Complete</span>
+<span class="ref-badge ref-partial">Partial</span>
 
 Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through unchanged.
 
@@ -79,7 +79,7 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-jvalue`): 16 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`fn-jvalue`): 14 passed, 2 failed, 0 errors, 0 not run
 - **The specification's examples:** 4 passed, 0 failed, 0 not run here
 
 ## See also

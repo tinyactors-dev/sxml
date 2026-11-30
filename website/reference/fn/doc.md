@@ -77,7 +77,7 @@ raises `err:FODC0002`.
 ## Notes
 
 - `doc(())` is the empty sequence. A file that exists but is not well-formed raises `FODC0002` too; `doc-available` returns `false` for both.
-- Calls are stable: within one evaluation every call with the same URI returns the same document node, even if the file changes in between. Values read from the document are untyped, so `sum` gives an `xs:double`.
+- Within one evaluation, calls with the same URI, options and context return the same document node by default, including after XInclude, XSD validation or whitespace stripping. Set the `stable` option to `false()` to allow a fresh node. Without validation, document values are untyped, so `sum` gives an `xs:double`.
 
 ## Conformance
 

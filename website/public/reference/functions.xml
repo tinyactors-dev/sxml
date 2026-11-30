@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <reference xmlns="urn:sxml:reference" specifications-commit="87d8fcce665d4e76aa7fc033045dd446ddccebf0">
-  <evidence-run spec="XP40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
-  <evidence-run spec="XQ40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
-  <evidence-run spec="XT40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
+  <evidence-run spec="XP40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
+  <evidence-run spec="XQ40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
+  <evidence-run spec="XT40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
   <totals>
-    <group name="all" functions="408" implemented="408" complete="384" partial="24" missing="0" documented="408" />
-    <group name="F&amp;O 4.0" functions="305" implemented="305" complete="291" partial="14" missing="0" documented="305" />
-    <group name="XSLT 4.0" functions="26" implemented="26" complete="16" partial="10" missing="0" documented="26" />
+    <group name="all" functions="408" implemented="408" complete="380" partial="28" missing="0" documented="408" />
+    <group name="F&amp;O 4.0" functions="305" implemented="305" complete="289" partial="16" missing="0" documented="305" />
+    <group name="XSLT 4.0" functions="26" implemented="26" complete="15" partial="11" missing="0" documented="26" />
     <group name="EXPath Binary 4.0" functions="33" implemented="33" complete="33" partial="0" missing="0" documented="33" />
-    <group name="EXPath File 4.0" functions="38" implemented="38" complete="38" partial="0" missing="0" documented="38" />
+    <group name="EXPath File 4.0" functions="38" implemented="38" complete="37" partial="1" missing="0" documented="38" />
     <group name="sxml extensions" functions="6" implemented="6" complete="6" partial="0" missing="0" documented="6" />
   </totals>
   <function id="fn:empty" namespace="http://www.w3.org/2005/xpath-functions" name="empty" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-empty" section="General functions on sequences" languages="xpath xquery xslt" page="/reference/fn/empty">
@@ -2545,13 +2545,13 @@ false()</output>
       <output />
     </example>
   </function>
-  <function id="fn:collation" namespace="http://www.w3.org/2005/xpath-functions" name="collation" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-collation" section="Comparison of strings" languages="xpath xquery xslt" page="/reference/fn/collation">
+  <function id="fn:collation" namespace="http://www.w3.org/2005/xpath-functions" name="collation" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-collation" section="Comparison of strings" languages="xpath xquery xslt" page="/reference/fn/collation">
     <signature arity-min="1" arity-max="1">
       <parameter name="options" type="map(*)" required="true" />
       <result type="xs:string" />
     </signature>
     <implementation registered="true" source="part:string" />
-    <tests suite="qt4" test-sets="fn-collation" passed="89" failed="0" errors="0" not-run="0" />
+    <tests suite="qt4" test-sets="fn-collation" passed="82" failed="7" errors="0" not-run="0" />
     <spec-examples total="4" passed="2" failed="0" not-run="2" />
     <summary>Builds a Unicode Collation Algorithm collation URI from a map of properties such as `lang`, `strength` and `numeric`, so you need not write the query string by hand.</summary>
     <example verdict="pass">
@@ -3413,7 +3413,7 @@ false()</output>
       <result type="element(fn:analyze-string-result)" />
     </signature>
     <implementation registered="true" source="part:regex" />
-    <tests suite="qt4" test-sets="fn-analyze-string" passed="41" failed="7" errors="0" not-run="1" />
+    <tests suite="qt4" test-sets="fn-analyze-string" passed="42" failed="6" errors="0" not-run="1" />
     <spec-examples total="6" passed="6" failed="0" not-run="0" />
     <summary>Splits a string by a regular expression into an `fn:analyze-string-result` element whose `fn:match` and `fn:non-match` children cover the whole string in order, with each captured group as an `fn:group nr="N"` element.</summary>
     <example verdict="pass">
@@ -6688,13 +6688,13 @@ array:sort(["b", "a", "B"], "http://www.w3.org/2005/xpath-functions/collation/ht
       <error code="XPTY0004" />
     </example>
   </function>
-  <function id="fn:jvalue" namespace="http://www.w3.org/2005/xpath-functions" name="jvalue" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-jvalue" section="Functions on JNodes" languages="xpath xquery xslt" page="/reference/fn/jvalue">
+  <function id="fn:jvalue" namespace="http://www.w3.org/2005/xpath-functions" name="jvalue" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-jvalue" section="Functions on JNodes" languages="xpath xquery xslt" page="/reference/fn/jvalue">
     <signature arity-min="0" arity-max="1">
       <parameter name="input" type="item()?" required="false" default="." />
       <result type="item()*" />
     </signature>
     <implementation registered="true" source="part:jnode" />
-    <tests suite="qt4" test-sets="fn-jvalue" passed="16" failed="0" errors="0" not-run="0" />
+    <tests suite="qt4" test-sets="fn-jvalue" passed="14" failed="2" errors="0" not-run="0" />
     <spec-examples total="4" passed="4" failed="0" not-run="0" />
     <summary>Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through unchanged.</summary>
     <example verdict="pass">
@@ -6749,14 +6749,14 @@ count(doc("order.xml", { "strip-space": "all" })/order/node())</expression>
       <error code="FODC0002" />
     </example>
   </function>
-  <function id="fn:doc-available" namespace="http://www.w3.org/2005/xpath-functions" name="doc-available" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-doc-available" section="Accessing external information" languages="xpath xquery xslt" page="/reference/fn/doc-available">
+  <function id="fn:doc-available" namespace="http://www.w3.org/2005/xpath-functions" name="doc-available" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-doc-available" section="Accessing external information" languages="xpath xquery xslt" page="/reference/fn/doc-available">
     <signature arity-min="1" arity-max="2">
       <parameter name="source" type="xs:string?" required="true" />
       <parameter name="options" type="map(*)?" required="false" default="{}" />
       <result type="xs:boolean" />
     </signature>
     <implementation registered="true" source="part:node" />
-    <tests suite="qt4" test-sets="fn-doc-available" passed="43" failed="1" errors="0" not-run="3" />
+    <tests suite="qt4" test-sets="fn-doc-available" passed="44" failed="0" errors="0" not-run="3" />
     <summary>Tells whether `doc` would succeed for a URI: `true` when the resource can be read and parses as a well-formed XML document, `false` otherwise, without raising an error.</summary>
     <example verdict="pass">
       <expression>file:write-text("broken.xml", "&lt;order&gt;"),
@@ -6939,12 +6939,12 @@ bin:unpack-unsigned-integer(unparsed-binary("header.bin"), 2, 2, "big-endian")</
       <error code="FOUT1170" />
     </example>
   </function>
-  <function id="fn:system-properties" namespace="http://www.w3.org/2005/xpath-functions" name="system-properties" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-system-properties" section="Accessing external information" languages="xpath xquery xslt" page="/reference/fn/system-properties">
+  <function id="fn:system-properties" namespace="http://www.w3.org/2005/xpath-functions" name="system-properties" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-system-properties" section="Accessing external information" languages="xpath xquery xslt" page="/reference/fn/system-properties">
     <signature arity-min="0" arity-max="0">
       <result type="map(xs:QName, xs:anyAtomicType)" />
     </signature>
     <implementation registered="true" source="part:json" />
-    <tests suite="qt4" test-sets="fn-system-properties" passed="23" failed="0" errors="0" not-run="12" />
+    <tests suite="qt4" test-sets="fn-system-properties" passed="22" failed="1" errors="0" not-run="12" />
     <spec-examples total="3" passed="1" failed="0" not-run="2" />
     <summary>Returns a map describing the processor: the XPath and XSD versions it implements, its name and version, and which optional features it supports. The keys are QNames, such as `#product-name`.</summary>
     <example verdict="pass">
@@ -7081,7 +7081,7 @@ true()</output>
       <result type="fn((document-node(*) | element() | attribute())?) as fn:validation-result-record?" />
     </signature>
     <implementation registered="true" source="part:schema" />
-    <tests suite="qt4" test-sets="fn-xsd-validator" passed="73" failed="3" errors="0" not-run="0" />
+    <tests suite="qt4" test-sets="fn-xsd-validator" passed="74" failed="2" errors="0" not-run="0" />
     <spec-examples total="2" passed="2" failed="0" not-run="0" />
     <summary>Builds a validation function from an XSD schema. Calling that function on a document, element or attribute returns a record whose `is-valid` says whether the node is valid, with a typed copy of it in `typed-node`.</summary>
     <example verdict="pass">
@@ -7414,7 +7414,7 @@ return map:keys($module?functions?(QName("urn:a", "add")))</expression>
       <result type="map(*)" />
     </signature>
     <implementation registered="true" source="feature:xslt-transform" />
-    <tests suite="qt4" test-sets="fn-transform" passed="130" failed="3" errors="0" not-run="4" />
+    <tests suite="qt4" test-sets="fn-transform" passed="131" failed="2" errors="0" not-run="4" />
     <summary>Runs an XSLT stylesheet from inside XPath or XQuery and returns its results as a map: the principal result under the key `output`, secondary result documents under their URIs.</summary>
     <example verdict="pass">
       <expression>let $xsl := &lt;xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
@@ -7887,14 +7887,14 @@ return $books[if (xs:decimal(@price) lt 1000) then true()
       <output>ok</output>
     </example>
   </function>
-  <function id="fn:apply-templates" namespace="http://www.w3.org/2005/xpath-functions" name="apply-templates" status="complete" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-apply-templates" section="The apply-templates Function" page="/reference/fn/apply-templates">
+  <function id="fn:apply-templates" namespace="http://www.w3.org/2005/xpath-functions" name="apply-templates" status="partial" documented="true" spec="xslt-40" anchor="https://qt4cg.org/specifications/xslt-40/Overview.html#func-apply-templates" section="The apply-templates Function" page="/reference/fn/apply-templates">
     <signature arity-min="1" arity-max="2">
       <parameter name="select" type="item()*" required="true" />
       <parameter name="options" type="map(*)?" required="false" default="{}" />
       <result type="item()*" />
     </signature>
     <implementation registered="false" served-by="compiler" />
-    <tests suite="xslt40" test-sets="apply-templates-fn" passed="5" failed="0" errors="0" not-run="0" />
+    <tests suite="xslt40" test-sets="apply-templates-fn" passed="4" failed="1" errors="0" not-run="0" />
     <summary>Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as the `xsl:apply-templates` instruction does. New in XSLT 4.0.</summary>
     <example verdict="pass">
       <stylesheet>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;
@@ -9971,7 +9971,7 @@ xs:hexBinary(file:read-binary("data.bin"))</expression>
       <error code="is-dir" />
     </example>
   </function>
-  <function id="file:append-text" namespace="http://expath.org/ns/file" name="append-text" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-append-text" section="Input/Output" languages="xpath xquery xslt" page="/reference/file/append-text">
+  <function id="file:append-text" namespace="http://expath.org/ns/file" name="append-text" status="partial" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-append-text" section="Input/Output" languages="xpath xquery xslt" page="/reference/file/append-text">
     <signature arity-min="2" arity-max="3">
       <parameter name="file" type="xs:string" required="true" />
       <parameter name="value" type="xs:string" required="true" />
@@ -9979,7 +9979,7 @@ xs:hexBinary(file:read-binary("data.bin"))</expression>
       <result type="empty-sequence()" />
     </signature>
     <implementation registered="true" source="feature:expath-file" />
-    <tests suite="qt4" test-sets="expath-file (file:append-text)" passed="12" failed="0" errors="0" not-run="0" />
+    <tests suite="qt4" test-sets="expath-file (file:append-text)" passed="11" failed="1" errors="0" not-run="0" />
     <spec-examples total="1" passed="0" failed="0" not-run="1" />
     <summary>Adds a string to the end of a file exactly as it is, creating the file if it is missing. The string is encoded in UTF-8 unless you name another encoding.</summary>
     <example verdict="pass">

@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:apply-templates
 
-<span class="ref-badge ref-complete">Complete</span>
+<span class="ref-badge ref-partial">Partial</span>
 
 Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as the `xsl:apply-templates` instruction does. New in XSLT 4.0.
 
@@ -89,7 +89,7 @@ Order 1
 
 ## Conformance
 
-- **W3C XSLT 4.0 test suite** (`apply-templates-fn`): 5 passed, 0 failed, 0 errors, 0 not run
+- **W3C XSLT 4.0 test suite** (`apply-templates-fn`): 4 passed, 1 failed, 0 errors, 0 not run
 
 ## See also
 

@@ -90,10 +90,11 @@ raises `err:FOXT0002`.
 
 - An error inside the stylesheet keeps its XSLT code: a `xsl:message terminate="yes"` surfaces as `XTMM9000`, which `try`/`catch` can catch in the calling query.
 - Inside a direct element constructor in XQuery, curly braces are XQuery's: an attribute value template meant for XSLT must be written with doubled braces, or use `xsl:value-of` as above.
+- Set `enable-trace` to `false()` to suppress the stylesheet’s `fn:trace` diagnostics. The trace calls still return their inputs.
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-transform`): 130 passed, 3 failed, 0 errors, 4 not run
+- **W3C QT4 test suite** (`fn-transform`): 131 passed, 2 failed, 0 errors, 4 not run
 
 ## See also
 

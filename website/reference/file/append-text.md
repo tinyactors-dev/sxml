@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # file:append-text
 
-<span class="ref-badge ref-complete">Complete</span>
+<span class="ref-badge ref-partial">Partial</span>
 
 Adds a string to the end of a file exactly as it is, creating the file if it is missing. The string is encoded in UTF-8 unless you name another encoding.
 
@@ -70,7 +70,7 @@ raises `err:no-dir`.
 
 ## Conformance
 
-- **W3C QT4 test suite** (`expath-file (file:append-text)`): 12 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`expath-file (file:append-text)`): 11 passed, 1 failed, 0 errors, 0 not run
 - **The specification's examples:** 0 passed, 0 failed, 1 not run here
 
 ## See also

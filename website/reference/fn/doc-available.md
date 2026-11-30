@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:doc-available
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Tells whether `doc` would succeed for a URI: `true` when the resource can be read and parses as a well-formed XML document, `false` otherwise, without raising an error.
 
@@ -57,10 +57,11 @@ sxml prints:
 ## Notes
 
 - `doc-available(())` is `false`, while `doc(())` is the empty sequence.
+- An invalid `xsd-validation` option raises `XPTY0004`. A resource that becomes available later in the same evaluation can currently be loaded after a probe returned `false()` (Tinyactors #36).
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-doc-available`): 43 passed, 1 failed, 0 errors, 3 not run
+- **W3C QT4 test suite** (`fn-doc-available`): 44 passed, 0 failed, 0 errors, 3 not run
 
 ## See also
 

@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:system-properties
 
-<span class="ref-badge ref-complete">Complete</span>
+<span class="ref-badge ref-partial">Partial</span>
 
 Returns a map describing the processor: the XPath and XSD versions it implements, its name and version, and which optional features it supports. The keys are QNames, such as `#product-name`.
 
@@ -70,7 +70,7 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-system-properties`): 23 passed, 0 failed, 0 errors, 12 not run
+- **W3C QT4 test suite** (`fn-system-properties`): 22 passed, 1 failed, 0 errors, 12 not run
 - **The specification's examples:** 1 passed, 0 failed, 2 not run here
 
 ## See also

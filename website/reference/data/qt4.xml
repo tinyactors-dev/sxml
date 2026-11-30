@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qt4-evidence suite-commit="166453359bd7770fb113b6d9c9015df7f7fa5d02" xslt-suite-commit="91328fbf0fed4a5d2813eb3661808ee53cb961ba">
-  <run spec="XP40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
-  <run spec="XQ40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
-  <run spec="XT40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
+  <run spec="XP40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
+  <run spec="XQ40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
+  <run spec="XT40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
   <test-set name="accept" links="" suite="xslt40" file="tests/decl/accept/_accept-test-set.xml">
     <result spec="XT40" pass="48" fail="0" error="0" not-run="0" wrong-error="2" />
   </test-set>
@@ -10,7 +10,7 @@
     <result spec="XT40" pass="52" fail="0" error="0" not-run="1" wrong-error="0" />
   </test-set>
   <test-set name="accumulator" links="" suite="xslt40" file="tests/decl/accumulator/_accumulator-test-set.xml">
-    <result spec="XT40" pass="105" fail="2" error="0" not-run="0" wrong-error="2" />
+    <result spec="XT40" pass="106" fail="2" error="0" not-run="0" wrong-error="1" />
   </test-set>
   <test-set name="analyze-string" links="" suite="xslt40" file="tests/insn/analyze-string/_analyze-string-test-set.xml">
     <result spec="XT40" pass="61" fail="0" error="0" not-run="6" wrong-error="1" />
@@ -21,7 +21,7 @@
   </test-set>
   <test-set name="app-Demos" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="13" wrong-error="0" />
-    <result spec="XQ40" pass="12" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="13" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="app-Duplicates" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="14" wrong-error="0" />
@@ -106,7 +106,7 @@
     <result spec="XT40" pass="39" fail="1" error="0" not-run="13" wrong-error="0" />
   </test-set>
   <test-set name="apply-templates-fn" links="" suite="xslt40" file="tests/fn/apply-templates-fn/_apply-templates-fn-test-set.xml">
-    <result spec="XT40" pass="5" fail="0" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="4" fail="1" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="array" links="" suite="xslt40" file="tests/insn/array/_array-test-set.xml">
     <result spec="XT40" pass="26" fail="5" error="0" not-run="6" wrong-error="0" />
@@ -482,7 +482,7 @@
     <result spec="XT40" pass="0" fail="0" error="0" not-run="23" wrong-error="0" />
   </test-set>
   <test-set name="error" links="" suite="xslt40" file="tests/misc/error/_error-test-set.xml">
-    <result spec="XT40" pass="502" fail="4" error="0" not-run="57" wrong-error="17" />
+    <result spec="XT40" pass="505" fail="4" error="0" not-run="57" wrong-error="14" />
   </test-set>
   <test-set name="evaluate" links="" suite="xslt40" file="tests/insn/evaluate/_evaluate-test-set.xml">
     <result spec="XT40" pass="69" fail="2" error="0" not-run="2" wrong-error="10" />
@@ -491,8 +491,8 @@
     <result spec="XT40" pass="64" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="expath-file" links="">
-    <result spec="XP40" pass="267" fail="0" error="0" not-run="3" wrong-error="0" />
-    <result spec="XQ40" pass="270" fail="0" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="266" fail="1" error="0" not-run="3" wrong-error="0" />
+    <result spec="XQ40" pass="269" fail="1" error="0" not-run="0" wrong-error="0" />
     <part function="file:append">
       <result spec="XP40" pass="3" fail="0" error="0" not-run="1" wrong-error="0" />
       <result spec="XQ40" pass="4" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -502,8 +502,8 @@
       <result spec="XQ40" pass="4" fail="0" error="0" not-run="0" wrong-error="0" />
     </part>
     <part function="file:append-text">
-      <result spec="XP40" pass="12" fail="0" error="0" not-run="0" wrong-error="0" />
-      <result spec="XQ40" pass="12" fail="0" error="0" not-run="0" wrong-error="0" />
+      <result spec="XP40" pass="11" fail="1" error="0" not-run="0" wrong-error="0" />
+      <result spec="XQ40" pass="11" fail="1" error="0" not-run="0" wrong-error="0" />
     </part>
     <part function="file:append-text-lines">
       <result spec="XP40" pass="6" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -688,7 +688,7 @@
   </test-set>
   <test-set name="fn-analyze-string" links="func-analyze-string">
     <result spec="XP40" pass="32" fail="0" error="0" not-run="17" wrong-error="0" />
-    <result spec="XQ40" pass="41" fail="7" error="0" not-run="1" wrong-error="0" />
+    <result spec="XQ40" pass="42" fail="6" error="0" not-run="1" wrong-error="0" />
   </test-set>
   <test-set name="fn-apply" links="func-apply">
     <result spec="XP40" pass="18" fail="0" error="0" not-run="4" wrong-error="0" />
@@ -751,8 +751,8 @@
     <result spec="XQ40" pass="100" fail="0" error="0" not-run="10" wrong-error="0" />
   </test-set>
   <test-set name="fn-collation" links="">
-    <result spec="XP40" pass="89" fail="0" error="0" not-run="0" wrong-error="0" />
-    <result spec="XQ40" pass="89" fail="0" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="74" fail="7" error="0" not-run="0" wrong-error="8" />
+    <result spec="XQ40" pass="74" fail="7" error="0" not-run="0" wrong-error="8" />
   </test-set>
   <test-set name="fn-collation-available" links="">
     <result spec="XP40" pass="8" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -871,8 +871,8 @@
     <result spec="XQ40" pass="71" fail="0" error="0" not-run="1" wrong-error="3" />
   </test-set>
   <test-set name="fn-doc-available" links="func-doc-available">
-    <result spec="XP40" pass="43" fail="1" error="0" not-run="3" wrong-error="0" />
-    <result spec="XQ40" pass="43" fail="1" error="0" not-run="3" wrong-error="0" />
+    <result spec="XP40" pass="44" fail="0" error="0" not-run="3" wrong-error="0" />
+    <result spec="XQ40" pass="44" fail="0" error="0" not-run="3" wrong-error="0" />
   </test-set>
   <test-set name="fn-document-uri" links="func-document-uri">
     <result spec="XP40" pass="24" fail="0" error="0" not-run="31" wrong-error="0" />
@@ -1135,8 +1135,8 @@
     <result spec="XQ40" pass="30" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-jvalue" links="">
-    <result spec="XP40" pass="16" fail="0" error="0" not-run="0" wrong-error="0" />
-    <result spec="XQ40" pass="16" fail="0" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="14" fail="2" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="14" fail="2" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-lang" links="func-lang">
     <result spec="XP40" pass="38" fail="0" error="0" not-run="8" wrong-error="0" />
@@ -1495,8 +1495,8 @@
     <result spec="XQ40" pass="229" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-system-properties" links="func-system-properties">
-    <result spec="XP40" pass="23" fail="0" error="0" not-run="12" wrong-error="0" />
-    <result spec="XQ40" pass="23" fail="0" error="0" not-run="12" wrong-error="0" />
+    <result spec="XP40" pass="22" fail="1" error="0" not-run="12" wrong-error="0" />
+    <result spec="XQ40" pass="22" fail="1" error="0" not-run="12" wrong-error="0" />
   </test-set>
   <test-set name="fn-tail" links="func-head">
     <result spec="XP40" pass="5" fail="0" error="0" not-run="1" wrong-error="0" />
@@ -1527,8 +1527,8 @@
     <result spec="XQ40" pass="31" fail="0" error="0" not-run="1" wrong-error="0" />
   </test-set>
   <test-set name="fn-transform" links="func-transform">
-    <result spec="XP40" pass="127" fail="3" error="0" not-run="7" wrong-error="0" />
-    <result spec="XQ40" pass="130" fail="3" error="0" not-run="4" wrong-error="0" />
+    <result spec="XP40" pass="128" fail="2" error="0" not-run="7" wrong-error="0" />
+    <result spec="XQ40" pass="131" fail="2" error="0" not-run="4" wrong-error="0" />
   </test-set>
   <test-set name="fn-transitive-closure" links="func-transitive-closure">
     <result spec="XP40" pass="8" fail="0" error="0" not-run="3" wrong-error="0" />
@@ -1600,7 +1600,7 @@
   </test-set>
   <test-set name="fn-xsd-validator" links="">
     <result spec="XP40" pass="3" fail="0" error="0" not-run="73" wrong-error="0" />
-    <result spec="XQ40" pass="72" fail="3" error="0" not-run="0" wrong-error="1" />
+    <result spec="XQ40" pass="73" fail="2" error="0" not-run="0" wrong-error="1" />
   </test-set>
   <test-set name="fn-year-from-date" links="func-year-from-date">
     <result spec="XP40" pass="29" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -2700,8 +2700,8 @@
     <result spec="XQ40" pass="339" fail="0" error="0" not-run="23" wrong-error="0" />
   </test-set>
   <test-set name="prod-AxisStep.J" links="">
-    <result spec="XP40" pass="127" fail="0" error="0" not-run="28" wrong-error="0" />
-    <result spec="XQ40" pass="155" fail="0" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="126" fail="0" error="1" not-run="28" wrong-error="0" />
+    <result spec="XQ40" pass="154" fail="0" error="1" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="prod-AxisStep.abbr" links="doc-XQuery30-AxisStep">
     <result spec="XP40" pass="21" fail="0" error="0" not-run="2" wrong-error="0" />
@@ -2885,7 +2885,7 @@
   </test-set>
   <test-set name="prod-DirElemContent" links="doc-xquery30-DirElemContent id-content">
     <result spec="XP40" pass="4" fail="0" error="0" not-run="131" wrong-error="0" />
-    <result spec="XQ40" pass="131" fail="1" error="0" not-run="3" wrong-error="0" />
+    <result spec="XQ40" pass="132" fail="0" error="0" not-run="3" wrong-error="0" />
   </test-set>
   <test-set name="prod-DirElemContent.namespace" links="doc-xquery30-DirElemContent.namespace id-namespaces">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="138" wrong-error="0" />
@@ -3189,7 +3189,7 @@
   </test-set>
   <test-set name="prod-VarDecl.external" links="doc-xquery30-VarDecl.external id-variable-declarations">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="107" wrong-error="0" />
-    <result spec="XQ40" pass="96" fail="1" error="0" not-run="10" wrong-error="0" />
+    <result spec="XQ40" pass="97" fail="0" error="0" not-run="10" wrong-error="0" />
   </test-set>
   <test-set name="prod-VarDefaultValue" links="func-prod-VarDefaultValue id-variable-declarations">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="43" wrong-error="0" />

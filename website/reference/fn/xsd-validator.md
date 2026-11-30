@@ -118,7 +118,7 @@ true()
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-xsd-validator`): 73 passed, 3 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`fn-xsd-validator`): 74 passed, 2 failed, 0 errors, 0 not run
 - **The specification's examples:** 2 passed, 0 failed, 0 not run here
 
 ## See also

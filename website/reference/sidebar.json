@@ -407,7 +407,7 @@
     "link": "/reference/fn/codepoint-equal"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:collation",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:collation",
     "link": "/reference/fn/collation"
    },
    {
@@ -1131,7 +1131,7 @@
     "link": "/reference/fn/jkey"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:jvalue",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:jvalue",
     "link": "/reference/fn/jvalue"
    }
   ]
@@ -1145,7 +1145,7 @@
     "link": "/reference/fn/doc"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:doc-available",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:doc-available",
     "link": "/reference/fn/doc-available"
    },
    {
@@ -1173,7 +1173,7 @@
     "link": "/reference/fn/unparsed-binary"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:system-properties",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:system-properties",
     "link": "/reference/fn/system-properties"
    },
    {
@@ -1347,7 +1347,7 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:apply-templates",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:apply-templates",
     "link": "/reference/fn/apply-templates"
    }
   ]
@@ -1739,7 +1739,7 @@
     "link": "/reference/file/append-binary"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:append-text",
+    "text": "<span class=\"ref-dot ref-dot-partial\"></span>file:append-text",
     "link": "/reference/file/append-text"
    },
    {

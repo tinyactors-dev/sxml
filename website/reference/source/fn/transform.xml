@@ -53,5 +53,7 @@ transform({ "stylesheet-location": "hello.xsl" })?output]]></expression>
   <note>Inside a direct element constructor in XQuery, curly braces are
     XQuery's: an attribute value template meant for XSLT must be written with
     doubled braces, or use `xsl:value-of` as above.</note>
+  <note>Set `enable-trace` to `false()` to suppress the stylesheet’s
+    `fn:trace` diagnostics. The trace calls still return their inputs.</note>
   <see-also>fn:load-xquery-module fn:parse-xml fn:serialize</see-also>
 </function>

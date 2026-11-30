@@ -73,7 +73,7 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-analyze-string`): 41 passed, 7 failed, 0 errors, 1 not run
+- **W3C QT4 test suite** (`fn-analyze-string`): 42 passed, 6 failed, 0 errors, 1 not run
 - **The specification's examples:** 6 passed, 0 failed, 0 not run here
 
 ## See also

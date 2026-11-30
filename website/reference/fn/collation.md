@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:collation
 
-<span class="ref-badge ref-complete">Complete</span>
+<span class="ref-badge ref-partial">Partial</span>
 
 Builds a Unicode Collation Algorithm collation URI from a map of properties such as `lang`, `strength` and `numeric`, so you need not write the query string by hand.
 
@@ -71,7 +71,7 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-collation`): 89 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`fn-collation`): 82 passed, 7 failed, 0 errors, 0 not run
 - **The specification's examples:** 2 passed, 0 failed, 2 not run here
 
 ## See also

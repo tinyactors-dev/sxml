@@ -20,5 +20,8 @@ return if (doc-available($uri)) then doc($uri)/settings/@lang/string() else "en"
   </example>
   <note>`doc-available(())` is `false`, while `doc(())` is the empty
     sequence.</note>
+  <note>An invalid `xsd-validation` option raises `XPTY0004`.
+    A resource that becomes available later in the same evaluation can
+    currently be loaded after a probe returned `false()` (Tinyactors #36).</note>
   <see-also>fn:doc fn:unparsed-text-available</see-also>
 </function>
