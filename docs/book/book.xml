@@ -62,6 +62,8 @@ sxml --version
     </chapter>
     <chapter id="open-the-workbook" title="Open the workbook">
       <p>In the previous chapter, the first payment included 1,000 in interest. Here we’ll find where that number comes from. Stay in the extracted example directory and use the original <code>loan.xlsx</code>.</p>
+      <p>Select a cell to inspect it in the formula bar. Choose <em>Show formulas</em> to see the formulas in the grid.</p>
+      <worksheet/>
       <section title="Follow the sheet relationship">
         <p>An <code>.xlsx</code> file is a ZIP package. The workbook part names the sheets. It points to each worksheet through a relationship ID. Read the name and ID in <code>xl/workbook.xml</code>.</p>
         <listing language="sh">

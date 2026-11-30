@@ -1,0 +1,302 @@
+[
+  {
+    "number": 1,
+    "cells": [
+      {
+        "address": "A1",
+        "value": "Loan amortization",
+        "formula": null
+      },
+      {
+        "address": "B1",
+        "value": null,
+        "formula": null
+      },
+      {
+        "address": "C1",
+        "value": null,
+        "formula": null
+      },
+      {
+        "address": "D1",
+        "value": null,
+        "formula": null
+      },
+      {
+        "address": "E1",
+        "value": null,
+        "formula": null
+      }
+    ]
+  },
+  {
+    "number": 2,
+    "cells": [
+      {
+        "address": "A2",
+        "value": "Principal",
+        "formula": null
+      },
+      {
+        "address": "B2",
+        "value": 240000,
+        "formula": null
+      },
+      {
+        "address": "C2",
+        "value": "Scheduled payment",
+        "formula": null
+      },
+      {
+        "address": "D2",
+        "value": 1288.37,
+        "formula": "IF(B3=0,ROUND(B2\/B4,2),ROUND(-PMT(B3\/12,B4,B2),2))"
+      },
+      {
+        "address": "E2",
+        "value": null,
+        "formula": null
+      }
+    ]
+  },
+  {
+    "number": 3,
+    "cells": [
+      {
+        "address": "A3",
+        "value": "Annual rate (0.05 = 5%)",
+        "formula": null
+      },
+      {
+        "address": "B3",
+        "value": 0.05,
+        "formula": null
+      },
+      {
+        "address": "C3",
+        "value": "Payoff month",
+        "formula": null
+      },
+      {
+        "address": "D3",
+        "value": 269,
+        "formula": "COUNTIF(C11:C370,\">0\")"
+      },
+      {
+        "address": "E3",
+        "value": null,
+        "formula": null
+      }
+    ]
+  },
+  {
+    "number": 4,
+    "cells": [
+      {
+        "address": "A4",
+        "value": "Term in months",
+        "formula": null
+      },
+      {
+        "address": "B4",
+        "value": 360,
+        "formula": null
+      },
+      {
+        "address": "C4",
+        "value": "Total interest",
+        "formula": null
+      },
+      {
+        "address": "D4",
+        "value": 158889.34,
+        "formula": "ROUND(SUM(D11:D370),2)"
+      },
+      {
+        "address": "E4",
+        "value": null,
+        "formula": null
+      }
+    ]
+  },
+  {
+    "number": 5,
+    "cells": [
+      {
+        "address": "A5",
+        "value": "Monthly extra payment",
+        "formula": null
+      },
+      {
+        "address": "B5",
+        "value": 200,
+        "formula": null
+      },
+      {
+        "address": "C5",
+        "value": null,
+        "formula": null
+      },
+      {
+        "address": "D5",
+        "value": null,
+        "formula": null
+      },
+      {
+        "address": "E5",
+        "value": null,
+        "formula": null
+      }
+    ]
+  },
+  {
+    "number": 10,
+    "cells": [
+      {
+        "address": "A10",
+        "value": "Month",
+        "formula": null
+      },
+      {
+        "address": "B10",
+        "value": "Opening balance",
+        "formula": null
+      },
+      {
+        "address": "C10",
+        "value": "Payment",
+        "formula": null
+      },
+      {
+        "address": "D10",
+        "value": "Interest",
+        "formula": null
+      },
+      {
+        "address": "E10",
+        "value": "Closing balance",
+        "formula": null
+      }
+    ]
+  },
+  {
+    "number": 11,
+    "cells": [
+      {
+        "address": "A11",
+        "value": 1,
+        "formula": null
+      },
+      {
+        "address": "B11",
+        "value": 240000,
+        "formula": "B2"
+      },
+      {
+        "address": "C11",
+        "value": 1488.37,
+        "formula": "IF(B11=0,0,IF(A11>=$B$4,ROUND(B11+D11,2),MIN(ROUND(B11+D11,2),ROUND($D$2+$B$5,2))))"
+      },
+      {
+        "address": "D11",
+        "value": 1000,
+        "formula": "ROUND(B11*$B$3\/12,2)"
+      },
+      {
+        "address": "E11",
+        "value": 239511.63,
+        "formula": "MAX(0,ROUND(B11+D11-C11,2))"
+      }
+    ]
+  },
+  {
+    "number": 12,
+    "cells": [
+      {
+        "address": "A12",
+        "value": 2,
+        "formula": null
+      },
+      {
+        "address": "B12",
+        "value": 239511.63,
+        "formula": "E11"
+      },
+      {
+        "address": "C12",
+        "value": 1488.37,
+        "formula": "IF(B12=0,0,IF(A12>=$B$4,ROUND(B12+D12,2),MIN(ROUND(B12+D12,2),ROUND($D$2+$B$5,2))))"
+      },
+      {
+        "address": "D12",
+        "value": 997.97,
+        "formula": "ROUND(B12*$B$3\/12,2)"
+      },
+      {
+        "address": "E12",
+        "value": 239021.23,
+        "formula": "MAX(0,ROUND(B12+D12-C12,2))"
+      }
+    ]
+  },
+  {
+    "number": 13,
+    "cells": [
+      {
+        "address": "A13",
+        "value": 3,
+        "formula": null
+      },
+      {
+        "address": "B13",
+        "value": 239021.23,
+        "formula": "E12"
+      },
+      {
+        "address": "C13",
+        "value": 1488.37,
+        "formula": "IF(B13=0,0,IF(A13>=$B$4,ROUND(B13+D13,2),MIN(ROUND(B13+D13,2),ROUND($D$2+$B$5,2))))"
+      },
+      {
+        "address": "D13",
+        "value": 995.92,
+        "formula": "ROUND(B13*$B$3\/12,2)"
+      },
+      {
+        "address": "E13",
+        "value": 238528.78,
+        "formula": "MAX(0,ROUND(B13+D13-C13,2))"
+      }
+    ]
+  },
+  {
+    "number": 14,
+    "cells": [
+      {
+        "address": "A14",
+        "value": 4,
+        "formula": null
+      },
+      {
+        "address": "B14",
+        "value": 238528.78,
+        "formula": "E13"
+      },
+      {
+        "address": "C14",
+        "value": 1488.37,
+        "formula": "IF(B14=0,0,IF(A14>=$B$4,ROUND(B14+D14,2),MIN(ROUND(B14+D14,2),ROUND($D$2+$B$5,2))))"
+      },
+      {
+        "address": "D14",
+        "value": 993.87,
+        "formula": "ROUND(B14*$B$3\/12,2)"
+      },
+      {
+        "address": "E14",
+        "value": 238034.28,
+        "formula": "MAX(0,ROUND(B14+D14-C14,2))"
+      }
+    ]
+  }
+]

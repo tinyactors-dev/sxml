@@ -66,6 +66,10 @@
     <xsl:value-of select="$lf"/>
   </xsl:template>
 
+  <xsl:template match="worksheet"><xsl:text>&lt;Worksheet</xsl:text><xsl:if test="@formulas = 'true'"><xsl:text> formula-view</xsl:text></xsl:if><xsl:text> /&gt;
+
+</xsl:text></xsl:template>
+
   <xsl:template match="contents"><xsl:for-each select="/book/chapter[not(@id = 'index' or @appendix = 'true')]"><xsl:value-of select="'[' || @title || '](/book/' || @id || ')' || $lf || $lf"/></xsl:for-each>
     <xsl:for-each select="/book/part">
       <xsl:value-of select="'## ' || @title || $lf || $lf"/>

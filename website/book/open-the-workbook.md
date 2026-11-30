@@ -4,6 +4,10 @@
 
 In the previous chapter, the first payment included 1,000 in interest. Here we’ll find where that number comes from. Stay in the extracted example directory and use the original `loan.xlsx`.
 
+Select a cell to inspect it in the formula bar. Choose *Show formulas* to see the formulas in the grid.
+
+<Worksheet />
+
 ## Follow the sheet relationship
 
 An `.xlsx` file is a ZIP package. The workbook part names the sheets. It points to each worksheet through a relationship ID. Read the name and ID in `xl/workbook.xml`.
