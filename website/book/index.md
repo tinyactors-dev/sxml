@@ -32,4 +32,5 @@ See how the pieces fit together in [the compilation strategy](/book/introduction
 - [Give an agent the same calculation](/book/agent-tool)
 - [Change the workbook with an agent](/book/change-the-workbook)
 - [Toward a full Excel compiler](/book/compile-more-of-excel)
+- [How the XML tools fit together](/book/xml-technology-map)
 

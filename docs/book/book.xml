@@ -752,6 +752,21 @@ node verify.mjs . expected
         <p>Record an expected value, error, or spill range from the targeted version of Excel for each new feature. Compare intermediate values as well as the final output. Give an agent one failing workbook and ask it to fix the first stage that diverges. With those checks in place, worksheet support can grow independently of the browser, SVG, and MCP adapters that consume the compiled results.</p>
       </section>
     </chapter>
+    <chapter id="xml-technology-map" title="How the XML tools fit together">
+      <p>When you start another compiler, ask what you need to do to the data. Do you need to turn text into a tree, find something in a tree, check it, or build a new result? The loan compiler used a different tool for each job. The blocks below link to reference documentation and worked examples.</p>
+      <figure file="xml-technology-map.svg"/>
+      <section title="Read, check, and transform a tree">
+        <list>
+          <item><em>XML is the data.</em> Elements and attributes give a document structure. SpreadsheetML supplies names such as <code>sheetData</code> and <code>c</code> for spreadsheet data. The compiler’s <code>program.xml</code> defines a smaller vocabulary for resolved formulas. <link href="/book/open-the-workbook#how-spreadsheetml-works">See a grid and its XML</link>.</item>
+          <item><em>iXML parses text.</em> A grammar says which strings it accepts and what XML tree each one produces. Here it turns <code>ROUND(B11*$B$3/12,2)</code> into a tree with a function call, operators, and references. <link href="/book/formula-grammar">Run the formula parser</link>.</item>
+          <item><em>XPath finds and computes things.</em> A path such as <code>//*:c[@r="D11"]/*:f</code> selects one cell’s formula. XPath expressions also compute values, and both XQuery and XSLT use them. <link href="/book/open-the-workbook#read-the-first-payment-row">Try a worksheet query</link>.</item>
+          <item><em>XSD checks the structure of a document.</em> It can require attributes, assign types, and check relationships between values. Here it checks that each input’s minimum is at most its maximum. <link href="/book/validate-the-interface">Try the schema check</link>.</item>
+          <item><em>XQuery can construct a result.</em> Use XPath to find the nodes, then use variables, loops, and XML constructors to assemble a new tree. The compiler uses XQuery to resolve references and put cells in evaluation order. The chart query builds an SVG document from the calculated balances. <link href="/book/query-the-calculation">Build a dependency report</link>.</item>
+          <item><em>XSLT transforms by matching templates.</em> A template handles each kind of node it matches and can call templates on the children. The workbook emitter matches reads, operators, and calls, then writes TypeScript as text. <link href="/book/generate-typescript#see-the-templates-write-typescript">Run the emitter</link>.</item>
+        </list>
+        <p>SVG is an XML vocabulary for drawing. TypeScript compiles to the JavaScript the calculator and MCP tool run. Both are outputs you can trace to the loan rules. The intermediate trees give you a place to check what each pass did.</p>
+      </section>
+    </chapter>
   </part>
   <chapter id="listings" title="Source listings" appendix="true">
     <p>Browse the workbook XML, compiler source, and generated files from the downloadable examples.</p>

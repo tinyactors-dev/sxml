@@ -75,6 +75,10 @@
       {
         "text": "Toward a full Excel compiler",
         "link": "\/book\/compile-more-of-excel"
+      },
+      {
+        "text": "How the XML tools fit together",
+        "link": "\/book\/xml-technology-map"
       }
     ]
   },

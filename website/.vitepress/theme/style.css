@@ -1,3 +1,8 @@
+.xml-technology-map g:has(> foreignObject .xml-map-link:is(:hover, :focus-visible)) > text:first-of-type {
+  fill: var(--accent-fg);
+}
+.xml-technology-map .xml-map-link:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
 /* The tinyactors design system (tokens/colors.css, typography.css), mapped
    onto VitePress's default theme: vellum paper, graphite ink, pine as the
    one accent; umber stock in the dark theme. */
