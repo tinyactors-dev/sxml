@@ -58,6 +58,7 @@ for-each-group for-each-group-063  # apply-templates; all-of assert
 for-each-group for-each-group-070  # apply-templates; assert-xml
 for-each-group for-each-group-076  # apply-templates; error
 for-each-group for-each-group-082  # call-template; assert-xml
+for-each-group for-each-group-084  # apply-templates inside pattern-based grouping
 for-each-group for-each-group-090a  # apply-templates; all-of assert
 sort sort-001  # apply-templates; assert-xml
 sort sort-007  # apply-templates; assert-xml

@@ -1286,13 +1286,14 @@ static sxml_status intern_captured_groups_name(sxml_xpath_lowerer *lowerer,
         name);
 }
 
-/* One entry an instruction puts in the tunnel parameters it passes. */
+/* One entry an instruction updates in its tunnel parameters. A NONE
+   value removes the entry, masking an inherited context value. */
 typedef struct tunnel_entry {
     sxml_name_identifier name;
     sxml_ir_atom value;
 } tunnel_entry;
 
-static sxml_status put_tunnel_entry(sxml_xpath_lowerer *lowerer,
+static sxml_status set_tunnel_entry(sxml_xpath_lowerer *lowerer,
                                     const sxml_xslt_dynamic_context_pass *pass,
                                     tunnel_entry entry) {
     sxml_item key = {.representation = 0};
@@ -1312,12 +1313,14 @@ static sxml_status put_tunnel_entry(sxml_xpath_lowerer *lowerer,
         return status;
     }
     const sxml_ir_atom arguments[3] = {*pass->tunnel_parameters, key_atom, entry.value};
+    const bool is_present = entry.value.atom_kind != SXML_IR_ATOM_KIND_NONE;
     return sxml_xslt_lowering_bind_library_call(
         lowerer,
         &(sxml_xslt_library_call){.block = pass->block,
                                   .function_namespace = SXML_NAMESPACE_MAP_FUNCTIONS,
-                                  .local_name = SXML_BYTE_VIEW_FROM_LITERAL("put"),
-                                  .arguments = {.atoms = arguments, .atom_count = 3}},
+                                  .local_name = is_present ? SXML_BYTE_VIEW_FROM_LITERAL("put")
+                                                           : SXML_BYTE_VIEW_FROM_LITERAL("remove"),
+                                  .arguments = {.atoms = arguments, .atom_count = is_present ? 3 : 2}},
         pass->tunnel_parameters);
 }
 
@@ -1361,7 +1364,7 @@ static sxml_status pass_grouping_context(sxml_xpath_lowerer *lowerer,
             }
         }
         if (status == SXML_STATUS_OK) {
-            status = put_tunnel_entry(lowerer, pass, (tunnel_entry){.name = name, .value = value});
+            status = set_tunnel_entry(lowerer, pass, (tunnel_entry){.name = name, .value = value});
         }
     }
     return status;
@@ -1379,7 +1382,7 @@ sxml_status sxml_xslt_lowering_pass_dynamic_context(sxml_xpath_lowerer *lowerer,
     sxml_xpath_context_variable_lookup lookup;
     sxml_xpath_lowerer_find_context_variable(lowerer, name, &lookup);
     if (lookup.is_in_scope) {
-        status = put_tunnel_entry(lowerer, pass,
+        status = set_tunnel_entry(lowerer, pass,
                                   (tunnel_entry){.name = name, .value = lookup.atom});
     }
     if (status == SXML_STATUS_OK) {
@@ -1404,7 +1407,7 @@ sxml_status sxml_xslt_lowering_pass_dynamic_context(sxml_xpath_lowerer *lowerer,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    return put_tunnel_entry(lowerer, pass,
+    return set_tunnel_entry(lowerer, pass,
                             (tunnel_entry){.name = output_uri_name, .value = mark});
 }
 
