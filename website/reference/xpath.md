@@ -25,6 +25,8 @@ The result contains `B2` and `C3`. Try changing `ge` to `gt`. Only `B2` remains.
 
 ## Syntax reference
 
+Browse the [XPath language reference](/reference/xpath-reference/) for operators, precedence, axes, node tests, and expression forms, each with a runnable example.
+
 | Syntax | What it does | Example |
 | --- | --- | --- |
 | `/`, `//` | Follow a path or look among descendants | `/orders/order`, `//order` |

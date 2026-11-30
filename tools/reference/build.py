@@ -1608,7 +1608,10 @@ def progress_bar(part: int, whole: int) -> str:
 
 LANGUAGE_GUIDES = [
     ("XPath", "/reference/xpath"),
+    ("XPath language reference", "/reference/xpath-reference/"),
     ("XQuery", "/reference/xquery"),
+    ("XSLT", "/reference/xslt"),
+    ("XSLT language reference", "/reference/xslt-reference/"),
     ("XSD", "/reference/xsd"),
 ]
 
@@ -1634,7 +1637,7 @@ def make_index(functions: list[Function], runs: list[dict], history: list[dict])
         "sxml registers and a run of the W3C QT4 test suite. The same data is machine-readable: "
         "[functions.xml](/reference/functions.xml) ([schema](/reference/functions.xsd)).",
         "",
-        "## Language guides",
+        "## Language guides and references",
         "",
         "Try a runnable example and look up the syntax you need.",
         "",
@@ -1698,7 +1701,7 @@ STATUS_MARK = {"complete": "ref-dot-complete", "partial": "ref-dot-partial", "mi
 
 def make_sidebar(functions: list[Function]) -> str:
     groups: list[dict] = [{"text": "Reference", "items": [{"text": "Progress and index", "link": "/reference/"}]}]
-    groups.append({"text": "Language guides", "items": [
+    groups.append({"text": "Language guides and references", "items": [
         {"text": name, "link": link} for name, link in LANGUAGE_GUIDES
     ]})
     by_section: dict[tuple[str, str], list[Function]] = {}

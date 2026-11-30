@@ -1,0 +1,240 @@
+<reference>
+  <group title="Stylesheets and packages">
+    <entry id="stylesheet" summary="Declare the root of a stylesheet module. Put declarations and template rules inside it. Set version to the XSLT version you are targeting."/>
+    <entry id="transform" summary="Use the same stylesheet module form as xsl:stylesheet. The two root names are synonyms."/>
+    <entry id="include" summary="Assemble modules at the same import precedence. Use this to split one stylesheet across files when the declarations should behave as if they were in the same module."/>
+    <entry id="import" summary="Bring in a lower-precedence stylesheet. Use a matching declaration in the importing module to specialize an imported behavior."/>
+    <entry id="import-schema" summary="Import schema types and declarations for schema-aware expressions, patterns, validation, and constructed nodes. Supply the namespace and an external location or an inline schema as appropriate."/>
+    <entry id="package" summary="Define a separately compiled package with named components and a visibility boundary. Use explicit visibility when other packages need a stable API."/>
+    <entry id="use-package" summary="Depend on a named package, optionally with a version constraint. The processor or host must be able to locate the selected package."/>
+    <entry id="package-location" summary="Provide a location hint for a package named by xsl:use-package. Package resolution is handled by the host."/>
+    <entry id="expose" summary="Set the visibility of components that a package makes available to its users. Select components by kind and name."/>
+    <entry id="accept" summary="Control which components of a used package enter the using package, and with what visibility."/>
+    <entry id="override" summary="Supply replacement implementations for components in a used package, subject to the original component’s visibility and override rules."/>
+    <entry id="strip-space" summary="Discard whitespace-only text children of the named source elements, subject to whitespace preservation rules. This affects source processing, not output indentation."/>
+    <entry id="preserve-space" summary="Keep whitespace-only text children for the named source element tests. Useful for exceptions to a broader stripping rule."/>
+    <entry id="decimal-format" summary="Set the symbols used by format-number, for example decimal and grouping separators. A named declaration lets one stylesheet use several conventions."/>
+    <entry id="note" summary="Attach an editorial note to the stylesheet. Use it for information that should not become part of a transformation result."/>
+  </group>
+  <group title="Templates and bindings">
+    <entry id="template" summary="Define a rule selected by a match pattern, a named template invoked explicitly, or both. Its body produces the template’s result.">
+      <lab top="yes" expect="Matched 3 orders"><![CDATA[
+  <xsl:template match="/">
+    <xsl:apply-templates select="orders"/>
+  </xsl:template>
+  <xsl:template match="orders">
+    <xsl:value-of select="'Matched ' || count(order) || ' orders'"/>
+  </xsl:template>
+]]></lab>
+    </entry>
+    <entry id="apply-templates" summary="Select items, then let XSLT choose matching template rules in the requested mode. With the default selection, process the context node’s children.">
+      <lab top="yes" expect="A1 B2 C3"><![CDATA[
+  <xsl:template match="/">
+    <xsl:apply-templates select="orders/order" mode="label"/>
+  </xsl:template>
+  <xsl:template match="order" mode="label">
+    <xsl:value-of select="@id || (if (position() lt last()) then ' ' else '')"/>
+  </xsl:template>
+]]></lab>
+    </entry>
+    <entry id="mode" summary="Configure a set of template rules. Use on-no-match to choose the built-in behavior for items that have no matching explicit rule.">
+      <lab top="yes" method="xml" expect="&lt;orders/&gt;"><![CDATA[
+  <xsl:mode on-no-match="shallow-copy"/>
+  <xsl:strip-space elements="*"/>
+  <xsl:template match="order"/>
+]]></lab>
+    </entry>
+    <entry id="apply-imports" summary="Process the current item using a matching rule at lower import precedence than the current template rule. Useful when extending an imported transformation."/>
+    <entry id="next-match" summary="Process the current item with a lower-ranked matching rule, considering import precedence and priority. Useful when several rules match the same item."/>
+    <entry id="call-template" summary="Invoke a template by name. Use with-param to pass values while retaining the caller’s focus.">
+      <lab top="yes" expect="Order B2"><![CDATA[
+  <xsl:template match="/">
+    <xsl:call-template name="label"><xsl:with-param name="id" select="'B2'"/></xsl:call-template>
+  </xsl:template>
+  <xsl:template name="label">
+    <xsl:param name="id" required="yes"/>
+    <xsl:value-of select="'Order ' || $id"/>
+  </xsl:template>
+]]></lab>
+    </entry>
+    <entry id="context-item" summary="Declare focus requirements for a template. Require, allow, or prohibit a context item and optionally constrain its type."/>
+    <entry id="global-context-item" summary="Declare whether the stylesheet needs an initial global context item, along with its type when specified."/>
+    <entry id="variable" summary="Bind a value at stylesheet or local scope. Use select for an XPath expression or a sequence constructor for content.">
+      <lab expect="3"><![CDATA[
+    <xsl:variable name="orders" select="/orders/order"/>
+    <xsl:value-of select="count($orders)"/>
+]]></lab>
+    </entry>
+    <entry id="param" summary="Declare an input to a stylesheet, a template, an iteration, or a function, according to where it appears. Supply a default where that context allows one."/>
+    <entry id="with-param" summary="Supply a parameter to the surrounding template invocation or iteration step. The receiving declaration determines how the value is used."/>
+    <entry id="function" summary="Define a stylesheet function callable from XPath. Give it a namespace-qualified name and declare its parameters with xsl:param.">
+      <lab top="yes" expect="28"><![CDATA[
+  <xsl:function name="f:total">
+    <xsl:param name="order"/>
+    <xsl:sequence select="xs:decimal($order/@unit-price) * xs:integer($order/@quantity)"/>
+  </xsl:function>
+  <xsl:template match="/">
+    <xsl:value-of select="f:total(orders/order[@id='B2'])"/>
+  </xsl:template>
+]]></lab>
+    </entry>
+    <entry id="item-type" summary="Declare a named item type for use in sequence types. Use it to give a reusable name to a type constraint."/>
+    <entry id="record-type" summary="Declare a named record type and describe its fields. A record is a structured map with constraints on field names and values."/>
+    <entry id="field" summary="Declare a field inside an xsl:record-type. Its declaration can describe a type and other field rules."/>
+    <entry id="attribute-set" summary="Define reusable attribute construction for result elements. Apply the set where several elements share attributes or styling hooks."/>
+    <entry id="namespace-alias" summary="Remap a namespace used in literal result elements to the desired result namespace. This lets a stylesheet generate another stylesheet or another reserved vocabulary."/>
+  </group>
+  <group title="Control flow and processing">
+    <entry id="if" summary="Evaluate a sequence constructor when a test is true in the XPath effective-boolean-value sense.">
+      <lab expect="Bulk"><![CDATA[
+    <xsl:if test="orders/order[xs:integer(@quantity) ge 4]"><xsl:text>Bulk</xsl:text></xsl:if>
+]]></lab>
+    </entry>
+    <entry id="choose" summary="Run the first matching xsl:when branch, or the xsl:otherwise branch when present and no test matches.">
+      <lab expect="Several"><![CDATA[
+    <xsl:choose>
+      <xsl:when test="count(orders/order) = 1"><xsl:text>Single</xsl:text></xsl:when>
+      <xsl:otherwise><xsl:text>Several</xsl:text></xsl:otherwise>
+    </xsl:choose>
+]]></lab>
+    </entry>
+    <entry id="when" summary="Define a branch of a choose or switch, according to its parent. Branches are considered in stylesheet order."/>
+    <entry id="otherwise" summary="Define the fallback branch for a choose or switch. Put it after the other branches."/>
+    <entry id="switch" summary="Dispatch on an operand and compare it with candidate values in its branches. Use choose when you need unrelated boolean tests instead."/>
+    <entry id="for-each" summary="Evaluate the body once per selected item, changing the focus for each iteration. Use apply-templates when rules should determine what happens to each item.">
+      <lab expect="A1 B2 C3"><![CDATA[
+    <xsl:for-each select="orders/order">
+      <xsl:value-of select="@id || (if (position() lt last()) then ' ' else '')"/>
+    </xsl:for-each>
+]]></lab>
+    </entry>
+    <entry id="iterate" summary="Process a sequence while carrying explicit parameters forward between steps. Useful for running state and early exit.">
+      <lab expect="9"><![CDATA[
+    <xsl:iterate select="orders/order">
+      <xsl:param name="total" select="0"/>
+      <xsl:on-completion><xsl:value-of select="$total"/></xsl:on-completion>
+      <xsl:next-iteration>
+        <xsl:with-param name="total" select="$total + xs:integer(@quantity)"/>
+      </xsl:next-iteration>
+    </xsl:iterate>
+]]></lab>
+    </entry>
+    <entry id="next-iteration" summary="End the current iteration step and optionally pass updated values to the next step. Use it in tail position inside xsl:iterate."/>
+    <entry id="break" summary="Exit the enclosing xsl:iterate early, optionally producing a result. Use it in tail position."/>
+    <entry id="on-completion" summary="Produce a final result on normal completion of xsl:iterate. The final parameter values are available here."/>
+    <entry id="try" summary="Evaluate a protected sequence constructor and handle matching dynamic errors with xsl:catch.">
+      <lab expect="Fallback"><![CDATA[
+    <xsl:try>
+      <xsl:sequence select="error()"/>
+      <xsl:catch><xsl:text>Fallback</xsl:text></xsl:catch>
+    </xsl:try>
+]]></lab>
+    </entry>
+    <entry id="catch" summary="Handle errors selected by an error-name test in xsl:try. Error variables let the handler inspect details."/>
+    <entry id="evaluate" summary="Evaluate a dynamically supplied XPath expression in a specified context. Use a regular select expression when the expression is known in the stylesheet."/>
+    <entry id="sequence" summary="Return items as values. Use sequence when you want to pass through nodes, maps, arrays, function items, or atomic values.">
+      <lab expect="6"><![CDATA[
+    <xsl:variable name="values" as="xs:integer*"><xsl:sequence select="1 to 3"/></xsl:variable>
+    <xsl:value-of select="sum($values)"/>
+]]></lab>
+    </entry>
+    <entry id="select" summary="Evaluate the expression contained in the element’s textual content. This form can make a long expression easier to read than an attribute value."/>
+    <entry id="where-populated" summary="Construct content and discard items that are deemed empty under the instruction’s rules. Useful when a container should appear only when it has content."/>
+    <entry id="on-empty" summary="Supply fallback content if the surrounding sequence constructor has no non-empty result items."/>
+    <entry id="on-non-empty" summary="Supply supplementary content only when the surrounding sequence constructor produces a non-empty result item."/>
+    <entry id="sort" summary="Define a sort key for the enclosing sort-capable instruction. Put keys ahead of the processing body, with the primary key first.">
+      <lab expect="B2 C3 A1"><![CDATA[
+    <xsl:for-each select="orders/order">
+      <xsl:sort select="xs:integer(@quantity)" order="descending"/>
+      <xsl:value-of select="@id || (if (position() lt last()) then ' ' else '')"/>
+    </xsl:for-each>
+]]></lab>
+    </entry>
+    <entry id="perform-sort" summary="Return a sorted sequence without applying a template or evaluating a per-item output body."/>
+    <entry id="for-each-group" summary="Process groups rather than single items. Group by a key, adjacent keys, or group boundary patterns. Use current-group() to access the members.">
+      <lab expect="2 1"><![CDATA[
+    <xsl:for-each-group select="orders/order" group-by="xs:integer(@quantity) mod 2">
+      <xsl:value-of select="count(current-group()) || (if (position() = last()) then '' else ' ')"/>
+    </xsl:for-each-group>
+]]></lab>
+    </entry>
+    <entry id="merge" summary="Combine sorted inputs by matching merge keys. Process the equal-key group through a merge action."/>
+    <entry id="merge-source" summary="Define an input to a merge. Provide the items and their merge keys in sorted order, or request sorting where supported."/>
+    <entry id="merge-key" summary="Define a key and its ordering rules for one merge source. Compatible sources use matching key counts and settings."/>
+    <entry id="merge-action" summary="Process one combined key group. Use current-merge-group() or current-merge-key() to inspect it."/>
+    <entry id="fork" summary="Evaluate several branches under one fork, with streamability rules for coordinated access to streamed input. The output follows the specified branch order."/>
+    <entry id="analyze-string" summary="Process regular-expression matches and the substrings between matches using separate sequence constructors.">
+      <lab expect="[12] cm"><![CDATA[
+    <xsl:analyze-string select="'12 cm'" regex="[0-9]+">
+      <xsl:matching-substring><xsl:value-of select="'[' || . || ']'"/></xsl:matching-substring>
+      <xsl:non-matching-substring><xsl:value-of select="."/></xsl:non-matching-substring>
+    </xsl:analyze-string>
+]]></lab>
+    </entry>
+    <entry id="matching-substring" summary="Process each regular-expression match within xsl:analyze-string. Use regex-group() to read captured groups."/>
+    <entry id="non-matching-substring" summary="Process the text between matches of xsl:analyze-string."/>
+    <entry id="source-document" summary="Load a source document and evaluate the body with it as the focus. The host resolves the URI. Streamability depends on the processor and stylesheet."/>
+    <entry id="accumulator" summary="Declare a value computed as document traversal proceeds. Use it for running counts or context derived from earlier nodes."/>
+    <entry id="accumulator-rule" summary="Update an accumulator when a node matches the rule’s pattern, in the specified traversal phase."/>
+    <entry id="key" summary="Declare a named index for looking up source nodes by a computed key. Retrieve them with key().">
+      <lab top="yes" expect="4"><![CDATA[
+  <xsl:key name="order-by-id" match="order" use="@id"/>
+  <xsl:template match="/"><xsl:value-of select="key('order-by-id', 'B2')/@quantity"/></xsl:template>
+]]></lab>
+    </entry>
+  </group>
+  <group title="Construct output and values">
+    <entry id="element" summary="Construct an element whose name is computed at run time. Use a literal result element when its name is known in the stylesheet.">
+      <lab method="xml" expect="&lt;report&gt;3&lt;/report&gt;"><![CDATA[
+    <xsl:element name="{'report'}"><xsl:value-of select="count(orders/order)"/></xsl:element>
+]]></lab>
+    </entry>
+    <entry id="attribute" summary="Construct an attribute with a computed name or value. Add attributes before child content in the receiving element.">
+      <lab method="xml" expect="&lt;report order-count=&quot;3&quot;/&gt;"><![CDATA[
+    <report><xsl:attribute name="order-count" select="count(orders/order)"/></report>
+]]></lab>
+    </entry>
+    <entry id="text" summary="Add literal text to the result. Use it to make intended whitespace explicit, including a single space."/>
+    <entry id="value-of" summary="Construct a text node from selected values, joining multiple items with the chosen separator.">
+      <lab expect="A1, B2, C3"><![CDATA[
+    <xsl:value-of select="orders/order/@id" separator=", "/>
+]]></lab>
+    </entry>
+    <entry id="document" summary="Construct a document node around a sequence. Use it when the result needs document-node semantics."/>
+    <entry id="processing-instruction" summary="Construct an XML processing instruction from a target and text content."/>
+    <entry id="namespace" summary="Construct a namespace node from a prefix and URI. Add it before child content of the receiving element."/>
+    <entry id="comment" summary="Construct an XML comment in the result. Its content must meet the XML rules for comments."/>
+    <entry id="copy" summary="Shallow-copy the selected item or context item. For an element, use the body to decide which attributes and children to add."/>
+    <entry id="copy-of" summary="Deep-copy selected nodes, including their descendants. Use it when an input subtree should pass into the result as a copy."/>
+    <entry id="number" summary="Compute and format a number, including position-based numbering of nodes. Use it for labels such as section numbers and ordered lists."/>
+    <entry id="map" summary="Construct a map from entries supplied by its children. Each entry contributes an atomic key and a sequence of values.">
+      <lab expect="B2"><![CDATA[
+    <xsl:variable name="index" as="map(*)">
+      <xsl:map><xsl:map-entry key="'highlight'" select="orders/order[@id='B2']/@id/string()"/></xsl:map>
+    </xsl:variable>
+    <xsl:value-of select="$index?highlight"/>
+]]></lab>
+    </entry>
+    <entry id="map-entry" summary="Supply a key and value as an entry for map construction. Use select or the body to compute the value."/>
+    <entry id="array" summary="Construct an array from values or explicitly constructed members. Use it when member boundaries must survive sequence flattening.">
+      <lab expect="3"><![CDATA[
+    <xsl:variable name="values" as="array(*)">
+      <xsl:array>
+        <xsl:array-member select="1 to 3"/>
+      </xsl:array>
+    </xsl:variable>
+    <xsl:value-of select="count($values?1)"/>
+]]></lab>
+    </entry>
+    <entry id="array-member" summary="Produce one array member whose value may itself be a sequence, including an empty sequence."/>
+  </group>
+  <group title="Diagnostics and serialization">
+    <entry id="message" summary="Send a diagnostic to the host. A terminating message can abort the transformation. Messages are separate from the primary result."/>
+    <entry id="assert" summary="Check a stylesheet invariant when assertions are enabled. Add a description to help diagnose the failed condition."/>
+    <entry id="fallback" summary="Provide alternative instructions for an unsupported extension or a forwards-compatible instruction where the fallback rules apply."/>
+    <entry id="result-document" summary="Write a secondary result with its own destination and serialization settings. Destination handling is provided by the host."/>
+    <entry id="output" summary="Configure serialization, such as XML, HTML, JSON, or text. The declaration controls how result values are written."/>
+    <entry id="character-map" summary="Declare a named table of character substitutions to apply during serialization."/>
+    <entry id="output-character" summary="Add one character and its replacement string to a character map. The replacement is applied by the serializer."/>
+  </group>
+</reference>

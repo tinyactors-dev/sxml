@@ -1,0 +1,148 @@
+<reference>
+  <group title="Navigate and filter">
+    <entry id="paths" title="Paths and focus" anchor="id-path-expressions" summary="Walk a tree and address the item at the current step.">
+      <row syntax="/" meaning="At the start, select the root of the tree. Between steps, evaluate the right step against each node on the left. Node results are put in document order with duplicates removed."/>
+      <row syntax="//" meaning="Insert a descendant-or-self step before the next step. //order[1] can select the first order under each parent. (//order)[1] selects the first order across the result."/>
+      <row syntax="." meaning="Return the context item. In a predicate it is the candidate item, and in the right operand of ! or -&gt; it is the current item or value."/>
+      <row syntax=".." meaning="Abbreviate parent::node(). A root node has no parent."/>
+      <row syntax="@name" meaning="Abbreviate attribute::name. Use @* for every attribute on an element."/>
+      <row syntax="name" meaning="Abbreviate child::name in an ordinary step. A bare name tests a QName using the static namespace context."/>
+      <lab context="orders" expect="orders"><![CDATA[name(/orders/order[@id = "B2"]/..)]]></lab>
+    </entry>
+    <entry id="axes" title="Axes" anchor="id-axis-steps" summary="Choose where a step looks from the context node.">
+      <row syntax="child::" meaning="Immediate children."/><row syntax="descendant::" meaning="Children at every depth."/><row syntax="descendant-or-self::" meaning="The context node and its descendants."/>
+      <row syntax="parent::" meaning="The immediate parent."/><row syntax="ancestor::" meaning="Parents at every depth, nearest first for predicate positions."/><row syntax="ancestor-or-self::" meaning="The node followed by its ancestors for predicate positions."/>
+      <row syntax="following-sibling::" meaning="Siblings after the node."/><row syntax="preceding-sibling::" meaning="Siblings before the node, nearest first for predicate positions."/>
+      <row syntax="following::" meaning="Later nodes in document order, excluding descendants and attribute and namespace nodes."/><row syntax="preceding::" meaning="Earlier nodes in document order, excluding ancestors and attribute and namespace nodes."/>
+      <row syntax="self::" meaning="The context node if it passes the test."/><row syntax="attribute::" meaning="Attributes of the context element."/><row syntax="namespace::" meaning="The namespace nodes in scope on the context element."/>
+      <row syntax="following-or-self::" meaning="The context node and the following axis."/><row syntax="preceding-or-self::" meaning="The context node and the preceding axis."/>
+      <row syntax="following-sibling-or-self::" meaning="The context node and the following sibling axis."/><row syntax="preceding-sibling-or-self::" meaning="The context node and the preceding sibling axis."/>
+      <row syntax="item::" meaning="Select JNodes corresponding to the items of the wrapped sequence, including the singleton case. This axis applies to JNodes."/>
+      <lab context="orders" expect="B2"><![CDATA[string(/orders/order[@id="C3"]/preceding-sibling::order[1]/@id)]]></lab>
+    </entry>
+    <entry id="node-tests" title="Names and node tests" anchor="id-selectors-for-xnodes" summary="Filter an axis by name, namespace, node kind, or type.">
+      <row syntax="prefix:name, Q{uri}name" meaning="Test the expanded name. A URI-qualified name can name the namespace directly."/>
+      <row syntax="*, prefix:*, *:name, Q{uri}*" meaning="Match any name, all names in the specified namespace, or a local name in any namespace."/>
+      <row syntax="node(), xnode(), jnode()" meaning="Select nodes by the generalized, XML, or structured node tests. Structured-node selection depends on the processor’s supported data model."/>
+      <row syntax="element(), attribute(), document-node()" meaning="Test the corresponding node kind. Supply a name and optional type where permitted."/>
+      <row syntax="text(), comment(), processing-instruction(), namespace-node()" meaning="Select another XML node kind. processing-instruction also accepts a target."/>
+      <row syntax="schema-element(), schema-attribute()" meaning="Test against a declaration in the static schema context."/>
+      <row syntax="axis::(one | two), axis::{expression}" meaning="Use a union of tests or compute the selector in an explicit axis step."/>
+      <row syntax="declare namespace p = 'uri';" meaning="Bind a prefix in the standalone expression. declare default element namespace sets the namespace for unprefixed element names."/>
+      <lab context="orders" expect="3"><![CDATA[count(/orders/*:order/attribute::id)]]></lab>
+    </entry>
+    <entry id="predicates" title="Predicates and positions" anchor="id-filter-expression" summary="Keep matching items and distinguish positions on an axis from positions in a sequence.">
+      <row syntax="items[condition]" meaning="Evaluate the predicate once per item. A single number matches its position. Other results use effective boolean value."/>
+      <row syntax="position(), last()" meaning="Read the item’s position or the focus size inside a predicate. Use the function reference for their signatures."/>
+      <row syntax="axis::test[1], (axis::test)[1]" meaning="The first form uses axis order. The second filters the whole result and uses its sequence order."/>
+      <lab context="orders" expect="B2"><![CDATA[string(/orders/order[xs:integer(@quantity) gt 3][1]/@id)]]></lab>
+    </entry>
+  </group>
+  <group title="Combine and compare">
+    <entry id="sequences" title="Sequences and ranges" anchor="id-sequence-expressions" summary="Build ordered results from zero or more items.">
+      <row syntax="()" meaning="Create the empty sequence."/><row syntax="(expression), a, b" meaning="Parentheses group an expression. Commas concatenate sequences in order, preserving duplicates. A sequence does not nest inside another sequence."/>
+      <row syntax="start to end" meaning="Generate a sequence of consecutive integers, including both endpoints. A descending range is empty."/>
+      <lab expect="5"><![CDATA[count((10, 10, 2 to 4, ()))]]></lab>
+    </entry>
+    <entry id="arithmetic" title="Arithmetic" anchor="id-arithmetic" summary="Calculate with numbers and supported date or duration operands.">
+      <row syntax="+a, -a" meaning="Apply a unary sign."/><row syntax="a + b, a - b" meaning="Add and subtract. The operand types determine whether arithmetic is numeric, temporal, or duration-based."/>
+      <row syntax="*, ×" meaning="Multiply. The sxml grammar also accepts the multiplication sign."/>
+      <row syntax="div, ÷" meaning="Divide. The sxml grammar also accepts the division sign."/>
+      <row syntax="idiv, mod" meaning="Compute a truncated integer quotient or the remainder."/>
+      <lab expect="20"><![CDATA[2 * (3 + 4) + (13 idiv 3) + (14 mod 3)]]></lab>
+    </entry>
+    <entry id="comparisons" title="Value, general and node comparisons" anchor="id-comparisons" summary="Choose between comparing single values, searching for a matching pair, and comparing nodes.">
+      <row syntax="eq ne lt le gt ge" meaning="Compare single atomic values after atomization. An empty operand yields the empty sequence."/>
+      <row syntax="= != &lt; &lt;= &gt; &gt;=" meaning="Compare atomized sequences. A comparison succeeds if any pair satisfies it, so = and != can both be true for the same two sequences."/>
+      <row syntax="is, is-not" meaning="Test whether two single node operands are the same node or distinct nodes."/>
+      <row syntax="&lt;&lt;, precedes, &gt;&gt;, follows" meaning="Compare nodes by strict document order."/>
+      <row syntax="precedes-or-is, follows-or-is" meaning="Compare nodes by document order with identity included."/>
+      <lab expect="true"><![CDATA[(1, 2) = 2 and (1, 2) != 2]]></lab>
+    </entry>
+    <entry id="node-sets" title="Node set operators" anchor="id-sequence-expressions" summary="Combine nodes by identity and return them in document order.">
+      <row syntax="union, |" meaning="Return every node from either operand, once."/><row syntax="intersect" meaning="Return nodes in both operands."/><row syntax="except" meaning="Return nodes in the left operand that are absent from the right."/>
+      <lab context="orders" expect="B2"><![CDATA[string(((/orders/order[@id="B2"] | /orders/order[@id="C3"]) except /orders/order[last()])/@id)]]></lab>
+    </entry>
+    <entry id="strings" title="Literals and string expressions" anchor="id-primary-expressions" summary="Write numbers, strings and names, or interpolate a computed string.">
+      <row syntax="42, 0x2a, 0b101010, 1_000, 1.5, 1.5e2" meaning="Write integer, hexadecimal, binary, grouped-digit, decimal, and double literals."/>
+      <row syntax="'it''s', &quot;a&quot;&quot;b&quot;" meaning="Use either quote as a delimiter. Double the same quote to put it in the value."/>
+      <row syntax="#Q{urn:example}id" meaning="Create a QName value. Use # with a lexical name in the static namespace context or with a URI-qualified name."/>
+      <row syntax="a || b" meaning="Concatenate two strings after the operator’s conversions."/>
+      <row syntax="`Total {expression}`" meaning="A string template inserts expression results between fixed text parts."/>
+      <row syntax="(: comment :)" meaning="Add a comment between tokens. Comments can nest."/>
+      <lab expect="Order B2"><![CDATA["Order " || "B2"]]></lab>
+    </entry>
+  </group>
+  <group title="Control flow and types">
+    <entry id="conditionals" title="Conditions and fallback" anchor="id-conditionals" summary="Branch on effective boolean value or supply a default for an empty sequence.">
+      <row syntax="and, or" meaning="Combine the effective boolean values of two operands. Use an explicit conditional when error-sensitive evaluation needs a guarded branch."/>
+      <row syntax="if (test) then yes else no" meaning="Evaluate the branch selected by the test. The braced form if (test) { yes } returns the empty sequence when the test fails."/>
+      <row syntax="a otherwise b" meaning="Return the left result when it contains items. Evaluate the fallback when the left is empty. False, zero and an empty string count as items."/>
+      <row syntax="some $x in items satisfies test" meaning="Return true when at least one binding satisfies the test."/>
+      <row syntax="every $x in items satisfies test" meaning="Return true when all bindings satisfy the test, including when there are no bindings."/>
+      <lab expect="missing"><![CDATA[if (every $n in (1, 2, 3) satisfies $n gt 0) then (() otherwise "missing") else "negative"]]></lab>
+    </entry>
+    <entry id="bindings" title="Variables, for and let" anchor="id-flwor-expressions" summary="Name values, iterate over items, or destructure data before computing a result.">
+      <row syntax="$name, $name as Type" meaning="Refer to a variable by name, or attach a sequence type to the binding where syntax permits."/>
+      <row syntax="for $x at $i in items return expression" meaning="Evaluate the return expression for each item. The optional position variable starts at one."/>
+      <row syntax="for member $m in array return expression" meaning="Bind an array member at a time. A member can itself be a sequence."/>
+      <row syntax="for key $k value $v in map return expression" meaning="Bind keys, values, or both for map entries. Use a sort when you need a predictable ordering."/>
+      <row syntax="let $x := expression return result" meaning="Bind the whole evaluated sequence once per enclosing binding."/>
+      <row syntax="let $(...), let $[...], let ${...}" meaning="Use sequence, array, or map destructuring bindings in XPath 4.0."/>
+      <lab expect="10"><![CDATA[sum(for $n at $i in (2, 4) let $weighted := $n * $i return $weighted)]]></lab>
+    </entry>
+    <entry id="types" title="Type tests and conversions" anchor="id-expressions-on-datatypes" summary="Test a value’s type or request a conversion.">
+      <row syntax="value instance of Type" meaning="Return whether the value matches the sequence type."/>
+      <row syntax="value treat as Type" meaning="Assert that a value already matches the type. This leaves the value unchanged on success."/>
+      <row syntax="value cast as Type, value castable as Type" meaning="Convert a value to the specified target, or ask whether the cast would succeed."/>
+      <row syntax="value coerce as Type" meaning="Apply function conversion rules to a sequence type. This operator is in the current draft. The sxml grammar used for these exercises predates it."/>
+      <row syntax="Type?, Type*, Type+, empty-sequence()" meaning="Allow zero or one, zero or more, one or more, or exactly zero items. A type with no indicator requires exactly one."/>
+      <row syntax="item(), map(K,V), array(T), record(...), fn(...) as T" meaning="Describe general items and structured or callable values. Wildcard forms such as map(*) accept any map."/>
+      <row syntax="enum(...), (TypeA | TypeB)" meaning="Specify allowed values or alternative item types."/>
+      <lab expect="true"><![CDATA["42" castable as xs:integer and ("42" cast as xs:integer) instance of xs:integer]]></lab>
+    </entry>
+  </group>
+  <group title="Functions and construction">
+    <entry id="calls" title="Function calls and references" anchor="id-functions" summary="Call a named function, store it as a value, or bind some of its arguments.">
+      <row syntax="f(a,b), f(a, option := b)" meaning="Invoke a known function with positional arguments and any accepted keyword arguments."/>
+      <row syntax="f#2" meaning="Get the function item with the indicated name and arity."/>
+      <row syntax="$f(a), f(?, b)" meaning="Call a function item dynamically. In an argument list, ? leaves that argument open for a later call."/>
+      <row syntax="function($x as T) as U { ... }, fn($x) { ... }" meaning="Construct a function item with its own parameters and body."/>
+      <lab expect="7"><![CDATA[let $add := fn($a, $b) { $a + $b } return $add(3, 4)]]></lab>
+    </entry>
+    <entry id="pipelines" title="Simple map, pipeline and arrows" anchor="id-pipeline-operator" summary="Pass results into a second expression or the first argument of a function.">
+      <row syntax="items ! expression" meaning="Evaluate the right expression for each item with the item as context. Results retain iteration order and can be any items."/>
+      <row syntax="value -&gt; expression" meaning="Evaluate the right expression with the entire left value as context. This is a sequence pipeline."/>
+      <row syntax="value =&gt; f(args)" meaning="Call f with the entire left value as the first argument."/>
+      <row syntax="items =!&gt; f(args)" meaning="Call f once per item on the left, passing that item as the first argument."/>
+      <row syntax="object =?&gt; method(args)" meaning="Invoke a method looked up on the object, passing the object as the receiver."/>
+      <lab expect="12"><![CDATA[(1 to 3) ! (. * 2) => sum()]]></lab>
+    </entry>
+    <entry id="maps-arrays" title="Maps, arrays and lookup" anchor="id-maps-and-arrays" summary="Build structured values and read their contents.">
+      <row syntax="map { key: value }, { key: value }" meaning="Construct a map. Map keys are atomic values, and values are sequences."/>
+      <row syntax="[a,b], array { items }" meaning="Square brackets make one member per written expression. The curly constructor makes one member per item in its result."/>
+      <row syntax="object?key, object?(expression), object?*" meaning="Look up a map key or an array’s one-based index. Use a computed key or return every value with *."/>
+      <row syntax="?key, ?*, ?(expression)" meaning="Look up a key on the current context item. This is unary lookup."/>
+      <row syntax="left but with right" meaning="Copy a record with field overrides supplied by the map on the right. The result retains the record type and must satisfy its field constraints."/>
+      <lab expect="7"><![CDATA[map { "prices": [5, 7] }?prices?2]]></lab>
+    </entry>
+    <entry id="constructors" title="Computed XML constructors" anchor="id-computedConstructors" summary="Construct XML nodes directly in an XPath 4.0 expression.">
+      <row syntax="element #name { ... }, attribute #name { ... }" meaning="Create a named element or attribute. Braces in the name position compute the QName."/>
+      <row syntax="document { ... }, text { ... }" meaning="Make a document or a text node from a sequence."/>
+      <row syntax="comment { ... }, processing-instruction #target { ... }" meaning="Make a comment or a processing instruction with valid XML content."/>
+      <row syntax="namespace #prefix { ... }" meaning="Create a namespace node from a prefix and URI."/>
+      <lab method="xml" expect="&lt;total&gt;3&lt;/total&gt;"><![CDATA[element #total { count(1 to 3) }]]></lab>
+    </entry>
+  </group>
+  <group title="Using the grammar">
+    <entry id="precedence" title="Operator precedence" anchor="id-precedence-order" summary="Read the binding order from loosest to tightest. Parentheses make grouping explicit.">
+      <row syntax="1–4" meaning="Comma; for, let, some, every and if; or; and."/>
+      <row syntax="5–8" meaning="Comparisons; otherwise; string concatenation; to."/>
+      <row syntax="9–13" meaning="Binary addition and subtraction; multiplication and division; union; intersect and except; but with."/>
+      <row syntax="14–18" meaning="instance of; treat as; coerce as in the current draft; castable as; cast as."/>
+      <row syntax="19–21" meaning="Pipeline; both arrows; unary plus and minus."/>
+      <row syntax="22–25" meaning="Simple map; paths; postfix expressions; unary lookup."/>
+      <lab expect="14"><![CDATA[2 + 3 * 4]]></lab>
+    </entry>
+  </group>
+</reference>

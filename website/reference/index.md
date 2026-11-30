@@ -9,12 +9,15 @@ Every function sxml implements or that a specification it follows defines, one p
 
 This page is generated (`tools/reference/build.py`) from the specifications' function catalogs, the functions sxml registers and a run of the W3C QT4 test suite. The same data is machine-readable: [functions.xml](/reference/functions.xml) ([schema](/reference/functions.xsd)).
 
-## Language guides
+## Language guides and references
 
 Try a runnable example and look up the syntax you need.
 
 - [XPath](/reference/xpath)
+- [XPath language reference](/reference/xpath-reference/)
 - [XQuery](/reference/xquery)
+- [XSLT](/reference/xslt)
+- [XSLT language reference](/reference/xslt-reference/)
 - [XSD](/reference/xsd)
 
 ## Progress

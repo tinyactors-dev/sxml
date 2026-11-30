@@ -9,15 +9,27 @@
   ]
  },
  {
-  "text": "Language guides",
+  "text": "Language guides and references",
   "items": [
    {
     "text": "XPath",
     "link": "/reference/xpath"
    },
    {
+    "text": "XPath language reference",
+    "link": "/reference/xpath-reference/"
+   },
+   {
     "text": "XQuery",
     "link": "/reference/xquery"
+   },
+   {
+    "text": "XSLT",
+    "link": "/reference/xslt"
+   },
+   {
+    "text": "XSLT language reference",
+    "link": "/reference/xslt-reference/"
    },
    {
     "text": "XSD",

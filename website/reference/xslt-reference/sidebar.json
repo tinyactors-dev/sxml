@@ -1,0 +1,418 @@
+[
+  {
+    "text": "XSLT guide",
+    "link": "\/reference\/xslt"
+  },
+  {
+    "text": "XSLT language reference",
+    "link": "\/reference\/xslt-reference\/"
+  },
+  {
+    "text": "Stylesheet syntax",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "Match patterns",
+        "link": "\/reference\/xslt-reference\/patterns"
+      },
+      {
+        "text": "Attribute value templates",
+        "link": "\/reference\/xslt-reference\/attribute-value-templates"
+      },
+      {
+        "text": "Text value templates",
+        "link": "\/reference\/xslt-reference\/text-value-templates"
+      },
+      {
+        "text": "Literal result elements",
+        "link": "\/reference\/xslt-reference\/literal-result-elements"
+      },
+      {
+        "text": "Standard attributes",
+        "link": "\/reference\/xslt-reference\/standard-attributes"
+      },
+      {
+        "text": "Extension instructions and fallback",
+        "link": "\/reference\/xslt-reference\/extension-instructions"
+      }
+    ]
+  },
+  {
+    "text": "Stylesheets and packages",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "xsl:stylesheet",
+        "link": "\/reference\/xslt-reference\/stylesheet"
+      },
+      {
+        "text": "xsl:transform",
+        "link": "\/reference\/xslt-reference\/transform"
+      },
+      {
+        "text": "xsl:include",
+        "link": "\/reference\/xslt-reference\/include"
+      },
+      {
+        "text": "xsl:import",
+        "link": "\/reference\/xslt-reference\/import"
+      },
+      {
+        "text": "xsl:import-schema",
+        "link": "\/reference\/xslt-reference\/import-schema"
+      },
+      {
+        "text": "xsl:package",
+        "link": "\/reference\/xslt-reference\/package"
+      },
+      {
+        "text": "xsl:use-package",
+        "link": "\/reference\/xslt-reference\/use-package"
+      },
+      {
+        "text": "xsl:package-location",
+        "link": "\/reference\/xslt-reference\/package-location"
+      },
+      {
+        "text": "xsl:expose",
+        "link": "\/reference\/xslt-reference\/expose"
+      },
+      {
+        "text": "xsl:accept",
+        "link": "\/reference\/xslt-reference\/accept"
+      },
+      {
+        "text": "xsl:override",
+        "link": "\/reference\/xslt-reference\/override"
+      },
+      {
+        "text": "xsl:strip-space",
+        "link": "\/reference\/xslt-reference\/strip-space"
+      },
+      {
+        "text": "xsl:preserve-space",
+        "link": "\/reference\/xslt-reference\/preserve-space"
+      },
+      {
+        "text": "xsl:decimal-format",
+        "link": "\/reference\/xslt-reference\/decimal-format"
+      },
+      {
+        "text": "xsl:note",
+        "link": "\/reference\/xslt-reference\/note"
+      }
+    ]
+  },
+  {
+    "text": "Templates and bindings",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "xsl:template",
+        "link": "\/reference\/xslt-reference\/template"
+      },
+      {
+        "text": "xsl:apply-templates",
+        "link": "\/reference\/xslt-reference\/apply-templates"
+      },
+      {
+        "text": "xsl:mode",
+        "link": "\/reference\/xslt-reference\/mode"
+      },
+      {
+        "text": "xsl:apply-imports",
+        "link": "\/reference\/xslt-reference\/apply-imports"
+      },
+      {
+        "text": "xsl:next-match",
+        "link": "\/reference\/xslt-reference\/next-match"
+      },
+      {
+        "text": "xsl:call-template",
+        "link": "\/reference\/xslt-reference\/call-template"
+      },
+      {
+        "text": "xsl:context-item",
+        "link": "\/reference\/xslt-reference\/context-item"
+      },
+      {
+        "text": "xsl:global-context-item",
+        "link": "\/reference\/xslt-reference\/global-context-item"
+      },
+      {
+        "text": "xsl:variable",
+        "link": "\/reference\/xslt-reference\/variable"
+      },
+      {
+        "text": "xsl:param",
+        "link": "\/reference\/xslt-reference\/param"
+      },
+      {
+        "text": "xsl:with-param",
+        "link": "\/reference\/xslt-reference\/with-param"
+      },
+      {
+        "text": "xsl:function",
+        "link": "\/reference\/xslt-reference\/function"
+      },
+      {
+        "text": "xsl:item-type",
+        "link": "\/reference\/xslt-reference\/item-type"
+      },
+      {
+        "text": "xsl:record-type",
+        "link": "\/reference\/xslt-reference\/record-type"
+      },
+      {
+        "text": "xsl:field",
+        "link": "\/reference\/xslt-reference\/field"
+      },
+      {
+        "text": "xsl:attribute-set",
+        "link": "\/reference\/xslt-reference\/attribute-set"
+      },
+      {
+        "text": "xsl:namespace-alias",
+        "link": "\/reference\/xslt-reference\/namespace-alias"
+      }
+    ]
+  },
+  {
+    "text": "Control flow and processing",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "xsl:if",
+        "link": "\/reference\/xslt-reference\/if"
+      },
+      {
+        "text": "xsl:choose",
+        "link": "\/reference\/xslt-reference\/choose"
+      },
+      {
+        "text": "xsl:when",
+        "link": "\/reference\/xslt-reference\/when"
+      },
+      {
+        "text": "xsl:otherwise",
+        "link": "\/reference\/xslt-reference\/otherwise"
+      },
+      {
+        "text": "xsl:switch",
+        "link": "\/reference\/xslt-reference\/switch"
+      },
+      {
+        "text": "xsl:for-each",
+        "link": "\/reference\/xslt-reference\/for-each"
+      },
+      {
+        "text": "xsl:iterate",
+        "link": "\/reference\/xslt-reference\/iterate"
+      },
+      {
+        "text": "xsl:next-iteration",
+        "link": "\/reference\/xslt-reference\/next-iteration"
+      },
+      {
+        "text": "xsl:break",
+        "link": "\/reference\/xslt-reference\/break"
+      },
+      {
+        "text": "xsl:on-completion",
+        "link": "\/reference\/xslt-reference\/on-completion"
+      },
+      {
+        "text": "xsl:try",
+        "link": "\/reference\/xslt-reference\/try"
+      },
+      {
+        "text": "xsl:catch",
+        "link": "\/reference\/xslt-reference\/catch"
+      },
+      {
+        "text": "xsl:evaluate",
+        "link": "\/reference\/xslt-reference\/evaluate"
+      },
+      {
+        "text": "xsl:sequence",
+        "link": "\/reference\/xslt-reference\/sequence"
+      },
+      {
+        "text": "xsl:select",
+        "link": "\/reference\/xslt-reference\/select"
+      },
+      {
+        "text": "xsl:where-populated",
+        "link": "\/reference\/xslt-reference\/where-populated"
+      },
+      {
+        "text": "xsl:on-empty",
+        "link": "\/reference\/xslt-reference\/on-empty"
+      },
+      {
+        "text": "xsl:on-non-empty",
+        "link": "\/reference\/xslt-reference\/on-non-empty"
+      },
+      {
+        "text": "xsl:sort",
+        "link": "\/reference\/xslt-reference\/sort"
+      },
+      {
+        "text": "xsl:perform-sort",
+        "link": "\/reference\/xslt-reference\/perform-sort"
+      },
+      {
+        "text": "xsl:for-each-group",
+        "link": "\/reference\/xslt-reference\/for-each-group"
+      },
+      {
+        "text": "xsl:merge",
+        "link": "\/reference\/xslt-reference\/merge"
+      },
+      {
+        "text": "xsl:merge-source",
+        "link": "\/reference\/xslt-reference\/merge-source"
+      },
+      {
+        "text": "xsl:merge-key",
+        "link": "\/reference\/xslt-reference\/merge-key"
+      },
+      {
+        "text": "xsl:merge-action",
+        "link": "\/reference\/xslt-reference\/merge-action"
+      },
+      {
+        "text": "xsl:fork",
+        "link": "\/reference\/xslt-reference\/fork"
+      },
+      {
+        "text": "xsl:analyze-string",
+        "link": "\/reference\/xslt-reference\/analyze-string"
+      },
+      {
+        "text": "xsl:matching-substring",
+        "link": "\/reference\/xslt-reference\/matching-substring"
+      },
+      {
+        "text": "xsl:non-matching-substring",
+        "link": "\/reference\/xslt-reference\/non-matching-substring"
+      },
+      {
+        "text": "xsl:source-document",
+        "link": "\/reference\/xslt-reference\/source-document"
+      },
+      {
+        "text": "xsl:accumulator",
+        "link": "\/reference\/xslt-reference\/accumulator"
+      },
+      {
+        "text": "xsl:accumulator-rule",
+        "link": "\/reference\/xslt-reference\/accumulator-rule"
+      },
+      {
+        "text": "xsl:key",
+        "link": "\/reference\/xslt-reference\/key"
+      }
+    ]
+  },
+  {
+    "text": "Construct output and values",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "xsl:element",
+        "link": "\/reference\/xslt-reference\/element"
+      },
+      {
+        "text": "xsl:attribute",
+        "link": "\/reference\/xslt-reference\/attribute"
+      },
+      {
+        "text": "xsl:text",
+        "link": "\/reference\/xslt-reference\/text"
+      },
+      {
+        "text": "xsl:value-of",
+        "link": "\/reference\/xslt-reference\/value-of"
+      },
+      {
+        "text": "xsl:document",
+        "link": "\/reference\/xslt-reference\/document"
+      },
+      {
+        "text": "xsl:processing-instruction",
+        "link": "\/reference\/xslt-reference\/processing-instruction"
+      },
+      {
+        "text": "xsl:namespace",
+        "link": "\/reference\/xslt-reference\/namespace"
+      },
+      {
+        "text": "xsl:comment",
+        "link": "\/reference\/xslt-reference\/comment"
+      },
+      {
+        "text": "xsl:copy",
+        "link": "\/reference\/xslt-reference\/copy"
+      },
+      {
+        "text": "xsl:copy-of",
+        "link": "\/reference\/xslt-reference\/copy-of"
+      },
+      {
+        "text": "xsl:number",
+        "link": "\/reference\/xslt-reference\/number"
+      },
+      {
+        "text": "xsl:map",
+        "link": "\/reference\/xslt-reference\/map"
+      },
+      {
+        "text": "xsl:map-entry",
+        "link": "\/reference\/xslt-reference\/map-entry"
+      },
+      {
+        "text": "xsl:array",
+        "link": "\/reference\/xslt-reference\/array"
+      },
+      {
+        "text": "xsl:array-member",
+        "link": "\/reference\/xslt-reference\/array-member"
+      }
+    ]
+  },
+  {
+    "text": "Diagnostics and serialization",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "xsl:message",
+        "link": "\/reference\/xslt-reference\/message"
+      },
+      {
+        "text": "xsl:assert",
+        "link": "\/reference\/xslt-reference\/assert"
+      },
+      {
+        "text": "xsl:fallback",
+        "link": "\/reference\/xslt-reference\/fallback"
+      },
+      {
+        "text": "xsl:result-document",
+        "link": "\/reference\/xslt-reference\/result-document"
+      },
+      {
+        "text": "xsl:output",
+        "link": "\/reference\/xslt-reference\/output"
+      },
+      {
+        "text": "xsl:character-map",
+        "link": "\/reference\/xslt-reference\/character-map"
+      },
+      {
+        "text": "xsl:output-character",
+        "link": "\/reference\/xslt-reference\/output-character"
+      }
+    ]
+  }
+]

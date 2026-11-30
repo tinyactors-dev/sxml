@@ -1,0 +1,108 @@
+[
+  {
+    "text": "XPath guide",
+    "link": "\/reference\/xpath"
+  },
+  {
+    "text": "XPath language reference",
+    "link": "\/reference\/xpath-reference\/"
+  },
+  {
+    "text": "Navigate and filter",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Paths and focus",
+        "link": "\/reference\/xpath-reference\/paths"
+      },
+      {
+        "text": "Axes",
+        "link": "\/reference\/xpath-reference\/axes"
+      },
+      {
+        "text": "Names and node tests",
+        "link": "\/reference\/xpath-reference\/node-tests"
+      },
+      {
+        "text": "Predicates and positions",
+        "link": "\/reference\/xpath-reference\/predicates"
+      }
+    ]
+  },
+  {
+    "text": "Combine and compare",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Sequences and ranges",
+        "link": "\/reference\/xpath-reference\/sequences"
+      },
+      {
+        "text": "Arithmetic",
+        "link": "\/reference\/xpath-reference\/arithmetic"
+      },
+      {
+        "text": "Value, general and node comparisons",
+        "link": "\/reference\/xpath-reference\/comparisons"
+      },
+      {
+        "text": "Node set operators",
+        "link": "\/reference\/xpath-reference\/node-sets"
+      },
+      {
+        "text": "Literals and string expressions",
+        "link": "\/reference\/xpath-reference\/strings"
+      }
+    ]
+  },
+  {
+    "text": "Control flow and types",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Conditions and fallback",
+        "link": "\/reference\/xpath-reference\/conditionals"
+      },
+      {
+        "text": "Variables, for and let",
+        "link": "\/reference\/xpath-reference\/bindings"
+      },
+      {
+        "text": "Type tests and conversions",
+        "link": "\/reference\/xpath-reference\/types"
+      }
+    ]
+  },
+  {
+    "text": "Functions and construction",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Function calls and references",
+        "link": "\/reference\/xpath-reference\/calls"
+      },
+      {
+        "text": "Simple map, pipeline and arrows",
+        "link": "\/reference\/xpath-reference\/pipelines"
+      },
+      {
+        "text": "Maps, arrays and lookup",
+        "link": "\/reference\/xpath-reference\/maps-arrays"
+      },
+      {
+        "text": "Computed XML constructors",
+        "link": "\/reference\/xpath-reference\/constructors"
+      }
+    ]
+  },
+  {
+    "text": "Using the grammar",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Operator precedence",
+        "link": "\/reference\/xpath-reference\/precedence"
+      }
+    ]
+  }
+]

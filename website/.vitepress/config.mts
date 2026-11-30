@@ -9,9 +9,10 @@ const customGrammars = ['ixml', 'xquery'].map(name =>
 const referenceSidebar = JSON.parse(
   readFileSync(new URL('../reference/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
-const xsdSidebar = JSON.parse(
-  readFileSync(new URL('../reference/xsd-reference/sidebar.json', import.meta.url), 'utf8'),
-) as DefaultTheme.SidebarItem[]
+const languageSidebars = Object.fromEntries(['xpath', 'xslt', 'xsd'].map(language => [
+  `/reference/${language}-reference/`,
+  JSON.parse(readFileSync(new URL(`../reference/${language}-reference/sidebar.json`, import.meta.url), 'utf8')),
+])) as Record<string, DefaultTheme.SidebarItem[]>
 const bookSidebar = JSON.parse(
   readFileSync(new URL('../book/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
@@ -79,7 +80,7 @@ export default defineConfig({
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
       { text: 'Book', link: '/book/', activeMatch: '^/book/' },
     ],
-    sidebar: { '/reference/xsd-reference/': xsdSidebar, '/reference/': referenceSidebar, '/book/': bookSidebar },
+    sidebar: { ...languageSidebars, '/reference/': referenceSidebar, '/book/': bookSidebar },
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/tinyactors-dev/sxml' }],
     footer: {

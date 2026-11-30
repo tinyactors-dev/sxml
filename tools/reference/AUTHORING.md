@@ -173,3 +173,19 @@ sidebar. Use `--check` to verify the checked-in output.
 Run `npm run --prefix website check:xsd` after installing the site's
 dependencies. It compiles every example and checks both preset outcomes
 with the same sxml WebAssembly package that the browser uses.
+
+## XPath and XSLT language entries
+
+Edit `xpath-syntax.xml` for the XPath topics, `xslt-syntax.xml` for shared
+stylesheet syntax, and `xslt-language.xml` for individual XSLT elements.
+Supply an expected result for each runnable example. The examples can
+use the orders document shared by the language guides.
+
+With the release CLI built, run `tools/reference/build-language-reference.sh`
+or set `SXML` to another CLI path. The generator checks operator spellings
+and axes against the checked-in XPath grammar and matches the XSLT entries
+against the vendored element catalog. It generates the Markdown pages and
+sidebars and extracts XSLT attributes, defaults, parents, and child models.
+Pass `--check` to verify the generated files. Run
+`npm run --prefix website check:languages` after installing the site's
+dependencies to verify the examples with the browser's WebAssembly package.

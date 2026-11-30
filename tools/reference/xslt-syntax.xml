@@ -1,0 +1,63 @@
+<reference>
+  <group title="Stylesheet syntax">
+    <entry id="patterns" title="Match patterns" anchor="pattern-syntax" summary="Write a test for a candidate item in match, count, from, or a grouping boundary. XPath expressions used inside a pattern follow the XPath reference.">
+      <row syntax="order, *, Q{uri}order, @id, text()" meaning="Match a name, wildcard, or supported item or node-kind test."/>
+      <row syntax="order[condition]" meaning="Require a predicate to succeed for a candidate. Numeric predicates in node patterns can depend on position among matching siblings."/>
+      <row syntax="/, orders/order, orders//order" meaning="Constrain a match by the root, parent chain or an ancestor relationship."/>
+      <row syntax="A | B, A union B" meaning="Match when either subpattern matches."/>
+      <row syntax="A intersect B, A except B" meaning="Match both subpatterns, or match the left one and exclude items matched by the right one."/>
+      <row syntax=".[predicate], atomic(xs:integer | xs:decimal)" meaning="Test any candidate item with a predicate or match atomic values by type."/>
+      <row syntax="map {'key': ., *}, record(f:type)" meaning="Match a map by its entries or a record by its named type. The trailing * in a map pattern allows other keys."/>
+      <row syntax="array(.+), jnode('key', .), empty-sequence()" meaning="Match an array’s members or a structured node by key and value pattern. Within structural patterns, ?, * and + express cardinality."/>
+      <row syntax="doc('uri'), id('value'), element-with-id('value'), key('index','value'), root()" meaning="Use a permitted rooted function call at the start of a pattern, subject to the grammar’s argument constraints."/>
+      <lab top="yes" expect="Matched B2"><![CDATA[
+  <xsl:template match="/">
+    <xsl:apply-templates select="orders/order"/>
+  </xsl:template>
+  <xsl:template match="order[@id='B2']">
+    <xsl:value-of select="'Matched ' || @id"/>
+  </xsl:template>
+]]></lab>
+    </entry>
+    <entry id="attribute-value-templates" title="Attribute value templates" anchor="attribute-value-templates" summary="Interpolate an XPath result inside an attribute that accepts a template, including an ordinary attribute on a literal result element.">
+      <row syntax="{expression}" meaning="Evaluate the expression and insert its string result. An XSLT instruction attribute such as select already takes an XPath expression directly."/>
+      <row syntax="{{ and }}" meaning="Write a literal opening or closing brace."/>
+      <lab method="xml" expect="&lt;report orders=&quot;3&quot;/&gt;"><![CDATA[
+    <report orders="{count(orders/order)}"/>
+]]></lab>
+    </entry>
+    <entry id="text-value-templates" title="Text value templates" anchor="text-value-templates" summary="With expand-text enabled, interpolate XPath results in applicable stylesheet text nodes.">
+      <row syntax="expand-text=&quot;yes&quot;" meaning="Enable expansion for the appropriate subtree. Use no to override inherited expansion."/>
+      <row syntax="{expression}, {{, }}" meaning="Interpolate an expression or escape literal braces, as in an attribute value template."/>
+      <lab expect="Orders: 3"><![CDATA[
+    <xsl:text expand-text="yes">Orders: {count(orders/order)}</xsl:text>
+]]></lab>
+    </entry>
+    <entry id="literal-result-elements" title="Literal result elements" anchor="literal-result-element" summary="Write output elements directly inside the stylesheet. XSLT constructs the corresponding element and evaluates any applicable value templates.">
+      <row syntax="&lt;report&gt;...&lt;/report&gt;" meaning="Construct output with the written expanded name. Keep the element in the desired result namespace."/>
+      <row syntax="xsl:use-attribute-sets" meaning="Apply named sets while constructing the result element."/>
+      <row syntax="xsl:type, xsl:validation" meaning="Set schema-aware typing or validation where supported."/>
+      <lab method="xml" expect="&lt;report&gt;&lt;count&gt;3&lt;/count&gt;&lt;/report&gt;"><![CDATA[
+    <report><count><xsl:value-of select="count(orders/order)"/></count></report>
+]]></lab>
+    </entry>
+    <entry id="standard-attributes" title="Standard attributes" anchor="standard-attributes" summary="Configure scoped stylesheet behavior. Use these attributes unprefixed on XSLT elements, and with an XSLT namespace prefix where allowed on other elements.">
+      <row syntax="version" meaning="Select language compatibility behavior for the applicable subtree."/>
+      <row syntax="default-mode" meaning="Choose the mode used by declarations or instructions that use the default mode."/>
+      <row syntax="default-collation" meaning="Choose the default collation for string comparison."/>
+      <row syntax="xpath-default-namespace" meaning="Set the namespace used for unprefixed names in applicable XPath name tests and patterns."/>
+      <row syntax="default-validation" meaning="Choose the default validation action for construction."/>
+      <row syntax="schema-role" meaning="Choose which schema declarations are in effect for the applicable subtree."/>
+      <row syntax="expand-text" meaning="Enable or disable text value templates."/>
+      <row syntax="use-when" meaning="Include or exclude stylesheet content during static processing."/>
+      <row syntax="extension-element-prefixes" meaning="Identify namespaces used for extension instructions."/>
+      <row syntax="exclude-result-prefixes" meaning="Omit selected stylesheet namespace bindings from literal result elements when they are not needed."/>
+      <row syntax="arithmetic-mode" meaning="Select decimal versus double arithmetic defaults where the current draft and processor support this setting."/>
+      <row syntax="xml:space, xml:base" meaning="XML attributes also affect stylesheet whitespace handling and relative URI resolution."/>
+    </entry>
+    <entry id="extension-instructions" title="Extension instructions and fallback" anchor="extension-instruction" summary="Understand how a stylesheet distinguishes literal output from a host-specific instruction.">
+      <row syntax="extension-element-prefixes" meaning="Treat designated namespace names as extension instructions when permitted."/>
+      <row syntax="xsl:fallback" meaning="Supply a sequence constructor for the applicable fallback case. An extension’s own attributes and behavior are defined by the processor."/>
+    </entry>
+  </group>
+</reference>
