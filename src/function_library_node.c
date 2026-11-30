@@ -282,6 +282,13 @@ static sxml_status postprocess_document(const sxml_function_call *call,
 
 static const uint8_t document_postprocessing_computation = 0;
 
+static uint32_t document_postprocessing_flags(const sxml_document_options *options) {
+    return (options->processes_xinclude ? 1U : 0U) |
+           (options->strips_space ? 2U : 0U) |
+           (options->trusts_external ? 4U : 0U) |
+           (options->uses_schema_location_hints ? 8U : 0U);
+}
+
 /* The loaded node identifies the input and its raw parsing options.
    Include the lexical schema scope when validation uses it (17.1.1). */
 static sxml_status postprocessing_key(const sxml_function_call *call,
@@ -297,10 +304,7 @@ static sxml_status postprocessing_key(const sxml_function_call *call,
         sxml_sequence_from_item(sxml_atomic_item_from_integer((int64_t)(uintptr_t)scope)),
     };
     key->computation = &document_postprocessing_computation;
-    key->computation_number = (options->processes_xinclude ? 1U : 0U) |
-                              (options->strips_space ? 2U : 0U) |
-                              (options->trusts_external ? 4U : 0U) |
-                              (options->uses_schema_location_hints ? 8U : 0U);
+    key->computation_number = document_postprocessing_flags(options);
     return sxml_array_make(
         call->item_heap,
         (sxml_sequence_view){.sequences = members, .sequence_count = sizeof members / sizeof members[0]},
@@ -358,6 +362,149 @@ sxml_status sxml_function_library_load_document_with_options(
     return status;
 }
 
+static const uint8_t document_unavailability = 0;
+
+/* A stable probe's result is scoped to its resolved URI and the effective
+   parsing and preparation options (F&O 4.0, 17.1.2). */
+static sxml_status document_availability_key(const sxml_function_call *call,
+                                             const sxml_document_loading *loading,
+                                             sxml_evaluation_memo_key *key) {
+    const sxml_document_options *options = loading->options;
+    const sxml_allocator allocator = sxml_item_heap_as_allocator(call->item_heap);
+    sxml_uri_resolution resolution = {0};
+    sxml_status status = sxml_uri_resolve(
+        &(sxml_uri_resolution_request){.reference = loading->uri_reference,
+                                       .base_uri = loading->base_uri,
+                                       .allocator = allocator},
+        &resolution);
+    sxml_sequence uri = sxml_sequence_empty();
+    if (status == SXML_STATUS_OK) {
+        status = sxml_function_library_make_string(call->item_heap, resolution.uri, &uri);
+    }
+    sxml_allocator_release(allocator, resolution.memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    const bool validates = sxml_sequence_get_representation(options->xsd_validation) !=
+                           SXML_SEQUENCE_REPRESENTATION_EMPTY;
+    const sxml_ir_static_context *scope =
+        validates ? sxml_dynamic_context_get_static_context(call->dynamic_context) : NULL;
+    const sxml_sequence members[] = {
+        uri,
+        options->xsd_validation,
+        sxml_sequence_from_item(sxml_atomic_item_from_integer((int64_t)(uintptr_t)scope)),
+        sxml_sequence_from_item(sxml_atomic_item_from_integer(
+            sxml_function_library_preparation_number(call))),
+    };
+    key->computation = &document_unavailability;
+    key->computation_number = document_postprocessing_flags(options) |
+                              (options->validates_dtd ? 16U : 0U) |
+                              (options->keeps_space ? 32U : 0U);
+    status = sxml_array_make(
+        call->item_heap,
+        (sxml_sequence_view){.sequences = members, .sequence_count = sizeof members / sizeof members[0]},
+        &key->subject);
+    sxml_sequence_release(uri);
+    return status;
+}
+
+/* Keep the error name and description independently of the loader's
+   diagnostic storage. The subsequent fn:doc call reports its own location. */
+static sxml_status store_document_unavailability(const sxml_function_call *call,
+                                                 sxml_evaluation_memo_key key,
+                                                 const sxml_error_record *error) {
+    const bool has_code = error->code.local_name.byte_count != 0;
+    const sxml_byte_view texts[] = {
+        has_code ? error->code.namespace_uri
+                 : SXML_BYTE_VIEW_FROM_LITERAL("http://www.w3.org/2005/xqt-errors"),
+        has_code ? error->code.local_name : SXML_BYTE_VIEW_FROM_LITERAL("FODC0002"),
+        has_code ? error->code.namespace_prefix : SXML_BYTE_VIEW_FROM_LITERAL("err"),
+        error->diagnostic.description,
+    };
+    sxml_sequence members[sizeof texts / sizeof texts[0]] = {0};
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t index = 0; index < sizeof texts / sizeof texts[0] && status == SXML_STATUS_OK;
+         index += 1) {
+        status = sxml_function_library_make_string(call->item_heap, texts[index], &members[index]);
+    }
+    sxml_item details = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_array_make(
+            call->item_heap,
+            (sxml_sequence_view){.sequences = members,
+                                 .sequence_count = sizeof members / sizeof members[0]},
+            &details);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_dynamic_context_store_memo(
+            call->dynamic_context,
+            &(sxml_evaluation_memo_entry){.key = key, .value = sxml_sequence_from_item(details)});
+    }
+    sxml_item_release(details);
+    for (size_t index = 0; index < sizeof members / sizeof members[0]; index += 1) {
+        sxml_sequence_release(members[index]);
+    }
+    return status;
+}
+
+static sxml_status report_document_unavailability(const sxml_function_call *call,
+                                                  const sxml_document_loading *loading,
+                                                  sxml_sequence details) {
+    if (loading->error_record == NULL) {
+        return SXML_STATUS_DYNAMIC_ERROR;
+    }
+    sxml_error_raise_request error = {.error_status = SXML_STATUS_DYNAMIC_ERROR};
+    sxml_byte_view *texts[] = {&error.code.namespace_uri, &error.code.local_name,
+                               &error.code.namespace_prefix, &error.description};
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t index = 0; index < sizeof texts / sizeof texts[0] && status == SXML_STATUS_OK;
+         index += 1) {
+        sxml_sequence field = sxml_sequence_empty();
+        status = sxml_array_get_member(details.content, index, &field);
+        sxml_atomic_datum datum;
+        if (status == SXML_STATUS_OK) {
+            status = sxml_atomic_item_get_datum(field.content, &datum);
+        }
+        if (status == SXML_STATUS_OK) {
+            *texts[index] = datum.datum_details.string.utf8;
+        }
+    }
+    return status == SXML_STATUS_OK
+               ? sxml_item_heap_raise_error(call->item_heap, &error, loading->error_record)
+               : status;
+}
+
+static sxml_status load_document_after_availability_check(
+    const sxml_function_call *call, const sxml_document_loading *loading, sxml_item *document) {
+    if (loading->options->allows_unstable_result) {
+        return sxml_function_library_load_document_with_options(call, loading, document);
+    }
+    sxml_evaluation_memo_key key = {0};
+    sxml_status status = document_availability_key(call, loading, &key);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_sequence details = sxml_sequence_empty();
+    if (sxml_dynamic_context_find_memo(call->dynamic_context, &key, &details)) {
+        status = report_document_unavailability(call, loading, details);
+    } else if (loading->error_record != NULL) {
+        status = sxml_function_library_load_document_with_options(call, loading, document);
+    } else {
+        sxml_error_record error = {0};
+        sxml_document_loading probe = *loading;
+        probe.error_record = &error;
+        status = sxml_function_library_load_document_with_options(call, &probe, document);
+        if (status == SXML_STATUS_DYNAMIC_ERROR) {
+            const sxml_status stored = store_document_unavailability(call, key, &error);
+            if (stored != SXML_STATUS_OK) {
+                status = stored;
+            }
+        }
+    }
+    sxml_item_release(key.subject);
+    return status;
+}
+
 /* fn:doc($source, $options := {}) (F&O 4.0, section 17.1.1): through the
    document loader, which gives the same node for the same URI within an
    evaluation; a relative URI is resolved against the static base URI
@@ -389,7 +536,7 @@ static sxml_status call_doc(const sxml_function_call *call, sxml_sequence *resul
     }
     sxml_item document_node = {.representation = 0};
     if (status == SXML_STATUS_OK) {
-        status = sxml_function_library_load_document_with_options(
+        status = load_document_after_availability_check(
             call,
             &(sxml_document_loading){
                 .uri_reference = uri_reference.utf8,
@@ -450,7 +597,7 @@ static sxml_status call_doc_available(const sxml_function_call *call, sxml_seque
         status = sxml_function_library_read_string_argument(call, 0, &uri_reference);
         sxml_item document_node = {.representation = 0};
         if (status == SXML_STATUS_OK) {
-            status = sxml_function_library_load_document_with_options(
+            status = load_document_after_availability_check(
                 call,
                 &(sxml_document_loading){
                     .uri_reference = uri_reference.utf8,

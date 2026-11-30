@@ -57,7 +57,7 @@ sxml prints:
 ## Notes
 
 - `doc-available(())` is `false`, while `doc(())` is the empty sequence.
-- An invalid `xsd-validation` option raises `XPTY0004`. A resource that becomes available later in the same evaluation can currently be loaded after a probe returned `false()` (Tinyactors #36).
+- An invalid `xsd-validation` option raises `XPTY0004`. With the default `stable` option, a failed probe stays unavailable to later calls with the same URI, options and context in that evaluation.
 
 ## Conformance
 

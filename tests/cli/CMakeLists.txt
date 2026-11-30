@@ -227,6 +227,7 @@ sxml_add_cli_test(transform_number_lang EXIT_CODE 0 ARGUMENTS transform xslt/num
 sxml_add_cli_test(xquery_transform EXIT_CODE 0 ARGUMENTS xquery "--expression=transform({'stylesheet-location': 'xslt/modes.xsl', 'source-node': doc('books.xml'), 'initial-mode': QName('', 'titles'), 'delivery-format': 'serialized'})?output")
 sxml_add_cli_test(xquery_inline_transform_error EXIT_CODE 1 ARGUMENTS xquery inline-transform-error.xq)
 sxml_add_cli_test(xquery_file_conformance EXIT_CODE 0 WORKSPACE FILES file-conformance.xq ARGUMENTS xquery --allow-file-access file-conformance.xq)
+sxml_add_cli_test(xquery_doc_availability EXIT_CODE 0 WORKSPACE FILES doc-availability.xq ARGUMENTS xquery --allow-file-access doc-availability.xq)
 sxml_add_cli_test(xpath_function_conformance EXIT_CODE 0 ARGUMENTS xpath "replace('abc', 'b') eq 'ac', unix-dateTime(-1) eq xs:dateTime('1969-12-31T23:59:59.999Z'), jvalue(42) eq 42, partial-apply(concat#3, {0: 'x', -1: 'y', 4: 'z'})('a', 'b', 'c') eq 'abc', type-of(parse-uri('https://example.org/a')) eq 'Q{http://www.w3.org/2005/xpath-functions}uri-structure-record', op('but with')(parse-uri('https://example.org/a'), {'path': '/b'})?path eq '/b'")
 sxml_add_cli_test(xpath_collation_option_type EXIT_CODE 1 ARGUMENTS xpath "collation({'strength': 'nope'})")
 sxml_add_cli_test(xpath_file_access EXIT_CODE 0 ARGUMENTS xpath --allow-file-access "file:exists('books.xml'), file:is-dir('xslt'), file:is-file('xslt'), file:read-text-lines('books.xml')[1]")
