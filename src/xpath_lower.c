@@ -5782,14 +5782,26 @@ static sxml_status add_integer_atom(sxml_xpath_lowerer *state, int64_t value,
  * when it is empty, else one JNode J with ·jkey· 1 and ·jvalue·
  * ·jvalue·(G) and ·jparent· G, which is not a child of G: the internal row
  * sxml_item_node_function makes it, and a self step applies the node test.
- * fn:jvalue raises the type error for an XNode origin.
+ * An XNode origin raises XPTY0004 before fn:jvalue runs.
  */
 static sxml_status add_item_axis_step(sxml_xpath_lowerer *state, step_request request,
                                       sxml_ir_expression_index *expression) {
     sxml_ir_slot origin = {0};
     sxml_status status = sxml_xpath_lowerer_add_slot(state, &origin);
     sxml_xpath_lowering_block body_block = {{0}, {0}};
-    const sxml_ir_atom origin_atom = sxml_ir_slot_atom(origin);
+    sxml_ir_atom origin_atom = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_coerce_atom(
+            state,
+            (sxml_xpath_lowering_coercion_request){
+                .block = &body_block,
+                .node = request.node,
+                .value = sxml_ir_slot_atom(origin),
+                .sequence_type = {.item_type = sxml_builtin_type_identifier(SXML_TYPE_JSON_NODE),
+                                  .occurrence = SXML_OCCURRENCE_EXACTLY_ONE},
+                .role = SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT},
+            &origin_atom);
+    }
     sxml_ir_atom value = {0};
     if (status == SXML_STATUS_OK) {
         status = bind_builtin_call(
