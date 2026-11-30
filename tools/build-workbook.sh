@@ -28,6 +28,7 @@ for member in xl/workbook.xml xl/_rels/workbook.xml.rels xl/worksheets/sheet1.xm
         --expression='declare option output:indent "yes"; .'
 done
 cp "$workbook/calculator.html" "$workbook/calculator.css" "$workbook/browser.js" "$generated/"
+cp docs/book/compiler-pipeline.svg "$generated/"
 cp -R "$workbook/"* "$build/"
 node "$build/payment-data.mjs" >"$build/payments.json"
 "$sxml" xquery --param="data=$build/payments.json" --output="$generated/payments.svg" \

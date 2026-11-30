@@ -11,7 +11,7 @@
     <p>Suppose you want that calculation on a web page. Later, you want an agent to compare payment schedules. You could have it rewrite the calculation for each use, then check every version whenever a formula changes. Here, the Excel file itself is the source program. Excel calls the file a workbook. You will build a compiler that reads it and generates the calculation both interfaces call.</p>
     <section title="The compilation strategy">
       <p>Keep the spreadsheet as the source for the loan rules. Use the interface XML to say which cells callers can change and which results they can see. The compiler resolves the formulas into an ordered tree, then turns that tree into one JavaScript calculation that three interfaces can share.</p>
-      <figure file="../../website/public/book/assets/compiler-pipeline.svg"/>
+      <figure file="compiler-pipeline.svg"/>
       <p>Each pass leaves something you can inspect. The <link href="/book/open-the-workbook">worksheet XML</link> shows the saved formula. The <link href="/book/resolve-references">resolved tree</link> shows the addresses it reads and which cells must run first. The <link href="/book/generate-typescript">generated TypeScript</link> shows what will execute. The <link href="/book/verify-results">comparison with LibreOffice</link> tells you whether the compiled calculation agrees with the spreadsheet.</p>
     </section>
     <section title="Why build a compiler?">
