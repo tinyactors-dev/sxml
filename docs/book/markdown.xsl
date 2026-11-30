@@ -8,13 +8,25 @@
   <xsl:template match="/book">
     <xsl:choose>
       <xsl:when test="$page = 'sidebar'">
-        <xsl:value-of select="serialize(array {           map {'text': string(@title), 'link': '/book/'},           chapter[not(@id = 'index' or @appendix = 'true')] ! map {'text': string(@title), 'link': '/book/' || @id}, part ! map {'text': string(@title), 'items': array {             chapter ! map {'text': string(@title), 'link': '/book/' || @id}           }}         }, map {'method': 'json', 'indent': true()})"/>
+        <xsl:value-of select="serialize(array {
+          map {'text': string(@title), 'link': '/book/'},
+          chapter[not(@id = 'index' or @appendix = 'true')] ! map {'text': string(@title), 'link': '/book/' || @id},
+          part ! map {'text': string(@title), 'items': array {
+            chapter ! map {'text': string(@title), 'link': '/book/' || @id}
+          }},
+          chapter[listings] ! map {'text': string(@title), 'link': '/book/' || @id}
+        }, map {'method': 'json', 'indent': true()})"/>
       </xsl:when>
       <xsl:otherwise>
         <xsl:variable name="chapter" select=".//chapter[@id = $page]"/>
         <xsl:if test="count($chapter) ne 1">
           <xsl:message terminate="yes" select="'Expected one chapter for ' || $page"/>
         </xsl:if>
+        <xsl:if test="$chapter/listings"><xsl:text>---
+aside: false
+---
+
+</xsl:text></xsl:if>
         <xsl:text>&lt;!-- Generated from docs/book/book.xml. --&gt;
 
 </xsl:text>
@@ -57,6 +69,11 @@
 
   <xsl:template match="example">
     <xsl:value-of select="'```' || @language || $lf || unparsed-text(resolve-uri(@file, base-uri(.))) || '```' || $lf || $lf"/>
+    <xsl:if test="starts-with(@file, 'workbook/')">
+      <xsl:variable name="path" select="substring-after(@file, 'workbook/')"/>
+      <xsl:value-of select="'[Open `' || $path || '` in Source listings](/book/listings?file=' ||
+        encode-for-uri($path) || ')' || $lf || $lf"/>
+    </xsl:if>
   </xsl:template>
 
   <xsl:template match="list">
@@ -64,6 +81,14 @@
       <xsl:text>- </xsl:text><xsl:apply-templates mode="inline"/><xsl:value-of select="$lf"/>
     </xsl:for-each>
     <xsl:value-of select="$lf"/>
+  </xsl:template>
+
+  <xsl:template match="source" mode="inline">
+    <xsl:value-of select="'[`' || . || '`](/book/listings?file=' || encode-for-uri(@path) || ')'"/>
+  </xsl:template>
+
+  <xsl:template match="listings">
+    <xsl:value-of select="'&lt;SourceListings /&gt;' || $lf"/>
   </xsl:template>
 
   <xsl:template match="worksheet"><xsl:text>&lt;Worksheet</xsl:text><xsl:if test="@formulas = 'true'"><xsl:text> formula-view</xsl:text></xsl:if><xsl:text> /&gt;

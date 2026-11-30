@@ -79,6 +79,8 @@ sign: "+"; "-".
 -space: -" "*.
 ```
 
+[Open `formula.ixml` in Source listings](/book/listings?file=formula.ixml)
+
 When you ask an agent to extend this grammar, give it a formula from the sheet and the tree you expect. Include an unfinished formula and an older case whose tree must still match. Those examples make the change reviewable even if the agent writes every rule.
 
 Part II starts by [resolving the cell references](/book/resolve-references). The parser knows where they are. The next pass determines which cells they read and which one must run first.

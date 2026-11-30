@@ -10,7 +10,7 @@ Select a cell to inspect it in the formula bar. Choose *Show formulas* to see th
 
 ## Follow the sheet relationship
 
-An `.xlsx` file is a ZIP package. The workbook part names the sheets. It points to each worksheet through a relationship ID. Read the name and ID in `xl/workbook.xml`.
+An `.xlsx` file is a ZIP package. The workbook part names the sheets. It points to each worksheet through a relationship ID. Read the name and ID in [`xl/workbook.xml`](/book/listings?file=xl%2Fworkbook.xml).
 
 ```sh
 unzip -p loan.xlsx xl/workbook.xml > workbook.xml
@@ -21,7 +21,7 @@ sxml xpath --context-item=workbook.xml '//*:sheet ! concat(@name, "  ", @*:id)'
 "Loan  rId1"
 ```
 
-Look up that ID in the workbook’s relationships part.
+Look up that ID in the workbook’s relationships part, [`xl/_rels/workbook.xml.rels`](/book/listings?file=xl%2F_rels%2Fworkbook.xml.rels).
 
 ```sh
 unzip -p loan.xlsx xl/_rels/workbook.xml.rels > relationships.xml
@@ -32,7 +32,7 @@ sxml xpath --context-item=relationships.xml '//*:Relationship[@Id="rId1"]/@Targe
 "worksheets/sheet1.xml"
 ```
 
-The target is relative to `xl/workbook.xml`, so the package member is `xl/worksheets/sheet1.xml`. An ID such as `rId1` is local to its relationship file. The workbook compiler checks the sheet name and relationship before reading its supported worksheet part.
+The target is relative to [`xl/workbook.xml`](/book/listings?file=xl%2Fworkbook.xml), so the package member is [`xl/worksheets/sheet1.xml`](/book/listings?file=xl%2Fworksheets%2Fsheet1.xml). An ID such as `rId1` is local to its relationship file. The workbook compiler checks the sheet name and relationship before reading its supported worksheet part.
 
 ## Read the first payment row
 
@@ -65,7 +65,7 @@ sxml xpath --context-item=workbook.xml   '//*:definedName[@name = ("Principal","
 "MonthlyExtra = Loan!$B$5"
 ```
 
-`interface-base.xml` refers to these names. When the compiler resolves `MonthlyExtra`, it finds `B5`. In the web app, changing the field bound to that name supplies a new value for that cell.
+[`interface-base.xml`](/book/listings?file=interface-base.xml) refers to these names. When the compiler resolves `MonthlyExtra`, it finds `B5`. In the web app, changing the field bound to that name supplies a new value for that cell.
 
 You can now extract a formula and identify which file gives a cell its meaning. Next, [give the formula a grammar](/book/formula-grammar) so the compiler can find its reads and operators without relying on string searches.
 

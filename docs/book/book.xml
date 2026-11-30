@@ -3,6 +3,7 @@
   <chapter id="index" title="The Workbook Is the Program">
     <p>Build a compiler that turns an Excel workbook into a web app and a tool an agent can call.</p>
     <p><link href="/book/assets/calculator.html">Try the generated app</link> · <link href="/book/assets/loan.xlsx">Download the workbook</link> · <link href="/book/assets/workbook-compiler.tar.gz">Download the compiler and examples</link></p>
+    <p>Browse the <link href="/book/listings">workbook and compiler source</link>.</p>
     <contents/>
   </chapter>
   <chapter id="introduction" title="Introduction">
@@ -37,7 +38,7 @@
         <p>The browser calls code generated from the workbook. Both the summary and the table come from that calculation. When the input changes, the browser supplies a new number to the same compiled program.</p>
       </section>
       <section title="Compare three scenarios through a tool">
-        <p><link href="/book/assets/workbook-compiler.tar.gz">Download and extract the examples</link>. They include the compiled program, the local server, and <code>mcp-cases.ndjson</code>, a file with one JSON message per line. From the extracted directory, run the conversation with Node.js.</p>
+        <p><link href="/book/assets/workbook-compiler.tar.gz">Download and extract the examples</link>. They include the compiled program, the local server, and <source path="mcp-cases.ndjson">mcp-cases.ndjson</source>, a file with one JSON message per line. From the extracted directory, run the conversation with Node.js.</p>
         <listing language="sh">
 node base/server.mjs &lt; mcp-cases.ndjson
 </listing>
@@ -65,19 +66,19 @@ sxml --version
       <p>Select a cell to inspect it in the formula bar. Choose <em>Show formulas</em> to see the formulas in the grid.</p>
       <worksheet/>
       <section title="Follow the sheet relationship">
-        <p>An <code>.xlsx</code> file is a ZIP package. The workbook part names the sheets. It points to each worksheet through a relationship ID. Read the name and ID in <code>xl/workbook.xml</code>.</p>
+        <p>An <code>.xlsx</code> file is a ZIP package. The workbook part names the sheets. It points to each worksheet through a relationship ID. Read the name and ID in <source path="xl/workbook.xml">xl/workbook.xml</source>.</p>
         <listing language="sh">
 unzip -p loan.xlsx xl/workbook.xml &gt; workbook.xml
 sxml xpath --context-item=workbook.xml '//*:sheet ! concat(@name, "  ", @*:id)'
 </listing>
         <listing language="text">"Loan  rId1"</listing>
-        <p>Look up that ID in the workbook’s relationships part.</p>
+        <p>Look up that ID in the workbook’s relationships part, <source path="xl/_rels/workbook.xml.rels">xl/_rels/workbook.xml.rels</source>.</p>
         <listing language="sh">
 unzip -p loan.xlsx xl/_rels/workbook.xml.rels &gt; relationships.xml
 sxml xpath --context-item=relationships.xml '//*:Relationship[@Id="rId1"]/@Target/string()'
 </listing>
         <listing language="text">"worksheets/sheet1.xml"</listing>
-        <p>The target is relative to <code>xl/workbook.xml</code>, so the package member is <code>xl/worksheets/sheet1.xml</code>. An ID such as <code>rId1</code> is local to its relationship file. The workbook compiler checks the sheet name and relationship before reading its supported worksheet part.</p>
+        <p>The target is relative to <source path="xl/workbook.xml">xl/workbook.xml</source>, so the package member is <source path="xl/worksheets/sheet1.xml">xl/worksheets/sheet1.xml</source>. An ID such as <code>rId1</code> is local to its relationship file. The workbook compiler checks the sheet name and relationship before reading its supported worksheet part.</p>
       </section>
       <section title="Read the first payment row">
         <listing language="sh">
@@ -103,7 +104,7 @@ sxml xpath --context-item=workbook.xml   '//*:definedName[@name = ("Principal","
 "AnnualRate = Loan!$B$3"
 "MonthlyExtra = Loan!$B$5"
 </listing>
-        <p><code>interface-base.xml</code> refers to these names. When the compiler resolves <code>MonthlyExtra</code>, it finds <code>B5</code>. In the web app, changing the field bound to that name supplies a new value for that cell.</p>
+        <p><source path="interface-base.xml">interface-base.xml</source> refers to these names. When the compiler resolves <code>MonthlyExtra</code>, it finds <code>B5</code>. In the web app, changing the field bound to that name supplies a new value for that cell.</p>
         <p>You can now extract a formula and identify which file gives a cell its meaning. Next, <link href="/book/formula-grammar">give the formula a grammar</link> so the compiler can find its reads and operators without relying on string searches.</p>
       </section>
     </chapter>
@@ -161,7 +162,7 @@ sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11*")'
       <p>Select <code>D11</code> in the worksheet. The interest formula reads <code>B11</code> for the opening balance and <code>$B$3</code> for the annual rate. Select <code>D12</code>. The balance reference has moved down a row. The dollar signs pin the rate to column B and row 3.</p>
       <worksheet formulas="true"/>
       <section title="Resolve a copied formula">
-        <p>Consider the shared-formula fixture in <code>compiler-fixture.xq</code>. It stores the text in <code>D11</code> and gives <code>D12</code> a reference to the shared formula with the same <code>si</code> value. Both representations carry enough information to compute the second row’s interest.</p>
+        <p>Consider the shared-formula fixture in <source path="compiler-fixture.xq">compiler-fixture.xq</source>. It stores the text in <code>D11</code> and gives <code>D12</code> a reference to the shared formula with the same <code>si</code> value. Both representations carry enough information to compute the second row’s interest.</p>
         <listing language="xml">
 &lt;m:c r="D11"&gt;
   &lt;m:f t="shared" si="7" ref="D11:D12"&gt;ROUND(B11*$B$3/12,2)&lt;/m:f&gt;
@@ -173,7 +174,7 @@ sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11*")'
         <p>The resolver looks up the original formula and computes the offset from its cell to the cell that uses it. For <code>D12</code>, that offset is zero columns and one row. It applies each part of the offset only where the corresponding coordinate is relative. In <code>B$3</code>, for example, the row is fixed and the column can move.</p>
       </section>
       <section title="Inspect the resolved program">
-        <p>Run these commands from the directory you extracted in Part I. The build reads the workbook and interface, writes <code>program.xml</code>, and generates the executable module. Start by looking at just one cell in the intermediate tree.</p>
+        <p>Run these commands from the directory you extracted in Part I. The build reads the workbook and interface, writes <source path="base/program.xml">program.xml</source>, and generates the executable module. Start by looking at just one cell in the intermediate tree.</p>
         <listing language="sh">
 ./compile.sh loan.xlsx interface-base.xml build
 sxml xpath --context-item=build/program.xml --method=xml '//cell[@id="D11"]'
@@ -200,7 +201,7 @@ sxml xpath --context-item=build/program.xml --method=xml '//cell[@id="D11"]'
 sxml xpath --context-item=build/program.xml   'string-join(//cell[@id=("B3","B11","D11","C11","E11","B12")]/@id, " → ")'
 </listing>
         <listing language="text">"B3 → B11 → D11 → C11 → E11 → B12"</listing>
-        <p>This is their evaluation order with the other cells omitted. <code>B3</code> and <code>B11</code> can each be read by <code>D11</code> once both have been evaluated. The XQuery walk visits the dependencies first and appends each finished cell once. A visit to a cell already on the current path identifies a cycle. A reference outside the cell map gives the compiler both the missing address and the address that named it.</p>
+        <p>This is their evaluation order with the other cells omitted. <code>B3</code> and <code>B11</code> can each be read by <code>D11</code> once both have been evaluated. The walk in <source path="compile.xq">compile.xq</source> visits the dependencies first and appends each finished cell once. A visit to a cell already on the current path identifies a cycle. A reference outside the cell map gives the compiler both the missing address and the address that named it.</p>
         <p>A range contributes dependencies too. The payoff count in <code>D3</code> reads <code>C11:C370</code>. Query the first read, the number of reads, and the last read to see how the compiler expanded the range.</p>
         <listing language="sh">
 sxml xpath --context-item=build/program.xml   'let $reads := //cell[@id="D3"]//range/read
@@ -213,7 +214,7 @@ sxml xpath --context-item=build/program.xml   'let $reads := //cell[@id="D3"]//r
     <chapter id="generate-typescript" title="Build a calculation you can inspect">
       <p>The previous chapter turned a worksheet into a sequence of cells whose dependencies appear before their readers. Now we can emit each assignment in that order. XSLT templates determine how each expression in the XML becomes text in the generated TypeScript.</p>
       <section title="Emit one read at a time">
-        <p>Look at the template for a <code>read</code> in <code>emit.xsl</code>. It takes the address from the tree and quotes it as a JavaScript string. For <code>&lt;read cell="B11"/&gt;</code> it produces <code>cells["B11"]</code>.</p>
+        <p>Look at the template for a <code>read</code> in <source path="emit.xsl">emit.xsl</source>. It takes the address from the tree and quotes it as a JavaScript string. For <code>&lt;read cell="B11"/&gt;</code> it produces <code>cells["B11"]</code>.</p>
         <listing language="xml">
 &lt;xsl:template match="read"&gt;
   &lt;xsl:value-of select="'cells[' || f:json(string(@cell)) || ']'"/&gt;
@@ -230,12 +231,12 @@ grep -F 'cells["D11"] =' build/compiled.ts
         <p>The cell now has one assignment. When that line executes, the cells it reads already have values.</p>
       </section>
       <section title="Preserve the meaning of a branch">
-        <p>Find <code>D2</code> in the generated file. Its formula chooses how to calculate the scheduled payment when the rate is zero. The <code>IF</code> template emits a conditional expression. It renders all three child expressions into the source code, and JavaScript evaluates the condition and the chosen branch at runtime.</p>
+        <p>Find <code>D2</code> in the generated <source path="base/compiled.ts">compiled.ts</source>. Its formula chooses how to calculate the scheduled payment when the rate is zero. The <code>IF</code> template emits a conditional expression. It renders all three child expressions into the source code, and JavaScript evaluates the condition and the chosen branch at runtime.</p>
         <listing language="sh">grep -F 'cells["D2"] =' build/compiled.ts</listing>
         <p>The schedule orders the references used by the cell. The conditional controls which arithmetic this assignment performs. This is one place where emitting a generic function call would matter. JavaScript evaluates arguments before invoking an ordinary function.</p>
       </section>
       <section title="Run the generated module">
-        <p><code>compile.sh</code> already translated the TypeScript and its runtime into JavaScript. After changing the stylesheet, rerun the build so the JavaScript includes your changes. Use <code>evaluateCells</code> to inspect intermediate values.</p>
+        <p><source path="compile.sh">compile.sh</source> already translated the TypeScript and its runtime into JavaScript. After changing the stylesheet, rerun the build so the JavaScript includes your changes. Use <code>evaluateCells</code> to inspect intermediate values.</p>
         <listing language="sh">
 ./compile.sh loan.xlsx interface-base.xml build
 node --input-type=module &lt;&lt;'JS'
@@ -253,6 +254,7 @@ JS
       <p>Look at <code>E11</code> and <code>B12</code> again. The generated program carries the balance forward. We also need to check that it carried forward the right balance. For that, the book uses the worksheet values saved by LibreOffice Calc.</p>
       <section title="Compare the cells for each scenario">
         <p>Run the verifier from the extracted workbook directory. It builds both workbook variants, runs the same inputs through the compiled modules, and compares the calculated cells with the checked-in values in <code>expected/</code>.</p>
+        <p>Follow the comparisons in <source path="verify.sh">verify.sh</source> and <source path="verify.mjs">verify.mjs</source>. See <source path="scenarios.json">scenarios.json</source> for the inputs and <source path="expected/base-default.json">expected/base-default.json</source> for the saved default result.</p>
         <listing language="sh">./verify.sh</listing>
         <p>The six comparisons include zero interest, a final partial payment, and two one-off payments. The verifier checks the numeric cells after payoff too. It compares numbers with an absolute tolerance of <code>1e-8</code> to allow small floating-point differences while catching a cent of error.</p>
         <listing language="text">
@@ -287,7 +289,7 @@ if (mismatch) {
 JS
 </listing>
         <listing language="text">D11 1000.01 1000</listing>
-        <p>When the mismatch is real, start at that address. Check the workbook formula, then the resolved cell in <code>program.xml</code>, then the generated assignment. For an interest discrepancy, inspect the opening balance and rate before checking the runtime’s rounding. A later payoff or interest total might include the effect of that first divergence.</p>
+        <p>When the mismatch is real, start at that address. Check the workbook formula, then the resolved cell in <source path="base/program.xml">program.xml</source>, then the generated assignment. For an interest discrepancy, inspect the opening balance and rate before checking the runtime’s rounding. A later payoff or interest total might include the effect of that first divergence.</p>
       </section>
       <section title="Verify failures at the source">
         <p>A comparison can show whether a supported formula computes the right value. The verifier also exercises three errors at the compiler entry point. A self-reference reports a cycle, a missing address reports who read it, and an unsupported function names the cell that uses it.</p>
@@ -307,6 +309,7 @@ Loan!D11 Unsupported call XMATCH#2
       <section title="Generate the interface">
         <p>The workbook’s named ranges give the compiler stable names. The interface file says which ranges to expose and gives each one a label, bounds, and a default step for the browser. The compile pass resolves those names to addresses alongside the formulas. The emitter writes the resolved metadata into the same module as the calculation.</p>
         <example language="xml" file="workbook/interface-base.xml"/>
+        <p><source path="browser.js">browser.js</source> turns the compiled metadata into form fields. The version it imports is <source path="base/compiled.js">base/compiled.js</source>.</p>
         <p>The browser imports the module, renders a number field for each input, and lets the user edit those fields. On each valid edit it calls <code>calculate</code>. The same call returns a summary and the rows for the amortization table.</p>
         <p>Change the label for <code>MonthlyExtra</code> in the interface and rebuild. You can see the new label in the emitted module. A label change changes presentation. A formula change changes calculation. Both are visible in the generated diff.</p>
       </section>
@@ -329,7 +332,7 @@ node base/server.mjs &lt; mcp-cases.ndjson
         <p>The invalid scenario comes back as a tool error with a message. A caller can fix that input and try again. Calling the module directly with the same invalid value raises the same input error before any formulas run.</p>
       </section>
       <section title="Connect an MCP client">
-        <p>In a client that supports spawning a local stdio MCP server, configure the command <code>node</code> and give it the absolute path to <code>base/server.mjs</code> as its argument. Ask the agent to compare three monthly payments, report the payoff month and interest for each, and cite the tool values. In clients with a JSON server configuration, the entry typically looks like this.</p>
+        <p>In a client that supports spawning a local stdio MCP server, configure the command <code>node</code> and give it the absolute path to <source path="base/server.mjs">base/server.mjs</source> as its argument. Ask the agent to compare three monthly payments, report the payoff month and interest for each, and cite the tool values. In clients with a JSON server configuration, the entry typically looks like this.</p>
         <listing language="json">
 {
   "mcpServers": {
@@ -359,6 +362,10 @@ node --input-type=module -e 'import {calculate} from "./one-off/compiled.js"; co
       </section>
     </chapter>
   </part>
+  <chapter id="listings" title="Source listings" appendix="true">
+    <p>Browse the workbook XML, compiler source, and generated files from the downloadable examples.</p>
+    <listings/>
+  </chapter>
   <chapter id="source-code" title="Source code as XML" appendix="true">
     <p>The <code>tree-sitter:parse</code> extension reads source code as an XML syntax tree. Use XPath to select declarations, calls, and comments. The resulting tree follows the grammar for the selected language.</p>
     <p>See the <link href="/reference/tree-sitter/parse">function reference</link> for signatures and examples.</p>

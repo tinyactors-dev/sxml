@@ -13,3 +13,4 @@ __pycache__/
 
 # The website's npm packages (website/, mise run site).
 /website/node_modules/
+/website/public/book/listing-data/

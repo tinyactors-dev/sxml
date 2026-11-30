@@ -8,7 +8,7 @@ Select `D11` in the worksheet. The interest formula reads `B11` for the opening 
 
 ## Resolve a copied formula
 
-Consider the shared-formula fixture in `compiler-fixture.xq`. It stores the text in `D11` and gives `D12` a reference to the shared formula with the same `si` value. Both representations carry enough information to compute the second row’s interest.
+Consider the shared-formula fixture in [`compiler-fixture.xq`](/book/listings?file=compiler-fixture.xq). It stores the text in `D11` and gives `D12` a reference to the shared formula with the same `si` value. Both representations carry enough information to compute the second row’s interest.
 
 ```xml
 <m:c r="D11">
@@ -23,7 +23,7 @@ The resolver looks up the original formula and computes the offset from its cell
 
 ## Inspect the resolved program
 
-Run these commands from the directory you extracted in Part I. The build reads the workbook and interface, writes `program.xml`, and generates the executable module. Start by looking at just one cell in the intermediate tree.
+Run these commands from the directory you extracted in Part I. The build reads the workbook and interface, writes [`program.xml`](/book/listings?file=base%2Fprogram.xml), and generates the executable module. Start by looking at just one cell in the intermediate tree.
 
 ```sh
 ./compile.sh loan.xlsx interface-base.xml build
@@ -59,7 +59,7 @@ sxml xpath --context-item=build/program.xml   'string-join(//cell[@id=("B3","B11
 "B3 → B11 → D11 → C11 → E11 → B12"
 ```
 
-This is their evaluation order with the other cells omitted. `B3` and `B11` can each be read by `D11` once both have been evaluated. The XQuery walk visits the dependencies first and appends each finished cell once. A visit to a cell already on the current path identifies a cycle. A reference outside the cell map gives the compiler both the missing address and the address that named it.
+This is their evaluation order with the other cells omitted. `B3` and `B11` can each be read by `D11` once both have been evaluated. The walk in [`compile.xq`](/book/listings?file=compile.xq) visits the dependencies first and appends each finished cell once. A visit to a cell already on the current path identifies a cycle. A reference outside the cell map gives the compiler both the missing address and the address that named it.
 
 A range contributes dependencies too. The payoff count in `D3` reads `C11:C370`. Query the first read, the number of reads, and the last read to see how the compiler expanded the range.
 

@@ -3,7 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "predev": "../tools/build-book-listings.sh",
     "dev": "vitepress dev",
+    "prebuild": "../tools/build-book-listings.sh",
     "build": "vitepress build",
     "preview": "vitepress preview"
   },

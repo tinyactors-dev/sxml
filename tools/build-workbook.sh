@@ -3,6 +3,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 workbook="$PWD/docs/book/workbook"
+default_sxml="$PWD/build/release/apps/sxml"
+[ -x "$default_sxml" ] || default_sxml=sxml
+sxml=${SXML:-"$default_sxml"}
 assets="$PWD/website/public/book/assets"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
@@ -17,6 +20,12 @@ for variant in base one-off; do
     cp "$build/$variant/compiled.js" "$build/$variant/runtime.js" "$generated/$variant/"
     cp "$build/$name.xlsx" "$generated/"
     cp "$workbook/server.mjs" "$build/$variant/"
+done
+mkdir -p "$build/xl/_rels" "$build/xl/worksheets"
+for member in xl/workbook.xml xl/_rels/workbook.xml.rels xl/worksheets/sheet1.xml; do
+    unzip -p "$build/loan.xlsx" "$member" >"$scratch/part.xml"
+    "$sxml" xquery --context-item="$scratch/part.xml" --output="$build/$member" \
+        --expression='declare option output:indent "yes"; .'
 done
 cp "$workbook/calculator.html" "$workbook/calculator.css" "$workbook/browser.js" "$generated/"
 cp -R "$workbook/"* "$build/"

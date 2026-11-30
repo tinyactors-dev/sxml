@@ -6,7 +6,7 @@ The previous chapter turned a worksheet into a sequence of cells whose dependenc
 
 ## Emit one read at a time
 
-Look at the template for a `read` in `emit.xsl`. It takes the address from the tree and quotes it as a JavaScript string. For `<read cell="B11"/>` it produces `cells["B11"]`.
+Look at the template for a `read` in [`emit.xsl`](/book/listings?file=emit.xsl). It takes the address from the tree and quotes it as a JavaScript string. For `<read cell="B11"/>` it produces `cells["B11"]`.
 
 ```xml
 <xsl:template match="read">
@@ -29,7 +29,7 @@ The cell now has one assignment. When that line executes, the cells it reads alr
 
 ## Preserve the meaning of a branch
 
-Find `D2` in the generated file. Its formula chooses how to calculate the scheduled payment when the rate is zero. The `IF` template emits a conditional expression. It renders all three child expressions into the source code, and JavaScript evaluates the condition and the chosen branch at runtime.
+Find `D2` in the generated [`compiled.ts`](/book/listings?file=base%2Fcompiled.ts). Its formula chooses how to calculate the scheduled payment when the rate is zero. The `IF` template emits a conditional expression. It renders all three child expressions into the source code, and JavaScript evaluates the condition and the chosen branch at runtime.
 
 ```sh
 grep -F 'cells["D2"] =' build/compiled.ts
@@ -39,7 +39,7 @@ The schedule orders the references used by the cell. The conditional controls wh
 
 ## Run the generated module
 
-`compile.sh` already translated the TypeScript and its runtime into JavaScript. After changing the stylesheet, rerun the build so the JavaScript includes your changes. Use `evaluateCells` to inspect intermediate values.
+[`compile.sh`](/book/listings?file=compile.sh) already translated the TypeScript and its runtime into JavaScript. After changing the stylesheet, rerun the build so the JavaScript includes your changes. Use `evaluateCells` to inspect intermediate values.
 
 ```sh
 ./compile.sh loan.xlsx interface-base.xml build

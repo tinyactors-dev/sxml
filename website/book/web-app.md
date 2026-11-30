@@ -28,6 +28,10 @@ The workbook’s named ranges give the compiler stable names. The interface file
 </interface>
 ```
 
+[Open `interface-base.xml` in Source listings](/book/listings?file=interface-base.xml)
+
+[`browser.js`](/book/listings?file=browser.js) turns the compiled metadata into form fields. The version it imports is [`base/compiled.js`](/book/listings?file=base%2Fcompiled.js).
+
 The browser imports the module, renders a number field for each input, and lets the user edit those fields. On each valid edit it calls `calculate`. The same call returns a summary and the rows for the amortization table.
 
 Change the label for `MonthlyExtra` in the interface and rebuild. You can see the new label in the emitted module. A label change changes presentation. A formula change changes calculation. Both are visible in the generated diff.

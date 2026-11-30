@@ -6,6 +6,8 @@ Build a compiler that turns an Excel workbook into a web app and a tool an agent
 
 [Try the generated app](/book/assets/calculator.html) · [Download the workbook](/book/assets/loan.xlsx) · [Download the compiler and examples](/book/assets/workbook-compiler.tar.gz)
 
+Browse the [workbook and compiler source](/book/listings).
+
 [Introduction](/book/introduction)
 
 ## Read the program

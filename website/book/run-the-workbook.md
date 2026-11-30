@@ -21,7 +21,7 @@ The browser calls code generated from the workbook. Both the summary and the tab
 
 ## Compare three scenarios through a tool
 
-[Download and extract the examples](/book/assets/workbook-compiler.tar.gz). They include the compiled program, the local server, and `mcp-cases.ndjson`, a file with one JSON message per line. From the extracted directory, run the conversation with Node.js.
+[Download and extract the examples](/book/assets/workbook-compiler.tar.gz). They include the compiled program, the local server, and [`mcp-cases.ndjson`](/book/listings?file=mcp-cases.ndjson), a file with one JSON message per line. From the extracted directory, run the conversation with Node.js.
 
 ```sh
 node base/server.mjs < mcp-cases.ndjson

@@ -8,6 +8,8 @@ Look at `E11` and `B12` again. The generated program carries the balance forward
 
 Run the verifier from the extracted workbook directory. It builds both workbook variants, runs the same inputs through the compiled modules, and compares the calculated cells with the checked-in values in `expected/`.
 
+Follow the comparisons in [`verify.sh`](/book/listings?file=verify.sh) and [`verify.mjs`](/book/listings?file=verify.mjs). See [`scenarios.json`](/book/listings?file=scenarios.json) for the inputs and [`expected/base-default.json`](/book/listings?file=expected%2Fbase-default.json) for the saved default result.
+
 ```sh
 ./verify.sh
 ```
@@ -56,7 +58,7 @@ JS
 D11 1000.01 1000
 ```
 
-When the mismatch is real, start at that address. Check the workbook formula, then the resolved cell in `program.xml`, then the generated assignment. For an interest discrepancy, inspect the opening balance and rate before checking the runtime’s rounding. A later payoff or interest total might include the effect of that first divergence.
+When the mismatch is real, start at that address. Check the workbook formula, then the resolved cell in [`program.xml`](/book/listings?file=base%2Fprogram.xml), then the generated assignment. For an interest discrepancy, inspect the opening balance and rate before checking the runtime’s rounding. A later payoff or interest total might include the effect of that first divergence.
 
 ## Verify failures at the source
 

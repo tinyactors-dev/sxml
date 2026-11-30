@@ -18,7 +18,7 @@ The invalid scenario comes back as a tool error with a message. A caller can fix
 
 ## Connect an MCP client
 
-In a client that supports spawning a local stdio MCP server, configure the command `node` and give it the absolute path to `base/server.mjs` as its argument. Ask the agent to compare three monthly payments, report the payoff month and interest for each, and cite the tool values. In clients with a JSON server configuration, the entry typically looks like this.
+In a client that supports spawning a local stdio MCP server, configure the command `node` and give it the absolute path to [`base/server.mjs`](/book/listings?file=base%2Fserver.mjs) as its argument. Ask the agent to compare three monthly payments, report the payoff month and interest for each, and cite the tool values. In clients with a JSON server configuration, the entry typically looks like this.
 
 ```json
 {
