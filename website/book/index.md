@@ -1,12 +1,12 @@
 <!-- Generated from docs/book/book.xml. -->
 
-# The Workbook Is the Program
+# Let’s Build a Compiler
 
-Build a compiler that turns an Excel workbook into a web app and a tool an agent can call.
+Turn an Excel spreadsheet into a web app and a tool an agent can call. Along the way, build a compiler with XML.
 
-[Try the generated app](/book/assets/calculator.html) · [Download the workbook](/book/assets/loan.xlsx) · [Download the compiler and examples](/book/assets/workbook-compiler.tar.gz)
+[Try the generated app](/book/assets/calculator.html) · [Download the spreadsheet](/book/assets/loan.xlsx) · [Download the compiler and examples](/book/assets/workbook-compiler.tar.gz)
 
-Browse the [workbook and compiler source](/book/listings).
+Browse the [spreadsheet and compiler source](/book/listings).
 
 [Introduction](/book/introduction)
 

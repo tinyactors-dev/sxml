@@ -685,8 +685,8 @@ the book at [/book/](https://sxml.tinyactors.dev/book/). `mise run site`
 builds both from `website/` and `docs/book` into `build/site`;
 `mise run site:publish` builds and publishes them.
 
-- [The Workbook Is the Program](https://sxml.tinyactors.dev/book/):
-  build a compiler that turns an Excel workbook into a web app and a tool
+- [Let’s Build a Compiler](https://sxml.tinyactors.dev/book/):
+  build a compiler that turns an Excel spreadsheet into a web app and a tool
   an agent can call. The book uses XPath and iXML to read the source,
   XQuery to resolve formulas, and XSLT to generate executable code.
   [The book source](docs/book/book.xml) is XML. Run `mise run book` to

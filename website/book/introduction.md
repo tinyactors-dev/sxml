@@ -2,9 +2,9 @@
 
 # Introduction
 
-Someone has already written the program for paying down a loan. It is the workbook they open every month. Cell `D11` computes one month’s interest. The next row starts with the balance the previous row left behind. Change the extra payment and those formulas tell you when the balance reaches zero.
+Someone has already written the program for paying down a loan. It’s an Excel spreadsheet they open every month. Cell `D11` computes one month’s interest. The next row starts with the balance the previous row left behind. Change the extra payment and those formulas tell you when the balance reaches zero.
 
-Suppose you want that calculation on a web page. Later, you want an agent to compare payment schedules. You could have it rewrite the calculation for each use, then check every version whenever a formula changes. This book takes the workbook as the source program. You will build a compiler that reads it and generates the calculation both interfaces call.
+Suppose you want that calculation on a web page. Later, you want an agent to compare payment schedules. You could have it rewrite the calculation for each use, then check every version whenever a formula changes. Here, the Excel file itself is the source program. Excel calls the file a workbook. You will build a compiler that reads it and generates the calculation both interfaces call.
 
 ## Why build a compiler?
 

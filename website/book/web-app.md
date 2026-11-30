@@ -2,47 +2,58 @@
 
 # Build the web app
 
-Open [the generated app](/book/assets/calculator.html) and change the recurring extra payment from 200 to 400. The payoff changes from month 269 to month 216. The table ends at the new payoff.
+Put the loan calculation on a page someone can use without opening a spreadsheet. In [the generated app](/book/assets/calculator.html), change *Extra each month* from 200 to 400. The payoff moves from month 269 to month 216, and the table now ends at month 216. The code that produced those numbers is the module you checked against LibreOffice in [Part II](/book/verify-results).
 
-## Generate the interface
+## Give the page an interface
 
-The workbook’s named ranges give the compiler stable names. The interface file says which ranges to expose and gives each one a label, bounds, and a default step for the browser. The compile pass resolves those names to addresses alongside the formulas. The emitter writes the resolved metadata into the same module as the calculation.
+The sheet contains hundreds of cells. The page asks for four numbers. [`interface-base.xml`](/book/listings?file=interface-base.xml) declares which named ranges a caller may supply, which results to show, and which columns make up the schedule. Start with the entry for the recurring extra payment.
 
 ```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<interface>
-  <input name="Principal" key="principal" label="Principal ($)" minimum="1" maximum="10000000" step="0.01"/>
-  <input name="AnnualRate" key="annualRate" label="Annual rate (0.05 = 5%)" minimum="0" maximum="0.3" step="0.0001"/>
-  <input name="TermMonths" key="termMonths" label="Term (months)" minimum="1" maximum="360" step="1"/>
-  <input name="MonthlyExtra" key="monthlyExtra" label="Extra each month ($)" minimum="0" maximum="10000000" step="0.01"/>
-  <output name="ScheduledPayment" key="scheduledPayment" label="Scheduled payment"/>
-  <output name="PayoffMonth" key="payoffMonth" label="Payoff month"/>
-  <output name="TotalInterest" key="totalInterest" label="Total interest"/>
-  <schedule start="11" end="370">
-    <column letter="A" key="month" label="Month"/>
-    <column letter="B" key="opening" label="Opening balance"/>
-    <column letter="C" key="payment" label="Payment"/>
-    <column letter="D" key="interest" label="Interest"/>
-    <column letter="E" key="closing" label="Closing balance"/>
-  </schedule>
-</interface>
+<input name="MonthlyExtra" key="monthlyExtra" label="Extra each month ($)" minimum="0" maximum="10000000" step="0.01"/>
 ```
 
-[Open `interface-base.xml` in Source listings](/book/listings?file=interface-base.xml)
+`MonthlyExtra` is the name in the spreadsheet. The compiler resolves it to `B5`. `monthlyExtra` is the key a caller can set. The emitter takes the default from the value in `B5` and publishes it with the label and bounds in [`base/compiled.js`](/book/listings?file=base%2Fcompiled.js). The output works in the other direction. The name `PayoffMonth` resolves to `D3`, whose computed value leaves the module as `summary.payoffMonth`.
 
-[`browser.js`](/book/listings?file=browser.js) turns the compiled metadata into form fields. The version it imports is [`base/compiled.js`](/book/listings?file=base%2Fcompiled.js).
+## Send inputs in and render results out
 
-The browser imports the module, renders a number field for each input, and lets the user edit those fields. On each valid edit it calls `calculate`. The same call returns a summary and the rows for the amortization table.
+[`calculator.html`](/book/listings?file=calculator.html) supplies an empty form and table. [`browser.js`](/book/listings?file=browser.js) reads `inputs` to create and set the number fields. On a valid edit it reads their numeric values and passes an object to `calculate`. You can make that same call from Node.js. Run this from the directory where you extracted the examples.
 
-Change the label for `MonthlyExtra` in the interface and rebuild. You can see the new label in the emitted module. A label change changes presentation. A formula change changes calculation. Both are visible in the generated diff.
+```sh
+node --input-type=module <<'JS'
+import { calculate } from './base/compiled.js'
+const { summary, schedule } = calculate({ monthlyExtra: 400 })
+console.log(summary.payoffMonth, summary.totalInterest)
+console.log(schedule.length, schedule[0].payment, schedule.at(-1).closing)
+JS
+```
 
-## Run it on your machine
+```text
+216 124307.81
+216 1688.37 0
+```
 
-The download includes the compiled `base/` and `one-off/` modules beside `calculator.html`. Serve that directory over HTTP with any static server. For example, if you have Python installed, run this and open the printed address with `/calculator.html` appended.
+The first line gives the payoff month and total interest. The second gives the number of displayed rows, the first payment, and the final balance. The module uses spreadsheet defaults for omitted fields. The page uses the output and column labels to render the result and formats currency for display. It has enough information to display a row without knowing the formula behind any column.
+
+Try setting *Term (months)* to zero. The form shows a validation message and leaves the last valid result visible. The compiled module also checks the supplied values in [`runtime.ts`](/book/listings?file=runtime.ts), so its validation applies when the caller is a command-line script or tool.
+
+## Rebuild with a new label
+
+In the extracted directory, serve the files over HTTP. If you have Python installed, run the following and open `http://127.0.0.1:8000/calculator.html`.
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Rebuild into `base` with `./compile.sh loan.xlsx interface-base.xml base` and reload. The page still imports the same module path.
+In another terminal, make a copy of the interface with one label changed and compile into the directory the page already imports.
+
+```sh
+sxml xquery --context-item=interface-base.xml --output=interface-label.xml --force \
+  --expression='copy $doc := .
+    modify replace value of node $doc/interface/input[@name="MonthlyExtra"]/@label
+      with "Recurring extra payment ($)"
+    return $doc'
+./compile.sh loan.xlsx interface-label.xml base
+```
+
+Reload the page. The new label appears on the field, and entering 400 still gives 216 months. The XML interface changed a piece of presentation without touching the spreadsheet or the browser code. Restore the original label with `./compile.sh loan.xlsx interface-base.xml base`. Next, use the same generated metadata to tell [an agent what it can call](/book/agent-tool).
 
