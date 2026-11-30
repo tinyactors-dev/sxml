@@ -14,9 +14,13 @@ const referenceSidebar = JSON.parse(
 
 const siteCommit = process.env.SXML_SITE_COMMIT
 const siteBuiltAt = process.env.SXML_SITE_BUILT_AT
-const siteBuild = siteCommit && siteBuiltAt
-  ? { commit: siteCommit, builtAt: siteBuiltAt, dirty: process.env.SXML_SITE_DIRTY === 'true' }
-  : undefined
+const siteBuildFooter =
+  siteCommit && /^[0-9a-f]{40}$/.test(siteCommit) &&
+  siteBuiltAt && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(siteBuiltAt)
+    ? `<br>Documentation built from <a href="https://github.com/tinyactors-dev/sxml/commit/${siteCommit}"><code>${siteCommit.slice(0, 12)}</code></a>` +
+      (process.env.SXML_SITE_DIRTY === 'true' ? ' with local changes' : '') +
+      ` on <time datetime="${siteBuiltAt}">${siteBuiltAt}</time>.`
+    : ''
 
 // The version the page shows is the library's, read from
 // include/sxml/version.h at build time, so it is never typed twice.
@@ -56,7 +60,6 @@ export default defineConfig({
   ],
   themeConfig: {
     sxmlVersion: sxmlVersion(),
-    sxmlBuild: siteBuild,
     logo: undefined,
     siteTitle: 'sxml',
     // /book/ is a separate static site, so the router must not handle it.
@@ -69,7 +72,7 @@ export default defineConfig({
     socialLinks: [{ icon: 'github', link: 'https://github.com/tinyactors-dev/sxml' }],
     footer: {
       message: 'Released under the MIT License.',
-      copyright: 'sxml is a <a href="https://tinyactors.dev">tinyactors</a> project.',
+      copyright: 'sxml is a <a href="https://tinyactors.dev">tinyactors</a> project.' + siteBuildFooter,
     },
   },
 })
