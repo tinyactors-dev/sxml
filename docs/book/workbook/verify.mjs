@@ -39,11 +39,18 @@ if (compareNaive) {
     const expanded = await readFile(resolve(work, variant, 'naive.ts'), 'utf8')
     assert.match(compact, /for \(let row = 12;/)
     assert.match(compact, /columnValues\("C", 11, 370\)/)
+    assert.match(compact, /function formulaD11\(row: number\)/)
+    assert.match(compact, /cells\["D" \+ row\] = formulaD11\(row\)/)
+    assert.match(compact, /cells\["D370"\] = formulaD11\(370\)/)
+    assert.match(compact, /cells\["D2"\] = formulaD2\(\)/)
     assert.ok(compact.length < expanded.length / 10)
     if (variant === 'irregular') {
       assert.match(compact, /row <= 49/)
       assert.match(compact, /for \(let row = 51;/)
-      assert.match(compact, /cells\["D50"\] = sum\(\[cells\["B49"\], cells\["C49"\], cells\["D49"\]\]\)/)
+      assert.match(compact, /function formulaD50\(\) \{\s+return sum\(\[cells\["B49"\], cells\["C49"\], cells\["D49"\]\]\)/)
+      assert.match(compact, /cells\["D50"\] = formulaD50\(\)/)
+      assert.match(compact, /function formulaA50\(\) \{\s+return 40/)
+      assert.match(compact, /cells\["A50"\] = formulaA50\(\)/)
     }
   }
   console.log('Compact and straight-line output agree on every cell, its order, and the public results')

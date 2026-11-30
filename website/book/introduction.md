@@ -112,6 +112,24 @@ Keep the spreadsheet as the source for the loan rules. Use the interface XML to 
 
 Each pass leaves something you can inspect. The [worksheet XML](/book/open-the-workbook) shows the saved formula. The [resolved tree](/book/resolve-references) shows the addresses it reads and which cells must run first. The [generated TypeScript](/book/generate-typescript) shows what will execute. The [comparison with LibreOffice](/book/verify-results) tells you whether the compiled calculation agrees with the spreadsheet.
 
+## From SpreadsheetML to TypeScript
+
+The compiler supports a numeric worksheet and a small formula vocabulary. Use this map to trace the constructs the loan workbook uses. The [Excel compiler roadmap](/book/compile-more-of-excel) covers additional worksheet features.
+
+| In the workbook | In the compiler and generated TypeScript |
+| --- | --- |
+| Sheet name and relationship ID | The compiler follows the relationship to find the worksheet XML. The worksheet becomes one ordered calculation in `evaluateCells`. |
+| Cell address, such as `<c r="B11">` | The address becomes a key in `cells`. The cell’s value can be inspected as `cells["B11"]`. |
+| Numeric value `<v>` | A cell with a literal number initializes its slot. When `<f>` and `<v>` appear together, the compiler takes the formula as the source and recalculates the value. |
+| Formula `<f>`, including shared formulas | iXML parses the expression. The resolver expands shared formulas to each cell’s address. The optimized emitter writes a function for each distinct formula body and calls it when the cell is due. |
+| Fixed and relative references, such as `$B$3` and `B11` | XQuery resolves each read to a cell address. The emitter can keep the literal key `cells["B3"]` and represent a moving read as `cells["B" + row]` in a shared function. |
+| Operators and formula calls | Arithmetic becomes TypeScript expressions. `ROUND` calls the runtime’s `round` helper. `IF` becomes a conditional expression, which evaluates the branch it selects. |
+| Range such as `C11:C370` | The resolver lists the reads in spreadsheet order. The emitter builds an array and can use its bounds when the addresses form a consecutive run in one column. |
+| Repeated worksheet rows | Consecutive rows with the same ordered assignments can share one loop. Each iteration calls the formula functions for its own row and stores the results. |
+| Named ranges and the interface XML | XSD validates the interface. The compiler resolves each named range to its cell. Exposed inputs become validated arguments and exposed outputs become keys in `summary`. |
+
+Use the [straight-line translation](/book/generate-typescript) to follow one formula at a time. Then [run the optimized emitter](/book/fold-the-rows) to see function sharing and the row loop over the same resolved tree.
+
 ## Why build a compiler?
 
 A compiler pays off when the same translation comes up again. A formula changes, you rebuild, and both interfaces get the new calculation. The compiler makes decisions you can review. Which cells can a user change? Which cells must be calculated first? What happens when the workbook uses a formula the compiler cannot translate?

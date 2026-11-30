@@ -29,7 +29,7 @@ sxml xpath --context-item=base/program.xml --method=xml '//cell[@id="D11"]'
 :::
 
 ```xml
-<cell id="D11">
+<cell id="D11" formula="true">
   <call name="ROUND">
     <binary op="/">
       <binary op="*">

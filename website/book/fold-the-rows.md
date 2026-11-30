@@ -2,7 +2,7 @@
 
 # Turn repeated rows into a loop
 
-The straight-line emitter writes one assignment for every cell. That makes it easy to trace one formula, but the generated interest calculation appears hundreds of times. The default build now emits 87 lines for the base workbook, down from 1,839. The one-off build goes from 1,841 to 97. Both still return a value for every cell.
+The straight-line emitter writes one assignment for every cell. That makes it easy to trace one formula, but the interest calculation appears hundreds of times. The optimized build puts every formula behind a function call, shares the functions where the rule repeats, and emits a loop for repeated rows. Both builds return a value for every cell. The base module is 104 lines, down from 1,839 in the straight-line translation.
 
 ## Find the pattern in the output
 
@@ -13,28 +13,40 @@ cells["D12"] = round(((cells["B12"] * cells["B3"]) / 12), 2)
 cells["D13"] = round(((cells["B13"] * cells["B3"]) / 12), 2)
 ```
 
-The optimized output renders the moving addresses using `row`. This excerpt from [`base/compiled.ts`](/book/listings?file=base%2Fcompiled.ts) also shows how the opening balance reads the preceding row and how the month number follows the row number.
+The optimized emitter renders each formula body with relative reads expressed using `row`. Identical bodies share one function, named for the first cell that uses it. In [`base/compiled.ts`](/book/listings?file=base%2Fcompiled.ts), cells `D11` through `D370` all call `formulaD11`.
 
 ```typescript
+function formulaD11(row: number) {
+  return round(((cells["B" + row] * cells["B3"]) / 12), 2)
+}
+
+// Inside evaluateCells, every row calls the same interest rule.
 for (let row = 12; row <= 369; row += 1) {
-  cells["B" + row] = cells["E" + (row - 1)]
+  cells["B" + row] = formulaB12(row)
   cells["A" + row] = row - 10
-  cells["D" + row] = round(((cells["B" + row] * cells["B3"]) / 12), 2)
-  // Payment and closing balance follow in the same iteration.
+  cells["D" + row] = formulaD11(row)
+  cells["C" + row] = formulaC11(row)
+  cells["E" + row] = formulaE11(row)
 }
 ```
 
+The `formula="true"` marker on a resolved cell distinguishes a literal value from a formula such as `=40`. A formula used by just one cell keeps literal addresses in its function. The functions read from the current `cells` object when the schedule calls them.
+
 ## Fold only rows that already run together
 
-The resolver still decides the order. The stylesheet groups consecutive assignments for the same worksheet row, then renders each group as if it had a loop variable. For reads in the current or preceding row, it substitutes `row` or `row - 1`. Other reads stay literal. An eligible integer cell becomes an offset from `row`. A run can form only when at least three consecutive rows render the exact same body, including the order of the assignments.
+The resolver still decides the order. The stylesheet groups consecutive assignments for the same worksheet row, then compares them as if they were inside a loop. Cell addresses and eligible integer literals can move with `row`. A run forms when at least three consecutive rows render the same assignments in the same order.
 
 Row 11 opens with the principal from `B2`. Near the end, the totals `D3` and `D4` interrupt the sequence before `E370`. Those statements stay in their original positions. The verifier also changes the formula in `D50` to check that a different row splits the loop.
 
 The same principle applies to ranges. The old source listed 360 addresses for each total. When a resolved range consists of consecutive cells in one column, the emitter uses the first and last row to build the array. It keeps explicit reads for other ranges.
 
 ```typescript
-cells["D3"] = countPositive(columnValues("C", 11, 370))
-cells["D4"] = round(sum(columnValues("D", 11, 370)), 2)
+function formulaD3() {
+  return countPositive(columnValues("C", 11, 370))
+}
+function formulaD4() {
+  return round(sum(columnValues("D", 11, 370)), 2)
+}
 ```
 
 ## Run both translations

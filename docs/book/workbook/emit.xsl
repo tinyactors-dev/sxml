@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?><xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:f="urn:sxml:workbook" version="4.0">
+<?xml version="1.0" encoding="UTF-8"?><xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:f="urn:sxml:workbook" xmlns:map="http://www.w3.org/2005/xpath-functions/map" version="4.0">
   <xsl:output method="text"/>
   <xsl:param name="optimize" as="xs:string" select="'yes'"/>
   <xsl:mode on-no-match="fail"/>
@@ -111,6 +111,19 @@ import { readInputs, round, pmt, sum, countPositive } from './runtime.js'
   <xsl:template name="fold-rows">
     <xsl:param name="cells" as="element(cell)*"/>
     <xsl:param name="inputs" as="element(input)*"/>
+    <xsl:variable name="families" as="map(*)*">
+      <xsl:call-template name="formula-families">
+        <xsl:with-param name="cells" select="$cells[@formula or not(number)]"/>
+      </xsl:call-template>
+    </xsl:variable>
+    <xsl:for-each select="$families">
+      <xsl:value-of select="'  function ' || ?name || '(' ||
+        (if (?relative) then 'row: number' else '') || ') {&#xA;    return ' ||
+        ?body || '&#xA;  }&#xA;'"/>
+    </xsl:for-each>
+    <xsl:variable name="functions" select="map:merge(
+      for $family in $families, $id in $family?ids return map:entry($id, $family))"/>
+    <xsl:if test="exists($families)"><xsl:text>&#xA;</xsl:text></xsl:if>
     <xsl:variable name="rows" as="map(*)*">
       <xsl:for-each-group select="$cells" group-adjacent="f:row(@id)">
         <xsl:variable name="row" select="current-grouping-key()"/>
@@ -119,6 +132,7 @@ import { readInputs, round, pmt, sum, countPositive } from './runtime.js'
             <xsl:with-param name="cells" select="current-group()"/>
             <xsl:with-param name="inputs" select="$inputs"/>
             <xsl:with-param name="row" tunnel="yes" select="$row"/>
+            <xsl:with-param name="functions" select="$functions"/>
           </xsl:call-template>
         </xsl:variable>
         <xsl:sequence select="map {'row': $row, 'cells': current-group(), 'body': string($body)}"/>
@@ -139,23 +153,65 @@ import { readInputs, round, pmt, sum, countPositive } from './runtime.js'
           <xsl:call-template name="assignments">
             <xsl:with-param name="cells" select="$run?cells"/>
             <xsl:with-param name="inputs" select="$inputs"/>
+            <xsl:with-param name="functions" select="$functions"/>
           </xsl:call-template>
         </xsl:otherwise>
       </xsl:choose>
     </xsl:for-each-group>
   </xsl:template>
 
+  <xsl:template name="formula-families" as="map(*)*">
+    <xsl:param name="cells" as="element(cell)*"/>
+    <xsl:variable name="formulas" as="map(*)*">
+      <xsl:for-each select="$cells">
+        <xsl:variable name="row" select="f:row(@id)"/>
+        <xsl:variable name="reads" select=".//read[not(parent::range)] |
+          .//range[not(f:vertical-range(.))]/read"/>
+        <xsl:variable name="relative" select="some $read in $reads satisfies
+          f:row($read/@cell) - $row = (0, -1)"/>
+        <xsl:variable name="body">
+          <xsl:apply-templates select="*">
+            <xsl:with-param name="row" tunnel="yes" select="if ($relative) then $row else ()"/>
+            <xsl:with-param name="indent" tunnel="yes" select="'    '"/>
+          </xsl:apply-templates>
+        </xsl:variable>
+        <xsl:sequence select="map {'cell': ., 'relative': $relative, 'body': string($body)}"/>
+      </xsl:for-each>
+    </xsl:variable>
+    <xsl:for-each-group select="$formulas" group-by="?relative || ':' || ?body">
+      <xsl:variable name="relative" select="?relative and count(current-group()) gt 1"/>
+      <xsl:variable name="body">
+        <xsl:choose>
+          <xsl:when test="?relative and not($relative)">
+            <xsl:apply-templates select="?cell/*">
+              <xsl:with-param name="indent" tunnel="yes" select="'    '"/>
+            </xsl:apply-templates>
+          </xsl:when>
+          <xsl:otherwise><xsl:value-of select="?body"/></xsl:otherwise>
+        </xsl:choose>
+      </xsl:variable>
+      <xsl:sequence select="map {'name': 'formula' || ?cell/@id,
+        'ids': current-group()?cell/@id ! string(), 'relative': $relative, 'body': string($body)}"/>
+    </xsl:for-each-group>
+  </xsl:template>
+
   <xsl:template name="assignments">
     <xsl:param name="cells" as="element(cell)*"/>
     <xsl:param name="inputs" as="element(input)*"/>
+    <xsl:param name="functions" as="map(*)" select="map {}"/>
     <xsl:param name="row" as="xs:integer?" tunnel="yes" select="()"/>
     <xsl:variable name="indent" select="if ($row) then '    ' else '  '"/>
     <xsl:for-each select="$cells">
       <xsl:variable name="id" select="string(@id)"/>
       <xsl:variable name="binding" select="$inputs[@cell = $id]"/>
+      <xsl:variable name="function" select="$functions($id)"/>
       <xsl:value-of select="$indent || f:cell($id, $row) || ' = '"/>
       <xsl:choose>
         <xsl:when test="$binding"><xsl:value-of select="'args[' || f:json(string($binding/@key)) || ']'"/></xsl:when>
+        <xsl:when test="exists($function)">
+          <xsl:value-of select="$function?name || '(' ||
+            (if ($function?relative) then if ($row) then 'row' else string(f:row($id)) else '') || ')'"/>
+        </xsl:when>
         <xsl:otherwise>
           <xsl:apply-templates select="*">
             <xsl:with-param name="indent" tunnel="yes" select="$indent"/>

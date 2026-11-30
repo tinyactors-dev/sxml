@@ -143,7 +143,8 @@ let $shared := map:merge($numeric/m:f[@t="shared"][string(.) ne ""] !
   map:entry(string(@si), .))
 let $cells := $numeric !
   <cell id="{@r}">{
-    if (m:f) then local:formula(., $shared) else <number>{xs:double(m:v)}</number>
+    if (m:f) then (attribute formula {"true"}, local:formula(., $shared))
+    else <number>{xs:double(m:v)}</number>
   }</cell>
 let $cell-map := map:merge($cells ! map:entry(string(@id), .))
 let $order := fold-left(($cells[not(.//range)], $cells[.//range])/@id ! string(),
@@ -151,7 +152,7 @@ let $order := fold-left(($cells[not(.//range)], $cells[.//range])/@id ! string()
   fn($state, $address) { local:visit($address, $cell-map, (), $state) })?order?*
 return
   if (some $input in $bindings[self::input]
-      satisfies not(map:get($cell-map, string($input/@cell))/number))
+      satisfies not(map:get($cell-map, string($input/@cell))[not(@formula)]/number))
   then error((), "Every exposed input must refer to a numeric constant")
   else if (some $output in $bindings[self::output]
            satisfies not(map:contains($cell-map, string($output/@cell))))

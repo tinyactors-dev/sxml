@@ -14,6 +14,56 @@
       <figure file="compiler-pipeline.svg"/>
       <p>Each pass leaves something you can inspect. The <link href="/book/open-the-workbook">worksheet XML</link> shows the saved formula. The <link href="/book/resolve-references">resolved tree</link> shows the addresses it reads and which cells must run first. The <link href="/book/generate-typescript">generated TypeScript</link> shows what will execute. The <link href="/book/verify-results">comparison with LibreOffice</link> tells you whether the compiled calculation agrees with the spreadsheet.</p>
     </section>
+    <section title="From SpreadsheetML to TypeScript">
+      <p>The compiler supports a numeric worksheet and a small formula vocabulary. Use this map to trace the constructs the loan workbook uses. The <link href="/book/compile-more-of-excel">Excel compiler roadmap</link> covers additional worksheet features.</p>
+      <table>
+        <thead>
+          <tr>
+            <th>In the workbook</th>
+            <th>In the compiler and generated TypeScript</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Sheet name and relationship ID</td>
+            <td>The compiler follows the relationship to find the worksheet XML. The worksheet becomes one ordered calculation in <code>evaluateCells</code>.</td>
+          </tr>
+          <tr>
+            <td>Cell address, such as <code>&lt;c r="B11"&gt;</code></td>
+            <td>The address becomes a key in <code>cells</code>. The cell’s value can be inspected as <code>cells["B11"]</code>.</td>
+          </tr>
+          <tr>
+            <td>Numeric value <code>&lt;v&gt;</code></td>
+            <td>A cell with a literal number initializes its slot. When <code>&lt;f&gt;</code> and <code>&lt;v&gt;</code> appear together, the compiler takes the formula as the source and recalculates the value.</td>
+          </tr>
+          <tr>
+            <td>Formula <code>&lt;f&gt;</code>, including shared formulas</td>
+            <td>iXML parses the expression. The resolver expands shared formulas to each cell’s address. The optimized emitter writes a function for each distinct formula body and calls it when the cell is due.</td>
+          </tr>
+          <tr>
+            <td>Fixed and relative references, such as <code>$B$3</code> and <code>B11</code></td>
+            <td>XQuery resolves each read to a cell address. The emitter can keep the literal key <code>cells["B3"]</code> and represent a moving read as <code>cells["B" + row]</code> in a shared function.</td>
+          </tr>
+          <tr>
+            <td>Operators and formula calls</td>
+            <td>Arithmetic becomes TypeScript expressions. <code>ROUND</code> calls the runtime’s <code>round</code> helper. <code>IF</code> becomes a conditional expression, which evaluates the branch it selects.</td>
+          </tr>
+          <tr>
+            <td>Range such as <code>C11:C370</code></td>
+            <td>The resolver lists the reads in spreadsheet order. The emitter builds an array and can use its bounds when the addresses form a consecutive run in one column.</td>
+          </tr>
+          <tr>
+            <td>Repeated worksheet rows</td>
+            <td>Consecutive rows with the same ordered assignments can share one loop. Each iteration calls the formula functions for its own row and stores the results.</td>
+          </tr>
+          <tr>
+            <td>Named ranges and the interface XML</td>
+            <td>XSD validates the interface. The compiler resolves each named range to its cell. Exposed inputs become validated arguments and exposed outputs become keys in <code>summary</code>.</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Use the <link href="/book/generate-typescript">straight-line translation</link> to follow one formula at a time. Then <link href="/book/fold-the-rows">run the optimized emitter</link> to see function sharing and the row loop over the same resolved tree.</p>
+    </section>
     <section title="Why build a compiler?">
       <p>A compiler pays off when the same translation comes up again. A formula changes, you rebuild, and both interfaces get the new calculation. The compiler makes decisions you can review. Which cells can a user change? Which cells must be calculated first? What happens when the workbook uses a formula the compiler cannot translate?</p>
       <p>Agents can write a grammar, add a compiler pass, and fix a failing test. Your job is to give them a precise change and an example that can prove the result wrong. If a payment differs from the spreadsheet, find the first cell where the two calculations disagree. Inspect that cell’s formula, the tree the compiler made from it, and the code it generated. Each is small enough to review on its own.</p>
@@ -267,7 +317,7 @@ sxml xpath --context-item=build/program.xml --method=xml '//cell[@id="D11"]'
 </terminal>
         </exercise>
         <listing language="xml">
-&lt;cell id="D11"&gt;
+&lt;cell id="D11" formula="true"&gt;
   &lt;call name="ROUND"&gt;
     &lt;binary op="/"&gt;
       &lt;binary op="*"&gt;
@@ -373,7 +423,7 @@ sxml xpath --context-item=base/program.xml --method=xml '//cell[@id="D11"]'
 </terminal>
         </exercise>
         <listing language="xml">
-&lt;cell id="D11"&gt;
+&lt;cell id="D11" formula="true"&gt;
   &lt;call name="ROUND"&gt;
     &lt;binary op="/"&gt;
       &lt;binary op="*"&gt;
@@ -447,30 +497,39 @@ JS
       </section>
     </chapter>
     <chapter id="fold-the-rows" title="Turn repeated rows into a loop">
-      <p>The straight-line emitter writes one assignment for every cell. That makes it easy to trace one formula, but the generated interest calculation appears hundreds of times. The default build now emits 87 lines for the base workbook, down from 1,839. The one-off build goes from 1,841 to 97. Both still return a value for every cell.</p>
+      <p>The straight-line emitter writes one assignment for every cell. That makes it easy to trace one formula, but the interest calculation appears hundreds of times. The optimized build puts every formula behind a function call, shares the functions where the rule repeats, and emits a loop for repeated rows. Both builds return a value for every cell. The base module is 104 lines, down from 1,839 in the straight-line translation.</p>
       <section title="Find the pattern in the output">
         <p>Compare the interest assignments for two consecutive rows. The opening balance moves down one row. The annual rate stays at <code>B3</code>.</p>
         <listing language="typescript">
 cells["D12"] = round(((cells["B12"] * cells["B3"]) / 12), 2)
 cells["D13"] = round(((cells["B13"] * cells["B3"]) / 12), 2)
 </listing>
-        <p>The optimized output renders the moving addresses using <code>row</code>. This excerpt from <source path="base/compiled.ts">base/compiled.ts</source> also shows how the opening balance reads the preceding row and how the month number follows the row number.</p>
-        <listing language="typescript">
+        <p>The optimized emitter renders each formula body with relative reads expressed using <code>row</code>. Identical bodies share one function, named for the first cell that uses it. In <source path="base/compiled.ts">base/compiled.ts</source>, cells <code>D11</code> through <code>D370</code> all call <code>formulaD11</code>.</p>
+        <listing language="typescript">function formulaD11(row: number) {
+  return round(((cells["B" + row] * cells["B3"]) / 12), 2)
+}
+
+// Inside evaluateCells, every row calls the same interest rule.
 for (let row = 12; row &lt;= 369; row += 1) {
-  cells["B" + row] = cells["E" + (row - 1)]
+  cells["B" + row] = formulaB12(row)
   cells["A" + row] = row - 10
-  cells["D" + row] = round(((cells["B" + row] * cells["B3"]) / 12), 2)
-  // Payment and closing balance follow in the same iteration.
+  cells["D" + row] = formulaD11(row)
+  cells["C" + row] = formulaC11(row)
+  cells["E" + row] = formulaE11(row)
 }
 </listing>
+        <p>The <code>formula="true"</code> marker on a resolved cell distinguishes a literal value from a formula such as <code>=40</code>. A formula used by just one cell keeps literal addresses in its function. The functions read from the current <code>cells</code> object when the schedule calls them.</p>
       </section>
       <section title="Fold only rows that already run together">
-        <p>The resolver still decides the order. The stylesheet groups consecutive assignments for the same worksheet row, then renders each group as if it had a loop variable. For reads in the current or preceding row, it substitutes <code>row</code> or <code>row - 1</code>. Other reads stay literal. An eligible integer cell becomes an offset from <code>row</code>. A run can form only when at least three consecutive rows render the exact same body, including the order of the assignments.</p>
+        <p>The resolver still decides the order. The stylesheet groups consecutive assignments for the same worksheet row, then compares them as if they were inside a loop. Cell addresses and eligible integer literals can move with <code>row</code>. A run forms when at least three consecutive rows render the same assignments in the same order.</p>
         <p>Row 11 opens with the principal from <code>B2</code>. Near the end, the totals <code>D3</code> and <code>D4</code> interrupt the sequence before <code>E370</code>. Those statements stay in their original positions. The verifier also changes the formula in <code>D50</code> to check that a different row splits the loop.</p>
         <p>The same principle applies to ranges. The old source listed 360 addresses for each total. When a resolved range consists of consecutive cells in one column, the emitter uses the first and last row to build the array. It keeps explicit reads for other ranges.</p>
-        <listing language="typescript">
-cells["D3"] = countPositive(columnValues("C", 11, 370))
-cells["D4"] = round(sum(columnValues("D", 11, 370)), 2)
+        <listing language="typescript">function formulaD3() {
+  return countPositive(columnValues("C", 11, 370))
+}
+function formulaD4() {
+  return round(sum(columnValues("D", 11, 370)), 2)
+}
 </listing>
       </section>
       <section title="Run both translations">

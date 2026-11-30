@@ -124,6 +124,22 @@ sourceListings: true
     <xsl:value-of select="$lf"/>
   </xsl:template>
 
+  <xsl:template match="table">
+    <xsl:for-each select="thead/tr | tbody/tr">
+      <xsl:text>|</xsl:text>
+      <xsl:for-each select="*">
+        <xsl:text> </xsl:text>
+        <xsl:apply-templates select="node()" mode="inline"/>
+        <xsl:text> |</xsl:text>
+      </xsl:for-each>
+      <xsl:value-of select="$lf"/>
+      <xsl:if test="parent::thead">
+        <xsl:value-of select="'|' || string-join(* ! ' --- |', '') || $lf"/>
+      </xsl:if>
+    </xsl:for-each>
+    <xsl:value-of select="$lf"/>
+  </xsl:template>
+
   <xsl:template match="source" mode="inline">
     <xsl:value-of select="'[`' || . || '`](/book/listings?file=' || encode-for-uri(@path) || ')'"/>
   </xsl:template>
