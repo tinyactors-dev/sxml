@@ -601,7 +601,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `native_cleaner` | The Kotlin binding's backstop for objects never closed: a PhantomReference per object and one daemon thread that runs its release action under the processor's lock, as `java.lang.ref.Cleaner` does on the JVM (D247) |
 | `native_function` | A function written in C, described by one row of static data (name, parameters, result type, properties, body) |
 | `native_request` | The internal Kotlin object a JNI entry point takes as its one argument besides the environment and class: the inputs of one host shim call, and fields the call writes back (handle, error, side results) |
-| `native_step` | One run of a resumable native body: it finishes with a value, or asks the evaluator to call a function item and to run the next step with the result |
+| `native_step` | One run of a resumable native body. It can finish with a value, ask the evaluator to call a function item or evaluate a unit, or read or yield an item through a `sequence_cursor` (D75). |
 | `navigational` | Of a step E2 in E1/E2 (XPath 4.0, section 4.7.3): ".", an axis step, a path, or a union, sequence, filter, conditional or let made only of navigational expressions |
 | `nesting_depth` | How many modules lie between a stylesheet module and the principal module in the module tree |
 | `nilled_marker` | The xs:QName `fn:null` that stands for a nilled element in an element map |
@@ -845,6 +845,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `sequence_builder` | Collects items one by one into a new sequence |
 | `sequence_cell` | A cell that holds a sequence of two or more items: vector, integer range, concatenation, lazy or sequence slice |
 | `sequence_constructor` | The children of a stylesheet element that are evaluated to make a sequence (XSLT 4.0, 5.7) |
+| `sequence_cursor` | An evaluator task that a single consumer resumes to obtain its next item. The consumer owns the cursor and releases the suspended task when it has its answer (D75, D259). |
 | `sequence_generator` | Interface that produces the items of a lazy sequence on demand |
 | `sequence_iterator` | Walks the items of a sequence in order |
 | `sequence_normalization` | Turning the sequence to serialize into one result tree: JNodes to their values, arrays flattened, atomic items to text, documents replaced by their children, adjacent text merged (Serialization 4.0, section 2) |

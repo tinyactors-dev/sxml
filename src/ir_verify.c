@@ -689,9 +689,11 @@ static sxml_status check_deferred_input(verifier *checker, const sxml_ir_express
                !expression->has_nonempty_deferred_input) {
         const sxml_ir_static_call *call = &expression->static_call;
         const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(checker->unit, call->arguments);
-        if (call->target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
-            call->target.native_function != NULL && call->target.native_function->input_demand != NULL &&
-            arguments.atom_count >= 2 && arguments.atom_count <= 4) {
+        const sxml_native_function *row = call->target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE
+            ? call->target.native_function : NULL;
+        if (row != NULL && arguments.atom_count >= 1 && arguments.atom_count <= 4 &&
+            (row->input_demand != NULL || row->select_input_positions != NULL ||
+             (row->resumable_body != NULL && row->resumable_body->pulls_input))) {
             input = arguments.atoms[0];
         }
     }

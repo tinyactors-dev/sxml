@@ -25,7 +25,7 @@ fn:scan(
 
 ## When to use it
 
-Use it for running totals, balances after each transaction, or any state you want to see step by step. The results are arrays because each may be a sequence; `?*` or `array:get(., 1)` unwraps them.
+Use it for running totals, balances after each transaction, or any state you want to see step by step. The results are arrays because each may be a sequence. Use `?*` or `array:get(., 1)` to unwrap them. With `take-while` as the consumer, sxml computes each accumulator only when the predicate needs it.
 
 ## Examples
 
@@ -71,6 +71,23 @@ sxml prints:
 [0]
 ```
 
+### Stop an unbounded running total at a threshold
+
+```xquery
+take-while(
+  scan(generate(1, fn { . + 1 }), 0, fn($total, $next) { $total + $next }),
+  fn { ?1 lt 6 }
+)?1
+```
+
+sxml prints:
+
+```text
+0
+1
+3
+```
+
 ## Notes
 
 - There is one more result than input items. `foot(...)` of the result is the array holding what `fold-left` would return.
@@ -82,4 +99,4 @@ sxml prints:
 
 ## See also
 
-[fn:fold-left](/reference/fn/fold-left), [fn:partition](/reference/fn/partition), [fn:for-each](/reference/fn/for-each)
+[fn:fold-left](/reference/fn/fold-left), [fn:generate](/reference/fn/generate), [fn:take-while](/reference/fn/take-while), [fn:partition](/reference/fn/partition)

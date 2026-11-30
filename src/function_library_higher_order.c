@@ -770,6 +770,19 @@ sxml_status sxml_traversal_step(const sxml_native_step_request *request,
         status = traversal_start(state, call, operation);
         state->item_demand = request->item_demand;
         state->item_count = 0;
+    } else if (state->reads_next_item) {
+        state->reads_next_item = false;
+        const sxml_sequence item = request->call_result;
+        if (sequence_is_empty(item)) {
+            return traversal_finish(state, call, step);
+        }
+        state->position += 1;
+        state->current_item = item.content;
+        state->call_arguments[0] = item;
+        state->call_arguments[1] = position_sequence(state->position);
+        return request_call((requested_call){.function_item = action.function_item,
+                                             .arguments = state->call_arguments,
+                                             .argument_count = shape.call_argument_count}, step);
     } else if (operation == SXML_TRAVERSAL_OPERATION_DROP_WHILE &&
                sxml_sequence_get_representation(call_argument(call, 0)) ==
                    SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE) {
@@ -787,6 +800,11 @@ sxml_status sxml_traversal_step(const sxml_native_step_request *request,
     while (status == SXML_STATUS_OK) {
         if (state->is_finished) {
             return traversal_finish(state, call, step);
+        }
+        if (request->has_input_cursor) {
+            state->reads_next_item = true;
+            *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_READ_ITEM};
+            return SXML_STATUS_OK;
         }
         walk_progress progress = {.has_next = false};
         status = traversal_advance(state, call, &progress);
@@ -815,6 +833,7 @@ typedef struct generate_state {
     sxml_sequence arguments[2];
     sxml_item function_item;
     uint64_t position;
+    bool has_yielded;
 } generate_state;
 
 static void release_generate_state(void *storage) {
@@ -823,16 +842,26 @@ static void release_generate_state(void *storage) {
     release_call_arguments(state->arguments, 2);
 }
 
+static sxml_status generate_next_call(generate_state *state, sxml_native_step *step) {
+    state->has_yielded = false;
+    return request_call((requested_call){.function_item = state->function_item,
+                                         .arguments = state->arguments,
+                                         .argument_count = 2}, step);
+}
+
 static sxml_status step_generate(const sxml_native_step_request *request,
                                  sxml_native_step *step) {
     generate_state *state = request->state;
     const sxml_function_call *call = request->call;
+    if (state->has_yielded) {
+        return generate_next_call(state, step);
+    }
     sxml_sequence current = request->call_result;
     if (request->step_number == 0) {
         sxml_status status = sxml_sequence_get_item(
             call_argument(call, 1), (sxml_item_request){.error_record = call->error_record},
             &state->function_item);
-        if (status == SXML_STATUS_OK) {
+        if (status == SXML_STATUS_OK && !request->yields_items) {
             status = create_builder(call, &state->builder);
         }
         if (status != SXML_STATUS_OK) {
@@ -844,26 +873,30 @@ static sxml_status step_generate(const sxml_native_step_request *request,
     sxml_item item = {0};
     sxml_status status = sxml_sequence_get_item(
         current, (sxml_item_request){.error_record = call->error_record}, &item);
-    if (status == SXML_STATUS_OK) {
+    if (status == SXML_STATUS_OK && !request->yields_items) {
         status = sxml_sequence_builder_append_item(state->builder, item);
     } else if (status == SXML_STATUS_INDEX_OUT_OF_RANGE && request->step_number != 0) {
         status = SXML_STATUS_OK;
     }
     if (status == SXML_STATUS_OK && item.representation != SXML_ITEM_REPRESENTATION_NONE) {
         state->position += 1;
-        if (state->position != request->item_demand) {
+        if (request->yields_items || state->position != request->item_demand) {
             release_call_arguments(state->arguments, 2);
             state->arguments[0] = current;
             state->arguments[1] = position_sequence(state->position);
-            return request_call((requested_call){.function_item = state->function_item,
-                                                 .arguments = state->arguments,
-                                                 .argument_count = 2},
-                                step);
+            if (request->yields_items) {
+                sxml_item_retain(item);
+                state->has_yielded = true;
+                *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_YIELD_ITEM,
+                                           .result = sxml_sequence_from_item(item)};
+                return SXML_STATUS_OK;
+            }
+            return generate_next_call(state, step);
         }
     }
     sxml_sequence_release(current);
     sxml_sequence value = sxml_sequence_empty();
-    if (status == SXML_STATUS_OK) {
+    if (status == SXML_STATUS_OK && state->builder != NULL) {
         status = sxml_sequence_builder_finish(state->builder, &value);
     }
     return status == SXML_STATUS_OK ? finish_with(value, step) : status;
@@ -888,15 +921,20 @@ static bool fold_is_from_the_right(sxml_fold_operation operation) {
            operation == SXML_FOLD_OPERATION_ARRAY_FOLD_RIGHT;
 }
 
-/* Appends [accumulator] to fn:scan's result (F&O 4.0, 2.5.15). */
-static sxml_status scan_append_accumulator(sxml_fold_state *state,
-                                           const sxml_function_call *call) {
+/* Emits [accumulator] from fn:scan (F&O 4.0, 2.5.15). */
+static sxml_status scan_emit_accumulator(sxml_fold_state *state,
+                                         const sxml_function_call *call,
+                                         sxml_native_step *step) {
     sxml_item array = {.representation = 0};
     sxml_status status = sxml_array_make(
         call->item_heap,
         (sxml_sequence_view){.sequences = &state->accumulator, .sequence_count = 1},
         &array);
-    if (status == SXML_STATUS_OK) {
+    if (status == SXML_STATUS_OK && state->builder == NULL) {
+        state->resumes_after = SXML_FOLD_RESUMES_AFTER_YIELD;
+        *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_YIELD_ITEM,
+                                   .result = sxml_sequence_from_item(array)};
+    } else if (status == SXML_STATUS_OK) {
         status = sxml_sequence_builder_append_item(state->builder, array);
         sxml_item_release(array);
     }
@@ -919,12 +957,6 @@ static sxml_status fold_start(sxml_fold_state *state, const sxml_function_call *
         status = sxml_sequence_count(input, call->error_record, &state->input_count);
     } else {
         state->iterator = sxml_sequence_iterator_start(input);
-    }
-    if (status == SXML_STATUS_OK && operation == SXML_FOLD_OPERATION_SCAN) {
-        status = create_builder(call, &state->builder);
-        if (status == SXML_STATUS_OK) {
-            status = scan_append_accumulator(state, call);
-        }
     }
     return status;
 }
@@ -978,19 +1010,36 @@ sxml_status sxml_fold_step(const sxml_native_step_request *request,
     sxml_fold_state *state = request->state;
     const sxml_function_call *call = request->call;
     sxml_status status = SXML_STATUS_OK;
+    const bool is_scan = operation == SXML_FOLD_OPERATION_SCAN;
+    const bool reads_item = state->resumes_after == SXML_FOLD_RESUMES_AFTER_READ;
     if (request->step_number == 0) {
         status = fold_start(state, call, operation);
-    } else {
+        if (status == SXML_STATUS_OK && is_scan && !request->yields_items) {
+            status = create_builder(call, &state->builder);
+        }
+    } else if (state->resumes_after == SXML_FOLD_RESUMES_AFTER_CALL) {
         release_call_arguments(state->call_arguments, 3);
         sxml_sequence_release(state->accumulator);
         state->accumulator = request->call_result;
-        if (operation == SXML_FOLD_OPERATION_SCAN) {
-            status = scan_append_accumulator(state, call);
+    }
+    if (status == SXML_STATUS_OK && is_scan && state->resumes_after == SXML_FOLD_RESUMES_AFTER_CALL) {
+        status = scan_emit_accumulator(state, call, step);
+        if (status != SXML_STATUS_OK || request->yields_items) {
+            return status;
         }
     }
     fold_element element = {.value = sxml_sequence_empty(), .has_next = false};
     if (status == SXML_STATUS_OK) {
-        status = fold_read_next(state, call, &element);
+        if (reads_item) {
+            element.value = request->call_result;
+            element.has_next = !sequence_is_empty(element.value);
+        } else if (request->has_input_cursor) {
+            state->resumes_after = SXML_FOLD_RESUMES_AFTER_READ;
+            *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_READ_ITEM};
+            return SXML_STATUS_OK;
+        } else {
+            status = fold_read_next(state, call, &element);
+        }
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -998,8 +1047,10 @@ sxml_status sxml_fold_step(const sxml_native_step_request *request,
     const sxml_sequence value = element.value;
     if (!element.has_next) {
         sxml_sequence result = sxml_sequence_empty();
-        if (operation == SXML_FOLD_OPERATION_SCAN) {
-            status = sxml_sequence_builder_finish(state->builder, &result);
+        if (is_scan) {
+            if (state->builder != NULL) {
+                status = sxml_sequence_builder_finish(state->builder, &result);
+            }
         } else {
             result = state->accumulator;
             state->accumulator = sxml_sequence_empty();
@@ -1026,7 +1077,9 @@ sxml_status sxml_fold_step(const sxml_native_step_request *request,
         }
     }
     state->position += 1;
-    sxml_sequence_retain(value);
+    if (!reads_item) {
+        sxml_sequence_retain(value);
+    }
     sxml_sequence_retain(state->accumulator);
     size_t argument_count = 2;
     if (fold_is_from_the_right(operation)) {
@@ -1040,6 +1093,7 @@ sxml_status sxml_fold_step(const sxml_native_step_request *request,
         state->call_arguments[2] = position_sequence(state->position);
         argument_count = 3;
     }
+    state->resumes_after = SXML_FOLD_RESUMES_AFTER_CALL;
     return request_call((requested_call){.function_item = call_argument(call, 2).content,
                                          .arguments = state->call_arguments,
                                          .argument_count = argument_count},
@@ -3797,14 +3851,12 @@ static sxml_status call_op(const sxml_function_call *call, sxml_sequence *result
 SXML_TRAVERSAL_BODY(for_each_body, SXML_TRAVERSAL_OPERATION_FOR_EACH);
 SXML_TRAVERSAL_BODY(filter_body, SXML_TRAVERSAL_OPERATION_FILTER);
 SXML_TRAVERSAL_BODY(index_where_body, SXML_TRAVERSAL_OPERATION_INDEX_WHERE);
-SXML_TRAVERSAL_BODY(take_while_body, SXML_TRAVERSAL_OPERATION_TAKE_WHILE);
 SXML_TRAVERSAL_BODY(drop_while_body, SXML_TRAVERSAL_OPERATION_DROP_WHILE);
 SXML_TRAVERSAL_BODY(every_body, SXML_TRAVERSAL_OPERATION_EVERY);
 SXML_TRAVERSAL_BODY(some_body, SXML_TRAVERSAL_OPERATION_SOME);
 SXML_TRAVERSAL_BODY(for_each_pair_body, SXML_TRAVERSAL_OPERATION_FOR_EACH_PAIR);
 SXML_FOLD_BODY(fold_left_body, SXML_FOLD_OPERATION_FOLD_LEFT);
 SXML_FOLD_BODY(fold_right_body, SXML_FOLD_OPERATION_FOLD_RIGHT);
-SXML_FOLD_BODY(scan_body, SXML_FOLD_OPERATION_SCAN);
 SXML_SORT_BODY(sort_by_body, SXML_SORT_OPERATION_SORT_BY);
 SXML_SORT_BODY(sort_with_body, SXML_SORT_OPERATION_SORT_WITH);
 SXML_SORT_BODY(highest_body, SXML_SORT_OPERATION_HIGHEST);
@@ -3822,6 +3874,34 @@ static const sxml_resumable_native_body generate_body = {
     .release_state = release_generate_state,
     .state_byte_count = sizeof(generate_state),
     .state_alignment = alignof(generate_state),
+    .produces_items = true,
+    .has_initial_item = true,
+};
+
+static sxml_status step_take_while(const sxml_native_step_request *request, sxml_native_step *step) {
+    return sxml_traversal_step(request, step, SXML_TRAVERSAL_OPERATION_TAKE_WHILE);
+}
+
+static const sxml_resumable_native_body take_while_body = {
+    .step = step_take_while,
+    .release_state = sxml_traversal_release_state,
+    .state_byte_count = sizeof(sxml_traversal_state),
+    .state_alignment = alignof(sxml_traversal_state),
+    .pulls_input = true,
+};
+
+static sxml_status step_scan(const sxml_native_step_request *request, sxml_native_step *step) {
+    return sxml_fold_step(request, step, SXML_FOLD_OPERATION_SCAN);
+}
+
+static const sxml_resumable_native_body scan_body = {
+    .step = step_scan,
+    .release_state = sxml_fold_release_state,
+    .state_byte_count = sizeof(sxml_fold_state),
+    .state_alignment = alignof(sxml_fold_state),
+    .pulls_input = true,
+    .produces_items = true,
+    .has_initial_item = true,
 };
 
 static const sxml_resumable_native_body do_until_body = {

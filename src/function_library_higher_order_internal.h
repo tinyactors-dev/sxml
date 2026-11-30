@@ -112,6 +112,7 @@ typedef struct sxml_traversal_state {
        finishes once it has made that many. */
     uint64_t item_demand;
     uint64_t item_count;
+    bool reads_next_item;
 } sxml_traversal_state;
 
 /* The traversal step for operation; rows wrap it (see above). */
@@ -152,6 +153,11 @@ typedef struct sxml_fold_state {
     /* fn:scan's arrays. */
     sxml_sequence_builder *builder;
     sxml_sequence call_arguments[3];
+    enum {
+        SXML_FOLD_RESUMES_AFTER_CALL,
+        SXML_FOLD_RESUMES_AFTER_YIELD,
+        SXML_FOLD_RESUMES_AFTER_READ,
+    } resumes_after;
 } sxml_fold_state;
 
 SXML_NODISCARD sxml_status sxml_fold_step(const sxml_native_step_request *request,

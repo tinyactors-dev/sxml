@@ -21,7 +21,7 @@ fn:generate($init as item(), $step as fn(item(), xs:integer) as item()?) as item
 
 ## When to use it
 
-Use a one-argument step when the position is unnecessary. To consume a bounded prefix of an unbounded sequence, pass the generator to a positional predicate, `subsequence`, or `slice`. The bound can come from a runtime parameter. Operations that read the entire result require a terminating step.
+Use a one-argument step when the position is unnecessary. With one consumer, a single position, integer range, or bounded slice can discard skipped items as it goes. The bound can come from a runtime parameter. A direct `starts-with-subsequence` call stops at the first mismatch. Operations that read the entire sequence require a terminating step.
 
 ## Examples
 
@@ -78,10 +78,22 @@ sxml prints:
 8
 ```
 
+### Stop at the first prefix mismatch
+
+```xquery
+starts-with-subsequence(generate(0, fn { error() }), (1, 2))
+```
+
+sxml prints:
+
+```text
+false()
+```
+
 ## Conformance
 
 - **Test suite:** no test set is named for this function
 
 ## See also
 
-[fn:subsequence](/reference/fn/subsequence), [fn:slice](/reference/fn/slice), [fn:while-do](/reference/fn/while-do), [fn:do-until](/reference/fn/do-until)
+[fn:subsequence](/reference/fn/subsequence), [fn:slice](/reference/fn/slice), [fn:starts-with-subsequence](/reference/fn/starts-with-subsequence), [fn:scan](/reference/fn/scan)

@@ -201,6 +201,8 @@ typedef struct sxml_evaluator_part_task_state {
     void *state;
 } sxml_evaluator_part_task_state;
 
+typedef struct sxml_sequence_cursor sxml_sequence_cursor;
+
 struct sxml_evaluator_task {
     sxml_evaluator_task_kind task_kind;
     /* Free for the task's step function: 0 when the task starts. */
@@ -217,6 +219,9 @@ struct sxml_evaluator_task {
     /* An independent predicate evaluated before requesting the input. */
     sxml_sequence prepared_predicate;
     bool has_prepared_predicate;
+    /* An owned input cursor and the borrowed cursor this task yields to. */
+    sxml_sequence_cursor *input_cursor;
+    sxml_sequence_cursor *output_cursor;
     /* True for a task that counts in the evaluation depth. */
     bool counts_depth;
     /* True for a catching task (see "Catching"). */

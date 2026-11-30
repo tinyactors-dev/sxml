@@ -1,4 +1,4 @@
 <term id="native_step">
   <name>native_step</name>
-  <definition>One run of a resumable native body: it finishes with a value, or asks the evaluator to call a function item and to run the next step with the result</definition>
+  <definition>One run of a resumable native body. It can finish with a value, ask the evaluator to call a function item or evaluate a unit, or read or yield an item through a <term name="sequence_cursor"/> (<ref kind="decision" to="D75"/>).</definition>
 </term>

@@ -262,15 +262,30 @@ typedef enum sxml_native_step_kind {
        runs a module compiled at run time so, without nesting the
        evaluator in C (D71). */
     SXML_NATIVE_STEP_KIND_EVALUATE_UNIT,
+    /* Pull the next item of a single-consumer input. The next step
+       receives that item or () at the end. */
+    SXML_NATIVE_STEP_KIND_READ_ITEM,
+    /* Suspend the producer and hand its single owned item to the reader. */
+    SXML_NATIVE_STEP_KIND_YIELD_ITEM,
 } sxml_native_step_kind;
 
 /* See src/evaluator_internal.h. */
 struct sxml_evaluation_request;
 
+/* Positions to retain from a cursor, in ascending input order. A zero
+   stride means the operation needs a regular sequence. An end before
+   the first position selects nothing. */
+typedef struct sxml_cursor_selection {
+    uint64_t first_position;
+    uint64_t last_position;
+    uint64_t stride;
+    bool reverses_result;
+} sxml_cursor_selection;
+
 /* The outcome of one native step. */
 typedef struct sxml_native_step {
     sxml_native_step_kind step_kind;
-    /* FINISH: the value of the call, owned; the evaluator takes it. */
+    /* FINISH or YIELD_ITEM: a value owned by the evaluator. */
     sxml_sequence result;
     /* CALL: the function item and its arguments, borrowed (from the
        state or the call's arguments) until the next step runs; the
@@ -297,15 +312,19 @@ typedef struct sxml_native_step_request {
     void *state;
     /* 0 for the first step, then 1, 2, ... */
     uint64_t step_number;
-    /* From the second step on: the value of the call the previous step
-       asked for, owned: the step takes it over (keeps or releases it).
-       Empty in the first step. */
+    /* Owned result of CALL, EVALUATE_UNIT, or READ_ITEM. Empty at the
+       start and when the evaluator resumes a producer after YIELD_ITEM. */
     sxml_sequence call_result;
     /* The item demand of the call (glossary `item_demand`, D259): its
        value is read for its first item_demand items only, so a body that
        makes items one by one may finish once it has made that many; 0
        when every item is read. */
     uint64_t item_demand;
+    bool has_input_cursor;
+    /* True when the caller pulls items. End with FINISH and (). */
+    bool yields_items;
+    /* Used by the internal consumer of a positional selection. */
+    const sxml_cursor_selection *selection;
 } sxml_native_step_request;
 
 /*
@@ -326,6 +345,10 @@ typedef struct sxml_resumable_native_body {
     /* Bytes and alignment of the state; byte count 0 for no state. */
     size_t state_byte_count;
     size_t state_alignment;
+    bool pulls_input;
+    bool produces_items;
+    /* A successful producer always has an initial item. */
+    bool has_initial_item;
 } sxml_resumable_native_body;
 
 /* One function implemented in C: name, arities, signature, body. */
@@ -354,7 +377,12 @@ typedef struct sxml_native_function {
        have already been coerced. The demand is zero when the whole input
        is needed. NULL when a row does not compute a runtime demand. */
     sxml_status (*input_demand)(const sxml_function_call *call, uint64_t *demand);
+    /* A positional consumer. Reads the arguments after the input only. */
+    sxml_status (*select_input_positions)(const sxml_function_call *call,
+                                          sxml_cursor_selection *selection);
 } sxml_native_function;
+
+extern const sxml_native_function sxml_cursor_select_function;
 
 typedef struct sxml_native_function_view {
     const sxml_native_function *native_functions;

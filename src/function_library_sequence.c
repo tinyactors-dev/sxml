@@ -217,6 +217,26 @@ static sxml_status subsequence_input_demand(const sxml_function_call *call, uint
     return status;
 }
 
+static sxml_status subsequence_input_positions(const sxml_function_call *call,
+                                              sxml_cursor_selection *selection) {
+    sxml_position_span positions;
+    const sxml_status status = sxml_function_library_read_position_span(
+        call, (sxml_position_arguments){.start_argument = 1, .length_argument = 2}, &positions);
+    if (status == SXML_STATUS_OK && (positions.is_empty || positions.has_end)) {
+        *selection = (sxml_cursor_selection){.first_position = positions.first_index + 1,
+                                             .last_position = positions.is_empty ? 0 : positions.end_index,
+                                             .stride = 1};
+    }
+    return status;
+}
+
+static sxml_status head_input_positions(const sxml_function_call *call,
+                                        sxml_cursor_selection *selection) {
+    (void)call;
+    *selection = (sxml_cursor_selection){.first_position = 1, .last_position = 1, .stride = 1};
+    return SXML_STATUS_OK;
+}
+
 /* fn:reverse($input) (F&O 4.0, section 14.1.12): a range in either order
    reverses in O(1) (D143), anything else into a new sequence. */
 static sxml_status call_reverse(const sxml_function_call *call, sxml_sequence *result) {
@@ -274,6 +294,95 @@ static sxml_status call_reverse(const sxml_function_call *call, sxml_sequence *r
     sxml_sequence_builder_destroy(builder);
     return status;
 }
+
+/* The selector consumes a bounded interval in input order, retaining only
+   the requested items. A descending slice reverses just its result. */
+typedef struct cursor_select_state {
+    sxml_sequence_builder *builder;
+    uint64_t position;
+    uint64_t next_position;
+} cursor_select_state;
+
+static void release_cursor_select(void *storage) {
+    cursor_select_state *state = storage;
+    sxml_sequence_builder_destroy(state->builder);
+}
+
+static sxml_status finish_cursor_select(const sxml_native_step_request *request,
+                                         sxml_native_step *step) {
+    const cursor_select_state *state = request->state;
+    sxml_sequence value = sxml_sequence_empty();
+    sxml_status status = SXML_STATUS_OK;
+    if (state->builder != NULL) {
+        status = sxml_sequence_builder_finish(state->builder, &value);
+    }
+    if (status == SXML_STATUS_OK && request->selection->reverses_result && state->builder != NULL) {
+        sxml_function_call reverse = *request->call;
+        reverse.arguments = (sxml_sequence_view){.sequences = &value, .sequence_count = 1};
+        sxml_sequence reversed = sxml_sequence_empty();
+        status = call_reverse(&reverse, &reversed);
+        sxml_sequence_release(value);
+        value = reversed;
+    }
+    if (status == SXML_STATUS_OK) {
+        *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH, .result = value};
+    }
+    return status;
+}
+
+static sxml_status step_cursor_select(const sxml_native_step_request *request,
+                                       sxml_native_step *step) {
+    cursor_select_state *state = request->state;
+    const sxml_cursor_selection *selection = request->selection;
+    if (request->step_number == 0) {
+        state->next_position = selection->first_position;
+        if (state->next_position > selection->last_position) {
+            return finish_cursor_select(request, step);
+        }
+    } else {
+        const sxml_sequence item = request->call_result;
+        if (sxml_sequence_get_representation(item) == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
+            return finish_cursor_select(request, step);
+        }
+        state->position += 1;
+        sxml_status status = SXML_STATUS_OK;
+        const bool selects = state->position == state->next_position;
+        if (selects) {
+            if (state->builder == NULL) {
+                sxml_item_heap *heap = request->call->item_heap;
+                status = sxml_sequence_builder_create(sxml_item_heap_as_allocator(heap),
+                    &(sxml_sequence_builder_configuration){.item_heap = heap}, &state->builder);
+            }
+            if (status == SXML_STATUS_OK) {
+                status = sxml_sequence_builder_append_item(state->builder, item.content);
+            }
+        }
+        sxml_sequence_release(item);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (selects) {
+            if (selection->stride > selection->last_position - state->next_position) {
+                return finish_cursor_select(request, step);
+            }
+            state->next_position += selection->stride;
+        }
+    }
+    *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_READ_ITEM};
+    return SXML_STATUS_OK;
+}
+
+static const sxml_resumable_native_body cursor_select_body = {
+    .step = step_cursor_select,
+    .release_state = release_cursor_select,
+    .state_byte_count = sizeof(cursor_select_state),
+    .state_alignment = alignof(cursor_select_state),
+    .pulls_input = true,
+};
+
+const sxml_native_function sxml_cursor_select_function = {
+    .resumable_body = &cursor_select_body,
+};
 
 /* --------------------------------------------------- Cardinality checks */
 
@@ -1113,6 +1222,7 @@ typedef struct subsequence_state {
     uint64_t position;
     /* Owned while a call of $compare runs. */
     sxml_sequence call_arguments[2];
+    bool awaits_input;
 } subsequence_state;
 
 static void release_subsequence_state(void *state) {
@@ -1176,6 +1286,86 @@ static sxml_status compare_deeply(const sxml_function_call *call, sxml_item_pair
     return status;
 }
 
+/* The comparison function has already been coerced to return xs:boolean?. */
+static sxml_status read_subsequence_match(const sxml_function_call *call, sxml_sequence answer,
+                                          comparison_outcome *outcome) {
+    sxml_item item = {0};
+    sxml_status status = sxml_sequence_get_item(
+        answer, (sxml_item_request){.error_record = call->error_record}, &item);
+    outcome->is_match = false;
+    if (status == SXML_STATUS_OK) {
+        sxml_atomic_datum datum;
+        status = sxml_atomic_item_get_datum(item, &datum);
+        outcome->is_match = status == SXML_STATUS_OK && datum.datum_kind == SXML_DATUM_KIND_BOOLEAN &&
+                            datum.datum_details.boolean;
+    } else if (status == SXML_STATUS_INDEX_OUT_OF_RANGE) {
+        status = SXML_STATUS_OK;
+    }
+    sxml_sequence_release(answer);
+    return status;
+}
+
+static sxml_status finish_subsequence_question(comparison_outcome outcome, sxml_native_step *step) {
+    *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH,
+                               .result = sxml_function_library_make_boolean(
+                                   (sxml_boolean_result){.is_true = outcome.is_match})};
+    return SXML_STATUS_OK;
+}
+
+/* F&O 4.0, fn:starts-with-subsequence. Compare each pair before asking for
+   the next input, so a mismatch closes the cursor without another call. */
+static sxml_status step_starts_with_cursor(const sxml_native_step_request *request,
+                                           sxml_native_step *step) {
+    subsequence_state *state = request->state;
+    const sxml_function_call *call = request->call;
+    comparison_outcome outcome = {.is_match = true};
+    sxml_status status = SXML_STATUS_OK;
+    if (state->awaits_input) {
+        state->awaits_input = false;
+        state->call_arguments[0] = request->call_result;
+        if (sxml_sequence_get_representation(request->call_result) == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
+            return finish_subsequence_question((comparison_outcome){.is_match = false}, step);
+        }
+        sxml_optional_item compare;
+        status = sxml_function_library_read_optional_item(call, 2, &compare);
+        if (status == SXML_STATUS_OK && compare.has_item) {
+            *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_CALL,
+                                       .function_item = compare.item,
+                                       .arguments = {.sequences = state->call_arguments, .sequence_count = 2}};
+            return SXML_STATUS_OK;
+        }
+        if (status == SXML_STATUS_OK) {
+            status = compare_deeply(call, (sxml_item_pair){.first = state->call_arguments[0].content,
+                                                            .second = state->call_arguments[1].content},
+                                   &outcome);
+        }
+    } else if (request->step_number != 0) {
+        status = read_subsequence_match(call, request->call_result, &outcome);
+    }
+    if (status != SXML_STATUS_OK || !outcome.is_match) {
+        return status == SXML_STATUS_OK ? finish_subsequence_question(outcome, step) : status;
+    }
+    if (request->step_number != 0) {
+        release_subsequence_state(state);
+        state->position += 1;
+    }
+    sxml_item pattern_item = {0};
+    status = sxml_sequence_get_item(
+        sxml_function_library_get_argument(call, 1),
+        (sxml_item_request){.item_index = state->position, .error_record = call->error_record},
+        &pattern_item);
+    if (status == SXML_STATUS_INDEX_OUT_OF_RANGE) {
+        return finish_subsequence_question(outcome, step);
+    }
+    if (status == SXML_STATUS_OK) {
+        sxml_item_retain(pattern_item);
+        state->call_arguments[1] = sxml_sequence_from_item(pattern_item);
+        state->awaits_input = true;
+        *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_READ_ITEM};
+    }
+    return status;
+}
+
 static sxml_status step_subsequence(const sxml_native_step_request *request,
                                     sxml_native_step *step, subsequence_question question) {
     subsequence_state *subsequence = request->state;
@@ -1202,19 +1392,11 @@ static sxml_status step_subsequence(const sxml_native_step_request *request,
             subsequence->last_offset = 0;
         }
     } else {
-        sxml_atomic_datum datum = {.datum_kind = SXML_DATUM_KIND_BOOLEAN,
-                                   .datum_details = {.boolean = false}};
-        const sxml_sequence answer = request->call_result;
-        if (sxml_sequence_get_representation(answer) == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
-            sxml_item_get_kind(answer.content) == SXML_ITEM_KIND_ATOMIC) {
-            status = sxml_atomic_item_get_datum(answer.content, &datum);
-        }
-        sxml_sequence_release(answer);
+        comparison_outcome outcome = {.is_match = false};
+        const sxml_status answer_status = read_subsequence_match(call, request->call_result, &outcome);
+        status = status == SXML_STATUS_OK ? answer_status : status;
         release_subsequence_state(subsequence);
-        advance_subsequence(subsequence,
-                            (comparison_outcome){.is_match = datum.datum_kind ==
-                                                                 SXML_DATUM_KIND_BOOLEAN &&
-                                                             datum.datum_details.boolean});
+        advance_subsequence(subsequence, outcome);
     }
     while (status == SXML_STATUS_OK && subsequence->offset <= subsequence->last_offset &&
            subsequence->position < subsequence->subsequence_count) {
@@ -1245,17 +1427,15 @@ static sxml_status step_subsequence(const sxml_native_step_request *request,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    const bool is_found = subsequence->offset <= subsequence->last_offset;
-    *step = (sxml_native_step){
-        .step_kind = SXML_NATIVE_STEP_KIND_FINISH,
-        .result = sxml_function_library_make_boolean((sxml_boolean_result){.is_true = is_found}),
-        .function_item = {.representation = 0},
-        .arguments = {.sequences = NULL, .sequence_count = 0}};
-    return SXML_STATUS_OK;
+    return finish_subsequence_question(
+        (comparison_outcome){.is_match = subsequence->offset <= subsequence->last_offset}, step);
 }
 
 static sxml_status step_starts_with_subsequence(const sxml_native_step_request *request,
                                                 sxml_native_step *step) {
+    if (request->has_input_cursor) {
+        return step_starts_with_cursor(request, step);
+    }
     return step_subsequence(request, step, SXML_SUBSEQUENCE_QUESTION_STARTS_WITH);
 }
 
@@ -1278,17 +1458,18 @@ static sxml_status step_contains_subsequence(const sxml_native_step_request *req
     return step_subsequence(request, step, SXML_SUBSEQUENCE_QUESTION_CONTAINS);
 }
 
-#define SXML_SUBSEQUENCE_BODY(body_name, step_function)                       \
+#define SXML_SUBSEQUENCE_BODY(body_name, step_function, can_pull)             \
     static const sxml_resumable_native_body body_name = {                     \
         .step = (step_function),                                              \
         .release_state = release_subsequence_state,                           \
         .state_byte_count = sizeof(subsequence_state),                        \
         .state_alignment = alignof(subsequence_state),                        \
+        .pulls_input = (can_pull),                                           \
     }
 
-SXML_SUBSEQUENCE_BODY(starts_with_subsequence_body, step_starts_with_subsequence);
-SXML_SUBSEQUENCE_BODY(ends_with_subsequence_body, step_ends_with_subsequence);
-SXML_SUBSEQUENCE_BODY(contains_subsequence_body, step_contains_subsequence);
+SXML_SUBSEQUENCE_BODY(starts_with_subsequence_body, step_starts_with_subsequence, true);
+SXML_SUBSEQUENCE_BODY(ends_with_subsequence_body, step_ends_with_subsequence, false);
+SXML_SUBSEQUENCE_BODY(contains_subsequence_body, step_contains_subsequence, false);
 
 /* ------------------------------------------------- 4.0 sequence functions */
 
@@ -1425,7 +1606,8 @@ static sxml_status read_slice_bounds(const sxml_function_call *call, slice_bound
 
 /* A zero bound defaults to the first item or the end, according to the
    direction (F&O 4.0, fn:slice). Negative positions need the input size. */
-static sxml_status slice_input_demand(const sxml_function_call *call, uint64_t *demand) {
+static sxml_status slice_input_positions(const sxml_function_call *call,
+                                         sxml_cursor_selection *selection) {
     slice_bounds bounds;
     const sxml_status status = read_slice_bounds(call, &bounds);
     if (status != SXML_STATUS_OK) {
@@ -1437,15 +1619,36 @@ static sxml_status slice_input_demand(const sxml_function_call *call, uint64_t *
     if (bounds.end == 0 && bounds.step < 0) {
         bounds.end = 1;
     }
-    *demand = 0;
-    if (bounds.start > 0 && bounds.end > 0) {
-        *demand = (uint64_t)(bounds.start > bounds.end ? bounds.start : bounds.end);
-        if ((bounds.step > 0 && bounds.end < bounds.start) ||
-            (bounds.step < 0 && bounds.start < bounds.end)) {
-            *demand = 1;
-        }
+    if (bounds.start <= 0 || bounds.end <= 0) {
+        return SXML_STATUS_OK;
+    }
+    const int64_t step = bounds.step == 0 ? (bounds.end >= bounds.start ? 1 : -1) : bounds.step;
+    const uint64_t start = (uint64_t)bounds.start;
+    const uint64_t end = (uint64_t)bounds.end;
+    if ((step > 0 && start > end) || (step < 0 && start < end)) {
+        *selection = (sxml_cursor_selection){.first_position = 1, .stride = 1};
+    } else if (step > 0) {
+        const uint64_t stride = (uint64_t)step;
+        *selection = (sxml_cursor_selection){.first_position = start,
+                                             .last_position = end - (end - start) % stride,
+                                             .stride = stride};
+    } else {
+        const uint64_t stride = UINT64_C(0) - (uint64_t)step;
+        *selection = (sxml_cursor_selection){.first_position = end + (start - end) % stride,
+                                             .last_position = start,
+                                             .stride = stride, .reverses_result = true};
     }
     return SXML_STATUS_OK;
+}
+
+static sxml_status slice_input_demand(const sxml_function_call *call, uint64_t *demand) {
+    sxml_cursor_selection selection = {0};
+    const sxml_status status = slice_input_positions(call, &selection);
+    if (status == SXML_STATUS_OK) {
+        *demand = selection.stride == 0 ? 0 :
+            selection.last_position < selection.first_position ? 1 : selection.last_position;
+    }
+    return status;
 }
 
 /* $S and $E of fn:slice for a positive or negative $step. A negative
@@ -1603,6 +1806,22 @@ static sxml_status items_at_input_demand(const sxml_function_call *call, uint64_
             *demand = (uint64_t)step.item.payload.integer;
         }
     }
+}
+
+static sxml_status items_at_input_positions(const sxml_function_call *call,
+                                            sxml_cursor_selection *selection) {
+    const sxml_sequence positions = sxml_function_library_get_argument(call, 1);
+    const sxml_sequence_representation kind = sxml_sequence_get_representation(positions);
+    if (kind == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
+        *selection = (sxml_cursor_selection){.first_position = 1, .stride = 1};
+    } else if (kind == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
+               sxml_item_get_representation(positions.content) == SXML_ITEM_REPRESENTATION_INTEGER) {
+        const int64_t position = positions.content.payload.integer;
+        *selection = (sxml_cursor_selection){.first_position = position > 0 ? (uint64_t)position : 1,
+                                             .last_position = position > 0 ? (uint64_t)position : 0,
+                                             .stride = 1};
+    }
+    return SXML_STATUS_OK;
 }
 
 /* fn:replicate($input, $count) (F&O 4.0, section 14.1.11): (1 to $count) !
@@ -1915,14 +2134,15 @@ static const sxml_function_parameter subsequence_question_parameters[] = {
      .resumable_body = &(body),                                                \
      .input_demand = (demand)}
 
-#define SXML_BOUNDED_SEQUENCE_ROW(name_text, parameter_array, body, demand)    \
+#define SXML_BOUNDED_SEQUENCE_ROW(name_text, parameter_array, result_text, body, demand, select) \
     {.function_namespace = SXML_NAMESPACE_FUNCTIONS,                          \
      .local_name = SXML_BYTE_VIEW_INITIALIZER(name_text),                      \
      .parameters = {(parameter_array),                                       \
                     sizeof(parameter_array) / sizeof((parameter_array)[0])}, \
-     .result_type = SXML_BYTE_VIEW_INITIALIZER("item()*"),                     \
+     .result_type = SXML_BYTE_VIEW_INITIALIZER(result_text),                  \
      .call = (body),                                                          \
-     .input_demand = (demand)}
+     .input_demand = (demand),                                                \
+     .select_input_positions = (select)}
 
 static const sxml_native_function sequence_functions[] = {
     SXML_NULLARY_FUNCTION_ROW("true", "xs:boolean", 0, call_true),
@@ -1933,10 +2153,11 @@ static const sxml_native_function sequence_functions[] = {
     SXML_FUNCTION_ROW("count", input_parameters, "xs:integer", 0, call_count),
     SXML_FUNCTION_ROW("empty", input_parameters, "xs:boolean", 0, call_empty),
     SXML_FUNCTION_ROW("exists", input_parameters, "xs:boolean", 0, call_exists),
-    SXML_FUNCTION_ROW("head", input_parameters, "item()?", 0, call_head),
+    SXML_BOUNDED_SEQUENCE_ROW("head", input_parameters, "item()?", call_head, NULL,
+                              head_input_positions),
     SXML_FUNCTION_ROW("tail", input_parameters, "item()*", 0, call_tail),
-    SXML_BOUNDED_SEQUENCE_ROW("subsequence", subsequence_parameters, call_subsequence,
-                              subsequence_input_demand),
+    SXML_BOUNDED_SEQUENCE_ROW("subsequence", subsequence_parameters, "item()*", call_subsequence,
+                              subsequence_input_demand, subsequence_input_positions),
     SXML_FUNCTION_ROW("reverse", input_parameters, "item()*", 0, call_reverse),
     SXML_FUNCTION_ROW("zero-or-one", input_parameters, "item()?", 0, call_zero_or_one),
     SXML_FUNCTION_ROW("one-or-more", input_parameters, "item()+", 0, call_one_or_more),
@@ -1971,8 +2192,10 @@ static const sxml_native_function sequence_functions[] = {
     SXML_FUNCTION_ROW("void", void_parameters, "empty-sequence()", 0, call_void),
     SXML_FUNCTION_ROW("foot", input_parameters, "item()?", 0, call_foot),
     SXML_FUNCTION_ROW("trunk", input_parameters, "item()*", 0, call_trunk),
-    SXML_BOUNDED_SEQUENCE_ROW("slice", slice_parameters, call_slice, slice_input_demand),
-    SXML_BOUNDED_SEQUENCE_ROW("items-at", items_at_parameters, call_items_at, items_at_input_demand),
+    SXML_BOUNDED_SEQUENCE_ROW("slice", slice_parameters, "item()*", call_slice, slice_input_demand,
+                              slice_input_positions),
+    SXML_BOUNDED_SEQUENCE_ROW("items-at", items_at_parameters, "item()*", call_items_at,
+                              items_at_input_demand, items_at_input_positions),
     SXML_FUNCTION_ROW("replicate", replicate_parameters, "item()*", 0, call_replicate),
     SXML_FUNCTION_ROW("insert-separator", insert_separator_parameters, "item()*", 0,
                       call_insert_separator),

@@ -16,6 +16,10 @@ release are in `docs/RELEASE.md`.
 
 ### Changed
 
+- Single-consumer cursors let `fn:generate` skip items during positional reads
+  and stop at the first prefix mismatch. `fn:scan` yields accumulators as
+  `fn:take-while` requests them.
+
 - **Clang is the compiler sxml is checked with** (D334): the `debug-gcc`
   preset is removed and the `release` preset builds with Clang.
 

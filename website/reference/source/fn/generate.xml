@@ -3,10 +3,11 @@
   <summary>Produces a sequence from an initial item and a step function. Each
     step receives the current item and its position, starting at 1. An
     empty step result ends the sequence.</summary>
-  <usage>Use a one-argument step when the position is unnecessary. To consume a bounded
-    prefix of an unbounded sequence, pass the generator to a positional predicate,
-    `subsequence`, or `slice`. The bound can come from a runtime parameter.
-    Operations that read the entire result require a terminating step.</usage>
+  <usage>Use a one-argument step when the position is unnecessary. With one consumer,
+    a single position, integer range, or bounded slice can discard skipped
+    items as it goes. The bound can come from a runtime parameter.
+    A direct `starts-with-subsequence` call stops at the first mismatch.
+    Operations that read the entire sequence require a terminating step.</usage>
   <example>
     <title>Take the first eight powers of two</title>
     <expression>generate(1, fn { . * 2 })[1 to 8]</expression>
@@ -25,5 +26,10 @@
 return $take(4)</expression>
     <result>1, 2, 4, 8</result>
   </example>
-  <see-also>fn:subsequence fn:slice fn:while-do fn:do-until</see-also>
+  <example>
+    <title>Stop at the first prefix mismatch</title>
+    <expression>starts-with-subsequence(generate(0, fn { error() }), (1, 2))</expression>
+    <result>false()</result>
+  </example>
+  <see-also>fn:subsequence fn:slice fn:starts-with-subsequence fn:scan</see-also>
 </function>

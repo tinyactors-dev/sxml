@@ -62,7 +62,8 @@ static sxml_allocator fixture_allocator(const fixture *test_fixture) {
     return sxml_counting_allocator_as_allocator(test_fixture->counting_allocator);
 }
 
-static sxml_status fixture_create(uint64_t failing_allocation_number, fixture *test_fixture) {
+static sxml_status fixture_create_with_heap_limit(uint64_t failing_allocation_number,
+                                                  size_t heap_byte_count, fixture *test_fixture) {
     *test_fixture = (fixture){.counting_allocator = NULL, .processor = NULL, .output_buffer = NULL};
     sxml_status status = sxml_counting_allocator_create(
         sxml_default_allocator(),
@@ -78,6 +79,7 @@ static sxml_status fixture_create(uint64_t failing_allocation_number, fixture *t
         allocator,
         &(sxml_processor_configuration){
             .allocator = allocator,
+            .limits = {.maximum_item_heap_byte_count = heap_byte_count},
             .resource_resolver = sxml_table_resource_resolver(&fixture_resource_view)},
         &test_fixture->processor);
     if (status == SXML_STATUS_OK) {
@@ -88,6 +90,10 @@ static sxml_status fixture_create(uint64_t failing_allocation_number, fixture *t
             &test_fixture->output_buffer);
     }
     return status;
+}
+
+static sxml_status fixture_create(uint64_t failing_allocation_number, fixture *test_fixture) {
+    return fixture_create_with_heap_limit(failing_allocation_number, 0, test_fixture);
 }
 
 /* Destroys the fixture; true when nothing leaked. */
@@ -336,6 +342,40 @@ static const query_case query_cases[] = {
                 "let $take := fn($n as xs:integer) { "
                 "subsequence(generate(1, fn { error(#err:FOER0000) }), 1, $n) } return $take(2)",
                 "FOER0000"),
+    QUERY_VALUE("cursor-prefix-comparison-stops-at-mismatch",
+                "(starts-with-subsequence(generate(0, fn { error() }), (1, 2)), "
+                "starts-with-subsequence(generate(1, fn { if (. eq 1) then 2 else error() }), "
+                "(1, 3, 4), fn($left, $right) { $left eq $right }))", "false false"),
+    QUERY_VALUE("cursor-named-producer-stops-at-mismatch",
+                "let $generate := generate#2 return "
+                "starts-with-subsequence($generate(0, fn { error() }), (1, 2))", "false"),
+    QUERY_VALUE("cursor-prefix-comparison-ends",
+                "(starts-with-subsequence(generate(1, fn { error() }), ()), "
+                "starts-with-subsequence(generate(1, fn { () }), (1, 2)), "
+                "starts-with-subsequence(generate(1, fn { error() }), 1))", "true false true"),
+    QUERY_VALUE("cursor-slices-stop-at-last-selection",
+                "(slice(generate(1, fn { if (. lt 5) then . + 1 else error() }), 1, 6, 2), "
+                "slice(generate(1, fn { . + 1 }), 6, 2, -2), "
+                "subsequence(generate(1, fn { () }), 4, 2))", "1 3 5 6 4 2"),
+    QUERY_VALUE("cursor-scan-stops-at-take-while",
+                "take-while(scan(1 to 100, 0, fn($total, $next) { "
+                "if ($next le 3) then $total + $next else error() }), fn { ?1 lt 6 })?1", "0 1 3"),
+    QUERY_VALUE("nested-cursors-stop-together",
+                "take-while(scan(generate(1, fn { if (. lt 3) then . + 1 else error() }), "
+                "0, fn($total, $next) { $total + $next }), fn { ?1 lt 6 })?1", "0 1 3"),
+    QUERY_VALUE("nested-cursor-error-unwinds",
+                "(try { take-while(scan(generate(1, fn { error() }), 0, "
+                "fn($total, $next) { $total + $next }), fn { true() })?1 } "
+                "catch err:FOER0000 { 'caught' }, generate(1, fn { . + 1 })[4])", "caught 4"),
+    QUERY_VALUE("cursor-comparator-error-releases-suspended-producer",
+                "try { starts-with-subsequence(generate(1, fn { . + 1 }), (1, 2), "
+                "fn { error() }) } catch err:FOER0000 { 'caught' }", "caught"),
+    QUERY_VALUE("cursor-scan-output-can-be-shared",
+                "let $result := scan(generate(1, fn { if (. lt 3) { . + 1 } }), 0, "
+                "fn($total, $next) { $total + $next }) return (count($result), $result?1)",
+                "4 0 1 3 6"),
+    QUERY_VALUE("scan-initial-item-without-action",
+                "head(scan(generate(1, fn { error() }), 42, fn { error() }))?1", "42"),
     QUERY_VALUE("update-detached-bottom-up",
                 "let $input := <a><x><x>1</x></x></a> "
                 "return ($input, update($input, fn { .//x }, {'replace-value': fn { "
@@ -389,6 +429,21 @@ static void test_queries_round_trip(sxml_test_state *state) {
                                                                   current->test_case_name,
                                                               .file_name = __FILE__,
                                                               .line_number = __LINE__});
+    }
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
+static void test_cursor_high_position_under_heap_limit(sxml_test_state *state) {
+    fixture test_fixture;
+    const sxml_status status = fixture_create_with_heap_limit(0, 1024U * 1024U, &test_fixture);
+    SXML_TEST_EXPECT(state, status == SXML_STATUS_OK);
+    if (status == SXML_STATUS_OK) {
+        query_run run = {.expression_text = TEXT("generate(1, fn { . + 1 })[1000000]")};
+        SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("1000000")));
+        run.expression_text = TEXT("slice(generate(1, fn { . + 1 }), 100002, 99998, -2)");
+        SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("100002 100000 99998")));
     }
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
@@ -714,6 +769,8 @@ static void test_xml_1_1_query_text(sxml_test_state *state) {
 
 static const sxml_test_case xquery_test_cases[] = {
     {.name = "queries_round_trip", .function = test_queries_round_trip},
+    {.name = "cursor_high_position_under_heap_limit",
+     .function = test_cursor_high_position_under_heap_limit},
     {.name = "output_declarations_give_serialization_parameters",
      .function = test_output_declarations_give_serialization_parameters},
     {.name = "parameter_document_is_under_declarations",

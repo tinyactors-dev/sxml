@@ -1,0 +1,4 @@
+<term id="sequence_cursor">
+  <name>sequence_cursor</name>
+  <definition>An evaluator task that a single consumer resumes to obtain its next item. The consumer owns the cursor and releases the suspended task when it has its answer (<ref kind="decision" to="D75"/>, <ref kind="decision" to="D259"/>).</definition>
+</term>

@@ -3154,13 +3154,15 @@ static bool consumer_follows_binding(const demand_state *state, size_t reader,
 typedef struct demand_producer {
     bool accepts_demand;
     bool starts_with_an_item;
+    bool can_pull;
 } demand_producer;
 
-static bool target_is_generate(sxml_ir_function_target target) {
-    return target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
-           target.native_function->function_namespace == SXML_NAMESPACE_FUNCTIONS &&
-           sxml_byte_view_equals(target.native_function->local_name,
-                                 SXML_BYTE_VIEW_FROM_LITERAL("generate"));
+static const sxml_resumable_native_body *target_producing_body(sxml_ir_function_target target) {
+    if (target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+        return NULL;
+    }
+    const sxml_resumable_native_body *body = target.native_function->resumable_body;
+    return body != NULL && body->produces_items ? body : NULL;
 }
 
 static demand_producer describe_demand_producer(const loop_pass *pass,
@@ -3173,25 +3175,43 @@ static demand_producer describe_demand_producer(const loop_pass *pass,
     if (expression.expression_kind == SXML_IR_EXPRESSION_KIND_DYNAMIC_CALL) {
         const sxml_ir_expression_index binding =
             single_let_of(census, expression.dynamic_call.function_item);
-        bool starts_with_an_item = false;
+        const sxml_resumable_native_body *body = NULL;
         if (binding.value != 0) {
             const sxml_ir_expression function =
                 expression_at(pass, expression_at(pass, binding).let.bound_expression);
-            starts_with_an_item = function.expression_kind == SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE &&
-                                  target_is_generate(function.function_reference.target);
+            if (function.expression_kind == SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE) {
+                body = target_producing_body(function.function_reference.target);
+            }
         }
-        return (demand_producer){.accepts_demand = true, .starts_with_an_item = starts_with_an_item};
+        return (demand_producer){.accepts_demand = true, .can_pull = body != NULL,
+                                 .starts_with_an_item = body != NULL && body->has_initial_item};
     }
     if (expression.expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL) {
         const sxml_ir_function_target target = expression.static_call.target;
         if (target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) {
             return (demand_producer){.accepts_demand = true};
         }
-        if (target_is_generate(target)) {
-            return (demand_producer){.accepts_demand = true, .starts_with_an_item = true};
+        const sxml_resumable_native_body *body = target_producing_body(target);
+        if (body != NULL) {
+            return (demand_producer){.accepts_demand = true,
+                                     .starts_with_an_item = body->has_initial_item,
+                                     .can_pull = true};
         }
     }
     return (demand_producer){0};
+}
+
+static bool reader_can_pull(const sxml_ir_expression *expression) {
+    if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_FILTER) {
+        return true;
+    }
+    if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
+        expression->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+        return false;
+    }
+    const sxml_native_function *row = expression->static_call.target.native_function;
+    return row->select_input_positions != NULL ||
+        (row->resumable_body != NULL && row->resumable_body->pulls_input);
 }
 
 static sxml_ir_atom runtime_demand_input(const loop_pass *pass,
@@ -3205,7 +3225,8 @@ static sxml_ir_atom runtime_demand_input(const loop_pass *pass,
         const sxml_native_function *row = expression->static_call.target.native_function;
         const sxml_ir_atom_view arguments =
             sxml_ir_unit_get_atoms(pass->unit, expression->static_call.arguments);
-        if (row->input_demand != NULL && arguments.atom_count > 1 && arguments.atom_count <= 4) {
+        if ((row->input_demand != NULL || reader_can_pull(expression)) &&
+            arguments.atom_count != 0 && arguments.atom_count <= 4) {
             return arguments.atoms[0];
         }
     }
@@ -3269,8 +3290,7 @@ static sxml_status defer_demand_input(loop_pass *pass, const demand_state *state
     sxml_ir_expression consumer = expression_at(pass, member->index);
     const sxml_ir_atom input = runtime_demand_input(pass, &consumer);
     const sxml_ir_expression_index binding = single_let_of(state->census, input);
-    if (binding.value == 0 || state->slot_demands[input.slot.value] != 0 ||
-        !consumer_follows_binding(state, reader, binding)) {
+    if (binding.value == 0 || !consumer_follows_binding(state, reader, binding)) {
         return SXML_STATUS_OK;
     }
     const uint32_t reads = read_count_of(state->census, input.slot);
@@ -3283,7 +3303,11 @@ static sxml_status defer_demand_input(loop_pass *pass, const demand_state *state
     }
     const demand_producer description =
         describe_demand_producer(pass, state->census, producer.let.bound_expression);
-    if (!description.accepts_demand) {
+    const bool has_cursor = description.can_pull && reader_can_pull(&consumer);
+    const bool has_runtime_demand = description.accepts_demand && state->slot_demands[input.slot.value] == 0 &&
+        (consumer.expression_kind == SXML_IR_EXPRESSION_KIND_FILTER ||
+         consumer.static_call.target.native_function->input_demand != NULL);
+    if (!has_cursor && !has_runtime_demand) {
         return SXML_STATUS_OK;
     }
     consumer.has_nonempty_deferred_input =
