@@ -5,6 +5,7 @@ import type { Exercise, ExerciseRun } from './book-exercise.worker'
 
 const props = defineProps<{ config: Exercise }>()
 const { engine, source, file, resources = [], method } = props.config
+const hasInput = source !== undefined || props.config.inputXml !== undefined
 const language = { xpath: 'XPath', xquery: 'XQuery', xslt: 'XSLT', xsd: 'XSD', mcp: 'MCP' }[engine]
 const program = ref(props.config.program)
 const input = ref('')
@@ -41,7 +42,7 @@ async function prepare() {
   try {
     const [text, xml, extra] = await Promise.all([
       file ? readAsset(file, controller.signal) : props.config.program,
-      source ? readAsset(source, controller.signal) : undefined,
+      source ? readAsset(source, controller.signal) : props.config.inputXml,
       Promise.all(resources.map(async path => [path, await readAsset(path, controller.signal)] as const)),
     ])
     if (controller.signal.aborted) return
@@ -76,7 +77,7 @@ async function run() {
     const job: ExerciseRun = { engine, program: program.value, method,
       variables: props.config.variables,
       module: props.config.module ? new URL(withBase(props.config.module), location.origin).href : undefined,
-      source: source ? input.value : undefined, resources: defaults.resources }
+      source: hasInput ? input.value : undefined, resources: defaults.resources }
     worker.postMessage(job)
     timer = setTimeout(() => {
       error.value = 'The run timed out. Try a smaller expression or input.'
@@ -110,8 +111,8 @@ onUnmounted(stop)
         <textarea v-model="program" :rows="file ? 10 : 5" wrap="soft" spellcheck="false"
           :disabled="phase !== 'idle'"></textarea>
       </label>
-      <details v-if="source" class="exercise-input">
-        <summary>Input XML <code>{{ source }}</code></summary>
+      <details v-if="hasInput" class="exercise-input">
+        <summary>Input XML <code v-if="source">{{ source }}</code></summary>
         <textarea v-model="input" rows="8" wrap="soft" spellcheck="false"
           :disabled="phase !== 'idle'" aria-label="Input XML"></textarea>
       </details>

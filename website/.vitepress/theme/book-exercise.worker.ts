@@ -4,6 +4,7 @@ import wasm from '@tinyactors/sxml/sxml.wasm?url'
 export type Exercise = {
   engine: 'xpath' | 'xquery' | 'xslt' | 'xsd' | 'mcp'
   source?: string
+  inputXml?: string
   file?: string
   module?: string
   resources?: string[]

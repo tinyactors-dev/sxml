@@ -1606,6 +1606,13 @@ def progress_bar(part: int, whole: int) -> str:
     return f'<span class="ref-bar"><span style="width: {percent}%"></span></span> {part} / {whole} ({percent} %)'
 
 
+LANGUAGE_GUIDES = [
+    ("XPath", "/reference/xpath"),
+    ("XQuery", "/reference/xquery"),
+    ("XSD", "/reference/xsd"),
+]
+
+
 def make_index(functions: list[Function], runs: list[dict], history: list[dict]) -> str:
     groups: dict[str, list[Function]] = {}
     for function in functions:
@@ -1626,6 +1633,12 @@ def make_index(functions: list[Function], runs: list[dict], history: list[dict])
         "This page is generated (`tools/reference/build.py`) from the specifications' function catalogs, the functions "
         "sxml registers and a run of the W3C QT4 test suite. The same data is machine-readable: "
         "[functions.xml](/reference/functions.xml) ([schema](/reference/functions.xsd)).",
+        "",
+        "## Language guides",
+        "",
+        "Try a runnable example and look up the syntax you need.",
+        "",
+        *(f"- [{name}]({link})" for name, link in LANGUAGE_GUIDES),
         "",
         "## Progress",
         "",
@@ -1685,6 +1698,9 @@ STATUS_MARK = {"complete": "ref-dot-complete", "partial": "ref-dot-partial", "mi
 
 def make_sidebar(functions: list[Function]) -> str:
     groups: list[dict] = [{"text": "Reference", "items": [{"text": "Progress and index", "link": "/reference/"}]}]
+    groups.append({"text": "Language guides", "items": [
+        {"text": name, "link": link} for name, link in LANGUAGE_GUIDES
+    ]})
     by_section: dict[tuple[str, str], list[Function]] = {}
     order = []
     for function in functions:

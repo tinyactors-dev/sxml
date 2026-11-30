@@ -80,7 +80,7 @@ When you start another compiler, ask what you need to do to the data. Do you nee
       <text x="124" y="275" font-size="22" font-weight="600" fill="var(--fg-1, #2A2622)" text-decoration="underline">XPath</text>
       <text x="124" y="298">Selects and evaluates</text>
       <foreignObject x="28" y="248" width="192" height="64">
-        <a xmlns="http://www.w3.org/1999/xhtml" class="xml-map-link" href="https://qt4cg.org/specifications/xquery-40/xpath-40.html" aria-label="XPath 4.0 language reference" style="display:block;width:100%;height:100%"> </a>
+        <a xmlns="http://www.w3.org/1999/xhtml" class="xml-map-link" href="/reference/xpath" aria-label="XPath guide" style="display:block;width:100%;height:100%"> </a>
       </foreignObject>
     </g>
     <g>
@@ -88,7 +88,7 @@ When you start another compiler, ask what you need to do to the data. Do you nee
       <text x="356" y="275" font-size="22" font-weight="600" fill="var(--fg-1, #2A2622)" text-decoration="underline">XSD</text>
       <text x="356" y="298">Checks shape and types</text>
       <foreignObject x="260" y="248" width="192" height="64">
-        <a xmlns="http://www.w3.org/1999/xhtml" class="xml-map-link" href="/reference/fn/xsd-validator" aria-label="XSD validation reference" style="display:block;width:100%;height:100%"> </a>
+        <a xmlns="http://www.w3.org/1999/xhtml" class="xml-map-link" href="/reference/xsd" aria-label="XSD guide" style="display:block;width:100%;height:100%"> </a>
       </foreignObject>
     </g>
     <g>
@@ -96,7 +96,7 @@ When you start another compiler, ask what you need to do to the data. Do you nee
       <text x="124" y="375" font-size="22" font-weight="600" fill="var(--fg-1, #2A2622)" text-decoration="underline">XQuery</text>
       <text x="124" y="398">Builds new trees</text>
       <foreignObject x="28" y="348" width="192" height="64">
-        <a xmlns="http://www.w3.org/1999/xhtml" class="xml-map-link" href="https://qt4cg.org/specifications/xquery-40/xquery-40.html" aria-label="XQuery 4.0 language reference" style="display:block;width:100%;height:100%"> </a>
+        <a xmlns="http://www.w3.org/1999/xhtml" class="xml-map-link" href="/reference/xquery" aria-label="XQuery guide" style="display:block;width:100%;height:100%"> </a>
       </foreignObject>
     </g>
     <g>

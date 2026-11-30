@@ -9,6 +9,23 @@
   ]
  },
  {
+  "text": "Language guides",
+  "items": [
+   {
+    "text": "XPath",
+    "link": "/reference/xpath"
+   },
+   {
+    "text": "XQuery",
+    "link": "/reference/xquery"
+   },
+   {
+    "text": "XSD",
+    "link": "/reference/xsd"
+   }
+  ]
+ },
+ {
   "text": "F&O 4.0: Processing sequences",
   "collapsed": true,
   "items": [

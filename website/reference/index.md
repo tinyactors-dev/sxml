@@ -9,6 +9,14 @@ Every function sxml implements or that a specification it follows defines, one p
 
 This page is generated (`tools/reference/build.py`) from the specifications' function catalogs, the functions sxml registers and a run of the W3C QT4 test suite. The same data is machine-readable: [functions.xml](/reference/functions.xml) ([schema](/reference/functions.xsd)).
 
+## Language guides
+
+Try a runnable example and look up the syntax you need.
+
+- [XPath](/reference/xpath)
+- [XQuery](/reference/xquery)
+- [XSD](/reference/xsd)
+
 ## Progress
 
 In the table of contents, a dot's colour is the status: <span class="ref-dot ref-dot-complete"></span>complete, <span class="ref-dot ref-dot-partial"></span>partial, <span class="ref-dot ref-dot-missing"></span>not implemented; a hollow dot (<span class="ref-dot ref-dot-complete ref-dot-undocumented"></span>) is a function not documented yet.

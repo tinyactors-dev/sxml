@@ -75,7 +75,7 @@
 }
 
 @media (max-width: 768px) {
-  .vp-doc[class*="book_"] div[class*="language-"] code {
+  .vp-doc:is([class*="book_"], .reference_xpath, .reference_xquery, .reference_xsd) div[class*="language-"] code {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
