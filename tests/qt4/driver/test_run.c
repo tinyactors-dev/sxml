@@ -1343,6 +1343,25 @@ static sxml_status sxml_qt4_evaluate_main_query(sxml_qt4_test_context *context,
     return status;
 }
 
+/* The QT4 catalog schema defaults the base URI to the file containing
+   the query text. The environment, parameters, and assertions still use
+   the test set file as their base. */
+static sxml_status sxml_qt4_evaluate_test_query(sxml_qt4_test_context *context,
+                                                const sxml_qt4_query *query,
+                                                sxml_qt4_query_answer *answer) {
+    const sxml_byte_view saved_base_uri = context->static_base_uri;
+    sxml_status status = SXML_STATUS_OK;
+    if (query->query_file_path.byte_count != 0 &&
+        context->environment->static_base_uri_kind == SXML_QT4_STATIC_BASE_URI_TEST_SET_FILE) {
+        status = sxml_qt4_suite_uri(context, query->query_file_path, &context->static_base_uri);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_qt4_evaluate_main_query(context, query->query_text, answer);
+    }
+    context->static_base_uri = saved_base_uri;
+    return status;
+}
+
 static sxml_status sxml_qt4_bind_parameter(sxml_qt4_test_context *context,
                                            const sxml_qt4_parameter *parameter) {
     sxml_qt4_set_stage(context,
@@ -1644,7 +1663,10 @@ sxml_qt4_run_earlier_queries(sxml_qt4_test_context *context,
                            (sxml_qt4_stage){.description = SXML_TEXT("update query"),
                                             .subject = sxml_qt4_empty_text});
         memset(&context->error_record, 0, sizeof context->error_record);
-        status = sxml_qt4_evaluate_main_query(context, query_text, query_answer);
+        status = sxml_qt4_evaluate_test_query(
+            context, &(sxml_qt4_query){.query_text = query_text,
+                                       .query_file_path = queries.queries[query_index].query_file_path},
+            query_answer);
         if (queries.queries[query_index].query_file_path.byte_count != 0) {
             sxml_allocator_release(context->allocator, (void *)query_text.bytes);
         }
@@ -1688,7 +1710,10 @@ static void sxml_qt4_evaluate_query(sxml_qt4_test_context *context,
                            (sxml_qt4_stage){.description = SXML_TEXT("query"),
                                             .subject = sxml_qt4_empty_text});
         memset(&context->error_record, 0, sizeof context->error_record);
-        status = sxml_qt4_evaluate_main_query(context, query_text, &query_answer);
+        status = sxml_qt4_evaluate_test_query(
+            context, &(sxml_qt4_query){.query_text = query_text,
+                                       .query_file_path = test_case->query_file_path},
+            &query_answer);
     }
     const sxml_sequence value = query_answer.value;
     sxml_allocator_release(context->allocator, query_contents);
