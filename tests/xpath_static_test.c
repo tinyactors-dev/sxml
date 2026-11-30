@@ -1426,19 +1426,20 @@ static const feature_case feature_cases[] = {
      "                              $18)))))))))))))))\n"},
     {.compile = {.expression_text = "item::*"},
      .expected_text =
-     "(function 1 main (parameters 0) (captures) (slots 8) (focus $1 _ _)\n"
+     "(function 1 main (parameters 0) (captures) (slots 9) (focus $1 _ _)\n"
      "  (map $1 (focus $2 _ _)\n"
-     "    (let $3 (coerce $2 jnode()? function-argument)\n"
-     "      (let $4 (static-call fn:jvalue#1 $3)\n"
-     "        (let $5 (static-call fn:count#1 $4)\n"
-     "          (let $6 (binary value-greater-or-equal $5 2)\n"
-     "            (conditional $6\n"
-     "              (step $2 child element())\n"
-     "              (let $7 (binary value-equal $5 0)\n"
-     "                (conditional $7\n"
-     "                  (sequence)\n"
-     "                  (let $8 (static-call fn:item-node#1 $2)\n"
-     "                    (step $8 self element())))))))))))\n"},
+     "    (let $3 (coerce $2 jnode() function-argument)\n"
+     "      (let $4 (coerce $3 jnode()? function-argument)\n"
+     "        (let $5 (static-call fn:jvalue#1 $4)\n"
+     "          (let $6 (static-call fn:count#1 $5)\n"
+     "            (let $7 (binary value-greater-or-equal $6 2)\n"
+     "              (conditional $7\n"
+     "                (step $3 child element())\n"
+     "                (let $8 (binary value-equal $6 0)\n"
+     "                  (conditional $8\n"
+     "                    (sequence)\n"
+     "                    (let $9 (static-call fn:item-node#1 $3)\n"
+     "                      (step $9 self element()))))))))))))\n"},
     {.compile = {.expression_text = "xs:integer(value := '1')"},
      .expected_text =
      "(function 1 main (parameters 0) (captures) (slots 0)\n"
