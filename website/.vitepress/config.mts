@@ -11,6 +11,9 @@ const xqueryGrammar = JSON.parse(
 const referenceSidebar = JSON.parse(
   readFileSync(new URL('../reference/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
+const bookSidebar = JSON.parse(
+  readFileSync(new URL('../book/sidebar.json', import.meta.url), 'utf8'),
+) as DefaultTheme.SidebarItem[]
 
 const siteCommit = process.env.SXML_SITE_COMMIT
 const siteBuiltAt = process.env.SXML_SITE_BUILT_AT
@@ -36,8 +39,7 @@ function sxmlVersion(): string {
   return `${part('MAJOR')}.${part('MINOR')}.${part('PATCH')}`
 }
 
-// The site at sxml.tinyactors.dev: this landing page, with the mdbook
-// book (docs/book) built into /book/ beside it (mise run site).
+// The site serves the landing page, function reference, and generated book.
 export default defineConfig({
   title: 'sxml',
   description:
@@ -62,12 +64,11 @@ export default defineConfig({
     sxmlVersion: sxmlVersion(),
     logo: undefined,
     siteTitle: 'sxml',
-    // /book/ is a separate static site, so the router must not handle it.
     nav: [
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
-      { text: 'Book', link: '/book/', target: '_self' },
+      { text: 'Book', link: '/book/', activeMatch: '^/book/' },
     ],
-    sidebar: { '/reference/': referenceSidebar },
+    sidebar: { '/reference/': referenceSidebar, '/book/': bookSidebar },
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/tinyactors-dev/sxml' }],
     footer: {

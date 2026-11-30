@@ -14,8 +14,6 @@ ninja = "1.13.1"
 zig = "0.15.2"
 node = "22.22.0"
 "github:WebAssembly/wasi-sdk" = "wasi-sdk-34"
-# mdBook builds the book (docs/book) for sxml.tinyactors.dev (mise run site).
-"github:rust-lang/mdBook" = "v0.4.52"
 
 [tasks.dist]
 description = "Build the sxml archives of every target, then SHA256SUMS"
@@ -68,27 +66,26 @@ description = "Build sxml for this machine and install it: mise run install [-- 
 run = "tools/dist.sh install"
 
 [tasks.book]
-description = "Build the sxml book (docs/book) into build/book with mdbook, which must be on PATH"
-run = "mdbook build docs/book"
+description = "Render the book's XML to VitePress Markdown with sxml"
+run = "tools/build-book.sh"
 
 [tasks."book:serve"]
-description = "Serve the sxml book on http://localhost:3000, rebuilt as its files change (needs mdbook)"
-run = "mdbook serve docs/book"
+description = "Render the book and serve it with VitePress"
+run = ["tools/build-book.sh", "npm run --prefix website dev"]
 
 [tasks."book:check"]
-description = "Re-run every example of the book against build/release and compare the outputs"
-run = "tools/check-book-examples.sh"
+description = "Verify that the book's generated pages match the XML"
+run = "tools/build-book.sh --check"
 
 [tasks.site]
-description = "Build sxml.tinyactors.dev into build/site: the landing page (website/, VitePress) and the book at /book/ (needs mdbook)"
+description = "Build sxml.tinyactors.dev into build/site with VitePress"
 run = [
     "npm ci --prefix website --no-audit --no-fund",
     "npm run --prefix website build",
-    "mdbook build docs/book --dest-dir ../../build/site/book",
 ]
 
 [tasks."site:publish"]
-description = "Build sxml.tinyactors.dev and force-push it to the gh-pages branch that GitHub Pages serves (needs mdbook)"
+description = "Build sxml.tinyactors.dev and push it to the gh-pages branch"
 run = "tools/publish-site.sh"
 
 [tasks."site:dev"]

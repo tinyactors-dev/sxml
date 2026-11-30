@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?><xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema" version="4.0">
+  <xsl:output method="text"/>
+  <xsl:param name="page" as="xs:string" required="yes"/>
+  <xsl:mode on-no-match="shallow-skip"/>
+  <xsl:mode name="inline" on-no-match="text-only-copy"/>
+  <xsl:variable name="lf" select="codepoints-to-string(10)"/>
+
+  <xsl:template match="/book">
+    <xsl:choose>
+      <xsl:when test="$page = 'sidebar'">
+        <xsl:value-of select="serialize(array {           map {'text': string(@title), 'link': '/book/'},           part ! map {'text': string(@title), 'items': array {             chapter ! map {'text': string(@title), 'link': '/book/' || @id}           }}         }, map {'method': 'json', 'indent': true()})"/>
+      </xsl:when>
+      <xsl:otherwise>
+        <xsl:variable name="chapter" select=".//chapter[@id = $page]"/>
+        <xsl:if test="count($chapter) ne 1">
+          <xsl:message terminate="yes" select="'Expected one chapter for ' || $page"/>
+        </xsl:if>
+        <xsl:text>&lt;!-- Generated from docs/book/book.xml. --&gt;
+
+</xsl:text>
+        <xsl:value-of select="'# ' || $chapter/@title || $lf || $lf"/>
+        <xsl:if test="$chapter/@stage = 'outline'">
+          <xsl:text>&gt; Chapter outline
+
+</xsl:text>
+        </xsl:if>
+        <xsl:apply-templates select="$chapter/*"/>
+      </xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
+
+  <xsl:template match="section">
+    <xsl:value-of select="'## ' || @title || $lf || $lf"/>
+    <xsl:apply-templates select="*"/>
+  </xsl:template>
+
+  <xsl:template match="p">
+    <xsl:apply-templates select="node()" mode="inline"/>
+    <xsl:value-of select="$lf || $lf"/>
+  </xsl:template>
+
+  <xsl:template match="code" mode="inline">
+    <xsl:value-of select="'`' || . || '`'"/>
+  </xsl:template>
+
+  <xsl:template match="em" mode="inline">
+    <xsl:text>*</xsl:text><xsl:apply-templates mode="inline"/><xsl:text>*</xsl:text>
+  </xsl:template>
+
+  <xsl:template match="link" mode="inline">
+    <xsl:value-of select="'[' || . || '](' || @href || ')'"/>
+  </xsl:template>
+
+  <xsl:template match="listing">
+    <xsl:value-of select="'```' || @language || $lf || replace(string(.), '^\n|\n$', '') || $lf || '```' || $lf || $lf"/>
+  </xsl:template>
+
+  <xsl:template match="example">
+    <xsl:value-of select="'```' || @language || $lf || unparsed-text(resolve-uri(@file, base-uri(.))) || '```' || $lf || $lf"/>
+  </xsl:template>
+
+  <xsl:template match="list">
+    <xsl:for-each select="item">
+      <xsl:text>- </xsl:text><xsl:apply-templates mode="inline"/><xsl:value-of select="$lf"/>
+    </xsl:for-each>
+    <xsl:value-of select="$lf"/>
+  </xsl:template>
+
+  <xsl:template match="contents">
+    <xsl:for-each select="/book/part">
+      <xsl:value-of select="'## ' || @title || $lf || $lf"/>
+      <xsl:for-each select="chapter">
+        <xsl:value-of select="'- [' || @title || '](/book/' || @id || ')' || $lf"/>
+      </xsl:for-each>
+      <xsl:value-of select="$lf"/>
+    </xsl:for-each>
+  </xsl:template>
+</xsl:stylesheet>

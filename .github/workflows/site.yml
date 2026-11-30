@@ -1,5 +1,5 @@
-# Publishes sxml.tinyactors.dev (D304): builds the landing page (website/,
-# VitePress) and the book (docs/book, mdBook) from a commit and force-pushes
+# Publishes sxml.tinyactors.dev (D304): builds the landing page, reference
+# and book with VitePress from a commit and force-pushes
 # them to the gh-pages branch that GitHub Pages serves, with
 # tools/publish-site.sh. The page reads the version from that commit's
 # include/sxml/version.h.
@@ -46,7 +46,7 @@ jobs:
         with:
           install: true
           # Only what the site needs, not the release toolchains.
-          install_args: "node github:rust-lang/mdBook"
+          install_args: "node"
       - name: Build and publish
         env:
           # The script pushes from a repository of its own, which has none

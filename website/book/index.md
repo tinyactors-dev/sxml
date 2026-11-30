@@ -1,0 +1,28 @@
+<!-- Generated from docs/book/book.xml. -->
+
+# The Workbook Is the Program
+
+> Chapter outline
+
+Build a compiler that turns an Excel workbook into a web app and a tool an agent can call.
+
+Change an extra payment in a loan workbook and watch the payoff month move. Then make the same change in the generated app. By the end of the book, you will have a compiler you can rerun after changing a formula in the workbook.
+
+## Read the program
+
+- [Run the workbook three ways](/book/run-the-workbook)
+- [Open the workbook](/book/open-the-workbook)
+- [Give formulas a grammar](/book/formula-grammar)
+
+## Compile the calculation
+
+- [Make every reference explicit](/book/resolve-references)
+- [Build a calculation you can inspect](/book/generate-typescript)
+- [Check the results against the workbook](/book/verify-results)
+
+## Run the program somewhere else
+
+- [Build the web app](/book/web-app)
+- [Give an agent the same calculation](/book/agent-tool)
+- [Change the workbook with an agent](/book/change-the-workbook)
+

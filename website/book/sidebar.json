@@ -1,0 +1,57 @@
+[
+  {
+    "text": "The Workbook Is the Program",
+    "link": "\/book\/"
+  },
+  {
+    "text": "Read the program",
+    "items": [
+      {
+        "text": "Run the workbook three ways",
+        "link": "\/book\/run-the-workbook"
+      },
+      {
+        "text": "Open the workbook",
+        "link": "\/book\/open-the-workbook"
+      },
+      {
+        "text": "Give formulas a grammar",
+        "link": "\/book\/formula-grammar"
+      }
+    ]
+  },
+  {
+    "text": "Compile the calculation",
+    "items": [
+      {
+        "text": "Make every reference explicit",
+        "link": "\/book\/resolve-references"
+      },
+      {
+        "text": "Build a calculation you can inspect",
+        "link": "\/book\/generate-typescript"
+      },
+      {
+        "text": "Check the results against the workbook",
+        "link": "\/book\/verify-results"
+      }
+    ]
+  },
+  {
+    "text": "Run the program somewhere else",
+    "items": [
+      {
+        "text": "Build the web app",
+        "link": "\/book\/web-app"
+      },
+      {
+        "text": "Give an agent the same calculation",
+        "link": "\/book\/agent-tool"
+      },
+      {
+        "text": "Change the workbook with an agent",
+        "link": "\/book\/change-the-workbook"
+      }
+    ]
+  }
+]

@@ -1,8 +1,8 @@
 #!/bin/sh
 # Publishes sxml.tinyactors.dev (D304): builds the site into build/site
-# (the landing page in website/ with VitePress, the book in docs/book with
-# mdbook at /book/) and force-pushes it as one commit to the gh-pages
-# branch, which GitHub Pages serves. Needs node, npm and mdbook on PATH.
+# (the landing page, reference, and generated book with VitePress)
+# and force-pushes it as one commit to the gh-pages branch.
+# Needs node and npm on PATH.
 #
 #   mise run site:publish          or   tools/publish-site.sh
 #
@@ -27,7 +27,6 @@ export SXML_SITE_COMMIT SXML_SITE_BUILT_AT SXML_SITE_DIRTY
 rm -rf "$site_directory"
 npm ci --prefix website --no-audit --no-fund
 npm run --prefix website build
-mdbook build docs/book --dest-dir ../../build/site/book
 node -e '
     const { SXML_SITE_COMMIT, SXML_SITE_BUILT_AT, SXML_SITE_DIRTY } = process.env
     const metadata = {

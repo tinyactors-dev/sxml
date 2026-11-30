@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<book title="The Workbook Is the Program">
+  <chapter id="index" title="The Workbook Is the Program" stage="outline">
+    <p>Build a compiler that turns an Excel workbook into a web app and a tool an agent can call.</p>
+    <p>Change an extra payment in a loan workbook and watch the payoff month move. Then make the same change in the generated app. By the end of the book, you will have a compiler you can rerun after changing a formula in the workbook.</p>
+    <contents/>
+  </chapter>
+  <part title="Read the program">
+    <chapter id="run-the-workbook" title="Run the workbook three ways" stage="outline">
+      <p>Run the same scenario in a spreadsheet, a browser, and an agent tool. Change a formula, rebuild, and see what changes in both generated interfaces.</p>
+    </chapter>
+    <chapter id="open-the-workbook" title="Open the workbook" stage="outline">
+      <p>Unpack the workbook. Trace a visible result to its worksheet XML, then use XPath to list the formulas and named ranges.</p>
+    </chapter>
+    <chapter id="formula-grammar" title="Give formulas a grammar" stage="outline">
+      <p>Parse real workbook formulas with iXML. Review the parse trees for arithmetic, function calls, ranges, and references.</p>
+    </chapter>
+  </part>
+  <part title="Compile the calculation">
+    <chapter id="resolve-references" title="Make every reference explicit" stage="outline">
+      <p>Use XQuery to locate each reference, recover shared formulas, and put the cells into dependency order. Explain compiler errors using sheet and cell addresses.</p>
+    </chapter>
+    <chapter id="generate-typescript" title="Build a calculation you can inspect" stage="outline">
+      <p>Follow one cell from its formula through a resolved XML tree and an XSLT template to executable TypeScript.</p>
+    </chapter>
+    <chapter id="verify-results" title="Check the results against the workbook" stage="outline">
+      <p>Compare the generated results with a spreadsheet engine. Find the first cell that diverges in cases such as zero interest and a final partial payment.</p>
+    </chapter>
+  </part>
+  <part title="Run the program somewhere else">
+    <chapter id="web-app" title="Build the web app" stage="outline">
+      <p>Expose a few cells as inputs and render the compiled schedule in a browser.</p>
+    </chapter>
+    <chapter id="agent-tool" title="Give an agent the same calculation" stage="outline">
+      <p>Generate an MCP tool contract from the same inputs and outputs that drive the browser form. Compare scenarios through tool calls.</p>
+    </chapter>
+    <chapter id="change-the-workbook" title="Change the workbook with an agent" stage="outline">
+      <p>Add an extra payment for a specified month. Review the formula, the generated code, and the test that checks the new behavior.</p>
+    </chapter>
+  </part>
+  <chapter id="source-code" title="Source code as XML" appendix="true">
+    <p>The <code>tree-sitter:parse</code> extension reads source code as an XML syntax tree. Use XPath to select declarations, calls, and comments. The resulting tree follows the grammar for the selected language.</p>
+    <p>See the <link href="/reference/tree-sitter/parse">function reference</link> for signatures and examples.</p>
+  </chapter>
+  <chapter id="exi" title="Compact XML with EXI" appendix="true">
+    <p>Efficient XML Interchange encodes an XML document as a compact binary stream. sxml can read and write the stream through the CLI and the EXI functions.</p>
+    <p>See <link href="/reference/exi/parse">exi:parse</link> and <link href="/reference/exi/serialize">exi:serialize</link> for signatures and examples.</p>
+  </chapter>
+</book>
