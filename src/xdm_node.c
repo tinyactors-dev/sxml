@@ -793,6 +793,26 @@ bool sxml_uri_has_scheme(sxml_byte_view text) {
     return sxml_uri_reference_split(text).has_scheme;
 }
 
+bool sxml_uri_reference_scheme_is_valid(sxml_byte_view text) {
+    const size_t end = sxml_byte_view_span_until(text, SXML_BYTE_VIEW_FROM_LITERAL(":/?#"));
+    if (end == text.byte_count || text.bytes[end] != ':') {
+        return true;
+    }
+    if (end == 0) {
+        return false;
+    }
+    for (size_t index = 0; index < end; index += 1) {
+        const uint8_t byte = text.bytes[index];
+        const bool is_letter = (byte >= 'A' && byte <= 'Z') || (byte >= 'a' && byte <= 'z');
+        const bool may_follow_letter = (byte >= '0' && byte <= '9') ||
+                                       byte == '+' || byte == '-' || byte == '.';
+        if (!is_letter && (index == 0 || !may_follow_letter)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 sxml_status sxml_uri_resolve(const sxml_uri_resolution_request *request,
                              sxml_uri_resolution *resolution) {
     if (request->base_uri.byte_count == 0 ||

@@ -545,6 +545,9 @@ typedef struct sxml_uri_resolution {
    3.1, split as appendix B does): an absolute URI or a URI with a
    fragment. */
 bool sxml_uri_has_scheme(sxml_byte_view text);
+/* RFC 3986 sections 3.1 and 3.3: a colon before /, ? or # must
+   terminate a valid scheme. */
+bool sxml_uri_reference_scheme_is_valid(sxml_byte_view text);
 
 /*
  * Resolves request->reference against request->base_uri (RFC 3986,

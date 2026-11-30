@@ -476,6 +476,16 @@ static sxml_status report_document_unavailability(const sxml_function_call *call
 
 static sxml_status load_document_after_availability_check(
     const sxml_function_call *call, const sxml_document_loading *loading, sxml_item *document) {
+    /* F&O 4.0, 17.1.1: a malformed URI reference may raise FODC0005. */
+    static const sxml_static_error invalid_document_reference = {
+        .error_status = SXML_STATUS_DYNAMIC_ERROR,
+        .code_local_name = SXML_BYTE_VIEW_INITIALIZER("FODC0005"),
+        .description = SXML_BYTE_VIEW_INITIALIZER(
+            "Invalid scheme in a document URI reference (F&O 4.0, 17.1.1)"),
+    };
+    if (!sxml_uri_reference_scheme_is_valid(loading->uri_reference)) {
+        return sxml_error_record_report(loading->error_record, &invalid_document_reference);
+    }
     if (loading->options->allows_unstable_result) {
         return sxml_function_library_load_document_with_options(call, loading, document);
     }
