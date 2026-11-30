@@ -158,48 +158,146 @@ sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11*")'
   </part>
   <part title="Compile the calculation">
     <chapter id="resolve-references" title="Make every reference explicit">
-      <p>In <code>D11</code>, the interest formula reads <code>B11</code> and <code>$B$3</code>. When Excel fills the formula down one row, the first address becomes <code>B12</code>. The second stays at <code>B3</code>. The column and row dollar signs are independent.</p>
-      <section title="Resolve before you generate">
-        <p>OOXML can store a shared formula once and point neighboring cells back to it. The resolver computes the row and column offset from the original cell and applies it to the relative parts of each reference. Every read in the result names one concrete cell. A range becomes a sequence of reads in row order.</p>
-        <p>Next, visit each cell’s dependencies before adding the cell to the output order. The same walk detects an unknown cell or a cycle and can name the address that blocked compilation.</p>
+      <p>Select <code>D11</code> in the worksheet. The interest formula reads <code>B11</code> for the opening balance and <code>$B$3</code> for the annual rate. Select <code>D12</code>. The balance reference has moved down a row. The dollar signs pin the rate to column B and row 3.</p>
+      <worksheet formulas="true"/>
+      <section title="Resolve a copied formula">
+        <p>Consider the shared-formula fixture in <code>compiler-fixture.xq</code>. It stores the text in <code>D11</code> and gives <code>D12</code> a reference to the shared formula with the same <code>si</code> value. Both representations carry enough information to compute the second row’s interest.</p>
+        <listing language="xml">
+&lt;m:c r="D11"&gt;
+  &lt;m:f t="shared" si="7" ref="D11:D12"&gt;ROUND(B11*$B$3/12,2)&lt;/m:f&gt;
+&lt;/m:c&gt;
+&lt;m:c r="D12"&gt;
+  &lt;m:f t="shared" si="7"/&gt;
+&lt;/m:c&gt;
+</listing>
+        <p>The resolver looks up the original formula and computes the offset from its cell to the cell that uses it. For <code>D12</code>, that offset is zero columns and one row. It applies each part of the offset only where the corresponding coordinate is relative. In <code>B$3</code>, for example, the row is fixed and the column can move.</p>
+      </section>
+      <section title="Inspect the resolved program">
+        <p>Run these commands from the directory you extracted in Part I. The build reads the workbook and interface, writes <code>program.xml</code>, and generates the executable module. Start by looking at just one cell in the intermediate tree.</p>
         <listing language="sh">
 ./compile.sh loan.xlsx interface-base.xml build
-sxml xpath --context-item=build/program.xml --method=xml   '//cell[@id="D11"]'
+sxml xpath --context-item=build/program.xml --method=xml '//cell[@id="D11"]'
 </listing>
-        <p>The emitted tree reads <code>B11</code> and <code>B3</code>, then applies multiplication, division, and rounding. This is the version of the formula the emitter receives even if the workbook stores it as part of a shared group.</p>
+        <listing language="xml">
+&lt;cell id="D11"&gt;
+  &lt;call name="ROUND"&gt;
+    &lt;binary op="/"&gt;
+      &lt;binary op="*"&gt;
+        &lt;read cell="B11"/&gt;
+        &lt;read cell="B3"/&gt;
+      &lt;/binary&gt;
+      &lt;number&gt;12&lt;/number&gt;
+    &lt;/binary&gt;
+    &lt;number&gt;2&lt;/number&gt;
+  &lt;/call&gt;
+&lt;/cell&gt;
+</listing>
+        <p>The two <code>read</code> nodes now contain concrete destinations. The product is the left child of the division. The workbook’s <code>ROUND</code> call has two children in argument order. With the rewrite complete, the same tree tells us what the calculation does and what it reads.</p>
+      </section>
+      <section title="Schedule the cells before they are read">
+        <p>Each <code>read</code> gives us a dependency. Out of the cells below, <code>D11</code> needs <code>B3</code> and <code>B11</code>. The payment in <code>C11</code> uses that interest. The closing balance in <code>E11</code> uses both, and the next row opens with that closing balance. Ask XPath to show these cells in the order they appear in the generated program.</p>
+        <listing language="sh">
+sxml xpath --context-item=build/program.xml   'string-join(//cell[@id=("B3","B11","D11","C11","E11","B12")]/@id, " → ")'
+</listing>
+        <listing language="text">"B3 → B11 → D11 → C11 → E11 → B12"</listing>
+        <p>This is their evaluation order with the other cells omitted. <code>B3</code> and <code>B11</code> can each be read by <code>D11</code> once both have been evaluated. The XQuery walk visits the dependencies first and appends each finished cell once. A visit to a cell already on the current path identifies a cycle. A reference outside the cell map gives the compiler both the missing address and the address that named it.</p>
+        <p>A range contributes dependencies too. The payoff count in <code>D3</code> reads <code>C11:C370</code>. Query the first read, the number of reads, and the last read to see how the compiler expanded the range.</p>
+        <listing language="sh">
+sxml xpath --context-item=build/program.xml   'let $reads := //cell[@id="D3"]//range/read
+   return string-join(($reads[1]/@cell, count($reads), $reads[last()]/@cell), " ")'
+</listing>
+        <listing language="text">"C11 360 C370"</listing>
+        <p>The lowerer expands the cells in row order. That gives the scheduler an individual dependency on each payment and gives the emitter a sequence of reads it can turn into an array. With the order fixed, we can <link href="/book/generate-typescript">generate the calculation</link>.</p>
       </section>
     </chapter>
     <chapter id="generate-typescript" title="Build a calculation you can inspect">
-      <p>The XML program lists resolved cells in the order they should run. Each cell contains a number, a read, an operator, or a call. One XSLT template handles each kind of expression and returns the text for that part of the program.</p>
-      <section title="Follow a single cell">
+      <p>The previous chapter turned a worksheet into a sequence of cells whose dependencies appear before their readers. Now we can emit each assignment in that order. XSLT templates determine how each expression in the XML becomes text in the generated TypeScript.</p>
+      <section title="Emit one read at a time">
+        <p>Look at the template for a <code>read</code> in <code>emit.xsl</code>. It takes the address from the tree and quotes it as a JavaScript string. For <code>&lt;read cell="B11"/&gt;</code> it produces <code>cells["B11"]</code>.</p>
+        <listing language="xml">
+&lt;xsl:template match="read"&gt;
+  &lt;xsl:value-of select="'cells[' || f:json(string(@cell)) || ']'"/&gt;
+&lt;/xsl:template&gt;
+</listing>
+        <p>The template for a binary operator asks the stylesheet to render each child and puts the operator between them. It adds parentheses to preserve the grouping from the tree. The <code>ROUND</code> call renders its two arguments and calls the runtime’s <code>round</code> function. These templates compose to produce the entire line for <code>D11</code>.</p>
         <listing language="sh">
 sxml transform --output=build/compiled.ts --force emit.xsl build/program.xml
-rg -F 'cells["D11"] =' build/compiled.ts
+grep -F 'cells["D11"] =' build/compiled.ts
 </listing>
-        <p>The template for a cell read emits a lookup into <code>cells</code>. The template for a binary operator renders its two child expressions and encloses them in parentheses. The template for <code>IF</code> emits a conditional expression, so JavaScript evaluates only the selected branch.</p>
-        <p>The TypeScript build checks the result. The emitted calculation also depends on a small runtime for spreadsheet behavior such as rounding and <code>PMT</code>. That runtime is shared by the browser and the MCP server.</p>
+        <listing language="typescript">
+  cells["D11"] = round(((cells["B11"] * cells["B3"]) / 12), 2)
+</listing>
+        <p>The cell now has one assignment. When that line executes, the cells it reads already have values.</p>
+      </section>
+      <section title="Preserve the meaning of a branch">
+        <p>Find <code>D2</code> in the generated file. Its formula chooses how to calculate the scheduled payment when the rate is zero. The <code>IF</code> template emits a conditional expression. It renders all three child expressions into the source code, and JavaScript evaluates the condition and the chosen branch at runtime.</p>
+        <listing language="sh">grep -F 'cells["D2"] =' build/compiled.ts</listing>
+        <p>The schedule orders the references used by the cell. The conditional controls which arithmetic this assignment performs. This is one place where emitting a generic function call would matter. JavaScript evaluates arguments before invoking an ordinary function.</p>
+      </section>
+      <section title="Run the generated module">
+        <p><code>compile.sh</code> already translated the TypeScript and its runtime into JavaScript. After changing the stylesheet, rerun the build so the JavaScript includes your changes. Use <code>evaluateCells</code> to inspect intermediate values.</p>
         <listing language="sh">
-node --input-type=module -e 'import {calculate} from "./build/compiled.js"; console.log(calculate().summary)'
+./compile.sh loan.xlsx interface-base.xml build
+node --input-type=module &lt;&lt;'JS'
+import { evaluateCells } from './build/compiled.js'
+const cells = evaluateCells()
+console.log(cells.D11, cells.E11, cells.B12)
+JS
 </listing>
-        <p>Change a single formula and look at <code>program.xml</code> before debugging generated text. If the resolved cell is correct there, the emitter or runtime is the next place to look.</p>
+        <listing language="text">1000 239511.63 239511.63</listing>
+        <p>The first interest charge is 1,000. The closing balance in <code>E11</code> becomes the opening balance in <code>B12</code>. The browser and agent tool call the same module through <code>calculate</code>, which collects the summary and the schedule through payoff from the computed cells.</p>
+        <p>TypeScript can check the generated code’s types. To see whether it computes the right values, <link href="/book/verify-results">compare it against the workbook</link>.</p>
       </section>
     </chapter>
     <chapter id="verify-results" title="Check the results against the workbook">
-      <p>A compiler can produce valid TypeScript and still calculate the wrong payment. Run the workbook in a second engine to get expected results, then compare those values to the generated calculation.</p>
-      <section title="Compare every calculated cell">
-        <p><code>scenarios.json</code> contains six inputs. They include no extra payments, zero interest, a final partial payment, and two one-off payments. Recalculate those workbooks in LibreOffice Calc. For each run, read the saved cell values from the worksheet XML into a map keyed by address.</p>
-        <listing language="sh">
-./verify.sh
+      <p>Look at <code>E11</code> and <code>B12</code> again. The generated program carries the balance forward. We also need to check that it carried forward the right balance. For that, the book uses the worksheet values saved by LibreOffice Calc.</p>
+      <section title="Compare the cells for each scenario">
+        <p>Run the verifier from the extracted workbook directory. It builds both workbook variants, runs the same inputs through the compiled modules, and compares the calculated cells with the checked-in values in <code>expected/</code>.</p>
+        <listing language="sh">./verify.sh</listing>
+        <p>The six comparisons include zero interest, a final partial payment, and two one-off payments. The verifier checks the numeric cells after payoff too. It compares numbers with an absolute tolerance of <code>1e-8</code> to allow small floating-point differences while catching a cent of error.</p>
+        <listing language="text">
+base-default: 1807 cells matched
+base-no-extra: 1807 cells matched
+base-zero-interest: 1807 cells matched
+base-final-partial: 1807 cells matched
+one-off-month-12: 1809 cells matched
+one-off-month-1: 1809 cells matched
 </listing>
-        <p>The checked-in expected values come from LibreOffice Calc. The test walks every compiled numeric cell, including rows beyond payoff, in both workbook variants. It reports the scenario and address of the first difference. Open that address in the spreadsheet and in <code>program.xml</code> to find the pass that needs work.</p>
-        <p>To recalculate the comparison values yourself, install LibreOffice and run the following command. The script updates each workbook in a temporary directory. It copies the new expected values into <code>expected/</code> only after both the calculations and the MCP replay agree.</p>
-        <listing language="sh">
-./verify.sh --refresh-oracle
-</listing>
+        <p>To regenerate the expected values, run the following command with LibreOffice installed. The script writes each scenario into a temporary workbook, asks Calc to open and save it, and reads the cached numeric cells from the resulting worksheet XML. Once the recalculated values and MCP checks pass, the script copies the comparison files into <code>expected/</code>.</p>
+        <listing language="sh">./verify.sh --refresh-oracle</listing>
       </section>
-      <section title="Check what the compiler rejects">
-        <p>One fixture converts two ordinary formulas into an OOXML shared group and requires identical generated TypeScript. Three more fixtures introduce a self-reference, a missing cell, and an unsupported function. Each must fail with a cell-specific report.</p>
-        <p>When an agent adds a formula feature, give it one workbook that computes the new value in the spreadsheet and another case it should reject. Keep the existing cases. They tell you whether a change in a shared pass affected older inputs.</p>
+      <section title="Find the first differing address">
+        <p>Try a deliberate one-cent mismatch. This example changes the local result map in memory so you can see the comparison at work. It uses the default workbook build from the previous chapter.</p>
+        <listing language="sh">
+node --input-type=module &lt;&lt;'JS'
+import { readFileSync } from 'node:fs'
+import { evaluateCells } from './build/compiled.js'
+
+const expected = JSON.parse(readFileSync('expected/base-default.json', 'utf8'))
+const actual = evaluateCells()
+actual.D11 = 1000.01
+
+const mismatch = Object.entries(actual).find(
+  ([address, value]) =&gt; Math.abs(value - expected[address]) &gt;= 1e-8
+)
+if (mismatch) {
+  const [address, value] = mismatch
+  console.log(address, value, expected[address])
+}
+JS
+</listing>
+        <listing language="text">D11 1000.01 1000</listing>
+        <p>When the mismatch is real, start at that address. Check the workbook formula, then the resolved cell in <code>program.xml</code>, then the generated assignment. For an interest discrepancy, inspect the opening balance and rate before checking the runtime’s rounding. A later payoff or interest total might include the effect of that first divergence.</p>
+      </section>
+      <section title="Verify failures at the source">
+        <p>A comparison can show whether a supported formula computes the right value. The verifier also exercises three errors at the compiler entry point. A self-reference reports a cycle, a missing address reports who read it, and an unsupported function names the cell that uses it.</p>
+        <listing language="text">
+Circular reference at Loan!D11
+Unknown cell Loan!ZZ900 referenced by Loan!D11
+Loan!D11 Unsupported call XMATCH#2
+</listing>
+        <p>There is a positive fixture for the same front end. It stores <code>D11</code> and <code>D12</code> as a shared group and compares the generated TypeScript with the original build. For your next compiler change, give the agent a formula and the expected workbook result, plus a case that should produce a diagnostic. Ask it which tree or pass needs to change.</p>
+        <p>Part III <link href="/book/web-app">puts the verified calculation in a browser</link>. The form and the agent tool use the same generated module whose cells you just checked.</p>
       </section>
     </chapter>
   </part>

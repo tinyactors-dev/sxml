@@ -2,22 +2,59 @@
 
 # Build a calculation you can inspect
 
-The XML program lists resolved cells in the order they should run. Each cell contains a number, a read, an operator, or a call. One XSLT template handles each kind of expression and returns the text for that part of the program.
+The previous chapter turned a worksheet into a sequence of cells whose dependencies appear before their readers. Now we can emit each assignment in that order. XSLT templates determine how each expression in the XML becomes text in the generated TypeScript.
 
-## Follow a single cell
+## Emit one read at a time
+
+Look at the template for a `read` in `emit.xsl`. It takes the address from the tree and quotes it as a JavaScript string. For `<read cell="B11"/>` it produces `cells["B11"]`.
+
+```xml
+<xsl:template match="read">
+  <xsl:value-of select="'cells[' || f:json(string(@cell)) || ']'"/>
+</xsl:template>
+```
+
+The template for a binary operator asks the stylesheet to render each child and puts the operator between them. It adds parentheses to preserve the grouping from the tree. The `ROUND` call renders its two arguments and calls the runtime’s `round` function. These templates compose to produce the entire line for `D11`.
 
 ```sh
 sxml transform --output=build/compiled.ts --force emit.xsl build/program.xml
-rg -F 'cells["D11"] =' build/compiled.ts
+grep -F 'cells["D11"] =' build/compiled.ts
 ```
 
-The template for a cell read emits a lookup into `cells`. The template for a binary operator renders its two child expressions and encloses them in parentheses. The template for `IF` emits a conditional expression, so JavaScript evaluates only the selected branch.
+```typescript
+  cells["D11"] = round(((cells["B11"] * cells["B3"]) / 12), 2)
+```
 
-The TypeScript build checks the result. The emitted calculation also depends on a small runtime for spreadsheet behavior such as rounding and `PMT`. That runtime is shared by the browser and the MCP server.
+The cell now has one assignment. When that line executes, the cells it reads already have values.
+
+## Preserve the meaning of a branch
+
+Find `D2` in the generated file. Its formula chooses how to calculate the scheduled payment when the rate is zero. The `IF` template emits a conditional expression. It renders all three child expressions into the source code, and JavaScript evaluates the condition and the chosen branch at runtime.
 
 ```sh
-node --input-type=module -e 'import {calculate} from "./build/compiled.js"; console.log(calculate().summary)'
+grep -F 'cells["D2"] =' build/compiled.ts
 ```
 
-Change a single formula and look at `program.xml` before debugging generated text. If the resolved cell is correct there, the emitter or runtime is the next place to look.
+The schedule orders the references used by the cell. The conditional controls which arithmetic this assignment performs. This is one place where emitting a generic function call would matter. JavaScript evaluates arguments before invoking an ordinary function.
+
+## Run the generated module
+
+`compile.sh` already translated the TypeScript and its runtime into JavaScript. After changing the stylesheet, rerun the build so the JavaScript includes your changes. Use `evaluateCells` to inspect intermediate values.
+
+```sh
+./compile.sh loan.xlsx interface-base.xml build
+node --input-type=module <<'JS'
+import { evaluateCells } from './build/compiled.js'
+const cells = evaluateCells()
+console.log(cells.D11, cells.E11, cells.B12)
+JS
+```
+
+```text
+1000 239511.63 239511.63
+```
+
+The first interest charge is 1,000. The closing balance in `E11` becomes the opening balance in `B12`. The browser and agent tool call the same module through `calculate`, which collects the summary and the schedule through payoff from the computed cells.
+
+TypeScript can check the generated code’s types. To see whether it computes the right values, [compare it against the workbook](/book/verify-results).
 
