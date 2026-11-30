@@ -143,3 +143,15 @@ deviation as a finding too.
 - Never edit generated files (`website/reference/**/*.md`,
   `website/reference/sidebar.json`, `website/public/reference/functions.xml`,
   `website/reference/data/*`): `build.py` overwrites them.
+
+## Mirrored XSD 1.1 Recommendations
+
+Run `tools/reference/mirror-xsd.sh` from a checkout with the release CLI built,
+or set `SXML` to another CLI path. The script fetches and verifies the pinned
+W3C Recommendations and their figures. It uses `xsd-contents.xq` to extract
+the site’s section index. Pass `--check` to compare the generated files with
+the checked-in copies. Site builds read those copies directly.
+
+Keep the original XHTML files byte-for-byte intact. The site displays them
+in a sandboxed reader that handles local section and cross-specification
+navigation and preserves the copyright and publication notices.

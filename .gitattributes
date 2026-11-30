@@ -11,3 +11,7 @@ third_party/tzdata/zoneinfo/** binary
 # Golden output of the sxml program is compared byte for byte: never convert
 # line endings (docs/CLI.md, D44).
 tests/cli/expected/** -text
+
+# W3C Recommendations are mirrored byte for byte.
+website/public/reference/standards/xsd-1.1/** linguist-vendored
+website/public/reference/standards/xsd-1.1/*.w3c.txt -text -whitespace

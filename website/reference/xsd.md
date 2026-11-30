@@ -39,4 +39,8 @@ The supplied document is valid. Open **Input XML**, change the first order’s q
 - [`fn:xsd-validator`](/reference/fn/xsd-validator) to validate inside an XPath or XQuery expression
 - [`fn:schema-type`](/reference/fn/schema-type) to look up a schema type
 - [Validate the compiler’s interface](/book/validate-the-interface) for another XSD 1.1 example
-- [XSD 1.1 Structures](https://www.w3.org/TR/xmlschema11-1/) and [XSD 1.1 Datatypes](https://www.w3.org/TR/xmlschema11-2/)
+
+## W3C Recommendations
+
+- [XSD 1.1 Structures](/reference/standards/xsd-1.1/structures) for schema components and validation rules.
+- [XSD 1.1 Datatypes](/reference/standards/xsd-1.1/datatypes) for built-in types, facets, and restrictions.
