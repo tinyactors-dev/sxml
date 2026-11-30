@@ -190,12 +190,12 @@ typedef struct golden_case {
 static const golden_case golden_cases[] = {
     {"<p:a xmlns:p=\"urn:p\" xmlns=\"urn:d\" b=\"{1 + 1}\">x<c/></p:a>",
      "(function 1 main (parameters 0) (captures) (slots 4)\n"
-     "  (element-constructor #Q{urn:p}a _ (namespaces p=\"urn:p\" \"\"=\"urn:d\")\n"
+     "  (element-constructor #Q{urn:p}a _ (namespaces p=\"urn:p\" \"\"=\"urn:d\") preserves-types\n"
      "    (let $1 (binary add 1 1)\n"
      "      (let $2 content (attribute-constructor #b $1)\n"
      "        (let $3 content (text-constructor _ \"x\")\n"
      "          (let $4 content (element-constructor #Q{urn:d}c _ (namespaces p=\"urn:p\" "
-     "\"\"=\"urn:d\") own-namespaces\n"
+     "\"\"=\"urn:d\") preserves-types own-namespaces\n"
      "                            (sequence))\n"
      "            (sequence $2 $3 $4)))))))\n"},
     {"<a b=\"x{1, 2}y\">{1}{2} <![CDATA[ ]]></a>",
@@ -205,27 +205,27 @@ static const golden_case golden_cases[] = {
      "      (let $3 (binary concatenate \"x\" $2)\n"
      "        (let $4 (binary concatenate $3 \"y\")\n"
      "          (let $5 (attribute-constructor #b $4)\n"
-     "            (element-constructor #a _\n"
+     "            (element-constructor #a _ preserves-types\n"
      "              (sequence $5 1 2 \" \" \" \"))))))))\n"},
     {"element {'e'} {attribute a {1}, text {'t'}}, document {<a/>}",
      "(function 1 main (parameters 0) (captures) (slots 6)\n"
-     "  (let $4 (element-constructor \"e\" _\n"
+     "  (let $4 (element-constructor \"e\" _ preserves-types\n"
      "            (let $1 (attribute-constructor #a 1)\n"
      "              (let $2 (text-constructor _ \"t\")\n"
      "                (let $3 (sequence $1 $2)\n"
      "                  $3))))\n"
-     "    (let $6 (document-constructor _ _\n"
-     "              (let $5 (element-constructor #a _\n"
+     "    (let $6 (document-constructor _ _ preserves-types\n"
+     "              (let $5 (element-constructor #a _ preserves-types\n"
      "                        (sequence))\n"
      "                $5))\n"
      "      (sequence $4 $6))))\n"},
     {"<a xmlns:p=\"urn:p\">{element {'p:b'} {}}</a>",
      "(function 1 main (parameters 0) (captures) (slots 2)\n"
-     "  (element-constructor #a _ (namespaces p=\"urn:p\")\n"
+     "  (element-constructor #a _ (namespaces p=\"urn:p\") preserves-types\n"
      "    (let $2 content (element-constructor \"p:b\" _ (namespaces p=\"urn:p\") (name-namespaces "
      "p=\"urn:p\" local=\"http://www.w3.org/2005/xquery-local-functions\" "
      "output=\"http://www.w3.org/2010/xslt-xquery-serialization\" "
-     "xq=\"http://www.w3.org/2012/xquery\")\n"
+     "xq=\"http://www.w3.org/2012/xquery\") preserves-types\n"
      "                      (let $1 (sequence)\n"
      "                        $1))\n"
      "      (sequence $2))))\n"},
@@ -300,8 +300,10 @@ static const value_case value_cases[] = {
     /* XPath 4.0, 3.2.7.1: document-node(element(N, T)) tests the
        element's annotation too. */
     {"document {<a/>} instance of document-node(element(*, xs:integer)), "
-     "document {<a/>} instance of document-node(element(a, xs:untyped))",
+     "document {<a/>} instance of document-node(element(a, xs:anyType))",
      "false() true()"},
+    {"declare construction strip; document {<a/>} instance of document-node(element(a, xs:untyped))",
+     "true()"},
     {"text {1, 2}, comment {'c'}, processing-instruction {'t'} {' v'}", "1 2 <!--c--> <?t v?>"},
     {"namespace p {'urn:p'}, namespace {'q'} {'urn:q'}", "xmlns:p=\"urn:p\" xmlns:q=\"urn:q\""},
     /* Errors raised by the evaluator for computed names (4.12.3.1). */

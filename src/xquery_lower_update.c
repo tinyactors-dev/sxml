@@ -207,8 +207,8 @@ static int64_t insert_variant(sxml_ast_keyword keyword) {
 }
 
 /* The prolog's copy-namespaces modes (XQuery 4.0, 5.9) as the copy flags
-   of insert and replace, with construction preserve (5.6) when
-   with_construction; 0 for preserve, inherit, strip. */
+   of insert and replace, with the construction mode (5.6 and appendix
+   C.1) when with_construction. */
 typedef struct copy_flag_request {
     bool with_construction;
 } copy_flag_request;
@@ -220,13 +220,13 @@ static int64_t copy_flags_of(const sxml_xpath_lowerer *state, copy_flag_request 
     }
     const sxml_ast_node_index prolog =
         child_of(state, child_of(state, root, SXML_AST_FIELD_MODULE), SXML_AST_FIELD_PROLOG);
-    int64_t flags = 0;
+    int64_t flags = request.with_construction ? SXML_XQUERY_UPDATE_PRESERVES_TYPES : 0;
     for (sxml_ast_node_index declaration = child_of(state, prolog, SXML_AST_FIELD_DECLARATION);
          prolog.value != 0 && declaration.value != 0; declaration = next_of(state, declaration)) {
         const sxml_ast_node *node = node_of(state, declaration);
         if (node->kind == SXML_AST_KIND_CONSTRUCTION_DECLARATION && request.with_construction &&
-            node->detail.keyword == SXML_AST_KEYWORD_PRESERVE) {
-            flags |= SXML_XQUERY_UPDATE_PRESERVES_TYPES;
+            node->detail.keyword == SXML_AST_KEYWORD_STRIP) {
+            flags &= ~((int64_t)SXML_XQUERY_UPDATE_PRESERVES_TYPES);
         }
         if (node->kind != SXML_AST_KIND_COPY_NAMESPACES_DECLARATION) {
             continue;
