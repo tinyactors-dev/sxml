@@ -128,7 +128,10 @@ typedef enum accumulator_function_kind {
 
 static const sxml_function_parameter accumulator_function_parameters[] = {
     SXML_FUNCTION_PARAMETER("name", "xs:anyAtomicType", SXML_PARAMETER_DEFAULT_REQUIRED),
-    SXML_FUNCTION_PARAMETER("context", "item()*", SXML_PARAMETER_DEFAULT_CONTEXT_VALUE),
+    {.parameter_name = SXML_BYTE_VIEW_INITIALIZER("context"),
+     .parameter_type = SXML_BYTE_VIEW_INITIALIZER("item()*"),
+     .parameter_default = SXML_PARAMETER_DEFAULT_CONTEXT_VALUE,
+     .is_empty_without_focus = true},
 };
 
 static const sxml_byte_view accumulator_function_names[SXML_ACCUMULATOR_FUNCTION_COUNT] = {
@@ -1756,7 +1759,10 @@ static void write_function_text(const sxml_xslt_accumulator_table *table,
                                 function_identity identity, sxml_xslt_snippet_text *text) {
     const accumulator_function_kind kind = identity.kind;
     SXML_XSLT_SNIPPET_APPEND(
-        text, "if (not($context instance of node()) or $context instance of attribute() "
+        text, "if (empty($context)) then "
+              "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"err:XTDE3350\"), "
+              "\"the accumulator context item is absent (XSLT 4.0, 19.6)\") "
+              "else if (not($context instance of node()) or $context instance of attribute() "
               "or $context instance of namespace-node()) then "
               "error(QName(\"http://www.w3.org/2005/xqt-errors\", \"err:XTTE3360\"), "
               "\"fn:accumulator-before or fn:accumulator-after is called where the context "

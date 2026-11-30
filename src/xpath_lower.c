@@ -2360,8 +2360,69 @@ typedef struct context_default {
     const sxml_function_parameter *parameter;
 } context_default;
 
+/* A context slot can be absent only at evaluation time, for example
+   the global context of a streamed stylesheet. Catch only its read. */
+static sxml_status guard_context_default(sxml_xpath_lowerer *state, context_default request,
+                                         sxml_ir_atom *atom) {
+    sxml_ir_expression_index body = {0};
+    sxml_status status = sxml_xpath_lowerer_add_expression(
+        state, (sxml_xpath_lowering_expression_to_add){
+                   .node = request.node,
+                   .expression = {.expression_kind = SXML_IR_EXPRESSION_KIND_ATOM, .atom = *atom}},
+        &body);
+    sxml_name_test test = {.name_test_kind = SXML_NAME_TEST_KIND_EXPANDED_NAME};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_name_pool_intern_name(
+            state->name_pool,
+            &(sxml_name_request){.namespace_uri = {.index = SXML_NAMESPACE_ERRORS},
+                                 .local_name = SXML_BYTE_VIEW_FROM_LITERAL("XPDY0002")},
+            &test.expanded_name);
+    }
+    sxml_ir_catch_clause clause = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_ir_unit_add_name_tests(
+            state->unit, (sxml_ir_name_test_view){.name_tests = &test, .name_test_count = 1},
+            &clause.error_tests);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_add_slot(state, &clause.error_details);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_add_empty_sequence(state, request.node, &clause.handler);
+    }
+    sxml_ir_catch_clause_list clauses = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_ir_unit_add_catch_clauses(
+            state->unit,
+            (sxml_ir_catch_clause_view){.catch_clauses = &clause, .catch_clause_count = 1},
+            &clauses);
+    }
+    sxml_ir_expression_index guarded = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xpath_lowerer_add_expression(
+            state, (sxml_xpath_lowering_expression_to_add){
+                       .node = request.node,
+                       .expression = {.expression_kind = SXML_IR_EXPRESSION_KIND_TRY_CATCH,
+                                      .try_catch = {.body = body, .catch_clauses = clauses}}},
+            &guarded);
+    }
+    return status == SXML_STATUS_OK
+               ? bind_in_block(state, (binding_request){.block = request.block, .expression = guarded},
+                               atom)
+               : status;
+}
+
 static sxml_status read_context_default(sxml_xpath_lowerer *state, context_default request,
                                         sxml_ir_atom *atom) {
+    const bool is_optional = request.parameter != NULL && request.parameter->is_empty_without_focus;
+    if (is_optional && state->function->focus->kind == SXML_XPATH_LOWERING_FOCUS_KIND_ABSENT) {
+        sxml_ir_expression_index empty = {0};
+        const sxml_status status = sxml_xpath_lowerer_add_empty_sequence(state, request.node, &empty);
+        return status == SXML_STATUS_OK
+                   ? bind_in_block(state, (binding_request){.block = request.block, .expression = empty},
+                                   atom)
+                   : status;
+    }
     sxml_ir_atom value = {0};
     sxml_status status = sxml_xpath_lowerer_read_focus(
         state,
@@ -2369,6 +2430,11 @@ static sxml_status read_context_default(sxml_xpath_lowerer *state, context_defau
                                          .node = request.node,
                                          .part = SXML_XPATH_LOWERING_FOCUS_PART_VALUE},
         &value);
+    if (status == SXML_STATUS_OK && is_optional &&
+        (state->function->focus->kind == SXML_XPATH_LOWERING_FOCUS_KIND_SLOTS ||
+         value.atom_kind == SXML_IR_ATOM_KIND_GLOBAL_VARIABLE)) {
+        status = guard_context_default(state, request, &value);
+    }
     if (status != SXML_STATUS_OK || request.parameter == NULL ||
         !request.parameter->defaults_to_string_value) {
         *atom = value;
@@ -7865,21 +7931,6 @@ static sxml_status finish_function_call(sxml_xpath_lowering_machine *machine,
                     .block = locals->request.preparation_block,
                     .node = call_node},
                 &locals->arguments[argument_index].atom);
-        } else if (parameter_default == SXML_PARAMETER_DEFAULT_CONTEXT_VALUE &&
-                   state->function->focus->kind == SXML_XPATH_LOWERING_FOCUS_KIND_ABSENT &&
-                   entry->parameters.function_parameters[argument_index]
-                       .is_empty_without_focus) {
-            /* "The context node, if any": none where the focus is absent
-               (D287). */
-            sxml_ir_expression_index empty = {0};
-            status = sxml_xpath_lowerer_add_empty_sequence(state, call_node, &empty);
-            if (status == SXML_STATUS_OK) {
-                status = sxml_xpath_lowerer_bind_expression(
-                    state,
-                    (sxml_xpath_lowering_expression_in_block){
-                        .block = locals->request.preparation_block, .expression = empty},
-                    &locals->arguments[argument_index].atom);
-            }
         } else if (parameter_default == SXML_PARAMETER_DEFAULT_CONTEXT_VALUE &&
                    state->function->focus->kind == SXML_XPATH_LOWERING_FOCUS_KIND_ABSENT &&
                    entry->parameters.function_parameters[argument_index]

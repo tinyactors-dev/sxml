@@ -75,7 +75,7 @@ says now. Add one with tools/spec/spec add fact.
 | `slice/xpath/cases` | Test cases in the XPath (torture) slice | 198 | `tests/qt4/torture-slice.txt` |
 | `slice/xquery/cases` | Test cases in the XQuery slice | 186 | `tests/qt4/xquery-slice.txt` |
 | `slice/xsd/cases` | Test cases in the XSD slice | 147 | `tests/xsd/slice.txt` |
-| `slice/xslt/cases` | Test cases in the XSLT slice | 154 | `tests/xslt/slice.txt` |
+| `slice/xslt/cases` | Test cases in the XSLT slice | 156 | `tests/xslt/slice.txt` |
 | `xsd-tests/versions/1.0` | Occurrences of the version token 1.0 in the XSD test suite | 144 | `third_party/xsdtests/suite.xml` |
 | `xsd-tests/versions/1.1` | Occurrences of the version token 1.1 in the XSD test suite | 1,042 | `third_party/xsdtests/suite.xml` |
 | `xsd-tests/versions/full-xpath-in-cta` | Occurrences of the version token full-xpath-in-CTA in the XSD test suite | 30 | `third_party/xsdtests/suite.xml` |
