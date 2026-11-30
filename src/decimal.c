@@ -1008,6 +1008,58 @@ sxml_status sxml_decimal_from_float_shortest(
         decimal);
 }
 
+sxml_status sxml_decimal_from_floating_mantissa(
+    const sxml_decimal_configuration *configuration,
+    sxml_decimal_mantissa_request request, sxml_decimal_mantissa *mantissa) {
+    sxml_decimal_binary_request binary = {
+        .conversion = request.is_float ? SXML_DECIMAL_BINARY_CONVERSION_SHORTEST_FLOAT
+                                       : SXML_DECIMAL_BINARY_CONVERSION_SHORTEST_DOUBLE,
+        .double_number = request.magnitude,
+    };
+    sxml_decimal_mantissa result = {.exponent = 0};
+    sxml_status status = sxml_decimal_from_binary(configuration, &binary, &result.value);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (request.has_exponent && request.magnitude != 0.0) {
+        result.exponent = (int64_t)mpd_adjexp(&result.value.number) + 1 -
+                          (int64_t)request.scaling_factor;
+    }
+    if (result.exponent == 0) {
+        *mantissa = result;
+        return SXML_STATUS_OK;
+    }
+    /* Very wide pictures can require a mantissa outside the input type's
+       range. Shift the decimal representation directly in that case. */
+    if (request.scaling_factor > (request.is_float ? FLT_MAX_10_EXP : DBL_MAX_10_EXP)) {
+        result.value.number.exp -= (mpd_ssize_t)result.exponent;
+        *mantissa = result;
+        return SXML_STATUS_OK;
+    }
+    const sxml_allocator *previous_scope = sxml_decimal_enter_scope(configuration);
+    sxml_decimal exact;
+    status = sxml_decimal_start(&exact);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_decimal_compute_exact_double(sxml_decimal_split_double(request.magnitude),
+                                                   &exact.number);
+        if (status == SXML_STATUS_OK) {
+            exact.number.exp -= (mpd_ssize_t)result.exponent;
+            binary.double_number = request.is_float ? (double)sxml_decimal_to_float(&exact)
+                                                     : sxml_decimal_to_double(&exact);
+        }
+        sxml_decimal_finalize(&exact);
+    }
+    sxml_decimal_leave_scope(previous_scope);
+    sxml_decimal_finalize(&result.value);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_decimal_from_binary(configuration, &binary, &result.value);
+    }
+    if (status == SXML_STATUS_OK) {
+        *mantissa = result;
+    }
+    return status;
+}
+
 /* ---------------------------------------------------------- Arithmetic */
 
 /* The operations sxml_decimal_compute runs. */

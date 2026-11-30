@@ -2258,8 +2258,9 @@ sxml_status sxml_format_number(const sxml_number_formatting *formatting, sxml_fo
             (magnitude_reading){.magnitude_text = formatting->magnitude_text,
                                 .decimal_point_shift = formatting->decimal_point_shift},
             &number);
-        int64_t exponent = 0;
-        if (status == SXML_STATUS_OK && sub->minimum_exponent_size > 0 && number.digit_count > 0) {
+        int64_t exponent = formatting->exponent;
+        if (status == SXML_STATUS_OK && !formatting->has_exponent &&
+            sub->minimum_exponent_size > 0 && number.digit_count > 0) {
             /* Mantissa M with 10^(N-1) <= M < 10^N, N the scaling factor,
                and exponent E; a mantissa that rounds up to 10^N stays so
                (QT4 numberformat304: 0.99999999 by "0.0e0" is

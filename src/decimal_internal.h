@@ -180,6 +180,24 @@ SXML_NODISCARD sxml_status sxml_decimal_from_float_shortest(
     const sxml_decimal_configuration *configuration, float float_number,
     sxml_decimal *decimal);
 
+typedef struct sxml_decimal_mantissa_request {
+    double magnitude;
+    bool is_float;
+    bool has_exponent;
+    size_t scaling_factor;
+} sxml_decimal_mantissa_request;
+
+typedef struct sxml_decimal_mantissa {
+    sxml_decimal value;
+    int64_t exponent;
+} sxml_decimal_mantissa;
+
+/* Scales a finite magnitude for a scientific picture before choosing the
+   shortest decimal representation of its mantissa. */
+SXML_NODISCARD sxml_status sxml_decimal_from_floating_mantissa(
+    const sxml_decimal_configuration *configuration,
+    sxml_decimal_mantissa_request request, sxml_decimal_mantissa *mantissa);
+
 /* Makes the decimal equal to source. */
 SXML_NODISCARD sxml_status sxml_decimal_copy(
     const sxml_decimal_configuration *configuration,

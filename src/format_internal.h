@@ -425,6 +425,9 @@ typedef struct sxml_number_formatting {
     /* Decimal places the point moves right before formatting: 2 or 3 for
        an xs:decimal under percent or per-mille, 0 otherwise. */
     uint32_t decimal_point_shift;
+    /* When present, magnitude_text already represents the scaled mantissa. */
+    bool has_exponent;
+    int64_t exponent;
 } sxml_number_formatting;
 
 /*

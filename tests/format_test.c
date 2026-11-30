@@ -701,9 +701,8 @@ static void test_format_number_through_the_api(sxml_test_state *state) {
               "7922816251426433759354395033500%"),
         VALUE("format-number(xs:float('0.1'), '0.0')", "0.1"),
         VALUE("format-number(xs:float('3.4028235E38'), '0.0e0')", "3.4e38"),
-        /* QT4 fn-format-number-limits-007 expects "4.9e-324", Java's
-           digits; the shortest decimal (section 4.9.5) is 5e-324. */
-        VALUE("format-number(4.9E-324, '0.0e0')", "5.0e-324"),
+        VALUE("format-number(4.9E-324, '0.0e0')", "4.9e-324"),
+        VALUE("format-number(xs:float('1.4E-45'), '0.00e0')", "1.40e-45"),
         VALUE("format-number(1.7976931348623157E308, '0.0e0')", "1.8e308"),
         VALUE("format-number(0.123456789012345678, '0.000000000000000000')",
               "0.123456789012345678"),

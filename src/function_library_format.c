@@ -628,42 +628,37 @@ static number_input classify_number(sxml_atomic_datum datum) {
 typedef struct floating_text {
     void *memory;
     sxml_byte_view text;
+    int64_t exponent;
 } floating_text;
 
 /* A finite floating point magnitude to write as decimal text. */
-typedef struct floating_request {
-    bool is_float;
-    double double_number;
-    float float_number;
-} floating_request;
-
-static sxml_status write_floating_text(const sxml_function_call *call, floating_request request,
+static sxml_status write_floating_text(const sxml_function_call *call,
+                                       sxml_decimal_mantissa_request request,
                                        floating_text *text) {
     const sxml_decimal_configuration *configuration =
         sxml_item_heap_get_decimal_configuration(call->item_heap);
-    sxml_decimal decimal;
-    sxml_status status =
-        request.is_float
-            ? sxml_decimal_from_float_shortest(configuration, request.float_number, &decimal)
-            : sxml_decimal_from_double_shortest(configuration, request.double_number, &decimal);
+    sxml_decimal_mantissa mantissa;
+    sxml_status status = sxml_decimal_from_floating_mantissa(configuration, request, &mantissa);
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    const size_t byte_count = sxml_decimal_canonical_text_byte_count(&decimal);
+    const size_t byte_count = sxml_decimal_canonical_text_byte_count(&mantissa.value);
     void *memory = NULL;
     status = sxml_allocator_allocate(
         sxml_item_heap_as_allocator(call->item_heap),
         (sxml_allocation_request){.byte_count = byte_count, .alignment = 1}, &memory);
     if (status == SXML_STATUS_OK) {
         status = sxml_decimal_write_canonical_text(
-            &decimal, (sxml_memory_view){.bytes = memory, .byte_count = byte_count}, &text->text);
+            &mantissa.value, (sxml_memory_view){.bytes = memory, .byte_count = byte_count},
+            &text->text);
         if (status != SXML_STATUS_OK) {
             sxml_allocator_release(sxml_item_heap_as_allocator(call->item_heap), memory);
             memory = NULL;
         }
     }
-    sxml_decimal_finalize(&decimal);
+    sxml_decimal_finalize(&mantissa.value);
     text->memory = memory;
+    text->exponent = mantissa.exponent;
     return status;
 }
 
@@ -692,6 +687,10 @@ static sxml_status write_number(const sxml_function_call *call, number_writing w
     floating_text floating = {.memory = NULL, .text = {.bytes = NULL, .byte_count = 0}};
     sxml_status status = SXML_STATUS_OK;
     const uint32_t shift = multiplier == 100U ? 2U : multiplier == 1000U ? 3U : 0U;
+    const sxml_number_sub_picture *sub_picture =
+        writing.input.sign == SXML_NUMBER_SIGN_NEGATIVE ? &writing.picture->negative_sub_picture
+                                                        : &writing.picture->positive_sub_picture;
+    const bool has_exponent = sub_picture->minimum_exponent_size != 0;
     if (datum.datum_kind == SXML_DATUM_KIND_INTEGER) {
         write_integer_digits(datum.datum_details.integer, &small_digits);
         formatting.magnitude_text = small_digits.view;
@@ -706,7 +705,9 @@ static sxml_status write_number(const sxml_function_call *call, number_writing w
         } else {
             status = write_floating_text(
                 call,
-                (floating_request){.is_float = true, .double_number = 0.0, .float_number = adjusted},
+                (sxml_decimal_mantissa_request){.magnitude = adjusted, .is_float = true,
+                                                .has_exponent = has_exponent,
+                                                .scaling_factor = sub_picture->scaling_factor},
                 &floating);
         }
     } else {
@@ -716,13 +717,16 @@ static sxml_status write_number(const sxml_function_call *call, number_writing w
         } else {
             status = write_floating_text(
                 call,
-                (floating_request){
-                    .is_float = false, .double_number = adjusted, .float_number = 0.0F},
+                (sxml_decimal_mantissa_request){.magnitude = adjusted, .is_float = false,
+                                                .has_exponent = has_exponent,
+                                                .scaling_factor = sub_picture->scaling_factor},
                 &floating);
         }
     }
     if (floating.memory != NULL) {
         formatting.magnitude_text = floating.text;
+        formatting.has_exponent = has_exponent;
+        formatting.exponent = floating.exponent;
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_function_library_charge_steps(call, formatting.magnitude_text.byte_count);
