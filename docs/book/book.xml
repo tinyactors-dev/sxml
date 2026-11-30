@@ -30,7 +30,7 @@
           <item>At 200 extra per month, <code>D3</code> shows payoff in month 269 and <code>D4</code> shows total interest of 158,889.34.</item>
           <item>At 400 extra per month, <code>D3</code> shows month 216 and <code>D4</code> shows 124,307.81.</item>
         </list>
-        <p>The scheduled payment in <code>D2</code> stays at 1,288.37. The added amount changes what is paid each month and how much balance carries forward. It does not change the scheduled payment the workbook calculates from the rate and term.</p>
+        <p>The workbook calculates the scheduled payment of 1,288.37 in <code>D2</code> from the principal, rate, and term. It uses the extra payment when it computes how much to pay that month and what balance carries forward.</p>
       </section>
       <section title="Make the same change in the browser">
         <p>Open <link href="/book/assets/calculator.html">the generated app</link> and change <em>Extra each month</em> from 200 to 400. Compare the summary with the spreadsheet. Then look at the first row of the schedule. With 400 extra, it shows a payment of 1,688.37, interest of 1,000.00, and a closing balance of 239,311.63. The table ends at month 216.</p>

@@ -11,7 +11,7 @@ Download [the loan workbook](/book/assets/loan.xlsx) and open it in Excel or Lib
 - At 200 extra per month, `D3` shows payoff in month 269 and `D4` shows total interest of 158,889.34.
 - At 400 extra per month, `D3` shows month 216 and `D4` shows 124,307.81.
 
-The scheduled payment in `D2` stays at 1,288.37. The added amount changes what is paid each month and how much balance carries forward. It does not change the scheduled payment the workbook calculates from the rate and term.
+The workbook calculates the scheduled payment of 1,288.37 in `D2` from the principal, rate, and term. It uses the extra payment when it computes how much to pay that month and what balance carries forward.
 
 ## Make the same change in the browser
 
