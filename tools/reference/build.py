@@ -1701,8 +1701,9 @@ STATUS_MARK = {"complete": "ref-dot-complete", "partial": "ref-dot-partial", "mi
 
 def make_sidebar(functions: list[Function]) -> str:
     groups: list[dict] = [{"text": "Reference", "items": [{"text": "Progress and index", "link": "/reference/"}]}]
-    groups.append({"text": "Language guides and references", "items": [
+    groups.append({"text": "Language guides", "items": [
         {"text": name, "link": link} for name, link in LANGUAGE_GUIDES
+        if name in ("XQuery", "XSD")
     ]})
     by_section: dict[tuple[str, str], list[Function]] = {}
     order = []

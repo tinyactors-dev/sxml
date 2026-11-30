@@ -9,10 +9,18 @@ const customGrammars = ['ixml', 'xquery'].map(name =>
 const referenceSidebar = JSON.parse(
   readFileSync(new URL('../reference/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
-const languageSidebars = Object.fromEntries(['xpath', 'xslt', 'xsd'].map(language => [
-  `/reference/${language}-reference/`,
-  JSON.parse(readFileSync(new URL(`../reference/${language}-reference/sidebar.json`, import.meta.url), 'utf8')),
-])) as Record<string, DefaultTheme.SidebarItem[]>
+function readLanguageSidebar(language: string): DefaultTheme.SidebarItem[] {
+  return JSON.parse(readFileSync(
+    new URL(`../reference/${language}-reference/sidebar.json`, import.meta.url), 'utf8',
+  ))
+}
+
+const languageSections: DefaultTheme.SidebarItem[] = [
+  { text: 'XPath 4.0', collapsed: true, items: readLanguageSidebar('xpath') },
+  { text: 'XSLT 4.0', collapsed: true, items: readLanguageSidebar('xslt') },
+]
+// Put the generated language topics after the index and other guides.
+const [referenceIndex, languageGuides, ...functionSections] = referenceSidebar
 const bookSidebar = JSON.parse(
   readFileSync(new URL('../book/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
@@ -80,7 +88,11 @@ export default defineConfig({
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
       { text: 'Book', link: '/book/', activeMatch: '^/book/' },
     ],
-    sidebar: { ...languageSidebars, '/reference/': referenceSidebar, '/book/': bookSidebar },
+    sidebar: {
+      '/reference/xsd-reference/': readLanguageSidebar('xsd'),
+      '/reference/': [referenceIndex, languageGuides, ...languageSections, ...functionSections],
+      '/book/': bookSidebar,
+    },
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/tinyactors-dev/sxml' }],
     footer: {
