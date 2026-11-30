@@ -7,18 +7,36 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before
 decision record (`docs/DECISIONS.md`) always says so. The steps for a
 release are in `docs/RELEASE.md`.
 
-## [Unreleased]
+## [0.4.0] - 2026-11-30
+
+The function reference covers all 305 functions in the pinned F&O 4.0
+catalog. Across its four catalogs and sxml extensions, the reference
+records 408 complete functions. It preserves test failures and explains
+audited fixture discrepancies case by case.
+
+In the recorded XP40 run, 32,805 of 32,841 run cases passed under the
+suite's counting convention, including 39 unexpected error codes. The
+remaining 36 failed. See [Conformance](docs/CONFORMANCE.md) for the raw
+counts and [the function reference](https://sxml.tinyactors.dev/reference/)
+for the function-level audit.
 
 ### Added
 
 - `fn:generate` produces finite sequences or bounded prefixes of unbounded
   sequences. `fn:update` edits copies of XML trees, JNodes, maps and arrays.
+- `fn:collection` and `fn:uri-collection` accept the F&O 4.0 options map,
+  including member selection, content type, validation, and error handling.
 
 ### Changed
 
 - Single-consumer cursors let `fn:generate` skip items during positional reads
   and stop at the first prefix mismatch. `fn:scan` yields accumulators as
   `fn:take-while` requests them.
+- The collection resolver interface (D336) can enumerate ordered URI and
+  media-type pairs. Rebuild C clients against the updated
+  `sxml_resource_request` and `sxml_resource` layouts. Prepared sequence
+  responses remain available for lookups that do not require member URIs.
+  `SXML_API_VERSION` is now 0.4.0.
 
 - **Clang is the compiler sxml is checked with** (D334): the `debug-gcc`
   preset is removed and the `release` preset builds with Clang.
@@ -47,6 +65,8 @@ release are in `docs/RELEASE.md`.
 - EXPath File uses the `dir` keyword for directory listing, creates missing
   parent directories on move, preserves explicit trailing separators, and
   suppresses byte order marks when appending to non-empty files.
+- Scientific `fn:format-number` scales subnormal floats and doubles before
+  rounding and keeps mantissas normalized at powers of ten.
 
 ## [0.3.0] - 2026-11-27
 
@@ -434,6 +454,6 @@ installs with mise (`mise use -g github:tinyactors-dev/sxml`).
 - Conformance: the W3C QT4 test suite runs through `sxml-qt4`, and the
   latest results are in `docs/CONFORMANCE.md`.
 
-[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.3.0...HEAD
+[0.4.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.2.0

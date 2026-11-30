@@ -13,23 +13,23 @@ says now. Add one with tools/spec/spec add fact.
 | `budget/cli/gzipped` | Size budget of the sxml command's WebAssembly module, bytes gzipped (javascript/size_budget) | 3,000,000 | `bindings/javascript/CMakeLists.txt` |
 | `budget/javascript/bytes` | Size budget of the JavaScript package's sxml.wasm, bytes stripped (javascript/size_budget) | 14,500,000 | `bindings/javascript/CMakeLists.txt` |
 | `budget/javascript/gzipped` | Size budget of the JavaScript package's sxml.wasm, bytes gzipped (javascript/size_budget) | 2,800,000 | `bindings/javascript/CMakeLists.txt` |
-| `conformance/commit` | The commit the conformance report measured | e74d4ad475b6 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/date` | The date of the commit the conformance report measured | 2026-10-20 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/commit` | The commit the conformance report measured | 877dab1466dd | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/date` | The date of the commit the conformance report measured | 2026-11-30 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/torture-slice` | The torture slice's result in the conformance report | 198/198 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XP40/cases` | XP40 test cases | 47,313 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XP40/errors` | XP40 test cases ending in an error | 0 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/XP40/failed` | XP40 test cases failed | 26 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/XP40/failed` | XP40 test cases failed | 36 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XP40/gate-rate` | XP40 gate rate (D95) | 99.8 % | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XP40/not-run` | XP40 test cases not run | 14,472 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/XP40/passed` | XP40 test cases passed | 32,815 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/XP40/passed` | XP40 test cases passed | 32,805 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XP40/rate-of-run` | XP40 passed of run | 99.9 % | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XP40/run` | XP40 test cases run | 32,841 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XQ40/cases` | XQ40 test cases | 47,313 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XQ40/errors` | XQ40 test cases ending in an error | 0 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/XQ40/failed` | XQ40 test cases failed | 74 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/XQ40/failed` | XQ40 test cases failed | 79 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XQ40/gate-rate` | XQ40 gate rate (D95) | 99.8 % | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XQ40/not-run` | XQ40 test cases not run | 1,081 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/XQ40/passed` | XQ40 test cases passed | 46,158 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/XQ40/passed` | XQ40 test cases passed | 46,153 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XQ40/rate-of-run` | XQ40 passed of run | 99.8 % | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XQ40/run` | XQ40 test cases run | 46,232 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XSD11/cases` | XSD11 test cases | 41,735 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
@@ -42,11 +42,11 @@ says now. Add one with tools/spec/spec add fact.
 | `conformance/XSD11/run` | XSD11 test cases run | 41,610 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XT40/cases` | XT40 test cases | 13,867 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XT40/errors` | XT40 test cases ending in an error | 0 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/XT40/failed` | XT40 test cases failed | 250 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/XT40/gate-rate` | XT40 gate rate (D95) | 96.7 % | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/XT40/failed` | XT40 test cases failed | 235 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/XT40/gate-rate` | XT40 gate rate (D95) | 96.8 % | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XT40/not-run` | XT40 test cases not run | 1,349 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/XT40/passed` | XT40 test cases passed | 12,268 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/XT40/rate-of-run` | XT40 passed of run | 98.0 % | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/XT40/passed` | XT40 test cases passed | 12,283 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/XT40/rate-of-run` | XT40 passed of run | 98.1 % | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XT40/run` | XT40 test cases run | 12,518 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `qt4-catalog/assertions/all-of` | Occurrences of all-of in the results of the QT4 catalog's test cases | 1,770 | `third_party/qt4tests/catalog.xml` |
 | `qt4-catalog/assertions/any-of` | Occurrences of any-of in the results of the QT4 catalog's test cases | 2,163 | `third_party/qt4tests/catalog.xml` |

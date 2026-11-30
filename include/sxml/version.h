@@ -19,7 +19,7 @@
  */
 
 #define SXML_VERSION_MAJOR 0
-#define SXML_VERSION_MINOR 3
+#define SXML_VERSION_MINOR 4
 #define SXML_VERSION_PATCH 0
 
 /*
@@ -43,7 +43,7 @@
  *
  *     #if SXML_API_VERSION >= SXML_VERSION_ENCODE(0, 3, 0)
  */
-#define SXML_API_VERSION SXML_VERSION_ENCODE(0, 3, 0)
+#define SXML_API_VERSION SXML_VERSION_ENCODE(0, 4, 0)
 
 /*
  * Returns the library version as text, for example "0.2.0".

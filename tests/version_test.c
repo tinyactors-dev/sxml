@@ -6,10 +6,10 @@
 static void test_version_text_matches_version_macros(sxml_test_state *state) {
     const char *version_text = sxml_version_text();
     SXML_TEST_REQUIRE(state, version_text != NULL);
-    SXML_TEST_EXPECT(state, strcmp(version_text, "0.3.0") == 0);
+    SXML_TEST_EXPECT(state, strcmp(version_text, "0.4.0") == 0);
     SXML_TEST_EXPECT(state, SXML_VERSION_MAJOR == 0);
-    SXML_TEST_EXPECT(state, SXML_VERSION_NUMBER == SXML_VERSION_ENCODE(0, 3, 0));
-    /* Release 0.3.0 adds declarations (exi.h, D333): its API is its own. */
+    SXML_TEST_EXPECT(state, SXML_VERSION_NUMBER == SXML_VERSION_ENCODE(0, 4, 0));
+    /* Release 0.4.0 changes the collection resolver interface (D336). */
     SXML_TEST_EXPECT(state, SXML_API_VERSION == SXML_VERSION_NUMBER);
 }
 
