@@ -6,6 +6,8 @@ Turn an Excel spreadsheet into a web app and a tool an agent can call. Along the
 
 [Explore SpreadsheetML](/book/open-the-workbook#how-spreadsheetml-works) · [Try the calculator](/book/assets/calculator.html){target=_self} · [Browse the compiler source](/book/listings)
 
+See how the pieces fit together in [the compilation strategy](/book/introduction#the-compilation-strategy).
+
 [Introduction](/book/introduction)
 
 ## Read the program

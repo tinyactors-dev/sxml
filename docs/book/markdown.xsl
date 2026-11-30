@@ -52,6 +52,12 @@ sourceListings: true
     <xsl:value-of select="'![' || @alt || '](' || @src || ')' || $lf || $lf"/>
   </xsl:template>
 
+  <xsl:template match="figure[@file]">
+    <xsl:variable name="svg" select="unparsed-text(resolve-uri(@file, base-uri(.)))"/>
+    <xsl:value-of select="'&lt;div&gt;' || $lf || replace($svg, '\n\s*\n', $lf) ||
+      '&lt;/div&gt;' || $lf || $lf"/>
+  </xsl:template>
+
   <xsl:template match="p">
     <xsl:apply-templates select="node()" mode="inline"/>
     <xsl:value-of select="$lf || $lf"/>

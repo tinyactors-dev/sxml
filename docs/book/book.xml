@@ -3,11 +3,17 @@
   <chapter id="index" title="Let’s Build a Compiler">
     <p>Turn an Excel spreadsheet into a web app and a tool an agent can call. Along the way, build a compiler with XML.</p>
     <p><link href="/book/open-the-workbook#how-spreadsheetml-works">Explore SpreadsheetML</link> · <link href="/book/assets/calculator.html">Try the calculator</link> · <link href="/book/listings">Browse the compiler source</link></p>
+    <p>See how the pieces fit together in <link href="/book/introduction#the-compilation-strategy">the compilation strategy</link>.</p>
     <contents/>
   </chapter>
   <chapter id="introduction" title="Introduction">
     <p>Someone has already written the program for paying down a loan. It’s an Excel spreadsheet they open every month. Cell <code>D11</code> computes one month’s interest. The next row starts with the balance the previous row left behind. Change the extra payment and those formulas tell you when the balance reaches zero.</p>
     <p>Suppose you want that calculation on a web page. Later, you want an agent to compare payment schedules. You could have it rewrite the calculation for each use, then check every version whenever a formula changes. Here, the Excel file itself is the source program. Excel calls the file a workbook. You will build a compiler that reads it and generates the calculation both interfaces call.</p>
+    <section title="The compilation strategy">
+      <p>Keep the spreadsheet as the source for the loan rules. Use the interface XML to say which cells callers can change and which results they can see. The compiler resolves the formulas into an ordered tree, then turns that tree into one JavaScript calculation that three interfaces can share.</p>
+      <figure file="../../website/public/book/assets/compiler-pipeline.svg"/>
+      <p>Each pass leaves something you can inspect. The <link href="/book/open-the-workbook">worksheet XML</link> shows the saved formula. The <link href="/book/resolve-references">resolved tree</link> shows the addresses it reads and which cells must run first. The <link href="/book/generate-typescript">generated TypeScript</link> shows what will execute. The <link href="/book/verify-results">comparison with LibreOffice</link> tells you whether the compiled calculation agrees with the spreadsheet.</p>
+    </section>
     <section title="Why build a compiler?">
       <p>A compiler pays off when the same translation comes up again. A formula changes, you rebuild, and both interfaces get the new calculation. The compiler makes decisions you can review. Which cells can a user change? Which cells must be calculated first? What happens when the workbook uses a formula the compiler cannot translate?</p>
       <p>Agents can write a grammar, add a compiler pass, and fix a failing test. Your job is to give them a precise change and an example that can prove the result wrong. If a payment differs from the spreadsheet, find the first cell where the two calculations disagree. Inspect that cell’s formula, the tree the compiler made from it, and the code it generated. Each is small enough to review on its own.</p>
