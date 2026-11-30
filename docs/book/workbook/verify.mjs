@@ -5,6 +5,19 @@ import { pathToFileURL } from 'node:url'
 
 const work = resolve(process.argv[2])
 const expectedDirectory = resolve(process.argv[3])
+const compareNaive = process.argv[4] === '--compare-naive'
+const moduleAt = (variant, name) => import(pathToFileURL(resolve(work, variant, name + '.js')))
+
+async function compareEmitters(variant, inputs) {
+  const optimized = await moduleAt(variant, 'compiled')
+  const naive = await moduleAt(variant, 'naive')
+  const cells = optimized.evaluateCells(inputs)
+  const baseline = naive.evaluateCells(inputs)
+  assert.deepEqual(cells, baseline)
+  assert.deepEqual(Object.keys(cells), Object.keys(baseline))
+  assert.deepEqual(optimized.calculate(inputs), naive.calculate(inputs))
+}
+
 const scenarios = JSON.parse(await readFile(new URL('./scenarios.json', import.meta.url), 'utf8'))
 for (const scenario of scenarios) {
   const { evaluateCells, calculate } = await import(pathToFileURL(resolve(work, scenario.variant, 'compiled.js')))
@@ -16,7 +29,24 @@ for (const scenario of scenarios) {
       `${scenario.name}: Loan!${address} produced ${actual}, spreadsheet gave ${expected[address]}`)
   }
   assert.equal(calculate(scenario.inputs).schedule.at(-1).closing, 0)
+  if (compareNaive) await compareEmitters(scenario.variant, scenario.inputs)
   console.log(`${scenario.name}: ${Object.keys(cells).length} cells matched`)
+}
+if (compareNaive) {
+  await compareEmitters('irregular', {})
+  for (const variant of ['base', 'one-off', 'irregular']) {
+    const compact = await readFile(resolve(work, variant, 'compiled.ts'), 'utf8')
+    const expanded = await readFile(resolve(work, variant, 'naive.ts'), 'utf8')
+    assert.match(compact, /for \(let row = 12;/)
+    assert.match(compact, /columnValues\("C", 11, 370\)/)
+    assert.ok(compact.length < expanded.length / 10)
+    if (variant === 'irregular') {
+      assert.match(compact, /row <= 49/)
+      assert.match(compact, /for \(let row = 51;/)
+      assert.match(compact, /cells\["D50"\] = sum\(\[cells\["B49"\], cells\["C49"\], cells\["D49"\]\]\)/)
+    }
+  }
+  console.log('Compact and straight-line output agree on every cell, its order, and the public results')
 }
 
 const { calculate } = await import(pathToFileURL(resolve(work, 'base', 'compiled.js')))

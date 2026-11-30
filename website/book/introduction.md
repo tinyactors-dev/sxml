@@ -126,7 +126,7 @@ This is the functional programming idea the book is about. Give a pass a tree. L
 
 ## How to read this book
 
-Start with [the working example](/book/run-the-workbook). Part I opens the workbook and parses formulas with iXML. Part II uses XQuery to build and inspect the calculation, then checks it against the spreadsheet. Part III validates the interface with XSD and runs the calculation in a browser, an SVG chart, and a local Model Context Protocol (MCP) tool.
+Start with [the working example](/book/run-the-workbook). Part I opens the workbook and parses formulas with iXML. Part II uses XQuery to build and inspect the calculation, emits TypeScript, and folds repeated rows into a loop. Part III validates the interface with XSD and runs the calculation in a browser, an SVG chart, and a local Model Context Protocol (MCP) tool.
 
 The book’s editable XML exercises, source listings, and calculator all run in the browser. Terminal recipes are available if you want to rebuild the full project locally. The checked-in comparison values come from LibreOffice Calc.
 

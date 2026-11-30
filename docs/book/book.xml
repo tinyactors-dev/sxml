@@ -23,7 +23,7 @@
       <p>This is the functional programming idea the book is about. Give a pass a tree. Let it select, combine, or construct values. Inspect the result before running the next pass. In XSLT, the program itself is written in XML, with a template for each kind of expression it knows how to emit. The same approach works on other sources when you can give them a tree shape.</p>
     </section>
     <section title="How to read this book">
-      <p>Start with <link href="/book/run-the-workbook">the working example</link>. Part I opens the workbook and parses formulas with iXML. Part II uses XQuery to build and inspect the calculation, then checks it against the spreadsheet. Part III validates the interface with XSD and runs the calculation in a browser, an SVG chart, and a local Model Context Protocol (MCP) tool.</p>
+      <p>Start with <link href="/book/run-the-workbook">the working example</link>. Part I opens the workbook and parses formulas with iXML. Part II uses XQuery to build and inspect the calculation, emits TypeScript, and folds repeated rows into a loop. Part III validates the interface with XSD and runs the calculation in a browser, an SVG chart, and a local Model Context Protocol (MCP) tool.</p>
       <p>The book’s editable XML exercises, source listings, and calculator all run in the browser. Terminal recipes are available if you want to rebuild the full project locally. The checked-in comparison values come from LibreOffice Calc.</p>
     </section>
   </chapter>
@@ -389,12 +389,11 @@ sxml xpath --context-item=base/program.xml --method=xml '//cell[@id="D11"]'
         <p>Read the tree from the inside out. The multiplication sits inside the division, and the division is the first argument to <code>ROUND</code>. By this stage <code>$B$3</code> has become a concrete read of <code>B3</code>. The emitter can work with this tree without parsing the formula again.</p>
       </section>
       <section title="See the templates write TypeScript">
-        <p>In <source path="emit.xsl">emit.xsl</source>, the template’s <code>match</code> pattern tells XSLT which kind of node it handles. The stylesheet’s output method is <code>text</code>. For a <code>read</code>, the rule writes a lookup into the <code>cells</code> object. <code>f:json</code> supplies the quotes around the address. For a <code>number</code>, the rule writes the digits directly.</p>
-        <listing language="xsl">
-&lt;xsl:template match="read"&gt;
-  &lt;xsl:value-of select="'cells[' || f:json(string(@cell)) || ']'"/&gt;
+        <p>In <source path="emit.xsl">emit.xsl</source>, the template’s <code>match</code> pattern tells XSLT which kind of node it handles. For a <code>read</code>, <code>f:cell</code> writes a lookup into <code>cells</code>. In straight-line mode <code>$row</code> is empty, so the lookup uses the literal address and <code>f:json</code> supplies its quotes. The number rule writes the digits directly for the literals in <code>D11</code>.</p>
+        <listing language="xsl">&lt;xsl:template match="read"&gt;
+  &lt;xsl:param name="row" as="xs:integer?" tunnel="yes" select="()"/&gt;
+  &lt;xsl:value-of select="f:cell(@cell, $row)"/&gt;
 &lt;/xsl:template&gt;
-&lt;xsl:template match="number"&gt;&lt;xsl:value-of select="."/&gt;&lt;/xsl:template&gt;
 </listing>
         <p>For a <code>binary</code>, the rule writes an opening parenthesis, renders the first child, writes the operator, renders the second child, and closes the parenthesis. Each <code>apply-templates</code> finds the matching rule for that child.</p>
         <listing language="xsl">
@@ -416,10 +415,11 @@ sxml xpath --context-item=base/program.xml --method=xml '//cell[@id="D11"]'
   &lt;xsl:text&gt;)&lt;/xsl:text&gt;
 &lt;/xsl:template&gt;
 </listing>
-        <p>The loop over <code>cells/cell</code> writes the assignment prefix <code>cells["D11"] = </code> from the cell’s <code>id</code>, then applies these templates to its expression child. Run the emitter directly on the supplied tree and find that line in its output.</p>
+        <p>The loop over <code>cells/cell</code> writes the assignment prefix <code>cells["D11"] = </code> from the cell’s <code>id</code>, then applies these templates to its expression child. Run the emitter in straight-line mode on the supplied tree and find that line in its output.</p>
         <exercise engine="xslt" source="base/program.xml" file="emit.xsl">
+          <variable name="optimize">no</variable>
           <terminal>
-sxml transform --output=translated.ts --force emit.xsl base/program.xml
+sxml transform --param=optimize=no --output=translated.ts --force emit.xsl base/program.xml
 grep -F 'cells["D11"] =' translated.ts
 </terminal>
         </exercise>
@@ -443,7 +443,46 @@ JS
 </terminal>
         <listing language="text">1000 239511.63 239511.63</listing>
         <p>The first interest charge is 1,000. The closing balance in <code>E11</code> becomes the opening balance in <code>B12</code>. The browser and agent tool call the same module through <code>calculate</code>, which collects the summary and the schedule through payoff from the computed cells.</p>
-        <p>TypeScript can check the generated code’s types. To see whether it computes the right values, <link href="/book/verify-results">compare it against the workbook</link>.</p>
+        <p>TypeScript can check the generated code’s types. Before checking its results against the spreadsheet, see how to <link href="/book/fold-the-rows">replace the repeated assignments with a loop</link>.</p>
+      </section>
+    </chapter>
+    <chapter id="fold-the-rows" title="Turn repeated rows into a loop">
+      <p>The straight-line emitter writes one assignment for every cell. That makes it easy to trace one formula, but the generated interest calculation appears hundreds of times. The default build now emits 87 lines for the base workbook, down from 1,839. The one-off build goes from 1,841 to 97. Both still return a value for every cell.</p>
+      <section title="Find the pattern in the output">
+        <p>Compare the interest assignments for two consecutive rows. The opening balance moves down one row. The annual rate stays at <code>B3</code>.</p>
+        <listing language="typescript">
+cells["D12"] = round(((cells["B12"] * cells["B3"]) / 12), 2)
+cells["D13"] = round(((cells["B13"] * cells["B3"]) / 12), 2)
+</listing>
+        <p>The optimized output renders the moving addresses using <code>row</code>. This excerpt from <source path="base/compiled.ts">base/compiled.ts</source> also shows how the opening balance reads the preceding row and how the month number follows the row number.</p>
+        <listing language="typescript">
+for (let row = 12; row &lt;= 369; row += 1) {
+  cells["B" + row] = cells["E" + (row - 1)]
+  cells["A" + row] = row - 10
+  cells["D" + row] = round(((cells["B" + row] * cells["B3"]) / 12), 2)
+  // Payment and closing balance follow in the same iteration.
+}
+</listing>
+      </section>
+      <section title="Fold only rows that already run together">
+        <p>The resolver still decides the order. The stylesheet groups consecutive assignments for the same worksheet row, then renders each group as if it had a loop variable. For reads in the current or preceding row, it substitutes <code>row</code> or <code>row - 1</code>. Other reads stay literal. An eligible integer cell becomes an offset from <code>row</code>. A run can form only when at least three consecutive rows render the exact same body, including the order of the assignments.</p>
+        <p>Row 11 opens with the principal from <code>B2</code>. Near the end, the totals <code>D3</code> and <code>D4</code> interrupt the sequence before <code>E370</code>. Those statements stay in their original positions. The verifier also changes the formula in <code>D50</code> to check that a different row splits the loop.</p>
+        <p>The same principle applies to ranges. The old source listed 360 addresses for each total. When a resolved range consists of consecutive cells in one column, the emitter uses the first and last row to build the array. It keeps explicit reads for other ranges.</p>
+        <listing language="typescript">
+cells["D3"] = countPositive(columnValues("C", 11, 370))
+cells["D4"] = round(sum(columnValues("D", 11, 370)), 2)
+</listing>
+      </section>
+      <section title="Run both translations">
+        <p>Run the XSLT below to see the compact module. The <link href="/book/generate-typescript#see-the-templates-write-typescript">previous chapter’s exercise</link> runs the same stylesheet on the same tree with optimization disabled. Search the two results for <code>D12</code> or <code>columnValues</code>.</p>
+        <exercise engine="xslt" source="base/program.xml" file="emit.xsl">
+          <terminal>
+sxml transform --param=optimize=no --output=naive.ts --force emit.xsl base/program.xml
+sxml transform --output=compact.ts --force emit.xsl base/program.xml
+wc -l -c naive.ts compact.ts
+</terminal>
+        </exercise>
+        <p>The compiler tests compare both generated builds cell by cell and check that the cell order, summary, and schedule agree. Then the <link href="/book/verify-results">spreadsheet comparison</link> checks those values against the independent LibreOffice results.</p>
       </section>
     </chapter>
     <chapter id="verify-results" title="Check the results against the workbook">

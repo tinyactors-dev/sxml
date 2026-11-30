@@ -21,6 +21,7 @@ See how the pieces fit together in [the compilation strategy](/book/introduction
 - [Make every reference explicit](/book/resolve-references)
 - [Interrogate the compiler with XQuery](/book/query-the-calculation)
 - [Build a calculation you can inspect](/book/generate-typescript)
+- [Turn repeated rows into a loop](/book/fold-the-rows)
 - [Check the results against the workbook](/book/verify-results)
 
 ## Run the program somewhere else

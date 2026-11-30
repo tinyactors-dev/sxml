@@ -8,6 +8,10 @@ default_sxml="$here/../../../build/release/apps/sxml"
 sxml=${SXML:-"$default_sxml"}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
+emit_naive() {
+    "$sxml" transform --param=optimize=no --output="$1/naive.ts" "$here/emit.xsl" "$1/program.xml"
+    "${TSC:-tsc}" --target es2022 --module es2022 --strict --outDir "$1" "$1/naive.ts"
+}
 bad_interface="$work/bad-interface.xml"
 "$sxml" xquery --context-item="$here/interface-base.xml" --output="$bad_interface" \
     --expression='copy $doc := .
@@ -16,6 +20,7 @@ bad_interface="$work/bad-interface.xml"
 for variant in base one-off; do
     "$here/make-workbook.sh" "$work/$variant.xlsx" "$variant"
     "$here/compile.sh" "$work/$variant.xlsx" "$here/interface-$variant.xml" "$work/$variant"
+    emit_naive "$work/$variant"
     cp "$here/server.mjs" "$here/mcp.mjs" "$work/$variant/"
 done
 if "$here/compile.sh" "$work/base.xlsx" "$bad_interface" "$work/bad" >"$work/bad.log" 2>&1; then
@@ -26,7 +31,7 @@ grep -F 'cvc-assertion' "$work/bad.log" >/dev/null
 printf '%s\n' 'Invalid interface bounds rejected'
 # Repackage a modified worksheet to exercise the compiler through its normal
 # entry point. The shared group must emit exactly the ordinary formulas.
-for fixture in shared cycle missing unsupported; do
+for fixture in shared irregular cycle missing unsupported; do
     mkdir -p "$work/fixture-$fixture"
     unzip -q "$work/base.xlsx" -d "$work/fixture-$fixture"
     sheet="$work/fixture-$fixture/xl/worksheets/sheet1.xml"
@@ -37,6 +42,10 @@ for fixture in shared cycle missing unsupported; do
         shared)
             "$here/compile.sh" "$work/$fixture.xlsx" "$here/interface-base.xml" "$work/shared"
             cmp "$work/base/compiled.ts" "$work/shared/compiled.ts"
+            ;;
+        irregular)
+            "$here/compile.sh" "$work/$fixture.xlsx" "$here/interface-base.xml" "$work/irregular"
+            emit_naive "$work/irregular"
             ;;
         *)
             if "$here/compile.sh" "$work/$fixture.xlsx" "$here/interface-base.xml" \
@@ -80,7 +89,7 @@ elif [ "$#" -gt 0 ]; then
     exit 2
 fi
 node "$work/base/server.mjs" <"$here/mcp-cases.ndjson" >"$work/replies.ndjson"
-node "$here/verify.mjs" "$work" "$expected"
+node "$here/verify.mjs" "$work" "$expected" --compare-naive
 if [ "$expected" = "$work/expected" ]; then
     mkdir -p "$here/expected"
     cp "$expected/"*.json "$here/expected/"

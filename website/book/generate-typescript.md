@@ -47,13 +47,13 @@ Read the tree from the inside out. The multiplication sits inside the division, 
 
 ## See the templates write TypeScript
 
-In [`emit.xsl`](/book/listings?file=emit.xsl), the template’s `match` pattern tells XSLT which kind of node it handles. The stylesheet’s output method is `text`. For a `read`, the rule writes a lookup into the `cells` object. `f:json` supplies the quotes around the address. For a `number`, the rule writes the digits directly.
+In [`emit.xsl`](/book/listings?file=emit.xsl), the template’s `match` pattern tells XSLT which kind of node it handles. For a `read`, `f:cell` writes a lookup into `cells`. In straight-line mode `$row` is empty, so the lookup uses the literal address and `f:json` supplies its quotes. The number rule writes the digits directly for the literals in `D11`.
 
 ```xsl
 <xsl:template match="read">
-  <xsl:value-of select="'cells[' || f:json(string(@cell)) || ']'"/>
+  <xsl:param name="row" as="xs:integer?" tunnel="yes" select="()"/>
+  <xsl:value-of select="f:cell(@cell, $row)"/>
 </xsl:template>
-<xsl:template match="number"><xsl:value-of select="."/></xsl:template>
 ```
 
 For a `binary`, the rule writes an opening parenthesis, renders the first child, writes the operator, renders the second child, and closes the parenthesis. Each `apply-templates` finds the matching rule for that child.
@@ -80,14 +80,14 @@ This renders the inner multiplication as `(cells["B11"] * cells["B3"])`. The out
 </xsl:template>
 ```
 
-The loop over `cells/cell` writes the assignment prefix `cells["D11"] = ` from the cell’s `id`, then applies these templates to its expression child. Run the emitter directly on the supplied tree and find that line in its output.
+The loop over `cells/cell` writes the assignment prefix `cells["D11"] = ` from the cell’s `id`, then applies these templates to its expression child. Run the emitter in straight-line mode on the supplied tree and find that line in its output.
 
-<BookExercise :config="{&quot;engine&quot;:&quot;xslt&quot;,&quot;program&quot;:&quot;&quot;,&quot;source&quot;:&quot;base\/program.xml&quot;,&quot;file&quot;:&quot;emit.xsl&quot;}" />
+<BookExercise :config="{&quot;engine&quot;:&quot;xslt&quot;,&quot;program&quot;:&quot;&quot;,&quot;source&quot;:&quot;base\/program.xml&quot;,&quot;file&quot;:&quot;emit.xsl&quot;,&quot;variables&quot;:{&quot;optimize&quot;:&quot;no&quot;}}" />
 
 ::: details Run in a terminal
 
 ```sh
-sxml transform --output=translated.ts --force emit.xsl base/program.xml
+sxml transform --param=optimize=no --output=translated.ts --force emit.xsl base/program.xml
 grep -F 'cells["D11"] =' translated.ts
 ```
 
@@ -136,5 +136,5 @@ JS
 
 The first interest charge is 1,000. The closing balance in `E11` becomes the opening balance in `B12`. The browser and agent tool call the same module through `calculate`, which collects the summary and the schedule through payoff from the computed cells.
 
-TypeScript can check the generated code’s types. To see whether it computes the right values, [compare it against the workbook](/book/verify-results).
+TypeScript can check the generated code’s types. Before checking its results against the spreadsheet, see how to [replace the repeated assignments with a loop](/book/fold-the-rows).
 

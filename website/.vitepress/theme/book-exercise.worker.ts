@@ -38,7 +38,9 @@ scope.onmessage = async ({ data }: MessageEvent<ExerciseRun>) => {
       ? undefined : processor.parse(source, { uri: baseUri + 'input.xml' })
     let output: string
     if (engine === 'xslt') {
-      output = processor.compileStylesheet(program, { baseUri }).transform({ source: context }).output ?? ''
+      output = processor.compileStylesheet(program, { baseUri }).transform({
+        source: context, parameters: variables,
+      }).output ?? ''
     } else if (engine === 'xsd') {
       const result = processor.compileSchema(program, { baseUri }).validate(
         source ?? '', { uri: baseUri + 'input.xml' },

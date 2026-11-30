@@ -1,10 +1,42 @@
 <?xml version="1.0" encoding="UTF-8"?><xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:f="urn:sxml:workbook" version="4.0">
   <xsl:output method="text"/>
+  <xsl:param name="optimize" as="xs:string" select="'yes'"/>
   <xsl:mode on-no-match="fail"/>
   <xsl:key name="cell" match="cell" use="@id"/>
   <xsl:function name="f:json" as="xs:string">
     <xsl:param name="value" as="item()"/>
     <xsl:sequence select="serialize($value, map {'method':'json'})"/>
+  </xsl:function>
+
+  <xsl:function name="f:row" as="xs:integer">
+    <xsl:param name="address" as="xs:string"/>
+    <xsl:sequence select="xs:integer(replace($address, '^[A-Z]+', ''))"/>
+  </xsl:function>
+
+  <xsl:function name="f:cell" as="xs:string">
+    <xsl:param name="address" as="xs:string"/>
+    <xsl:param name="row" as="xs:integer?"/>
+    <xsl:variable name="offset" select="if ($row) then f:row($address) - $row else ()"/>
+    <xsl:sequence select="'cells[' || (
+      if ($offset = (0, -1)) then f:json(replace($address, '[0-9]+$', '')) ||
+        (if ($offset = 0) then ' + row' else ' + (row - 1)')
+      else f:json($address)
+    ) || ']'"/>
+  </xsl:function>
+
+  <xsl:function name="f:metadata" as="xs:string">
+    <xsl:param name="items" as="map(*)*"/>
+    <xsl:sequence select="if ($optimize eq 'yes' and exists($items))
+      then '[&#xA;  ' || string-join($items ! f:json(.), ',&#xA;  ') || ',&#xA;]'
+      else f:json(array {$items})"/>
+  </xsl:function>
+
+  <xsl:function name="f:vertical-range" as="xs:boolean">
+    <xsl:param name="range" as="element(range)"/>
+    <xsl:variable name="reads" select="$range/read/@cell"/>
+    <xsl:variable name="column" select="replace($reads[1], '[0-9]+$', '')"/>
+    <xsl:sequence select="count($reads) ge 4 and (every $i in 1 to count($reads)
+      satisfies $reads[$i] eq ($column || (f:row($reads[1]) + $i - 1)))"/>
   </xsl:function>
 
   <xsl:template match="/"><xsl:apply-templates select="program"/></xsl:template>
@@ -16,24 +48,38 @@
     <xsl:text>// Generated from the workbook.
 import { readInputs, round, pmt, sum, countPositive } from './runtime.js'
 </xsl:text>
-    <xsl:value-of select="'export const inputs = ' || f:json(array {       $input ! map {'key': string(@key), 'label': string(@label), 'minimum': xs:double(@minimum),         'maximum': xs:double(@maximum), 'step': xs:double(@step),         'defaultValue': xs:double(key('cell', @cell)/number)}     }) || '&#xA;'"/>
-    <xsl:value-of select="'export const outputs = ' || f:json(array {       $outputs ! map {'key': string(@key), 'label': string(@label)}     }) || '&#xA;'"/>
-    <xsl:value-of select="'export const columns = ' || f:json(array {       $schedule/column ! map {'key': string(@key), 'label': string(@label)}     }) || '&#xA;&#xA;'"/>
+    <xsl:value-of select="'export const inputs = ' || f:metadata($input ! map {
+      'key': string(@key), 'label': string(@label), 'minimum': xs:double(@minimum),
+      'maximum': xs:double(@maximum), 'step': xs:double(@step),
+      'defaultValue': xs:double(key('cell', @cell)/number)
+    }) || '&#xA;'"/>
+    <xsl:value-of select="'export const outputs = ' || f:metadata($outputs !
+      map {'key': string(@key), 'label': string(@label)}) || '&#xA;'"/>
+    <xsl:value-of select="'export const columns = ' || f:metadata($schedule/column !
+      map {'key': string(@key), 'label': string(@label)}) || '&#xA;&#xA;'"/>
     <xsl:text>export function evaluateCells(values: unknown = {}): Record&lt;string, number&gt; {
   const args = readInputs(inputs, values)
   const cells: Record&lt;string, number&gt; = {}
 </xsl:text>
-    <xsl:for-each select="cells/cell">
-      <xsl:variable name="id" select="string(@id)"/>
-      <xsl:variable name="binding" select="$input[@cell = $id]"/>
-      <xsl:value-of select="'  cells[' || f:json($id) || '] = '"/>
-      <xsl:choose>
-        <xsl:when test="$binding"><xsl:value-of select="'args[' || f:json(string($binding/@key)) || ']'"/></xsl:when>
-        <xsl:otherwise><xsl:apply-templates select="*"/></xsl:otherwise>
-      </xsl:choose>
-      <xsl:text>
+    <xsl:if test="$optimize eq 'yes' and (some $range in cells//range satisfies f:vertical-range($range))">
+      <xsl:text>  const columnValues = (column: string, first: number, last: number) =>
+    Array.from({ length: last - first + 1 }, (_, i) => cells[column + (first + i)])
 </xsl:text>
-    </xsl:for-each>
+    </xsl:if>
+    <xsl:choose>
+      <xsl:when test="$optimize eq 'yes'">
+        <xsl:call-template name="fold-rows">
+          <xsl:with-param name="cells" select="cells/cell"/>
+          <xsl:with-param name="inputs" select="$input"/>
+        </xsl:call-template>
+      </xsl:when>
+      <xsl:otherwise>
+        <xsl:call-template name="assignments">
+          <xsl:with-param name="cells" select="cells/cell"/>
+          <xsl:with-param name="inputs" select="$input"/>
+        </xsl:call-template>
+      </xsl:otherwise>
+    </xsl:choose>
     <xsl:text>  return cells
 }
 
@@ -62,14 +108,92 @@ import { readInputs, round, pmt, sum, countPositive } from './runtime.js'
 </xsl:text>
   </xsl:template>
 
-  <xsl:template match="number"><xsl:value-of select="."/></xsl:template>
-  <xsl:template match="string"><xsl:value-of select="f:json(string(.))"/></xsl:template>
-  <xsl:template match="read"><xsl:value-of select="'cells[' || f:json(string(@cell)) || ']'"/></xsl:template>
-  <xsl:template match="range">
-    <xsl:text>[</xsl:text><xsl:apply-templates select="read"/><xsl:text>]</xsl:text>
+  <xsl:template name="fold-rows">
+    <xsl:param name="cells" as="element(cell)*"/>
+    <xsl:param name="inputs" as="element(input)*"/>
+    <xsl:variable name="rows" as="map(*)*">
+      <xsl:for-each-group select="$cells" group-adjacent="f:row(@id)">
+        <xsl:variable name="row" select="current-grouping-key()"/>
+        <xsl:variable name="body">
+          <xsl:call-template name="assignments">
+            <xsl:with-param name="cells" select="current-group()"/>
+            <xsl:with-param name="inputs" select="$inputs"/>
+            <xsl:with-param name="row" tunnel="yes" select="$row"/>
+          </xsl:call-template>
+        </xsl:variable>
+        <xsl:sequence select="map {'row': $row, 'cells': current-group(), 'body': string($body)}"/>
+      </xsl:for-each-group>
+    </xsl:variable>
+    <!-- The row minus its position stays constant only across consecutive rows. -->
+    <xsl:for-each-group select="$rows" group-adjacent="(?row - position()) || ':' || ?body">
+      <xsl:variable name="run" select="current-group()"/>
+      <xsl:choose>
+        <xsl:when test="count($run) ge 3">
+          <xsl:value-of select="'  for (let row = ' || ?row || '; row &lt;= ' ||
+            $run[last()]?row || '; row += 1) {&#xA;'"/>
+          <xsl:value-of select="?body"/>
+          <xsl:text>  }
+</xsl:text>
+        </xsl:when>
+        <xsl:otherwise>
+          <xsl:call-template name="assignments">
+            <xsl:with-param name="cells" select="$run?cells"/>
+            <xsl:with-param name="inputs" select="$inputs"/>
+          </xsl:call-template>
+        </xsl:otherwise>
+      </xsl:choose>
+    </xsl:for-each-group>
   </xsl:template>
-  <xsl:template match="range/read[position() gt 1]">
-    <xsl:text>, </xsl:text><xsl:value-of select="'cells[' || f:json(string(@cell)) || ']'"/>
+
+  <xsl:template name="assignments">
+    <xsl:param name="cells" as="element(cell)*"/>
+    <xsl:param name="inputs" as="element(input)*"/>
+    <xsl:param name="row" as="xs:integer?" tunnel="yes" select="()"/>
+    <xsl:variable name="indent" select="if ($row) then '    ' else '  '"/>
+    <xsl:for-each select="$cells">
+      <xsl:variable name="id" select="string(@id)"/>
+      <xsl:variable name="binding" select="$inputs[@cell = $id]"/>
+      <xsl:value-of select="$indent || f:cell($id, $row) || ' = '"/>
+      <xsl:choose>
+        <xsl:when test="$binding"><xsl:value-of select="'args[' || f:json(string($binding/@key)) || ']'"/></xsl:when>
+        <xsl:otherwise>
+          <xsl:apply-templates select="*">
+            <xsl:with-param name="indent" tunnel="yes" select="$indent"/>
+          </xsl:apply-templates>
+        </xsl:otherwise>
+      </xsl:choose>
+      <xsl:text>&#xA;</xsl:text>
+    </xsl:for-each>
+  </xsl:template>
+
+  <xsl:template match="number">
+    <xsl:param name="row" as="xs:integer?" tunnel="yes" select="()"/>
+    <xsl:variable name="offset" select="if ($row and parent::cell and . castable as xs:integer and
+      xs:integer(.) ge 1 and xs:integer(.) le 1048576) then xs:integer(.) - $row else ()"/>
+    <xsl:value-of select="if (empty($offset)) then string(.) else if ($offset = 0) then 'row'
+      else if ($offset lt 0) then 'row - ' || abs($offset) else 'row + ' || $offset"/>
+  </xsl:template>
+  <xsl:template match="string"><xsl:value-of select="f:json(string(.))"/></xsl:template>
+  <xsl:template match="read">
+    <xsl:param name="row" as="xs:integer?" tunnel="yes" select="()"/>
+    <xsl:value-of select="f:cell(@cell, $row)"/>
+  </xsl:template>
+  <xsl:template match="range">
+    <xsl:choose>
+      <xsl:when test="$optimize eq 'yes' and f:vertical-range(.)">
+        <xsl:variable name="first" select="read[1]/@cell"/>
+        <xsl:value-of select="'columnValues(' || f:json(replace($first, '[0-9]+$', '')) || ', ' ||
+          f:row($first) || ', ' || f:row(read[last()]/@cell) || ')'"/>
+      </xsl:when>
+      <xsl:otherwise>
+        <xsl:text>[</xsl:text>
+        <xsl:for-each select="read">
+          <xsl:if test="position() gt 1"><xsl:text>, </xsl:text></xsl:if>
+          <xsl:apply-templates select="."/>
+        </xsl:for-each>
+        <xsl:text>]</xsl:text>
+      </xsl:otherwise>
+    </xsl:choose>
   </xsl:template>
   <xsl:template match="unary">
     <xsl:value-of select="'(' || @op"/><xsl:apply-templates select="*"/><xsl:text>)</xsl:text>
@@ -81,9 +205,19 @@ import { readInputs, round, pmt, sum, countPositive } from './runtime.js'
   </xsl:template>
 
   <xsl:template match="call[@name='IF']">
-    <xsl:text>(</xsl:text><xsl:apply-templates select="*[1]"/><xsl:text> ? </xsl:text>
-    <xsl:apply-templates select="*[2]"/><xsl:text> : </xsl:text>
-    <xsl:apply-templates select="*[3]"/><xsl:text>)</xsl:text>
+    <xsl:param name="indent" as="xs:string" tunnel="yes" select="''"/>
+    <xsl:variable name="branch-indent" select="$indent || '  '"/>
+    <xsl:variable name="gap" select="if ($optimize eq 'yes') then '&#xA;' || $branch-indent else ' '"/>
+    <xsl:text>(</xsl:text><xsl:apply-templates select="*[1]"/>
+    <xsl:value-of select="$gap || '? '"/>
+    <xsl:apply-templates select="*[2]">
+      <xsl:with-param name="indent" tunnel="yes" select="$branch-indent"/>
+    </xsl:apply-templates>
+    <xsl:value-of select="$gap || ': '"/>
+    <xsl:apply-templates select="*[3]">
+      <xsl:with-param name="indent" tunnel="yes" select="$branch-indent"/>
+    </xsl:apply-templates>
+    <xsl:text>)</xsl:text>
   </xsl:template>
   <xsl:template match="call[@name='COUNTIF']">
     <xsl:text>countPositive(</xsl:text><xsl:apply-templates select="*[1]"/><xsl:text>)</xsl:text>

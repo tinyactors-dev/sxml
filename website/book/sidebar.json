@@ -40,6 +40,10 @@
         "link": "\/book\/generate-typescript"
       },
       {
+        "text": "Turn repeated rows into a loop",
+        "link": "\/book\/fold-the-rows"
+      },
+      {
         "text": "Check the results against the workbook",
         "link": "\/book\/verify-results"
       }
