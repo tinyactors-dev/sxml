@@ -136,12 +136,31 @@
   </group>
   <group title="Using the grammar">
     <entry id="precedence" title="Operator precedence" anchor="id-precedence-order" summary="Read the binding order from loosest to tightest. Parentheses make grouping explicit.">
-      <row syntax="1–4" meaning="Comma; for, let, some, every and if; or; and."/>
-      <row syntax="5–8" meaning="Comparisons; otherwise; string concatenation; to."/>
-      <row syntax="9–13" meaning="Binary addition and subtraction; multiplication and division; union; intersect and except; but with."/>
-      <row syntax="14–18" meaning="instance of; treat as; coerce as in the current draft; castable as; cast as."/>
-      <row syntax="19–21" meaning="Pipeline; both arrows; unary plus and minus."/>
-      <row syntax="22–25" meaning="Simple map; paths; postfix expressions; unary lookup."/>
+      <row syntax="1 · ," meaning="Comma joins sequences. Associative."/>
+      <row syntax="2 · for, let, some, every, if" meaning="Binding or control forms with their own delimited parts."/>
+      <row syntax="3 · or" meaning="Boolean disjunction. Associative."/>
+      <row syntax="4 · and" meaning="Boolean conjunction. Associative."/>
+      <row syntax="5 · eq ne lt le gt ge, = != &lt; &lt;= &gt; &gt;=, is is-not &lt;&lt; &gt;&gt; precedes follows precedes-or-is follows-or-is" meaning="Value, general and node comparisons. Use parentheses to compare the result of a comparison."/>
+      <row syntax="6 · otherwise" meaning="Fallback when the left operand is empty. Associative."/>
+      <row syntax="7 · ||" meaning="String concatenation. Associative."/>
+      <row syntax="8 · to" meaning="Integer range. Use parentheses to delimit range bounds that are themselves range expressions."/>
+      <row syntax="9 · + -" meaning="Binary addition and subtraction. Left to right."/>
+      <row syntax="10 · * × div ÷ idiv mod" meaning="Multiplication, division and remainder. Left to right."/>
+      <row syntax="11 · union |" meaning="Node union. Associative."/>
+      <row syntax="12 · intersect except" meaning="Node intersection and difference. Left to right."/>
+      <row syntax="13 · but with" meaning="Record update. Left to right."/>
+      <row syntax="14 · instance of" meaning="Test a sequence type."/>
+      <row syntax="15 · treat as" meaning="Assert a sequence type."/>
+      <row syntax="16 · coerce as" meaning="Request function conversion rules. This draft operator postdates the sxml grammar used for these exercises."/>
+      <row syntax="17 · castable as" meaning="Test a cast."/>
+      <row syntax="18 · cast as" meaning="Convert a value."/>
+      <row syntax="19 · -&gt;" meaning="Sequence pipeline. Parentheses make grouping explicit when composing pipelines."/>
+      <row syntax="20 · =&gt; =!&gt;" meaning="Whole-sequence and mapping arrows. Left to right."/>
+      <row syntax="21 · - +" meaning="Unary signs. Right to left."/>
+      <row syntax="22 · !" meaning="Simple map. Left to right."/>
+      <row syntax="23 · / //" meaning="Paths. Left to right."/>
+      <row syntax="24 · a[b], a?b, a(b), =?&gt;" meaning="Postfix filter, lookup, dynamic call, and method call. Left to right."/>
+      <row syntax="25 · ?key" meaning="Unary lookup."/>
       <lab expect="14"><![CDATA[2 + 3 * 4]]></lab>
     </entry>
   </group>
