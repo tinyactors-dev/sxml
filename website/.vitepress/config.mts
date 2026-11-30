@@ -48,7 +48,10 @@ export default defineConfig({
   cleanUrls: true,
   markdown: { languages: [xqueryGrammar] },
   // The reference's data files are static files in public/, not pages.
-  ignoreDeadLinks: [/^\/reference\/functions\.(xml|xsd)$/],
+  ignoreDeadLinks: [
+    /^\/reference\/functions\.(xml|xsd)$/,
+    /^\/book\/assets\/loan(?:-one-off)?\.xlsx$/,
+  ],
   // The pipeline example's files (pipeline/AGENTS.md among them) are data, not pages.
   srcExclude: ['pipeline/**'],
   outDir: '../build/site',

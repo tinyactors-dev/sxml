@@ -1,27 +1,93 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <book title="The Workbook Is the Program">
-  <chapter id="index" title="The Workbook Is the Program" stage="outline">
+  <chapter id="index" title="The Workbook Is the Program">
     <p>Build a compiler that turns an Excel workbook into a web app and a tool an agent can call.</p>
-    <p>Change an extra payment in a loan workbook and watch the payoff month move. Then make the same change in the generated app. By the end of the book, you will have a compiler you can rerun after changing a formula in the workbook.</p>
+    <p>The workbook already contains the program. Its formulas say how to compute a payment, accumulate interest, and decide when the balance reaches zero. We will read those formulas, make their dependencies explicit, and generate code that runs in a browser or behind a tool call.</p>
+    <p><link href="/book/assets/calculator.html">Try the generated app</link> · <link href="/book/assets/loan.xlsx">Download the workbook</link> · <link href="/book/assets/workbook-compiler.tar.gz">Download the compiler and examples</link></p>
+    <p>Each chapter follows a value you can see in the workbook. An agent can help write a compiler pass. You can check its work from the tree the pass produces and the values the generated program computes.</p>
     <contents/>
   </chapter>
   <part title="Read the program">
-    <chapter id="run-the-workbook" title="Run the workbook three ways" stage="outline">
-      <p>Run the same scenario in a spreadsheet, a browser, and an agent tool. Change a formula, rebuild, and see what changes in both generated interfaces.</p>
+    <chapter id="run-the-workbook" title="Run the workbook three ways">
+      <p>Open <link href="/book/assets/loan.xlsx">the loan workbook</link> in Excel or LibreOffice Calc. Change <code>B5</code>, the recurring extra payment, from 200 to 400. The payoff month in <code>D3</code> moves earlier. Make the same change in <link href="/book/assets/calculator.html">the web app</link>. The app uses code generated from the worksheet formulas.</p>
+      <section title="What the three runs share">
+        <p>The workbook starts with a principal of 240,000, an annual rate of 0.05, a term of 360 months, and a recurring extra payment of 200. At those inputs it gives a scheduled payment of 1,288.37, a payoff in month 269, and 158,889.34 in interest. This is an example calculation with explicit rounding rules.</p>
+        <p>The spreadsheet recalculates cells directly. The browser runs generated JavaScript. An agent calls the same generated calculation through a local MCP server. That last route can compare several changes in one call.</p>
+      </section>
+      <section title="Run the tool locally">
+        <p><link href="/book/assets/workbook-compiler.tar.gz">Download and extract the examples</link>. The compiled files are already in the archive. With Node.js installed, run this from the extracted directory. Each line is a separate request or notification.</p>
+        <listing language="sh">
+node base/server.mjs &lt;&lt;'JSON'
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"compare_payments","arguments":{"scenarios":[{"monthlyExtra":0},{"monthlyExtra":200},{"monthlyExtra":400}]}}}
+JSON
+</listing>
+        <p>In the second reply, look at <code>result.structuredContent.results</code>. Each result has the input scenario’s index, the scheduled payment, the payoff month, and total interest. The spreadsheet and the browser can independently check the values an agent quotes.</p>
+      </section>
+      <section title="Before you build">
+        <p>The rest of the book assumes the sxml CLI is on your path. <link href="https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0">Get sxml 0.4.0</link>, or set <code>SXML</code> to the full path of your build. The shell examples also use <code>zip</code>, <code>unzip</code>, Node.js, and a TypeScript compiler on your path. Use <code>TSC</code> to point at a particular <code>tsc</code>. LibreOffice is needed only to refresh the independent comparison data.</p>
+      </section>
     </chapter>
-    <chapter id="open-the-workbook" title="Open the workbook" stage="outline">
-      <p>Unpack the workbook. Trace a visible result to its worksheet XML, then use XPath to list the formulas and named ranges.</p>
+    <chapter id="open-the-workbook" title="Open the workbook">
+      <p>Click cell <code>D2</code> in the spreadsheet. Its formula is visible in the formula bar. The compiler reads the same formula from a ZIP member inside the workbook.</p>
+      <listing language="sh">
+unzip -p loan.xlsx xl/worksheets/sheet1.xml &gt; sheet.xml
+sxml xpath --context-item=sheet.xml '//*:c[@r="D2"]/*:f/string()'
+</listing>
+      <listing language="text">
+"IF(B3=0,ROUND(B2/B4,2),ROUND(-PMT(B3/12,B4,B2),2))"
+</listing>
+      <p>A worksheet cell has an address in <code>r</code>. A formula is a child named <code>f</code>. A numeric input has a child named <code>v</code>. A spreadsheet can also store its last calculated answer in <code>v</code> beside a formula. The compiler takes the formula as the program. The verifier uses recalculated values as expected results.</p>
+      <section title="Find the inputs">
+        <listing language="sh">
+unzip -p loan.xlsx xl/workbook.xml &gt; workbook.xml
+sxml xpath --context-item=workbook.xml   '//*:definedName ! concat(@name," = ",string(.))'
+</listing>
+        <p>The name <code>MonthlyExtra</code> points to <code>Loan!$B$5</code>. The interface names that field and sets its label and input bounds. Most other cells stay internal, even though they are necessary to calculate the result.</p>
+        <p>The package links its sheet to a worksheet part through a relationship. This compiler checks that the input has a single sheet named <code>Loan</code> and that its relationship points to the supported part.</p>
+      </section>
     </chapter>
-    <chapter id="formula-grammar" title="Give formulas a grammar" stage="outline">
-      <p>Parse real workbook formulas with iXML. Review the parse trees for arithmetic, function calls, ranges, and references.</p>
+    <chapter id="formula-grammar" title="Give formulas a grammar">
+      <p>The text <code>B11*$B$3/12</code> computes one month’s interest. A grammar gives the compiler a tree that identifies the references and the two operators. It also groups a multiplication before an addition when it parses a formula such as <code>B11+D11*2</code>.</p>
+      <example language="text" file="workbook/formula.ixml"/>
+      <section title="Try one formula">
+        <p>In the extracted example directory, run this query. The grammar starts at <code>formula</code>. Rules marked with a leading minus contribute their contents without creating their own element.</p>
+        <listing language="sh">
+sxml xpath --method=xml   'invisible-xml(unparsed-text("formula.ixml"))("B11*$B$3/12")'
+</listing>
+        <p>Read the <code>product</code> node as an alternating list of operands and operators. The compiler folds the list from the left, so the result represents <code>(B11*$B$3)/12</code>. Parentheses need no separate node because the nested comparison already carries their grouping.</p>
+        <p>Give an agent formulas taken from the actual sheet and an expected tree for each new construct. Ask it to change the grammar while keeping the older trees stable. A spelling such as <code>XMATCH</code> may parse as a call. The next pass decides whether the compiler understands that call.</p>
+      </section>
     </chapter>
   </part>
   <part title="Compile the calculation">
-    <chapter id="resolve-references" title="Make every reference explicit" stage="outline">
-      <p>Use XQuery to locate each reference, recover shared formulas, and put the cells into dependency order. Explain compiler errors using sheet and cell addresses.</p>
+    <chapter id="resolve-references" title="Make every reference explicit">
+      <p>In <code>D11</code>, the interest formula reads <code>B11</code> and <code>$B$3</code>. When Excel fills the formula down one row, the first address becomes <code>B12</code>. The second stays at <code>B3</code>. The column and row dollar signs are independent.</p>
+      <section title="Resolve before you generate">
+        <p>OOXML can store a shared formula once and point neighboring cells back to it. The resolver computes the row and column offset from the original cell and applies it to the relative parts of each reference. Every read in the result names one concrete cell. A range becomes a sequence of reads in row order.</p>
+        <p>Next, visit each cell’s dependencies before adding the cell to the output order. The same walk detects an unknown cell or a cycle and can name the address that blocked compilation.</p>
+        <listing language="sh">
+./compile.sh loan.xlsx interface-base.xml build
+sxml xpath --context-item=build/program.xml --method=xml   '//cell[@id="D11"]'
+</listing>
+        <p>The emitted tree reads <code>B11</code> and <code>B3</code>, then applies multiplication, division, and rounding. This is the version of the formula the emitter receives even if the workbook stores it as part of a shared group.</p>
+      </section>
     </chapter>
-    <chapter id="generate-typescript" title="Build a calculation you can inspect" stage="outline">
-      <p>Follow one cell from its formula through a resolved XML tree and an XSLT template to executable TypeScript.</p>
+    <chapter id="generate-typescript" title="Build a calculation you can inspect">
+      <p>The XML program lists resolved cells in the order they should run. Each cell contains a number, a read, an operator, or a call. One XSLT template handles each kind of expression and returns the text for that part of the program.</p>
+      <section title="Follow a single cell">
+        <listing language="sh">
+sxml transform --output=build/compiled.ts --force emit.xsl build/program.xml
+rg -F 'cells["D11"] =' build/compiled.ts
+</listing>
+        <p>The template for a cell read emits a lookup into <code>cells</code>. The template for a binary operator renders its two child expressions and encloses them in parentheses. The template for <code>IF</code> emits a conditional expression, so JavaScript evaluates only the selected branch.</p>
+        <p>The TypeScript build checks the result. The emitted calculation also depends on a small runtime for spreadsheet behavior such as rounding and <code>PMT</code>. That runtime is shared by the browser and the MCP server.</p>
+        <listing language="sh">
+node --input-type=module -e 'import {calculate} from "./build/compiled.js"; console.log(calculate().summary)'
+</listing>
+        <p>Change a single formula and look at <code>program.xml</code> before debugging generated text. If the resolved cell is correct there, the emitter or runtime is the next place to look.</p>
+      </section>
     </chapter>
     <chapter id="verify-results" title="Check the results against the workbook" stage="outline">
       <p>Compare the generated results with a spreadsheet engine. Find the first cell that diverges in cases such as zero interest and a final partial payment.</p>

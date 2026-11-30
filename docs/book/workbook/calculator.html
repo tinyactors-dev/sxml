@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Loan workbook · The Workbook Is the Program</title><link rel="stylesheet" href="./calculator.css"><script type="module" src="./browser.js"></script></head>
+  <body>
+    <main>
+      <nav><a href="/book/">The Workbook Is the Program</a></nav>
+      <header>
+        <h1>Loan workbook</h1>
+        <p>Change a value to recalculate the workbook’s payment schedule.</p>
+        <p class="links"><a id="download" href="./loan.xlsx">Download workbook</a><a id="variant" href="?variant=one-off">Try a one-off payment</a></p>
+      </header>
+      <section class="inputs" aria-labelledby="input-title">
+        <h2 id="input-title">Inputs</h2>
+        <form></form>
+        <p id="status" role="status"></p>
+      </section>
+      <section aria-labelledby="result-title">
+        <h2 id="result-title">Results</h2>
+        <dl aria-live="polite"></dl>
+        <div class="table" tabindex="0" role="region" aria-label="Payment schedule">
+          <table>
+            <caption>Payment schedule</caption>
+            <thead>
+              <tr></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

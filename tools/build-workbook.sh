@@ -1,0 +1,29 @@
+#!/bin/sh
+# Build both workbook variants and the downloads used by the book.
+set -eu
+cd "$(dirname "$0")/.."
+workbook="$PWD/docs/book/workbook"
+assets="$PWD/website/public/book/assets"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT HUP INT TERM
+build="$scratch/download"
+generated="$scratch/assets"
+mkdir -p "$build" "$generated"
+for variant in base one-off; do
+    case $variant in base) name=loan ;; *) name=loan-one-off ;; esac
+    "$workbook/make-workbook.sh" "$build/$name.xlsx" "$variant"
+    "$workbook/compile.sh" "$build/$name.xlsx" "$workbook/interface-$variant.xml" "$build/$variant"
+    mkdir -p "$generated/$variant"
+    cp "$build/$variant/compiled.js" "$build/$variant/runtime.js" "$generated/$variant/"
+    cp "$build/$name.xlsx" "$generated/"
+    cp "$workbook/server.mjs" "$build/$variant/"
+done
+cp "$workbook/calculator.html" "$workbook/calculator.css" "$workbook/browser.js" "$generated/"
+cp -R "$workbook/"* "$build/"
+tar --sort=name --mtime=2000-01-01T00:00:00Z --owner=0 --group=0 --numeric-owner \
+    -czf "$generated/workbook-compiler.tar.gz" -C "$build" .
+case ${1:-} in
+    --check) diff -ru "$assets" "$generated" ;;
+    '') mkdir -p "$assets"; cp -R "$generated/"* "$assets/" ;;
+    *) echo "Usage: $0 [--check]" >&2; exit 2 ;;
+esac
