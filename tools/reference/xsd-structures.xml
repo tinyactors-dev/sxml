@@ -1,0 +1,546 @@
+<entries>
+    <entry name="element" summary="Declare an XML element and give it a type.">
+      <usage>Put a declaration directly inside `xs:schema` to make the element available as a document root. Declare an element locally inside a content model to describe a child. Use `type` for a named type or write an inline `xs:simpleType` or `xs:complexType`.</usage>
+      <try>Run the sample, then load the invalid XML. The error identifies the undeclared root element by name.</try>
+      <schema><![CDATA[
+  <xs:element name="price" type="xs:decimal"/>
+]]></schema>
+      <valid><![CDATA[<price>19.95</price>]]></valid>
+      <invalid><![CDATA[<cost>19.95</cost>]]></invalid>
+    </entry>
+    <entry name="sequence" summary="Require child elements to appear in a given order.">
+      <usage>Use `xs:sequence` in a complex type to describe a list of children in order. Each member occurs once by default. Set `minOccurs="0"` to make a member optional or `maxOccurs` to allow repeats.</usage>
+      <try>The schema expects an item followed by a quantity. The invalid preset swaps them. Delete the quantity to see a different error.</try>
+      <schema><![CDATA[
+  <xs:element name="order">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="item" type="xs:string"/>
+        <xs:element name="quantity" type="xs:positiveInteger"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+]]></schema>
+      <valid><![CDATA[<order>
+  <item>Tea</item>
+  <quantity>2</quantity>
+</order>]]></valid>
+      <invalid><![CDATA[<order>
+  <quantity>2</quantity>
+  <item>Tea</item>
+</order>]]></invalid>
+    </entry>
+    <entry name="assert" summary="Use XPath to check a rule that involves more than one value.">
+      <usage>Put `xs:assert` in an XSD 1.1 complex type, after its attribute declarations. The XPath expression in `test` runs with the element being validated as its context. The example compares two integer attributes after validating each one.</usage>
+      <try>Load the invalid XML to see the comparison fail. Set both attributes to the same integer to check whether the bounds can be equal.</try>
+      <schema><![CDATA[
+  <xs:element name="range">
+    <xs:complexType>
+      <xs:attribute name="start" type="xs:integer" use="required"/>
+      <xs:attribute name="end" type="xs:integer" use="required"/>
+      <xs:assert test="@start le @end"/>
+    </xs:complexType>
+  </xs:element>
+]]></schema>
+      <valid><![CDATA[<range start="2" end="5"/>]]></valid>
+      <invalid><![CDATA[<range start="5" end="2"/>]]></invalid>
+    </entry>
+
+  <entry name="attribute" summary="Declare an attribute and constrain its value.">
+    <usage>Declare a local attribute inside a complex type. Set `use="required"` when the attribute must be present, or declare it globally and refer to it with `ref`.</usage>
+    <try>The passing input supplies the required code. Delete it or give it a non-integer value.</try>
+    <schema><![CDATA[
+  <xs:element name="item"><xs:complexType>
+    <xs:attribute name="code" type="xs:integer" use="required"/>
+  </xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<item code="7"/>]]></valid>
+    <invalid><![CDATA[<item/>]]></invalid>
+  </entry>
+  <entry name="complexType" summary="Describe an element that can contain children or attributes.">
+    <usage>Use a named `xs:complexType` when several elements share a shape. Put the content model first, followed by attributes and any assertions.</usage>
+    <try>Both roots share the same type. Run the `shipTo` preset, then switch to `billTo` with its required child missing.</try>
+    <schema><![CDATA[
+  <xs:complexType name="Address"><xs:sequence>
+    <xs:element name="city" type="xs:string"/>
+  </xs:sequence></xs:complexType>
+  <xs:element name="shipTo" type="Address"/>
+  <xs:element name="billTo" type="Address"/>
+]]></schema>
+    <valid><![CDATA[<shipTo><city>Tallinn</city></shipTo>]]></valid>
+    <invalid><![CDATA[<billTo/>]]></invalid>
+  </entry>
+  <entry name="simpleContent" summary="Use a simple text value together with attributes.">
+    <usage>Wrap an extension or restriction in `xs:simpleContent` when an element carries typed text and attributes. A price can have decimal text and a currency attribute.</usage>
+    <try>Enter a decimal amount and a currency. The invalid preset adds a child to the price.</try>
+    <schema><![CDATA[
+  <xs:element name="price"><xs:complexType><xs:simpleContent>
+    <xs:extension base="xs:decimal">
+      <xs:attribute name="currency" type="xs:string" use="required"/>
+    </xs:extension>
+  </xs:simpleContent></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<price currency="EUR">12.50</price>]]></valid>
+    <invalid><![CDATA[<price currency="EUR"><amount>12.50</amount></price>]]></invalid>
+  </entry>
+  <entry name="simple-content-restriction" label="xs:restriction in xs:simpleContent" anchor="element-simpleContent..restriction" summary="Narrow the text or attributes of a type with simple content.">
+    <usage>Restrict a complex type with simple content when a derived element needs stricter rules for its text or attributes. Facets apply to its simple value.</usage>
+    <try>The base allows any integer measurement. The derived type accepts only zero or greater.</try>
+    <schema><![CDATA[
+  <xs:complexType name="Measurement"><xs:simpleContent>
+    <xs:extension base="xs:integer">
+      <xs:attribute name="unit" type="xs:string"/>
+    </xs:extension>
+  </xs:simpleContent></xs:complexType>
+  <xs:complexType name="Count"><xs:simpleContent>
+    <xs:restriction base="Measurement">
+      <xs:minInclusive value="0"/>
+    </xs:restriction>
+  </xs:simpleContent></xs:complexType>
+  <xs:element name="count" type="Count"/>
+]]></schema>
+    <valid><![CDATA[<count unit="items">3</count>]]></valid>
+    <invalid><![CDATA[<count unit="items">-1</count>]]></invalid>
+  </entry>
+  <entry name="simple-content-extension" label="xs:extension in xs:simpleContent" anchor="element-simpleContent..extension" summary="Keep a text datatype and add attributes.">
+    <usage>Use this extension when a value needs metadata such as a unit. The element text still follows the base type.</usage>
+    <try>The schema extends `xs:decimal` with a required unit. The invalid quantity uses the right unit and a non-decimal value.</try>
+    <schema><![CDATA[
+  <xs:element name="weight"><xs:complexType><xs:simpleContent>
+    <xs:extension base="xs:decimal">
+      <xs:attribute name="unit" type="xs:string" use="required"/>
+    </xs:extension>
+  </xs:simpleContent></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<weight unit="kg">5.25</weight>]]></valid>
+    <invalid><![CDATA[<weight unit="kg">heavy</weight>]]></invalid>
+  </entry>
+  <entry name="complexContent" summary="Derive a type for an element that can contain other elements.">
+    <usage>Put an extension or restriction inside `xs:complexContent` to derive one complex type from another. Derivation preserves a relationship between the named types.</usage>
+    <try>The extended record adds a child after the base record's child. The invalid sample leaves out the inherited child.</try>
+    <schema><![CDATA[
+  <xs:complexType name="Record"><xs:sequence>
+    <xs:element name="id" type="xs:string"/>
+  </xs:sequence></xs:complexType>
+  <xs:complexType name="NamedRecord"><xs:complexContent>
+    <xs:extension base="Record"><xs:sequence>
+      <xs:element name="name" type="xs:string"/>
+    </xs:sequence></xs:extension>
+  </xs:complexContent></xs:complexType>
+  <xs:element name="record" type="NamedRecord"/>
+]]></schema>
+    <valid><![CDATA[<record><id>a</id><name>Ada</name></record>]]></valid>
+    <invalid><![CDATA[<record><name>Ada</name></record>]]></invalid>
+  </entry>
+  <entry name="complex-content-restriction" label="xs:restriction in xs:complexContent" anchor="element-complexContent..restriction" summary="Derive a complex type with a narrower content model.">
+    <usage>Use complex-content restriction when every instance of the derived type must still fit the base model. A derived type can lower an occurrence limit or require content that was optional.</usage>
+    <try>The base type permits arbitrarily many items. The derived type permits only one.</try>
+    <schema><![CDATA[
+  <xs:complexType name="Items"><xs:sequence>
+    <xs:element name="item" type="xs:string" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType>
+  <xs:complexType name="SingleItem"><xs:complexContent>
+    <xs:restriction base="Items"><xs:sequence>
+      <xs:element name="item" type="xs:string" maxOccurs="1"/>
+    </xs:sequence></xs:restriction>
+  </xs:complexContent></xs:complexType>
+  <xs:element name="order" type="SingleItem"/>
+]]></schema>
+    <valid><![CDATA[<order><item>Tea</item></order>]]></valid>
+    <invalid><![CDATA[<order><item>Tea</item><item>Cake</item></order>]]></invalid>
+  </entry>
+  <entry name="complex-content-extension" label="xs:extension in xs:complexContent" anchor="element-complexContent..extension" summary="Derive a complex type by adding children or attributes.">
+    <usage>Extend a complex type to preserve its existing content while adding fields. With sequences, the extension's child model follows the base model.</usage>
+    <try>The extended item puts a price after its inherited code. Swap the children to see why order matters.</try>
+    <schema><![CDATA[
+  <xs:complexType name="Item"><xs:sequence>
+    <xs:element name="code" type="xs:string"/>
+  </xs:sequence></xs:complexType>
+  <xs:complexType name="PricedItem"><xs:complexContent>
+    <xs:extension base="Item"><xs:sequence>
+      <xs:element name="price" type="xs:decimal"/>
+    </xs:sequence></xs:extension>
+  </xs:complexContent></xs:complexType>
+  <xs:element name="item" type="PricedItem"/>
+]]></schema>
+    <valid><![CDATA[<item><code>A1</code><price>4.50</price></item>]]></valid>
+    <invalid><![CDATA[<item><price>4.50</price><code>A1</code></item>]]></invalid>
+  </entry>
+  <entry name="openContent" summary="Allow extension elements in an individual complex type.">
+    <usage>Use `xs:openContent` to allow a wildcard alongside a type's named children. Choose `interleave` to allow the wildcard children throughout the model or `suffix` to allow them after its named content.</usage>
+    <try>The foreign element can follow the item. Move it before the required item, then change `suffix` to `interleave` and try again.</try>
+    <schema><![CDATA[
+  <xs:element name="order"><xs:complexType>
+    <xs:openContent mode="suffix"><xs:any namespace="##other" processContents="skip"/></xs:openContent>
+    <xs:sequence><xs:element name="item" type="xs:string"/></xs:sequence>
+  </xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<order xmlns:e="urn:extra"><item>Tea</item><e:note/></order>]]></valid>
+    <invalid><![CDATA[<order xmlns:e="urn:extra"><e:note/><item>Tea</item></order>]]></invalid>
+  </entry>
+  <entry name="simple-content-attribute-group" label="xs:attributeGroup in xs:simpleContent" anchor="element-simpleContent..attributeGroup" summary="Apply a group of attributes to an element with typed text.">
+    <usage>Reference a named attribute group inside the extension or restriction of simple content. This keeps attributes such as units consistent across several text-valued elements.</usage>
+    <try>The group supplies the required unit. The other preset leaves out that attribute.</try>
+    <schema><![CDATA[
+  <xs:attributeGroup name="Units">
+    <xs:attribute name="unit" type="xs:string" use="required"/>
+  </xs:attributeGroup>
+  <xs:element name="weight"><xs:complexType><xs:simpleContent>
+    <xs:extension base="xs:decimal"><xs:attributeGroup ref="Units"/></xs:extension>
+  </xs:simpleContent></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<weight unit="kg">12</weight>]]></valid>
+    <invalid><![CDATA[<weight>12</weight>]]></invalid>
+  </entry>
+  <entry name="attributeGroup" summary="Reuse a named set of attribute declarations.">
+    <usage>Declare an `xs:attributeGroup` at the schema top level. Reference it with `ref` from each type that shares those attributes.</usage>
+    <try>Either root uses the same revision group. The failing document uses revision zero.</try>
+    <schema><![CDATA[
+  <xs:attributeGroup name="Versioned">
+    <xs:attribute name="revision" type="xs:positiveInteger" use="required"/>
+  </xs:attributeGroup>
+  <xs:element name="draft"><xs:complexType><xs:attributeGroup ref="Versioned"/></xs:complexType></xs:element>
+  <xs:element name="release"><xs:complexType><xs:attributeGroup ref="Versioned"/></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<draft revision="1"/>]]></valid>
+    <invalid><![CDATA[<release revision="0"/>]]></invalid>
+  </entry>
+  <entry name="group" summary="Name a content model and reuse it in several places.">
+    <usage>Declare an `xs:group` at the top level around a compositor such as `xs:sequence`. Refer to it in a content model with `ref`.</usage>
+    <try>Two roots reuse the same name fields. The failing input omits the second field.</try>
+    <schema><![CDATA[
+  <xs:group name="PersonName"><xs:sequence>
+    <xs:element name="given" type="xs:string"/>
+    <xs:element name="family" type="xs:string"/>
+  </xs:sequence></xs:group>
+  <xs:element name="buyer"><xs:complexType><xs:group ref="PersonName"/></xs:complexType></xs:element>
+  <xs:element name="seller"><xs:complexType><xs:group ref="PersonName"/></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<buyer><given>Ada</given><family>Lovelace</family></buyer>]]></valid>
+    <invalid><![CDATA[<seller><given>Ada</given></seller>]]></invalid>
+  </entry>
+  <entry name="all" summary="Allow the declared children in any order.">
+    <usage>Use `xs:all` when each child has its own occurrence limit and order does not carry meaning. The default for each child is one occurrence.</usage>
+    <try>The sample reverses the order of the declarations and still passes. The failing preset repeats the city.</try>
+    <schema><![CDATA[
+  <xs:element name="address"><xs:complexType><xs:all>
+    <xs:element name="city" type="xs:string"/>
+    <xs:element name="postalCode" type="xs:string"/>
+  </xs:all></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<address><postalCode>10111</postalCode><city>Tallinn</city></address>]]></valid>
+    <invalid><![CDATA[<address><city>Tallinn</city><postalCode>10111</postalCode><city>Tartu</city></address>]]></invalid>
+  </entry>
+  <entry name="choice" summary="Select one branch of a content model at each occurrence.">
+    <usage>Use `xs:choice` when one of several child patterns is allowed. Each branch can be a single element or a group of elements.</usage>
+    <try>A contact can contain an email address or a phone number. The invalid preset supplies both.</try>
+    <schema><![CDATA[
+  <xs:element name="contact"><xs:complexType><xs:choice>
+    <xs:element name="email" type="xs:string"/>
+    <xs:element name="phone" type="xs:string"/>
+  </xs:choice></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<contact><email>team@example.org</email></contact>]]></valid>
+    <invalid><![CDATA[<contact><email>team@example.org</email><phone>5550100</phone></contact>]]></invalid>
+  </entry>
+  <entry name="any" summary="Allow child elements through a wildcard.">
+    <usage>Use `xs:any` at a chosen position in a content model when extension elements can come from other vocabularies. Set `namespace` to limit the permitted names and `processContents` to control validation.</usage>
+    <try>The first child uses the permitted extension namespace. The other preset places the child in no namespace.</try>
+    <schema><![CDATA[
+  <xs:element name="extensions"><xs:complexType><xs:sequence>
+    <xs:any namespace="urn:plugins" processContents="skip" maxOccurs="unbounded"/>
+  </xs:sequence></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<extensions xmlns:p="urn:plugins"><p:chart/></extensions>]]></valid>
+    <invalid><![CDATA[<extensions><chart/></extensions>]]></invalid>
+  </entry>
+  <entry name="anyAttribute" summary="Allow attributes through a wildcard.">
+    <usage>Use `xs:anyAttribute` when a type accepts extension attributes. You can name a permitted namespace and require a declaration, use one when available, or skip validation of the wildcard attributes.</usage>
+    <try>The wildcard accepts the prefixed attribute. Remove the prefix to place the attribute outside the permitted namespace.</try>
+    <schema><![CDATA[
+  <xs:element name="item"><xs:complexType>
+    <xs:anyAttribute namespace="urn:plugins" processContents="skip"/>
+  </xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<item xmlns:p="urn:plugins" p:color="blue"/>]]></valid>
+    <invalid><![CDATA[<item color="blue"/>]]></invalid>
+  </entry>
+  <entry name="unique" summary="Require distinct values wherever selected fields are present.">
+    <usage>Place `xs:unique` under the element that defines the scope. Its selector finds rows and its fields identify their comparable values. Rows with missing fields do not contribute a tuple.</usage>
+    <try>Two rows have different codes and one has no code. Add a duplicate code to see the uniqueness error.</try>
+    <schema><![CDATA[
+  <xs:element name="items"><xs:complexType><xs:sequence>
+    <xs:element name="item" maxOccurs="unbounded"><xs:complexType>
+      <xs:attribute name="code" type="xs:string"/>
+    </xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+    <xs:unique name="codes"><xs:selector xpath="item"/><xs:field xpath="@code"/></xs:unique>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<items><item code="a"/><item/><item code="b"/></items>]]></valid>
+    <invalid><![CDATA[<items><item code="a"/><item/><item code="a"/></items>]]></invalid>
+  </entry>
+  <entry name="key" summary="Require a complete, unique key in every selected row.">
+    <usage>Use `xs:key` for a local table of identities. Every selected row needs a value for each field, and the combined field values must be unique.</usage>
+    <try>The schema makes the attribute optional at the element level. The key still fails when a selected row leaves it out.</try>
+    <schema><![CDATA[
+  <xs:element name="items"><xs:complexType><xs:sequence>
+    <xs:element name="item" maxOccurs="unbounded"><xs:complexType>
+      <xs:attribute name="id" type="xs:string"/>
+    </xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+    <xs:key name="itemIds"><xs:selector xpath="item"/><xs:field xpath="@id"/></xs:key>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<items><item id="a"/><item id="b"/></items>]]></valid>
+    <invalid><![CDATA[<items><item id="a"/><item/></items>]]></invalid>
+  </entry>
+  <entry name="keyref" summary="Require selected field values to match an existing key.">
+    <usage>Use `xs:keyref` for a relationship between rows. Its `refer` points to an `xs:key` or `xs:unique` with the same number of fields.</usage>
+    <try>The passing use points to the item with ID `a`. The invalid use points to an absent ID.</try>
+    <schema><![CDATA[
+  <xs:element name="catalog"><xs:complexType><xs:sequence>
+    <xs:element name="item"><xs:complexType><xs:attribute name="id" type="xs:string"/></xs:complexType></xs:element>
+    <xs:element name="use"><xs:complexType><xs:attribute name="target" type="xs:string"/></xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+    <xs:key name="itemIds"><xs:selector xpath="item"/><xs:field xpath="@id"/></xs:key>
+    <xs:keyref name="targets" refer="itemIds"><xs:selector xpath="use"/><xs:field xpath="@target"/></xs:keyref>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<catalog><item id="a"/><use target="a"/></catalog>]]></valid>
+    <invalid><![CDATA[<catalog><item id="a"/><use target="b"/></catalog>]]></invalid>
+  </entry>
+  <entry name="selector" summary="Choose the rows checked by an identity constraint.">
+    <usage>Use a selector inside `xs:key`, `xs:unique`, or `xs:keyref`. Its restricted XPath selects candidate elements relative to the element that owns the identity constraint.</usage>
+    <try>The selector checks `entry` rows only. An `aside` can reuse the same code. A second entry with that code fails.</try>
+    <schema><![CDATA[
+  <xs:element name="items"><xs:complexType><xs:choice maxOccurs="unbounded">
+    <xs:element name="entry"><xs:complexType><xs:attribute name="code" type="xs:string"/></xs:complexType></xs:element>
+    <xs:element name="aside"><xs:complexType><xs:attribute name="code" type="xs:string"/></xs:complexType></xs:element>
+  </xs:choice></xs:complexType>
+    <xs:unique name="entryCodes"><xs:selector xpath="entry"/><xs:field xpath="@code"/></xs:unique>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<items><entry code="a"/><aside code="a"/></items>]]></valid>
+    <invalid><![CDATA[<items><entry code="a"/><entry code="a"/></items>]]></invalid>
+  </entry>
+  <entry name="field" summary="Choose one value from each row of an identity constraint.">
+    <usage>Use `xs:field` to select a value relative to one row chosen by the selector. Several fields form a tuple, so each individual field may repeat.</usage>
+    <try>A route is identified by its origin and destination together. Reusing an origin works. Repeating the entire route fails.</try>
+    <schema><![CDATA[
+  <xs:element name="routes"><xs:complexType><xs:sequence>
+    <xs:element name="route" maxOccurs="unbounded"><xs:complexType>
+      <xs:attribute name="from" type="xs:string"/>
+      <xs:attribute name="to" type="xs:string"/>
+    </xs:complexType></xs:element>
+  </xs:sequence></xs:complexType>
+    <xs:key name="routeIds"><xs:selector xpath="route"/><xs:field xpath="@from"/><xs:field xpath="@to"/></xs:key>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<routes><route from="a" to="b"/><route from="a" to="c"/></routes>]]></valid>
+    <invalid><![CDATA[<routes><route from="a" to="b"/><route from="a" to="b"/></routes>]]></invalid>
+  </entry>
+  <entry name="alternative" summary="Choose the validation type using an XPath test.">
+    <usage>Place alternatives under an element declaration. XSD checks the tests in order and selects the first match. An alternative without a test supplies a default.</usage>
+    <try>The attribute selects the integer variant. Change the text to a word or change the attribute to select the text fallback.</try>
+    <schema><![CDATA[
+  <xs:complexType name="Number"><xs:simpleContent><xs:extension base="xs:integer">
+    <xs:attribute name="kind" type="xs:string"/>
+  </xs:extension></xs:simpleContent></xs:complexType>
+  <xs:complexType name="Text"><xs:simpleContent><xs:extension base="xs:string">
+    <xs:attribute name="kind" type="xs:string"/>
+  </xs:extension></xs:simpleContent></xs:complexType>
+  <xs:element name="value">
+    <xs:alternative test="@kind = 'number'" type="Number"/>
+    <xs:alternative type="Text"/>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<value kind="number">7</value>]]></valid>
+    <invalid><![CDATA[<value kind="number">seven</value>]]></invalid>
+  </entry>
+  <entry name="notation" summary="Declare a symbolic name for a notation or format.">
+    <usage>Declare `xs:notation` at the top level with a public identifier, a system identifier, or both. Use the name in an enumeration derived from `xs:NOTATION` when an instance must select a declared notation.</usage>
+    <try>The declaration supplies the name used by the restricted type. Try a different name.</try>
+    <schema><![CDATA[
+  <xs:notation name="svg" public="image/svg+xml"/>
+  <xs:simpleType name="Format"><xs:restriction base="xs:NOTATION">
+    <xs:enumeration value="svg"/>
+  </xs:restriction></xs:simpleType>
+  <xs:element name="format" type="Format"/>
+]]></schema>
+    <valid><![CDATA[<format>svg</format>]]></valid>
+    <invalid><![CDATA[<format>bitmap</format>]]></invalid>
+  </entry>
+  <entry name="annotation" summary="Attach human-readable or machine-readable metadata to a schema.">
+    <usage>Use `xs:annotation` on a declaration or at the schema top level. It can group `xs:documentation` for people and `xs:appinfo` for other tools.</usage>
+    <try>Both presets validate. Edit the annotation and run again to see that the string type still governs the instance.</try>
+    <schema><![CDATA[
+  <xs:element name="name" type="xs:string">
+    <xs:annotation><xs:documentation>Display name</xs:documentation></xs:annotation>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<name>Ada</name>]]></valid>
+    <alternate><![CDATA[<name>Grace</name>]]></alternate>
+  </entry>
+  <entry name="appinfo" summary="Give downstream tools machine-readable schema metadata.">
+    <usage>Put tool-specific metadata inside `xs:appinfo`. A form generator might read a widget hint. Standard XSD validation continues to follow the declared type.</usage>
+    <try>Both values validate under the integer type. Changing the widget hint alters only the metadata for tools that choose to read it.</try>
+    <schema><![CDATA[
+  <xs:element name="quantity" type="xs:integer">
+    <xs:annotation><xs:appinfo>
+      <ui:widget xmlns:ui="urn:example:form">stepper</ui:widget>
+    </xs:appinfo></xs:annotation>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<quantity>2</quantity>]]></valid>
+    <alternate><![CDATA[<quantity>15</quantity>]]></alternate>
+  </entry>
+  <entry name="documentation" summary="Document a schema declaration for its readers.">
+    <usage>Add `xs:documentation` within an annotation to describe a declaration. Use `xml:lang` for the language and `source` to point to further material.</usage>
+    <try>Both valid presets use dates. The annotation supplies human-readable context for that field.</try>
+    <schema><![CDATA[
+  <xs:element name="dueDate" type="xs:date">
+    <xs:annotation>
+      <xs:documentation xml:lang="en">Last day to pay the invoice.</xs:documentation>
+    </xs:annotation>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<dueDate>2026-12-01</dueDate>]]></valid>
+    <alternate><![CDATA[<dueDate>2026-12-31</dueDate>]]></alternate>
+  </entry>
+  <entry name="simpleType" summary="Name or define a datatype for text or an attribute value.">
+    <usage>Define a simple type with a restriction, list, or union. Put a reusable named type at the top level, or place an anonymous type in an element or attribute declaration.</usage>
+    <try>The type names the allowed status values. Try a third spelling.</try>
+    <schema><![CDATA[
+  <xs:simpleType name="Status"><xs:restriction base="xs:string">
+    <xs:enumeration value="draft"/>
+    <xs:enumeration value="published"/>
+  </xs:restriction></xs:simpleType>
+  <xs:element name="status" type="Status"/>
+]]></schema>
+    <valid><![CDATA[<status>draft</status>]]></valid>
+    <invalid><![CDATA[<status>pending</status>]]></invalid>
+  </entry>
+  <entry name="restriction" anchor="element-restriction" summary="Make a simple type by narrowing an existing datatype.">
+    <usage>Use a simple-type restriction to add facets such as a range, pattern, or enumeration. Every value of the derived type must fit the base type as well.</usage>
+    <try>The base type accepts any integer. The restricted type accepts percentages from zero through 100.</try>
+    <schema><![CDATA[
+  <xs:element name="percent"><xs:simpleType><xs:restriction base="xs:integer">
+    <xs:minInclusive value="0"/>
+    <xs:maxInclusive value="100"/>
+  </xs:restriction></xs:simpleType></xs:element>
+]]></schema>
+    <valid><![CDATA[<percent>100</percent>]]></valid>
+    <invalid><![CDATA[<percent>101</percent>]]></invalid>
+  </entry>
+  <entry name="list" summary="Parse whitespace-separated text into typed items.">
+    <usage>Use `xs:list` when a single simple value contains several items of one type. Validation checks every item and treats runs of whitespace as separators.</usage>
+    <try>The first input contains three positive integers. The second contains a zero.</try>
+    <schema><![CDATA[
+  <xs:element name="counts"><xs:simpleType>
+    <xs:list itemType="xs:positiveInteger"/>
+  </xs:simpleType></xs:element>
+]]></schema>
+    <valid><![CDATA[<counts>2  5 7</counts>]]></valid>
+    <invalid><![CDATA[<counts>2 0 7</counts>]]></invalid>
+  </entry>
+  <entry name="union" summary="Allow a value that matches any of several datatypes.">
+    <usage>Use `xs:union` when a field can take several distinct kinds of simple value. Supply named `memberTypes`, inline simple types, or both.</usage>
+    <try>The first sample is a number. Try `unknown` or the failing third spelling.</try>
+    <schema><![CDATA[
+  <xs:simpleType name="Unknown"><xs:restriction base="xs:string">
+    <xs:enumeration value="unknown"/>
+  </xs:restriction></xs:simpleType>
+  <xs:element name="estimate"><xs:simpleType>
+    <xs:union memberTypes="xs:decimal Unknown"/>
+  </xs:simpleType></xs:element>
+]]></schema>
+    <valid><![CDATA[<estimate>12.5</estimate>]]></valid>
+    <invalid><![CDATA[<estimate>unsure</estimate>]]></invalid>
+  </entry>
+  <entry name="schema" summary="Set the target namespace and assemble schema declarations.">
+    <usage>Use `xs:schema` as the document element of an XSD file. Its `targetNamespace` applies to global declarations. Set `elementFormDefault` when local declarations should also use that namespace.</usage>
+    <try>The root and child both belong to the target namespace in the passing sample. The other input unqualifies the child.</try>
+    <schema attributes=' targetNamespace="urn:catalog" elementFormDefault="qualified"'><![CDATA[
+  <xs:element name="catalog"><xs:complexType><xs:sequence>
+    <xs:element name="item" type="xs:string"/>
+  </xs:sequence></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<catalog xmlns="urn:catalog"><item>Tea</item></catalog>]]></valid>
+    <invalid><![CDATA[<catalog xmlns="urn:catalog"><item xmlns="">Tea</item></catalog>]]></invalid>
+  </entry>
+  <entry name="defaultOpenContent" summary="Set a wildcard policy for eligible complex types in a schema.">
+    <usage>Declare `xs:defaultOpenContent` once near the top of the schema. It supplies open content to eligible types without their own declaration, with `appliesToEmpty` controlling types that have empty content.</usage>
+    <try>The foreign element follows an order's required item. The invalid preset puts it before the item, where the suffix wildcard cannot match it.</try>
+    <schema><![CDATA[
+  <xs:defaultOpenContent mode="suffix">
+    <xs:any namespace="urn:extras" processContents="skip"/>
+  </xs:defaultOpenContent>
+  <xs:element name="order"><xs:complexType><xs:sequence>
+    <xs:element name="item" type="xs:string"/>
+  </xs:sequence></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<order xmlns:e="urn:extras"><item>Tea</item><e:gift/></order>]]></valid>
+    <invalid><![CDATA[<order xmlns:e="urn:extras"><e:gift/><item>Tea</item></order>]]></invalid>
+  </entry>
+  <entry name="include" summary="Assemble schema documents for the same target namespace.">
+    <usage>Use `xs:include` to split one vocabulary into several files. The included schema can have the same target namespace or omit it and adopt that of the including schema.</usage>
+    <try>The schema gets the SKU type from the included file shown below. Try the shorter invalid input.</try>
+    <schema><![CDATA[
+  <xs:include schemaLocation="types.xsd"/>
+  <xs:element name="sku" type="Sku"/>
+]]></schema>
+    <resource file="types.xsd"><![CDATA[<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Sku"><xs:restriction base="xs:string">
+    <xs:length value="3"/>
+  </xs:restriction></xs:simpleType>
+</xs:schema>]]></resource>
+    <valid><![CDATA[<sku>A10</sku>]]></valid>
+    <invalid><![CDATA[<sku>A1</sku>]]></invalid>
+  </entry>
+  <entry name="redefine" summary="Derive replacements for definitions from an included schema.">
+    <usage>Use `xs:redefine` to adapt a type or group from another schema in the same namespace. A redefined type derives from the original with a base reference using the same name. XSD 1.1 deprecates this construct.</usage>
+    <try>The original definition permits any integer. The redefinition requires a score of at least ten.</try>
+    <schema><![CDATA[
+  <xs:redefine schemaLocation="types.xsd">
+    <xs:simpleType name="Score"><xs:restriction base="Score">
+      <xs:minInclusive value="10"/>
+    </xs:restriction></xs:simpleType>
+  </xs:redefine>
+  <xs:element name="score" type="Score"/>
+]]></schema>
+    <resource file="types.xsd"><![CDATA[<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Score"><xs:restriction base="xs:integer"/></xs:simpleType>
+</xs:schema>]]></resource>
+    <valid><![CDATA[<score>10</score>]]></valid>
+    <invalid><![CDATA[<score>9</score>]]></invalid>
+  </entry>
+  <entry name="override" summary="Replace selected definitions while assembling another schema document.">
+    <usage>Use the XSD 1.1 `xs:override` directive when a schema document needs a replacement for a named component. Other declarations from the supplied document still participate in the assembled schema.</usage>
+    <try>The loaded document declares the root. The override changes its type from arbitrary text to an integer, so the word in the failing preset is rejected.</try>
+    <schema><![CDATA[
+  <xs:override schemaLocation="types.xsd">
+    <xs:simpleType name="Code"><xs:restriction base="xs:integer"/></xs:simpleType>
+  </xs:override>
+]]></schema>
+    <resource file="types.xsd"><![CDATA[<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Code"><xs:restriction base="xs:string"/></xs:simpleType>
+  <xs:element name="code" type="Code"/>
+</xs:schema>]]></resource>
+    <valid><![CDATA[<code>123</code>]]></valid>
+    <invalid><![CDATA[<code>ABC</code>]]></invalid>
+  </entry>
+  <entry name="import" summary="Use schema components from a different namespace.">
+    <usage>Use `xs:import` to make components from another namespace available. Bind a prefix for that namespace where you use the imported type or declaration.</usage>
+    <try>The imported money type defines the price as a decimal. Try the input containing a word.</try>
+    <schema attributes=' xmlns:m="urn:money"'><![CDATA[
+  <xs:import namespace="urn:money" schemaLocation="money.xsd"/>
+  <xs:element name="price" type="m:Amount"/>
+]]></schema>
+    <resource file="money.xsd"><![CDATA[<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:money">
+  <xs:simpleType name="Amount"><xs:restriction base="xs:decimal"/></xs:simpleType>
+</xs:schema>]]></resource>
+    <valid><![CDATA[<price>12.50</price>]]></valid>
+    <invalid><![CDATA[<price>free</price>]]></invalid>
+  </entry>
+</entries>

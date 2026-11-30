@@ -1,10 +1,10 @@
 ---
-title: xs:element
+title: "xs:element"
 ---
 
 <script setup>
-const example = {"engine":"xsd","program":"<xs:schema xmlns:xs=\"http:\/\/www.w3.org\/2001\/XMLSchema\">\n  <xs:element name=\"price\" type=\"xs:decimal\"\/>\n<\/xs:schema>","inputXml":"<price>19.95<\/price>"}
-const invalidXml = "<cost>19.95<\/cost>"
+const example = {"engine":"xsd","program":"<xs:schema xmlns:xs=\"http:\/\/www.w3.org\/2001\/XMLSchema\">\n  <xs:element name=\"price\" type=\"xs:decimal\"\/>\n<\/xs:schema>","inputXml":"<price>19.95<\/price>","inlineResources":{}}
+const otherXml = "<cost>19.95<\/cost>"
 </script>
 
 # xs:element
@@ -21,7 +21,15 @@ Put a declaration directly inside `xs:schema` to make the element available as a
 
 Run the sample, then load the invalid XML. The error identifies the undeclared root element by name.
 
-<BookExercise :config="example" :invalid-xml="invalidXml" expanded />
+<BookExercise :config="example" :alternate-xml="otherXml" expanded />
+
+## Child elements
+
+The schema's child model uses `?` for optional, `*` for zero or more, and `+` for one or more.
+
+```text
+(annotation?, ((simpleType | complexType)?, alternative*, (unique | key | keyref)*))
+```
 
 ## Schema attributes
 

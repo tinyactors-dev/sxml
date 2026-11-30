@@ -158,10 +158,18 @@ navigation and preserves the copyright and publication notices.
 
 ## XSD entries
 
-Edit `xsd-reference.xml` for the explanations, schema examples, and passing
-and failing inputs. Run `tools/reference/build-xsd-reference.sh` with the
-release CLI built, or set `SXML` to its path. The XQuery combines that
-editorial XML with attributes, defaults, facets, and section anchors
-from the checked-in Recommendations. It generates the Markdown pages and
-their sidebar. Use `--check` to verify the checked-in output. The editor
-runs sxml's WebAssembly validator in the browser.
+Edit `xsd-structures.xml`, `xsd-datatypes.xml`, or `xsd-facets.xml` for an
+entry's explanations and examples. Entries can supply a schema and XML
+presets, or use `lexical` for text-only datatype examples. Composition
+examples can include a `resource` whose file name matches the schema
+location. Use `alternate` in place of `invalid` to show another valid input.
+
+Run `tools/reference/build-xsd-reference.sh` with the release CLI built, or
+set `SXML` to its path. The XQuery checks editorial coverage against the
+checked-in Recommendations and extracts attributes, default values,
+content models, facets, and section anchors. It generates Markdown and the
+sidebar. Use `--check` to verify the checked-in output.
+
+Run `npm run --prefix website check:xsd` after installing the site's
+dependencies. It compiles every example and checks both preset outcomes
+with the same sxml WebAssembly package that the browser uses.

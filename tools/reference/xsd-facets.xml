@@ -1,0 +1,97 @@
+<entries>
+  <entry name="length" summary="Require a value to have exactly the specified length.">
+    <usage>For strings, `xs:length` counts characters. For binary types it counts decoded bytes, and for list types it counts items.</usage>
+    <try>The code must have three characters. The failing code has two.</try>
+    <constraint base="string" value="3"/>
+    <lexical valid="A10" invalid="A1"/>
+  </entry>
+  <entry name="minLength" summary="Require a value to meet a minimum length.">
+    <usage>Use `xs:minLength` to exclude empty or too-short values. Choose a base type with the whitespace behavior you want before measuring length.</usage>
+    <try>The token type collapses surrounding whitespace. A name padded with spaces still needs at least two characters.</try>
+    <constraint base="token" value="2"/>
+    <lexical valid="  Ada  " invalid="  A  "/>
+  </entry>
+  <entry name="maxLength" summary="Set the largest permitted length.">
+    <usage>Use `xs:maxLength` to cap the length of text, decoded binary data, or a typed list. Combine it with a lower bound when the domain has both.</usage>
+    <try>Two decoded bytes fit. The failing sample has three decoded bytes.</try>
+    <constraint base="hexBinary" value="2"/>
+    <lexical valid="0AFF" invalid="0AFF01"/>
+  </entry>
+  <entry name="pattern" summary="Restrict the spelling of a value with an XSD regular expression.">
+    <usage>Use `xs:pattern` for structured codes. XSD regexes match the full lexical value, so write the required prefix, characters, and repetitions directly.</usage>
+    <try>The sample requires two uppercase ASCII letters and three digits. Lowercase letters fail.</try>
+    <constraint base="string" value="[A-Z]{2}[0-9]{3}"/>
+    <lexical valid="AB123" invalid="Ab123"/>
+  </entry>
+  <entry name="enumeration" summary="Restrict a type to explicitly listed values.">
+    <usage>Write one `xs:enumeration` per allowed value. The base type determines equality, so several different spellings can represent the same enumerated value.</usage>
+    <try>The type lists the integer 7. The spelling `007` represents the same value. The failing preset represents 8.</try>
+    <constraint base="integer" value="7"/>
+    <lexical valid="007" invalid="008"/>
+  </entry>
+  <entry name="whiteSpace" summary="Choose how a type normalizes whitespace before validation.">
+    <usage>`preserve` keeps whitespace, `replace` turns tabs and line breaks into spaces, and `collapse` also trims and compresses runs of spaces. A base type can fix or constrain this setting.</usage>
+    <try>Collapse turns the first input into the enumerated value. Edit the schema to use `preserve` and rerun it.</try>
+    <schema><![CDATA[
+  <xs:element name="label"><xs:simpleType><xs:restriction base="xs:string">
+    <xs:whiteSpace value="collapse"/>
+    <xs:enumeration value="Tea Shop"/>
+  </xs:restriction></xs:simpleType></xs:element>
+]]></schema>
+    <valid><![CDATA[<label>  Tea   Shop  </label>]]></valid>
+    <invalid><![CDATA[<label>  Tea   Store  </label>]]></invalid>
+  </entry>
+  <entry name="maxInclusive" summary="Set an upper bound that includes the boundary value.">
+    <usage>Use `xs:maxInclusive` for a deadline, cap, or other upper bound when equality is allowed. The comparison uses the base type's ordering.</usage>
+    <try>The maximum rate is exactly 5.00. A slightly higher value fails.</try>
+    <constraint base="decimal" value="5.00"/>
+    <lexical valid="5.00" invalid="5.01"/>
+  </entry>
+  <entry name="maxExclusive" summary="Set an upper bound that excludes the boundary value.">
+    <usage>Use `xs:maxExclusive` to end a half-open interval or require a value to be strictly below a threshold.</usage>
+    <try>December 31 precedes the cutoff. January 1 is the cutoff itself and fails.</try>
+    <constraint base="date" value="2027-01-01"/>
+    <lexical valid="2026-12-31" invalid="2027-01-01"/>
+  </entry>
+  <entry name="minExclusive" summary="Set a lower bound that excludes the boundary value.">
+    <usage>Use `xs:minExclusive` when a quantity must be strictly greater than a threshold. A decimal amount can be positive without being a whole number.</usage>
+    <try>The amount must be positive. The smallest displayed amount passes and zero fails.</try>
+    <constraint base="decimal" value="0"/>
+    <lexical valid="0.01" invalid="0"/>
+  </entry>
+  <entry name="minInclusive" summary="Set a lower bound that includes the boundary value.">
+    <usage>Use `xs:minInclusive` when the lower boundary is itself a valid value, such as zero for an inventory count.</usage>
+    <try>Zero fits the type. A negative count fails.</try>
+    <constraint base="integer" value="0"/>
+    <lexical valid="0" invalid="-1"/>
+  </entry>
+  <entry name="totalDigits" summary="Cap the number of decimal digits required to represent a value.">
+    <usage>Use `xs:totalDigits` to restrict decimal precision. The sign and decimal point are outside the count. Insignificant zeroes in a spelling do not add digits to the represented value.</usage>
+    <try>The first spelling represents 12.3, which needs three digits. The other value needs four.</try>
+    <constraint base="decimal" value="3"/>
+    <lexical valid="12.300" invalid="12.34"/>
+  </entry>
+  <entry name="fractionDigits" summary="Cap the number of decimal digits needed after the decimal point.">
+    <usage>Use `xs:fractionDigits` for values representable with at most a given number of fractional digits. For an exact display format, choose a lexical rule as well.</usage>
+    <try>12.500 represents a value that needs only one fractional digit. The failing amount needs three.</try>
+    <constraint base="decimal" value="2"/>
+    <lexical valid="12.500" invalid="12.501"/>
+  </entry>
+  <entry name="assertion" summary="Use XPath to restrict a simple type's value.">
+    <usage>Use `xs:assertion` in a simple-type restriction. The XPath test accesses the typed value through `$value`. Use `xs:assert` in a complex type when you need the surrounding element and its fields.</usage>
+    <try>The rule accepts integer multiples of five. Run the valid sample and then try a nearby integer.</try>
+    <schema><![CDATA[
+  <xs:element name="value"><xs:simpleType><xs:restriction base="xs:integer">
+    <xs:assertion test="$value mod 5 = 0"/>
+  </xs:restriction></xs:simpleType></xs:element>
+]]></schema>
+    <valid><![CDATA[<value>15</value>]]></valid>
+    <invalid><![CDATA[<value>16</value>]]></invalid>
+  </entry>
+  <entry name="explicitTimezone" summary="Require or forbid an explicit timezone in a temporal value.">
+    <usage>Use `xs:explicitTimezone` on a temporal type to choose `required`, `prohibited`, or `optional`, subject to the base type's restriction. `xs:dateTimeStamp` is a built-in type with a required timezone.</usage>
+    <try>The date must record a timezone. The date with `Z` passes and the plain date fails.</try>
+    <constraint base="date" value="required"/>
+    <lexical valid="2026-11-30Z" invalid="2026-11-30"/>
+  </entry>
+</entries>

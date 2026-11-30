@@ -3,7 +3,7 @@ import { ref, onUnmounted } from 'vue'
 import { withBase } from 'vitepress'
 import type { Exercise, ExerciseRun } from './book-exercise.worker'
 
-const props = defineProps<{ config: Exercise; expanded?: boolean; invalidXml?: string }>()
+const props = defineProps<{ config: Exercise; expanded?: boolean; alternateXml?: string; alternateIsValid?: boolean }>()
 const { engine, source, file, resources = [], method } = props.config
 const hasInput = source !== undefined || props.config.inputXml !== undefined
 const language = { xpath: 'XPath', xquery: 'XQuery', xslt: 'XSLT', xsd: 'XSD', mcp: 'MCP' }[engine]
@@ -46,7 +46,7 @@ async function prepare() {
       Promise.all(resources.map(async path => [path, await readAsset(path, controller.signal)] as const)),
     ])
     if (controller.signal.aborted) return
-    defaults = { program: text, source: xml, resources: Object.fromEntries(extra) }
+    defaults = { program: text, source: xml, resources: { ...props.config.inlineResources, ...Object.fromEntries(extra) } }
     if (file) program.value = text
     if (source) input.value = xml ?? ''
   } catch (problem) {
@@ -119,11 +119,12 @@ onUnmounted(stop)
         </label>
         <details v-if="hasInput" class="exercise-input" :open="expanded || undefined">
           <summary>Input XML <code v-if="source">{{ source }}</code></summary>
-          <div v-if="invalidXml !== undefined" class="exercise-presets" aria-label="Input presets" role="group">
+          <div v-if="alternateXml !== undefined" class="exercise-presets" aria-label="Input presets" role="group">
             <button type="button" :disabled="phase !== 'idle'"
               :aria-pressed="input === config.inputXml" @click="setInput(config.inputXml ?? '')">Valid XML</button>
             <button type="button" :disabled="phase !== 'idle'"
-              :aria-pressed="input === invalidXml" @click="setInput(invalidXml)">Invalid XML</button>
+              :aria-pressed="input === alternateXml" @click="setInput(alternateXml)"
+            >{{ alternateIsValid ? 'Alternate XML' : 'Invalid XML' }}</button>
           </div>
           <textarea v-model="input" :rows="expanded ? 5 : 8" wrap="soft" spellcheck="false"
             :disabled="phase !== 'idle'" aria-label="Input XML"></textarea>

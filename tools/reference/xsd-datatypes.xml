@@ -1,0 +1,378 @@
+<entries>
+    <entry name="decimal" summary="Validate exact decimal numbers, such as amounts and rates.">
+      <usage>Use `xs:decimal` for finite base-ten numbers. `19.95`, `-2`, and `0.50` are valid spellings. Scientific notation such as `1.995E1` is outside this type. Trailing zeroes preserve the value, so `2.0` and `2.00` compare equal.</usage>
+      <try>The two presets express the same amount in different notation. Try `19.9500` after loading the invalid preset.</try>
+      <schema><![CDATA[
+  <xs:element name="price" type="xs:decimal"/>
+]]></schema>
+      <valid><![CDATA[<price>19.95</price>]]></valid>
+      <invalid><![CDATA[<price>1.995E1</price>]]></invalid>
+    </entry>
+    <entry name="date" summary="Validate a calendar date with an optional timezone.">
+      <usage>Use `xs:date` when you need a Gregorian calendar day, such as a due date. A date can end with `Z` or a timezone offset. Calendar rules apply, including leap years.</usage>
+      <try>The valid input uses a leap day. The invalid preset changes only the year. Try appending `Z` to the valid date.</try>
+      <schema><![CDATA[
+  <xs:element name="due" type="xs:date"/>
+]]></schema>
+      <valid><![CDATA[<due>2024-02-29</due>]]></valid>
+      <invalid><![CDATA[<due>2025-02-29</due>]]></invalid>
+    </entry>
+    <entry name="boolean" summary="Validate an on/off flag with two possible values.">
+      <usage>Use `xs:boolean` for a flag. The accepted spellings are `true`, `false`, `1`, and `0`. They represent two values, so `1` and `true` are equivalent. Spellings are case-sensitive.</usage>
+      <try>The valid preset uses `1`. The invalid preset uses `True`. Change it to lowercase and run the validation again.</try>
+      <schema><![CDATA[
+  <xs:element name="paid" type="xs:boolean"/>
+]]></schema>
+      <valid><![CDATA[<paid>1</paid>]]></valid>
+      <invalid><![CDATA[<paid>True</paid>]]></invalid>
+    </entry>
+
+  <entry name="anyType" anchor="builtin-ctd" summary="Accept mixed text, child elements, and attributes in an open element.">
+    <usage>An element with no declared type uses `xs:anyType` by default. Use it when you know the container's name and intentionally leave its internal structure open. Its wildcards use lax validation, so declarations that are available can still apply.</usage>
+    <try>The payload can mix text with nested markup. The invalid preset changes the root name, which still needs a declaration.</try>
+    <schema><![CDATA[
+  <xs:element name="payload" type="xs:anyType"/>
+]]></schema>
+    <valid><![CDATA[<payload flag="on">Text <extra/></payload>]]></valid>
+    <invalid><![CDATA[<unknown flag="on">Text <extra/></unknown>]]></invalid>
+  </entry>
+  <entry name="anySimpleType" summary="Accept text under the root of the simple-type hierarchy.">
+    <usage>`xs:anySimpleType` sits below `xs:anyType` and above the atomic and list types. Use it to allow arbitrary simple content in an element that cannot contain child elements.</usage>
+    <try>A text payload passes. Try putting an element inside the payload.</try>
+    <schema><![CDATA[
+  <xs:element name="value" type="xs:anySimpleType"/>
+]]></schema>
+    <valid><![CDATA[<value>free text</value>]]></valid>
+    <invalid><![CDATA[<value><child/></value>]]></invalid>
+  </entry>
+  <entry name="anyAtomicType" summary="Refer to the root of the atomic datatype hierarchy.">
+    <usage>`xs:anyAtomicType` is the common ancestor of primitive types such as `xs:boolean`, `xs:decimal`, and `xs:string`. It also describes type relationships in schema-aware XPath and XQuery. Direct use as an element's type allows simple text.</usage>
+    <try>Run the text sample, then test an element with nested markup.</try>
+    <schema><![CDATA[
+  <xs:element name="value" type="xs:anyAtomicType"/>
+]]></schema>
+    <valid><![CDATA[<value>plain text</value>]]></valid>
+    <invalid><![CDATA[<value><child/></value>]]></invalid>
+  </entry>
+  <entry name="error" anchor="xsd-error" summary="Deliberately reject every value assigned to a type.">
+    <usage>`xs:error` has an empty value space. Use it as a fallback in conditional type assignment to reject cases that match none of your accepted alternatives.</usage>
+    <try>The true branch picks an integer. Changing the flag selects `xs:error` and rejects the same number.</try>
+    <schema><![CDATA[
+  <xs:element name="entry">
+    <xs:alternative test="@allowed = 'yes'">
+      <xs:complexType><xs:simpleContent><xs:extension base="xs:integer">
+        <xs:attribute name="allowed" type="xs:string"/>
+      </xs:extension></xs:simpleContent></xs:complexType>
+    </xs:alternative>
+    <xs:alternative type="xs:error"/>
+  </xs:element>
+]]></schema>
+    <valid><![CDATA[<entry allowed="yes">7</entry>]]></valid>
+    <invalid><![CDATA[<entry allowed="no">7</entry>]]></invalid>
+  </entry>
+  <entry name="string" summary="Accept arbitrary text as a simple value.">
+    <usage>Use `xs:string` for labels or messages whose whitespace is meaningful. Its whitespace rule preserves the characters the XML parser delivers.</usage>
+    <try>The text passes. The invalid preset adds a child element, which requires a complex type.</try>
+    <schema><![CDATA[
+  <xs:element name="message" type="xs:string"/>
+]]></schema>
+    <valid><![CDATA[<message>  Tea and cake  </message>]]></valid>
+    <invalid><![CDATA[<message>Tea <strong>and cake</strong></message>]]></invalid>
+  </entry>
+  <entry name="float" summary="Validate a single-precision binary floating-point number.">
+    <usage>Use `xs:float` for measurements with IEEE 754 binary32 precision. It accepts scientific notation and the special values `INF`, `-INF`, and `NaN`. Choose `xs:decimal` when exact base-ten values matter.</usage>
+    <try>Try `1.25E-3`, then compare the spelling `INF` with the invalid preset.</try>
+    <lexical valid="1.25E-3" invalid="Infinity"/>
+  </entry>
+  <entry name="double" summary="Validate a double-precision binary floating-point number.">
+    <usage>Use `xs:double` for IEEE 754 binary64 values. It supports exponent notation and special values, with more precision and a wider range than `xs:float`.</usage>
+    <try>Run the exponent sample. Change the exponent marker back from `D` to `E` in the failing input.</try>
+    <lexical valid="6.02214076E23" invalid="6.02214076D23"/>
+  </entry>
+  <entry name="duration" summary="Represent a duration that may contain calendar and clock units.">
+    <usage>Use `xs:duration` for periods written with `P` before date units and `T` before clock units. Calendar months and elapsed seconds are separate components, so comparisons can depend on the calendar.</usage>
+    <try>`P1M2DT3H` means one month, two days, and three hours. The failing input omits the marker that introduces hours.</try>
+    <lexical valid="P1M2DT3H" invalid="P1M2D3H"/>
+  </entry>
+  <entry name="dateTime" summary="Validate a calendar date and a time of day.">
+    <usage>Use `xs:dateTime` for a timestamp whose timezone may be absent. Write a literal `T` between the date and time. Choose `xs:dateTimeStamp` when the timezone is required.</usage>
+    <try>Validate the timestamp, then replace the `T` with a space using the failing preset.</try>
+    <lexical valid="2026-11-30T09:15:00Z" invalid="2026-11-30 09:15:00Z"/>
+  </entry>
+  <entry name="time" summary="Validate a clock time independent of a calendar date.">
+    <usage>Use `xs:time` for values such as a daily cutoff. Include hours, minutes, and seconds. Fractional seconds and a timezone are optional.</usage>
+    <try>The valid sample includes an offset. The failing sample leaves out seconds.</try>
+    <lexical valid="09:15:00+02:00" invalid="09:15+02:00"/>
+  </entry>
+  <entry name="gYearMonth" summary="Represent one month of a specific Gregorian year.">
+    <usage>Use `xs:gYearMonth` for a reporting month or an expiry period. It carries a year and a month and can include a timezone offset.</usage>
+    <try>Check the billing month, then try the invalid thirteenth month.</try>
+    <lexical valid="2026-11" invalid="2026-13"/>
+  </entry>
+  <entry name="gYear" summary="Represent a Gregorian year.">
+    <usage>Use `xs:gYear` for values such as the year of a report. The year can have more than four digits and can include a timezone.</usage>
+    <try>Try a year by itself, then supply a year and month as the invalid preset does.</try>
+    <lexical valid="2026" invalid="2026-11"/>
+  </entry>
+  <entry name="gMonthDay" summary="Represent a recurring month and day.">
+    <usage>Use `xs:gMonthDay` for an anniversary or an annual deadline without a year. Write two leading hyphens followed by the month and day.</usage>
+    <try>April 30 passes. April 31 is outside the calendar.</try>
+    <lexical valid="--04-30" invalid="--04-31"/>
+  </entry>
+  <entry name="gDay" summary="Represent a recurring day of the month.">
+    <usage>Use `xs:gDay` for a monthly event whose configured day is independent of the month. Separate scheduling logic decides how to handle short months.</usage>
+    <try>Try day 15, written after three hyphens. The invalid preset asks for day 32.</try>
+    <lexical valid="---15" invalid="---32"/>
+  </entry>
+  <entry name="gMonth" summary="Represent a recurring month of the year.">
+    <usage>Use `xs:gMonth` for a month without a year, such as the beginning of a fiscal year. Write two leading hyphens and a two-digit month.</usage>
+    <try>Try `--12` for December and `--13` for a month outside the range.</try>
+    <lexical valid="--12" invalid="--13"/>
+  </entry>
+  <entry name="hexBinary" summary="Decode bytes from pairs of hexadecimal digits.">
+    <usage>Use `xs:hexBinary` for short binary identifiers and fixed-size digests. Each byte needs two digits. A length facet counts decoded bytes.</usage>
+    <try>The first input contains two bytes. The failing input leaves the last byte with only one digit.</try>
+    <lexical valid="0AFF" invalid="0AF"/>
+  </entry>
+  <entry name="base64Binary" summary="Decode Base64 text into bytes.">
+    <usage>Use `xs:base64Binary` for binary data embedded in XML. Its length facets count bytes after decoding. The final group has padding when the byte count requires it.</usage>
+    <try>`SGk=` encodes the two bytes of “Hi”. Replace a Base64 character with `?` to see a validation error.</try>
+    <lexical valid="SGk=" invalid="SG?="/>
+  </entry>
+  <entry name="anyURI" summary="Carry a URI reference, including a relative reference.">
+    <usage>Use `xs:anyURI` for links and identifiers. XSD 1.1 gives it a broad lexical space. Validation does not resolve a link, check that it exists, or require a specific scheme.</usage>
+    <try>Both presets pass. Compare a relative reference with an absolute one.</try>
+    <schema><![CDATA[
+  <xs:element name="link" type="xs:anyURI"/>
+]]></schema>
+    <valid><![CDATA[<link>../images/chart.svg</link>]]></valid>
+    <alternate><![CDATA[<link>https://example.org/report</link>]]></alternate>
+  </entry>
+  <entry name="QName" summary="Resolve a qualified name using the XML namespace context.">
+    <usage>Use `xs:QName` for references to named XML resources. Validation resolves a prefix to its namespace, so different prefixes can name the same value.</usage>
+    <try>The predefined `xml` prefix is bound. The failing preset uses a prefix with no namespace declaration.</try>
+    <lexical valid="xml:lang" invalid="unbound:lang"/>
+  </entry>
+  <entry name="notation-type" label="xs:NOTATION" anchor="NOTATION" summary="Identify a declared notation that describes a format.">
+    <usage>Define an `xs:notation`, then restrict `xs:NOTATION` with an enumeration. Use the restricted type when an instance must select from the schema's declared formats.</usage>
+    <try>The declaration and enumeration allow `svg`. Try the symbol `png`.</try>
+    <schema><![CDATA[
+  <xs:notation name="svg" public="image/svg+xml"/>
+  <xs:notation name="png" public="image/png"/>
+  <xs:simpleType name="format"><xs:restriction base="xs:NOTATION">
+    <xs:enumeration value="svg"/>
+  </xs:restriction></xs:simpleType>
+  <xs:element name="format" type="format"/>
+]]></schema>
+    <valid><![CDATA[<format>svg</format>]]></valid>
+    <invalid><![CDATA[<format>png</format>]]></invalid>
+  </entry>
+  <entry name="normalizedString" summary="Replace tabs and line breaks with spaces.">
+    <usage>Use `xs:normalizedString` when a value should preserve runs of spaces while normalizing tabs, carriage returns, and newlines to individual spaces.</usage>
+    <try>The enumeration expects two spaces between the names. A tab followed by a space becomes two spaces and passes. A single space fails.</try>
+    <schema><![CDATA[
+  <xs:element name="label"><xs:simpleType>
+    <xs:restriction base="xs:normalizedString">
+      <xs:enumeration value="Tea  Shop"/>
+    </xs:restriction>
+  </xs:simpleType></xs:element>
+]]></schema>
+    <valid><![CDATA[<label>Tea&#x9; Shop</label>]]></valid>
+    <invalid><![CDATA[<label>Tea Shop</label>]]></invalid>
+  </entry>
+  <entry name="token" summary="Trim and collapse whitespace in a text value.">
+    <usage>Use `xs:token` when labels should compare equal despite differences in padding or runs of whitespace. The resulting value can still contain single spaces.</usage>
+    <try>The first label collapses to the enumeration value. The second changes the actual word.</try>
+    <schema><![CDATA[
+  <xs:element name="label"><xs:simpleType>
+    <xs:restriction base="xs:token"><xs:enumeration value="Tea Shop"/></xs:restriction>
+  </xs:simpleType></xs:element>
+]]></schema>
+    <valid><![CDATA[<label>  Tea&#x9;   Shop  </label>]]></valid>
+    <invalid><![CDATA[<label>Tea Store</label>]]></invalid>
+  </entry>
+  <entry name="language" summary="Check the shape of a language tag.">
+    <usage>Use `xs:language` for language identifiers such as `en-GB`. The lexical rule checks the tag's shape. A language registry is a separate source of which subtags are assigned.</usage>
+    <try>Try a hyphen between the language and region, then check an underscore.</try>
+    <lexical valid="en-GB" invalid="en_GB"/>
+  </entry>
+  <entry name="NMTOKEN" summary="Accept a token made from XML name characters.">
+    <usage>Use `xs:NMTOKEN` when a single token may contain name characters such as digits and punctuation. A digit can appear first. The lexical rule permits colons without resolving them as namespaces.</usage>
+    <try>A digit-leading token passes. A value split by a space fails.</try>
+    <lexical valid="12-blue" invalid="12 blue"/>
+  </entry>
+  <entry name="NMTOKENS" summary="Accept a nonempty whitespace-separated list of name tokens.">
+    <usage>Use `xs:NMTOKENS` for compact lists of XML name tokens. Each item follows the rules of `xs:NMTOKEN`.</usage>
+    <try>The first sample is a list of two tokens. The failing sample contains an empty list.</try>
+    <lexical valid="blue 12-red" invalid=" "/>
+  </entry>
+  <entry name="Name" summary="Check that text has the shape of an XML Name.">
+    <usage>`xs:Name` follows the XML production for names, including the first-character rule and permission to use colons. Use `xs:QName` to resolve a namespace prefix.</usage>
+    <try>A colon can appear in an XML Name. A digit at the start fails.</try>
+    <lexical valid="catalog:item" invalid="9item"/>
+  </entry>
+  <entry name="NCName" summary="Check the shape of a name without a colon.">
+    <usage>Use `xs:NCName` for local names or namespace prefixes stored as values. Its name-character rules allow hyphens after the first character.</usage>
+    <try>Compare a local name with text that includes a namespace prefix and colon.</try>
+    <lexical valid="item-code" invalid="catalog:item"/>
+  </entry>
+  <entry name="ID" summary="Give an element an identifier that is unique in the validation scope.">
+    <usage>Declare an attribute as `xs:ID` for document-level identities. ID values have the shape of `xs:NCName`. Validate the containing document to detect duplicates.</usage>
+    <try>The valid sample has two distinct IDs. The invalid sample repeats the first ID.</try>
+    <schema><![CDATA[
+  <xs:element name="items"><xs:complexType><xs:sequence>
+    <xs:element name="item" maxOccurs="unbounded"><xs:complexType>
+      <xs:attribute name="id" type="xs:ID" use="required"/>
+    </xs:complexType></xs:element>
+  </xs:sequence></xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<items><item id="a"/><item id="b"/></items>]]></valid>
+    <invalid><![CDATA[<items><item id="a"/><item id="a"/></items>]]></invalid>
+  </entry>
+  <entry name="IDREF" summary="Reference an ID in the same validation scope.">
+    <usage>Use `xs:IDREF` to model a pointer to an `xs:ID`. Validate the common ancestor containing both the declaration and the reference.</usage>
+    <try>The target `p1` exists in the passing preset. The other preset points at `missing`.</try>
+    <schema><![CDATA[
+  <xs:element name="page"><xs:complexType>
+    <xs:attribute name="id" type="xs:ID" use="required"/>
+    <xs:attribute name="target" type="xs:IDREF" use="required"/>
+  </xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<page id="p1" target="p1"/>]]></valid>
+    <invalid><![CDATA[<page id="p1" target="missing"/>]]></invalid>
+  </entry>
+  <entry name="IDREFS" summary="Reference a nonempty list of IDs.">
+    <usage>Use `xs:IDREFS` when one attribute contains several whitespace-separated references. Every item is checked against the IDs available in the validation scope.</usage>
+    <try>Both references in the passing sample resolve. The other sample changes only the second reference.</try>
+    <schema><![CDATA[
+  <xs:element name="pages"><xs:complexType><xs:sequence>
+    <xs:element name="page" maxOccurs="unbounded"><xs:complexType>
+      <xs:attribute name="id" type="xs:ID" use="required"/>
+    </xs:complexType></xs:element>
+  </xs:sequence><xs:attribute name="targets" type="xs:IDREFS" use="required"/>
+  </xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<pages targets="p1 p2"><page id="p1"/><page id="p2"/></pages>]]></valid>
+    <invalid><![CDATA[<pages targets="p1 missing"><page id="p1"/><page id="p2"/></pages>]]></invalid>
+  </entry>
+  <entry name="ENTITY" summary="Name an unparsed entity declared in the document's DTD.">
+    <usage>Use `xs:ENTITY` for a named external object declared with `NDATA` in a DTD. The value is the declaration's name. The declaration alone is enough for the schema check.</usage>
+    <try>The first document declares `logo`. The second refers to an entity absent from its declarations.</try>
+    <schema><![CDATA[
+  <xs:element name="asset"><xs:complexType>
+    <xs:attribute name="entity" type="xs:ENTITY" use="required"/>
+  </xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<!DOCTYPE asset [
+  <!NOTATION png SYSTEM "image/png">
+  <!ENTITY logo SYSTEM "logo.png" NDATA png>
+]>
+<asset entity="logo"/>]]></valid>
+    <invalid><![CDATA[<!DOCTYPE asset [
+  <!NOTATION png SYSTEM "image/png">
+  <!ENTITY logo SYSTEM "logo.png" NDATA png>
+]>
+<asset entity="missing"/>]]></invalid>
+  </entry>
+  <entry name="ENTITIES" summary="Name a nonempty list of unparsed entities.">
+    <usage>Use `xs:ENTITIES` when an attribute lists several DTD-declared unparsed entities. Values are whitespace-separated names.</usage>
+    <try>Both names resolve in the valid input. The invalid input changes only the second reference.</try>
+    <schema><![CDATA[
+  <xs:element name="assets"><xs:complexType>
+    <xs:attribute name="entities" type="xs:ENTITIES" use="required"/>
+  </xs:complexType></xs:element>
+]]></schema>
+    <valid><![CDATA[<!DOCTYPE assets [
+  <!NOTATION png SYSTEM "image/png">
+  <!ENTITY logo SYSTEM "logo.png" NDATA png>
+  <!ENTITY icon SYSTEM "icon.png" NDATA png>
+]>
+<assets entities="logo icon"/>]]></valid>
+    <invalid><![CDATA[<!DOCTYPE assets [
+  <!NOTATION png SYSTEM "image/png">
+  <!ENTITY logo SYSTEM "logo.png" NDATA png>
+  <!ENTITY icon SYSTEM "icon.png" NDATA png>
+]>
+<assets entities="logo missing"/>]]></invalid>
+  </entry>
+  <entry name="integer" summary="Validate a whole number with optional sign.">
+    <usage>Use `xs:integer` when fractional values are outside the domain and the schema should impose no machine-width bound. Use one of the derived types to enforce sign or width constraints.</usage>
+    <try>Compare a signed whole number with the same number written with a decimal point.</try>
+    <lexical valid="-42" invalid="-42.0"/>
+  </entry>
+  <entry name="nonPositiveInteger" summary="Accept zero and negative integers.">
+    <usage>Use `xs:nonPositiveInteger` for a quantity such as an adjustment that may be zero or reduce a balance. Its upper bound includes zero.</usage>
+    <try>Zero is accepted. One exceeds the bound.</try>
+    <lexical valid="0" invalid="1"/>
+  </entry>
+  <entry name="negativeInteger" summary="Accept integers strictly below zero.">
+    <usage>Use `xs:negativeInteger` when a whole-number value must represent a strictly negative change.</usage>
+    <try>Minus one passes. Zero fails.</try>
+    <lexical valid="-1" invalid="0"/>
+  </entry>
+  <entry name="long" summary="Validate an integer in the signed 64-bit range.">
+    <usage>Use `xs:long` for interoperable signed integer fields with bounds from −9223372036854775808 to 9223372036854775807.</usage>
+    <try>Run the exact upper bound, then increase it by one.</try>
+    <lexical valid="9223372036854775807" invalid="9223372036854775808"/>
+  </entry>
+  <entry name="int" summary="Validate an integer in the signed 32-bit range.">
+    <usage>Use `xs:int` for fields exchanged with systems that use signed 32-bit integers. The range is −2147483648 through 2147483647.</usage>
+    <try>Compare the minimum with the integer immediately below it.</try>
+    <lexical valid="-2147483648" invalid="-2147483649"/>
+  </entry>
+  <entry name="short" summary="Validate an integer in the signed 16-bit range.">
+    <usage>Use `xs:short` for values bounded to −32768 through 32767, such as a legacy signed field.</usage>
+    <try>Try the largest representable value, then add one.</try>
+    <lexical valid="32767" invalid="32768"/>
+  </entry>
+  <entry name="byte" summary="Validate an integer in the signed 8-bit range.">
+    <usage>Use `xs:byte` for a signed 8-bit number from −128 through 127. Use `xs:unsignedByte` for values from 0 through 255.</usage>
+    <try>Test the minimum and the next integer below it.</try>
+    <lexical valid="-128" invalid="-129"/>
+  </entry>
+  <entry name="nonNegativeInteger" summary="Accept zero and positive integers.">
+    <usage>Use `xs:nonNegativeInteger` for counts or indexes that can start at zero. The schema sets a lower bound of zero.</usage>
+    <try>Zero passes. Minus one fails.</try>
+    <lexical valid="0" invalid="-1"/>
+  </entry>
+  <entry name="unsignedLong" summary="Validate an integer in the unsigned 64-bit range.">
+    <usage>Use `xs:unsignedLong` for values from zero through 18446744073709551615, for example a counter shared with a 64-bit unsigned protocol.</usage>
+    <try>Test the exact upper bound and the first value above it.</try>
+    <lexical valid="18446744073709551615" invalid="18446744073709551616"/>
+  </entry>
+  <entry name="unsignedInt" summary="Validate an integer in the unsigned 32-bit range.">
+    <usage>Use `xs:unsignedInt` for integers from zero through 4294967295.</usage>
+    <try>Check the upper bound, then go one past it.</try>
+    <lexical valid="4294967295" invalid="4294967296"/>
+  </entry>
+  <entry name="unsignedShort" summary="Validate an integer in the unsigned 16-bit range.">
+    <usage>Use `xs:unsignedShort` for values from zero through 65535, such as a field defined as unsigned and 16 bits wide.</usage>
+    <try>The passing preset is at the upper bound. The invalid preset exceeds it by one.</try>
+    <lexical valid="65535" invalid="65536"/>
+  </entry>
+  <entry name="unsignedByte" facet-anchor="unisngedByte-facets" summary="Validate an integer in the unsigned 8-bit range.">
+    <usage>Use `xs:unsignedByte` for an integer from zero through 255, such as a color channel.</usage>
+    <try>Use a full-intensity channel value and then try the next integer.</try>
+    <lexical valid="255" invalid="256"/>
+  </entry>
+  <entry name="positiveInteger" summary="Accept integers strictly above zero.">
+    <usage>Use `xs:positiveInteger` for a quantity that requires at least one unit. The lower bound is one.</usage>
+    <try>One passes. Zero fails.</try>
+    <lexical valid="1" invalid="0"/>
+  </entry>
+  <entry name="yearMonthDuration" facet-anchor="YearMonthDuration-facets" summary="Represent a duration measured in calendar months.">
+    <usage>Use `xs:yearMonthDuration` for periods such as a subscription lasting one year and six months. It accepts year and month designators.</usage>
+    <try>The passing sample describes eighteen months. The invalid sample adds a day.</try>
+    <lexical valid="P1Y6M" invalid="P1Y6M1D"/>
+  </entry>
+  <entry name="dayTimeDuration" summary="Represent a duration measured in elapsed days and seconds.">
+    <usage>Use `xs:dayTimeDuration` for timeouts or elapsed intervals. You can specify days and clock units without making the duration depend on calendar months.</usage>
+    <try>Compare one day and two hours with a period written using calendar months.</try>
+    <lexical valid="P1DT2H" invalid="P1M"/>
+  </entry>
+  <entry name="dateTimeStamp" summary="Validate a timestamp whose timezone is required.">
+    <usage>Use `xs:dateTimeStamp` for interchange values that identify an instant. The type restricts `xs:dateTime` with the `explicitTimezone` facet.</usage>
+    <try>Both samples have the same date and clock time. The one with `Z` supplies its timezone.</try>
+    <lexical valid="2026-11-30T09:15:00Z" invalid="2026-11-30T09:15:00"/>
+  </entry>
+</entries>

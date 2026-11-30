@@ -8,6 +8,7 @@ export type Exercise = {
   file?: string
   module?: string
   resources?: string[]
+  inlineResources?: Record<string, string>
   method?: string
   variables?: Record<string, string>
   program: string
@@ -43,7 +44,7 @@ scope.onmessage = async ({ data }: MessageEvent<ExerciseRun>) => {
         source: context, parameters: variables,
       }).output ?? ''
     } else if (engine === 'xsd') {
-      const result = processor.compileSchema(program, { baseUri }).validate(
+      const result = processor.compileSchema({ text: program, uri: baseUri + 'schema.xsd' }, { baseUri }).validate(
         source ?? '', { uri: baseUri + 'input.xml' },
       )
       output = [result.validity, ...result.reports.map(report =>

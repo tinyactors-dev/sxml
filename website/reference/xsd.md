@@ -12,7 +12,7 @@ import program from './examples/orders.xsd?raw'
 
 Use XML Schema Definition to say what an XML document can contain. A schema can require particular elements and attributes, restrict their values, and check relationships between values.
 
-[Browse the XSD reference](/reference/xsd-reference/) for individual structures and datatypes with examples you can validate in your browser.
+[Browse the XSD reference](/reference/xsd-reference/) for schema elements, built-in datatypes, and constraining facets with examples you can validate in your browser.
 
 ## Validate an orders document
 
@@ -29,11 +29,11 @@ The supplied document is valid. Open **Input XML**, change the first order’s q
 | Construct | What it checks |
 | --- | --- |
 | [`xs:element`](/reference/xsd-reference/element) | An element name and its type. A top-level declaration can describe a document root. |
-| `xs:complexType` | The children and attributes an element permits. |
+| [`xs:complexType`](/reference/xsd-reference/complexType) | The children and attributes an element permits. |
 | [`xs:sequence`](/reference/xsd-reference/sequence) | The order in which children appear. |
 | `minOccurs`, `maxOccurs` | How often an element may appear. The default for each is one. |
-| `xs:attribute` | An attribute and its type. Use `use="required"` to require it. |
-| `xs:simpleType`, `xs:restriction` | Rules for a value, such as a numeric bound or an allowed set. |
+| [`xs:attribute`](/reference/xsd-reference/attribute) | An attribute and its type. Use `use="required"` to require it. |
+| [`xs:simpleType`](/reference/xsd-reference/simpleType), [`xs:restriction`](/reference/xsd-reference/restriction) | Rules for a value, such as a numeric bound or an allowed set. |
 | [`xs:assert`](/reference/xsd-reference/assert) | An XPath condition that must hold for the element being checked. |
 
 ## Further reference

@@ -5,6 +5,7 @@
   "scripts": {
     "predev": "../tools/build-book-listings.sh",
     "dev": "vitepress dev",
+    "check:xsd": "node scripts/check-xsd-examples.mjs",
     "prebuild": "../tools/build-book-listings.sh",
     "build": "vitepress build",
     "preview": "vitepress preview"

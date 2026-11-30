@@ -9,35 +9,435 @@
   },
   {
     "text": "Structures",
+    "collapsed": true,
     "items": [
+      {
+        "text": "xs:all",
+        "link": "\/reference\/xsd-reference\/all"
+      },
+      {
+        "text": "xs:alternative",
+        "link": "\/reference\/xsd-reference\/alternative"
+      },
+      {
+        "text": "xs:annotation",
+        "link": "\/reference\/xsd-reference\/annotation"
+      },
+      {
+        "text": "xs:any",
+        "link": "\/reference\/xsd-reference\/any"
+      },
+      {
+        "text": "xs:anyAttribute",
+        "link": "\/reference\/xsd-reference\/anyAttribute"
+      },
+      {
+        "text": "xs:appinfo",
+        "link": "\/reference\/xsd-reference\/appinfo"
+      },
+      {
+        "text": "xs:assert",
+        "link": "\/reference\/xsd-reference\/assert"
+      },
+      {
+        "text": "xs:attribute",
+        "link": "\/reference\/xsd-reference\/attribute"
+      },
+      {
+        "text": "xs:attributeGroup",
+        "link": "\/reference\/xsd-reference\/attributeGroup"
+      },
+      {
+        "text": "xs:attributeGroup in xs:simpleContent",
+        "link": "\/reference\/xsd-reference\/simple-content-attribute-group"
+      },
+      {
+        "text": "xs:choice",
+        "link": "\/reference\/xsd-reference\/choice"
+      },
+      {
+        "text": "xs:complexContent",
+        "link": "\/reference\/xsd-reference\/complexContent"
+      },
+      {
+        "text": "xs:complexType",
+        "link": "\/reference\/xsd-reference\/complexType"
+      },
+      {
+        "text": "xs:defaultOpenContent",
+        "link": "\/reference\/xsd-reference\/defaultOpenContent"
+      },
+      {
+        "text": "xs:documentation",
+        "link": "\/reference\/xsd-reference\/documentation"
+      },
       {
         "text": "xs:element",
         "link": "\/reference\/xsd-reference\/element"
+      },
+      {
+        "text": "xs:extension in xs:complexContent",
+        "link": "\/reference\/xsd-reference\/complex-content-extension"
+      },
+      {
+        "text": "xs:extension in xs:simpleContent",
+        "link": "\/reference\/xsd-reference\/simple-content-extension"
+      },
+      {
+        "text": "xs:field",
+        "link": "\/reference\/xsd-reference\/field"
+      },
+      {
+        "text": "xs:group",
+        "link": "\/reference\/xsd-reference\/group"
+      },
+      {
+        "text": "xs:import",
+        "link": "\/reference\/xsd-reference\/import"
+      },
+      {
+        "text": "xs:include",
+        "link": "\/reference\/xsd-reference\/include"
+      },
+      {
+        "text": "xs:key",
+        "link": "\/reference\/xsd-reference\/key"
+      },
+      {
+        "text": "xs:keyref",
+        "link": "\/reference\/xsd-reference\/keyref"
+      },
+      {
+        "text": "xs:list",
+        "link": "\/reference\/xsd-reference\/list"
+      },
+      {
+        "text": "xs:notation",
+        "link": "\/reference\/xsd-reference\/notation"
+      },
+      {
+        "text": "xs:openContent",
+        "link": "\/reference\/xsd-reference\/openContent"
+      },
+      {
+        "text": "xs:override",
+        "link": "\/reference\/xsd-reference\/override"
+      },
+      {
+        "text": "xs:redefine",
+        "link": "\/reference\/xsd-reference\/redefine"
+      },
+      {
+        "text": "xs:restriction",
+        "link": "\/reference\/xsd-reference\/restriction"
+      },
+      {
+        "text": "xs:restriction in xs:complexContent",
+        "link": "\/reference\/xsd-reference\/complex-content-restriction"
+      },
+      {
+        "text": "xs:restriction in xs:simpleContent",
+        "link": "\/reference\/xsd-reference\/simple-content-restriction"
+      },
+      {
+        "text": "xs:schema",
+        "link": "\/reference\/xsd-reference\/schema"
+      },
+      {
+        "text": "xs:selector",
+        "link": "\/reference\/xsd-reference\/selector"
       },
       {
         "text": "xs:sequence",
         "link": "\/reference\/xsd-reference\/sequence"
       },
       {
-        "text": "xs:assert",
-        "link": "\/reference\/xsd-reference\/assert"
+        "text": "xs:simpleContent",
+        "link": "\/reference\/xsd-reference\/simpleContent"
+      },
+      {
+        "text": "xs:simpleType",
+        "link": "\/reference\/xsd-reference\/simpleType"
+      },
+      {
+        "text": "xs:union",
+        "link": "\/reference\/xsd-reference\/union"
+      },
+      {
+        "text": "xs:unique",
+        "link": "\/reference\/xsd-reference\/unique"
       }
     ]
   },
   {
     "text": "Datatypes",
+    "collapsed": true,
     "items": [
       {
-        "text": "xs:decimal",
-        "link": "\/reference\/xsd-reference\/decimal"
+        "text": "xs:anyAtomicType",
+        "link": "\/reference\/xsd-reference\/anyAtomicType"
+      },
+      {
+        "text": "xs:anySimpleType",
+        "link": "\/reference\/xsd-reference\/anySimpleType"
+      },
+      {
+        "text": "xs:anyType",
+        "link": "\/reference\/xsd-reference\/anyType"
+      },
+      {
+        "text": "xs:anyURI",
+        "link": "\/reference\/xsd-reference\/anyURI"
+      },
+      {
+        "text": "xs:base64Binary",
+        "link": "\/reference\/xsd-reference\/base64Binary"
+      },
+      {
+        "text": "xs:boolean",
+        "link": "\/reference\/xsd-reference\/boolean"
+      },
+      {
+        "text": "xs:byte",
+        "link": "\/reference\/xsd-reference\/byte"
       },
       {
         "text": "xs:date",
         "link": "\/reference\/xsd-reference\/date"
       },
       {
-        "text": "xs:boolean",
-        "link": "\/reference\/xsd-reference\/boolean"
+        "text": "xs:dateTime",
+        "link": "\/reference\/xsd-reference\/dateTime"
+      },
+      {
+        "text": "xs:dateTimeStamp",
+        "link": "\/reference\/xsd-reference\/dateTimeStamp"
+      },
+      {
+        "text": "xs:dayTimeDuration",
+        "link": "\/reference\/xsd-reference\/dayTimeDuration"
+      },
+      {
+        "text": "xs:decimal",
+        "link": "\/reference\/xsd-reference\/decimal"
+      },
+      {
+        "text": "xs:double",
+        "link": "\/reference\/xsd-reference\/double"
+      },
+      {
+        "text": "xs:duration",
+        "link": "\/reference\/xsd-reference\/duration"
+      },
+      {
+        "text": "xs:ENTITIES",
+        "link": "\/reference\/xsd-reference\/ENTITIES"
+      },
+      {
+        "text": "xs:ENTITY",
+        "link": "\/reference\/xsd-reference\/ENTITY"
+      },
+      {
+        "text": "xs:error",
+        "link": "\/reference\/xsd-reference\/error"
+      },
+      {
+        "text": "xs:float",
+        "link": "\/reference\/xsd-reference\/float"
+      },
+      {
+        "text": "xs:gDay",
+        "link": "\/reference\/xsd-reference\/gDay"
+      },
+      {
+        "text": "xs:gMonth",
+        "link": "\/reference\/xsd-reference\/gMonth"
+      },
+      {
+        "text": "xs:gMonthDay",
+        "link": "\/reference\/xsd-reference\/gMonthDay"
+      },
+      {
+        "text": "xs:gYear",
+        "link": "\/reference\/xsd-reference\/gYear"
+      },
+      {
+        "text": "xs:gYearMonth",
+        "link": "\/reference\/xsd-reference\/gYearMonth"
+      },
+      {
+        "text": "xs:hexBinary",
+        "link": "\/reference\/xsd-reference\/hexBinary"
+      },
+      {
+        "text": "xs:ID",
+        "link": "\/reference\/xsd-reference\/ID"
+      },
+      {
+        "text": "xs:IDREF",
+        "link": "\/reference\/xsd-reference\/IDREF"
+      },
+      {
+        "text": "xs:IDREFS",
+        "link": "\/reference\/xsd-reference\/IDREFS"
+      },
+      {
+        "text": "xs:int",
+        "link": "\/reference\/xsd-reference\/int"
+      },
+      {
+        "text": "xs:integer",
+        "link": "\/reference\/xsd-reference\/integer"
+      },
+      {
+        "text": "xs:language",
+        "link": "\/reference\/xsd-reference\/language"
+      },
+      {
+        "text": "xs:long",
+        "link": "\/reference\/xsd-reference\/long"
+      },
+      {
+        "text": "xs:Name",
+        "link": "\/reference\/xsd-reference\/Name"
+      },
+      {
+        "text": "xs:NCName",
+        "link": "\/reference\/xsd-reference\/NCName"
+      },
+      {
+        "text": "xs:negativeInteger",
+        "link": "\/reference\/xsd-reference\/negativeInteger"
+      },
+      {
+        "text": "xs:NMTOKEN",
+        "link": "\/reference\/xsd-reference\/NMTOKEN"
+      },
+      {
+        "text": "xs:NMTOKENS",
+        "link": "\/reference\/xsd-reference\/NMTOKENS"
+      },
+      {
+        "text": "xs:nonNegativeInteger",
+        "link": "\/reference\/xsd-reference\/nonNegativeInteger"
+      },
+      {
+        "text": "xs:nonPositiveInteger",
+        "link": "\/reference\/xsd-reference\/nonPositiveInteger"
+      },
+      {
+        "text": "xs:normalizedString",
+        "link": "\/reference\/xsd-reference\/normalizedString"
+      },
+      {
+        "text": "xs:NOTATION",
+        "link": "\/reference\/xsd-reference\/notation-type"
+      },
+      {
+        "text": "xs:positiveInteger",
+        "link": "\/reference\/xsd-reference\/positiveInteger"
+      },
+      {
+        "text": "xs:QName",
+        "link": "\/reference\/xsd-reference\/QName"
+      },
+      {
+        "text": "xs:short",
+        "link": "\/reference\/xsd-reference\/short"
+      },
+      {
+        "text": "xs:string",
+        "link": "\/reference\/xsd-reference\/string"
+      },
+      {
+        "text": "xs:time",
+        "link": "\/reference\/xsd-reference\/time"
+      },
+      {
+        "text": "xs:token",
+        "link": "\/reference\/xsd-reference\/token"
+      },
+      {
+        "text": "xs:unsignedByte",
+        "link": "\/reference\/xsd-reference\/unsignedByte"
+      },
+      {
+        "text": "xs:unsignedInt",
+        "link": "\/reference\/xsd-reference\/unsignedInt"
+      },
+      {
+        "text": "xs:unsignedLong",
+        "link": "\/reference\/xsd-reference\/unsignedLong"
+      },
+      {
+        "text": "xs:unsignedShort",
+        "link": "\/reference\/xsd-reference\/unsignedShort"
+      },
+      {
+        "text": "xs:yearMonthDuration",
+        "link": "\/reference\/xsd-reference\/yearMonthDuration"
+      }
+    ]
+  },
+  {
+    "text": "Constraining facets",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "xs:assertion",
+        "link": "\/reference\/xsd-reference\/assertion"
+      },
+      {
+        "text": "xs:enumeration",
+        "link": "\/reference\/xsd-reference\/enumeration"
+      },
+      {
+        "text": "xs:explicitTimezone",
+        "link": "\/reference\/xsd-reference\/explicitTimezone"
+      },
+      {
+        "text": "xs:fractionDigits",
+        "link": "\/reference\/xsd-reference\/fractionDigits"
+      },
+      {
+        "text": "xs:length",
+        "link": "\/reference\/xsd-reference\/length"
+      },
+      {
+        "text": "xs:maxExclusive",
+        "link": "\/reference\/xsd-reference\/maxExclusive"
+      },
+      {
+        "text": "xs:maxInclusive",
+        "link": "\/reference\/xsd-reference\/maxInclusive"
+      },
+      {
+        "text": "xs:maxLength",
+        "link": "\/reference\/xsd-reference\/maxLength"
+      },
+      {
+        "text": "xs:minExclusive",
+        "link": "\/reference\/xsd-reference\/minExclusive"
+      },
+      {
+        "text": "xs:minInclusive",
+        "link": "\/reference\/xsd-reference\/minInclusive"
+      },
+      {
+        "text": "xs:minLength",
+        "link": "\/reference\/xsd-reference\/minLength"
+      },
+      {
+        "text": "xs:pattern",
+        "link": "\/reference\/xsd-reference\/pattern"
+      },
+      {
+        "text": "xs:totalDigits",
+        "link": "\/reference\/xsd-reference\/totalDigits"
+      },
+      {
+        "text": "xs:whiteSpace",
+        "link": "\/reference\/xsd-reference\/whiteSpace"
       }
     ]
   }

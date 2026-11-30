@@ -12,7 +12,7 @@ esac
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 "$sxml" xquery --allow-file-access \
-    --param="editorial=$root/tools/reference/xsd-reference.xml" \
+    --param="editorial=$root/tools/reference" \
     --param="standards=$root/website/public/reference/standards/xsd-1.1" \
     --param="destination=$stage" "$root/tools/reference/xsd-reference.xq"
 
