@@ -18,6 +18,7 @@ unzip -p "$workbook" xl/workbook.xml >"$parts/workbook.xml"
 unzip -p "$workbook" xl/_rels/workbook.xml.rels >"$parts/relationships.xml"
 unzip -p "$workbook" xl/worksheets/sheet1.xml >"$parts/sheet.xml"
 cd "$here"
+"$sxml" validate --schema="$here/interface.xsd" "$interface"
 "$sxml" xquery --param="directory=$parts" --param="interface=$interface" \
     --output="$output/program.xml" --force compile.xq
 "$sxml" transform --output="$output/compiled.ts" --force emit.xsl "$output/program.xml"

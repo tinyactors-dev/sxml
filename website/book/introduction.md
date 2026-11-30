@@ -20,7 +20,7 @@ This is the functional programming idea the book is about. Give a pass a tree. L
 
 ## How to read this book
 
-Start with [the working example](/book/run-the-workbook). Part I opens the workbook and parses its formulas. Part II builds and checks the calculation. Part III puts that calculation behind a browser form and a local Model Context Protocol (MCP) server, then changes the workbook and rebuilds both.
+Start with [the working example](/book/run-the-workbook). Part I opens the workbook and parses formulas with iXML. Part II uses XQuery to build and inspect the calculation, then checks it against the spreadsheet. Part III validates the interface with XSD and runs the calculation in a browser, an SVG chart, and a local Model Context Protocol (MCP) tool.
 
 You can follow along with a terminal and a spreadsheet. The compiler handles the formulas used by these workbooks. The checked-in comparison values come from LibreOffice Calc. When you extend the example, the workbook gives you a place to get a new expected answer.
 

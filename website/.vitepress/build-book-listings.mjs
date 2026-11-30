@@ -8,7 +8,7 @@ const destination = fileURLToPath(new URL('../public/book/listing-data/', import
 const languages = {
   '.css': 'css', '.html': 'html', '.ixml': 'ixml', '.js': 'javascript',
   '.json': 'json', '.mjs': 'javascript', '.ndjson': 'jsonl', '.rels': 'xml',
-  '.sh': 'shellscript', '.ts': 'typescript', '.xml': 'xml', '.xq': 'xquery', '.xsl': 'xsl',
+  '.sh': 'shellscript', '.ts': 'typescript', '.xml': 'xml', '.xq': 'xquery', '.xsd': 'xml', '.xsl': 'xsl',
 }
 const files = []
 

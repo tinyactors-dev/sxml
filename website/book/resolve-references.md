@@ -72,5 +72,5 @@ sxml xpath --context-item=build/program.xml   'let $reads := //cell[@id="D3"]//r
 "C11 360 C370"
 ```
 
-The lowerer expands the cells in row order. That gives the scheduler an individual dependency on each payment and gives the emitter a sequence of reads it can turn into an array. With the order fixed, we can [generate the calculation](/book/generate-typescript).
+The lowerer expands the cells in row order. That gives the scheduler a dependency on each payment and gives the emitter a sequence of reads it can turn into an array. With the order fixed, you can [query the resolved tree](/book/query-the-calculation) to see what the calculation depends on.
 

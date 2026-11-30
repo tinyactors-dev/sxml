@@ -56,9 +56,31 @@ sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11*")'
 
 The parser returns a `failed` element. Its column is 5, the end of the input, where it expected another operand. A valid call such as `XMATCH(B11,B11:B12)` can get through the grammar. It then fails in the compiler’s next pass because the workbook compiler has no rule for that function. This is the distinction you want in a diagnostic. One formula is unfinished, and the other asks for a capability the compiler has yet to implement.
 
+## Run the parser on cells in the workbook
+
+`invisible-xml` compiles the grammar into a function. Call it over and over with the formulas you read from the worksheet. This query uses the packaged [`worksheet XML`](/book/listings?file=xl%2Fworksheets%2Fsheet1.xml), keeps the original cell address, and pulls the function name and references out of the parsed tree.
+
+```sh
+sxml xquery --context-item=xl/worksheets/sheet1.xml --method=xml --expression='
+declare namespace m="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+let $parse := invisible-xml(unparsed-text("formula.ixml"))
+for $cell in //m:c[@r = ("D11", "D12")]
+let $tree := $parse(string($cell/m:f))
+return <formula cell="{$cell/@r}">
+  {$tree//call/@name, $tree//reference}
+</formula>'
+```
+
+```xml
+<formula cell="D11" name="ROUND"><reference>B11</reference><reference>$B$3</reference></formula>
+<formula cell="D12" name="ROUND"><reference>B12</reference><reference>$B$3</reference></formula>
+```
+
+Both formulas pin the rate to `$B$3`. The balance reference changes from `B11` to `B12`. The query finds both patterns by following the same element names in each parse tree. If you want to see how the grammar shapes the XML, look for `@name` in the `call` rule. The `@` tells iXML to write the matched name as an attribute.
+
 ## Read the workbook grammar
 
-```text
+```ixml
 formula: space, comparison, space.
 comparison: sum, (space, compare, space, sum)?.
 sum: product, (space, add, space, product)*.

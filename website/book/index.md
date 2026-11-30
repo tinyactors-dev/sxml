@@ -19,12 +19,16 @@ Browse the [spreadsheet and compiler source](/book/listings).
 ## Compile the calculation
 
 - [Make every reference explicit](/book/resolve-references)
+- [Interrogate the compiler with XQuery](/book/query-the-calculation)
 - [Build a calculation you can inspect](/book/generate-typescript)
 - [Check the results against the workbook](/book/verify-results)
 
 ## Run the program somewhere else
 
+- [Put the interface under a schema](/book/validate-the-interface)
 - [Build the web app](/book/web-app)
+- [Draw a payment chart with SVG](/book/plot-the-payments)
 - [Give an agent the same calculation](/book/agent-tool)
 - [Change the workbook with an agent](/book/change-the-workbook)
+- [Toward a full Excel compiler](/book/compile-more-of-excel)
 

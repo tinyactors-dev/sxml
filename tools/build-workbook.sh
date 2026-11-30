@@ -29,6 +29,9 @@ for member in xl/workbook.xml xl/_rels/workbook.xml.rels xl/worksheets/sheet1.xm
 done
 cp "$workbook/calculator.html" "$workbook/calculator.css" "$workbook/browser.js" "$generated/"
 cp -R "$workbook/"* "$build/"
+node "$build/payment-data.mjs" >"$scratch/payments.json"
+"$sxml" xquery --param="data=$scratch/payments.json" --output="$generated/payments.svg" \
+    "$workbook/payment-chart.xq"
 tar --sort=name --mtime=2000-01-01T00:00:00Z --owner=0 --group=0 --numeric-owner \
     --mode='u+rwX,go+rX,go-w' \
     -czf "$generated/workbook-compiler.tar.gz" -C "$build" .

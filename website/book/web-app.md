@@ -55,5 +55,5 @@ sxml xquery --context-item=interface-base.xml --output=interface-label.xml --for
 ./compile.sh loan.xlsx interface-label.xml base
 ```
 
-Reload the page. The new label appears on the field, and entering 400 still gives 216 months. The XML interface changed a piece of presentation without touching the spreadsheet or the browser code. Restore the original label with `./compile.sh loan.xlsx interface-base.xml base`. Next, use the same generated metadata to tell [an agent what it can call](/book/agent-tool).
+Reload the page. The new label appears on the field, and entering 400 still gives 216 months. The XML interface changed a piece of presentation without touching the spreadsheet or the browser code. Restore the original label with `./compile.sh loan.xlsx interface-base.xml base`. Next, take the rows returned by the module and [turn the schedule into a chart](/book/plot-the-payments).
 

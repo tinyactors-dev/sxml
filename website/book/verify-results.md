@@ -72,5 +72,5 @@ Loan!D11 Unsupported call XMATCH#2
 
 There is a positive fixture for the same front end. It stores `D11` and `D12` as a shared group and compares the generated TypeScript with the original build. For your next compiler change, give the agent a formula and the expected workbook result, plus a case that should produce a diagnostic. Ask it which tree or pass needs to change.
 
-Part III [puts the verified calculation in a browser](/book/web-app). The form and the agent tool use the same generated module whose cells you just checked.
+Part III begins by [checking the interface with XSD](/book/validate-the-interface). The form and the agent tool then use the same generated module whose cells you just checked.
 

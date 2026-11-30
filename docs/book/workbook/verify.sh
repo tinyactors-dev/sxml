@@ -8,11 +8,22 @@ default_sxml="$here/../../../build/release/apps/sxml"
 sxml=${SXML:-"$default_sxml"}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT HUP INT TERM
+bad_interface="$work/bad-interface.xml"
+"$sxml" xquery --context-item="$here/interface-base.xml" --output="$bad_interface" \
+    --expression='copy $doc := .
+      modify replace value of node $doc/interface/input[@key="monthlyExtra"]/@maximum with "-1"
+      return $doc'
 for variant in base one-off; do
     "$here/make-workbook.sh" "$work/$variant.xlsx" "$variant"
     "$here/compile.sh" "$work/$variant.xlsx" "$here/interface-$variant.xml" "$work/$variant"
     cp "$here/server.mjs" "$work/$variant/"
 done
+if "$here/compile.sh" "$work/base.xlsx" "$bad_interface" "$work/bad" >"$work/bad.log" 2>&1; then
+    echo "Compiler accepted an interface with inverted bounds" >&2
+    exit 1
+fi
+grep -F 'cvc-assertion' "$work/bad.log" >/dev/null
+printf '%s\n' 'Invalid interface bounds rejected'
 # Repackage a modified worksheet to exercise the compiler through its normal
 # entry point. The shared group must emit exactly the ordinary formulas.
 for fixture in shared cycle missing unsupported; do

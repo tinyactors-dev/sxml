@@ -48,6 +48,10 @@ sourceListings: true
     <xsl:apply-templates select="*"/>
   </xsl:template>
 
+  <xsl:template match="figure">
+    <xsl:value-of select="'![' || @alt || '](' || @src || ')' || $lf || $lf"/>
+  </xsl:template>
+
   <xsl:template match="p">
     <xsl:apply-templates select="node()" mode="inline"/>
     <xsl:value-of select="$lf || $lf"/>

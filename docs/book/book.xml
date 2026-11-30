@@ -18,7 +18,7 @@
       <p>This is the functional programming idea the book is about. Give a pass a tree. Let it select, combine, or construct values. Inspect the result before running the next pass. In XSLT, the program itself is written in XML, with a template for each kind of expression it knows how to emit. The same approach works on other sources when you can give them a tree shape.</p>
     </section>
     <section title="How to read this book">
-      <p>Start with <link href="/book/run-the-workbook">the working example</link>. Part I opens the workbook and parses its formulas. Part II builds and checks the calculation. Part III puts that calculation behind a browser form and a local Model Context Protocol (MCP) server, then changes the workbook and rebuilds both.</p>
+      <p>Start with <link href="/book/run-the-workbook">the working example</link>. Part I opens the workbook and parses formulas with iXML. Part II uses XQuery to build and inspect the calculation, then checks it against the spreadsheet. Part III validates the interface with XSD and runs the calculation in a browser, an SVG chart, and a local Model Context Protocol (MCP) tool.</p>
       <p>You can follow along with a terminal and a spreadsheet. The compiler handles the formulas used by these workbooks. The checked-in comparison values come from LibreOffice Calc. When you extend the example, the workbook gives you a place to get a new expected answer.</p>
     </section>
   </chapter>
@@ -150,8 +150,26 @@ sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11*")'
 </listing>
         <p>The parser returns a <code>failed</code> element. Its column is 5, the end of the input, where it expected another operand. A valid call such as <code>XMATCH(B11,B11:B12)</code> can get through the grammar. It then fails in the compiler’s next pass because the workbook compiler has no rule for that function. This is the distinction you want in a diagnostic. One formula is unfinished, and the other asks for a capability the compiler has yet to implement.</p>
       </section>
+      <section title="Run the parser on cells in the workbook">
+        <p><code>invisible-xml</code> compiles the grammar into a function. Call it over and over with the formulas you read from the worksheet. This query uses the packaged <source path="xl/worksheets/sheet1.xml">worksheet XML</source>, keeps the original cell address, and pulls the function name and references out of the parsed tree.</p>
+        <listing language="sh">
+sxml xquery --context-item=xl/worksheets/sheet1.xml --method=xml --expression='
+declare namespace m="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+let $parse := invisible-xml(unparsed-text("formula.ixml"))
+for $cell in //m:c[@r = ("D11", "D12")]
+let $tree := $parse(string($cell/m:f))
+return &lt;formula cell="{$cell/@r}"&gt;
+  {$tree//call/@name, $tree//reference}
+&lt;/formula&gt;'
+</listing>
+        <listing language="xml">
+&lt;formula cell="D11" name="ROUND"&gt;&lt;reference&gt;B11&lt;/reference&gt;&lt;reference&gt;$B$3&lt;/reference&gt;&lt;/formula&gt;
+&lt;formula cell="D12" name="ROUND"&gt;&lt;reference&gt;B12&lt;/reference&gt;&lt;reference&gt;$B$3&lt;/reference&gt;&lt;/formula&gt;
+</listing>
+        <p>Both formulas pin the rate to <code>$B$3</code>. The balance reference changes from <code>B11</code> to <code>B12</code>. The query finds both patterns by following the same element names in each parse tree. If you want to see how the grammar shapes the XML, look for <code>@name</code> in the <code>call</code> rule. The <code>@</code> tells iXML to write the matched name as an attribute.</p>
+      </section>
       <section title="Read the workbook grammar">
-        <example language="text" file="workbook/formula.ixml"/>
+        <example language="ixml" file="workbook/formula.ixml"/>
         <p>When you ask an agent to extend this grammar, give it a formula from the sheet and the tree you expect. Include an unfinished formula and an older case whose tree must still match. Those examples make the change reviewable even if the agent writes every rule.</p>
         <p>Part II starts by <link href="/book/resolve-references">resolving the cell references</link>. The parser knows where they are. The next pass determines which cells they read and which one must run first.</p>
       </section>
@@ -208,7 +226,44 @@ sxml xpath --context-item=build/program.xml   'let $reads := //cell[@id="D3"]//r
    return string-join(($reads[1]/@cell, count($reads), $reads[last()]/@cell), " ")'
 </listing>
         <listing language="text">"C11 360 C370"</listing>
-        <p>The lowerer expands the cells in row order. That gives the scheduler an individual dependency on each payment and gives the emitter a sequence of reads it can turn into an array. With the order fixed, we can <link href="/book/generate-typescript">generate the calculation</link>.</p>
+        <p>The lowerer expands the cells in row order. That gives the scheduler a dependency on each payment and gives the emitter a sequence of reads it can turn into an array. With the order fixed, you can <link href="/book/query-the-calculation">query the resolved tree</link> to see what the calculation depends on.</p>
+      </section>
+    </chapter>
+    <chapter id="query-the-calculation" title="Interrogate the compiler with XQuery">
+      <p>Someone asks why the first payment changed. Start with the data the compiler already has. In <source path="base/program.xml">program.xml</source>, every read points to a concrete cell, and cells are listed in evaluation order. You can build an inspection report with the same language that compiled the formulas.</p>
+      <section title="Make a report from the resolved tree">
+        <listing language="sh">
+sxml xquery --context-item=base/program.xml --method=xml --expression='
+&lt;review&gt;{
+  for $cell in /program/cells/cell[@id = ("C11", "D11", "E11")]
+  return &lt;step cell="{$cell/@id}"
+               reads="{string-join(distinct-values($cell//read/@cell), " ")}"/&gt;
+}&lt;/review&gt;'
+</listing>
+        <listing language="xml">
+&lt;review&gt;
+  &lt;step cell="D11" reads="B11 B3"/&gt;
+  &lt;step cell="C11" reads="B11 A11 B4 D11 D2 B5"/&gt;
+  &lt;step cell="E11" reads="B11 D11 C11"/&gt;
+&lt;/review&gt;
+</listing>
+        <p>The report preserves evaluation order. <code>D11</code> computes interest before <code>C11</code> computes the payment. <code>E11</code> reads both to produce the closing balance. Inside each constructed element, the braces run an expression and put the result into the new tree. The original XML stays available for the next query.</p>
+      </section>
+      <section title="Index the tree and ask another question">
+        <p>Now ask which declared inputs each of the first two interest cells reads directly. Build a map keyed by address and look up each requested cell by calling the map as a function. The predicate keeps only reads of declared inputs.</p>
+        <listing language="sh">
+sxml xquery --context-item=base/program.xml --method=text --expression='
+let $cells := map:merge(/program/cells/cell ! map:entry(string(@id), .))
+let $inputs := /program/interface/input/@cell ! string()
+return string-join(
+  for $id in ("D11", "D12")
+  let $changed := $cells($id)//read/@cell[. = $inputs]
+  return $id || ": " || string-join(distinct-values($changed), " "),
+  codepoints-to-string(10))'
+</listing>
+        <listing language="text">D11: B3
+D12: B3</listing>
+        <p>Both read the rate directly. Earlier balances carry the effect of other inputs, so a full impact report would also follow reads of calculated cells. The compiler does that traversal in <source path="compile.xq">compile.xq</source>. It folds over dependencies with an accumulated order and a map of cells already visited. XPath finds the edges, maps make addresses lookup keys, and XQuery functions carry state through the traversal.</p>
       </section>
     </chapter>
     <chapter id="generate-typescript" title="Build a calculation you can inspect">
@@ -299,11 +354,37 @@ Unknown cell Loan!ZZ900 referenced by Loan!D11
 Loan!D11 Unsupported call XMATCH#2
 </listing>
         <p>There is a positive fixture for the same front end. It stores <code>D11</code> and <code>D12</code> as a shared group and compares the generated TypeScript with the original build. For your next compiler change, give the agent a formula and the expected workbook result, plus a case that should produce a diagnostic. Ask it which tree or pass needs to change.</p>
-        <p>Part III <link href="/book/web-app">puts the verified calculation in a browser</link>. The form and the agent tool use the same generated module whose cells you just checked.</p>
+        <p>Part III begins by <link href="/book/validate-the-interface">checking the interface with XSD</link>. The form and the agent tool then use the same generated module whose cells you just checked.</p>
       </section>
     </chapter>
   </part>
   <part title="Run the program somewhere else">
+    <chapter id="validate-the-interface" title="Put the interface under a schema">
+      <p>The browser and agent tool both use the interface XML. A typo in it can change which inputs callers see. <source path="interface.xsd">interface.xsd</source> gives the compiler a contract to check before reading or emitting formulas. It describes the input, output, and schedule elements and the attributes each one must carry.</p>
+      <section title="State the rules in XML">
+        <p>An input extends the common binding type, which supplies <code>name</code>, <code>key</code>, and <code>label</code>. The extension adds decimal bounds and a positive step. An XSD 1.1 assertion checks the relationship between the bounds using XPath.</p>
+        <listing language="xml">
+&lt;xs:extension base="binding"&gt;
+  &lt;xs:attribute name="minimum" type="xs:decimal" use="required"/&gt;
+  &lt;xs:attribute name="maximum" type="xs:decimal" use="required"/&gt;
+  &lt;xs:attribute name="step" type="positiveDecimal" use="required"/&gt;
+  &lt;xs:assert test="@minimum le @maximum"/&gt;
+&lt;/xs:extension&gt;
+</listing>
+        <p>Validate the real interface, then make a copy with an upper bound below its lower bound.</p>
+        <listing language="sh">
+sxml validate --schema=interface.xsd interface-base.xml
+sxml xquery --context-item=interface-base.xml --expression='copy $doc := .
+  modify replace value of node $doc/interface/input[@key="monthlyExtra"]/@maximum with "-1"
+  return $doc' &gt; bad-interface.xml
+sxml validate --schema=interface.xsd bad-interface.xml
+</listing>
+        <p>The first command succeeds silently. The last one reports <code>cvc-assertion</code> on the input and shows <code>@minimum le @maximum</code>. The numbers are individually valid decimals. The assertion is what rejects their combination.</p>
+      </section>
+      <section title="Check the right thing at each stage">
+        <p><source path="compile.sh">compile.sh</source> runs this check on the supplied interface. The compiler then checks facts that need the workbook itself, such as whether a named input points to a numeric constant. At runtime the generated module checks the values each caller passes. When you extend the compiler, these three checks give you precise places for tests of the interface, the workbook bindings, and the caller’s data.</p>
+      </section>
+    </chapter>
     <chapter id="web-app" title="Build the web app">
       <p>Put the loan calculation on a page someone can use without opening a spreadsheet. In <link href="/book/assets/calculator.html">the generated app</link>, change <em>Extra each month</em> from 200 to 400. The payoff moves from month 269 to month 216, and the table now ends at month 216. The code that produced those numbers is the module you checked against LibreOffice in <link href="/book/verify-results">Part II</link>.</p>
       <section title="Give the page an interface">
@@ -342,7 +423,29 @@ sxml xquery --context-item=interface-base.xml --output=interface-label.xml --for
     return $doc'
 ./compile.sh loan.xlsx interface-label.xml base
 </listing>
-        <p>Reload the page. The new label appears on the field, and entering 400 still gives 216 months. The XML interface changed a piece of presentation without touching the spreadsheet or the browser code. Restore the original label with <code>./compile.sh loan.xlsx interface-base.xml base</code>. Next, use the same generated metadata to tell <link href="/book/agent-tool">an agent what it can call</link>.</p>
+        <p>Reload the page. The new label appears on the field, and entering 400 still gives 216 months. The XML interface changed a piece of presentation without touching the spreadsheet or the browser code. Restore the original label with <code>./compile.sh loan.xlsx interface-base.xml base</code>. Next, take the rows returned by the module and <link href="/book/plot-the-payments">turn the schedule into a chart</link>.</p>
+      </section>
+    </chapter>
+    <chapter id="plot-the-payments" title="Draw a payment chart with SVG">
+      <p>The calculator already returns every monthly closing balance. Feed those values into another pass to draw how quickly the loan balance falls. The two lines use the same loan with $200 and $400 in recurring extra payments.</p>
+      <figure src="/book/assets/payments.svg" alt="Outstanding balance over time. With $200 extra each month the balance reaches zero in month 269. With $400 extra it reaches zero in month 216."/>
+      <section title="Turn rows into points">
+        <p><source path="payment-data.mjs">payment-data.mjs</source> calls the compiled workbook twice. For each run it prepends the opening balance as month zero, then collects one closing balance per month. XQuery reads those JSON arrays with <code>json-doc</code>. The <code>$x</code> function scales a month to a position across the plot. The <code>$y</code> function maps zero to the bottom and the original principal to the top, because SVG coordinates grow downward.</p>
+        <listing language="xquery">
+let $points := string-join(
+  for $balance at $position in $scenario?balances?*
+  return $x($position - 1) || "," || $y($balance),
+  " "
+)
+</listing>
+        <p>That string goes into the <code>points</code> attribute of an SVG <code>polyline</code>. The same query creates the labels, grid lines, and payoff markers. The <source path="payment-chart.xq">full query</source> declares the SVG namespace as its default element namespace, so its XML constructors produce a document the browser can display as an image.</p>
+      </section>
+      <section title="Generate the image yourself">
+        <listing language="sh">
+node payment-data.mjs &gt; payments.json
+sxml xquery --param="data=$PWD/payments.json" --output=payments.svg --force payment-chart.xq
+</listing>
+        <p>Open <code>payments.svg</code> in a browser. Then change 400 to 600 in <code>payment-data.mjs</code> and run the commands again. The line and its payoff label move together because both come from the same schedule. The plot uses the verified calculation from Part II, so this is another consumer of that calculation alongside the form and the tool.</p>
       </section>
     </chapter>
     <chapter id="agent-tool" title="Give an agent the same calculation">
@@ -427,6 +530,22 @@ node verify.mjs . expected
       <section title="Decide where the next change belongs">
         <p>When a change adds a rule the worksheet language already expresses, edit the worksheet and rebuild. When a real spreadsheet needs an unsupported function, give the agent a small spreadsheet with the new formula, an answer recalculated in LibreOffice, and the compiler diagnostic. Ask for the smallest compiler change that passes the new example and preserves the old ones.</p>
         <p>The payoff of building a compiler is that a decision can live in the language where it is easiest to express and review. A spreadsheet cell carries a business rule. An interface tree says what callers can see. The compiler turns both into executable code and gives you intermediate trees to inspect when a result surprises you. The same approach works when the source is a policy file, a query, or another language an agent can turn into a tree.</p>
+      </section>
+    </chapter>
+    <chapter id="compile-more-of-excel" title="Toward a full Excel compiler">
+      <p>Try compiling a formula from a different workbook. Where does it fail? That answer tells you which part of an Excel-to-application compiler to build next. The current example handles one numeric worksheet and a small formula vocabulary. Real workbooks add more syntax, more kinds of values, and more ways for cells to depend on one another.</p>
+      <section title="Start with a second sheet">
+        <p>Move the annual rate to <code>Rates!B2</code> while keeping it at 5 percent. Rewrite the first interest formula as <code>ROUND(B11*Rates!$B$2/12,2)</code>. Independently recalculate it in Excel. On the original loan, <code>Loan!D11</code> should still produce $1,000.00. Now you have a small test that crosses the whole pipeline.</p>
+        <list>
+          <item>Read every worksheet by following the workbook’s relationship IDs. Parse sheet-qualified references, including quoted sheet names and their escapes.</item>
+          <item>Resolve reads and index cells by sheet plus address. Use those same keys for scheduling and cycle detection. A reference to <code>B2</code> on one sheet must stay distinct from <code>B2</code> on another.</item>
+          <item>Update the emitter to preserve that identity. Diff the resolved read and generated assignment, then compare the result with Excel. Point the named input <code>AnnualRate</code> and the remaining formulas at the new rate cell and rerun the original loan cases.</item>
+        </list>
+      </section>
+      <section title="Grow syntax and semantics together">
+        <p>Use the <link href="https://learn.microsoft.com/en-us/openspecs/office_standards/ms-xlsx/">Excel file format specification</link> to build a corpus of stored formulas. Expand the grammar for names, tables and structured references, array formulas, unions and intersections, and operators with Excel’s precedence. Each grammar fixture should show the expected tree. Preserve the client-facing cell address in parser and resolver diagnostics.</p>
+        <p>Then make each supported formula mean what it means in Excel. Test blanks, text and number coercion, errors, dates, and functions whose behavior depends on whether the argument is a range or a scalar. Dynamic arrays need spill handling and dependency tracking. Volatile functions, circular models with iterative calculation, and links to other workbooks need explicit evaluation rules. Pick the Excel versions and workbook features you intend to support and report unsupported features with the affected cells.</p>
+        <p>Record an expected value, error, or spill range from the targeted version of Excel for each new feature. Compare intermediate values as well as the final output. Give an agent one failing workbook and ask it to fix the first stage that diverges. With those checks in place, worksheet support can grow independently of the browser, SVG, and MCP adapters that consume the compiled results.</p>
       </section>
     </chapter>
   </part>

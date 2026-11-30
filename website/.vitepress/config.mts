@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig, type DefaultTheme } from 'vitepress'
 
-// The function reference's table of contents, which
-// tools/reference/build.py writes with the pages it lists.
-// The landing page's XQuery grammar highlights the reference's examples.
-const xqueryGrammar = JSON.parse(
-  readFileSync(new URL('./theme/grammars/xquery.json', import.meta.url), 'utf8'),
+// Share the listing grammars with code blocks in the book and reference.
+const customGrammars = ['ixml', 'xquery'].map(name =>
+  JSON.parse(readFileSync(new URL(`./theme/grammars/${name}.json`, import.meta.url), 'utf8')),
 )
 
 const referenceSidebar = JSON.parse(
@@ -46,7 +44,7 @@ export default defineConfig({
     'An XML toolchain in portable C: XML and HTML parsing, XPath 4.0, XQuery 4.0, XSLT 4.0 and XSD 1.1 from one small library with no dependencies.',
   lang: 'en',
   cleanUrls: true,
-  markdown: { languages: [xqueryGrammar] },
+  markdown: { languages: customGrammars },
   // The reference's data files are static files in public/, not pages.
   ignoreDeadLinks: [
     /^\/reference\/functions\.(xml|xsd)$/,

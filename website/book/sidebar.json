@@ -32,6 +32,10 @@
         "link": "\/book\/resolve-references"
       },
       {
+        "text": "Interrogate the compiler with XQuery",
+        "link": "\/book\/query-the-calculation"
+      },
+      {
         "text": "Build a calculation you can inspect",
         "link": "\/book\/generate-typescript"
       },
@@ -45,8 +49,16 @@
     "text": "Run the program somewhere else",
     "items": [
       {
+        "text": "Put the interface under a schema",
+        "link": "\/book\/validate-the-interface"
+      },
+      {
         "text": "Build the web app",
         "link": "\/book\/web-app"
+      },
+      {
+        "text": "Draw a payment chart with SVG",
+        "link": "\/book\/plot-the-payments"
       },
       {
         "text": "Give an agent the same calculation",
@@ -55,6 +67,10 @@
       {
         "text": "Change the workbook with an agent",
         "link": "\/book\/change-the-workbook"
+      },
+      {
+        "text": "Toward a full Excel compiler",
+        "link": "\/book\/compile-more-of-excel"
       }
     ]
   },
