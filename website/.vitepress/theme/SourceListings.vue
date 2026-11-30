@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { withBase } from 'vitepress'
+
+interface Listing {
+  code: string
+  palette: string[]
+  highlights: [start: number, end: number, color: number][]
+}
 
 const groups = [
   { label: 'Workbook XML', prefix: 'xl/' },
@@ -12,14 +18,32 @@ const groups = [
 const files = ref<string[]>([])
 const filter = ref('')
 const selected = ref('')
-const source = ref<string | null>(null)
+const listing = shallowRef<Listing | null>(null)
 const catalogError = ref('')
 const fileError = ref('')
 const clipboardStatus = ref('')
 const codeScroll = ref<HTMLElement>()
+const filePicker = ref<HTMLDetailsElement>()
+const hasAside = ref(false)
+let asideMedia: MediaQueryList | undefined
 let catalogRequest: AbortController | undefined
-const lineNumbers = computed(() => source.value === null ? '' :
-  source.value.replace(/\n$/, '').split('\n').map((_, index) => index + 1).join('\n'))
+const lineNumbers = computed(() => listing.value === null ? '' :
+  listing.value.code.replace(/\n$/, '').split('\n').map((_, index) => index + 1).join('\n'))
+const escapeCode = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+const highlighted = computed(() => {
+  if (!listing.value) return ''
+  const { code, palette, highlights } = listing.value
+  const styles = palette.map(color => /^var\(--code-token-[a-z-]+\)$/.test(color) ? color : 'inherit')
+  const parts = []
+  let previous = 0
+  for (const [start, end, color] of highlights) {
+    parts.push(escapeCode(code.slice(previous, start)),
+      `<span style="color:${styles[color]}">${escapeCode(code.slice(start, end))}</span>`)
+    previous = end
+  }
+  parts.push(escapeCode(code.slice(previous)))
+  return parts.join('')
+})
 const matchingGroups = computed(() => {
   const query = filter.value.trim().toLowerCase()
   return groups.map(group => ({
@@ -34,8 +58,12 @@ function fileLink(path: string) {
   return withBase('/book/listings?file=' + encodeURIComponent(path))
 }
 
-function rawLink(path: string) {
-  return withBase('/book/listing-data/files/' + path.split('/').map(encodeURIComponent).join('/') + '.txt')
+function assetLink(path: string, suffix: '.json' | '.txt') {
+  return withBase('/book/listing-data/files/' + path.split('/').map(encodeURIComponent).join('/') + suffix)
+}
+
+function updateAside() {
+  hasAside.value = asideMedia?.matches ?? false
 }
 
 function readLocation() {
@@ -46,6 +74,10 @@ function readLocation() {
 function openFile(event: MouseEvent, path: string) {
   if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
   event.preventDefault()
+  if (!hasAside.value && filePicker.value) {
+    filePicker.value.open = false
+    codeScroll.value?.focus()
+  }
   if (selected.value === path) return
   window.history.replaceState({ ...window.history.state, scrollPosition: window.scrollY }, '')
   window.history.pushState({}, '', fileLink(path))
@@ -53,9 +85,9 @@ function openFile(event: MouseEvent, path: string) {
 }
 
 async function copyFile() {
-  if (source.value === null) return
+  if (listing.value === null) return
   try {
-    await navigator.clipboard.writeText(source.value)
+    await navigator.clipboard.writeText(listing.value.code)
     clipboardStatus.value = 'Copied'
   } catch {
     clipboardStatus.value = 'Could not copy the file'
@@ -65,21 +97,24 @@ async function copyFile() {
 watch(selected, async (path, _, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
-  source.value = null
+  listing.value = null
   fileError.value = ''
   clipboardStatus.value = ''
   codeScroll.value?.scrollTo(0, 0)
   try {
-    const response = await fetch(rawLink(path), { signal: controller.signal })
+    const response = await fetch(assetLink(path, '.json'), { signal: controller.signal })
     if (!response.ok) throw new Error('Missing listing')
-    const text = await response.text()
-    if (!controller.signal.aborted) source.value = text
+    const file: Listing = await response.json()
+    if (!controller.signal.aborted) listing.value = file
   } catch {
     if (!controller.signal.aborted) fileError.value = 'This file could not be loaded.'
   }
 })
 
 onMounted(async () => {
+  asideMedia = window.matchMedia('(min-width: 1280px)')
+  updateAside()
+  asideMedia.addEventListener('change', updateAside)
   const controller = new AbortController()
   catalogRequest = controller
   try {
@@ -96,52 +131,58 @@ onMounted(async () => {
 })
 onUnmounted(() => {
   catalogRequest?.abort()
+  asideMedia?.removeEventListener('change', updateAside)
   window.removeEventListener('popstate', readLocation)
 })
 </script>
 
 <template>
   <div class="source-listings">
-    <nav class="source-files" aria-label="Source files">
-      <label class="source-search">
-        <span>Filter files</span>
-        <input type="search" v-model="filter" placeholder="e.g. emit.xsl">
-      </label>
-      <p v-if="catalogError" role="status">{{ catalogError }}</p>
-      <p v-else-if="!files.length" role="status">Loading files…</p>
-      <p v-else-if="!matchingGroups.length" role="status">No matching files.</p>
-      <details
-        v-for="group in matchingGroups"
-        :key="group.label"
-        :open="!!filter.trim() || group.files.includes(selected)"
-      >
-        <summary>{{ group.label }}</summary>
-        <a
-          v-for="file in group.files"
-          :key="file"
-          :href="fileLink(file)"
-          :aria-current="file === selected ? 'page' : undefined"
-          class="source-file vp-raw"
-          @click="openFile($event, file)"
-        >{{ file.slice(group.prefix.length) }}</a>
-      </details>
-    </nav>
+    <details ref="filePicker" class="source-picker">
+      <summary>Browse source files</summary>
+      <Teleport to="#book-source-tree" :disabled="!hasAside" defer>
+        <nav class="source-files vp-raw" aria-label="Source files">
+          <label class="source-search">
+            <span>Filter files</span>
+            <input type="search" v-model="filter" placeholder="e.g. emit.xsl">
+          </label>
+          <p v-if="catalogError" role="status">{{ catalogError }}</p>
+          <p v-else-if="!files.length" role="status">Loading files…</p>
+          <p v-else-if="!matchingGroups.length" role="status">No matching files.</p>
+          <details
+            v-for="group in matchingGroups"
+            :key="group.label"
+            :open="!!filter.trim() || group.files.includes(selected)"
+          >
+            <summary>{{ group.label }}</summary>
+            <a
+              v-for="file in group.files"
+              :key="file"
+              :href="fileLink(file)"
+              :aria-current="file === selected ? 'page' : undefined"
+              class="source-file"
+              @click="openFile($event, file)"
+            >{{ file.slice(group.prefix.length) }}</a>
+          </details>
+        </nav>
+      </Teleport>
+    </details>
 
     <section class="source-reader" aria-label="File contents">
       <header class="source-toolbar">
         <span class="source-path">{{ selected || 'Source file' }}</span>
-        <div v-if="source !== null" class="source-actions">
+        <div v-if="listing !== null" class="source-actions">
           <button type="button" @click="copyFile">Copy</button>
-          <a :href="rawLink(selected)" :download="selected.split('/').at(-1)">Download</a>
+          <a :href="assetLink(selected, '.txt')" :download="selected.split('/').at(-1)">Download</a>
         </div>
         <span class="clipboard-status" role="status">{{ clipboardStatus }}</span>
       </header>
       <div ref="codeScroll" class="source-scroll" tabindex="0" role="region" aria-label="Scrollable code">
-        <p v-if="fileError" role="status">{{ fileError }}</p>
-        <p v-else-if="selected && source === null" role="status">Loading file…</p>
-        <div v-else-if="source !== null" class="source-code">
+        <p v-if="catalogError || fileError" role="status">{{ catalogError || fileError }}</p>
+        <p v-else-if="listing === null" role="status">Loading file…</p>
+        <div v-else class="source-code">
           <pre class="source-lines" aria-hidden="true">{{ lineNumbers }}</pre>
-          <pre><code>{{ source }}</code></pre>
+          <pre class="source-highlight"><code v-html="highlighted"></code></pre>
         </div>
       </div>
     </section>
@@ -149,13 +190,22 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-:global(.VPDoc:has(.source-listings) .content-container) {
-  max-width: 64rem;
+:global(.VPDoc.has-sidebar.has-aside:has(.source-listings) .content-container) {
+  max-width: none;
 }
-.source-listings {
-  display: grid;
-  grid-template-columns: minmax(10rem, 32%) minmax(0, 1fr);
-  margin: 1.5rem 0;
+@media (min-width: 960px) {
+  :global(.VPDoc:has(.source-listings) .content) {
+    min-width: 0;
+    padding-inline: 0;
+  }
+}
+@media (min-width: 1280px) {
+  :global(.VPDoc:has(.source-listings) .aside) { flex: 0 0 256px; }
+  .source-picker { display: none; }
+}
+.source-picker,
+.source-reader {
+  margin: 1.25rem 0;
   overflow: hidden;
   border: 1px solid var(--border-2);
   border-radius: .5rem;
@@ -163,15 +213,34 @@ onUnmounted(() => {
   font-size: .85rem;
   line-height: 1.5;
 }
+.source-picker > summary {
+  margin: 0;
+  padding: .55rem .7rem;
+  cursor: pointer;
+  font-weight: 600;
+}
 .source-files {
-  max-height: 33rem;
+  max-height: calc(100dvh - var(--vp-nav-height) - 6rem);
   overflow: auto;
-  border-right: 1px solid var(--border-1);
+  border: 1px solid var(--border-1);
+  border-radius: .5rem;
+  background: var(--surface-1);
+  font-size: .85rem;
+  line-height: 1.5;
+}
+.source-picker .source-files {
+  max-height: min(50dvh, 24rem);
+  border-width: 1px 0 0;
+  border-radius: 0;
 }
 .source-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: grid;
   gap: .35rem;
   padding: .7rem;
+  background: var(--surface-1);
   font-weight: 600;
 }
 .source-search input {
@@ -190,7 +259,7 @@ onUnmounted(() => {
   background: var(--surface-2);
   font-weight: 600;
 }
-.source-listings .source-file {
+.source-files .source-file {
   display: block;
   padding: .3rem .5rem .3rem 1.35rem;
   overflow-wrap: anywhere;
@@ -198,15 +267,14 @@ onUnmounted(() => {
   font: .75rem/1.5 var(--vp-font-family-mono);
   text-decoration: none;
 }
-.source-listings .source-file:hover,
-.source-listings .source-file[aria-current="page"] {
+.source-file:hover,
+.source-file[aria-current="page"] {
   background: var(--accent-subtle);
   color: var(--accent-fg);
 }
-.source-listings .source-file[aria-current="page"] {
+.source-file[aria-current="page"] {
   box-shadow: inset 3px 0 var(--accent);
 }
-.source-reader { min-width: 0; }
 .source-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -233,19 +301,20 @@ onUnmounted(() => {
 .clipboard-status { color: var(--accent-fg); font-size: .75rem; }
 .clipboard-status:empty { display: none; }
 .source-scroll {
-  min-height: 23rem;
-  max-height: 30rem;
+  min-height: 16rem;
+  max-height: max(20rem, calc(100dvh - 13rem));
   overflow: auto;
   background: var(--surface-code);
 }
-.source-listings p { margin: .75rem; }
+.source-files p, .source-reader p { margin: .75rem; }
 .source-code {
   display: flex;
   align-items: flex-start;
   min-width: max-content;
 }
-.source-listings .source-code pre,
-.source-listings .source-code code {
+.source-lines,
+.source-highlight,
+.source-highlight code {
   margin: 0;
   border-radius: 0;
   background: none;
@@ -253,9 +322,10 @@ onUnmounted(() => {
   font: .8rem/1.6 var(--vp-font-family-mono);
   white-space: pre;
 }
-.source-listings .source-code pre { padding: .6rem .75rem; }
-.source-listings .source-code code { padding: 0; }
-.source-listings .source-code .source-lines {
+.source-lines,
+.source-highlight { padding: .6rem .75rem; }
+.source-highlight code { padding: 0; }
+.source-lines {
   position: sticky;
   left: 0;
   min-width: 3.25rem;
@@ -265,16 +335,9 @@ onUnmounted(() => {
   text-align: right;
   user-select: none;
 }
-.source-listings :focus-visible {
+.source-listings :focus-visible,
+.source-files :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
-}
-@media (max-width: 640px) {
-  .source-listings { grid-template-columns: minmax(0, 1fr); }
-  .source-files {
-    max-height: 14rem;
-    border-right: 0;
-    border-bottom: 1px solid var(--border-1);
-  }
 }
 </style>

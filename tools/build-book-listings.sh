@@ -7,4 +7,4 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 mkdir -p "$scratch/download"
 tar -xzf "$archive" -C "$scratch/download"
-node tools/build-book-listings.mjs "$scratch/download"
+node website/.vitepress/build-book-listings.mjs "$scratch/download"

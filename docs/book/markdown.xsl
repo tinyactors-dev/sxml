@@ -23,7 +23,9 @@
           <xsl:message terminate="yes" select="'Expected one chapter for ' || $page"/>
         </xsl:if>
         <xsl:if test="$chapter/listings"><xsl:text>---
-aside: false
+aside: true
+outline: false
+sourceListings: true
 ---
 
 </xsl:text></xsl:if>

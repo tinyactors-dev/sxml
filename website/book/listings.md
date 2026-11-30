@@ -1,5 +1,7 @@
 ---
-aside: false
+aside: true
+outline: false
+sourceListings: true
 ---
 
 <!-- Generated from docs/book/book.xml. -->
