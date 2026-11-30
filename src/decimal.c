@@ -1038,11 +1038,13 @@ sxml_status sxml_decimal_from_floating_mantissa(
     }
     const sxml_allocator *previous_scope = sxml_decimal_enter_scope(configuration);
     sxml_decimal exact;
+    bool crosses_decade = false;
     status = sxml_decimal_start(&exact);
     if (status == SXML_STATUS_OK) {
         status = sxml_decimal_compute_exact_double(sxml_decimal_split_double(request.magnitude),
                                                    &exact.number);
         if (status == SXML_STATUS_OK) {
+            crosses_decade = mpd_adjexp(&exact.number) != mpd_adjexp(&result.value.number);
             exact.number.exp -= (mpd_ssize_t)result.exponent;
             binary.double_number = request.is_float ? (double)sxml_decimal_to_float(&exact)
                                                      : sxml_decimal_to_double(&exact);
@@ -1050,9 +1052,12 @@ sxml_status sxml_decimal_from_floating_mantissa(
         sxml_decimal_finalize(&exact);
     }
     sxml_decimal_leave_scope(previous_scope);
-    /* A mantissa outside the floating type's range can still be written
-       by shifting the decimal point. */
-    if (status == SXML_STATUS_OK && !sxml_decimal_split_double(binary.double_number).is_finite) {
+    /* A decimal power can lie on the opposite side of a decade boundary
+       from the floating value it represents. Retain that round-trip power
+       to keep the mantissa normalized. Also shift in decimal when the
+       scaled magnitude exceeds the floating type's finite range. */
+    if (status == SXML_STATUS_OK &&
+        (crosses_decade || !sxml_decimal_split_double(binary.double_number).is_finite)) {
         result.value.number.exp -= (mpd_ssize_t)result.exponent;
         *mantissa = result;
         return SXML_STATUS_OK;

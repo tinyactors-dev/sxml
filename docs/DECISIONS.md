@@ -3834,7 +3834,9 @@ Recorded 2026-10-17. `src/format.c`, `src/format_internal.h`,
   (overflow gives infinity). For scientific pictures, scale the binary
   magnitude to the mantissa before selecting its shortest round-trip decimal
   (F&O 4.0, 4.9.5). Round half to even on the decimal digits. A mantissa that
-  rounds up to 10^N keeps its exponent (QT4 numberformat304).
+  rounds up to 10^N keeps its exponent (QT4 numberformat304). If the shortest
+  round-trip form is a power of ten that rounded across the decade boundary,
+  retain that decimal power to keep the mantissa normalized.
 - **format-integer**: digit patterns in any Nd family and radix 2 to 36, a to z
   bijective (to 2^64-1), Roman 1 to 3999, English words below 10^21 (British
   "and"), English ordinals for digits and words; every other token, and numbers
