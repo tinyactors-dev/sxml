@@ -2384,7 +2384,7 @@ typedef struct merge_locals {
     sxml_ir_expression_index order;
 } merge_locals;
 
-/* 15.3, 15.4: XTSE2200, XTSE3195, XTSE3190; the counts. */
+/* XSLT 4.0, 15.3 and 15.4: static constraints on sources and keys. */
 static sxml_status check_merge(const sxml_xslt_lowering *lowering, merge_locals *locals) {
     const sxml_xslt_ast_node_index node = locals->head.node;
     locals->first_source =
@@ -2406,14 +2406,25 @@ static sxml_status check_merge(const sxml_xslt_lowering *lowering, merge_locals 
                                   "XTSE2200 the merge sources have different numbers of merge "
                                   "keys (XSLT 4.0, 15.4)")});
         }
-        if (has_attribute(lowering, source, SXML_XSLT_AST_ATTRIBUTE_FOR_EACH_ITEM) &&
-            has_attribute(lowering, source, SXML_XSLT_AST_ATTRIBUTE_FOR_EACH_SOURCE)) {
+        const bool has_source =
+            has_attribute(lowering, source, SXML_XSLT_AST_ATTRIBUTE_FOR_EACH_SOURCE);
+        if (has_source && has_attribute(lowering, source, SXML_XSLT_AST_ATTRIBUTE_FOR_EACH_ITEM)) {
             return sxml_xslt_lowering_report_static_error(
                 lowering, (sxml_xslt_static_error){
                               .node = source,
                               .code_and_description = SXML_BYTE_VIEW_FROM_LITERAL(
                                   "XTSE3195 for-each-item and for-each-source together "
                                   "(XSLT 4.0, 15.3)")});
+        }
+        if (!has_source &&
+            (has_attribute(lowering, source, SXML_XSLT_AST_ATTRIBUTE_VALIDATION) ||
+             has_attribute(lowering, source, SXML_XSLT_AST_ATTRIBUTE_TYPE))) {
+            return sxml_xslt_lowering_report_static_error(
+                lowering, (sxml_xslt_static_error){
+                              .node = source,
+                              .code_and_description = SXML_BYTE_VIEW_FROM_LITERAL(
+                                  "XTSE0020 a merge source's validation or type requires "
+                                  "for-each-source (XSLT 4.0, 15.3)")});
         }
         const sxml_xslt_ast_attribute *name =
             find_attribute(lowering, source, SXML_XSLT_AST_ATTRIBUTE_NAME);
