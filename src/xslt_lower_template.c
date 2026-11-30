@@ -112,6 +112,7 @@ typedef struct mode_entry {
        unnamed mode; a used package's public mode is shared). */
     uint32_t package;
     bool is_declared;
+    bool is_explicitly_public;
     bool is_enclosing;
     /* sxml_ir_built_in_rule values, bools as 0 and 1. */
     mode_property on_no_match;
@@ -2669,6 +2670,10 @@ static sxml_status read_mode_declaration(const sxml_xslt_lowering *lowering,
     }
     const sxml_xslt_ast_attribute *visibility =
         find_attribute(lowering, declaration, SXML_XSLT_AST_ATTRIBUTE_VISIBILITY);
+    if (visibility->value.kind == SXML_XSLT_AST_VALUE_KIND_KEYWORD &&
+        visibility->value.payload.keyword == SXML_XSLT_AST_KEYWORD_PUBLIC) {
+        mode->is_explicitly_public = true;
+    }
     if (mode->mode_name.index == 0 && visibility->value.kind == SXML_XSLT_AST_VALUE_KIND_KEYWORD &&
         visibility->value.payload.keyword != SXML_XSLT_AST_KEYWORD_PRIVATE) {
         return report_static_error(lowering, declaration,
@@ -4904,9 +4909,14 @@ bool sxml_xslt_lowering_find_selectable_mode(const sxml_xslt_lowering *lowering,
             .package = query.package};
         const sxml_xslt_visibility visibility =
             sxml_xslt_package_get_reference_visibility(lowering, &reference);
-        /* XSLT 4.0, 6.9.3.1: an explicitly selected mode must be declared
-           or accepted into this package and visible to the function.
-           XSLT 4.0, 3.4: xsl:stylesheet exposes its modes by default. */
+        /* The implicit package exposes modes for entry into the stylesheet
+           (3.4), but fn:apply-templates requires a public declaration
+           or an accepted mode (6.9.3.1). */
+        const sxml_xslt_ast_node_index root = sxml_xslt_package_get_root(lowering, mode->package);
+        if (mode->package == query.package && !mode->is_explicitly_public &&
+            node_of(lowering, root)->kind != SXML_XSLT_AST_KIND_PACKAGE) {
+            continue;
+        }
         if (visibility == SXML_XSLT_VISIBILITY_NONE ||
             visibility == SXML_XSLT_VISIBILITY_PRIVATE ||
             visibility == SXML_XSLT_VISIBILITY_HIDDEN) {
