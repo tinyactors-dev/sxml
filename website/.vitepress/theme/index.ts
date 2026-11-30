@@ -5,6 +5,7 @@ import Landing from './Landing.vue'
 import Worksheet from './Worksheet.vue'
 import SpreadsheetDiagram from './SpreadsheetDiagram.vue'
 import SourceListings from './SourceListings.vue'
+import BookExercise from './BookExercise.vue'
 import './fonts.css'
 import './style.css'
 
@@ -16,5 +17,6 @@ export default {
     app.component('Worksheet', Worksheet)
     app.component('SpreadsheetDiagram', SpreadsheetDiagram)
     app.component('SourceListings', SourceListings)
+    app.component('BookExercise', BookExercise)
   },
 } satisfies Theme

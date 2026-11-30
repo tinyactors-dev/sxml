@@ -44,6 +44,7 @@ export default defineConfig({
     'An XML toolchain in portable C: XML and HTML parsing, XPath 4.0, XQuery 4.0, XSLT 4.0 and XSD 1.1 from one small library with no dependencies.',
   lang: 'en',
   cleanUrls: true,
+  vite: { worker: { format: 'es' } },
   markdown: { languages: customGrammars },
   // The reference's data files are static files in public/, not pages.
   ignoreDeadLinks: [

@@ -10,9 +10,13 @@ Run the verifier from the extracted workbook directory. It builds both workbook 
 
 Follow the comparisons in [`verify.sh`](/book/listings?file=verify.sh) and [`verify.mjs`](/book/listings?file=verify.mjs). See [`scenarios.json`](/book/listings?file=scenarios.json) for the inputs and [`expected/base-default.json`](/book/listings?file=expected%2Fbase-default.json) for the saved default result.
 
+::: details Run in a terminal
+
 ```sh
 ./verify.sh
 ```
+
+:::
 
 The six comparisons include zero interest, a final partial payment, and two one-off payments. The verifier checks the numeric cells after payoff too. It compares numbers with an absolute tolerance of `1e-8` to allow small floating-point differences while catching a cent of error.
 
@@ -27,13 +31,19 @@ one-off-month-1: 1809 cells matched
 
 To regenerate the expected values, run the following command with LibreOffice installed. The script writes each scenario into a temporary workbook, asks Calc to open and save it, and reads the cached numeric cells from the resulting worksheet XML. Once the recalculated values and MCP checks pass, the script copies the comparison files into `expected/`.
 
+::: details Run in a terminal
+
 ```sh
 ./verify.sh --refresh-oracle
 ```
 
+:::
+
 ## Find the first differing address
 
 Try a deliberate one-cent mismatch. This example changes the local result map in memory so you can see the comparison at work. It uses the default workbook build from the previous chapter.
+
+::: details Run in a terminal
 
 ```sh
 node --input-type=module <<'JS'
@@ -53,6 +63,8 @@ if (mismatch) {
 }
 JS
 ```
+
+:::
 
 ```text
 D11 1000.01 1000

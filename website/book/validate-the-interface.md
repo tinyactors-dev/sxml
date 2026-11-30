@@ -17,7 +17,19 @@ An input extends the common binding type, which supplies `name`, `key`, and `lab
 </xs:extension>
 ```
 
-Validate the real interface, then make a copy with an upper bound below its lower bound.
+Run the schema against the original interface. Then open *Input XML* and change the `monthlyExtra` input’s maximum to `-1`. Run it again to see the assertion fail.
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xsd&quot;,&quot;program&quot;:&quot;&quot;,&quot;source&quot;:&quot;interface-base.xml&quot;,&quot;file&quot;:&quot;interface.xsd&quot;}" />
+
+```xquery
+copy $doc := .
+  modify replace value of node $doc/interface/input[@key="monthlyExtra"]/@maximum with "-1"
+  return $doc
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xquery&quot;,&quot;program&quot;:&quot;copy $doc := .\n  modify replace value of node $doc\/interface\/input[@key=\&quot;monthlyExtra\&quot;]\/@maximum with \&quot;-1\&quot;\n  return $doc&quot;,&quot;method&quot;:&quot;xml&quot;,&quot;source&quot;:&quot;interface-base.xml&quot;}" />
+
+::: details Run in a terminal
 
 ```sh
 sxml validate --schema=interface.xsd interface-base.xml
@@ -27,7 +39,9 @@ sxml xquery --context-item=interface-base.xml --expression='copy $doc := .
 sxml validate --schema=interface.xsd bad-interface.xml
 ```
 
-The first command succeeds silently. The last one reports `cvc-assertion` on the input and shows `@minimum le @maximum`. The numbers are individually valid decimals. The assertion is what rejects their combination.
+:::
+
+The original is valid. The changed input reports `cvc-assertion` and shows `@minimum le @maximum`. The two numbers are valid decimals. The assertion checks their relationship. The XQuery above makes the same edit if you’re testing from a terminal.
 
 ## Check the right thing at each stage
 

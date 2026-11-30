@@ -4,9 +4,7 @@
 
 Turn an Excel spreadsheet into a web app and a tool an agent can call. Along the way, build a compiler with XML.
 
-[Try the generated app](/book/assets/calculator.html){target=_self} · [Download the spreadsheet](/book/assets/loan.xlsx) · [Download the compiler and examples](/book/assets/workbook-compiler.tar.gz)
-
-Browse the [spreadsheet and compiler source](/book/listings).
+[Explore SpreadsheetML](/book/open-the-workbook#how-spreadsheetml-works) · [Try the calculator](/book/assets/calculator.html){target=_self} · [Browse the compiler source](/book/listings)
 
 [Introduction](/book/introduction)
 

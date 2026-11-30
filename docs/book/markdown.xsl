@@ -77,6 +77,31 @@ sourceListings: true
     <xsl:value-of select="'```' || @language || $lf || replace(string(.), '^\n|\n$', '') || $lf || '```' || $lf || $lf"/>
   </xsl:template>
 
+  <xsl:template match="exercise">
+    <xsl:variable name="program" select="replace(string(program), '^\n|\n$', '')"/>
+    <xsl:if test="program">
+      <xsl:variable name="lang" select="if (@engine = ('xpath', 'xquery')) then @engine
+        else if (@engine = 'mcp') then 'json' else 'xml'"/>
+      <xsl:value-of select="'```' || $lang || $lf || $program || $lf || '```' || $lf || $lf"/>
+    </xsl:if>
+    <xsl:variable name="config" select="map:merge((
+      map {'engine': string(@engine), 'program': $program},
+      @*[not(local-name() = ('engine', 'resources'))] ! map:entry(local-name(), string(.)),
+      if (@resources) then map {'resources': array {tokenize(@resources, '\s+')}} else (),
+      if (variable) then map {'variables': map:merge(variable ! map:entry(string(@name), string(.)))} else ()
+    ))" xmlns:map="http://www.w3.org/2005/xpath-functions/map"/>
+    <xsl:variable name="json" select="serialize($config, map {'method': 'json'})"/>
+    <xsl:value-of select="'&lt;BookExercise :config=&quot;' ||
+      replace(replace(replace($json, '&amp;', '&amp;amp;'), '&lt;', '&amp;lt;'), '&quot;', '&amp;quot;') ||
+      '&quot; /&gt;' || $lf || $lf"/>
+    <xsl:apply-templates select="terminal"/>
+  </xsl:template>
+
+  <xsl:template match="terminal">
+    <xsl:value-of select="'::: details Run in a terminal' || $lf || $lf || '```sh' || $lf ||
+      replace(string(.), '^\n|\n$', '') || $lf || '```' || $lf || $lf || ':::' || $lf || $lf"/>
+  </xsl:template>
+
   <xsl:template match="example">
     <xsl:value-of select="'```' || @language || $lf || unparsed-text(resolve-uri(@file, base-uri(.))) || '```' || $lf || $lf"/>
     <xsl:if test="starts-with(@file, 'workbook/')">

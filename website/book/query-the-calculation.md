@@ -6,6 +6,18 @@ Someone asks why the first payment changed. Start with the data the compiler alr
 
 ## Make a report from the resolved tree
 
+```xquery
+<review>{
+  for $cell in /program/cells/cell[@id = ("C11", "D11", "E11")]
+  return <step cell="{$cell/@id}"
+               reads="{string-join(distinct-values($cell//read/@cell), " ")}"/>
+}</review>
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xquery&quot;,&quot;program&quot;:&quot;&lt;review>{\n  for $cell in \/program\/cells\/cell[@id = (\&quot;C11\&quot;, \&quot;D11\&quot;, \&quot;E11\&quot;)]\n  return &lt;step cell=\&quot;{$cell\/@id}\&quot;\n               reads=\&quot;{string-join(distinct-values($cell\/\/read\/@cell), \&quot; \&quot;)}\&quot;\/>\n}&lt;\/review>&quot;,&quot;source&quot;:&quot;base\/program.xml&quot;,&quot;method&quot;:&quot;xml&quot;}" />
+
+::: details Run in a terminal
+
 ```sh
 sxml xquery --context-item=base/program.xml --method=xml --expression='
 <review>{
@@ -14,6 +26,8 @@ sxml xquery --context-item=base/program.xml --method=xml --expression='
                reads="{string-join(distinct-values($cell//read/@cell), " ")}"/>
 }</review>'
 ```
+
+:::
 
 ```xml
 <review>
@@ -29,6 +43,20 @@ The report preserves evaluation order. `D11` computes interest before `C11` comp
 
 Now ask which declared inputs each of the first two interest cells reads directly. Build a map keyed by address and look up each requested cell by calling the map as a function. The predicate keeps only reads of declared inputs.
 
+```xquery
+let $cells := map:merge(/program/cells/cell ! map:entry(string(@id), .))
+let $inputs := /program/interface/input/@cell ! string()
+return string-join(
+  for $id in ("D11", "D12")
+  let $changed := $cells($id)//read/@cell[. = $inputs]
+  return $id || ": " || string-join(distinct-values($changed), " "),
+  codepoints-to-string(10))
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xquery&quot;,&quot;program&quot;:&quot;let $cells := map:merge(\/program\/cells\/cell ! map:entry(string(@id), .))\nlet $inputs := \/program\/interface\/input\/@cell ! string()\nreturn string-join(\n  for $id in (\&quot;D11\&quot;, \&quot;D12\&quot;)\n  let $changed := $cells($id)\/\/read\/@cell[. = $inputs]\n  return $id || \&quot;: \&quot; || string-join(distinct-values($changed), \&quot; \&quot;),\n  codepoints-to-string(10))&quot;,&quot;source&quot;:&quot;base\/program.xml&quot;,&quot;method&quot;:&quot;text&quot;}" />
+
+::: details Run in a terminal
+
 ```sh
 sxml xquery --context-item=base/program.xml --method=text --expression='
 let $cells := map:merge(/program/cells/cell ! map:entry(string(@id), .))
@@ -39,6 +67,8 @@ return string-join(
   return $id || ": " || string-join(distinct-values($changed), " "),
   codepoints-to-string(10))'
 ```
+
+:::
 
 ```text
 D11: B3

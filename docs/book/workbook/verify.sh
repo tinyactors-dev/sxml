@@ -16,7 +16,7 @@ bad_interface="$work/bad-interface.xml"
 for variant in base one-off; do
     "$here/make-workbook.sh" "$work/$variant.xlsx" "$variant"
     "$here/compile.sh" "$work/$variant.xlsx" "$here/interface-$variant.xml" "$work/$variant"
-    cp "$here/server.mjs" "$work/$variant/"
+    cp "$here/server.mjs" "$here/mcp.mjs" "$work/$variant/"
 done
 if "$here/compile.sh" "$work/base.xlsx" "$bad_interface" "$work/bad" >"$work/bad.log" 2>&1; then
     echo "Compiler accepted an interface with inverted bounds" >&2

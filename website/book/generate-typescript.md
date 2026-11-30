@@ -12,11 +12,21 @@ Start with the first interest charge. In SpreadsheetML, this cell contains the f
 <m:c r="D11"><m:f>ROUND(B11*$B$3/12,2)</m:f></m:c>
 ```
 
-The iXML parser finds the pieces of the formula. The XQuery pass fixes the grouping and resolves references into addresses. Run this from the extracted examples to see the tree the stylesheet receives.
+The iXML parser finds the pieces of the formula. The XQuery pass fixes the grouping and resolves references into addresses. Run the XPath below to see the tree the stylesheet receives.
+
+```xpath
+//cell[@id="D11"]
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xpath&quot;,&quot;program&quot;:&quot;\/\/cell[@id=\&quot;D11\&quot;]&quot;,&quot;source&quot;:&quot;base\/program.xml&quot;,&quot;method&quot;:&quot;xml&quot;}" />
+
+::: details Run in a terminal
 
 ```sh
 sxml xpath --context-item=base/program.xml --method=xml '//cell[@id="D11"]'
 ```
+
+:::
 
 ```xml
 <cell id="D11">
@@ -72,10 +82,16 @@ This renders the inner multiplication as `(cells["B11"] * cells["B3"])`. The out
 
 The loop over `cells/cell` writes the assignment prefix `cells["D11"] = ` from the cell’s `id`, then applies these templates to its expression child. Run the emitter directly on the supplied tree and find that line in its output.
 
+<BookExercise :config="{&quot;engine&quot;:&quot;xslt&quot;,&quot;program&quot;:&quot;&quot;,&quot;source&quot;:&quot;base\/program.xml&quot;,&quot;file&quot;:&quot;emit.xsl&quot;}" />
+
+::: details Run in a terminal
+
 ```sh
 sxml transform --output=translated.ts --force emit.xsl base/program.xml
 grep -F 'cells["D11"] =' translated.ts
 ```
+
+:::
 
 ```typescript
   cells["D11"] = round(((cells["B11"] * cells["B3"]) / 12), 2)
@@ -87,15 +103,21 @@ The stylesheet produced source text. The separate `tsc` step in [`compile.sh`](/
 
 Find `D2` in the generated [`compiled.ts`](/book/listings?file=base%2Fcompiled.ts). Its formula chooses how to calculate the scheduled payment when the rate is zero. The `IF` template emits a conditional expression. It renders all three child expressions into the source code, and JavaScript evaluates the condition and the chosen branch at runtime.
 
+::: details Run in a terminal
+
 ```sh
 grep -F 'cells["D2"] =' translated.ts
 ```
+
+:::
 
 The schedule orders the references used by the cell. The conditional controls which arithmetic this assignment performs. This is one place where emitting a generic function call would matter. JavaScript evaluates arguments before invoking an ordinary function.
 
 ## Run the generated module
 
 [`compile.sh`](/book/listings?file=compile.sh) already translated the TypeScript and its runtime into JavaScript. After changing the stylesheet, rerun the build so the JavaScript includes your changes. Use `evaluateCells` to inspect intermediate values.
+
+::: details Run in a terminal
 
 ```sh
 ./compile.sh loan.xlsx interface-base.xml build
@@ -105,6 +127,8 @@ const cells = evaluateCells()
 console.log(cells.D11, cells.E11, cells.B12)
 JS
 ```
+
+:::
 
 ```text
 1000 239511.63 239511.63

@@ -18,6 +18,8 @@ The sheet contains hundreds of cells. The page asks for four numbers. [`interfac
 
 [`calculator.html`](/book/listings?file=calculator.html) supplies an empty form and table. [`browser.js`](/book/listings?file=browser.js) reads `inputs` to create and set the number fields. On a valid edit it reads their numeric values and passes an object to `calculate`. You can make that same call from Node.js. Run this from the directory where you extracted the examples.
 
+::: details Run in a terminal
+
 ```sh
 node --input-type=module <<'JS'
 import { calculate } from './base/compiled.js'
@@ -26,6 +28,8 @@ console.log(summary.payoffMonth, summary.totalInterest)
 console.log(schedule.length, schedule[0].payment, schedule.at(-1).closing)
 JS
 ```
+
+:::
 
 ```text
 216 124307.81
@@ -38,13 +42,18 @@ Try setting *Term (months)* to zero. The form shows a validation message and lea
 
 ## Rebuild with a new label
 
-In the extracted directory, serve the files over HTTP. If you have Python installed, run the following and open `http://127.0.0.1:8000/calculator.html`.
+Write an XQuery update that changes the label in a copy of the interface. Run it against the supplied XML and look for the new label on the `MonthlyExtra` entry.
 
-```sh
-python3 -m http.server 8000 --bind 127.0.0.1
+```xquery
+copy $doc := .
+    modify replace value of node $doc/interface/input[@name="MonthlyExtra"]/@label
+      with "Recurring extra payment ($)"
+    return $doc
 ```
 
-In another terminal, make a copy of the interface with one label changed and compile into the directory the page already imports.
+<BookExercise :config="{&quot;engine&quot;:&quot;xquery&quot;,&quot;program&quot;:&quot;copy $doc := .\n    modify replace value of node $doc\/interface\/input[@name=\&quot;MonthlyExtra\&quot;]\/@label\n      with \&quot;Recurring extra payment ($)\&quot;\n    return $doc&quot;,&quot;method&quot;:&quot;xml&quot;,&quot;source&quot;:&quot;interface-base.xml&quot;}" />
+
+::: details Run in a terminal
 
 ```sh
 sxml xquery --context-item=interface-base.xml --output=interface-label.xml --force \
@@ -55,5 +64,7 @@ sxml xquery --context-item=interface-base.xml --output=interface-label.xml --for
 ./compile.sh loan.xlsx interface-label.xml base
 ```
 
-Reload the page. The new label appears on the field, and entering 400 still gives 216 months. The XML interface changed a piece of presentation without touching the spreadsheet or the browser code. Restore the original label with `./compile.sh loan.xlsx interface-base.xml base`. Next, take the rows returned by the module and [turn the schedule into a chart](/book/plot-the-payments).
+:::
+
+The result keeps the original input key and bounds. If you rebuild locally and reload the calculator, the new label appears and entering 400 still gives 216 months. Next, [turn the schedule into a chart](/book/plot-the-payments).
 

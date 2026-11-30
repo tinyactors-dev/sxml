@@ -23,12 +23,22 @@ The resolver looks up the original formula and computes the offset from its cell
 
 ## Inspect the resolved program
 
-Run these commands from the directory you extracted in Part I. The build reads the workbook and interface, writes [`program.xml`](/book/listings?file=base%2Fprogram.xml), and generates the executable module. Start by looking at just one cell in the intermediate tree.
+The build reads the workbook and interface, writes [`program.xml`](/book/listings?file=base%2Fprogram.xml), and generates the executable module. Inspect one cell in the intermediate tree, which the browser loads from the compiled example.
+
+```xpath
+//cell[@id="D11"]
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xpath&quot;,&quot;program&quot;:&quot;\/\/cell[@id=\&quot;D11\&quot;]&quot;,&quot;source&quot;:&quot;base\/program.xml&quot;,&quot;method&quot;:&quot;xml&quot;}" />
+
+::: details Run in a terminal
 
 ```sh
 ./compile.sh loan.xlsx interface-base.xml build
 sxml xpath --context-item=build/program.xml --method=xml '//cell[@id="D11"]'
 ```
+
+:::
 
 ```xml
 <cell id="D11">
@@ -51,9 +61,19 @@ The two `read` nodes now contain concrete destinations. The product is the left 
 
 Each `read` gives us a dependency. Out of the cells below, `D11` needs `B3` and `B11`. The payment in `C11` uses that interest. The closing balance in `E11` uses both, and the next row opens with that closing balance. Ask XPath to show these cells in the order they appear in the generated program.
 
+```xpath
+string-join(//cell[@id=("B3","B11","D11","C11","E11","B12")]/@id, " → ")
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xpath&quot;,&quot;program&quot;:&quot;string-join(\/\/cell[@id=(\&quot;B3\&quot;,\&quot;B11\&quot;,\&quot;D11\&quot;,\&quot;C11\&quot;,\&quot;E11\&quot;,\&quot;B12\&quot;)]\/@id, \&quot; → \&quot;)&quot;,&quot;source&quot;:&quot;base\/program.xml&quot;}" />
+
+::: details Run in a terminal
+
 ```sh
 sxml xpath --context-item=build/program.xml   'string-join(//cell[@id=("B3","B11","D11","C11","E11","B12")]/@id, " → ")'
 ```
+
+:::
 
 ```text
 "B3 → B11 → D11 → C11 → E11 → B12"
@@ -63,10 +83,21 @@ This is their evaluation order with the other cells omitted. `B3` and `B11` can 
 
 A range contributes dependencies too. The payoff count in `D3` reads `C11:C370`. Query the first read, the number of reads, and the last read to see how the compiler expanded the range.
 
+```xpath
+let $reads := //cell[@id="D3"]//range/read
+   return string-join(($reads[1]/@cell, count($reads), $reads[last()]/@cell), " ")
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xpath&quot;,&quot;program&quot;:&quot;let $reads := \/\/cell[@id=\&quot;D3\&quot;]\/\/range\/read\n   return string-join(($reads[1]\/@cell, count($reads), $reads[last()]\/@cell), \&quot; \&quot;)&quot;,&quot;source&quot;:&quot;base\/program.xml&quot;}" />
+
+::: details Run in a terminal
+
 ```sh
 sxml xpath --context-item=build/program.xml   'let $reads := //cell[@id="D3"]//range/read
    return string-join(($reads[1]/@cell, count($reads), $reads[last()]/@cell), " ")'
 ```
+
+:::
 
 ```text
 "C11 360 C370"

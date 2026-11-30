@@ -17,9 +17,9 @@ for variant in base one-off; do
     "$workbook/make-workbook.sh" "$build/$name.xlsx" "$variant"
     "$workbook/compile.sh" "$build/$name.xlsx" "$workbook/interface-$variant.xml" "$build/$variant"
     mkdir -p "$generated/$variant"
-    cp "$build/$variant/compiled.js" "$build/$variant/runtime.js" "$generated/$variant/"
+    cp "$build/$variant/compiled.js" "$build/$variant/runtime.js" "$workbook/mcp.mjs" "$generated/$variant/"
     cp "$build/$name.xlsx" "$generated/"
-    cp "$workbook/server.mjs" "$build/$variant/"
+    cp "$workbook/server.mjs" "$workbook/mcp.mjs" "$build/$variant/"
 done
 mkdir -p "$build/xl/_rels" "$build/xl/worksheets"
 for member in xl/workbook.xml xl/_rels/workbook.xml.rels xl/worksheets/sheet1.xml; do
@@ -29,8 +29,8 @@ for member in xl/workbook.xml xl/_rels/workbook.xml.rels xl/worksheets/sheet1.xm
 done
 cp "$workbook/calculator.html" "$workbook/calculator.css" "$workbook/browser.js" "$generated/"
 cp -R "$workbook/"* "$build/"
-node "$build/payment-data.mjs" >"$scratch/payments.json"
-"$sxml" xquery --param="data=$scratch/payments.json" --output="$generated/payments.svg" \
+node "$build/payment-data.mjs" >"$build/payments.json"
+"$sxml" xquery --param="data=$build/payments.json" --output="$generated/payments.svg" \
     "$workbook/payment-chart.xq"
 tar --sort=name --mtime=2000-01-01T00:00:00Z --owner=0 --group=0 --numeric-owner \
     --mode='u+rwX,go+rX,go-w' \

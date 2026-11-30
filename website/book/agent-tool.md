@@ -2,15 +2,21 @@
 
 # Give an agent the same calculation
 
-Ask an agent to compare three recurring extra payments and show its work. The calculation already has inputs, defaults, and outputs. [`base/server.mjs`](/book/listings?file=base%2Fserver.mjs) exposes them as an MCP tool named `compare_payments`. The agent picks scenarios, then reads the numbers the compiled spreadsheet returns.
+Ask an agent to compare three recurring extra payments and show its work. The calculation already has inputs, defaults, and outputs. [`mcp.mjs`](/book/listings?file=base%2Fmcp.mjs) exposes them as an MCP tool named `compare_payments`. [`server.mjs`](/book/listings?file=base%2Fserver.mjs) connects the handler to standard input and output.
 
 ## Discover the contract
 
-Run the conversation in [`mcp-cases.ndjson`](/book/listings?file=mcp-cases.ndjson). The transport sends one JSON message per line over standard input and output. The file includes initialization, the client’s initialized notification, a discovery request, and two tool calls.
+Run the conversation in [`mcp-cases.ndjson`](/book/listings?file=mcp-cases.ndjson). The browser passes each line to the same handler the local server uses. The file includes initialization, the client’s initialized notification, a discovery request, and two tool calls.
+
+<BookExercise :config="{&quot;engine&quot;:&quot;mcp&quot;,&quot;program&quot;:&quot;&quot;,&quot;module&quot;:&quot;\/book\/assets\/base\/mcp.mjs&quot;,&quot;file&quot;:&quot;mcp-cases.ndjson&quot;}" />
+
+::: details Run in a terminal
 
 ```sh
 node base/server.mjs < mcp-cases.ndjson
 ```
+
+:::
 
 Look at the reply with `"id":2`. `tools/list` describes an array of up to twelve scenarios. Each scenario is an object whose keys come from the module’s `inputs`. Bounds and defaults come from that same metadata. For instance, `termMonths` is an integer from 1 through 360. The output schema describes a result for each scenario using the module’s summary fields.
 

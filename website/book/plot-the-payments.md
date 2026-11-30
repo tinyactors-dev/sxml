@@ -24,10 +24,16 @@ That string goes into the `points` attribute of an SVG `polyline`. The same quer
 
 ## Generate the image yourself
 
+<BookExercise :config="{&quot;engine&quot;:&quot;xquery&quot;,&quot;program&quot;:&quot;&quot;,&quot;file&quot;:&quot;payment-chart.xq&quot;,&quot;resources&quot;:[&quot;payments.json&quot;],&quot;variables&quot;:{&quot;data&quot;:&quot;payments.json&quot;}}" />
+
+::: details Run in a terminal
+
 ```sh
 node payment-data.mjs > payments.json
 sxml xquery --param="data=$PWD/payments.json" --output=payments.svg --force payment-chart.xq
 ```
 
-Open `payments.svg` in a browser. Then change 400 to 600 in `payment-data.mjs` and run the commands again. The line and its payoff label move together because both come from the same schedule. The plot uses the verified calculation from Part II, so this is another consumer of that calculation alongside the form and the tool.
+:::
+
+Run the query to see the SVG elements, then change *Balance left to pay* in the query and run it again. In the terminal recipe, changing 400 to 600 in `payment-data.mjs` changes the line and its payoff label together.
 

@@ -1,5 +1,6 @@
 {
   "name": "xquery",
+  "aliases": ["xpath"],
   "scopeName": "source.xquery",
   "patterns": [
     { "name": "comment.block.xquery", "begin": "\\(:", "end": ":\\)" },

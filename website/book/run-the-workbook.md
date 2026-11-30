@@ -6,7 +6,7 @@ Start with a question you can answer in all three interfaces. If you pay an extr
 
 ## Change one input in the spreadsheet
 
-Download [the loan workbook](/book/assets/loan.xlsx) and open it in Excel or LibreOffice Calc. Open the sheet named `Loan`. The starting principal is 240,000 and the annual rate is 0.05, or 5%. The term is 360 months. Cell `B5` holds the recurring extra payment.
+Use the worksheet shown in [Open the workbook](/book/open-the-workbook) to look up the inputs. The starting principal is 240,000 and the annual rate is 0.05, or 5%. The term is 360 months. Cell `B5` holds the recurring extra payment. The two recalculated results below give you something to check against the app.
 
 - At 200 extra per month, `D3` shows payoff in month 269 and `D4` shows total interest of 158,889.34.
 - At 400 extra per month, `D3` shows month 216 and `D4` shows 124,307.81.
@@ -21,11 +21,17 @@ The browser calls code generated from the workbook. Both the summary and the tab
 
 ## Compare three scenarios through a tool
 
-[Download and extract the examples](/book/assets/workbook-compiler.tar.gz). They include the compiled program, the local server, and [`mcp-cases.ndjson`](/book/listings?file=mcp-cases.ndjson), a file with one JSON message per line. From the extracted directory, run the conversation with Node.js.
+Open the browser exercise and run the conversation from [`mcp-cases.ndjson`](/book/listings?file=mcp-cases.ndjson). It uses the same tool handler as the local server. Change a scenario and run it again to compare different payments.
+
+<BookExercise :config="{&quot;engine&quot;:&quot;mcp&quot;,&quot;program&quot;:&quot;&quot;,&quot;module&quot;:&quot;\/book\/assets\/base\/mcp.mjs&quot;,&quot;file&quot;:&quot;mcp-cases.ndjson&quot;}" />
+
+::: details Run in a terminal
 
 ```sh
 node base/server.mjs < mcp-cases.ndjson
 ```
+
+:::
 
 Find the reply with `"id":3`. The request sent three extra payments in order: 0, 200, and 400. This is its `result.structuredContent.results`, formatted for reading.
 
@@ -39,15 +45,9 @@ Find the reply with `"id":3`. The request sent three extra payments in order: 0,
 
 Scenario 3 pays off 53 months earlier than scenario 2. The agent can compare the scenarios using the returned numbers. You can now check its answer in the spreadsheet or the app. The reply with `"id":4` contains an error because that request tries a term of zero months.
 
-## Before you open the workbook package
+## Keep going in the browser
 
-Keep the original `loan.xlsx` from the download so the later examples start from the same inputs. The next two chapters use the sxml CLI and `unzip`. [Get sxml 0.4.0](https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0), put it on your path, and check the installation.
+Next, [open the workbook package](/book/open-the-workbook) and find the formula behind the first interest charge. You can edit and run the book’s XML examples on the page.
 
-```sh
-sxml --version
-```
-
-Use `SXML` to point the build scripts at a particular executable. Later chapters also use `zip`, Node.js, and `tsc`, the TypeScript compiler. You can run the comparison with the included fixtures. LibreOffice is needed to recalculate those fixtures.
-
-Next, [open the workbook package](/book/open-the-workbook) and find the formula behind the first interest charge.
+For the optional terminal recipes, [get the compiler and examples](/book/assets/workbook-compiler.tar.gz) and [install sxml 0.4.0](https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0). The build scripts also use Node.js, `zip`, `unzip`, and `tsc`. LibreOffice is used to recalculate the comparison fixtures.
 

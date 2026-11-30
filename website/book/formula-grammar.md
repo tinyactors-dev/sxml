@@ -6,17 +6,29 @@ The worksheet gives us `ROUND(B11*$B$3/12,2)` as text. To compile it, we need to
 
 ## Start with one addition
 
-From the example directory, write the three rules below to `tiny.ixml`. This grammar accepts an uppercase cell address followed by a plus sign and a nonnegative integer.
+This grammar accepts an uppercase cell address followed by a plus sign and a nonnegative integer. Run the expression below to apply it to `B11+2`, then change the input formula.
 
-```text
+```ixml
 expression: reference, -"+", number.
 reference: ["A"-"Z"]+, ["1"-"9"], ["0"-"9"]*.
 number: ["0"-"9"]+.
 ```
 
+[Open `tiny.ixml` in Source listings](/book/listings?file=tiny.ixml)
+
+```xpath
+invisible-xml(unparsed-text("tiny.ixml"))("B11+2")
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xpath&quot;,&quot;program&quot;:&quot;invisible-xml(unparsed-text(\&quot;tiny.ixml\&quot;))(\&quot;B11+2\&quot;)&quot;,&quot;method&quot;:&quot;xml&quot;,&quot;resources&quot;:[&quot;tiny.ixml&quot;]}" />
+
+::: details Run in a terminal
+
 ```sh
 sxml xpath --method=xml 'invisible-xml(unparsed-text("tiny.ixml"))("B11+2")'
 ```
+
+:::
 
 ```xml
 <expression><reference>B11</reference><number>2</number></expression>
@@ -28,9 +40,19 @@ The first rule sets the root. Commas put the pieces in order. A plus after a cha
 
 The workbook grammar accepts both addition and subtraction. It keeps their signs in an `add` node. It also has separate rules for `sum` and `product`. A sum takes products as operands, so multiplication groups more tightly than addition. Run this example using the included grammar.
 
+```xpath
+invisible-xml(unparsed-text("formula.ixml"))("B11+D11*2")
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xpath&quot;,&quot;program&quot;:&quot;invisible-xml(unparsed-text(\&quot;formula.ixml\&quot;))(\&quot;B11+D11*2\&quot;)&quot;,&quot;method&quot;:&quot;xml&quot;,&quot;resources&quot;:[&quot;formula.ixml&quot;]}" />
+
+::: details Run in a terminal
+
 ```sh
 sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11+D11*2")'
 ```
+
+:::
 
 Here is the `sum` subtree, formatted to show the grouping.
 
@@ -50,15 +72,39 @@ Now try `B11*$B$3/12`. You get one product with three operands and two operators
 
 ## Try input the compiler should reject
 
+```xpath
+invisible-xml(unparsed-text("formula.ixml"))("B11*")
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xpath&quot;,&quot;program&quot;:&quot;invisible-xml(unparsed-text(\&quot;formula.ixml\&quot;))(\&quot;B11*\&quot;)&quot;,&quot;method&quot;:&quot;xml&quot;,&quot;resources&quot;:[&quot;formula.ixml&quot;]}" />
+
+::: details Run in a terminal
+
 ```sh
 sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11*")'
 ```
+
+:::
 
 The parser returns a `failed` element. Its column is 5, the end of the input, where it expected another operand. A valid call such as `XMATCH(B11,B11:B12)` can get through the grammar. It then fails in the compiler’s next pass because the workbook compiler has no rule for that function. This is the distinction you want in a diagnostic. One formula is unfinished, and the other asks for a capability the compiler has yet to implement.
 
 ## Run the parser on cells in the workbook
 
 `invisible-xml` compiles the grammar into a function. Call it over and over with the formulas you read from the worksheet. This query uses the packaged [`worksheet XML`](/book/listings?file=xl%2Fworksheets%2Fsheet1.xml), keeps the original cell address, and pulls the function name and references out of the parsed tree.
+
+```xquery
+declare namespace m="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+let $parse := invisible-xml(unparsed-text("formula.ixml"))
+for $cell in //m:c[@r = ("D11", "D12")]
+let $tree := $parse(string($cell/m:f))
+return <formula cell="{$cell/@r}">
+  {$tree//call/@name, $tree//reference}
+</formula>
+```
+
+<BookExercise :config="{&quot;engine&quot;:&quot;xquery&quot;,&quot;program&quot;:&quot;declare namespace m=\&quot;http:\/\/schemas.openxmlformats.org\/spreadsheetml\/2006\/main\&quot;;\nlet $parse := invisible-xml(unparsed-text(\&quot;formula.ixml\&quot;))\nfor $cell in \/\/m:c[@r = (\&quot;D11\&quot;, \&quot;D12\&quot;)]\nlet $tree := $parse(string($cell\/m:f))\nreturn &lt;formula cell=\&quot;{$cell\/@r}\&quot;>\n  {$tree\/\/call\/@name, $tree\/\/reference}\n&lt;\/formula>&quot;,&quot;source&quot;:&quot;xl\/worksheets\/sheet1.xml&quot;,&quot;method&quot;:&quot;xml&quot;,&quot;resources&quot;:[&quot;formula.ixml&quot;]}" />
+
+::: details Run in a terminal
 
 ```sh
 sxml xquery --context-item=xl/worksheets/sheet1.xml --method=xml --expression='
@@ -70,6 +116,8 @@ return <formula cell="{$cell/@r}">
   {$tree//call/@name, $tree//reference}
 </formula>'
 ```
+
+:::
 
 ```xml
 <formula cell="D11" name="ROUND"><reference>B11</reference><reference>$B$3</reference></formula>

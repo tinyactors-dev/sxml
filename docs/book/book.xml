@@ -2,8 +2,7 @@
 <book title="Let’s Build a Compiler">
   <chapter id="index" title="Let’s Build a Compiler">
     <p>Turn an Excel spreadsheet into a web app and a tool an agent can call. Along the way, build a compiler with XML.</p>
-    <p><link href="/book/assets/calculator.html">Try the generated app</link> · <link href="/book/assets/loan.xlsx">Download the spreadsheet</link> · <link href="/book/assets/workbook-compiler.tar.gz">Download the compiler and examples</link></p>
-    <p>Browse the <link href="/book/listings">spreadsheet and compiler source</link>.</p>
+    <p><link href="/book/open-the-workbook#how-spreadsheetml-works">Explore SpreadsheetML</link> · <link href="/book/assets/calculator.html">Try the calculator</link> · <link href="/book/listings">Browse the compiler source</link></p>
     <contents/>
   </chapter>
   <chapter id="introduction" title="Introduction">
@@ -19,14 +18,14 @@
     </section>
     <section title="How to read this book">
       <p>Start with <link href="/book/run-the-workbook">the working example</link>. Part I opens the workbook and parses formulas with iXML. Part II uses XQuery to build and inspect the calculation, then checks it against the spreadsheet. Part III validates the interface with XSD and runs the calculation in a browser, an SVG chart, and a local Model Context Protocol (MCP) tool.</p>
-      <p>You can follow along with a terminal and a spreadsheet. The compiler handles the formulas used by these workbooks. The checked-in comparison values come from LibreOffice Calc. When you extend the example, the workbook gives you a place to get a new expected answer.</p>
+      <p>The book’s editable XML exercises, source listings, and calculator all run in the browser. Terminal recipes are available if you want to rebuild the full project locally. The checked-in comparison values come from LibreOffice Calc.</p>
     </section>
   </chapter>
   <part title="Read the program">
     <chapter id="run-the-workbook" title="Run the workbook three ways">
       <p>Start with a question you can answer in all three interfaces. If you pay an extra 400 each month instead of 200, how much sooner does this workbook say the loan will be paid off?</p>
       <section title="Change one input in the spreadsheet">
-        <p>Download <link href="/book/assets/loan.xlsx">the loan workbook</link> and open it in Excel or LibreOffice Calc. Open the sheet named <code>Loan</code>. The starting principal is 240,000 and the annual rate is 0.05, or 5%. The term is 360 months. Cell <code>B5</code> holds the recurring extra payment.</p>
+        <p>Use the worksheet shown in <link href="/book/open-the-workbook">Open the workbook</link> to look up the inputs. The starting principal is 240,000 and the annual rate is 0.05, or 5%. The term is 360 months. Cell <code>B5</code> holds the recurring extra payment. The two recalculated results below give you something to check against the app.</p>
         <list>
           <item>At 200 extra per month, <code>D3</code> shows payoff in month 269 and <code>D4</code> shows total interest of 158,889.34.</item>
           <item>At 400 extra per month, <code>D3</code> shows month 216 and <code>D4</code> shows 124,307.81.</item>
@@ -38,10 +37,12 @@
         <p>The browser calls code generated from the workbook. Both the summary and the table come from that calculation. When the input changes, the browser supplies a new number to the same compiled program.</p>
       </section>
       <section title="Compare three scenarios through a tool">
-        <p><link href="/book/assets/workbook-compiler.tar.gz">Download and extract the examples</link>. They include the compiled program, the local server, and <source path="mcp-cases.ndjson">mcp-cases.ndjson</source>, a file with one JSON message per line. From the extracted directory, run the conversation with Node.js.</p>
-        <listing language="sh">
+        <p>Open the browser exercise and run the conversation from <source path="mcp-cases.ndjson">mcp-cases.ndjson</source>. It uses the same tool handler as the local server. Change a scenario and run it again to compare different payments.</p>
+        <exercise engine="mcp" module="/book/assets/base/mcp.mjs" file="mcp-cases.ndjson">
+          <terminal>
 node base/server.mjs &lt; mcp-cases.ndjson
-</listing>
+</terminal>
+        </exercise>
         <p>Find the reply with <code>"id":3</code>. The request sent three extra payments in order: 0, 200, and 400. This is its <code>result.structuredContent.results</code>, formatted for reading.</p>
         <listing language="json">
 [
@@ -52,18 +53,14 @@ node base/server.mjs &lt; mcp-cases.ndjson
 </listing>
         <p>Scenario 3 pays off 53 months earlier than scenario 2. The agent can compare the scenarios using the returned numbers. You can now check its answer in the spreadsheet or the app. The reply with <code>"id":4</code> contains an error because that request tries a term of zero months.</p>
       </section>
-      <section title="Before you open the workbook package">
-        <p>Keep the original <code>loan.xlsx</code> from the download so the later examples start from the same inputs. The next two chapters use the sxml CLI and <code>unzip</code>. <link href="https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0">Get sxml 0.4.0</link>, put it on your path, and check the installation.</p>
-        <listing language="sh">
-sxml --version
-</listing>
-        <p>Use <code>SXML</code> to point the build scripts at a particular executable. Later chapters also use <code>zip</code>, Node.js, and <code>tsc</code>, the TypeScript compiler. You can run the comparison with the included fixtures. LibreOffice is needed to recalculate those fixtures.</p>
-        <p>Next, <link href="/book/open-the-workbook">open the workbook package</link> and find the formula behind the first interest charge.</p>
+      <section title="Keep going in the browser">
+        <p>Next, <link href="/book/open-the-workbook">open the workbook package</link> and find the formula behind the first interest charge. You can edit and run the book’s XML examples on the page.</p>
+        <p>For the optional terminal recipes, <link href="/book/assets/workbook-compiler.tar.gz">get the compiler and examples</link> and <link href="https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0">install sxml 0.4.0</link>. The build scripts also use Node.js, <code>zip</code>, <code>unzip</code>, and <code>tsc</code>. LibreOffice is used to recalculate the comparison fixtures.</p>
       </section>
     </chapter>
     <chapter id="open-the-workbook" title="Open the workbook">
-      <p>In the previous chapter, the first payment included 1,000 in interest. Here we’ll find where that number comes from. Stay in the extracted example directory and use the original <code>loan.xlsx</code>.</p>
-      <section title="From a grid to XML">
+      <p>SpreadsheetML is the part of Office Open XML that describes spreadsheets. An <code>.xlsx</code> file is a ZIP package holding separate files for the workbook, its sheets, and related data. The workbook lists sheet names. A relationships file maps those names’ IDs to worksheet files. Inside each worksheet, <code>sheetData</code> holds rows and cells. Start there and work back to the package.</p>
+      <section title="How SpreadsheetML works">
         <p>Start with a two-row sheet. Select a number or the formula cell to see which XML element represents it. The XML shown here is the <code>sheetData</code> inside a SpreadsheetML <code>worksheet</code>.</p>
         <spreadsheet-diagram>
           <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
@@ -90,30 +87,47 @@ sxml --version
           <item><code>c r="B2"</code> gives the full cell address. The empty <code>A2</code> can be omitted, so the position of a <code>c</code> within its row does not tell you its column.</item>
           <item><code>f</code> stores <code>A1+B1</code> without the leading equals sign. The saved <code>v</code> is 12, the result the spreadsheet last calculated. In <code>A1</code>, <code>v</code> is the literal input 8.</item>
         </list>
+        <p>Here are the three files this example follows. Each path is relative to the root of the package.</p>
+        <listing language="text">loan.xlsx
+└── xl/
+    ├── workbook.xml            names the sheets
+    ├── _rels/workbook.xml.rels  maps IDs to file paths
+    └── worksheets/sheet1.xml   stores the grid</listing>
+        <p>The tiny grid uses numeric cells. SpreadsheetML can also store text inline or point to a shared string table, and it uses a cell’s <code>t</code> attribute to mark types such as booleans and errors. Styles live separately, so a cell can display currency even when its stored value is a plain number.</p>
         <p>The compiler reads <code>f</code> when a formula exists, so it can recalculate when an input changes. Files inside the ZIP package tell it which sheet contains this grid. Start with the workbook’s list of sheets.</p>
       </section>
+      <p>Run any example on this page in your browser. The workbook parts are already loaded for you. Open <em>Input XML</em> if you want to inspect or edit the data the expression runs on.</p>
       <p>Select a cell to inspect it in the formula bar. Choose <em>Show formulas</em> to see the formulas in the grid.</p>
       <worksheet/>
       <section title="Follow the sheet relationship">
-        <p>An <code>.xlsx</code> file is a ZIP package. The workbook part names the sheets. It points to each worksheet through a relationship ID. Read the name and ID in <source path="xl/workbook.xml">xl/workbook.xml</source>.</p>
-        <listing language="sh">
+        <p>The workbook part names the sheets and gives each sheet a relationship ID. Read the name and ID in <source path="xl/workbook.xml">xl/workbook.xml</source>.</p>
+        <exercise engine="xpath" source="xl/workbook.xml">
+          <program>//*:sheet ! concat(@name, "  ", @*:id)</program>
+          <terminal>
 unzip -p loan.xlsx xl/workbook.xml &gt; workbook.xml
 sxml xpath --context-item=workbook.xml '//*:sheet ! concat(@name, "  ", @*:id)'
-</listing>
+</terminal>
+        </exercise>
         <listing language="text">"Loan  rId1"</listing>
         <p>Look up that ID in the workbook’s relationships part, <source path="xl/_rels/workbook.xml.rels">xl/_rels/workbook.xml.rels</source>.</p>
-        <listing language="sh">
+        <exercise engine="xpath" source="xl/_rels/workbook.xml.rels">
+          <program>//*:Relationship[@Id="rId1"]/@Target/string()</program>
+          <terminal>
 unzip -p loan.xlsx xl/_rels/workbook.xml.rels &gt; relationships.xml
 sxml xpath --context-item=relationships.xml '//*:Relationship[@Id="rId1"]/@Target/string()'
-</listing>
+</terminal>
+        </exercise>
         <listing language="text">"worksheets/sheet1.xml"</listing>
         <p>The target is relative to <source path="xl/workbook.xml">xl/workbook.xml</source>, so the package member is <source path="xl/worksheets/sheet1.xml">xl/worksheets/sheet1.xml</source>. An ID such as <code>rId1</code> is local to its relationship file. The workbook compiler checks the sheet name and relationship before reading its supported worksheet part.</p>
       </section>
       <section title="Read the first payment row">
-        <listing language="sh">
-unzip -p loan.xlsx xl/worksheets/sheet1.xml &gt; sheet.xml
-sxml xpath --context-item=sheet.xml   '//*:c[@r = ("A11","B11","C11","D11","E11")] ! concat(@r, "  ", string((*:f, *:v)[1]))'
-</listing>
+        <exercise engine="xpath" source="xl/worksheets/sheet1.xml">
+          <program>//*:row[@r = "11"]/*:c
+  ! concat(@r, "  ", string((*:f, *:v)[1]))</program>
+          <terminal>unzip -p loan.xlsx xl/worksheets/sheet1.xml &gt; sheet.xml
+sxml xpath --context-item=sheet.xml '//*:row[@r = "11"]/*:c
+  ! concat(@r, "  ", string((*:f, *:v)[1]))'</terminal>
+        </exercise>
         <listing language="text">
 "A11  1"
 "B11  B2"
@@ -125,9 +139,12 @@ sxml xpath --context-item=sheet.xml   '//*:c[@r = ("A11","B11","C11","D11","E11"
         <p>The query takes the formula child <code>f</code> first and falls back to the value child <code>v</code>. Row 11 shows the distinction. <code>A11</code> stores the number 1. <code>B11</code> reads <code>B2</code> for the opening balance. <code>D11</code> multiplies that balance by the annual rate in <code>B3</code>, divides by twelve, and rounds to cents. A saved workbook may also contain a cached <code>v</code> alongside <code>f</code>. To compile the workbook, we need the formula that will run again when an input changes.</p>
       </section>
       <section title="Find the inputs by name">
-        <listing language="sh">
+        <exercise engine="xpath" source="xl/workbook.xml">
+          <program>//*:definedName[@name = ("Principal","AnnualRate","MonthlyExtra")] ! concat(@name," = ",string(.))</program>
+          <terminal>
 sxml xpath --context-item=workbook.xml   '//*:definedName[@name = ("Principal","AnnualRate","MonthlyExtra")] ! concat(@name," = ",string(.))'
-</listing>
+</terminal>
+        </exercise>
         <listing language="text">
 "Principal = Loan!$B$2"
 "AnnualRate = Loan!$B$3"
@@ -140,15 +157,14 @@ sxml xpath --context-item=workbook.xml   '//*:definedName[@name = ("Principal","
     <chapter id="formula-grammar" title="Give formulas a grammar">
       <p>The worksheet gives us <code>ROUND(B11*$B$3/12,2)</code> as text. To compile it, we need to know where a function argument ends, which names are cell references, and which operation happens first. Invisible XML (iXML) describes both the text we accept and the XML tree we get back.</p>
       <section title="Start with one addition">
-        <p>From the example directory, write the three rules below to <code>tiny.ixml</code>. This grammar accepts an uppercase cell address followed by a plus sign and a nonnegative integer.</p>
-        <listing language="text">
-expression: reference, -"+", number.
-reference: ["A"-"Z"]+, ["1"-"9"], ["0"-"9"]*.
-number: ["0"-"9"]+.
-</listing>
-        <listing language="sh">
+        <p>This grammar accepts an uppercase cell address followed by a plus sign and a nonnegative integer. Run the expression below to apply it to <code>B11+2</code>, then change the input formula.</p>
+        <example language="ixml" file="workbook/tiny.ixml"/>
+        <exercise engine="xpath" method="xml" resources="tiny.ixml">
+          <program>invisible-xml(unparsed-text("tiny.ixml"))("B11+2")</program>
+          <terminal>
 sxml xpath --method=xml 'invisible-xml(unparsed-text("tiny.ixml"))("B11+2")'
-</listing>
+</terminal>
+        </exercise>
         <listing language="xml">
 &lt;expression&gt;&lt;reference&gt;B11&lt;/reference&gt;&lt;number&gt;2&lt;/number&gt;&lt;/expression&gt;
 </listing>
@@ -156,9 +172,12 @@ sxml xpath --method=xml 'invisible-xml(unparsed-text("tiny.ixml"))("B11+2")'
       </section>
       <section title="Keep the operators that have meaning">
         <p>The workbook grammar accepts both addition and subtraction. It keeps their signs in an <code>add</code> node. It also has separate rules for <code>sum</code> and <code>product</code>. A sum takes products as operands, so multiplication groups more tightly than addition. Run this example using the included grammar.</p>
-        <listing language="sh">
+        <exercise engine="xpath" method="xml" resources="formula.ixml">
+          <program>invisible-xml(unparsed-text("formula.ixml"))("B11+D11*2")</program>
+          <terminal>
 sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11+D11*2")'
-</listing>
+</terminal>
+        </exercise>
         <p>Here is the <code>sum</code> subtree, formatted to show the grouping.</p>
         <listing language="xml">
 &lt;sum&gt;
@@ -174,14 +193,25 @@ sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11+D11*2
         <p>Now try <code>B11*$B$3/12</code>. You get one product with three operands and two operators. The next pass folds those operations from the left, producing <code>(B11*$B$3)/12</code>. The parse tree keeps the dollar signs in the reference. The resolver will need them when it works out which cell a copied formula reads.</p>
       </section>
       <section title="Try input the compiler should reject">
-        <listing language="sh">
+        <exercise engine="xpath" method="xml" resources="formula.ixml">
+          <program>invisible-xml(unparsed-text("formula.ixml"))("B11*")</program>
+          <terminal>
 sxml xpath --method=xml 'invisible-xml(unparsed-text("formula.ixml"))("B11*")'
-</listing>
+</terminal>
+        </exercise>
         <p>The parser returns a <code>failed</code> element. Its column is 5, the end of the input, where it expected another operand. A valid call such as <code>XMATCH(B11,B11:B12)</code> can get through the grammar. It then fails in the compiler’s next pass because the workbook compiler has no rule for that function. This is the distinction you want in a diagnostic. One formula is unfinished, and the other asks for a capability the compiler has yet to implement.</p>
       </section>
       <section title="Run the parser on cells in the workbook">
         <p><code>invisible-xml</code> compiles the grammar into a function. Call it over and over with the formulas you read from the worksheet. This query uses the packaged <source path="xl/worksheets/sheet1.xml">worksheet XML</source>, keeps the original cell address, and pulls the function name and references out of the parsed tree.</p>
-        <listing language="sh">
+        <exercise engine="xquery" source="xl/worksheets/sheet1.xml" method="xml" resources="formula.ixml">
+          <program>declare namespace m="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+let $parse := invisible-xml(unparsed-text("formula.ixml"))
+for $cell in //m:c[@r = ("D11", "D12")]
+let $tree := $parse(string($cell/m:f))
+return &lt;formula cell="{$cell/@r}"&gt;
+  {$tree//call/@name, $tree//reference}
+&lt;/formula&gt;</program>
+          <terminal>
 sxml xquery --context-item=xl/worksheets/sheet1.xml --method=xml --expression='
 declare namespace m="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 let $parse := invisible-xml(unparsed-text("formula.ixml"))
@@ -190,7 +220,8 @@ let $tree := $parse(string($cell/m:f))
 return &lt;formula cell="{$cell/@r}"&gt;
   {$tree//call/@name, $tree//reference}
 &lt;/formula&gt;'
-</listing>
+</terminal>
+        </exercise>
         <listing language="xml">
 &lt;formula cell="D11" name="ROUND"&gt;&lt;reference&gt;B11&lt;/reference&gt;&lt;reference&gt;$B$3&lt;/reference&gt;&lt;/formula&gt;
 &lt;formula cell="D12" name="ROUND"&gt;&lt;reference&gt;B12&lt;/reference&gt;&lt;reference&gt;$B$3&lt;/reference&gt;&lt;/formula&gt;
@@ -221,11 +252,14 @@ return &lt;formula cell="{$cell/@r}"&gt;
         <p>The resolver looks up the original formula and computes the offset from its cell to the cell that uses it. For <code>D12</code>, that offset is zero columns and one row. It applies each part of the offset only where the corresponding coordinate is relative. In <code>B$3</code>, for example, the row is fixed and the column can move.</p>
       </section>
       <section title="Inspect the resolved program">
-        <p>Run these commands from the directory you extracted in Part I. The build reads the workbook and interface, writes <source path="base/program.xml">program.xml</source>, and generates the executable module. Start by looking at just one cell in the intermediate tree.</p>
-        <listing language="sh">
+        <p>The build reads the workbook and interface, writes <source path="base/program.xml">program.xml</source>, and generates the executable module. Inspect one cell in the intermediate tree, which the browser loads from the compiled example.</p>
+        <exercise engine="xpath" source="base/program.xml" method="xml">
+          <program>//cell[@id="D11"]</program>
+          <terminal>
 ./compile.sh loan.xlsx interface-base.xml build
 sxml xpath --context-item=build/program.xml --method=xml '//cell[@id="D11"]'
-</listing>
+</terminal>
+        </exercise>
         <listing language="xml">
 &lt;cell id="D11"&gt;
   &lt;call name="ROUND"&gt;
@@ -244,16 +278,23 @@ sxml xpath --context-item=build/program.xml --method=xml '//cell[@id="D11"]'
       </section>
       <section title="Schedule the cells before they are read">
         <p>Each <code>read</code> gives us a dependency. Out of the cells below, <code>D11</code> needs <code>B3</code> and <code>B11</code>. The payment in <code>C11</code> uses that interest. The closing balance in <code>E11</code> uses both, and the next row opens with that closing balance. Ask XPath to show these cells in the order they appear in the generated program.</p>
-        <listing language="sh">
+        <exercise engine="xpath" source="base/program.xml">
+          <program>string-join(//cell[@id=("B3","B11","D11","C11","E11","B12")]/@id, " → ")</program>
+          <terminal>
 sxml xpath --context-item=build/program.xml   'string-join(//cell[@id=("B3","B11","D11","C11","E11","B12")]/@id, " → ")'
-</listing>
+</terminal>
+        </exercise>
         <listing language="text">"B3 → B11 → D11 → C11 → E11 → B12"</listing>
         <p>This is their evaluation order with the other cells omitted. <code>B3</code> and <code>B11</code> can each be read by <code>D11</code> once both have been evaluated. The walk in <source path="compile.xq">compile.xq</source> visits the dependencies first and appends each finished cell once. A visit to a cell already on the current path identifies a cycle. A reference outside the cell map gives the compiler both the missing address and the address that named it.</p>
         <p>A range contributes dependencies too. The payoff count in <code>D3</code> reads <code>C11:C370</code>. Query the first read, the number of reads, and the last read to see how the compiler expanded the range.</p>
-        <listing language="sh">
+        <exercise engine="xpath" source="base/program.xml">
+          <program>let $reads := //cell[@id="D3"]//range/read
+   return string-join(($reads[1]/@cell, count($reads), $reads[last()]/@cell), " ")</program>
+          <terminal>
 sxml xpath --context-item=build/program.xml   'let $reads := //cell[@id="D3"]//range/read
    return string-join(($reads[1]/@cell, count($reads), $reads[last()]/@cell), " ")'
-</listing>
+</terminal>
+        </exercise>
         <listing language="text">"C11 360 C370"</listing>
         <p>The lowerer expands the cells in row order. That gives the scheduler a dependency on each payment and gives the emitter a sequence of reads it can turn into an array. With the order fixed, you can <link href="/book/query-the-calculation">query the resolved tree</link> to see what the calculation depends on.</p>
       </section>
@@ -261,14 +302,21 @@ sxml xpath --context-item=build/program.xml   'let $reads := //cell[@id="D3"]//r
     <chapter id="query-the-calculation" title="Interrogate the compiler with XQuery">
       <p>Someone asks why the first payment changed. Start with the data the compiler already has. In <source path="base/program.xml">program.xml</source>, every read points to a concrete cell, and cells are listed in evaluation order. You can build an inspection report with the same language that compiled the formulas.</p>
       <section title="Make a report from the resolved tree">
-        <listing language="sh">
+        <exercise engine="xquery" source="base/program.xml" method="xml">
+          <program>&lt;review&gt;{
+  for $cell in /program/cells/cell[@id = ("C11", "D11", "E11")]
+  return &lt;step cell="{$cell/@id}"
+               reads="{string-join(distinct-values($cell//read/@cell), " ")}"/&gt;
+}&lt;/review&gt;</program>
+          <terminal>
 sxml xquery --context-item=base/program.xml --method=xml --expression='
 &lt;review&gt;{
   for $cell in /program/cells/cell[@id = ("C11", "D11", "E11")]
   return &lt;step cell="{$cell/@id}"
                reads="{string-join(distinct-values($cell//read/@cell), " ")}"/&gt;
 }&lt;/review&gt;'
-</listing>
+</terminal>
+        </exercise>
         <listing language="xml">
 &lt;review&gt;
   &lt;step cell="D11" reads="B11 B3"/&gt;
@@ -280,7 +328,15 @@ sxml xquery --context-item=base/program.xml --method=xml --expression='
       </section>
       <section title="Index the tree and ask another question">
         <p>Now ask which declared inputs each of the first two interest cells reads directly. Build a map keyed by address and look up each requested cell by calling the map as a function. The predicate keeps only reads of declared inputs.</p>
-        <listing language="sh">
+        <exercise engine="xquery" source="base/program.xml" method="text">
+          <program>let $cells := map:merge(/program/cells/cell ! map:entry(string(@id), .))
+let $inputs := /program/interface/input/@cell ! string()
+return string-join(
+  for $id in ("D11", "D12")
+  let $changed := $cells($id)//read/@cell[. = $inputs]
+  return $id || ": " || string-join(distinct-values($changed), " "),
+  codepoints-to-string(10))</program>
+          <terminal>
 sxml xquery --context-item=base/program.xml --method=text --expression='
 let $cells := map:merge(/program/cells/cell ! map:entry(string(@id), .))
 let $inputs := /program/interface/input/@cell ! string()
@@ -289,7 +345,8 @@ return string-join(
   let $changed := $cells($id)//read/@cell[. = $inputs]
   return $id || ": " || string-join(distinct-values($changed), " "),
   codepoints-to-string(10))'
-</listing>
+</terminal>
+        </exercise>
         <listing language="text">D11: B3
 D12: B3</listing>
         <p>Both read the rate directly. Earlier balances carry the effect of other inputs, so a full impact report would also follow reads of calculated cells. The compiler does that traversal in <source path="compile.xq">compile.xq</source>. It folds over dependencies with an accumulated order and a map of cells already visited. XPath finds the edges, maps make addresses lookup keys, and XQuery functions carry state through the traversal.</p>
@@ -302,10 +359,13 @@ D12: B3</listing>
         <listing language="xml">
 &lt;m:c r="D11"&gt;&lt;m:f&gt;ROUND(B11*$B$3/12,2)&lt;/m:f&gt;&lt;/m:c&gt;
 </listing>
-        <p>The iXML parser finds the pieces of the formula. The XQuery pass fixes the grouping and resolves references into addresses. Run this from the extracted examples to see the tree the stylesheet receives.</p>
-        <listing language="sh">
+        <p>The iXML parser finds the pieces of the formula. The XQuery pass fixes the grouping and resolves references into addresses. Run the XPath below to see the tree the stylesheet receives.</p>
+        <exercise engine="xpath" source="base/program.xml" method="xml">
+          <program>//cell[@id="D11"]</program>
+          <terminal>
 sxml xpath --context-item=base/program.xml --method=xml '//cell[@id="D11"]'
-</listing>
+</terminal>
+        </exercise>
         <listing language="xml">
 &lt;cell id="D11"&gt;
   &lt;call name="ROUND"&gt;
@@ -351,28 +411,30 @@ sxml xpath --context-item=base/program.xml --method=xml '//cell[@id="D11"]'
 &lt;/xsl:template&gt;
 </listing>
         <p>The loop over <code>cells/cell</code> writes the assignment prefix <code>cells["D11"] = </code> from the cell’s <code>id</code>, then applies these templates to its expression child. Run the emitter directly on the supplied tree and find that line in its output.</p>
-        <listing language="sh">
+        <exercise engine="xslt" source="base/program.xml" file="emit.xsl">
+          <terminal>
 sxml transform --output=translated.ts --force emit.xsl base/program.xml
 grep -F 'cells["D11"] =' translated.ts
-</listing>
+</terminal>
+        </exercise>
         <listing language="typescript">  cells["D11"] = round(((cells["B11"] * cells["B3"]) / 12), 2)</listing>
         <p>The stylesheet produced source text. The separate <code>tsc</code> step in <source path="compile.sh">compile.sh</source> translates that TypeScript to JavaScript. When the resulting function runs, <code>B11</code> and <code>B3</code> already have values because the compiler scheduled them earlier.</p>
       </section>
       <section title="Preserve the meaning of a branch">
         <p>Find <code>D2</code> in the generated <source path="base/compiled.ts">compiled.ts</source>. Its formula chooses how to calculate the scheduled payment when the rate is zero. The <code>IF</code> template emits a conditional expression. It renders all three child expressions into the source code, and JavaScript evaluates the condition and the chosen branch at runtime.</p>
-        <listing language="sh">grep -F 'cells["D2"] =' translated.ts</listing>
+        <terminal>grep -F 'cells["D2"] =' translated.ts</terminal>
         <p>The schedule orders the references used by the cell. The conditional controls which arithmetic this assignment performs. This is one place where emitting a generic function call would matter. JavaScript evaluates arguments before invoking an ordinary function.</p>
       </section>
       <section title="Run the generated module">
         <p><source path="compile.sh">compile.sh</source> already translated the TypeScript and its runtime into JavaScript. After changing the stylesheet, rerun the build so the JavaScript includes your changes. Use <code>evaluateCells</code> to inspect intermediate values.</p>
-        <listing language="sh">
+        <terminal>
 ./compile.sh loan.xlsx interface-base.xml build
 node --input-type=module &lt;&lt;'JS'
 import { evaluateCells } from './build/compiled.js'
 const cells = evaluateCells()
 console.log(cells.D11, cells.E11, cells.B12)
 JS
-</listing>
+</terminal>
         <listing language="text">1000 239511.63 239511.63</listing>
         <p>The first interest charge is 1,000. The closing balance in <code>E11</code> becomes the opening balance in <code>B12</code>. The browser and agent tool call the same module through <code>calculate</code>, which collects the summary and the schedule through payoff from the computed cells.</p>
         <p>TypeScript can check the generated code’s types. To see whether it computes the right values, <link href="/book/verify-results">compare it against the workbook</link>.</p>
@@ -383,7 +445,7 @@ JS
       <section title="Compare the cells for each scenario">
         <p>Run the verifier from the extracted workbook directory. It builds both workbook variants, runs the same inputs through the compiled modules, and compares the calculated cells with the checked-in values in <code>expected/</code>.</p>
         <p>Follow the comparisons in <source path="verify.sh">verify.sh</source> and <source path="verify.mjs">verify.mjs</source>. See <source path="scenarios.json">scenarios.json</source> for the inputs and <source path="expected/base-default.json">expected/base-default.json</source> for the saved default result.</p>
-        <listing language="sh">./verify.sh</listing>
+        <terminal>./verify.sh</terminal>
         <p>The six comparisons include zero interest, a final partial payment, and two one-off payments. The verifier checks the numeric cells after payoff too. It compares numbers with an absolute tolerance of <code>1e-8</code> to allow small floating-point differences while catching a cent of error.</p>
         <listing language="text">
 base-default: 1807 cells matched
@@ -394,11 +456,11 @@ one-off-month-12: 1809 cells matched
 one-off-month-1: 1809 cells matched
 </listing>
         <p>To regenerate the expected values, run the following command with LibreOffice installed. The script writes each scenario into a temporary workbook, asks Calc to open and save it, and reads the cached numeric cells from the resulting worksheet XML. Once the recalculated values and MCP checks pass, the script copies the comparison files into <code>expected/</code>.</p>
-        <listing language="sh">./verify.sh --refresh-oracle</listing>
+        <terminal>./verify.sh --refresh-oracle</terminal>
       </section>
       <section title="Find the first differing address">
         <p>Try a deliberate one-cent mismatch. This example changes the local result map in memory so you can see the comparison at work. It uses the default workbook build from the previous chapter.</p>
-        <listing language="sh">
+        <terminal>
 node --input-type=module &lt;&lt;'JS'
 import { readFileSync } from 'node:fs'
 import { evaluateCells } from './build/compiled.js'
@@ -415,7 +477,7 @@ if (mismatch) {
   console.log(address, value, expected[address])
 }
 JS
-</listing>
+</terminal>
         <listing language="text">D11 1000.01 1000</listing>
         <p>When the mismatch is real, start at that address. Check the workbook formula, then the resolved cell in <source path="base/program.xml">program.xml</source>, then the generated assignment. For an interest discrepancy, inspect the opening balance and rate before checking the runtime’s rounding. A later payoff or interest total might include the effect of that first divergence.</p>
       </section>
@@ -444,15 +506,21 @@ Loan!D11 Unsupported call XMATCH#2
   &lt;xs:assert test="@minimum le @maximum"/&gt;
 &lt;/xs:extension&gt;
 </listing>
-        <p>Validate the real interface, then make a copy with an upper bound below its lower bound.</p>
-        <listing language="sh">
+        <p>Run the schema against the original interface. Then open <em>Input XML</em> and change the <code>monthlyExtra</code> input’s maximum to <code>-1</code>. Run it again to see the assertion fail.</p>
+        <exercise engine="xsd" source="interface-base.xml" file="interface.xsd"/>
+        <exercise engine="xquery" method="xml" source="interface-base.xml">
+          <program>copy $doc := .
+  modify replace value of node $doc/interface/input[@key="monthlyExtra"]/@maximum with "-1"
+  return $doc</program>
+          <terminal>
 sxml validate --schema=interface.xsd interface-base.xml
 sxml xquery --context-item=interface-base.xml --expression='copy $doc := .
   modify replace value of node $doc/interface/input[@key="monthlyExtra"]/@maximum with "-1"
   return $doc' &gt; bad-interface.xml
 sxml validate --schema=interface.xsd bad-interface.xml
-</listing>
-        <p>The first command succeeds silently. The last one reports <code>cvc-assertion</code> on the input and shows <code>@minimum le @maximum</code>. The numbers are individually valid decimals. The assertion is what rejects their combination.</p>
+</terminal>
+        </exercise>
+        <p>The original is valid. The changed input reports <code>cvc-assertion</code> and shows <code>@minimum le @maximum</code>. The two numbers are valid decimals. The assertion checks their relationship. The XQuery above makes the same edit if you’re testing from a terminal.</p>
       </section>
       <section title="Check the right thing at each stage">
         <p><source path="compile.sh">compile.sh</source> runs this check on the supplied interface. The compiler then checks facts that need the workbook itself, such as whether a named input points to a numeric constant. At runtime the generated module checks the values each caller passes. When you extend the compiler, these three checks give you precise places for tests of the interface, the workbook bindings, and the caller’s data.</p>
@@ -469,14 +537,14 @@ sxml validate --schema=interface.xsd bad-interface.xml
       </section>
       <section title="Send inputs in and render results out">
         <p><source path="calculator.html">calculator.html</source> supplies an empty form and table. <source path="browser.js">browser.js</source> reads <code>inputs</code> to create and set the number fields. On a valid edit it reads their numeric values and passes an object to <code>calculate</code>. You can make that same call from Node.js. Run this from the directory where you extracted the examples.</p>
-        <listing language="sh">
+        <terminal>
 node --input-type=module &lt;&lt;'JS'
 import { calculate } from './base/compiled.js'
 const { summary, schedule } = calculate({ monthlyExtra: 400 })
 console.log(summary.payoffMonth, summary.totalInterest)
 console.log(schedule.length, schedule[0].payment, schedule.at(-1).closing)
 JS
-</listing>
+</terminal>
         <listing language="text">
 216 124307.81
 216 1688.37 0
@@ -485,18 +553,21 @@ JS
         <p>Try setting <em>Term (months)</em> to zero. The form shows a validation message and leaves the last valid result visible. The compiled module also checks the supplied values in <source path="runtime.ts">runtime.ts</source>, so its validation applies when the caller is a command-line script or tool.</p>
       </section>
       <section title="Rebuild with a new label">
-        <p>In the extracted directory, serve the files over HTTP. If you have Python installed, run the following and open <code>http://127.0.0.1:8000/calculator.html</code>.</p>
-        <listing language="sh">python3 -m http.server 8000 --bind 127.0.0.1</listing>
-        <p>In another terminal, make a copy of the interface with one label changed and compile into the directory the page already imports.</p>
-        <listing language="sh">
-sxml xquery --context-item=interface-base.xml --output=interface-label.xml --force \
+        <p>Write an XQuery update that changes the label in a copy of the interface. Run it against the supplied XML and look for the new label on the <code>MonthlyExtra</code> entry.</p>
+        <exercise engine="xquery" method="xml" source="interface-base.xml">
+          <program>copy $doc := .
+    modify replace value of node $doc/interface/input[@name="MonthlyExtra"]/@label
+      with "Recurring extra payment ($)"
+    return $doc</program>
+          <terminal>sxml xquery --context-item=interface-base.xml --output=interface-label.xml --force \
   --expression='copy $doc := .
     modify replace value of node $doc/interface/input[@name="MonthlyExtra"]/@label
       with "Recurring extra payment ($)"
     return $doc'
 ./compile.sh loan.xlsx interface-label.xml base
-</listing>
-        <p>Reload the page. The new label appears on the field, and entering 400 still gives 216 months. The XML interface changed a piece of presentation without touching the spreadsheet or the browser code. Restore the original label with <code>./compile.sh loan.xlsx interface-base.xml base</code>. Next, take the rows returned by the module and <link href="/book/plot-the-payments">turn the schedule into a chart</link>.</p>
+</terminal>
+        </exercise>
+        <p>The result keeps the original input key and bounds. If you rebuild locally and reload the calculator, the new label appears and entering 400 still gives 216 months. Next, <link href="/book/plot-the-payments">turn the schedule into a chart</link>.</p>
       </section>
     </chapter>
     <chapter id="plot-the-payments" title="Draw a payment chart with SVG">
@@ -515,18 +586,23 @@ let $points := string-join(
         <p>That string goes into the <code>points</code> attribute of an SVG <code>polyline</code>. The same query creates the labels, grid lines, and payoff markers. The <source path="payment-chart.xq">full query</source> declares the SVG namespace as its default element namespace, so its XML constructors produce a document the browser can display as an image.</p>
       </section>
       <section title="Generate the image yourself">
-        <listing language="sh">
+        <exercise engine="xquery" file="payment-chart.xq" resources="payments.json">
+          <variable name="data">payments.json</variable>
+          <terminal>
 node payment-data.mjs &gt; payments.json
 sxml xquery --param="data=$PWD/payments.json" --output=payments.svg --force payment-chart.xq
-</listing>
-        <p>Open <code>payments.svg</code> in a browser. Then change 400 to 600 in <code>payment-data.mjs</code> and run the commands again. The line and its payoff label move together because both come from the same schedule. The plot uses the verified calculation from Part II, so this is another consumer of that calculation alongside the form and the tool.</p>
+</terminal>
+        </exercise>
+        <p>Run the query to see the SVG elements, then change <em>Balance left to pay</em> in the query and run it again. In the terminal recipe, changing 400 to 600 in <code>payment-data.mjs</code> changes the line and its payoff label together.</p>
       </section>
     </chapter>
     <chapter id="agent-tool" title="Give an agent the same calculation">
-      <p>Ask an agent to compare three recurring extra payments and show its work. The calculation already has inputs, defaults, and outputs. <source path="base/server.mjs">base/server.mjs</source> exposes them as an MCP tool named <code>compare_payments</code>. The agent picks scenarios, then reads the numbers the compiled spreadsheet returns.</p>
+      <p>Ask an agent to compare three recurring extra payments and show its work. The calculation already has inputs, defaults, and outputs. <source path="base/mcp.mjs">mcp.mjs</source> exposes them as an MCP tool named <code>compare_payments</code>. <source path="base/server.mjs">server.mjs</source> connects the handler to standard input and output.</p>
       <section title="Discover the contract">
-        <p>Run the conversation in <source path="mcp-cases.ndjson">mcp-cases.ndjson</source>. The transport sends one JSON message per line over standard input and output. The file includes initialization, the client’s initialized notification, a discovery request, and two tool calls.</p>
-        <listing language="sh">node base/server.mjs &lt; mcp-cases.ndjson</listing>
+        <p>Run the conversation in <source path="mcp-cases.ndjson">mcp-cases.ndjson</source>. The browser passes each line to the same handler the local server uses. The file includes initialization, the client’s initialized notification, a discovery request, and two tool calls.</p>
+        <exercise engine="mcp" module="/book/assets/base/mcp.mjs" file="mcp-cases.ndjson">
+          <terminal>node base/server.mjs &lt; mcp-cases.ndjson</terminal>
+        </exercise>
         <p>Look at the reply with <code>"id":2</code>. <code>tools/list</code> describes an array of up to twelve scenarios. Each scenario is an object whose keys come from the module’s <code>inputs</code>. Bounds and defaults come from that same metadata. For instance, <code>termMonths</code> is an integer from 1 through 360. The output schema describes a result for each scenario using the module’s summary fields.</p>
       </section>
       <section title="Read the result and check an error">
@@ -577,28 +653,37 @@ sxml xquery --param="data=$PWD/payments.json" --output=payments.svg --force paym
       <section title="Add the rule where payments are calculated">
         <p>Give <code>B6</code> and <code>B7</code> the names <code>ExtraMonth</code> and <code>ExtraAmount</code>, with defaults of 12 and 500. Expose them as <code>extraMonth</code> and <code>extraAmount</code> in <source path="interface-one-off.xml">interface-one-off.xml</source>. In the regular-payment branch of <code>C11</code>, add <code>IF(A11=$B$6,$B$7,0)</code> inside the sum for the payment. Keep the balance cap, the paid-off check, and the final-term branch. Fill the formula down through <code>C370</code>.</p>
         <p>The month reference moves with the row. The two input references stay fixed. In row 22, <code>A22</code> is 12, so that row reads the extra amount. The next row carries forward the lower closing balance. The formula uses operations and references the compiler already knows.</p>
-        <listing language="sh">
+        <exercise engine="xpath" source="one-off/program.xml" method="xml">
+          <program>//cell[@id="C22"]</program>
+          <terminal>
 ./compile.sh loan-one-off.xlsx interface-one-off.xml one-off
 sxml xpath --context-item=one-off/program.xml --method=xml '//cell[@id="C22"]'
-</listing>
+</terminal>
+        </exercise>
         <p>Find the new <code>IF</code> in that resolved cell. It compares a read of <code>A22</code> with a read of <code>B6</code>. Its true branch reads <code>B7</code> and its false branch is zero. You can compare the full <source path="base/program.xml">original tree</source> and <source path="one-off/program.xml">one-off tree</source> in the listings. The two extra inputs also appear in <source path="one-off/compiled.ts">the emitted TypeScript</source>.</p>
       </section>
       <section title="Run the new version through both interfaces">
         <p>Open <link href="/book/assets/calculator.html?variant=one-off">the one-off app</link>, or add <code>?variant=one-off</code> to the local calculator URL after rebuilding. Set the one-off amount to zero and check it against the original. Then try $2,500 in month 1 and check both the first payment and the summary.</p>
-        <p>Start the tool from <code>one-off/server.mjs</code> and rediscover it to see the new inputs. Its source is identical to the base server. It imports the generated module beside it. The following local conversation makes discovery and the three acceptance cases repeatable.</p>
-        <listing language="sh">
+        <p>Run the conversation against the one-off build. The tool schema adds two inputs because the handler reads the generated module beside it. Change either value in the last request to test another scenario.</p>
+        <exercise engine="mcp" module="/book/assets/one-off/mcp.mjs">
+          <program>{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"compare_payments","arguments":{"scenarios":[{"extraAmount":0},{},{"extraMonth":1,"extraAmount":2500}]}}}</program>
+          <terminal>
 node one-off/server.mjs &lt;&lt;'NDJSON'
 {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25"}}
 {"jsonrpc":"2.0","method":"notifications/initialized"}
 {"jsonrpc":"2.0","id":2,"method":"tools/list"}
 {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"compare_payments","arguments":{"scenarios":[{"extraAmount":0},{},{"extraMonth":1,"extraAmount":2500}]}}}
 NDJSON
-</listing>
+</terminal>
+        </exercise>
         <p>To compare the modules in your extracted directory with the checked-in spreadsheet results, make the base conversation transcript and run the verifier on those builds.</p>
-        <listing language="sh">
+        <terminal>
 node base/server.mjs &lt; mcp-cases.ndjson &gt; replies.ndjson
 node verify.mjs . expected
-</listing>
+</terminal>
         <p>The two one-off fixtures check the computed cells for month 12 and month 1. If a result drifts, find the first address that differs and follow it from the formula to the resolved tree to the emitted assignment. This lets you ask an agent to investigate a specific cell with a concrete expected value.</p>
       </section>
       <section title="Decide where the next change belongs">
