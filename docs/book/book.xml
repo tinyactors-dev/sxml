@@ -2,10 +2,24 @@
 <book title="The Workbook Is the Program">
   <chapter id="index" title="The Workbook Is the Program">
     <p>Build a compiler that turns an Excel workbook into a web app and a tool an agent can call.</p>
-    <p>The workbook already contains the program. Its formulas say how to compute a payment, accumulate interest, and decide when the balance reaches zero. We will read those formulas, make their dependencies explicit, and generate code that runs in a browser or behind a tool call.</p>
     <p><link href="/book/assets/calculator.html">Try the generated app</link> · <link href="/book/assets/loan.xlsx">Download the workbook</link> · <link href="/book/assets/workbook-compiler.tar.gz">Download the compiler and examples</link></p>
-    <p>Each chapter follows a value you can see in the workbook. An agent can help write a compiler pass. You can check its work from the tree the pass produces and the values the generated program computes.</p>
     <contents/>
+  </chapter>
+  <chapter id="introduction" title="Introduction">
+    <p>Someone has already written the program for paying down a loan. It is the workbook they open every month. Cell <code>D11</code> computes one month’s interest. The next row starts with the balance the previous row left behind. Change the extra payment and those formulas tell you when the balance reaches zero.</p>
+    <p>Suppose you want that calculation on a web page. Later, you want an agent to compare payment schedules. You could have it rewrite the calculation for each use, then check every version whenever a formula changes. This book takes the workbook as the source program. You will build a compiler that reads it and generates the calculation both interfaces call.</p>
+    <section title="Why build a compiler?">
+      <p>A compiler pays off when the same translation comes up again. A formula changes, you rebuild, and both interfaces get the new calculation. The compiler makes decisions you can review. Which cells can a user change? Which cells must be calculated first? What happens when the workbook uses a formula the compiler cannot translate?</p>
+      <p>Agents can write a grammar, add a compiler pass, and fix a failing test. Your job is to give them a precise change and an example that can prove the result wrong. If a payment differs from the spreadsheet, find the first cell where the two calculations disagree. Inspect that cell’s formula, the tree the compiler made from it, and the code it generated. Each is small enough to review on its own.</p>
+    </section>
+    <section title="Why XML?">
+      <p>An Excel workbook already stores its worksheets as XML inside a ZIP file. The formula inside each cell is text, and Invisible XML gives us a way to turn that text into another tree. XPath selects what we need, XQuery constructs a tree with the references resolved, and XSLT walks that tree to emit TypeScript.</p>
+      <p>This is the functional programming idea the book is about. Give a pass a tree. Let it select, combine, or construct values. Inspect the result before running the next pass. In XSLT, the program itself is written in XML, with a template for each kind of expression it knows how to emit. The same approach works on other sources when you can give them a tree shape.</p>
+    </section>
+    <section title="How to read this book">
+      <p>Start with <link href="/book/run-the-workbook">the working example</link>. Part I opens the workbook and parses its formulas. Part II builds and checks the calculation. Part III puts that calculation behind a browser form and a local Model Context Protocol (MCP) server, then changes the workbook and rebuilds both.</p>
+      <p>You can follow along with a terminal and a spreadsheet. The compiler handles the formulas used by these workbooks. The checked-in comparison values come from LibreOffice Calc. When you extend the example, the workbook gives you a place to get a new expected answer.</p>
+    </section>
   </chapter>
   <part title="Read the program">
     <chapter id="run-the-workbook" title="Run the workbook three ways">

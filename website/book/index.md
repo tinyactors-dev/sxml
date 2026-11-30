@@ -4,11 +4,9 @@
 
 Build a compiler that turns an Excel workbook into a web app and a tool an agent can call.
 
-The workbook already contains the program. Its formulas say how to compute a payment, accumulate interest, and decide when the balance reaches zero. We will read those formulas, make their dependencies explicit, and generate code that runs in a browser or behind a tool call.
-
 [Try the generated app](/book/assets/calculator.html) · [Download the workbook](/book/assets/loan.xlsx) · [Download the compiler and examples](/book/assets/workbook-compiler.tar.gz)
 
-Each chapter follows a value you can see in the workbook. An agent can help write a compiler pass. You can check its work from the tree the pass produces and the values the generated program computes.
+[Introduction](/book/introduction)
 
 ## Read the program
 

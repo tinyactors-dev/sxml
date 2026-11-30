@@ -8,7 +8,7 @@
   <xsl:template match="/book">
     <xsl:choose>
       <xsl:when test="$page = 'sidebar'">
-        <xsl:value-of select="serialize(array {           map {'text': string(@title), 'link': '/book/'},           part ! map {'text': string(@title), 'items': array {             chapter ! map {'text': string(@title), 'link': '/book/' || @id}           }}         }, map {'method': 'json', 'indent': true()})"/>
+        <xsl:value-of select="serialize(array {           map {'text': string(@title), 'link': '/book/'},           chapter[not(@id = 'index' or @appendix = 'true')] ! map {'text': string(@title), 'link': '/book/' || @id}, part ! map {'text': string(@title), 'items': array {             chapter ! map {'text': string(@title), 'link': '/book/' || @id}           }}         }, map {'method': 'json', 'indent': true()})"/>
       </xsl:when>
       <xsl:otherwise>
         <xsl:variable name="chapter" select=".//chapter[@id = $page]"/>
@@ -66,7 +66,7 @@
     <xsl:value-of select="$lf"/>
   </xsl:template>
 
-  <xsl:template match="contents">
+  <xsl:template match="contents"><xsl:for-each select="/book/chapter[not(@id = 'index' or @appendix = 'true')]"><xsl:value-of select="'[' || @title || '](/book/' || @id || ')' || $lf || $lf"/></xsl:for-each>
     <xsl:for-each select="/book/part">
       <xsl:value-of select="'## ' || @title || $lf || $lf"/>
       <xsl:for-each select="chapter">
