@@ -292,6 +292,9 @@ typedef struct sxml_native_step {
        evaluator retains what it keeps. */
     sxml_item function_item;
     sxml_sequence_view arguments;
+    /* CALL: a dynamic or type error supplies the empty sequence to the
+       next step. Resource limits and other evaluator failures propagate. */
+    bool ignores_call_errors;
     /* EVALUATE_UNIT: what to evaluate, borrowed until the next step runs:
        a sealed unit (retained by its global table), the context value and
        the global values (coerced to their types, XPTY0004). Its

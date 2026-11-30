@@ -302,21 +302,6 @@ typedef struct sxml_processor_loaded_document {
     bool used_external_resources;
 } sxml_processor_loaded_document;
 
-/* One collection fn:collection or fn:uri-collection read in this
-   evaluation, kept so the functions are deterministic (F&O 4.0,
-   "fn:collection"). */
-typedef struct sxml_processor_loaded_collection {
-    /* COLLECTION or URI_COLLECTION. */
-    sxml_resource_kind resource_kind;
-    bool is_default_collection;
-    /* The absolute URI; allocated from the processor's allocator, NULL for
-       the default collection. */
-    uint8_t *uri_bytes;
-    size_t uri_byte_count;
-    /* Owned. */
-    sxml_sequence items;
-} sxml_processor_loaded_collection;
-
 /* A step every document the loader gets from the resolver goes through
    before it is kept: XSLT's whitespace stripping of source documents
    (XSLT 4.0, 4.2; src/xslt_whitespace_internal.h, D150). */
@@ -357,9 +342,6 @@ typedef struct sxml_processor_document_loader {
     sxml_processor_loaded_document *loaded_documents;
     size_t loaded_document_count;
     size_t loaded_document_capacity;
-    sxml_processor_loaded_collection *loaded_collections;
-    size_t loaded_collection_count;
-    size_t loaded_collection_capacity;
 } sxml_processor_document_loader;
 
 /* Writes sizeof(sxml_processor_document_loader) and its alignment. Returns
@@ -521,6 +503,9 @@ typedef struct sxml_resource_retrieval_request {
     /* A DOCUMENT_NODE the resolver delivers is available as
        retrieved->document_node; otherwise only BYTES are. */
     bool accepts_document_node;
+    /* COLLECTION or URI_COLLECTION, when provided. */
+    const sxml_collection_selection *collection_selection;
+    bool is_default_collection;
 } sxml_resource_retrieval_request;
 
 /*
@@ -563,47 +548,6 @@ SXML_NODISCARD sxml_status sxml_processor_document_loader_retrieve(
 /* Gives the resource back to the resolver and frees the resolved URI. */
 void sxml_processor_document_loader_release(
     sxml_processor_document_loader *loader, sxml_retrieved_resource *retrieved);
-
-/* A collection to read (F&O 4.0, "fn:collection", "fn:uri-collection"). */
-typedef struct sxml_collection_request {
-    /* COLLECTION or URI_COLLECTION. */
-    sxml_resource_kind resource_kind;
-    /* True for the default collection: uri_reference is then ignored. */
-    bool is_default_collection;
-    sxml_byte_view uri_reference;
-    sxml_byte_view base_uri;
-} sxml_collection_request;
-
-/* What a collection request gives. */
-typedef struct sxml_loaded_collection {
-    bool is_available;
-    /* Owned when is_available. */
-    sxml_sequence items;
-    /* Why not, for the error description: static text, or the resolver's
-       description copied into description_memory. */
-    sxml_byte_view description;
-    /* Owned, or NULL: give it back with
-       sxml_processor_document_loader_release_collection. */
-    void *description_memory;
-} sxml_loaded_collection;
-
-/*
- * Writes the collection request names to *collection: the one this
- * evaluation read before for the same kind and absolute URI, or what the
- * resolver delivers, kept for the rest of the evaluation. A relative
- * reference without a base URI, an unknown collection and the null
- * resolver give is_available false. Returns SXML_STATUS_INVALID_ARGUMENT
- * for a form other than SEQUENCE, the resolver's and the allocator's
- * failures.
- */
-SXML_NODISCARD sxml_status sxml_processor_document_loader_load_collection(
-    sxml_processor_document_loader *loader, const sxml_collection_request *request,
-    sxml_loaded_collection *collection);
-
-/* Gives back collection->description_memory, after the description has
-   been reported; the items are the caller's. */
-void sxml_processor_document_loader_release_collection(sxml_processor_document_loader *loader,
-                                                       sxml_loaded_collection *collection);
 
 /*
  * Hands event to the environment's trace sink (fn:trace, fn:message);

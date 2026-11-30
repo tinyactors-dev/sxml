@@ -275,6 +275,7 @@ sxml_add_cli_test(xpath_collection_default EXIT_CODE 0 ARGUMENTS xpath --collect
 sxml_add_cli_test(xquery_collection_default_parameters EXIT_CODE 0 ARGUMENTS xquery "--collection=collection?recurse=yes" "--expression=collection()/branch/@name/string()")
 sxml_add_cli_test(xquery_collection_missing_directory EXIT_CODE 3 ARGUMENTS xquery --collection=missing "--expression=1")
 sxml_add_cli_test(xquery_collection_bad_option EXIT_CODE 2 ARGUMENTS xquery "--collection=collection?sort=no" "--expression=1")
+sxml_add_cli_test(xquery_collection_options EXIT_CODE 0 WORKSPACE FILES collection-options.xq ARGUMENTS xquery --allow-file-access collection-options.xq)
 sxml_add_cli_test(transform_collection_default EXIT_CODE 0 ARGUMENTS transform --collection=collection xslt/collection.xsl)
 # fn:trace and fn:message write to standard error (D271).
 sxml_add_cli_test(xquery_trace EXIT_CODE 0 ARGUMENTS xquery "--expression=trace(1 + 1, 'sum'), message(('a', 'b'))")

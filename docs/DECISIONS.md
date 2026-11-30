@@ -19200,6 +19200,36 @@ functions.xml and the progress history (website/reference/data/progress.xml, a
 snapshot whenever a count changes) are committed, so the site builds without a
 C toolchain.
 
+### D336. Collection member enumeration in the resource resolver
+
+**Summary**: F&O 4.0 collection options use ordered member URIs and optional
+media types on the resource resolver, with library parsing and
+evaluation-scoped stability.
+
+Recorded 2026-11-30, after D298, D99.
+
+The owner approved the F&O 4.0 collection extension before version 1.0. The CLI
+is the first consumer of the changed resolver contract.
+
+Extend the existing resource request with collection selection and the response
+with an ordered view of collection members. A member gives an absolute URI and
+may give a media type. Its views are borrowed until release, including while
+sxml asks the same resolver to read a selected member. The SEQUENCE response
+still supplies prepared collections and URI collections. A prepared-item
+resolver refuses requests that require member URIs.
+
+Implement matching, format dispatch, member parsing and stable results in the
+library. Reuse the document functions so that their options and error codes
+apply to collection members. Stable results live in the evaluation and use the
+absolute collection URI, lexical context and effective options. The CLI
+supports the directory form. The old query parameters remain available, with
+explicit recursion and error handling options taking precedence. Without a
+glob, a regex selector or parser configuration can include files other than the
+default XML files.
+
+Use the evaluator's existing native calls and error unwinding to skip member
+errors when requested. Resource limits and allocator failures still propagate.
+
 ## Proposed
 
 - **Cheaper atomic string cells** (D322, perf-11; for a later perf packet

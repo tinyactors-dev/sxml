@@ -136,10 +136,11 @@ typedef enum sxml_resource_kind {
        "fn:unparsed-binary"). Form: BYTES, taken as they are. */
     SXML_RESOURCE_KIND_BINARY,
     /* A collection for fn:collection (F&O 4.0, "fn:collection"). Form:
-       SEQUENCE, any items. */
+       COLLECTION_MEMBERS or SEQUENCE of prepared items. */
     SXML_RESOURCE_KIND_COLLECTION,
     /* A URI collection for fn:uri-collection (F&O 4.0,
-       "fn:uri-collection"). Form: SEQUENCE of xs:anyURI items. */
+       "fn:uri-collection"). Forms: COLLECTION_MEMBERS or a SEQUENCE of
+       xs:anyURI items. */
     SXML_RESOURCE_KIND_URI_COLLECTION,
     /* An XQuery library module for "import module" (XQuery 4.0, "Module
        Import"): uri_reference is one location hint, or empty when the
@@ -236,6 +237,24 @@ typedef enum sxml_resource_kind {
     SXML_RESOURCE_KIND_EXI_SCHEMA,
 } sxml_resource_kind;
 
+typedef enum sxml_collection_recursion {
+    SXML_COLLECTION_RECURSION_DEFAULT,
+    SXML_COLLECTION_RECURSION_SHALLOW,
+    SXML_COLLECTION_RECURSION_RECURSIVE,
+} sxml_collection_recursion;
+
+/* How to enumerate a collection. The resolver defines the forms it
+   recognizes and its default recursion. */
+typedef struct sxml_collection_selection {
+    sxml_byte_view form;
+    sxml_collection_recursion recursion;
+    /* The library will apply a URI filter to the returned members. */
+    bool has_uri_filter;
+    /* True when fn:collection needs member URIs to match or parse.
+       A resolver that can only supply prepared items returns NONE. */
+    bool requires_member_uris;
+} sxml_collection_selection;
+
 /* What sxml asks a resolver for. Views are borrowed for the call. */
 typedef struct sxml_resource_request {
     sxml_resource_kind resource_kind;
@@ -259,6 +278,8 @@ typedef struct sxml_resource_request {
        empty sequence; XPath 4.0, section 2.2.2, "default collection");
        uri_reference and absolute_uri are then empty. */
     bool is_default_collection;
+    /* COLLECTION, URI_COLLECTION only. Borrowed for the call. */
+    const sxml_collection_selection *collection_selection;
     /* XQUERY_MODULE: the target namespace of the imported module, never
        empty. SCHEMA_DOCUMENT: the namespace imported (xs:import, import
        schema, xsl:import-schema; empty for no namespace), or for
@@ -321,7 +342,21 @@ typedef enum sxml_resource_form {
        as its bytes arrive, so its size does not bound the memory; fn:doc
        and the other uses read the whole document first, as for BYTES. */
     SXML_RESOURCE_FORM_BYTE_READER,
+    /* The ordered resources of a collection. */
+    SXML_RESOURCE_FORM_COLLECTION_MEMBERS,
 } sxml_resource_form;
+
+typedef struct sxml_collection_member {
+    /* An absolute URI that the resolver can be asked to read. */
+    sxml_byte_view uri;
+    /* A media type hint, or empty for selection by URI extension. */
+    sxml_byte_view media_type;
+} sxml_collection_member;
+
+typedef struct sxml_collection_member_view {
+    const sxml_collection_member *members;
+    size_t member_count;
+} sxml_collection_member_view;
 
 /*
  * What a resolver delivers. sxml hands resolve a zero-initialized
@@ -353,6 +388,12 @@ typedef struct sxml_resource {
        reads it at most to its end, and may stop before. encoding_name and
        resource_uri are read as for BYTES. */
     sxml_byte_reader byte_reader;
+    /* COLLECTION_MEMBERS: ordered, borrowed until release. The resolver
+       may be asked to read a member before releasing this response. */
+    sxml_collection_member_view collection_members;
+    /* COLLECTION_MEMBERS: host default for inaccessible or invalid members
+       when the caller did not set ignore-errors. */
+    bool ignores_collection_member_errors;
 } sxml_resource;
 
 /*

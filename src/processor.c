@@ -982,10 +982,7 @@ sxml_status sxml_processor_document_loader_initialize(
     *new_loader = (sxml_processor_document_loader){.configuration = *configuration,
                                                    .loaded_documents = NULL,
                                                    .loaded_document_count = 0,
-                                                   .loaded_document_capacity = 0,
-                                                   .loaded_collections = NULL,
-                                                   .loaded_collection_count = 0,
-                                                   .loaded_collection_capacity = 0};
+                                                   .loaded_document_capacity = 0};
     *loader = new_loader;
     return SXML_STATUS_OK;
 }
@@ -1005,17 +1002,6 @@ void sxml_processor_document_loader_finalize(sxml_processor_document_loader *loa
     loader->loaded_documents = NULL;
     loader->loaded_document_count = 0;
     loader->loaded_document_capacity = 0;
-    for (size_t collection_index = 0; collection_index < loader->loaded_collection_count;
-         collection_index += 1) {
-        sxml_processor_loaded_collection *collection =
-            &loader->loaded_collections[collection_index];
-        sxml_allocator_release(allocator, collection->uri_bytes);
-        sxml_sequence_release(collection->items);
-    }
-    sxml_allocator_release(allocator, loader->loaded_collections);
-    loader->loaded_collections = NULL;
-    loader->loaded_collection_count = 0;
-    loader->loaded_collection_capacity = 0;
 }
 
 /* The document loaded or available for uri, borrowed; found is false when
@@ -1497,6 +1483,8 @@ static sxml_status sxml_loader_take_resource(sxml_processor_document_loader *loa
         return SXML_STATUS_INVALID_ARGUMENT;
     case SXML_RESOURCE_FORM_BYTE_READER:
         return sxml_loader_parse_reader(loader, exchange, document_node);
+    case SXML_RESOURCE_FORM_COLLECTION_MEMBERS:
+        return SXML_STATUS_INVALID_ARGUMENT;
     case SXML_RESOURCE_FORM_BYTES:
         break;
     }
@@ -1918,6 +1906,10 @@ void sxml_processor_document_loader_release(sxml_processor_document_loader *load
         retrieved->resource.resource_form == SXML_RESOURCE_FORM_DOCUMENT_NODE) {
         sxml_item_release(retrieved->resource.document_node);
     }
+    if (retrieved->is_available &&
+        retrieved->resource.resource_form == SXML_RESOURCE_FORM_SEQUENCE) {
+        sxml_sequence_release(retrieved->resource.items);
+    }
     if (retrieved->is_delivered) {
         sxml_loader_give_back(loader, &retrieved->resource);
     }
@@ -1953,9 +1945,47 @@ static sxml_status sxml_loader_take_bytes(sxml_retrieved_resource *retrieved,
         sxml_sequence_release(resource->items);
         return SXML_STATUS_INVALID_ARGUMENT;
     case SXML_RESOURCE_FORM_BYTE_READER:
+    case SXML_RESOURCE_FORM_COLLECTION_MEMBERS:
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     return SXML_STATUS_INVALID_ARGUMENT;
+}
+
+static sxml_status sxml_loader_keep_collection_documents(
+    sxml_processor_document_loader *loader, sxml_sequence *items);
+
+static sxml_status sxml_loader_take_collection(
+    sxml_processor_document_loader *loader, const sxml_resource_retrieval_request *request,
+    sxml_retrieved_resource *retrieved) {
+    sxml_resource *resource = &retrieved->resource;
+    if (resource->resource_form == SXML_RESOURCE_FORM_COLLECTION_MEMBERS) {
+        if (resource->collection_members.member_count != 0 &&
+            resource->collection_members.members == NULL) {
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+        retrieved->is_available = true;
+        return SXML_STATUS_OK;
+    }
+    if (resource->resource_form != SXML_RESOURCE_FORM_SEQUENCE) {
+        if (resource->resource_form == SXML_RESOURCE_FORM_DOCUMENT_NODE) {
+            sxml_item_release(resource->document_node);
+        }
+        return resource->resource_form == SXML_RESOURCE_FORM_NONE
+                   ? sxml_loader_take_bytes(retrieved, request)
+                   : SXML_STATUS_INVALID_ARGUMENT;
+    }
+    retrieved->is_available = true;
+    if (request->resource_kind == SXML_RESOURCE_KIND_COLLECTION) {
+        if (request->collection_selection->requires_member_uris) {
+            retrieved->is_available = false;
+            sxml_sequence_release(resource->items);
+            retrieved->description = SXML_BYTE_VIEW_FROM_LITERAL(
+                "The resolver supplies prepared items only; this call requires member URIs");
+            return SXML_STATUS_OK;
+        }
+        return sxml_loader_keep_collection_documents(loader, &resource->items);
+    }
+    return SXML_STATUS_OK;
 }
 
 sxml_status sxml_processor_document_loader_retrieve(
@@ -1965,7 +1995,8 @@ sxml_status sxml_processor_document_loader_retrieve(
     const sxml_evaluation_environment *environment =
         &loader->configuration.evaluation_environment;
     sxml_status status = SXML_STATUS_OK;
-    if (!request->asks_unresolved || request->uri_reference.byte_count != 0) {
+    if (!request->is_default_collection &&
+        (!request->asks_unresolved || request->uri_reference.byte_count != 0)) {
         status = sxml_loader_resolve_uri(
             loader,
             (sxml_loader_uri_request){.reference = request->uri_reference,
@@ -1977,7 +2008,8 @@ sxml_status sxml_processor_document_loader_retrieve(
         return status;
     }
     retrieved->has_absolute_uri = sxml_uri_has_scheme(retrieved->resolution.uri);
-    if (!retrieved->has_absolute_uri && !request->asks_unresolved) {
+    if (!retrieved->has_absolute_uri && !request->asks_unresolved &&
+        !request->is_default_collection) {
         /* F&O 4.0, fn:unparsed-text: FOUT1170 when $source "cannot be
            resolved to an absolute URI". */
         retrieved->description = SXML_BYTE_VIEW_FROM_LITERAL(
@@ -1998,69 +2030,20 @@ sxml_status sxml_processor_document_loader_retrieve(
                                                      : (sxml_byte_view){.bytes = NULL,
                                                                         .byte_count = 0},
                                  .processor = environment->processor,
-                                 .encoding_name = request->encoding_name},
+                                 .encoding_name = request->encoding_name,
+                                 .collection_selection = request->collection_selection,
+                                 .is_default_collection = request->is_default_collection},
         &retrieved->resource);
     if (status == SXML_STATUS_OK) {
         retrieved->is_delivered = true;
-        status = sxml_loader_take_bytes(retrieved, request);
+        status = request->collection_selection == NULL
+                     ? sxml_loader_take_bytes(retrieved, request)
+                     : sxml_loader_take_collection(loader, request, retrieved);
     }
     if (status != SXML_STATUS_OK) {
         sxml_processor_document_loader_release(loader, retrieved);
     }
     return status;
-}
-
-/* The collection of the kind and URI read before in this evaluation, or
-   NULL. */
-static const sxml_processor_loaded_collection *sxml_loader_find_collection(
-    const sxml_processor_document_loader *loader, const sxml_processor_loaded_collection *key) {
-    for (size_t collection_index = 0; collection_index < loader->loaded_collection_count;
-         collection_index += 1) {
-        const sxml_processor_loaded_collection *collection =
-            &loader->loaded_collections[collection_index];
-        if (collection->resource_kind == key->resource_kind &&
-            collection->is_default_collection == key->is_default_collection &&
-            sxml_byte_view_equals(
-                (sxml_byte_view){.bytes = collection->uri_bytes,
-                                 .byte_count = collection->uri_byte_count},
-                (sxml_byte_view){.bytes = key->uri_bytes, .byte_count = key->uri_byte_count})) {
-            return collection;
-        }
-    }
-    return NULL;
-}
-
-/* Keeps a copy of key (its URI copied, its items retained) for the rest
-   of the evaluation. */
-static sxml_status sxml_loader_keep_collection(sxml_processor_document_loader *loader,
-                                               const sxml_processor_loaded_collection *key) {
-    const sxml_allocator allocator =
-        loader->configuration.evaluation_environment.processor->allocator;
-    void *elements = loader->loaded_collections;
-    sxml_status status = sxml_loader_array_reserve(
-        allocator,
-        &(sxml_loader_array){.elements = &elements,
-                             .capacity = &loader->loaded_collection_capacity,
-                             .element_count = loader->loaded_collection_count,
-                             .element_byte_count = sizeof(sxml_processor_loaded_collection),
-                             .element_alignment = alignof(sxml_processor_loaded_collection)});
-    loader->loaded_collections = elements;
-    uint8_t *uri_memory = NULL;
-    if (status == SXML_STATUS_OK) {
-        status = sxml_loader_copy_uri(
-            allocator, (sxml_byte_view){.bytes = key->uri_bytes, .byte_count = key->uri_byte_count},
-            &uri_memory);
-    }
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    sxml_sequence_retain(key->items);
-    sxml_processor_loaded_collection *kept =
-        &loader->loaded_collections[loader->loaded_collection_count];
-    *kept = *key;
-    kept->uri_bytes = uri_memory;
-    loader->loaded_collection_count += 1;
-    return SXML_STATUS_OK;
 }
 
 /* Keeps the document nodes of a collection that have a document URI
@@ -2141,142 +2124,6 @@ static sxml_status sxml_loader_keep_collection_documents(sxml_processor_document
     }
     sxml_allocator_release(processor->allocator, memory);
     return status;
-}
-
-/* Asks the resolver for the collection key names and keeps it; *items
-   gets one reference, owned. */
-static sxml_status sxml_loader_resolve_collection(sxml_processor_document_loader *loader,
-                                                  sxml_processor_loaded_collection *key,
-                                                  sxml_loaded_collection *collection) {
-    const sxml_evaluation_environment *environment =
-        &loader->configuration.evaluation_environment;
-    const sxml_resource_resolver resolver = environment->resource_resolver;
-    if (resolver.operations == NULL || resolver.operations->resolve == NULL) {
-        collection->description = SXML_BYTE_VIEW_FROM_LITERAL("No resource resolver is configured");
-        return SXML_STATUS_OK;
-    }
-    const sxml_byte_view absolute_uri = {.bytes = key->uri_bytes,
-                                         .byte_count = key->uri_byte_count};
-    sxml_resource resource;
-    memset(&resource, 0, sizeof(resource));
-    sxml_status status = resolver.operations->resolve(
-        resolver.state,
-        &(sxml_resource_request){.resource_kind = key->resource_kind,
-                                 .uri_reference = absolute_uri,
-                                 .absolute_uri = absolute_uri,
-                                 .processor = environment->processor,
-                                 .is_default_collection = key->is_default_collection},
-        &resource);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    switch (resource.resource_form) {
-    case SXML_RESOURCE_FORM_NONE:
-        /* The resolver's reason, copied: it is borrowed only until the
-           release below. */
-        collection->description = SXML_BYTE_VIEW_FROM_LITERAL("No such collection");
-        if (resource.description.byte_count > 0) {
-            status = sxml_allocator_allocate(
-                environment->processor->allocator,
-                (sxml_allocation_request){.byte_count = resource.description.byte_count,
-                                          .alignment = 1},
-                &collection->description_memory);
-            if (status == SXML_STATUS_OK) {
-                memcpy(collection->description_memory, resource.description.bytes,
-                       resource.description.byte_count);
-                collection->description =
-                    (sxml_byte_view){.bytes = collection->description_memory,
-                                     .byte_count = resource.description.byte_count};
-            }
-        }
-        break;
-    case SXML_RESOURCE_FORM_SEQUENCE:
-        status = key->resource_kind == SXML_RESOURCE_KIND_COLLECTION
-                     ? sxml_loader_keep_collection_documents(loader, &resource.items)
-                     : SXML_STATUS_OK;
-        key->items = resource.items;
-        if (status == SXML_STATUS_OK) {
-            status = sxml_loader_keep_collection(loader, key);
-        }
-        if (status == SXML_STATUS_OK) {
-            collection->is_available = true;
-            collection->items = resource.items;
-        } else {
-            sxml_sequence_release(resource.items);
-        }
-        break;
-    case SXML_RESOURCE_FORM_DOCUMENT_NODE:
-        sxml_item_release(resource.document_node);
-        status = SXML_STATUS_INVALID_ARGUMENT;
-        break;
-    case SXML_RESOURCE_FORM_BYTES:
-    case SXML_RESOURCE_FORM_BYTE_READER:
-        status = SXML_STATUS_INVALID_ARGUMENT;
-        break;
-    }
-    sxml_loader_give_back(loader, &resource);
-    return status;
-}
-
-/*
- * fn:collection and fn:uri-collection (F&O 4.0, sections 17.1.3 and
- * 17.1.4): a relative URI is resolved against the caller's static base
- * URI; the result is kept, so a second call with the same URI gives the
- * same items (the functions are deterministic).
- */
-sxml_status sxml_processor_document_loader_load_collection(
-    sxml_processor_document_loader *loader, const sxml_collection_request *request,
-    sxml_loaded_collection *collection) {
-    *collection = (sxml_loaded_collection){.is_available = false,
-                                           .items = sxml_sequence_empty(),
-                                           .description = {.bytes = NULL, .byte_count = 0},
-                                           .description_memory = NULL};
-    sxml_uri_resolution resolution = {.uri = {.bytes = NULL, .byte_count = 0}, .memory = NULL};
-    if (!request->is_default_collection) {
-        const sxml_status status = sxml_loader_resolve_uri(
-            loader,
-            (sxml_loader_uri_request){.reference = request->uri_reference,
-                                      .base_uri = request->base_uri},
-            &resolution);
-        if (status != SXML_STATUS_OK) {
-            return status;
-        }
-        if (!sxml_uri_has_scheme(resolution.uri)) {
-            sxml_allocator_release(
-                loader->configuration.evaluation_environment.processor->allocator,
-                resolution.memory);
-            collection->description = SXML_BYTE_VIEW_FROM_LITERAL(
-                "The URI reference cannot be resolved to an absolute URI");
-            return SXML_STATUS_OK;
-        }
-    }
-    sxml_processor_loaded_collection key = {
-        .resource_kind = request->resource_kind,
-        .is_default_collection = request->is_default_collection,
-        /* Only read through the key; the cast drops const for the struct. */
-        .uri_bytes = (uint8_t *)resolution.uri.bytes,
-        .uri_byte_count = resolution.uri.byte_count,
-        .items = sxml_sequence_empty()};
-    sxml_status status = SXML_STATUS_OK;
-    const sxml_processor_loaded_collection *found = sxml_loader_find_collection(loader, &key);
-    if (found != NULL) {
-        sxml_sequence_retain(found->items);
-        collection->is_available = true;
-        collection->items = found->items;
-    } else {
-        status = sxml_loader_resolve_collection(loader, &key, collection);
-    }
-    sxml_allocator_release(loader->configuration.evaluation_environment.processor->allocator,
-                           resolution.memory);
-    return status;
-}
-
-void sxml_processor_document_loader_release_collection(sxml_processor_document_loader *loader,
-                                                       sxml_loaded_collection *collection) {
-    sxml_allocator_release(loader->configuration.evaluation_environment.processor->allocator,
-                           collection->description_memory);
-    collection->description_memory = NULL;
-    collection->description = (sxml_byte_view){.bytes = NULL, .byte_count = 0};
 }
 
 sxml_status sxml_processor_document_loader_trace(const sxml_processor_document_loader *loader,

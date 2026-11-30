@@ -383,6 +383,9 @@ static sxml_status load_document(sxml_schematron_compilation *compilation,
         sxml_sequence_release(resource.items);
         status = SXML_STATUS_INVALID_ARGUMENT;
         break;
+    case SXML_RESOURCE_FORM_COLLECTION_MEMBERS:
+        status = SXML_STATUS_INVALID_ARGUMENT;
+        break;
     }
     if (status == SXML_STATUS_OK && has_node) {
         status = add_document(compilation,

@@ -595,66 +595,628 @@ static const sxml_static_error collection_not_available_error = {
         "No collection is available at the URI (F&O 4.0, fn:collection)"),
 };
 
-/* fn:collection and fn:uri-collection: the collection of resource_kind
-   that $source names, or the default collection for the empty sequence
-   (F&O 4.0, sections 17.1.3 and 17.1.4); FODC0002 when there is none. */
-static sxml_status read_collection(const sxml_function_call *call,
-                                   sxml_resource_kind resource_kind, sxml_sequence *result) {
-    if (call->dynamic_context == NULL) {
-        return SXML_STATUS_INVALID_ARGUMENT;
+/* The options of fn:collection ($source, $options) and its URI-only
+   form (F&O 4.0, 17.1.3 and 17.1.4). Keep the shared options first. */
+enum {
+    COLLECTION_STABLE,
+    COLLECTION_FORM,
+    COLLECTION_RECURSIVE,
+    COLLECTION_MATCH,
+    COLLECTION_MATCH_FLAGS,
+    COLLECTION_URI_OPTION_COUNT,
+    COLLECTION_IGNORE_ERRORS = COLLECTION_URI_OPTION_COUNT,
+    COLLECTION_EXTENSIONS,
+    COLLECTION_XML,
+    COLLECTION_JSON,
+    COLLECTION_TEXT,
+    COLLECTION_HTML,
+    COLLECTION_CSV,
+    COLLECTION_OPTION_COUNT,
+};
+
+static const sxml_option_definition collection_options[] = {
+    SXML_FUNCTION_OPTION("stable", SXML_TYPE_XS_BOOLEAN, SXML_OCCURRENCE_EXACTLY_ONE),
+    SXML_FUNCTION_OPTION("form", SXML_TYPE_XS_STRING, SXML_OCCURRENCE_ZERO_OR_ONE),
+    SXML_FUNCTION_OPTION("recursive", SXML_TYPE_XS_BOOLEAN, SXML_OCCURRENCE_EXACTLY_ONE),
+    SXML_FUNCTION_OPTION("match", SXML_TYPE_XS_STRING, SXML_OCCURRENCE_ZERO_OR_ONE),
+    SXML_FUNCTION_OPTION("match-flags", SXML_TYPE_XS_STRING, SXML_OCCURRENCE_EXACTLY_ONE),
+    SXML_FUNCTION_OPTION("ignore-errors", SXML_TYPE_XS_BOOLEAN, SXML_OCCURRENCE_EXACTLY_ONE),
+    SXML_FUNCTION_OPTION("file-extensions", SXML_TYPE_MAP, SXML_OCCURRENCE_EXACTLY_ONE),
+    SXML_FUNCTION_OPTION("xml-options", SXML_TYPE_MAP, SXML_OCCURRENCE_EXACTLY_ONE),
+    SXML_FUNCTION_OPTION("json-options", SXML_TYPE_MAP, SXML_OCCURRENCE_EXACTLY_ONE),
+    SXML_FUNCTION_OPTION("text-options", SXML_TYPE_MAP, SXML_OCCURRENCE_EXACTLY_ONE),
+    SXML_FUNCTION_OPTION("html-options", SXML_TYPE_MAP, SXML_OCCURRENCE_EXACTLY_ONE),
+    SXML_FUNCTION_OPTION("csv-options", SXML_TYPE_MAP, SXML_OCCURRENCE_EXACTLY_ONE),
+};
+
+typedef struct collection_state {
+    sxml_option_values options;
+    sxml_processor_document_loader *loader;
+    sxml_retrieved_resource retrieved;
+    sxml_sequence_builder *builder;
+    sxml_item cache_options;
+    sxml_evaluation_memo_key cache_key;
+    sxml_sequence_iterator uri_iterator;
+    size_t member_index;
+    sxml_item readers[COLLECTION_OPTION_COUNT - COLLECTION_XML + 1];
+    sxml_sequence arguments[2];
+    bool reads_uris;
+    bool is_stable;
+    bool matches_uris;
+    bool ignores_errors;
+} collection_state;
+
+static const uint8_t collection_computation = 0;
+
+static void release_collection_state(void *storage) {
+    collection_state *state = storage;
+    sxml_function_library_release_options(&state->options);
+    sxml_item_release(state->cache_options);
+    sxml_item_release(state->cache_key.subject);
+    for (size_t index = 0; index < sizeof(state->readers) / sizeof(state->readers[0]); index += 1) {
+        sxml_item_release(state->readers[index]);
     }
+    sxml_sequence_release(state->arguments[0]);
+    sxml_sequence_builder_destroy(state->builder);
+    if (state->loader != NULL) {
+        sxml_processor_document_loader_release(state->loader, &state->retrieved);
+    }
+}
+
+/* Uses the native row with its registered signature. The evaluator calls
+   it in the collection's lexical context, including the package's schemas. */
+typedef struct collection_function {
+    sxml_byte_view name;
+    size_t arity;
+} collection_function;
+
+static sxml_status collection_function_item(const sxml_function_call *call,
+                                            collection_function function, sxml_item *item) {
+    sxml_function_query query = {.arity = function.arity};
+    sxml_status status = sxml_name_pool_intern_name(
+        sxml_item_heap_get_name_pool(call->item_heap),
+        &(sxml_name_request){.namespace_uri = {.index = SXML_NAMESPACE_FUNCTIONS},
+                             .local_name = function.name},
+        &query.function_name);
+    sxml_function_entry entry = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_function_table_find(call->dynamic_context->function_table, &query, &entry);
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (entry.entry_kind != SXML_FUNCTION_ENTRY_KIND_NATIVE) {
+        return report_described(call, (described_error){
+            .error = &collection_not_available_error,
+            .description = SXML_BYTE_VIEW_FROM_LITERAL("No parser is available for a collection member")});
+    }
+    return sxml_evaluator_make_function_reference(
+        call->dynamic_context,
+        &(sxml_function_reference_request){.function_reference =
+            &(sxml_ir_function_reference){
+                .target = {.target_kind = SXML_IR_FUNCTION_TARGET_KIND_NATIVE,
+                           .native_function = entry.native_function},
+                .signature = entry.signature}},
+        item);
+}
+
+static sxml_status collection_cache_key(const sxml_function_call *call, collection_state *state,
+                                        sxml_byte_view uri) {
+    sxml_sequence absolute = sxml_sequence_empty();
+    sxml_status status = sxml_function_library_make_string(call->item_heap, uri, &absolute);
+    const sxml_sequence subject[] = {
+        absolute,
+        sxml_sequence_from_item(sxml_atomic_item_from_integer(
+            (int64_t)(uintptr_t)sxml_dynamic_context_get_static_context(call->dynamic_context))),
+    };
+    state->cache_key.computation = &collection_computation;
+    state->cache_key.computation_number |= state->reads_uris ? 1U : 0U;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_array_make(call->item_heap,
+            (sxml_sequence_view){.sequences = subject, .sequence_count = 2}, &state->cache_key.subject);
+    }
+    sxml_sequence_release(absolute);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    return sxml_array_make(
+        call->item_heap,
+        (sxml_sequence_view){.sequences = state->options.values + 1,
+                             .sequence_count = COLLECTION_OPTION_COUNT - 1},
+        &state->cache_options);
+}
+
+static sxml_status collection_find_cached(const sxml_function_call *call, collection_state *state,
+                                          bool *found, sxml_sequence *result) {
+    *found = false;
+    sxml_sequence entries = sxml_sequence_empty();
+    if (!state->is_stable ||
+        !sxml_dynamic_context_find_memo(call->dynamic_context, &state->cache_key, &entries)) {
+        return SXML_STATUS_OK;
+    }
+    size_t count = 0;
+    sxml_status status = sxml_array_get_size(entries.content, &count);
+    for (size_t index = 0; status == SXML_STATUS_OK && index < count; index += 1) {
+        sxml_sequence entry = sxml_sequence_empty();
+        sxml_sequence options = sxml_sequence_empty();
+        status = sxml_array_get_member(entries.content, index, &entry);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_array_get_member(entry.content, 0, &options);
+        }
+        bool same = false;
+        if (status == SXML_STATUS_OK) {
+            status = sxml_function_library_same_options(
+                call, (sxml_item_pair){.first = state->cache_options, .second = options.content},
+                &same);
+        }
+        if (status == SXML_STATUS_OK && same) {
+            status = sxml_array_get_member(entry.content, 1, result);
+            if (status == SXML_STATUS_OK) {
+                sxml_sequence_retain(*result);
+                *found = true;
+            }
+            break;
+        }
+    }
+    return status;
+}
+
+static sxml_status collection_store(const sxml_function_call *call, collection_state *state,
+                                     sxml_sequence result) {
+    if (!state->is_stable) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_sequence pair[] = {sxml_sequence_from_item(state->cache_options), result};
+    sxml_item entry = {0};
+    sxml_status status = sxml_array_make(
+        call->item_heap, (sxml_sequence_view){.sequences = pair, .sequence_count = 2}, &entry);
+    sxml_item updated = {0};
+    if (status == SXML_STATUS_OK) {
+        sxml_sequence previous = sxml_sequence_empty();
+        const sxml_sequence member = sxml_sequence_from_item(entry);
+        if (sxml_dynamic_context_find_memo(call->dynamic_context, &state->cache_key, &previous)) {
+            status = sxml_array_append(
+                call->item_heap, &(sxml_array_update){.array = previous.content, .member = member},
+                &updated);
+        } else {
+            status = sxml_array_make(call->item_heap,
+                (sxml_sequence_view){.sequences = &member, .sequence_count = 1}, &updated);
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_dynamic_context_store_memo(
+            call->dynamic_context, &(sxml_evaluation_memo_entry){
+                .key = state->cache_key, .value = sxml_sequence_from_item(updated)});
+    }
+    sxml_item_release(updated);
+    sxml_item_release(entry);
+    return status;
+}
+
+static sxml_status collection_finish(const sxml_function_call *call, collection_state *state,
+                                      sxml_sequence result, sxml_native_step *step) {
+    const sxml_status status = collection_store(call, state, result);
+    if (status == SXML_STATUS_OK) {
+        *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH, .result = result};
+    } else {
+        sxml_sequence_release(result);
+    }
+    return status;
+}
+
+/* fn:matches provides the flags, regex syntax, and compilation cache.
+   Validate against the empty URI as well, so empty collections still
+   report invalid patterns and flags. */
+static sxml_status collection_matches_uri(const sxml_function_call *call, collection_state *state,
+                                          sxml_sequence uri, bool *matches) {
+    *matches = true;
+    if (!state->matches_uris) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_sequence arguments[] = {uri, state->options.values[COLLECTION_MATCH],
+                                       state->options.values[COLLECTION_MATCH_FLAGS]};
+    sxml_function_call matcher = *call;
+    matcher.arguments = (sxml_sequence_view){.sequences = arguments, .sequence_count = 3};
+    sxml_sequence result = sxml_sequence_empty();
+    sxml_status status = sxml_function_library_call_matches(&matcher, &result);
+    sxml_atomic_datum truth;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_atomic_item_get_datum(result.content, &truth);
+    }
+    if (status == SXML_STATUS_OK) {
+        *matches = truth.datum_details.boolean;
+    }
+    return status;
+}
+
+static sxml_status collection_prepare_options(const sxml_function_call *call,
+                                              collection_state *state) {
+    sxml_option_definition definitions[COLLECTION_OPTION_COUNT];
+    memcpy(definitions, collection_options, sizeof(definitions));
+    sxml_type_identifier extension_type = {0};
+    sxml_status status = sxml_type_registry_register_item_type(
+        sxml_item_heap_get_type_registry(call->item_heap),
+        &(sxml_type_description){.variety = SXML_TYPE_VARIETY_MAP,
+            .variety_details.map_type = {
+                .key_type = {.index = SXML_TYPE_XS_STRING},
+                .value_type = {.item_type = {.index = SXML_TYPE_XS_STRING},
+                               .occurrence = SXML_OCCURRENCE_EXACTLY_ONE}}},
+        &extension_type);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    definitions[COLLECTION_EXTENSIONS].option_type.item_type = extension_type;
+    status = sxml_function_library_read_options(call, &(sxml_option_request){
+        .argument_index = 1, .definitions = {definitions, state->reads_uris
+                            ? COLLECTION_URI_OPTION_COUNT : COLLECTION_OPTION_COUNT}}, &state->options);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    for (size_t index = COLLECTION_EXTENSIONS; index < COLLECTION_OPTION_COUNT; index += 1) {
+        sxml_sequence *value = &state->options.values[index];
+        size_t count = 0;
+        if (state->options.is_present[index] &&
+            sxml_map_get_size(value->content, &count) == SXML_STATUS_OK && count == 0) {
+            sxml_sequence_release(*value);
+            *value = sxml_sequence_empty();
+        }
+    }
+    state->is_stable = !sxml_function_library_option_is_false(
+        (sxml_option_lookup){.values = &state->options, .option_index = COLLECTION_STABLE});
+    state->matches_uris = sxml_sequence_get_representation(state->options.values[COLLECTION_MATCH])
+                          != SXML_SEQUENCE_REPRESENTATION_EMPTY;
+    if (state->matches_uris) {
+        bool matches = false;
+        status = collection_matches_uri(call, state, sxml_sequence_empty(), &matches);
+    } else {
+        sxml_sequence_release(state->options.values[COLLECTION_MATCH_FLAGS]);
+        state->options.values[COLLECTION_MATCH_FLAGS] = sxml_sequence_empty();
+    }
+    return status;
+}
+
+static sxml_status collection_open(const sxml_function_call *call, collection_state *state,
+                                    bool *finished, sxml_native_step *step) {
+    sxml_status status = collection_prepare_options(call, state);
     sxml_optional_item source = {.has_item = false};
-    sxml_status status = sxml_dynamic_context_check_trust(call->dynamic_context, call->error_record);
     if (status == SXML_STATUS_OK) {
         status = sxml_function_library_read_optional_item(call, 0, &source);
     }
-    sxml_string uri_reference = {.utf8 = {.bytes = NULL, .byte_count = 0}};
+    sxml_string uri_reference = {0};
     if (status == SXML_STATUS_OK && source.has_item) {
         status = sxml_function_library_read_string_argument(call, 0, &uri_reference);
     }
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    sxml_processor_document_loader *loader =
-        sxml_processor_document_loader_from_dynamic_context(call->dynamic_context);
-    if (loader == NULL) {
-        return sxml_function_library_report(call, &collection_not_available_error);
+    const sxml_allocator allocator = sxml_item_heap_as_allocator(call->item_heap);
+    sxml_uri_resolution resolution = {0};
+    if (source.has_item) {
+        status = sxml_uri_resolve(
+            &(sxml_uri_resolution_request){
+                .reference = uri_reference.utf8,
+                .base_uri = sxml_dynamic_context_get_static_base_uri(call->dynamic_context),
+                .allocator = allocator},
+            &resolution);
+        if (status == SXML_STATUS_OK && !sxml_uri_has_scheme(resolution.uri)) {
+            status = sxml_function_library_report(call, &collection_not_available_error);
+        }
+    } else {
+        state->cache_key.computation_number = 2U;
     }
-    sxml_loaded_collection collection;
-    status = sxml_processor_document_loader_load_collection(
-        loader,
-        &(sxml_collection_request){
-            .resource_kind = resource_kind,
-            .is_default_collection = !source.has_item,
-            .uri_reference = uri_reference.utf8,
-            .base_uri = sxml_dynamic_context_get_static_base_uri(call->dynamic_context)},
-        &collection);
+    if (status == SXML_STATUS_OK && state->is_stable) {
+        status = collection_cache_key(call, state, resolution.uri);
+    }
+    sxml_sequence cached = sxml_sequence_empty();
+    if (status == SXML_STATUS_OK) {
+        status = collection_find_cached(call, state, finished, &cached);
+    }
+    if (status == SXML_STATUS_OK && *finished) {
+        *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH, .result = cached};
+    } else if (status == SXML_STATUS_OK) {
+        bool needs_members = state->matches_uris && !state->reads_uris;
+        for (size_t index = COLLECTION_EXTENSIONS; index < COLLECTION_OPTION_COUNT; index += 1) {
+            needs_members = needs_members ||
+                sxml_sequence_get_representation(state->options.values[index]) !=
+                    SXML_SEQUENCE_REPRESENTATION_EMPTY;
+        }
+        const sxml_option_lookup recursion = {.values = &state->options, .option_index = COLLECTION_RECURSIVE};
+        const sxml_collection_selection selection = {
+            .form = sxml_function_library_option_string((sxml_option_lookup){
+                .values = &state->options, .option_index = COLLECTION_FORM}).utf8,
+            .recursion = !state->options.is_present[COLLECTION_RECURSIVE]
+                ? SXML_COLLECTION_RECURSION_DEFAULT
+                : sxml_function_library_option_is_true(recursion)
+                    ? SXML_COLLECTION_RECURSION_RECURSIVE : SXML_COLLECTION_RECURSION_SHALLOW,
+            .has_uri_filter = state->matches_uris,
+            .requires_member_uris = needs_members,
+        };
+        status = sxml_processor_document_loader_retrieve(
+            state->loader, &(sxml_resource_retrieval_request){
+                .resource_kind = state->reads_uris ? SXML_RESOURCE_KIND_URI_COLLECTION : SXML_RESOURCE_KIND_COLLECTION,
+                .uri_reference = uri_reference.utf8,
+                .base_uri = sxml_dynamic_context_get_static_base_uri(call->dynamic_context),
+                .collection_selection = &selection, .is_default_collection = !source.has_item},
+            &state->retrieved);
+    }
+    sxml_allocator_release(allocator, resolution.memory);
+    if (status != SXML_STATUS_OK || *finished) {
+        return status;
+    }
+    if (!state->retrieved.is_available) {
+        return report_described(call, (described_error){.error = &collection_not_available_error,
+            .description = state->retrieved.description});
+    }
+    const sxml_resource *resource = &state->retrieved.resource;
+    if (resource->resource_form == SXML_RESOURCE_FORM_SEQUENCE &&
+        (!state->reads_uris || !state->matches_uris)) {
+        *finished = true;
+        sxml_sequence_retain(resource->items);
+        return collection_finish(call, state, resource->items, step);
+    }
+    state->uri_iterator = sxml_sequence_iterator_start(resource->items);
+    state->ignores_errors = state->options.is_present[COLLECTION_IGNORE_ERRORS]
+        ? sxml_function_library_option_is_true((sxml_option_lookup){
+              .values = &state->options, .option_index = COLLECTION_IGNORE_ERRORS})
+        : resource->ignores_collection_member_errors;
+    return sxml_sequence_builder_create(
+        allocator, &(sxml_sequence_builder_configuration){.item_heap = call->item_heap}, &state->builder);
+}
+
+typedef struct collection_format {
+    sxml_byte_view extension;
+    sxml_byte_view media_type;
+    collection_function reader;
+    size_t option;
+} collection_format;
+
+static const collection_format collection_formats[] = {
+    {SXML_BYTE_VIEW_INITIALIZER("xml"), SXML_BYTE_VIEW_INITIALIZER("application/xml"),
+     {SXML_BYTE_VIEW_INITIALIZER("doc"), 2}, COLLECTION_XML},
+    {SXML_BYTE_VIEW_INITIALIZER("json"), SXML_BYTE_VIEW_INITIALIZER("application/json"),
+     {SXML_BYTE_VIEW_INITIALIZER("json-doc"), 2}, COLLECTION_JSON},
+    {SXML_BYTE_VIEW_INITIALIZER("txt"), SXML_BYTE_VIEW_INITIALIZER("text/plain"),
+     {SXML_BYTE_VIEW_INITIALIZER("unparsed-text"), 2}, COLLECTION_TEXT},
+    {SXML_BYTE_VIEW_INITIALIZER("html"), SXML_BYTE_VIEW_INITIALIZER("text/html"),
+     {SXML_BYTE_VIEW_INITIALIZER("html-doc"), 2}, COLLECTION_HTML},
+    {SXML_BYTE_VIEW_INITIALIZER("csv"), SXML_BYTE_VIEW_INITIALIZER("text/csv"),
+     {SXML_BYTE_VIEW_INITIALIZER("csv-doc"), 2}, COLLECTION_CSV},
+    {SXML_BYTE_VIEW_INITIALIZER(""), SXML_BYTE_VIEW_INITIALIZER("application/octet-stream"),
+     {SXML_BYTE_VIEW_INITIALIZER("unparsed-binary"), 1}, COLLECTION_OPTION_COUNT},
+};
+
+static sxml_byte_view collection_extension(sxml_byte_view uri) {
+    size_t end = 0;
+    size_t after_dot = 0;
+    for (; end < uri.byte_count && uri.bytes[end] != '?' && uri.bytes[end] != '#'; end += 1) {
+        if (uri.bytes[end] == '/') {
+            after_dot = 0;
+        } else if (uri.bytes[end] == '.') {
+            after_dot = end + 1;
+        }
+    }
+    return after_dot != 0
+        ? (sxml_byte_view){.bytes = uri.bytes + after_dot, .byte_count = end - after_dot}
+        : (sxml_byte_view){0};
+}
+
+static sxml_status collection_media_type(const sxml_function_call *call, collection_state *state,
+                                         sxml_byte_view extension, sxml_byte_view *media_type) {
+    const sxml_sequence extensions = state->options.values[COLLECTION_EXTENSIONS];
+    if (sxml_sequence_get_representation(extensions) == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
+        return SXML_STATUS_OK;
+    }
+    sxml_sequence key = sxml_sequence_empty();
+    sxml_status status = sxml_function_library_make_string(call->item_heap, extension, &key);
+    sxml_map_lookup lookup = {0};
+    if (status == SXML_STATUS_OK) {
+        status = sxml_map_find(extensions.content, key.content, &lookup);
+    }
+    sxml_sequence_release(key);
+    sxml_atomic_datum datum;
+    if (status == SXML_STATUS_OK && lookup.is_found) {
+        status = sxml_atomic_item_get_datum(lookup.entry.value.content, &datum);
+        if (status == SXML_STATUS_OK) {
+            *media_type = datum.datum_details.string.utf8;
+        }
+    }
+    return status;
+}
+
+/* Extensions and the media type token are ASCII case-insensitive.
+   Media type parameters are separate from the media type itself. */
+static bool collection_ascii_equals(sxml_byte_view value, sxml_byte_view lowercase) {
+    if (value.byte_count != lowercase.byte_count) {
+        return false;
+    }
+    for (size_t index = 0; index < value.byte_count; index += 1) {
+        const uint8_t byte = value.bytes[index];
+        const uint8_t folded = byte >= 'A' && byte <= 'Z' ? (uint8_t)(byte + ('a' - 'A')) : byte;
+        if (folded != lowercase.bytes[index]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool collection_has_suffix(sxml_byte_view value, sxml_byte_view suffix) {
+    return value.byte_count >= suffix.byte_count && collection_ascii_equals(
+        (sxml_byte_view){.bytes = value.bytes + value.byte_count - suffix.byte_count,
+                         .byte_count = suffix.byte_count},
+        suffix);
+}
+
+static const collection_format *collection_format_of(sxml_byte_view media_type,
+                                                     sxml_byte_view extension) {
+    size_t end = 0;
+    while (end < media_type.byte_count && media_type.bytes[end] != ';' &&
+           media_type.bytes[end] != ' ' && media_type.bytes[end] != '\t') {
+        end += 1;
+    }
+    media_type.byte_count = end;
+    for (size_t index = 0; index < sizeof(collection_formats) / sizeof(collection_formats[0]); index += 1) {
+        const collection_format *format = &collection_formats[index];
+        if (media_type.byte_count > 0
+                ? collection_ascii_equals(media_type, format->media_type)
+                : collection_ascii_equals(extension, format->extension)) {
+            return format;
+        }
+    }
+    if (collection_ascii_equals(media_type, SXML_BYTE_VIEW_FROM_LITERAL("text/xml")) ||
+        collection_has_suffix(media_type, SXML_BYTE_VIEW_FROM_LITERAL("+xml"))) {
+        return &collection_formats[0];
+    }
+    if (collection_has_suffix(media_type, SXML_BYTE_VIEW_FROM_LITERAL("+json"))) {
+        return &collection_formats[COLLECTION_JSON - COLLECTION_XML];
+    }
+    if (media_type.byte_count == 0) {
+        return &collection_formats[0];
+    }
+    if (media_type.byte_count >= 5 &&
+        collection_ascii_equals((sxml_byte_view){.bytes = media_type.bytes, .byte_count = 5},
+                                SXML_BYTE_VIEW_FROM_LITERAL("text/"))) {
+        return &collection_formats[COLLECTION_TEXT - COLLECTION_XML];
+    }
+    return &collection_formats[sizeof(collection_formats) / sizeof(collection_formats[0]) - 1];
+}
+
+static sxml_status collection_read_member(const sxml_function_call *call, collection_state *state,
+                                          const sxml_collection_member *member,
+                                          sxml_native_step *step) {
+    const sxml_byte_view extension = collection_extension(member->uri);
+    sxml_byte_view media_type = member->media_type;
+    sxml_status status = collection_media_type(call, state, extension, &media_type);
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (!collection.is_available) {
-        /* The resolver's reason, when it gives one (the CLI: a file of the
-           directory that is not well-formed). */
-        status = report_described(call, (described_error){.error = &collection_not_available_error,
-                                                          .description = collection.description});
-        sxml_processor_document_loader_release_collection(loader, &collection);
-        return status;
+    const collection_format *format = collection_format_of(media_type, extension);
+    sxml_item *reader = &state->readers[format->option - COLLECTION_XML];
+    if (reader->representation == 0) {
+        status = collection_function_item(call, format->reader, reader);
     }
-    *result = collection.items;
-    return SXML_STATUS_OK;
+    if (status == SXML_STATUS_OK) {
+        state->arguments[1] = format->reader.arity == 2 ? state->options.values[format->option]
+                                                        : sxml_sequence_empty();
+        *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_CALL,
+            .function_item = *reader,
+            .arguments = {.sequences = state->arguments, .sequence_count = format->reader.arity},
+            .ignores_call_errors = state->ignores_errors};
+    }
+    return status;
 }
 
-/* fn:collection($source as xs:string? := ()) as item()* (F&O 4.0,
-   section 17.1.3). */
-static sxml_status call_collection(const sxml_function_call *call, sxml_sequence *result) {
-    return read_collection(call, SXML_RESOURCE_KIND_COLLECTION, result);
+/* Each member is selected before it is opened. Parser calls run on the
+   evaluator's existing native-step stack, including JSON fallbacks. */
+static sxml_status step_collection(const sxml_native_step_request *request,
+                                    sxml_native_step *step, bool reads_uris) {
+    collection_state *state = request->state;
+    const sxml_function_call *call = request->call;
+    sxml_status status = SXML_STATUS_OK;
+    if (request->step_number == 0) {
+        if (call->dynamic_context == NULL) {
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+        status = sxml_dynamic_context_check_trust(call->dynamic_context, call->error_record);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        state->reads_uris = reads_uris;
+        state->loader = sxml_processor_document_loader_from_dynamic_context(call->dynamic_context);
+        if (state->loader == NULL) {
+            return sxml_function_library_report(call, &collection_not_available_error);
+        }
+        bool finished = false;
+        status = collection_open(call, state, &finished, step);
+        if (status != SXML_STATUS_OK || finished) {
+            return status;
+        }
+    } else {
+        status = sxml_sequence_builder_append_sequence(state->builder, request->call_result,
+                                                        call->error_record);
+        sxml_sequence_release(request->call_result);
+    }
+    const sxml_resource *resource = &state->retrieved.resource;
+    while (status == SXML_STATUS_OK) {
+        status = sxml_dynamic_context_charge_steps(call->dynamic_context, 1);
+        if (status != SXML_STATUS_OK) {
+            break;
+        }
+        sxml_sequence_release(state->arguments[0]);
+        state->arguments[0] = sxml_sequence_empty();
+        sxml_collection_member member = {0};
+        if (resource->resource_form == SXML_RESOURCE_FORM_SEQUENCE) {
+            sxml_iteration_step item;
+            status = sxml_sequence_iterator_next(&state->uri_iterator, call->error_record, &item);
+            if (status != SXML_STATUS_OK || !item.has_item) {
+                break;
+            }
+            state->arguments[0] = sxml_sequence_from_item(item.item);
+            sxml_sequence_retain(state->arguments[0]);
+        } else {
+            if (state->member_index == resource->collection_members.member_count) {
+                break;
+            }
+            member = resource->collection_members.members[state->member_index];
+            state->member_index += 1;
+            if (!sxml_uri_has_scheme(member.uri)) {
+                return SXML_STATUS_INVALID_ARGUMENT;
+            }
+            sxml_item uri = {0};
+            status = sxml_atomic_item_make(
+                call->item_heap,
+                &(sxml_atomic_item_request){
+                    .type = {.index = reads_uris ? SXML_TYPE_XS_ANY_URI : SXML_TYPE_XS_STRING},
+                    .datum = {.datum_kind = SXML_DATUM_KIND_STRING,
+                              .datum_details.string = {.utf8 = member.uri}}},
+                &uri);
+            if (status == SXML_STATUS_INVALID_UTF8) {
+                /* A host file name that cannot be represented as a URI. */
+                status = SXML_STATUS_OK;
+                continue;
+            }
+            if (status == SXML_STATUS_OK) {
+                state->arguments[0] = sxml_sequence_from_item(uri);
+            }
+        }
+        bool matches = false;
+        if (status == SXML_STATUS_OK) {
+            status = collection_matches_uri(call, state, state->arguments[0], &matches);
+        }
+        if (status == SXML_STATUS_OK && matches) {
+            if (!reads_uris) {
+                return collection_read_member(call, state, &member, step);
+            }
+            status = sxml_sequence_builder_append_item(state->builder, state->arguments[0].content);
+        }
+    }
+    sxml_sequence result = sxml_sequence_empty();
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_builder_finish(state->builder, &result);
+    }
+    return status == SXML_STATUS_OK ? collection_finish(call, state, result, step) : status;
 }
 
-/* fn:uri-collection($source as xs:string? := ()) as xs:anyURI* (F&O
-   4.0, section 17.1.4). */
-static sxml_status call_uri_collection(const sxml_function_call *call, sxml_sequence *result) {
-    return read_collection(call, SXML_RESOURCE_KIND_URI_COLLECTION, result);
+static sxml_status step_item_collection(const sxml_native_step_request *request, sxml_native_step *step) {
+    return step_collection(request, step, false);
 }
+
+static sxml_status step_uri_collection(const sxml_native_step_request *request, sxml_native_step *step) {
+    return step_collection(request, step, true);
+}
+
+static const sxml_resumable_native_body item_collection_body = {
+    .step = step_item_collection,
+    .release_state = release_collection_state,
+    .state_byte_count = sizeof(collection_state),
+    .state_alignment = alignof(collection_state),
+};
+
+static const sxml_resumable_native_body uri_collection_body = {
+    .step = step_uri_collection,
+    .release_state = release_collection_state,
+    .state_byte_count = sizeof(collection_state),
+    .state_alignment = alignof(collection_state),
+};
 
 /* ------------------------------------------------- Environment variables */
 
@@ -770,7 +1332,8 @@ static const sxml_function_parameter text_parameters[] = {
 static const sxml_function_parameter binary_parameters[] = {
     SXML_REQUIRED_PARAMETER("source", "xs:string?")};
 static const sxml_function_parameter collection_parameters[] = {
-    SXML_OPTIONAL_PARAMETER("source", "xs:string?")};
+    SXML_OPTIONAL_PARAMETER("source", "xs:anyURI?"),
+    SXML_OPTIONAL_PARAMETER("options", "map(*)?")};
 static const sxml_function_parameter environment_variable_parameters[] = {
     SXML_REQUIRED_PARAMETER("name", "xs:string")};
 
@@ -789,10 +1352,18 @@ static const sxml_native_function resource_functions[] = {
                       SXML_NONDETERMINISTIC_RESOURCE_PROPERTIES, call_unparsed_text_available),
     SXML_FUNCTION_ROW("unparsed-binary", binary_parameters, "xs:base64Binary?",
                       SXML_NONDETERMINISTIC_RESOURCE_PROPERTIES, call_unparsed_binary),
-    SXML_FUNCTION_ROW("collection", collection_parameters, "item()*", SXML_RESOURCE_PROPERTIES,
-                      call_collection),
-    SXML_FUNCTION_ROW("uri-collection", collection_parameters, "xs:anyURI*",
-                      SXML_RESOURCE_PROPERTIES, call_uri_collection),
+    {.function_namespace = SXML_NAMESPACE_FUNCTIONS,
+     .local_name = SXML_BYTE_VIEW_INITIALIZER("collection"),
+     .parameters = {collection_parameters, sizeof(collection_parameters) / sizeof(collection_parameters[0])},
+     .result_type = SXML_BYTE_VIEW_INITIALIZER("item()*"),
+     .properties = SXML_NONDETERMINISTIC_RESOURCE_PROPERTIES | SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS,
+     .resumable_body = &item_collection_body},
+    {.function_namespace = SXML_NAMESPACE_FUNCTIONS,
+     .local_name = SXML_BYTE_VIEW_INITIALIZER("uri-collection"),
+     .parameters = {collection_parameters, sizeof(collection_parameters) / sizeof(collection_parameters[0])},
+     .result_type = SXML_BYTE_VIEW_INITIALIZER("xs:anyURI*"),
+     .properties = SXML_NONDETERMINISTIC_RESOURCE_PROPERTIES | SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS,
+     .resumable_body = &uri_collection_body},
     SXML_FUNCTION_ROW("environment-variable", environment_variable_parameters, "xs:string?",
                       SXML_RESOURCE_PROPERTIES, call_environment_variable),
     SXML_NULLARY_FUNCTION_ROW("available-environment-variables", "xs:string*",

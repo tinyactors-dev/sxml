@@ -196,7 +196,7 @@ static sxml_status sxml_query_resolve_file(void *state, const sxml_resource_requ
                                            sxml_resource *resource) {
     if (request->resource_kind == SXML_RESOURCE_KIND_COLLECTION ||
         request->resource_kind == SXML_RESOURCE_KIND_URI_COLLECTION) {
-        /* A directory's documents or URIs, as a SEQUENCE (D298). */
+        /* Enumerate a directory before the library selects and opens members. */
         return sxml_query_resolve_collection(state, request, resource);
     }
     const sxml_query_file_resolver *resolver = state;
@@ -262,6 +262,13 @@ static void sxml_query_release_file(void *state, const sxml_resource *resource) 
         sxml_allocator_release(resolver->invocation->allocator, (void *)resource->content.bytes);
     } else if (resource->resource_form == SXML_RESOURCE_FORM_BYTE_READER) {
         sxml_cli_file_reader_close(resolver->invocation->file_reader, resource->byte_reader);
+    } else if (resource->resource_form == SXML_RESOURCE_FORM_COLLECTION_MEMBERS) {
+        const sxml_allocator allocator = resolver->invocation->allocator;
+        const sxml_collection_member_view members = resource->collection_members;
+        for (size_t index = 0; index < members.member_count; index += 1) {
+            sxml_allocator_release(allocator, (void *)members.members[index].uri.bytes);
+        }
+        sxml_allocator_release(allocator, (void *)members.members);
     }
 }
 

@@ -515,5 +515,11 @@ SXML_NODISCARD sxml_status sxml_function_library_read_json_document(
  */
 extern const sxml_resumable_native_body sxml_function_library_deep_equal_body;
 
+SXML_NODISCARD sxml_status sxml_function_library_same_options(
+    const sxml_function_call *call, sxml_item_pair pair, bool *same);
+
+SXML_NODISCARD sxml_status sxml_function_library_call_matches(
+    const sxml_function_call *call, sxml_sequence *result);
+
 SXML_NODISCARD sxml_status sxml_function_library_call_deep_equal(
     const sxml_function_call *call, sxml_sequence *result);

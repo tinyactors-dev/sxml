@@ -840,7 +840,7 @@ static sxml_status matches_with(const sxml_function_call *call, call_shape shape
     return status;
 }
 
-static sxml_status call_matches(const sxml_function_call *call, sxml_sequence *result) {
+sxml_status sxml_function_library_call_matches(const sxml_function_call *call, sxml_sequence *result) {
     return matches_with(call, (call_shape){.is_record_function = false, .flags_argument = 2},
                         result);
 }
@@ -2661,7 +2661,7 @@ static const sxml_function_parameter regex_parameters[] = {
     SXML_OPTIONAL_PARAMETER("flags", "xs:string?")};
 
 static const sxml_native_function regex_functions[] = {
-    SXML_FUNCTION_ROW("matches", matches_parameters, "xs:boolean", 0, call_matches),
+    SXML_FUNCTION_ROW("matches", matches_parameters, "xs:boolean", 0, sxml_function_library_call_matches),
     {.function_namespace = SXML_NAMESPACE_FUNCTIONS,
      .properties = SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS,
      .local_name = SXML_BYTE_VIEW_INITIALIZER("replace"),

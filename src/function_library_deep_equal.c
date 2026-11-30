@@ -705,6 +705,7 @@ typedef struct deep_comparison {
     size_t pair_count;
     size_t pair_capacity;
     bool is_equal;
+    bool compares_option_values;
     /* Merged text runs of the current children units. */
     sxml_library_text first_text;
     sxml_library_text second_text;
@@ -1837,8 +1838,19 @@ static sxml_status compare_items(deep_comparison *comparison, sxml_item first,
     }
     switch (kind) {
     case SXML_ITEM_KIND_ATOMIC:
+        if (comparison->compares_option_values) {
+            comparison->is_equal = sxml_item_get_type_annotation(first).index ==
+                                       sxml_item_get_type_annotation(second).index &&
+                                   sxml_atomic_item_is_atomic_equal(first, second);
+            return SXML_STATUS_OK;
+        }
         return compare_atomic(comparison, first, second);
     case SXML_ITEM_KIND_NODE: {
+        if (comparison->compares_option_values) {
+            comparison->is_equal = sxml_generic_node_is_same_node(
+                (sxml_item_pair){.first = first, .second = second});
+            return SXML_STATUS_OK;
+        }
         node_pair pair;
         sxml_status status = sxml_item_get_node(first, &pair.first_node);
         if (status == SXML_STATUS_OK) {
@@ -1847,6 +1859,11 @@ static sxml_status compare_items(deep_comparison *comparison, sxml_item first,
         return status == SXML_STATUS_OK ? compare_nodes(comparison, pair) : status;
     }
     case SXML_ITEM_KIND_JSON_NODE: {
+        if (comparison->compares_option_values) {
+            comparison->is_equal = sxml_generic_node_is_same_node(
+                (sxml_item_pair){.first = first, .second = second});
+            return SXML_STATUS_OK;
+        }
         sxml_json_node_description first_description;
         sxml_json_node_description second_description;
         sxml_status status = sxml_json_node_describe(first, &first_description);
@@ -1863,6 +1880,12 @@ static sxml_status compare_items(deep_comparison *comparison, sxml_item first,
     case SXML_ITEM_KIND_ARRAY:
         return compare_collections(comparison, first, second);
     case SXML_ITEM_KIND_FUNCTION:
+        if (comparison->compares_option_values) {
+            comparison->is_equal = first.representation == second.representation &&
+                                   first.payload.bits == second.payload.bits &&
+                                   first.type_or_node_index == second.type_or_node_index;
+            return SXML_STATUS_OK;
+        }
         return compare_functions(comparison, first, second);
     }
     return SXML_STATUS_INVALID_ARGUMENT;
@@ -2169,6 +2192,12 @@ static sxml_status step_pair(deep_comparison *comparison) {
         comparison->is_equal = false;
         return SXML_STATUS_OK;
     }
+    if (comparison->compares_option_values &&
+        sxml_item_get_type_annotation(entry.key).index !=
+            sxml_item_get_type_annotation(lookup.entry.key).index) {
+        comparison->is_equal = false;
+        return SXML_STATUS_OK;
+    }
     if (comparison->options.compares_map_order) {
         /* The position of the entry among the significant entries of the
            second map. */
@@ -2309,6 +2338,22 @@ sxml_status sxml_function_library_call_deep_equal(const sxml_function_call *call
         *result = sxml_function_library_make_boolean(
             (sxml_boolean_result){.is_true = comparison.is_equal});
     }
+    return status;
+}
+
+/* Compare cache options structurally. A callback or node contributes its
+   identity, since its behavior can depend on identity or captured state. */
+sxml_status sxml_function_library_same_options(const sxml_function_call *call,
+                                               sxml_item_pair pair, bool *same) {
+    deep_comparison comparison;
+    initialize_comparison(&comparison, call);
+    comparison.compares_option_values = true;
+    sxml_status status = compare_items(&comparison, pair.first, pair.second);
+    if (status == SXML_STATUS_OK) {
+        status = run_comparison(&comparison);
+    }
+    *same = comparison.is_equal;
+    release_comparison(&comparison);
     return status;
 }
 

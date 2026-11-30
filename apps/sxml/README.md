@@ -328,17 +328,22 @@ adaptive output method writes the result, one item on each line.
   `[Calendar: AD]`.
 - The `--context-item` document's document URI and base URI are the
   file URI of FILE (none for standard input).
-- A collection URI names a directory, relative to the working
-  directory: `fn:collection("docs")` gives the document node of each
-  `.xml` file in `docs`, sorted by name, the same nodes `fn:doc` gives
-  for their URIs, and `fn:uri-collection("docs")` the files' URIs without
-  reading them. Parameters follow `?`, separated by `;`:
-  `select=PATTERN` chooses other files (`*` any characters, `?` one;
-  `uri-collection("docs?select=*.json")`), `recurse=yes` adds the files
-  of subdirectories, and `on-error=ignore` leaves out a file that is not
-  well-formed, which otherwise raises `err:FODC0002`. `--collection=DIR`
-  gives the default collection; without it, `fn:collection()` raises
-  `err:FODC0002`.
+- A collection URI names a directory. By default `collection("docs")`
+  returns its XML documents in path order, and `uri-collection("docs")`
+  returns their URIs. `--collection=DIR` sets the default directory.
+  In the options map, `recursive` includes subdirectories and `match`
+  with `match-flags` filters absolute URIs before members are opened.
+  Both functions accept `form: "directory"` and cache stable results
+  within an evaluation by default. Set `stable: false()` to allow a new
+  directory listing.
+- `collection` uses the member's media type or filename extension to
+  select a reader. Set `file-extensions` to override media types and
+  pass reader options through `xml-options`, `json-options`,
+  `text-options`, `html-options`, or `csv-options`. Set
+  `ignore-errors: true()` to skip unreadable or malformed members.
+  The URI parameters `select=GLOB`, `recurse=yes|no`, and
+  `on-error=ignore|fail` still work. Explicit options for recursion
+  and error handling take precedence.
 - `fn:trace` and `fn:message` write to standard error, one line for each
   call: the label and `: ` when there is one, then the value in the
   adaptive method.

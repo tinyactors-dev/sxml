@@ -1895,9 +1895,15 @@ static sxml_status sxml_machine_step_native(sxml_dynamic_context *context) {
     sxml_evaluator_task *task = sxml_machine_top(context);
     sxml_native_call_record *record = task->details.call.native_call;
     sxml_sequence call_result = sxml_sequence_empty();
-    if (task->phase == SXML_NATIVE_PHASE_CALL_RESULT || task->phase == SXML_NATIVE_PHASE_INPUT_ITEM) {
+    if (task->phase == SXML_NATIVE_PHASE_CALL_RESULT &&
+        sxml_evaluator_machine_take_caught_status(context) != SXML_STATUS_OK) {
+        sxml_evaluator_machine_forget_caught_error(context);
+        sxml_item_heap_clear_raised_error(context->item_heap);
+    } else if (task->phase == SXML_NATIVE_PHASE_CALL_RESULT ||
+               task->phase == SXML_NATIVE_PHASE_INPUT_ITEM) {
         call_result = sxml_machine_take_value(context);
     }
+    task->catches_errors = false;
     sxml_native_step step = {.step_kind = SXML_NATIVE_STEP_KIND_FINISH,
                              .result = sxml_sequence_empty(),
                              .function_item = {.representation = 0},
@@ -1966,6 +1972,7 @@ static sxml_status sxml_machine_step_native(sxml_dynamic_context *context) {
     }
     sxml_item_retain(step.function_item);
     task->phase = SXML_NATIVE_PHASE_CALL_RESULT;
+    task->catches_errors = step.ignores_call_errors;
     sxml_status push_status = sxml_machine_push(context, &call);
     if (push_status != SXML_STATUS_OK) {
         sxml_machine_release_task(context, &call);

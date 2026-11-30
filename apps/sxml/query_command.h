@@ -219,6 +219,7 @@ typedef struct sxml_query_collection_query {
     /* The names of the files in it: "*" any characters, "?" one; "*.xml"
        when not given. Borrowed from the URI. */
     sxml_byte_view select;
+    bool has_select;
     /* recurse=yes: the files of the subdirectories too. */
     bool recurses;
     /* on-error=ignore: a file that is not well-formed is left out, instead
@@ -237,11 +238,6 @@ typedef struct sxml_query_file_resolver {
     const sxml_cli_invocation *invocation;
     /* The --collection URI, owned by the run; empty without the option. */
     sxml_byte_view default_collection_uri;
-    /* The collection being resolved. */
-    sxml_query_collection_query collection_query;
-    /* The description of an unavailable collection, valid until the next
-       request. */
-    uint8_t description[512];
 } sxml_query_file_resolver;
 
 /*
