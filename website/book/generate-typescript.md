@@ -2,37 +2,93 @@
 
 # Build a calculation you can inspect
 
-The previous chapter turned a worksheet into a sequence of cells whose dependencies appear before their readers. Now we can emit each assignment in that order. XSLT templates determine how each expression in the XML becomes text in the generated TypeScript.
+The compiler has a tree for each formula and an order for evaluating the cells. The XSLT stylesheet turns those trees into TypeScript. Follow one formula all the way through to see how the translation works.
 
-## Emit one read at a time
+## Follow D11 from the worksheet to the tree
 
-Look at the template for a `read` in [`emit.xsl`](/book/listings?file=emit.xsl). It takes the address from the tree and quotes it as a JavaScript string. For `<read cell="B11"/>` it produces `cells["B11"]`.
+Start with the first interest charge. In SpreadsheetML, this cell contains the following formula.
 
 ```xml
+<m:c r="D11"><m:f>ROUND(B11*$B$3/12,2)</m:f></m:c>
+```
+
+The iXML parser finds the pieces of the formula. The XQuery pass fixes the grouping and resolves references into addresses. Run this from the extracted examples to see the tree the stylesheet receives.
+
+```sh
+sxml xpath --context-item=base/program.xml --method=xml '//cell[@id="D11"]'
+```
+
+```xml
+<cell id="D11">
+  <call name="ROUND">
+    <binary op="/">
+      <binary op="*">
+        <read cell="B11"/>
+        <read cell="B3"/>
+      </binary>
+      <number>12</number>
+    </binary>
+    <number>2</number>
+  </call>
+</cell>
+```
+
+Read the tree from the inside out. The multiplication sits inside the division, and the division is the first argument to `ROUND`. By this stage `$B$3` has become a concrete read of `B3`. The emitter can work with this tree without parsing the formula again.
+
+## See the templates write TypeScript
+
+In [`emit.xsl`](/book/listings?file=emit.xsl), the template’s `match` pattern tells XSLT which kind of node it handles. The stylesheet’s output method is `text`. For a `read`, the rule writes a lookup into the `cells` object. `f:json` supplies the quotes around the address. For a `number`, the rule writes the digits directly.
+
+```xsl
 <xsl:template match="read">
   <xsl:value-of select="'cells[' || f:json(string(@cell)) || ']'"/>
 </xsl:template>
+<xsl:template match="number"><xsl:value-of select="."/></xsl:template>
 ```
 
-The template for a binary operator asks the stylesheet to render each child and puts the operator between them. It adds parentheses to preserve the grouping from the tree. The `ROUND` call renders its two arguments and calls the runtime’s `round` function. These templates compose to produce the entire line for `D11`.
+For a `binary`, the rule writes an opening parenthesis, renders the first child, writes the operator, renders the second child, and closes the parenthesis. Each `apply-templates` finds the matching rule for that child.
+
+```xsl
+<xsl:template match="binary">
+  <xsl:text>(</xsl:text><xsl:apply-templates select="*[1]"/>
+  <xsl:value-of select="' ' || (if (@op = '=') then '===' else if (@op = '&lt;>') then '!==' else string(@op)) || ' '"/>
+  <xsl:apply-templates select="*[2]"/><xsl:text>)</xsl:text>
+</xsl:template>
+```
+
+This renders the inner multiplication as `(cells["B11"] * cells["B3"])`. The outer division uses the same rule and places that completed expression to the left of `/ 12`. Finally the call rule lowercases `ROUND` to `round` and emits its children separated by commas.
+
+```xsl
+<xsl:template match="call">
+  <xsl:variable name="name" select="lower-case(@name)"/>
+  <xsl:value-of select="(if ($name = ('min', 'max')) then 'Math.' else '') || $name || '('"/>
+  <xsl:for-each select="*">
+    <xsl:if test="position() gt 1"><xsl:text>, </xsl:text></xsl:if>
+    <xsl:apply-templates select="."/>
+  </xsl:for-each>
+  <xsl:text>)</xsl:text>
+</xsl:template>
+```
+
+The loop over `cells/cell` writes the assignment prefix `cells["D11"] = ` from the cell’s `id`, then applies these templates to its expression child. Run the emitter directly on the supplied tree and find that line in its output.
 
 ```sh
-sxml transform --output=build/compiled.ts --force emit.xsl build/program.xml
-grep -F 'cells["D11"] =' build/compiled.ts
+sxml transform --output=translated.ts --force emit.xsl base/program.xml
+grep -F 'cells["D11"] =' translated.ts
 ```
 
 ```typescript
   cells["D11"] = round(((cells["B11"] * cells["B3"]) / 12), 2)
 ```
 
-The cell now has one assignment. When that line executes, the cells it reads already have values.
+The stylesheet produced source text. The separate `tsc` step in [`compile.sh`](/book/listings?file=compile.sh) translates that TypeScript to JavaScript. When the resulting function runs, `B11` and `B3` already have values because the compiler scheduled them earlier.
 
 ## Preserve the meaning of a branch
 
 Find `D2` in the generated [`compiled.ts`](/book/listings?file=base%2Fcompiled.ts). Its formula chooses how to calculate the scheduled payment when the rate is zero. The `IF` template emits a conditional expression. It renders all three child expressions into the source code, and JavaScript evaluates the condition and the chosen branch at runtime.
 
 ```sh
-grep -F 'cells["D2"] =' build/compiled.ts
+grep -F 'cells["D2"] =' translated.ts
 ```
 
 The schedule orders the references used by the cell. The conditional controls which arithmetic this assignment performs. This is one place where emitting a generic function call would matter. JavaScript evaluates arguments before invoking an ordinary function.

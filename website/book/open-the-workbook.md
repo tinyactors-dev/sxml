@@ -4,6 +4,18 @@
 
 In the previous chapter, the first payment included 1,000 in interest. Here we’ll find where that number comes from. Stay in the extracted example directory and use the original `loan.xlsx`.
 
+## From a grid to XML
+
+Start with a two-row sheet. Select a number or the formula cell to see which XML element represents it. The XML shown here is the `sheetData` inside a SpreadsheetML `worksheet`.
+
+<SpreadsheetDiagram :rows="[{&quot;number&quot;:&quot;1&quot;,&quot;cells&quot;:[{&quot;address&quot;:&quot;A1&quot;,&quot;value&quot;:&quot;8&quot;,&quot;formula&quot;:&quot;&quot;},{&quot;address&quot;:&quot;B1&quot;,&quot;value&quot;:&quot;4&quot;,&quot;formula&quot;:&quot;&quot;}]},{&quot;number&quot;:&quot;2&quot;,&quot;cells&quot;:[{&quot;address&quot;:&quot;B2&quot;,&quot;value&quot;:&quot;12&quot;,&quot;formula&quot;:&quot;A1+B1&quot;}]}]" />
+
+- `row r="1"` is row 1. Its `c` children give the addresses and contents of the cells that were stored.
+- `c r="B2"` gives the full cell address. The empty `A2` can be omitted, so the position of a `c` within its row does not tell you its column.
+- `f` stores `A1+B1` without the leading equals sign. The saved `v` is 12, the result the spreadsheet last calculated. In `A1`, `v` is the literal input 8.
+
+The compiler reads `f` when a formula exists, so it can recalculate when an input changes. Files inside the ZIP package tell it which sheet contains this grid. Start with the workbook’s list of sheets.
+
 Select a cell to inspect it in the formula bar. Choose *Show formulas* to see the formulas in the grid.
 
 <Worksheet />

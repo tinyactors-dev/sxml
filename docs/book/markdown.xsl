@@ -101,6 +101,21 @@ sourceListings: true
     <xsl:value-of select="'&lt;SourceListings /&gt;' || $lf"/>
   </xsl:template>
 
+  <xsl:template match="spreadsheet-diagram">
+    <xsl:variable name="rows" select="array {
+      *:worksheet/*:sheetData/*:row ! map {
+        'number': string(@r),
+        'cells': array { *:c ! map {
+          'address': string(@r), 'value': string(*:v), 'formula': string(*:f)
+        }}
+      }
+    }"/>
+    <xsl:variable name="json" select="serialize($rows, map {'method': 'json'})"/>
+    <xsl:value-of select="'&lt;SpreadsheetDiagram :rows=&quot;' ||
+      replace(replace(replace($json, '&amp;', '&amp;amp;'), '&lt;', '&amp;lt;'), '&quot;', '&amp;quot;') ||
+      '&quot; /&gt;' || $lf || $lf"/>
+  </xsl:template>
+
   <xsl:template match="worksheet"><xsl:text>&lt;Worksheet</xsl:text><xsl:if test="@formulas = 'true'"><xsl:text> formula-view</xsl:text></xsl:if><xsl:text> /&gt;
 
 </xsl:text></xsl:template>
