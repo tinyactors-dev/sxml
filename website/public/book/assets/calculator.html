@@ -17,6 +17,13 @@
       <section aria-labelledby="result-title">
         <h2 id="result-title">Results</h2>
         <dl aria-live="polite"></dl>
+        <figure class="balance-chart" hidden>
+          <figcaption>
+            <h3 id="balance-title">Balance left to pay</h3>
+            <p id="balance-summary"></p>
+          </figcaption>
+          <svg role="img" aria-labelledby="balance-title" aria-describedby="balance-summary"></svg>
+        </figure>
         <div class="table" tabindex="0" role="region" aria-label="Payment schedule">
           <table>
             <caption>Payment schedule</caption>

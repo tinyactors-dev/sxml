@@ -429,6 +429,7 @@ sxml xquery --context-item=interface-base.xml --output=interface-label.xml --for
     <chapter id="plot-the-payments" title="Draw a payment chart with SVG">
       <p>The calculator already returns every monthly closing balance. Feed those values into another pass to draw how quickly the loan balance falls. The two lines use the same loan with $200 and $400 in recurring extra payments.</p>
       <figure src="/book/assets/payments.svg" alt="Outstanding balance over time. With $200 extra each month the balance reaches zero in month 269. With $400 extra it reaches zero in month 216."/>
+      <p>Try changing the same inputs in <link href="/book/assets/calculator.html">the calculator</link>. Its live SVG shows the balance for the current schedule. The horizontal axis spans the full loan term so you can see the endpoint move when you increase the extra payment. <source path="browser.js">browser.js</source> draws the plot from the same rows it sends to the table.</p>
       <section title="Turn rows into points">
         <p><source path="payment-data.mjs">payment-data.mjs</source> calls the compiled workbook twice. For each run it prepends the opening balance as month zero, then collects one closing balance per month. XQuery reads those JSON arrays with <code>json-doc</code>. The <code>$x</code> function scales a month to a position across the plot. The <code>$y</code> function maps zero to the bottom and the original principal to the top, because SVG coordinates grow downward.</p>
         <listing language="xquery">

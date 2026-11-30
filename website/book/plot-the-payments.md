@@ -6,6 +6,8 @@ The calculator already returns every monthly closing balance. Feed those values 
 
 ![Outstanding balance over time. With $200 extra each month the balance reaches zero in month 269. With $400 extra it reaches zero in month 216.](/book/assets/payments.svg)
 
+Try changing the same inputs in [the calculator](/book/assets/calculator.html){target=_self}. Its live SVG shows the balance for the current schedule. The horizontal axis spans the full loan term so you can see the endpoint move when you increase the extra payment. [`browser.js`](/book/listings?file=browser.js) draws the plot from the same rows it sends to the table.
+
 ## Turn rows into points
 
 [`payment-data.mjs`](/book/listings?file=payment-data.mjs) calls the compiled workbook twice. For each run it prepends the opening balance as month zero, then collects one closing balance per month. XQuery reads those JSON arrays with `json-doc`. The `$x` function scales a month to a position across the plot. The `$y` function maps zero to the bottom and the original principal to the top, because SVG coordinates grow downward.
