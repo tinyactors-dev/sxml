@@ -4,24 +4,33 @@ outline: [2, 2]
 ---
 
 <script setup>
-import inputXml from './examples/orders.xml?raw'
+import inputXml from './examples/icons.svg?raw'
+import IconExercisePreview from '../.vitepress/theme/IconExercisePreview.vue'
 
-const query = '/orders/order[xs:integer(@quantity) ge 3]/@id ! string(.)'
+const query = `declare namespace svg = "http://www.w3.org/2000/svg";
+array {
+  //svg:symbol[.//svg:path[starts-with(@fill, "#")]]
+    /@id ! string(.)
+}`
 </script>
 
 # XPath
 
 Use XPath to select nodes and compute values from an XML document. An XPath expression can return nodes, strings, numbers, or a sequence of results.
 
-## Select orders by quantity
+## Find icons that ignore the theme
 
-This document has three orders. Each order stores its identifier, quantity, and unit price as attributes.
+This SVG sprite contains three named symbols. Switch the preview between light and dark. Search and Check follow the theme through `currentColor`, while Warning keeps its hard-coded orange fill.
 
-Start at the document root, select the `order` elements, then keep the ones whose quantity is at least three. `@id` selects the identifier attributes. The simple map operator `!` applies `string(.)` to each selected attribute.
+The predicate keeps a symbol if it contains a path whose `fill` starts with `#`. The last line reads the matching IDs into an array, which the preview uses to mark the icons.
 
-<BookExercise :config="{ engine: 'xpath', program: query, inputXml, method: 'text' }" expanded />
+<BookExercise :config="{ engine: 'xpath', program: query, inputXml, method: 'json' }" expanded>
+  <template #preview="{ source, output }">
+    <IconExercisePreview :source="source" :output="output" />
+  </template>
+</BookExercise>
 
-The result contains `B2` and `C3`. Try changing `ge` to `gt`. Only `B2` remains.
+Run XPath to find `warning`. Change its fill to `currentColor` in the input and run again. The match disappears. The [XSLT guide](/reference/xslt) shows how to make that edit across the sprite.
 
 ## Syntax reference
 
@@ -29,12 +38,12 @@ Browse the [XPath language reference](/reference/xpath-reference/) for operators
 
 | Syntax | What it does | Example |
 | --- | --- | --- |
-| `/`, `//` | Follow a path or look among descendants | `/orders/order`, `//order` |
-| `@` | Select an attribute | `order/@id` |
-| `[condition]` | Filter nodes from the preceding step | `order[@id = "B2"]` |
+| `/`, `//` | Follow a path or look among descendants | `/svg:svg/svg:symbol`, `//svg:symbol` |
+| `@` | Select an attribute | `svg:symbol/@id` |
+| `[condition]` | Filter nodes from the preceding step | `svg:symbol[@id = "warning"]` |
 | `.` | Refer to the current item | `string(.)` |
-| `!` | Evaluate an expression for each item | `order/@quantity ! xs:integer(.)` |
-| `count()`, `sum()` | Reduce a sequence to a number | `count(/orders/order)` |
+| `!` | Evaluate an expression for each item | `svg:symbol/@id ! string(.)` |
+| `count()`, `sum()` | Reduce a sequence to a number | `count(/svg:svg/svg:symbol)` |
 
 Use `Q{uri}local-name` to match a name in a specific namespace, or `*:local-name` to match that local name in any namespace. The book uses the latter to inspect SpreadsheetML. [Read a payment row](/book/open-the-workbook#read-the-first-payment-row)
 

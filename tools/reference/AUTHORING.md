@@ -179,7 +179,7 @@ with the same sxml WebAssembly package that the browser uses.
 Edit `xpath-syntax.xml` for the XPath topics, `xslt-syntax.xml` for shared
 stylesheet syntax, and `xslt-language.xml` for individual XSLT elements.
 Supply an expected result for each runnable example. The examples can
-use the orders document shared by the language guides.
+use the icon sprite shared by the language guides.
 
 With the release CLI built, run `tools/reference/build-language-reference.sh`
 or set `SXML` to another CLI path. The generator checks operator spellings

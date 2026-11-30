@@ -18,42 +18,42 @@
   </group>
   <group title="Templates and bindings">
     <entry id="template" summary="Define a rule selected by a match pattern, a named template invoked explicitly, or both. Its body produces the template’s result.">
-      <lab top="yes" expect="Matched 3 orders"><![CDATA[
+      <lab top="yes" expect="Matched 3 icons"><![CDATA[
   <xsl:template match="/">
-    <xsl:apply-templates select="orders"/>
+    <xsl:apply-templates select="svg:svg"/>
   </xsl:template>
-  <xsl:template match="orders">
-    <xsl:value-of select="'Matched ' || count(order) || ' orders'"/>
+  <xsl:template match="svg:svg">
+    <xsl:value-of select="'Matched ' || count(svg:symbol) || ' icons'"/>
   </xsl:template>
 ]]></lab>
     </entry>
     <entry id="apply-templates" summary="Select items, then let XSLT choose matching template rules in the requested mode. With the default selection, process the context node’s children.">
-      <lab top="yes" expect="A1 B2 C3"><![CDATA[
+      <lab top="yes" expect="search check warning"><![CDATA[
   <xsl:template match="/">
-    <xsl:apply-templates select="orders/order" mode="label"/>
+    <xsl:apply-templates select="svg:svg/svg:symbol" mode="label"/>
   </xsl:template>
-  <xsl:template match="order" mode="label">
+  <xsl:template match="svg:symbol" mode="label">
     <xsl:value-of select="@id || (if (position() lt last()) then ' ' else '')"/>
   </xsl:template>
 ]]></lab>
     </entry>
     <entry id="mode" summary="Configure a set of template rules. Use on-no-match to choose the built-in behavior for items that have no matching explicit rule.">
-      <lab top="yes" method="xml" expect="&lt;orders/&gt;"><![CDATA[
+      <lab top="yes" method="xml" expect="&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot;/&gt;"><![CDATA[
   <xsl:mode on-no-match="shallow-copy"/>
   <xsl:strip-space elements="*"/>
-  <xsl:template match="order"/>
+  <xsl:template match="svg:symbol"/>
 ]]></lab>
     </entry>
     <entry id="apply-imports" summary="Process the current item using a matching rule at lower import precedence than the current template rule. Useful when extending an imported transformation."/>
     <entry id="next-match" summary="Process the current item with a lower-ranked matching rule, considering import precedence and priority. Useful when several rules match the same item."/>
     <entry id="call-template" summary="Invoke a template by name. Use with-param to pass values while retaining the caller’s focus.">
-      <lab top="yes" expect="Order B2"><![CDATA[
+      <lab top="yes" expect="Icon check"><![CDATA[
   <xsl:template match="/">
-    <xsl:call-template name="label"><xsl:with-param name="id" select="'B2'"/></xsl:call-template>
+    <xsl:call-template name="label"><xsl:with-param name="id" select="'check'"/></xsl:call-template>
   </xsl:template>
   <xsl:template name="label">
     <xsl:param name="id" required="yes"/>
-    <xsl:value-of select="'Order ' || $id"/>
+    <xsl:value-of select="'Icon ' || $id"/>
   </xsl:template>
 ]]></lab>
     </entry>
@@ -61,20 +61,22 @@
     <entry id="global-context-item" summary="Declare whether the stylesheet needs an initial global context item, along with its type when specified."/>
     <entry id="variable" summary="Bind a value at stylesheet or local scope. Use select for an XPath expression or a sequence constructor for content.">
       <lab expect="3"><![CDATA[
-    <xsl:variable name="orders" select="/orders/order"/>
-    <xsl:value-of select="count($orders)"/>
+    <xsl:variable name="icons" select="/svg:svg/svg:symbol"/>
+    <xsl:value-of select="count($icons)"/>
 ]]></lab>
     </entry>
     <entry id="param" summary="Declare an input to a stylesheet, a template, an iteration, or a function, according to where it appears. Supply a default where that context allows one."/>
     <entry id="with-param" summary="Supply a parameter to the surrounding template invocation or iteration step. The receiving declaration determines how the value is used."/>
     <entry id="function" summary="Define a stylesheet function callable from XPath. Give it a namespace-qualified name and declare its parameters with xsl:param.">
-      <lab top="yes" expect="28"><![CDATA[
-  <xsl:function name="f:total">
-    <xsl:param name="order"/>
-    <xsl:sequence select="xs:decimal($order/@unit-price) * xs:integer($order/@quantity)"/>
+      <lab top="yes" method="json" preview="icons" expect="[&quot;warning&quot;]"><![CDATA[
+  <xsl:function name="f:needs-theme">
+    <xsl:param name="icon"/>
+    <xsl:sequence select="$icon//svg:path[starts-with(@fill, '#')] => exists()"/>
   </xsl:function>
   <xsl:template match="/">
-    <xsl:value-of select="f:total(orders/order[@id='B2'])"/>
+    <xsl:sequence select="array {
+      svg:svg/svg:symbol[f:needs-theme(.)]/@id ! string(.)
+    }"/>
   </xsl:template>
 ]]></lab>
     </entry>
@@ -86,14 +88,14 @@
   </group>
   <group title="Control flow and processing">
     <entry id="if" summary="Evaluate a sequence constructor when a test is true in the XPath effective-boolean-value sense.">
-      <lab expect="Bulk"><![CDATA[
-    <xsl:if test="orders/order[xs:integer(@quantity) ge 4]"><xsl:text>Bulk</xsl:text></xsl:if>
+      <lab expect="Fixed fill"><![CDATA[
+    <xsl:if test="svg:svg/svg:symbol[.//svg:path[starts-with(@fill, '#')]]"><xsl:text>Fixed fill</xsl:text></xsl:if>
 ]]></lab>
     </entry>
     <entry id="choose" summary="Run the first matching xsl:when branch, or the xsl:otherwise branch when present and no test matches.">
       <lab expect="Several"><![CDATA[
     <xsl:choose>
-      <xsl:when test="count(orders/order) = 1"><xsl:text>Single</xsl:text></xsl:when>
+      <xsl:when test="count(svg:svg/svg:symbol) = 1"><xsl:text>Single</xsl:text></xsl:when>
       <xsl:otherwise><xsl:text>Several</xsl:text></xsl:otherwise>
     </xsl:choose>
 ]]></lab>
@@ -102,19 +104,19 @@
     <entry id="otherwise" summary="Define the fallback branch for a choose or switch. Put it after the other branches."/>
     <entry id="switch" summary="Dispatch on an operand and compare it with candidate values in its branches. Use choose when you need unrelated boolean tests instead."/>
     <entry id="for-each" summary="Evaluate the body once per selected item, changing the focus for each iteration. Use apply-templates when rules should determine what happens to each item.">
-      <lab expect="A1 B2 C3"><![CDATA[
-    <xsl:for-each select="orders/order">
+      <lab expect="search check warning"><![CDATA[
+    <xsl:for-each select="svg:svg/svg:symbol">
       <xsl:value-of select="@id || (if (position() lt last()) then ' ' else '')"/>
     </xsl:for-each>
 ]]></lab>
     </entry>
     <entry id="iterate" summary="Process a sequence while carrying explicit parameters forward between steps. Useful for running state and early exit.">
-      <lab expect="9"><![CDATA[
-    <xsl:iterate select="orders/order">
+      <lab expect="18"><![CDATA[
+    <xsl:iterate select="svg:svg/svg:symbol">
       <xsl:param name="total" select="0"/>
       <xsl:on-completion><xsl:value-of select="$total"/></xsl:on-completion>
       <xsl:next-iteration>
-        <xsl:with-param name="total" select="$total + xs:integer(@quantity)"/>
+        <xsl:with-param name="total" select="$total + string-length(@id)"/>
       </xsl:next-iteration>
     </xsl:iterate>
 ]]></lab>
@@ -143,9 +145,9 @@
     <entry id="on-empty" summary="Supply fallback content if the surrounding sequence constructor has no non-empty result items."/>
     <entry id="on-non-empty" summary="Supply supplementary content only when the surrounding sequence constructor produces a non-empty result item."/>
     <entry id="sort" summary="Define a sort key for the enclosing sort-capable instruction. Put keys ahead of the processing body, with the primary key first.">
-      <lab expect="B2 C3 A1"><![CDATA[
-    <xsl:for-each select="orders/order">
-      <xsl:sort select="xs:integer(@quantity)" order="descending"/>
+      <lab expect="warning search check"><![CDATA[
+    <xsl:for-each select="svg:svg/svg:symbol">
+      <xsl:sort select="string-length(@id)" order="descending"/>
       <xsl:value-of select="@id || (if (position() lt last()) then ' ' else '')"/>
     </xsl:for-each>
 ]]></lab>
@@ -153,7 +155,7 @@
     <entry id="perform-sort" summary="Return a sorted sequence without applying a template or evaluating a per-item output body."/>
     <entry id="for-each-group" summary="Process groups rather than single items. Group by a key, adjacent keys, or group boundary patterns. Use current-group() to access the members.">
       <lab expect="2 1"><![CDATA[
-    <xsl:for-each-group select="orders/order" group-by="xs:integer(@quantity) mod 2">
+    <xsl:for-each-group select="svg:svg/svg:symbol" group-by="svg:path/@fill">
       <xsl:value-of select="count(current-group()) || (if (position() = last()) then '' else ' ')"/>
     </xsl:for-each-group>
 ]]></lab>
@@ -177,27 +179,27 @@
     <entry id="accumulator" summary="Declare a value computed as document traversal proceeds. Use it for running counts or context derived from earlier nodes."/>
     <entry id="accumulator-rule" summary="Update an accumulator when a node matches the rule’s pattern, in the specified traversal phase."/>
     <entry id="key" summary="Declare a named index for looking up source nodes by a computed key. Retrieve them with key().">
-      <lab top="yes" expect="4"><![CDATA[
-  <xsl:key name="order-by-id" match="order" use="@id"/>
-  <xsl:template match="/"><xsl:value-of select="key('order-by-id', 'B2')/@quantity"/></xsl:template>
+      <lab top="yes" expect="currentColor"><![CDATA[
+  <xsl:key name="icon-by-id" match="svg:symbol" use="@id"/>
+  <xsl:template match="/"><xsl:value-of select="key('icon-by-id', 'check')/svg:path/@fill"/></xsl:template>
 ]]></lab>
     </entry>
   </group>
   <group title="Construct output and values">
     <entry id="element" summary="Construct an element whose name is computed at run time. Use a literal result element when its name is known in the stylesheet.">
       <lab method="xml" expect="&lt;report&gt;3&lt;/report&gt;"><![CDATA[
-    <xsl:element name="{'report'}"><xsl:value-of select="count(orders/order)"/></xsl:element>
+    <xsl:element name="{'report'}"><xsl:value-of select="count(svg:svg/svg:symbol)"/></xsl:element>
 ]]></lab>
     </entry>
     <entry id="attribute" summary="Construct an attribute with a computed name or value. Add attributes before child content in the receiving element.">
-      <lab method="xml" expect="&lt;report order-count=&quot;3&quot;/&gt;"><![CDATA[
-    <report><xsl:attribute name="order-count" select="count(orders/order)"/></report>
+      <lab method="xml" expect="&lt;report icon-count=&quot;3&quot;/&gt;"><![CDATA[
+    <report><xsl:attribute name="icon-count" select="count(svg:svg/svg:symbol)"/></report>
 ]]></lab>
     </entry>
     <entry id="text" summary="Add literal text to the result. Use it to make intended whitespace explicit, including a single space."/>
     <entry id="value-of" summary="Construct a text node from selected values, joining multiple items with the chosen separator.">
-      <lab expect="A1, B2, C3"><![CDATA[
-    <xsl:value-of select="orders/order/@id" separator=", "/>
+      <lab expect="search, check, warning"><![CDATA[
+    <xsl:value-of select="svg:svg/svg:symbol/@id" separator=", "/>
 ]]></lab>
     </entry>
     <entry id="document" summary="Construct a document node around a sequence. Use it when the result needs document-node semantics."/>
@@ -208,9 +210,9 @@
     <entry id="copy-of" summary="Deep-copy selected nodes, including their descendants. Use it when an input subtree should pass into the result as a copy."/>
     <entry id="number" summary="Compute and format a number, including position-based numbering of nodes. Use it for labels such as section numbers and ordered lists."/>
     <entry id="map" summary="Construct a map from entries supplied by its children. Each entry contributes an atomic key and a sequence of values.">
-      <lab expect="B2"><![CDATA[
+      <lab expect="check"><![CDATA[
     <xsl:variable name="index" as="map(*)">
-      <xsl:map><xsl:map-entry key="'highlight'" select="orders/order[@id='B2']/@id/string()"/></xsl:map>
+      <xsl:map><xsl:map-entry key="'highlight'" select="svg:svg/svg:symbol[@id='check']/@id/string()"/></xsl:map>
     </xsl:variable>
     <xsl:value-of select="$index?highlight"/>
 ]]></lab>

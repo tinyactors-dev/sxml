@@ -3,7 +3,7 @@ title: "Maps, arrays and lookup"
 ---
 
 <script setup>
-const example = {"engine":"xpath","program":"map { \"prices\": [5, 7] }?prices?2","method":"text"}
+const example = {"engine":"xpath","program":"map { \"sizes\": [5, 7] }?sizes?2","method":"text"}
 </script>
 
 # Maps, arrays and lookup

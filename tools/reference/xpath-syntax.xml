@@ -2,12 +2,12 @@
   <group title="Navigate and filter">
     <entry id="paths" title="Paths and focus" anchor="id-path-expressions" summary="Walk a tree and address the item at the current step.">
       <row syntax="/" meaning="At the start, select the root of the tree. Between steps, evaluate the right step against each node on the left. Node results are put in document order with duplicates removed."/>
-      <row syntax="//" meaning="Insert a descendant-or-self step before the next step. //order[1] can select the first order under each parent. (//order)[1] selects the first order across the result."/>
+      <row syntax="//" meaning="Insert a descendant-or-self step before the next step. //svg:symbol[1] can select the first symbol under each parent. (//svg:symbol)[1] selects the first symbol across the result."/>
       <row syntax="." meaning="Return the context item. In a predicate it is the candidate item, and in the right operand of ! or -&gt; it is the current item or value."/>
       <row syntax=".." meaning="Abbreviate parent::node(). A root node has no parent."/>
       <row syntax="@name" meaning="Abbreviate attribute::name. Use @* for every attribute on an element."/>
       <row syntax="name" meaning="Abbreviate child::name in an ordinary step. A bare name tests a QName using the static namespace context."/>
-      <lab context="orders" expect="orders"><![CDATA[name(/orders/order[@id = "B2"]/..)]]></lab>
+      <lab context="icons" expect="svg"><![CDATA[local-name(/svg:svg/svg:symbol[@id = "check"]/..)]]></lab>
     </entry>
     <entry id="axes" title="Axes" anchor="id-axis-steps" summary="Choose where a step looks from the context node.">
       <row syntax="child::" meaning="Immediate children."/><row syntax="descendant::" meaning="Children at every depth."/><row syntax="descendant-or-self::" meaning="The context node and its descendants."/>
@@ -18,7 +18,7 @@
       <row syntax="following-or-self::" meaning="The context node and the following axis."/><row syntax="preceding-or-self::" meaning="The context node and the preceding axis."/>
       <row syntax="following-sibling-or-self::" meaning="The context node and the following sibling axis."/><row syntax="preceding-sibling-or-self::" meaning="The context node and the preceding sibling axis."/>
       <row syntax="item::" meaning="Select JNodes corresponding to the items of the wrapped sequence, including the singleton case. This axis applies to JNodes."/>
-      <lab context="orders" expect="B2"><![CDATA[string(/orders/order[@id="C3"]/preceding-sibling::order[1]/@id)]]></lab>
+      <lab context="icons" expect="check"><![CDATA[string(/svg:svg/svg:symbol[@id="warning"]/preceding-sibling::svg:symbol[1]/@id)]]></lab>
     </entry>
     <entry id="node-tests" title="Names and node tests" anchor="id-selectors-for-xnodes" summary="Filter an axis by name, namespace, node kind, or type.">
       <row syntax="prefix:name, Q{uri}name" meaning="Test the expanded name. A URI-qualified name can name the namespace directly."/>
@@ -29,13 +29,17 @@
       <row syntax="schema-element(), schema-attribute()" meaning="Test against a declaration in the static schema context."/>
       <row syntax="axis::(one | two), axis::{expression}" meaning="Use a union of tests or compute the selector in an explicit axis step."/>
       <row syntax="declare namespace p = 'uri';" meaning="Bind a prefix in the standalone expression. declare default element namespace sets the namespace for unprefixed element names."/>
-      <lab context="orders" expect="3"><![CDATA[count(/orders/*:order/attribute::id)]]></lab>
+      <lab context="icons" expect="3"><![CDATA[count(/svg:svg/*:symbol/attribute::id)]]></lab>
     </entry>
     <entry id="predicates" title="Predicates and positions" anchor="id-filter-expression" summary="Keep matching items and distinguish positions on an axis from positions in a sequence.">
       <row syntax="items[condition]" meaning="Evaluate the predicate once per item. A single number matches its position. Other results use effective boolean value."/>
       <row syntax="position(), last()" meaning="Read the item’s position or the focus size inside a predicate. Use the function reference for their signatures."/>
       <row syntax="axis::test[1], (axis::test)[1]" meaning="The first form uses axis order. The second filters the whole result and uses its sequence order."/>
-      <lab context="orders" expect="B2"><![CDATA[string(/orders/order[xs:integer(@quantity) gt 3][1]/@id)]]></lab>
+      <lab context="icons" method="json" preview="icons" expect="[&quot;warning&quot;]"><![CDATA[
+array {
+  /svg:svg/svg:symbol[.//svg:path[starts-with(@fill, '#')]]
+    /@id ! string(.)
+}]]></lab>
     </entry>
   </group>
   <group title="Combine and compare">
@@ -61,7 +65,7 @@
     </entry>
     <entry id="node-sets" title="Node set operators" anchor="id-sequence-expressions" summary="Combine nodes by identity and return them in document order.">
       <row syntax="union, |" meaning="Return every node from either operand, once."/><row syntax="intersect" meaning="Return nodes in both operands."/><row syntax="except" meaning="Return nodes in the left operand that are absent from the right."/>
-      <lab context="orders" expect="B2"><![CDATA[string(((/orders/order[@id="B2"] | /orders/order[@id="C3"]) except /orders/order[last()])/@id)]]></lab>
+      <lab context="icons" expect="check"><![CDATA[string(((/svg:svg/svg:symbol[@id="check"] | /svg:svg/svg:symbol[@id="warning"]) except /svg:svg/svg:symbol[last()])/@id)]]></lab>
     </entry>
     <entry id="strings" title="Literals and string expressions" anchor="id-primary-expressions" summary="Write numbers, strings and names, or interpolate a computed string.">
       <row syntax="42, 0x2a, 0b101010, 1_000, 1.5, 1.5e2" meaning="Write integer, hexadecimal, binary, grouped-digit, decimal, and double literals."/>
@@ -70,7 +74,7 @@
       <row syntax="a || b" meaning="Concatenate two strings after the operator’s conversions."/>
       <row syntax="`Total {expression}`" meaning="A string template inserts expression results between fixed text parts."/>
       <row syntax="(: comment :)" meaning="Add a comment between tokens. Comments can nest."/>
-      <lab expect="Order B2"><![CDATA["Order " || "B2"]]></lab>
+      <lab expect="Icon check"><![CDATA["Icon " || "check"]]></lab>
     </entry>
   </group>
   <group title="Control flow and types">
@@ -124,7 +128,7 @@
       <row syntax="object?key, object?(expression), object?*" meaning="Look up a map key or an array’s one-based index. Use a computed key or return every value with *."/>
       <row syntax="?key, ?*, ?(expression)" meaning="Look up a key on the current context item. This is unary lookup."/>
       <row syntax="left but with right" meaning="Copy a record with field overrides supplied by the map on the right. The result retains the record type and must satisfy its field constraints."/>
-      <lab expect="7"><![CDATA[map { "prices": [5, 7] }?prices?2]]></lab>
+      <lab expect="7"><![CDATA[map { "sizes": [5, 7] }?sizes?2]]></lab>
     </entry>
     <entry id="constructors" title="Computed XML constructors" anchor="id-computedConstructors" summary="Construct XML nodes directly in an XPath 4.0 expression.">
       <row syntax="element #name { ... }, attribute #name { ... }" meaning="Create a named element or attribute. Braces in the name position compute the QName."/>

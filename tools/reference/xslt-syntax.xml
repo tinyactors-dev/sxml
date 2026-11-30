@@ -1,20 +1,21 @@
 <reference>
   <group title="Stylesheet syntax">
     <entry id="patterns" title="Match patterns" anchor="pattern-syntax" summary="Write a test for a candidate item in match, count, from, or a grouping boundary. XPath expressions used inside a pattern follow the XPath reference.">
-      <row syntax="order, *, Q{uri}order, @id, text()" meaning="Match a name, wildcard, or supported item or node-kind test."/>
-      <row syntax="order[condition]" meaning="Require a predicate to succeed for a candidate. Numeric predicates in node patterns can depend on position among matching siblings."/>
-      <row syntax="/, orders/order, orders//order" meaning="Constrain a match by the root, parent chain or an ancestor relationship."/>
+      <row syntax="svg:symbol, *, Q{uri}symbol, @id, text()" meaning="Match a name, wildcard, or supported item or node-kind test."/>
+      <row syntax="svg:symbol[condition]" meaning="Require a predicate to succeed for a candidate. Numeric predicates in node patterns can depend on position among matching siblings."/>
+      <row syntax="/, svg:svg/svg:symbol, svg:svg//svg:symbol" meaning="Constrain a match by the root, parent chain or an ancestor relationship."/>
       <row syntax="A | B, A union B" meaning="Match when either subpattern matches."/>
       <row syntax="A intersect B, A except B" meaning="Match both subpatterns, or match the left one and exclude items matched by the right one."/>
       <row syntax=".[predicate], atomic(xs:integer | xs:decimal)" meaning="Test any candidate item with a predicate or match atomic values by type."/>
       <row syntax="map {'key': ., *}, record(f:type)" meaning="Match a map by its entries or a record by its named type. The trailing * in a map pattern allows other keys."/>
       <row syntax="array(.+), jnode('key', .), empty-sequence()" meaning="Match an array’s members or a structured node by key and value pattern. Within structural patterns, ?, * and + express cardinality."/>
       <row syntax="doc('uri'), id('value'), element-with-id('value'), key('index','value'), root()" meaning="Use a permitted rooted function call at the start of a pattern, subject to the grammar’s argument constraints."/>
-      <lab top="yes" expect="Matched B2"><![CDATA[
+      <lab top="yes" expect="Matched check"><![CDATA[
+  <xsl:strip-space elements="*"/>
   <xsl:template match="/">
-    <xsl:apply-templates select="orders/order"/>
+    <xsl:apply-templates select="svg:svg/svg:symbol"/>
   </xsl:template>
-  <xsl:template match="order[@id='B2']">
+  <xsl:template match="svg:symbol[@id='check']">
     <xsl:value-of select="'Matched ' || @id"/>
   </xsl:template>
 ]]></lab>
@@ -22,15 +23,15 @@
     <entry id="attribute-value-templates" title="Attribute value templates" anchor="attribute-value-templates" summary="Interpolate an XPath result inside an attribute that accepts a template, including an ordinary attribute on a literal result element.">
       <row syntax="{expression}" meaning="Evaluate the expression and insert its string result. An XSLT instruction attribute such as select already takes an XPath expression directly."/>
       <row syntax="{{ and }}" meaning="Write a literal opening or closing brace."/>
-      <lab method="xml" expect="&lt;report orders=&quot;3&quot;/&gt;"><![CDATA[
-    <report orders="{count(orders/order)}"/>
+      <lab method="xml" expect="&lt;report icons=&quot;3&quot;/&gt;"><![CDATA[
+    <report icons="{count(svg:svg/svg:symbol)}"/>
 ]]></lab>
     </entry>
     <entry id="text-value-templates" title="Text value templates" anchor="text-value-templates" summary="With expand-text enabled, interpolate XPath results in applicable stylesheet text nodes.">
       <row syntax="expand-text=&quot;yes&quot;" meaning="Enable expansion for the appropriate subtree. Use no to override inherited expansion."/>
       <row syntax="{expression}, {{, }}" meaning="Interpolate an expression or escape literal braces, as in an attribute value template."/>
-      <lab expect="Orders: 3"><![CDATA[
-    <xsl:text expand-text="yes">Orders: {count(orders/order)}</xsl:text>
+      <lab expect="Icons: 3"><![CDATA[
+    <xsl:text expand-text="yes">Icons: {count(svg:svg/svg:symbol)}</xsl:text>
 ]]></lab>
     </entry>
     <entry id="literal-result-elements" title="Literal result elements" anchor="literal-result-element" summary="Write output elements directly inside the stylesheet. XSLT constructs the corresponding element and evaluates any applicable value templates.">
@@ -38,7 +39,7 @@
       <row syntax="xsl:use-attribute-sets" meaning="Apply named sets while constructing the result element."/>
       <row syntax="xsl:type, xsl:validation" meaning="Set schema-aware typing or validation where supported."/>
       <lab method="xml" expect="&lt;report&gt;&lt;count&gt;3&lt;/count&gt;&lt;/report&gt;"><![CDATA[
-    <report><count><xsl:value-of select="count(orders/order)"/></count></report>
+    <report><count><xsl:value-of select="count(svg:svg/svg:symbol)"/></count></report>
 ]]></lab>
     </entry>
     <entry id="standard-attributes" title="Standard attributes" anchor="standard-attributes" summary="Configure scoped stylesheet behavior. Use these attributes unprefixed on XSLT elements, and with an XSLT namespace prefix where allowed on other elements.">

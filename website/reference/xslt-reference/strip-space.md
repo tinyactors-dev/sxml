@@ -2,7 +2,7 @@
 title: "xsl:strip-space"
 ---
 
-[See it in the `xsl:mode` example](/reference/xslt-reference/mode#try-it).
+[See it in the `Match patterns` example](/reference/xslt-reference/patterns#try-it).
 
 # xsl:strip-space
 

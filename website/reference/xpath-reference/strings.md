@@ -3,7 +3,7 @@ title: "Literals and string expressions"
 ---
 
 <script setup>
-const example = {"engine":"xpath","program":"\"Order \" || \"B2\"","method":"text"}
+const example = {"engine":"xpath","program":"\"Icon \" || \"check\"","method":"text"}
 </script>
 
 # Literals and string expressions
@@ -28,7 +28,7 @@ Write numbers, strings and names, or interpolate a computed string.
 ::: details Expected result
 
 ```text
-Order B2
+Icon check
 ```
 
 :::

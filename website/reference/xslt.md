@@ -4,21 +4,26 @@ outline: [2, 2]
 ---
 
 <script setup>
-import inputXml from './examples/orders.xml?raw'
-import program from './examples/order-report.xsl?raw'
+import inputXml from './examples/icons.svg?raw'
+import program from './examples/theme-icons.xsl?raw'
+import IconExercisePreview from '../.vitepress/theme/IconExercisePreview.vue'
 </script>
 
 # XSLT
 
 Use XSLT to turn a source tree into another document or a sequence of values. XPath selects the input. Template rules decide what to do with the selected items, and constructors build the result.
 
-## Turn orders into a report
+## Make the icon library follow the theme
 
-The rule with `match="/"` starts at the document node and builds the report. It sends orders of three or more units to `xsl:apply-templates`. The `match="order"` rule then turns each selected order into a line.
+The [XPath guide](/reference/xpath) finds icons with hard-coded fills. This stylesheet fixes them. The mode’s `shallow-copy` rule copies the SVG tree by default. A template matches only path fills that start with `#` in symbols and replaces those attributes with `currentColor`.
 
-<BookExercise :config="{ engine: 'xslt', program, inputXml }" expanded />
+<BookExercise :config="{ engine: 'xslt', program, inputXml }" result-label="View SVG" expanded>
+  <template #preview="{ source, output }">
+    <IconExercisePreview :source="source" :output="output" compare />
+  </template>
+</BookExercise>
 
-Run the stylesheet to see orders `B2` and `C3`. Change `ge 3` to `gt 3` to keep only `B2`. Try adding a new order to the XML, then make the output more descriptive by adding an attribute to the literal `line` element.
+Run XSLT and switch the preview between light and dark. Warning stays orange on the left and follows the theme on the right. Try giving Search a fixed fill in the input, then run again. Open **View SVG** to inspect the generated sprite.
 
 ## Find the right construct
 

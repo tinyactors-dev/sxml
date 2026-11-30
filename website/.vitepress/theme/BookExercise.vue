@@ -5,16 +5,19 @@ import CodeEditor from './CodeEditor.vue'
 import { exerciseRuntime } from './book-exercise-runtime'
 import type { Exercise, ExerciseMessage, ExerciseRun } from './book-exercise.worker'
 
-const props = defineProps<{ config: Exercise; expanded?: boolean; alternateXml?: string; alternateIsValid?: boolean }>()
+const props = defineProps<{
+  config: Exercise; expanded?: boolean; alternateXml?: string; alternateIsValid?: boolean; resultLabel?: string
+}>()
 const { engine, source, file, resources = [], method } = props.config
 const hasInput = source !== undefined || props.config.inputXml !== undefined
 const language = { xpath: 'XPath', xquery: 'XQuery', xslt: 'XSLT', xsd: 'XSD', mcp: 'MCP' }[engine]
 const xmlProgram = engine === 'xsd' || engine === 'xslt'
 const programRows = props.expanded
-  ? Math.max(3, Math.min(16, props.config.program.split('\n').length + 1)) : file ? 10 : 5
+  ? Math.max(5, Math.min(16, props.config.program.split('\n').length + 1)) : file ? 10 : 5
 const program = ref(props.config.program)
 const input = ref(props.config.inputXml ?? '')
 const output = ref<string>()
+const runSource = ref<string>()
 const error = ref('')
 const phase = ref<'idle' | 'loading' | 'running'>('idle')
 const mounted = ref(false)
@@ -134,6 +137,7 @@ async function run() {
       variables: props.config.variables,
       module: props.config.module ? new URL(withBase(props.config.module), location.origin).href : undefined,
       source: hasInput ? input.value : undefined, resources: defaults.resources }
+    runSource.value = job.source
     timer = setTimeout(() => {
       error.value = 'The run timed out. Try a smaller expression or input.'
       stop()
@@ -196,7 +200,7 @@ onUnmounted(() => {
               :aria-pressed="input === alternateXml" @click="setInput(alternateXml)"
             >{{ alternateIsValid ? 'Alternate XML' : 'Invalid XML' }}</button>
           </div>
-          <CodeEditor v-model="input" :rows="expanded ? 5 : 8" :disabled="phase !== 'idle'" label="Input XML" />
+          <CodeEditor v-model="input" :rows="expanded ? programRows : 8" :disabled="phase !== 'idle'" label="Input XML" />
         </details>
       </div>
       <div class="exercise-controls">
@@ -206,9 +210,13 @@ onUnmounted(() => {
         <span v-if="phase !== 'idle'" role="status">{{ phase === 'loading' ? 'Loading examples…' : 'Running…' }}</span>
       </div>
       <p v-if="error" class="exercise-error" role="alert">{{ error }}</p>
+      <slot name="preview" :source="output === undefined ? input : runSource ?? ''" :output="output" />
       <div v-if="output !== undefined" role="status">
-        <strong>Result</strong>
-        <pre tabindex="0" aria-label="Result">{{ output || '(empty result)' }}</pre>
+        <component :is="resultLabel ? 'details' : 'div'">
+          <summary v-if="resultLabel">{{ resultLabel }}</summary>
+          <strong v-else>Result</strong>
+          <pre tabindex="0" :aria-label="resultLabel || 'Result'">{{ output || '(empty result)' }}</pre>
+        </component>
       </div>
     </div>
   </details>

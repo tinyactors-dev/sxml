@@ -13,7 +13,8 @@ declare variable $xslt := (
 declare variable $catalog := doc($root || "/third_party/qtspecs/xslt-40-element-catalog.xml")
   /e:instructions/e:element-syntax;
 declare variable $grammar := parse-json(file:read-text($root || "/grammars/xpath/src/grammar.json"))?rules;
-declare variable $orders := file:read-text($root || "/website/reference/examples/orders.xml");
+declare variable $icons := file:read-text($root || "/website/reference/examples/icons.svg");
+declare variable $svg-namespace := "http://www.w3.org/2000/svg";
 declare variable $xpath-draft := "https://qt4cg.org/specifications/xquery-40/xpath-40.html";
 declare variable $xslt-draft := "https://qt4cg.org/specifications/xslt-40/Overview.html";
 
@@ -139,7 +140,8 @@ declare function local:stylesheet($lab as element(lab)) as xs:string {
     '<xsl:stylesheet version="4.0"',
     '  xmlns:xsl="http://www.w3.org/1999/XSL/Transform"',
     '  xmlns:xs="http://www.w3.org/2001/XMLSchema"',
-    '  xmlns:f="urn:reference:examples" exclude-result-prefixes="xs f">',
+    '  xmlns:f="urn:reference:examples"',
+    '  xmlns:svg="' || $svg-namespace || '" exclude-result-prefixes="xs f svg">',
     '  <xsl:output method="' || ($lab/@method, "text")[1] || '" omit-xml-declaration="yes"/>',
     if ($lab/@top = "yes") then replace(string($lab), "^&#10;|&#10;$", "")
     else ("  <xsl:template match=""/"">", replace(string($lab), "^&#10;|&#10;$", ""),
@@ -150,8 +152,13 @@ declare function local:stylesheet($lab as element(lab)) as xs:string {
 
 declare function local:exercise($lab as element(lab), $lang as xs:string) as map(*) {
   map:merge((
-    map { "engine": $lang, "program": if ($lang = "xslt") then local:stylesheet($lab) else string($lab) },
-    if ($lang = "xslt" or $lab/@context = "orders") then map { "inputXml": $orders } else (),
+    map { "engine": $lang, "program":
+      if ($lang = "xslt") then local:stylesheet($lab)
+      else if ($lab/@context = "icons") then
+        'declare namespace svg = "' || $svg-namespace || '";&#10;' || string($lab)
+      else string($lab)
+    },
+    if ($lang = "xslt" or $lab/@context = "icons") then map { "inputXml": $icons } else (),
     if ($lang = "xpath") then map { "method": string(($lab/@method, "text")[1]) } else ()
   ))
 };
@@ -173,6 +180,8 @@ declare function local:page($entry as element(entry), $lang as xs:string) as xs:
     "---", "title: " || serialize($title, map { "method": "json" }), "---", "",
     if ($lab) then (
       "<script setup>",
+      if ($lab/@preview = "icons") then
+        "import IconExercisePreview from '../../.vitepress/theme/IconExercisePreview.vue'" else (),
       "const example = " || serialize(local:exercise($lab, $lang), map { "method": "json" }),
       "</script>", ""
     ) else (),
@@ -190,7 +199,14 @@ declare function local:page($entry as element(entry), $lang as xs:string) as xs:
     ) else (),
     if ($lab) then (
       "## Try it", "",
-      '<BookExercise :config="example" expanded />', "",
+      if ($lab/@preview = "icons") then (
+        '<BookExercise :config="example" expanded>',
+        '  <template #preview="{ source, output }">',
+        '    <IconExercisePreview :source="source" :output="output" />',
+        '  </template>',
+        '</BookExercise>'
+      ) else '<BookExercise :config="example" expanded />',
+      "",
       "::: details Expected result", "", "```text",
       string($lab/@expect), "```", "", ":::", ""
     ) else (),
