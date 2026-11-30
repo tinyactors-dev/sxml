@@ -4,8 +4,8 @@
   <evidence-run spec="XQ40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
   <evidence-run spec="XT40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
   <totals>
-    <group name="all" functions="408" implemented="408" complete="380" partial="28" missing="0" documented="408" />
-    <group name="F&amp;O 4.0" functions="305" implemented="305" complete="289" partial="16" missing="0" documented="305" />
+    <group name="all" functions="408" implemented="408" complete="382" partial="26" missing="0" documented="408" />
+    <group name="F&amp;O 4.0" functions="305" implemented="305" complete="291" partial="14" missing="0" documented="305" />
     <group name="XSLT 4.0" functions="26" implemented="26" complete="15" partial="11" missing="0" documented="26" />
     <group name="EXPath Binary 4.0" functions="33" implemented="33" complete="33" partial="0" missing="0" documented="33" />
     <group name="EXPath File 4.0" functions="38" implemented="38" complete="37" partial="1" missing="0" documented="38" />
@@ -6772,18 +6772,15 @@ return if (doc-available($uri)) then doc($uri)/settings/@lang/string() else "en"
       <output>"en"</output>
     </example>
   </function>
-  <function id="fn:collection" namespace="http://www.w3.org/2005/xpath-functions" name="collection" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-collection" section="Accessing external information" languages="xpath xquery xslt" page="/reference/fn/collection">
+  <function id="fn:collection" namespace="http://www.w3.org/2005/xpath-functions" name="collection" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-collection" section="Accessing external information" languages="xpath xquery xslt" page="/reference/fn/collection">
     <signature arity-min="0" arity-max="2">
       <parameter name="source" type="xs:anyURI?" required="false" default="()" />
       <parameter name="options" type="map(*)?" required="false" default="{}" />
       <result type="item()*" />
     </signature>
-    <implementation registered="true" source="part:resource">
-      <difference>arities: the specification has 0, 1, 2, sxml 0, 1</difference>
-      <type-note>parameter $source: the specification declares xs:anyURI?, sxml xs:string?</type-note>
-    </implementation>
+    <implementation registered="true" source="part:resource" />
     <tests suite="qt4" test-sets="fn-collection" passed="32" failed="0" errors="0" not-run="1" />
-    <summary>Returns the documents of a collection named by a URI. For sxml the URI names a directory, and the result is the document node of every `.xml` file in it, sorted by file name.</summary>
+    <summary>Returns the items of a collection named by a URI. In the CLI a collection names a local directory. By default it contains the XML documents in that directory, sorted by path.</summary>
     <example verdict="pass">
       <expression>file:create-dir("orders"),
 file:write("orders/b.xml", &lt;order id="2"/&gt;),
@@ -6804,16 +6801,13 @@ doc("orders/a.xml") is collection("orders")[1]</expression>
       <error code="FODC0002" />
     </example>
   </function>
-  <function id="fn:uri-collection" namespace="http://www.w3.org/2005/xpath-functions" name="uri-collection" status="partial" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-uri-collection" section="Accessing external information" languages="xpath xquery xslt" page="/reference/fn/uri-collection">
+  <function id="fn:uri-collection" namespace="http://www.w3.org/2005/xpath-functions" name="uri-collection" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-uri-collection" section="Accessing external information" languages="xpath xquery xslt" page="/reference/fn/uri-collection">
     <signature arity-min="0" arity-max="2">
       <parameter name="source" type="xs:anyURI?" required="false" default="()" />
       <parameter name="options" type="map(*)?" required="false" default="{}" />
       <result type="xs:anyURI*" />
     </signature>
-    <implementation registered="true" source="part:resource">
-      <difference>arities: the specification has 0, 1, 2, sxml 0, 1</difference>
-      <type-note>parameter $source: the specification declares xs:anyURI?, sxml xs:string?</type-note>
-    </implementation>
+    <implementation registered="true" source="part:resource" />
     <tests suite="qt4" test-sets="fn-uri-collection" passed="7" failed="0" errors="0" not-run="0" />
     <summary>Returns the URIs of a collection's resources without reading them. For sxml the URI names a directory, and the result is the absolute `file:` URI of each matching file, sorted by path.</summary>
     <example verdict="pass">
@@ -6837,7 +6831,7 @@ uri-collection("logs?select=*.txt") ! unparsed-text(.)</expression>
       <expression>file:create-dir("orders/2026"),
 file:write("orders/a.xml", &lt;order/&gt;),
 file:write("orders/2026/b.xml", &lt;order/&gt;),
-uri-collection("orders?recurse=yes") ! substring-after(., "/orders/")</expression>
+uri-collection("orders", { "recursive": true() }) ! substring-after(., "/orders/")</expression>
       <output>"2026/b.xml"
 "a.xml"</output>
     </example>

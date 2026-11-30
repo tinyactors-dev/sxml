@@ -5,9 +5,9 @@ outline: [2, 3]
 
 # fn:collection
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
-Returns the documents of a collection named by a URI. For sxml the URI names a directory, and the result is the document node of every `.xml` file in it, sorted by file name.
+Returns the items of a collection named by a URI. In the CLI a collection names a local directory. By default it contains the XML documents in that directory, sorted by path.
 
 - **Specification:** [XPath and XQuery Functions and Operators 4.0, Accessing external information](https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-collection)
 - **Namespace:** `http://www.w3.org/2005/xpath-functions`
@@ -21,7 +21,7 @@ fn:collection($source as xs:anyURI? := (), $options as map(*)? := {}) as item()*
 
 ## When to use it
 
-Use it to process a set of files in one query: every order in a folder, every chapter of a book. Parameters after `?`, separated by `;`, choose the files: `select=*.xhtml` changes the file pattern (default `*.xml`), `recurse=yes` takes subdirectories too. `uri-collection` gives the URIs without parsing the files.
+Supply an options map to select resources before opening them. `recursive` includes subdirectories. `match` and `match-flags` apply an XPath regular expression to each absolute URI. The CLI also accepts the older URI parameters `select=GLOB`, `recurse=yes` and `on-error=ignore`. A regex or parser option admits all extensions unless the URI supplies a glob.
 
 ## Examples
 
@@ -67,13 +67,13 @@ raises `err:FODC0002`.
 ## Notes
 
 - `collection()` with no argument is the default collection, which the `sxml` command takes from `--collection=DIR`; without that option it raises `FODC0002`.
-- A file the selection takes that is not well-formed XML makes the whole call fail with `FODC0002`; narrow the selection with `select=` when the directory holds other files.
+- The library selects a reader from the media type or extension. Use `file-extensions` to override a media type, for example `{ "json": "text/plain" }`. Each reader uses the corresponding `xml-options`, `json-options`, `text-options`, `html-options` or `csv-options` map.
+- Use `ignore-errors: true()` to skip members that fail to load or parse. By default a failed member raises its reader’s error. Repeated calls with the same URI, options and context reuse the result during an evaluation unless `stable` is set to `false()`.
+- The vendored QT4 wrong-arity case uses two strings. In Functions and Operators 4.0 the second argument is an options map, so that call raises `XPTY0004` (Tinyactors #42).
 
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-collection`): 32 passed, 0 failed, 0 errors, 1 not run
-- **Signature differs:** arities: the specification has 0, 1, 2, sxml 0, 1
-- **Declared type:** parameter $source: the specification declares xs:anyURI?, sxml xs:string?
 
 ## See also
 

@@ -3,10 +3,11 @@
   <summary>Returns the URIs of a collection's resources without reading them.
     For sxml the URI names a directory, and the result is the absolute `file:`
     URI of each matching file, sorted by path.</summary>
-  <usage>Use it to list files of any kind and choose how to read each one:
-    `select=*.json` with `json-doc`, `select=*.txt` with `unparsed-text`, or
-    `doc` for some and not others. The parameters are those of `collection`:
-    `select=` (default `*.xml`) and `recurse=yes`.</usage>
+  <usage>Use `recursive: true()` to include subdirectories. Match
+    absolute URIs with `match` and `match-flags` as in `fn:matches`.
+    The CLI still accepts the `select=` glob and `recurse=yes` URI
+    parameters. Without a glob or a regex, the CLI lists `.xml`
+    files by default.</usage>
   <example>
     <title>The XML files of a directory, by name</title>
     <expression><![CDATA[file:create-dir("orders"),
@@ -29,7 +30,7 @@ uri-collection("logs?select=*.txt") ! unparsed-text(.)]]></expression>
     <expression><![CDATA[file:create-dir("orders/2026"),
 file:write("orders/a.xml", <order/>),
 file:write("orders/2026/b.xml", <order/>),
-uri-collection("orders?recurse=yes") ! substring-after(., "/orders/")]]></expression>
+uri-collection("orders", { "recursive": true() }) ! substring-after(., "/orders/")]]></expression>
     <result>"2026/b.xml", "a.xml"</result>
   </example>
   <note>The URIs are absolute, so they depend on where the directory is; use
@@ -38,5 +39,8 @@ uri-collection("orders?recurse=yes") ! substring-after(., "/orders/")]]></expres
   <note>`uri-collection()` with no argument names the default collection
     (`--collection=DIR` for the `sxml` command) and raises `FODC0002` when
     there is none.</note>
+  <note>The vendored QT4 wrong-arity case uses two strings. In Functions and
+    Operators 4.0 the second argument is an options map, so that call
+    raises `XPTY0004` (Tinyactors #42).</note>
   <see-also>fn:collection fn:doc fn:unparsed-text fn:json-doc</see-also>
 </function>

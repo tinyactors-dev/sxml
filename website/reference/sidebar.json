@@ -1149,11 +1149,11 @@
     "link": "/reference/fn/doc-available"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:collection",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:collection",
     "link": "/reference/fn/collection"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:uri-collection",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:uri-collection",
     "link": "/reference/fn/uri-collection"
    },
    {

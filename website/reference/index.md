@@ -14,17 +14,17 @@ This page is generated (`tools/reference/build.py`) from the specifications' fun
 In the table of contents, a dot's colour is the status: <span class="ref-dot ref-dot-complete"></span>complete, <span class="ref-dot ref-dot-partial"></span>partial, <span class="ref-dot ref-dot-missing"></span>not implemented; a hollow dot (<span class="ref-dot ref-dot-complete ref-dot-undocumented"></span>) is a function not documented yet.
 
 - **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
-- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 93%"></span></span> 380 / 408 (93 %)
+- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 94%"></span></span> 382 / 408 (94 %)
 - **Documented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
 
 | Group | Functions | Implemented | Complete | Partial | Not implemented | Documented |
 |---|--:|--:|--:|--:|--:|--:|
-| F&O 4.0 | 305 | 305 | 289 | 16 | 0 | 305 |
+| F&O 4.0 | 305 | 305 | 291 | 14 | 0 | 305 |
 | XSLT 4.0 | 26 | 26 | 15 | 11 | 0 | 26 |
 | EXPath Binary 4.0 | 33 | 33 | 33 | 0 | 0 | 33 |
 | EXPath File 4.0 | 38 | 38 | 37 | 1 | 0 | 38 |
 | sxml extensions | 6 | 6 | 6 | 0 | 0 | 6 |
-| **All** | **408** | **408** | **380** | **28** | **0** | **408** |
+| **All** | **408** | **408** | **382** | **26** | **0** | **408** |
 
 QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba985c8897` of 2026-11-30; XT40 at commit `71ba985c8897` of 2026-11-30. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
 
@@ -32,6 +32,7 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 
 | Date | Functions | Implemented | Complete | Documented |
 |---|--:|--:|--:|--:|
+| 2026-11-30 | 408 | 408 | 382 | 408 |
 | 2026-11-30 | 408 | 408 | 380 | 408 |
 | 2026-11-30 | 408 | 408 | 384 | 408 |
 | 2026-11-29 | 408 | 408 | 383 | 408 |
@@ -317,8 +318,8 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [fn:jvalue](/reference/fn/jvalue) | <span class="ref-badge ref-partial">Partial</span> | yes | Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through … |
 | [fn:doc](/reference/fn/doc) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads and parses the XML document at a URI and returns its document node. A relative URI is resolved against the … |
 | [fn:doc-available](/reference/fn/doc-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether `doc` would succeed for a URI: `true` when the resource can be read and parses as a well-formed XML … |
-| [fn:collection](/reference/fn/collection) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the documents of a collection named by a URI. For sxml the URI names a directory, and the result is the … |
-| [fn:uri-collection](/reference/fn/uri-collection) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the URIs of a collection's resources without reading them. For sxml the URI names a directory, and the … |
+| [fn:collection](/reference/fn/collection) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the items of a collection named by a URI. In the CLI a collection names a local directory. By default it … |
+| [fn:uri-collection](/reference/fn/uri-collection) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the URIs of a collection's resources without reading them. For sxml the URI names a directory, and the … |
 | [fn:unparsed-text](/reference/fn/unparsed-text) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a text resource at a URI and returns its whole content as one string, decoded from UTF-8 (or UTF-16, when a … |
 | [fn:unparsed-text-lines](/reference/fn/unparsed-text-lines) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a text resource like `unparsed-text` and returns it as a sequence of lines, one string per line, without the … |
 | [fn:unparsed-text-available](/reference/fn/unparsed-text-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether `unparsed-text` would succeed for a URI and encoding: `true` when the resource can be read and decodes … |
