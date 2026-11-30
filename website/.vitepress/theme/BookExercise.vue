@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { withBase } from 'vitepress'
-import XmlEditor from './XmlEditor.vue'
+import CodeEditor from './CodeEditor.vue'
 import { exerciseRuntime } from './book-exercise-runtime'
 import type { Exercise, ExerciseMessage, ExerciseRun } from './book-exercise.worker'
 
@@ -10,7 +10,8 @@ const { engine, source, file, resources = [], method } = props.config
 const hasInput = source !== undefined || props.config.inputXml !== undefined
 const language = { xpath: 'XPath', xquery: 'XQuery', xslt: 'XSLT', xsd: 'XSD', mcp: 'MCP' }[engine]
 const xmlProgram = engine === 'xsd' || engine === 'xslt'
-const programRows = props.expanded ? Math.min(16, props.config.program.split('\n').length + 1) : file ? 10 : 5
+const programRows = props.expanded
+  ? Math.max(3, Math.min(16, props.config.program.split('\n').length + 1)) : file ? 10 : 5
 const program = ref(props.config.program)
 const input = ref(props.config.inputXml ?? '')
 const output = ref<string>()
@@ -176,12 +177,13 @@ onUnmounted(() => {
 
 <template>
   <details ref="panel" class="book-exercise vp-raw" :open="expanded || undefined" @toggle="open">
-    <summary>{{ expanded ? 'Schema validator' : 'Try it in your browser' }} <small v-if="!expanded">{{ language }}</small></summary>
+    <summary>{{ expanded && engine === 'xsd' ? 'Schema validator' : 'Try it in your browser' }} <small v-if="!expanded">{{ language }}</small></summary>
     <div class="exercise-panel">
       <div class="exercise-editors" :class="{ 'exercise-editors-expanded': expanded }">
         <label class="exercise-field">
-          {{ expanded ? 'Schema (XSD)' : language }}
-          <XmlEditor v-if="xmlProgram" v-model="program" :rows="programRows" :disabled="phase !== 'idle'" />
+          {{ expanded && engine === 'xsd' ? 'Schema (XSD)' : language }}
+          <CodeEditor v-if="xmlProgram || engine === 'xpath'" v-model="program" :rows="programRows"
+            :language="engine === 'xpath' ? 'xpath' : undefined" :disabled="phase !== 'idle'" />
           <textarea v-else v-model="program" :rows="programRows"
             wrap="soft" spellcheck="false" :disabled="phase !== 'idle'"></textarea>
         </label>
@@ -194,11 +196,11 @@ onUnmounted(() => {
               :aria-pressed="input === alternateXml" @click="setInput(alternateXml)"
             >{{ alternateIsValid ? 'Alternate XML' : 'Invalid XML' }}</button>
           </div>
-          <XmlEditor v-model="input" :rows="expanded ? 5 : 8" :disabled="phase !== 'idle'" label="Input XML" />
+          <CodeEditor v-model="input" :rows="expanded ? 5 : 8" :disabled="phase !== 'idle'" label="Input XML" />
         </details>
       </div>
       <div class="exercise-controls">
-        <button v-if="phase === 'idle'" type="button" :disabled="!mounted" @click="run">{{ expanded ? 'Validate XML' : 'Run ' + language }}</button>
+        <button v-if="phase === 'idle'" type="button" :disabled="!mounted" @click="run">{{ expanded && engine === 'xsd' ? 'Validate XML' : 'Run ' + language }}</button>
         <button v-else type="button" @click="stop">Stop</button>
         <button type="button" :disabled="phase !== 'idle'" @click="reset">Reset</button>
         <span v-if="phase !== 'idle'" role="status">{{ phase === 'loading' ? 'Loading examples…' : 'Running…' }}</span>

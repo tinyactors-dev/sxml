@@ -1,21 +1,27 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { highlightXPath, type CodeColor, type CodeToken } from './highlight-xpath'
 
-const props = defineProps<{ rows: number; disabled: boolean; label?: string }>()
+const props = defineProps<{ rows: number; disabled: boolean; label?: string; language?: 'xpath' }>()
 const value = defineModel<string>({ required: true })
 const input = ref<HTMLTextAreaElement>()
 const paint = ref<HTMLPreElement>()
 const highlight = computed(() => value.value.length <= 48_000)
 
-type Color = 'tag' | 'attribute' | 'string' | 'comment' | 'punctuation' | 'entity'
-type Token = { text: string; color?: Color }
 
 const tokens = computed(() => {
   if (!highlight.value) return []
-  const xml = value.value
+  const code = value.value
+  const result = props.language === 'xpath' ? highlightXPath(code) : highlightXml(code)
+  // Keep the last editable line in the painted layer when it is empty.
+  if (!code || code.endsWith('\n')) result.push({ text: '\u200b' })
+  return result
+})
+
+function highlightXml(xml: string): CodeToken[] {
   const markup = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)|<![A-Za-z]+|<\/?[^\s<>=/"'?]+|&[^\s<&;]+;/g
   const attributes = /\s+|\/?>|"[^"]*(?:"|$)|'[^']*(?:'|$)|[^\s<>=/"'?]+|[=/?]/gy
-  const result: Token[] = []
+  const result: CodeToken[] = []
   let cursor = 0
   let match: RegExpExecArray | null
 
@@ -37,7 +43,7 @@ const tokens = computed(() => {
       while ((attribute = attributes.exec(xml))) {
         const text = attribute[0]
         cursor = attributes.lastIndex
-        let color: Color | undefined
+        let color: CodeColor | undefined
         if (text.startsWith('"') || text.startsWith("'")) color = 'string'
         else if (/^[=/>?]/.test(text)) color = 'punctuation'
         else if (!/^\s/.test(text)) color = 'attribute'
@@ -49,9 +55,8 @@ const tokens = computed(() => {
   }
 
   if (cursor < xml.length) result.push({ text: xml.slice(cursor) })
-  if (!xml || xml.endsWith('\n')) result.push({ text: '\u200b' })
   return result
-})
+}
 
 function alignScroll() {
   if (!input.value || !paint.value) return
@@ -63,7 +68,7 @@ watch(value, alignScroll, { flush: 'post' })
 </script>
 
 <template>
-  <div class="xml-editor" :class="{ highlighted: highlight }">
+  <div class="code-editor" :class="{ highlighted: highlight }">
     <pre v-if="highlight" ref="paint" aria-hidden="true"><span
       v-for="(token, index) in tokens" :key="index" :class="token.color"
     >{{ token.text }}</span></pre>
@@ -74,14 +79,14 @@ watch(value, alignScroll, { flush: 'post' })
 </template>
 
 <style scoped>
-.xml-editor {
+.code-editor {
   position: relative;
   min-width: 0;
   border-radius: .3rem;
   background: var(--surface-code);
 }
 
-.xml-editor pre, .xml-editor textarea {
+.code-editor pre, .code-editor textarea {
   box-sizing: border-box;
   display: block;
   width: 100%;
@@ -100,7 +105,7 @@ watch(value, alignScroll, { flush: 'post' })
   scrollbar-gutter: stable;
 }
 
-.xml-editor pre {
+.code-editor pre {
   position: absolute;
   inset: 0;
   height: 100%;
@@ -108,7 +113,7 @@ watch(value, alignScroll, { flush: 'post' })
   scrollbar-color: transparent transparent;
 }
 
-.xml-editor textarea {
+.code-editor textarea {
   position: relative;
   border-color: var(--border-2);
   resize: vertical;
@@ -116,7 +121,7 @@ watch(value, alignScroll, { flush: 'post' })
 }
 
 .highlighted textarea { color: transparent; }
-.xml-editor textarea::selection { background: var(--accent-subtle); color: var(--code-fg); }
+.code-editor textarea::selection { background: var(--accent-subtle); color: var(--code-fg); }
 .tag { color: var(--code-token-keyword); }
 .attribute { color: var(--code-token-function); }
 .string { color: var(--code-token-string); }
@@ -125,7 +130,7 @@ watch(value, alignScroll, { flush: 'post' })
 .entity { color: var(--code-token-constant); }
 
 @media (forced-colors: active) {
-  .xml-editor pre { display: none; }
+  .code-editor pre { display: none; }
   .highlighted textarea { color: CanvasText; }
 }
 </style>

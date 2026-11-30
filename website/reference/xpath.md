@@ -17,15 +17,9 @@ Use XPath to select nodes and compute values from an XML document. An XPath expr
 
 This document has three orders. Each order stores its identifier, quantity, and unit price as attributes.
 
-<<< ./examples/orders.xml
-
 Start at the document root, select the `order` elements, then keep the ones whose quantity is at least three. `@id` selects the identifier attributes. The simple map operator `!` applies `string(.)` to each selected attribute.
 
-```xpath
-/orders/order[xs:integer(@quantity) ge 3]/@id ! string(.)
-```
-
-<BookExercise :config="{ engine: 'xpath', program: query, inputXml, method: 'text' }" />
+<BookExercise :config="{ engine: 'xpath', program: query, inputXml, method: 'text' }" expanded />
 
 The result contains `B2` and `C3`. Try changing `ge` to `gt`. Only `B2` remains.
 
