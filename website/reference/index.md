@@ -14,7 +14,7 @@ This page is generated (`tools/reference/build.py`) from the specifications' fun
 In the table of contents, a dot's colour is the status: <span class="ref-dot ref-dot-complete"></span>complete, <span class="ref-dot ref-dot-partial"></span>partial, <span class="ref-dot ref-dot-missing"></span>not implemented; a hollow dot (<span class="ref-dot ref-dot-complete ref-dot-undocumented"></span>) is a function not documented yet.
 
 - **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
-- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 94%"></span></span> 383 / 408 (94 %)
+- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 94%"></span></span> 384 / 408 (94 %)
 - **Documented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
 
 | Group | Functions | Implemented | Complete | Partial | Not implemented | Documented |
@@ -22,9 +22,9 @@ In the table of contents, a dot's colour is the status: <span class="ref-dot ref
 | F&O 4.0 | 305 | 305 | 291 | 14 | 0 | 305 |
 | XSLT 4.0 | 26 | 26 | 16 | 10 | 0 | 26 |
 | EXPath Binary 4.0 | 33 | 33 | 33 | 0 | 0 | 33 |
-| EXPath File 4.0 | 38 | 38 | 37 | 1 | 0 | 38 |
+| EXPath File 4.0 | 38 | 38 | 38 | 0 | 0 | 38 |
 | sxml extensions | 6 | 6 | 6 | 0 | 0 | 6 |
-| **All** | **408** | **408** | **383** | **25** | **0** | **408** |
+| **All** | **408** | **408** | **384** | **24** | **0** | **408** |
 
 QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13fa042652` of 2026-11-28; XT40 at commit `bb13fa042652` of 2026-11-28. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
 
@@ -32,6 +32,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 
 | Date | Functions | Implemented | Complete | Documented |
 |---|--:|--:|--:|--:|
+| 2026-11-30 | 408 | 408 | 384 | 408 |
 | 2026-11-29 | 408 | 408 | 383 | 408 |
 | 2026-11-29 | 408 | 406 | 381 | 408 |
 | 2026-11-28 | 408 | 406 | 375 | 408 |
@@ -460,7 +461,7 @@ QT4 evidence: XP40 at commit `bb13fa042652` of 2026-11-28; XQ40 at commit `bb13f
 | [file:descendants](/reference/file/descendants) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the paths of every file and directory below a directory, at any depth. Options limit the depth, filter the … |
 | [file:list](/reference/file/list) | <span class="ref-badge ref-complete">Complete</span> | yes | Lists the entries of a directory as paths relative to it, optionally the whole tree below it, and optionally only … |
 | [file:list-roots](/reference/file/list-roots) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the root directories of the file system: a single `/` on Linux and macOS, the drive roots such as `C:\` on … |
-| [file:resolve-path](/reference/file/resolve-path) | <span class="ref-badge ref-partial">Partial</span> | yes | Turns a path into a normalized absolute one: a relative path is resolved against `$base` or the current directory, … |
+| [file:resolve-path](/reference/file/resolve-path) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns a path into a normalized absolute one: a relative path is resolved against `$base` or the current directory, … |
 | [file:path-to-native](/reference/file/path-to-native) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the canonical path of an existing file or directory: absolute, in the operating system's form, with `.`, … |
 | [file:path-to-uri](/reference/file/path-to-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns a file system path into a `file:` URI, as an `xs:anyURI`. A relative path is resolved against the current … |
 | [file:dir-separator](/reference/file/dir-separator) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the character that separates the segments of a path on this operating system: `/` on Linux and macOS, `\` on … |

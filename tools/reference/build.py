@@ -226,6 +226,7 @@ class SpecExample:
     variables: list[tuple[str, str]]  # (name, XQuery expression)
     runnable: bool
     reason: str = ""
+    normalizes_whitespace: bool = False
 
 
 @dataclass
@@ -392,6 +393,7 @@ def read_spec_test(test, variables) -> SpecExample:
         error_code=error.get("error-code") if error is not None else None,
         variables=declared or [],
         runnable=True,
+        normalizes_whitespace=result is not None and result.get("normalize-space") == "true",
     )
     reasons = []
     if declared is None:
@@ -409,6 +411,11 @@ def read_spec_test(test, variables) -> SpecExample:
         reasons.append("no expected result")
     if result is not None and result.get("allow-permutation") == "true":
         reasons.append("any order allowed")
+    postamble = text_of(test.find(FOS + "postamble"))
+    if postamble.startswith("The result refers to a Windows system") and os.name != "nt":
+        reasons.append("requires Windows path semantics")
+    if postamble.startswith("The result refers to a UNIX-based system") and os.name == "nt":
+        reasons.append("requires POSIX path semantics")
     if reasons:
         example.runnable = False
         example.reason = "; ".join(reasons)
@@ -768,12 +775,17 @@ def split_prolog(expression: str) -> tuple[list[str], str]:
     return prolog, rest
 
 
-def expected_expression(text: str) -> str:
+def expected_expression(text: str, *, normalizes_whitespace: bool = False) -> str:
     """The catalogs write some results as words (true, false), and a
     sequence of nodes as the nodes one after another, with no commas."""
     stripped = text.strip()
     if stripped in ("true", "false"):
         return stripped + "()"
+    if normalizes_whitespace and stripped.startswith("<"):
+        # The catalog prints indentation between elements. Read the
+        # result as XML so spaces without line breaks remain content.
+        pattern = r">[ \t]*[\r\n][ \t\r\n]*<"
+        return f"parse-xml(replace({xquery_string(stripped)}, '{pattern}', '><'))/*"
     if stripped.startswith("<"):
         try:
             wrapper = ET.fromstring(f"<wrapper>{stripped}</wrapper>")
@@ -802,7 +814,8 @@ def expected_expression(text: str) -> str:
     return text
 
 
-def build_query(expression: str, variables, expected, error_code, mode: str) -> str:
+def build_query(expression: str, variables, expected, error_code, mode: str, *,
+                normalizes_whitespace: bool = False) -> str:
     declarations, expression = split_prolog(expression)
     prolog = ['xquery version "4.0";'] + declarations
     prolog.append(
@@ -821,9 +834,14 @@ def build_query(expression: str, variables, expected, error_code, mode: str) -> 
             " catch * { " + error_text + " }"
         )
     else:
+        options = ""
+        if normalizes_whitespace and expected.strip().startswith("<"):
+            # A serialized example cannot specify type annotations.
+            options = ", {'type-variety': false(), 'typed-values': false()}"
+        expected = expected_expression(expected, normalizes_whitespace=normalizes_whitespace)
         check = (
-            "try { let $actual := " + body + f" let $expected := (\n{expected_expression(expected)}\n)"
-            " return if (deep-equal(local:unwrap($actual), local:unwrap($expected))) then 'PASS'"
+            "try { let $actual := " + body + f" let $expected := (\n{expected}\n)"
+            f" return if (deep-equal(local:unwrap($actual), local:unwrap($expected){options})) then 'PASS'"
             " else 'FAIL ' || serialize($actual, { 'method': 'adaptive' }) || ' <> ' || serialize($expected, { 'method': 'adaptive' }) }"
             " catch * { " + error_text + " || ' ' || $err:description }"
         )
@@ -1075,7 +1093,9 @@ def run_examples(functions: dict[str, Function], runner: Runner, only: set[str] 
         for index, example in enumerate(function.spec_examples):
             if not example.runnable:
                 continue
-            jobs.append((build_query(example.expression, example.variables, example.expected, example.error_code, "check"), None))
+            jobs.append((build_query(example.expression, example.variables, example.expected,
+                                     example.error_code, "check",
+                                     normalizes_whitespace=example.normalizes_whitespace), None))
             owners.append((function, "spec", index))
         if function.entry:
             for index, example in enumerate(function.entry["examples"]):

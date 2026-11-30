@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # file:resolve-path
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Turns a path into a normalized absolute one: a relative path is resolved against `$base` or the current directory, and `.` and `..` segments are removed. The path need not exist.
 
@@ -92,26 +92,7 @@ sxml prints:
 ## Conformance
 
 - **W3C QT4 test suite** (`expath-file (file:resolve-path)`): 2 passed, 0 failed, 0 errors, 0 not run
-- **The specification's examples:** 2 passed, 1 failed, 3 not run here
-
-::: details The specification's examples that fail
-```xquery
-file:resolve-path('C:/missing/')
-```
-
-The specification expects:
-
-```text
-'C:\missing\'
-```
-
-sxml gives:
-
-```text
-FAIL "/tmp/sxml-reference-lnysg8_d/C:/missing/" <> "C:\missing\"
-```
-
-:::
+- **The specification's examples:** 2 passed, 0 failed, 4 not run here
 
 ## See also
 

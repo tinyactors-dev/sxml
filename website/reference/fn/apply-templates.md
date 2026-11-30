@@ -84,7 +84,7 @@ Order 1
 
 ## Notes
 
-- Without a `mode` option the function uses the unnamed mode, not the stylesheet's `default-mode`. Modes declared in an implicit `xsl:stylesheet` package are public by default. In an explicit `xsl:package`, declare a named mode with visibility `public` to select it by name. A private or undeclared named mode raises `XTDE0565`.
+- Without a `mode` option the function uses the unnamed mode, regardless of the stylesheet’s `default-mode`. Declare a named mode with `visibility="public"` to select it by name. An eligible mode can also be accepted from a used package. A private or undeclared named mode raises `XTDE0565`.
 - Parameter names in `params` and `tunnel-params` are QNames: `{ #prefix: 'Order ' }`; a string key such as `'prefix'` binds no parameter.
 
 ## Conformance

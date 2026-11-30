@@ -4,11 +4,11 @@
   <evidence-run spec="XQ40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
   <evidence-run spec="XT40" commit="bb13fa042652f65d398a3e928e8259f48f55c642" date="2026-11-28" />
   <totals>
-    <group name="all" functions="408" implemented="408" complete="383" partial="25" missing="0" documented="408" />
+    <group name="all" functions="408" implemented="408" complete="384" partial="24" missing="0" documented="408" />
     <group name="F&amp;O 4.0" functions="305" implemented="305" complete="291" partial="14" missing="0" documented="305" />
     <group name="XSLT 4.0" functions="26" implemented="26" complete="16" partial="10" missing="0" documented="26" />
     <group name="EXPath Binary 4.0" functions="33" implemented="33" complete="33" partial="0" missing="0" documented="33" />
-    <group name="EXPath File 4.0" functions="38" implemented="38" complete="37" partial="1" missing="0" documented="38" />
+    <group name="EXPath File 4.0" functions="38" implemented="38" complete="38" partial="0" missing="0" documented="38" />
     <group name="sxml extensions" functions="6" implemented="6" complete="6" partial="0" missing="0" documented="6" />
   </totals>
   <function id="fn:empty" namespace="http://www.w3.org/2005/xpath-functions" name="empty" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-empty" section="General functions on sequences" languages="xpath xquery xslt" page="/reference/fn/empty">
@@ -3414,7 +3414,7 @@ false()</output>
     </signature>
     <implementation registered="true" source="part:regex" />
     <tests suite="qt4" test-sets="fn-analyze-string" passed="41" failed="7" errors="0" not-run="1" />
-    <spec-examples total="6" passed="2" failed="4" not-run="0" />
+    <spec-examples total="6" passed="6" failed="0" not-run="0" />
     <summary>Splits a string by a regular expression into an `fn:analyze-string-result` element whose `fn:match` and `fn:non-match` children cover the whole string in order, with each captured group as an `fn:group nr="N"` element.</summary>
     <example verdict="pass">
       <expression>analyze-string("2026-11-28", "(\d+)-(\d+)-(\d+)")</expression>
@@ -10361,7 +10361,7 @@ file:list(".", pattern := "?.txt")</expression>
       <output>"/"</output>
     </example>
   </function>
-  <function id="file:resolve-path" namespace="http://expath.org/ns/file" name="resolve-path" status="partial" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-resolve-path" section="Paths" languages="xpath xquery xslt" page="/reference/file/resolve-path">
+  <function id="file:resolve-path" namespace="http://expath.org/ns/file" name="resolve-path" status="complete" documented="true" spec="expath-file-40" anchor="https://qt4cg.org/specifications/expath-file-40/Overview.html#func-file-resolve-path" section="Paths" languages="xpath xquery xslt" page="/reference/file/resolve-path">
     <signature arity-min="1" arity-max="2">
       <parameter name="path" type="xs:string" required="true" />
       <parameter name="base" type="xs:string?" required="false" default="()" />
@@ -10369,7 +10369,7 @@ file:list(".", pattern := "?.txt")</expression>
     </signature>
     <implementation registered="true" source="feature:expath-file" />
     <tests suite="qt4" test-sets="expath-file (file:resolve-path)" passed="2" failed="0" errors="0" not-run="0" />
-    <spec-examples total="6" passed="2" failed="1" not-run="3" />
+    <spec-examples total="6" passed="2" failed="0" not-run="4" />
     <summary>Turns a path into a normalized absolute one: a relative path is resolved against `$base` or the current directory, and `.` and `..` segments are removed. The path need not exist.</summary>
     <example verdict="pass">
       <expression>file:resolve-path("hilda/notes.txt", "/home/"), file:resolve-path("../hilda/./notes.txt", "/home/sam/")</expression>

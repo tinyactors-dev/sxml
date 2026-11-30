@@ -1801,7 +1801,7 @@
     "link": "/reference/file/list-roots"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>file:resolve-path",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:resolve-path",
     "link": "/reference/file/resolve-path"
    },
    {
