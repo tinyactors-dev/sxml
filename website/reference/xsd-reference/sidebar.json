@@ -1,0 +1,44 @@
+[
+  {
+    "text": "XSD guide",
+    "link": "\/reference\/xsd"
+  },
+  {
+    "text": "XSD reference",
+    "link": "\/reference\/xsd-reference\/"
+  },
+  {
+    "text": "Structures",
+    "items": [
+      {
+        "text": "xs:element",
+        "link": "\/reference\/xsd-reference\/element"
+      },
+      {
+        "text": "xs:sequence",
+        "link": "\/reference\/xsd-reference\/sequence"
+      },
+      {
+        "text": "xs:assert",
+        "link": "\/reference\/xsd-reference\/assert"
+      }
+    ]
+  },
+  {
+    "text": "Datatypes",
+    "items": [
+      {
+        "text": "xs:decimal",
+        "link": "\/reference\/xsd-reference\/decimal"
+      },
+      {
+        "text": "xs:date",
+        "link": "\/reference\/xsd-reference\/date"
+      },
+      {
+        "text": "xs:boolean",
+        "link": "\/reference\/xsd-reference\/boolean"
+      }
+    ]
+  }
+]

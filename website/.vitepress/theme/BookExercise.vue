@@ -3,12 +3,12 @@ import { ref, onUnmounted } from 'vue'
 import { withBase } from 'vitepress'
 import type { Exercise, ExerciseRun } from './book-exercise.worker'
 
-const props = defineProps<{ config: Exercise }>()
+const props = defineProps<{ config: Exercise; expanded?: boolean; invalidXml?: string }>()
 const { engine, source, file, resources = [], method } = props.config
 const hasInput = source !== undefined || props.config.inputXml !== undefined
 const language = { xpath: 'XPath', xquery: 'XQuery', xslt: 'XSLT', xsd: 'XSD', mcp: 'MCP' }[engine]
 const program = ref(props.config.program)
-const input = ref('')
+const input = ref(props.config.inputXml ?? '')
 const output = ref<string>()
 const error = ref('')
 const phase = ref<'idle' | 'loading' | 'running'>('idle')
@@ -48,7 +48,7 @@ async function prepare() {
     if (controller.signal.aborted) return
     defaults = { program: text, source: xml, resources: Object.fromEntries(extra) }
     if (file) program.value = text
-    input.value = xml ?? ''
+    if (source) input.value = xml ?? ''
   } catch (problem) {
     if (!controller.signal.aborted) error.value = problem instanceof Error ? problem.message : String(problem)
   } finally {
@@ -91,7 +91,11 @@ async function run() {
 
 function reset() {
   program.value = defaults?.program ?? props.config.program
-  input.value = defaults?.source ?? ''
+  setInput(defaults?.source ?? props.config.inputXml ?? '')
+}
+
+function setInput(xml: string) {
+  input.value = xml
   output.value = undefined
   error.value = ''
 }
@@ -103,27 +107,36 @@ onUnmounted(stop)
 </script>
 
 <template>
-  <details class="book-exercise vp-raw" @toggle="open">
-    <summary>Try it in your browser <small>{{ language }}</small></summary>
+  <details class="book-exercise vp-raw" :open="expanded || undefined" @toggle="open">
+    <summary>{{ expanded ? 'Schema validator' : 'Try it in your browser' }} <small v-if="!expanded">{{ language }}</small></summary>
     <div class="exercise-panel">
-      <label class="exercise-field">
-        {{ language }}
-        <textarea v-model="program" :rows="file ? 10 : 5" wrap="soft" spellcheck="false"
-          :disabled="phase !== 'idle'"></textarea>
-      </label>
-      <details v-if="hasInput" class="exercise-input">
-        <summary>Input XML <code v-if="source">{{ source }}</code></summary>
-        <textarea v-model="input" rows="8" wrap="soft" spellcheck="false"
-          :disabled="phase !== 'idle'" aria-label="Input XML"></textarea>
-      </details>
+      <div class="exercise-editors" :class="{ 'exercise-editors-expanded': expanded }">
+        <label class="exercise-field">
+          {{ expanded ? 'Schema (XSD)' : language }}
+          <textarea v-model="program"
+            :rows="expanded ? Math.min(16, config.program.split('\n').length + 1) : file ? 10 : 5"
+            wrap="soft" spellcheck="false" :disabled="phase !== 'idle'"></textarea>
+        </label>
+        <details v-if="hasInput" class="exercise-input" :open="expanded || undefined">
+          <summary>Input XML <code v-if="source">{{ source }}</code></summary>
+          <div v-if="invalidXml !== undefined" class="exercise-presets" aria-label="Input presets" role="group">
+            <button type="button" :disabled="phase !== 'idle'"
+              :aria-pressed="input === config.inputXml" @click="setInput(config.inputXml ?? '')">Valid XML</button>
+            <button type="button" :disabled="phase !== 'idle'"
+              :aria-pressed="input === invalidXml" @click="setInput(invalidXml)">Invalid XML</button>
+          </div>
+          <textarea v-model="input" :rows="expanded ? 5 : 8" wrap="soft" spellcheck="false"
+            :disabled="phase !== 'idle'" aria-label="Input XML"></textarea>
+        </details>
+      </div>
       <div class="exercise-controls">
-        <button v-if="phase === 'idle'" type="button" @click="run">Run {{ language }}</button>
+        <button v-if="phase === 'idle'" type="button" @click="run">{{ expanded ? 'Validate XML' : 'Run ' + language }}</button>
         <button v-else type="button" @click="stop">Stop</button>
         <button type="button" :disabled="phase !== 'idle'" @click="reset">Reset</button>
         <span v-if="phase !== 'idle'" role="status">{{ phase === 'loading' ? 'Loading examples…' : 'Running…' }}</span>
       </div>
       <p v-if="error" class="exercise-error" role="alert">{{ error }}</p>
-      <div v-if="output !== undefined">
+      <div v-if="output !== undefined" role="status">
         <strong>Result</strong>
         <pre tabindex="0" aria-label="Result">{{ output || '(empty result)' }}</pre>
       </div>
@@ -141,7 +154,12 @@ onUnmounted(stop)
 .book-exercise > summary { margin: 0; padding: .65rem .8rem; cursor: pointer; color: var(--accent-fg); font-weight: 600; }
 .book-exercise small { margin-left: .35rem; color: var(--vp-c-text-2); font-weight: 400; }
 .exercise-panel { display: grid; gap: .7rem; min-width: 0; padding: .75rem; border-top: 1px solid var(--border-1); }
-.exercise-field { display: grid; gap: .35rem; font-size: .85rem; font-weight: 600; }
+.exercise-editors { display: grid; gap: .7rem; min-width: 0; }
+.exercise-field { display: grid; gap: .35rem; min-width: 0; font-size: .85rem; font-weight: 600; }
+.exercise-input { min-width: 0; }
+@media (min-width: 760px) {
+  .exercise-editors-expanded { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+}
 .exercise-input summary { margin: 0 0 .35rem; cursor: pointer; font-size: .85rem; }
 .exercise-input code { overflow-wrap: anywhere; }
 textarea, pre {
@@ -160,9 +178,11 @@ textarea, pre {
 }
 textarea { resize: vertical; }
 pre { max-height: 25rem; overflow: auto; }
-.exercise-controls { display: flex; gap: .55rem; align-items: center; flex-wrap: wrap; font-size: .85rem; }
-.exercise-controls button { padding: .3rem .65rem; border: 1px solid var(--border-2); border-radius: .3rem; }
+.exercise-controls, .exercise-presets { display: flex; gap: .55rem; align-items: center; flex-wrap: wrap; font-size: .85rem; }
+.exercise-presets { margin-bottom: .5rem; }
+.exercise-controls button, .exercise-presets button { padding: .3rem .65rem; border: 1px solid var(--border-2); border-radius: .3rem; }
+.exercise-presets button[aria-pressed="true"] { border-color: var(--accent-fg); color: var(--accent-fg); }
 .exercise-controls button:first-child { background: var(--accent); color: var(--fg-on-accent); font-weight: 600; }
-.exercise-controls button:disabled { opacity: .55; }
+.exercise-controls button:disabled, .exercise-presets button:disabled { opacity: .55; }
 .exercise-error { margin: 0; color: var(--vp-c-danger-1); overflow-wrap: anywhere; }
 </style>

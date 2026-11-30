@@ -155,3 +155,13 @@ the checked-in copies. Site builds read those copies directly.
 Keep the original XHTML files byte-for-byte intact. The site displays them
 in a sandboxed reader that handles local section and cross-specification
 navigation and preserves the copyright and publication notices.
+
+## XSD entries
+
+Edit `xsd-reference.xml` for the explanations, schema examples, and passing
+and failing inputs. Run `tools/reference/build-xsd-reference.sh` with the
+release CLI built, or set `SXML` to its path. The XQuery combines that
+editorial XML with attributes, defaults, facets, and section anchors
+from the checked-in Recommendations. It generates the Markdown pages and
+their sidebar. Use `--check` to verify the checked-in output. The editor
+runs sxml's WebAssembly validator in the browser.

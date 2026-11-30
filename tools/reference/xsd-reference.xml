@@ -1,0 +1,79 @@
+<reference>
+  <structures title="Structures" purpose="Declare elements, put children in order, and check relationships.">
+    <entry name="element" summary="Declare an XML element and give it a type.">
+      <usage>Put a declaration directly inside `xs:schema` to make the element available as a document root. Declare an element locally inside a content model to describe a child. Use `type` for a named type or write an inline `xs:simpleType` or `xs:complexType`.</usage>
+      <try>Run the sample, then load the invalid XML. The error identifies the undeclared root element by name.</try>
+      <schema><![CDATA[
+  <xs:element name="price" type="xs:decimal"/>
+]]></schema>
+      <valid><![CDATA[<price>19.95</price>]]></valid>
+      <invalid><![CDATA[<cost>19.95</cost>]]></invalid>
+    </entry>
+    <entry name="sequence" summary="Require child elements to appear in a given order.">
+      <usage>Use `xs:sequence` in a complex type to describe a list of children in order. Each member occurs once by default. Set `minOccurs="0"` to make a member optional or `maxOccurs` to allow repeats.</usage>
+      <try>The schema expects an item followed by a quantity. The invalid preset swaps them. Delete the quantity to see a different error.</try>
+      <schema><![CDATA[
+  <xs:element name="order">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="item" type="xs:string"/>
+        <xs:element name="quantity" type="xs:positiveInteger"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+]]></schema>
+      <valid><![CDATA[<order>
+  <item>Tea</item>
+  <quantity>2</quantity>
+</order>]]></valid>
+      <invalid><![CDATA[<order>
+  <quantity>2</quantity>
+  <item>Tea</item>
+</order>]]></invalid>
+    </entry>
+    <entry name="assert" summary="Use XPath to check a rule that involves more than one value.">
+      <usage>Put `xs:assert` in an XSD 1.1 complex type, after its attribute declarations. The XPath expression in `test` runs with the element being validated as its context. The example compares two integer attributes after validating each one.</usage>
+      <try>Load the invalid XML to see the comparison fail. Set both attributes to the same integer to check whether the bounds can be equal.</try>
+      <schema><![CDATA[
+  <xs:element name="range">
+    <xs:complexType>
+      <xs:attribute name="start" type="xs:integer" use="required"/>
+      <xs:attribute name="end" type="xs:integer" use="required"/>
+      <xs:assert test="@start le @end"/>
+    </xs:complexType>
+  </xs:element>
+]]></schema>
+      <valid><![CDATA[<range start="2" end="5"/>]]></valid>
+      <invalid><![CDATA[<range start="5" end="2"/>]]></invalid>
+    </entry>
+  </structures>
+  <datatypes title="Datatypes" purpose="Check the text used to represent numbers, dates, and flags.">
+    <entry name="decimal" summary="Validate exact decimal numbers, such as amounts and rates.">
+      <usage>Use `xs:decimal` for finite base-ten numbers. `19.95`, `-2`, and `0.50` are valid spellings. Scientific notation such as `1.995E1` is outside this type. Trailing zeroes preserve the value, so `2.0` and `2.00` compare equal.</usage>
+      <try>The two presets express the same amount in different notation. Try `19.9500` after loading the invalid preset.</try>
+      <schema><![CDATA[
+  <xs:element name="price" type="xs:decimal"/>
+]]></schema>
+      <valid><![CDATA[<price>19.95</price>]]></valid>
+      <invalid><![CDATA[<price>1.995E1</price>]]></invalid>
+    </entry>
+    <entry name="date" summary="Validate a calendar date with an optional timezone.">
+      <usage>Use `xs:date` when you need a Gregorian calendar day, such as a due date. A date can end with `Z` or a timezone offset. Calendar rules apply, including leap years.</usage>
+      <try>The valid input uses a leap day. The invalid preset changes only the year. Try appending `Z` to the valid date.</try>
+      <schema><![CDATA[
+  <xs:element name="due" type="xs:date"/>
+]]></schema>
+      <valid><![CDATA[<due>2024-02-29</due>]]></valid>
+      <invalid><![CDATA[<due>2025-02-29</due>]]></invalid>
+    </entry>
+    <entry name="boolean" summary="Validate an on/off flag with two possible values.">
+      <usage>Use `xs:boolean` for a flag. The accepted spellings are `true`, `false`, `1`, and `0`. They represent two values, so `1` and `true` are equivalent. Spellings are case-sensitive.</usage>
+      <try>The valid preset uses `1`. The invalid preset uses `True`. Change it to lowercase and run the validation again.</try>
+      <schema><![CDATA[
+  <xs:element name="paid" type="xs:boolean"/>
+]]></schema>
+      <valid><![CDATA[<paid>1</paid>]]></valid>
+      <invalid><![CDATA[<paid>True</paid>]]></invalid>
+    </entry>
+  </datatypes>
+</reference>

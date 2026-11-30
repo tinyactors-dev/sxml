@@ -9,6 +9,9 @@ const customGrammars = ['ixml', 'xquery'].map(name =>
 const referenceSidebar = JSON.parse(
   readFileSync(new URL('../reference/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
+const xsdSidebar = JSON.parse(
+  readFileSync(new URL('../reference/xsd-reference/sidebar.json', import.meta.url), 'utf8'),
+) as DefaultTheme.SidebarItem[]
 const bookSidebar = JSON.parse(
   readFileSync(new URL('../book/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
@@ -70,7 +73,7 @@ export default defineConfig({
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
       { text: 'Book', link: '/book/', activeMatch: '^/book/' },
     ],
-    sidebar: { '/reference/': referenceSidebar, '/book/': bookSidebar },
+    sidebar: { '/reference/xsd-reference/': xsdSidebar, '/reference/': referenceSidebar, '/book/': bookSidebar },
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: 'https://github.com/tinyactors-dev/sxml' }],
     footer: {
