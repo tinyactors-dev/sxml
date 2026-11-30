@@ -396,6 +396,7 @@ static const slice_case library_cases[] = {
                 "(generate-id($j/a) = generate-id($j/a), generate-id($j/a) = generate-id($j/b), "
                 "matches(generate-id($j/b/*[2]), '^[A-Za-z][A-Za-z0-9]*$')), "
                 "0.0 eq 0e0, count(distinct-values((0.0, -0e0))), string(element #e {'t'}), "
+                "element #e {} instance of element(e, xs:untyped), "
                 "count(reverse(1 to 100000000000)), 1 = reverse(1 to 100000000000), "
                 "reverse(reverse(1 to 3)), reverse(1 to 3)[2], "
                 "parse-json('\"a\\u0000\"', {'fallback': fn($s) { 'F' }}), "
@@ -403,7 +404,7 @@ static const slice_case library_cases[] = {
                 "deep-equal(fn($x) { $x }, fn($x) { $x + 1 }), "
                 "deep-equal(concat('a', ?), concat('a', ?)), "
                 "deep-equal(fn($x) { fn($y) { $x + $y } }(1), fn($x) { fn($y) { $x + $y } }(2))",
-                "true() false() true() true() 1 \"t\" 100000000000 true() 1 2 3 2 \"aF\" "
+                "true() false() true() true() 1 \"t\" true() 100000000000 true() 1 2 3 2 \"aF\" "
                 "true() false() true() false()"),
     SLICE_ERROR("dateTime-timezones",
                 "dateTime(xs:date('1999-12-31Z'), xs:time('12:00:00+01:00'))", "FORG0008"),

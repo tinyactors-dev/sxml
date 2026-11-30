@@ -139,13 +139,17 @@ static bool preserves_boundary_space(const sxml_xpath_lowerer *state) {
 
 /* The construction_flags of element and document constructors: the
    construction mode (5.6 and appendix C.1) and the copy-namespaces modes
-   (5.9); the initial modes are preserve, preserve, inherit. */
+   (5.9). XQuery starts in preserve mode. The other callers of this
+   lowering part continue to construct untyped elements. */
 static uint32_t construction_flags_of(const sxml_xpath_lowerer *state) {
     uint32_t flags = 0;
     const sxml_ast_node_index construction =
         find_prolog_declaration(state, SXML_AST_KIND_CONSTRUCTION_DECLARATION);
-    if (construction.value == 0 ||
-        node_of(state, construction)->detail.keyword == SXML_AST_KEYWORD_PRESERVE) {
+    const bool preserves_types =
+        construction.value == 0
+            ? state->language == SXML_LANGUAGE_XQUERY
+            : node_of(state, construction)->detail.keyword == SXML_AST_KEYWORD_PRESERVE;
+    if (preserves_types) {
         flags |= (uint32_t)SXML_IR_CONSTRUCTION_PRESERVES_TYPES;
     }
     if (state->static_context->constructs_untyped_elements) {
