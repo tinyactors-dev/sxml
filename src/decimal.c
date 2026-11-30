@@ -1029,9 +1029,9 @@ sxml_status sxml_decimal_from_floating_mantissa(
         *mantissa = result;
         return SXML_STATUS_OK;
     }
-    /* Very wide pictures can require a mantissa outside the input type's
-       range. Shift the decimal representation directly in that case. */
-    if (request.scaling_factor > (request.is_float ? FLT_MAX_10_EXP : DBL_MAX_10_EXP)) {
+    /* The last decade of the input type is only partially representable. */
+    const size_t widest_mantissa = (request.is_float ? FLT_MAX_10_EXP : DBL_MAX_10_EXP) + 1;
+    if (request.scaling_factor > widest_mantissa) {
         result.value.number.exp -= (mpd_ssize_t)result.exponent;
         *mantissa = result;
         return SXML_STATUS_OK;
@@ -1050,6 +1050,13 @@ sxml_status sxml_decimal_from_floating_mantissa(
         sxml_decimal_finalize(&exact);
     }
     sxml_decimal_leave_scope(previous_scope);
+    /* A mantissa outside the floating type's range can still be written
+       by shifting the decimal point. */
+    if (status == SXML_STATUS_OK && !sxml_decimal_split_double(binary.double_number).is_finite) {
+        result.value.number.exp -= (mpd_ssize_t)result.exponent;
+        *mantissa = result;
+        return SXML_STATUS_OK;
+    }
     sxml_decimal_finalize(&result.value);
     if (status == SXML_STATUS_OK) {
         status = sxml_decimal_from_binary(configuration, &binary, &result.value);

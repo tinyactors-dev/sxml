@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:distinct-values
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Removes duplicate atomic values from a sequence, keeping the first of each set of equal values, in the order they first appear.
 
@@ -92,6 +92,12 @@ sxml prints:
 
 - **W3C QT4 test suite** (`fn-distinct-values`): 119 passed, 1 failed, 0 errors, 5 not run
 - **The specification's examples:** 2 passed, 0 failed, 0 not run here
+
+::: details Test suite discrepancies
+
+- `fn-distinct-values/cbcl-distinct-values-002c` (XQ40, fail). F&O 4.0 compares numbers by atomic-equal without numeric promotion. The fixture merges distinct binary representations of 333.3.
+
+:::
 
 ## See also
 

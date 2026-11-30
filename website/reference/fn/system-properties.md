@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:system-properties
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns a map describing the processor: the XPath and XSD versions it implements, its name and version, and which optional features it supports. The keys are QNames, such as `#product-name`.
 
@@ -72,6 +72,12 @@ sxml prints:
 
 - **W3C QT4 test suite** (`fn-system-properties`): 22 passed, 1 failed, 0 errors, 12 not run
 - **The specification's examples:** 1 passed, 0 failed, 2 not run here
+
+::: details Test suite discrepancies
+
+- `fn-system-properties/system-properties-010` (XP40 XQ40, fail). The fixture expects the supported #supports-arithmetic-mode-decimal property to be absent.
+
+:::
 
 ## See also
 

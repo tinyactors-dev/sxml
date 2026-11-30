@@ -703,6 +703,8 @@ static void test_format_number_through_the_api(sxml_test_state *state) {
         VALUE("format-number(xs:float('3.4028235E38'), '0.0e0')", "3.4e38"),
         VALUE("format-number(4.9E-324, '0.0e0')", "4.9e-324"),
         VALUE("format-number(xs:float('1.4E-45'), '0.00e0')", "1.40e-45"),
+        VALUE("format-number(xs:float('1.4E-45'), '000000000000000000000000000000000000000.0e0')",
+              "140129850000000000000000000000000000000.0e-83"),
         VALUE("format-number(1.7976931348623157E308, '0.0e0')", "1.8e308"),
         VALUE("format-number(0.123456789012345678, '0.000000000000000000')",
               "0.123456789012345678"),

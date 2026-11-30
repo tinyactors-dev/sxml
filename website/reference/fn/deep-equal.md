@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:deep-equal
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Tells whether two sequences hold the same items in the same order, comparing nodes by their names, attributes and content, maps and arrays by their entries, and atomic values by value.
 
@@ -105,6 +105,16 @@ false()
 
 - **W3C QT4 test suite** (`fn-deep-equal`): 578 passed, 5 failed, 0 errors, 4 not run
 - **The specification's examples:** 22 passed, 0 failed, 0 not run here
+
+::: details Test suite discrepancies
+
+- `fn-deep-equal/K2-SeqDeepEqualFunc-38` (XQ40, fail). F&O 4.0 defines type-variety for element comparison as simple versus complex. The compared schema types are all complex.
+- `fn-deep-equal/deep-equal-40-function-items-092` (XP40 XQ40, fail). F&O 4.0 §1.9.1 permits a negative answer for different originating expressions. One function comes from function-lookup and the other from a named function reference.
+- `fn-deep-equal/deep-equal-40-function-items-106` (XP40 XQ40, fail). F&O 4.0 §1.9.1 permits a negative answer for different originating expressions. One function comes from partial-apply and the other from a partial function application expression.
+- `fn-deep-equal/deep-equal-40-function-items-119` (XP40 XQ40, fail). F&O 4.0 §1.9.1 requires indistinguishable call results for function equivalence. The closures return an integer and a decimal that a type test can distinguish.
+- `fn-deep-equal/deep-equal-40-function-items-120` (XP40 XQ40, fail). F&O 4.0 §1.9.1 requires indistinguishable call results for function equivalence. The closures return a string and an untyped atomic value that a type test can distinguish.
+
+:::
 
 ## See also
 

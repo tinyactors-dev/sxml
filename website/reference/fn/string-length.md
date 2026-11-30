@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:string-length
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns the number of characters (Unicode codepoints) in a value's string form; with no argument, in the string value of the context item.
 
@@ -78,6 +78,12 @@ sxml prints:
 
 - **W3C QT4 test suite** (`fn-string-length`): 42 passed, 1 failed, 0 errors, 1 not run
 - **The specification's examples:** 4 passed, 0 failed, 0 not run here
+
+::: details Test suite discrepancies
+
+- `fn-string-length/fn-string-length-26` (XQ40, fail). XDM 4.0 §7.4.3.1.3 and §7.6 allow the schema-normalized representation of a typed element. The fixture requires its original whitespace padding.
+
+:::
 
 ## See also
 

@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:type-available
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Tells whether a schema type of a given name is known to the stylesheet: a built-in type such as `xs:integer` or one from an imported schema. XSLT only.
 
@@ -53,6 +53,12 @@ true true false
 
 - **W3C XSLT 4.0 test suite** (`type-available`): 5 passed, 1 failed, 0 errors, 2 not run
 - **Declared type:** parameter $name: the specification declares (xs:string | xs:QName), sxml xs:anyAtomicType
+
+::: details Test suite discrepancies
+
+- `type-available/type-available-0151` (XT40, fail). The legacy fixture assumes that xs:dateTimeStamp is unavailable. It is an available schema type in sxml.
+
+:::
 
 ## See also
 

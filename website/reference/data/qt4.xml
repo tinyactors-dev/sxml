@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <qt4-evidence suite-commit="166453359bd7770fb113b6d9c9015df7f7fa5d02" xslt-suite-commit="91328fbf0fed4a5d2813eb3661808ee53cb961ba">
-  <run spec="XP40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
-  <run spec="XQ40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
-  <run spec="XT40" commit="71ba985c889786a5fbe4d7e1bcbe48f2d15e7e2e" date="2026-11-30" />
+  <run spec="XP40" commit="877dab1466dd26964cee4d0add09102a708c2936" date="2026-11-30" />
+  <run spec="XQ40" commit="877dab1466dd26964cee4d0add09102a708c2936" date="2026-11-30" />
+  <run spec="XT40" commit="877dab1466dd26964cee4d0add09102a708c2936" date="2026-11-30" />
   <test-set name="accept" links="" suite="xslt40" file="tests/decl/accept/_accept-test-set.xml">
     <result spec="XT40" pass="48" fail="0" error="0" not-run="0" wrong-error="2" />
   </test-set>
@@ -10,14 +10,19 @@
     <result spec="XT40" pass="52" fail="0" error="0" not-run="1" wrong-error="0" />
   </test-set>
   <test-set name="accumulator" links="" suite="xslt40" file="tests/decl/accumulator/_accumulator-test-set.xml">
-    <result spec="XT40" pass="106" fail="2" error="0" not-run="0" wrong-error="1" />
+    <result spec="XT40" pass="106" fail="2" error="0" not-run="0" wrong-error="1">
+      <failure case="accumulator-054" outcome="fail" fingerprint="b33fee7b24892fa517f05e336bed3b2063e6f5830354f0417816659c126667d2" />
+      <failure case="accumulator-073" outcome="fail" fingerprint="bbc39a6dcab7a34b95246b5433ec9862defb9ffd822c5c024504f129e1c5ee59" />
+    </result>
   </test-set>
   <test-set name="analyze-string" links="" suite="xslt40" file="tests/insn/analyze-string/_analyze-string-test-set.xml">
     <result spec="XT40" pass="61" fail="0" error="0" not-run="6" wrong-error="1" />
   </test-set>
   <test-set name="app-CatalogCheck" links="doc-xquery30-Catalog title">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="18" wrong-error="0" />
-    <result spec="XQ40" pass="17" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="17" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="Catalog016" outcome="fail" fingerprint="c0808de730d8319af546ae042fbd1c392a448e8d8836ab0fb6a28a204e7f00f1" />
+    </result>
   </test-set>
   <test-set name="app-Demos" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="13" wrong-error="0" />
@@ -96,20 +101,42 @@
     <result spec="XQ40" pass="21" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="app-spec-examples" links="">
-    <result spec="XP40" pass="1354" fail="4" error="0" not-run="140" wrong-error="0" />
-    <result spec="XQ40" pass="1492" fail="6" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="1354" fail="4" error="0" not-run="140" wrong-error="0">
+      <failure case="fo-test-fn-analyze-string-002" outcome="fail" fingerprint="f2fa83ea1319c0c023872da96faddd94cc7be2a896ebd6ae35857174636259ac" />
+      <failure case="fo-test-fn-analyze-string-003" outcome="fail" fingerprint="a526e98bb39877c3d3d0d251ab577a330798944bfef5c24587b2c52c9d9407c8" />
+      <failure case="fo-test-fn-analyze-string-004" outcome="fail" fingerprint="1021013afab42ecba917a2c9e8fbb2cbcd1cef1b3e2a0691c76a0741379183d0" />
+      <failure case="fo-test-fn-analyze-string-006" outcome="fail" fingerprint="8bf80d0c411c8362d79c7d621f17eeb38fef0c15e72ccf25a02a5e03f8de935b" />
+    </result>
+    <result spec="XQ40" pass="1492" fail="6" error="0" not-run="0" wrong-error="0">
+      <failure case="fo-test-fn-analyze-string-002" outcome="fail" fingerprint="f2fa83ea1319c0c023872da96faddd94cc7be2a896ebd6ae35857174636259ac" />
+      <failure case="fo-test-fn-analyze-string-003" outcome="fail" fingerprint="a526e98bb39877c3d3d0d251ab577a330798944bfef5c24587b2c52c9d9407c8" />
+      <failure case="fo-test-fn-analyze-string-004" outcome="fail" fingerprint="1021013afab42ecba917a2c9e8fbb2cbcd1cef1b3e2a0691c76a0741379183d0" />
+      <failure case="fo-test-fn-analyze-string-006" outcome="fail" fingerprint="8bf80d0c411c8362d79c7d621f17eeb38fef0c15e72ccf25a02a5e03f8de935b" />
+      <failure case="fo-test-fn-map-to-element-004" outcome="fail" fingerprint="dfbb8c2032060a50a039605d37b365492aec627dcd0597217962a9a21f27fccc" />
+      <failure case="fo-test-fn-sort-with-005" outcome="fail" fingerprint="2e72b459c8eccb6120457743c69cd027e96b1de45b07c64185a7984e20e37bdc" />
+    </result>
   </test-set>
   <test-set name="apply-imports" links="" suite="xslt40" file="tests/insn/apply-imports/_apply-imports-test-set.xml">
     <result spec="XT40" pass="5" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="apply-templates" links="" suite="xslt40" file="tests/insn/apply-templates/_apply-templates-test-set.xml">
-    <result spec="XT40" pass="39" fail="1" error="0" not-run="13" wrong-error="0" />
+    <result spec="XT40" pass="39" fail="1" error="0" not-run="13" wrong-error="0">
+      <failure case="conflict-resolution-1901a" outcome="fail" fingerprint="73dcc6532f4a7693b8fdb91565e8a2b2e5b4e2bc1a4696d52efa27312509a628" />
+    </result>
   </test-set>
   <test-set name="apply-templates-fn" links="" suite="xslt40" file="tests/fn/apply-templates-fn/_apply-templates-fn-test-set.xml">
-    <result spec="XT40" pass="4" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="4" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="fn-apply-templates-003" outcome="fail" fingerprint="2edd60d83175e1d671c14a62d5031ce43d9b9c5131db5f863edfde4c60b461a0" />
+    </result>
   </test-set>
   <test-set name="array" links="" suite="xslt40" file="tests/insn/array/_array-test-set.xml">
-    <result spec="XT40" pass="26" fail="5" error="0" not-run="6" wrong-error="0" />
+    <result spec="XT40" pass="26" fail="5" error="0" not-run="6" wrong-error="0">
+      <failure case="array-017" outcome="fail" fingerprint="ca758765af4222fb70cd483772f9047e9db31de4a5b2ad56b9196d4aa5590f51" />
+      <failure case="array-023" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="array-024" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="array-025" outcome="fail" fingerprint="e4f88c770accc049cfb2bd1f43fbb8757285a0cb0abdfb859532f18a91798777" />
+      <failure case="array-032" outcome="fail" fingerprint="86b259a9ba4b9590b9152d9f74dc1c9f40bd22b9b41645ccab3f1889752436b0" />
+    </result>
   </test-set>
   <test-set name="array-append" links="func-array-append">
     <result spec="XP40" pass="8" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -236,19 +263,33 @@
     <result spec="XQ40" pass="6" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="arrays" links="" suite="xslt40" file="tests/type/arrays/_arrays-test-set.xml">
-    <result spec="XT40" pass="75" fail="2" error="0" not-run="10" wrong-error="0" />
+    <result spec="XT40" pass="75" fail="2" error="0" not-run="10" wrong-error="0">
+      <failure case="arrays-010" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="arrays-024" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+    </result>
   </test-set>
   <test-set name="as" links="" suite="xslt40" file="tests/attr/as/_as-test-set.xml">
-    <result spec="XT40" pass="192" fail="4" error="0" not-run="7" wrong-error="0" />
+    <result spec="XT40" pass="192" fail="4" error="0" not-run="7" wrong-error="0">
+      <failure case="as-1303" outcome="fail" fingerprint="be0e790011156071f7410c2882031d50f5e0d3dda89eb8deee719ab37157484b" />
+      <failure case="as-1304" outcome="fail" fingerprint="8eb9e33dbe486168898b24e8d53875fa0e899b8167cb1fa886667de078a8629c" />
+      <failure case="as-3301" outcome="fail" fingerprint="a6c101dec2e7cea191ce4733071da35c3027adac6390cc67129ef671bd1bfb59" />
+      <failure case="as-3401" outcome="fail" fingerprint="066523223a3a78d48f7f0d0f98fb6db5347e8aec93dcd349073e3df07c807da4" />
+    </result>
   </test-set>
   <test-set name="assert" links="" suite="xslt40" file="tests/insn/assert/_assert-test-set.xml">
     <result spec="XT40" pass="8" fail="0" error="0" not-run="1" wrong-error="1" />
   </test-set>
   <test-set name="attribute" links="" suite="xslt40" file="tests/insn/attribute/_attribute-test-set.xml">
-    <result spec="XT40" pass="26" fail="2" error="0" not-run="0" wrong-error="2" />
+    <result spec="XT40" pass="26" fail="2" error="0" not-run="0" wrong-error="2">
+      <failure case="attribute-0301" outcome="fail" fingerprint="12075f4f5e1d1eae97aff634925c8dc5c1bbf6fc42c8c1fc16469e00b8d037ea" />
+      <failure case="attribute-0806" outcome="fail" fingerprint="00cf23b29e6d41b00b2d5ab0646587c47048ba1bf9cdb1969815454cea1e027a" />
+    </result>
   </test-set>
   <test-set name="attribute-set" links="" suite="xslt40" file="tests/decl/attribute-set/_attribute-set-test-set.xml">
-    <result spec="XT40" pass="47" fail="2" error="0" not-run="1" wrong-error="0" />
+    <result spec="XT40" pass="47" fail="2" error="0" not-run="1" wrong-error="0">
+      <failure case="attribute-set-1508" outcome="fail" fingerprint="65b37015b464bb51c9a12735226cca440d3a7b447869187618f0514700aa0164" />
+      <failure case="attribute-set-1509" outcome="fail" fingerprint="65b37015b464bb51c9a12735226cca440d3a7b447869187618f0514700aa0164" />
+    </result>
   </test-set>
   <test-set name="available-system-properties" links="" suite="xslt40" file="tests/fn/available-system-properties/_available-system-properties-test-set.xml">
     <result spec="XT40" pass="29" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -260,10 +301,16 @@
     <result spec="XT40" pass="202" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="backwards" links="" suite="xslt40" file="tests/misc/backwards/_backwards-test-set.xml">
-    <result spec="XT40" pass="46" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="46" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="backwards-022" outcome="fail" fingerprint="8bfee292e18c8c876b9935c18e8b963b7169c46b4f6102f641157917e49b66a4" />
+    </result>
   </test-set>
   <test-set name="base-uri" links="" suite="xslt40" file="tests/fn/base-uri/_base-uri-test-set.xml">
-    <result spec="XT40" pass="51" fail="3" error="0" not-run="1" wrong-error="0" />
+    <result spec="XT40" pass="51" fail="3" error="0" not-run="1" wrong-error="0">
+      <failure case="base-uri-024" outcome="fail" fingerprint="af3635d6cf7c993f4a539d064ddc8c59916b79a5041f9d98fabb1ce2dba28f67" />
+      <failure case="base-uri-051a" outcome="fail" fingerprint="b6362968383dc9b5cae9e82fdd56e0b490496f78f1ada7e2abb3a12e688fde7d" />
+      <failure case="base-uri-053" outcome="fail" fingerprint="8bfaa3ef57d01c6888f1c3665008caf2c8f6f6b248a58b181282ed85c2e51a90" />
+    </result>
   </test-set>
   <test-set name="bin-and" links="">
     <result spec="XP40" pass="11" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -413,16 +460,23 @@
     <result spec="XT40" pass="32" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="capture" links="" suite="xslt40" file="tests/attr/capture/_capture-test-set.xml">
-    <result spec="XT40" pass="8" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="8" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="capture-206" outcome="fail" fingerprint="d8d19d307a5ee08656a2858228a7addef7366107a2b3c81209d5fdab1b483431" />
+    </result>
   </test-set>
   <test-set name="castable" links="" suite="xslt40" file="tests/expr/castable/_castable-test-set.xml">
     <result spec="XT40" pass="9" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="catalog" links="" suite="xslt40" file="tests/misc/catalog/_catalog-test-set.xml">
-    <result spec="XT40" pass="8" fail="2" error="0" not-run="3" wrong-error="0" />
+    <result spec="XT40" pass="8" fail="2" error="0" not-run="3" wrong-error="0">
+      <failure case="catalog-001" outcome="fail" fingerprint="a936891a85960e1570001de70cc6d3501850a0779f72a69baa103f94cf313957" />
+      <failure case="catalog-005" outcome="fail" fingerprint="f796d5ae25157ca8e8e401ed13e51c44bab9a662cd8cd3243bcfc0f15c4d8c56" />
+    </result>
   </test-set>
   <test-set name="character-map" links="" suite="xslt40" file="tests/decl/character-map/_character-map-test-set.xml">
-    <result spec="XT40" pass="32" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="32" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="character-map-026" outcome="fail" fingerprint="6f27de8b94e874031f119371dfe1638bd23579250e69992584acdf5f75708cf9" />
+    </result>
   </test-set>
   <test-set name="choose" links="" suite="xslt40" file="tests/insn/choose/_choose-test-set.xml">
     <result spec="XT40" pass="63" fail="0" error="0" not-run="0" wrong-error="2" />
@@ -431,7 +485,9 @@
     <result spec="XT40" pass="42" fail="0" error="0" not-run="0" wrong-error="1" />
   </test-set>
   <test-set name="collection" links="" suite="xslt40" file="tests/fn/collection/_collection-test-set.xml">
-    <result spec="XT40" pass="5" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="5" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="collection-006" outcome="fail" fingerprint="63e4f880d964129896eaf327d7245f76dc1181f51d239637b4e82fe19ba342ef" />
+    </result>
   </test-set>
   <test-set name="construct-node" links="" suite="xslt40" file="tests/insn/construct-node/_construct-node-test-set.xml">
     <result spec="XT40" pass="34" fail="0" error="0" not-run="1" wrong-error="0" />
@@ -440,7 +496,13 @@
     <result spec="XT40" pass="30" fail="0" error="0" not-run="0" wrong-error="2" />
   </test-set>
   <test-set name="copy" links="" suite="xslt40" file="tests/insn/copy/_copy-test-set.xml">
-    <result spec="XT40" pass="160" fail="5" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="160" fail="5" error="0" not-run="0" wrong-error="0">
+      <failure case="copy-1221" outcome="fail" fingerprint="11bc81cd91585c6243ce44f5bcbf353929940a0f0ec766b5dd92b789e41cc1e6" />
+      <failure case="copy-5405" outcome="fail" fingerprint="2f06c33c40bc9fb8fec8c43d085b51c7919dbda66af0896e45c90713e673aebc" />
+      <failure case="copy-5501" outcome="fail" fingerprint="bca23fce6976d24be0510951508150e4790f813379aec6f9a3a2411bc2038f3a" />
+      <failure case="copy-5502" outcome="fail" fingerprint="bca23fce6976d24be0510951508150e4790f813379aec6f9a3a2411bc2038f3a" />
+      <failure case="copy-5503" outcome="fail" fingerprint="dab47c0a939d6cb0a643b638f3511d477714f644ab683edd5f8b1e34380becb3" />
+    </result>
   </test-set>
   <test-set name="copy-of" links="" suite="xslt40" file="tests/fn/copy-of/_copy-of-test-set.xml">
     <result spec="XT40" pass="13" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -458,7 +520,13 @@
     <result spec="XT40" pass="28" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="date" links="" suite="xslt40" file="tests/type/date/_date-test-set.xml">
-    <result spec="XT40" pass="125" fail="5" error="0" not-run="9" wrong-error="0" />
+    <result spec="XT40" pass="125" fail="5" error="0" not-run="9" wrong-error="0">
+      <failure case="date-064" outcome="fail" fingerprint="de917a378da2fb68c955f741f6b8261da2e24aaad79bc9878eba52c5db0729c3" />
+      <failure case="date-094e" outcome="fail" fingerprint="0639802e3f7594752f32a4ae1df1ab592988cd400b26583d4c6aa8faa2a67f43" />
+      <failure case="date-094f" outcome="fail" fingerprint="a369649e69279e64b4b4e45a4ed065be53693a0ce7bd89c926290fade3cb5fbe" />
+      <failure case="date-095e" outcome="fail" fingerprint="5820b03f4c5c399eeb9a97c2724ca1f941fc463654241af09625687f393bfe60" />
+      <failure case="date-095f" outcome="fail" fingerprint="7b0b4e699a73e5727decc726b19abf4c67a0bc2e2d9d52226f616a0def830890" />
+    </result>
   </test-set>
   <test-set name="declared-modes" links="" suite="xslt40" file="tests/attr/declared-modes/_declared-modes-test-set.xml">
     <result spec="XT40" pass="14" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -470,10 +538,18 @@
     <result spec="XT40" pass="28" fail="0" error="0" not-run="4" wrong-error="0" />
   </test-set>
   <test-set name="docbook" links="" suite="xslt40" file="tests/misc/docbook/_docbook-test-set.xml">
-    <result spec="XT40" pass="2" fail="2" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="2" fail="2" error="0" not-run="0" wrong-error="0">
+      <failure case="docbook-003" outcome="fail" fingerprint="f69446f35988c37addd78e32709c7d844bb44fca5b4c3a80ac6e7371796ee125" />
+      <failure case="docbook-004" outcome="fail" fingerprint="f69446f35988c37addd78e32709c7d844bb44fca5b4c3a80ac6e7371796ee125" />
+    </result>
   </test-set>
   <test-set name="document" links="" suite="xslt40" file="tests/fn/document/_document-test-set.xml">
-    <result spec="XT40" pass="94" fail="4" error="0" not-run="0" wrong-error="1" />
+    <result spec="XT40" pass="94" fail="4" error="0" not-run="0" wrong-error="1">
+      <failure case="document-2402" outcome="fail" fingerprint="07ff33c2460cad7f3acde843b983417feccd74738474ebacaabaa9932c219d3c" />
+      <failure case="document-4045" outcome="fail" fingerprint="3d3306bc5b1e47337b44a44bd63a7c15cb9d2a4374d37a80c8d4f9447bcef802" />
+      <failure case="document-4066" outcome="fail" fingerprint="6837d775d3b19820802754ba95e8dbe3033ac9bf9dcf57b8990130ec14b91477" />
+      <failure case="document-4067" outcome="fail" fingerprint="0ddc5373fe002133d82ac66a8522b552286a47c3e00052d8b659e5984e2b8249" />
+    </result>
   </test-set>
   <test-set name="element" links="" suite="xslt40" file="tests/insn/element/_element-test-set.xml">
     <result spec="XT40" pass="29" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -482,17 +558,29 @@
     <result spec="XT40" pass="0" fail="0" error="0" not-run="23" wrong-error="0" />
   </test-set>
   <test-set name="error" links="" suite="xslt40" file="tests/misc/error/_error-test-set.xml">
-    <result spec="XT40" pass="505" fail="4" error="0" not-run="57" wrong-error="14" />
+    <result spec="XT40" pass="505" fail="4" error="0" not-run="57" wrong-error="14">
+      <failure case="error-0905a" outcome="fail" fingerprint="79a0bf2fe1fb92d903cdf28d4af3f4d22384d107fae4a8118693a91e53c3731e" />
+      <failure case="error-1162b" outcome="fail" fingerprint="1d756904c7551e8aafd1a4cea26520b4fe00101a7b6e2d38a74c516116d3b047" />
+      <failure case="error-1450b" outcome="fail" fingerprint="a18dce60c100b608ccbe2a69f420b99cb8667498afa50e25d0dcef00314ccdc1" />
+      <failure case="error-1500a" outcome="fail" fingerprint="d71d3f08b98c220c58bc58fbf6bc11d15dbbd7a206fec96aa4ee9e77d1536aa4" />
+    </result>
   </test-set>
   <test-set name="evaluate" links="" suite="xslt40" file="tests/insn/evaluate/_evaluate-test-set.xml">
-    <result spec="XT40" pass="69" fail="2" error="0" not-run="2" wrong-error="10" />
+    <result spec="XT40" pass="69" fail="2" error="0" not-run="2" wrong-error="10">
+      <failure case="evaluate-008a" outcome="fail" fingerprint="b9a154a6debc81a75983973aa3fe0e931111aacf9884bc8da34fd4dbaac00c42" />
+      <failure case="evaluate-460-trusted" outcome="fail" fingerprint="74ba03c70facb9b1439bf9ba1d85b32294b27661a6b6acae4acad5957784e38e" />
+    </result>
   </test-set>
   <test-set name="expand-text" links="" suite="xslt40" file="tests/attr/expand-text/_expand-text-test-set.xml">
     <result spec="XT40" pass="64" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="expath-file" links="">
-    <result spec="XP40" pass="266" fail="1" error="0" not-run="3" wrong-error="0" />
-    <result spec="XQ40" pass="269" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="266" fail="1" error="0" not-run="3" wrong-error="0">
+      <failure case="EXPath-file-appendText3-002" outcome="fail" fingerprint="fda6f0e28073bd2beaaf5f15e476f95bbf5f14ab47afded6c13cb9fa713b2988" />
+    </result>
+    <result spec="XQ40" pass="269" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="EXPath-file-appendText3-002" outcome="fail" fingerprint="fda6f0e28073bd2beaaf5f15e476f95bbf5f14ab47afded6c13cb9fa713b2988" />
+    </result>
     <part function="file:append">
       <result spec="XP40" pass="3" fail="0" error="0" not-run="1" wrong-error="0" />
       <result spec="XQ40" pass="4" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -502,8 +590,12 @@
       <result spec="XQ40" pass="4" fail="0" error="0" not-run="0" wrong-error="0" />
     </part>
     <part function="file:append-text">
-      <result spec="XP40" pass="11" fail="1" error="0" not-run="0" wrong-error="0" />
-      <result spec="XQ40" pass="11" fail="1" error="0" not-run="0" wrong-error="0" />
+      <result spec="XP40" pass="11" fail="1" error="0" not-run="0" wrong-error="0">
+        <failure case="EXPath-file-appendText3-002" outcome="fail" fingerprint="fda6f0e28073bd2beaaf5f15e476f95bbf5f14ab47afded6c13cb9fa713b2988" />
+      </result>
+      <result spec="XQ40" pass="11" fail="1" error="0" not-run="0" wrong-error="0">
+        <failure case="EXPath-file-appendText3-002" outcome="fail" fingerprint="fda6f0e28073bd2beaaf5f15e476f95bbf5f14ab47afded6c13cb9fa713b2988" />
+      </result>
     </part>
     <part function="file:append-text-lines">
       <result spec="XP40" pass="6" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -688,7 +780,14 @@
   </test-set>
   <test-set name="fn-analyze-string" links="func-analyze-string">
     <result spec="XP40" pass="32" fail="0" error="0" not-run="17" wrong-error="0" />
-    <result spec="XQ40" pass="42" fail="6" error="0" not-run="1" wrong-error="0" />
+    <result spec="XQ40" pass="42" fail="6" error="0" not-run="1" wrong-error="0">
+      <failure case="analyzeString-031" outcome="fail" fingerprint="db6a3c6ff7c4a600aa476eb604418f62bcf4d0bffdf224ecab7087dc6ea17548" />
+      <failure case="analyzeString-032" outcome="fail" fingerprint="4771f2dbf18090278f6add41d4b40083f94d613ea46859db69424b5eff3db68a" />
+      <failure case="analyzeString-033" outcome="fail" fingerprint="7c734ec3989a3eb61f4a92e49cb88a18c3b9f846d51e4058aa0dfc7607829cea" />
+      <failure case="analyzeString-034" outcome="fail" fingerprint="28f812c6e5312143c67a8c3e81cc31f5a923f12e5a661143a3adf80625fc2d48" />
+      <failure case="analyzeString-035" outcome="fail" fingerprint="d82924d628c28047207790fcde64717e6f28005a5b992d01d6047a6e68178115" />
+      <failure case="analyzeString-040" outcome="fail" fingerprint="a7ac404c7d8fcb6c77fc7870c02bc3f1b35f4df7eb9fee80c6272b9761514fdc" />
+    </result>
   </test-set>
   <test-set name="fn-apply" links="func-apply">
     <result spec="XP40" pass="18" fail="0" error="0" not-run="4" wrong-error="0" />
@@ -751,8 +850,24 @@
     <result spec="XQ40" pass="100" fail="0" error="0" not-run="10" wrong-error="0" />
   </test-set>
   <test-set name="fn-collation" links="">
-    <result spec="XP40" pass="74" fail="7" error="0" not-run="0" wrong-error="8" />
-    <result spec="XQ40" pass="74" fail="7" error="0" not-run="0" wrong-error="8" />
+    <result spec="XP40" pass="74" fail="7" error="0" not-run="0" wrong-error="8">
+      <failure case="fn-collation-UCA-012" outcome="fail" fingerprint="efa9d291de3cc1d98f33fce4eb538fbe245676a4f6598094d0bd8bdb2e60b41b" />
+      <failure case="fn-collation-UCA-013" outcome="fail" fingerprint="efa9d291de3cc1d98f33fce4eb538fbe245676a4f6598094d0bd8bdb2e60b41b" />
+      <failure case="fn-collation-UCA-014" outcome="fail" fingerprint="580446acf3d907e5a2c3d60bf2023ddafb1862d7b69810b7706fc19dbf5cbd7e" />
+      <failure case="fn-collation-UCA-015" outcome="fail" fingerprint="580446acf3d907e5a2c3d60bf2023ddafb1862d7b69810b7706fc19dbf5cbd7e" />
+      <failure case="fn-collation-UCA-016" outcome="fail" fingerprint="580446acf3d907e5a2c3d60bf2023ddafb1862d7b69810b7706fc19dbf5cbd7e" />
+      <failure case="fn-collation-UCA-017" outcome="fail" fingerprint="efa9d291de3cc1d98f33fce4eb538fbe245676a4f6598094d0bd8bdb2e60b41b" />
+      <failure case="fn-collation-UCA-019" outcome="fail" fingerprint="580446acf3d907e5a2c3d60bf2023ddafb1862d7b69810b7706fc19dbf5cbd7e" />
+    </result>
+    <result spec="XQ40" pass="74" fail="7" error="0" not-run="0" wrong-error="8">
+      <failure case="fn-collation-UCA-012" outcome="fail" fingerprint="efa9d291de3cc1d98f33fce4eb538fbe245676a4f6598094d0bd8bdb2e60b41b" />
+      <failure case="fn-collation-UCA-013" outcome="fail" fingerprint="efa9d291de3cc1d98f33fce4eb538fbe245676a4f6598094d0bd8bdb2e60b41b" />
+      <failure case="fn-collation-UCA-014" outcome="fail" fingerprint="580446acf3d907e5a2c3d60bf2023ddafb1862d7b69810b7706fc19dbf5cbd7e" />
+      <failure case="fn-collation-UCA-015" outcome="fail" fingerprint="580446acf3d907e5a2c3d60bf2023ddafb1862d7b69810b7706fc19dbf5cbd7e" />
+      <failure case="fn-collation-UCA-016" outcome="fail" fingerprint="580446acf3d907e5a2c3d60bf2023ddafb1862d7b69810b7706fc19dbf5cbd7e" />
+      <failure case="fn-collation-UCA-017" outcome="fail" fingerprint="efa9d291de3cc1d98f33fce4eb538fbe245676a4f6598094d0bd8bdb2e60b41b" />
+      <failure case="fn-collation-UCA-019" outcome="fail" fingerprint="580446acf3d907e5a2c3d60bf2023ddafb1862d7b69810b7706fc19dbf5cbd7e" />
+    </result>
   </test-set>
   <test-set name="fn-collation-available" links="">
     <result spec="XP40" pass="8" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -763,8 +878,8 @@
     <result spec="XQ40" pass="37" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-collection" links="func-collection func-collection">
-    <result spec="XP40" pass="25" fail="0" error="0" not-run="8" wrong-error="0" />
-    <result spec="XQ40" pass="32" fail="0" error="0" not-run="1" wrong-error="0" />
+    <result spec="XP40" pass="24" fail="0" error="0" not-run="8" wrong-error="1" />
+    <result spec="XQ40" pass="31" fail="0" error="0" not-run="1" wrong-error="1" />
   </test-set>
   <test-set name="fn-compare" links="func-compare">
     <result spec="XP40" pass="234" fail="0" error="0" not-run="1" wrong-error="0" />
@@ -839,8 +954,19 @@
     <result spec="XQ40" pass="29" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-deep-equal" links="func-deep-equal">
-    <result spec="XP40" pass="449" fail="4" error="0" not-run="134" wrong-error="0" />
-    <result spec="XQ40" pass="578" fail="5" error="0" not-run="4" wrong-error="0" />
+    <result spec="XP40" pass="449" fail="4" error="0" not-run="134" wrong-error="0">
+      <failure case="deep-equal-40-function-items-092" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="deep-equal-40-function-items-106" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="deep-equal-40-function-items-119" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="deep-equal-40-function-items-120" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+    </result>
+    <result spec="XQ40" pass="578" fail="5" error="0" not-run="4" wrong-error="0">
+      <failure case="K2-SeqDeepEqualFunc-38" outcome="fail" fingerprint="cb8f2edb3b2f36de7eac7d2bd59351d8d580cc179f6d1d701282946981317460" />
+      <failure case="deep-equal-40-function-items-092" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="deep-equal-40-function-items-106" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="deep-equal-40-function-items-119" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="deep-equal-40-function-items-120" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+    </result>
   </test-set>
   <test-set name="fn-default-collation" links="func-default-collation">
     <result spec="XP40" pass="7" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -856,7 +982,9 @@
   </test-set>
   <test-set name="fn-distinct-values" links="func-distinct-values">
     <result spec="XP40" pass="106" fail="0" error="0" not-run="19" wrong-error="0" />
-    <result spec="XQ40" pass="119" fail="1" error="0" not-run="5" wrong-error="0" />
+    <result spec="XQ40" pass="119" fail="1" error="0" not-run="5" wrong-error="0">
+      <failure case="cbcl-distinct-values-002c" outcome="fail" fingerprint="ddde40c639c76138d064449dd4a995a0c25d7c963fd4a604a7b10f324e0996c1" />
+    </result>
   </test-set>
   <test-set name="fn-divide-decimals" links="">
     <result spec="XP40" pass="21" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -867,8 +995,8 @@
     <result spec="XQ40" pass="25" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-doc" links="func-doc">
-    <result spec="XP40" pass="65" fail="0" error="0" not-run="7" wrong-error="3" />
-    <result spec="XQ40" pass="71" fail="0" error="0" not-run="1" wrong-error="3" />
+    <result spec="XP40" pass="66" fail="0" error="0" not-run="7" wrong-error="2" />
+    <result spec="XQ40" pass="72" fail="0" error="0" not-run="1" wrong-error="2" />
   </test-set>
   <test-set name="fn-doc-available" links="func-doc-available">
     <result spec="XP40" pass="44" fail="0" error="0" not-run="3" wrong-error="0" />
@@ -884,7 +1012,9 @@
   </test-set>
   <test-set name="fn-duplicate-values" links="">
     <result spec="XP40" pass="113" fail="0" error="0" not-run="15" wrong-error="0" />
-    <result spec="XQ40" pass="127" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="127" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="cbcl-duplicate-values-002c" outcome="fail" fingerprint="966ab56da228b0118b41894ea5434302ccc9b28a45d31ca212d98b6843ab8a3a" />
+    </result>
   </test-set>
   <test-set name="fn-duration-to-seconds" links="func-duration-to-seconds">
     <result spec="XP40" pass="18" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -991,8 +1121,13 @@
     <result spec="XQ40" pass="102" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-format-number" links="func-format-number">
-    <result spec="XP40" pass="285" fail="5" error="0" not-run="18" wrong-error="0" />
-    <result spec="XQ40" pass="301" fail="1" error="0" not-run="6" wrong-error="0" />
+    <result spec="XP40" pass="286" fail="4" error="0" not-run="18" wrong-error="0">
+      <failure case="numberformat15" outcome="fail" fingerprint="212143e9fea1d951125f1129ec470abb7b9b7b2c2a4a6cb39f9ec021bd85c329" />
+      <failure case="numberformat38" outcome="fail" fingerprint="212143e9fea1d951125f1129ec470abb7b9b7b2c2a4a6cb39f9ec021bd85c329" />
+      <failure case="numberformat41" outcome="fail" fingerprint="212143e9fea1d951125f1129ec470abb7b9b7b2c2a4a6cb39f9ec021bd85c329" />
+      <failure case="numberformat42" outcome="fail" fingerprint="212143e9fea1d951125f1129ec470abb7b9b7b2c2a4a6cb39f9ec021bd85c329" />
+    </result>
+    <result spec="XQ40" pass="302" fail="0" error="0" not-run="6" wrong-error="0" />
   </test-set>
   <test-set name="fn-format-time" links="func-format-time">
     <result spec="XP40" pass="94" fail="0" error="0" not-run="4" wrong-error="0" />
@@ -1051,8 +1186,12 @@
     <result spec="XQ40" pass="27" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-html-doc" links="">
-    <result spec="XP40" pass="9" fail="1" error="0" not-run="0" wrong-error="0" />
-    <result spec="XQ40" pass="9" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="9" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="html-doc-010" outcome="fail" fingerprint="0ddcf13cec3fbb2379a548c12ecfd50bf90757c44891f28928ea998a3b1efcdf" />
+    </result>
+    <result spec="XQ40" pass="9" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="html-doc-010" outcome="fail" fingerprint="0ddcf13cec3fbb2379a548c12ecfd50bf90757c44891f28928ea998a3b1efcdf" />
+    </result>
   </test-set>
   <test-set name="fn-id" links="func-id">
     <result spec="XP40" pass="30" fail="0" error="0" not-run="31" wrong-error="0" />
@@ -1128,15 +1267,23 @@
   </test-set>
   <test-set name="fn-json-to-xml" links="func-json-to-xml">
     <result spec="XP40" pass="94" fail="0" error="0" not-run="10" wrong-error="0" />
-    <result spec="XQ40" pass="97" fail="1" error="0" not-run="6" wrong-error="0" />
+    <result spec="XQ40" pass="97" fail="1" error="0" not-run="6" wrong-error="0">
+      <failure case="json-to-xml-045" outcome="fail" fingerprint="61580476bb6ba2360bde5a4e879651b5c8115acf5a18e1db9e36b85e0860d405" />
+    </result>
   </test-set>
   <test-set name="fn-jtree" links="">
     <result spec="XP40" pass="30" fail="0" error="0" not-run="0" wrong-error="0" />
     <result spec="XQ40" pass="30" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-jvalue" links="">
-    <result spec="XP40" pass="14" fail="2" error="0" not-run="0" wrong-error="0" />
-    <result spec="XQ40" pass="14" fail="2" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="14" fail="2" error="0" not-run="0" wrong-error="0">
+      <failure case="fn-jvalue-902" outcome="fail" fingerprint="9612bd98de524f9bee3343ed0ea845850e09b9b1e1501dafb514617f51f9d41f" />
+      <failure case="fn-jvalue-904" outcome="fail" fingerprint="9612bd98de524f9bee3343ed0ea845850e09b9b1e1501dafb514617f51f9d41f" />
+    </result>
+    <result spec="XQ40" pass="14" fail="2" error="0" not-run="0" wrong-error="0">
+      <failure case="fn-jvalue-902" outcome="fail" fingerprint="9612bd98de524f9bee3343ed0ea845850e09b9b1e1501dafb514617f51f9d41f" />
+      <failure case="fn-jvalue-904" outcome="fail" fingerprint="9612bd98de524f9bee3343ed0ea845850e09b9b1e1501dafb514617f51f9d41f" />
+    </result>
   </test-set>
   <test-set name="fn-lang" links="func-lang">
     <result spec="XP40" pass="38" fail="0" error="0" not-run="8" wrong-error="0" />
@@ -1171,7 +1318,10 @@
     <result spec="XQ40" pass="36" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-map-to-element" links="">
-    <result spec="XP40" pass="226" fail="2" error="0" not-run="5" wrong-error="0" />
+    <result spec="XP40" pass="226" fail="2" error="0" not-run="5" wrong-error="0">
+      <failure case="map-to-element-014" outcome="fail" fingerprint="63f5b20fe11f06e3651016f107f7da27dcb006f713e895ebd39b5b2b58fd8cc8" />
+      <failure case="map-to-element-021" outcome="fail" fingerprint="85939507e8f5d0fab076d2851be9c8b5200c07fd15a298499e2627e61fc765fd" />
+    </result>
     <result spec="XQ40" pass="233" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-matches" links="func-matches">
@@ -1411,7 +1561,11 @@
     <result spec="XQ40" pass="28" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-serialize" links="func-serialize-xml">
-    <result spec="XP40" pass="225" fail="3" error="0" not-run="64" wrong-error="0" />
+    <result spec="XP40" pass="225" fail="3" error="0" not-run="64" wrong-error="0">
+      <failure case="serialize-csv-002" outcome="fail" fingerprint="90ad583f50837106a6b3c8c04a71942745d920658b6b98908f17c51a357117de" />
+      <failure case="serialize-csv-003" outcome="fail" fingerprint="eef55132c0ceb2df0709b1f71e7c3f3961faeb8d823b9b2110768bca2ad06292" />
+      <failure case="serialize-xml-157" outcome="fail" fingerprint="4c78fc297b558950e499c7eeb00676450d2ba7036d0599f03cf28011db5a74a2" />
+    </result>
     <result spec="XQ40" pass="283" fail="0" error="0" not-run="9" wrong-error="0" />
   </test-set>
   <test-set name="fn-siblings" links="">
@@ -1460,7 +1614,9 @@
   </test-set>
   <test-set name="fn-string-length" links="func-string-length">
     <result spec="XP40" pass="42" fail="0" error="0" not-run="2" wrong-error="0" />
-    <result spec="XQ40" pass="42" fail="1" error="0" not-run="1" wrong-error="0" />
+    <result spec="XQ40" pass="42" fail="1" error="0" not-run="1" wrong-error="0">
+      <failure case="fn-string-length-26" outcome="fail" fingerprint="185becc9cc52e7d20137b96becad971ae1a76099a5f23a4fc1d2e0ef2ed6dbd6" />
+    </result>
   </test-set>
   <test-set name="fn-string-to-codepoints" links="func-string-to-codepoints">
     <result spec="XP40" pass="44" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -1495,8 +1651,12 @@
     <result spec="XQ40" pass="229" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="fn-system-properties" links="func-system-properties">
-    <result spec="XP40" pass="22" fail="1" error="0" not-run="12" wrong-error="0" />
-    <result spec="XQ40" pass="22" fail="1" error="0" not-run="12" wrong-error="0" />
+    <result spec="XP40" pass="22" fail="1" error="0" not-run="12" wrong-error="0">
+      <failure case="system-properties-010" outcome="fail" fingerprint="2c1526748e394ae845d6d3d174960011708d149472ad60ddcf1fb6be02dacb77" />
+    </result>
+    <result spec="XQ40" pass="22" fail="1" error="0" not-run="12" wrong-error="0">
+      <failure case="system-properties-010" outcome="fail" fingerprint="2c1526748e394ae845d6d3d174960011708d149472ad60ddcf1fb6be02dacb77" />
+    </result>
   </test-set>
   <test-set name="fn-tail" links="func-head">
     <result spec="XP40" pass="5" fail="0" error="0" not-run="1" wrong-error="0" />
@@ -1527,8 +1687,14 @@
     <result spec="XQ40" pass="31" fail="0" error="0" not-run="1" wrong-error="0" />
   </test-set>
   <test-set name="fn-transform" links="func-transform">
-    <result spec="XP40" pass="128" fail="2" error="0" not-run="7" wrong-error="0" />
-    <result spec="XQ40" pass="131" fail="2" error="0" not-run="4" wrong-error="0" />
+    <result spec="XP40" pass="128" fail="2" error="0" not-run="7" wrong-error="0">
+      <failure case="fn-transform-27" outcome="fail" fingerprint="cb8f2edb3b2f36de7eac7d2bd59351d8d580cc179f6d1d701282946981317460" />
+      <failure case="fn-transform-82e" outcome="fail" fingerprint="b6d827b923c9a0306c7336c4f9f27d5ce607a200544c2d3f02988cc49b21f8bd" />
+    </result>
+    <result spec="XQ40" pass="131" fail="2" error="0" not-run="4" wrong-error="0">
+      <failure case="fn-transform-27" outcome="fail" fingerprint="cb8f2edb3b2f36de7eac7d2bd59351d8d580cc179f6d1d701282946981317460" />
+      <failure case="fn-transform-82e" outcome="fail" fingerprint="b6d827b923c9a0306c7336c4f9f27d5ce607a200544c2d3f02988cc49b21f8bd" />
+    </result>
   </test-set>
   <test-set name="fn-transitive-closure" links="func-transitive-closure">
     <result spec="XP40" pass="8" fail="0" error="0" not-run="3" wrong-error="0" />
@@ -1583,8 +1749,8 @@
     <result spec="XQ40" pass="28" fail="0" error="0" not-run="1" wrong-error="0" />
   </test-set>
   <test-set name="fn-uri-collection" links="func-uri-collection func-uri-collection">
-    <result spec="XP40" pass="7" fail="0" error="0" not-run="0" wrong-error="0" />
-    <result spec="XQ40" pass="7" fail="0" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="6" fail="0" error="0" not-run="0" wrong-error="1" />
+    <result spec="XQ40" pass="6" fail="0" error="0" not-run="0" wrong-error="1" />
   </test-set>
   <test-set name="fn-void" links="">
     <result spec="XP40" pass="5" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -1596,11 +1762,16 @@
   </test-set>
   <test-set name="fn-xml-to-json" links="func-json-to-xml">
     <result spec="XP40" pass="99" fail="0" error="0" not-run="71" wrong-error="0" />
-    <result spec="XQ40" pass="163" fail="1" error="0" not-run="6" wrong-error="0" />
+    <result spec="XQ40" pass="163" fail="1" error="0" not-run="6" wrong-error="0">
+      <failure case="xml-to-json-065" outcome="fail" fingerprint="84d2881f3b2f17af040c0a15db03cfbff428eba9037a3f503941da5a10d99114" />
+    </result>
   </test-set>
   <test-set name="fn-xsd-validator" links="">
     <result spec="XP40" pass="3" fail="0" error="0" not-run="73" wrong-error="0" />
-    <result spec="XQ40" pass="73" fail="2" error="0" not-run="0" wrong-error="1" />
+    <result spec="XQ40" pass="73" fail="2" error="0" not-run="0" wrong-error="1">
+      <failure case="xsd-validator-082" outcome="fail" fingerprint="6f3a8034d3fbb479e2a048104b30ce360065ca6418ba1df7e26cf99027e1ee34" />
+      <failure case="xsd-validator-092" outcome="fail" fingerprint="1d9afa353d9061970c6ec7bcdedd96af116cc699d44b6b7c0a9c4d4e0139a8fc" />
+    </result>
   </test-set>
   <test-set name="fn-year-from-date" links="func-year-from-date">
     <result spec="XP40" pass="29" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -1622,19 +1793,37 @@
     <result spec="XT40" pass="4" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="for-each" links="" suite="xslt40" file="tests/insn/for-each/_for-each-test-set.xml">
-    <result spec="XT40" pass="3" fail="3" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="3" fail="3" error="0" not-run="0" wrong-error="0">
+      <failure case="for-each-array-001" outcome="fail" fingerprint="5e5edab9b293c59725a95951b868a036e0474507b8cee7b280be43295f0c2009" />
+      <failure case="for-each-array-002" outcome="fail" fingerprint="eb49503604954421cf29e6e1a25bbbb65c1cb99e3b233383c5f9b886de62afa2" />
+      <failure case="for-each-array-003" outcome="fail" fingerprint="5e5edab9b293c59725a95951b868a036e0474507b8cee7b280be43295f0c2009" />
+    </result>
   </test-set>
   <test-set name="for-each-group" links="" suite="xslt40" file="tests/insn/for-each-group/_for-each-group-test-set.xml">
-    <result spec="XT40" pass="83" fail="1" error="0" not-run="10" wrong-error="0" />
+    <result spec="XT40" pass="83" fail="1" error="0" not-run="10" wrong-error="0">
+      <failure case="for-each-group-085" outcome="fail" fingerprint="1798b50e5f909fa3115bd4e7ce006fb0eb9d6828f298147976383c84d31a741a" />
+    </result>
   </test-set>
   <test-set name="format-date" links="" suite="xslt40" file="tests/fn/format-date/_format-date-test-set.xml">
-    <result spec="XT40" pass="35" fail="2" error="0" not-run="3" wrong-error="0" />
+    <result spec="XT40" pass="35" fail="2" error="0" not-run="3" wrong-error="0">
+      <failure case="format-date-011" outcome="fail" fingerprint="4d98cc02b7c243b1e999a98e67ebf0a6c5cdac10c75f40824f2a396122fee43c" />
+      <failure case="format-date-017" outcome="fail" fingerprint="3cbe919f56e479217ddb20404f0ea373fb2ca2c4a7080a3a0d46a4ba5e3a5b38" />
+    </result>
   </test-set>
   <test-set name="format-date-en" links="" suite="xslt40" file="tests/fn/format-date-en/_format-date-en-test-set.xml">
-    <result spec="XT40" pass="32" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="32" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="format-date-en-029" outcome="fail" fingerprint="79f5e6cb5595cd6335384c16cc794c721de498bf2d0b292ebea3f2cef65fb81a" />
+    </result>
   </test-set>
   <test-set name="format-number" links="" suite="xslt40" file="tests/fn/format-number/_format-number-test-set.xml">
-    <result spec="XT40" pass="69" fail="6" error="0" not-run="6" wrong-error="0" />
+    <result spec="XT40" pass="69" fail="6" error="0" not-run="6" wrong-error="0">
+      <failure case="format-number-014" outcome="fail" fingerprint="8bfee292e18c8c876b9935c18e8b963b7169c46b4f6102f641157917e49b66a4" />
+      <failure case="format-number-035" outcome="fail" fingerprint="8bfee292e18c8c876b9935c18e8b963b7169c46b4f6102f641157917e49b66a4" />
+      <failure case="format-number-038" outcome="fail" fingerprint="8bfee292e18c8c876b9935c18e8b963b7169c46b4f6102f641157917e49b66a4" />
+      <failure case="format-number-039" outcome="fail" fingerprint="8bfee292e18c8c876b9935c18e8b963b7169c46b4f6102f641157917e49b66a4" />
+      <failure case="format-number-040" outcome="fail" fingerprint="8bfee292e18c8c876b9935c18e8b963b7169c46b4f6102f641157917e49b66a4" />
+      <failure case="format-number-041" outcome="fail" fingerprint="8bfee292e18c8c876b9935c18e8b963b7169c46b4f6102f641157917e49b66a4" />
+    </result>
   </test-set>
   <test-set name="forwards" links="" suite="xslt40" file="tests/misc/forwards/_forwards-test-set.xml">
     <result spec="XT40" pass="23" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -1861,7 +2050,9 @@
   </test-set>
   <test-set name="ft-FTUnitandFTBigUnit" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="18" wrong-error="0" />
-    <result spec="XQ40" pass="17" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="17" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="FTWindow-unconstrained-paragraphs3" outcome="fail" fingerprint="2b6bc495d4071004543e1de951c13190ab1fbfafcc905ea0b41d003db15f7d46" />
+    </result>
   </test-set>
   <test-set name="ft-FTWildcard" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="21" wrong-error="0" />
@@ -1869,7 +2060,9 @@
   </test-set>
   <test-set name="ft-FTWindow" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="21" wrong-error="0" />
-    <result spec="XQ40" pass="20" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="20" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="FTWindow-paragraphs3" outcome="fail" fingerprint="2b6bc495d4071004543e1de951c13190ab1fbfafcc905ea0b41d003db15f7d46" />
+    </result>
   </test-set>
   <test-set name="ft-FTWindowUnconstrained" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="5" wrong-error="0" />
@@ -1925,15 +2118,27 @@
   </test-set>
   <test-set name="ft-UseCase-ELEMENT" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="11" wrong-error="0" />
-    <result spec="XQ40" pass="10" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="10" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="element-queries-results-q3" outcome="fail" fingerprint="4ab4085ef2bdeda1f39e307112fcbd938f580c89f9a7260db54b9e5c634f5fe8" />
+    </result>
   </test-set>
   <test-set name="ft-UseCase-FULL-TEXT-COMPOSABILITY" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="7" wrong-error="0" />
-    <result spec="XQ40" pass="5" fail="2" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="5" fail="2" error="0" not-run="0" wrong-error="0">
+      <failure case="full-text-composability-queries-results-q1" outcome="fail" fingerprint="900f8b8d6b91b4e82d8d5b4e9fcabe8d19c8ea22df96d8fa7b878cfda5730618" />
+      <failure case="full-text-composability-queries-results-q4" outcome="fail" fingerprint="63166984a07f55d51f78b60ea1c47c19863544bf53ed1f9f6f0389e017c60ef1" />
+    </result>
   </test-set>
   <test-set name="ft-UseCase-IGNORE" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="8" wrong-error="0" />
-    <result spec="XQ40" pass="2" fail="6" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="2" fail="6" error="0" not-run="0" wrong-error="0">
+      <failure case="ignore-queries-results-q2" outcome="fail" fingerprint="809fccec1160a030e40fc22b8e9d070d74f196a552f7497ebca0e5401d6869ba" />
+      <failure case="ignore-queries-results-q2b" outcome="fail" fingerprint="809fccec1160a030e40fc22b8e9d070d74f196a552f7497ebca0e5401d6869ba" />
+      <failure case="ignore-queries-results-q3" outcome="fail" fingerprint="809fccec1160a030e40fc22b8e9d070d74f196a552f7497ebca0e5401d6869ba" />
+      <failure case="ignore-queries-results-q3b" outcome="fail" fingerprint="809fccec1160a030e40fc22b8e9d070d74f196a552f7497ebca0e5401d6869ba" />
+      <failure case="ignore-queries-results-q4" outcome="fail" fingerprint="d031f4e7e0417b44c6808984396ea0af4c7bb430b0ce425bb11af193245b6084" />
+      <failure case="ignore-queries-results-q4b" outcome="fail" fingerprint="d031f4e7e0417b44c6808984396ea0af4c7bb430b0ce425bb11af193245b6084" />
+    </result>
   </test-set>
   <test-set name="ft-UseCase-LOGICAL" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="14" wrong-error="0" />
@@ -1969,38 +2174,60 @@
   </test-set>
   <test-set name="ft-UseCase-XQUERY-XPATH-COMPOSABILITY" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="10" wrong-error="0" />
-    <result spec="XQ40" pass="8" fail="2" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="8" fail="2" error="0" not-run="0" wrong-error="0">
+      <failure case="xquery-xpath-composability-queries-results-q9" outcome="fail" fingerprint="af6fdc2b6099fe2d70365ac58858dd96cb72e6c31e2b32c4b64eceda2d504e90" />
+      <failure case="xquery-xpath-composability-queries-results-q9b" outcome="fail" fingerprint="af6fdc2b6099fe2d70365ac58858dd96cb72e6c31e2b32c4b64eceda2d504e90" />
+    </result>
   </test-set>
   <test-set name="ft-Weight" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="14" wrong-error="0" />
     <result spec="XQ40" pass="14" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="function" links="" suite="xslt40" file="tests/decl/function/_function-test-set.xml">
-    <result spec="XT40" pass="136" fail="3" error="0" not-run="8" wrong-error="1" />
+    <result spec="XT40" pass="136" fail="3" error="0" not-run="8" wrong-error="1">
+      <failure case="function-0302b" outcome="fail" fingerprint="ff710410d7ff330943f58a3fcbec37cf0efd0ac71d306982241da1a79babf63e" />
+      <failure case="function-1701" outcome="fail" fingerprint="d4c5663be205210008c8f78f38463a7e6cc15dbc2b53db5a5837c385849e0d39" />
+      <failure case="function-40-012" outcome="fail" fingerprint="d5ec35301419a9352a793ce083be72496852f8c855b2b2772f61bc3053b88c6d" />
+    </result>
   </test-set>
   <test-set name="function-available" links="" suite="xslt40" file="tests/fn/function-available/_function-available-test-set.xml">
     <result spec="XT40" pass="12" fail="0" error="0" not-run="2" wrong-error="0" />
   </test-set>
   <test-set name="function-lookup" links="" suite="xslt40" file="tests/fn/function-lookup/_function-lookup-test-set.xml">
-    <result spec="XT40" pass="7" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="7" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="function-lookup-005" outcome="fail" fingerprint="025ef0421fa375d3fe9f86b40af9a2ffe409189171db6c08033c1e1054defb78" />
+    </result>
   </test-set>
   <test-set name="global-context-item" links="" suite="xslt40" file="tests/decl/global-context-item/_global-context-item-test-set.xml">
     <result spec="XT40" pass="14" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="higher-order-functions" links="" suite="xslt40" file="tests/expr/higher-order-functions/_higher-order-functions-test-set.xml">
-    <result spec="XT40" pass="80" fail="1" error="0" not-run="4" wrong-error="0" />
+    <result spec="XT40" pass="80" fail="1" error="0" not-run="4" wrong-error="0">
+      <failure case="higher-order-functions-077" outcome="fail" fingerprint="235dc92fd250b230fbf0aace9f22d7782161dc98a910a462608e563c231f72aa" />
+    </result>
   </test-set>
   <test-set name="id" links="" suite="xslt40" file="tests/fn/id/_id-test-set.xml">
     <result spec="XT40" pass="42" fail="0" error="0" not-run="1" wrong-error="0" />
   </test-set>
   <test-set name="import" links="" suite="xslt40" file="tests/decl/import/_import-test-set.xml">
-    <result spec="XT40" pass="40" fail="1" error="0" not-run="5" wrong-error="0" />
+    <result spec="XT40" pass="40" fail="1" error="0" not-run="5" wrong-error="0">
+      <failure case="import-2202a" outcome="fail" fingerprint="e475477c090419880702883c992e1e0a4eb57af2d611761cee91949791cf145e" />
+    </result>
   </test-set>
   <test-set name="import-schema" links="" suite="xslt40" file="tests/decl/import-schema/_import-schema-test-set.xml">
-    <result spec="XT40" pass="209" fail="4" error="0" not-run="2" wrong-error="3" />
+    <result spec="XT40" pass="209" fail="4" error="0" not-run="2" wrong-error="3">
+      <failure case="import-schema-076" outcome="fail" fingerprint="3ca4b59f5bdf7e8a3c046cd8f50496b6086866c2859481ba8aae0ac8ed6a23d4" />
+      <failure case="import-schema-079" outcome="fail" fingerprint="a8e76baea251cd4140240b8710fb71d8d900e381728287dabc544154bf712372" />
+      <failure case="import-schema-081" outcome="fail" fingerprint="ee50f7cbd260db10ab782820be85792a94ee706421bf2dd72c4f7b80f708d18c" />
+      <failure case="import-schema-216" outcome="fail" fingerprint="c24827a8d9bb782da81b8cab7cd8a868f3e446a24d75851b70336a4716699823" />
+    </result>
   </test-set>
   <test-set name="include" links="" suite="xslt40" file="tests/decl/include/_include-test-set.xml">
-    <result spec="XT40" pass="19" fail="3" error="0" not-run="10" wrong-error="0" />
+    <result spec="XT40" pass="19" fail="3" error="0" not-run="10" wrong-error="0">
+      <failure case="include-0102" outcome="fail" fingerprint="066a973140dcd1f1685a6070ed4fbdfdddb5a3c17fa2bda0ac734c0bc1679750" />
+      <failure case="include-0103" outcome="fail" fingerprint="066a973140dcd1f1685a6070ed4fbdfdddb5a3c17fa2bda0ac734c0bc1679750" />
+      <failure case="include-0908" outcome="fail" fingerprint="a9280062553e2d5707de40e15b585bc2fd61f606b661723642a435a5e28a1325" />
+    </result>
   </test-set>
   <test-set name="initial-function" links="" suite="xslt40" file="tests/misc/initial-function/_initial-function-test-set.xml">
     <result spec="XT40" pass="35" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -2021,7 +2248,10 @@
     <result spec="XT40" pass="60" fail="0" error="0" not-run="1" wrong-error="0" />
   </test-set>
   <test-set name="key" links="" suite="xslt40" file="tests/fn/key/_key-test-set.xml">
-    <result spec="XT40" pass="101" fail="2" error="0" not-run="1" wrong-error="0" />
+    <result spec="XT40" pass="101" fail="2" error="0" not-run="1" wrong-error="0">
+      <failure case="key-004" outcome="fail" fingerprint="04cedace7643c155d7ca01d3f9bdb13cd98c522365566f8054e329268a4e9cac" />
+      <failure case="key-070" outcome="fail" fingerprint="8424b26dd17c030876697ddeb3c83dff508b99dbdf55edd78324e230d7b2f811" />
+    </result>
   </test-set>
   <test-set name="load-xquery-module" links="" suite="xslt40" file="tests/fn/load-xquery-module/_load-xquery-module-test-set.xml">
     <result spec="XT40" pass="3" fail="0" error="0" not-run="0" wrong-error="1" />
@@ -2096,7 +2326,22 @@
     <result spec="XT40" pass="59" fail="0" error="0" not-run="0" wrong-error="2" />
   </test-set>
   <test-set name="match" links="" suite="xslt40" file="tests/attr/match/_match-test-set.xml">
-    <result spec="XT40" pass="285" fail="14" error="0" not-run="9" wrong-error="1" />
+    <result spec="XT40" pass="285" fail="14" error="0" not-run="9" wrong-error="1">
+      <failure case="match-080" outcome="fail" fingerprint="9edd67eb9dbd4e64724952758fd6d43db8bbcec65653c66c5e126d5273371836" />
+      <failure case="match-131" outcome="fail" fingerprint="a740f45b7fc6d9d556408814703fc7c4ba4cf5f721bdb4c29919b910efc1e165" />
+      <failure case="match-197" outcome="fail" fingerprint="6e506af97f390ea4026c2dd14332142ede8b58e083631626b0b58db96f60376b" />
+      <failure case="match-208" outcome="fail" fingerprint="45f48c79c34b9400216c594de8663738ae32167ba6c772b96c67c114e94c79f5" />
+      <failure case="match-209" outcome="fail" fingerprint="668b83f55d7a1983fb663b4fe9d8cc62a8cf568c411d339801e99e25b2ed8ad7" />
+      <failure case="match-239" outcome="fail" fingerprint="8a25d69b2ce0db96c684908d14b09367bd0bd079fef11605f00aba258bc51d66" />
+      <failure case="match-247" outcome="fail" fingerprint="dcd8339e4fa59fd69b01060bc0caa6933a2683d8d1fcab9e8ccf6138e0f7dd9e" />
+      <failure case="match-275" outcome="fail" fingerprint="bd2b8ecb7c76c4968ade1fe6e50edb357e055d12012e69820828bb4fd2c75b54" />
+      <failure case="match-277" outcome="fail" fingerprint="7da029c9eb99366016c3c55a952c0ec04b0c5a46fbd86b8ccc015b153da2b515" />
+      <failure case="match-286" outcome="fail" fingerprint="ebc5412bb1851e6f8828e8f6f954a6ce043ebc895b8d9546b1dbe96e4a520042" />
+      <failure case="match-407" outcome="fail" fingerprint="75b3f14fcd6bf9f7ba0ba4db8e3694ac216e7abb649bee646ae0610a229b0edc" />
+      <failure case="match-409" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="match-410" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="match-411" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+    </result>
   </test-set>
   <test-set name="math" links="" suite="xslt40" file="tests/expr/math/_math-test-set.xml">
     <result spec="XT40" pass="158" fail="0" error="0" not-run="1" wrong-error="0" />
@@ -2174,18 +2419,30 @@
     <result spec="XQ40" pass="9" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="merge" links="" suite="xslt40" file="tests/insn/merge/_merge-test-set.xml">
-    <result spec="XT40" pass="113" fail="4" error="0" not-run="1" wrong-error="2" />
+    <result spec="XT40" pass="115" fail="3" error="0" not-run="1" wrong-error="1">
+      <failure case="merge-097" outcome="fail" fingerprint="b576651c9f977283bfd4f6bec7df8455f6e85ccd3513613b58c7575825c9886e" />
+      <failure case="merge-097s" outcome="fail" fingerprint="b576651c9f977283bfd4f6bec7df8455f6e85ccd3513613b58c7575825c9886e" />
+      <failure case="merge-097sf" outcome="fail" fingerprint="b576651c9f977283bfd4f6bec7df8455f6e85ccd3513613b58c7575825c9886e" />
+    </result>
   </test-set>
   <test-set name="message" links="" suite="xslt40" file="tests/insn/message/_message-test-set.xml">
-    <result spec="XT40" pass="44" fail="1" error="0" not-run="0" wrong-error="1" />
+    <result spec="XT40" pass="44" fail="1" error="0" not-run="0" wrong-error="1">
+      <failure case="message-0404" outcome="fail" fingerprint="fc7abd88b485ea154a37748ae3b9f179763c980efe9ac169f950563e2ad6332b" />
+    </result>
   </test-set>
   <test-set name="method-adaptive" links="doc-xquery30-Serialization">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="140" wrong-error="0" />
-    <result spec="XQ40" pass="97" fail="3" error="0" not-run="40" wrong-error="0" />
+    <result spec="XQ40" pass="97" fail="3" error="0" not-run="40" wrong-error="0">
+      <failure case="Serialization-adaptive-41" outcome="fail" fingerprint="759c9eed93208c8d80ca04b9a959cf87bcd3842a5e3d3e76b7c7e9d0161cb6ae" />
+      <failure case="Serialization-adaptive-42" outcome="fail" fingerprint="9fbb1b5b4ae4b52c0bcc7953f44a719ca1817e81749e8088a9e9b1820ba76a20" />
+      <failure case="Serialization-adaptive-88" outcome="fail" fingerprint="5abd333fcd1583e2bb7974736ff52dfd1b8a537b062bab51292fab40b72ca75d" />
+    </result>
   </test-set>
   <test-set name="method-csv" links="csv-output">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="48" wrong-error="0" />
-    <result spec="XQ40" pass="47" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="47" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="Serialization-csv-31" outcome="fail" fingerprint="965906bc080e4f63cbdbf0afd2941faea2933df894fa48c99014e13921bb6b95" />
+    </result>
   </test-set>
   <test-set name="method-html" links="doc-xquery30-Serialization">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="73" wrong-error="0" />
@@ -2216,8 +2473,16 @@
     <result spec="XQ40" pass="9" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="misc-BuiltInKeywords" links="">
-    <result spec="XP40" pass="303" fail="1" error="0" not-run="0" wrong-error="0" />
-    <result spec="XQ40" pass="303" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="301" fail="3" error="0" not-run="0" wrong-error="0">
+      <failure case="Keywords-fn-collection-1" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="Keywords-fn-element-to-map-plan-1" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="Keywords-fn-uri-collection-1" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+    </result>
+    <result spec="XQ40" pass="301" fail="3" error="0" not-run="0" wrong-error="0">
+      <failure case="Keywords-fn-collection-1" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="Keywords-fn-element-to-map-plan-1" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+      <failure case="Keywords-fn-uri-collection-1" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+    </result>
   </test-set>
   <test-set name="misc-CombinedErrorCodes" links="func-CombinedErrorCodes id-module-feature">
     <result spec="XP40" pass="1" fail="0" error="0" not-run="263" wrong-error="0" />
@@ -2241,7 +2506,9 @@
   </test-set>
   <test-set name="misc-HtmlTestSuite" links="string-types">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="1379" wrong-error="0" />
-    <result spec="XQ40" pass="1378" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="1378" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="html-test-1281" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+    </result>
   </test-set>
   <test-set name="misc-JsonTestSuite" links="func-surrogates string-types">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="319" wrong-error="0" />
@@ -2268,19 +2535,36 @@
     <result spec="XQ40" pass="16" fail="0" error="0" not-run="3" wrong-error="0" />
   </test-set>
   <test-set name="mode" links="" suite="xslt40" file="tests/attr/mode/_mode-test-set.xml">
-    <result spec="XT40" pass="174" fail="6" error="0" not-run="14" wrong-error="2" />
+    <result spec="XT40" pass="174" fail="6" error="0" not-run="14" wrong-error="2">
+      <failure case="mode-1401" outcome="fail" fingerprint="a0538a4a9db1f3020d9c24c3ce9ca6dd086c3e24a09d3a3280a4e8abb62e3a49" />
+      <failure case="mode-1802" outcome="fail" fingerprint="ec8c92731283843bfe1d3b1f20f309394f2b1801f63493ad8a22f0ce186ed329" />
+      <failure case="mode-4008" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="mode-4010" outcome="fail" fingerprint="cd6f4239c0773c2e77a785c10a7b0409d623bec89b08d2b0eb1e3185c7b8628d" />
+      <failure case="mode-4014" outcome="fail" fingerprint="8d4415bd1e9a626d8033dcbcd9c57c01a6329bc258e65150877a555b91cc71aa" />
+      <failure case="mode-4031" outcome="fail" fingerprint="9c8522cd59795f7bc8df915fcfae55eab8bba2940d73b6edbc14b18e455c0180" />
+    </result>
   </test-set>
   <test-set name="mode.enclosing" links="" suite="xslt40" file="tests/decl/mode.enclosing/_mode-enclosing-test-set.xml">
     <result spec="XT40" pass="14" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="namespace" links="" suite="xslt40" file="tests/type/namespace/_namespace-test-set.xml">
-    <result spec="XT40" pass="223" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="223" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="namespace-2606" outcome="fail" fingerprint="449aee32f60bf028020676c16ea422077df29f538e92e80c2d6496d140681c1d" />
+    </result>
   </test-set>
   <test-set name="namespace-alias" links="" suite="xslt40" file="tests/decl/namespace-alias/_namespace-alias-test-set.xml">
     <result spec="XT40" pass="26" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="next-match" links="" suite="xslt40" file="tests/insn/next-match/_next-match-test-set.xml">
-    <result spec="XT40" pass="43" fail="7" error="0" not-run="5" wrong-error="3" />
+    <result spec="XT40" pass="43" fail="7" error="0" not-run="5" wrong-error="3">
+      <failure case="next-match-017" outcome="fail" fingerprint="a87221be25fbe98b249b9bd043ec49e664416ddf46c16cf97ac24b6ba8529ad2" />
+      <failure case="next-match-025a" outcome="fail" fingerprint="3c987bb325a53e17a099211eddebecfd26bf492b11abb49f70b4c9eb1fabf54a" />
+      <failure case="next-match-026a" outcome="fail" fingerprint="cddf945daa7921deeebe1a3f0e81f4b1440129b9410c1b1bba373ae32b0b334b" />
+      <failure case="next-match-401" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="next-match-402" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="next-match-403" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="next-match-420" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+    </result>
   </test-set>
   <test-set name="node" links="" suite="xslt40" file="tests/type/node/_node-test-set.xml">
     <result spec="XT40" pass="32" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -2301,10 +2585,15 @@
     <result spec="XT40" pass="273" fail="0" error="0" not-run="0" wrong-error="1" />
   </test-set>
   <test-set name="on-empty" links="" suite="xslt40" file="tests/insn/on-empty/_on-empty-test-set.xml">
-    <result spec="XT40" pass="71" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="71" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="on-empty-115b" outcome="fail" fingerprint="624ca563aa6631b8c02251c82df1a4dc25a387f35f60ee0d4d64d1d620a15f43" />
+    </result>
   </test-set>
   <test-set name="on-non-empty" links="" suite="xslt40" file="tests/insn/on-non-empty/_on-non-empty-test-set.xml">
-    <result spec="XT40" pass="12" fail="2" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="12" fail="2" error="0" not-run="0" wrong-error="0">
+      <failure case="on-non-empty-004" outcome="fail" fingerprint="460c0aa4b041ba5f1381317eaff94cb57700c981eb07981197b5ba1de2589b28" />
+      <failure case="on-non-empty-005" outcome="fail" fingerprint="cddf38431ca0a61f0121f4d73bd7de6aa1d504f61198371c3d955f4429d919b1" />
+    </result>
   </test-set>
   <test-set name="op-NOTATION-equal" links="func-NOTATION-equal">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="22" wrong-error="0" />
@@ -2563,8 +2852,13 @@
     <result spec="XQ40" pass="25" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="op-same-key" links="op-same-key">
-    <result spec="XP40" pass="11" fail="1" error="0" not-run="18" wrong-error="0" />
-    <result spec="XQ40" pass="27" fail="2" error="0" not-run="1" wrong-error="0" />
+    <result spec="XP40" pass="11" fail="1" error="0" not-run="18" wrong-error="0">
+      <failure case="same-key-008" outcome="fail" fingerprint="c72fe2df4d3ce0e5b87652cdcafc9dd2b98507943336910207e2757f9ea70ad3" />
+    </result>
+    <result spec="XQ40" pass="27" fail="2" error="0" not-run="1" wrong-error="0">
+      <failure case="same-key-008" outcome="fail" fingerprint="c72fe2df4d3ce0e5b87652cdcafc9dd2b98507943336910207e2757f9ea70ad3" />
+      <failure case="same-key-025" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+    </result>
   </test-set>
   <test-set name="op-string-equal" links="func-compare">
     <result spec="XP40" pass="9" fail="0" error="0" not-run="6" wrong-error="0" />
@@ -2650,19 +2944,39 @@
     <result spec="XT40" pass="26" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="output" links="" suite="xslt40" file="tests/decl/output/_output-test-set.xml">
-    <result spec="XT40" pass="240" fail="5" error="0" not-run="8" wrong-error="1" />
+    <result spec="XT40" pass="240" fail="5" error="0" not-run="8" wrong-error="1">
+      <failure case="output-0194" outcome="fail" fingerprint="3e5519bed20ff45b061a28c00d16ec87d1deffb9d04d407472b8313f1e88b511" />
+      <failure case="output-0196" outcome="fail" fingerprint="2ea4e3e4c97342bffbf52014c03a392e2b135171fc9695ae2b632d78353f7667" />
+      <failure case="output-0707" outcome="fail" fingerprint="4a4767f252d5464b40af4ff38ffebce46c3317c4803ed4fa7587e25e22838627" />
+      <failure case="output-0721" outcome="fail" fingerprint="3f0d8c9b4d49e361dc41caa4ac7cc350cf9535165e1463493edcdafd2e70f227" />
+      <failure case="output-0724" outcome="fail" fingerprint="c0da4c25a9fcccdc5e3651ac7b0d0b53680c34ec2d3a8931cb5709040bd9c893" />
+    </result>
   </test-set>
   <test-set name="override" links="" suite="xslt40" file="tests/decl/override/_override-test-set.xml">
-    <result spec="XT40" pass="98" fail="3" error="0" not-run="0" wrong-error="5" />
+    <result spec="XT40" pass="98" fail="3" error="0" not-run="0" wrong-error="5">
+      <failure case="override-f-031" outcome="fail" fingerprint="be5b38dd7e3b869ce9bd87cfd081754a06007289c81a31b6f728e9790897e1ce" />
+      <failure case="override-t-003a" outcome="fail" fingerprint="be5b38dd7e3b869ce9bd87cfd081754a06007289c81a31b6f728e9790897e1ce" />
+      <failure case="override-v-005" outcome="fail" fingerprint="af320080f76dc6caee8942d4d25f5d14b1101bcc390b21ffedffd5c668da2b3a" />
+    </result>
   </test-set>
   <test-set name="package" links="" suite="xslt40" file="tests/decl/package/_package-test-set.xml">
-    <result spec="XT40" pass="66" fail="1" error="0" not-run="0" wrong-error="5" />
+    <result spec="XT40" pass="66" fail="1" error="0" not-run="0" wrong-error="5">
+      <failure case="package-001j" outcome="fail" fingerprint="03aee974b41a3df1bc5954186f6a561dc14eaf57d9977012379084185d284f33" />
+    </result>
   </test-set>
   <test-set name="package-location" links="" suite="xslt40" file="tests/decl/package-location/_package-location-test-set.xml">
-    <result spec="XT40" pass="0" fail="5" error="0" not-run="0" wrong-error="1" />
+    <result spec="XT40" pass="0" fail="5" error="0" not-run="0" wrong-error="1">
+      <failure case="package-location-001" outcome="fail" fingerprint="be5b38dd7e3b869ce9bd87cfd081754a06007289c81a31b6f728e9790897e1ce" />
+      <failure case="package-location-002" outcome="fail" fingerprint="be5b38dd7e3b869ce9bd87cfd081754a06007289c81a31b6f728e9790897e1ce" />
+      <failure case="package-location-003" outcome="fail" fingerprint="be5b38dd7e3b869ce9bd87cfd081754a06007289c81a31b6f728e9790897e1ce" />
+      <failure case="package-location-004" outcome="fail" fingerprint="be5b38dd7e3b869ce9bd87cfd081754a06007289c81a31b6f728e9790897e1ce" />
+      <failure case="package-location-005" outcome="fail" fingerprint="be5b38dd7e3b869ce9bd87cfd081754a06007289c81a31b6f728e9790897e1ce" />
+    </result>
   </test-set>
   <test-set name="package-version" links="" suite="xslt40" file="tests/attr/package-version/_package-version-test-set.xml">
-    <result spec="XT40" pass="33" fail="1" error="0" not-run="2" wrong-error="1" />
+    <result spec="XT40" pass="33" fail="1" error="0" not-run="2" wrong-error="1">
+      <failure case="package-version-011" outcome="fail" fingerprint="ee7847c78e1c76c2056a1388aa0b34c8517aaeb85be400795534d8bc3963eedb" />
+    </result>
   </test-set>
   <test-set name="param" links="" suite="xslt40" file="tests/decl/param/_param-test-set.xml">
     <result spec="XT40" pass="31" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -2677,7 +2991,42 @@
     <result spec="XT40" pass="57" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="priority" links="" suite="xslt40" file="tests/attr/priority/_priority-test-set.xml">
-    <result spec="XT40" pass="6" fail="34" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="6" fail="34" error="0" not-run="0" wrong-error="0">
+      <failure case="priority-002" outcome="fail" fingerprint="3f8b7788f6b2632393b9cfacdc5a7dbaa444549aa21580ca01592a4a06ad524f" />
+      <failure case="priority-010" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-012" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-013" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-014" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-015" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-016" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-017" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-018" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-020" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-030" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-031" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-032" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-033" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-100" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-101" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-102" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-103" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-104" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-105" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-106" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-107" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-108" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-109" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-120" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-121" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-122" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-124" outcome="fail" fingerprint="496edfedd2473bd5dc3997c94f53f660787f7eb74c1d4b4b2505624b17eb7ce2" />
+      <failure case="priority-141" outcome="fail" fingerprint="496edfedd2473bd5dc3997c94f53f660787f7eb74c1d4b4b2505624b17eb7ce2" />
+      <failure case="priority-142" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-160" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-161" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-162" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="priority-163" outcome="fail" fingerprint="4e639ca755bd41499ff36c6a85aa9648086a3c1369102cb8f8320ca457508292" />
+    </result>
   </test-set>
   <test-set name="prod-AllowingEmpty" links="func-prod-AllowingEmpty id-xquery-for-clause">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="19" wrong-error="0" />
@@ -2700,8 +3049,8 @@
     <result spec="XQ40" pass="339" fail="0" error="0" not-run="23" wrong-error="0" />
   </test-set>
   <test-set name="prod-AxisStep.J" links="">
-    <result spec="XP40" pass="126" fail="0" error="1" not-run="28" wrong-error="0" />
-    <result spec="XQ40" pass="154" fail="0" error="1" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="127" fail="0" error="0" not-run="28" wrong-error="0" />
+    <result spec="XQ40" pass="155" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="prod-AxisStep.abbr" links="doc-XQuery30-AxisStep">
     <result spec="XP40" pass="21" fail="0" error="0" not-run="2" wrong-error="0" />
@@ -2973,7 +3322,9 @@
   </test-set>
   <test-set name="prod-GroupByClause" links="doc-xquery30-GroupByClause id-for-group-by">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="40" wrong-error="0" />
-    <result spec="XQ40" pass="38" fail="1" error="0" not-run="1" wrong-error="0" />
+    <result spec="XQ40" pass="38" fail="1" error="0" not-run="1" wrong-error="0">
+      <failure case="group-025" outcome="fail" fingerprint="f5765cbfc2149cf4168eac329fb4ba2c790ade53f63716ff06ce7f4eeec5da5f" />
+    </result>
   </test-set>
   <test-set name="prod-IfExpr" links="doc-xquery30-IfExpr id-conditionals">
     <result spec="XP40" pass="30" fail="0" error="0" not-run="13" wrong-error="0" />
@@ -3049,7 +3400,12 @@
   </test-set>
   <test-set name="prod-NamedRecordTypeDecl" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="94" wrong-error="0" />
-    <result spec="XQ40" pass="85" fail="4" error="0" not-run="0" wrong-error="5" />
+    <result spec="XQ40" pass="85" fail="4" error="0" not-run="0" wrong-error="5">
+      <failure case="recordTypeDecl-030" outcome="fail" fingerprint="53b6777ceca0899ad66a852bf1caa1ea9332d540b581813c42088ce7f72626b2" />
+      <failure case="recordTypeDecl-035" outcome="fail" fingerprint="53b6777ceca0899ad66a852bf1caa1ea9332d540b581813c42088ce7f72626b2" />
+      <failure case="recordTypeDecl-036" outcome="fail" fingerprint="53b6777ceca0899ad66a852bf1caa1ea9332d540b581813c42088ce7f72626b2" />
+      <failure case="recordTypeDecl-044" outcome="fail" fingerprint="3dae2444e15686c0a4a51db179142bed889b869f6be748e22e2e953937ed2cfd" />
+    </result>
   </test-set>
   <test-set name="prod-NamespaceDecl" links="doc-xquery30-NamespaceDecl id-namespace-declaration">
     <result spec="XP40" pass="27" fail="0" error="0" not-run="28" wrong-error="0" />
@@ -3073,7 +3429,9 @@
   </test-set>
   <test-set name="prod-OrderByClause" links="doc-xquery30-OrderByClause id-orderby-return">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="210" wrong-error="0" />
-    <result spec="XQ40" pass="205" fail="1" error="0" not-run="4" wrong-error="0" />
+    <result spec="XQ40" pass="205" fail="1" error="0" not-run="4" wrong-error="0">
+      <failure case="orderBy69" outcome="fail" fingerprint="d3f8e5f4908485c3141b00ac4958ebd6ed9032ce14d58cbf6336b02c48c1b27b" />
+    </result>
   </test-set>
   <test-set name="prod-OrderingModeDecl" links="doc-xquery30-OrderingModeDecl id-default-ordering-decl">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="29" wrong-error="0" />
@@ -3093,7 +3451,9 @@
   </test-set>
   <test-set name="prod-PathExpr.J" links="">
     <result spec="XP40" pass="175" fail="0" error="0" not-run="11" wrong-error="0" />
-    <result spec="XQ40" pass="185" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="185" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="PathExpr-J-422" outcome="fail" fingerprint="fe593c7019e2687ee1a969cf2d3a8746ce067f3b8c1f43f260c1218eaa526e39" />
+    </result>
   </test-set>
   <test-set name="prod-PipelineExpr" links="">
     <result spec="XP40" pass="14" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3124,8 +3484,12 @@
     <result spec="XQ40" pass="128" fail="0" error="0" not-run="17" wrong-error="0" />
   </test-set>
   <test-set name="prod-SequenceType" links="doc-xquery30-SequenceType id-sequencetype-matching">
-    <result spec="XP40" pass="63" fail="1" error="0" not-run="2" wrong-error="0" />
-    <result spec="XQ40" pass="65" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XP40" pass="63" fail="1" error="0" not-run="2" wrong-error="0">
+      <failure case="built-in-record-type-102" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+    </result>
+    <result spec="XQ40" pass="65" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="built-in-record-type-102" outcome="fail" fingerprint="c03d61224c6f6d043f29496eb27a2e4bd156437054533609c98617aa7b7cd395" />
+    </result>
   </test-set>
   <test-set name="prod-SquareArrayConstructor" links="">
     <result spec="XP40" pass="2" fail="0" error="0" not-run="5" wrong-error="0" />
@@ -3193,7 +3557,9 @@
   </test-set>
   <test-set name="prod-VarDefaultValue" links="func-prod-VarDefaultValue id-variable-declarations">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="43" wrong-error="0" />
-    <result spec="XQ40" pass="39" fail="1" error="0" not-run="3" wrong-error="0" />
+    <result spec="XQ40" pass="39" fail="1" error="0" not-run="3" wrong-error="0">
+      <failure case="extvardef-015" outcome="fail" fingerprint="76f2e75ea0f204fa4867dadc360bbbb96f149ec785f03e4baaac03c6444506b4" />
+    </result>
   </test-set>
   <test-set name="prod-VersionDecl" links="doc-xquery30-VersionDecl id-version-declaration">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="52" wrong-error="0" />
@@ -3212,28 +3578,45 @@
     <result spec="XQ40" pass="158" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="record" links="" suite="xslt40" file="tests/type/record/_record-test-set.xml">
-    <result spec="XT40" pass="37" fail="5" error="0" not-run="2" wrong-error="3" />
+    <result spec="XT40" pass="37" fail="5" error="0" not-run="2" wrong-error="3">
+      <failure case="record-003" outcome="fail" fingerprint="5702869a7a8f81995816dd6b20d4e707e7e372b69ec8a45fe64711c195383c5e" />
+      <failure case="record-005" outcome="fail" fingerprint="5702869a7a8f81995816dd6b20d4e707e7e372b69ec8a45fe64711c195383c5e" />
+      <failure case="record-016" outcome="fail" fingerprint="e4278854b48a37b6c899a8feb7e4f9eb4f42941a886671ddd1910cecd76da16a" />
+      <failure case="record-022" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="record-023" outcome="fail" fingerprint="4ca562093b85b3198e65927bbc7bdff63f7c1439b9032845f4af4e86a1be6f56" />
+    </result>
   </test-set>
   <test-set name="regex" links="" suite="xslt40" file="tests/misc/regex/_regex-test-set.xml">
     <result spec="XT40" pass="65" fail="0" error="0" not-run="4" wrong-error="0" />
   </test-set>
   <test-set name="regex-syntax" links="" suite="xslt40" file="tests/misc/regex-syntax/_regex-syntax-test-set.xml">
-    <result spec="XT40" pass="984" fail="3" error="0" not-run="23" wrong-error="0" />
+    <result spec="XT40" pass="984" fail="3" error="0" not-run="23" wrong-error="0">
+      <failure case="regex-syntax-0056" outcome="fail" fingerprint="497efbf2f0b6ed9fad2f44f8a48bf06b07001359031d7cc9cadc53e8d08e15f0" />
+      <failure case="regex-syntax-0086" outcome="fail" fingerprint="497efbf2f0b6ed9fad2f44f8a48bf06b07001359031d7cc9cadc53e8d08e15f0" />
+      <failure case="regex-syntax-0102" outcome="fail" fingerprint="497efbf2f0b6ed9fad2f44f8a48bf06b07001359031d7cc9cadc53e8d08e15f0" />
+    </result>
   </test-set>
   <test-set name="regex-syntax-xslt20" links="" suite="xslt40" file="tests/misc/regex-syntax-xslt20/_regex-syntax-xslt20-test-set.xml">
     <result spec="XT40" pass="0" fail="0" error="0" not-run="987" wrong-error="0" />
   </test-set>
   <test-set name="resolve-uri" links="" suite="xslt40" file="tests/fn/resolve-uri/_resolve-uri-test-set.xml">
-    <result spec="XT40" pass="23" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="23" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="resolve-uri-021" outcome="fail" fingerprint="b82fd415c87ac34281f01da2d9de8908dc043e34874b0eba8183b041a9bcfd2d" />
+    </result>
   </test-set>
   <test-set name="result-document" links="" suite="xslt40" file="tests/insn/result-document/_result-document-test-set.xml">
-    <result spec="XT40" pass="147" fail="2" error="0" not-run="13" wrong-error="1" />
+    <result spec="XT40" pass="147" fail="2" error="0" not-run="13" wrong-error="1">
+      <failure case="result-document-0304" outcome="fail" fingerprint="0c5df99589297c6d4f90e2f46bc9d664fa8966b20d4a2e1569d261a63e65bc82" />
+      <failure case="result-document-1407" outcome="fail" fingerprint="4a4767f252d5464b40af4ff38ffebce46c3317c4803ed4fa7587e25e22838627" />
+    </result>
   </test-set>
   <test-set name="root" links="" suite="xslt40" file="tests/fn/root/_root-test-set.xml">
     <result spec="XT40" pass="10" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="select" links="" suite="xslt40" file="tests/attr/select/_select-test-set.xml">
-    <result spec="XT40" pass="156" fail="1" error="0" not-run="1" wrong-error="0" />
+    <result spec="XT40" pass="156" fail="1" error="0" not-run="1" wrong-error="0">
+      <failure case="select-6101" outcome="fail" fingerprint="4a093529900968cc2b50b03e6ebda525d5a4e3ee4587c0499bd91a62c844450a" />
+    </result>
   </test-set>
   <test-set name="seqtor" links="" suite="xslt40" file="tests/misc/seqtor/_seqtor-test-set.xml">
     <result spec="XT40" pass="91" fail="0" error="0" not-run="0" wrong-error="1" />
@@ -3320,10 +3703,22 @@
     <result spec="XT40" pass="22" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="sf-reverse" links="" suite="xslt40" file="tests/strm/sf-reverse/_sf-reverse-test-set.xml">
-    <result spec="XT40" pass="1" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="1" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="sf-reverse-001" outcome="fail" fingerprint="70d1d1ffeef6e23ef223ae47a3fe49e5e0bca6c404099395e0cb908bdb9e344d" />
+    </result>
   </test-set>
   <test-set name="sf-snapshot" links="" suite="xslt40" file="tests/strm/sf-snapshot/_sf-snapshot-test-set.xml">
-    <result spec="XT40" pass="15" fail="9" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="15" fail="9" error="0" not-run="0" wrong-error="0">
+      <failure case="sf-snapshot-0201" outcome="fail" fingerprint="13505d395401aa4c1582205f96b91c389b09e0255693e73870988b6c03c929b9" />
+      <failure case="sf-snapshot-0202" outcome="fail" fingerprint="13505d395401aa4c1582205f96b91c389b09e0255693e73870988b6c03c929b9" />
+      <failure case="sf-snapshot-0203" outcome="fail" fingerprint="78b194775c0dc7b3fdd8de2a4fb7720b0aa2c945f396172e9cc154f5db8fd6c8" />
+      <failure case="sf-snapshot-0204" outcome="fail" fingerprint="2263b0dc06925332fd4c008254d18be6a102262f611e5fe69190f0209dff79ae" />
+      <failure case="sf-snapshot-0205" outcome="fail" fingerprint="78b194775c0dc7b3fdd8de2a4fb7720b0aa2c945f396172e9cc154f5db8fd6c8" />
+      <failure case="sf-snapshot-0206" outcome="fail" fingerprint="78b194775c0dc7b3fdd8de2a4fb7720b0aa2c945f396172e9cc154f5db8fd6c8" />
+      <failure case="sf-snapshot-0207" outcome="fail" fingerprint="800b7819879c5259a2e5435b842a0a5b7ea734c33e258f5445f8e441493e28a8" />
+      <failure case="sf-snapshot-0208" outcome="fail" fingerprint="800b7819879c5259a2e5435b842a0a5b7ea734c33e258f5445f8e441493e28a8" />
+      <failure case="sf-snapshot-0209" outcome="fail" fingerprint="800b7819879c5259a2e5435b842a0a5b7ea734c33e258f5445f8e441493e28a8" />
+    </result>
   </test-set>
   <test-set name="sf-string-join" links="" suite="xslt40" file="tests/strm/sf-string-join/_sf-string-join-test-set.xml">
     <result spec="XT40" pass="3" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3380,7 +3775,9 @@
     <result spec="XT40" pass="64" fail="0" error="0" not-run="0" wrong-error="1" />
   </test-set>
   <test-set name="si-copy-of" links="" suite="xslt40" file="tests/strm/si-copy-of/_si-copy-of-test-set.xml">
-    <result spec="XT40" pass="43" fail="1" error="0" not-run="0" wrong-error="1" />
+    <result spec="XT40" pass="43" fail="1" error="0" not-run="0" wrong-error="1">
+      <failure case="si-copy-of-801" outcome="fail" fingerprint="852952c08998d00478b7529fa54a6b850cfdf294eafb12bf5f6df80e0570d36b" />
+    </result>
   </test-set>
   <test-set name="si-document" links="" suite="xslt40" file="tests/strm/si-document/_si-document-test-set.xml">
     <result spec="XT40" pass="39" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3389,13 +3786,18 @@
     <result spec="XT40" pass="93" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="si-for-each" links="" suite="xslt40" file="tests/strm/si-for-each/_si-for-each-test-set.xml">
-    <result spec="XT40" pass="19" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="19" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="si-for-each-807" outcome="fail" fingerprint="d0fe44ea462edf1e1bb90628482e298eb46044e33fa5d3e97a48239388b9e51b" />
+    </result>
   </test-set>
   <test-set name="si-for-each-group" links="" suite="xslt40" file="tests/strm/si-for-each-group/_si-for-each-group-test-set.xml">
     <result spec="XT40" pass="115" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="si-fork" links="" suite="xslt40" file="tests/strm/si-fork/_si-fork-test-set.xml">
-    <result spec="XT40" pass="52" fail="2" error="0" not-run="0" wrong-error="1" />
+    <result spec="XT40" pass="52" fail="2" error="0" not-run="0" wrong-error="1">
+      <failure case="si-fork-118" outcome="fail" fingerprint="ada9abc5ff4c788aab32dcdfeebcab5f8b21b13b5b4ad6c9786baa53bf8da62f" />
+      <failure case="si-fork-953" outcome="fail" fingerprint="3974dda659908e90a95151bee105c9328b8f3b0f37c4350db519f1c7b6c420ca" />
+    </result>
   </test-set>
   <test-set name="si-if" links="" suite="xslt40" file="tests/strm/si-if/_si-if-test-set.xml">
     <result spec="XT40" pass="11" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3425,7 +3827,9 @@
     <result spec="XT40" pass="2" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="si-result-document" links="" suite="xslt40" file="tests/strm/si-result-document/_si-result-document-test-set.xml">
-    <result spec="XT40" pass="42" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="42" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="si-result-document-024" outcome="fail" fingerprint="1f4e7f9cef2baa2db764c4c48ee2ad84512d21b805f6ca7cc715580707a35518" />
+    </result>
   </test-set>
   <test-set name="si-try" links="" suite="xslt40" file="tests/strm/si-try/_si-try-test-set.xml">
     <result spec="XT40" pass="47" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3443,10 +3847,18 @@
     <result spec="XT40" pass="82" fail="0" error="0" not-run="1" wrong-error="0" />
   </test-set>
   <test-set name="source-document" links="" suite="xslt40" file="tests/insn/source-document/_source-document-test-set.xml">
-    <result spec="XT40" pass="54" fail="3" error="0" not-run="1" wrong-error="2" />
+    <result spec="XT40" pass="54" fail="3" error="0" not-run="1" wrong-error="2">
+      <failure case="non-stream-013" outcome="fail" fingerprint="ae7b29e2ddb70d7c4dd251526f1b64ffae685b857ddeefac1da46a25282e5697" />
+      <failure case="stream-013" outcome="fail" fingerprint="ae7b29e2ddb70d7c4dd251526f1b64ffae685b857ddeefac1da46a25282e5697" />
+      <failure case="stream-210" outcome="fail" fingerprint="19a1d3c17fb9b24176e045eaa907aa53ccc84b602d5969165dea07111d3aae5a" />
+    </result>
   </test-set>
   <test-set name="static" links="" suite="xslt40" file="tests/attr/static/_static-test-set.xml">
-    <result spec="XT40" pass="45" fail="3" error="0" not-run="0" wrong-error="1" />
+    <result spec="XT40" pass="45" fail="3" error="0" not-run="0" wrong-error="1">
+      <failure case="static-013c" outcome="fail" fingerprint="2cb923ed22bb37175c8b873812eb972fa1a61aff9f1b66a5760cba63b0020fcb" />
+      <failure case="static-027" outcome="fail" fingerprint="3ebe0674de9b5faf3299d0b9653e607d66f2d52c8e122999d256013ca453a5c6" />
+      <failure case="static-028" outcome="fail" fingerprint="35828d29f68b96d967a7d879a58aaa6ec7f9e7665141e1105fbfbac24d6e092f" />
+    </result>
   </test-set>
   <test-set name="stream-available" links="" suite="xslt40" file="tests/fn/stream-available/_stream-available-test-set.xml">
     <result spec="XT40" pass="6" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3461,13 +3873,18 @@
     <result spec="XT40" pass="136" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="strip-space" links="" suite="xslt40" file="tests/decl/strip-space/_strip-space-test-set.xml">
-    <result spec="XT40" pass="27" fail="1" error="0" not-run="2" wrong-error="0" />
+    <result spec="XT40" pass="27" fail="1" error="0" not-run="2" wrong-error="0">
+      <failure case="strip-space-023" outcome="fail" fingerprint="dd7d43ed9219e68bc85dc3a8e1c604349ed0845cd568284dc6ded7122bf076a3" />
+    </result>
   </test-set>
   <test-set name="strip-type-annotations" links="" suite="xslt40" file="tests/attr/strip-type-annotations/_strip-type-annotations-test-set.xml">
     <result spec="XT40" pass="24" fail="0" error="0" not-run="3" wrong-error="0" />
   </test-set>
   <test-set name="su-absorbing" links="" suite="xslt40" file="tests/strm/su-absorbing/_su-absorbing-test-set.xml">
-    <result spec="XT40" pass="33" fail="2" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="33" fail="2" error="0" not-run="0" wrong-error="0">
+      <failure case="su-absorbing-201" outcome="fail" fingerprint="cb9e2ea8284941bb8c36d91ec197afc40d538ac4a78327e54cdc23c1040ec0ed" />
+      <failure case="su-absorbing-204" outcome="fail" fingerprint="f3957381725134da8c79bf6539074cc3c7f35627c034746ab53b9fbf9be11f83" />
+    </result>
   </test-set>
   <test-set name="su-ascent" links="" suite="xslt40" file="tests/strm/su-ascent/_su-ascent-test-set.xml">
     <result spec="XT40" pass="6" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3503,7 +3920,14 @@
     <result spec="XT40" pass="2" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="sx-GeneralComp-eq" links="" suite="xslt40" file="tests/strm/sx-GeneralComp-eq/_sx-GeneralComp-eq-test-set.xml">
-    <result spec="XT40" pass="49" fail="6" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="49" fail="6" error="0" not-run="0" wrong-error="0">
+      <failure case="sx-gc-eq-016" outcome="fail" fingerprint="ae7b29e2ddb70d7c4dd251526f1b64ffae685b857ddeefac1da46a25282e5697" />
+      <failure case="sx-gc-eq-020" outcome="fail" fingerprint="ae7b29e2ddb70d7c4dd251526f1b64ffae685b857ddeefac1da46a25282e5697" />
+      <failure case="sx-gc-eq-021" outcome="fail" fingerprint="ae7b29e2ddb70d7c4dd251526f1b64ffae685b857ddeefac1da46a25282e5697" />
+      <failure case="sx-gc-eq-116" outcome="fail" fingerprint="ae7b29e2ddb70d7c4dd251526f1b64ffae685b857ddeefac1da46a25282e5697" />
+      <failure case="sx-gc-eq-120" outcome="fail" fingerprint="ae7b29e2ddb70d7c4dd251526f1b64ffae685b857ddeefac1da46a25282e5697" />
+      <failure case="sx-gc-eq-121" outcome="fail" fingerprint="ae7b29e2ddb70d7c4dd251526f1b64ffae685b857ddeefac1da46a25282e5697" />
+    </result>
   </test-set>
   <test-set name="sx-GeneralComp-ge" links="" suite="xslt40" file="tests/strm/sx-GeneralComp-ge/_sx-GeneralComp-ge-test-set.xml">
     <result spec="XT40" pass="54" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3521,7 +3945,9 @@
     <result spec="XT40" pass="54" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="sx-IfExpr" links="" suite="xslt40" file="tests/strm/sx-IfExpr/_sx-IfExpr-test-set.xml">
-    <result spec="XT40" pass="66" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="66" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="sx-if-213" outcome="fail" fingerprint="614084a6eeac1cc89bea5fec576a60db38015d50fe0d7ead1dcfb50ef8d1d3b8" />
+    </result>
   </test-set>
   <test-set name="sx-InstanceofExpr" links="" suite="xslt40" file="tests/strm/sx-InstanceofExpr/_sx-InstanceofExpr-test-set.xml">
     <result spec="XT40" pass="35" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3557,37 +3983,59 @@
     <result spec="XT40" pass="20" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="transform" links="" suite="xslt40" file="tests/fn/transform/_transform-test-set.xml">
-    <result spec="XT40" pass="10" fail="2" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="10" fail="2" error="0" not-run="0" wrong-error="0">
+      <failure case="transform-004" outcome="fail" fingerprint="62ba2085f98deb2a7c0fea81f7bccaf9d8504108491feed4b04818bf0b673112" />
+      <failure case="transform-401" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+    </result>
   </test-set>
   <test-set name="treat-as" links="" suite="xslt40" file="tests/expr/treat-as/_treat-as-test-set.xml">
     <result spec="XT40" pass="4" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="try" links="" suite="xslt40" file="tests/insn/try/_try-test-set.xml">
-    <result spec="XT40" pass="42" fail="1" error="0" not-run="5" wrong-error="0" />
+    <result spec="XT40" pass="42" fail="1" error="0" not-run="5" wrong-error="0">
+      <failure case="try-034" outcome="fail" fingerprint="a202d87c952eb4350a3f2c841d10233f0ee399e3d6bfa119fd5d017176511bf8" />
+    </result>
   </test-set>
   <test-set name="tunnel" links="" suite="xslt40" file="tests/attr/tunnel/_tunnel-test-set.xml">
     <result spec="XT40" pass="58" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="type" links="" suite="xslt40" file="tests/type/type/_type-test-set.xml">
-    <result spec="XT40" pass="75" fail="1" error="0" not-run="6" wrong-error="0" />
+    <result spec="XT40" pass="75" fail="1" error="0" not-run="6" wrong-error="0">
+      <failure case="type-0114" outcome="fail" fingerprint="c751e46167ae8de8cbcd8676706e0eb21f147bbdd830dae14c374430cbabb7a5" />
+    </result>
   </test-set>
   <test-set name="type-alias" links="" suite="xslt40" file="tests/type/type-alias/_type-alias-test-set.xml">
-    <result spec="XT40" pass="20" fail="6" error="0" not-run="1" wrong-error="5" />
+    <result spec="XT40" pass="20" fail="6" error="0" not-run="1" wrong-error="5">
+      <failure case="type-alias-006" outcome="fail" fingerprint="3c4cad352248a069f4f9acfdb70e0bc753930c50ccd013f874d1710d64856c4a" />
+      <failure case="type-alias-008" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="type-alias-009" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+      <failure case="type-alias-010" outcome="fail" fingerprint="76d1a458581b1aa924716f40ba4b7146d7df6b8d778f293a1a4a9549833f7e50" />
+      <failure case="type-alias-012" outcome="fail" fingerprint="d7dffa4095ebd831f2c7df0fc684ce939c3ac1dee10bc1d8f59141fd7f0f0fab" />
+      <failure case="type-alias-013" outcome="fail" fingerprint="63513032c88d722209b9973aa43ab80d5584467b8ceac03b812b7c5cf9b577ee" />
+    </result>
   </test-set>
   <test-set name="type-available" links="" suite="xslt40" file="tests/fn/type-available/_type-available-test-set.xml">
-    <result spec="XT40" pass="5" fail="1" error="0" not-run="2" wrong-error="0" />
+    <result spec="XT40" pass="5" fail="1" error="0" not-run="2" wrong-error="0">
+      <failure case="type-available-0151" outcome="fail" fingerprint="f48228a5069dfedfed993dc9cfc80ccc916fcde66ef84265516d0c3ea4aff370" />
+    </result>
   </test-set>
   <test-set name="type-expr" links="" suite="xslt40" file="tests/expr/type-expr/_type-expr-test-set.xml">
     <result spec="XT40" pass="4" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="type-functions" links="" suite="xslt40" file="tests/expr/type-functions/_type-functions-test-set.xml">
-    <result spec="XT40" pass="7" fail="2" error="0" not-run="1" wrong-error="0" />
+    <result spec="XT40" pass="7" fail="2" error="0" not-run="1" wrong-error="0">
+      <failure case="type-functions-0101" outcome="fail" fingerprint="d91e1c8e1f54b1dafcb9e23d5e6037eda94eebc79d26b27eadd37480773add45" />
+      <failure case="type-functions-0401" outcome="fail" fingerprint="1b186771844930542b64552ad3a26a0097a941b4e2a45c2f3742ffb6eb83b504" />
+    </result>
   </test-set>
   <test-set name="unparsed-entity-uri" links="" suite="xslt40" file="tests/fn/unparsed-entity-uri/_unparsed-entity-uri-test-set.xml">
     <result spec="XT40" pass="12" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="unparsed-text" links="" suite="xslt40" file="tests/fn/unparsed-text/_unparsed-text-test-set.xml">
-    <result spec="XT40" pass="1" fail="2" error="0" not-run="4" wrong-error="0" />
+    <result spec="XT40" pass="1" fail="2" error="0" not-run="4" wrong-error="0">
+      <failure case="unparsed-text-2003" outcome="fail" fingerprint="b301b7369aaa42c2030a6bc4cac45bc671cdd7fa251307427b246f70f3aaa962" />
+      <failure case="unparsed-text-4001" outcome="fail" fingerprint="1ce45c757412956443597ee50985828c6190ae7547d7875012d12f1e0cf10961" />
+    </result>
   </test-set>
   <test-set name="unparsed-text-lines" links="" suite="xslt40" file="tests/fn/unparsed-text-lines/_unparsed-text-lines-test-set.xml">
     <result spec="XT40" pass="6" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3694,7 +4142,9 @@
   </test-set>
   <test-set name="upd-RevalidationDeclarationSkip" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="34" wrong-error="0" />
-    <result spec="XQ40" pass="33" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="33" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="removeType-valskip-repnode-006" outcome="fail" fingerprint="7267d7e944e603d6d72ccec73080f1a82e82be31c7af3d4ede7a788e3295d604" />
+    </result>
   </test-set>
   <test-set name="upd-RevalidationDeclarationSkipUnsupported" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="1" wrong-error="0" />
@@ -3702,7 +4152,9 @@
   </test-set>
   <test-set name="upd-RevalidationDeclarationStrict" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="21" wrong-error="0" />
-    <result spec="XQ40" pass="20" fail="1" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="20" fail="1" error="0" not-run="0" wrong-error="0">
+      <failure case="revalidate-valtrans-ins-002" outcome="fail" fingerprint="980df13263ad1a40b129670dd99c0a030751545eb0de9732552a6587764f5c27" />
+    </result>
   </test-set>
   <test-set name="upd-RevalidationDeclarationStrictUnsupported" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="1" wrong-error="0" />
@@ -3746,29 +4198,54 @@
   </test-set>
   <test-set name="upd-propagateNamespace" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="6" wrong-error="0" />
-    <result spec="XQ40" pass="0" fail="6" error="0" not-run="0" wrong-error="0" />
+    <result spec="XQ40" pass="0" fail="6" error="0" not-run="0" wrong-error="0">
+      <failure case="propagateNamespaces01" outcome="fail" fingerprint="4604d5182285b2e407b3c25f52df4450644d92d58ff0e59a210b78d7e47503bb" />
+      <failure case="propagateNamespaces02" outcome="fail" fingerprint="fc457ccea2ab2259361397ea28b1c550e20a5bad7daa2bffeaf0b8ab73666c0a" />
+      <failure case="propagateNamespaces03" outcome="fail" fingerprint="182d77b60e91dde9d0f62d6f8f69cc5991ee37059fc688f2ecc3119a9d8286c8" />
+      <failure case="propagateNamespaces04" outcome="fail" fingerprint="182d77b60e91dde9d0f62d6f8f69cc5991ee37059fc688f2ecc3119a9d8286c8" />
+      <failure case="propagateNamespaces05" outcome="fail" fingerprint="80b8fcf290dfd03b9f56c8c6b09c2903a18dc578f0193e4d4bdda34df6d288ba" />
+      <failure case="propagateNamespaces06" outcome="fail" fingerprint="811999bc4458dee71e6e31221d845ca829f6d7c6aab787b61eb2923f140cdb71" />
+    </result>
   </test-set>
   <test-set name="upd-setToUntyped" links="">
     <result spec="XP40" pass="0" fail="0" error="0" not-run="10" wrong-error="0" />
     <result spec="XQ40" pass="10" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="use-package" links="" suite="xslt40" file="tests/decl/use-package/_use-package-test-set.xml">
-    <result spec="XT40" pass="42" fail="4" error="0" not-run="8" wrong-error="0" />
+    <result spec="XT40" pass="42" fail="4" error="0" not-run="8" wrong-error="0">
+      <failure case="use-package-170" outcome="fail" fingerprint="8d363d74948d682f1b9acc5e788b800191eeccfd9ffce42211217c3f18dd1f71" />
+      <failure case="use-package-171" outcome="fail" fingerprint="8d363d74948d682f1b9acc5e788b800191eeccfd9ffce42211217c3f18dd1f71" />
+      <failure case="use-package-172" outcome="fail" fingerprint="a9371d2ff0fff81bc13204b7c2d42d1104eb14fe3c5ecb75be97f444a563331a" />
+      <failure case="use-package-173" outcome="fail" fingerprint="a13bb5b8f569372f4167b02745931a1d7901092bfb000775dcffd0762f46dd83" />
+    </result>
   </test-set>
   <test-set name="use-when" links="" suite="xslt40" file="tests/attr/use-when/_use-when-test-set.xml">
-    <result spec="XT40" pass="98" fail="3" error="0" not-run="3" wrong-error="1" />
+    <result spec="XT40" pass="98" fail="3" error="0" not-run="3" wrong-error="1">
+      <failure case="use-when-0106" outcome="fail" fingerprint="44f9f5f886a26a1d1b1fe219dc11b663dd64f94f1e40b40e70c3c50f792e0b54" />
+      <failure case="use-when-0136" outcome="fail" fingerprint="07ff33c2460cad7f3acde843b983417feccd74738474ebacaabaa9932c219d3c" />
+      <failure case="use-when-0407a" outcome="fail" fingerprint="6dc95eb7424c125494ef7ae1836de05f742962790016a50eced8fa3b4f59c2f0" />
+    </result>
   </test-set>
   <test-set name="validation" links="" suite="xslt40" file="tests/attr/validation/_validation-test-set.xml">
-    <result spec="XT40" pass="52" fail="3" error="0" not-run="11" wrong-error="2" />
+    <result spec="XT40" pass="52" fail="3" error="0" not-run="11" wrong-error="2">
+      <failure case="validation-0201" outcome="fail" fingerprint="4a093529900968cc2b50b03e6ebda525d5a4e3ee4587c0499bd91a62c844450a" />
+      <failure case="validation-0214" outcome="fail" fingerprint="efcc0261e07681878c8b6fca009c119d046e946d053a66b4064ca2d51aacb709" />
+      <failure case="validation-1709" outcome="fail" fingerprint="573f57dde2b77770576a78c7c9e0d0caf64566617d1375b06336761e6ed31094" />
+    </result>
   </test-set>
   <test-set name="value-of" links="" suite="xslt40" file="tests/insn/value-of/_value-of-test-set.xml">
     <result spec="XT40" pass="17" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="variable" links="" suite="xslt40" file="tests/decl/variable/_variable-test-set.xml">
-    <result spec="XT40" pass="109" fail="1" error="0" not-run="2" wrong-error="1" />
+    <result spec="XT40" pass="109" fail="1" error="0" not-run="2" wrong-error="1">
+      <failure case="variable-4903" outcome="fail" fingerprint="2b3a2cc9b5e3b572d2eae4afaa875dbbcbd55b0827a1380020f1faca1a9b94c7" />
+    </result>
   </test-set>
   <test-set name="version" links="" suite="xslt40" file="tests/attr/version/_version-test-set.xml">
-    <result spec="XT40" pass="35" fail="2" error="0" not-run="2" wrong-error="1" />
+    <result spec="XT40" pass="35" fail="2" error="0" not-run="2" wrong-error="1">
+      <failure case="version-021" outcome="fail" fingerprint="031a29a2ec8d601293974eafb7cc99e1b0eae5ac7aee94c36b180664d48c29ed" />
+      <failure case="version-037" outcome="fail" fingerprint="929549efb9bd531b9c6f5b5317e8f9f550eb9b6c7269b7327cbe7b445c5f19b4" />
+    </result>
   </test-set>
   <test-set name="where-populated" links="" suite="xslt40" file="tests/insn/where-populated/_where-populated-test-set.xml">
     <result spec="XT40" pass="28" fail="0" error="0" not-run="0" wrong-error="0" />
@@ -3783,7 +4260,10 @@
     <result spec="XT40" pass="42" fail="0" error="0" not-run="0" wrong-error="0" />
   </test-set>
   <test-set name="xpath-compat" links="" suite="xslt40" file="tests/expr/xpath-compat/_xpath-compat-test-set.xml">
-    <result spec="XT40" pass="16" fail="2" error="0" not-run="0" wrong-error="0" />
+    <result spec="XT40" pass="16" fail="2" error="0" not-run="0" wrong-error="0">
+      <failure case="xpath-compat-0302" outcome="fail" fingerprint="31ac19a052dcd8ebd35bf2471606e6174b1329b6cc0a50952a1899711209d88d" />
+      <failure case="xpath-compat-0401" outcome="fail" fingerprint="8bfee292e18c8c876b9935c18e8b963b7169c46b4f6102f641157917e49b66a4" />
+    </result>
   </test-set>
   <test-set name="xpath-default-namespace" links="" suite="xslt40" file="tests/attr/xpath-default-namespace/_xpath-default-namespace-test-set.xml">
     <result spec="XT40" pass="26" fail="0" error="0" not-run="0" wrong-error="0" />

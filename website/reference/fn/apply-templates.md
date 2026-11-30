@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:apply-templates
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as the `xsl:apply-templates` instruction does. New in XSLT 4.0.
 
@@ -90,6 +90,12 @@ Order 1
 ## Conformance
 
 - **W3C XSLT 4.0 test suite** (`apply-templates-fn`): 4 passed, 1 failed, 0 errors, 0 not run
+
+::: details Test suite discrepancies
+
+- `apply-templates-fn/fn-apply-templates-003` (XT40, fail). XSLT 4.0 §6.9.3.1 requires XTDE0565 when fn:apply-templates selects a private or undeclared mode. The fixture selects an implicitly declared private mode.
+
+:::
 
 ## See also
 

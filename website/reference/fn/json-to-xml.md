@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:json-to-xml
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Parses a JSON text into XML: one element per JSON value (`map`, `array`, `string`, `number`, `boolean`, `null`) in the `fn` namespace, with object keys in `key` attributes.
 
@@ -79,6 +79,12 @@ raises `err:FOJS0001`.
 
 - **W3C QT4 test suite** (`fn-json-to-xml`): 97 passed, 1 failed, 0 errors, 6 not run
 - **The specification's examples:** 4 passed, 0 failed, 0 not run here
+
+::: details Test suite discrepancies
+
+- `fn-json-to-xml/json-to-xml-045` (XQ40, fail). F&O 4.0 §17.4.6 substitutes the fallback character for codepoints invalid in the supported XML version. U+0001 and U+0008 are valid XML 1.1 character references. The fixture expects XML 1.0 substitution.
+
+:::
 
 ## See also
 

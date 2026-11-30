@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:key
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns the nodes an `xsl:key` declaration indexes under one or more values, in document order. XSLT only.
 
@@ -117,6 +117,13 @@ The stylesheet:
 ## Conformance
 
 - **W3C XSLT 4.0 test suite** (`key`): 101 passed, 2 failed, 0 errors, 1 not run
+
+::: details Test suite discrepancies
+
+- `key/key-004` (XT40, fail). XSLT 4.0 uses atomic-equal for key matching. The key is a double from number() and the lookup is a decimal with a different exact value.
+- `key/key-070` (XT40, fail). XSLT 4.0 uses atomic-equal for key matching. NaN matches NaN under that comparison.
+
+:::
 
 ## See also
 

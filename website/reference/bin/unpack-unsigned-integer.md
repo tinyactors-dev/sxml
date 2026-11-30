@@ -73,7 +73,7 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`bin-unpack-unsigned-integer`): 35 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`bin-unpack-unsigned-integer`): 33 passed, 0 failed, 0 errors, 2 wrong error codes, 0 not run
 - **The specification's examples:** 4 passed, 0 failed, 1 not run here
 
 ::: info An example of the specification that is wrong

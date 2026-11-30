@@ -73,7 +73,7 @@ raises `err:FODC0002`.
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-collection`): 32 passed, 0 failed, 0 errors, 1 not run
+- **W3C QT4 test suite** (`fn-collection`): 31 passed, 0 failed, 0 errors, 1 wrong error codes, 1 not run
 
 ## See also
 

@@ -87,7 +87,7 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-function-arity`): 21 passed, 0 failed, 0 errors, 2 not run
+- **W3C QT4 test suite** (`fn-function-arity`): 20 passed, 0 failed, 0 errors, 1 wrong error codes, 2 not run
 - **The specification's examples:** 3 passed, 0 failed, 0 not run here
 
 ## See also

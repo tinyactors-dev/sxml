@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:current-merge-key-array
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns the merge key of the group an `xsl:merge-action` is processing as an array, one member per `xsl:merge-key`, so each key's value stays separate even when it is empty or has several items. New in XSLT 4.0.
 
@@ -76,7 +76,15 @@ The stylesheet:
 
 ## Conformance
 
-- **W3C XSLT 4.0 test suite** (`merge`): 115 passed, 4 failed, 0 errors, 1 not run
+- **W3C XSLT 4.0 test suite** (`merge`): 115 passed, 3 failed, 0 errors, 1 wrong error codes, 1 not run
+
+::: details Test suite discrepancies
+
+- `merge/merge-097` (XT40, fail). The test set labels these fixtures noninteroperable because they require Saxon-specific directory collection URIs with a select query parameter.
+- `merge/merge-097s` (XT40, fail). The test set labels these fixtures noninteroperable because they require Saxon-specific directory collection URIs with a select query parameter.
+- `merge/merge-097sf` (XT40, fail). The test set labels these fixtures noninteroperable because they require Saxon-specific directory collection URIs with a select query parameter.
+
+:::
 
 ## See also
 

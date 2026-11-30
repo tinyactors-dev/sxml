@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:format-number
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Formats a number as text by a picture such as `"#,##0.00"`: minimum digits, decimal places, grouping, percent and per-mille, exponents, and a separate picture for negative numbers.
 
@@ -101,8 +101,17 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-format-number`, `prod-DecimalFormatDecl`): 347 passed, 1 failed, 0 errors, 7 not run
+- **W3C QT4 test suite** (`fn-format-number`, `prod-DecimalFormatDecl`): 348 passed, 0 failed, 0 errors, 7 not run
 - **The specification's examples:** 8 passed, 0 failed, 7 not run here
+
+::: details Test suite discrepancies
+
+- `fn-format-number/numberformat15` (XP40, fail). XPath 4.0 §3.4.1 limits the backwards-compatible numeric conversion to xs:double. The fixture supplies strings to the xs:numeric? parameter and expects the old conversion.
+- `fn-format-number/numberformat38` (XP40, fail). XPath 4.0 §3.4.1 limits the backwards-compatible numeric conversion to xs:double. The fixture supplies strings to the xs:numeric? parameter and expects the old conversion.
+- `fn-format-number/numberformat41` (XP40, fail). XPath 4.0 §3.4.1 limits the backwards-compatible numeric conversion to xs:double. The fixture supplies strings to the xs:numeric? parameter and expects the old conversion.
+- `fn-format-number/numberformat42` (XP40, fail). XPath 4.0 §3.4.1 limits the backwards-compatible numeric conversion to xs:double. The fixture supplies strings to the xs:numeric? parameter and expects the old conversion.
+
+:::
 
 ## See also
 

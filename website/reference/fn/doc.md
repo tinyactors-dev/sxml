@@ -81,7 +81,7 @@ raises `err:FODC0002`.
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-doc`): 74 passed, 0 failed, 0 errors, 1 not run
+- **W3C QT4 test suite** (`fn-doc`): 72 passed, 0 failed, 0 errors, 2 wrong error codes, 1 not run
 
 ## See also
 

@@ -63,7 +63,7 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-function-name`): 29 passed, 0 failed, 0 errors, 1 not run
+- **W3C QT4 test suite** (`fn-function-name`): 28 passed, 0 failed, 0 errors, 1 wrong error codes, 1 not run
 - **The specification's examples:** 2 passed, 0 failed, 0 not run here
 
 ## See also

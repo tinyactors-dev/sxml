@@ -79,6 +79,13 @@ raises `err:FOJS0009`.
 - **W3C QT4 test suite** (`fn-map-to-element`): 233 passed, 0 failed, 0 errors, 0 not run
 - **The specification's examples:** 8 passed, 0 failed, 0 not run here
 
+::: details Test suite discrepancies
+
+- `fn-map-to-element/map-to-element-014` (XP40, fail). The expected string assumes XQuery entity expansion in the XPath literal. XPath retains the literal ampersand sequence.
+- `fn-map-to-element/map-to-element-021` (XP40, fail). The expected string assumes XQuery entity expansion in the XPath literal. XPath retains the literal ampersand sequence.
+
+:::
+
 ## See also
 
 [fn:element-to-map](/reference/fn/element-to-map), [fn:element-to-map-plan](/reference/fn/element-to-map-plan), [fn:json-to-xml](/reference/fn/json-to-xml), [fn:parse-json](/reference/fn/parse-json)

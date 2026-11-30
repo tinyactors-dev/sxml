@@ -3829,13 +3829,12 @@ Recorded 2026-10-17. `src/format.c`, `src/format_internal.h`,
   XTSE1300). Pictures are scanned by hand (D97) and parse into plain values
   that borrow the picture string; the grouping positions are rescanned while
   formatting, so parsing needs no memory.
-- **Numbers as decimal text**: integers and decimals exactly, doubles and
-  floats by their shortest decimal form (F&O 4.0, 4.9.5) after the percent or
-  per-mille multiplication in their own type (overflow gives infinity);
-  rounding half to even on the digits, any size. A mantissa that rounds up to
-  10^N keeps its exponent (QT4 numberformat304). QT4
-  fn-format-number-limits-007 expects Java's "4.9e-324"; sxml gives the
-  shortest "5.0e-324".
+- **Numbers as decimal text**: integers and decimals exactly. For floats and
+  doubles, calculate the percent or per-mille adjustment in the original type
+  (overflow gives infinity). For scientific pictures, scale the binary
+  magnitude to the mantissa before selecting its shortest round-trip decimal
+  (F&O 4.0, 4.9.5). Round half to even on the decimal digits. A mantissa that
+  rounds up to 10^N keeps its exponent (QT4 numberformat304).
 - **format-integer**: digit patterns in any Nd family and radix 2 to 36, a to z
   bijective (to 2^64-1), Roman 1 to 3999, English words below 10^21 (British
   "and"), English ordinals for digits and words; every other token, and numbers
@@ -19184,12 +19183,21 @@ three inventories:
   files, a decimal format or a document it does not define counts as not run.
 
 A function is **complete** when it is implemented, its arities and parameter
-names are the specification's, and every test and specification example that
-runs passes; **partial** when implemented otherwise; **missing** when not
-implemented. A declared parameter or result type that differs is recorded as a
-type note, not counted: only the tests can tell whether it is observable. A
-function is **documented** when it has a `reference_entry` whose examples all
-give their expected result.
+names match the specification, and the tests and specification examples that
+ran show no implementation failure; **partial** when implemented otherwise;
+**missing** when not implemented. A declared parameter or result type that
+differs is recorded as a type note, not counted: only the tests can tell
+whether it is observable. A function is **documented** when it has a
+`reference_entry` whose examples all give their expected result.
+
+Test suite failures remain visible. Status considers every language run of each
+test set. Published test counts use the run that covered the most cases. A test
+that raises a different error code retains its own count. The reference
+excludes a failure from implementation status only when the specification pin,
+suite pin, test set, case, outcome, and diagnostic fingerprint match an audited
+entry in `website/reference/data/qt4-discrepancies.xml`. Each such entry gives
+a reason that appears on the function page and in functions.xml. A new
+diagnostic or a changed pin requires a fresh audit.
 
 `build.py check` (mise run reference:check) fails when an entry is not valid
 against website/reference/source/entry.xsd, an example fails, a registered

@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:html-doc
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Reads an HTML file at a URI and parses it as a browser would, returning a document node with elements in the XHTML namespace. It is `unparsed-binary` followed by `parse-html`.
 
@@ -54,6 +54,12 @@ raises `err:FOUT1170`.
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-html-doc`): 9 passed, 1 failed, 0 errors, 0 not run
+
+::: details Test suite discrepancies
+
+- `fn-html-doc/html-doc-010` (XP40 XQ40, fail). The start and end tags match. A colon is accepted by the HTML tokenizer in a tag name and escaped during construction of the XML-compatible name. The fixture expects an HTML parse error.
+
+:::
 
 ## See also
 

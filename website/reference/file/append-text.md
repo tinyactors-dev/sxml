@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # file:append-text
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Adds a string to the end of a file exactly as it is, creating the file if it is missing. The string is encoded in UTF-8 unless you name another encoding.
 
@@ -72,6 +72,12 @@ raises `err:no-dir`.
 
 - **W3C QT4 test suite** (`expath-file (file:append-text)`): 11 passed, 1 failed, 0 errors, 0 not run
 - **The specification's examples:** 0 passed, 0 failed, 1 not run here
+
+::: details Test suite discrepancies
+
+- `expath-file/EXPath-file-appendText3-002` (XP40 XQ40, fail). The UTF-16 alternatives omit a big-endian stream with a single leading BOM, which is the stream sxml produces.
+
+:::
 
 ## See also
 

@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:analyze-string
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Splits a string by a regular expression into an `fn:analyze-string-result` element whose `fn:match` and `fn:non-match` children cover the whole string in order, with each captured group as an `fn:group nr="N"` element.
 
@@ -75,6 +75,17 @@ sxml prints:
 
 - **W3C QT4 test suite** (`fn-analyze-string`): 42 passed, 6 failed, 0 errors, 1 not run
 - **The specification's examples:** 6 passed, 0 failed, 0 not run here
+
+::: details Test suite discrepancies
+
+- `fn-analyze-string/analyzeString-031` (XQ40, fail). The assert-xml fixture contains indentation text nodes that fn:analyze-string does not generate. F&O 4.0 specifies the match and non-match text from the input.
+- `fn-analyze-string/analyzeString-032` (XQ40, fail). The assert-xml fixture contains indentation text nodes that fn:analyze-string does not generate. F&O 4.0 specifies the match and non-match text from the input.
+- `fn-analyze-string/analyzeString-033` (XQ40, fail). The assert-xml fixture contains indentation text nodes that fn:analyze-string does not generate. F&O 4.0 specifies the match and non-match text from the input.
+- `fn-analyze-string/analyzeString-034` (XQ40, fail). The assert-xml fixture contains indentation text nodes that fn:analyze-string does not generate. F&O 4.0 specifies the match and non-match text from the input.
+- `fn-analyze-string/analyzeString-035` (XQ40, fail). The assert-xml fixture contains indentation text nodes that fn:analyze-string does not generate. F&O 4.0 specifies the match and non-match text from the input.
+- `fn-analyze-string/analyzeString-040` (XQ40, fail). The assert-xml fixture contains indentation text nodes that fn:analyze-string does not generate. F&O 4.0 specifies the match and non-match text from the input.
+
+:::
 
 ## See also
 

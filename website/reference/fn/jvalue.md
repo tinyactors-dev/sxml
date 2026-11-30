@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:jvalue
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through unchanged.
 
@@ -81,6 +81,13 @@ sxml prints:
 
 - **W3C QT4 test suite** (`fn-jvalue`): 14 passed, 2 failed, 0 errors, 0 not run
 - **The specification's examples:** 4 passed, 0 failed, 0 not run here
+
+::: details Test suite discrepancies
+
+- `fn-jvalue/fn-jvalue-902` (XP40 XQ40, fail). F&O 4.0 accepts item()? and returns an XML node unchanged. The fixture expects a type error for that node.
+- `fn-jvalue/fn-jvalue-904` (XP40 XQ40, fail). F&O 4.0 accepts item()? and returns an XML node unchanged. The fixture expects a type error for that node.
+
+:::
 
 ## See also
 

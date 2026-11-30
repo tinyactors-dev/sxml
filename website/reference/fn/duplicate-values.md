@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:duplicate-values
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns the atomic values that occur more than once in a sequence, each once, in the order of their second occurrence.
 
@@ -77,6 +77,12 @@ sxml prints:
 
 - **W3C QT4 test suite** (`fn-duplicate-values`): 127 passed, 1 failed, 0 errors, 0 not run
 - **The specification's examples:** 3 passed, 0 failed, 0 not run here
+
+::: details Test suite discrepancies
+
+- `fn-duplicate-values/cbcl-duplicate-values-002c` (XQ40, fail). F&O 4.0 compares numbers by atomic-equal without numeric promotion. The fixture counts distinct binary representations of 333.3 as duplicates.
+
+:::
 
 ## See also
 

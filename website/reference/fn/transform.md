@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:transform
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Runs an XSLT stylesheet from inside XPath or XQuery and returns its results as a map: the principal result under the key `output`, secondary result documents under their URIs.
 
@@ -95,6 +95,13 @@ raises `err:FOXT0002`.
 ## Conformance
 
 - **W3C QT4 test suite** (`fn-transform`): 131 passed, 2 failed, 0 errors, 4 not run
+
+::: details Test suite discrepancies
+
+- `fn-transform/fn-transform-27` (XP40 XQ40, fail). F&O 4.0 says the cache option has no effect on the transformation result. The fixture requires two calls to use different dates or times.
+- `fn-transform/fn-transform-82e` (XP40 XQ40, fail). The fixture accepts only XSLT version 2.0 or 3.0 in the output. The processor reports 4.0.
+
+:::
 
 ## See also
 

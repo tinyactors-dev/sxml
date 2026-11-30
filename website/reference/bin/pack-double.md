@@ -68,7 +68,7 @@ xs:hexBinary("8000000000000000")
 
 ## Conformance
 
-- **W3C QT4 test suite** (`bin-pack-double`): 26 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`bin-pack-double`): 24 passed, 0 failed, 0 errors, 2 wrong error codes, 0 not run
 
 ## See also
 

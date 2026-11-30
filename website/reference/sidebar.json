@@ -93,15 +93,15 @@
     "link": "/reference/fn/contains-subsequence"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:deep-equal",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:deep-equal",
     "link": "/reference/fn/deep-equal"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:distinct-values",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:distinct-values",
     "link": "/reference/fn/distinct-values"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:duplicate-values",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:duplicate-values",
     "link": "/reference/fn/duplicate-values"
    },
    {
@@ -317,7 +317,7 @@
     "link": "/reference/fn/format-integer"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:format-number",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:format-number",
     "link": "/reference/fn/format-number"
    },
    {
@@ -407,7 +407,7 @@
     "link": "/reference/fn/codepoint-equal"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:collation",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:collation",
     "link": "/reference/fn/collation"
    },
    {
@@ -463,7 +463,7 @@
     "link": "/reference/fn/index-of-substring"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:string-length",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:string-length",
     "link": "/reference/fn/string-length"
    },
    {
@@ -541,7 +541,7 @@
     "link": "/reference/fn/tokenize"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:analyze-string",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:analyze-string",
     "link": "/reference/fn/analyze-string"
    },
    {
@@ -1131,7 +1131,7 @@
     "link": "/reference/fn/jkey"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:jvalue",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:jvalue",
     "link": "/reference/fn/jvalue"
    }
   ]
@@ -1173,7 +1173,7 @@
     "link": "/reference/fn/unparsed-binary"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:system-properties",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:system-properties",
     "link": "/reference/fn/system-properties"
    },
    {
@@ -1197,7 +1197,7 @@
     "link": "/reference/fn/serialize"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:xsd-validator",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:xsd-validator",
     "link": "/reference/fn/xsd-validator"
    },
    {
@@ -1205,7 +1205,7 @@
     "link": "/reference/fn/parse-html"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:html-doc",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:html-doc",
     "link": "/reference/fn/html-doc"
    },
    {
@@ -1217,11 +1217,11 @@
     "link": "/reference/fn/json-doc"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:json-to-xml",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:json-to-xml",
     "link": "/reference/fn/json-to-xml"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:xml-to-json",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:xml-to-json",
     "link": "/reference/fn/xml-to-json"
    },
    {
@@ -1251,7 +1251,7 @@
     "link": "/reference/fn/load-xquery-module"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:transform",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:transform",
     "link": "/reference/fn/transform"
    },
    {
@@ -1347,7 +1347,7 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:apply-templates",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:apply-templates",
     "link": "/reference/fn/apply-templates"
    }
   ]
@@ -1357,11 +1357,11 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-group",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:current-group",
     "link": "/reference/fn/current-group"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-grouping-key",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:current-grouping-key",
     "link": "/reference/fn/current-grouping-key"
    }
   ]
@@ -1371,15 +1371,15 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-merge-group",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:current-merge-group",
     "link": "/reference/fn/current-merge-group"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-merge-key-array",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:current-merge-key-array",
     "link": "/reference/fn/current-merge-key-array"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:current-merge-key",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:current-merge-key",
     "link": "/reference/fn/current-merge-key"
    }
   ]
@@ -1413,11 +1413,11 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:accumulator-before",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:accumulator-before",
     "link": "/reference/fn/accumulator-before"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:accumulator-after",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:accumulator-after",
     "link": "/reference/fn/accumulator-after"
    }
   ]
@@ -1427,11 +1427,11 @@
   "collapsed": true,
   "items": [
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:document",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:document",
     "link": "/reference/fn/document"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:key",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:key",
     "link": "/reference/fn/key"
    },
    {
@@ -1477,7 +1477,7 @@
     "link": "/reference/fn/function-available"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>fn:type-available",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>fn:type-available",
     "link": "/reference/fn/type-available"
    },
    {
@@ -1739,7 +1739,7 @@
     "link": "/reference/file/append-binary"
    },
    {
-    "text": "<span class=\"ref-dot ref-dot-partial\"></span>file:append-text",
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>file:append-text",
     "link": "/reference/file/append-text"
    },
    {

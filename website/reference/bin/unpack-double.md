@@ -61,7 +61,7 @@ raises `err:index-out-of-range`.
 
 ## Conformance
 
-- **W3C QT4 test suite** (`bin-unpack-double`): 27 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`bin-unpack-double`): 25 passed, 0 failed, 0 errors, 2 wrong error codes, 0 not run
 
 ## See also
 

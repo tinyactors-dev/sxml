@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:current-merge-group
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns the items that share the current merge key inside an `xsl:merge-action`: all of them, or with a source name only those from that `xsl:merge-source`. XSLT only.
 
@@ -67,7 +67,15 @@ A1 5 1;B2 4 1;C3 1 0;
 
 ## Conformance
 
-- **W3C XSLT 4.0 test suite** (`merge`): 115 passed, 4 failed, 0 errors, 1 not run
+- **W3C XSLT 4.0 test suite** (`merge`): 115 passed, 3 failed, 0 errors, 1 wrong error codes, 1 not run
+
+::: details Test suite discrepancies
+
+- `merge/merge-097` (XT40, fail). The test set labels these fixtures noninteroperable because they require Saxon-specific directory collection URIs with a select query parameter.
+- `merge/merge-097s` (XT40, fail). The test set labels these fixtures noninteroperable because they require Saxon-specific directory collection URIs with a select query parameter.
+- `merge/merge-097sf` (XT40, fail). The test set labels these fixtures noninteroperable because they require Saxon-specific directory collection URIs with a select query parameter.
+
+:::
 
 ## See also
 

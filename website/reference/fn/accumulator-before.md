@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:accumulator-before
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns the value an `xsl:accumulator` has when the document traversal reaches the context node, before its descendants are visited. XSLT only.
 
@@ -91,7 +91,14 @@ The stylesheet:
 
 ## Conformance
 
-- **W3C XSLT 4.0 test suite** (`accumulator`): 107 passed, 2 failed, 0 errors, 0 not run
+- **W3C XSLT 4.0 test suite** (`accumulator`): 106 passed, 2 failed, 0 errors, 1 wrong error codes, 0 not run
+
+::: details Test suite discrepancies
+
+- `accumulator/accumulator-054` (XT40, fail). The expected XML omits whitespace-only text copied from the input. The accumulator values and attributes agree.
+- `accumulator/accumulator-073` (XT40, fail). XSLT 4.0 §19.2 makes accumulators applicable to the initial selection through the initial mode's use-accumulators. The fixture omits that declaration and copying preserves the source tree's applicability.
+
+:::
 
 ## See also
 

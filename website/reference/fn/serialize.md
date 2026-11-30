@@ -85,6 +85,14 @@ raises `err:SENR0001`.
 - **The specification's examples:** 4 passed, 0 failed, 0 not run here
 - **Declared type:** parameter $options: the specification declares (element(output:serialization-parameters) | map(*))?, sxml item()?
 
+::: details Test suite discrepancies
+
+- `fn-serialize/serialize-csv-002` (XP40, fail). The fixture uses an XML character reference inside an XPath string literal. XPath retains those characters in the CSV input and does not receive a line feed.
+- `fn-serialize/serialize-csv-003` (XP40, fail). The fixture uses an XML character reference inside an XPath string literal. XPath retains those characters in the CSV input and does not receive a line feed.
+- `fn-serialize/serialize-xml-157` (XP40, fail). The fixture uses an XML character reference inside an XPath string literal. XPath supplies the literal characters, which are invalid as the line-ending parameter.
+
+:::
+
 ## See also
 
 [fn:parse-xml](/reference/fn/parse-xml), [fn:parse-json](/reference/fn/parse-json), [fn:xml-to-json](/reference/fn/xml-to-json), [fn:string](/reference/fn/string)

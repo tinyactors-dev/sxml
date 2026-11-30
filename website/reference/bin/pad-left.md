@@ -64,7 +64,7 @@ raises `err:negative-size`.
 
 ## Conformance
 
-- **W3C QT4 test suite** (`bin-pad-left`): 13 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`bin-pad-left`): 10 passed, 0 failed, 0 errors, 3 wrong error codes, 0 not run
 - **The specification's examples:** 3 passed, 0 failed, 0 not run here
 
 ## See also

@@ -84,7 +84,7 @@ xs:hexBinary("0001")
 
 ## Conformance
 
-- **W3C QT4 test suite** (`bin-pack-integer`): 56 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`bin-pack-integer`): 54 passed, 0 failed, 0 errors, 2 wrong error codes, 0 not run
 - **The specification's examples:** 7 passed, 0 failed, 0 not run here
 
 ## See also

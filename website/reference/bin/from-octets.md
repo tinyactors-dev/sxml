@@ -61,7 +61,7 @@ raises `err:XPTY0004`.
 
 ## Conformance
 
-- **W3C QT4 test suite** (`bin-from-octets`): 9 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`bin-from-octets`): 5 passed, 0 failed, 0 errors, 4 wrong error codes, 0 not run
 - **The specification's examples:** 2 passed, 0 failed, 0 not run here
 
 ## See also

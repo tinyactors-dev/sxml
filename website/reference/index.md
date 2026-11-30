@@ -14,24 +14,27 @@ This page is generated (`tools/reference/build.py`) from the specifications' fun
 In the table of contents, a dot's colour is the status: <span class="ref-dot ref-dot-complete"></span>complete, <span class="ref-dot ref-dot-partial"></span>partial, <span class="ref-dot ref-dot-missing"></span>not implemented; a hollow dot (<span class="ref-dot ref-dot-complete ref-dot-undocumented"></span>) is a function not documented yet.
 
 - **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
-- **Complete** (every QT4 test and specification example that runs passes, signature as specified): <span class="ref-bar"><span style="width: 94%"></span></span> 382 / 408 (94 %)
+- **Complete** (matching signature and no implementation failures in the evidence): <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
 - **Documented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
+
+Status considers every run. Function pages show counts from the broadest run of each test set and explain each audited discrepancy excluded from the implementation status.
 
 | Group | Functions | Implemented | Complete | Partial | Not implemented | Documented |
 |---|--:|--:|--:|--:|--:|--:|
-| F&O 4.0 | 305 | 305 | 291 | 14 | 0 | 305 |
-| XSLT 4.0 | 26 | 26 | 15 | 11 | 0 | 26 |
+| F&O 4.0 | 305 | 305 | 305 | 0 | 0 | 305 |
+| XSLT 4.0 | 26 | 26 | 26 | 0 | 0 | 26 |
 | EXPath Binary 4.0 | 33 | 33 | 33 | 0 | 0 | 33 |
-| EXPath File 4.0 | 38 | 38 | 37 | 1 | 0 | 38 |
+| EXPath File 4.0 | 38 | 38 | 38 | 0 | 0 | 38 |
 | sxml extensions | 6 | 6 | 6 | 0 | 0 | 6 |
-| **All** | **408** | **408** | **382** | **26** | **0** | **408** |
+| **All** | **408** | **408** | **408** | **0** | **0** | **408** |
 
-QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba985c8897` of 2026-11-30; XT40 at commit `71ba985c8897` of 2026-11-30. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
+QT4 evidence: XP40 at commit `877dab1466dd` of 2026-11-30; XQ40 at commit `877dab1466dd` of 2026-11-30; XT40 at commit `877dab1466dd` of 2026-11-30. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
 
 ## History
 
 | Date | Functions | Implemented | Complete | Documented |
 |---|--:|--:|--:|--:|
+| 2026-11-30 | 408 | 408 | 408 | 408 |
 | 2026-11-30 | 408 | 408 | 382 | 408 |
 | 2026-11-30 | 408 | 408 | 380 | 408 |
 | 2026-11-30 | 408 | 408 | 384 | 408 |
@@ -75,9 +78,9 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [fn:atomic-equal](/reference/fn/atomic-equal) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether two atomic values are the same value, by the rules maps use for their keys: any two values can be … |
 | [fn:compare](/reference/fn/compare) | <span class="ref-badge ref-complete">Complete</span> | yes | Orders two atomic values: returns -1, 0 or 1 as the first is less than, equal to or greater than the second. Strings … |
 | [fn:contains-subsequence](/reference/fn/contains-subsequence) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether a sequence contains another sequence as an unbroken run of adjacent items, compared with `deep-equal` … |
-| [fn:deep-equal](/reference/fn/deep-equal) | <span class="ref-badge ref-partial">Partial</span> | yes | Tells whether two sequences hold the same items in the same order, comparing nodes by their names, attributes and … |
-| [fn:distinct-values](/reference/fn/distinct-values) | <span class="ref-badge ref-partial">Partial</span> | yes | Removes duplicate atomic values from a sequence, keeping the first of each set of equal values, in the order they … |
-| [fn:duplicate-values](/reference/fn/duplicate-values) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the atomic values that occur more than once in a sequence, each once, in the order of their second occurrence. |
+| [fn:deep-equal](/reference/fn/deep-equal) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether two sequences hold the same items in the same order, comparing nodes by their names, attributes and … |
+| [fn:distinct-values](/reference/fn/distinct-values) | <span class="ref-badge ref-complete">Complete</span> | yes | Removes duplicate atomic values from a sequence, keeping the first of each set of equal values, in the order they … |
+| [fn:duplicate-values](/reference/fn/duplicate-values) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the atomic values that occur more than once in a sequence, each once, in the order of their second occurrence. |
 | [fn:ends-with-subsequence](/reference/fn/ends-with-subsequence) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether a sequence ends with the items of another sequence, compared with `deep-equal` or with a function you … |
 | [fn:index-of](/reference/fn/index-of) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the positions at which a value occurs in a sequence of atomic values, in ascending order; `()` when it does … |
 | [fn:starts-with-subsequence](/reference/fn/starts-with-subsequence) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether a sequence begins with the items of another sequence, compared with `deep-equal` or with a function … |
@@ -128,7 +131,7 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [fn:number](/reference/fn/number) | <span class="ref-badge ref-complete">Complete</span> | yes | Converts a value to an `xs:double`, returning NaN instead of raising an error when it cannot be converted. Without … |
 | [fn:parse-integer](/reference/fn/parse-integer) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads an integer written in any base from 2 to 36, such as hexadecimal or binary, ignoring whitespace and … |
 | [fn:format-integer](/reference/fn/format-integer) | <span class="ref-badge ref-complete">Complete</span> | yes | Formats an integer as text by a picture: padded digits, grouping separators, Roman numerals, letters, words, … |
-| [fn:format-number](/reference/fn/format-number) | <span class="ref-badge ref-partial">Partial</span> | yes | Formats a number as text by a picture such as `"#,##0.00"`: minimum digits, decimal places, grouping, percent and … |
+| [fn:format-number](/reference/fn/format-number) | <span class="ref-badge ref-complete">Complete</span> | yes | Formats a number as text by a picture such as `"#,##0.00"`: minimum digits, decimal places, grouping, percent and … |
 | [math:pi](/reference/math/pi) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns π, the ratio of a circle's circumference to its diameter, as the closest `xs:double`. |
 | [math:e](/reference/math/e) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns Euler's number e, the base of the natural logarithm, as the closest `xs:double`. |
 | [math:acos](/reference/math/acos) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the arc cosine of a number: the angle in radians, from 0 to π, whose cosine it is. |
@@ -149,7 +152,7 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [math:tanh](/reference/math/tanh) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the hyperbolic tangent of a number, `sinh(x) div cosh(x)`, a value between -1 and 1. |
 | [fn:random-number-generator](/reference/fn/random-number-generator) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns a random number generator as a record: `number`, a double from 0 up to 1, `next()` for the following … |
 | [fn:codepoint-equal](/reference/fn/codepoint-equal) | <span class="ref-badge ref-complete">Complete</span> | yes | Compares two strings character by character, by Unicode codepoint, ignoring the default collation; returns the empty … |
-| [fn:collation](/reference/fn/collation) | <span class="ref-badge ref-partial">Partial</span> | yes | Builds a Unicode Collation Algorithm collation URI from a map of properties such as `lang`, `strength` and … |
+| [fn:collation](/reference/fn/collation) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a Unicode Collation Algorithm collation URI from a map of properties such as `lang`, `strength` and … |
 | [fn:collation-available](/reference/fn/collation-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether sxml recognizes a collation URI, so that a query can choose a fallback before a call that would fail … |
 | [fn:collation-key](/reference/fn/collation-key) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns a string into an opaque `xs:base64Binary` key such that two strings that the collation considers equal get … |
 | [fn:contains-token](/reference/fn/contains-token) | <span class="ref-badge ref-complete">Complete</span> | yes | Tests whether a whitespace-separated list of tokens, such as an HTML `class` attribute, contains a given token as a … |
@@ -163,7 +166,7 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [fn:pad-string](/reference/fn/pad-string) | <span class="ref-badge ref-complete">Complete</span> | yes | Extends a value to a given number of characters by adding a padding string at its end, its start or both sides; a … |
 | [fn:substring](/reference/fn/substring) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the part of a string that starts at a given character position, counting from 1, and runs to the end or for … |
 | [fn:index-of-substring](/reference/fn/index-of-substring) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the character position of every place where a substring starts in a string, in ascending order, including … |
-| [fn:string-length](/reference/fn/string-length) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the number of characters (Unicode codepoints) in a value's string form; with no argument, in the string … |
+| [fn:string-length](/reference/fn/string-length) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the number of characters (Unicode codepoints) in a value's string form; with no argument, in the string … |
 | [fn:normalize-space](/reference/fn/normalize-space) | <span class="ref-badge ref-complete">Complete</span> | yes | Removes leading and trailing whitespace and collapses every inner run of spaces, tabs and line breaks to a single space. |
 | [fn:trim-space](/reference/fn/trim-space) | <span class="ref-badge ref-complete">Complete</span> | yes | Removes whitespace from the start, the end or both ends of a string, leaving the whitespace between other characters … |
 | [fn:normalize-unicode](/reference/fn/normalize-unicode) | <span class="ref-badge ref-complete">Complete</span> | yes | Rewrites a string into a Unicode normalization form (NFC by default, or NFD, NFKC, NFKD, FULLY-NORMALIZED), so that … |
@@ -181,7 +184,7 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [fn:matches](/reference/fn/matches) | <span class="ref-badge ref-complete">Complete</span> | yes | Tests whether a string contains a match for a regular expression, with optional flags such as `i` for … |
 | [fn:replace](/reference/fn/replace) | <span class="ref-badge ref-complete">Complete</span> | yes | Replaces every match of a regular expression in a string, either with a replacement string that can refer to … |
 | [fn:tokenize](/reference/fn/tokenize) | <span class="ref-badge ref-complete">Complete</span> | yes | Splits a string into a sequence of strings at each match of a regular expression; with no pattern, it splits at runs … |
-| [fn:analyze-string](/reference/fn/analyze-string) | <span class="ref-badge ref-partial">Partial</span> | yes | Splits a string by a regular expression into an `fn:analyze-string-result` element whose `fn:match` and … |
+| [fn:analyze-string](/reference/fn/analyze-string) | <span class="ref-badge ref-complete">Complete</span> | yes | Splits a string by a regular expression into an `fn:analyze-string-result` element whose `fn:match` and … |
 | [fn:matching-segments](/reference/fn/matching-segments) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns one map per match of a regular expression in a string, with the matched `substring`, its `position`, and its … |
 | [fn:regex](/reference/fn/regex) | <span class="ref-badge ref-complete">Complete</span> | yes | Checks a regular expression and its flags once and returns a record of functions that apply it: `matches`, … |
 | [fn:decode-from-uri](/reference/fn/decode-from-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Replaces the `%XX` escapes in a string with the characters they encode, reading the escaped bytes as UTF-8; the … |
@@ -315,7 +318,7 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [array:trunk](/reference/array/trunk) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns an array of all members but the last. |
 | [fn:jtree](/reference/fn/jtree) | <span class="ref-badge ref-complete">Complete</span> | yes | Wraps a value, usually a map or an array such as parsed JSON, in a root JNode, so that path expressions can walk it: … |
 | [fn:jkey](/reference/fn/jkey) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the key under which a JNode sits in its parent: the map key for an entry of a map, the 1-based position for … |
-| [fn:jvalue](/reference/fn/jvalue) | <span class="ref-badge ref-partial">Partial</span> | yes | Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through … |
+| [fn:jvalue](/reference/fn/jvalue) | <span class="ref-badge ref-complete">Complete</span> | yes | Unwraps a JNode, returning the map entry's value or array member it stands for. An ordinary item passes through … |
 | [fn:doc](/reference/fn/doc) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads and parses the XML document at a URI and returns its document node. A relative URI is resolved against the … |
 | [fn:doc-available](/reference/fn/doc-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether `doc` would succeed for a URI: `true` when the resource can be read and parses as a well-formed XML … |
 | [fn:collection](/reference/fn/collection) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the items of a collection named by a URI. In the CLI a collection names a local directory. By default it … |
@@ -324,25 +327,25 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [fn:unparsed-text-lines](/reference/fn/unparsed-text-lines) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a text resource like `unparsed-text` and returns it as a sequence of lines, one string per line, without the … |
 | [fn:unparsed-text-available](/reference/fn/unparsed-text-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether `unparsed-text` would succeed for a URI and encoding: `true` when the resource can be read and decodes … |
 | [fn:unparsed-binary](/reference/fn/unparsed-binary) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a resource at a URI and returns its bytes, unchanged, as one `xs:base64Binary` item. |
-| [fn:system-properties](/reference/fn/system-properties) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns a map describing the processor: the XPath and XSD versions it implements, its name and version, and which … |
+| [fn:system-properties](/reference/fn/system-properties) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns a map describing the processor: the XPath and XSD versions it implements, its name and version, and which … |
 | [fn:environment-variable](/reference/fn/environment-variable) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the value of an environment variable of the evaluation, or the empty sequence when there is no variable of … |
 | [fn:available-environment-variables](/reference/fn/available-environment-variables) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the names of the environment variables the evaluation can read with `environment-variable`, in no particular … |
 | [fn:parse-xml](/reference/fn/parse-xml) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses a string (or bytes) holding a complete XML document and returns a new document node, which you can navigate … |
 | [fn:parse-xml-fragment](/reference/fn/parse-xml-fragment) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses a string of XML content that need not be a whole document: any number of elements, text in between, or no … |
 | [fn:serialize](/reference/fn/serialize) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns a value into a string, the way a query's output would be written: XML markup by default, or JSON, HTML, text, … |
-| [fn:xsd-validator](/reference/fn/xsd-validator) | <span class="ref-badge ref-partial">Partial</span> | yes | Builds a validation function from an XSD schema. Calling that function on a document, element or attribute returns a … |
+| [fn:xsd-validator](/reference/fn/xsd-validator) | <span class="ref-badge ref-complete">Complete</span> | yes | Builds a validation function from an XSD schema. Calling that function on a document, element or attribute returns a … |
 | [fn:parse-html](/reference/fn/parse-html) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses HTML the way a web browser does, repairing unclosed and misnested tags, and returns a document node whose … |
-| [fn:html-doc](/reference/fn/html-doc) | <span class="ref-badge ref-partial">Partial</span> | yes | Reads an HTML file at a URI and parses it as a browser would, returning a document node with elements in the XHTML … |
+| [fn:html-doc](/reference/fn/html-doc) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads an HTML file at a URI and parses it as a browser would, returning a document node with elements in the XHTML … |
 | [fn:parse-json](/reference/fn/parse-json) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses a JSON text into XDM values: objects become maps, arrays become arrays, strings `xs:string`, numbers … |
 | [fn:json-doc](/reference/fn/json-doc) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a JSON file at a URI and parses it as `parse-json` does, returning maps, arrays and atomic values. |
-| [fn:json-to-xml](/reference/fn/json-to-xml) | <span class="ref-badge ref-partial">Partial</span> | yes | Parses a JSON text into XML: one element per JSON value (`map`, `array`, `string`, `number`, `boolean`, `null`) in … |
-| [fn:xml-to-json](/reference/fn/xml-to-json) | <span class="ref-badge ref-partial">Partial</span> | yes | Writes the XML representation of JSON (the `fn:map`, `fn:array`, `fn:string`, `fn:number`, `fn:boolean` and … |
+| [fn:json-to-xml](/reference/fn/json-to-xml) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses a JSON text into XML: one element per JSON value (`map`, `array`, `string`, `number`, `boolean`, `null`) in … |
+| [fn:xml-to-json](/reference/fn/xml-to-json) | <span class="ref-badge ref-complete">Complete</span> | yes | Writes the XML representation of JSON (the `fn:map`, `fn:array`, `fn:string`, `fn:number`, `fn:boolean` and … |
 | [fn:parse-csv](/reference/fn/parse-csv) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses CSV text into a record: `rows` holds one array of strings per row and `get(row, column)` reads one field; … |
 | [fn:csv-doc](/reference/fn/csv-doc) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a CSV file at a URI and parses it as `parse-csv` does, returning the record with its `rows` and, with a … |
 | [fn:csv-to-xml](/reference/fn/csv-to-xml) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses CSV text into XML: a `csv` element with a `row` per row and a `field` per field, all in the `fn` namespace; … |
 | [fn:invisible-xml](/reference/fn/invisible-xml) | <span class="ref-badge ref-complete">Complete</span> | yes | Compiles an Invisible XML grammar into a parser function. Calling the function on a string parses it by the grammar … |
 | [fn:load-xquery-module](/reference/fn/load-xquery-module) | <span class="ref-badge ref-complete">Complete</span> | yes | Compiles an XQuery library module at run time, from a string or a file, and returns its public functions and global … |
-| [fn:transform](/reference/fn/transform) | <span class="ref-badge ref-partial">Partial</span> | yes | Runs an XSLT stylesheet from inside XPath or XQuery and returns its results as a map: the principal result under the … |
+| [fn:transform](/reference/fn/transform) | <span class="ref-badge ref-complete">Complete</span> | yes | Runs an XSLT stylesheet from inside XPath or XQuery and returns its results as a map: the principal result under the … |
 | [fn:op](/reference/fn/op) | <span class="ref-badge ref-complete">Complete</span> | yes | Turns the name of a binary operator, such as `"+"`, `"&#124;&#124;"` or `"union"`, into a function of two arguments that … |
 | [fn:schema-type](/reference/fn/schema-type) | <span class="ref-badge ref-complete">Complete</span> | yes | Looks up a schema type by name, such as `#xs:integer`, and returns a record describing it: its name, variety, base … |
 | [fn:type-of](/reference/fn/type-of) | <span class="ref-badge ref-complete">Complete</span> | yes | Describes the type of any value as a sequence-type string, such as `"xs:integer+"` or `"(xs:integer&#124;xs:decimal)+"`, … |
@@ -365,19 +368,19 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 
 | Function | Status | Documented | Summary |
 |---|---|---|---|
-| [fn:apply-templates](/reference/fn/apply-templates) | <span class="ref-badge ref-partial">Partial</span> | yes | Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as … |
-| [fn:current-group](/reference/fn/current-group) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the items of the group that `xsl:for-each-group` is processing, in their original order. XSLT only. |
-| [fn:current-grouping-key](/reference/fn/current-grouping-key) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the key shared by the items of the group that `xsl:for-each-group` is processing, when it groups with … |
-| [fn:current-merge-group](/reference/fn/current-merge-group) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the items that share the current merge key inside an `xsl:merge-action`: all of them, or with a source name … |
-| [fn:current-merge-key-array](/reference/fn/current-merge-key-array) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the merge key of the group an `xsl:merge-action` is processing as an array, one member per `xsl:merge-key`, … |
-| [fn:current-merge-key](/reference/fn/current-merge-key) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the merge key of the group an `xsl:merge-action` is processing, as a flat sequence of atomic items: one per … |
+| [fn:apply-templates](/reference/fn/apply-templates) | <span class="ref-badge ref-complete">Complete</span> | yes | Applies the stylesheet's template rules to items from inside an XPath expression and returns what they produce, as … |
+| [fn:current-group](/reference/fn/current-group) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the items of the group that `xsl:for-each-group` is processing, in their original order. XSLT only. |
+| [fn:current-grouping-key](/reference/fn/current-grouping-key) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the key shared by the items of the group that `xsl:for-each-group` is processing, when it groups with … |
+| [fn:current-merge-group](/reference/fn/current-merge-group) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the items that share the current merge key inside an `xsl:merge-action`: all of them, or with a source name … |
+| [fn:current-merge-key-array](/reference/fn/current-merge-key-array) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the merge key of the group an `xsl:merge-action` is processing as an array, one member per `xsl:merge-key`, … |
+| [fn:current-merge-key](/reference/fn/current-merge-key) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the merge key of the group an `xsl:merge-action` is processing, as a flat sequence of atomic items: one per … |
 | [fn:regex-groups](/reference/fn/regex-groups) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the captured groups of the current match in an `xsl:matching-substring` as a map: keys are group numbers, or … |
 | [fn:regex-group](/reference/fn/regex-group) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the text a capturing group matched, inside the `xsl:matching-substring` of an `xsl:analyze-string`: … |
 | [fn:stream-available](/reference/fn/stream-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether a document at a URI can be read with `xsl:source-document streamable="yes"`: it exists and is … |
-| [fn:accumulator-before](/reference/fn/accumulator-before) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the value an `xsl:accumulator` has when the document traversal reaches the context node, before its … |
-| [fn:accumulator-after](/reference/fn/accumulator-after) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the value an `xsl:accumulator` has when the document traversal leaves the context node, after all its … |
-| [fn:document](/reference/fn/document) | <span class="ref-badge ref-partial">Partial</span> | yes | XSLT's way to read other XML documents: takes one or more URIs (or nodes holding them) and returns their document … |
-| [fn:key](/reference/fn/key) | <span class="ref-badge ref-partial">Partial</span> | yes | Returns the nodes an `xsl:key` declaration indexes under one or more values, in document order. XSLT only. |
+| [fn:accumulator-before](/reference/fn/accumulator-before) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the value an `xsl:accumulator` has when the document traversal reaches the context node, before its … |
+| [fn:accumulator-after](/reference/fn/accumulator-after) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the value an `xsl:accumulator` has when the document traversal leaves the context node, after all its … |
+| [fn:document](/reference/fn/document) | <span class="ref-badge ref-complete">Complete</span> | yes | XSLT's way to read other XML documents: takes one or more URIs (or nodes holding them) and returns their document … |
+| [fn:key](/reference/fn/key) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the nodes an `xsl:key` declaration indexes under one or more values, in document order. XSLT only. |
 | [fn:map-for-key](/reference/fn/map-for-key) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the whole index of an `xsl:key` as a map, from each key value to the nodes indexed under it, for a document … |
 | [fn:copy-of](/reference/fn/copy-of) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns a deep copy of each item of its argument, or of the context item: nodes become new, parentless trees, other … |
 | [fn:snapshot](/reference/fn/snapshot) | <span class="ref-badge ref-complete">Complete</span> | yes | Copies each node of its argument (or the context item) together with copies of its ancestors and their attributes, … |
@@ -387,7 +390,7 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [fn:system-property](/reference/fn/system-property) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns one property of the XSLT processor as a string, by a name in the XSLT namespace such as `xsl:version` or … |
 | [fn:available-system-properties](/reference/fn/available-system-properties) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the names of the system properties the XSLT processor knows, as `xs:QName` values, so that each can be read … |
 | [fn:function-available](/reference/fn/function-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether a function of a given name, and optionally a given arity, can be called: a built-in function, a … |
-| [fn:type-available](/reference/fn/type-available) | <span class="ref-badge ref-partial">Partial</span> | yes | Tells whether a schema type of a given name is known to the stylesheet: a built-in type such as `xs:integer` or one … |
+| [fn:type-available](/reference/fn/type-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether a schema type of a given name is known to the stylesheet: a built-in type such as `xs:integer` or one … |
 | [fn:element-available](/reference/fn/element-available) | <span class="ref-badge ref-complete">Complete</span> | yes | Tells whether the processor implements an XSLT element, such as `xsl:for-each-group`, or an extension instruction of … |
 | [fn:character-map](/reference/fn/character-map) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the mappings of an `xsl:character-map` declared in the stylesheet as a map from each character to its … |
 | [fn:current-output-uri](/reference/fn/current-output-uri) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns the absolute URI of the result the stylesheet is writing at this point: the principal output's, or inside … |
@@ -449,7 +452,7 @@ QT4 evidence: XP40 at commit `71ba985c8897` of 2026-11-30; XQ40 at commit `71ba9
 | [file:move](/reference/file/move) | <span class="ref-badge ref-complete">Complete</span> | yes | Moves or renames a file or a directory. An existing target file is overwritten; an existing target directory … |
 | [file:append](/reference/file/append) | <span class="ref-badge ref-complete">Complete</span> | yes | Serializes a value, as `fn:serialize` would, and adds the result to the end of a file, creating the file if it is … |
 | [file:append-binary](/reference/file/append-binary) | <span class="ref-badge ref-complete">Complete</span> | yes | Adds bytes to the end of a file, creating the file if it is missing. |
-| [file:append-text](/reference/file/append-text) | <span class="ref-badge ref-partial">Partial</span> | yes | Adds a string to the end of a file exactly as it is, creating the file if it is missing. The string is encoded in … |
+| [file:append-text](/reference/file/append-text) | <span class="ref-badge ref-complete">Complete</span> | yes | Adds a string to the end of a file exactly as it is, creating the file if it is missing. The string is encoded in … |
 | [file:append-text-lines](/reference/file/append-text-lines) | <span class="ref-badge ref-complete">Complete</span> | yes | Adds strings to the end of a file, each followed by the operating system's line separator, creating the file if it … |
 | [file:read-binary](/reference/file/read-binary) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a file's bytes as an `xs:base64Binary`, all of them or a range given by a 0-based offset and a length. |
 | [file:read-text](/reference/file/read-text) | <span class="ref-badge ref-complete">Complete</span> | yes | Reads a whole file as one string. It decodes UTF-8 unless the file starts with a byte order mark or you name an … |

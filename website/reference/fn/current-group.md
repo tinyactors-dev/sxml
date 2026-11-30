@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:current-group
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Returns the items of the group that `xsl:for-each-group` is processing, in their original order. XSLT only.
 
@@ -103,6 +103,12 @@ The stylesheet:
 ## Conformance
 
 - **W3C XSLT 4.0 test suite** (`for-each-group`): 83 passed, 1 failed, 0 errors, 10 not run
+
+::: details Test suite discrepancies
+
+- `for-each-group/for-each-group-085` (XT40, fail). The XML assertion omits whitespace-only source text copied by the built-in text rule. The stylesheet declares no stripping rule.
+
+:::
 
 ## See also
 

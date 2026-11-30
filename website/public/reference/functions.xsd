@@ -6,9 +6,8 @@
   specification sxml follows defines or that sxml registers.
 
   status:      complete         implemented, its signature as specified, and
-                                every QT4 test and specification example that
-                                runs passes
-               partial          implemented, with a failing test or example, or
+                                no implementation failures in the evidence
+               partial          implemented, with an implementation failure or
                                 arities or parameter names that differ from
                                 the specification's (see <difference>);
                                 <type-note> records a declared type that
@@ -104,11 +103,26 @@
         </xs:element>
         <xs:element name="tests" minOccurs="0">
           <xs:complexType>
+            <xs:sequence>
+              <xs:element name="discrepancy" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:simpleContent>
+                    <xs:extension base="xs:string">
+                      <xs:attribute name="test-set" type="xs:string" use="required"/>
+                      <xs:attribute name="case" type="xs:string" use="required"/>
+                      <xs:attribute name="outcome" type="xs:string" use="required"/>
+                      <xs:attribute name="specs" type="xs:NMTOKENS" use="required"/>
+                    </xs:extension>
+                  </xs:simpleContent>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
             <xs:attribute name="suite" type="xs:NMTOKENS" use="required"/>
             <xs:attribute name="test-sets" type="xs:string" use="required"/>
             <xs:attribute name="passed" type="xs:nonNegativeInteger" use="required"/>
             <xs:attribute name="failed" type="xs:nonNegativeInteger" use="required"/>
             <xs:attribute name="errors" type="xs:nonNegativeInteger" use="required"/>
+            <xs:attribute name="wrong-errors" type="xs:nonNegativeInteger"/>
             <xs:attribute name="not-run" type="xs:nonNegativeInteger" use="required"/>
           </xs:complexType>
         </xs:element>

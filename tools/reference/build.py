@@ -32,8 +32,8 @@ Outputs (all committed, so the site builds without a C toolchain):
   website/reference/data/progress.xml      one snapshot per change in counts
 
 Usage:
-  tools/reference/build.py evidence [--xp DIR] [--xq DIR]
-      summarize QT4 runs (default build/qt4-run, build/qt4-run-xq)
+  tools/reference/build.py evidence [--xp DIR] [--xq DIR] [--xt DIR]
+      summarize QT4 and XSLT runs (default build/qt4-run, build/qt4-run-xq, build/xt-run)
   tools/reference/build.py build
       write every output
   tools/reference/build.py check [--complete]
@@ -656,6 +656,7 @@ def summarize_runs(directories: list[Path]) -> ET.Element:
     root.set("xslt-suite-commit", (ROOT / "third_party/xslt40-test.commit").read_text().strip())
     sets: dict[str, dict] = {}
     parts: dict[str, dict] = {}
+    failures: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
     for directory in directories:
         for spec_directory in sorted(p for p in directory.iterdir() if p.is_dir() and re.fullmatch(r"X[PQT]40", p.name)):
             spec = spec_directory.name
@@ -667,6 +668,9 @@ def summarize_runs(directories: list[Path]) -> ET.Element:
                         raise ReferenceError(f"{report}: unknown outcome {outcome}")
                     counts_of_set = sets.setdefault(test["test_set"], {}).setdefault(spec, dict.fromkeys(COUNT_KEYS, 0))
                     counts_of_set[outcome] += 1
+                    if outcome in ("fail", "error"):
+                        fingerprint = hashlib.sha256(test["reason"].encode()).hexdigest()
+                        failures.setdefault((test["test_set"], spec), []).append((test["test_case"], outcome, fingerprint))
                     if test["test_set"] == EXPATH_FILE_SET:
                         name = expath_file_function(test["test_case"], file_names)
                         if name is not None:
@@ -689,26 +693,48 @@ def summarize_runs(directories: list[Path]) -> ET.Element:
             element.set("suite", "xslt40")
             element.set("file", xslt_files.get(name, ""))
         for spec, counts_of_set in sorted(sets[name].items()):
-            ET.SubElement(element, "result", spec=spec, **{k: str(v) for k, v in counts_of_set.items()})
+            result = ET.SubElement(element, "result", spec=spec, **{k: str(v) for k, v in counts_of_set.items()})
+            for case, outcome, fingerprint in sorted(failures.get((name, spec), [])):
+                ET.SubElement(result, "failure", case=case, outcome=outcome, fingerprint=fingerprint)
         if name == EXPATH_FILE_SET:
             for function_name in sorted(parts):
                 part = ET.SubElement(element, "part", function=f"file:{function_name}")
                 for spec, counts_of_part in sorted(parts[function_name].items()):
-                    ET.SubElement(part, "result", spec=spec, **{k: str(v) for k, v in counts_of_part.items()})
+                    result = ET.SubElement(part, "result", spec=spec, **{k: str(v) for k, v in counts_of_part.items()})
+                    for case, outcome, fingerprint in sorted(failures.get((name, spec), [])):
+                        if expath_file_function(case, file_names) == function_name:
+                            ET.SubElement(result, "failure", case=case, outcome=outcome, fingerprint=fingerprint)
     ET.indent(root)
     return root
 
 
-def best_run(element) -> dict:
-    """Of a test set's runs (XP40, XQ40), the one that ran the most test
-    cases: XQ40 runs the XQuery test cases XP40 leaves out."""
+def test_set_evidence(element, test_set: str, discrepancies: dict) -> dict:
+    """Report the counts of the broadest run and check failures in every run."""
     best = None
+    implementation_failures = 0
+    explained: dict[tuple[str, str, str], set[str]] = {}
     for result in element.findall("result"):
         counts_of_run = {k: int(v) for k, v in result.attrib.items() if k != "spec"}
         run = counts_of_run["pass"] + counts_of_run["fail"] + counts_of_run["error"] + counts_of_run["wrong-error"]
         if best is None or run > best[0]:
             best = (run, counts_of_run)
-    return best[1] if best else dict.fromkeys(COUNT_KEYS, 0)
+        spec = result.get("spec")
+        suite = "xslt40" if spec == "XT40" else "qt4"
+        implementation_failures += counts_of_run["fail"] + counts_of_run["error"]
+        for failure in result.findall("failure"):
+            case, outcome = failure.get("case"), failure.get("outcome")
+            reason = discrepancies.get((suite, test_set, case, outcome, failure.get("fingerprint")))
+            if reason:
+                implementation_failures -= 1
+                explained.setdefault((case, outcome, reason), set()).add(spec)
+    evidence = best[1] if best else dict.fromkeys(COUNT_KEYS, 0)
+    evidence["implementation_failures"] = implementation_failures
+    evidence["discrepancies"] = [
+        {"test-set": test_set, "case": case, "outcome": outcome,
+         "specs": " ".join(sorted(specs)), "reason": reason}
+        for (case, outcome, reason), specs in sorted(explained.items())
+    ]
+    return evidence
 
 
 def load_evidence() -> list[dict]:
@@ -719,6 +745,24 @@ def load_evidence() -> list[dict]:
     if not path.exists():
         return records
     root = ET.parse(path).getroot()
+    ledger = ET.parse(DATA / "qt4-discrepancies.xml").getroot()
+    suite_pins = {"qt4": "suite-commit", "xslt40": "xslt-suite-commit"}
+    specifications_commit = (ROOT / "third_party/qtspecs.commit").read_text().strip()
+    active_suites = set()
+    for suite, filename in (("qt4", "qt4tests.commit"), ("xslt40", "xslt40-test.commit")):
+        pin = (ROOT / "third_party" / filename).read_text().strip()
+        if pin == root.get(suite_pins[suite]) == ledger.get(suite_pins[suite]):
+            active_suites.add(suite)
+    discrepancies = {}
+    for entry in ledger.findall("case"):
+        key = tuple(entry.get(attribute) for attribute in ("suite", "test-set", "name", "outcome", "fingerprint"))
+        if (key in discrepancies or None in key or key[0] not in ("qt4", "xslt40")
+                or key[3] not in ("fail", "error") or not re.fullmatch(r"[a-f0-9]{64}", key[4])
+                or not (entry.text or "").strip()):
+            raise ReferenceError(f"Invalid or duplicate QT4 discrepancy {key}")
+        if (ledger.get("specifications-commit") == specifications_commit
+                and key[0] in active_suites):
+            discrepancies[key] = entry.text.strip()
     for test_set in root.findall("test-set"):
         record = {
             "name": test_set.get("name"),
@@ -726,11 +770,11 @@ def load_evidence() -> list[dict]:
             "file": test_set.get("file", ""),
             "links": test_set.get("links").split(),
         }
-        record.update(best_run(test_set))
+        record.update(test_set_evidence(test_set, record["name"], discrepancies))
         records.append(record)
         for part in test_set.findall("part"):
             part_record = {"name": f"{test_set.get('name')} ({part.get('function')})", "suite": "qt4", "links": [], "function": part.get("function")}
-            part_record.update(best_run(part))
+            part_record.update(test_set_evidence(part, record["name"], discrepancies))
             records.append(part_record)
     return records
 
@@ -1073,10 +1117,8 @@ def implemented(function: Function) -> bool:
 def status_of(function: Function) -> str:
     if not implemented(function):
         return "missing"
-    tests = function.evidence.get("tests", {})
-    failing_tests = tests.get("fail", 0) + tests.get("error", 0)
     failing_examples = sum(1 for r in function.example_results if r["verdict"] in ("fail", "error"))
-    if failing_tests or failing_examples or function.differences:
+    if function.evidence["implementation_failures"] or failing_examples or function.differences:
         return "partial"
     return "complete"
 
@@ -1216,6 +1258,10 @@ def attach_evidence(functions: dict[str, Function], records: list[dict]):
         function.evidence["test_sets"] = [s["name"] for s in sets]
         function.evidence["suites"] = sorted({s["suite"] for s in sets})
         function.evidence["tests"] = totals if sets else {}
+        function.evidence["implementation_failures"] = sum(s["implementation_failures"] for s in sets)
+        function.evidence["discrepancies"] = [
+            case for test_set in sets for case in test_set.get("discrepancies", [])
+        ]
 
 
 def signature_text(function: Function, signature: Signature) -> str:
@@ -1300,16 +1346,21 @@ def make_xml(functions: list[Function], runs: list[dict]) -> str:
             ET.SubElement(implementation, "type-note").text = note
         tests = function.evidence.get("tests")
         if tests:
-            ET.SubElement(
+            test_element = ET.SubElement(
                 element,
                 "tests",
                 suite=" ".join(function.evidence["suites"]),
                 **{"test-sets": " ".join(function.evidence["test_sets"])},
-                passed=str(tests["pass"] + tests["wrong-error"]),
+                passed=str(tests["pass"]),
                 failed=str(tests["fail"]),
                 errors=str(tests["error"]),
                 **{"not-run": str(tests["not-run"])},
             )
+            if tests["wrong-error"]:
+                test_element.set("wrong-errors", str(tests["wrong-error"]))
+            for case in function.evidence["discrepancies"]:
+                attributes = {key: value for key, value in case.items() if key != "reason"}
+                ET.SubElement(test_element, "discrepancy", attributes).text = case["reason"]
         if function.spec_examples:
             results = function.example_results
             ET.SubElement(
@@ -1476,11 +1527,12 @@ def make_page(function: Function, by_id: dict[str, Function]) -> str:
         lines.append("")
     tests = function.evidence.get("tests")
     if tests:
-        passed = tests["pass"] + tests["wrong-error"]
         sets = ", ".join(f"`{name}`" for name in function.evidence["test_sets"])
         suite = "W3C XSLT 4.0 test suite" if function.evidence["suites"] == ["xslt40"] else "W3C QT4 test suite"
+        wrong_errors = f", {tests['wrong-error']} wrong error codes" if tests["wrong-error"] else ""
         lines.append(
-            f"- **{suite}** ({sets}): {passed} passed, {tests['fail']} failed, {tests['error']} errors, {tests['not-run']} not run"
+            f"- **{suite}** ({sets}): {tests['pass']} passed, {tests['fail']} failed, "
+            f"{tests['error']} errors{wrong_errors}, {tests['not-run']} not run"
         )
     elif function.spec:
         lines.append("- **Test suite:** no test set is named for this function")
@@ -1495,6 +1547,17 @@ def make_page(function: Function, by_id: dict[str, Function]) -> str:
     for note in function.type_notes:
         lines.append(f"- **Declared type:** {markdown_text(note)}")
     lines.append("")
+    if function.evidence["discrepancies"]:
+        lines.append("::: details Test suite discrepancies")
+        lines.append("")
+        for case in function.evidence["discrepancies"]:
+            lines.append(
+                f"- `{case['test-set']}/{case['case']}` ({case['specs']}, {case['outcome']}). "
+                f"{markdown_text(case['reason'])}"
+            )
+        lines.append("")
+        lines.append(":::")
+        lines.append("")
     failed_examples = [
         (example, result)
         for example, result in zip(function.spec_examples, function.example_results)
@@ -1573,8 +1636,11 @@ def make_index(functions: list[Function], runs: list[dict], history: list[dict])
         'a hollow dot (<span class="ref-dot ref-dot-complete ref-dot-undocumented"></span>) is a function not documented yet.',
         "",
         f"- **Implemented:** {progress_bar(total['implemented'], total['functions'])}",
-        f"- **Complete** (every QT4 test and specification example that runs passes, signature as specified): {progress_bar(total['complete'], total['functions'])}",
+        f"- **Complete** (matching signature and no implementation failures in the evidence): {progress_bar(total['complete'], total['functions'])}",
         f"- **Documented:** {progress_bar(total['documented'], total['functions'])}",
+        "",
+        "Status considers every run. Function pages show counts from the broadest run of each test set "
+        "and explain each audited discrepancy excluded from the implementation status.",
         "",
         "| Group | Functions | Implemented | Complete | Partial | Not implemented | Documented |",
         "|---|--:|--:|--:|--:|--:|--:|",

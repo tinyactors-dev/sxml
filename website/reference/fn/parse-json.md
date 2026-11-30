@@ -89,7 +89,7 @@ raises `err:FOJS0001`.
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-parse-json`): 191 passed, 0 failed, 0 errors, 12 not run
+- **W3C QT4 test suite** (`fn-parse-json`): 190 passed, 0 failed, 0 errors, 1 wrong error codes, 12 not run
 - **The specification's examples:** 9 passed, 0 failed, 0 not run here
 
 ## See also

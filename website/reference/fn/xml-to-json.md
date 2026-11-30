@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:xml-to-json
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Writes the XML representation of JSON (the `fn:map`, `fn:array`, `fn:string`, `fn:number`, `fn:boolean` and `fn:null` elements that `json-to-xml` produces) as a JSON string.
 
@@ -81,6 +81,12 @@ raises `err:FOJS0006`.
 
 - **W3C QT4 test suite** (`fn-xml-to-json`): 163 passed, 1 failed, 0 errors, 6 not run
 - **Declared type:** parameter $node: the specification declares xnode()?, sxml node()?
+
+::: details Test suite discrepancies
+
+- `fn-xml-to-json/xml-to-json-065` (XQ40, fail). The XML representation of JSON in F&O 4.0 §17.4.2 defines escaped on string elements. The legacy fixture puts it on a map and expects acceptance.
+
+:::
 
 ## See also
 

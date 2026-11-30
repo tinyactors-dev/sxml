@@ -82,7 +82,7 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-uri-collection`): 7 passed, 0 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`fn-uri-collection`): 6 passed, 0 failed, 0 errors, 1 wrong error codes, 0 not run
 
 ## See also
 

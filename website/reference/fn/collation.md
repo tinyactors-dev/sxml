@@ -5,7 +5,7 @@ outline: [2, 3]
 
 # fn:collation
 
-<span class="ref-badge ref-partial">Partial</span>
+<span class="ref-badge ref-complete">Complete</span>
 
 Builds a Unicode Collation Algorithm collation URI from a map of properties such as `lang`, `strength` and `numeric`, so you need not write the query string by hand.
 
@@ -71,8 +71,20 @@ sxml prints:
 
 ## Conformance
 
-- **W3C QT4 test suite** (`fn-collation`): 82 passed, 7 failed, 0 errors, 0 not run
+- **W3C QT4 test suite** (`fn-collation`): 74 passed, 7 failed, 0 errors, 8 wrong error codes, 0 not run
 - **The specification's examples:** 2 passed, 0 failed, 2 not run here
+
+::: details Test suite discrepancies
+
+- `fn-collation/fn-collation-UCA-012` (XP40 XQ40, fail). F&O 4.0 §5.2.9 constrains collation option values to their declared types. The fixture passes an out-of-range enumeration or an invalid boolean.
+- `fn-collation/fn-collation-UCA-013` (XP40 XQ40, fail). F&O 4.0 §5.2.9 constrains collation option values to their declared types. The fixture passes an out-of-range enumeration or an invalid boolean.
+- `fn-collation/fn-collation-UCA-014` (XP40 XQ40, fail). F&O 4.0 §5.2.9 constrains collation option values to their declared types. The fixture passes an out-of-range enumeration or an invalid boolean.
+- `fn-collation/fn-collation-UCA-015` (XP40 XQ40, fail). F&O 4.0 §5.2.9 constrains collation option values to their declared types. The fixture passes an out-of-range enumeration or an invalid boolean.
+- `fn-collation/fn-collation-UCA-016` (XP40 XQ40, fail). F&O 4.0 §5.2.9 constrains collation option values to their declared types. The fixture passes an out-of-range enumeration or an invalid boolean.
+- `fn-collation/fn-collation-UCA-017` (XP40 XQ40, fail). F&O 4.0 §5.2.9 constrains collation option values to their declared types. The fixture passes an out-of-range enumeration or an invalid boolean.
+- `fn-collation/fn-collation-UCA-019` (XP40 XQ40, fail). F&O 4.0 §5.2.9 constrains collation option values to their declared types. The fixture passes an out-of-range enumeration or an invalid boolean.
+
+:::
 
 ## See also
 
