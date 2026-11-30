@@ -29,7 +29,7 @@ Find the new `IF` in that resolved cell. It compares a read of `A22` with a read
 
 ## Run the new version through both interfaces
 
-Open [the one-off app](/book/assets/calculator.html?variant=one-off), or add `?variant=one-off` to the local calculator URL after rebuilding. Set the one-off amount to zero and check it against the original. Then try $2,500 in month 1 and check both the first payment and the summary.
+Open [the one-off app](/book/assets/calculator.html?variant=one-off){target=_self}, or add `?variant=one-off` to the local calculator URL after rebuilding. Set the one-off amount to zero and check it against the original. Then try $2,500 in month 1 and check both the first payment and the summary.
 
 Start the tool from `one-off/server.mjs` and rediscover it to see the new inputs. Its source is identical to the base server. It imports the generated module beside it. The following local conversation makes discovery and the three acceptance cases repeatable.
 

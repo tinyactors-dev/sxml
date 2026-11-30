@@ -15,7 +15,7 @@ The workbook calculates the scheduled payment of 1,288.37 in `D2` from the princ
 
 ## Make the same change in the browser
 
-Open [the generated app](/book/assets/calculator.html) and change *Extra each month* from 200 to 400. Compare the summary with the spreadsheet. Then look at the first row of the schedule. With 400 extra, it shows a payment of 1,688.37, interest of 1,000.00, and a closing balance of 239,311.63. The table ends at month 216.
+Open [the generated app](/book/assets/calculator.html){target=_self} and change *Extra each month* from 200 to 400. Compare the summary with the spreadsheet. Then look at the first row of the schedule. With 400 extra, it shows a payment of 1,688.37, interest of 1,000.00, and a closing balance of 239,311.63. The table ends at month 216.
 
 The browser calls code generated from the workbook. Both the summary and the table come from that calculation. When the input changes, the browser supplies a new number to the same compiled program.
 

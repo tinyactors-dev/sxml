@@ -63,6 +63,10 @@ sourceListings: true
 
   <xsl:template match="link" mode="inline">
     <xsl:value-of select="'[' || . || '](' || @href || ')'"/>
+    <!-- Standalone HTML links need a native document navigation. -->
+    <xsl:if test="matches(@href, '^/book/assets/[^?#]+\.html([?#]|$)')">
+      <xsl:text>{target=_self}</xsl:text>
+    </xsl:if>
   </xsl:template>
 
   <xsl:template match="listing">

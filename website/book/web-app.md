@@ -2,7 +2,7 @@
 
 # Build the web app
 
-Put the loan calculation on a page someone can use without opening a spreadsheet. In [the generated app](/book/assets/calculator.html), change *Extra each month* from 200 to 400. The payoff moves from month 269 to month 216, and the table now ends at month 216. The code that produced those numbers is the module you checked against LibreOffice in [Part II](/book/verify-results).
+Put the loan calculation on a page someone can use without opening a spreadsheet. In [the generated app](/book/assets/calculator.html){target=_self}, change *Extra each month* from 200 to 400. The payoff moves from month 269 to month 216, and the table now ends at month 216. The code that produced those numbers is the module you checked against LibreOffice in [Part II](/book/verify-results).
 
 ## Give the page an interface
 
