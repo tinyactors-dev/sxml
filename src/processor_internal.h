@@ -51,6 +51,7 @@ typedef struct sxml_entity_resolution {
     sxml_resource_resolver resolver;
     bool refuses;
     bool was_refused;
+    bool was_requested;
     sxml_resource resource;
     bool holds_resource;
 } sxml_entity_resolution;
@@ -283,7 +284,6 @@ typedef struct sxml_evaluation_environment {
 /* The parsing and preparation settings that affect a kept document. */
 typedef struct sxml_document_cache_options {
     uint32_t preparation_number;
-    bool allows_external_resources;
     bool validates_dtd;
     bool skips_preparation;
 } sxml_document_cache_options;
@@ -297,6 +297,9 @@ typedef struct sxml_processor_loaded_document {
     /* Owned. */
     sxml_item document_node;
     sxml_document_cache_options options;
+    /* A parse that consulted external resources may only satisfy a
+       request that permits them. */
+    bool used_external_resources;
 } sxml_processor_loaded_document;
 
 /* One collection fn:collection or fn:uri-collection read in this

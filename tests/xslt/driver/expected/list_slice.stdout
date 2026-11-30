@@ -344,12 +344,28 @@ for-each-group for-each-group-082
   invoke call-template main
   plan stylesheet tests/insn/for-each-group/for-each-group-082.xsl, 0 secondary, 0 static, 0 parameters, delivery tree
   assertions assert-xml 1
+for-each-group for-each-group-084
+  environment (inline)
+  source . tests/insn/for-each-group/for-each-group-084.xml
+  stylesheet - tests/insn/for-each-group/for-each-group-084.xsl
+  invoke apply-templates
+  plan stylesheet tests/insn/for-each-group/for-each-group-084.xsl, 0 secondary, 0 static, 0 parameters, context item, delivery tree
+  assertions all-of 1 assert 2
 for-each-group for-each-group-090a
   stylesheet - tests/insn/for-each-group/for-each-group-090.xsl
   invoke apply-templates
   dependency feature higher_order_functions
   plan stylesheet tests/insn/for-each-group/for-each-group-090.xsl, 0 secondary, 0 static, 0 parameters, delivery tree
   assertions all-of 1 assert 4
+accumulator accumulator-061
+  environment accumulator-002s (test set)
+  source . tests/decl/accumulator/accumulator-002.xml streaming
+  stylesheet - tests/decl/accumulator/accumulator-061.xsl
+  invoke apply-templates
+  dependency feature streaming
+  plan stylesheet tests/decl/accumulator/accumulator-061.xsl, 0 secondary, 0 static, 0 parameters, context item, delivery tree
+  assertions error 1
+  out of scope: feature streaming
 sort sort-001
   environment (inline)
   source . tests/insn/sort/sort001.xml
@@ -1047,4 +1063,4 @@ function function-40-903
   invoke apply-templates
   plan stylesheet tests/decl/function/function-40-903.xsl, 0 secondary, 0 static, 0 parameters, delivery tree
   assertions error 1
-154 test cases: 154 applicable, 0 skipped; 154 in scope
+156 test cases: 156 applicable, 0 skipped; 155 in scope

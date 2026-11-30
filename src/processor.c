@@ -848,6 +848,7 @@ static sxml_status sxml_resolution_resolve_entity(void *state,
                                                   const sxml_xml_external_entity_request *request,
                                                   sxml_xml_external_entity *entity) {
     sxml_entity_resolution *resolution = state;
+    resolution->was_requested = true;
     const sxml_resource_resolver resolver = resolution->resolver;
     if (resolution->refuses) {
         resolution->was_refused = true;
@@ -1046,6 +1047,7 @@ sxml_loader_find_available_document(const sxml_processor_document_loader *loader
 typedef struct sxml_kept_document_key {
     sxml_byte_view uri;
     sxml_document_cache_options options;
+    bool allows_external_resources;
 } sxml_kept_document_key;
 
 static sxml_document_lookup sxml_loader_find_document(const sxml_processor_document_loader *loader,
@@ -1061,7 +1063,7 @@ static sxml_document_lookup sxml_loader_find_document(const sxml_processor_docum
             &loader->loaded_documents[document_index];
         const sxml_document_cache_options options = document->options;
         if (options.preparation_number == key.options.preparation_number &&
-            options.allows_external_resources == key.options.allows_external_resources &&
+            (!document->used_external_resources || key.allows_external_resources) &&
             options.validates_dtd == key.options.validates_dtd &&
             options.skips_preparation == key.options.skips_preparation &&
             sxml_byte_view_equals((sxml_byte_view){.bytes = document->uri_bytes,
@@ -1079,6 +1081,7 @@ typedef struct sxml_loaded_document_request {
     sxml_kept_document_key key;
     /* Retained by the loader. */
     sxml_item document_node;
+    bool used_external_resources;
 } sxml_loaded_document_request;
 
 /* An array of the loader that grows by doubling. */
@@ -1145,7 +1148,8 @@ static sxml_status sxml_loader_keep_document(sxml_processor_document_loader *loa
         (sxml_processor_loaded_document){.uri_bytes = uri_memory,
                                          .uri_byte_count = request->key.uri.byte_count,
                                          .document_node = request->document_node,
-                                         .options = request->key.options};
+                                         .options = request->key.options,
+                                         .used_external_resources = request->used_external_resources};
     loader->loaded_document_count += 1;
     return SXML_STATUS_OK;
 }
@@ -1215,6 +1219,7 @@ typedef struct sxml_resolution_exchange {
     sxml_byte_view absolute_uri;
     /* What the resolver delivered; NULL before it was asked. */
     const sxml_resource *resource;
+    bool *used_external_resources;
 } sxml_resolution_exchange;
 
 /* F&O 4.0, fn:doc and fn:parse-xml (17.1.1, 17.2.1): FODC0013 when the
@@ -1245,6 +1250,7 @@ typedef struct sxml_loader_parse {
     bool blocks_external_resources;
     bool validates_dtd;
     sxml_error_record *error_record;
+    bool *used_external_resources;
 } sxml_loader_parse;
 
 /* Raises FODC0007 with the DTD validator's description, which the raise
@@ -1316,6 +1322,9 @@ static sxml_status sxml_loader_parse_with_dtd(const sxml_loader_parse *parse,
                             ? (sxml_xml_validator){.state = NULL, .operations = NULL}
                             : validation->as_xml_validator(validator);
     status = sxml_processor_parse_document(processor, &request, document_node);
+    if (parse->used_external_resources != NULL) {
+        *parse->used_external_resources = resolution.was_requested;
+    }
     bool is_invalid = status == SXML_STATUS_DYNAMIC_ERROR && validator != NULL &&
                       validation_error.code.local_name.byte_count != 0;
     if (status == SXML_STATUS_OK && validator != NULL) {
@@ -1363,7 +1372,8 @@ static sxml_status sxml_loader_parse_resource(sxml_processor_document_loader *lo
                                                  .diagnostic = NULL},
             .blocks_external_resources = request->blocks_external_resources,
             .validates_dtd = request->validates_dtd,
-            .error_record = request->error_record},
+            .error_record = request->error_record,
+            .used_external_resources = exchange->used_external_resources},
         document_node);
     if (status == SXML_STATUS_MALFORMED_INPUT || status == SXML_STATUS_INVALID_UTF8 ||
         status == SXML_STATUS_UNSUPPORTED_FEATURE) {
@@ -1457,7 +1467,8 @@ static sxml_status sxml_loader_parse_reader(sxml_processor_document_loader *load
         loader,
         &(sxml_resolution_exchange){.request = exchange->request,
                                     .absolute_uri = exchange->absolute_uri,
-                                    .resource = &read},
+                                    .resource = &read,
+                                    .used_external_resources = exchange->used_external_resources},
         document_node);
     sxml_allocator_release(allocator, (void *)read.content.bytes);
     return status;
@@ -1515,7 +1526,9 @@ static sxml_status sxml_loader_resolve(sxml_processor_document_loader *loader,
     }
     const sxml_resolution_exchange delivered = {.request = exchange->request,
                                                 .absolute_uri = exchange->absolute_uri,
-                                                .resource = &resource};
+                                                .resource = &resource,
+                                                .used_external_resources =
+                                                    exchange->used_external_resources};
     status = sxml_loader_take_resource(loader, &delivered, document_node);
     if (resolver.operations->release != NULL) {
         resolver.operations->release(resolver.state, &resource);
@@ -1566,9 +1579,9 @@ static sxml_status sxml_loader_load_document(void *state,
                                             : (sxml_byte_view){.bytes = NULL, .byte_count = 0};
     const sxml_kept_document_key key = {
         .uri = resolution.uri,
+        .allows_external_resources = !request->blocks_external_resources,
         .options = {
             .preparation_number = request->preparation_number,
-            .allows_external_resources = !request->blocks_external_resources,
             .validates_dtd = request->validates_dtd,
             .skips_preparation = request->skips_preparation &&
                                  loader->configuration.document_preparation.operations != NULL}};
@@ -1578,15 +1591,18 @@ static sxml_status sxml_loader_load_document(void *state,
         sxml_item_retain(lookup.document_node);
         node = lookup.document_node;
     } else {
+        bool used_external_resources = false;
         status = sxml_loader_resolve(
             loader,
             &(sxml_resolution_exchange){
-                .request = request, .absolute_uri = absolute_uri, .resource = NULL},
+                .request = request, .absolute_uri = absolute_uri, .resource = NULL,
+                .used_external_resources = &used_external_resources},
             &node);
         if (status == SXML_STATUS_OK) {
             status = sxml_loader_keep_document(
                 loader, &(sxml_loaded_document_request){
-                            .key = key, .document_node = node});
+                            .key = key, .document_node = node,
+                            .used_external_resources = used_external_resources});
             if (status != SXML_STATUS_OK) {
                 sxml_item_release(node);
             }
@@ -1628,7 +1644,7 @@ sxml_status sxml_processor_document_loader_open_streamed(
     const sxml_document_lookup lookup = sxml_loader_find_document(
         loader,
         (sxml_kept_document_key){.uri = document->resolution.uri,
-                                 .options = {.allows_external_resources = true}});
+                                 .allows_external_resources = true});
     const sxml_resource_resolver resolver = loader->configuration.evaluation_environment.resource_resolver;
     if (lookup.is_found || resolver.operations == NULL || resolver.operations->resolve == NULL) {
         return sxml_loader_load_document(loader, &document_request, &document->document_node);
