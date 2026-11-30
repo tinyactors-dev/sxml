@@ -1121,43 +1121,69 @@ static const sxml_static_error document_declaration_error = {
 };
 
 /* The text after "type" as an EQName Q{uri}local; false otherwise. */
-typedef struct eqname_answer {
-    sxml_name_identifier *name;
-    bool *is_eqname;
-} eqname_answer;
-
-static sxml_status read_type_eqname(const sxml_function_call *call, sxml_byte_view text,
-                                    eqname_answer answer) {
-    sxml_name_identifier *name = answer.name;
-    bool *is_eqname = answer.is_eqname;
-    *is_eqname = false;
+static bool read_type_eqname(const sxml_function_call *call, sxml_byte_view text,
+                             sxml_name_identifier *name) {
     size_t start = 0;
     while (start < text.byte_count && text.bytes[start] == ' ') {
         start += 1;
     }
     if (text.byte_count < start + 3 || text.bytes[start] != 'Q' || text.bytes[start + 1] != '{') {
-        return SXML_STATUS_OK;
+        return false;
     }
     size_t close = start + 2;
     while (close < text.byte_count && text.bytes[close] != '}') {
         close += 1;
     }
     if (close + 1 >= text.byte_count) {
-        return SXML_STATUS_OK;
+        return false;
     }
     sxml_name_pool *name_pool = sxml_item_heap_get_name_pool(call->item_heap);
     sxml_namespace_uri_identifier namespace_uri = {0};
     const sxml_byte_view uri = {.bytes = text.bytes + start + 2, .byte_count = close - start - 2};
     if (!sxml_name_pool_find_namespace_uri(name_pool, uri, &namespace_uri)) {
-        return SXML_STATUS_OK;
+        return false;
     }
-    *is_eqname = sxml_name_pool_find_name(
+    return sxml_name_pool_find_name(
         name_pool,
         &(sxml_name_request){.namespace_uri = namespace_uri,
                              .local_name = {.bytes = text.bytes + close + 1,
                                             .byte_count = text.byte_count - close - 1}},
         name);
-    return SXML_STATUS_OK;
+}
+
+/* The non-skip values of xsd-validation (F&O 4.0, 17.1.1 and 17.2.1). */
+static bool read_document_validation_mode(const sxml_function_call *call, sxml_byte_view text,
+                                          scope_validation *validation) {
+    if (sxml_byte_view_equals(text, SXML_BYTE_VIEW_FROM_LITERAL("strict"))) {
+        validation->mode = SXML_SCHEMA_VALIDATE_MODE_STRICT;
+        return true;
+    }
+    if (sxml_byte_view_equals(text, SXML_BYTE_VIEW_FROM_LITERAL("lax"))) {
+        validation->mode = SXML_SCHEMA_VALIDATE_MODE_LAX;
+        return true;
+    }
+    const sxml_byte_view prefix = SXML_BYTE_VIEW_FROM_LITERAL("type ");
+    if (text.byte_count <= prefix.byte_count ||
+        memcmp(text.bytes, prefix.bytes, prefix.byte_count) != 0) {
+        return false;
+    }
+    validation->mode = SXML_SCHEMA_VALIDATE_MODE_TYPE;
+    return read_type_eqname(
+        call, (sxml_byte_view){.bytes = text.bytes + prefix.byte_count,
+                               .byte_count = text.byte_count - prefix.byte_count},
+        &validation->type_name);
+}
+
+bool sxml_schema_scope_has_document_validation_option(const sxml_function_call *call,
+                                                        sxml_byte_view text) {
+    scope_validation validation = {.mode = SXML_SCHEMA_VALIDATE_MODE_STRICT};
+    if (!read_document_validation_mode(call, text, &validation)) {
+        return false;
+    }
+    sxml_schema_scope_type type;
+    return validation.mode != SXML_SCHEMA_VALIDATE_MODE_TYPE ||
+           is_untyped_name(call, validation.type_name) ||
+           sxml_schema_scope_find_type(in_scope_schemas(call), validation.type_name, &type);
 }
 
 sxml_status sxml_schema_scope_validate_document(const sxml_function_call *call,
@@ -1167,31 +1193,13 @@ sxml_status sxml_schema_scope_validate_document(const sxml_function_call *call,
     scope_validation validation = {.mode = SXML_SCHEMA_VALIDATE_MODE_STRICT,
                                    .type_name = {.index = 0},
                                    .schemas = in_scope_schemas(call)};
-    const sxml_byte_view type_keyword = SXML_BYTE_VIEW_FROM_LITERAL("type ");
-    sxml_status status = SXML_STATUS_OK;
     if (sxml_byte_view_equals(xsd_validation, SXML_BYTE_VIEW_FROM_LITERAL("skip"))) {
         return SXML_STATUS_OK;
     }
-    if (sxml_byte_view_equals(xsd_validation, SXML_BYTE_VIEW_FROM_LITERAL("lax"))) {
-        validation.mode = SXML_SCHEMA_VALIDATE_MODE_LAX;
-    } else if (xsd_validation.byte_count > type_keyword.byte_count &&
-               memcmp(xsd_validation.bytes, type_keyword.bytes, type_keyword.byte_count) == 0) {
-        validation.mode = SXML_SCHEMA_VALIDATE_MODE_TYPE;
-        bool is_eqname = false;
-        status = read_type_eqname(
-            call,
-            (sxml_byte_view){.bytes = xsd_validation.bytes + type_keyword.byte_count,
-                             .byte_count = xsd_validation.byte_count - type_keyword.byte_count},
-            (eqname_answer){.name = &validation.type_name, .is_eqname = &is_eqname});
-        if (status == SXML_STATUS_OK && !is_eqname) {
-            status = sxml_function_library_report(call, &document_option_error);
-        }
-    } else if (!sxml_byte_view_equals(xsd_validation, SXML_BYTE_VIEW_FROM_LITERAL("strict"))) {
-        status = sxml_function_library_report(call, &document_option_error);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_item_get_node(*document_node, &validation.node);
-    }
+    sxml_status status =
+        read_document_validation_mode(call, xsd_validation, &validation)
+            ? sxml_item_get_node(*document_node, &validation.node)
+            : sxml_function_library_report(call, &document_option_error);
     /* use-xsi-schema-location (17.1.1, 17.2.1; D278): the in-scope
        schemas, then a schema of the document's hints. */
     validator_schemas hinted = {.compiled = NULL, .schemas = NULL, .has_hint_error = false};

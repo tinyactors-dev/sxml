@@ -349,7 +349,14 @@ static sxml_status call_doc(const sxml_function_call *call, sxml_sequence *resul
     return status;
 }
 
-/* fn:doc-available($source, $options := {}) (F&O 4.0, section 15.1.2):
+static const sxml_static_error doc_available_validation_option_error = {
+    .error_status = SXML_STATUS_TYPE_ERROR,
+    .code_local_name = SXML_BYTE_VIEW_INITIALIZER("XPTY0004"),
+    .description = SXML_BYTE_VIEW_INITIALIZER(
+        "Unrecognized xsd-validation value in fn:doc-available (F&O 4.0, 17.1.2)"),
+};
+
+/* fn:doc-available($source, $options := {}) (F&O 4.0, section 17.1.2):
    true when fn:doc with the same options would give a document. The
    loader keeps what it loads, so a later fn:doc gives the same node.
    Errors in the options are raised; a document that cannot be loaded,
@@ -370,6 +377,17 @@ static sxml_status call_doc_available(const sxml_function_call *call, sxml_seque
                                      .trusts_external = false,
                                      .xsd_validation = sxml_sequence_empty()};
     status = sxml_function_library_read_document_options(call, 1, &options);
+    if (status == SXML_STATUS_OK &&
+        sxml_sequence_get_representation(options.xsd_validation) !=
+            SXML_SEQUENCE_REPRESENTATION_EMPTY) {
+        sxml_atomic_datum validation;
+        status = sxml_atomic_item_get_datum(options.xsd_validation.content, &validation);
+        if (status == SXML_STATUS_OK &&
+            !sxml_schema_scope_has_document_validation_option(call,
+                                                              validation.datum_details.string.utf8)) {
+            status = sxml_function_library_report(call, &doc_available_validation_option_error);
+        }
+    }
     bool is_available = false;
     if (status == SXML_STATUS_OK && source.has_item) {
         sxml_string uri_reference;

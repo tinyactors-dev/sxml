@@ -252,6 +252,10 @@ typedef struct sxml_schema_scope_document_validation {
     bool uses_schema_location_hints;
 } sxml_schema_scope_document_validation;
 
+/* Whether the non-skip option is valid in the call's static context. */
+bool sxml_schema_scope_has_document_validation_option(const sxml_function_call *call,
+                                                        sxml_byte_view text);
+
 /*
  * The xsd-validation option of fn:parse-xml and fn:doc (F&O 4.0, 17.2.1;
  * D174): "skip" leaves *document_node as it is; "strict", "lax" and
