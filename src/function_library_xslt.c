@@ -1840,6 +1840,17 @@ static sxml_status call_accumulator_name(const sxml_function_call *call, sxml_se
    are numbered from 1. */
 #define ACCUMULATOR_SCOPE_NUMBER 0U
 
+static sxml_status store_accumulator_scope(const sxml_function_call *call, sxml_item root,
+                                           sxml_sequence numbers) {
+    return sxml_dynamic_context_store_memo(
+        call->dynamic_context,
+        &(sxml_evaluation_memo_entry){
+            .key = {.computation = &sxml_xslt_accumulator_functions,
+                    .computation_number = ACCUMULATOR_SCOPE_NUMBER,
+                    .subject = root},
+            .value = numbers});
+}
+
 /* accumulator-scope($root, $numbers): records that only the accumulators
    numbered $numbers are applicable to the tree of $root (XSLT 4.0, 19.2:
    the initial match selection and use-accumulators of the initial mode),
@@ -1848,16 +1859,80 @@ static sxml_status call_accumulator_scope(const sxml_function_call *call, sxml_s
     if (call->dynamic_context == NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
-    const sxml_status status = sxml_dynamic_context_store_memo(
-        call->dynamic_context,
-        &(sxml_evaluation_memo_entry){
-            .key = {.computation = &sxml_xslt_accumulator_functions,
-                    .computation_number = ACCUMULATOR_SCOPE_NUMBER,
-                    .subject = sxml_function_library_get_argument(call, 0).content},
-            .value = sxml_function_library_get_argument(call, 1)});
+    const sxml_status status = store_accumulator_scope(
+        call, sxml_function_library_get_argument(call, 0).content,
+        sxml_function_library_get_argument(call, 1));
     if (status == SXML_STATUS_OK) {
         *result = sxml_sequence_empty();
     }
+    return status;
+}
+
+/* Source instructions may supply a new document identity (XSLT 4.0,
+   15.3 and 18). Copy the complete tree so a source's scope cannot leak to
+   another source or to a document read with fn:doc (19.2). */
+static sxml_status copy_scoped_document(const sxml_function_call *call, sxml_item original,
+                                        sxml_item *copy) {
+    sxml_node_reference node;
+    sxml_status status = sxml_item_get_node(original, &node);
+    const sxml_allocator allocator = sxml_item_heap_as_allocator(call->item_heap);
+    sxml_arena_tree *arena = NULL;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_arena_tree_create(
+            allocator, &(sxml_arena_tree_configuration){
+                .allocator = allocator, .item_heap = call->item_heap,
+                .duplicate_attribute_policy = SXML_DUPLICATE_ATTRIBUTE_POLICY_REJECT,
+                .is_destroyed_when_unreferenced = true, .error_record = call->error_record},
+            &arena);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_tree_builder_copy_node(
+            sxml_arena_tree_as_tree_builder(arena),
+            &(sxml_copy_request){.node = node, .preserves_namespaces = true,
+                                  .inherits_namespaces = true, .preserves_type_annotations = true});
+    }
+    sxml_tree *tree = NULL;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_arena_tree_finish(arena, &tree);
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_arena_tree_destroy(arena);
+        return status;
+    }
+    *copy = sxml_node_item_make((sxml_node_reference){.tree = tree});
+    sxml_tree_release(tree);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status call_scoped_source_documents(const sxml_function_call *call,
+                                                 sxml_sequence *result) {
+    const sxml_sequence documents = sxml_function_library_get_argument(call, 0);
+    const sxml_sequence numbers = sxml_function_library_get_argument(call, 1);
+    sxml_sequence_builder *builder = NULL;
+    sxml_status status = sxml_sequence_builder_create(
+        sxml_item_heap_as_allocator(call->item_heap),
+        &(sxml_sequence_builder_configuration){.item_heap = call->item_heap}, &builder);
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(documents);
+    while (status == SXML_STATUS_OK) {
+        sxml_iteration_step member;
+        status = sxml_sequence_iterator_next(&iterator, call->error_record, &member);
+        if (status != SXML_STATUS_OK || !member.has_item) {
+            break;
+        }
+        sxml_item copy = {0};
+        status = copy_scoped_document(call, member.item, &copy);
+        if (status == SXML_STATUS_OK) {
+            status = store_accumulator_scope(call, copy, numbers);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_sequence_builder_append_item(builder, copy);
+        }
+        sxml_item_release(copy);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_builder_finish(builder, result);
+    }
+    sxml_sequence_builder_destroy(builder);
     return status;
 }
 
@@ -2238,6 +2313,11 @@ static const sxml_function_parameter accumulator_values_parameters[] = {
 
 /* In no namespace: only the texts of src/xslt_accumulator.c name them,
    through a table no stylesheet expression sees. */
+static const sxml_function_parameter scoped_source_documents_parameters[] = {
+    SXML_REQUIRED_PARAMETER("documents", "document-node()*"),
+    SXML_REQUIRED_PARAMETER("numbers", "xs:integer*"),
+};
+
 static const sxml_native_function accumulator_functions[] = {
     {.function_namespace = SXML_NAMESPACE_NONE,
      .properties = SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT,
@@ -2253,6 +2333,12 @@ static const sxml_native_function accumulator_functions[] = {
      .result_type = SXML_BYTE_VIEW_INITIALIZER("empty-sequence()"),
      .call = call_accumulator_scope,
      .resumable_body = NULL},
+    {.function_namespace = SXML_NAMESPACE_NONE,
+     .properties = SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT,
+     .local_name = SXML_BYTE_VIEW_INITIALIZER("scoped-source-documents"),
+     .parameters = {scoped_source_documents_parameters, 2},
+     .result_type = SXML_BYTE_VIEW_INITIALIZER("document-node()*"),
+     .call = call_scoped_source_documents},
     {.function_namespace = SXML_NAMESPACE_NONE,
      .properties =
          SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT | SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS,

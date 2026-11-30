@@ -2109,6 +2109,7 @@ typedef struct scope_source {
        0 for none, an empty list. */
     sxml_xslt_ast_node_index node;
     bool is_streamed;
+    bool scopes_source_documents;
 } scope_source;
 
 /* Binds accumulator-scope(root, numbers) in block and writes its atom. */
@@ -2171,11 +2172,30 @@ static sxml_status bind_scope(sxml_xpath_lowerer *lowerer, scope_source source,
         status = bind_row_call(lowerer,
                                (row_call){.block = source.block,
                                           .local_name =
-                                              SXML_BYTE_VIEW_FROM_LITERAL("accumulator-scope"),
+                                              source.scopes_source_documents
+                                                  ? SXML_BYTE_VIEW_FROM_LITERAL("scoped-source-documents")
+                                                  : SXML_BYTE_VIEW_FROM_LITERAL("accumulator-scope"),
                                           .arguments = {.atoms = arguments, .atom_count = 2}},
                                atom);
     }
     return status;
+}
+
+sxml_status sxml_xslt_bind_source_accumulator_scope(
+    sxml_xpath_lowerer *lowerer, const sxml_xslt_source_scope_call *call,
+    sxml_ir_atom *documents) {
+    *documents = call->documents;
+    if (call->table == NULL) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_status status = check_use_accumulators(call->table, call->source);
+    if (status != SXML_STATUS_OK || call->table->accumulator_count == 0) {
+        return status;
+    }
+    return bind_scope(lowerer, (scope_source){.table = call->table, .block = call->block,
+        .root = call->documents, .node = call->source, .is_streamed = call->is_streamed,
+        .scopes_source_documents = true},
+        documents);
 }
 
 sxml_status sxml_xslt_bind_accumulator_scope(sxml_xpath_lowerer *lowerer,
@@ -2431,15 +2451,16 @@ static sxml_status continue_source_document(sxml_xpath_lowering_machine *machine
     }
     if (frame->step == 1) {
         frame->step = 2;
-        sxml_status status = SXML_STATUS_OK;
-        if (lowering->accumulators != NULL) {
-            status = check_use_accumulators(lowering->accumulators, locals->head.node);
-        }
         bool is_streamed = false;
-        if (status == SXML_STATUS_OK) {
-            status = sxml_xslt_plan_source_document(lowering, locals->head.node, &is_streamed);
-        }
+        sxml_status status =
+            sxml_xslt_plan_source_document(lowering, locals->head.node, &is_streamed);
         if (status == SXML_STATUS_OK && is_streamed) {
+            if (lowering->accumulators != NULL) {
+                status = check_use_accumulators(lowering->accumulators, locals->head.node);
+            }
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
             /* Streamed evaluation (src/xslt_lower_stream.c, D219). */
             return sxml_xslt_lowering_call_streamed_document(
                 machine, &(sxml_xslt_stream_call){.lowering = lowering,
@@ -2468,18 +2489,14 @@ static sxml_status continue_source_document(sxml_xpath_lowering_machine *machine
                     .value = loaded},
                 &locals->document);
         }
-        sxml_ir_atom scope = {0};
-        if (status == SXML_STATUS_OK && lowering->accumulators != NULL &&
-            lowering->accumulators->accumulator_count > 0) {
-            status = bind_scope(
-                lowerer,
-                (scope_source){.table = lowering->accumulators,
-                               .block = frame->block,
-                               .root = locals->document,
-                               .node = locals->head.node,
-                               .is_streamed = is_true_attribute(lowering, locals->head.node,
-                                                                SXML_XSLT_AST_ATTRIBUTE_STREAMABLE)},
-                &scope);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_xslt_bind_source_accumulator_scope(
+                lowerer, &(sxml_xslt_source_scope_call){
+                    .table = lowering->accumulators, .block = frame->block,
+                    .source = locals->head.node, .documents = locals->document,
+                    .is_streamed = is_true_attribute(lowering, locals->head.node,
+                                                     SXML_XSLT_AST_ATTRIBUTE_STREAMABLE)},
+                &locals->document);
         }
         if (status != SXML_STATUS_OK) {
             return status;

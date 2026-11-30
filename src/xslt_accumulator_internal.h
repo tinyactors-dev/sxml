@@ -99,6 +99,20 @@ typedef struct sxml_xslt_accumulator_scope_call {
 SXML_NODISCARD sxml_status sxml_xslt_bind_accumulator_scope(
     sxml_xpath_lowerer *lowerer, const sxml_xslt_accumulator_scope_call *call);
 
+typedef struct sxml_xslt_source_scope_call {
+    const sxml_xslt_accumulator_table *table;
+    sxml_xpath_lowering_block *block;
+    sxml_xslt_ast_node_index source;
+    sxml_ir_atom documents;
+    bool is_streamed;
+} sxml_xslt_source_scope_call;
+
+/* Binds a source-document instruction's or merge source's documents with
+   their own accumulator applicability (XSLT 4.0, 19.2). */
+SXML_NODISCARD sxml_status sxml_xslt_bind_source_accumulator_scope(
+    sxml_xpath_lowerer *lowerer, const sxml_xslt_source_scope_call *call,
+    sxml_ir_atom *documents);
+
 /* Whether the stylesheet declares an accumulator: only then do copies
    need links. */
 bool sxml_xslt_has_accumulators(const sxml_xslt_lowering *lowering);

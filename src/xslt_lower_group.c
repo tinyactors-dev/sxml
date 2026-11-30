@@ -39,6 +39,7 @@
 #include "sxml/name.h"
 #include "sxml/types.h"
 #include "sxml/xdm.h"
+#include "xslt_accumulator_internal.h"
 #include "xslt_group_internal.h"
 #include "xslt_pattern_internal.h"
 #include "xml_internal.h"
@@ -3146,15 +3147,24 @@ static sxml_status step_merge(sxml_xpath_lowering_machine *machine,
         locals->phase = SXML_XSLT_MERGE_PHASE_SELECT;
         const sxml_xslt_validation_query validation = {.lowering = lowering,
                                                        .node = locals->source};
-        if (!has_attribute(lowering, locals->source, SXML_XSLT_AST_ATTRIBUTE_FOR_EACH_SOURCE) ||
-            !sxml_xslt_lowering_validates(validation)) {
+        if (!has_attribute(lowering, locals->source, SXML_XSLT_AST_ATTRIBUTE_FOR_EACH_SOURCE)) {
             return SXML_STATUS_OK;
         }
-        return sxml_xslt_lowering_bind_validation(
-            lowerer,
-            &(sxml_xslt_validation_request){
-                .query = validation, .block = frame->block, .value = locals->anchors},
-            &locals->anchors);
+        if (sxml_xslt_lowering_validates(validation)) {
+            status = sxml_xslt_lowering_bind_validation(
+                lowerer,
+                &(sxml_xslt_validation_request){
+                    .query = validation, .block = frame->block, .value = locals->anchors},
+                &locals->anchors);
+        }
+        if (status == SXML_STATUS_OK && !locals->is_streamed_source) {
+            status = sxml_xslt_bind_source_accumulator_scope(
+                lowerer, &(sxml_xslt_source_scope_call){
+                    .table = lowering->accumulators, .block = frame->block,
+                    .source = locals->source, .documents = locals->anchors},
+                &locals->anchors);
+        }
+        return status;
     }
     case SXML_XSLT_MERGE_PHASE_SELECT: {
         locals->phase = SXML_XSLT_MERGE_PHASE_KEY;

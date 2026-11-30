@@ -277,6 +277,8 @@ sxml_add_cli_test(xquery_collection_missing_directory EXIT_CODE 3 ARGUMENTS xque
 sxml_add_cli_test(xquery_collection_bad_option EXIT_CODE 2 ARGUMENTS xquery "--collection=collection?sort=no" "--expression=1")
 sxml_add_cli_test(xquery_collection_options EXIT_CODE 0 WORKSPACE FILES collection-options.xq ARGUMENTS xquery --allow-file-access collection-options.xq)
 sxml_add_cli_test(transform_collection_default EXIT_CODE 0 ARGUMENTS transform --collection=collection xslt/collection.xsl)
+sxml_add_cli_test(transform_merge_accumulator_scope EXIT_CODE 0 ARGUMENTS transform xslt/merge-accumulator-scope.xsl books.xml)
+sxml_add_cli_test(transform_source_document_accumulator_scope EXIT_CODE 0 ARGUMENTS transform xslt/source-document-accumulator-scope.xsl books.xml)
 # fn:trace and fn:message write to standard error (D271).
 sxml_add_cli_test(xquery_trace EXIT_CODE 0 ARGUMENTS xquery "--expression=trace(1 + 1, 'sum'), message(('a', 'b'))")
 sxml_add_cli_test(xquery_transform_trace EXIT_CODE 0 ARGUMENTS xquery transform-trace.xq)
