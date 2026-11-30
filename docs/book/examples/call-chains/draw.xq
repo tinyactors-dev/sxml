@@ -1,1 +1,0 @@
-../svg/draw.xq

@@ -685,17 +685,13 @@ the book at [/book/](https://sxml.tinyactors.dev/book/). `mise run site`
 builds both from `website/` and `docs/book` into `build/site`;
 `mise run site:publish` builds and publishes them.
 
-- [The sxml Book](docs/book/src/SUMMARY.md): a guide to sxml and its
-  languages, from installing it to XPath, XQuery, XSLT, XSD, other
-  formats, and embedding it in C and JavaScript, taught on projects
-  around one made-up feature-flag service and its two SDKs: a
-  specification kept in xml2rfc XML, SVG diagrams, a self-describing
-  SCXML machine, a diff of call chains, a diff of OpenTelemetry traces,
-  and SDK clients generated from a schema. Its examples are in
-  `docs/book/examples/`, one directory per project, and
-  `tools/check-book-examples.sh` re-runs them. Build it with
-  `mise run book` (or `mdbook build docs/book`); `mise run book:serve`
-  serves it locally.
+- [The Workbook Is the Program](https://sxml.tinyactors.dev/book/):
+  build a compiler that turns an Excel workbook into a web app and a tool
+  an agent can call. The book uses XPath and iXML to read the source,
+  XQuery to resolve formulas, and XSLT to generate executable code.
+  [The book source](docs/book/book.xml) is XML. Run `mise run book` to
+  generate the VitePress pages, `mise run book:check` to verify the compiler
+  and outputs, and `mise run book:serve` to read it locally.
 - [apps/sxml/README.md](apps/sxml/README.md): the `sxml` command.
 - [include/sxml/](include/sxml/): the C API. Each header documents its
   types and functions; start with `processor.h` and `xpath.h`.

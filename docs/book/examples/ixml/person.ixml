@@ -1,6 +1,0 @@
-person: name, -", ", age, -", ", city.
-name: first, -" ", last.
-@first: [L]+.
-@last: [L]+.
-@age: ["0"-"9"]+.
--city: [L]+.

@@ -67,15 +67,15 @@ run = "tools/dist.sh install"
 
 [tasks.book]
 description = "Render the book's XML to VitePress Markdown with sxml"
-run = "tools/build-book.sh"
+run = ["tools/build-workbook.sh", "tools/build-book.sh"]
 
 [tasks."book:serve"]
 description = "Render the book and serve it with VitePress"
-run = ["tools/build-book.sh", "npm run --prefix website dev"]
+run = ["tools/build-workbook.sh", "tools/build-book.sh", "npm run --prefix website dev"]
 
 [tasks."book:check"]
-description = "Verify that the book's generated pages match the XML"
-run = "tools/build-book.sh --check"
+description = "Verify the workbook compiler, examples, and generated book"
+run = ["docs/book/workbook/verify.sh", "tools/build-workbook.sh --check", "tools/build-book.sh --check"]
 
 [tasks.site]
 description = "Build sxml.tinyactors.dev into build/site with VitePress"

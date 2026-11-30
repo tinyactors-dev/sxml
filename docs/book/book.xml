@@ -89,19 +89,81 @@ node --input-type=module -e 'import {calculate} from "./build/compiled.js"; cons
         <p>Change a single formula and look at <code>program.xml</code> before debugging generated text. If the resolved cell is correct there, the emitter or runtime is the next place to look.</p>
       </section>
     </chapter>
-    <chapter id="verify-results" title="Check the results against the workbook" stage="outline">
-      <p>Compare the generated results with a spreadsheet engine. Find the first cell that diverges in cases such as zero interest and a final partial payment.</p>
+    <chapter id="verify-results" title="Check the results against the workbook">
+      <p>A compiler can produce valid TypeScript and still calculate the wrong payment. Run the workbook in a second engine to get expected results, then compare those values to the generated calculation.</p>
+      <section title="Compare every calculated cell">
+        <p><code>scenarios.json</code> contains six inputs. They include no extra payments, zero interest, a final partial payment, and two one-off payments. Recalculate those workbooks in LibreOffice Calc. For each run, read the saved cell values from the worksheet XML into a map keyed by address.</p>
+        <listing language="sh">
+./verify.sh
+</listing>
+        <p>The checked-in expected values come from LibreOffice Calc. The test walks every compiled numeric cell, including rows beyond payoff, in both workbook variants. It reports the scenario and address of the first difference. Open that address in the spreadsheet and in <code>program.xml</code> to find the pass that needs work.</p>
+        <p>To recalculate the comparison values yourself, install LibreOffice and run the following command. The script updates each workbook in a temporary directory. It copies the new expected values into <code>expected/</code> only after both the calculations and the MCP replay agree.</p>
+        <listing language="sh">
+./verify.sh --refresh-oracle
+</listing>
+      </section>
+      <section title="Check what the compiler rejects">
+        <p>One fixture converts two ordinary formulas into an OOXML shared group and requires identical generated TypeScript. Three more fixtures introduce a self-reference, a missing cell, and an unsupported function. Each must fail with a cell-specific report.</p>
+        <p>When an agent adds a formula feature, give it one workbook that computes the new value in the spreadsheet and another case it should reject. Keep the existing cases. They tell you whether a change in a shared pass affected older inputs.</p>
+      </section>
     </chapter>
   </part>
   <part title="Run the program somewhere else">
-    <chapter id="web-app" title="Build the web app" stage="outline">
-      <p>Expose a few cells as inputs and render the compiled schedule in a browser.</p>
+    <chapter id="web-app" title="Build the web app">
+      <p>Open <link href="/book/assets/calculator.html">the generated app</link> and change the recurring extra payment from 200 to 400. The payoff changes from month 269 to month 216. The table ends at the new payoff.</p>
+      <section title="Generate the interface">
+        <p>The workbook’s named ranges give the compiler stable names. The interface file says which ranges to expose and gives each one a label, bounds, and a default step for the browser. The compile pass resolves those names to addresses alongside the formulas. The emitter writes the resolved metadata into the same module as the calculation.</p>
+        <example language="xml" file="workbook/interface-base.xml"/>
+        <p>The browser imports the module, renders a number field for each input, and lets the user edit those fields. On each valid edit it calls <code>calculate</code>. The same call returns a summary and the rows for the amortization table.</p>
+        <p>Change the label for <code>MonthlyExtra</code> in the interface and rebuild. You can see the new label in the emitted module. A label change changes presentation. A formula change changes calculation. Both are visible in the generated diff.</p>
+      </section>
+      <section title="Run it on your machine">
+        <p>The download includes the compiled <code>base/</code> and <code>one-off/</code> modules beside <code>calculator.html</code>. Serve that directory over HTTP with any static server. For example, if you have Python installed, run this and open the printed address with <code>/calculator.html</code> appended.</p>
+        <listing language="sh">
+python3 -m http.server 8000 --bind 127.0.0.1
+</listing>
+        <p>Rebuild into <code>base</code> with <code>./compile.sh loan.xlsx interface-base.xml base</code> and reload. The page still imports the same module path.</p>
+      </section>
     </chapter>
-    <chapter id="agent-tool" title="Give an agent the same calculation" stage="outline">
-      <p>Generate an MCP tool contract from the same inputs and outputs that drive the browser form. Compare scenarios through tool calls.</p>
+    <chapter id="agent-tool" title="Give an agent the same calculation">
+      <p>The agent tool uses the compiled module the browser uses. It publishes the workbook interface as a tool schema and calls <code>calculate</code> for each scenario. The agent gets the workbook’s answers as data it can cite.</p>
+      <section title="Discover and call the tool">
+        <p>Run the server’s checked-in conversation with Node.js. The initial response names the capability. The following response lists <code>compare_payments</code> and its input and output schemas. The next call compares three recurring extra payments. The last call deliberately supplies an out-of-range term.</p>
+        <listing language="sh">
+node base/server.mjs &lt; mcp-cases.ndjson
+</listing>
+        <p>For recurring extra payments of 0, 200, and 400, the returned payoff months are 360, 269, and 216. The interest totals are 223,814.85, 158,889.34, and 124,307.81. The result identifies each scenario by its position in the request.</p>
+        <p>The invalid scenario comes back as a tool error with a message. A caller can fix that input and try again. Calling the module directly with the same invalid value raises the same input error before any formulas run.</p>
+      </section>
+      <section title="Connect an MCP client">
+        <p>In a client that supports spawning a local stdio MCP server, configure the command <code>node</code> and give it the absolute path to <code>base/server.mjs</code> as its argument. Ask the agent to compare three monthly payments, report the payoff month and interest for each, and cite the tool values. In clients with a JSON server configuration, the entry typically looks like this.</p>
+        <listing language="json">
+{
+  "mcpServers": {
+    "loan-workbook": {
+      "command": "node",
+      "args": ["/absolute/path/to/base/server.mjs"]
+    }
+  }
+}
+</listing>
+        <p>You can run the same conversation by hand when reviewing changes. The protocol test checks discovery, structured results, matching text, and the invalid-input response.</p>
+      </section>
     </chapter>
-    <chapter id="change-the-workbook" title="Change the workbook with an agent" stage="outline">
-      <p>Add an extra payment for a specified month. Review the formula, the generated code, and the test that checks the new behavior.</p>
+    <chapter id="change-the-workbook" title="Change the workbook with an agent">
+      <p>The workbook already supports a recurring extra payment. Add a second rule that pays a one-off amount in a specific month. With the default recurring payment unchanged, add 500 in month 12. The one-off variant pays off in month 268 and totals 157,939.56 in interest.</p>
+      <section title="Make the change at its source">
+        <p>Open <link href="/book/assets/loan-one-off.xlsx">the edited workbook</link> or compare it with the original. The rules live in the payment column. Cells <code>B6</code> and <code>B7</code> hold the month and amount. Their defined names are <code>ExtraMonth</code> and <code>ExtraAmount</code>. The interface file exposes both.</p>
+        <p>In each payment formula, add <code>IF(A11=$B$6,$B$7,0)</code> to the scheduled and recurring payments, with the row number filled down through the schedule. Keep the cap at the outstanding balance plus interest. The same <code>IF</code> and reference rules are already in the compiler, so the workbook change can go through the existing passes.</p>
+        <listing language="sh">
+./compile.sh loan-one-off.xlsx interface-one-off.xml one-off
+node --input-type=module -e 'import {calculate} from "./one-off/compiled.js"; console.log(calculate().summary)'
+</listing>
+        <p>Open <link href="/book/assets/calculator.html?variant=one-off">the rebuilt app</link>. It has the two new fields. The same server works with the compiled one-off module and its metadata. Ask for the 500 payment in month 12 and a 2,500 payment in month 1, then verify the reported results using the book’s two comparison cases.</p>
+      </section>
+      <section title="Give the agent a compiler task">
+        <p>For a further exercise, choose a formula that the compiler rejects. Give the agent the workbook, its expected result from the spreadsheet, and the compiler’s diagnostic. Ask it to decide whether the grammar, the resolved tree, the emitter, or the runtime needs a change. Review the smallest new tree and the test that checks it. Run the original workbook again before treating the new feature as finished.</p>
+      </section>
     </chapter>
   </part>
   <chapter id="source-code" title="Source code as XML" appendix="true">

@@ -1,2 +1,0 @@
-sum: sum, -"+", sum; number.
-number: ["0"-"9"]+.

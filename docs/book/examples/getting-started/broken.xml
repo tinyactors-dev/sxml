@@ -1,8 +1,0 @@
-<rfc docName="draft-example-vane-protocol-01">
-  <middle>
-    <section anchor="states">
-      <name>Flag States</name>
-      <t anchor="req-2">A flag <bcp14>MUST</bcp14> be stable.
-    </section>
-  </middle>
-</rfc>

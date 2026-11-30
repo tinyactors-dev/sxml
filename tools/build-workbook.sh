@@ -21,6 +21,7 @@ done
 cp "$workbook/calculator.html" "$workbook/calculator.css" "$workbook/browser.js" "$generated/"
 cp -R "$workbook/"* "$build/"
 tar --sort=name --mtime=2000-01-01T00:00:00Z --owner=0 --group=0 --numeric-owner \
+    --mode='u+rwX,go+rX,go-w' \
     -czf "$generated/workbook-compiler.tar.gz" -C "$build" .
 case ${1:-} in
     --check) diff -ru "$assets" "$generated" ;;

@@ -16205,18 +16205,20 @@ tinyactors-dev/sxml.
 
 - **The site** is a VitePress landing page in `website/` (what sxml is, its
   design rules, streaming, conformance, where it runs) with the book at
-  `/book/`, built by mdbook beside it. `mise run site` builds both into
-  `build/site`. Every claim on the landing page is the README's (Conformance,
-  Design, Examples); change them together. Its pipeline example
-  (`website/pipeline/`) checks a coding agent's TypeScript against the rules of
-  an AGENTS.md: `sxml:parse-code` and Invisible XML read the rules, XSD checks
-  them, XPath and XQuery find violations in the syntax trees, and XSLT writes
-  the message a hook gives the agent. Its `AGENTS.md` is example data, not
-  instructions for this repository. `node website/pipeline/run.mjs` re-runs it
-  with the release build and records the outputs the page shows.
+  `/book/`. The book is authored in `docs/book/book.xml`; sxml renders it to
+  VitePress Markdown with `tools/build-book.sh`. `mise run site` builds the
+  landing page, book, and reference into `build/site`. Every claim on the
+  landing page is the README's (Conformance, Design, Examples); change them
+  together. Its pipeline example (`website/pipeline/`) checks a coding agent's
+  TypeScript against the rules of an AGENTS.md: `sxml:parse-code` and Invisible
+  XML read the rules, XSD checks them, XPath and XQuery find violations in the
+  syntax trees, and XSLT writes the message a hook gives the agent. Its
+  `AGENTS.md` is example data, not instructions for this repository. `node
+  website/pipeline/run.mjs` re-runs it with the release build and records the
+  outputs the page shows.
 - **The look** is the tinyactors design system (vellum, graphite, pine;
-  Newsreader and IBM Plex, self-hosted in `website/public/fonts/`).
-  `docs/book/style/` gives the book the same colours and type.
+  Newsreader and IBM Plex, self-hosted in `website/public/fonts/`). The book
+  uses the site theme.
 - **Hosting**: `tools/publish-site.sh` builds the site and force-pushes it as
   one commit to the `gh-pages` branch, which GitHub Pages serves under the
   custom domain in `website/public/CNAME`. The workflow
@@ -16227,8 +16229,7 @@ tinyactors-dev/sxml.
   2026-11-27 the site was published by hand only, because Actions were off
   (D123), and it fell behind: it still showed 0.2.0 after 0.3.0 (the owner).
 - **The version** the page shows is read from `include/sxml/version.h` at build
-  time (`website/.vitepress/config.mts`), never typed into the page. mdBook is
-  pinned in `mise.toml`.
+  time (`website/.vitepress/config.mts`), never typed into the page.
 
 ### D305. The book's diagrams use a layered layout with model order
 

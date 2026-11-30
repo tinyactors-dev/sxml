@@ -7,6 +7,13 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before
 decision record (`docs/DECISIONS.md`) always says so. The steps for a
 release are in `docs/RELEASE.md`.
 
+## [Unreleased]
+
+### Changed
+
+- The website's XML-authored book builds a workbook compiler with sxml.
+  Its generated app, workbook, and local MCP tool share one calculation.
+
 ## [0.4.0] - 2026-11-30
 
 The function reference covers all 305 functions in the pinned F&O 4.0
@@ -454,6 +461,7 @@ installs with mise (`mise use -g github:tinyactors-dev/sxml`).
 - Conformance: the W3C QT4 test suite runs through `sxml-qt4`, and the
   latest results are in `docs/CONFORMANCE.md`.
 
+[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.4.0...HEAD
 [0.4.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.2.0

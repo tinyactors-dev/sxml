@@ -1,4 +1,0 @@
-let width = 6;
-let height = 7;
-print width * height;
-print (width + height) * 2;
