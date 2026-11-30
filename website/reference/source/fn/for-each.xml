@@ -23,5 +23,7 @@
   <note>Results are concatenated: a function that returns two items for each
     input gives twice as many items, and one that returns `()` drops the
     item.</note>
+  <note>A prefix consumer such as `head` or `subsequence` can pull results
+    from a direct `for-each(generate(...), ...)` call as it needs them.</note>
   <see-also>fn:for-each-pair fn:filter fn:fold-left array:for-each</see-also>
 </function>

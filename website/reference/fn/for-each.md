@@ -69,6 +69,7 @@ sxml prints:
 ## Notes
 
 - Results are concatenated: a function that returns two items for each input gives twice as many items, and one that returns `()` drops the item.
+- A prefix consumer such as `head` or `subsequence` can pull results from a direct `for-each(generate(...), ...)` call as it needs them.
 
 ## Conformance
 

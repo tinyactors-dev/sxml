@@ -356,6 +356,7 @@ static bool traversal_uses_builder(sxml_traversal_operation operation) {
 void sxml_traversal_release_state(void *state) {
     sxml_traversal_state *traversal = state;
     sxml_sequence_builder_destroy(traversal->builder);
+    sxml_sequence_release(traversal->pending_output);
     sxml_member_list_release(traversal->allocator, &traversal->members);
     if (traversal->map_entries.map_entries != NULL) {
         sxml_allocator_release(traversal->allocator, traversal->map_entries.map_entries);
@@ -380,13 +381,14 @@ static sxml_status read_pair_count(const sxml_function_call *call,
 }
 
 static sxml_status traversal_start(sxml_traversal_state *state,
-                                   const sxml_function_call *call,
+                                   const sxml_native_step_request *request,
                                    sxml_traversal_operation operation) {
+    const sxml_function_call *call = request->call;
     state->operation = operation;
     state->allocator = call_allocator(call);
     state->decided_value = operation == SXML_TRAVERSAL_OPERATION_EVERY;
     sxml_status status = SXML_STATUS_OK;
-    if (traversal_uses_builder(operation)) {
+    if (!request->yields_items && traversal_uses_builder(operation)) {
         status = create_builder(call, &state->builder);
     }
     if (status != SXML_STATUS_OK) {
@@ -700,7 +702,9 @@ static sxml_status traversal_finish(sxml_traversal_state *state,
     case SXML_TRAVERSAL_OPERATION_FOR_EACH_PAIR:
     case SXML_TRAVERSAL_OPERATION_ARRAY_INDEX_WHERE:
     case SXML_TRAVERSAL_OPERATION_MAP_FOR_EACH:
-        status = sxml_sequence_builder_finish(state->builder, &value);
+        if (state->builder != NULL) {
+            status = sxml_sequence_builder_finish(state->builder, &value);
+        }
         break;
     }
     if (status != SXML_STATUS_OK) {
@@ -757,6 +761,44 @@ static sxml_status drop_while_take_range_value(drop_while_value taken,
     return status;
 }
 
+/* Yields items from an action result or the input selected by a predicate
+   (fn:for-each and fn:filter, F&O 4.0, 2.5.1). */
+static sxml_status traversal_yield_value(sxml_traversal_state *state,
+                                         const sxml_native_step_request *request,
+                                         sxml_native_step *step) {
+    if (sequence_is_empty(state->pending_output)) {
+        sxml_status status = SXML_STATUS_OK;
+        if (state->operation == SXML_TRAVERSAL_OPERATION_FILTER) {
+            sxml_effective_boolean_value truth = {.is_true = false};
+            status = read_truth(request->call_result, request->call->error_record, &truth);
+            sxml_sequence_release(request->call_result);
+            if (status == SXML_STATUS_OK && truth.is_true) {
+                state->pending_output = state->call_arguments[0];
+                sxml_sequence_retain(state->pending_output);
+            }
+        } else {
+            state->pending_output = request->call_result;
+        }
+        release_call_arguments(state->call_arguments, 3);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        state->output_iterator = sxml_sequence_iterator_start(state->pending_output);
+    }
+    sxml_iteration_step item;
+    const sxml_status status = sxml_sequence_iterator_next(
+        &state->output_iterator, request->call->error_record, &item);
+    if (status == SXML_STATUS_OK && item.has_item) {
+        sxml_item_retain(item.item);
+        *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_YIELD_ITEM,
+                                   .result = sxml_sequence_from_item(item.item)};
+    } else {
+        sxml_sequence_release(state->pending_output);
+        state->pending_output = sxml_sequence_empty();
+    }
+    return status;
+}
+
 sxml_status sxml_traversal_step(const sxml_native_step_request *request,
                                 sxml_native_step *step,
                                 sxml_traversal_operation operation) {
@@ -767,7 +809,7 @@ sxml_status sxml_traversal_step(const sxml_native_step_request *request,
         read_optional_function(call, shape.function_argument_index);
     sxml_status status = SXML_STATUS_OK;
     if (request->step_number == 0) {
-        status = traversal_start(state, call, operation);
+        status = traversal_start(state, request, operation);
         state->item_demand = request->item_demand;
         state->item_count = 0;
     } else if (state->reads_next_item) {
@@ -793,6 +835,11 @@ sxml_status sxml_traversal_step(const sxml_native_step_request *request,
             &outcome);
         if (status == SXML_STATUS_OK && outcome.is_done) {
             return finish_with(outcome.rest, step);
+        }
+    } else if (request->yields_items) {
+        status = traversal_yield_value(state, request, step);
+        if (status != SXML_STATUS_OK || step->step_kind == SXML_NATIVE_STEP_KIND_YIELD_ITEM) {
+            return status;
         }
     } else {
         status = traversal_take_value(state, call, request->call_result);
@@ -3848,8 +3895,32 @@ static sxml_status call_op(const sxml_function_call *call, sxml_sequence *result
 
 /* ----------------------------------------------------------------- Rows */
 
-SXML_TRAVERSAL_BODY(for_each_body, SXML_TRAVERSAL_OPERATION_FOR_EACH);
-SXML_TRAVERSAL_BODY(filter_body, SXML_TRAVERSAL_OPERATION_FILTER);
+static sxml_status step_for_each(const sxml_native_step_request *request, sxml_native_step *step) {
+    return sxml_traversal_step(request, step, SXML_TRAVERSAL_OPERATION_FOR_EACH);
+}
+
+static const sxml_resumable_native_body for_each_body = {
+    .step = step_for_each,
+    .release_state = sxml_traversal_release_state,
+    .state_byte_count = sizeof(sxml_traversal_state),
+    .state_alignment = alignof(sxml_traversal_state),
+    .pulls_input = true,
+    .produces_items = true,
+};
+
+static sxml_status step_filter(const sxml_native_step_request *request, sxml_native_step *step) {
+    return sxml_traversal_step(request, step, SXML_TRAVERSAL_OPERATION_FILTER);
+}
+
+static const sxml_resumable_native_body filter_body = {
+    .step = step_filter,
+    .release_state = sxml_traversal_release_state,
+    .state_byte_count = sizeof(sxml_traversal_state),
+    .state_alignment = alignof(sxml_traversal_state),
+    .pulls_input = true,
+    .produces_items = true,
+};
+
 SXML_TRAVERSAL_BODY(index_where_body, SXML_TRAVERSAL_OPERATION_INDEX_WHERE);
 SXML_TRAVERSAL_BODY(drop_while_body, SXML_TRAVERSAL_OPERATION_DROP_WHILE);
 SXML_TRAVERSAL_BODY(every_body, SXML_TRAVERSAL_OPERATION_EVERY);

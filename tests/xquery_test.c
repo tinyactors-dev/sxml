@@ -357,6 +357,21 @@ static const query_case query_cases[] = {
                 "(slice(generate(1, fn { if (. lt 5) then . + 1 else error() }), 1, 6, 2), "
                 "slice(generate(1, fn { . + 1 }), 6, 2, -2), "
                 "subsequence(generate(1, fn { () }), 4, 2))", "1 3 5 6 4 2"),
+    QUERY_VALUE("cursor-for-each-stops-at-head",
+                "head(for-each(generate(1, fn { error() }), fn { . }))", "1"),
+    QUERY_VALUE("cursor-for-each-flattens-action-results",
+                "let $prefix := fn($length) { subsequence("
+                "for-each(generate(1, fn { if (. lt 3) then . + 1 else error() }), "
+                "fn($value, $position) { if ($value ge 2) { ($value, -$position) } }), "
+                "1, $length) } return $prefix(3)", "2 -2 3"),
+    QUERY_VALUE("cursor-for-each-source-error-unwinds",
+                "try { subsequence(for-each(generate(1, fn { error() }), fn { . }), 1, 2) } "
+                "catch err:FOER0000 { 'caught' }", "caught"),
+    QUERY_VALUE("cursor-filter-stops-at-head",
+                "head(filter(generate(1, fn { error() }), fn { true() }))", "1"),
+    QUERY_VALUE("cursor-filter-composes-with-for-each",
+                "head(filter(for-each(generate(1, fn { error() }), fn { (., . + 1) }), "
+                "fn($value, $position) { $value eq 2 and $position eq 2 }))", "2"),
     QUERY_VALUE("cursor-scan-stops-at-take-while",
                 "take-while(scan(1 to 100, 0, fn($total, $next) { "
                 "if ($next le 3) then $total + $next else error() }), fn { ?1 lt 6 })?1", "0 1 3"),

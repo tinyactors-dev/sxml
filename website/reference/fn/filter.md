@@ -77,6 +77,7 @@ raises `err:XPTY0004`.
 ## Notes
 
 - Unlike a predicate in brackets, a number is not a position here and a non-boolean is not converted: return `true()` or `false()` (or `()`, which counts as false).
+- A prefix consumer such as `head` can stop once enough items match when the input is a direct `generate` or `for-each` call.
 
 ## Conformance
 

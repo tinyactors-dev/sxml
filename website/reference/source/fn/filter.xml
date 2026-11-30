@@ -31,5 +31,7 @@ return filter(({ "status": "paid" }, { "status": "open" }), $paid)
   <note>Unlike a predicate in brackets, a number is not a position here and
     a non-boolean is not converted: return `true()` or `false()` (or `()`,
     which counts as false).</note>
+  <note>A prefix consumer such as `head` can stop once enough items match
+    when the input is a direct `generate` or `for-each` call.</note>
   <see-also>fn:index-where fn:take-while fn:drop-while fn:some fn:partition</see-also>
 </function>

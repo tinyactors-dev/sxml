@@ -93,6 +93,9 @@ typedef struct sxml_traversal_state {
     /* For sequence inputs. */
     sxml_sequence_iterator iterator;
     sxml_sequence_iterator second_iterator;
+    /* An owned action result being read by the output cursor. */
+    sxml_sequence pending_output;
+    sxml_sequence_iterator output_iterator;
     /* The current item of the iterator (borrowed from the input). */
     sxml_item current_item;
     /* For array and map inputs: the member or entry count. */
