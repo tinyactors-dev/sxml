@@ -4,16 +4,17 @@ declare variable $source as xs:string external;
 (: Mark keywords before grammar parsing. Match quoted literals as a unit so
    their spelling is available unchanged for C escape decoding. :)
 let $keywords := tokenize(
-  "typedef extern static const char void signed unsigned short int long _Bool float double struct enum __attribute__ __aligned__ __alignof__ __restrict return switch case sizeof while if break for do",
+  "typedef extern static const char void signed unsigned short int long _Bool float double struct enum __extension__ __attribute__ __aligned__ __alignof__ __restrict return switch case sizeof _Alignof while if break for do",
   " "
 )
 let $tokens := analyze-string(
   unparsed-text($source),
-  '"([^"\\]|\\.)*"|''([^''\\]|\\.)*''|[A-Za-z_][A-Za-z_0-9]*'
+  '"([^"\\]|\\.)*"|''([^''\\]|\\.)*''|[A-Za-z_][A-Za-z_0-9]*|<<=|>>=|->|\+\+|--|&amp;&amp;|\|\||[=!&lt;&gt;+*/%\^&amp;|\-]=|&lt;&lt;|&gt;&gt;'
 )
+let $compound-tokens := tokenize("<<= >>= -> ++ -- &amp;&amp; || == != &lt;= &gt;= += -= *= /= %= ^= &amp;= |= &lt;&lt; &gt;&gt;", " ")
 let $input := string-join(
   for $token in $tokens/*
-  return (if ($token/self::*:match and string($token) = $keywords) then "§" else "") || string($token)
+  return (if ($token/self::*:match and string($token) = ($keywords, $compound-tokens)) then "§" else "") || string($token)
 )
 let $tree := invisible-xml(unparsed-text("c.ixml"))($input)
 return

@@ -56,3 +56,17 @@ independently compiled caller compared the replacement sorter with
 swap chunks, and the callback crosses the compiler boundary. The query
 plan printed by the mixed CLI matched the ordinary CLI. The rebuilt
 CLI compiled all five units again with byte-identical objects.
+
+## 1 December 2026 · Clean mixed build and memory management
+
+A fresh CMake build routed the five selected units through SXML and
+built the remaining objects with the ordinary compiler. CTest reported
+511 passes and two skipped language bindings. The compiler launcher
+records which units used SXML and stops the build if any of them fail.
+
+The next mixed build added `src/allocator.c` and `src/memory.c`.
+It exercised static function-pointer tables, opaque struct tags,
+alignment, and checked arithmetic using LLVM overflow intrinsics.
+All 33 memory tests passed, including allocation-failure cases.
+The rebuilt CLI compiled all seven selected units again. All seven
+objects and the final mixed executables matched byte for byte.

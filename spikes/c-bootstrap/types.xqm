@@ -26,17 +26,9 @@ declare function c:type($env as map(*), $syntax as element()) as element() {
           else if ($words = "long") then 64 else 32,
           not($words = "unsigned")
         )
-    case element(alias) return c:require($env?types, string($syntax/type/alias))
+    case element(alias) return c:complete($env, c:require($env?types, string($syntax/type/alias)))
     case element(enum) return c:integer(32, false())
-    case element(struct) return
-      let $members := $syntax/type/struct/member
-      return <struct>{
-        if (empty($members)) then attribute incomplete {string($syntax/type/struct/@name)}
-        else for $member in $members return
-          <member name="{($member/@name, $member/function-pointer/@name)[1]}">{
-            c:type($env, $member)
-          }</member>
-      }</struct>
+    case element(struct) return c:structure($env, $syntax/type/struct)
     default return c:fail("Unrecognized C type")
   let $pointed := fold-left($syntax/pointer, $base,
     function($type, $ignored) { <pointer>{$type}</pointer> })
@@ -50,6 +42,26 @@ declare function c:type($env as map(*), $syntax as element()) as element() {
       return if ($size gt 0) then <array size="{$size}">{$pointed}</array>
              else c:fail("Array size must be positive")
     else $pointed
+};
+
+declare function c:complete($env as map(*), $type as element()) as element() {
+  if ($type/@incomplete) then ($env?tags(string($type/@incomplete)), $type)[1] else $type
+};
+
+declare function c:structure($env as map(*), $syntax as element(struct)) as element(struct) {
+  let $tag := string($syntax/@name)
+  let $members := $syntax/member
+  return
+    if (empty($members)) then c:complete($env, <struct incomplete="{$tag}"/>)
+    else <struct tag="{$tag}">{
+      for $member in $members
+      return <member name="{($member/@name, $member/function-pointer/@name)[1]}">{
+        if ($member/alignment) then
+          attribute alignment {c:alignment(c:type($env, $member/alignment))}
+        else (),
+        c:type($env, $member)
+      }</member>
+    }</struct>
 };
 
 declare function c:constant-integer($env as map(*), $node as element()) as xs:integer {
@@ -120,20 +132,25 @@ declare function c:align-up($size as xs:integer, $alignment as xs:integer) as xs
 
 declare function c:alignment($type as element()) as xs:integer {
   typeswitch($type)
-    case element(struct) return max((1, $type/member/* ! c:alignment(.)))
+    case element(struct) return max((1, $type/member ! c:member-alignment(.)))
     case element(array) return c:alignment($type/*)
     default return c:size($type)
+};
+
+declare function c:member-alignment($field as element(member)) as xs:integer {
+  max((c:alignment($field/*), $field/@alignment ! xs:integer(.)))
 };
 
 declare function c:size($type as element()) as xs:integer {
   typeswitch($type)
     case element(integer) return max((1, xs:integer($type/@width) idiv 8))
     case element(pointer) return 8
+    case element(float) return map {"float": 4, "double": 8, "long double": 16}(string($type/@name))
     case element(array) return xs:integer($type/@size) * c:size($type/*)
     case element(struct) return
       if ($type/@incomplete) then c:fail("sizeof an incomplete struct")
-      else c:align-up(fold-left($type/member/*, 0,
-        function($offset, $field) { c:align-up($offset, c:alignment($field)) + c:size($field) }),
+      else c:align-up(fold-left($type/member, 0,
+        function($offset, $field) { c:align-up($offset, c:member-alignment($field)) + c:size($field/*) }),
         c:alignment($type))
     default return c:fail(concat("Unsupported sizeof operand: ", name($type)))
 };

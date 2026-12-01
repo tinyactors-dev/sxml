@@ -3,3 +3,5 @@ src/status.c
 src/calendar.c
 src/text_form.c
 src/sort.c
+src/allocator.c
+src/memory.c

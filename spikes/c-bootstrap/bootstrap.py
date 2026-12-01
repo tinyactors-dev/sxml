@@ -3,13 +3,14 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shlex
 import shutil
 import subprocess
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parent.parent
+REPO = Path(os.environ.get("SXML_BOOTSTRAP_REPOSITORY", HERE.parent.parent)).resolve()
 
 
 def run(command, *, cwd=None, output=None):
@@ -33,7 +34,7 @@ def preprocess(entry, output):
     output_index = command.index("-o")
     del command[output_index:output_index + 2]
     command.remove("-c")
-    run([*command, "-E", "-P"], cwd=entry["directory"], output=output)
+    run([*command, "-O0", "-E", "-P"], cwd=entry["directory"], output=output)
     return command[0]
 
 

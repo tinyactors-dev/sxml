@@ -5,7 +5,7 @@
   <xsl:template match="module">
     <xsl:variable name="definitions" select="function/@name"/>
     <xsl:apply-templates select=".//string" mode="globals"/>
-    <xsl:apply-templates select="global" mode="globals"/>
+    <xsl:apply-templates select="global | struct-global" mode="globals"/>
     <xsl:for-each-group select=".//call[@pointer = '' and not(@name = $definitions)]" group-by="@name">
       <xsl:value-of select="concat('declare ', if (string(@extension)) then concat(@extension, ' ') else '',
         @type, ' @', @name, '(', string-join(argument/@type, ', '), ')', '&#10;')"/>
@@ -26,6 +26,27 @@
   <xsl:template match="global" mode="globals">
     <xsl:value-of select="concat('@', @name, ' = internal constant ', @type, ' [',
       string-join(value ! concat(../@element-type, ' ', .), ', '), ']', '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="struct-global" mode="globals">
+    <xsl:value-of select="concat('@', @name, ' = internal constant ')"/>
+    <xsl:apply-templates select="constant" mode="constant"/>
+    <xsl:text>&#10;</xsl:text>
+  </xsl:template>
+
+  <xsl:template match="constant" mode="constant">
+    <xsl:value-of select="concat(@type, ' ')"/>
+    <xsl:choose>
+      <xsl:when test="@value"><xsl:value-of select="@value"/></xsl:when>
+      <xsl:otherwise>
+        <xsl:text>{ </xsl:text>
+        <xsl:for-each select="constant">
+          <xsl:if test="position() gt 1"><xsl:text>, </xsl:text></xsl:if>
+          <xsl:apply-templates select="." mode="constant"/>
+        </xsl:for-each>
+        <xsl:text> }</xsl:text>
+      </xsl:otherwise>
+    </xsl:choose>
   </xsl:template>
 
   <xsl:template match="function">
