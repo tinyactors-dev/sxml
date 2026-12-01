@@ -27,9 +27,11 @@ def main():
         return
 
     stage = Path(os.environ["SXML_BOOTSTRAP"]).resolve(strict=True)
-    work = build / "bootstrap-ir" / unit.with_suffix("")
-    work.mkdir(parents=True, exist_ok=True)
     output = Path(command[command.index("-o") + 1]).resolve()
+    # CLI and conformance drivers can compile one source with different flags.
+    # Each object needs its own intermediate files when those jobs overlap.
+    work = build / "bootstrap-ir" / output.relative_to(build).with_suffix("")
+    work.mkdir(parents=True, exist_ok=True)
     entry = {"arguments": command, "directory": build}
     compile_object(entry, stage, work, source, output)
     print(f"SXML bootstrap: {unit}", flush=True)
