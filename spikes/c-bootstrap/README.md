@@ -71,6 +71,30 @@ python spikes/c-bootstrap/benchmark-batch.py \
   --sxml /tmp/sxml-runtime-bench/bootstrap_IR_O2/apps/sxml --work /tmp/sxml-batch-bench
 ```
 
+### Prepare the cold compiler's modules at build time
+
+The x86-64 Linux experiment can embed syntax trees for its own XQuery
+sources in a dedicated SXML executable. Building it requires the
+test-built archives and a linker that supports `--wrap`. The host checks
+the exact source bytes and parser settings before using a prepared tree.
+Each C translation unit starts a fresh process and still runs C
+preprocessing, iXML parsing, lowering and object generation in full.
+
+```sh
+python spikes/c-bootstrap/build-cold-host.py \
+  --build /tmp/sxml-bootstrap-clean \
+  --optimized-archives /tmp/sxml-runtime-bench/bootstrap_IR_O2 \
+  --output /tmp/sxml-cold-host/apps/sxml
+
+taskset -c "$BENCH_CPU" python spikes/c-bootstrap/benchmark.py \
+  --fused --build /tmp/sxml-bootstrap-clean --repeat 7 \
+  --sxml /tmp/sxml-cold-host/apps/sxml --work /tmp/sxml-cold-prepared \
+  src/version.c src/memory.c src/calendar.c src/xpath_parse.c grammars/xml/src/parser.c
+```
+
+Run the same command with the ordinary optimized host to measure the
+contribution of the prepared syntax trees.
+
 ### Warm edits
 
 The edit benchmark requires a complete Clang/Ninja bootstrap build and

@@ -459,3 +459,31 @@ frontend counted 1.38 billion instructions. About 37% went to compiling
 the compiler's own XQuery modules, mostly parsing their source. That
 work is independent of the C input. Preparing the compiler modules at
 build time could remove it while leaving each measured C compile cold.
+
+The fused frontend reproduced the staged frontend's LLVM for all 277
+compilation entries in the clean bootstrap, covering 273 distinct
+first-party sources. The same build passed 511 tests, with Kotlin and
+Swift skipped on this runner.
+
+## 1 December 2026 · Preparing the compiler's XQuery syntax at build time
+
+The optional cold compiler host embeds syntax trees for its five XQuery
+files. It uses them when the source bytes and parse settings match.
+Every C invocation still starts fresh processes and recompiles its input
+from scratch. Both SXML builds below produced identical LLVM and native
+objects for every trial.
+
+| Translation unit | Clang `-O0` | SXML | SXML with prepared XQuery syntax |
+| --- | ---: | ---: | ---: |
+| `src/version.c` | 32.2 ms | 170.0 ms | 86.6 ms |
+| `src/memory.c` | 50.9 ms | 284.3 ms | 215.2 ms |
+| `src/calendar.c` | 41.3 ms | 203.6 ms | 135.5 ms |
+| `src/xpath_parse.c` | 87.0 ms | 897.0 ms | 807.2 ms |
+| `grammars/xml/src/parser.c` | 130.4 ms | 5,503.1 ms | 5,264.7 ms |
+
+These are medians over seven cold compilations per compiler, rotating
+the order on one logical CPU. Build the prepared host with
+`spikes/c-bootstrap/build-cold-host.py`. The startup change makes the
+largest difference on the smallest units. On the XML parser, tracing
+the declaration lowering identifies a single nested union initializer
+table that takes 4.7 seconds in the staged pipeline.
