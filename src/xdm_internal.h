@@ -343,6 +343,12 @@ SXML_NODISCARD sxml_status sxml_sequence_make_stored_node_vector(
     sxml_item_heap *heap, sxml_tree *tree, const uint32_t *node_numbers, size_t count,
     sxml_sequence *sequence);
 
+/* A vector over an immutable, document-ordered range owned by tree. */
+SXML_NODISCARD sxml_status sxml_sequence_view_stored_nodes(
+    sxml_item_heap *heap, sxml_tree *tree, const uint32_t *node_numbers, size_t count,
+    sxml_sequence *sequence);
+bool sxml_sequence_is_ordered_stored_node_view(sxml_sequence sequence);
+
 SXML_NODISCARD sxml_status sxml_sequence_make_vector_taking(
     sxml_item_heap *item_heap, sxml_item_view items, sxml_sequence *sequence);
 

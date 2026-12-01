@@ -701,6 +701,45 @@ static void test_forward_path_cache_keeps_tree_and_node_identity(sxml_test_state
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_indexed_descendant_ranges(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    uint8_t input[4096];
+    const sxml_byte_view start = TEXT("<root xmlns:p='urn:test'><p:entry id='first'>"
+                                      "<p:entry id='nested'/><entry id='other'/>");
+    const sxml_byte_view padding = TEXT("<pad/><!--gap-->");
+    const sxml_byte_view end = TEXT("</p:entry><p:entry id='last'/></root>");
+    size_t size = start.byte_count;
+    memcpy(input, start.bytes, size);
+    for (unsigned index = 0; index < 130; index += 1) {
+        memcpy(input + size, padding.bytes, padding.byte_count);
+        size += padding.byte_count;
+    }
+    memcpy(input + size, end.bytes, end.byte_count);
+    size += end.byte_count;
+    sxml_item document;
+    SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
+        test_fixture.processor, &(sxml_xml_parse_request){.input = {.bytes = input, .byte_count = size}},
+        &document) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $all := /descendant::Q{urn:test}entry, $first := /root/Q{urn:test}entry[1] "
+            "return (count($all), count(/descendant::entry), count(/descendant::missing), "
+            "string-join($all/@id, '|'), "
+            "string-join($first/descendant-or-self::Q{urn:test}entry/@id, '|'), "
+            "string-join($first/descendant::Q{urn:test}entry/@id, '|'), "
+            "$all[3] is /root/Q{urn:test}entry[2])"),
+        .dynamic_context = {.has_context_value = true,
+                            .context_value = sxml_sequence_from_item(document)}};
+    for (unsigned repeat = 0; repeat < 5; repeat += 1) {
+        SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, output_is(&test_fixture,
+            TEXT("3 1 0 \"first|nested|last\" \"first|nested\" \"nested\" true()")));
+    }
+    sxml_item_release(document);
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static void test_doc_is_stable_and_resolves_through_the_resolver(sxml_test_state *state) {
     fixture test_fixture;
     SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){.failing_allocation_number = 0},
@@ -1523,6 +1562,7 @@ static const sxml_test_case xpath_test_cases[] = {
     {.name = "reusable_attribute_index", .function = test_reusable_attribute_index},
     {.name = "forward_path_cache_keeps_tree_and_node_identity",
      .function = test_forward_path_cache_keeps_tree_and_node_identity},
+    {.name = "indexed_descendant_ranges", .function = test_indexed_descendant_ranges},
     {.name = "doc_is_stable_and_resolves_through_the_resolver",
      .function = test_doc_is_stable_and_resolves_through_the_resolver},
     {.name = "available_documents_are_the_bound_nodes",

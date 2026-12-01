@@ -1,0 +1,1 @@
+count(/descendant::address)

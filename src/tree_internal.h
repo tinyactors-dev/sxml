@@ -35,6 +35,7 @@ static inline bool sxml_type_annotation_is_untyped(sxml_type_identifier annotati
 typedef enum sxml_tree_optimization_slot {
     SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX,
     SXML_TREE_OPTIMIZATION_PATH_CACHE,
+    SXML_TREE_OPTIMIZATION_ELEMENT_NAMES,
     SXML_TREE_OPTIMIZATION_SLOT_COUNT,
 } sxml_tree_optimization_slot;
 
@@ -132,6 +133,28 @@ typedef struct sxml_named_axis_cursor {
 void sxml_arena_named_axis_start(sxml_node_reference origin, sxml_axis axis,
                                  sxml_name_identifier name, sxml_named_axis_cursor *cursor);
 bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_reference *node);
+
+typedef struct sxml_named_descendant_cursor {
+    sxml_tree *tree;
+    sxml_name_identifier name;
+    uint32_t next;
+    uint32_t last;
+} sxml_named_descendant_cursor;
+
+sxml_named_descendant_cursor sxml_arena_named_descendants_start(
+    sxml_node_reference origin, sxml_name_identifier name, bool includes_self);
+bool sxml_arena_named_descendants_next(sxml_named_descendant_cursor *cursor, uint32_t *number);
+
+typedef struct sxml_node_number_view {
+    const uint32_t *numbers;
+    size_t count;
+} sxml_node_number_view;
+
+/* Returns a tree-owned range of element numbers when an index is available.
+   The caller may report examined work from an unindexed scan. */
+bool sxml_arena_find_named_descendants(sxml_named_descendant_cursor cursor,
+                                      sxml_node_number_view *matches);
+void sxml_arena_record_descendant_scan(sxml_tree *tree, uint32_t examined);
 
 /* Borrows the string value of an untyped attribute or flat element.
    Returns false if the ordinary XDM string-value rules are needed. */

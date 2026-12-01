@@ -89,3 +89,36 @@ integer, invalid lexical values, and integers wider than 64 bits.
 
 Callgrind measured evaluation and release of the results in Clang
 22.1.8 Release builds. Each query was compiled before measurement.
+
+## Descendant queries over preorder ranges
+
+An arena tree already numbers nodes in document order. Every subtree
+occupies a contiguous interval. For an exact element name, the first
+scans read only the fields needed to identify matching elements and skip
+attributes. Once the tree has seen enough scan work to cover its size
+twice, it can build an index of sorted node numbers for each expanded name.
+Two binary searches restrict the numbers for a name to the requested
+subtree. The index is bounded to trees of at most one million stored nodes.
+
+For a single origin the result can borrow that immutable range. The
+sequence retains the tree once, exposes its length to `count()`, and
+produces node items as consumers read it. Its order is already known.
+Schema-constrained tests, wildcards, JSON trees, and other tree
+implementations use the general evaluator. Multiple origins still follow
+the ordinary merge and deduplication rules.
+
+| Three XQuery evaluations | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| XMark counts of items and description markup by region, new document | 34,618,762 | 5,382,133 | 6.4× |
+| Four name counts in a 24,448-person catalog, new document | 251,820,452 | 22,694,218 | 11.1× |
+| Same catalog counts, after three warm-up evaluations | 251,820,982 | 66,991 | 3,759× |
+| Single missing-name count in that catalog, new document | 52,766,107 | 4,357,717 | 12.1× |
+
+Callgrind measured native execution and result release after parsing the
+input and compiling the query. The new-document rows include any index
+work during the three measured evaluations. The missing-name row uses
+scans throughout. Serialized results matched before and after the change.
+The XPath inventory and XQuery permissions benchmarks used 0.05% and
+0.22% more instructions respectively. The dependency graph was unchanged.
+The queries are in
+[the instruction benchmark suite](https://github.com/tinyactors-dev/sxml/tree/main/tests/bench/instructions/basex).

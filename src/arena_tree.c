@@ -2212,6 +2212,167 @@ bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_refere
     return false;
 }
 
+sxml_named_descendant_cursor sxml_arena_named_descendants_start(
+    sxml_node_reference origin, sxml_name_identifier name, bool includes_self) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(origin.tree->state);
+    const uint32_t first = origin.node_index.index;
+    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, first);
+    return (sxml_named_descendant_cursor){
+        .tree = origin.tree, .name = name, .last = node->last_descendant,
+        .next = includes_self ? first : first + 1 + node->attribute_count};
+}
+
+bool sxml_arena_named_descendants_next(sxml_named_descendant_cursor *cursor, uint32_t *number) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(cursor->tree->state);
+    while (cursor->next <= cursor->last) {
+        const uint32_t current = cursor->next;
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, current);
+        cursor->next = current + 1 + node->attribute_count;
+        if (node->node_kind == SXML_NODE_KIND_ELEMENT && node->node_name.index == cursor->name.index) {
+            *number = current;
+            return true;
+        }
+    }
+    return false;
+}
+
+/* The offsets partition a single array of preorder numbers by expanded
+   name. Each partition can be narrowed to any subtree by binary search. */
+typedef struct sxml_arena_element_names {
+    uint64_t examined;
+    uint32_t first_name;
+    uint32_t name_count;
+    uint32_t offsets[];
+} sxml_arena_element_names;
+
+static sxml_arena_element_names *build_element_names(sxml_tree *tree) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    uint32_t first_name = UINT32_MAX;
+    uint32_t last_name = 0;
+    uint32_t element_count = 0;
+    for (uint32_t number = 0; number < arena->node_count;) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
+        if (node->node_kind == SXML_NODE_KIND_ELEMENT) {
+            const uint32_t name = node->node_name.index;
+            first_name = name < first_name ? name : first_name;
+            last_name = name > last_name ? name : last_name;
+            element_count += 1;
+        }
+        number += 1 + node->attribute_count;
+    }
+    if (element_count == 0 || last_name - first_name >= arena->node_count + 4096) {
+        return NULL;
+    }
+    const uint32_t name_count = last_name - first_name + 1;
+    const size_t offset_bytes = ((size_t)name_count + 1) * sizeof(uint32_t);
+    void *memory = NULL;
+    if (sxml_allocator_allocate(tree->optimization_allocator,
+                                (sxml_allocation_request){
+                                    .byte_count = sizeof(sxml_arena_element_names) + offset_bytes +
+                                                  (size_t)element_count * sizeof(uint32_t),
+                                    .alignment = alignof(sxml_arena_element_names)},
+                                &memory) != SXML_STATUS_OK) {
+        return NULL;
+    }
+    sxml_arena_element_names *index = memory;
+    *index = (sxml_arena_element_names){.first_name = first_name, .name_count = name_count};
+    memset(index->offsets, 0, offset_bytes);
+    for (uint32_t number = 0; number < arena->node_count;) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
+        if (node->node_kind == SXML_NODE_KIND_ELEMENT) {
+            index->offsets[node->node_name.index - first_name] += 1;
+        }
+        number += 1 + node->attribute_count;
+    }
+    uint32_t end = 0;
+    for (uint32_t name = 0; name < name_count; name += 1) {
+        end += index->offsets[name];
+        index->offsets[name] = end;
+    }
+    index->offsets[name_count] = end;
+    uint32_t *numbers = index->offsets + name_count + 1;
+    for (uint32_t number = arena->node_count; number != 0;) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, --number);
+        if (node->node_kind == SXML_NODE_KIND_ELEMENT) {
+            numbers[--index->offsets[node->node_name.index - first_name]] = number;
+        }
+    }
+    return index;
+}
+
+void sxml_arena_record_descendant_scan(sxml_tree *tree, uint32_t examined) {
+    if (examined < 128 || tree->node_count > 1000000) {
+        return;
+    }
+    sxml_arena_element_names *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ELEMENT_NAMES];
+    if (index == NULL) {
+        void *memory = NULL;
+        if (sxml_allocator_allocate(tree->optimization_allocator,
+                                    (sxml_allocation_request){
+                                        .byte_count = sizeof(sxml_arena_element_names),
+                                        .alignment = alignof(sxml_arena_element_names)},
+                                    &memory) != SXML_STATUS_OK) {
+            return;
+        }
+        index = memory;
+        *index = (sxml_arena_element_names){0};
+        tree->optimizations[SXML_TREE_OPTIMIZATION_ELEMENT_NAMES] = index;
+    }
+    if (index->name_count == 0 && index->examined != UINT64_MAX) {
+        index->examined += examined;
+    }
+}
+
+static size_t lower_node_number(const uint32_t *numbers, size_t count, uint32_t target) {
+    size_t first = 0;
+    while (first < count) {
+        const size_t middle = first + (count - first) / 2;
+        if (numbers[middle] < target) {
+            first = middle + 1;
+        } else {
+            count = middle;
+        }
+    }
+    return first;
+}
+
+bool sxml_arena_find_named_descendants(sxml_named_descendant_cursor cursor,
+                                      sxml_node_number_view *matches) {
+    sxml_tree *tree = cursor.tree;
+    sxml_arena_element_names *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ELEMENT_NAMES];
+    if (cursor.next > cursor.last) {
+        *matches = (sxml_node_number_view){0};
+        return true;
+    }
+    if (index == NULL) {
+        return false;
+    }
+    if (index->name_count == 0) {
+        if (index->examined < (uint64_t)tree->node_count * 2 || index->examined == UINT64_MAX) {
+            return false;
+        }
+        sxml_arena_element_names *built = build_element_names(tree);
+        if (built == NULL) {
+            index->examined = UINT64_MAX;
+            return false;
+        }
+        sxml_allocator_release(tree->optimization_allocator, index);
+        index = built;
+        tree->optimizations[SXML_TREE_OPTIMIZATION_ELEMENT_NAMES] = index;
+    }
+    const uint32_t name = cursor.name.index - index->first_name;
+    if (name >= index->name_count) {
+        *matches = (sxml_node_number_view){0};
+        return true;
+    }
+    const uint32_t *numbers = index->offsets + index->name_count + 1 + index->offsets[name];
+    const size_t count = index->offsets[name + 1] - index->offsets[name];
+    const size_t first = lower_node_number(numbers, count, cursor.next);
+    const size_t end = first + lower_node_number(numbers + first, count - first, cursor.last + 1);
+    *matches = (sxml_node_number_view){.numbers = numbers + first, .count = end - first};
+    return true;
+}
+
 bool sxml_arena_flat_untyped_text(sxml_node_reference reference, sxml_byte_view *text) {
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(reference.tree->state);
     const sxml_arena_node *node = sxml_arena_tree_get_node(arena, reference.node_index.index);

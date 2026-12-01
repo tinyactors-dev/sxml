@@ -644,6 +644,54 @@ static sxml_status sxml_step_output_take_json_node(
     return sxml_item_list_take(output->list, json_node);
 }
 
+static bool named_descendant_step(const sxml_step_output *output, sxml_node_reference origin,
+                                   sxml_axis axis) {
+    const sxml_node_test *test = &output->test->node_test;
+    return (axis == SXML_AXIS_DESCENDANT || axis == SXML_AXIS_DESCENDANT_OR_SELF) &&
+           origin.namespace_number == 0 && origin.tree->is_completed_arena &&
+           origin.tree->name_pool == sxml_item_heap_get_name_pool(output->dynamic_context->item_heap) &&
+           output->test->test_kind == SXML_STEP_TEST_KIND_NODE_TEST &&
+           test->node_kind == SXML_NODE_KIND_ELEMENT &&
+           test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME &&
+           test->name_test.expanded_name.index != 0 &&
+           test->type_annotation.index == SXML_TYPE_NONE && !test->is_schema_declaration;
+}
+
+static sxml_status append_stored_element(const sxml_step_output *output, sxml_tree *tree,
+                                         uint32_t number) {
+    return sxml_item_list_take(output->list, sxml_node_item_make(
+        sxml_node_reference_of_stored_node((sxml_stored_node_request){.tree = tree, .node_number = number})));
+}
+
+static sxml_status named_descendant_nodes(const sxml_step_output *output, sxml_node_reference origin,
+                                          sxml_axis axis, sxml_sequence *singleton_origin_result) {
+    const sxml_name_identifier name = output->test->node_test.name_test.expanded_name;
+    sxml_named_descendant_cursor cursor =
+        sxml_arena_named_descendants_start(origin, name, axis == SXML_AXIS_DESCENDANT_OR_SELF);
+    const uint64_t limit = output->maximum_node_count;
+    sxml_node_number_view matches;
+    sxml_status status = SXML_STATUS_OK;
+    if (sxml_arena_find_named_descendants(cursor, &matches)) {
+        const size_t count = limit != 0 && limit < matches.count ? (size_t)limit : matches.count;
+        if (singleton_origin_result != NULL) {
+            return sxml_sequence_view_stored_nodes(output->dynamic_context->item_heap, origin.tree,
+                                                  matches.numbers, count, singleton_origin_result);
+        }
+        for (size_t index = 0; index < count && status == SXML_STATUS_OK; index += 1) {
+            status = append_stored_element(output, origin.tree, matches.numbers[index]);
+        }
+        return status;
+    }
+    const uint32_t first = cursor.next;
+    uint32_t number = 0;
+    for (uint64_t count = 0; status == SXML_STATUS_OK && (limit == 0 || count < limit) &&
+                            sxml_arena_named_descendants_next(&cursor, &number); count += 1) {
+        status = append_stored_element(output, origin.tree, number);
+    }
+    sxml_arena_record_descendant_scan(origin.tree, cursor.next - first);
+    return status;
+}
+
 /* One XNode axis from origin. */
 static sxml_status sxml_step_xml_node(const sxml_step_output *output,
                                       sxml_node_reference origin,
@@ -1288,6 +1336,7 @@ sxml_status sxml_evaluator_make_step_value(sxml_dynamic_context *dynamic_context
                                      .maximum_node_count = request->maximum_node_count};
     sxml_sequence_iterator iterator =
         sxml_sequence_iterator_start(request->origin);
+    sxml_sequence indexed = sxml_sequence_empty();
     uint64_t origin_count = 0;
     while (status == SXML_STATUS_OK) {
         sxml_iteration_step step;
@@ -1301,7 +1350,13 @@ sxml_status sxml_evaluator_make_step_value(sxml_dynamic_context *dynamic_context
         case SXML_ITEM_KIND_NODE: {
             sxml_node_reference node;
             status = sxml_item_get_node(step.item, &node);
-            if (status == SXML_STATUS_OK) {
+            if (status == SXML_STATUS_OK && named_descendant_step(&output, node, request->axis)) {
+                /* An inline origin certifies that this result is the whole
+                   step and can be returned without merging with other nodes. */
+                const bool singleton = sxml_sequence_get_representation(request->origin) ==
+                                       SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM;
+                status = named_descendant_nodes(&output, node, request->axis, singleton ? &indexed : NULL);
+            } else if (status == SXML_STATUS_OK) {
                 status = sxml_step_xml_node(&output, node, request->axis);
             }
             break;
@@ -1330,8 +1385,8 @@ sxml_status sxml_evaluator_make_step_value(sxml_dynamic_context *dynamic_context
             break;
         }
     }
-    sxml_sequence value = sxml_sequence_empty();
-    if (status == SXML_STATUS_OK) {
+    sxml_sequence value = indexed;
+    if (status == SXML_STATUS_OK && indexed.content.representation == SXML_ITEM_REPRESENTATION_NONE) {
         status = sxml_item_list_finish(&list, dynamic_context->item_heap, &value);
     } else {
         sxml_item_list_finalize(&list);
@@ -1484,7 +1539,8 @@ sxml_status sxml_evaluator_make_document_order_value(
         sxml_sequence_get_representation(request->input);
     if (representation == SXML_SEQUENCE_REPRESENTATION_EMPTY ||
         representation == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
-        representation == SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE) {
+        representation == SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE ||
+        sxml_sequence_is_ordered_stored_node_view(request->input)) {
         sxml_sequence_retain(request->input);
         *result = request->input;
         return SXML_STATUS_OK;
