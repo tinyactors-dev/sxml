@@ -7170,6 +7170,18 @@ static bool sxml_read_register_root(sxml_dynamic_context *context, sxml_ir_atom 
            root->tree->name_pool == sxml_item_heap_get_name_pool(context->item_heap);
 }
 
+static bool sxml_read_register_map(sxml_dynamic_context *context, sxml_ir_atom atom,
+                                   sxml_item *item) {
+    sxml_sequence map;
+    if (!sxml_machine_peek_atom(context, atom, &map) ||
+        map.content.representation != SXML_ITEM_REPRESENTATION_MAP_CELL ||
+        map.content.type_or_node_index != SXML_TYPE_MAP) {
+        return false;
+    }
+    *item = map.content;
+    return true;
+}
+
 static bool sxml_try_register_plan(sxml_dynamic_context *context,
                                    const sxml_register_plan *plan, sxml_status *status) {
     const sxml_evaluator_task *task = sxml_machine_top(context);
@@ -7177,7 +7189,8 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
         task->output_cursor != NULL || task->item_demand != 0) {
         return false;
     }
-    if (plan->reduction == SXML_REGISTER_SUM || plan->reduction == SXML_REGISTER_DISTINCT) {
+    if (plan->reduction == SXML_REGISTER_SUM || plan->reduction == SXML_REGISTER_DISTINCT ||
+        plan->reduction == SXML_REGISTER_APPEND_MAP) {
         sxml_sequence result;
         bool handled;
         if (plan->reduction == SXML_REGISTER_SUM) {
@@ -7197,7 +7210,7 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
                 inputs.operand = operand.content.payload.integer;
             }
             *status = sxml_register_integer_plan_run(context, plan, &inputs, &handled, &result);
-        } else {
+        } else if (plan->reduction == SXML_REGISTER_DISTINCT) {
             sxml_register_distinct_inputs inputs = {0};
             sxml_sequence array;
             if (!sxml_machine_peek_atom(context, plan->input_rows, &inputs.indexes) ||
@@ -7206,16 +7219,21 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
                 return false;
             }
             inputs.array = array.content;
-            if (plan->membership_map.atom_kind != SXML_IR_ATOM_KIND_NONE) {
-                sxml_sequence map;
-                if (!sxml_machine_peek_atom(context, plan->membership_map, &map) ||
-                    map.content.representation != SXML_ITEM_REPRESENTATION_MAP_CELL ||
-                    map.content.type_or_node_index != SXML_TYPE_MAP) {
-                    return false;
-                }
-                inputs.membership = map.content;
+            if (plan->membership_map.atom_kind != SXML_IR_ATOM_KIND_NONE &&
+                !sxml_read_register_map(context, plan->membership_map, &inputs.membership)) {
+                return false;
             }
             *status = sxml_register_distinct_plan_run(context, plan, &inputs, &handled, &result);
+        } else {
+            sxml_register_append_inputs inputs = {
+                .value = sxml_sequence_from_item(sxml_atomic_item_true())};
+            if (!sxml_machine_peek_atom(context, plan->input_rows, &inputs.keys) ||
+                !sxml_read_register_map(context, plan->base_map, &inputs.base) ||
+                (plan->entry_value.atom_kind != SXML_IR_ATOM_KIND_NONE &&
+                 !sxml_machine_peek_atom(context, plan->entry_value, &inputs.value))) {
+                return false;
+            }
+            *status = sxml_register_append_plan_run(context, &inputs, &handled, &result);
         }
         if (*status == SXML_STATUS_OK && handled) {
             if (plan->continuation.value == 0) {

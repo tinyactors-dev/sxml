@@ -430,3 +430,20 @@ over three evaluations, a 26.8% reduction. The chain changed from
 38,445,734 to 38,499,443 instructions. Both checksums matched.
 The map tests cover branched snapshots, lookup positions, mutation
 of an original entry, and injected allocation failures.
+
+## Merging projected map entries without constructing them
+
+`map:merge(($base, for $key in $keys return map:entry($key, $value)))`
+can feed stored atomic keys straight into map assembly when the value
+is independent of the key. It keeps existing entries, including their
+original key types and order. The program can append a small batch to
+the persistent map or build a single hash block for a larger batch.
+
+| Three dependency-graph evaluations | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| Wide graph | 56,616,234 | 34,156,136 | 39.7% |
+| Chain | 38,499,443 | 25,840,565 | 32.9% |
+
+Both checksums matched. Tests exercise repeated keys, the merge of
+integer and decimal keys, reuse of the base map, and node keys that
+need atomization in ordinary IR.

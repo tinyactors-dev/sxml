@@ -1045,7 +1045,48 @@ static void test_register_scans_array_members(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_register_appends_map_keys(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    const sxml_byte_view query = TEXT(
+        "let $seed := map{1.0: 'first', 3: 'third'}, $keys := (3, 1, 2, 'new', 2), $value := 'added' "
+        "let $m := map:merge(($seed, for $k in $keys return map:entry($k, $value))) "
+        "return (map:keys($m)[1] instance of xs:decimal, map:keys($m), $m?1, $m?new, map:size($seed))");
+    sxml_xquery_query *compiled = NULL;
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = query},
+        &compiled) == SXML_STATUS_OK);
+    char plan[1024] = {0};
+    size_t size = 0;
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+        &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "AppendMapKeys") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    query_run run = {.expression_text = query};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true 1 3 2 new first added 2")));
+
+    run.expression_text = TEXT(
+        "let $seed := map{1.0: 77, 3: 99}, $keys := (1 to 128) "
+        "let $m := map:merge(($seed, for $k in $keys return map:entry($k, true()))) "
+        "return (map:size($m), $m?1, $m?3, $m?128, map:keys($m)[1] instance of xs:decimal)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("128 77 99 true true")));
+
+    run.expression_text = TEXT(
+        "let $seed := map{'x': 7}, $keys := (<k>x</k>, 'y') "
+        "let $m := map:merge(($seed, for $k in $keys return map:entry($k, 0))) "
+        "return ($m?x, $m?y)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("7 0")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xquery_test_cases[] = {
+    {.name = "register_appends_map_keys", .function = test_register_appends_map_keys},
     {.name = "register_scans_array_members", .function = test_register_scans_array_members},
     {.name = "scalar_recursive_function_and_fallback", .function = test_scalar_recursive_function_and_fallback},
     {.name = "register_report_and_fallback", .function = test_register_report_and_fallback},

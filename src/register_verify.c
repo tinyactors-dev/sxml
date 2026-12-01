@@ -31,6 +31,13 @@ static bool include_edge(register_facts *target, unsigned facts) {
 }
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan) {
+    if (plan->reduction == SXML_REGISTER_APPEND_MAP) {
+        return (plan->result_slot.value != 0) == (plan->continuation.value != 0) &&
+               plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE &&
+               plan->base_map.atom_kind != SXML_IR_ATOM_KIND_NONE &&
+               plan->path.count == 0 && plan->instruction_count == 1 &&
+               plan->instructions[0].opcode == SXML_REGISTER_APPEND_MAP_KEYS;
+    }
     const bool is_integer_sum = plan->reduction == SXML_REGISTER_SUM;
     const bool is_distinct = plan->reduction == SXML_REGISTER_DISTINCT;
     if ((plan->result_slot.value != 0) != (plan->continuation.value != 0) ||
@@ -69,7 +76,8 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             const sxml_register_instruction op = plan->instructions[pc];
             const bool uses_values = op.opcode >= SXML_REGISTER_OPEN_VALUES &&
                                      op.opcode <= SXML_REGISTER_AFFINE_SUM;
-            const bool uses_array = op.opcode >= SXML_REGISTER_OPEN_DISTINCT;
+            const bool uses_array = op.opcode >= SXML_REGISTER_OPEN_DISTINCT &&
+                                    op.opcode <= SXML_REGISTER_FINISH_DISTINCT;
             if (is_distinct != uses_array) {
                 return false;
             }
@@ -266,6 +274,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 }
                 has_finish = true;
                 continue;
+            case SXML_REGISTER_APPEND_MAP_KEYS:
             default:
                 return false;
             }

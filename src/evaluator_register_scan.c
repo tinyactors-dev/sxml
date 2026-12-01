@@ -16,20 +16,27 @@ typedef struct sxml_array_members {
 } sxml_array_members;
 
 /* A speculative scan must never resume a producer or force its errors. */
-static bool starts_stored_cursor(sxml_sequence sequence, sxml_sequence_iterator *iterator) {
+static bool is_stored_sequence(sxml_sequence sequence) {
     switch (sxml_sequence_get_representation(sequence)) {
     case SXML_SEQUENCE_REPRESENTATION_EMPTY:
     case SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM:
     case SXML_SEQUENCE_REPRESENTATION_VECTOR:
     case SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE:
     case SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE:
-        *iterator = sxml_sequence_iterator_start(sequence);
         return true;
     case SXML_SEQUENCE_REPRESENTATION_CONCATENATION:
     case SXML_SEQUENCE_REPRESENTATION_LAZY:
         return false;
     }
     return false;
+}
+
+static bool starts_stored_cursor(sxml_sequence sequence, sxml_sequence_iterator *iterator) {
+    if (!is_stored_sequence(sequence)) {
+        return false;
+    }
+    *iterator = sxml_sequence_iterator_start(sequence);
+    return true;
 }
 
 static bool next_array_item(sxml_array_members *members, uint64_t waiting_steps,
@@ -177,5 +184,35 @@ sxml_status sxml_register_distinct_plan_run(sxml_dynamic_context *context,
     if (memory != local) {
         sxml_allocator_release(context->allocator, memory);
     }
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_register_append_plan_run(sxml_dynamic_context *context,
+                                          const sxml_register_append_inputs *inputs,
+                                          bool *handled, sxml_sequence *result) {
+    *handled = false;
+    uint64_t count;
+    const uint64_t remaining =
+        context->maximum_evaluation_step_count - context->evaluation_step_count;
+    if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
+        !is_stored_sequence(inputs->keys) ||
+        sxml_sequence_count(inputs->keys, NULL, &count) != SXML_STATUS_OK ||
+        count > remaining / 32 || (uint64_t)(size_t)count != count) {
+        return SXML_STATUS_OK;
+    }
+    sxml_item map;
+    const sxml_status status = sxml_map_append_keys(context->item_heap,
+        &(sxml_map_key_append){.base = inputs->base, .keys = inputs->keys, .key_count = (size_t)count,
+                              .value = inputs->value}, &map);
+    if (status != SXML_STATUS_OK) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_status charged = sxml_dynamic_context_charge_steps(context, count * 8);
+    if (charged != SXML_STATUS_OK) {
+        sxml_item_release(map);
+        return charged;
+    }
+    *handled = true;
+    *result = sxml_sequence_from_item(map);
     return SXML_STATUS_OK;
 }

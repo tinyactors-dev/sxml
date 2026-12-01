@@ -481,6 +481,81 @@ sxml_status sxml_map_batch_merge_entries(sxml_item_heap *heap,
     return SXML_STATUS_OK;
 }
 
+static sxml_status sxml_map_batch_append_keys(sxml_item_heap *heap,
+                                               const sxml_map_key_append *request,
+                                               size_t base_count, sxml_item *map) {
+    sxml_entry_block *block = NULL;
+    sxml_status status = sxml_entry_block_allocate(heap, base_count + request->key_count, &block);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    for (size_t i = 0; i < base_count; ++i) {
+        sxml_map_entry entry;
+        status = sxml_map_get_entry(request->base, i, &entry);
+        if (status != SXML_STATUS_OK) {
+            sxml_entry_block_discard(block);
+            return status;
+        }
+        sxml_map_entry_retain(entry);
+        block->entries[block->entry_count] = entry;
+        const sxml_key_search search = {.key = entry.key, .key_hash = sxml_atomic_item_hash(entry.key)};
+        sxml_entry_block_index_entry(block, &search, block->entry_count++);
+    }
+    const sxml_map_request add = {.duplicate_key_policy = SXML_DUPLICATE_KEY_POLICY_USE_FIRST};
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(request->keys);
+    for (size_t i = 0; i < request->key_count; ++i) {
+        sxml_iteration_step key;
+        status = sxml_sequence_iterator_next(&iterator, NULL, &key);
+        if (status != SXML_STATUS_OK || !key.has_item || !sxml_item_is_atomic(key.item)) {
+            sxml_entry_block_discard(block);
+            return status == SXML_STATUS_OK ? SXML_STATUS_INVALID_ARGUMENT : status;
+        }
+        status = sxml_entry_block_add(block, &add,
+            (sxml_map_entry){.key = key.item, .value = request->value});
+        if (status != SXML_STATUS_OK) {
+            sxml_entry_block_discard(block);
+            return status;
+        }
+    }
+    *map = sxml_map_item_from_cell(&block->cell, sxml_builtin_type_identifier(SXML_TYPE_MAP));
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_map_append_keys(sxml_item_heap *heap, const sxml_map_key_append *request,
+                                 sxml_item *map) {
+    size_t base_count;
+    sxml_status status = sxml_map_get_size(request->base, &base_count);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    const size_t key_count = request->key_count;
+    if (key_count >= 64 && key_count >= base_count / 4 &&
+        base_count <= 65536 && key_count <= 65536 - base_count) {
+        return sxml_map_batch_append_keys(heap, request, base_count, map);
+    }
+    sxml_item accumulator = request->base;
+    sxml_item_retain(accumulator);
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(request->keys);
+    for (size_t i = 0; i < key_count; ++i) {
+        sxml_iteration_step key;
+        status = sxml_sequence_iterator_next(&iterator, NULL, &key);
+        if (status != SXML_STATUS_OK || !key.has_item || !sxml_item_is_atomic(key.item)) {
+            status = status == SXML_STATUS_OK ? SXML_STATUS_INVALID_ARGUMENT : status;
+            break;
+        }
+        status = sxml_map_assembly_put(heap, &accumulator, key.item, request->value, true);
+        if (status != SXML_STATUS_OK) {
+            break;
+        }
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_item_release(accumulator);
+        return status;
+    }
+    *map = accumulator;
+    return SXML_STATUS_OK;
+}
+
 /* ------------------------------------------------------------ Map nodes */
 
 static size_t sxml_map_node_get_height(const sxml_map_node *node) {

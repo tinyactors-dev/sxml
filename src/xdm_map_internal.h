@@ -39,6 +39,19 @@ SXML_NODISCARD sxml_status sxml_map_batch_merge_entries(sxml_item_heap *heap,
                                                         const sxml_map_batch_merge *request,
                                                         sxml_item *map);
 
+typedef struct sxml_map_key_append {
+    sxml_item base;
+    sxml_sequence keys;
+    size_t key_count;
+    sxml_sequence value;
+} sxml_map_key_append;
+
+/* Adds atomic keys in order with the same value, keeping existing keys.
+   The keys must be stored and their count known. */
+SXML_NODISCARD sxml_status sxml_map_append_keys(sxml_item_heap *heap,
+                                               const sxml_map_key_append *request,
+                                               sxml_item *map);
+
 /*
  * Makes the map with update->key set to update->value as its first entry,
  * the other entries keeping their order; an entry with an equal key is

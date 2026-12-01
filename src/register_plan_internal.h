@@ -36,6 +36,7 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_NEXT_MEMBER,
     SXML_REGISTER_ADD_DISTINCT,
     SXML_REGISTER_FINISH_DISTINCT,
+    SXML_REGISTER_APPEND_MAP_KEYS,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {
@@ -69,6 +70,7 @@ typedef enum sxml_register_reduction {
     SXML_REGISTER_EMPTY,
     SXML_REGISTER_SUM,
     SXML_REGISTER_DISTINCT,
+    SXML_REGISTER_APPEND_MAP,
 } sxml_register_reduction;
 
 typedef struct sxml_register_plan {
@@ -84,6 +86,9 @@ typedef struct sxml_register_plan {
     sxml_ir_atom indexed_array;
     sxml_ir_atom membership_map;
     bool keeps_present;
+    sxml_ir_atom base_map;
+    /* No atom means the hoisted value is true(). */
+    sxml_ir_atom entry_value;
     /* When set, bind the scalar result and enter the remaining IR. */
     sxml_ir_slot result_slot;
     sxml_ir_expression_index continuation;
@@ -136,3 +141,13 @@ typedef struct sxml_register_distinct_inputs {
 SXML_NODISCARD sxml_status sxml_register_distinct_plan_run(
     struct sxml_dynamic_context *context, const sxml_register_plan *plan,
     const sxml_register_distinct_inputs *inputs, bool *handled, sxml_sequence *result);
+
+typedef struct sxml_register_append_inputs {
+    sxml_item base;
+    sxml_sequence keys;
+    sxml_sequence value;
+} sxml_register_append_inputs;
+
+SXML_NODISCARD sxml_status sxml_register_append_plan_run(
+    struct sxml_dynamic_context *context, const sxml_register_append_inputs *inputs,
+    bool *handled, sxml_sequence *result);
