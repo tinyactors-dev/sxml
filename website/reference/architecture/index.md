@@ -190,3 +190,20 @@ created within a merge. The chain usually adds one entry and keeps the
 cost of copying its shared paths. Both graph checksums matched. Tests
 also check two results branched from the same seed, key order, and
 cleanup after injected allocation failures.
+
+## Aggregates over integer ranges
+
+An integer range already stores its two bounds. `min()` and `max()` can
+read those bounds, `avg()` can use their mean, and `sum()` can multiply
+the midpoint or the sum of an endpoint pair. These operations use
+SXML's exact integer and decimal arithmetic. Argument checking can
+recognize a stored range as a sequence of multiple integers without
+asking for its precise length, which matters for the full signed
+64-bit interval.
+
+Computing all four aggregates over `-100000 to 200000` took 1,610,772,402
+native instructions over three evaluations before the change and
+68,255 after it, about 23,600× fewer. The result was identical. Tests
+cover ascending and descending ranges, an empty range with the
+`sum()` fallback argument, half-integer averages, and sums wider than
+64 bits.

@@ -1225,23 +1225,20 @@ static sxml_status sxml_type_matcher_unwind(sxml_type_matcher *matcher,
 /*
  * A range of integers (D62) against a sequence type, in O(1): every item
  * is an xs:integer, so the range matches when xs:integer is a subtype of
- * the item type and the occurrence allows the count. Sets
- * *decision->is_decided only then; other types are matched item by item.
+ * the item type and the occurrence allows more than one item. A range
+ * cell always holds at least two items. Its exact count need not fit
+ * uint64_t for this check.
  */
 typedef struct sxml_range_decision {
     bool is_decided;
     bool is_match;
 } sxml_range_decision;
 
-static sxml_status sxml_decide_range_match(const sxml_type_registry *registry,
-                                           const sxml_type_match_request *request,
-                                           sxml_range_decision *decision) {
-    *decision = (sxml_range_decision){.is_decided = false, .is_match = false};
-    if (sxml_sequence_get_representation(request->value) !=
-        SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE) {
-        return SXML_STATUS_OK;
+static sxml_range_decision sxml_decide_range_match(const sxml_type_registry *registry,
+                                                   sxml_sequence value, sxml_sequence_type type) {
+    if (value.content.representation != SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL) {
+        return (sxml_range_decision){0};
     }
-    const sxml_sequence_type type = request->sequence_type;
     const bool holds_integers =
         type.item_type.index == SXML_TYPE_ITEM ||
         sxml_type_registry_is_subtype(
@@ -1249,18 +1246,10 @@ static sxml_status sxml_decide_range_match(const sxml_type_registry *registry,
             (sxml_type_pair){.derived_type = sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER),
                              .base_type = type.item_type});
     if (!holds_integers && type.occurrence != SXML_OCCURRENCE_ZERO) {
-        return SXML_STATUS_OK;
+        return (sxml_range_decision){0};
     }
-    uint64_t item_count = 0;
-    const sxml_status status =
-        sxml_sequence_count(request->value, request->error_record, &item_count);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    decision->is_decided = true;
-    decision->is_match = sxml_occurrence_allows(type.occurrence, item_count) &&
-                         (holds_integers || item_count == 0);
-    return SXML_STATUS_OK;
+    return (sxml_range_decision){.is_decided = true,
+        .is_match = holds_integers && sxml_occurrence_allows(type.occurrence, 2)};
 }
 
 /* Matches request->value against its sequence type with the type
@@ -1456,14 +1445,12 @@ sxml_status sxml_evaluator_match_sequence_type(
         }
         return single_status;
     }
-    sxml_range_decision decision;
-    sxml_status range_status = sxml_decide_range_match(
-        sxml_item_heap_get_type_registry(dynamic_context->item_heap), request, &decision);
-    if (range_status != SXML_STATUS_OK || decision.is_decided) {
-        if (range_status == SXML_STATUS_OK) {
-            match->is_match = decision.is_match;
-        }
-        return range_status;
+    const sxml_range_decision decision = sxml_decide_range_match(
+        sxml_item_heap_get_type_registry(dynamic_context->item_heap),
+        request->value, request->sequence_type);
+    if (decision.is_decided) {
+        match->is_match = decision.is_match;
+        return SXML_STATUS_OK;
     }
     sxml_match_decision vector_match = {.is_decided = false, .is_match = false};
     sxml_status status = sxml_match_vector_by_memo(dynamic_context, request, &vector_match);
@@ -3155,16 +3142,8 @@ sxml_status sxml_evaluator_coerce(sxml_dynamic_context *dynamic_context,
     /* A range that matches is unchanged by coercion: an xs:integer stays
        itself for any supertype (XPath 4.0, section 3.4.2), and the range
        may be far too long to walk (cbcl-codepoints-to-string-021). */
-    sxml_range_decision decision;
-    sxml_status status = sxml_decide_range_match(
-        registry,
-        &(sxml_type_match_request){.value = request->value,
-                                   .sequence_type = sequence_type,
-                                   .error_record = request->error_record},
-        &decision);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
+    const sxml_range_decision decision =
+        sxml_decide_range_match(registry, request->value, sequence_type);
     if (decision.is_decided && decision.is_match) {
         sxml_sequence_retain(request->value);
         *result = request->value;
@@ -3177,6 +3156,7 @@ sxml_status sxml_evaluator_coerce(sxml_dynamic_context *dynamic_context,
     /* A value that already matches a type whose matching items stay as
        they are needs no coercion: one match instead of the rules. */
     sxml_atomicity converts = {.is_atomic = true};
+    sxml_status status = SXML_STATUS_OK;
     if (sequence_type.occurrence != SXML_OCCURRENCE_ZERO) {
         status = sxml_type_converts_matching_items(registry, sequence_type.item_type,
                                                    &converts);

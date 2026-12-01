@@ -479,6 +479,23 @@ static void test_positional_filters_read_the_known_size(sxml_test_state *state) 
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_aggregates_read_integer_range_bounds(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $full := -9223372036854775808 to 9223372036854775807 "
+        "return (sum(-4 to 7), sum(reverse(-4 to 7)), sum(1 to 5), "
+        "avg(1 to 4), avg(reverse(-4 to -1)), min(reverse(-4 to 7)), max(-4 to 7), "
+        "sum(9223372036854775806 to 9223372036854775807), "
+        "sum($full), avg($full), min(reverse($full)), max($full), "
+        "sum(4 to 2, 'empty'), avg(2 to 2) instance of xs:decimal)")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("18 18 15 2.5 -2.5 -4 7 18446744073709551613 -9223372036854775808 -0.5 "
+             "-9223372036854775808 9223372036854775807 \"empty\" true()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 /* ----------------------------------------------------- Static context */
 
 static void test_static_context_binds_namespaces_and_variables(sxml_test_state *state) {
@@ -1566,6 +1583,7 @@ static void test_compile_and_evaluate_survive_every_allocation_failure(
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
+    {.name = "aggregates_read_integer_range_bounds", .function = test_aggregates_read_integer_range_bounds},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

@@ -350,6 +350,9 @@ SXML_NODISCARD sxml_status sxml_sequence_view_stored_nodes(
 bool sxml_sequence_is_ordered_stored_node_view(sxml_sequence sequence);
 bool sxml_sequence_read_stored_node_span(sxml_sequence sequence, sxml_stored_node_span *nodes);
 
+/* Reads the inclusive bounds of a stored range, in ascending order. */
+bool sxml_sequence_read_integer_range(sxml_sequence sequence, sxml_integer_range *range);
+
 /*
  * Makes the sequence of items (the empty sequence, the item itself or a
  * vector), taking over the caller's reference to each item on success

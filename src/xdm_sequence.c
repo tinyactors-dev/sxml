@@ -53,6 +53,14 @@ static sxml_integer_range_cell *sxml_integer_range_cell_from_cell(
     return (sxml_integer_range_cell *)cell;
 }
 
+bool sxml_sequence_read_integer_range(sxml_sequence sequence, sxml_integer_range *range) {
+    if (sequence.content.representation != SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL) {
+        return false;
+    }
+    *range = sxml_integer_range_cell_from_cell(sxml_item_get_cell(sequence.content))->range;
+    return true;
+}
+
 /* last_integer - first_integer, exact: at most 2^64 - 1. */
 static uint64_t sxml_integer_range_get_last_offset(sxml_integer_range range) {
     return (uint64_t)range.last_integer - (uint64_t)range.first_integer;

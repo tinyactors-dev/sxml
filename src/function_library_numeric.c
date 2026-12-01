@@ -488,6 +488,71 @@ typedef struct aggregate_sum {
     uint64_t item_count;
 } aggregate_sum;
 
+static sxml_status range_factor(sxml_item_heap *heap, uint64_t count, sxml_item *item) {
+    if (count <= INT64_MAX) {
+        *item = sxml_atomic_item_from_integer((int64_t)count);
+        return SXML_STATUS_OK;
+    }
+    sxml_decimal decimal;
+    sxml_status status = sxml_decimal_from_unsigned_integer(
+        sxml_item_heap_get_decimal_configuration(heap), count, &decimal);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_atomic_item_make_taking_decimal(heap,
+            &(sxml_decimal_item_request){.type = sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER),
+                                         .decimal = &decimal}, item);
+        if (status != SXML_STATUS_OK) {
+            sxml_decimal_finalize(&decimal);
+        }
+    }
+    return status;
+}
+
+static sxml_status range_arithmetic(const sxml_function_call *call, sxml_arithmetic_operator op,
+                                    sxml_sequence left, sxml_item right, sxml_sequence *result) {
+    return sxml_operator_make_arithmetic_value(call->item_heap,
+        &(sxml_arithmetic_request){.arithmetic_operator = op, .left_operand = left,
+                                   .right_operand = sxml_sequence_from_item(right),
+                                   .error_record = call->error_record}, result);
+}
+
+/* A whole signed 64-bit range needs at most 39 decimal digits even for
+   the largest partial sum. Keep ordinary limit behavior in smaller heaps. */
+static bool range_can_reduce(const sxml_function_call *call, sxml_integer_range *range) {
+    return sxml_sequence_read_integer_range(sxml_function_library_get_argument(call, 0), range) &&
+           sxml_item_heap_get_decimal_configuration(call->item_heap)->maximum_digit_count >= 39;
+}
+
+static sxml_status reduce_sum_range(const sxml_function_call *call, sxml_integer_range range,
+                                    bool averages, sxml_sequence *result) {
+    const uint64_t distance = (uint64_t)range.last_integer - (uint64_t)range.first_integer;
+    const bool odd_count = distance % 2 == 0;
+    const uint64_t count_factor = odd_count ? distance + 1 : distance / 2 + 1;
+    sxml_sequence term = sxml_sequence_from_item(sxml_atomic_item_from_integer(range.first_integer));
+    if (!averages && odd_count) {
+        /* Odd number of terms: multiply the middle value by the count. */
+        term = sxml_sequence_from_item(
+            sxml_atomic_item_from_integer(range.first_integer + (int64_t)(distance / 2)));
+    } else {
+        /* An even number of terms gives pairs with the same sum. For the
+           average, the mean is half that sum regardless of the count. */
+        sxml_status status = range_arithmetic(call, SXML_ARITHMETIC_OPERATOR_ADD, term,
+            sxml_atomic_item_from_integer(range.last_integer), &term);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    sxml_item factor = {0};
+    sxml_status status = range_factor(call->item_heap, averages ? 2 : count_factor, &factor);
+    if (status == SXML_STATUS_OK) {
+        status = range_arithmetic(call, averages ? SXML_ARITHMETIC_OPERATOR_DIVIDE
+                                                : SXML_ARITHMETIC_OPERATOR_MULTIPLY,
+                                  term, factor, result);
+        sxml_item_release(factor);
+    }
+    sxml_sequence_release(term);
+    return status;
+}
+
 /* Adds every item of values to *sum (owned total). */
 static sxml_status add_values(const sxml_function_call *call, sxml_sequence values,
                               aggregate_sum *sum) {
@@ -539,6 +604,10 @@ static sxml_status add_values(const sxml_function_call *call, sxml_sequence valu
 
 /* fn:sum($values, $zero := 0) (F&O 4.0, section 14.4.5). */
 static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *result) {
+    sxml_integer_range range;
+    if (range_can_reduce(call, &range)) {
+        return reduce_sum_range(call, range, false, result);
+    }
     aggregate_sum sum = {.total = sxml_sequence_empty(),
                          .family = SXML_AGGREGATE_FAMILY_NONE,
                          .item_count = 0};
@@ -565,6 +634,10 @@ static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *resul
 /* fn:avg($values) (F&O 4.0, section 14.4.1): the sum divided by the
    count. */
 static sxml_status call_avg(const sxml_function_call *call, sxml_sequence *result) {
+    sxml_integer_range range;
+    if (range_can_reduce(call, &range)) {
+        return reduce_sum_range(call, range, true, result);
+    }
     aggregate_sum sum = {.total = sxml_sequence_empty(),
                          .family = SXML_AGGREGATE_FAMILY_NONE,
                          .item_count = 0};
@@ -695,6 +768,13 @@ static sxml_status call_extreme(const sxml_function_call *call, extreme_kind kin
     if (status != SXML_STATUS_OK) {
         return status;
     }
+    const sxml_sequence input = sxml_function_library_get_argument(call, 0);
+    sxml_integer_range range;
+    if (sxml_sequence_read_integer_range(input, &range)) {
+        *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(
+            kind == SXML_EXTREME_KIND_MAXIMUM ? range.last_integer : range.first_integer));
+        return SXML_STATUS_OK;
+    }
     extreme_search search = {.kind = kind,
                              .best = {.representation = 0},
                              .has_best = false,
@@ -702,8 +782,7 @@ static sxml_status call_extreme(const sxml_function_call *call, extreme_kind kin
                              .has_nan = false,
                              .has_incompatible_items = false,
                              .collation = collation};
-    sxml_sequence_iterator iterator =
-        sxml_sequence_iterator_start(sxml_function_library_get_argument(call, 0));
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input);
     for (;;) {
         sxml_iteration_step step;
         status = sxml_sequence_iterator_next(&iterator, call->error_record, &step);
