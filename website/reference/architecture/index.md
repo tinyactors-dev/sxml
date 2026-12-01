@@ -167,3 +167,26 @@ concatenated inputs use the regular predicate loop.
 The range queries isolate the positional operation. Their input already
 stores just its endpoints, so the optimized evaluator does constant work.
 All four results matched the baseline.
+
+## Reusing private map paths during assembly
+
+Persistent maps keep two balanced trees, one for key lookup and one for
+entry order. Ordinary updates copy the path in each tree so previous
+maps stay usable. While `map:build` or `map:merge` assembles a private
+result, it can reuse an unshared prefix of each path. The path is copied
+from the first shared node down, and balancing still uses the existing
+rotations. Reference counts protect the input maps and any subtrees
+shared with them.
+
+| Three XQuery evaluations | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| Build a map with 10,000 integer keys | 646,989,358 | 246,308,154 | 61.9% |
+| Merge into a 2,000-entry seed with overlapping keys | 717,337,477 | 319,770,236 | 55.4% |
+| Wide dependency graph | 332,843,040 | 233,270,286 | 29.9% |
+| Chain dependency graph | 54,606,967 | 54,892,387 | 0.52% more |
+
+The wide graph adds several entries per layer and can reuse the paths
+created within a merge. The chain usually adds one entry and keeps the
+cost of copying its shared paths. Both graph checksums matched. Tests
+also check two results branched from the same seed, key order, and
+cleanup after injected allocation failures.

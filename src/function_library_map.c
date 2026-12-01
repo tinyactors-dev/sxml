@@ -585,16 +585,7 @@ static sxml_status assembly_start(assembly_state *state, const sxml_function_cal
 /* Puts key and value (borrowed) into the map. */
 static sxml_status assembly_put(assembly_state *state, const sxml_function_call *call,
                                 single_entry entry, bool keeps_existing) {
-    sxml_item larger = {.representation = 0};
-    const sxml_map_update update = {.map = state->map, .key = entry.key, .value = entry.value};
-    const sxml_status status = keeps_existing
-        ? sxml_map_put_if_absent(call->item_heap, &update, &larger)
-        : sxml_map_put(call->item_heap, &update, &larger);
-    if (status == SXML_STATUS_OK) {
-        sxml_item_release(state->map);
-        state->map = larger;
-    }
-    return status;
+    return sxml_map_assembly_put(call->item_heap, &state->map, entry.key, entry.value, keeps_existing);
 }
 
 /* Inserts the remaining keys of the current item or entry; stops with

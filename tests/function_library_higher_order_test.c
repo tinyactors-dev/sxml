@@ -1377,6 +1377,16 @@ static void test_map_merge_scales(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, evaluates_to("map:size(fold-left(1 to 10000, map{}, "
                                          "fn($m, $i) { map:put($m, $i, $i) }))",
                                          "10000"));
+    SXML_TEST_EXPECT(state, evaluates_to(
+        "let $seed := map:build(1 to 20), "
+        "$one := map:merge(($seed, for $i in 21 to 80 return map{$i: -$i})), "
+        "$two := map:merge(($seed, {100: -100}, {70: -700}, {110: -110})) "
+        "return (deep-equal(map:keys($seed), 1 to 20), "
+        "deep-equal(map:keys($one), 1 to 80), "
+        "deep-equal($one?*, (1 to 20, for $i in 21 to 80 return -$i)), "
+        "deep-equal(map:keys($two), (1 to 20, 100, 70, 110)), "
+        "$one(70), $two(70), count($seed(70)) eq 0)",
+        "true true true true -70 -700 true"));
 }
 
 /* ----------------------------------------------------- Arrays (slice) */
@@ -1550,7 +1560,8 @@ static void test_every_allocation_failure_is_clean(sxml_test_state *state) {
         "fn($x, $y) { $y - $x }) "
         "return (sort-by(map:keys($m), {'order': 'descending'}), $a?*, "
         "partial-apply(fold-left#3, {2: 0})(1 to 4, op('+')), "
-        "map:merge(($m, {9: 9}))?9, filter(1 to 5, fn($x) { $x > 3 }))";
+        "map:merge(($m, {9: 9}))?9, filter(1 to 5, fn($x) { $x > 3 }), "
+        "map:size(map:build(1 to 12)))";
     uint64_t failing_allocation_number = 1;
     for (;;) {
         evaluation_fixture *evaluation = &shared_fixture;
@@ -1566,8 +1577,8 @@ static void test_every_allocation_failure_is_clean(sxml_test_state *state) {
         if (counts.failed_allocation_count == 0) {
             SXML_TEST_EXPECT(state, evaluation->outcome.status == SXML_STATUS_OK);
             SXML_TEST_EXPECT(state,
-                             strcmp(evaluation->outcome.text, "2 1 0 6 4 2 10 9 4 5") == 0);
-            if (strcmp(evaluation->outcome.text, "2 1 0 6 4 2 10 9 4 5") != 0) {
+                             strcmp(evaluation->outcome.text, "2 1 0 6 4 2 10 9 4 5 12") == 0);
+            if (strcmp(evaluation->outcome.text, "2 1 0 6 4 2 10 9 4 5 12") != 0) {
                 (void)fprintf(stderr, "got \"%s\" (%d %s)\n", evaluation->outcome.text,
                               (int)evaluation->outcome.status, evaluation->outcome.code);
             }

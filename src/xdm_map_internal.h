@@ -20,6 +20,13 @@ SXML_NODISCARD sxml_status sxml_map_put_if_absent(sxml_item_heap *item_heap,
                                                  const sxml_map_update *update,
                                                  sxml_item *map);
 
+/* Updates a private assembly accumulator with borrowed key and value.
+   The caller owns *map and must release it without reading it if this
+   operation fails. Any map shared with a caller is preserved. */
+SXML_NODISCARD sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml_item *map,
+                                                sxml_item key, sxml_sequence value,
+                                                bool keeps_existing);
+
 /*
  * Makes the map with update->key set to update->value as its first entry,
  * the other entries keeping their order; an entry with an equal key is

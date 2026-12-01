@@ -720,6 +720,8 @@ typedef struct sxml_map_tree_path {
     const sxml_map_node *nodes[SXML_MAP_TREE_PATH_CAPACITY];
     bool goes_left[SXML_MAP_TREE_PATH_CAPACITY];
     size_t node_count;
+    /* A private accumulator can reuse this many unshared ancestors. */
+    size_t exclusive_prefix;
     size_t replaced_depth;
     const sxml_map_node *replacement;
 } sxml_map_tree_path;
@@ -768,6 +770,24 @@ static sxml_status sxml_map_tree_path_rebuild(sxml_item_heap *item_heap,
             path->goes_left[depth - 1]
                 ? sxml_map_node_get_parts_with(source, current, node->right)
                 : sxml_map_node_get_parts_with(source, node->left, current);
+        if (depth <= path->exclusive_prefix) {
+            const size_t left_height = sxml_map_node_get_height(parts.left);
+            const size_t right_height = sxml_map_node_get_height(parts.right);
+            if (left_height <= right_height + 1 && right_height <= left_height + 1) {
+                /* The edge takes over current's local reference. Keep an
+                   owned reference to this node for the next iteration. */
+                sxml_map_node *editable = (sxml_map_node *)node;
+                sxml_map_node **edge = path->goes_left[depth - 1] ? &editable->left : &editable->right;
+                sxml_map_node_release(*edge);
+                *edge = current;
+                editable->height = 1 + (left_height > right_height ? left_height : right_height);
+                editable->subtree_entry_count = 1 + sxml_map_node_get_entry_count(parts.left) +
+                                                    sxml_map_node_get_entry_count(parts.right);
+                sxml_map_node_retain(editable);
+                current = editable;
+                continue;
+            }
+        }
         sxml_map_node *new_node = NULL;
         sxml_status status =
             sxml_map_node_make_balanced(item_heap, &parts, &new_node);
@@ -788,6 +808,7 @@ typedef struct sxml_map_tree_insertion {
     sxml_map_node *root;
     /* Its subtrees are ignored. */
     sxml_map_node_parts parts;
+    bool edits_unshared_nodes;
 } sxml_map_tree_insertion;
 
 /* Writes the tree with the node inserted, owned, to *new_root. */
@@ -802,7 +823,12 @@ sxml_map_tree_insert(sxml_item_heap *item_heap,
     sxml_map_tree_path path = {
         .node_count = 0, .replaced_depth = 0, .replacement = NULL};
     const sxml_map_node *node = insertion->root;
+    bool can_edit = insertion->edits_unshared_nodes;
     while (node != NULL) {
+        can_edit = can_edit && node->cell.state.reference_count == 1;
+        if (can_edit) {
+            path.exclusive_prefix += 1;
+        }
         bool goes_left = sxml_map_tree_position_compare(&position, node) ==
                          SXML_ORDERING_LESS;
         if (!sxml_map_tree_path_append(
@@ -1932,6 +1958,54 @@ sxml_status sxml_map_put_if_absent(sxml_item_heap *item_heap,
         &(sxml_map_change){.update = update,
                            .change_kind = SXML_MAP_CHANGE_KIND_PUT_IF_ABSENT},
         map);
+}
+
+sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml_item *map,
+                                  sxml_item key, sxml_sequence value, bool keeps_existing) {
+    if (sxml_map_get_variety(*map) == SXML_MAP_VARIETY_PERSISTENT_MAP && sxml_item_is_atomic(key)) {
+        sxml_persistent_map *accumulator = sxml_persistent_map_of(*map);
+        if (accumulator->cell.state.reference_count == 1 && accumulator->cell.item_heap == item_heap) {
+            const sxml_key_search search = {.key = key, .key_hash = sxml_atomic_item_hash(key)};
+            const sxml_map_node *existing = sxml_key_tree_find(accumulator->key_root, &search);
+            if (existing == NULL) {
+                sxml_map_tree_insertion insertion = {
+                    .tree_kind = SXML_MAP_TREE_KIND_ENTRY,
+                    .root = accumulator->entry_root,
+                    .parts = {.entry = {.key = key, .value = value},
+                              .entry_stamp = accumulator->next_entry_stamp, .key_hash = search.key_hash},
+                    .edits_unshared_nodes = true};
+                sxml_map_node *root = NULL;
+                sxml_status status = sxml_map_tree_insert(item_heap, &insertion, &root);
+                if (status != SXML_STATUS_OK) {
+                    return status;
+                }
+                sxml_map_node_release(accumulator->entry_root);
+                accumulator->entry_root = root;
+                insertion.tree_kind = SXML_MAP_TREE_KIND_KEY;
+                insertion.root = accumulator->key_root;
+                insertion.parts.entry.value = sxml_sequence_empty();
+                status = sxml_map_tree_insert(item_heap, &insertion, &root);
+                if (status == SXML_STATUS_OK) {
+                    sxml_map_node_release(accumulator->key_root);
+                    accumulator->key_root = root;
+                    accumulator->next_entry_stamp += 1;
+                }
+                return status;
+            }
+            if (keeps_existing) {
+                return SXML_STATUS_OK;
+            }
+        }
+    }
+    const sxml_map_update update = {.map = *map, .key = key, .value = value};
+    sxml_item result = {0};
+    const sxml_status status = keeps_existing ? sxml_map_put_if_absent(item_heap, &update, &result)
+                                              : sxml_map_put(item_heap, &update, &result);
+    if (status == SXML_STATUS_OK) {
+        sxml_item_release(*map);
+        *map = result;
+    }
+    return status;
 }
 
 sxml_status sxml_map_remove(sxml_item_heap *item_heap,
