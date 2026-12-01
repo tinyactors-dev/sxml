@@ -31,6 +31,14 @@ static bool include_edge(register_facts *target, unsigned facts) {
 }
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan) {
+    if (plan->cardinality_source != SXML_REGISTER_CARDINALITY_NONE) {
+        return (plan->result_slot.value != 0) == (plan->continuation.value != 0) &&
+               plan->reduction <= SXML_REGISTER_EMPTY &&
+               plan->cardinality_source <= SXML_REGISTER_CARDINALITY_ARRAY_ITEMS &&
+               plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE &&
+               plan->path.count == 0 && plan->instruction_count == 1 &&
+               plan->instructions[0].opcode == SXML_REGISTER_COUNT_COLLECTION;
+    }
     if (plan->reduction == SXML_REGISTER_APPEND_MAP) {
         return (plan->result_slot.value != 0) == (plan->continuation.value != 0) &&
                plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE &&
@@ -275,6 +283,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 has_finish = true;
                 continue;
             case SXML_REGISTER_APPEND_MAP_KEYS:
+            case SXML_REGISTER_COUNT_COLLECTION:
             default:
                 return false;
             }

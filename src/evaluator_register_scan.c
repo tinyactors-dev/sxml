@@ -243,3 +243,74 @@ sxml_status sxml_register_append_plan_run(sxml_dynamic_context *context,
     *result = sxml_sequence_from_item(map);
     return SXML_STATUS_OK;
 }
+
+static bool add_stored_length(sxml_sequence sequence, sxml_register_reduction reduction,
+                               uint64_t *total) {
+    uint64_t length;
+    if (!sxml_sequence_read_stored_count(sequence, &length)) {
+        return false;
+    }
+    if (reduction != SXML_REGISTER_COUNT) {
+        *total |= length != 0;
+        return true;
+    }
+    if (length > INT64_MAX - *total) {
+        return false;
+    }
+    *total += length;
+    return true;
+}
+
+sxml_status sxml_register_cardinality_plan_run(sxml_dynamic_context *context,
+                                               const sxml_register_plan *plan, sxml_item collection,
+                                               bool *handled, sxml_sequence *result) {
+    *handled = false;
+    if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT) {
+        return SXML_STATUS_OK;
+    }
+    const uint64_t remaining =
+        context->maximum_evaluation_step_count - context->evaluation_step_count;
+    const bool scans_array = plan->cardinality_source == SXML_REGISTER_CARDINALITY_ARRAY_ITEMS;
+    const bool reads_count = plan->cardinality_source == SXML_REGISTER_CARDINALITY_MAP_ENTRIES;
+    size_t entry_count;
+    const sxml_status size_status = scans_array ? sxml_array_get_size(collection, &entry_count)
+                                               : sxml_map_get_size(collection, &entry_count);
+    if (size_status != SXML_STATUS_OK ||
+        (reads_count ? entry_count > INT64_MAX : entry_count > remaining / 8)) {
+        return SXML_STATUS_OK;
+    }
+    uint64_t total = 0;
+    if (reads_count) {
+        total = entry_count;
+    } else if (scans_array) {
+        for (size_t i = 0; i < entry_count; ++i) {
+            sxml_sequence member;
+            if (sxml_array_get_member(collection, i, &member) != SXML_STATUS_OK ||
+                !add_stored_length(member, plan->reduction, &total)) {
+                return SXML_STATUS_OK;
+            }
+        }
+    } else {
+        sxml_map_entry_cursor cursor;
+        if (sxml_map_entry_cursor_start(collection, &cursor) != SXML_STATUS_OK) {
+            return SXML_STATUS_OK;
+        }
+        for (size_t i = 0; i < entry_count; ++i) {
+            sxml_map_entry_step step;
+            if (sxml_map_entry_cursor_next(&cursor, &step) != SXML_STATUS_OK || !step.has_entry ||
+                !add_stored_length(step.entry.value, plan->reduction, &total)) {
+                return SXML_STATUS_OK;
+            }
+        }
+    }
+    const sxml_status status = sxml_dynamic_context_charge_steps(context, reads_count ? 0 : entry_count);
+    if (status == SXML_STATUS_OK) {
+        const sxml_item item = plan->reduction == SXML_REGISTER_COUNT
+            ? sxml_atomic_item_from_integer((int64_t)total)
+            : (total != 0) == (plan->reduction == SXML_REGISTER_EXISTS)
+                ? sxml_atomic_item_true() : sxml_atomic_item_false();
+        *result = sxml_sequence_from_item(item);
+        *handled = true;
+    }
+    return status;
+}

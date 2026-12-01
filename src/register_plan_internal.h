@@ -37,6 +37,7 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_ADD_DISTINCT,
     SXML_REGISTER_FINISH_DISTINCT,
     SXML_REGISTER_APPEND_MAP_KEYS,
+    SXML_REGISTER_COUNT_COLLECTION,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {
@@ -73,9 +74,17 @@ typedef enum sxml_register_reduction {
     SXML_REGISTER_APPEND_MAP,
 } sxml_register_reduction;
 
+typedef enum sxml_register_cardinality_source {
+    SXML_REGISTER_CARDINALITY_NONE,
+    SXML_REGISTER_CARDINALITY_MAP_ENTRIES,
+    SXML_REGISTER_CARDINALITY_MAP_ITEMS,
+    SXML_REGISTER_CARDINALITY_ARRAY_ITEMS,
+} sxml_register_cardinality_source;
+
 typedef struct sxml_register_plan {
     struct sxml_register_plan *next;
     sxml_register_reduction reduction;
+    sxml_register_cardinality_source cardinality_source;
     sxml_ir_expression_index entry;
     sxml_forward_path path;
     sxml_name_identifier indexed_element;
@@ -150,4 +159,8 @@ typedef struct sxml_register_append_inputs {
 
 SXML_NODISCARD sxml_status sxml_register_append_plan_run(
     struct sxml_dynamic_context *context, const sxml_register_append_inputs *inputs,
+    bool *handled, sxml_sequence *result);
+
+SXML_NODISCARD sxml_status sxml_register_cardinality_plan_run(
+    struct sxml_dynamic_context *context, const sxml_register_plan *plan, sxml_item collection,
     bool *handled, sxml_sequence *result);

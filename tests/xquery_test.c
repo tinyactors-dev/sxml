@@ -1196,7 +1196,46 @@ static void test_scalar_inlines_helpers(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_register_counts_collection_projections(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    const sxml_byte_view query = TEXT(
+        "let $m := map{'one': (1, 2), 'two': (), 'three': 3}, $a := [(1 to 8), (), 9] "
+        "return (count(map:keys($m)), count(map:entries($m)), count(map:items($m)), "
+        "count(array:items($a)), exists(array:items([()])), empty(map:items(map{'x': ()})))");
+    sxml_xquery_query *compiled = NULL;
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = query},
+        &compiled) == SXML_STATUS_OK);
+    char plan[2048] = {0};
+    size_t size = 0;
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+        &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "CountCollection") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    query_run run = {.expression_text = query};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("3 3 3 9 false true")));
+
+    run.expression_text = TEXT(
+        "let $keys := map:keys(map{1: 'first', 2: 'second'}) "
+        "return (count($keys), $keys)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2 1 2")));
+
+    run.expression_text = TEXT(
+        "let $values := generate(1, fn($n) { if ($n eq 5) then error() else $n + 1 }), "
+        "$m := map{'values': $values} return count(map:items($m))");
+    SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOER0000")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xquery_test_cases[] = {
+    {.name = "register_counts_collection_projections", .function = test_register_counts_collection_projections},
     {.name = "scalar_inlines_helpers", .function = test_scalar_inlines_helpers},
     {.name = "scalar_tail_calls", .function = test_scalar_tail_calls},
     {.name = "register_appends_map_keys", .function = test_register_appends_map_keys},

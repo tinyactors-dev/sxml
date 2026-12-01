@@ -265,6 +265,33 @@ static sxml_concatenation_cell *sxml_concatenation_cell_from_cell(
     return (sxml_concatenation_cell *)cell;
 }
 
+static bool sxml_sequence_read_direct_count(sxml_sequence sequence, uint64_t *count) {
+    const sxml_sequence_representation representation = sxml_sequence_get_representation(sequence);
+    return representation != SXML_SEQUENCE_REPRESENTATION_LAZY &&
+           representation != SXML_SEQUENCE_REPRESENTATION_CONCATENATION &&
+           sxml_sequence_count(sequence, NULL, count) == SXML_STATUS_OK;
+}
+
+bool sxml_sequence_read_stored_count(sxml_sequence sequence, uint64_t *count) {
+    if (sequence.content.representation != SXML_ITEM_REPRESENTATION_CONCATENATION_CELL) {
+        return sxml_sequence_read_direct_count(sequence, count);
+    }
+    const sxml_concatenation_cell *stored =
+        sxml_concatenation_cell_from_cell(sxml_item_get_cell(sequence.content));
+    const size_t resolved = stored->resolved_part_count;
+    uint64_t total = resolved == 0 ? 0 : stored->parts[resolved - 1].part_end;
+    for (size_t i = resolved; i < stored->part_count; ++i) {
+        uint64_t length;
+        if (!sxml_sequence_read_direct_count(stored->parts[i].sequence, &length) ||
+            length > UINT64_MAX - total) {
+            return false;
+        }
+        total += length;
+    }
+    *count = total;
+    return true;
+}
+
 static void sxml_concatenation_cell_release_contents(sxml_cell *cell) {
     sxml_concatenation_cell *concatenation =
         sxml_concatenation_cell_from_cell(cell);

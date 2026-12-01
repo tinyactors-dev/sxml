@@ -39,7 +39,7 @@ int main(int argc, char **argv) {
         fail(NULL, "Usage: sxml_basex_compare QUERY DOCUMENT "
                    "[WARMUP_COUNT [MODE]]\n"
                    "Modes: arena-fresh, arena-reuse, arena-project, arena-group-counts, "
-                   "arena-group-items, arena-extract-late, arena-extract-eager");
+                   "arena-group-items, arena-extract-late, arena-extract-eager, xquery-context");
     }
     unsigned long warmup_count = 1;
     if (argc >= 4) {
@@ -50,7 +50,8 @@ int main(int argc, char **argv) {
         }
     }
     arena_join_mode evaluation_mode = ARENA_JOIN_FRESH;
-    if (argc == 5) {
+    const bool context_is_query = argc == 5 && strcmp(argv[4], "xquery-context") == 0;
+    if (argc == 5 && !context_is_query) {
         const struct {
             const char *name;
             arena_join_mode mode;
@@ -82,17 +83,27 @@ int main(int argc, char **argv) {
     if (host == NULL) {
         fail(NULL, "Could not create XQuery processor");
     }
-    sxml_host_value *document = sxml_host_parse(
-        host, &(sxml_host_parse_request){.input = input});
+    sxml_host_value *document;
+    if (context_is_query) {
+        sxml_host_query *setup = sxml_host_query_compile(
+            host, &(sxml_host_query_compile_request){.query_text = input});
+        if (setup == NULL) {
+            fail(host, "Could not compile context query");
+        }
+        document = sxml_host_query_evaluate(setup, &(sxml_host_query_evaluate_request){0});
+        sxml_host_query_destroy(setup);
+    } else {
+        document = sxml_host_parse(host, &(sxml_host_parse_request){.input = input});
+    }
     if (document == NULL) {
-        fail(host, "Could not parse document");
+        fail(host, "Could not create context item");
     }
     sxml_host_query *query = sxml_host_query_compile(
         host, &(sxml_host_query_compile_request){.query_text = query_text});
     if (query == NULL) {
         fail(host, "Could not compile query");
     }
-    arena_join *join = argc == 5 ? arena_join_create(document) : NULL;
+    arena_join *join = argc == 5 && !context_is_query ? arena_join_create(document) : NULL;
     sxml_host_query_evaluate_request request = {.context_value = document};
     for (unsigned long repeat = 0; repeat < warmup_count; repeat += 1) {
         sxml_host_value *warmup =

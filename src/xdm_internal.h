@@ -348,6 +348,9 @@ SXML_NODISCARD sxml_status sxml_sequence_view_stored_nodes(
     sxml_item_heap *heap, sxml_tree *tree, const uint32_t *node_numbers, size_t count,
     sxml_sequence *sequence);
 bool sxml_sequence_is_ordered_stored_node_view(sxml_sequence sequence);
+
+/* Reads available cardinality without forcing any producer. */
+bool sxml_sequence_read_stored_count(sxml_sequence sequence, uint64_t *count);
 bool sxml_sequence_read_stored_node_span(sxml_sequence sequence, sxml_stored_node_span *nodes);
 
 /* Reads the inclusive bounds of a stored range, in ascending order. */

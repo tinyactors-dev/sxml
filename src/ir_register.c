@@ -93,7 +93,8 @@ static bool is_builtin_call(const sxml_ir_expression *expression, sxml_byte_view
     const sxml_native_function_view libraries[] = {sxml_function_library_string,
                                                      sxml_function_library_sequence,
                                                      sxml_function_library_numeric,
-                                                     sxml_function_library_map};
+                                                     sxml_function_library_map,
+                                                     sxml_function_library_array};
     for (size_t library = 0; library < sizeof(libraries) / sizeof(*libraries); ++library) {
         for (size_t i = 0; i < libraries[library].native_function_count; ++i) {
             if (target == &libraries[library].native_functions[i]) {
@@ -644,17 +645,22 @@ static bool compile_group(reader row, sxml_register_plan *plan) {
     return true;
 }
 
-static bool reduction_of(reader row, sxml_ir_slot input, sxml_register_reduction *reduction) {
+static bool reduction_call(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
+                            sxml_ir_slot input, sxml_register_reduction *reduction) {
     const char *names[] = {"count", "exists", "empty"};
     for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i) {
         const sxml_ir_atom_view call = call_arguments(
-            row.unit, tail_value(row), sxml_byte_view_from_c_string(names[i]));
+            unit, expression, sxml_byte_view_from_c_string(names[i]));
         if (call.atom_count == 1 && reads(call.atoms[0], input)) {
             *reduction = (sxml_register_reduction)i;
             return true;
         }
     }
     return false;
+}
+
+static bool reduction_of(reader row, sxml_ir_slot input, sxml_register_reduction *reduction) {
+    return reduction_call(row.unit, tail_value(row), input, reduction);
 }
 
 static bool compile_reduction(reader row, sxml_register_plan *plan) {
@@ -1139,6 +1145,65 @@ static bool compile_map_append(reader row, sxml_register_plan *plan) {
     return true;
 }
 
+static bool compile_collection_cardinality(reader row, sxml_register_plan *plan) {
+    const sxml_ir_expression *binding = current(row);
+    sxml_ir_slot projected;
+    const sxml_ir_expression *producer = take_let(&row, &projected);
+    if (producer == NULL || producer->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
+        producer->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+        return false;
+    }
+    const sxml_native_function *target = producer->static_call.target.native_function;
+    const sxml_byte_view name = target->local_name;
+    if (target->function_namespace == SXML_NAMESPACE_MAP_FUNCTIONS) {
+        if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("keys")) ||
+            sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("entries"))) {
+            plan->cardinality_source = SXML_REGISTER_CARDINALITY_MAP_ENTRIES;
+        } else if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("items"))) {
+            plan->cardinality_source = SXML_REGISTER_CARDINALITY_MAP_ITEMS;
+        } else {
+            return false;
+        }
+    } else if (target->function_namespace == SXML_NAMESPACE_ARRAY_FUNCTIONS &&
+               sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("items"))) {
+        plan->cardinality_source = SXML_REGISTER_CARDINALITY_ARRAY_ITEMS;
+    } else {
+        return false;
+    }
+    const sxml_ir_atom_view args = call_arguments(row.unit, producer, name);
+    if (args.atom_count != 1) {
+        return false;
+    }
+    const sxml_ir_expression *consumer = tail_value(row);
+    if (consumer->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+        if (!binding->let.has_single_reader) {
+            return false;
+        }
+        consumer = take_let(&row, &plan->result_slot);
+        plan->continuation = row.expression;
+    }
+    if (!reduction_call(row.unit, consumer, projected, &plan->reduction)) {
+        return false;
+    }
+    plan->input_rows = args.atoms[0];
+    emit(plan, SXML_REGISTER_COUNT_COLLECTION, 0, 0);
+    return true;
+}
+
+static sxml_status store_plan(sxml_ir_unit *unit, sxml_register_plan *plan) {
+    void *memory = NULL;
+    const sxml_status status = sxml_allocator_allocate(unit->allocator,
+        (sxml_allocation_request){.byte_count = sizeof(*plan), .alignment = alignof(sxml_register_plan)},
+        &memory);
+    if (status == SXML_STATUS_OK) {
+        plan->next = unit->register_plan;
+        unit->register_plan = memory;
+        *unit->register_plan = *plan;
+        unit->expressions[plan->entry.value].register_plan = memory;
+    }
+    return status;
+}
+
 static sxml_status compile_region(sxml_ir_unit *unit, sxml_ir_expression_index index) {
     bool (*const compilers[])(reader, sxml_register_plan *) = {
         compile_reduction, compile_attribute_reduction, compile_report, compile_group, compile_join,
@@ -1149,17 +1214,7 @@ static sxml_status compile_region(sxml_ir_unit *unit, sxml_ir_expression_index i
         if (!compilers[i]((reader){unit, index}, &plan) || !sxml_register_plan_verify(&plan)) {
             continue;
         }
-        void *memory = NULL;
-        const sxml_status status = sxml_allocator_allocate(unit->allocator,
-            (sxml_allocation_request){.byte_count = sizeof(plan), .alignment = alignof(sxml_register_plan)},
-            &memory);
-        if (status == SXML_STATUS_OK) {
-            plan.next = unit->register_plan;
-            unit->register_plan = memory;
-            *unit->register_plan = plan;
-            unit->expressions[index.value].register_plan = memory;
-        }
-        return status;
+        return store_plan(unit, &plan);
     }
     return SXML_STATUS_OK;
 }
@@ -1233,6 +1288,17 @@ sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
             if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_MAP ||
                 bound->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
                 status = compile_region(unit, index);
+            } else if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
+                       bound->static_call.target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+                const sxml_native_function *target = bound->static_call.target.native_function;
+                if (target->function_namespace == SXML_NAMESPACE_MAP_FUNCTIONS ||
+                    target->function_namespace == SXML_NAMESPACE_ARRAY_FUNCTIONS) {
+                    sxml_register_plan plan = {.entry = index};
+                    if (compile_collection_cardinality((reader){unit, index}, &plan) &&
+                        sxml_register_plan_verify(&plan)) {
+                        status = store_plan(unit, &plan);
+                    }
+                }
             }
             visit(&walk, expression->let.body);
             visit(&walk, expression->let.bound_expression);
@@ -1302,7 +1368,7 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             "HashCount", "SortKeys", "NextKey", "LookupCount", "OpenReduction", "Tally",
             "FinishReduction", "AttributeTally", "OpenValues", "NextValue", "CastInteger",
             "IntegerBinary", "AddInteger", "AffineSum", "OpenDistinct", "NextIndex",
-            "NextMember", "AddDistinct", "FinishDistinct", "AppendMapKeys"};
+            "NextMember", "AddDistinct", "FinishDistinct", "AppendMapKeys", "CountCollection"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
         sxml_text_form_write_text(&out, "Register plan (ordinary IR fallback)\n");
         for (size_t i = 0; i < plan->instruction_count; ++i) {
@@ -1457,6 +1523,7 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             case SXML_REGISTER_FINISH_REDUCTION:
             case SXML_REGISTER_FINISH_DISTINCT:
             case SXML_REGISTER_APPEND_MAP_KEYS:
+            case SXML_REGISTER_COUNT_COLLECTION:
                 if (plan->result_slot.value != 0) {
                     sxml_text_form_write_text(&out, " -> $");
                     sxml_text_form_write_unsigned(&out, plan->result_slot.value);
@@ -1494,6 +1561,8 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 "Eligibility: stored arrays and integer values within the indexed array's bounds\n");
         } else if (plan->reduction == SXML_REGISTER_APPEND_MAP) {
             sxml_text_form_write_text(&out, "Eligibility: a base map and stored atomic key values\n");
+        } else if (plan->cardinality_source != SXML_REGISTER_CARDINALITY_NONE) {
+            sxml_text_form_write_text(&out, "Eligibility: a stored map or array projection\n");
         } else {
             sxml_text_form_write_text(&out,
                 "Eligibility: completed arena, compatible field types and cardinalities, default step budget\n");

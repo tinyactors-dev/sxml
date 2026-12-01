@@ -525,3 +525,20 @@ the accumulated value dropped from 1,200,703,261 to 60,133,716
 instructions over three evaluations, a 20× reduction. The result
 matched, and tests cover nested helpers and errors at a helper's
 return boundary.
+
+## Counting collection projections without building them
+
+`count()`, `exists()`, and `empty()` can read the cardinality of a
+collection projection directly. `map:keys()` and `map:entries()` have
+one result per entry. `map:items()` and `array:items()` can sum the
+stored lengths of the values or members, including concatenations.
+If finding the length would force a lazy value, the ordinary
+evaluator runs and reports its errors.
+
+| Three evaluations on an existing 20,000-entry map | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| `count(map:keys(.))` | 8,385,695 | 14,671 | 572× |
+| `count(map:items(.))` with two values per entry | 32,461,270 | 9,764,785 | 70% fewer |
+
+Both counts matched. The comparison harness uses its
+`xquery-context` mode to build the map outside the counted region.

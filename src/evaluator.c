@@ -7190,7 +7190,8 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
         return false;
     }
     if (plan->reduction == SXML_REGISTER_SUM || plan->reduction == SXML_REGISTER_DISTINCT ||
-        plan->reduction == SXML_REGISTER_APPEND_MAP) {
+        plan->reduction == SXML_REGISTER_APPEND_MAP ||
+        plan->cardinality_source != SXML_REGISTER_CARDINALITY_NONE) {
         sxml_sequence result;
         bool handled;
         if (plan->reduction == SXML_REGISTER_SUM) {
@@ -7224,7 +7225,7 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
                 return false;
             }
             *status = sxml_register_distinct_plan_run(context, plan, &inputs, &handled, &result);
-        } else {
+        } else if (plan->reduction == SXML_REGISTER_APPEND_MAP) {
             sxml_register_append_inputs inputs = {
                 .value = sxml_sequence_from_item(sxml_atomic_item_true())};
             if (!sxml_machine_peek_atom(context, plan->input_rows, &inputs.keys) ||
@@ -7234,6 +7235,19 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
                 return false;
             }
             *status = sxml_register_append_plan_run(context, &inputs, &handled, &result);
+        } else {
+            sxml_item item;
+            if (plan->cardinality_source == SXML_REGISTER_CARDINALITY_ARRAY_ITEMS) {
+                sxml_sequence array;
+                if (!sxml_machine_peek_atom(context, plan->input_rows, &array) ||
+                    array.content.representation != SXML_ITEM_REPRESENTATION_ARRAY_CELL) {
+                    return false;
+                }
+                item = array.content;
+            } else if (!sxml_read_register_map(context, plan->input_rows, &item)) {
+                return false;
+            }
+            *status = sxml_register_cardinality_plan_run(context, plan, item, &handled, &result);
         }
         if (*status == SXML_STATUS_OK && handled) {
             if (plan->continuation.value == 0) {
