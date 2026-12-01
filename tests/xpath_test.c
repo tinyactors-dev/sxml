@@ -1696,6 +1696,20 @@ static void test_nested_string_values_keep_only_descendant_text(sxml_test_state 
     run.expression_text = TEXT("string-length(string([1]))");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_TYPE_ERROR);
     SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOTY0014")));
+    run.expression_text = TEXT(
+        "(count(/descendant::n[contains(string(.), '\xC3\xA9" "a')]), "
+        "count(/descendant::n[contains(string(.), 'comment')]), "
+        "contains(string((/descendant::n)[320]), 'a\xC3\xA9'), "
+        "contains(string((/descendant::n)[320]), ''))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("319 0 true() true()")));
+    run.expression_text = TEXT("contains(string((/descendant::n)[320]), 'A\xC3\xA9')");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("false()")));
+    run.static_context.default_collation_uri =
+        TEXT("http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true()")));
     sxml_item_release(document);
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }

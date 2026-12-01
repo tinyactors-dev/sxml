@@ -1190,7 +1190,7 @@ static bool compile_collection_cardinality(reader row, sxml_register_plan *plan)
     return true;
 }
 
-static bool compile_string_length(reader row, sxml_register_plan *plan) {
+static bool compile_text_consumer(reader row, sxml_register_plan *plan) {
     const sxml_ir_expression *binding = current(row);
     if (binding->deferred_input.value != 0) {
         return false;
@@ -1205,18 +1205,47 @@ static bool compile_string_length(reader row, sxml_register_plan *plan) {
     }
     const sxml_ir_atom_view conversion = call_arguments(
         row.unit, take_let(&row, &string), SXML_BYTE_VIEW_FROM_LITERAL("string"));
-    if (conversion.atom_count != 1 || !reads(conversion.atoms[0], argument) ||
-        !take_coerce(&row, string, SXML_TYPE_XS_ANY_ATOMIC_TYPE, SXML_OCCURRENCE_ZERO_OR_ONE, &atomic)) {
+    if (conversion.atom_count != 1 || !reads(conversion.atoms[0], argument)) {
         return false;
     }
-    const sxml_ir_atom_view length = call_arguments(
-        row.unit, tail_value(row), SXML_BYTE_VIEW_FROM_LITERAL("string-length"));
-    if (length.atom_count != 1 || !reads(length.atoms[0], atomic)) {
+    const sxml_ir_expression *coerce = take_let(&row, &atomic);
+    if (coerce == NULL || coerce->expression_kind != SXML_IR_EXPRESSION_KIND_COERCE ||
+        coerce->coercion.role != SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT ||
+        coerce->coercion.sequence_type.occurrence != SXML_OCCURRENCE_ZERO_OR_ONE ||
+        !reads(coerce->coercion.value, string)) {
         return false;
     }
     plan->input_rows = input->coercion.value;
-    plan->reduction = SXML_REGISTER_STRING_LENGTH;
-    emit(plan, SXML_REGISTER_READ_STRING_LENGTH, 0, 0);
+    const sxml_ir_expression *consumer = tail_value(row);
+    if (coerce->coercion.sequence_type.item_type.index == SXML_TYPE_XS_ANY_ATOMIC_TYPE) {
+        const sxml_ir_atom_view length = call_arguments(
+            row.unit, consumer, SXML_BYTE_VIEW_FROM_LITERAL("string-length"));
+        if (length.atom_count != 1 || !reads(length.atoms[0], atomic)) {
+            return false;
+        }
+        plan->reduction = SXML_REGISTER_STRING_LENGTH;
+        emit(plan, SXML_REGISTER_READ_STRING_LENGTH, 0, 0);
+        return true;
+    }
+    if (coerce->coercion.sequence_type.item_type.index != SXML_TYPE_XS_STRING) {
+        return false;
+    }
+    const sxml_ir_atom_view test = call_arguments(
+        row.unit, consumer, SXML_BYTE_VIEW_FROM_LITERAL("contains"));
+    if (test.atom_count != 2 || !reads(test.atoms[0], atomic) ||
+        test.atoms[1].atom_kind != SXML_IR_ATOM_KIND_CONSTANT || !codepoint_default(row.unit)) {
+        return false;
+    }
+    const sxml_sequence needle = sxml_ir_unit_get_constant(row.unit, test.atoms[1].constant);
+    sxml_atomic_datum datum;
+    if (sxml_item_get_type_annotation(needle.content).index != SXML_TYPE_XS_STRING ||
+        sxml_atomic_item_get_datum(needle.content, &datum) != SXML_STATUS_OK ||
+        datum.datum_kind != SXML_DATUM_KIND_STRING) {
+        return false;
+    }
+    plan->indexed_value = datum.datum_details.string.utf8;
+    plan->reduction = SXML_REGISTER_STRING_CONTAINS;
+    emit(plan, SXML_REGISTER_TEST_STRING_CONTAINS, 0, 0);
     return true;
 }
 
@@ -1265,7 +1294,7 @@ static void visit(region_walk *walk, sxml_ir_expression_index index) {
 
 static bool has_register_consumer(const sxml_ir_unit *unit) {
     bool has_string = false;
-    bool has_length = false;
+    bool has_text_consumer = false;
     for (uint32_t i = 1; i < unit->expression_count; ++i) {
         const sxml_ir_expression *expr = &unit->expressions[i];
         if (expr->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
@@ -1274,7 +1303,8 @@ static bool has_register_consumer(const sxml_ir_unit *unit) {
         }
         const sxml_byte_view name = expr->static_call.target.native_function->local_name;
         has_string |= sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("string"));
-        has_length |= sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("string-length"));
+        has_text_consumer |= sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("string-length")) ||
+                             sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("contains"));
         if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("string-join")) ||
             sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("count")) ||
             sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("exists")) ||
@@ -1285,7 +1315,7 @@ static bool has_register_consumer(const sxml_ir_unit *unit) {
             return true;
         }
     }
-    return has_string && has_length;
+    return has_string && has_text_consumer;
 }
 
 sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
@@ -1327,7 +1357,7 @@ sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
                        bound->coercion.sequence_type.item_type.index == SXML_TYPE_ITEM &&
                        bound->coercion.sequence_type.occurrence == SXML_OCCURRENCE_ZERO_OR_ONE) {
                 sxml_register_plan plan = {.entry = index};
-                if (compile_string_length((reader){unit, index}, &plan) && sxml_register_plan_verify(&plan)) {
+                if (compile_text_consumer((reader){unit, index}, &plan) && sxml_register_plan_verify(&plan)) {
                     status = store_plan(unit, &plan);
                 }
             } else if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
@@ -1349,6 +1379,8 @@ sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
             visit(&walk, expression->conditional.else_branch);
         } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_MAP) {
             visit(&walk, expression->map.body);
+        } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_FILTER) {
+            visit(&walk, expression->filter.predicate);
         } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_GLOBAL_READ) {
             visit(&walk, expression->global_read.body);
         } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_CONSTRUCTOR ||
@@ -1411,7 +1443,7 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             "FinishReduction", "AttributeTally", "OpenValues", "NextValue", "CastInteger",
             "IntegerBinary", "AddInteger", "AffineSum", "OpenDistinct", "NextIndex",
             "NextMember", "AddDistinct", "FinishDistinct", "AppendMapKeys", "CountCollection",
-            "ReadStringLength"};
+            "ReadStringLength", "TestStringContains"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
         sxml_text_form_write_text(&out, "Register plan (ordinary IR fallback)\n");
         for (size_t i = 0; i < plan->instruction_count; ++i) {
@@ -1574,6 +1606,10 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                     sxml_text_form_write_text(&out, "; resume IR");
                 }
                 break;
+            case SXML_REGISTER_TEST_STRING_CONTAINS:
+                sxml_text_form_write_text(&out, " ");
+                write_literal(&out, plan->indexed_value);
+                break;
             case SXML_REGISTER_OPEN_HASH:
                 sxml_text_form_write_text(&out, " inline keys, promote to hash");
                 break;
@@ -1607,7 +1643,8 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             sxml_text_form_write_text(&out, "Eligibility: a base map and stored atomic key values\n");
         } else if (plan->cardinality_source != SXML_REGISTER_CARDINALITY_NONE) {
             sxml_text_form_write_text(&out, "Eligibility: a stored map or array projection\n");
-        } else if (plan->reduction == SXML_REGISTER_STRING_LENGTH) {
+        } else if (plan->reduction == SXML_REGISTER_STRING_LENGTH ||
+                   plan->reduction == SXML_REGISTER_STRING_CONTAINS) {
             sxml_text_form_write_text(&out, "Eligibility: one XML node with readable arena text\n");
         } else {
             sxml_text_form_write_text(&out,

@@ -685,3 +685,19 @@ In an XQuery that searched 262,144 repeated characters for an
 including reading the input and returning the last match's suffix,
 dropped from 333,067,927 to 52,872,683. Both versions returned
 the same no-match Boolean and the same suffix, `-tail`.
+
+## Searching XML text without creating strings
+
+With the codepoint collation and a short literal pattern, the evaluator
+can execute `contains(string($node), $pattern)` on arena text. A
+Knuth–Morris–Pratt matcher carries its state across text nodes, so a
+match can cross markup and still excludes comments and attributes from
+the string value. A different collation, a longer or computed pattern,
+or an argument needing general coercion uses the original IR.
+
+| One native CLI evaluation | Before | After |
+| --- | ---: | ---: |
+| Count XMark items whose description contains `gold` | 35,072,533 | 15,747,500 |
+| Search for absent text in 4,096 overlapping XML subtrees | 1,313,782,598 | 387,059,387 |
+
+Both versions returned 55 for XMark and 0 for the missing text.

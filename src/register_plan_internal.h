@@ -39,6 +39,7 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_APPEND_MAP_KEYS,
     SXML_REGISTER_COUNT_COLLECTION,
     SXML_REGISTER_READ_STRING_LENGTH,
+    SXML_REGISTER_TEST_STRING_CONTAINS,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {
@@ -74,6 +75,7 @@ typedef enum sxml_register_reduction {
     SXML_REGISTER_DISTINCT,
     SXML_REGISTER_APPEND_MAP,
     SXML_REGISTER_STRING_LENGTH,
+    SXML_REGISTER_STRING_CONTAINS,
 } sxml_register_reduction;
 
 typedef enum sxml_register_cardinality_source {

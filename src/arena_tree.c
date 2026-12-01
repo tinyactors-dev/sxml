@@ -2639,6 +2639,71 @@ bool sxml_arena_read_string_length(sxml_node_reference reference, size_t *length
     return true;
 }
 
+/* KMP's state can continue through several text nodes. An entire pattern
+   must fit in the fixed table before the plan is allowed to run. */
+typedef struct sxml_text_search {
+    sxml_byte_view needle;
+    size_t matched;
+    bool found;
+    uint8_t prefix[SXML_ARENA_TEXT_NEEDLE_CAPACITY];
+} sxml_text_search;
+
+static size_t advance_text_search(const sxml_text_search *search, size_t matched, uint8_t byte) {
+    while (matched != 0 && byte != search->needle.bytes[matched]) {
+        matched = search->prefix[matched - 1];
+    }
+    return matched + (byte == search->needle.bytes[matched]);
+}
+
+static void search_text_bytes(sxml_text_search *search, sxml_byte_view bytes) {
+    for (size_t index = 0; index < bytes.byte_count; ++index) {
+        search->matched = advance_text_search(search, search->matched, bytes.bytes[index]);
+        if (search->matched == search->needle.byte_count) {
+            search->found = true;
+            return;
+        }
+    }
+}
+
+bool sxml_arena_read_string_contains(sxml_node_reference reference, sxml_byte_view needle,
+                                     bool *contains) {
+    sxml_arena_text value;
+    if (needle.byte_count > SXML_ARENA_TEXT_NEEDLE_CAPACITY || !read_arena_text(reference, &value)) {
+        return false;
+    }
+    sxml_text_search search = {.needle = needle, .found = needle.byte_count == 0};
+    for (size_t index = 1; index < needle.byte_count; ++index) {
+        search.prefix[index] = (uint8_t)advance_text_search(
+            &search, search.prefix[index - 1], needle.bytes[index]);
+    }
+    if (value.has_bytes) {
+        sxml_utf8_validation validation;
+        if (value.codepoint_offsets == NULL && sxml_utf8_validate(value.bytes, &validation) != SXML_STATUS_OK) {
+            return false;
+        }
+        if (!search.found && needle.byte_count <= value.bytes.byte_count) {
+            search_text_bytes(&search, value.bytes);
+        }
+    } else {
+        const sxml_arena_tree *arena = sxml_arena_tree_from_state(reference.tree->state);
+        for (uint32_t index = value.first; index < value.end;) {
+            const sxml_arena_node *node = sxml_arena_tree_get_node(arena, index);
+            if (node->node_kind == SXML_NODE_KIND_TEXT) {
+                sxml_utf8_validation validation;
+                if (sxml_utf8_validate(node->content, &validation) != SXML_STATUS_OK) {
+                    return false;
+                }
+                if (!search.found) {
+                    search_text_bytes(&search, node->content);
+                }
+            }
+            index += 1 + node->attribute_count;
+        }
+    }
+    *contains = search.found;
+    return true;
+}
+
 bool sxml_arena_flat_untyped_text(sxml_node_reference reference, sxml_byte_view *text) {
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(reference.tree->state);
     const sxml_arena_node *node = sxml_arena_tree_get_node(arena, reference.node_index.index);

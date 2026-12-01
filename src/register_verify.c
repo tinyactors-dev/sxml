@@ -31,11 +31,15 @@ static bool include_edge(register_facts *target, unsigned facts) {
 }
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan) {
-    if (plan->reduction == SXML_REGISTER_STRING_LENGTH) {
+    if (plan->reduction == SXML_REGISTER_STRING_LENGTH ||
+        plan->reduction == SXML_REGISTER_STRING_CONTAINS) {
+        const bool is_length = plan->reduction == SXML_REGISTER_STRING_LENGTH;
         return plan->result_slot.value == 0 && plan->continuation.value == 0 &&
                plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE &&
                plan->path.count == 0 && plan->instruction_count == 1 &&
-               plan->instructions[0].opcode == SXML_REGISTER_READ_STRING_LENGTH;
+               plan->instructions[0].opcode == (is_length ? SXML_REGISTER_READ_STRING_LENGTH
+                                                         : SXML_REGISTER_TEST_STRING_CONTAINS) &&
+               (is_length || plan->indexed_value.byte_count <= SXML_ARENA_TEXT_NEEDLE_CAPACITY);
     }
     if (plan->cardinality_source != SXML_REGISTER_CARDINALITY_NONE) {
         return (plan->result_slot.value != 0) == (plan->continuation.value != 0) &&
@@ -291,6 +295,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             case SXML_REGISTER_APPEND_MAP_KEYS:
             case SXML_REGISTER_COUNT_COLLECTION:
             case SXML_REGISTER_READ_STRING_LENGTH:
+            case SXML_REGISTER_TEST_STRING_CONTAINS:
             default:
                 return false;
             }
