@@ -114,3 +114,16 @@ installed. The remaining C objects in this build still came from Clang.
 A fresh CMake build then compiled the same 32 units through SXML from
 an empty build directory. The launcher reported each of the 32 source
 paths. The full test run passed 511 tests and skipped two.
+
+## 1 December 2026 · The front end inside the bootstrap
+
+The next mixed CLI linked 53 replacement objects. The new objects
+included the iXML front end, the handwritten XPath and XQuery parsers,
+the XML tree arena, and the CLI entry point. They exercised external
+object references, tagged enums, anonymous unions, and `for` loops
+whose initializer can be an assignment.
+
+The iXML, XPath, XQuery, XML, XSLT, serialization, and hash suites
+passed against this mix. The CLI parsed a document and summed the
+values of two elements in an XQuery smoke test. The next check is to
+repeat a clean build with the larger group of objects.

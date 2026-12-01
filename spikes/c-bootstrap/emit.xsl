@@ -4,8 +4,13 @@
 
   <xsl:template match="module">
     <xsl:variable name="definitions" select="function/@name"/>
+    <xsl:variable name="objects" select=".//struct-global/@name"/>
     <xsl:apply-templates select=".//string" mode="globals"/>
     <xsl:apply-templates select=".//struct-global" mode="globals"/>
+    <xsl:for-each-group select=".//global-ref[not(@name = $objects)]" group-by="@name">
+      <xsl:value-of select="concat('@', @name, ' = external ',
+        if (@constant = 'true') then 'constant ' else 'global ', @type, '&#10;')"/>
+    </xsl:for-each-group>
     <xsl:for-each-group select="(.//call[@pointer = ''] | .//function-ref)[not(@name = $definitions)]" group-by="@name">
       <xsl:value-of select="concat('declare ', if (string(@extension)) then concat(@extension, ' ') else '',
         @type, ' @', @name, '(', string-join(argument/@type, ', '), ')', '&#10;')"/>
@@ -60,7 +65,7 @@
     <xsl:value-of select="concat('  %', @id, ' = alloca ', @type, '&#10;')"/>
   </xsl:template>
 
-  <xsl:template match="parameter | string | allocate | struct-global | function-ref"/>
+  <xsl:template match="parameter | string | allocate | struct-global | function-ref | global-ref"/>
 
   <xsl:template match="return">
     <xsl:value-of select="concat('  ret ', @type, if (@value) then concat(' ', @value) else '', '&#10;')"/>

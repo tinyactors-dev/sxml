@@ -51,7 +51,7 @@ enumerator: @name, (ws, -"=", ws, expression)?.
 pointer: -"*", ws, (qualifier, ws)*.
 
 block: -"{", ws, (statement, ws)*, -"}".
--statement: return; switch; block; declaration; assignment; while; if; break; continue; for; forever; do;
+-statement: return; switch; block; declaration; assignment; while; if; break; continue; for; do;
             expression-statement; goto; label; empty-statement.
 empty-statement: -";".
 goto: -"§goto", gap, @name, ws, -";".
@@ -61,8 +61,9 @@ switch: -"§switch", ws, -"(", ws, expression, ws, -")", ws, -"{", ws, (case; de
 case: -"§case", gap, expression, ws, -":", ws, arm.
 default: -"§default", ws, -":", ws, arm.
 arm: (statement, ws)*.
-declaration: (attribute, ws)*, storage?, declarator, dimensions,
-             (ws, -"=", ws, (expression; brace))?, ws, -";".
+declaration: declaration-body, ws, -";".
+-declaration-body: (attribute, ws)*, storage?, declarator, dimensions,
+                   (ws, -"=", ws, (expression; brace))?.
 assignment: set, ws, -";".
 -set: (postfix; dereference), ws, assignment-op, ws, expression.
 assignment-op: "="; -"§", ("+="; "-="; "*="; "/="; "%="; "&="; "|="; "^="; "<<="; ">>=").
@@ -71,9 +72,13 @@ if: -"§if", ws, -"(", ws, expression, ws, -")", ws, block, (ws, otherwise)?.
 otherwise: -"§else", ws, (if; block).
 break: -"§break", ws, -";".
 continue: -"§continue", ws, -";".
-for: -"§for", ws, -"(", ws, declaration, ws, expression, ws, -";", ws,
+for: -"§for", ws, -"(", ws, for-init, ws, -";", ws, for-test, ws, -";", ws,
      (update, ws)?, -")", ws, block.
-forever: -"§for", ws, -"(", ws, -";", ws, -";", ws, -")", ws, block.
+for-init: (for-declaration; for-assignment; expression-statement-body)?.
+for-declaration>declaration: declaration-body.
+for-assignment>assignment: set.
+expression-statement-body>expression-statement: expression.
+for-test: expression?.
 update: set; change; prechange.
 do: -"§do", ws, block, ws, -"§while", ws, -"(", ws, expression, ws, -")", ws, -";".
 expression-statement: expression, ws, -";".

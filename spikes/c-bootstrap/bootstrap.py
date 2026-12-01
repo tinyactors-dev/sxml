@@ -106,7 +106,7 @@ def main():
         source = (REPO / path).resolve()
         entry = compiler_entry(build, source)
         relative = source.relative_to(REPO)
-        unit_work = work if relative.parts[0] == "src" else work / relative.parent
+        unit_work = work if relative.parts[0] == "src" else work / "objects" / relative.parent
         unit_work.mkdir(parents=True, exist_ok=True)
         obj = compile_object(entry, sxml, unit_work, source)
         objects.append((Path(entry["output"]), obj))

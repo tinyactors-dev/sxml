@@ -40,7 +40,7 @@ declare function c:type($env as map(*), $syntax as element()) as element() {
           not($words = "unsigned")
         )
     case element(alias) return c:complete($env, c:require($env?types, string($syntax/type/alias)))
-    case element(enum) return c:integer(32, false())
+    case element(enum) return c:enum-type($env, $syntax/type/enum)
     case element(struct) | element(union) return c:structure($env, $syntax/type/*[not(self::qualifier)])
     default return c:fail("Unrecognized C type")
   let $pointed := fold-left($syntax/pointer, $base,
@@ -74,21 +74,41 @@ declare function c:const-object($syntax as element()) as xs:boolean {
 };
 
 declare function c:initializers($env as map(*), $type as element(), $brace as element(brace)?) as map(*) {
-  fold-left($brace/*, map{"next": 0, "length": 0, "entries": map{}},
+  c:placements($env, $type, $brace/*)
+};
+
+declare function c:field-path($type as element(), $name as xs:string) as xs:integer* {
+  let $direct := index-of($type/member ! string(@name), $name)
+  return
+    if (exists($direct)) then $direct
+    else
+      for $member at $i in $type/member
+      where $member/@anonymous = "true"
+      let $nested := c:field-path($member/*, $name)
+      where exists($nested)
+      return ($i, $nested)
+};
+
+declare function c:placements($env as map(*), $type as element(), $items as element()*) as map(*) {
+  fold-left($items, map{"next": 0, "length": 0, "entries": map{}},
     function($state, $entry) {
+      let $path :=
+        if ($entry/self::init and ($type/self::struct or $type/self::union)) then
+          c:field-path($type, string($entry/@name))
+        else ()
       let $index :=
         if ($entry/self::index-init and $type/self::array) then c:constant-integer($env, $entry/index/*)
-        else if ($entry/self::init and ($type/self::struct or $type/self::union)) then
-          let $field := index-of($type/member/@name ! string(.), string($entry/@name))
-          return if (count($field) = 1) then $field - 1
-                 else c:fail(concat("Unknown member in initializer: ", $entry/@name))
+        else if (exists($path)) then $path[1] - 1
         else if ($entry/self::value) then $state?next
-        else c:fail("Designator does not apply to the target type")
+        else c:fail(concat("Designator does not apply to the target type: ", $entry/@name))
+      let $item :=
+        if (count($path) gt 1) then map{"members": ($state?entries($index)?members, $entry)}
+        else map{"syntax": $entry/*[last()]}
       return if ($index lt 0) then c:fail("Negative initializer index")
              else map {
                "next": $index + 1,
                "length": max(($state?length, $index + 1)),
-               "entries": map:put($state?entries, $index, $entry/*[last()])
+               "entries": map:put($state?entries, $index, $item)
              }
     })
 };
@@ -158,16 +178,39 @@ declare function c:zero-initializer($node as element(brace)?) as xs:boolean {
   else false()
 };
 
+declare function c:constant-object-type($env as map(*), $node as element()) as element() {
+  typeswitch($node)
+    case element(identifier) return
+      let $name := string($node)
+      let $type := ($env?locals($name)?type, $env?globals($name)?type, $env?types($name))[1]
+      return if ($type) then $type else c:fail(concat("Unknown name: ", $name))
+    case element(postfix) return
+      fold-left(tail($node/*), c:constant-object-type($env, $node/*[1]),
+        function($type, $access) {
+          if ($access/self::subscript and ($type/self::array or $type/self::pointer)) then $type/*
+          else
+            let $base := c:complete($env, if ($access/self::pointer-access) then $type/* else $type)
+            let $path := c:field-path($base, string($access/@name))
+            return
+              if (exists($path)) then fold-left($path, $base,
+                function($record, $index) { $record/member[$index]/* })
+              else c:fail("Unsupported constant sizeof operand")
+        })
+    case element(string-sequence) return <array size="{count(c:string-bytes($node))}">{c:integer(8, true())}</array>
+    case element(cast) return c:type($env, $node)
+    default return c:fail("Unsupported constant sizeof operand")
+};
+
 declare function c:constant-integer($env as map(*), $node as element()) as xs:integer {
   typeswitch($node)
     case element(number) return c:number-value($node)
+    case element(character) return
+      let $bytes := c:literal-bytes(string-to-codepoints($node))
+      return if (count($bytes) = 1) then $bytes else c:fail("Unsupported multibyte character constant")
     case element(identifier) return c:require($env?enums, string($node))
     case element(sizeof-type) return c:size(c:type($env, $node))
     case element(alignof) return c:alignment(c:type($env, $node))
-    case element(sizeof) return
-      let $leaf := c:leaf($node/*)
-      return if ($leaf/self::identifier) then c:size(c:require($env?types, string($leaf)))
-             else c:fail("Unsupported constant sizeof operand")
+    case element(sizeof) return c:size(c:constant-object-type($env, $node/*))
     case element(prefix) return
       let $value := c:constant-integer($env, $node/*[2])
       return if ($node/prefix-op = "-") then -$value
@@ -213,12 +256,18 @@ declare function c:llvm($type as element()) as xs:string {
     case element(float) return map{"float": "float", "double": "double", "long double": "x86_fp80"}(string($type/@name))
     case element(array) return concat("[", $type/@size, " x ", c:llvm($type/*), "]")
     case element(struct) return
-      if ($type/@incomplete) then c:fail("Incomplete structure used as a value")
+      if ($type/@incomplete) then c:fail(concat("Incomplete structure used as a value: ", $type/@incomplete))
       else concat("{ ", string-join($type/member/* ! c:llvm(.), ", "), " }")
     case element(union) return
       let $alignment := c:alignment($type)
       return concat("[", c:size($type) idiv $alignment, " x i", 8 * $alignment, "]")
     default return c:fail(concat("Unsupported LLVM type: ", name($type)))
+};
+
+declare function c:external-llvm($type as element()) as xs:string {
+  if ($type/@incomplete) then "i8"
+  else if ($type/self::array) then concat("[", $type/@size, " x ", c:external-llvm($type/*), "]")
+  else c:llvm($type)
 };
 
 declare function c:indirect($type as element()) as xs:boolean {
@@ -310,6 +359,21 @@ declare function c:enumerators($items as element(enumerator)*, $next as xs:integ
     let $name := string($items[1]/@name)
     return c:enumerators(tail($items), $value + 1,
       map:put($env, "enums", map:put($env?enums, $name, $value)))
+};
+
+declare function c:enum-type($env as map(*), $syntax as element(enum)) as element(integer) {
+  let $tag := string($syntax/@name)
+  let $names := $syntax/enumerator/@name ! string(.)
+  return
+    if (empty($names)) then ($env?enum-tags($tag), c:integer(32, false()))[1]
+    else
+      let $values := c:enumerators($syntax/enumerator, 0, $env)?enums
+      let $min := min(for $name in $names return $values($name))
+      let $max := max(for $name in $names return $values($name))
+      let $signed := $min lt 0
+      let $large := $min lt -2147483648 or
+        $max gt (if ($signed) then 2147483647 else 4294967295)
+      return c:integer(if ($large) then 64 else 32, $signed)
 };
 
 declare function c:literal-bytes($characters as xs:integer*) as xs:integer* {
