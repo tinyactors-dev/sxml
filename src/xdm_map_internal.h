@@ -11,6 +11,15 @@
  * Thread safety: as sxml_map_put.
  */
 
+/* Tests for a key without reading the matching entry's value or position. */
+SXML_NODISCARD sxml_status sxml_map_has_key(sxml_item map, sxml_item key,
+                                            bool *found);
+
+/* Appends a missing key, or returns an owned reference to the original map. */
+SXML_NODISCARD sxml_status sxml_map_put_if_absent(sxml_item_heap *item_heap,
+                                                 const sxml_map_update *update,
+                                                 sxml_item *map);
+
 /*
  * Makes the map with update->key set to update->value as its first entry,
  * the other entries keeping their order; an entry with an equal key is

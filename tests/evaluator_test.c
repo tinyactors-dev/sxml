@@ -1149,6 +1149,11 @@ static void test_dynamic_context_lifecycle(sxml_test_state *state) {
 /* -------------------------------------------------- Operators (slice) */
 
 static void test_arithmetic_and_comparison_slice_lines(sxml_test_state *state) {
+    SXML_TEST_EXPECT(state, evaluates_to(
+        "for $n in (9223372036854775807, xs:short(2)) return ($n + 1, $n * 2)",
+        "9223372036854775808 18446744073709551614 3 4"));
+    SXML_TEST_EXPECT(state, fails_with(
+        "for $n in (1, 0) return 7 idiv $n", "FOAR0001"));
     SXML_TEST_EXPECT(state, evaluates_to("1+1 eq 2", "true"));  /* K-NumericAdd-29 */
     SXML_TEST_EXPECT(state, evaluates_to(
                                 "xs:int(\"-1873914410\") + xs:int(\"-273569238\")",
@@ -1190,6 +1195,10 @@ static void test_arithmetic_and_comparison_slice_lines(sxml_test_state *state) {
 /* ------------------------------------------- Sequences, filters, maps */
 
 static void test_filters_maps_and_ranges(sxml_test_state *state) {
+    SXML_TEST_EXPECT(state, evaluates_to(
+        "(1 to 2) ! (let $outer := . return "
+        "(1 to 4) ! (let $n := $outer + . return if ($n mod 2 eq 0) then ($n, position(), last()) else ()))",
+        "2 1 4 4 3 4 4 2 4 6 4 4"));
     SXML_TEST_EXPECT(state, evaluates_to("((1 to 25)[. mod 2 eq 0])",
                                          "2 4 6 8 10 12 14 16 18 20 22 24"));
     SXML_TEST_EXPECT(state, evaluates_to("(0, 1, 2)[1] eq 0", "true"));  /* K-FilterExpr-24 */

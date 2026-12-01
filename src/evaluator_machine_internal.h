@@ -231,6 +231,8 @@ struct sxml_evaluator_task {
     bool stops_catching;
     /* True for a delivering task (see "Delivering"). */
     bool delivers_content;
+    /* A MAP body whose tail traversal can append directly to its parent. */
+    bool feeds_parent_map;
     union {
         sxml_loop_state loop;
         sxml_call_state call;

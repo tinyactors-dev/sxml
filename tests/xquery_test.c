@@ -263,6 +263,20 @@ static const query_case query_cases[] = {
                             "'many'",
                 "two"),
     QUERY_VALUE("try-catch-1", "try { 1 div 0 } catch err:FOAR0001 { 'caught' }", "caught"),
+    QUERY_VALUE("nested-traversal-keeps-order",
+                "let $seen := map { 2: true(), 'blocked': true() } "
+                "return for $row in [(1, 2, 'blocked'), (3, 1, 4)]?* "
+                "for $key in ($row, 2) where not(map:contains($seen, $key)) return $key",
+                "1 3 1 4"),
+    QUERY_VALUE("fused-traversal-unwinds-partial-results",
+                "try { for $row in 1 to 3 return "
+                "(for $key in 1 to 3 return "
+                "let $sum := $row + $key return if ($sum eq 4) then 1 idiv ($sum - 4) else $sum) "
+                "} catch err:FOAR0001 { 'caught' }",
+                "caught"),
+    QUERY_VALUE("prefix-of-nested-traversal",
+                "head(for $row in (1, 0) return for $key in 1 to 3 return 6 idiv ($row * $key))",
+                "6"),
     QUERY_VALUE("constructor-1", "<a b='{1 + 1}'>{'text', <c/>}</a>",
                 "<a b=\"2\">text<c/></a>"),
     QUERY_VALUE("constructor-computed", "element e { attribute x { 'y' }, text { 'z' } }",

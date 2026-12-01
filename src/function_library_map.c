@@ -73,12 +73,12 @@ static sxml_status make_single_entry_map(const sxml_function_call *call,
 
 /* map:contains($map, $key) (F&O 4.0, 14.4.2). */
 static sxml_status call_contains(const sxml_function_call *call, sxml_sequence *result) {
-    sxml_map_lookup lookup;
-    const sxml_status status = sxml_map_find(map_argument(call, 0).content,
-                                             map_argument(call, 1).content, &lookup);
+    bool found = false;
+    const sxml_status status = sxml_map_has_key(map_argument(call, 0).content,
+                                                map_argument(call, 1).content, &found);
     if (status == SXML_STATUS_OK) {
-        *result = sxml_sequence_from_item(lookup.is_found ? sxml_atomic_item_true()
-                                                          : sxml_atomic_item_false());
+        *result = sxml_sequence_from_item(found ? sxml_atomic_item_true()
+                                                : sxml_atomic_item_false());
     }
     return status;
 }
@@ -584,12 +584,12 @@ static sxml_status assembly_start(assembly_state *state, const sxml_function_cal
 
 /* Puts key and value (borrowed) into the map. */
 static sxml_status assembly_put(assembly_state *state, const sxml_function_call *call,
-                                single_entry entry) {
+                                single_entry entry, bool keeps_existing) {
     sxml_item larger = {.representation = 0};
-    const sxml_status status = sxml_map_put(
-        call->item_heap,
-        &(sxml_map_update){.map = state->map, .key = entry.key, .value = entry.value},
-        &larger);
+    const sxml_map_update update = {.map = state->map, .key = entry.key, .value = entry.value};
+    const sxml_status status = keeps_existing
+        ? sxml_map_put_if_absent(call->item_heap, &update, &larger)
+        : sxml_map_put(call->item_heap, &update, &larger);
     if (status == SXML_STATUS_OK) {
         sxml_item_release(state->map);
         state->map = larger;
@@ -616,13 +616,23 @@ static sxml_status assembly_insert(assembly_state *state, const sxml_function_ca
             return status;
         }
         state->key_index += 1;
+        if (state->policy == SXML_DUPLICATES_POLICY_USE_FIRST ||
+            state->policy == SXML_DUPLICATES_POLICY_USE_ANY) {
+            status = assembly_put(state, call,
+                                  (single_entry){.key = key, .value = state->value}, true);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            continue;
+        }
         sxml_map_lookup lookup;
         status = sxml_map_find(state->map, key, &lookup);
         if (status != SXML_STATUS_OK) {
             return status;
         }
         if (!lookup.is_found) {
-            status = assembly_put(state, call, (single_entry){.key = key, .value = state->value});
+            status = assembly_put(state, call,
+                                  (single_entry){.key = key, .value = state->value}, false);
             if (status != SXML_STATUS_OK) {
                 return status;
             }
@@ -636,7 +646,8 @@ static sxml_status assembly_insert(assembly_state *state, const sxml_function_ca
         case SXML_DUPLICATES_POLICY_USE_ANY:
             break;
         case SXML_DUPLICATES_POLICY_USE_LAST:
-            status = assembly_put(state, call, (single_entry){.key = key, .value = state->value});
+            status = assembly_put(state, call,
+                                  (single_entry){.key = key, .value = state->value}, false);
             break;
         case SXML_DUPLICATES_POLICY_COMBINE: {
             const sxml_sequence parts[2] = {lookup.entry.value, state->value};
@@ -645,7 +656,8 @@ static sxml_status assembly_insert(assembly_state *state, const sxml_function_ca
                 call->item_heap, (sxml_sequence_view){.sequences = parts, .sequence_count = 2},
                 &combined);
             if (status == SXML_STATUS_OK) {
-                status = assembly_put(state, call, (single_entry){.key = key, .value = combined});
+                status = assembly_put(state, call,
+                                      (single_entry){.key = key, .value = combined}, false);
                 sxml_sequence_release(combined);
             }
             break;
@@ -919,7 +931,7 @@ static sxml_status assembly_take_value(assembly_state *state,
         return SXML_STATUS_OK;
     case SXML_ASSEMBLY_PHASE_COMBINE: {
         const sxml_status status = assembly_put(
-            state, call, (single_entry){.key = state->pending_key, .value = value});
+            state, call, (single_entry){.key = state->pending_key, .value = value}, false);
         sxml_sequence_release(value);
         state->phase = SXML_ASSEMBLY_PHASE_INSERT;
         return status;

@@ -943,6 +943,9 @@ static void test_step_bound_stops_long_evaluations(sxml_test_state *state) {
         SXML_BYTE_VIEW_INITIALIZER("count(distinct-values(1 to 200000))"),
         SXML_BYTE_VIEW_INITIALIZER("deep-equal(1 to 200000, 1 to 200000)"),
         SXML_BYTE_VIEW_INITIALIZER("matches(string-join(1 to 30000), 'x')"),
+        SXML_BYTE_VIEW_INITIALIZER(
+            "let $seen := map{0: true()} return count((1 to 200000) ! "
+            "(if (not(map:contains($seen, .))) then . else ()))"),
     };
     for (size_t expression_index = 0; expression_index < SXML_TEST_COUNT(charged_expressions);
          expression_index += 1) {

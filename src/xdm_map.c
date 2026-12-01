@@ -1357,12 +1357,18 @@ sxml_persistent_map_insert(sxml_item_heap *item_heap,
 
 static sxml_status sxml_persistent_map_put(sxml_item_heap *item_heap,
                                            const sxml_map_update *update,
+                                           bool keeps_existing,
                                            sxml_item *map) {
     const sxml_persistent_map *old_map = sxml_persistent_map_of(update->map);
     sxml_key_search search = {.key = update->key,
                               .key_hash = sxml_atomic_item_hash(update->key)};
     const sxml_map_node *key_node =
         sxml_key_tree_find(old_map->key_root, &search);
+    if (key_node != NULL && keeps_existing) {
+        sxml_item_retain(update->map);
+        *map = update->map;
+        return SXML_STATUS_OK;
+    }
     sxml_persistent_map_parts trees = {
         .entry_root = NULL,
         .key_root = NULL,
@@ -1700,6 +1706,12 @@ static const sxml_map_lookup sxml_map_lookup_not_found = {
     .entry = {.key = {.representation = 0}, .value = {{.representation = 0}}},
 };
 
+static const sxml_map_node *sxml_persistent_map_find_key(const sxml_persistent_map *map,
+                                                         sxml_item key) {
+    const sxml_key_search search = {.key = key, .key_hash = sxml_atomic_item_hash(key)};
+    return sxml_key_tree_find(map->key_root, &search);
+}
+
 sxml_status sxml_map_find(sxml_item map, sxml_item key,
                           sxml_map_lookup *lookup) {
     switch (sxml_map_get_variety(map)) {
@@ -1721,10 +1733,8 @@ sxml_status sxml_map_find(sxml_item map, sxml_item key,
     }
     case SXML_MAP_VARIETY_PERSISTENT_MAP: {
         const sxml_persistent_map *persistent_map = sxml_persistent_map_of(map);
-        sxml_key_search search = {.key = key,
-                                  .key_hash = sxml_atomic_item_hash(key)};
         const sxml_map_node *key_node =
-            sxml_key_tree_find(persistent_map->key_root, &search);
+            sxml_persistent_map_find_key(persistent_map, key);
         if (key_node == NULL) {
             *lookup = sxml_map_lookup_not_found;
             return SXML_STATUS_OK;
@@ -1761,6 +1771,19 @@ sxml_status sxml_map_find(sxml_item map, sxml_item key,
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     return SXML_STATUS_INVALID_ARGUMENT;
+}
+
+sxml_status sxml_map_has_key(sxml_item map, sxml_item key, bool *found) {
+    if (sxml_map_get_variety(map) == SXML_MAP_VARIETY_PERSISTENT_MAP) {
+        *found = sxml_persistent_map_find_key(sxml_persistent_map_of(map), key) != NULL;
+        return SXML_STATUS_OK;
+    }
+    sxml_map_lookup lookup;
+    const sxml_status status = sxml_map_find(map, key, &lookup);
+    if (status == SXML_STATUS_OK) {
+        *found = lookup.is_found;
+    }
+    return status;
 }
 
 /* ------------------------------------------------------- Changing maps */
@@ -1818,9 +1841,10 @@ sxml_small_map_change_apply(sxml_item_heap *item_heap,
         map);
 }
 
-/* The two changes. */
+/* How a map change treats the requested key. */
 typedef enum sxml_map_change_kind {
     SXML_MAP_CHANGE_KIND_PUT,
+    SXML_MAP_CHANGE_KIND_PUT_IF_ABSENT,
     SXML_MAP_CHANGE_KIND_REMOVE,
 } sxml_map_change_kind;
 
@@ -1837,10 +1861,15 @@ static sxml_status sxml_map_change_apply(sxml_item_heap *item_heap,
                                          const sxml_map_change *change,
                                          sxml_item *map) {
     const sxml_map_update *update = change->update;
-    bool is_removal = change->change_kind == SXML_MAP_CHANGE_KIND_REMOVE;
-    if (sxml_map_get_variety(update->map) == SXML_MAP_VARIETY_PERSISTENT_MAP) {
+    const sxml_map_variety variety = sxml_map_get_variety(update->map);
+    if (variety == SXML_MAP_VARIETY_NOT_A_MAP || !sxml_item_is_atomic(update->key)) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    const bool is_removal = change->change_kind == SXML_MAP_CHANGE_KIND_REMOVE;
+    const bool keeps_existing = change->change_kind == SXML_MAP_CHANGE_KIND_PUT_IF_ABSENT;
+    if (variety == SXML_MAP_VARIETY_PERSISTENT_MAP) {
         return is_removal ? sxml_persistent_map_remove(item_heap, update, map)
-                          : sxml_persistent_map_put(item_heap, update, map);
+                          : sxml_persistent_map_put(item_heap, update, keeps_existing, map);
     }
     sxml_map_lookup lookup;
     sxml_status status = sxml_map_find(update->map, update->key, &lookup);
@@ -1851,7 +1880,7 @@ static sxml_status sxml_map_change_apply(sxml_item_heap *item_heap,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (is_removal && !lookup.is_found) {
+    if ((is_removal && !lookup.is_found) || (keeps_existing && lookup.is_found)) {
         sxml_item_retain(update->map);
         *map = update->map;
         return SXML_STATUS_OK;
@@ -1880,17 +1909,13 @@ static sxml_status sxml_map_change_apply(sxml_item_heap *item_heap,
     status =
         is_removal
             ? sxml_persistent_map_remove(item_heap, &persistent_update, map)
-            : sxml_persistent_map_put(item_heap, &persistent_update, map);
+            : sxml_persistent_map_put(item_heap, &persistent_update, keeps_existing, map);
     sxml_item_release(persistent_map);
     return status;
 }
 
 sxml_status sxml_map_put(sxml_item_heap *item_heap,
                          const sxml_map_update *update, sxml_item *map) {
-    if (sxml_map_get_variety(update->map) == SXML_MAP_VARIETY_NOT_A_MAP ||
-        !sxml_item_is_atomic(update->key)) {
-        return SXML_STATUS_INVALID_ARGUMENT;
-    }
     /* XDM 4.0, section 8.2.2 (dm:map-put): the result is a map, even from
        a record. */
     return sxml_map_change_apply(
@@ -1900,12 +1925,17 @@ sxml_status sxml_map_put(sxml_item_heap *item_heap,
         map);
 }
 
+sxml_status sxml_map_put_if_absent(sxml_item_heap *item_heap,
+                                   const sxml_map_update *update, sxml_item *map) {
+    return sxml_map_change_apply(
+        item_heap,
+        &(sxml_map_change){.update = update,
+                           .change_kind = SXML_MAP_CHANGE_KIND_PUT_IF_ABSENT},
+        map);
+}
+
 sxml_status sxml_map_remove(sxml_item_heap *item_heap,
                             const sxml_map_update *update, sxml_item *map) {
-    if (sxml_map_get_variety(update->map) == SXML_MAP_VARIETY_NOT_A_MAP ||
-        !sxml_item_is_atomic(update->key)) {
-        return SXML_STATUS_INVALID_ARGUMENT;
-    }
     return sxml_map_change_apply(
         item_heap,
         &(sxml_map_change){.update = update,

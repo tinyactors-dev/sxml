@@ -59,6 +59,11 @@ typedef enum sxml_arithmetic_operator {
     SXML_ARITHMETIC_OPERATOR_MODULO,
 } sxml_arithmetic_operator;
 
+/* Computes on two inline integers if the result also fits inline. */
+bool sxml_operator_inline_integer_arithmetic(sxml_arithmetic_operator operator,
+                                              int64_t left, int64_t right,
+                                              sxml_sequence *result);
+
 /* A binary arithmetic expression to compute. */
 typedef struct sxml_arithmetic_request {
     sxml_arithmetic_operator arithmetic_operator;

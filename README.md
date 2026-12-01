@@ -698,4 +698,5 @@ builds both from `website/` and `docs/book` into `build/site`;
 - [bindings/javascript/README.md](bindings/javascript/README.md): the
   JavaScript package.
 - [docs/CONFORMANCE.md](docs/CONFORMANCE.md): conformance results.
+- [Performance work](docs/PERFORMANCE.md) describes the native instruction-count workflow.
 - [CHANGELOG.md](CHANGELOG.md): changes by release.

@@ -1328,6 +1328,13 @@ static void test_map_functions(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, evaluates_to("map:keys(map:merge(({3: 0, 1: 0}, {2: 0}, "
                                          "{1: 0, 2: 0, 4: 0})))",
                                          "3 1 2 4"));
+    SXML_TEST_EXPECT(state, evaluates_to(
+        "let $before := fold-left(2 to 10, map{1: ()}, "
+        "fn($m, $i) { map:put($m, $i, $i) }), "
+        "$after := map:merge(($before, map{1e0: 'replace', 11: 'new'})) "
+        "return (map:contains($before, 1e0), count(map:get($after, 1)), "
+        "map:contains($before, 11), map:get($after, 11), map:keys($after))",
+        "true 0 false new 1 2 3 4 5 6 7 8 9 10 11"));
     SXML_TEST_EXPECT(state, evaluates_to("map:size(map:merge(for $i in 1 to 1000 return "
                                          "map:entry($i mod 100, $i)))",
                                          "100"));
