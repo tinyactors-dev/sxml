@@ -1,0 +1,16 @@
+translation-unit: ws, (external, ws)*.
+-external: function; prototype.
+function: signature, ws, block.
+prototype: signature, ws, -";".
+-signature: type, gap, pointer*, @name, ws, -"(", ws, -"void", ws, -")".
+type: (-"const", gap)?, builtin.
+builtin: "char"; "void".
+pointer: -"*", ws.
+block: -"{", ws, (statement, ws)*, -"}".
+-statement: return.
+return: -"return", gap, string-sequence, ws, -";".
+string-sequence: c-string, (ws, c-string)*.
+c-string: -'"', (~['"'; #5c; #a; #d]; #5c, ~[#a; #d])*, -'"'.
+name: ["A"-"Z"; "a"-"z"; "_"], ["A"-"Z"; "a"-"z"; "_"; "0"-"9"]*.
+-ws: -[" "; #9; #a; #d]*.
+-gap: -[" "; #9; #a; #d]+.
