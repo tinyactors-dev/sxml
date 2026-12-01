@@ -528,13 +528,13 @@ static const sxml_ast_parser_part inert_part = {
 
 /* Claims the operator of an additive expression and makes it MINUS. */
 static bool test_apply_token(sxml_ast_parser_token token,
-                             sxml_ast_node_request *request) {
-    if (request->kind != SXML_AST_KIND_ADDITIVE_EXPRESSION ||
+                             sxml_ast_token_fields *fields) {
+    if (fields->kind != SXML_AST_KIND_ADDITIVE_EXPRESSION ||
         !sxml_byte_view_equals(token.field_name,
                                SXML_BYTE_VIEW_FROM_LITERAL("operator"))) {
         return false;
     }
-    request->detail.operator= SXML_AST_OPERATOR_MINUS;
+    fields->detail.operator = SXML_AST_OPERATOR_MINUS;
     return true;
 }
 
