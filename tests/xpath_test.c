@@ -626,6 +626,41 @@ static void test_context_value_is_a_parsed_document(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_reusable_attribute_index(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    const sxml_byte_view input = TEXT(
+        "<catalog><list><item id='hit' n='1'/><item id='miss'/><other id='hit'/>"
+        "<item id='hit' n='2'/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/>"
+        "<gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/>"
+        "<gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/>"
+        "<gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/>"
+        "<gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/>"
+        "<gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/><gap/>"
+        "</list><list><item id='hit' n='3'/></list></catalog>");
+    sxml_item document;
+    SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
+        test_fixture.processor, &(sxml_xml_parse_request){.input = input}, &document) ==
+        SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT("string-join(/catalog/list[1]/item[@id = 'hit']/@n, '|'), "
+                                "empty(/catalog/list[1]/item[@id = 'missing']), "
+                                "count(/catalog/list[1]/item[@id = 'hit' and @n = '2'])"),
+        .dynamic_context = {.has_context_value = true,
+                            .context_value = sxml_sequence_from_item(document)}};
+    for (unsigned repeat = 0; repeat < 3; repeat += 1) {
+        SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("\"1|2\" true() 1")));
+    }
+    run.static_context.default_collation_uri =
+        TEXT("http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive");
+    run.expression_text = TEXT("count(/catalog/list[1]/item[@id = 'HIT'])");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2")));
+    sxml_item_release(document);
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static void test_doc_is_stable_and_resolves_through_the_resolver(sxml_test_state *state) {
     fixture test_fixture;
     SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){.failing_allocation_number = 0},
@@ -1445,6 +1480,7 @@ static const sxml_test_case xpath_test_cases[] = {
      .function = test_library_functions_of_packet_1_23b},
     {.name = "context_value_is_a_parsed_document",
      .function = test_context_value_is_a_parsed_document},
+    {.name = "reusable_attribute_index", .function = test_reusable_attribute_index},
     {.name = "doc_is_stable_and_resolves_through_the_resolver",
      .function = test_doc_is_stable_and_resolves_through_the_resolver},
     {.name = "available_documents_are_the_bound_nodes",

@@ -1071,6 +1071,25 @@ static sxml_status sxml_step_json_node(const sxml_step_output *output,
     return SXML_STATUS_INVALID_ARGUMENT;
 }
 
+sxml_status sxml_evaluator_read_index_matches(sxml_dynamic_context *context,
+                                               sxml_arena_attribute_matches *matches,
+                                               sxml_sequence *result) {
+    sxml_item_list list = sxml_item_list_start(context->allocator);
+    sxml_node_reference node;
+    sxml_status status = SXML_STATUS_OK;
+    while (status == SXML_STATUS_OK && sxml_arena_tree_next_attribute_match(matches, &node)) {
+        status = sxml_dynamic_context_charge_steps(context, 1);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_item_list_take(&list, sxml_node_item_make(node));
+        }
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_item_list_finalize(&list);
+        return status;
+    }
+    return sxml_item_list_finish(&list, context->item_heap, result);
+}
+
 /* A fixed-depth stack of forward axes. Materialize only the final nodes. */
 sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
                                            const sxml_forward_path *path,
@@ -1080,6 +1099,12 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
     sxml_item_list list = sxml_item_list_start(context->allocator);
     size_t depth = 0;
     *step_count = path->step_cost[0];
+    const uint32_t *child_names = sxml_arena_tree_child_name_summary(root.tree);
+    if (child_names != NULL && path->steps[0].axis == SXML_AXIS_CHILD &&
+        (child_names[root.node_index.index] & sxml_arena_name_summary_bit(path->steps[0].name)) == 0) {
+        *result = sxml_sequence_empty();
+        return SXML_STATUS_OK;
+    }
     sxml_status status = sxml_axis_walk_start(
         (sxml_axis_request){.origin = root, .axis = path->steps[0].axis}, &walks[0]);
     while (status == SXML_STATUS_OK) {
@@ -1105,10 +1130,14 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
         if (depth + 1 == path->count) {
             status = sxml_item_list_take(&list, sxml_node_item_make(node.node));
         } else {
+            const sxml_forward_path_step next = path->steps[depth + 1];
+            if (child_names != NULL && next.axis == SXML_AXIS_CHILD &&
+                (child_names[node.node.node_index.index] & sxml_arena_name_summary_bit(next.name)) == 0) {
+                continue;
+            }
             depth += 1;
             status = sxml_axis_walk_start(
-                (sxml_axis_request){.origin = node.node, .axis = path->steps[depth].axis},
-                &walks[depth]);
+                (sxml_axis_request){.origin = node.node, .axis = next.axis}, &walks[depth]);
         }
     }
     if (status != SXML_STATUS_OK) {

@@ -15,6 +15,7 @@
  * simple map). The machine is described in src/evaluator_internal.h.
  */
 #include "cast_internal.h"
+#include "collation_internal.h"
 #include "decimal_internal.h"
 #include "evaluator_internal.h"
 #include "evaluator_machine_internal.h"
@@ -7111,12 +7112,62 @@ static bool sxml_try_forward_path(sxml_dynamic_context *context,
     return true;
 }
 
+static bool sxml_try_attribute_lookup(sxml_dynamic_context *context,
+                                      const sxml_ir_expression *expression, sxml_status *status) {
+    const sxml_evaluator_task *task = sxml_machine_top(context);
+    const sxml_ir_attribute_lookup *plan = expression->attribute_lookup;
+    if (task->phase != 0 || task->delivers_content || task->input_cursor != NULL ||
+        task->output_cursor != NULL || task->item_demand != 0) {
+        return false;
+    }
+    sxml_sequence input;
+    sxml_sequence probe;
+    sxml_node_reference parent;
+    if (!sxml_machine_peek_atom(context, plan->input, &input) ||
+        input.content.representation != SXML_ITEM_REPRESENTATION_NODE ||
+        sxml_item_get_node(input.content, &parent) != SXML_STATUS_OK ||
+        !parent.tree->is_completed_arena ||
+        !sxml_machine_peek_atom(context, plan->probe, &probe) ||
+        sxml_sequence_get_representation(probe) != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
+        !sxml_item_is_atomic(probe.content) ||
+        sxml_atomic_item_get_primitive_type(probe.content).index != SXML_TYPE_XS_STRING) {
+        return false;
+    }
+    sxml_atomic_datum datum;
+    if (sxml_atomic_item_get_datum(probe.content, &datum) != SXML_STATUS_OK) {
+        return false;
+    }
+    sxml_collation collation = sxml_collation_codepoint();
+    const sxml_function_call call = {
+        .dynamic_context = context, .item_heap = context->item_heap, .error_record = NULL};
+    if (sxml_function_library_find_collation(
+            &call, (sxml_byte_view){0}, &collation) != SXML_STATUS_OK ||
+        !sxml_collation_is_codepoint_order(&collation)) {
+        return false;
+    }
+    sxml_arena_attribute_matches matches;
+    if (!sxml_arena_tree_lookup_attribute(
+            &(sxml_arena_attribute_lookup){.parent = parent, .element_name = plan->element_name,
+                .attribute_name = plan->attribute_name, .value = datum.datum_details.string.utf8}, &matches)) {
+        return false;
+    }
+    sxml_sequence result;
+    *status = sxml_evaluator_read_index_matches(context, &matches, &result);
+    if (*status == SXML_STATUS_OK) {
+        *status = sxml_machine_finish(context, result);
+    }
+    return true;
+}
+
 /* Runs the EXPRESSION task on top for one step. */
 static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
     sxml_evaluator_task *task = sxml_machine_top(context);
     const sxml_ir_expression *expression =
         sxml_ir_unit_get_expression(task->function->unit, task->expression);
     sxml_status path_status;
+    if (expression->attribute_lookup != NULL && sxml_try_attribute_lookup(context, expression, &path_status)) {
+        return path_status;
+    }
     if (expression->forward_path != NULL && sxml_try_forward_path(context, expression, &path_status)) {
         return path_status;
     }

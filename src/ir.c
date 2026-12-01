@@ -151,6 +151,11 @@ void sxml_ir_unit_finalize(sxml_ir_unit *unit) {
         unit->forward_paths = path->next;
         sxml_allocator_release(allocator, path);
     }
+    while (unit->attribute_lookups != NULL) {
+        sxml_ir_attribute_lookup *lookup = unit->attribute_lookups;
+        unit->attribute_lookups = lookup->next;
+        sxml_allocator_release(allocator, lookup);
+    }
     sxml_allocator_release(allocator, unit->expressions);
     sxml_allocator_release(allocator, unit->atoms);
     sxml_allocator_release(allocator, unit->map_entries);
@@ -278,6 +283,26 @@ static bool atom_reads_slot(sxml_ir_atom atom, sxml_ir_slot slot) {
     return atom.atom_kind == SXML_IR_ATOM_KIND_SLOT && atom.slot.value == slot.value;
 }
 
+static bool named_path_step(const sxml_ir_unit *unit, const sxml_ir_step *step,
+                            sxml_name_identifier *name) {
+    sxml_type_description type;
+    if (sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(unit->item_heap),
+                                       step->node_test, &type) != SXML_STATUS_OK ||
+        type.variety != SXML_TYPE_VARIETY_NODE_TEST) {
+        return false;
+    }
+    const sxml_node_test *test = &type.variety_details.node_test;
+    const sxml_node_kind kind =
+        step->axis == SXML_AXIS_CHILD ? SXML_NODE_KIND_ELEMENT : SXML_NODE_KIND_ATTRIBUTE;
+    if (test->node_kind != kind || test->is_schema_declaration ||
+        test->type_annotation.index != SXML_TYPE_NONE ||
+        test->name_test.name_test_kind != SXML_NAME_TEST_KIND_EXPANDED_NAME) {
+        return false;
+    }
+    *name = test->name_test.expanded_name;
+    return true;
+}
+
 /* Recognize a closed path expression whose local slots only carry the
    previous step. From one XML node, child steps visit disjoint subtrees at
    each depth, so the intermediate sorts and duplicate elimination are
@@ -347,25 +372,15 @@ static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_in
         if (step->axis != SXML_AXIS_CHILD && step->axis != SXML_AXIS_ATTRIBUTE) {
             return false;
         }
-        sxml_type_description type;
-        if (sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(unit->item_heap),
-                                           step->node_test, &type) != SXML_STATUS_OK ||
-            type.variety != SXML_TYPE_VARIETY_NODE_TEST) {
-            return false;
-        }
-        const sxml_node_test *test = &type.variety_details.node_test;
-        const sxml_node_kind kind =
-            step->axis == SXML_AXIS_CHILD ? SXML_NODE_KIND_ELEMENT : SXML_NODE_KIND_ATTRIBUTE;
-        if (test->node_kind != kind || test->is_schema_declaration ||
-            test->type_annotation.index != SXML_TYPE_NONE ||
-            test->name_test.name_test_kind != SXML_NAME_TEST_KIND_EXPANDED_NAME) {
+        sxml_name_identifier name;
+        if (!named_path_step(unit, step, &name)) {
             return false;
         }
         if (!is_batched_step) {
             path->step_cost[depth] += 1;
         }
         path->steps[path->count++] =
-            (sxml_forward_path_step){.axis = step->axis, .name = test->name_test.expanded_name};
+            (sxml_forward_path_step){.axis = step->axis, .name = name};
         return true;
     }
     return false;
@@ -388,6 +403,86 @@ static sxml_ir_atom forward_path_input(const sxml_ir_unit *unit,
     return (sxml_ir_atom){0};
 }
 
+/* A document index can replace the whole selection only when the
+   predicate is one comparison. The per-evaluation filter index can also
+   narrow a conjunction, which still needs its other tests. */
+static void compile_attribute_lookup(sxml_ir_unit *unit, sxml_ir_expression *expression) {
+    const sxml_ir_let *source = &expression->let;
+    if (source->is_content || source->is_deferred || expression->item_demand != 0) {
+        return;
+    }
+    const sxml_ir_expression *selection = sxml_ir_unit_get_expression(unit, source->body);
+    const sxml_ir_expression *child = sxml_ir_unit_get_expression(unit, source->bound_expression);
+    if (selection->expression_kind != SXML_IR_EXPRESSION_KIND_FILTER ||
+        selection->deferred_input.value != 0 || selection->item_demand != 0 ||
+        !atom_reads_slot(selection->filter.input, source->variable) ||
+        child->item_demand != 0 || child->deferred_input.value != 0) {
+        return;
+    }
+    sxml_ir_attribute_lookup lookup = {0};
+    if (child->expression_kind == SXML_IR_EXPRESSION_KIND_MAP) {
+        const sxml_ir_map *map = &child->map;
+        lookup.input = map->input;
+        child = sxml_ir_unit_get_expression(unit, map->body);
+        if (map->flags != SXML_IR_MAP_REQUIRES_NODES ||
+            map->focus.context_position.value != 0 || map->focus.context_size.value != 0 ||
+            child->expression_kind != SXML_IR_EXPRESSION_KIND_STEP ||
+            !atom_reads_slot(child->step.origin, map->focus.context_value)) {
+            return;
+        }
+    } else if (child->expression_kind == SXML_IR_EXPRESSION_KIND_STEP) {
+        lookup.input = child->step.origin;
+    } else {
+        return;
+    }
+    if (child->item_demand != 0 || child->step.axis != SXML_AXIS_CHILD ||
+        !named_path_step(unit, &child->step, &lookup.element_name)) {
+        return;
+    }
+    const sxml_ir_filter *filter = &selection->filter;
+    const sxml_ir_expression *predicate = sxml_ir_unit_get_expression(unit, filter->predicate);
+    if (filter->focus.context_position.value != 0 || filter->focus.context_size.value != 0 ||
+        predicate->expression_kind != SXML_IR_EXPRESSION_KIND_LET ||
+        predicate->let.is_content || predicate->let.is_deferred) {
+        return;
+    }
+    const sxml_ir_expression *key = sxml_ir_unit_get_expression(unit, predicate->let.bound_expression);
+    const sxml_ir_expression *comparison = sxml_ir_unit_get_expression(unit, predicate->let.body);
+    if (key->expression_kind != SXML_IR_EXPRESSION_KIND_STEP || key->item_demand != 0 ||
+        key->step.axis != SXML_AXIS_ATTRIBUTE ||
+        !atom_reads_slot(key->step.origin, filter->focus.context_value) ||
+        !named_path_step(unit, &key->step, &lookup.attribute_name) ||
+        comparison->expression_kind != SXML_IR_EXPRESSION_KIND_BINARY ||
+        comparison->binary.operator != SXML_IR_BINARY_OPERATOR_GENERAL_EQUAL) {
+        return;
+    }
+    const sxml_ir_atom left = comparison->binary.left_operand;
+    const sxml_ir_atom right = comparison->binary.right_operand;
+    if (atom_reads_slot(left, predicate->let.variable)) {
+        lookup.probe = right;
+    } else if (atom_reads_slot(right, predicate->let.variable)) {
+        lookup.probe = left;
+    } else {
+        return;
+    }
+    if (atom_reads_slot(lookup.probe, predicate->let.variable) ||
+        atom_reads_slot(lookup.probe, filter->focus.context_value) ||
+        atom_reads_slot(lookup.probe, source->variable)) {
+        return;
+    }
+    void *memory = NULL;
+    if (sxml_allocator_allocate(unit->allocator,
+                                (sxml_allocation_request){.byte_count = sizeof(lookup),
+                                                          .alignment = alignof(sxml_ir_attribute_lookup)},
+                                &memory) == SXML_STATUS_OK) {
+        lookup.next = unit->attribute_lookups;
+        sxml_ir_attribute_lookup *stored = memory;
+        *stored = lookup;
+        unit->attribute_lookups = stored;
+        expression->attribute_lookup = stored;
+    }
+}
+
 void sxml_ir_unit_seal(sxml_ir_unit *unit) {
     if (unit->is_sealed) {
         return;
@@ -397,6 +492,9 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
         if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_MAP &&
             expression->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
             continue;
+        }
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+            compile_attribute_lookup(unit, expression);
         }
         const sxml_ir_atom input = forward_path_input(unit, expression);
         sxml_forward_path path = {.input = input};

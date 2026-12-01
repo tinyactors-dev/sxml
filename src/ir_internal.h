@@ -1276,12 +1276,21 @@ typedef struct sxml_forward_path {
     sxml_forward_path_step steps[SXML_FORWARD_PATH_MAX_STEPS];
 } sxml_forward_path;
 
+typedef struct sxml_ir_attribute_lookup {
+    struct sxml_ir_attribute_lookup *next;
+    sxml_ir_atom input;
+    sxml_ir_atom probe;
+    sxml_name_identifier element_name;
+    sxml_name_identifier attribute_name;
+} sxml_ir_attribute_lookup;
+
 /* One expression: its kind, where it comes from, and the payload its kind
    names. */
 typedef struct sxml_ir_expression {
     sxml_ir_expression_kind expression_kind;
     sxml_ir_source_span source_span;
     const sxml_forward_path *forward_path;
+    const sxml_ir_attribute_lookup *attribute_lookup;
     /* The item demand (glossary `item_demand`, D259): its value is read
        for its first item_demand items only, so a MAP, FILTER or traversal
        that makes it may stop once it has made that many; 0 when every item
@@ -1644,6 +1653,7 @@ struct sxml_ir_unit {
     void *static_context_memory;
 
     sxml_forward_path *forward_paths;
+    sxml_ir_attribute_lookup *attribute_lookups;
     sxml_ir_expression *expressions;
     uint32_t expression_count;
     uint32_t expression_capacity;

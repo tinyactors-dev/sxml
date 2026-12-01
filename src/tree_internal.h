@@ -85,6 +85,32 @@ static inline sxml_node_reference sxml_node_reference_of_stored_node(
     };
 }
 
+/* A directly indexed predicate parent/child[@attribute = value]. */
+typedef struct sxml_arena_attribute_lookup {
+    sxml_node_reference parent;
+    sxml_name_identifier element_name;
+    sxml_name_identifier attribute_name;
+    sxml_byte_view value;
+} sxml_arena_attribute_lookup;
+
+typedef struct sxml_arena_attribute_matches {
+    sxml_arena_attribute_lookup request;
+    uint32_t next_attribute;
+    const uint32_t *links;
+} sxml_arena_attribute_matches;
+
+/* False when ordinary evaluation should run. When available, matches
+   are in document order and remain valid while the tree remains live. */
+bool sxml_arena_tree_lookup_attribute(const sxml_arena_attribute_lookup *request,
+                                      sxml_arena_attribute_matches *matches);
+bool sxml_arena_tree_next_attribute_match(sxml_arena_attribute_matches *matches,
+                                          sxml_node_reference *element);
+const uint32_t *sxml_arena_tree_child_name_summary(const sxml_tree *tree);
+
+static inline uint32_t sxml_arena_name_summary_bit(sxml_name_identifier name) {
+    return UINT32_C(1) << (name.index % 32);
+}
+
 /* ------------------------------------------------------------ Axis walks */
 
 /*

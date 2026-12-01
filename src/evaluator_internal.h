@@ -876,6 +876,12 @@ SXML_NODISCARD sxml_status sxml_evaluator_sort_indices(
     sxml_allocator allocator, const sxml_index_sort_request *request);
 
 /* One axis step (src/evaluator_path.c). */
+struct sxml_arena_attribute_matches;
+
+SXML_NODISCARD sxml_status sxml_evaluator_read_index_matches(
+    sxml_dynamic_context *context, struct sxml_arena_attribute_matches *matches,
+    sxml_sequence *result);
+
 SXML_NODISCARD sxml_status sxml_evaluator_run_forward_path(
     sxml_dynamic_context *context, const sxml_forward_path *path,
     sxml_node_reference root, sxml_sequence *result, uint64_t *step_count);

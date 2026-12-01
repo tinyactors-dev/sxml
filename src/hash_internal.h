@@ -24,6 +24,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Non-cryptographic hash for internal byte-equality tables. Mix any key
+   fields into the seed and compare actual values after finding a bucket. */
+static inline uint64_t sxml_hash_table_bytes(uint64_t seed, sxml_byte_view value) {
+    uint64_t hash = UINT64_C(14695981039346656037) ^ seed;
+    for (size_t index = 0; index < value.byte_count; index += 1) {
+        hash ^= value.bytes[index];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
 /* The hash algorithms fn:hash supports (glossary: hash_algorithm). */
 typedef enum sxml_hash_algorithm {
     SXML_HASH_ALGORITHM_MD5,
