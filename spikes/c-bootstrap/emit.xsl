@@ -45,6 +45,16 @@
         <xsl:value-of select="concat('[ ', string-join(
           tokenize(integer-data, ' ') ! concat($type, ' ', .), ', '), ' ]')"/>
       </xsl:when>
+      <xsl:when test="integer-rows">
+        <xsl:variable name="type" select="integer-rows/@type"/>
+        <xsl:variable name="word" select="integer-rows/@word"/>
+        <xsl:value-of select="concat('[ ', string-join(
+          for $row in tokenize(integer-rows, '\|')
+          return concat($type, ' ',
+            if ($row = 'zeroinitializer') then $row
+            else concat('[ ', string-join(tokenize($row, ' ') ! concat($word, ' ', .), ', '), ' ]')
+          ), ', '), ' ]')"/>
+      </xsl:when>
       <xsl:when test="@array = 'true' and (every $item in constant satisfies $item/@value)">
         <xsl:value-of select="concat('[ ', string-join(constant ! concat(@type, ' ', @value), ', '), ' ]')"/>
       </xsl:when>

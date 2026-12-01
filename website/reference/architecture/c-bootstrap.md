@@ -487,3 +487,28 @@ the order on one logical CPU. Build the prepared host with
 largest difference on the smallest units. On the XML parser, tracing
 the declaration lowering identifies a single nested union initializer
 table that takes 4.7 seconds in the staged pipeline.
+
+## 1 December 2026 · Compute the layout once for a static union table
+
+The compiler previously lowered each record in a static array of unions
+to XML and then walked that constant tree to assemble its machine
+words. For arrays of small unions and structs with integer fields, it
+now computes the member offsets once and packs the explicit initializers
+against that layout. The path handles direct designators and positional
+union members. Other initializers go through the general lowering path.
+
+In three paired runs on the generated XML parser, XQuery lowering fell
+from **4.79 s to 1.27 s** with identical LLVM. The full cold
+source-to-object compile now takes **1.73 s** with prepared XQuery
+modules, compared with **124 ms** for Clang `-O0` in the same round of
+seven measurements. The original optimized host took 7.13 s on this unit
+before the cold compilation work.
+
+A separate prototype put Clang preprocessing, the SXML frontend, and
+LLVM object generation in one process. It obtained identical
+preprocessed C and LLVM in all five workloads. With seven paired
+fresh-process runs per workload, the prototype took 57 ms versus
+31 ms for Clang on `version.c`, 101 ms versus 38 ms on `calendar.c`,
+and 1.59 s versus 123 ms on the generated XML parser. Reducing process
+startup helps, while the work inside the SXML frontend remains the
+larger cost on substantial inputs.

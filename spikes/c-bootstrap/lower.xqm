@@ -1111,6 +1111,101 @@ declare function local:static-integer($syntax as element(), $enums as map(*)) as
     default return ()
 };
 
+declare function local:integer-record-layout($type as element(), $offset as xs:integer) as map(*) {
+  if ($type/self::integer) then map {
+    "scale": xs:integer(math:pow(256, $offset)),
+    "modulus": xs:integer(math:pow(256, c:size($type))),
+    "boolean": $type/@width = 1
+  }
+  else
+    let $union := exists($type/self::union)
+    let $fields := fold-left($type/member, map{"offset": $offset, "entries": map{}},
+      function($state, $field) {
+        let $member-offset := if ($union) then $offset
+          else c:align-up($state?offset, c:member-alignment($field))
+        return map {
+          "offset": $member-offset + c:size($field/*),
+          "entries": map:put($state?entries, string($field/@name),
+            local:integer-record-layout($field/*, $member-offset))
+        }
+      })
+    return map {"fields": $fields?entries, "union": $union,
+                "first": $fields?entries(string($type/member[1]/@name))}
+};
+
+(: Pack direct, nonoverlapping integer member initializers. Missing
+   members and padding contribute zero to the object representation. :)
+declare function local:pack-record($syntax as element(), $layout as map(*), $enums as map(*))
+    as xs:integer? {
+  if (exists($layout?scale)) then
+    let $number := local:static-integer($syntax, $enums)
+    return if (empty($number)) then ()
+      else $layout?scale * (
+        if ($layout?boolean) then xs:integer($number ne 0)
+        else let $bits := $number mod $layout?modulus
+             return if ($bits lt 0) then $bits + $layout?modulus else $bits)
+  else if (not($syntax/self::brace)) then ()
+  else if (c:zero-initializer($syntax)) then 0
+  else if ($layout?union and count($syntax/*) = 1 and $syntax/value) then
+    local:pack-record($syntax/value/*, $layout?first, $enums)
+  else
+    let $members := $syntax/init[count(field-designator) = 1 and empty(index-designator)]
+    let $names := $members/field-designator/@name ! string(.)
+    return
+      if (count($members) ne count($syntax/*) or ($layout?union and count($members) ne 1) or
+          count($names) ne count(distinct-values($names))) then ()
+      else
+        let $values :=
+          for $member at $i in $members
+          let $field := $layout?fields($names[$i])
+          where exists($field)
+          return local:pack-record($member/*[last()], $field, $enums)
+        return if (count($values) ne count($members)) then () else sum($values)
+};
+
+declare function local:integer-union-array($syntax as element()?, $type as element(), $env as map(*))
+    as element(constant)? {
+  let $item := $type/self::array/union
+  return
+    if (not($syntax/self::brace and $item) or xs:integer($type/@size) lt 128 or
+        $item//member[not(@name) or @alignment] or c:size($item) gt 16 or
+        $item//member/*[not(self::integer or self::struct or self::union)] or
+        c:zero-initializer($syntax)) then ()
+    else
+      let $layout := c:array-layout($env, $syntax)
+      let $size := xs:integer($type/@size)
+      return
+        if (empty($layout) or $layout?length gt $size) then ()
+        else
+          let $enums := map:remove($env?enums, (map:keys($env?globals), map:keys($env?signatures)))
+          let $fields := local:integer-record-layout($item, 0)
+          let $alignment := c:alignment($item)
+          let $modulus := xs:integer(math:pow(256, $alignment))
+          let $divisors := (0 to ((c:size($item) idiv $alignment) - 1)) !
+            xs:integer(math:pow($modulus, .))
+          let $runs := $layout?runs
+          let $pieces :=
+            for $run at $i in $runs?*
+            let $rows := for $row in $run?values
+              return if ($row/self::brace and c:zero-initializer($row)) then "zeroinitializer"
+                else let $value := local:pack-record($row, $fields, $enums)
+                     where exists($value)
+                     return string-join($divisors ! string(($value idiv .) mod $modulus), " ")
+            return
+              if (count($rows) ne count($run?values)) then ()
+              else string-join((
+                (1 to ($run?start - (if ($i = 1) then 0 else $runs($i - 1)?end))) ! "zeroinitializer",
+                $rows
+              ), "|")
+          return
+            if (count($pieces) ne array:size($runs)) then ()
+            else <constant type="{c:llvm($type)}" array="true">
+              <integer-rows type="{c:llvm($item)}" word="i{8 * $alignment}">{string-join((
+                $pieces, (1 to ($size - $layout?length)) ! "zeroinitializer"
+              ), "|")}</integer-rows>
+            </constant>
+};
+
 (: Flat integer tables can use one typed constant payload. The ordinary
    constant tree still represents nested data and pointer relocations. :)
 declare function local:integer-array-data($syntax as element()?, $type as element(), $env as map(*))
@@ -1356,7 +1451,8 @@ declare function local:external($env as map(*), $node as element()) as map(*) {
         if ($node/self::tentative and ($name = $env?defined-globals or $name = $env?data/@name)) then ()
         else <struct-global name="{$name}" private="{$node/storage = 'static'}"
                             mutable="{not(c:const-object($node))}">{
-            let $packed := local:integer-array-data($init, $type, $env)
+            let $packed := (local:integer-array-data($init, $type, $env),
+                            local:integer-union-array($init, $type, $env))[1]
             return if ($packed) then $packed
               else local:static-value($init, $type, map:put($env, "locals", $env?globals))
           }</struct-global>
