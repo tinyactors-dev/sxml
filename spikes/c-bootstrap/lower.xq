@@ -674,6 +674,32 @@ declare function local:initialize($node as element(), $type as element(), $env a
   else local:convert(local:expression($node, $env), $type, $id)
 };
 
+declare function local:initialize-storage($type as element(), $items as map(*)*,
+                                          $env as map(*), $base as xs:string,
+                                          $id as xs:string) as element()* {
+  let $init := c:placements($env, $type, $items)
+  let $capacity := if ($type/self::array) then xs:integer($type/@size)
+                   else count($type/member)
+  return
+    if ($init?length gt $capacity) then c:fail("Excess initializers")
+    else for $index at $n in sort(map:keys($init?entries))
+      let $field := if ($type/self::array) then $type/* else $type/member[$index + 1]/*
+      let $placement := $init?entries($index)
+      let $slot := concat($id, ".member.", $n)
+      let $address := if ($type/self::union) then $base else concat("%", $slot)
+      let $nested := if (exists($placement?members)) then $placement?members
+                     else c:initializer-items($placement?syntax[self::brace]/*)
+      return (
+        if ($type/self::union) then () else
+          <gep id="{$slot}" type="{c:llvm($type)}" base="{$base}" index="i32 {$index}"/>,
+        if (exists($nested) and ($field/self::array or $field/self::struct or $field/self::union)) then
+          local:initialize-storage($field, $nested, $env, $address, concat($slot, ".nested"))
+        else
+          let $value := local:initialize($placement?syntax, $field, $env, concat($slot, ".value"))
+          return ($value?code, <store type="{c:llvm($field)}" value="{$value?value}" to="{$address}"/>)
+      )
+};
+
 declare function local:function-pointer($signature as map(*)) as element(pointer) {
   <pointer><function-type variadic="{boolean($signature?variadic)}">
     <returns>{$signature?returns}</returns>
@@ -941,6 +967,13 @@ declare function local:declaration($node as element(declaration), $env as map(*)
         local:static-value($init, $type, $env)
       }</struct-global>
     else if (empty($init)) then ()
+    else if ($init/self::brace and $init//identifier = $name and
+             ($type/self::array or $type/self::struct or $type/self::union)) then
+      (: The initializer can write through the object's address. Initialize
+         the storage first so later field stores preserve those writes. :)
+      (<store type="{c:llvm($type)}" value="zeroinitializer" to="%{$id}"/>,
+       local:initialize-storage($type, c:initializer-items($init/*), $extended,
+                                concat("%", $id), concat($id, ".init")))
     else
       let $value := local:initialize($init, $type, $extended, concat($id, ".init"))
       return ($value?code, <store type="{c:llvm($type)}" value="{$value?value}" to="%{$id}"/>)
