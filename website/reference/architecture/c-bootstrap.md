@@ -191,3 +191,15 @@ The corrected 273-unit CMake build passed 511 tests and skipped two.
 It also produced the same executable as the one running the second
 build. The full run includes the test for whitespace under
 `xml:space="preserve"` that exposed the initializer bug.
+
+## 1 December 2026 · SXML rebuilds itself
+
+The corrected CLI ran the compiler in a second empty CMake directory.
+The strict launcher recorded all 273 first-party translation units
+again. Each object and the linked CLI matched the corrected first build
+byte for byte.
+
+The experiment covers the SXML library, CLI, bundled first-party
+grammars, and generated registries on x86-64 Linux. Clang provides the
+preprocessor and LLVM backend. The compiler source and commands for
+repeating the build are in `spikes/c-bootstrap`.
