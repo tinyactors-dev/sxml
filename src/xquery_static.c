@@ -267,10 +267,7 @@ static bool is_reserved_namespace(sxml_namespace_uri_identifier uri) {
 
 /* A key and where it came from (a declaration's position), sorted by key,
    then position. */
-typedef struct sort_entry {
-    uint64_t key;
-    size_t position;
-} sort_entry;
+typedef sxml_xquery_declaration_order sort_entry;
 
 static bool sorts_before(const void *state, sxml_sort_pair pair) {
     (void)state;
@@ -2760,7 +2757,7 @@ static sxml_status check_constructor_names(const static_reader *reader,
                                            const sxml_xquery_static_context *context);
 
 static sxml_status check_function_names(const static_reader *reader,
-                                        const sxml_xquery_static_context *context) {
+                                        sxml_xquery_static_context *context) {
     const size_t function_count = context->declared_function_count;
     const sxml_status constructor_status = check_constructor_names(reader, context);
     if (constructor_status != SXML_STATUS_OK || function_count < 2) {
@@ -2805,7 +2802,11 @@ static sxml_status check_function_names(const static_reader *reader,
             }
         }
     }
-    sxml_allocator_release(reader->allocator, memory);
+    if (status == SXML_STATUS_OK && function_count >= 8) {
+        context->declared_function_names = entries;
+    } else {
+        sxml_allocator_release(reader->allocator, memory);
+    }
     return status;
 }
 
@@ -2892,10 +2893,28 @@ static sxml_status read_functions(const static_reader *reader, const prolog_surv
    for none. */
 static const sxml_xquery_declared_function *find_declared(
     const sxml_xquery_static_context *context, const sxml_function_query *query) {
-    for (size_t function_index = 0; function_index < context->declared_function_count;
-         function_index += 1) {
-        const sxml_xquery_declared_function *function = &context->declared_functions[function_index];
-        if (function->function_name.index == query->function_name.index &&
+    const sort_entry *names = context->declared_function_names;
+    const uint32_t name = query->function_name.index;
+    const size_t count = context->declared_function_count;
+    size_t first = 0;
+    if (names != NULL) {
+        size_t end = count;
+        while (first < end) {
+            const size_t middle = first + (end - first) / 2;
+            if (names[middle].key < name) {
+                first = middle + 1;
+            } else {
+                end = middle;
+            }
+        }
+    }
+    for (size_t i = first; i < count; ++i) {
+        if (names != NULL && names[i].key != name) {
+            break;
+        }
+        const size_t position = names == NULL ? i : names[i].position;
+        const sxml_xquery_declared_function *function = &context->declared_functions[position];
+        if (function->function_name.index == name &&
             query->arity >= function->required_count && query->arity <= function->parameter_count) {
             return function;
         }
@@ -3431,6 +3450,7 @@ void sxml_xquery_release_static_context(sxml_xquery_static_context *context) {
     sxml_allocator_release(allocator, context->global_numbers);
     sxml_allocator_release(allocator, context->private_item_types);
     sxml_allocator_release(allocator, context->declared_functions);
+    sxml_allocator_release(allocator, context->declared_function_names);
     sxml_allocator_release(allocator, context->parameter_types);
     sxml_allocator_release(allocator, context->function_parameters);
     sxml_allocator_release(allocator, context->signatures);

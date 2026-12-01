@@ -239,24 +239,34 @@ typedef struct declared_function_search {
 static sxml_status search_declared_functions(const declared_function_search *search,
                                              bool *is_found, bool *is_updating) {
     const sxml_xquery_static_context *context = search->context;
-    for (size_t function_index = 0; function_index < context->declared_function_count;
-         function_index += 1) {
-        const sxml_xquery_declared_function *function = &context->declared_functions[function_index];
-        const uint32_t first = function->first_function.value;
-        const uint32_t last = first + function->parameter_count - function->required_count;
-        if (function->record_type.index != 0 || search->function_number < first ||
-            search->function_number > last) {
-            continue;
+    /* Registration appends a declaration's arities before the next
+       declaration. The last start at or before the target owns its range. */
+    size_t first = 0;
+    size_t end = context->declared_function_count;
+    while (first < end) {
+        const size_t middle = first + (end - first) / 2;
+        if (context->declared_functions[middle].first_function.value <= search->function_number) {
+            first = middle + 1;
+        } else {
+            end = middle;
         }
-        *is_found = true;
-        return sxml_xquery_declaration_is_updating(
-            &(sxml_xquery_annotation_query){.ast = context->ast,
-                                            .declaration = function->declaration,
-                                            .static_context = &context->xpath,
-                                            .error_record = search->error_record},
-            is_updating);
     }
-    return SXML_STATUS_OK;
+    if (first == 0) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_xquery_declared_function *function = &context->declared_functions[first - 1];
+    if (function->record_type.index != 0 ||
+        search->function_number - function->first_function.value >
+            function->parameter_count - function->required_count) {
+        return SXML_STATUS_OK;
+    }
+    *is_found = true;
+    return sxml_xquery_declaration_is_updating(
+        &(sxml_xquery_annotation_query){.ast = context->ast,
+                                        .declaration = function->declaration,
+                                        .static_context = &context->xpath,
+                                        .error_record = search->error_record},
+        is_updating);
 }
 
 static sxml_status function_number_is_updating(const rules_walk *walk, uint32_t function_number,

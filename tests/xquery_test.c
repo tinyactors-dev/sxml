@@ -1234,7 +1234,23 @@ static void test_register_counts_collection_projections(sxml_test_state *state) 
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_indexed_declared_function_overloads(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "declare function local:pick($a, $b, $c := 30) { $a + $b + $c }; "
+        "declare function local:a() { 1 }; declare function local:b() { 2 }; "
+        "declare function local:c() { 3 }; declare function local:d() { 4 }; "
+        "declare function local:e() { 5 }; declare function local:f() { 6 }; "
+        "declare function local:pick($a) { $a * 2 }; "
+        "(local:pick(7), local:pick(1, 2), local:pick(1, 2, 3), abs(-3))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("14 33 6 3")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xquery_test_cases[] = {
+    {.name = "indexed_declared_function_overloads", .function = test_indexed_declared_function_overloads},
     {.name = "register_counts_collection_projections", .function = test_register_counts_collection_projections},
     {.name = "scalar_inlines_helpers", .function = test_scalar_inlines_helpers},
     {.name = "scalar_tail_calls", .function = test_scalar_tail_calls},

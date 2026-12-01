@@ -133,6 +133,11 @@ typedef struct sxml_xquery_declared_record {
 
 typedef struct sxml_xquery_static_context sxml_xquery_static_context;
 
+typedef struct sxml_xquery_declaration_order {
+    uint64_t key;
+    size_t position;
+} sxml_xquery_declaration_order;
+
 /* The static contexts of the modules a module imports. */
 typedef struct sxml_xquery_static_context_view {
     const sxml_xquery_static_context *const *static_contexts;
@@ -199,6 +204,8 @@ struct sxml_xquery_static_context {
     bool *private_variables;
     sxml_xquery_declared_function *declared_functions;
     size_t declared_function_count;
+    /* The declaration positions in expanded-name order. */
+    sxml_xquery_declaration_order *declared_function_names;
     /* Parameter types and names (for keyword arguments) of every declared
        function, and one signature per arity. */
     sxml_sequence_type *parameter_types;

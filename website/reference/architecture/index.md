@@ -542,3 +542,17 @@ evaluator runs and reports its errors.
 
 Both counts matched. The comparison harness uses its
 `xquery-context` mode to build the map outside the counted region.
+
+## Resolving functions in large XQuery modules
+
+The XQuery compiler now keeps the name ordering it builds to detect
+duplicate declarations. It uses that ordering to resolve a call by
+expanded name and arity. Update analysis can also find a declaration
+by its range of IR function numbers without scanning the module.
+
+Three fresh compiles of a generated module with 4,096 functions fell
+from 3,672,122,316 instructions to 3,424,361,791 with indexed names,
+then to 3,124,018,528 with indexed update analysis. The combined
+reduction was 14.9%. The book's XQuery compiler stayed at about
+99.5 million. The generated module evaluated to 8,394,752, and tests
+cover overloaded functions and optional parameters.
