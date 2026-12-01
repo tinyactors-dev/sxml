@@ -127,3 +127,15 @@ The iXML, XPath, XQuery, XML, XSLT, serialization, and hash suites
 passed against this mix. The CLI parsed a document and summed the
 values of two elements in an XQuery smoke test. The next check is to
 repeat a clean build with the larger group of objects.
+
+## 1 December 2026 · A clean build with 141 replacement units
+
+A build from an empty CMake directory ran 141 translation units through
+SXML and passed 511 tests, with two skipped. A larger mixed build then
+linked 184 replacement objects and passed focused tests for the query
+and XML front ends, XSLT, serialization, EXI, and the evaluator.
+
+The earlier 32-unit CLI also rebuilt all 32 of its replacement objects.
+Those objects and the resulting executable matched byte for byte,
+including the generated XQuery parser. The build still uses ordinary
+C objects for the units outside each selected set.
