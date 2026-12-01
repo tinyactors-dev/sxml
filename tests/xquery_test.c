@@ -1132,6 +1132,31 @@ static void test_scalar_tail_calls(sxml_test_state *state) {
         "else local:divide($left - 1, 10 idiv $value) }; local:divide(2, 0)");
     SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
     SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
+    run.expression_text = TEXT(
+        "declare function local:rotate($left as xs:boolean, $right as xs:boolean, "
+        "$turns as xs:integer) as xs:boolean { if ($turns eq 0) then $left "
+        "else local:rotate($right, $left, $turns - 1) }; "
+        "local:rotate(false(), true(), 10001)");
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = run.expression_text},
+        &compiled) == SXML_STATUS_OK);
+    memset(plan, 0, sizeof(plan));
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+        &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "CheckBoolean") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "Restart") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true")));
+
+    run.expression_text = TEXT(
+        "declare function local:check($left as xs:integer, $value) as xs:boolean { "
+        "if ($left eq 0) then $value else local:check($left - 1, $value) }; local:check(3, 1)");
+    SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("XPTY0004")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

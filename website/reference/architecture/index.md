@@ -504,3 +504,10 @@ native values and create an XDM value at the boundary.
 | Euclid's algorithm | 212,503,547 | 194,370,377 | 8.5% |
 | Recursive XML permissions audit | 13,816,232 | 12,836,480 | 7.1% |
 | XPath inventory sum | 7,291,817 | 6,984,674 | 4.2% |
+
+Declared integer and Boolean functions can use the same loop. The
+register program checks argument types before restarting and checks
+the result when it returns. A failed check returns to ordinary IR for
+the original error. For a typed function that sums the first 25,000
+integers, three evaluations dropped from 477,272,818 to 27,463,794
+instructions, a 17.4× reduction with the same result.

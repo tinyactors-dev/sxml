@@ -55,7 +55,8 @@ static bool load_operand(scalar_compiler *compiler, uint32_t values, sxml_ir_ato
         return false;
     }
     const sxml_item item = sxml_ir_unit_get_constant(compiler->function->unit, atom.constant).content;
-    const bool is_boolean = item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN;
+    const bool is_boolean = item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN &&
+                            item.type_or_node_index == SXML_TYPE_XS_BOOLEAN;
     if (!is_boolean && (item.representation != SXML_ITEM_REPRESENTATION_INTEGER ||
         sxml_item_get_type_annotation(item).index != SXML_TYPE_XS_INTEGER)) {
         return false;
@@ -312,6 +313,42 @@ static bool compile_binary(scalar_compiler *compiler, uint32_t values, const sxm
     return true;
 }
 
+static sxml_scalar_opcode scalar_coercion(const sxml_ir_coercion *coercion) {
+    if ((coercion->role != SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT &&
+         coercion->role != SXML_IR_COERCION_ROLE_FUNCTION_RESULT) ||
+        (coercion->sequence_type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) == 0) {
+        return SXML_SCALAR_COPY;
+    }
+    if (coercion->sequence_type.item_type.index == SXML_TYPE_XS_INTEGER) {
+        return SXML_SCALAR_CHECK_INTEGER;
+    }
+    if (coercion->sequence_type.item_type.index == SXML_TYPE_XS_BOOLEAN) {
+        return SXML_SCALAR_CHECK_BOOLEAN;
+    }
+    return SXML_SCALAR_COPY;
+}
+
+/* A result coercion to the exact scalar type can check the final return
+   once. In particular it need not hold up the caller's tail position. */
+static sxml_scalar_opcode take_result_coercion(const scalar_compiler *compiler,
+                                               scalar_reader *reader) {
+    const sxml_ir_expression *outer = get_expression(compiler, reader->index);
+    if (!is_binding(outer) || !uses_direct_input(outer)) {
+        return SXML_SCALAR_COPY;
+    }
+    const sxml_ir_expression *check = get_expression(compiler, outer->let.body);
+    if (check->expression_kind != SXML_IR_EXPRESSION_KIND_COERCE ||
+        !uses_direct_input(check) || check->coercion.role != SXML_IR_COERCION_ROLE_FUNCTION_RESULT ||
+        !reads(check->coercion.value, outer->let.variable)) {
+        return SXML_SCALAR_COPY;
+    }
+    const sxml_scalar_opcode opcode = scalar_coercion(&check->coercion);
+    if (opcode != SXML_SCALAR_COPY) {
+        reader->index = outer->let.bound_expression;
+    }
+    return opcode;
+}
+
 static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
                                 uint8_t output, unsigned fuel) {
     if (fuel == 0) {
@@ -367,13 +404,11 @@ static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
         sxml_ir_atom atom;
         sxml_scalar_opcode opcode = SXML_SCALAR_COPY;
         if (value->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE) {
-            if (value->coercion.role != SXML_IR_COERCION_ROLE_FUNCTION_RESULT ||
-                value->coercion.sequence_type.item_type.index != SXML_TYPE_XS_INTEGER ||
-                (value->coercion.sequence_type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) == 0) {
+            opcode = scalar_coercion(&value->coercion);
+            if (opcode == SXML_SCALAR_COPY) {
                 return false;
             }
             atom = value->coercion.value;
-            opcode = SXML_SCALAR_CHECK_INTEGER;
         } else {
             atom = value->atom;
         }
@@ -459,12 +494,21 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
         scalar_compiler compiler = {.function = function, .index = {.value = i},
                                    .first_constant = output + 1};
         const uint32_t values = (UINT32_C(1) << (function->parameter_count + 1)) - 2;
-        if (!compile_expression(&compiler,
-                (scalar_reader){.values = values, .index = function->body, .in_tail_position = true},
-                output, SXML_SCALAR_MAX_INSTRUCTIONS) ||
+        scalar_reader body = {.values = values, .index = function->body, .in_tail_position = true};
+        const sxml_scalar_opcode result_check = take_result_coercion(&compiler, &body);
+        if (!compile_expression(&compiler, body, output, SXML_SCALAR_MAX_INSTRUCTIONS) ||
             !(compiler.folds_children || compiler.restarts) ||
-            (compiler.uses_node && (compiler.reads_first_parameter || compiler.restarts)) ||
-            emit(&compiler, SXML_SCALAR_RETURN, output) == NULL) {
+            (compiler.uses_node && (compiler.reads_first_parameter || compiler.restarts))) {
+            continue;
+        }
+        if (result_check != SXML_SCALAR_COPY) {
+            sxml_scalar_instruction *check = emit(&compiler, result_check, output);
+            if (check == NULL) {
+                continue;
+            }
+            check->left = output;
+        }
+        if (emit(&compiler, SXML_SCALAR_RETURN, output) == NULL) {
             continue;
         }
         void *memory = NULL;
@@ -479,6 +523,7 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
             plan->constant_count = compiler.constant_count;
             plan->constant_booleans = compiler.constant_booleans;
             plan->scans_tree = compiler.uses_node;
+            plan->preserves_call_depth = compiler.restarts && result_check != SXML_SCALAR_COPY;
             memcpy(plan->instructions, compiler.instructions, instruction_bytes);
             memcpy(plan->instructions + plan->instruction_count, compiler.constants, constant_bytes);
             function->scalar_plan = plan;
@@ -487,7 +532,7 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
 }
 
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out) {
-    static const char *names[] = {"Copy", "CheckInteger", "CastAttribute", "Arithmetic",
+    static const char *names[] = {"Copy", "CheckInteger", "CheckBoolean", "CastAttribute", "Arithmetic",
         "Compare", "BranchFalse", "Jump", "SumChildren", "Restart", "Return"};
     bool wrote_plan = false;
     for (uint32_t i = 1; i < unit->function_count; ++i) {

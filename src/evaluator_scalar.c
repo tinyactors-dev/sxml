@@ -106,6 +106,12 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             }
             set_value(frame, output, frame->values[left], false);
             break;
+        case SXML_SCALAR_CHECK_BOOLEAN:
+            if ((booleans & bit(left)) == 0) {
+                return false;
+            }
+            set_value(frame, output, frame->values[left], true);
+            break;
         case SXML_SCALAR_CAST_ATTRIBUTE:
             if (!read_attribute(frame->node, instruction.operand.name, &value)) {
                 return false;
@@ -221,8 +227,12 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
        speculative work so that ordinary IR can still report limits. */
     const sxml_scalar_plan *plan = function->scalar_plan;
     const uint64_t per_visit = 16 + (uint64_t)plan->instruction_count * 8;
-    const uint64_t visit_limit =
+    uint64_t visit_limit =
         (context->maximum_evaluation_step_count - context->evaluation_step_count) / per_visit;
+    const uint32_t remaining_depth = context->maximum_evaluation_depth - context->evaluation_depth;
+    if (plan->preserves_call_depth && visit_limit > remaining_depth) {
+        visit_limit = remaining_depth;
+    }
     if (visit_limit == 0) {
         return false;
     }
@@ -243,7 +253,8 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
     const uint8_t first_scalar_slot = plan->scans_tree ? 2 : 1;
     for (uint8_t slot = first_scalar_slot; slot <= function->parameter_count; ++slot) {
         const sxml_item item = arguments[slot - 1].content;
-        if (item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN) {
+        if (item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN &&
+            item.type_or_node_index == SXML_TYPE_XS_BOOLEAN) {
             sxml_atomic_datum datum;
             if (sxml_atomic_item_get_datum(item, &datum) != SXML_STATUS_OK) {
                 return false;
