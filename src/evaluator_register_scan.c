@@ -103,13 +103,13 @@ static bool append_new_member(const sxml_register_plan *plan, sxml_item membersh
 
 static bool run_scan(sxml_dynamic_context *context, const sxml_register_plan *plan,
                       const sxml_register_distinct_inputs *inputs, size_t count,
-                      uint64_t *seen, sxml_sequence_builder *output, sxml_sequence *result) {
+                      uint64_t *seen, sxml_sequence_builder *output, uint64_t steps,
+                      sxml_sequence *result) {
     const uint64_t remaining =
         context->maximum_evaluation_step_count - context->evaluation_step_count;
     sxml_sequence_iterator indexes;
     sxml_array_members members;
     sxml_iteration_step item;
-    uint64_t steps = 0;
     for (size_t pc = 0; steps < remaining; ++steps) {
         const sxml_register_instruction instruction = plan->instructions[pc++];
         switch ((unsigned)instruction.opcode) {
@@ -152,6 +152,26 @@ static bool run_scan(sxml_dynamic_context *context, const sxml_register_plan *pl
     return false;
 }
 
+static size_t mark_larger_membership(sxml_register_distinct_inputs *inputs,
+                                     size_t count, uint64_t *seen, size_t byte_count,
+                                     uint64_t remaining) {
+    uint64_t indexes;
+    size_t map_size;
+    if (inputs->membership.representation == 0 || !is_stored_sequence(inputs->indexes) ||
+        sxml_sequence_count(inputs->indexes, NULL, &indexes) != SXML_STATUS_OK ||
+        indexes < 16 || sxml_map_get_size(inputs->membership, &map_size) != SXML_STATUS_OK ||
+        map_size / 8 > indexes || map_size > remaining / 8) {
+        return 0;
+    }
+    if (sxml_map_mark_integer_keys(inputs->membership,
+            (sxml_integer_key_marks){.words = seen, .key_limit = count})) {
+        inputs->membership = (sxml_item){0};
+    } else {
+        memset(seen, 0, byte_count);
+    }
+    return map_size;
+}
+
 sxml_status sxml_register_distinct_plan_run(sxml_dynamic_context *context,
                                            const sxml_register_plan *plan,
                                            const sxml_register_distinct_inputs *inputs,
@@ -173,12 +193,19 @@ sxml_status sxml_register_distinct_plan_run(sxml_dynamic_context *context,
                 .element_alignment = alignof(uint64_t)}, &memory) != SXML_STATUS_OK) {
         return SXML_STATUS_OK;
     }
-    memset(memory, 0, words * sizeof(*local));
+    const size_t byte_count = words * sizeof(*local);
+    memset(memory, 0, byte_count);
+    sxml_register_distinct_inputs scan = *inputs;
+    size_t initial_steps = 0;
+    if (!plan->keeps_present) {
+        initial_steps = mark_larger_membership(&scan, count, memory, byte_count,
+            context->maximum_evaluation_step_count - context->evaluation_step_count);
+    }
     sxml_sequence_builder *output = NULL;
     if (sxml_sequence_builder_create(context->allocator,
             &(sxml_sequence_builder_configuration){.item_heap = context->item_heap}, &output) ==
         SXML_STATUS_OK) {
-        *handled = run_scan(context, plan, inputs, count, memory, output, result);
+        *handled = run_scan(context, plan, &scan, count, memory, output, initial_steps, result);
     }
     sxml_sequence_builder_destroy(output);
     if (memory != local) {

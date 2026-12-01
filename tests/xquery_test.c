@@ -1042,6 +1042,18 @@ static void test_register_scans_array_members(sxml_test_state *state) {
         "let $array := [[1]] return distinct-values(for $i in 1 to 2 return $array($i)?*)");
     SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
     SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAY0001")));
+#define MEMBERSHIP_QUERY(seen) \
+    "let $array := array { for $i in 1 to 25 return [$i, $i] }, $seen := " seen " " \
+    "let $out := distinct-values(for $i in 1 to 16 for $value in $array($i)?* " \
+    "where not(map:contains($seen, $value)) return $value) " \
+    "return (count($out), sum($out), 2 = $out)"
+    run.expression_text = TEXT(MEMBERSHIP_QUERY("map{2: true(), 5: true(), 40: true()}"));
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("14 129 false")));
+    run.expression_text = TEXT(MEMBERSHIP_QUERY("map{2: true(), 5.0: true(), 40: true()}"));
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("14 129 false")));
+#undef MEMBERSHIP_QUERY
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

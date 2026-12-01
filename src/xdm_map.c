@@ -1958,6 +1958,60 @@ sxml_status sxml_map_has_key(sxml_item map, sxml_item key, bool *found) {
     return status;
 }
 
+static bool sxml_mark_integer_key(sxml_item item, sxml_integer_key_marks marks) {
+    if (item.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+        return false;
+    }
+    if (item.payload.integer > 0 && (uint64_t)item.payload.integer <= marks.key_limit) {
+        const size_t index = (size_t)item.payload.integer - 1;
+        marks.words[index / 64] |= UINT64_C(1) << (index % 64);
+    }
+    return true;
+}
+
+static bool sxml_mark_integer_block(const sxml_entry_block *block, sxml_integer_key_marks marks) {
+    for (size_t i = 0; i < block->entry_count; ++i) {
+        if (!sxml_mark_integer_key(block->entries[i].key, marks)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool sxml_map_mark_integer_keys(sxml_item map, sxml_integer_key_marks marks) {
+    const sxml_map_variety variety = sxml_map_get_variety(map);
+    if (variety == SXML_MAP_VARIETY_ENTRY_BLOCK) {
+        return sxml_mark_integer_block(sxml_entry_block_of(map), marks);
+    }
+    if (variety != SXML_MAP_VARIETY_PERSISTENT_MAP) {
+        return false;
+    }
+    const sxml_persistent_map *stored = sxml_persistent_map_of(map);
+    if (stored->prefix != NULL && !sxml_mark_integer_block(stored->prefix, marks)) {
+        return false;
+    }
+    const sxml_map_node *pending[SXML_MAP_TREE_PATH_CAPACITY];
+    size_t count = 0;
+    const sxml_map_node *node = stored->key_root;
+    while (node != NULL || count != 0) {
+        if (node == NULL) {
+            node = pending[--count];
+            continue;
+        }
+        if (!sxml_mark_integer_key(node->entry.key, marks)) {
+            return false;
+        }
+        if (node->right != NULL && count == SXML_MAP_TREE_PATH_CAPACITY) {
+            return false;
+        }
+        if (node->right != NULL) {
+            pending[count++] = node->right;
+        }
+        node = node->left;
+    }
+    return true;
+}
+
 /* ------------------------------------------------------- Changing maps */
 
 /* A change to a small map, whose result is an entry block. */

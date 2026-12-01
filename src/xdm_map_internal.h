@@ -15,6 +15,15 @@
 SXML_NODISCARD sxml_status sxml_map_has_key(sxml_item map, sxml_item key,
                                             bool *found);
 
+typedef struct sxml_integer_key_marks {
+    uint64_t *words;
+    size_t key_limit;
+} sxml_integer_key_marks;
+
+/* Marks inline integer keys 1 through key_limit. A map with other key
+   types is ineligible. On false, the caller discards the partial marks. */
+bool sxml_map_mark_integer_keys(sxml_item map, sxml_integer_key_marks marks);
+
 /* Appends a missing key, or returns an owned reference to the original map. */
 SXML_NODISCARD sxml_status sxml_map_put_if_absent(sxml_item_heap *item_heap,
                                                  const sxml_map_update *update,

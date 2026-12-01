@@ -447,3 +447,16 @@ the persistent map or build a single hash block for a larger batch.
 Both checksums matched. Tests exercise repeated keys, the merge of
 integer and decimal keys, reuse of the base map, and node keys that
 need atomization in ordinary IR.
+
+## Marking existing integer keys before a wide scan
+
+When an array scan excludes keys that are already in a map, it can
+mark those keys in the bitset it uses for deduplication. The scan
+chooses this route when it expects enough lookups to repay reading
+the map once. A chain usually keeps individual lookups. A map
+containing decimal or other non-integer keys also uses individual
+lookups to preserve cross-type equality.
+
+Across three evaluations, the wide graph dropped from 34,156,136 to
+27,955,049 instructions, an 18.2% reduction. The chain changed from
+25,840,565 to 25,878,512 instructions. Both checksums matched.
