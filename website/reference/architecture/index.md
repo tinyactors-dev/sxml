@@ -629,3 +629,28 @@ its kind and name directly. Coercion can reuse that result.
 
 Both runs of each query returned identical output. The counts exclude
 query compilation and serialization.
+
+## Sharing the text of overlapping subtrees
+
+Every XML subtree has a contiguous string value in the concatenation
+of the document's text nodes in preorder. An arena can build that
+concatenation once and store each node's prefix offset. Later reads
+can locate a subtree's bytes by subtracting two offsets. Flat
+values already borrow their bytes directly from the arena. The
+index is built only when enough reads overlap to repay the
+scan, and its size is bounded.
+
+`string()` now delivers a node's string value directly.
+`string-length()` reads the Unicode length already stored in
+an `xs:string` or `xs:untypedAtomic` value. Both changes
+apply whether or not the underlying tree has an index.
+
+| One native CLI evaluation | Before | After |
+| --- | ---: | ---: |
+| Sum of 4,096 nested XML string lengths | 12,937,734,028 | 531,122,441 |
+| Book's workbook compiler | 3,037,379,144 | 3,006,745,610 |
+
+The nested result was 16,781,312 in both runs. The index by
+itself took the nested query to 1,569,980,651 instructions.
+The test includes non-ASCII text, comments and attributes.
+The workbook compiler produced identical XML.

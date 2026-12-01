@@ -1660,12 +1660,48 @@ static void test_scalar_fold_keeps_callback_semantics(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_nested_string_values_keep_only_descendant_text(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    enum { depth = 320 };
+    const char open[] = "<n a='attribute'>a<!--comment-->\xC3\xA9";
+    const char close[] = "</n>";
+    uint8_t input[depth * (sizeof(open) + sizeof(close) - 2)];
+    size_t size = 0;
+    for (size_t i = 0; i < depth; ++i) {
+        memcpy(input + size, open, sizeof(open) - 1);
+        size += sizeof(open) - 1;
+    }
+    for (size_t i = 0; i < depth; ++i) {
+        memcpy(input + size, close, sizeof(close) - 1);
+        size += sizeof(close) - 1;
+    }
+    sxml_item document;
+    const sxml_xml_parse_request parse = {.input = {.bytes = input, .byte_count = size}};
+    SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
+        test_fixture.processor, &parse, &document) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $n := /descendant::n return "
+            "(string-length(string($n[1])), string-length(string($n[2])), "
+            "string-length(data($n[3])), string($n[319]), string($n[320]/@a))"),
+        .dynamic_context = {.has_context_value = true,
+                            .context_value = sxml_sequence_from_item(document)}};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("640 638 636 \"a\xC3\xA9" "a\xC3\xA9\" \"attribute\"")));
+    sxml_item_release(document);
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
     {.name = "aggregates_read_integer_range_bounds", .function = test_aggregates_read_integer_range_bounds},
     {.name = "integer_reduction_keeps_fallback_semantics", .function = test_integer_reduction_keeps_fallback_semantics},
     {.name = "scalar_fold_keeps_callback_semantics", .function = test_scalar_fold_keeps_callback_semantics},
+    {.name = "nested_string_values_keep_only_descendant_text",
+     .function = test_nested_string_values_keep_only_descendant_text},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

@@ -185,6 +185,18 @@ static sxml_status call_string(const sxml_function_call *call, sxml_sequence *re
         *result = sxml_sequence_from_item(value.item);
         return SXML_STATUS_OK;
     }
+    if (value.has_item && value.item.representation == SXML_ITEM_REPRESENTATION_NODE) {
+        sxml_node_reference node;
+        status = sxml_item_get_node(value.item, &node);
+        sxml_item string_value;
+        if (status == SXML_STATUS_OK) {
+            status = sxml_node_make_string_value(call->item_heap, node, &string_value);
+        }
+        if (status == SXML_STATUS_OK) {
+            *result = sxml_sequence_from_item(string_value);
+        }
+        return status;
+    }
     sxml_library_text text = {.item_heap = call->item_heap};
     if (value.has_item) {
         status = append_string_value(call, &text, value.item);
@@ -471,8 +483,26 @@ static sxml_status read_string_value(const sxml_function_call *call, sxml_librar
 /* fn:string-length($value := fn:string(.)) (F&O 4.0, section 5.3.11). */
 static sxml_status call_string_length(const sxml_function_call *call,
                                       sxml_sequence *result) {
+    sxml_optional_item value;
+    sxml_status status = sxml_function_library_read_optional_item(call, 0, &value);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (!value.has_item) {
+        *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(0));
+        return SXML_STATUS_OK;
+    }
+    const sxml_type_identifier type = sxml_item_get_type_annotation(value.item);
+    sxml_atomic_datum datum;
+    if ((type.index == SXML_TYPE_XS_STRING || type.index == SXML_TYPE_XS_UNTYPED_ATOMIC) &&
+        sxml_atomic_item_get_datum(value.item, &datum) == SXML_STATUS_OK &&
+        datum.datum_kind == SXML_DATUM_KIND_STRING) {
+        *result = sxml_sequence_from_item(
+            sxml_atomic_item_from_integer((int64_t)datum.datum_details.string.codepoint_count));
+        return SXML_STATUS_OK;
+    }
     sxml_library_text text = {.item_heap = call->item_heap};
-    sxml_status status = read_string_value(call, &text);
+    status = append_string_value(call, &text, value.item);
     sxml_utf8_validation validation = {.codepoint_count = 0};
     if (status == SXML_STATUS_OK) {
         status = sxml_utf8_validate(sxml_function_library_text_view(&text), &validation);

@@ -276,6 +276,11 @@ sxml_node_make_string_value_as(sxml_item_heap *item_heap,
 sxml_status sxml_node_make_string_value(sxml_item_heap *item_heap,
                                         sxml_node_reference node,
                                         sxml_item *item) {
+    sxml_byte_view text;
+    if (sxml_arena_read_string_value(node, &text)) {
+        return sxml_string_item_make(item_heap,
+            &(sxml_string_item_request){.type = SXML_TYPE_XS_STRING, .text = text}, item);
+    }
     sxml_described_node described = {.has_node = true, .node = node};
     sxml_status status = sxml_node_describe(node, &described.description);
     if (status != SXML_STATUS_OK) {
@@ -460,10 +465,16 @@ sxml_status sxml_node_make_typed_value(sxml_item_heap *item_heap,
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     sxml_item item = {.representation = SXML_ITEM_REPRESENTATION_NONE};
-    status = sxml_node_make_string_value_as(
-        item_heap,
-        &(sxml_string_value_request){.described = &described, .type = type},
-        &item);
+    sxml_byte_view text;
+    if (sxml_arena_read_string_value(request->node, &text)) {
+        status = sxml_string_item_make(item_heap,
+            &(sxml_string_item_request){.type = type, .text = text}, &item);
+    } else {
+        status = sxml_node_make_string_value_as(
+            item_heap,
+            &(sxml_string_value_request){.described = &described, .type = type},
+            &item);
+    }
     if (status != SXML_STATUS_OK) {
         return status;
     }

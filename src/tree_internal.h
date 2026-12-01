@@ -36,6 +36,7 @@ typedef enum sxml_tree_optimization_slot {
     SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX,
     SXML_TREE_OPTIMIZATION_PATH_CACHE,
     SXML_TREE_OPTIMIZATION_ELEMENT_NAMES,
+    SXML_TREE_OPTIMIZATION_STRING_VALUES,
     SXML_TREE_OPTIMIZATION_SLOT_COUNT,
 } sxml_tree_optimization_slot;
 
@@ -165,6 +166,9 @@ void sxml_arena_record_descendant_scan(sxml_tree *tree, uint32_t examined);
 /* Borrows the string value of an untyped attribute or flat element.
    Returns false if the ordinary XDM string-value rules are needed. */
 bool sxml_arena_flat_untyped_text(sxml_node_reference node, sxml_byte_view *text);
+
+/* Borrows a simple string value directly, or one indexed in preorder. */
+bool sxml_arena_read_string_value(sxml_node_reference node, sxml_byte_view *text);
 
 /* Tests kind and exact name from the arena record. Returns false if the
    reference or test needs the full node matcher. */
