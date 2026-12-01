@@ -206,3 +206,30 @@ repeating the build are in `spikes/c-bootstrap`.
 
 The second build also passed 511 tests and skipped the two
 platform-specific bindings tests.
+
+## 1 December 2026 · Compilation baseline
+
+These are median wall-clock times for three serial source-to-object
+builds on an x86-64 Xeon Platinum 8370C with Clang 22.1.8. Each run
+starts fresh compiler processes with warm filesystem caches. SXML runs
+on the second-stage executable and emits LLVM at `-O0`. Clang compiles
+the same C source with each optimization level shown. The timings
+include preprocessing and object writes and exclude linking.
+
+| Translation unit | Clang `-O0` | Clang `-O3` | SXML `-O0` | SXML ÷ Clang `-O0` |
+| --- | ---: | ---: | ---: | ---: |
+| `src/version.c` | 30 ms | 38 ms | 254 ms | 8.4× |
+| `src/memory.c` | 49 ms | 109 ms | 1.21 s | 25× |
+| `src/ixml_earley.c` | 91 ms | 490 ms | 6.21 s | 68× |
+| `src/xpath_parse.c` | 84 ms | 355 ms | 6.04 s | 72× |
+| `grammars/xml/src/parser.c` | 135 ms | 196 ms | 45.45 s | 336× |
+
+For the generated XML parser, iXML parsing took 4.02 s, XQuery
+lowering 39.62 s, and XSLT emission 1.64 s. The LLVM backend took
+86 ms. Lowering accounts for about 87% of the compile on this file.
+At the other end, the 110-byte preprocessed version unit spends
+152 ms in the lowering subprocess. That is a useful estimate of
+the fixed cost for tiny jobs.
+
+Run the comparison with `spikes/c-bootstrap/benchmark.py`, which
+reports the per-run measurements as JSON.

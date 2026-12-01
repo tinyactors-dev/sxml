@@ -40,29 +40,29 @@ def compiler_entry(build, source):
     return matches[0]
 
 
-def preprocess(entry, output):
+def preprocess(entry, output, run_command=run):
     command = list(entry["arguments"]) if "arguments" in entry else shlex.split(entry["command"])
     output_index = command.index("-o")
     del command[output_index:output_index + 2]
     command.remove("-c")
-    run([*command, "-O0", "-E", "-P"], cwd=entry["directory"], output=output)
+    run_command([*command, "-O0", "-E", "-P"], cwd=entry["directory"], output=output)
     return command[0]
 
 
-def compile_object(entry, sxml, work, source, output=None):
+def compile_object(entry, sxml, work, source, output=None, *, run_command=run):
     prefix = work / source.stem
     preprocessed = prefix.with_suffix(".i")
     syntax = prefix.with_suffix(".syntax.xml")
     lowered = prefix.with_suffix(".ir.xml")
     llvm = prefix.with_suffix(".ll")
     obj = output if output is not None else work / Path(entry["output"]).name
-    clang = preprocess(entry, preprocessed)
-    run([sxml, "xquery", "--method=xml", f"--param=source={preprocessed}", "parse.xq"],
+    clang = preprocess(entry, preprocessed, run_command)
+    run_command([sxml, "xquery", "--method=xml", f"--param=source={preprocessed}", "parse.xq"],
         cwd=HERE, output=syntax)
-    run([sxml, "xquery", "--method=xml", f"--context-item={syntax}", "lower.xq"],
+    run_command([sxml, "xquery", "--method=xml", f"--context-item={syntax}", "lower.xq"],
         cwd=HERE, output=lowered)
-    run([sxml, "transform", "emit.xsl", lowered], cwd=HERE, output=llvm)
-    run([clang, "-Wno-override-module", "-O0", "-fPIC", "-x", "ir", "-c", llvm, "-o", obj])
+    run_command([sxml, "transform", "emit.xsl", lowered], cwd=HERE, output=llvm)
+    run_command([clang, "-Wno-override-module", "-O0", "-fPIC", "-x", "ir", "-c", llvm, "-o", obj])
     return obj
 
 
