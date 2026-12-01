@@ -30,10 +30,9 @@
  * (integers beyond 2^53 may share one; the predicate decides). For "eq" a
  * key and the probe have at most one value. For "is" a key and the probe
  * are each empty or one XNode or JNode, compared by identity. The index
- * is the pairs (key value, item position) ordered by key (codepoints,
- * doubles, document order for nodes), as two vectors in an array kept in
- * the evaluation memo under the FILTER with its input; a probe is a
- * binary search.
+ * holds pairs of key values and item positions in the evaluation memo
+ * under the FILTER with its input. Strings use hash buckets with exact
+ * byte checks; the remaining keys are ordered for binary search.
  *
  * Steps (D89): the keys are evaluated on the machine, a step each as
  * usual; building charges a step per key value, and a probe a step per
@@ -46,6 +45,7 @@
 
 #include "collation_internal.h"
 #include "function_library_core_internal.h"
+#include "hash_internal.h"
 #include "memory_internal.h"
 #include "operator_internal.h"
 
@@ -77,7 +77,9 @@ enum {
     SXML_FILTER_INDEX_MEMBER_NUMBER_POSITIONS = 6,
     /* True when an index of numbers has an xs:float key. */
     SXML_FILTER_INDEX_MEMBER_HAS_FLOAT_KEYS = 7,
-    SXML_FILTER_INDEX_MEMBER_COUNT = 8,
+    /* Binary bucket heads and entry links for a codepoint string index. */
+    SXML_FILTER_INDEX_MEMBER_HASH = 8,
+    SXML_FILTER_INDEX_MEMBER_COUNT = 9,
 };
 
 /* The number view of an index (SXML_FILTER_INDEX_MEMBER_NUMBER_VIEW_MODE). */
@@ -367,6 +369,7 @@ static void keep_index_array(filter_index_state *state, sxml_item array) {
 typedef struct index_view {
     sxml_sequence keys;
     sxml_sequence positions;
+    sxml_sequence hash;
 } index_view;
 
 static index_view index_view_empty(void) {
@@ -396,6 +399,7 @@ static sxml_status store_index(sxml_dynamic_context *dynamic_context, filter_ind
         index.number_view.positions,
         sxml_sequence_from_item(index.has_float_keys ? sxml_atomic_item_true()
                                                      : sxml_atomic_item_false()),
+        index.view.hash,
     };
     sxml_item array = {.representation = 0};
     sxml_status status = sxml_array_make(
@@ -548,13 +552,12 @@ static sxml_status compare_entries(void *memory, sxml_index_pair pair, sxml_orde
     return SXML_STATUS_OK;
 }
 
-/* Sorts the entries of the task by key, then position, into two vectors
-   (owned, empty for no entries), and releases the entries. */
-static sxml_status sort_entries(sxml_dynamic_context *dynamic_context, filter_index_state *state,
-                                index_view *sorted) {
+/* Copies keys and positions into owned vectors. With a hash table,
+   keep the encounter order; numeric and node indexes use key order. */
+static sxml_status save_entries(sxml_dynamic_context *dynamic_context, filter_index_state *state,
+                                bool sort_by_key, index_view *view) {
     const sxml_allocator allocator = dynamic_context->allocator;
     const size_t entry_count = state->entry_count;
-    *sorted = index_view_empty();
     if (entry_count == 0) {
         release_entries(state, allocator);
         return SXML_STATUS_OK;
@@ -563,13 +566,16 @@ static sxml_status sort_entries(sxml_dynamic_context *dynamic_context, filter_in
     sxml_item *keys = NULL;
     sxml_item *positions = NULL;
     void *memory = NULL;
-    sxml_status status = sxml_allocator_allocate_array(
-        allocator,
-        (sxml_array_allocation_request){.element_count = entry_count,
-                                        .element_size = sizeof(size_t),
-                                        .element_alignment = alignof(size_t)},
-        &memory);
-    order = memory;
+    sxml_status status = SXML_STATUS_OK;
+    if (sort_by_key) {
+        status = sxml_allocator_allocate_array(
+            allocator,
+            (sxml_array_allocation_request){.element_count = entry_count,
+                                            .element_size = sizeof(size_t),
+                                            .element_alignment = alignof(size_t)},
+            &memory);
+        order = memory;
+    }
     if (status == SXML_STATUS_OK) {
         status = sxml_allocator_allocate_array(
             allocator,
@@ -579,17 +585,13 @@ static sxml_status sort_entries(sxml_dynamic_context *dynamic_context, filter_in
             &memory);
         keys = memory;
     }
-    if (status == SXML_STATUS_OK && (order == NULL || keys == NULL)) {
-        /* Only an array of no elements is NULL. */
-        status = SXML_STATUS_OUT_OF_MEMORY;
-    }
     if (status == SXML_STATUS_OK) {
         positions = keys + entry_count;
+    }
+    if (status == SXML_STATUS_OK && sort_by_key) {
         for (size_t entry_index = 0; entry_index < entry_count; entry_index += 1) {
             order[entry_index] = entry_index;
         }
-    }
-    if (status == SXML_STATUS_OK) {
         status = sxml_evaluator_sort_indices(
             allocator, &(sxml_index_sort_request){.indices = order,
                                                   .index_count = entry_count,
@@ -599,24 +601,25 @@ static sxml_status sort_entries(sxml_dynamic_context *dynamic_context, filter_in
     for (size_t entry_index = 0;
          status == SXML_STATUS_OK && positions != NULL && entry_index < entry_count;
          entry_index += 1) {
-        const index_entry *entry = &state->entries[order[entry_index]];
+        const index_entry *entry = &state->entries[sort_by_key ? order[entry_index] : entry_index];
         keys[entry_index] = entry->key;
         positions[entry_index] = sxml_atomic_item_from_integer((int64_t)entry->position);
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_sequence_make_vector(
             dynamic_context->item_heap,
-            (sxml_item_view){.items = keys, .item_count = entry_count}, &sorted->keys);
+            (sxml_item_view){.items = keys, .item_count = entry_count}, &view->keys);
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_sequence_make_vector(
             dynamic_context->item_heap,
-            (sxml_item_view){.items = positions, .item_count = entry_count}, &sorted->positions);
+            (sxml_item_view){.items = positions, .item_count = entry_count}, &view->positions);
     }
     if (status != SXML_STATUS_OK) {
-        sxml_sequence_release(sorted->keys);
-        sxml_sequence_release(sorted->positions);
-        *sorted = index_view_empty();
+        sxml_sequence_release(view->keys);
+        sxml_sequence_release(view->positions);
+        view->keys = sxml_sequence_empty();
+        view->positions = sxml_sequence_empty();
     }
     if (order != NULL) {
         sxml_allocator_release(allocator, order);
@@ -628,28 +631,75 @@ static sxml_status sort_entries(sxml_dynamic_context *dynamic_context, filter_in
     return status;
 }
 
-/* Sorts the entries and stores them as the index of the input. */
+/* Keep compact integer buckets and links as one memo-owned binary item.
+   A zero entry is the end of a bucket; other entries are indices plus one.
+   Walking a bucket preserves encounter order even for duplicate keys. */
+static void make_string_hash(sxml_dynamic_context *context, const filter_index_state *state,
+                             sxml_sequence *hash) {
+    const size_t count = state->entry_count;
+    if (count < 8 || count > 1000000) {
+        return;
+    }
+    size_t buckets = 8;
+    while (buckets < count) {
+        buckets *= 2;
+    }
+    const size_t byte_count = (buckets + count) * sizeof(uint32_t);
+    void *memory = NULL;
+    if (sxml_allocator_allocate(context->allocator,
+                                (sxml_allocation_request){.byte_count = byte_count,
+                                    .alignment = alignof(uint32_t)}, &memory) != SXML_STATUS_OK) {
+        return;
+    }
+    uint32_t *table = memory;
+    uint32_t *links = table + buckets;
+    memset(table, 0, buckets * sizeof(uint32_t));
+    for (size_t index = count; index != 0;) {
+        const sxml_byte_view key = string_bytes(state->entries[--index].key);
+        const size_t bucket = sxml_hash_table_bytes(0, key) & (buckets - 1);
+        links[index] = table[bucket];
+        table[bucket] = (uint32_t)index + 1;
+    }
+    sxml_item item;
+    if (sxml_atomic_item_make(context->item_heap,
+            &(sxml_atomic_item_request){
+                .type = sxml_builtin_type_identifier(SXML_TYPE_XS_BASE64_BINARY),
+                .datum = {.datum_kind = SXML_DATUM_KIND_BINARY,
+                          .datum_details.binary = {.bytes = memory, .byte_count = byte_count}}},
+            &item) == SXML_STATUS_OK) {
+        *hash = sxml_sequence_from_item(item);
+    }
+    sxml_allocator_release(context->allocator, memory);
+}
+
+/* Stores the string hash or the ordered numeric/node index. */
 static sxml_status store_entries(sxml_dynamic_context *dynamic_context,
                                  filter_index_state *state) {
     bool has_float_keys = false;
-    for (size_t entry_index = 0; entry_index < state->entry_count; entry_index += 1) {
-        const sxml_item key = state->entries[entry_index].key;
-        has_float_keys = has_float_keys ||
-                         (sxml_item_is_atomic(key) &&
-                          sxml_atomic_item_get_primitive_type(key).index == SXML_TYPE_XS_FLOAT);
+    index_view view = index_view_empty();
+    if (state->key_class == SXML_KEY_CLASS_STRING) {
+        make_string_hash(dynamic_context, state, &view.hash);
+    } else if (state->key_class == SXML_KEY_CLASS_NUMBER) {
+        for (size_t entry_index = 0; !has_float_keys && entry_index < state->entry_count;
+             entry_index += 1) {
+            has_float_keys = sxml_atomic_item_get_primitive_type(
+                state->entries[entry_index].key).index == SXML_TYPE_XS_FLOAT;
+        }
     }
-    index_view sorted = index_view_empty();
-    sxml_status status = sort_entries(dynamic_context, state, &sorted);
+    const bool sorted = sxml_sequence_get_representation(view.hash) ==
+                        SXML_SEQUENCE_REPRESENTATION_EMPTY;
+    sxml_status status = save_entries(dynamic_context, state, sorted, &view);
     if (status == SXML_STATUS_OK) {
         status = store_index(dynamic_context, state,
                              (memo_index){.mode = SXML_FILTER_INDEX_MODE_INDEXED,
-                                          .view = sorted,
+                                          .view = view,
                                           .number_view_mode = SXML_NUMBER_VIEW_MODE_ABSENT,
                                           .number_view = index_view_empty(),
                                           .has_float_keys = has_float_keys});
     }
-    sxml_sequence_release(sorted.keys);
-    sxml_sequence_release(sorted.positions);
+    sxml_sequence_release(view.keys);
+    sxml_sequence_release(view.positions);
+    sxml_sequence_release(view.hash);
     return status;
 }
 
@@ -745,13 +795,88 @@ typedef struct candidate_positions {
     size_t *positions;
     size_t position_count;
     size_t position_capacity;
+    bool needs_ordering;
+    size_t inline_positions[8];
 } candidate_positions;
+
+static size_t *candidate_data(candidate_positions *candidates) {
+    return candidates->positions == NULL ? candidates->inline_positions : candidates->positions;
+}
+
+static sxml_status add_candidate(sxml_dynamic_context *context, candidate_positions *candidates,
+                                  sxml_sequence positions, uint64_t index) {
+    sxml_item item;
+    const sxml_status status = sxml_sequence_get_item(
+        positions, (sxml_item_request){.item_index = index}, &item);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    const size_t position = (size_t)item.payload.integer;
+    size_t *data = candidate_data(candidates);
+    if (candidates->position_count != 0) {
+        const size_t previous = data[candidates->position_count - 1];
+        if (previous == position) {
+            return SXML_STATUS_OK;
+        }
+        candidates->needs_ordering |= previous > position;
+    }
+    if (candidates->position_count == candidates->position_capacity) {
+        void *elements = candidates->positions;
+        const sxml_status grown = sxml_evaluator_grow(
+            context->allocator,
+            &(sxml_evaluator_growth){.elements = &elements,
+                .element_capacity = &candidates->position_capacity,
+                .element_count = candidates->position_count,
+                .required_count = candidates->position_count + 1,
+                .element_byte_count = sizeof(size_t), .alignment = alignof(size_t)});
+        if (grown != SXML_STATUS_OK) {
+            return grown;
+        }
+        if (candidates->positions == NULL) {
+            memcpy(elements, data, sizeof(candidates->inline_positions));
+        }
+        candidates->positions = elements;
+        data = elements;
+    }
+    data[candidates->position_count++] = position;
+    return SXML_STATUS_OK;
+}
 
 /* A probe value to look up in one view of an index. */
 typedef struct probe_lookup {
     index_view view;
     sxml_item value;
 } probe_lookup;
+
+/* The memo's binary storage need not be aligned for integers. */
+static uint32_t hash_word(sxml_byte_view table, size_t index) {
+    uint32_t word;
+    memcpy(&word, table.bytes + index * sizeof(word), sizeof(word));
+    return word;
+}
+
+static sxml_status add_string_candidates(sxml_dynamic_context *context, probe_lookup lookup,
+                                         sxml_byte_view hash, size_t key_count,
+                                         candidate_positions *candidates) {
+    const sxml_byte_view value = string_bytes(lookup.value);
+    const size_t buckets = hash.byte_count / sizeof(uint32_t) - key_count;
+    const size_t bucket = sxml_hash_table_bytes(0, value) & (buckets - 1);
+    uint32_t entry = hash_word(hash, bucket);
+    while (entry != 0) {
+        const size_t index = entry - 1;
+        sxml_item key;
+        sxml_status status = sxml_sequence_get_item(
+            lookup.view.keys, (sxml_item_request){.item_index = index}, &key);
+        if (status == SXML_STATUS_OK && sxml_byte_view_equals(string_bytes(key), value)) {
+            status = add_candidate(context, candidates, lookup.view.positions, index);
+        }
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        entry = hash_word(hash, buckets + index);
+    }
+    return SXML_STATUS_OK;
+}
 
 static sxml_status add_candidates_of(sxml_dynamic_context *dynamic_context, probe_lookup lookup,
                                      candidate_positions *candidates) {
@@ -760,6 +885,16 @@ static sxml_status add_candidates_of(sxml_dynamic_context *dynamic_context, prob
     const sxml_sequence positions = lookup.view.positions;
     uint64_t key_count = 0;
     sxml_status status = sxml_sequence_count(keys, NULL, &key_count);
+    if (status == SXML_STATUS_OK &&
+        sxml_sequence_get_representation(lookup.view.hash) != SXML_SEQUENCE_REPRESENTATION_EMPTY) {
+        sxml_atomic_datum datum;
+        status = sxml_atomic_item_get_datum(lookup.view.hash.content, &datum);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        return add_string_candidates(dynamic_context, lookup, datum.datum_details.binary,
+                                      (size_t)key_count, candidates);
+    }
     uint64_t key_index = status == SXML_STATUS_OK
                              ? lower_bound((key_search){.keys = keys,
                                                         .key_count = key_count,
@@ -767,31 +902,12 @@ static sxml_status add_candidates_of(sxml_dynamic_context *dynamic_context, prob
                              : key_count;
     while (status == SXML_STATUS_OK && key_index < key_count) {
         sxml_item key = {.representation = 0};
-        sxml_item position = {.representation = 0};
         status = sxml_sequence_get_item(
             keys, (sxml_item_request){.item_index = key_index, .error_record = NULL}, &key);
         if (status != SXML_STATUS_OK || compare_keys(key, value) != SXML_ORDERING_EQUAL) {
             break;
         }
-        status = sxml_sequence_get_item(
-            positions, (sxml_item_request){.item_index = key_index, .error_record = NULL},
-            &position);
-        if (status == SXML_STATUS_OK && candidates->position_count == candidates->position_capacity) {
-            void *elements = candidates->positions;
-            status = sxml_evaluator_grow(
-                dynamic_context->allocator,
-                &(sxml_evaluator_growth){.elements = &elements,
-                                         .element_capacity = &candidates->position_capacity,
-                                         .element_count = candidates->position_count,
-                                         .required_count = candidates->position_count + 1,
-                                         .element_byte_count = sizeof(size_t),
-                                         .alignment = alignof(size_t)});
-            candidates->positions = elements;
-        }
-        if (status == SXML_STATUS_OK) {
-            candidates->positions[candidates->position_count] = (size_t)position.payload.integer;
-            candidates->position_count += 1;
-        }
+        status = add_candidate(dynamic_context, candidates, positions, key_index);
         key_index += 1;
     }
     return status;
@@ -810,14 +926,14 @@ static sxml_status compare_positions(void *memory, sxml_index_pair pair, sxml_or
 /* The positions of the candidates found and the input they are of. */
 typedef struct candidate_request {
     const filter_index_state *state;
-    const candidate_positions *candidates;
+    candidate_positions *candidates;
 } candidate_request;
 
 /* The candidates' items, in input order without repeats, owned. */
 static sxml_status make_candidates(sxml_dynamic_context *dynamic_context,
                                    candidate_request request, sxml_sequence *result) {
     const filter_index_state *state = request.state;
-    const candidate_positions *candidates = request.candidates;
+    candidate_positions *candidates = request.candidates;
     const sxml_allocator allocator = dynamic_context->allocator;
     const size_t count = candidates->position_count;
     if (count == 0) {
@@ -825,37 +941,41 @@ static sxml_status make_candidates(sxml_dynamic_context *dynamic_context,
         return SXML_STATUS_OK;
     }
     void *memory = NULL;
-    sxml_status status = sxml_allocator_allocate_array(
-        allocator,
-        (sxml_array_allocation_request){.element_count = count,
-                                        .element_size = sizeof(size_t),
-                                        .element_alignment = alignof(size_t)},
-        &memory);
-    size_t *order = memory;
-    sxml_item *items = NULL;
-    if (status == SXML_STATUS_OK) {
+    size_t *order = NULL;
+    size_t *positions = candidate_data(candidates);
+    sxml_status status = SXML_STATUS_OK;
+    if (candidates->needs_ordering) {
+        status = sxml_allocator_allocate_array(
+            allocator,
+            (sxml_array_allocation_request){.element_count = count,
+                                            .element_size = sizeof(size_t),
+                                            .element_alignment = alignof(size_t)},
+            &memory);
+        order = memory;
+        if (status == SXML_STATUS_OK) {
+            for (size_t index = 0; index < count; index += 1) {
+                order[index] = index;
+            }
+            status = sxml_evaluator_sort_indices(
+                allocator, &(sxml_index_sort_request){.indices = order, .index_count = count,
+                    .compare = compare_positions, .compare_state = positions});
+        }
+    }
+    sxml_item inline_items[8];
+    sxml_item *items = inline_items;
+    if (status == SXML_STATUS_OK && count > sizeof(inline_items) / sizeof(*inline_items)) {
         status = sxml_allocator_allocate_array(
             allocator,
             (sxml_array_allocation_request){.element_count = count,
                                             .element_size = sizeof(sxml_item),
                                             .element_alignment = alignof(sxml_item)},
             &memory);
-        items = memory;
-    }
-    for (size_t index = 0; status == SXML_STATUS_OK && index < count; index += 1) {
-        order[index] = index;
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_evaluator_sort_indices(
-            allocator, &(sxml_index_sort_request){.indices = order,
-                                                  .index_count = count,
-                                                  .compare = compare_positions,
-                                                  .compare_state = candidates->positions});
+        items = status == SXML_STATUS_OK ? memory : NULL;
     }
     size_t item_count = 0;
     size_t previous = SIZE_MAX;
     for (size_t index = 0; status == SXML_STATUS_OK && index < count; index += 1) {
-        const size_t position = candidates->positions[order[index]];
+        const size_t position = positions[order == NULL ? index : order[index]];
         if (position == previous) {
             continue;
         }
@@ -877,7 +997,7 @@ static sxml_status make_candidates(sxml_dynamic_context *dynamic_context,
     if (order != NULL) {
         sxml_allocator_release(allocator, order);
     }
-    if (items != NULL) {
+    if (items != NULL && items != inline_items) {
         sxml_allocator_release(allocator, items);
     }
     return status;
@@ -895,8 +1015,12 @@ static key_class index_key_class(const filter_index_state *state) {
 }
 
 static index_view index_view_of(const filter_index_state *state, size_t keys_member) {
-    return (index_view){.keys = index_member(state->index_array, keys_member),
-                        .positions = index_member(state->index_array, keys_member + 1)};
+    return (index_view){
+        .keys = index_member(state->index_array, keys_member),
+        .positions = index_member(state->index_array, keys_member + 1),
+        .hash = keys_member == SXML_FILTER_INDEX_MEMBER_KEYS
+                    ? index_member(state->index_array, SXML_FILTER_INDEX_MEMBER_HASH)
+                    : sxml_sequence_empty()};
 }
 
 /* ------------------------------------- Numbers against untyped keys */
@@ -1042,7 +1166,7 @@ static sxml_status make_number_view(sxml_dynamic_context *dynamic_context,
     }
     number_view made = {.mode = mode, .view = index_view_empty()};
     if (mode == SXML_NUMBER_VIEW_MODE_MADE) {
-        status = sort_entries(dynamic_context, state, &made.view);
+        status = save_entries(dynamic_context, state, true, &made.view);
     } else {
         release_entries(state, dynamic_context->allocator);
     }
@@ -1136,7 +1260,8 @@ static sxml_status answer_probe(sxml_dynamic_context *dynamic_context, filter_in
     if (status == SXML_STATUS_OK) {
         status = sxml_dynamic_context_charge_steps(dynamic_context, value_count);
     }
-    candidate_positions candidates = {.positions = NULL, .position_count = 0, .position_capacity = 0};
+    candidate_positions candidates = {
+        .position_capacity = sizeof(candidates.inline_positions) / sizeof(size_t)};
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(values);
     while (status == SXML_STATUS_OK && is_answerable) {
         sxml_iteration_step step;

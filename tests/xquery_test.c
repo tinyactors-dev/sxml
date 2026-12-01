@@ -405,6 +405,14 @@ static const query_case query_cases[] = {
                 "4 0 1 3 6"),
     QUERY_VALUE("scan-initial-item-without-action",
                 "head(scan(generate(1, fn { error() }), 42, fn { error() }))?1", "42"),
+    QUERY_VALUE("string-hash-join-order-and-numeric-fallback",
+                "let $rows := for $i in 1 to 20 return "
+                "element row {attribute k {if ($i le 10) then '2' else '1'}, attribute p {$i}} "
+                "let $probes := [(), ('1', '2', '1'), 2, '1', 'none'] "
+                "for $i in 1 to 5 let $probe := $probes($i) "
+                "return concat('[', string-join($rows[@k = $probe]/@p, ','), ']')",
+                "[] [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20] "
+                "[1,2,3,4,5,6,7,8,9,10] [11,12,13,14,15,16,17,18,19,20] []"),
     QUERY_VALUE("update-detached-bottom-up",
                 "let $input := <a><x><x>1</x></x></a> "
                 "return ($input, update($input, fn { .//x }, {'replace-value': fn { "
