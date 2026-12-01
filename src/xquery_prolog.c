@@ -58,6 +58,7 @@
  * Section numbers are of XQuery 4.0 (W3C QT4 CG draft, 13 October 2026)
  * unless another specification is named.
  */
+#include "register_plan_internal.h"
 #include "xquery_lower_internal.h"
 
 #include "evaluator_machine_internal.h"
@@ -2454,6 +2455,7 @@ sxml_status sxml_xquery_compile_module(const sxml_xquery_lowering_request *reque
         return status;
     }
     sxml_ir_unit_seal(new_unit);
+    sxml_ir_compile_register_plan(new_unit);
     *unit = new_unit;
     return SXML_STATUS_OK;
 }

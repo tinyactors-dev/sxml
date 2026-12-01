@@ -28,6 +28,7 @@
  * Section numbers are of XQuery 4.0 unless another specification is
  * named.
  */
+#include "register_plan_internal.h"
 #include "sxml/xquery.h"
 
 #include "processor_internal.h"
@@ -660,6 +661,14 @@ static sxml_status apply_pending_updates(const sxml_xquery_query *query,
     }
     sxml_xquery_release_updated_trees(&updated_trees);
     return status;
+}
+
+sxml_status sxml_xquery_query_write_plan(const sxml_xquery_query *query,
+                                         sxml_memory_view output, size_t *byte_count) {
+    if (query == NULL || query->unit == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return sxml_register_plan_write(query->unit, output, byte_count);
 }
 
 sxml_status sxml_xquery_query_evaluate(const sxml_xquery_query *query,

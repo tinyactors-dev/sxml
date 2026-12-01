@@ -1653,6 +1653,7 @@ struct sxml_ir_unit {
     sxml_ir_static_context static_context;
     void *static_context_memory;
 
+    struct sxml_register_plan *register_plan;
     sxml_forward_path *forward_paths;
     sxml_ir_attribute_lookup *attribute_lookups;
     sxml_ir_expression *expressions;

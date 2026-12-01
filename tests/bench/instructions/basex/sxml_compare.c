@@ -1,7 +1,8 @@
-#include "sxml_host.h"
+#include "arena_join.h"
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <valgrind/callgrind.h>
 
 static void fail(const sxml_host_processor *host, const char *description) {
@@ -34,15 +35,44 @@ static sxml_byte_view read_file(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 3 || argc > 4) {
-        fail(NULL, "Usage: sxml_basex_compare QUERY DOCUMENT [WARMUP_COUNT]");
+    if (argc < 3 || argc > 5) {
+        fail(NULL, "Usage: sxml_basex_compare QUERY DOCUMENT "
+                   "[WARMUP_COUNT [MODE]]\n"
+                   "Modes: arena-fresh, arena-reuse, arena-project, arena-group-counts, "
+                   "arena-group-items, arena-extract-late, arena-extract-eager");
     }
     unsigned long warmup_count = 1;
-    if (argc == 4) {
+    if (argc >= 4) {
         char *end = NULL;
         warmup_count = strtoul(argv[3], &end, 10);
         if (end == argv[3] || *end != '\0' || warmup_count > 32) {
             fail(NULL, "WARMUP_COUNT must be an integer from 0 to 32");
+        }
+    }
+    arena_join_mode evaluation_mode = ARENA_JOIN_FRESH;
+    if (argc == 5) {
+        const struct {
+            const char *name;
+            arena_join_mode mode;
+        } modes[] = {
+            {"arena-fresh", ARENA_JOIN_FRESH},
+            {"arena-reuse", ARENA_JOIN_REUSE},
+            {"arena-project", ARENA_JOIN_PROJECT},
+            {"arena-group-counts", ARENA_GROUP_COUNTS},
+            {"arena-group-items", ARENA_GROUP_ITEMS},
+            {"arena-extract-late", ARENA_EXTRACT_LATE},
+            {"arena-extract-eager", ARENA_EXTRACT_EAGER},
+        };
+        bool found = false;
+        for (size_t index = 0; index < sizeof(modes) / sizeof(*modes); ++index) {
+            if (strcmp(argv[4], modes[index].name) == 0) {
+                evaluation_mode = modes[index].mode;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            fail(NULL, "Unknown arena evaluation mode");
         }
     }
     const sxml_byte_view input = read_file(argv[2]);
@@ -62,9 +92,12 @@ int main(int argc, char **argv) {
     if (query == NULL) {
         fail(host, "Could not compile query");
     }
+    arena_join *join = argc == 5 ? arena_join_create(document) : NULL;
     sxml_host_query_evaluate_request request = {.context_value = document};
     for (unsigned long repeat = 0; repeat < warmup_count; repeat += 1) {
-        sxml_host_value *warmup = sxml_host_query_evaluate(query, &request);
+        sxml_host_value *warmup =
+            join == NULL ? sxml_host_query_evaluate(query, &request)
+                         : arena_join_evaluate(join, evaluation_mode);
         if (warmup == NULL) {
             fail(host, "Warm-up query failed");
         }
@@ -72,14 +105,18 @@ int main(int argc, char **argv) {
     }
     CALLGRIND_TOGGLE_COLLECT;
     for (unsigned repeat = 0; repeat < 3; ++repeat) {
-        sxml_host_value *value = sxml_host_query_evaluate(query, &request);
+        sxml_host_value *value =
+            join == NULL ? sxml_host_query_evaluate(query, &request)
+                         : arena_join_evaluate(join, evaluation_mode);
         if (value == NULL) {
             fail(host, "Query failed");
         }
         sxml_host_value_release(value);
     }
     CALLGRIND_TOGGLE_COLLECT;
-    sxml_host_value *result = sxml_host_query_evaluate(query, &request);
+    sxml_host_value *result =
+        join == NULL ? sxml_host_query_evaluate(query, &request)
+                     : arena_join_evaluate(join, evaluation_mode);
     if (result == NULL || sxml_host_query_serialize(query, result) != SXML_STATUS_OK) {
         fail(host, "Could not serialize result");
     }
@@ -88,6 +125,7 @@ int main(int argc, char **argv) {
         fail(NULL, "Could not write result");
     }
     sxml_host_value_release(result);
+    arena_join_destroy(join);
     sxml_host_query_destroy(query);
     sxml_host_value_release(document);
     if (sxml_host_processor_destroy(host) != 0) {

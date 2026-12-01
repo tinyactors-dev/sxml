@@ -111,6 +111,23 @@ static inline uint32_t sxml_arena_name_summary_bit(sxml_name_identifier name) {
     return UINT32_C(1) << (name.index % 32);
 }
 
+/* Narrow exact-name axes for stored nodes in a completed arena. */
+typedef struct sxml_named_axis_cursor {
+    sxml_tree *tree;
+    sxml_name_identifier name;
+    uint32_t next;
+    uint32_t attributes_left;
+    bool is_attribute;
+} sxml_named_axis_cursor;
+
+void sxml_arena_named_axis_start(sxml_node_reference origin, sxml_axis axis,
+                                 sxml_name_identifier name, sxml_named_axis_cursor *cursor);
+bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_reference *node);
+
+/* Borrows the string value of an untyped attribute or flat element.
+   Returns false if the ordinary XDM string-value rules are needed. */
+bool sxml_arena_flat_untyped_text(sxml_node_reference node, sxml_byte_view *text);
+
 /* ------------------------------------------------------------ Axis walks */
 
 /*

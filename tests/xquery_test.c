@@ -804,7 +804,73 @@ static void test_xml_1_1_query_text(sxml_test_state *state) {
     }
 }
 
+static void test_register_report_and_fallback(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    const sxml_byte_view expression = TEXT(
+        "declare option output:method 'text'; "
+        "string-join(for $row in /catalog/rows/row "
+        "where xs:decimal($row/amount) ge 42 "
+        "return concat($row/item/@code, '|', $row/customer/@id, '|', $row/amount), "
+        "codepoints-to-string(10))");
+    sxml_xquery_query *query = NULL;
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = expression}, &query) == SXML_STATUS_OK);
+    char plan[1024] = {0};
+    size_t size = 0;
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(query, (sxml_memory_view){0}, &size) ==
+                              SXML_STATUS_CAPACITY_EXCEEDED);
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(query,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1}, &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "0 OpenPath c0 <- /catalog/rows/row") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "4 DecimalGE t0 >= 42") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "5 JumpFalse p0 -> 2\n6 ReadField r0/item/@code") != NULL);
+    sxml_xquery_query_destroy(query);
+
+    const struct {
+        sxml_byte_view document;
+        sxml_byte_view output;
+        sxml_byte_view error;
+    } tests[] = {
+        {TEXT("<catalog><rows><row><customer id='a'/></row></rows></catalog>"),
+         TEXT(""), {0}},
+        {TEXT("<catalog><rows><row><amount>41.9</amount><customer id='a'/>"
+              "<customer id='b'/></row><row><amount>0042.00</amount><item code='c'/>"
+              "<customer id='d'/></row><row><amount>50</amount></row></rows></catalog>"),
+         TEXT("c|d|0042.00\n||50"), {0}},
+        {TEXT("<catalog><rows><row><amount>+42.00</amount><item code='e'/>"
+              "<customer id='f'/></row></rows></catalog>"), TEXT("e|f|+42.00"), {0}},
+        {TEXT("<catalog><rows><row><amount>42</amount><customer id='a'/>"
+              "<customer id='b'/></row></rows></catalog>"), TEXT("|ab|42"), {0}},
+        {TEXT("<catalog><rows><row><amount>oops</amount></row></rows></catalog>"),
+         {0}, TEXT("FORG0001")},
+        {TEXT("<catalog><rows><row><amount>42</amount><amount>43</amount></row></rows></catalog>"),
+         {0}, TEXT("XPTY0004")},
+    };
+    for (size_t i = 0; i < SXML_TEST_COUNT(tests); ++i) {
+        sxml_item document;
+        SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
+            test_fixture.processor, &(sxml_xml_parse_request){.input = tests[i].document},
+            &document) == SXML_STATUS_OK);
+        query_run run = {.expression_text = expression, .dynamic_context = {
+            .has_context_value = true, .context_value = sxml_sequence_from_item(document)}};
+        const sxml_status status = run_query(&test_fixture, &run);
+        if (tests[i].error.byte_count == 0) {
+            SXML_TEST_EXPECT(state, status == SXML_STATUS_OK);
+            SXML_TEST_EXPECT(state, output_is(&test_fixture, tests[i].output));
+        } else {
+            SXML_TEST_EXPECT(state, status != SXML_STATUS_OK);
+            SXML_TEST_EXPECT(state, error_code_is(&run, tests[i].error));
+        }
+        sxml_item_release(document);
+    }
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xquery_test_cases[] = {
+    {.name = "register_report_and_fallback", .function = test_register_report_and_fallback},
     {.name = "queries_round_trip", .function = test_queries_round_trip},
     {.name = "cursor_high_position_under_heap_limit",
      .function = test_cursor_high_position_under_heap_limit},

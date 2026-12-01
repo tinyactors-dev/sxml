@@ -21,6 +21,7 @@ const languageSections: DefaultTheme.SidebarItem[] = [
 ]
 // Put the generated language topics after the index and other guides.
 const [referenceIndex, languageGuides, ...functionSections] = referenceSidebar
+const architecture = { text: 'Architecture', link: '/reference/architecture/' }
 const bookSidebar = JSON.parse(
   readFileSync(new URL('../book/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
@@ -90,7 +91,7 @@ export default defineConfig({
     ],
     sidebar: {
       '/reference/xsd-reference/': readLanguageSidebar('xsd'),
-      '/reference/': [referenceIndex, languageGuides, ...languageSections, ...functionSections],
+      '/reference/': [referenceIndex, architecture, languageGuides, ...languageSections, ...functionSections],
       '/book/': bookSidebar,
     },
     search: { provider: 'local' },

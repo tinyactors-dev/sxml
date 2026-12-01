@@ -89,6 +89,12 @@ static const sxml_cli_option sxml_xquery_options[] = {
         .summary = SXML_BYTE_VIEW_INITIALIZER(
             "Serialization method of the result, replacing the query's"),
     },
+    {
+        .long_name = SXML_BYTE_VIEW_INITIALIZER("explain"),
+        .value_kind = SXML_CLI_VALUE_KIND_NONE,
+        .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
+        .summary = SXML_BYTE_VIEW_INITIALIZER("Print the compiled execution plan"),
+    },
     SXML_QUERY_LOCATIONS_OPTION,
     SXML_QUERY_INPUT_FORMAT_OPTION,
     SXML_QUERY_FILE_ACCESS_OPTION,
@@ -310,6 +316,28 @@ static sxml_sequence sxml_xquery_updated_output(const sxml_query_run *run,
     return dynamic_context.context_value;
 }
 
+static sxml_status sxml_xquery_explain(const sxml_cli_invocation *invocation,
+                                        const sxml_xquery_query *query) {
+    size_t size = 0;
+    sxml_status status = sxml_xquery_query_write_plan(query, (sxml_memory_view){0}, &size);
+    void *bytes = NULL;
+    if (status == SXML_STATUS_CAPACITY_EXCEEDED) {
+        status = sxml_allocator_allocate(invocation->allocator,
+                                         (sxml_allocation_request){.byte_count = size, .alignment = 1},
+                                         &bytes);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_xquery_query_write_plan(
+                query, (sxml_memory_view){.bytes = bytes, .byte_count = size}, &size);
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        sxml_cli_writer_write(invocation->standard_output,
+                              (sxml_byte_view){.bytes = bytes, .byte_count = size});
+    }
+    sxml_allocator_release(invocation->allocator, bytes);
+    return status;
+}
+
 /* Compiles, evaluates and writes the query. */
 static sxml_cli_exit_code sxml_xquery_evaluate(sxml_query_run *run,
                                                const sxml_xquery_text *query_text) {
@@ -325,6 +353,14 @@ static sxml_cli_exit_code sxml_xquery_evaluate(sxml_query_run *run,
                                            .static_context = sxml_query_run_static_context(run),
                                            .error_record = &error_record},
         &query);
+    if (status == SXML_STATUS_OK && sxml_query_has_option(invocation, SXML_TEXT("explain"))) {
+        status = sxml_xquery_explain(invocation, query);
+        sxml_xquery_query_destroy(query);
+        return status == SXML_STATUS_OK ? SXML_CLI_EXIT_SUCCESS
+            : sxml_query_run_fail(run, &(sxml_query_failure){.source_name = query_text->source_name,
+                                                            .error_record = &error_record,
+                                                            .status = status});
+    }
     if (status == SXML_STATUS_OK) {
         /* After compiling: the query decides whether the document keeps
            its locations (D313). */

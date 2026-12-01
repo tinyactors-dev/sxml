@@ -2175,6 +2175,70 @@ static bool sxml_arena_node_has_flag(const sxml_arena_node *node,
     return (node->flags & flag) != 0;
 }
 
+void sxml_arena_named_axis_start(sxml_node_reference origin, sxml_axis axis,
+                                 sxml_name_identifier name, sxml_named_axis_cursor *cursor) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(origin.tree->state);
+    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, origin.node_index.index);
+    const bool attribute = axis == SXML_AXIS_ATTRIBUTE;
+    *cursor = (sxml_named_axis_cursor){
+        .tree = origin.tree, .name = name, .next = UINT32_MAX,
+        .attributes_left = attribute ? node->attribute_count : 0, .is_attribute = attribute};
+    if (attribute && cursor->attributes_left != 0) {
+        cursor->next = origin.node_index.index + 1;
+    } else if (!attribute && sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_CHILD)) {
+        cursor->next = origin.node_index.index + 1 + node->attribute_count;
+    }
+}
+
+bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_reference *node) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(cursor->tree->state);
+    while (cursor->next != UINT32_MAX) {
+        const uint32_t number = cursor->next;
+        const sxml_arena_node *stored = sxml_arena_tree_get_node(arena, number);
+        if (cursor->is_attribute) {
+            cursor->attributes_left -= 1;
+            cursor->next = cursor->attributes_left != 0 ? number + 1 : UINT32_MAX;
+        } else {
+            cursor->next = sxml_arena_node_has_flag(stored, SXML_ARENA_NODE_HAS_NEXT_SIBLING)
+                               ? stored->next_sibling : UINT32_MAX;
+        }
+        if (stored->node_name.index == cursor->name.index &&
+            stored->node_kind == (cursor->is_attribute ? SXML_NODE_KIND_ATTRIBUTE : SXML_NODE_KIND_ELEMENT)) {
+            *node = sxml_node_reference_of_stored_node(
+                (sxml_stored_node_request){.tree = cursor->tree, .node_number = number});
+            return true;
+        }
+    }
+    return false;
+}
+
+bool sxml_arena_flat_untyped_text(sxml_node_reference reference, sxml_byte_view *text) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(reference.tree->state);
+    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, reference.node_index.index);
+    if (node->node_kind == SXML_NODE_KIND_ATTRIBUTE &&
+        node->type_annotation.index == SXML_TYPE_XS_UNTYPED_ATOMIC) {
+        *text = node->content;
+        return true;
+    }
+    if (node->node_kind != SXML_NODE_KIND_ELEMENT ||
+        node->type_annotation.index != SXML_TYPE_XS_UNTYPED ||
+        sxml_arena_node_has_flag(node, SXML_ARENA_NODE_IS_NILLED)) {
+        return false;
+    }
+    if (!sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_CHILD)) {
+        *text = SXML_BYTE_VIEW_FROM_LITERAL("");
+        return true;
+    }
+    const sxml_arena_node *child = sxml_arena_tree_get_node(
+        arena, reference.node_index.index + 1 + node->attribute_count);
+    if (child->node_kind != SXML_NODE_KIND_TEXT ||
+        sxml_arena_node_has_flag(child, SXML_ARENA_NODE_HAS_NEXT_SIBLING)) {
+        return false;
+    }
+    *text = child->content;
+    return true;
+}
+
 static sxml_status sxml_arena_tree_describe_node(
     void *state, sxml_node_index node_index,
     sxml_node_description *description) {

@@ -10,6 +10,7 @@
  */
 #include "ir_internal.h"
 #include "ir_pass_internal.h"
+#include "register_plan_internal.h"
 
 #include "decimal_internal.h"
 #include "text_form_internal.h"
@@ -146,6 +147,7 @@ void sxml_ir_unit_finalize(sxml_ir_unit *unit) {
         sxml_sequence_release(unit->constants[constant_index]);
     }
     sxml_allocator allocator = unit->allocator;
+    sxml_allocator_release(allocator, unit->register_plan);
     while (unit->forward_paths != NULL) {
         sxml_forward_path *path = unit->forward_paths;
         unit->forward_paths = path->next;
@@ -384,6 +386,13 @@ static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_in
         return true;
     }
     return false;
+}
+
+bool sxml_ir_describe_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_index index,
+                                   sxml_ir_slot input, sxml_forward_path *path) {
+    unsigned fuel = 32;
+    *path = (sxml_forward_path){.input = sxml_ir_slot_atom(input)};
+    return compile_forward_path(unit, index, input, 0, &fuel, path);
 }
 
 static sxml_ir_atom forward_path_input(const sxml_ir_unit *unit,

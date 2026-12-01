@@ -216,6 +216,13 @@ SXML_EXPORT void sxml_xquery_query_destroy(sxml_xquery_query *query);
 /* Whether query's body is an updating expression. False for NULL. */
 SXML_EXPORT bool sxml_xquery_query_is_updating(const sxml_xquery_query *query);
 
+/* Writes a diagnostic description of the selected physical plan, or
+   "Ordinary IR". The text format is for inspection and may change.
+   On CAPACITY_EXCEEDED, writes its prefix and sets *byte_count to the
+   required size. Pass an empty view to determine that size. */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_xquery_query_write_plan(
+    const sxml_xquery_query *query, sxml_memory_view output, size_t *byte_count);
+
 /* One tree an updating query changed. */
 typedef struct sxml_xquery_updated_tree {
     /* The root of the tree as the query read it: a document node, or the

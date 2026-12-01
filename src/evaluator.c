@@ -14,6 +14,7 @@
  * quantified expressions, 4.16 instance of and treat, 4.17 cast, 4.18
  * simple map). The machine is described in src/evaluator_internal.h.
  */
+#include "register_plan_internal.h"
 #include "cast_internal.h"
 #include "collation_internal.h"
 #include "decimal_internal.h"
@@ -7072,6 +7073,31 @@ static sxml_status sxml_machine_read_deferred_input(sxml_dynamic_context *contex
     return sxml_machine_push_operand(context, &operand);
 }
 
+static bool sxml_try_register_plan(sxml_dynamic_context *context,
+                                   const sxml_register_plan *plan, sxml_status *status) {
+    const sxml_evaluator_task *task = sxml_machine_top(context);
+    if (task->phase != 0 || task->delivers_content || task->input_cursor != NULL ||
+        task->output_cursor != NULL || task->item_demand != 0) {
+        return false;
+    }
+    sxml_sequence input;
+    sxml_node_reference root;
+    if (!sxml_machine_peek_atom(context, plan->path->input, &input) ||
+        input.content.representation != SXML_ITEM_REPRESENTATION_NODE ||
+        sxml_item_get_node(input.content, &root) != SXML_STATUS_OK ||
+        !root.tree->is_completed_arena || root.namespace_number != 0 ||
+        root.tree->name_pool != sxml_item_heap_get_name_pool(context->item_heap)) {
+        return false;
+    }
+    sxml_sequence result;
+    bool handled;
+    *status = sxml_register_plan_run(context, plan, root, &handled, &result);
+    if (*status == SXML_STATUS_OK && handled) {
+        *status = sxml_machine_finish(context, result);
+    }
+    return handled || *status != SXML_STATUS_OK;
+}
+
 /* Only singleton completed XML trees qualify. If the original work does
    not fit the step budget, let ordinary IR identify the failing instruction. */
 static bool sxml_try_forward_path(sxml_dynamic_context *context,
@@ -7165,6 +7191,11 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
     const sxml_ir_expression *expression =
         sxml_ir_unit_get_expression(task->function->unit, task->expression);
     sxml_status path_status;
+    const sxml_register_plan *plan = task->function->unit->register_plan;
+    if (plan != NULL && task->expression.value == plan->entry.value &&
+        sxml_try_register_plan(context, plan, &path_status)) {
+        return path_status;
+    }
     if (expression->attribute_lookup != NULL && sxml_try_attribute_lookup(context, expression, &path_status)) {
         return path_status;
     }
