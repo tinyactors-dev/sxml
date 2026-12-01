@@ -612,6 +612,12 @@ static void test_context_value_is_a_parsed_document(sxml_test_state *state) {
                                          .context_value = sxml_sequence_from_item(document)}};
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("9.0e1 \"John Doe 2\"")));
+    run.expression_text = TEXT("string-join(/works/employee/@name, '|'), "
+                               "count((/works, /works)/employee/@name), "
+                               "empty(/works/Q{urn:other}employee/@name)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("\"Jane Doe 1|John Doe 2\" 2 true()")));
     /* The same evaluation without a focus. */
     run.dynamic_context.has_context_value = false;
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_DYNAMIC_ERROR);

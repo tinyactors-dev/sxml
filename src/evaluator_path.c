@@ -1071,6 +1071,53 @@ static sxml_status sxml_step_json_node(const sxml_step_output *output,
     return SXML_STATUS_INVALID_ARGUMENT;
 }
 
+/* A fixed-depth stack of forward axes. Materialize only the final nodes. */
+sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
+                                           const sxml_forward_path *path,
+                                           sxml_node_reference root, sxml_sequence *result,
+                                           uint64_t *step_count) {
+    sxml_axis_walk walks[SXML_FORWARD_PATH_MAX_STEPS];
+    sxml_item_list list = sxml_item_list_start(context->allocator);
+    size_t depth = 0;
+    *step_count = path->step_cost[0];
+    sxml_status status = sxml_axis_walk_start(
+        (sxml_axis_request){.origin = root, .axis = path->steps[0].axis}, &walks[0]);
+    while (status == SXML_STATUS_OK) {
+        sxml_described_node node;
+        status = sxml_axis_walk_next(&walks[depth], &node);
+        if (status != SXML_STATUS_OK) {
+            break;
+        }
+        if (!node.has_node) {
+            if (depth == 0) {
+                break;
+            }
+            depth -= 1;
+            continue;
+        }
+        const sxml_forward_path_step step = path->steps[depth];
+        const sxml_node_kind kind =
+            step.axis == SXML_AXIS_CHILD ? SXML_NODE_KIND_ELEMENT : SXML_NODE_KIND_ATTRIBUTE;
+        if (node.description.node_kind != kind || node.description.node_name.index != step.name.index) {
+            continue;
+        }
+        *step_count += path->step_cost[depth + 1];
+        if (depth + 1 == path->count) {
+            status = sxml_item_list_take(&list, sxml_node_item_make(node.node));
+        } else {
+            depth += 1;
+            status = sxml_axis_walk_start(
+                (sxml_axis_request){.origin = node.node, .axis = path->steps[depth].axis},
+                &walks[depth]);
+        }
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_item_list_finalize(&list);
+        return status;
+    }
+    return sxml_item_list_finish(&list, context->item_heap, result);
+}
+
 /* True for a step whose results from several origins need sorting: every
    axis but self, child and attribute can overlap or run backwards. */
 static bool sxml_axis_keeps_document_order(sxml_axis axis) {

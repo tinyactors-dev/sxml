@@ -21,6 +21,7 @@
 #include "function_library_core_internal.h"
 #include "memory_internal.h"
 #include "operator_internal.h"
+#include "tree_internal.h"
 #include "xdm_internal.h"
 #include "xdm_map_internal.h"
 
@@ -7070,11 +7071,55 @@ static sxml_status sxml_machine_read_deferred_input(sxml_dynamic_context *contex
     return sxml_machine_push_operand(context, &operand);
 }
 
+/* Only singleton completed XML trees qualify. If the original work does
+   not fit the step budget, let ordinary IR identify the failing instruction. */
+static bool sxml_try_forward_path(sxml_dynamic_context *context,
+                                  const sxml_ir_expression *expression, sxml_status *status) {
+    const sxml_forward_path *path = expression->forward_path;
+    const sxml_evaluator_task *task = sxml_machine_top(context);
+    if (path == NULL || task->phase != 0 ||
+        task->delivers_content || task->input_cursor != NULL || task->output_cursor != NULL ||
+        task->item_demand != 0) {
+        return false;
+    }
+    sxml_sequence input;
+    sxml_node_reference root;
+    if (!sxml_machine_peek_atom(context, path->input, &input) ||
+        input.content.representation != SXML_ITEM_REPRESENTATION_NODE ||
+        sxml_item_get_node(input.content, &root) != SXML_STATUS_OK ||
+        !root.tree->is_completed_arena || root.namespace_number != 0) {
+        return false;
+    }
+    sxml_sequence result;
+    uint64_t step_count;
+    *status = sxml_evaluator_run_forward_path(context, path, root, &result, &step_count);
+    if (*status != SXML_STATUS_OK) {
+        return true;
+    }
+    step_count -= 1; /* The machine already charged the current expression. */
+    if (context->maximum_evaluation_step_count != 0 &&
+        step_count > context->maximum_evaluation_step_count - context->evaluation_step_count) {
+        sxml_sequence_release(result);
+        return false;
+    }
+    *status = sxml_dynamic_context_charge_steps(context, step_count);
+    if (*status == SXML_STATUS_OK) {
+        *status = sxml_machine_finish(context, result);
+    } else {
+        sxml_sequence_release(result);
+    }
+    return true;
+}
+
 /* Runs the EXPRESSION task on top for one step. */
 static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
     sxml_evaluator_task *task = sxml_machine_top(context);
     const sxml_ir_expression *expression =
         sxml_ir_unit_get_expression(task->function->unit, task->expression);
+    sxml_status path_status;
+    if (expression->forward_path != NULL && sxml_try_forward_path(context, expression, &path_status)) {
+        return path_status;
+    }
     if (expression->deferred_input.value != 0) {
         sxml_deferred_input_step step = {.is_handled = false};
         const sxml_status status = sxml_machine_read_deferred_input(context, expression, &step);

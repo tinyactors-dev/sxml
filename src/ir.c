@@ -146,6 +146,11 @@ void sxml_ir_unit_finalize(sxml_ir_unit *unit) {
         sxml_sequence_release(unit->constants[constant_index]);
     }
     sxml_allocator allocator = unit->allocator;
+    while (unit->forward_paths != NULL) {
+        sxml_forward_path *path = unit->forward_paths;
+        unit->forward_paths = path->next;
+        sxml_allocator_release(allocator, path);
+    }
     sxml_allocator_release(allocator, unit->expressions);
     sxml_allocator_release(allocator, unit->atoms);
     sxml_allocator_release(allocator, unit->map_entries);
@@ -269,7 +274,153 @@ void sxml_ir_unit_release(sxml_ir_unit *unit) {
     }
 }
 
-void sxml_ir_unit_seal(sxml_ir_unit *unit) { unit->is_sealed = true; }
+static bool atom_reads_slot(sxml_ir_atom atom, sxml_ir_slot slot) {
+    return atom.atom_kind == SXML_IR_ATOM_KIND_SLOT && atom.slot.value == slot.value;
+}
+
+/* Recognize a closed path expression whose local slots only carry the
+   previous step. From one XML node, child steps visit disjoint subtrees at
+   each depth, so the intermediate sorts and duplicate elimination are
+   redundant. An attribute step can terminate the path. */
+static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_index index,
+                                 sxml_ir_slot input, size_t depth, unsigned *fuel,
+                                 sxml_forward_path *path) {
+    bool is_batched_step = false;
+    while (index.value != 0 && path->count < SXML_FORWARD_PATH_MAX_STEPS && *fuel != 0) {
+        *fuel -= 1;
+        const sxml_ir_expression *expression = sxml_ir_unit_get_expression(unit, index);
+        if (expression->item_demand != 0 || expression->deferred_input.value != 0) {
+            return false;
+        }
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_MAP) {
+            const sxml_ir_map *map = &expression->map;
+            if (map->flags != SXML_IR_MAP_REQUIRES_NODES ||
+                map->focus.context_position.value != 0 ||
+                map->focus.context_size.value != 0 ||
+                !atom_reads_slot(map->input, input)) {
+                return false;
+            }
+            path->step_cost[depth] += 1;
+            depth = path->count;
+            is_batched_step = sxml_ir_unit_get_expression(unit, map->body)->expression_kind ==
+                              SXML_IR_EXPRESSION_KIND_STEP;
+            path->step_cost[depth] += is_batched_step ? 2 : 1;
+            input = map->focus.context_value;
+            index = map->body;
+            continue;
+        }
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+            const sxml_ir_let *binding = &expression->let;
+            const size_t previous = path->count;
+            if (binding->is_content || binding->is_deferred ||
+                !compile_forward_path(unit, binding->bound_expression, input, depth, fuel, path) ||
+                path->count == previous) {
+                return false;
+            }
+            path->step_cost[depth] += 2; /* LET and its resume. */
+            input = binding->variable;
+            index = binding->body;
+            const sxml_ir_expression *body = sxml_ir_unit_get_expression(unit, index);
+            if (body->expression_kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER) {
+                path->step_cost[depth] += 1;
+                return atom_reads_slot(body->document_order.input, input);
+            }
+            if (body->expression_kind == SXML_IR_EXPRESSION_KIND_LET &&
+                !body->let.is_content && !body->let.is_deferred) {
+                const sxml_ir_expression *order =
+                    sxml_ir_unit_get_expression(unit, body->let.bound_expression);
+                if (order->expression_kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER &&
+                    atom_reads_slot(order->document_order.input, input)) {
+                    path->step_cost[depth] += 3;
+                    input = body->let.variable;
+                    index = body->let.body;
+                }
+            }
+            continue;
+        }
+        if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_STEP ||
+            !atom_reads_slot(expression->step.origin, input) ||
+            (path->count != 0 && path->steps[path->count - 1].axis == SXML_AXIS_ATTRIBUTE)) {
+            return false;
+        }
+        const sxml_ir_step *step = &expression->step;
+        if (step->axis != SXML_AXIS_CHILD && step->axis != SXML_AXIS_ATTRIBUTE) {
+            return false;
+        }
+        sxml_type_description type;
+        if (sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(unit->item_heap),
+                                           step->node_test, &type) != SXML_STATUS_OK ||
+            type.variety != SXML_TYPE_VARIETY_NODE_TEST) {
+            return false;
+        }
+        const sxml_node_test *test = &type.variety_details.node_test;
+        const sxml_node_kind kind =
+            step->axis == SXML_AXIS_CHILD ? SXML_NODE_KIND_ELEMENT : SXML_NODE_KIND_ATTRIBUTE;
+        if (test->node_kind != kind || test->is_schema_declaration ||
+            test->type_annotation.index != SXML_TYPE_NONE ||
+            test->name_test.name_test_kind != SXML_NAME_TEST_KIND_EXPANDED_NAME) {
+            return false;
+        }
+        if (!is_batched_step) {
+            path->step_cost[depth] += 1;
+        }
+        path->steps[path->count++] =
+            (sxml_forward_path_step){.axis = step->axis, .name = test->name_test.expanded_name};
+        return true;
+    }
+    return false;
+}
+
+static sxml_ir_atom forward_path_input(const sxml_ir_unit *unit,
+                                       const sxml_ir_expression *expression) {
+    for (unsigned depth = 0; expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET; depth += 1) {
+        if (depth == 32) {
+            return (sxml_ir_atom){0};
+        }
+        expression = sxml_ir_unit_get_expression(unit, expression->let.bound_expression);
+    }
+    if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_MAP) {
+        return expression->map.input;
+    }
+    if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STEP) {
+        return expression->step.origin;
+    }
+    return (sxml_ir_atom){0};
+}
+
+void sxml_ir_unit_seal(sxml_ir_unit *unit) {
+    if (unit->is_sealed) {
+        return;
+    }
+    for (uint32_t number = 1; number < unit->expression_count; number += 1) {
+        sxml_ir_expression *expression = &unit->expressions[number];
+        if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_MAP &&
+            expression->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
+            continue;
+        }
+        const sxml_ir_atom input = forward_path_input(unit, expression);
+        sxml_forward_path path = {.input = input};
+        unsigned fuel = 32;
+        if (input.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
+            !compile_forward_path(unit, (sxml_ir_expression_index){.value = number},
+                                  input.slot, 0, &fuel, &path) ||
+            path.count < 2) {
+            continue;
+        }
+        void *memory = NULL;
+        if (sxml_allocator_allocate(unit->allocator,
+                                    (sxml_allocation_request){.byte_count = sizeof(path),
+                                                              .alignment = alignof(sxml_forward_path)},
+                                    &memory) == SXML_STATUS_OK) {
+            path.next = unit->forward_paths;
+            sxml_forward_path *stored = memory;
+            *stored = path;
+            unit->forward_paths = stored;
+            expression->forward_path = stored;
+        }
+    }
+    unit->is_sealed = true;
+}
 
 /* --------------------------------------------------------------- Arrays */
 

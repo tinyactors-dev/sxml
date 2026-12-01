@@ -1259,11 +1259,29 @@ typedef struct sxml_ir_merge {
     sxml_ir_expression_index body;
 } sxml_ir_merge;
 
+/* A sealed-unit shortcut; the original IR remains the general execution path. */
+enum { SXML_FORWARD_PATH_MAX_STEPS = 6 };
+
+typedef struct sxml_forward_path_step {
+    sxml_axis axis;
+    sxml_name_identifier name;
+} sxml_forward_path_step;
+
+typedef struct sxml_forward_path {
+    struct sxml_forward_path *next;
+    sxml_ir_atom input;
+    size_t count;
+    /* Original evaluator work per node at each depth, including the root. */
+    uint8_t step_cost[SXML_FORWARD_PATH_MAX_STEPS + 1];
+    sxml_forward_path_step steps[SXML_FORWARD_PATH_MAX_STEPS];
+} sxml_forward_path;
+
 /* One expression: its kind, where it comes from, and the payload its kind
    names. */
 typedef struct sxml_ir_expression {
     sxml_ir_expression_kind expression_kind;
     sxml_ir_source_span source_span;
+    const sxml_forward_path *forward_path;
     /* The item demand (glossary `item_demand`, D259): its value is read
        for its first item_demand items only, so a MAP, FILTER or traversal
        that makes it may stop once it has made that many; 0 when every item
@@ -1625,6 +1643,7 @@ struct sxml_ir_unit {
     sxml_ir_static_context static_context;
     void *static_context_memory;
 
+    sxml_forward_path *forward_paths;
     sxml_ir_expression *expressions;
     uint32_t expression_count;
     uint32_t expression_capacity;
