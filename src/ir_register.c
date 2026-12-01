@@ -1190,6 +1190,36 @@ static bool compile_collection_cardinality(reader row, sxml_register_plan *plan)
     return true;
 }
 
+static bool compile_string_length(reader row, sxml_register_plan *plan) {
+    const sxml_ir_expression *binding = current(row);
+    if (binding->deferred_input.value != 0) {
+        return false;
+    }
+    sxml_ir_slot argument, string, atomic;
+    const sxml_ir_expression *input = take_let(&row, &argument);
+    if (input == NULL || input->expression_kind != SXML_IR_EXPRESSION_KIND_COERCE ||
+        input->coercion.role != SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT ||
+        input->coercion.sequence_type.item_type.index != SXML_TYPE_ITEM ||
+        input->coercion.sequence_type.occurrence != SXML_OCCURRENCE_ZERO_OR_ONE) {
+        return false;
+    }
+    const sxml_ir_atom_view conversion = call_arguments(
+        row.unit, take_let(&row, &string), SXML_BYTE_VIEW_FROM_LITERAL("string"));
+    if (conversion.atom_count != 1 || !reads(conversion.atoms[0], argument) ||
+        !take_coerce(&row, string, SXML_TYPE_XS_ANY_ATOMIC_TYPE, SXML_OCCURRENCE_ZERO_OR_ONE, &atomic)) {
+        return false;
+    }
+    const sxml_ir_atom_view length = call_arguments(
+        row.unit, tail_value(row), SXML_BYTE_VIEW_FROM_LITERAL("string-length"));
+    if (length.atom_count != 1 || !reads(length.atoms[0], atomic)) {
+        return false;
+    }
+    plan->input_rows = input->coercion.value;
+    plan->reduction = SXML_REGISTER_STRING_LENGTH;
+    emit(plan, SXML_REGISTER_READ_STRING_LENGTH, 0, 0);
+    return true;
+}
+
 static sxml_status store_plan(sxml_ir_unit *unit, sxml_register_plan *plan) {
     void *memory = NULL;
     const sxml_status status = sxml_allocator_allocate(unit->allocator,
@@ -1234,6 +1264,8 @@ static void visit(region_walk *walk, sxml_ir_expression_index index) {
 }
 
 static bool has_register_consumer(const sxml_ir_unit *unit) {
+    bool has_string = false;
+    bool has_length = false;
     for (uint32_t i = 1; i < unit->expression_count; ++i) {
         const sxml_ir_expression *expr = &unit->expressions[i];
         if (expr->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
@@ -1241,6 +1273,8 @@ static bool has_register_consumer(const sxml_ir_unit *unit) {
             continue;
         }
         const sxml_byte_view name = expr->static_call.target.native_function->local_name;
+        has_string |= sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("string"));
+        has_length |= sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("string-length"));
         if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("string-join")) ||
             sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("count")) ||
             sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("exists")) ||
@@ -1251,7 +1285,7 @@ static bool has_register_consumer(const sxml_ir_unit *unit) {
             return true;
         }
     }
-    return false;
+    return has_string && has_length;
 }
 
 sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
@@ -1289,6 +1323,13 @@ sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
             if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_MAP ||
                 bound->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
                 status = compile_region(unit, index);
+            } else if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE &&
+                       bound->coercion.sequence_type.item_type.index == SXML_TYPE_ITEM &&
+                       bound->coercion.sequence_type.occurrence == SXML_OCCURRENCE_ZERO_OR_ONE) {
+                sxml_register_plan plan = {.entry = index};
+                if (compile_string_length((reader){unit, index}, &plan) && sxml_register_plan_verify(&plan)) {
+                    status = store_plan(unit, &plan);
+                }
             } else if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
                        bound->static_call.target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
                 const sxml_native_function *target = bound->static_call.target.native_function;
@@ -1369,7 +1410,8 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             "HashCount", "SortKeys", "NextKey", "LookupCount", "OpenReduction", "Tally",
             "FinishReduction", "AttributeTally", "OpenValues", "NextValue", "CastInteger",
             "IntegerBinary", "AddInteger", "AffineSum", "OpenDistinct", "NextIndex",
-            "NextMember", "AddDistinct", "FinishDistinct", "AppendMapKeys", "CountCollection"};
+            "NextMember", "AddDistinct", "FinishDistinct", "AppendMapKeys", "CountCollection",
+            "ReadStringLength"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
         sxml_text_form_write_text(&out, "Register plan (ordinary IR fallback)\n");
         for (size_t i = 0; i < plan->instruction_count; ++i) {
@@ -1525,6 +1567,7 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             case SXML_REGISTER_FINISH_DISTINCT:
             case SXML_REGISTER_APPEND_MAP_KEYS:
             case SXML_REGISTER_COUNT_COLLECTION:
+            case SXML_REGISTER_READ_STRING_LENGTH:
                 if (plan->result_slot.value != 0) {
                     sxml_text_form_write_text(&out, " -> $");
                     sxml_text_form_write_unsigned(&out, plan->result_slot.value);
@@ -1564,6 +1607,8 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             sxml_text_form_write_text(&out, "Eligibility: a base map and stored atomic key values\n");
         } else if (plan->cardinality_source != SXML_REGISTER_CARDINALITY_NONE) {
             sxml_text_form_write_text(&out, "Eligibility: a stored map or array projection\n");
+        } else if (plan->reduction == SXML_REGISTER_STRING_LENGTH) {
+            sxml_text_form_write_text(&out, "Eligibility: one XML node with readable arena text\n");
         } else {
             sxml_text_form_write_text(&out,
                 "Eligibility: completed arena, compatible field types and cardinalities, default step budget\n");

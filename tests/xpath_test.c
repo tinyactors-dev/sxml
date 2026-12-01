@@ -1690,6 +1690,12 @@ static void test_nested_string_values_keep_only_descendant_text(sxml_test_state 
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture,
         TEXT("640 638 636 \"a\xC3\xA9" "a\xC3\xA9\" \"attribute\"")));
+    run.expression_text = TEXT("string-length(string(())), string-length(string(123))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("0 3")));
+    run.expression_text = TEXT("string-length(string([1]))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_TYPE_ERROR);
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOTY0014")));
     sxml_item_release(document);
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }

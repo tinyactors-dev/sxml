@@ -6548,6 +6548,10 @@ static sxml_status sxml_run_fused_leaf(sxml_dynamic_context *context,
     return status;
 }
 
+static bool sxml_read_register_string_length(sxml_dynamic_context *context,
+                                             const sxml_register_plan *plan,
+                                             sxml_sequence *result);
+
 static sxml_status sxml_run_fused_body(sxml_dynamic_context *context,
                                       const sxml_fused_map_plan *plan, uint8_t entry,
                                       sxml_sequence *result) {
@@ -6557,6 +6561,11 @@ static sxml_status sxml_run_fused_body(sxml_dynamic_context *context,
         sxml_status status = sxml_dynamic_context_charge_steps(context, 1);
         if (status != SXML_STATUS_OK) {
             return status;
+        }
+        const sxml_register_plan *physical = expression->register_plan;
+        if (physical != NULL && physical->reduction == SXML_REGISTER_STRING_LENGTH &&
+            sxml_read_register_string_length(context, physical, result)) {
+            return SXML_STATUS_OK;
         }
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
             if (step->bound.expression != NULL) {
@@ -7182,12 +7191,36 @@ static bool sxml_read_register_map(sxml_dynamic_context *context, sxml_ir_atom a
     return true;
 }
 
+static bool sxml_read_register_string_length(sxml_dynamic_context *context,
+                                             const sxml_register_plan *plan,
+                                             sxml_sequence *result) {
+    uint64_t remaining;
+    sxml_node_reference node;
+    size_t length;
+    if (!sxml_dynamic_context_plan_budget(context, &remaining) || remaining < 9 ||
+        !sxml_read_register_root(context, plan->input_rows, &node) ||
+        !sxml_arena_read_string_length(node, &length) || (uint64_t)length > INT64_MAX ||
+        sxml_dynamic_context_charge_steps(context, 9) != SXML_STATUS_OK) {
+        return false;
+    }
+    *result = sxml_sequence_from_item(sxml_atomic_item_from_integer((int64_t)length));
+    return true;
+}
+
 static bool sxml_try_register_plan(sxml_dynamic_context *context,
                                    const sxml_register_plan *plan, sxml_status *status) {
     const sxml_evaluator_task *task = sxml_machine_top(context);
     if (task->phase != 0 || task->input_cursor != NULL ||
         task->output_cursor != NULL || task->item_demand != 0) {
         return false;
+    }
+    if (plan->reduction == SXML_REGISTER_STRING_LENGTH) {
+        sxml_sequence result;
+        if (!sxml_read_register_string_length(context, plan, &result)) {
+            return false;
+        }
+        *status = sxml_machine_finish(context, result);
+        return true;
     }
     if (plan->reduction == SXML_REGISTER_SUM || plan->reduction == SXML_REGISTER_DISTINCT ||
         plan->reduction == SXML_REGISTER_APPEND_MAP ||

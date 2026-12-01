@@ -43,6 +43,7 @@
 #include "hash_internal.h"
 #include "tree_internal.h"
 
+#include "sxml/string.h"
 #include "sxml/xdm.h"
 #include "xdm_internal.h"
 
@@ -2455,6 +2456,7 @@ bool sxml_arena_last_named_node(sxml_node_reference origin, sxml_axis axis,
 typedef struct sxml_arena_string_values {
     uint64_t examined;
     bool has_offsets;
+    bool has_codepoint_offsets;
     uint32_t offsets[];
 } sxml_arena_string_values;
 
@@ -2475,23 +2477,34 @@ static sxml_arena_string_values *build_string_values(sxml_tree *tree) {
     void *memory = NULL;
     if (sxml_allocator_allocate(tree->optimization_allocator,
             (sxml_allocation_request){.byte_count = sizeof(sxml_arena_string_values) +
-                offset_count * sizeof(uint32_t) + text_bytes,
+                offset_count * 2 * sizeof(uint32_t) + text_bytes,
                 .alignment = alignof(sxml_arena_string_values)}, &memory) != SXML_STATUS_OK) {
         return NULL;
     }
     sxml_arena_string_values *values = memory;
-    *values = (sxml_arena_string_values){.has_offsets = true};
-    uint8_t *bytes = (uint8_t *)(values->offsets + offset_count);
+    *values = (sxml_arena_string_values){.has_offsets = true, .has_codepoint_offsets = true};
+    uint32_t *codepoint_offsets = values->offsets + offset_count;
+    uint8_t *bytes = (uint8_t *)(codepoint_offsets + offset_count);
     uint32_t length = 0;
+    uint32_t codepoints = 0;
     for (uint32_t index = 0; index < tree->node_count; ++index) {
         const sxml_arena_node *node = sxml_arena_tree_get_node(arena, index);
         values->offsets[index] = length;
+        codepoint_offsets[index] = codepoints;
         if (node->node_kind == SXML_NODE_KIND_TEXT && node->content.byte_count != 0) {
             memcpy(bytes + length, node->content.bytes, node->content.byte_count);
             length += (uint32_t)node->content.byte_count;
+            sxml_utf8_validation validation;
+            if (values->has_codepoint_offsets &&
+                sxml_utf8_validate(node->content, &validation) == SXML_STATUS_OK) {
+                codepoints += (uint32_t)validation.codepoint_count;
+            } else {
+                values->has_codepoint_offsets = false;
+            }
         }
     }
     values->offsets[tree->node_count] = length;
+    codepoint_offsets[tree->node_count] = codepoints;
     return values;
 }
 
@@ -2533,7 +2546,15 @@ static sxml_arena_string_values *prepare_string_values(sxml_tree *tree, uint32_t
     return built;
 }
 
-bool sxml_arena_read_string_value(sxml_node_reference reference, sxml_byte_view *text) {
+typedef struct sxml_arena_text {
+    sxml_byte_view bytes;
+    const uint32_t *codepoint_offsets;
+    uint32_t first;
+    uint32_t end;
+    bool has_bytes;
+} sxml_arena_text;
+
+static bool read_arena_text(sxml_node_reference reference, sxml_arena_text *text) {
     sxml_tree *tree = reference.tree;
     const uint32_t index = reference.node_index.index;
     if (tree == NULL || !tree->is_completed_arena ||
@@ -2543,27 +2564,78 @@ bool sxml_arena_read_string_value(sxml_node_reference reference, sxml_byte_view 
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
     const sxml_arena_node *node = sxml_arena_tree_get_node(arena, index);
     if (node->node_kind != SXML_NODE_KIND_ELEMENT && node->node_kind != SXML_NODE_KIND_DOCUMENT) {
-        *text = node->content;
+        *text = (sxml_arena_text){.bytes = node->content, .has_bytes = true};
         return true;
     }
     if (!sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_CHILD)) {
-        *text = (sxml_byte_view){0};
+        *text = (sxml_arena_text){.has_bytes = true};
         return true;
     }
     const uint32_t first = index + 1 + node->attribute_count;
     const uint32_t end = node->last_descendant + 1;
     if (first + 1 == end) {
         const sxml_arena_node *child = sxml_arena_tree_get_node(arena, first);
-        *text = child->node_kind == SXML_NODE_KIND_TEXT ? child->content : (sxml_byte_view){0};
+        *text = (sxml_arena_text){
+            .bytes = child->node_kind == SXML_NODE_KIND_TEXT ? child->content : (sxml_byte_view){0},
+            .has_bytes = true};
         return true;
     }
     const sxml_arena_string_values *values = prepare_string_values(tree, end - first);
     if (values == NULL) {
+        *text = (sxml_arena_text){.first = first, .end = end};
+        return true;
+    }
+    const size_t offset_count = (size_t)tree->node_count + 1;
+    const uint32_t *codepoint_offsets = values->offsets + offset_count;
+    const uint8_t *bytes = (const uint8_t *)(codepoint_offsets + offset_count);
+    *text = (sxml_arena_text){
+        .bytes = {.bytes = bytes + values->offsets[first],
+                  .byte_count = values->offsets[end] - values->offsets[first]},
+        .codepoint_offsets = values->has_codepoint_offsets ? codepoint_offsets : NULL,
+        .first = first, .end = end, .has_bytes = true};
+    return true;
+}
+
+bool sxml_arena_read_string_value(sxml_node_reference reference, sxml_byte_view *text) {
+    sxml_arena_text value;
+    if (!read_arena_text(reference, &value) || !value.has_bytes) {
         return false;
     }
-    const uint8_t *bytes = (const uint8_t *)(values->offsets + (size_t)tree->node_count + 1);
-    *text = (sxml_byte_view){.bytes = bytes + values->offsets[first],
-        .byte_count = values->offsets[end] - values->offsets[first]};
+    *text = value.bytes;
+    return true;
+}
+
+bool sxml_arena_read_string_length(sxml_node_reference reference, size_t *length) {
+    sxml_arena_text value;
+    if (!read_arena_text(reference, &value)) {
+        return false;
+    }
+    if (value.codepoint_offsets != NULL) {
+        *length = value.codepoint_offsets[value.end] - value.codepoint_offsets[value.first];
+        return true;
+    }
+    if (value.has_bytes) {
+        sxml_utf8_validation validation;
+        if (sxml_utf8_validate(value.bytes, &validation) != SXML_STATUS_OK) {
+            return false;
+        }
+        *length = validation.codepoint_count;
+        return true;
+    }
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(reference.tree->state);
+    size_t count = 0;
+    for (uint32_t index = value.first; index < value.end; ++index) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, index);
+        if (node->node_kind == SXML_NODE_KIND_TEXT) {
+            sxml_utf8_validation validation;
+            if (sxml_utf8_validate(node->content, &validation) != SXML_STATUS_OK ||
+                validation.codepoint_count > SIZE_MAX - count) {
+                return false;
+            }
+            count += validation.codepoint_count;
+        }
+    }
+    *length = count;
     return true;
 }
 

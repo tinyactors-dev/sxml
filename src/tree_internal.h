@@ -169,6 +169,7 @@ bool sxml_arena_flat_untyped_text(sxml_node_reference node, sxml_byte_view *text
 
 /* Borrows a simple string value directly, or one indexed in preorder. */
 bool sxml_arena_read_string_value(sxml_node_reference node, sxml_byte_view *text);
+bool sxml_arena_read_string_length(sxml_node_reference node, size_t *length);
 
 /* Tests kind and exact name from the arena record. Returns false if the
    reference or test needs the full node matcher. */

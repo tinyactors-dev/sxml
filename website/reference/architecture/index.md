@@ -654,3 +654,18 @@ The nested result was 16,781,312 in both runs. The index by
 itself took the nested query to 1,569,980,651 instructions.
 The test includes non-ASCII text, comments and attributes.
 The workbook compiler produced identical XML.
+
+### Reading the length directly
+
+The register plan for `string-length(string($node))` can read a
+Unicode codepoint count from the same arena index. Before the
+index is ready, it counts text directly from arena records. The
+plan runs inside a fused map body as well as through the ordinary
+evaluator. It falls back when the input needs general XDM coercion
+or the arena text cannot be checked directly.
+
+The nested query fell further to 10,950,195 native instructions
+and still returned 16,781,312. That is 48.5× fewer instructions
+than with the string-value index and string copies, and about
+1,182× fewer than the original nested walks. The index uses
+eight bytes of offsets per stored node plus the shared text.

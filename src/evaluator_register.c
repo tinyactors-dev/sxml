@@ -686,6 +686,7 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
         case SXML_REGISTER_FINISH_DISTINCT:
         case SXML_REGISTER_APPEND_MAP_KEYS:
         case SXML_REGISTER_COUNT_COLLECTION:
+        case SXML_REGISTER_READ_STRING_LENGTH:
             status = SXML_STATUS_INVALID_ARGUMENT;
             break;
         }
