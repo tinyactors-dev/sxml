@@ -333,3 +333,21 @@ instructions in the register loop to 21,230. The result matched the
 loop. Tests cover a descending input, negative multipliers,
 subtracting the input from a constant, and a square that still
 requires per-item evaluation.
+
+## Joining overlapping descendant ranges before reading nodes
+
+A path from several roots can ask for the same descendant many times
+when one root contains another. The evaluator can now skip contained
+intervals when the roots are stored in document order on one tree.
+It visits each remaining subtree once and emits ordered node numbers.
+A positional filter still sees its own axis results for each origin.
+
+| Three XQuery evaluations from a new document | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| Count items below 1,024 nested sections | 567,669,353 | 506,739 | 1,120× |
+| Catalog descendant counts | 22,693,247 | 11,095,737 | 2.0× |
+| XMark descendant report by region | 5,372,837 | 4,873,281 | 9.3% fewer |
+
+Counts and document order matched. Tests also cover overlapping
+`descendant-or-self` intervals, disjoint roots, and individual
+`[1]` predicates.
