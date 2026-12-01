@@ -24,7 +24,7 @@
   </xsl:template>
 
   <xsl:template match="struct-global" mode="globals">
-    <xsl:value-of select="concat('@', @name, ' = internal ',
+    <xsl:value-of select="concat('@', @name, ' = ', if (@private = 'true') then 'internal ' else '',
       if (@mutable = 'true') then 'global ' else 'constant ')"/>
     <xsl:apply-templates select="constant" mode="constant"/>
     <xsl:text>&#10;</xsl:text>

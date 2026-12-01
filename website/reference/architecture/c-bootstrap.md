@@ -97,3 +97,16 @@ The mixed CLI used these objects to read its own XML intermediates.
 The XML, iXML, JSON, and XPath suites passed. The CLI then rebuilt all
 twelve selected units, including both parser tables and the scanner.
 Every object and the resulting mixed executable matched byte for byte.
+
+## 1 December 2026 · All seven bundled grammars
+
+The clean twelve-unit build passed 511 tests, with two skipped. The
+next mixed build linked 32 replacement objects. SXML compiled all
+seven bundled grammar parsers and their existing scanners. That
+included the generated XQuery parser at more than 573,000 lines of C,
+the Earley engine that runs the iXML grammar, and the XQuery entry point
+that runs the compiler's lowering pass.
+
+The resulting CLI evaluated XQuery successfully. The XQuery, iXML,
+XPath, XML, XSLT, hash, and EXI header suites passed with all 32 objects
+installed. The remaining C objects in this build still came from Clang.

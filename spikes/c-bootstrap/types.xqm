@@ -27,7 +27,7 @@ declare function c:parameter-type($env as map(*), $syntax as element(parameter))
 };
 
 declare function c:type($env as map(*), $syntax as element()) as element() {
-  let $base := typeswitch ($syntax/type/*)
+  let $base := typeswitch ($syntax/type/*[not(self::qualifier)])
     case element(builtin) return
       let $words := tokenize(string($syntax/type/builtin), " ")
       return
@@ -41,7 +41,7 @@ declare function c:type($env as map(*), $syntax as element()) as element() {
         )
     case element(alias) return c:complete($env, c:require($env?types, string($syntax/type/alias)))
     case element(enum) return c:integer(32, false())
-    case element(struct) | element(union) return c:structure($env, $syntax/type/*)
+    case element(struct) | element(union) return c:structure($env, $syntax/type/*[not(self::qualifier)])
     default return c:fail("Unrecognized C type")
   let $pointed := fold-left($syntax/pointer, $base,
     function($type, $ignored) { <pointer>{$type}</pointer> })
@@ -55,10 +55,22 @@ declare function c:type($env as map(*), $syntax as element()) as element() {
     function($dimension, $element) {
       let $size :=
         if ($dimension/self::array-size) then c:constant-integer($env, $dimension/*)
-        else c:initializers($env, <array/>, $syntax/brace)?length
+        else if ($syntax/brace) then c:initializers($env, <array/>, $syntax/brace)?length
+        else
+          let $string := $syntax//string-sequence
+          return if (count($string) = 1) then count(c:string-bytes($string)) else 0
       return if ($size ge 0) then <array size="{$size}">{$element}</array>
              else c:fail("Array size cannot be negative")
     })
+};
+
+declare function c:string-bytes($syntax as element(string-sequence)) as xs:integer* {
+  (for $part in $syntax/c-string return c:literal-bytes(string-to-codepoints($part)), 0)
+};
+
+declare function c:const-object($syntax as element()) as xs:boolean {
+  (if ($syntax/pointer) then $syntax/pointer[last()]/qualifier
+   else $syntax/type/qualifier) = "const"
 };
 
 declare function c:initializers($env as map(*), $type as element(), $brace as element(brace)?) as map(*) {
@@ -87,26 +99,26 @@ declare function c:complete($env as map(*), $type as element()) as element() {
 
 declare function c:structure($env as map(*), $syntax as element()) as element() {
   let $tag := string($syntax/@name)
-  let $members := $syntax/member
+  let $members := $syntax/*[self::member or self::anonymous-member]
   return
     if (empty($members)) then c:complete($env, element {name($syntax)} {attribute incomplete {$tag}})
     else element {name($syntax)} {attribute tag {$tag},
       for $member in $members
-      return <member name="{($member/@name, $member/function-pointer/@name)[1]}">{
-        if ($member/alignment) then
-          attribute alignment {c:alignment(c:type($env, $member/alignment))}
-        else (),
-        c:type($env, $member)
-      }</member>
+      return
+        if ($member/self::anonymous-member) then
+          <member anonymous="true">{c:structure($env, $member/*)}</member>
+        else <member name="{($member/@name, $member/function-pointer/@name)[1]}">{
+          if ($member/alignment) then
+            attribute alignment {c:alignment(c:type($env, $member/alignment))}
+          else (),
+          c:type($env, $member)
+        }</member>
     }
 };
 
 declare function c:number-value($node as element(number)) as xs:integer {
   if ($node/hex) then
-    fold-left(string-to-codepoints(upper-case($node/hex)), 0,
-      function($value, $digit) {
-        $value * 16 + (if ($digit lt 65) then $digit - 48 else $digit - 55)
-      })
+    c:hex-number(string($node/hex))
   else if (starts-with($node/digits, "0") and string-length($node/digits) gt 1) then
     fold-left(string-to-codepoints($node/digits), 0,
       function($value, $digit) {
@@ -116,8 +128,34 @@ declare function c:number-value($node as element(number)) as xs:integer {
   else xs:integer($node/digits)
 };
 
+declare function c:hex-number($digits as xs:string) as xs:integer {
+  fold-left(string-to-codepoints(upper-case($digits)), 0, function($value, $digit) {
+    $value * 16 + (if ($digit lt 65) then $digit - 48 else $digit - 55)
+  })
+};
+
+declare function c:utf8($value as xs:integer) as xs:integer* {
+  if ($value lt 128) then $value
+  else if ($value lt 2048) then (192 + ($value idiv 64), 128 + ($value mod 64))
+  else if ($value ge 55296 and $value le 57343) then c:fail("Surrogate in C literal")
+  else if ($value lt 65536) then
+    (224 + ($value idiv 4096), 128 + (($value idiv 64) mod 64), 128 + ($value mod 64))
+  else if ($value le 1114111) then
+    (240 + ($value idiv 262144), 128 + (($value idiv 4096) mod 64),
+      128 + (($value idiv 64) mod 64), 128 + ($value mod 64))
+  else c:fail("C character outside Unicode")
+};
+
 declare function c:leaf($node as element()) as element() {
-  if (count($node/*) = 1) then c:leaf($node/*) else $node
+  if (count($node/*) = 1 and not($node/self::number or $node/self::string-sequence))
+  then c:leaf($node/*) else $node
+};
+
+declare function c:zero-initializer($node as element(brace)?) as xs:boolean {
+  if (count($node/*) = 1 and $node/value) then
+    let $leaf := c:leaf($node/value/*)
+    return $leaf/self::number and c:number-value($leaf) = 0
+  else false()
 };
 
 declare function c:constant-integer($env as map(*), $node as element()) as xs:integer {
@@ -146,6 +184,8 @@ declare function c:constant-integer($env as map(*), $node as element()) as xs:in
               case "+" return $left + $right
               case "-" return $left - $right
               case "*" return $left * $right
+              case "/" return $left idiv $right
+              case "%" return $left mod $right
               case "<<" return
                 if ($right ge 0 and $right lt 64)
                 then $left * xs:integer(math:pow(2, $right))
@@ -170,6 +210,7 @@ declare function c:llvm($type as element()) as xs:string {
     case element(integer) return concat("i", $type/@width)
     case element(pointer) return "ptr"
     case element(void) return "void"
+    case element(float) return map{"float": "float", "double": "double", "long double": "x86_fp80"}(string($type/@name))
     case element(array) return concat("[", $type/@size, " x ", c:llvm($type/*), "]")
     case element(struct) return
       if ($type/@incomplete) then c:fail("Incomplete structure used as a value")
@@ -185,7 +226,9 @@ declare function c:indirect($type as element()) as xs:boolean {
 };
 
 declare function c:integer-class($type as element()) as xs:boolean {
-  if ($type/self::struct or $type/self::union)
+  if ($type/self::union)
+  then some $field in $type/member/* satisfies c:size($field) = c:size($type) and c:integer-class($field)
+  else if ($type/self::struct)
   then every $field in $type/member/* satisfies c:integer-class($field)
   else if ($type/self::array) then c:integer-class($type/*)
   else $type/self::pointer or $type/self::integer
@@ -220,7 +263,7 @@ declare function c:argument-modes($parameters as element()*, $result as element(
       let $memory := c:indirect($type) or
         ($fields gt 0 and $state?used + $fields gt 6)
       return map {
-        "used": $state?used + (if ($memory) then 0 else if ($fields) then $fields else 1),
+        "used": $state?used + (if ($memory or $type/self::float) then 0 else if ($fields) then $fields else 1),
         "modes": ($state?modes, if ($memory) then "memory"
                                else if ($fields) then "split" else "direct")
       }
@@ -267,4 +310,36 @@ declare function c:enumerators($items as element(enumerator)*, $next as xs:integ
     let $name := string($items[1]/@name)
     return c:enumerators(tail($items), $value + 1,
       map:put($env, "enums", map:put($env?enums, $name, $value)))
+};
+
+declare function c:literal-bytes($characters as xs:integer*) as xs:integer* {
+  if (empty($characters)) then ()
+  else if ($characters[1] = 92) then
+    let $character := $characters[2]
+    return
+      if ($character = (85, 117)) then
+        let $length := if ($character = 117) then 4 else 8
+        let $digits := codepoints-to-string(subsequence($characters, 3, $length))
+        return
+          if (string-length($digits) = $length and matches($digits, "^[0-9A-Fa-f]+$"))
+          then (c:utf8(c:hex-number($digits)), c:literal-bytes(subsequence($characters, 3 + $length)))
+          else c:fail("Invalid C universal character name")
+      else if ($character = 120 or ($character ge 48 and $character le 55)) then
+        let $hex := $character = 120
+        let $input := codepoints-to-string(subsequence($characters, if ($hex) then 3 else 2))
+        let $digits := string(analyze-string($input, if ($hex) then "^[0-9A-Fa-f]+" else "^[0-7]{1,3}")/*:match)
+        let $number := fold-left(string-to-codepoints(upper-case($digits)), 0,
+          function($sum, $digit) {
+            $sum * (if ($hex) then 16 else 8) + (if ($digit lt 65) then $digit - 48 else $digit - 55)
+          })
+        let $next := (if ($hex) then 3 else 2) + string-length($digits)
+        return
+          if (empty(string-to-codepoints($digits)) or $number gt 255) then c:fail("Invalid C byte escape")
+          else ($number, c:literal-bytes(subsequence($characters, $next)))
+      else
+        let $escaped := map { 97: 7, 98: 8, 102: 12, 110: 10, 114: 13, 116: 9, 118: 11,
+                             34: 34, 39: 39, 63: 63, 92: 92 }($character)
+        return if (exists($escaped)) then ($escaped, c:literal-bytes(subsequence($characters, 3)))
+              else c:fail("Unsupported C escape sequence")
+  else (c:utf8($characters[1]), c:literal-bytes(tail($characters)))
 };

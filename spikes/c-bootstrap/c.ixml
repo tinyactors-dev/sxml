@@ -9,7 +9,7 @@ inline: (-"§inline"; -"§__inline"; -"§__inline__"), gap.
 attribute: -"§__attribute__", ws, -"((", ws, @name, (ws, attribute-arguments)?, ws, -"))".
 -attribute-arguments: -"(", ws, (argument, (ws, -",", ws, argument)*)?, ws, -")".
 argument: name; digits; c-string.
-global: storage, declarator, dimensions, ws, -"=", ws, brace, ws, -";".
+global: storage?, declarator, dimensions, ws, -"=", ws, (brace; expression), ws, -";".
 global-reference: -"§extern", gap, declarator, (array-bound; unsized-array)?, ws, -";".
 unsized-array: ws, -"[", ws, -"]".
 static-assertion: -"§_Static_assert", ws, -"(", ws, expression, ws, -",", ws, string-sequence, ws, -")", ws, -";".
@@ -28,7 +28,7 @@ variadic: -"...".
 -declarator: type, ((gap, pointer*; pointer+), (@name; function-pointer); function-pointer).
 
 type: (qualifier, gap)*, (non-alias; alias).
--qualifier: -"§const"; -"§volatile"; -"§__restrict"; -"§restrict".
+qualifier: -"§", ("const"; "volatile"; "__restrict"; "restrict").
 -non-alias: builtin; struct; union; enum.
 builtin: integer-type; -"§", ("void"; "_Bool"; "float"; "double"); -"§long", gap, -"§double", +"long double".
 -integer-type: (signedness, gap, +" ")?, (short-type; long-type; -"§", ("int"; "char")); signedness.
@@ -36,9 +36,10 @@ builtin: integer-type; -"§", ("void"; "_Bool"; "float"; "double"); -"§long", g
 -short-type: -"§short", +"short", (gap, +" ", signedness)?, (gap, -"§int")?.
 -long-type: -"§long", +"long", (gap, -"§long", +" long")?, (gap, +" ", signedness)?, (gap, -"§int")?.
 alias: name.
-struct: -"§struct", (gap, @name)?, (ws, -"{", ws, (member, ws)+, -"}")?.
-union: -"§union", (gap, @name)?, (ws, -"{", ws, (member, ws)+, -"}")?.
+struct: -"§struct", (gap, @name)?, (ws, -"{", ws, ((member; anonymous-member), ws)+, -"}")?.
+union: -"§union", (gap, @name)?, (ws, -"{", ws, ((member; anonymous-member), ws)+, -"}")?.
 member: declarator, dimensions, (gap, alignment)?, ws, -";".
+anonymous-member: (struct; union), ws, -";".
 function-pointer: -"(", ws, -"*", ws, @name, ws, -")", ws, -"(", ws, parameters, ws, -")".
 -array-bound: ws, -"[", ws, array-size, ws, -"]".
 -dimensions: unsized-array?, array-bound*.
@@ -71,32 +72,45 @@ otherwise: -"§else", ws, (if; block).
 break: -"§break", ws, -";".
 continue: -"§continue", ws, -";".
 for: -"§for", ws, -"(", ws, declaration, ws, expression, ws, -";", ws,
-     update, ws, -")", ws, block.
+     (update, ws)?, -")", ws, block.
 forever: -"§for", ws, -"(", ws, -";", ws, -";", ws, -")", ws, block.
-update: set.
+update: set; change; prechange.
 do: -"§do", ws, block, ws, -"§while", ws, -"(", ws, expression, ws, -")", ws, -";".
 expression-statement: expression, ws, -";".
 -expression: conditional; logical-or.
 conditional: logical-or, ws, -"?", ws, expression, ws, -":", ws, expression.
-logical-or: logical-and, (ws, -"§||", ws, logical-and)*.
-logical-and: bitwise-or, (ws, -"§&&", ws, bitwise-or)*.
-bitwise-or: bitwise-xor, (ws, bit-or, ws, bitwise-xor)*.
-bitwise-xor: bitwise-and, (ws, bit-xor, ws, bitwise-and)*.
-bitwise-and: equality, (ws, bit-and, ws, equality)*.
+-logical-or: logical-and; logical-or-chain.
+logical-or-chain>logical-or: logical-and, (ws, -"§||", ws, logical-and)+.
+-logical-and: bitwise-or; logical-and-chain.
+logical-and-chain>logical-and: bitwise-or, (ws, -"§&&", ws, bitwise-or)+.
+-bitwise-or: bitwise-xor; bitwise-or-chain.
+bitwise-or-chain>bitwise-or: bitwise-xor, (ws, bit-or, ws, bitwise-xor)+.
+-bitwise-xor: bitwise-and; bitwise-xor-chain.
+bitwise-xor-chain>bitwise-xor: bitwise-and, (ws, bit-xor, ws, bitwise-and)+.
+-bitwise-and: equality; bitwise-and-chain.
+bitwise-and-chain>bitwise-and: equality, (ws, bit-and, ws, equality)+.
 bit-or: "|".
 bit-xor: "^".
 bit-and: "&".
-equality: relational, (ws, equality-op, ws, relational)*.
+-equality: relational; equality-chain.
+equality-chain>equality: relational, (ws, equality-op, ws, relational)+.
 equality-op: -"§", ("=="; "!=").
-relational: shift, (ws, relational-op, ws, shift)*.
+-relational: shift; relational-chain.
+relational-chain>relational: shift, (ws, relational-op, ws, shift)+.
 relational-op: "<"; ">"; -"§", ("<="; ">=").
-shift: additive, (ws, shift-op, ws, additive)*.
+-shift: additive; shift-chain.
+shift-chain>shift: additive, (ws, shift-op, ws, additive)+.
 shift-op: -"§", ("<<"; ">>").
-additive: multiplicative, (ws, additive-op, ws, multiplicative)*.
+-additive: multiplicative; additive-chain.
+additive-chain>additive: multiplicative, (ws, additive-op, ws, multiplicative)+.
 additive-op: "+"; "-".
-multiplicative: unary, (ws, multiplicative-op, ws, unary)*.
+-multiplicative: unary; multiplicative-chain.
+multiplicative-chain>multiplicative: unary, (ws, multiplicative-op, ws, unary)+.
 multiplicative-op: "*"; "/"; "%".
--unary: cast; sizeof; sizeof-type; alignof; postfix; dereference; address-of; prefix.
+-unary: cast; sizeof; sizeof-type; alignof; postfix; dereference; address-of; prefix; change; prechange.
+change: postfix, ws, change-op.
+prechange: change-op, ws, unary.
+change-op: -"§", ("++"; "--").
 prefix: prefix-op, ws, unary.
 prefix-op: "!"; "~"; "+"; "-".
 dereference: -"*", ws, unary.
@@ -104,11 +118,13 @@ address-of: -"&", ws, unary.
 cast: -"(", ws, type, ws, pointer*, -")", ws, unary.
 sizeof: -"§sizeof", ws, (parenthesized; measured-object).
 measured-object>postfix: identifier, (ws, (member-access; pointer-access; subscript))*.
-sizeof-type: -"§sizeof", ws, -"(", ws, measured-type, ws, pointer*, -")".
+sizeof-type: -"§sizeof", ws, -"(", ws, (measured-type, ws, pointer*; measured-alias, ws, pointer+), -")".
 measured-type>type: (qualifier, gap)*, non-alias.
+measured-alias>type: (qualifier, gap)*, alias.
 alignof: -"§_Alignof", ws, -"(", ws, type, ws, pointer*, -")".
-postfix: identifier, (ws, (member-access; pointer-access; subscript; call))*;
-         primary, (ws, (member-access; pointer-access; subscript))*.
+-postfix: identifier; primary; named-postfix; other-postfix.
+named-postfix>postfix: identifier, (ws, (member-access; pointer-access; subscript; call))+.
+other-postfix>postfix: primary, (ws, (member-access; pointer-access; subscript))+.
 member-access: -".", ws, @name.
 pointer-access: -"§->", ws, @name.
 subscript: -"[", ws, expression, ws, -"]".
