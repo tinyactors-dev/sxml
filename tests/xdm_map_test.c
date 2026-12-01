@@ -12,6 +12,7 @@
 #include "sxml/types.h"
 #include "sxml/xdm.h"
 #include "test_runner.h"
+#include "xdm_map_internal.h"
 
 #include <math.h>
 #include <string.h>
@@ -575,7 +576,9 @@ typedef struct expected_keys {
 } expected_keys;
 
 static bool map_has_keys_in_order(sxml_item map, expected_keys expected) {
-    if (size_of(map) != expected.key_count) {
+    sxml_map_entry_cursor cursor;
+    if (size_of(map) != expected.key_count ||
+        sxml_map_entry_cursor_start(map, &cursor) != SXML_STATUS_OK) {
         return false;
     }
     for (size_t entry_index = 0; entry_index < expected.key_count;
@@ -589,11 +592,16 @@ static bool map_has_keys_in_order(sxml_item map, expected_keys expected) {
         }
         sxml_map_lookup lookup =
             find_key(map, integer_key(expected.keys[entry_index]));
-        if (!lookup.is_found || lookup.entry_index != entry_index) {
+        sxml_map_entry_step step;
+        if (!lookup.is_found || lookup.entry_index != entry_index ||
+            sxml_map_entry_cursor_next(&cursor, &step) != SXML_STATUS_OK ||
+            !step.has_entry || !has_integer(step.entry.key, expected.keys[entry_index]) ||
+            !has_integer(single_item(step.entry.value), expected.keys[entry_index] * 10)) {
             return false;
         }
     }
-    return true;
+    sxml_map_entry_step end;
+    return sxml_map_entry_cursor_next(&cursor, &end) == SXML_STATUS_OK && !end.has_entry;
 }
 
 #define PERSISTENT_KEY_COUNT 3000

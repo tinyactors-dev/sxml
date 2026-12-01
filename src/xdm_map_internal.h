@@ -24,6 +24,31 @@ typedef struct sxml_integer_key_marks {
    types is ineligible. On false, the caller discards the partial marks. */
 bool sxml_map_mark_integer_keys(sxml_item map, sxml_integer_key_marks marks);
 
+enum { SXML_MAP_CURSOR_PATH_CAPACITY = 96 };
+struct sxml_map_node;
+struct sxml_record_cell;
+
+/* A borrowed map's entries in insertion order. Do not edit or release
+   the map while the cursor is in use. */
+typedef struct sxml_map_entry_cursor {
+    const sxml_map_entry *entries;
+    struct sxml_record_cell *record;
+    size_t index;
+    size_t prefix_count;
+    const struct sxml_map_node *next_tree;
+    const struct sxml_map_node *path[SXML_MAP_CURSOR_PATH_CAPACITY];
+    size_t depth;
+} sxml_map_entry_cursor;
+
+typedef struct sxml_map_entry_step {
+    bool has_entry;
+    sxml_map_entry entry;
+} sxml_map_entry_step;
+
+SXML_NODISCARD sxml_status sxml_map_entry_cursor_start(sxml_item map, sxml_map_entry_cursor *cursor);
+SXML_NODISCARD sxml_status sxml_map_entry_cursor_next(sxml_map_entry_cursor *cursor,
+                                                     sxml_map_entry_step *step);
+
 /* Appends a missing key, or returns an owned reference to the original map. */
 SXML_NODISCARD sxml_status sxml_map_put_if_absent(sxml_item_heap *item_heap,
                                                  const sxml_map_update *update,

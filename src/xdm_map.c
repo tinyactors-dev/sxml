@@ -465,11 +465,16 @@ sxml_status sxml_map_batch_merge_entries(sxml_item_heap *heap,
         if (status == SXML_STATUS_OK && count > request->entry_capacity - block->entry_count) {
             status = SXML_STATUS_INVALID_ARGUMENT;
         }
+        sxml_map_entry_cursor cursor;
+        if (status == SXML_STATUS_OK) {
+            status = sxml_map_entry_cursor_start(next.item, &cursor);
+        }
         for (size_t index = 0; index < count && status == SXML_STATUS_OK; index += 1) {
-            sxml_map_entry entry;
-            status = sxml_map_get_entry(next.item, index, &entry);
+            sxml_map_entry_step step;
+            status = sxml_map_entry_cursor_next(&cursor, &step);
             if (status == SXML_STATUS_OK) {
-                status = sxml_entry_block_add(block, &add, entry);
+                status = step.has_entry ? sxml_entry_block_add(block, &add, step.entry)
+                                        : SXML_STATUS_INVALID_ARGUMENT;
             }
         }
     }
@@ -489,13 +494,20 @@ static sxml_status sxml_map_batch_append_keys(sxml_item_heap *heap,
     if (status != SXML_STATUS_OK) {
         return status;
     }
+    sxml_map_entry_cursor cursor;
+    status = sxml_map_entry_cursor_start(request->base, &cursor);
+    if (status != SXML_STATUS_OK) {
+        sxml_entry_block_discard(block);
+        return status;
+    }
     for (size_t i = 0; i < base_count; ++i) {
-        sxml_map_entry entry;
-        status = sxml_map_get_entry(request->base, i, &entry);
-        if (status != SXML_STATUS_OK) {
+        sxml_map_entry_step step;
+        status = sxml_map_entry_cursor_next(&cursor, &step);
+        if (status != SXML_STATUS_OK || !step.has_entry) {
             sxml_entry_block_discard(block);
-            return status;
+            return status == SXML_STATUS_OK ? SXML_STATUS_INVALID_ARGUMENT : status;
         }
+        const sxml_map_entry entry = step.entry;
         sxml_map_entry_retain(entry);
         block->entries[block->entry_count] = entry;
         const sxml_key_search search = {.key = entry.key, .key_hash = sxml_atomic_item_hash(entry.key)};
@@ -821,7 +833,7 @@ sxml_map_tree_position_compare(const sxml_map_tree_position *position,
  * in fixed arrays on the C stack, need no allocation and do not recurse
  * (D71).
  */
-#define SXML_MAP_TREE_PATH_CAPACITY 96
+#define SXML_MAP_TREE_PATH_CAPACITY SXML_MAP_CURSOR_PATH_CAPACITY
 
 /*
  * The nodes from a root down to a position, each with the side the path
@@ -1415,12 +1427,18 @@ static sxml_status sxml_persistent_map_make_from(sxml_item_heap *item_heap,
         return status;
     }
     sxml_map_node_parts *parts = memory;
+    sxml_map_entry_cursor cursor;
+    status = sxml_map_entry_cursor_start(map, &cursor);
     for (size_t entry_index = 0;
          status == SXML_STATUS_OK && entry_index < entry_count;
          entry_index += 1) {
-        sxml_map_entry entry;
-        status = sxml_map_get_entry(map, entry_index, &entry);
+        sxml_map_entry_step step;
+        status = sxml_map_entry_cursor_next(&cursor, &step);
+        if (status == SXML_STATUS_OK && !step.has_entry) {
+            status = SXML_STATUS_INVALID_ARGUMENT;
+        }
         if (status == SXML_STATUS_OK) {
+            const sxml_map_entry entry = step.entry;
             parts[entry_index] = (sxml_map_node_parts){
                 .entry = entry,
                 .entry_stamp = SXML_MAP_MIDDLE_ENTRY_STAMP + entry_index,
@@ -1826,6 +1844,64 @@ static sxml_status sxml_record_get_entry(sxml_record_cell *record,
     }
     *entry = (sxml_map_entry){.key = record->field_keys[field_index],
                               .value = record->field_values[field_index]};
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_map_entry_cursor_start(sxml_item map, sxml_map_entry_cursor *cursor) {
+    cursor->entries = NULL;
+    cursor->record = NULL;
+    cursor->index = 0;
+    cursor->prefix_count = 0;
+    cursor->next_tree = NULL;
+    cursor->depth = 0;
+    switch (sxml_map_get_variety(map)) {
+    case SXML_MAP_VARIETY_ENTRY_BLOCK: {
+        const sxml_entry_block *block = sxml_entry_block_of(map);
+        cursor->entries = block->entries;
+        cursor->prefix_count = block->entry_count;
+        return SXML_STATUS_OK;
+    }
+    case SXML_MAP_VARIETY_PERSISTENT_MAP: {
+        const sxml_persistent_map *stored = sxml_persistent_map_of(map);
+        if (stored->prefix != NULL) {
+            cursor->entries = stored->prefix->entries;
+            cursor->prefix_count = stored->prefix->entry_count;
+        }
+        cursor->next_tree = stored->entry_root;
+        return SXML_STATUS_OK;
+    }
+    case SXML_MAP_VARIETY_RECORD:
+        cursor->record = sxml_record_cell_of(map);
+        cursor->prefix_count = cursor->record->field_count;
+        return SXML_STATUS_OK;
+    case SXML_MAP_VARIETY_NOT_A_MAP:
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return SXML_STATUS_INVALID_ARGUMENT;
+}
+
+sxml_status sxml_map_entry_cursor_next(sxml_map_entry_cursor *cursor, sxml_map_entry_step *step) {
+    if (cursor->index < cursor->prefix_count) {
+        step->has_entry = true;
+        if (cursor->record != NULL) {
+            return sxml_record_get_entry(cursor->record, cursor->index++, &step->entry);
+        }
+        step->entry = cursor->entries[cursor->index++];
+        return SXML_STATUS_OK;
+    }
+    while (cursor->next_tree != NULL) {
+        if (cursor->depth == SXML_MAP_CURSOR_PATH_CAPACITY) {
+            return SXML_STATUS_LIMIT_EXCEEDED;
+        }
+        cursor->path[cursor->depth++] = cursor->next_tree;
+        cursor->next_tree = cursor->next_tree->left;
+    }
+    step->has_entry = cursor->depth != 0;
+    if (step->has_entry) {
+        const sxml_map_node *node = cursor->path[--cursor->depth];
+        step->entry = node->entry;
+        cursor->next_tree = node->right;
+    }
     return SXML_STATUS_OK;
 }
 

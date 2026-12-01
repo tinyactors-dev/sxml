@@ -116,19 +116,19 @@ typedef enum entry_part {
 static sxml_status collect_entries(const sxml_function_call *call, entry_part part,
                                    sxml_sequence *result) {
     const sxml_item map = map_argument(call, 0).content;
-    size_t entry_count = 0;
-    sxml_status status = sxml_map_get_size(map, &entry_count);
+    sxml_map_entry_cursor cursor;
+    sxml_status status = sxml_map_entry_cursor_start(map, &cursor);
     sxml_sequence_builder *builder = NULL;
     if (status == SXML_STATUS_OK) {
         status = create_map_builder(call, &builder);
     }
-    for (size_t entry_index = 0; status == SXML_STATUS_OK && entry_index < entry_count;
-         entry_index += 1) {
-        sxml_map_entry entry;
-        status = sxml_map_get_entry(map, entry_index, &entry);
-        if (status != SXML_STATUS_OK) {
+    while (status == SXML_STATUS_OK) {
+        sxml_map_entry_step step;
+        status = sxml_map_entry_cursor_next(&cursor, &step);
+        if (status != SXML_STATUS_OK || !step.has_entry) {
             break;
         }
+        const sxml_map_entry entry = step.entry;
         switch (part) {
         case SXML_ENTRY_PART_KEY:
             status = sxml_sequence_builder_append_item(builder, entry.key);

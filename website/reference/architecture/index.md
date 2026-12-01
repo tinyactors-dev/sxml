@@ -460,3 +460,18 @@ lookups to preserve cross-type equality.
 Across three evaluations, the wide graph dropped from 34,156,136 to
 27,955,049 instructions, an 18.2% reduction. The chain changed from
 25,840,565 to 25,878,512 instructions. Both checksums matched.
+
+## Walking persistent maps in insertion order
+
+`map:keys()`, `map:items()`, and bulk merges can walk the entry tree
+with an ordered cursor. Each node is visited once. A shared entry
+block is read directly before the cursor enters the tree of later
+entries. Sequential traversal is linear in the number of entries.
+
+| Three evaluations, each reading a 20,000-entry map 30 times | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| `map:keys()` | 1,304,197,930 | 1,049,471,302 | 19.5% |
+| `map:items()` | 1,439,198,110 | 1,184,471,482 | 17.7% |
+
+These counts include building the map. All results matched, and tests
+compare cursor order with indexed lookup across maps and snapshots.
