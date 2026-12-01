@@ -110,3 +110,7 @@ that runs the compiler's lowering pass.
 The resulting CLI evaluated XQuery successfully. The XQuery, iXML,
 XPath, XML, XSLT, hash, and EXI header suites passed with all 32 objects
 installed. The remaining C objects in this build still came from Clang.
+
+A fresh CMake build then compiled the same 32 units through SXML from
+an empty build directory. The launcher reported each of the 32 source
+paths. The full test run passed 511 tests and skipped two.
