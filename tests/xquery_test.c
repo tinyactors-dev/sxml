@@ -1160,7 +1160,44 @@ static void test_scalar_tail_calls(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_scalar_inlines_helpers(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    const sxml_byte_view query = TEXT(
+        "declare function local:next($n as xs:integer) as xs:integer { $n - 1 }; "
+        "declare function local:term($n) { let $multiplier := 2 return $n * $multiplier + 1 }; "
+        "declare function local:add($n, $acc) { let $term := local:term($n) return $acc + $term }; "
+        "declare function local:loop($n, $acc) { if ($n eq 0) then $acc "
+        "else local:loop(local:next($n), local:add($n, $acc)) }; local:loop(40, 0)");
+    sxml_xquery_query *compiled = NULL;
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = query},
+        &compiled) == SXML_STATUS_OK);
+    char plan[1024] = {0};
+    size_t size = 0;
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+        &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "Inlined helper depth 2") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "Restart") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    query_run run = {.expression_text = query};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("1680")));
+
+    run.expression_text = TEXT(
+        "declare function local:check($flag) as xs:boolean { $flag }; "
+        "declare function local:loop($n, $flag) { if ($n eq 0) then $flag "
+        "else local:loop($n - 1, local:check($flag)) }; local:loop(2, 1)");
+    SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("XPTY0004")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xquery_test_cases[] = {
+    {.name = "scalar_inlines_helpers", .function = test_scalar_inlines_helpers},
     {.name = "scalar_tail_calls", .function = test_scalar_tail_calls},
     {.name = "register_appends_map_keys", .function = test_register_appends_map_keys},
     {.name = "register_scans_array_members", .function = test_register_scans_array_members},

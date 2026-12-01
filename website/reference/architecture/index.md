@@ -511,3 +511,17 @@ the result when it returns. A failed check returns to ordinary IR for
 the original error. For a typed function that sums the first 25,000
 integers, three evaluations dropped from 477,272,818 to 27,463,794
 instructions, a 17.4× reduction with the same result.
+
+## Inlining scalar helper functions
+
+The scalar compiler can inline small, statically resolved helper
+functions into a recursive program. A helper's parameters refer to
+the caller's registers, and its local bindings get a separate range.
+This keeps a helper call inside the same program while preserving
+its argument and result checks.
+
+A typed 30,000-iteration loop with helpers for the next counter and
+the accumulated value dropped from 1,200,703,261 to 60,133,716
+instructions over three evaluations, a 20× reduction. The result
+matched, and tests cover nested helpers and errors at a helper's
+return boundary.

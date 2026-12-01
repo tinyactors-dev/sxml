@@ -153,7 +153,8 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
                 frame->folding = false;
                 break;
             }
-            if (stack->depth >= context->maximum_evaluation_depth - context->evaluation_depth ||
+            if (stack->depth >= context->maximum_evaluation_depth - context->evaluation_depth -
+                                    plan->maximum_inline_depth ||
                 (stack->depth == stack->capacity && !grow_stack(context->allocator, stack, local))) {
                 return false;
             }
@@ -229,7 +230,11 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
     const uint64_t per_visit = 16 + (uint64_t)plan->instruction_count * 8;
     uint64_t visit_limit =
         (context->maximum_evaluation_step_count - context->evaluation_step_count) / per_visit;
-    const uint32_t remaining_depth = context->maximum_evaluation_depth - context->evaluation_depth;
+    const uint32_t available_depth = context->maximum_evaluation_depth - context->evaluation_depth;
+    if (available_depth <= plan->maximum_inline_depth) {
+        return false;
+    }
+    const uint32_t remaining_depth = available_depth - plan->maximum_inline_depth;
     if (plan->preserves_call_depth && visit_limit > remaining_depth) {
         visit_limit = remaining_depth;
     }

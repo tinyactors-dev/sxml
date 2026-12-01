@@ -39,6 +39,7 @@ typedef struct sxml_scalar_plan {
     uint8_t instruction_count;
     uint8_t first_constant;
     uint8_t constant_count;
+    uint8_t maximum_inline_depth;
     bool scans_tree;
     bool preserves_call_depth;
     uint32_t constant_booleans;
