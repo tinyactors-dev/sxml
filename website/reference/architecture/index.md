@@ -1,5 +1,8 @@
 # Architecture
 
+[C bootstrap experiment](./c-bootstrap) follows the work to compile SXML's
+C sources with a compiler written in SXML.
+
 ## Query execution
 
 SXML lowers XPath, XQuery, and XSLT into a shared intermediate representation (IR). The evaluator executes that IR and implements XDM values, function calls, and error handling. The register VM complements it by executing eligible regions over arena node handles, scalar values, and compact operator state.
