@@ -19,11 +19,11 @@ def native_command(entry, output, optimization):
     return [*command, "-fPIC", f"-O{optimization}"]
 
 
-def measure(entry, source, work, sxml, repeats):
+def measure(entry, source, work, sxml, repeats, fused):
     samples = []
     for _ in range(repeats):
         sample = {}
-        stages = iter(STAGES)
+        stages = iter(("preprocess", "frontend", "backend") if fused else STAGES)
 
         def timed(command, **kwargs):
             start = time.perf_counter()
@@ -31,7 +31,7 @@ def measure(entry, source, work, sxml, repeats):
             sample[next(stages)] = time.perf_counter() - start
 
         start = time.perf_counter()
-        compile_object(entry, sxml, work, source, run_command=timed)
+        compile_object(entry, sxml, work, source, fused=fused, run_command=timed)
         sample["bootstrap"] = time.perf_counter() - start
         for optimization in (0, 3):
             start = time.perf_counter()
@@ -43,7 +43,7 @@ def measure(entry, source, work, sxml, repeats):
         "samples": samples,
         "bytes": {
             extension: (work / f"{source.stem}.{extension}").stat().st_size
-            for extension in ("i", "syntax.xml", "ir.xml", "ll")
+            for extension in (("i", "ll") if fused else ("i", "syntax.xml", "ir.xml", "ll"))
         },
     }
 
@@ -54,6 +54,7 @@ def main():
     parser.add_argument("--sxml", type=Path)
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--fused", action="store_true", help="keep intermediate trees in memory")
     parser.add_argument("sources", nargs="+", type=Path)
     args = parser.parse_args()
     if args.repeat < 1:
@@ -65,7 +66,8 @@ def main():
         source = (build if unit.parts[0] == "generated" else REPO) / unit
         work = args.work.resolve() / unit
         work.mkdir(parents=True, exist_ok=True)
-        results[str(unit)] = measure(compiler_entry(build, source.resolve()), source, work, sxml, args.repeat)
+        results[str(unit)] = measure(
+            compiler_entry(build, source.resolve()), source, work, sxml, args.repeat, args.fused)
     print(json.dumps(results, indent=2))
 
 

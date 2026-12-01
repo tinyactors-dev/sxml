@@ -1103,6 +1103,56 @@ declare function local:remember-enums($env as map(*), $syntax as element()) as m
     function($scope, $enum) { local:remember-enum($enum, $scope) })
 };
 
+declare function local:static-integer($syntax as element(), $enums as map(*)) as xs:integer? {
+  typeswitch($syntax)
+    case element(number) return
+      if (empty($syntax/suffix)) then c:number-value($syntax) else ()
+    case element(identifier) return $enums(string($syntax))
+    default return ()
+};
+
+(: Flat integer tables can use one typed constant payload. The ordinary
+   constant tree still represents nested data and pointer relocations. :)
+declare function local:integer-array-data($syntax as element()?, $type as element(), $env as map(*))
+    as element(constant)? {
+  if (not($syntax/self::brace and $type/self::array/integer) or
+      xs:integer($type/@size) lt 128 or c:zero-initializer($syntax)) then ()
+  else
+    let $layout := c:array-layout($env, $syntax)
+    let $size := xs:integer($type/@size)
+    return
+      if (empty($layout) or $layout?length gt $size) then ()
+      else
+        let $enums := map:remove($env?enums, (map:keys($env?globals), map:keys($env?signatures)))
+        let $runs := $layout?runs
+        let $integer := $type/integer
+        let $width := xs:integer($integer/@width)
+        let $modulus := xs:integer(math:pow(2, $width))
+        let $signed := $integer/@signed = "true"
+        let $upper := if ($signed) then ($modulus idiv 2) - 1 else $modulus - 1
+        let $lower := if ($signed) then -($modulus idiv 2) else 0
+        let $pieces :=
+          for $run at $i in $runs?*
+          let $numbers := $run?values ! local:static-integer(., $enums)
+          return
+            if (count($numbers) ne count($run?values)) then ()
+            else string-join((
+              (1 to ($run?start - (if ($i = 1) then 0 else $runs($i - 1)?end))) ! "zeroinitializer",
+              for $number in $numbers
+              return string(
+                if ($width = 1) then xs:integer($number ne 0)
+                else if ($number ge $lower and $number le $upper) then $number
+                else local:normalize-integer($number, $integer))
+            ), " ")
+        return
+          if (count($pieces) ne array:size($runs)) then ()
+          else <constant type="{c:llvm($type)}" array="true">
+            <integer-data type="{c:llvm($integer)}">{string-join((
+              $pieces, (1 to ($size - $layout?length)) ! "zeroinitializer"
+            ), " ")}</integer-data>
+          </constant>
+};
+
 declare function local:static-value($syntax as element()?, $type as element(), $env as map(*))
     as element(constant) {
   let $llvm := c:llvm($type)
@@ -1306,7 +1356,9 @@ declare function local:external($env as map(*), $node as element()) as map(*) {
         if ($node/self::tentative and ($name = $env?defined-globals or $name = $env?data/@name)) then ()
         else <struct-global name="{$name}" private="{$node/storage = 'static'}"
                             mutable="{not(c:const-object($node))}">{
-            local:static-value($init, $type, map:put($env, "locals", $env?globals))
+            let $packed := local:integer-array-data($init, $type, $env)
+            return if ($packed) then $packed
+              else local:static-value($init, $type, map:put($env, "locals", $env?globals))
           }</struct-global>
       return map:merge(($env, map {
           "globals": map:put($env?globals, $name,

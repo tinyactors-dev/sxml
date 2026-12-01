@@ -49,7 +49,7 @@ def preprocess(entry, output, run_command=run):
     return command[0]
 
 
-def compile_object(entry, sxml, work, source, output=None, *, run_command=run):
+def compile_object(entry, sxml, work, source, output=None, *, fused=False, run_command=run):
     prefix = work / source.stem
     preprocessed = prefix.with_suffix(".i")
     syntax = prefix.with_suffix(".syntax.xml")
@@ -57,11 +57,15 @@ def compile_object(entry, sxml, work, source, output=None, *, run_command=run):
     llvm = prefix.with_suffix(".ll")
     obj = output if output is not None else work / Path(entry["output"]).name
     clang = preprocess(entry, preprocessed, run_command)
-    run_command([sxml, "xquery", "--method=xml", f"--param=source={preprocessed}", "parse.xq"],
-        cwd=HERE, output=syntax)
-    run_command([sxml, "xquery", "--method=xml", f"--context-item={syntax}", "lower.xq"],
-        cwd=HERE, output=lowered)
-    run_command([sxml, "transform", "emit.xsl", lowered], cwd=HERE, output=llvm)
+    if fused:
+        run_command([sxml, "xquery", "--method=text", f"--param=source={preprocessed}", "compile.xq"],
+            cwd=HERE, output=llvm)
+    else:
+        run_command([sxml, "xquery", "--method=xml", f"--param=source={preprocessed}", "parse.xq"],
+            cwd=HERE, output=syntax)
+        run_command([sxml, "xquery", "--method=xml", f"--context-item={syntax}", "lower.xq"],
+            cwd=HERE, output=lowered)
+        run_command([sxml, "transform", "emit.xsl", lowered], cwd=HERE, output=llvm)
     run_command([clang, "-Wno-override-module", "-O0", "-fPIC", "-x", "ir", "-c", llvm, "-o", obj])
     return obj
 
@@ -105,6 +109,7 @@ def main():
     parser.add_argument("--build", type=Path, default=REPO / "build/release")
     parser.add_argument("--sxml", type=Path)
     parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--fused", action="store_true", help="keep intermediate trees in memory")
     parser.add_argument("--link", action="append", default=[])
     parser.add_argument("sources", type=Path, nargs="+")
     args = parser.parse_args()
@@ -122,7 +127,7 @@ def main():
             parser.error(f"Source is outside the repository and generated directory: {source}")
         unit_work = work if relative.parts[0] == "src" else work / "objects" / relative.parent
         unit_work.mkdir(parents=True, exist_ok=True)
-        obj = compile_object(entry, sxml, unit_work, source)
+        obj = compile_object(entry, sxml, unit_work, source, fused=args.fused)
         objects.append((Path(entry["output"]), obj))
         print(obj)
     if args.link:

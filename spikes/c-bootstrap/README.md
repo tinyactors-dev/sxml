@@ -29,8 +29,10 @@ For a clean bootstrap build, launch CMake with the compiler launcher
 and select the stage 0 binary. Strict mode requires the SXML compiler for
 every production unit under `src`, `apps`, `grammars`, or `generated`.
 The launcher prints the source path for each compiled unit and saves
-intermediate files under `bootstrap-ir`. CMake uses the ordinary compiler
-for dependencies and tests.
+preprocessed C and LLVM IR under `bootstrap-ir`. It keeps the syntax tree
+and lowering IR in memory. Set `SXML_BOOTSTRAP_KEEP_TREES=1` to save those
+XML documents too. CMake uses the ordinary compiler for dependencies
+and tests.
 
 ```sh
 export SXML_BOOTSTRAP="$PWD/build/release/apps/sxml"
@@ -49,7 +51,9 @@ build's `SXML_MATH_LIBRARY` location when configuring CMake.
 
 ## Measure compilation and generated code
 
-`benchmark.py` times each compiler stage and the Clang comparison.
+`benchmark.py` times each compiler stage and the Clang comparison. Pass
+`--fused` to measure the launcher's single-process frontend. Each sample
+starts fresh compiler processes in either mode.
 `runtime-benchmark.py` uses the project's Callgrind workloads and
 requires a complete strict build and the Valgrind development headers.
 The relinked CLI lets you rerun compiler measurements with an optimized

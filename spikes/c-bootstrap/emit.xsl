@@ -40,6 +40,11 @@
     <xsl:value-of select="concat(@type, ' ')"/>
     <xsl:choose>
       <xsl:when test="@value"><xsl:value-of select="@value"/></xsl:when>
+      <xsl:when test="integer-data">
+        <xsl:variable name="type" select="integer-data/@type"/>
+        <xsl:value-of select="concat('[ ', string-join(
+          tokenize(integer-data, ' ') ! concat($type, ' ', .), ', '), ' ]')"/>
+      </xsl:when>
       <xsl:when test="@array = 'true' and (every $item in constant satisfies $item/@value)">
         <xsl:value-of select="concat('[ ', string-join(constant ! concat(@type, ' ', @value), ', '), ' ]')"/>
       </xsl:when>

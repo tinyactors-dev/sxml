@@ -428,3 +428,34 @@ Warm relinking takes about 50 ms across all three workloads. Once the
 worker is ready, preprocessing takes another 30–37 ms. Cold compilation
 has a different cost profile, with XQuery lowering the largest stage
 for every measured file.
+
+## 1 December 2026 · Faster cold compilation
+
+The cold launcher now runs iXML, XQuery, and XSLT in one SXML process.
+The intermediate XML trees pass directly between stages. The tokenizer
+uses a replacement callback and keyed lookup to tag C tokens without
+constructing a separate XML tree for the matches. Large flat integer
+tables lower to one typed value list when their initializer positions
+form nonoverlapping runs. Sparse overlaps, nested designators, and
+relocations use the general constant lowering path.
+
+The table gives medians over five fresh-process source-to-object runs,
+including preprocessing and native code generation. Each series ran on
+one logical CPU, with filesystem caches warm and Clang/LLVM 22.1.8 on
+x86-64 Linux. The SXML host uses the optimized bootstrap archives.
+Run the same pipeline with `spikes/c-bootstrap/benchmark.py --fused`.
+
+| Translation unit | Clang `-O0` | SXML | SXML frontend |
+| --- | ---: | ---: | ---: |
+| `src/version.c` | 30.7 ms | 158.3 ms | 101.5 ms |
+| `src/memory.c` | 49.5 ms | 279.5 ms | 210.3 ms |
+| `src/calendar.c` | 38.4 ms | 199.1 ms | 136.3 ms |
+| `src/xpath_parse.c` | 84.4 ms | 888.0 ms | 738.1 ms |
+| `grammars/xml/src/parser.c` | 127.4 ms | 5,318.2 ms | 5,194.5 ms |
+
+The same optimized host previously took 1,139.5 ms on the XPath parser
+through the staged pipeline. A Callgrind profile of the new memory
+frontend counted 1.38 billion instructions. About 37% went to compiling
+the compiler's own XQuery modules, mostly parsing their source. That
+work is independent of the C input. Preparing the compiler modules at
+build time could remove it while leaving each measured C compile cold.

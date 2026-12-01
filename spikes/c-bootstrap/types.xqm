@@ -69,7 +69,11 @@ declare function c:type($env as map(*), $syntax as element(), $base-syntax as el
     function($dimension, $element) {
       let $size :=
         if ($dimension/self::array-size) then c:constant-integer($env, $dimension/*)
-        else if ($syntax/brace) then c:initializers($env, <array/>, $syntax/brace)?length
+        else if ($syntax/brace and empty($syntax/brace/init)) then count($syntax/brace/*)
+        else if ($syntax/brace) then
+          let $layout := c:array-layout($env, $syntax/brace)
+          return if (exists($layout)) then $layout?length
+                 else c:initializers($env, <array/>, $syntax/brace)?length
         else
           let $string := $syntax//string-sequence
           return if (count($string) = 1) then count(c:string-bytes($string)) else 0
@@ -103,6 +107,27 @@ declare function c:initializer-items($items as element()*) as map(*)* {
     "path": for $part in $item/*[position() lt last()]
             return if ($part/self::field-designator) then string($part/@name) else $part
   }
+};
+
+(: Each explicit index starts a run of positional entries. Overlaps and
+   nested designators need the general placement algorithm. :)
+declare function c:array-layout($env as map(*), $brace as element(brace)) as map(*)? {
+  if ($brace/init[field-designator or count(index-designator) ne 1]) then ()
+  else
+    let $runs := array {
+      for tumbling window $run in $brace/*
+      start $first at $position when $position = 1 or $first/self::init
+      let $index := if ($first/index-designator) then
+        c:constant-integer($env, $first/index-designator/*)
+        else 0
+      return map{"start": $index, "end": $index + count($run), "values": $run/*[last()]}
+    }
+    let $count := array:size($runs)
+    return
+      if (some $i in 1 to $count satisfies
+            $runs($i)?start lt (if ($i = 1) then 0 else $runs($i - 1)?end))
+      then ()
+      else map {"runs": $runs, "length": if ($count = 0) then 0 else $runs($count)?end}
 };
 
 declare function c:field-path($type as element(), $name as xs:string) as xs:integer* {

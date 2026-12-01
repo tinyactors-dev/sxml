@@ -33,7 +33,8 @@ def main():
     work = build / "bootstrap-ir" / output.relative_to(build).with_suffix("")
     work.mkdir(parents=True, exist_ok=True)
     entry = {"arguments": command, "directory": build}
-    compile_object(entry, stage, work, source, output)
+    compile_object(entry, stage, work, source, output,
+                   fused=os.environ.get("SXML_BOOTSTRAP_KEEP_TREES") != "1")
     print(f"SXML bootstrap: {unit}", flush=True)
 
 
