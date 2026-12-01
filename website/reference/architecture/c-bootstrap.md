@@ -203,3 +203,6 @@ The experiment covers the SXML library, CLI, bundled first-party
 grammars, and generated registries on x86-64 Linux. Clang provides the
 preprocessor and LLVM backend. The compiler source and commands for
 repeating the build are in `spikes/c-bootstrap`.
+
+The second build also passed 511 tests and skipped the two
+platform-specific bindings tests.
