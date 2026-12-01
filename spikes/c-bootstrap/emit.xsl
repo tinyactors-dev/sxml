@@ -5,7 +5,7 @@
   <xsl:template match="module">
     <xsl:variable name="definitions" select="function/@name"/>
     <xsl:apply-templates select=".//string" mode="globals"/>
-    <xsl:apply-templates select="global | struct-global" mode="globals"/>
+    <xsl:apply-templates select=".//struct-global" mode="globals"/>
     <xsl:for-each-group select=".//call[@pointer = '' and not(@name = $definitions)]" group-by="@name">
       <xsl:value-of select="concat('declare ', if (string(@extension)) then concat(@extension, ' ') else '',
         @type, ' @', @name, '(', string-join(argument/@type, ', '), ')', '&#10;')"/>
@@ -23,13 +23,9 @@
     <xsl:text>"&#10;</xsl:text>
   </xsl:template>
 
-  <xsl:template match="global" mode="globals">
-    <xsl:value-of select="concat('@', @name, ' = internal constant ', @type, ' [',
-      string-join(value ! concat(../@element-type, ' ', .), ', '), ']', '&#10;')"/>
-  </xsl:template>
-
   <xsl:template match="struct-global" mode="globals">
-    <xsl:value-of select="concat('@', @name, ' = internal constant ')"/>
+    <xsl:value-of select="concat('@', @name, ' = internal ',
+      if (@mutable = 'true') then 'global ' else 'constant ')"/>
     <xsl:apply-templates select="constant" mode="constant"/>
     <xsl:text>&#10;</xsl:text>
   </xsl:template>
@@ -39,12 +35,12 @@
     <xsl:choose>
       <xsl:when test="@value"><xsl:value-of select="@value"/></xsl:when>
       <xsl:otherwise>
-        <xsl:text>{ </xsl:text>
+        <xsl:value-of select="if (@array = 'true') then '[ ' else '{ '"/>
         <xsl:for-each select="constant">
           <xsl:if test="position() gt 1"><xsl:text>, </xsl:text></xsl:if>
           <xsl:apply-templates select="." mode="constant"/>
         </xsl:for-each>
-        <xsl:text> }</xsl:text>
+        <xsl:value-of select="if (@array = 'true') then ' ]' else ' }'"/>
       </xsl:otherwise>
     </xsl:choose>
   </xsl:template>
@@ -64,11 +60,13 @@
     <xsl:value-of select="concat('  %', @id, ' = alloca ', @type, '&#10;')"/>
   </xsl:template>
 
-  <xsl:template match="parameter | string | allocate"/>
+  <xsl:template match="parameter | string | allocate | struct-global"/>
 
   <xsl:template match="return">
     <xsl:value-of select="concat('  ret ', @type, if (@value) then concat(' ', @value) else '', '&#10;')"/>
   </xsl:template>
+
+  <xsl:template match="unreachable"><xsl:text>  unreachable&#10;</xsl:text></xsl:template>
 
   <xsl:template match="load">
     <xsl:value-of select="concat('  %', @id, ' = load ', @type, ', ptr ', @from, '&#10;')"/>
@@ -129,7 +127,7 @@
   </xsl:template>
 
   <xsl:template match="switch">
-    <xsl:value-of select="concat('  switch ', @type, ' ', @value, ', label %default [', '&#10;')"/>
+    <xsl:value-of select="concat('  switch ', @type, ' ', @value, ', label %', @fallback, ' [', '&#10;')"/>
     <xsl:for-each select="case">
       <xsl:value-of select="concat('    ', ../@type, ' ', @value, ', label %', @id, '&#10;')"/>
     </xsl:for-each>
@@ -138,7 +136,7 @@
   </xsl:template>
 
   <xsl:template match="case | default">
-    <xsl:value-of select="concat(if (@id) then @id else 'default', ':', '&#10;')"/>
+    <xsl:value-of select="concat(@id, ':', '&#10;')"/>
     <xsl:apply-templates/>
   </xsl:template>
 </xsl:stylesheet>

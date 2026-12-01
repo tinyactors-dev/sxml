@@ -5,3 +5,5 @@ src/text_form.c
 src/sort.c
 src/allocator.c
 src/memory.c
+src/xml_segment.c
+src/text_decoding.c

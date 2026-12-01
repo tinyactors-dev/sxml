@@ -70,3 +70,16 @@ alignment, and checked arithmetic using LLVM overflow intrinsics.
 All 33 memory tests passed, including allocation-failure cases.
 The rebuilt CLI compiled all seven selected units again. All seven
 objects and the final mixed executables matched byte for byte.
+
+## 1 December 2026 · XML segmentation and text encoding
+
+The clean build with seven replacement units finished with 511 tests
+passed and two skipped. The next mixed build added `src/xml_segment.c`
+and `src/text_decoding.c`. The latter handles the text decoding that
+the compiler itself uses to read its source and grammar.
+
+These units brought in union layout, static assertions, switch
+fall-through, and ABI packing for small integer structs with mixed field
+sizes. The XML, XPath, binary, and memory suites passed with all nine
+objects installed. The CLI then rebuilt all nine units. The resulting
+objects and executables matched the first mixed build byte for byte.
