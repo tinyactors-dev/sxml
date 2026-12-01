@@ -28,3 +28,17 @@ The resulting CLI reported version `0.4.0` and evaluated
 `sum(1 to 5)` to `15`. It also ran the compiler again. The replacement
 object and the two mixed CLI executables matched byte for byte. The rest
 of each executable still came from the ordinary build.
+
+## 1 December 2026 · Status and calendar arithmetic
+
+The mixed build now replaces three objects. `src/status.c` exercises
+enum constants, switch dispatch, short-circuit evaluation, and a
+two-field struct returned in registers. `src/calendar.c` adds calls,
+loops, compound literals, array access, and structs large enough for
+the x86-64 System V ABI to pass and return through memory.
+
+The replacement objects passed SXML's status and date-formatting tests.
+A separate C caller compared calendar results from the ordinary and
+mixed archives on 41,238 day numbers. All 206,190 lines matched.
+The rebuilt CLI then compiled the same sources again. The calendar
+object and the two mixed CLI executables matched byte for byte.

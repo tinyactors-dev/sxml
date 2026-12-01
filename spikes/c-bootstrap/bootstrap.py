@@ -5,6 +5,7 @@ import argparse
 import json
 from pathlib import Path
 import shlex
+import shutil
 import subprocess
 
 HERE = Path(__file__).resolve().parent
@@ -53,11 +54,14 @@ def compile_object(entry, sxml, work, source):
     return obj
 
 
-def link(build, work, objects, target):
+def mixed_archive(build, work, objects):
     archive = work / "libsxml.a"
-    if not archive.exists():
-        archive.write_bytes((build / archive.name).read_bytes())
+    shutil.copyfile(build / archive.name, archive)
     run(["ar", "r", archive, *objects])
+    return archive
+
+
+def link(build, work, archive, target):
     commands = subprocess.check_output(["ninja", "-t", "commands", target], cwd=build, text=True)
     command = shlex.split(commands.splitlines()[-1])
     if command[:2] != [":", "&&"] or command[-2:] != ["&&", ":"]:
@@ -89,8 +93,10 @@ def main():
         obj = compile_object(compiler_entry(build, source), sxml, work, source)
         objects.append(obj)
         print(obj)
-    for target in args.link:
-        link(build, work, objects, target)
+    if args.link:
+        archive = mixed_archive(build, work, objects)
+        for target in args.link:
+            link(build, work, archive, target)
 
 
 if __name__ == "__main__":

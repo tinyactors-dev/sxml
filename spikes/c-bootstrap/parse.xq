@@ -1,7 +1,21 @@
 declare namespace ixml = "http://invisiblexml.org/NS";
 declare variable $source as xs:string external;
 
-let $tree := invisible-xml(unparsed-text("c.ixml"))(unparsed-text($source))
+(: Mark keywords before grammar parsing. Match quoted literals as a unit so
+   their spelling is available unchanged for C escape decoding. :)
+let $keywords := tokenize(
+  "typedef extern static const char void signed unsigned short int long _Bool float double struct enum __attribute__ __aligned__ __alignof__ return switch case sizeof while if break",
+  " "
+)
+let $tokens := analyze-string(
+  unparsed-text($source),
+  '"([^"\\]|\\.)*"|''([^''\\]|\\.)*''|[A-Za-z_][A-Za-z_0-9]*'
+)
+let $input := string-join(
+  for $token in $tokens/*
+  return (if ($token/self::*:match and string($token) = $keywords) then "§" else "") || string($token)
+)
+let $tree := invisible-xml(unparsed-text("c.ixml"))($input)
 return
   if ($tree/*/@ixml:state) then
     error(xs:QName("C_PARSE"), serialize($tree))

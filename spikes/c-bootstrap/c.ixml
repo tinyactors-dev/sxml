@@ -1,16 +1,72 @@
 translation-unit: ws, (external, ws)*.
--external: function; prototype.
-function: signature, ws, block.
-prototype: signature, ws, -";".
--signature: type, gap, pointer*, @name, ws, -"(", ws, -"void", ws, -")".
-type: (-"const", gap)?, builtin.
-builtin: "char"; "void".
+-external: typedef; function; prototype; global.
+typedef: -"§typedef", gap, type, end-type, pointer*, @name, ws, -";".
+function: storage?, signature, ws, block.
+prototype: storage?, signature, ws, -";".
+global: storage, type, gap, @name, array-bound, ws, -"=", ws,
+        -"{", ws, number, (ws, -",", ws, number)*, (ws, -",")?, ws, -"}", ws, -";".
+storage: -"§", ("extern"; "static"), gap.
+-signature: type, end-type, pointer*, @name, ws, -"(", ws, parameters, ws, -")".
+parameters: -"§void"; parameter, (ws, -",", ws, parameter)*.
+parameter: type, end-type, pointer*, @name.
+
+type: (-"§const", gap)?, (builtin; struct; enum; alias).
+builtin: integer-type; -"§", ("void"; "_Bool"; "float"); -"§long", gap, -"§double", +"long double".
+-integer-type: (signedness, gap, +" ")?, (short-type; long-type; -"§", ("int"; "char")); signedness.
+-signedness: -"§", ("signed"; "unsigned").
+-short-type: -"§short", +"short", (gap, +" ", signedness)?, (gap, -"§int")?.
+-long-type: -"§long", +"long", (gap, -"§long", +" long")?, (gap, +" ", signedness)?, (gap, -"§int")?.
+alias: name.
+struct: -"§struct", (gap, @name)?, (ws, -"{", ws, (member, ws)+, -"}")?.
+member: type, end-type, pointer*, @name, array-bound?, (gap, alignment)?, ws, -";".
+-array-bound: ws, -"[", ws, array-size, ws, -"]".
+array-size: ["0"-"9"]+.
+alignment: -"§__attribute__", ws, -"((", ws, -"§__aligned__", ws, -"(", ws,
+           -"§__alignof__", ws, -"(", ws, type, ws, -")", ws, -")", ws, -"))".
+enum: -"§enum", (gap, @name)?, (ws, -"{", ws, enumerator, (ws, -",", ws, enumerator)*, (ws, -",")?, ws, -"}")?.
+enumerator: @name, (ws, -"=", ws, number)?.
+-end-type: gap?.
 pointer: -"*", ws.
+
 block: -"{", ws, (statement, ws)*, -"}".
--statement: return.
-return: -"return", gap, string-sequence, ws, -";".
+-statement: return; switch; block; declaration; assignment; while; if; break.
+return: -"§return", gap, expression, ws, -";".
+switch: -"§switch", ws, -"(", ws, expression, ws, -")", ws, -"{", ws, (case, ws)+, -"}".
+case: -"§case", gap, @name, ws, -":", ws, return.
+declaration: type, end-type, pointer*, @name, (ws, -"=", ws, (expression; brace))?, ws, -";".
+assignment: postfix, ws, assignment-op, ws, expression, ws, -";".
+assignment-op: "="; "+="; "-=".
+while: -"§while", ws, -"(", ws, expression, ws, -")", ws, block.
+if: -"§if", ws, -"(", ws, expression, ws, -")", ws, block.
+break: -"§break", ws, -";".
+-expression: conditional; logical-or.
+conditional: logical-or, ws, -"?", ws, expression, ws, -":", ws, expression.
+logical-or: logical-and, (ws, -"||", ws, logical-and)*.
+logical-and: equality, (ws, -"&&", ws, equality)*.
+equality: relational, (ws, equality-op, ws, relational)*.
+equality-op: "=="; "!=".
+relational: additive, (ws, relational-op, ws, additive)*.
+relational-op: "<"; ">"; "<="; ">=".
+additive: multiplicative, (ws, additive-op, ws, multiplicative)*.
+additive-op: "+"; "-".
+multiplicative: unary, (ws, multiplicative-op, ws, unary)*.
+multiplicative-op: "*"; "/"; "%".
+-unary: cast; sizeof; postfix.
+cast: -"(", ws, type, ws, pointer*, -")", ws, unary.
+sizeof: -"§sizeof", ws, parenthesized.
+postfix: primary, (ws, (member-access; subscript; call))*.
+member-access: -".", ws, @name.
+subscript: -"[", ws, expression, ws, -"]".
+call: -"(", ws, (expression, (ws, -",", ws, expression)*)?, ws, -")".
+-primary: compound; parenthesized; number; string-sequence; identifier.
+compound: -"(", ws, type, ws, -")", ws, brace.
+brace: -"{", ws, init, (ws, -",", ws, init)*, (ws, -",")?, ws, -"}".
+init: -".", @name, ws, -"=", ws, expression.
+-parenthesized: -"(", ws, expression, ws, -")".
+number: ["0"-"9"]+.
+identifier: name.
 string-sequence: c-string, (ws, c-string)*.
 c-string: -'"', (~['"'; #5c; #a; #d]; #5c, ~[#a; #d])*, -'"'.
-name: ["A"-"Z"; "a"-"z"; "_"], ["A"-"Z"; "a"-"z"; "_"; "0"-"9"]*.
+-name: ["A"-"Z"; "a"-"z"; "_"], ["A"-"Z"; "a"-"z"; "_"; "0"-"9"]*.
 -ws: -[" "; #9; #a; #d]*.
 -gap: -[" "; #9; #a; #d]+.

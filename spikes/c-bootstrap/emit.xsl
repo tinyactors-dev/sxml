@@ -3,12 +3,13 @@
   <xsl:variable name="hex" select="'0123456789ABCDEF'"/>
 
   <xsl:template match="module">
-    <xsl:apply-templates select="function/string"/>
+    <xsl:apply-templates select=".//string" mode="globals"/>
+    <xsl:apply-templates select="global" mode="globals"/>
     <xsl:text>&#10;</xsl:text>
     <xsl:apply-templates select="function"/>
   </xsl:template>
 
-  <xsl:template match="string">
+  <xsl:template match="string" mode="globals">
     <xsl:value-of select="concat('@', @id, ' = private unnamed_addr constant [', @size, ' x i8] c&quot;')"/>
     <xsl:for-each select="byte">
       <xsl:value-of select="concat('\', substring($hex, (. idiv 16) + 1, 1),
@@ -17,13 +18,94 @@
     <xsl:text>"&#10;</xsl:text>
   </xsl:template>
 
+  <xsl:template match="global" mode="globals">
+    <xsl:value-of select="concat('@', @name, ' = internal constant ', @type, ' [',
+      string-join(value ! concat(../@element-type, ' ', .), ', '), ']', '&#10;')"/>
+  </xsl:template>
+
   <xsl:template match="function">
-    <xsl:value-of select="concat('define ', @returns, ' @', @name, '() {', '&#10;')"/>
-    <xsl:apply-templates select="return"/>
+    <xsl:value-of select="concat('define ', if (@private = 'true') then 'internal ' else '',
+                                 if (@zeroext = 'true') then 'zeroext ' else '',
+                                 @returns, ' @', @name, '(',
+                                 string-join(parameter ! concat(@type, ' %', @name), ', '),
+                                 ') {', '&#10;entry:&#10;')"/>
+    <xsl:apply-templates select=".//allocate" mode="entry"/>
+    <xsl:apply-templates select="*"/>
     <xsl:text>}&#10;&#10;</xsl:text>
   </xsl:template>
 
+  <xsl:template match="allocate" mode="entry">
+    <xsl:value-of select="concat('  %', @id, ' = alloca ', @type, '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="parameter | string | allocate"/>
+
   <xsl:template match="return">
-    <xsl:value-of select="concat('  ret ', @type, ' ', @value, '&#10;')"/>
+    <xsl:value-of select="concat('  ret ', @type, if (@value) then concat(' ', @value) else '', '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="load">
+    <xsl:value-of select="concat('  %', @id, ' = load ', @type, ', ptr ', @from, '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="store">
+    <xsl:value-of select="concat('  store ', @type, ' ', @value, ', ptr ', @to, '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="gep">
+    <xsl:value-of select="concat('  %', @id, ' = getelementptr ', @type, ', ptr ', @base, ', i32 0, ', @index, '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="call">
+    <xsl:value-of select="concat('  ', if (string(@id)) then concat('%', @id, ' = ') else '',
+      'call ', if (@zeroext = 'true') then 'zeroext ' else '', @type, ' @', @name, '(',
+      string-join(argument ! concat(@type, ' ', @value), ', '), ')', '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="branch">
+    <xsl:value-of select="concat('  br i1 ', @test, ', label %', @yes, ', label %', @no, '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="jump">
+    <xsl:value-of select="concat('  br label %', @to, '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="label">
+    <xsl:value-of select="concat(@id, ':&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="phi">
+    <xsl:value-of select="concat('  %', @id, ' = phi ', @type, ' [ ', @a, ', %', @from-a,
+      ' ], [ ', @b, ', %', @from-b, ' ]', '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="binary">
+    <xsl:value-of select="concat('  %', @id, ' = ', @op, ' ', @type, ' ', @left, ', ', @right, '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="conversion">
+    <xsl:value-of select="concat('  %', @id, ' = ',
+      if (@op = 'truth') then concat('icmp ne ', @type, ' ', @value, ', 0')
+      else concat(@op, ' ', @type, ' ', @value, ' to ', @to),
+      '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="insert">
+    <xsl:value-of select="concat('  %', @id, ' = insertvalue ', @type, ' ', @aggregate,
+      ', ', @field-type, ' ', @value, ', ', @index, '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="switch">
+    <xsl:value-of select="concat('  switch ', @type, ' ', @value, ', label %default [', '&#10;')"/>
+    <xsl:for-each select="case">
+      <xsl:value-of select="concat('    ', ../@type, ' ', @value, ', label %', @id, '&#10;')"/>
+    </xsl:for-each>
+    <xsl:text>  ]&#10;</xsl:text>
+    <xsl:apply-templates/>
+  </xsl:template>
+
+  <xsl:template match="case | default">
+    <xsl:value-of select="concat(if (@id) then @id else 'default', ':', '&#10;')"/>
+    <xsl:apply-templates/>
   </xsl:template>
 </xsl:stylesheet>
