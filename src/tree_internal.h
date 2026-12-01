@@ -22,6 +22,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* The annotations whose typed value is derived from the string value. */
+static inline bool sxml_type_annotation_is_untyped(sxml_type_identifier annotation) {
+    return annotation.index == SXML_TYPE_NONE ||
+           annotation.index == SXML_TYPE_XS_UNTYPED ||
+           annotation.index == SXML_TYPE_XS_UNTYPED_ATOMIC;
+}
+
 /* Optional evaluator data on a completed arena tree. Each slot is a
    single allocator-owned block. It may borrow immutable tree data or
    hold node numbers, but must never retain the tree or any of its items. */

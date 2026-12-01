@@ -71,3 +71,21 @@ The plan shows cursor sources, field reads, branches, the output or reduction si
 On the four-copy fixtures, the grouping plan used 7.87 million instructions and the join used 14.11 million. Both matched ordinary SXML. The original reports matched BaseX. The ordinary person-name lookup stayed at about 4.30 million instructions.
 
 Counting matching person IDs took 4.43 million instructions across three runs starting with a cold document index and 28,783 with an already built index. The cold existence check took 29,913 instructions across three runs, using early scans. These results separate index setup from its later use.
+
+## Integer casts in XPath and XQuery
+
+An untyped XML attribute supplies its text as its typed value. For a
+single untyped attribute, the evaluator passes that text directly to the
+integer parser for both `cast as xs:integer` and `xs:integer()`. When a
+schema supplies the attribute's type, the evaluator obtains its typed
+value before casting. The tests cover a Boolean attribute cast to an
+integer, invalid lexical values, and integers wider than 64 bits.
+
+| Three evaluations | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| XPath inventory total | 65,015,954 | 54,420,638 | 16.3% |
+| XQuery permissions audit | 245,069,685 | 227,329,959 | 7.2% |
+| XQuery dependency graph | 332,674,781 | 332,674,781 | 0% |
+
+Callgrind measured evaluation and release of the results in Clang
+22.1.8 Release builds. Each query was compiled before measurement.

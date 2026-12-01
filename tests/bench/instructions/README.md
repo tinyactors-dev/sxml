@@ -22,7 +22,7 @@ repository root using the same compiler and flags for both revisions.
 ```sh
 cmake -S tests/bench/instructions -B build/instructions -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/instructions --target instruction_bench
-for workload in graph xml xslt xsd; do
+for workload in graph xml xpath xslt xsd; do
   valgrind --tool=callgrind --collect-atstart=no \
     --callgrind-out-file="build/instructions/$workload.callgrind" \
     build/instructions/instruction_bench "$workload" || exit
@@ -122,3 +122,23 @@ graph in a scratch build with the integer membership kernel omitted.
 [Performance workflow](../../../docs/PERFORMANCE.md)
 
 [BaseX comparison on XMark](basex/README.md)
+
+## Integer casts of untyped attributes
+
+The XPath inventory query totals the `units` attributes of 4,095 entries
+with `cast as xs:integer`. The XQuery permissions audit uses the
+`xs:integer()` constructor for each node's policy and byte count.
+For a single untyped attribute, both forms now pass the attribute's
+text directly to the existing integer parser. The ordinary atomization
+path still handles schema-typed attributes and other inputs.
+
+| Three evaluations | Before | After | Instruction reduction |
+| --- | ---: | ---: | ---: |
+| XPath inventory total | 65,015,954 | 54,420,638 | 16.3% |
+| XQuery permissions audit | 245,069,685 | 227,329,959 | 7.2% |
+| XQuery dependency graph | 332,674,781 | 332,674,781 | 0% |
+
+The comparison uses the same x86-64 Clang 22.1.8 Release build and
+fixtures, with the original evaluator object relinked for the baseline.
+Both builds verified the inventory total of 8,407,035, the audit total of
+2,621,382, and the graph checksum of 30,144,301.

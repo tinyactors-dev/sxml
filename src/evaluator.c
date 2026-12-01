@@ -3305,6 +3305,33 @@ static sxml_status sxml_make_composite_cast(sxml_dynamic_context *context,
 }
 
 /* CAST and CASTABLE (XPath 4.0, section 4.19). */
+/* Atomization of a single unvalidated attribute supplies its text as
+   xs:untypedAtomic. An integer cast can read that text directly. */
+static bool sxml_try_attribute_integer_cast(sxml_dynamic_context *context,
+                                             sxml_type_identifier target, sxml_sequence value,
+                                             sxml_sequence *result, sxml_status *status) {
+    if (target.index != SXML_TYPE_XS_INTEGER ||
+        value.content.representation != SXML_ITEM_REPRESENTATION_NODE) {
+        return false;
+    }
+    sxml_node_reference node;
+    sxml_node_description description;
+    sxml_byte_view text;
+    if (sxml_item_get_node(value.content, &node) != SXML_STATUS_OK ||
+        sxml_node_describe(node, &description) != SXML_STATUS_OK ||
+        description.node_kind != SXML_NODE_KIND_ATTRIBUTE ||
+        !sxml_type_annotation_is_untyped(description.type_annotation) ||
+        sxml_node_get_content(node, &text) != SXML_STATUS_OK) {
+        return false;
+    }
+    *status = sxml_cast_make_value_from_text(
+        context->item_heap,
+        &(sxml_text_cast_request){.text = text, .target_type = target,
+                                  .error_record = context->error_record},
+        result);
+    return *status != SXML_STATUS_INVALID_ARGUMENT;
+}
+
 static sxml_status sxml_make_cast_value(sxml_dynamic_context *context,
                                         const sxml_ir_expression *expression,
                                         sxml_sequence *result) {
@@ -3328,6 +3355,10 @@ static sxml_status sxml_make_cast_value(sxml_dynamic_context *context,
         status = sxml_machine_read_atom(context, cast->value, &value);
     }
     if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (!is_castable && sxml_try_attribute_integer_cast(context, cast->target_type,
+                                                        value, result, &status)) {
         return status;
     }
     if (target.variety == SXML_TYPE_VARIETY_ARRAY || target.variety == SXML_TYPE_VARIETY_MAP ||
@@ -5852,6 +5883,12 @@ static sxml_status sxml_start_static_call(sxml_dynamic_context *context,
         }
         sxml_sequence atomized = sxml_sequence_empty();
         sxml_sequence result = sxml_sequence_empty();
+        if (values.value_count == 1 &&
+            sxml_try_attribute_integer_cast(context, target.constructor_type,
+                                            values.values[0], &result, &status)) {
+            sxml_atom_values_finalize(context, &values);
+            return status == SXML_STATUS_OK ? sxml_machine_finish(context, result) : status;
+        }
         if (values.value_count == 1) {
             status = sxml_machine_atomize(context, values.values[0], &atomized);
         } else {

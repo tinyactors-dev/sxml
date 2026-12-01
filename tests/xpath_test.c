@@ -274,6 +274,14 @@ static const slice_case slice_cases[] = {
     SLICE_VALUE("RangeExpr-408a", "count(100000000000 to 100000000003)", "4"),
     SLICE_VALUE("casthc31", "xs:dateTime(\"1999-05-31T13:20:00-05:00\") cast as xs:date",
                 "xs:date(\"1999-05-31-05:00\")"),
+    SLICE_VALUE("integer-attribute-cast",
+                "let $e := parse-xml('<e a=\" +0042 \" b=\"-184467440737095516161\"/>')/e "
+                "return (xs:integer($e/@a), $e/@b cast as xs:integer, xs:integer($e/@missing))",
+                "42 -184467440737095516161"),
+    SLICE_ERROR("integer-attribute-cast-invalid",
+                "parse-xml('<e a=\"1.5\"/>')/e/@a cast as xs:integer", "FORG0001"),
+    SLICE_ERROR("integer-attribute-cast-cardinality",
+                "xs:integer(parse-xml('<e a=\"1\" b=\"2\"/>')/e/@*)", "XPTY0004"),
     SLICE_ERROR("treat-as-1",
                 "let $var := (100+200) div 2 return fn:concat($var treat as xs:string,\"a "
                 "string\")",

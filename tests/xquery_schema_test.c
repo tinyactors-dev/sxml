@@ -265,6 +265,9 @@ static const query_case xquery_cases[] = {
     {IMPORT "data(xsd-validator({'type': xs:QName('s:size')})(attribute a { 7 })?typed-node) "
             "instance of s:size",
      "true", NULL},
+    {IMPORT "let $a := xsd-validator({'type': xs:QName('xs:boolean')})"
+            "(attribute a { 'true' })?typed-node return xs:integer($a)",
+     "1", NULL},
     {IMPORT "xsd-validator()(())", "", NULL},
     {IMPORT "xsd-validator({'validation-mode': 'loose'})", NULL, "XPTY0004"},
     /* use-xsi-schema-location (17.2.5; D278): the target's hints are read

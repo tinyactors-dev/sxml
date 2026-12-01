@@ -290,16 +290,6 @@ sxml_status sxml_node_make_string_value(sxml_item_heap *item_heap,
 
 /* -------------------------------------------------------- Typed values */
 
-/*
- * True for the annotations of unvalidated nodes, whose typed value sxml
- * derives from the string value: xs:untyped, xs:untypedAtomic and none.
- */
-static bool sxml_type_annotation_is_untyped(sxml_type_identifier annotation) {
-    return annotation.index == SXML_TYPE_NONE ||
-           annotation.index == SXML_TYPE_XS_UNTYPED ||
-           annotation.index == SXML_TYPE_XS_UNTYPED_ATOMIC;
-}
-
 /* The tree's typed value of a validated element or attribute. */
 static sxml_status
 sxml_node_get_validated_typed_value(sxml_item_heap *item_heap,

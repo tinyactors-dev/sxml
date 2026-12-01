@@ -168,7 +168,7 @@ static sxml_host_value *input(sxml_host_processor *processor, const char *worklo
     }
     if (strcmp(workload, "graph") == 0 || graph_control(workload)) {
         graph_nodes(file, chain);
-    } else if (strcmp(workload, "xsd") == 0) {
+    } else if (strcmp(workload, "xsd") == 0 || strcmp(workload, "xpath") == 0) {
         inventory(file);
     } else {
         unsigned id = 0;
@@ -257,6 +257,41 @@ static void measure_query(sxml_host_processor *processor, sxml_host_value *docum
     printf("checksum %s\n", expected);
 }
 
+static void measure_xpath(sxml_host_processor *processor, sxml_host_value *document,
+                          unsigned repeats) {
+    sxml_host_expression *query = sxml_host_compile(
+        processor, &(sxml_host_compile_request){
+            .expression_text = TEXT("sum(/inventory/entry/@units ! (. cast as xs:integer))")});
+    if (query == NULL) {
+        fail(processor, "Could not compile inventory query");
+    }
+    sxml_host_evaluate_request request = {.context_value = document};
+    sxml_host_value *value = sxml_host_evaluate(query, &request);
+    if (value == NULL || sxml_host_serialize(
+            processor, &(sxml_host_serialize_request){.value = value}) != SXML_STATUS_OK) {
+        fail(processor, "Could not evaluate inventory query");
+    }
+    char expected[32];
+    const uint64_t total = (uint64_t)NODE_COUNT * (NODE_COUNT + 11) / 2;
+    snprintf(expected, sizeof expected, "%" PRIu64, total);
+    const sxml_byte_view output = *sxml_host_output_of(processor);
+    if (output.byte_count != strlen(expected) || memcmp(output.bytes, expected, output.byte_count) != 0) {
+        fail(processor, "Unexpected inventory total");
+    }
+    sxml_host_value_release(value);
+    CALLGRIND_TOGGLE_COLLECT;
+    for (unsigned i = 0; i < repeats; ++i) {
+        value = sxml_host_evaluate(query, &request);
+        if (value == NULL) {
+            fail(processor, "Inventory query failed");
+        }
+        sxml_host_value_release(value);
+    }
+    CALLGRIND_TOGGLE_COLLECT;
+    sxml_host_expression_destroy(query);
+    printf("checksum %s\n", expected);
+}
+
 static void measure_xslt(sxml_host_processor *processor, sxml_host_value *document,
                          unsigned repeats) {
     sxml_host_stylesheet *sheet = sxml_host_stylesheet_compile(
@@ -330,8 +365,8 @@ int main(int argc, char **argv) {
     const bool chain = argc == 3 && strcmp(argv[2], "chain") == 0;
     if ((argc != 2 && !(chain && uses_graph)) ||
         (!uses_graph && strcmp(workload, "xml") != 0 && strcmp(workload, "xslt") != 0 &&
-         strcmp(workload, "xsd") != 0 && !xml_control(workload))) {
-        fail(NULL, "Usage: instruction_bench graph|xml|xslt|xsd|graph-fused-scan|graph-fused-xdm|"
+         strcmp(workload, "xsd") != 0 && strcmp(workload, "xpath") != 0 && !xml_control(workload))) {
+        fail(NULL, "Usage: instruction_bench graph|xml|xpath|xslt|xsd|graph-fused-scan|graph-fused-xdm|"
                    "graph-dense-lookup|graph-dense-seen|graph-bulk-snapshots|"
                    "graph-packed|graph-pack-on-entry|"
                    "xml-fused-xdm|xml-fused-text [chain for graph workloads]");
@@ -354,6 +389,8 @@ int main(int argc, char **argv) {
         measure_xml_control(processor, document, strcmp(workload, "xml-fused-text") == 0, repeats);
     } else if (strcmp(workload, "xsd") == 0) {
         measure_xsd(processor, document, repeats);
+    } else if (strcmp(workload, "xpath") == 0) {
+        measure_xpath(processor, document, repeats);
     } else if (strcmp(workload, "xslt") == 0) {
         measure_xslt(processor, document, repeats);
     } else {
