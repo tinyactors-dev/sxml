@@ -780,6 +780,7 @@ static bool integer_binary_instruction(const sxml_ir_binary *binary, sxml_ir_slo
 /* A pure per-item numeric producer feeding a single sum. The integer
    instructions are guarded at run time, with the original region kept. */
 static bool compile_integer_sum(reader row, sxml_register_plan *plan) {
+    const sxml_ir_expression *producer_binding = current(row);
     sxml_ir_slot mapped;
     const sxml_ir_expression *producer = take_let(&row, &mapped);
     if (producer == NULL || producer->expression_kind != SXML_IR_EXPRESSION_KIND_MAP ||
@@ -788,12 +789,21 @@ static bool compile_integer_sum(reader row, sxml_register_plan *plan) {
         producer->map.focus.context_size.value != 0) {
         return false;
     }
+    const sxml_ir_expression *coercion_binding = current(row);
     sxml_ir_slot converted;
     if (!take_coerce(&row, mapped, SXML_TYPE_XS_ANY_ATOMIC_TYPE, SXML_OCCURRENCE_ZERO_OR_MORE, &converted)) {
         return false;
     }
+    const sxml_ir_expression *call = tail_value(row);
+    if (call->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+        if (!producer_binding->let.has_single_reader || !coercion_binding->let.has_single_reader) {
+            return false;
+        }
+        call = take_let(&row, &plan->result_slot);
+        plan->continuation = row.expression;
+    }
     const sxml_ir_atom_view sum =
-        call_arguments(row.unit, tail_value(row), SXML_BYTE_VIEW_FROM_LITERAL("sum"));
+        call_arguments(row.unit, call, SXML_BYTE_VIEW_FROM_LITERAL("sum"));
     if (sum.atom_count != 1 || !reads(sum.atoms[0], converted)) {
         return false;
     }
@@ -839,6 +849,12 @@ static bool compile_path_integer_sum(reader row, sxml_register_plan *plan) {
     if (!take_path(&row, bound->map.input.slot, &path, &selected) ||
         !compile_integer_sum(row, plan) || !reads(plan->input_rows, selected)) {
         return false;
+    }
+    if (plan->continuation.value != 0) {
+        const sxml_ir_expression *ordered = sxml_ir_unit_get_expression(row.unit, outer->let.body);
+        if (!outer->let.has_single_reader || !ordered->let.has_single_reader) {
+            return false;
+        }
     }
     plan->path = path;
     plan->input_rows = (sxml_ir_atom){0};
@@ -1157,6 +1173,11 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 sxml_text_form_write_unsigned(&out, instruction.b);
                 break;
             case SXML_REGISTER_FINISH_REDUCTION:
+                if (plan->result_slot.value != 0) {
+                    sxml_text_form_write_text(&out, " -> $");
+                    sxml_text_form_write_unsigned(&out, plan->result_slot.value);
+                    sxml_text_form_write_text(&out, "; resume IR");
+                }
                 break;
             case SXML_REGISTER_OPEN_HASH:
                 sxml_text_form_write_text(&out, " inline keys, promote to hash");

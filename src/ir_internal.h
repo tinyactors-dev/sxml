@@ -545,6 +545,9 @@ typedef struct sxml_ir_let {
     /* The sole reader is a bounded consumer in this LET's body. The
        evaluator starts bound_expression when the consumer requests it. */
     bool is_deferred;
+    /* The final demand census found this binding and exactly one local
+       read of its slot. Physical plans use this to remove intermediates. */
+    bool has_single_reader;
 } sxml_ir_let;
 
 /* CONDITIONAL. */

@@ -517,6 +517,16 @@ static void test_integer_reduction_keeps_fallback_semantics(sxml_test_state *sta
     run.expression_text = TEXT("sum(parse-xml('<r><n v=\"12x\"/></r>')/r/n/@v ! (. cast as xs:integer))");
     SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
     SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FORG0001")));
+    run.expression_text = TEXT(
+        "let $f := function($n) { let $total := sum(for $i in 1 to $n return $i * 3) "
+        "return $total + $n } return ($f(4), $f(5))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("34 50")));
+    run.expression_text = TEXT(
+        "let $values := for $i in 1 to 5 return $i * 3, $total := sum($values) "
+        "return ($total, $values)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("45 3 6 9 12 15")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

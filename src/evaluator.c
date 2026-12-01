@@ -7188,7 +7188,13 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
         bool handled;
         *status = sxml_register_integer_plan_run(context, plan, &inputs, &handled, &result);
         if (*status == SXML_STATUS_OK && handled) {
-            *status = sxml_machine_finish(context, result);
+            if (plan->continuation.value == 0) {
+                *status = sxml_machine_finish(context, result);
+            } else {
+                sxml_machine_bind(context,
+                    (sxml_slot_binding){.frame_base = task->frame_base, .slot = plan->result_slot}, result);
+                sxml_machine_top(context)->expression = plan->continuation;
+            }
         }
         return handled || *status != SXML_STATUS_OK;
     }

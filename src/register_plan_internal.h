@@ -74,6 +74,9 @@ typedef struct sxml_register_plan {
     sxml_byte_view indexed_value;
     sxml_ir_atom input_rows;
     sxml_ir_atom integer_operand;
+    /* When set, bind the scalar result and enter the remaining IR. */
+    sxml_ir_slot result_slot;
+    sxml_ir_expression_index continuation;
     sxml_register_field group_key;
     sxml_register_field fields[SXML_REGISTER_MAX_TEXT];
     sxml_register_part parts[SXML_REGISTER_MAX_PARTS];

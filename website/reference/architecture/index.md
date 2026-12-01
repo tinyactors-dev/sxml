@@ -269,3 +269,16 @@ release of the compiled query. The harness prepares the three processors
 and reads the source before counting. It does not evaluate the queries.
 The workbook query's remaining profile is dominated by parsing and
 construction of the abstract syntax tree.
+
+## Register reductions inside a function body
+
+A scalar register plan can bind its result to a local slot and return
+control to the remaining IR. The compiler uses the demand pass's
+single-reader information to omit intermediate bindings. A binding
+that is also read later still produces its ordinary value.
+
+This lets reductions run inside user-defined functions. The dependency
+graph fixture uses one to score each frontier before the recursive
+call. The wide graph went from 233,073,564 to 216,525,810 instructions
+over three runs. The chain went from 54,838,393 to 51,103,100.
+Both checksums matched.

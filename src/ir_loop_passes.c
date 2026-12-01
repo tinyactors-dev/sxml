@@ -3395,9 +3395,17 @@ static sxml_status set_function_demands(loop_pass *pass, uint32_t function_numbe
                                    member_number < state.members.element_count;
          member_number += 1) {
         const demand_member *member = member_at(&state, member_number);
-        const sxml_ir_expression *expression =
-            sxml_ir_unit_get_expression(pass->unit, member->index);
-        if (expression->item_demand == member->demand || member->is_in_stream) {
+        sxml_ir_expression *expression = &pass->unit->expressions[member->index.value];
+        if (member->is_in_stream) {
+            continue;
+        }
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+            const sxml_ir_slot variable = expression->let.variable;
+            expression->let.has_single_reader =
+                read_count_of(&census, variable) == 1 &&
+                single_let_of(&census, sxml_ir_slot_atom(variable)).value == member->index.value;
+        }
+        if (expression->item_demand == member->demand) {
             continue;
         }
         sxml_ir_expression changed = *expression;
