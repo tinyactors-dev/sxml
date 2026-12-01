@@ -1828,8 +1828,8 @@ typedef struct sxml_ast_parser_node {
 
 /*
  * A part's hooks (C_GUIDELINES: at most three parameters).
- * - apply_token: adds what token says to request->detail and
- *   request->flags (request->kind is the parent's kind); returns true when
+ * - apply_token: adds what token says to fields->detail and
+ *   fields->flags (fields->kind is the parent's kind); returns true when
  *   it did, so the XPath rules are skipped.
  * - describe_payload: may store the payload of request through
  *   sxml_ast_append_text on sxml_ast_front_end_get_ast(node.front_end),
@@ -1837,8 +1837,14 @@ typedef struct sxml_ast_parser_node {
  *   so the XPath decoders are skipped. Called for every node of a kind.
  * - finish_node: checks or completes node (see above).
  */
+typedef struct sxml_ast_token_fields {
+    sxml_ast_kind kind;
+    sxml_ast_detail detail;
+    uint32_t flags;
+} sxml_ast_token_fields;
+
 typedef bool (*sxml_ast_apply_token_function)(sxml_ast_parser_token token,
-                                              sxml_ast_node_request *request);
+                                              sxml_ast_token_fields *fields);
 /* What describe_payload did. */
 typedef struct sxml_ast_payload_outcome {
     /* Set when the hook described the node. */

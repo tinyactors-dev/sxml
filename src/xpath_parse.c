@@ -10,10 +10,9 @@
  * the grammar leaves to the front end (D29): terminal delimitation (XPath
  * 4.0, A.3.2) and a prefixed name as a lookup key (XPath 4.0, 4.7.3
  * KeySpecifier, which allows only an NCName). The walk moves a tree-sitter
- * cursor and keeps the current AST parent in the AST itself (its parent
- * links), so it uses no recursion and no stack beyond the cursor's, however
- * deeply the expression nests. The concrete syntax tree is deleted before
- * returning.
+ * cursor and keeps the current AST parent in the AST itself. An explicit
+ * stack tracks where represented parents close in the concrete tree.
+ * The concrete syntax tree is deleted before returning.
  *
  * The same walker serves the grammars that inherit from grammars/xpath
  * (XQuery 4.0, XSLT 4.0 patterns): a parser part (D111,
@@ -27,8 +26,10 @@
  */
 #include "xpath_ast_internal.h"
 
+#include "memory_internal.h"
 #include "sxml/string.h"
 
+#include <stdalign.h>
 #include <string.h>
 #include <tree_sitter/api.h>
 
@@ -413,8 +414,6 @@ struct sxml_ast_front_end {
        prefix); concrete syntax tree offsets are this much larger. */
     sxml_byte_view prefix;
     sxml_ast *ast;
-    /* Reads the children of a node while it is described. */
-    TSTreeCursor scan_cursor;
     /* Advances in source order with the walk. */
     sxml_xpath_text_position position;
     sxml_xpath_previous_terminal previous_terminal;
@@ -425,8 +424,7 @@ struct sxml_ast_front_end {
     uint32_t error_byte_offset;
     /* Per grammar symbol: its AST kind plus one, 0 until found. A
        symbol's kind depends on its name and the part only, both fixed
-       for the call, so the tables are searched once per symbol, not once
-       per node (twice: the walk asks on the way down and up). */
+       for the call, so the tables are searched once per symbol. */
     uint16_t kinds_by_symbol[SXML_XPATH_KIND_CACHE_COUNT];
     /* Per grammar symbol of a terminal: 1 when delimiting, 2 when not
        (XPath 4.0, A.3.2), 0 until found; the same holds (perf-17). */
@@ -442,6 +440,7 @@ struct sxml_ast_front_end {
 typedef struct sxml_xpath_syntax_node {
     TSNode node;
     sxml_ast_kind kind;
+    bool has_children;
 } sxml_xpath_syntax_node;
 
 /*
@@ -1115,7 +1114,7 @@ static bool sxml_xpath_names_field(sxml_xpath_token token,
 /* Adds what token says to request (detail and flags, D52). */
 static void sxml_xpath_apply_token(const sxml_ast_front_end *front_end,
                                    sxml_xpath_token token,
-                                   sxml_ast_node_request *request) {
+                                   sxml_ast_token_fields *request) {
     const sxml_byte_view written = sxml_xpath_node_text(front_end, token.node);
     if (sxml_xpath_names_field(token,
                                SXML_BYTE_VIEW_FROM_LITERAL("operator"))) {
@@ -1196,7 +1195,7 @@ static uint32_t sxml_xpath_jroot_selector_end(TSNode opening) {
  */
 static bool sxml_xpath_apply_part_token(const sxml_ast_front_end *front_end,
                                         sxml_xpath_token token,
-                                        sxml_ast_node_request *request) {
+                                        sxml_ast_token_fields *request) {
     const sxml_byte_view field_name =
         token.field_name == NULL
             ? (sxml_byte_view){.bytes = NULL, .byte_count = 0}
@@ -1267,21 +1266,6 @@ static sxml_status sxml_xpath_describe_node(sxml_ast_front_end *front_end,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    TSTreeCursor *scan_cursor = &front_end->scan_cursor;
-    ts_tree_cursor_reset(scan_cursor, syntax_node.node);
-    bool has_child = ts_tree_cursor_goto_first_child(scan_cursor);
-    while (has_child) {
-        const TSNode child = ts_tree_cursor_current_node(scan_cursor);
-        if (sxml_xpath_kind_of(front_end, child) == SXML_AST_KIND_NONE) {
-            const sxml_xpath_token token = {
-                .node = child,
-                .field_name = ts_tree_cursor_current_field_name(scan_cursor)};
-            if (!sxml_xpath_apply_part_token(front_end, token, &described)) {
-                sxml_xpath_apply_token(front_end, token, &described);
-            }
-        }
-        has_child = ts_tree_cursor_goto_next_sibling(scan_cursor);
-    }
     *request = described;
     return SXML_STATUS_OK;
 }
@@ -1296,7 +1280,56 @@ typedef struct sxml_xpath_walk {
     /* How many AST nodes are open above the cursor (parent's depth). */
     uint32_t depth;
     sxml_ast_node_index top;
+    /* Concrete tree depth can differ when a wrapper has no AST node. */
+    uint32_t concrete_depth;
+    uint32_t *open_depths;
+    size_t open_capacity;
+    uint32_t inline_depths[64];
 } sxml_xpath_walk;
+
+static sxml_status sxml_xpath_open_node(sxml_ast_front_end *front_end, sxml_xpath_walk *walk,
+                                        sxml_ast_node_index node) {
+    if (walk->depth == walk->open_capacity) {
+        size_t capacity = 0;
+        sxml_status status = sxml_size_multiply(walk->open_capacity, 2, &capacity);
+        void *memory = NULL;
+        if (status == SXML_STATUS_OK) {
+            status = sxml_allocator_allocate_array(front_end->request->allocator,
+                (sxml_array_allocation_request){.element_count = capacity, .element_size = sizeof(uint32_t),
+                                                .element_alignment = alignof(uint32_t)}, &memory);
+        }
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        memcpy(memory, walk->open_depths, walk->depth * sizeof(uint32_t));
+        if (walk->open_depths != walk->inline_depths) {
+            sxml_allocator_release(front_end->request->allocator, walk->open_depths);
+        }
+        walk->open_depths = memory;
+        walk->open_capacity = capacity;
+    }
+    walk->open_depths[walk->depth++] = walk->concrete_depth;
+    walk->parent = node;
+    return SXML_STATUS_OK;
+}
+
+/* A token supplies fields to its direct parent. An unrepresented wrapper
+   does not forward its tokens to another ancestor. */
+static void sxml_xpath_visit_token(sxml_ast_front_end *front_end, const TSTreeCursor *cursor,
+                                    const sxml_xpath_walk *walk, TSNode node) {
+    if (walk->depth == 0 || walk->concrete_depth != walk->open_depths[walk->depth - 1] + 1U) {
+        return;
+    }
+    sxml_ast_node *parent = &front_end->ast->nodes[walk->parent.value];
+    const sxml_xpath_token token = {.node = node, .field_name = ts_tree_cursor_current_field_name(cursor)};
+    sxml_ast_token_fields request = {.kind = parent->kind, .detail = parent->detail,
+                                     .flags = parent->flags};
+    if (!sxml_xpath_apply_part_token(front_end, token, &request)) {
+        sxml_xpath_apply_token(front_end, token, &request);
+    }
+    parent->detail = request.detail;
+    parent->flags = request.flags;
+}
 
 /* True for a jroot_selector that is the ")" of "()" (see above). */
 static bool
@@ -1325,14 +1358,15 @@ static sxml_status sxml_xpath_finish_node(sxml_ast_front_end *front_end,
  * appends it to walk->parent in the field the cursor reports; walk is
  * in/out: a new node with children becomes the parent of what follows.
  */
-static sxml_status sxml_xpath_visit(sxml_ast_front_end *front_end,
-                                    const TSTreeCursor *cursor,
+static sxml_status sxml_xpath_visit(sxml_ast_front_end *front_end, const TSTreeCursor *cursor,
+                                    sxml_xpath_syntax_node syntax_node,
                                     sxml_xpath_walk *walk) {
-    const TSNode node = ts_tree_cursor_current_node(cursor);
-    const sxml_xpath_syntax_node syntax_node = {
-        .node = node, .kind = sxml_xpath_kind_of(front_end, node)};
-    if (syntax_node.kind == SXML_AST_KIND_NONE ||
-        sxml_xpath_is_closing_jroot_selector(front_end, syntax_node)) {
+    const TSNode node = syntax_node.node;
+    if (syntax_node.kind == SXML_AST_KIND_NONE) {
+        sxml_xpath_visit_token(front_end, cursor, walk, node);
+        return SXML_STATUS_OK;
+    }
+    if (sxml_xpath_is_closing_jroot_selector(front_end, syntax_node)) {
         return SXML_STATUS_OK;
     }
     const uint32_t maximum_depth = front_end->request->maximum_expression_depth;
@@ -1401,10 +1435,8 @@ static sxml_status sxml_xpath_visit(sxml_ast_front_end *front_end,
     /* The AST node opens for the children the cursor visits next; a leaf
        has none, so the walk never descends or returns through it, and it
        is complete now. */
-    if (ts_node_child_count(node) != 0) {
-        walk->parent = added;
-        walk->depth += 1U;
-        return SXML_STATUS_OK;
+    if (syntax_node.has_children) {
+        return sxml_xpath_open_node(front_end, walk, added);
     }
     return sxml_xpath_finish_node(front_end, added);
 }
@@ -1432,22 +1464,27 @@ static sxml_status sxml_xpath_build_tree(sxml_ast_front_end *front_end,
                                          TSNode top,
                                          sxml_ast_node_index *top_node) {
     TSTreeCursor cursor = ts_tree_cursor_new(top);
-    sxml_xpath_walk walk = {
-        .parent = {.value = 0}, .depth = 0, .top = {.value = 0}};
+    sxml_xpath_walk walk = {0};
+    walk.open_depths = walk.inline_depths;
+    walk.open_capacity = sizeof(walk.inline_depths) / sizeof(*walk.inline_depths);
     sxml_status status = SXML_STATUS_OK;
     bool is_walking = true;
     while (is_walking) {
         const TSNode node = ts_tree_cursor_current_node(&cursor);
-        if (ts_node_child_count(node) == 0) {
+        const bool has_children = ts_node_child_count(node) != 0;
+        if (!has_children) {
             status = sxml_xpath_check_terminal(front_end, node);
         }
         if (status == SXML_STATUS_OK) {
-            status = sxml_xpath_visit(front_end, &cursor, &walk);
+            status = sxml_xpath_visit(front_end, &cursor,
+                (sxml_xpath_syntax_node){.node = node, .kind = sxml_xpath_kind_of(front_end, node),
+                                         .has_children = has_children}, &walk);
         }
         if (status != SXML_STATUS_OK) {
             break;
         }
-        if (ts_tree_cursor_goto_first_child(&cursor)) {
+        if (has_children && ts_tree_cursor_goto_first_child(&cursor)) {
+            walk.concrete_depth += 1;
             continue;
         }
         /* Up until a next sibling; each node left on the way up that made
@@ -1457,9 +1494,8 @@ static sxml_status sxml_xpath_build_tree(sxml_ast_front_end *front_end,
                 is_walking = false;
                 break;
             }
-            if (sxml_xpath_kind_of(front_end,
-                                   ts_tree_cursor_current_node(&cursor)) !=
-                SXML_AST_KIND_NONE) {
+            walk.concrete_depth -= 1;
+            if (walk.depth != 0 && walk.concrete_depth == walk.open_depths[walk.depth - 1]) {
                 status = sxml_xpath_close_node(front_end, &walk);
                 if (status != SXML_STATUS_OK) {
                     is_walking = false;
@@ -1469,6 +1505,9 @@ static sxml_status sxml_xpath_build_tree(sxml_ast_front_end *front_end,
         }
     }
     ts_tree_cursor_delete(&cursor);
+    if (walk.open_depths != walk.inline_depths) {
+        sxml_allocator_release(front_end->request->allocator, walk.open_depths);
+    }
     if (status != SXML_STATUS_OK) {
         return status;
     }
@@ -1748,9 +1787,7 @@ static sxml_status sxml_xpath_parse(const sxml_ast_build_request *request,
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     const TSNode root = ts_tree_root_node(tree);
-    front_end.scan_cursor = ts_tree_cursor_new(root);
     status = sxml_xpath_build_from_tree(&front_end, root, ast);
-    ts_tree_cursor_delete(&front_end.scan_cursor);
     ts_tree_delete(tree);
     ts_parser_delete(parser);
     if (status == SXML_STATUS_STATIC_ERROR) {

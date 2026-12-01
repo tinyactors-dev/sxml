@@ -486,7 +486,7 @@ static sxml_ast_node_index sxml_xquery_child(const sxml_ast *ast,
 /* ------------------------------------------------------------ Tokens */
 
 static bool sxml_xquery_apply_flag_token(sxml_ast_parser_token token,
-                                         sxml_ast_node_request *request) {
+                                         sxml_ast_token_fields *request) {
     for (size_t entry_index = 0;
          entry_index <
          sizeof sxml_xquery_flag_tokens / sizeof sxml_xquery_flag_tokens[0];
@@ -539,7 +539,7 @@ sxml_xquery_property_of(sxml_byte_view written) {
  * nodes are the extension's (D235).
  */
 static bool sxml_xquery_apply_token(sxml_ast_parser_token token,
-                                    sxml_ast_node_request *request) {
+                                    sxml_ast_token_fields *request) {
     const sxml_ast_kind kind = request->kind;
     if (kind >= SXML_AST_KIND_FT_OPTION_DECLARATION &&
         kind <= SXML_AST_KIND_FT_EXTENSION_OPTION) {

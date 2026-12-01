@@ -72,7 +72,7 @@ static const sxml_ast_field_entry sxml_xslt_pattern_fields[] = {
 
 /* The "*" of a map pattern is a token in field `open` (6.3.6). */
 static bool sxml_xslt_pattern_apply_token(sxml_ast_parser_token token,
-                                          sxml_ast_node_request *request) {
+                                          sxml_ast_token_fields *request) {
     if (request->kind == SXML_AST_KIND_MAP_PATTERN &&
         sxml_byte_view_equals(token.field_name,
                               SXML_BYTE_VIEW_FROM_LITERAL("open"))) {

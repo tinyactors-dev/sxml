@@ -149,7 +149,7 @@ static sxml_ast_keyword keyword_of(sxml_byte_view written) {
  * other nodes, and those it does not claim, follow the part's and the
  * XPath rules.
  */
-static bool apply_full_text_token(sxml_ast_parser_token token, sxml_ast_node_request *request) {
+static bool apply_full_text_token(sxml_ast_parser_token token, sxml_ast_token_fields *request) {
     const sxml_ast_kind kind = request->kind;
     if (kind < SXML_AST_KIND_FT_OPTION_DECLARATION || kind > SXML_AST_KIND_FT_EXTENSION_OPTION) {
         return false;

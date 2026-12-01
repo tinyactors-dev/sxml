@@ -282,3 +282,19 @@ graph fixture uses one to score each frontier before the recursive
 call. The wide graph went from 233,073,564 to 216,525,810 instructions
 over three runs. The chain went from 54,838,393 to 51,103,100.
 Both checksums matched.
+
+The AST builder now reads token fields during its existing walk over
+the concrete syntax tree. Previously each represented node started a
+second cursor to find its immediate token children. The single walk
+keeps an explicit depth stack so it can distinguish a token's direct
+parent from a grammar wrapper that has no AST node.
+
+| Three fresh-processor compiles | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| XPath inventory sum | 758,879 | 694,888 | 8.4% |
+| XQuery XMark join | 4,627,393 | 4,147,036 | 10.4% |
+| XQuery workbook compiler | 113,960,635 | 99,340,074 | 12.8% |
+
+The parser suites passed, including XPath at 20,000 levels of nesting,
+XQuery, Full Text, and XSLT patterns. The full QT4 XPath report matched
+the comparison build's result for every test set.
