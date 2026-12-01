@@ -157,3 +157,18 @@ A clean build is now running with a launcher that errors if any
 first-party production unit would go through the ordinary C compiler.
 The platform libraries, bundled third-party dependencies, and test
 executables use the ordinary toolchain.
+
+## 1 December 2026 · The rebuilt evaluator runs its own compiler
+
+A CLI linked from all 273 replacement objects passed focused suites
+and ran the bootstrap compiler on five sources, including
+`src/ixml.c` and `src/evaluator.c`. It linked those outputs into
+another working CLI.
+
+The full suite for the 251-unit build caught an initializer bug.
+When a field initializer passed the address of another field to a
+function, the compiler's final aggregate store overwrote the function's
+write. The compiler now initializes the destination before evaluating
+an initializer that references its own object, then stores the fields
+individually. The XML whitespace case and all 28 cases in its function
+library suite passed after recompiling the affected unit.
