@@ -13,6 +13,14 @@ HERE = Path(__file__).resolve().parent
 REPO = Path(os.environ.get("SXML_BOOTSTRAP_REPOSITORY", HERE.parent.parent)).resolve()
 
 
+def unit_name(source, build):
+    if source.is_relative_to(build / "generated"):
+        return source.relative_to(build)
+    if source.is_relative_to(REPO):
+        return source.relative_to(REPO)
+    return None
+
+
 def run(command, *, cwd=None, output=None):
     if output is None:
         subprocess.run(command, cwd=cwd, check=True)
@@ -24,6 +32,9 @@ def run(command, *, cwd=None, output=None):
 def compiler_entry(build, source):
     database = json.loads((build / "compile_commands.json").read_text())
     matches = [entry for entry in database if Path(entry["file"]).resolve() == source]
+    if len(matches) > 1:
+        # Platform sources are also built directly into conformance test drivers.
+        matches = [entry for entry in matches if Path(entry["output"]).parts[0] != "tests"]
     if len(matches) != 1:
         raise ValueError(f"Expected one compilation entry for {source}, found {len(matches)}")
     return matches[0]
@@ -103,9 +114,12 @@ def main():
     work.mkdir(parents=True, exist_ok=True)
     objects = []
     for path in args.sources:
-        source = (REPO / path).resolve()
+        base = build if path.parts[0] == "generated" else REPO
+        source = (base / path).resolve()
         entry = compiler_entry(build, source)
-        relative = source.relative_to(REPO)
+        relative = unit_name(source, build)
+        if relative is None:
+            parser.error(f"Source is outside the repository and generated directory: {source}")
         unit_work = work if relative.parts[0] == "src" else work / "objects" / relative.parent
         unit_work.mkdir(parents=True, exist_ok=True)
         obj = compile_object(entry, sxml, unit_work, source)

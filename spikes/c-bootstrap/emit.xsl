@@ -13,7 +13,8 @@
     </xsl:for-each-group>
     <xsl:for-each-group select="(.//call[@pointer = ''] | .//function-ref)[not(@name = $definitions)]" group-by="@name">
       <xsl:value-of select="concat('declare ', if (string(@extension)) then concat(@extension, ' ') else '',
-        @type, ' @', @name, '(', string-join(argument/@type, ', '), ')', '&#10;')"/>
+        @type, ' @', @name, '(', string-join((argument[not(@variable)]/@type,
+          if (@variadic = 'true') then '...' else ()), ', '), ')', '&#10;')"/>
     </xsl:for-each-group>
     <xsl:text>&#10;</xsl:text>
     <xsl:apply-templates select="function"/>
@@ -39,6 +40,9 @@
     <xsl:value-of select="concat(@type, ' ')"/>
     <xsl:choose>
       <xsl:when test="@value"><xsl:value-of select="@value"/></xsl:when>
+      <xsl:when test="@array = 'true' and (every $item in constant satisfies $item/@value)">
+        <xsl:value-of select="concat('[ ', string-join(constant ! concat(@type, ' ', @value), ', '), ' ]')"/>
+      </xsl:when>
       <xsl:otherwise>
         <xsl:value-of select="if (@array = 'true') then '[ ' else '{ '"/>
         <xsl:for-each select="constant">
@@ -54,7 +58,8 @@
     <xsl:value-of select="concat('define ', if (@private = 'true') then 'internal ' else '',
                                  if (string(@extension)) then concat(@extension, ' ') else '',
                                  @returns, ' @', @name, '(',
-                                 string-join(parameter ! concat(@type, ' %', @name), ', '),
+                                 string-join((parameter ! concat(@type, ' %', @name),
+                                   if (@variadic = 'true') then '...' else ()), ', '),
                                  ') {', '&#10;entry:&#10;')"/>
     <xsl:apply-templates select=".//allocate" mode="entry"/>
     <xsl:apply-templates select="*"/>
@@ -89,6 +94,8 @@
   <xsl:template match="call">
     <xsl:value-of select="concat('  ', if (string(@id)) then concat('%', @id, ' = ') else '',
       'call ', if (string(@extension)) then concat(@extension, ' ') else '', @type, ' ',
+      if (@variadic = 'true') then concat('(', string-join(
+        (argument[not(@variable)]/@type ! substring-before(concat(., ' '), ' '), '...'), ', '), ') ') else '',
       if (string(@pointer)) then @pointer else concat('@', @name), '(',
       string-join(argument ! concat(@type, ' ', @value), ', '), ')', '&#10;')"/>
   </xsl:template>
@@ -119,6 +126,10 @@
       if (@op = 'truth') then concat('icmp ne ', @type, ' ', @value, ', 0')
       else concat(@op, ' ', @type, ' ', @value, ' to ', @to),
       '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="negate">
+    <xsl:value-of select="concat('  %', @id, ' = fneg ', @type, ' ', @value, '&#10;')"/>
   </xsl:template>
 
   <xsl:template match="insert">

@@ -1,14 +1,13 @@
 # C bootstrap experiment
 
 The compiler reads preprocessed C with iXML, resolves declarations and
-lowers operations in XQuery, and emits LLVM IR with XSLT. Clang runs
-as an unoptimized preprocessor and as the LLVM IR backend. It never
-receives C to generate an object for a listed translation unit.
+lowers operations in XQuery, and emits LLVM IR with XSLT. Clang preprocesses
+the C and generates native code from the emitted LLVM IR.
 
 The experiment currently targets x86-64 System V on Linux. It assumes
 valid preprocessed C and implements the language and ABI features
-needed by the units in `units.txt`. A successful parse alone says
-nothing about whether the compiler can lower a unit.
+used by the SXML production units in `units.txt`. The manifest names
+generated registry sources relative to each CMake build directory.
 
 Use an ordinary release build as stage 0. The object comparison driver
 retains the preprocessed source, syntax tree, XML IR, LLVM IR, and
@@ -26,19 +25,24 @@ python spikes/c-bootstrap/bootstrap.py --sxml /tmp/sxml-mixed/apps/sxml \
 cmp /tmp/sxml-mixed/apps/sxml /tmp/sxml-mixed-again/apps/sxml
 ```
 
-For a clean mixed build, launch CMake with the compiler launcher and
-select the stage 0 binary explicitly. The launcher compiles every listed
-unit through SXML and lets any failure stop the build. The other units
-use the ordinary compiler. It prints an SXML bootstrap line for each
-replacement and keeps its intermediate files under `bootstrap-ir`.
+For a clean bootstrap build, launch CMake with the compiler launcher
+and select the stage 0 binary. Strict mode requires the SXML compiler for
+every production unit under `src`, `apps`, `grammars`, or `generated`.
+The launcher prints the source path for each compiled unit and saves
+intermediate files under `bootstrap-ir`. CMake uses the ordinary compiler
+for dependencies and tests.
 
 ```sh
 export SXML_BOOTSTRAP="$PWD/build/release/apps/sxml"
+export SXML_BOOTSTRAP_REQUIRE_ALL=1
 cmake --preset release -B /tmp/sxml-bootstrap-clean \
   "-DCMAKE_C_COMPILER_LAUNCHER=python;$PWD/spikes/c-bootstrap/launcher.py"
 cmake --build /tmp/sxml-bootstrap-clean
 ctest --test-dir /tmp/sxml-bootstrap-clean --output-on-failure
 ```
+
+To repeat the build, set `SXML_BOOTSTRAP` to the new executable and
+choose an empty CMake build directory.
 
 If the Clang installation uses a private sysroot, reuse the stage 0
 build's `SXML_MATH_LIBRARY` location when configuring CMake.

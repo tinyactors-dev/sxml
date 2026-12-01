@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-from bootstrap import HERE, REPO, compile_object
+from bootstrap import HERE, compile_object, unit_name
 
 
 def main():
@@ -16,17 +16,23 @@ def main():
         subprocess.run(command, check=True)
         return
     source = Path(command[command.index("-c") + 1]).resolve()
-    if not source.is_relative_to(REPO) or source.relative_to(REPO).as_posix() not in units:
+    build = Path.cwd()
+    unit = unit_name(source, build)
+    if unit is None or unit.as_posix() not in units:
+        if unit is not None and os.environ.get("SXML_BOOTSTRAP_REQUIRE_ALL") == "1" and unit.parts[0] in {
+            "apps", "generated", "grammars", "src"
+        }:
+            raise SystemExit(f"SXML bootstrap: production source outside the manifest: {unit}")
         subprocess.run(command, check=True)
         return
 
     stage = Path(os.environ["SXML_BOOTSTRAP"]).resolve(strict=True)
-    work = Path.cwd() / "bootstrap-ir" / source.relative_to(REPO).with_suffix("")
+    work = build / "bootstrap-ir" / unit.with_suffix("")
     work.mkdir(parents=True, exist_ok=True)
     output = Path(command[command.index("-o") + 1]).resolve()
-    entry = {"arguments": command, "directory": Path.cwd()}
+    entry = {"arguments": command, "directory": build}
     compile_object(entry, stage, work, source, output)
-    print(f"SXML bootstrap: {source.relative_to(REPO)}", flush=True)
+    print(f"SXML bootstrap: {unit}", flush=True)
 
 
 if __name__ == "__main__":

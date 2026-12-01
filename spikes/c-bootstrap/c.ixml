@@ -1,7 +1,7 @@
 translation-unit: ws, (external, ws)*.
 -external: (-"§__extension__", gap)?, (typedef; function; prototype; global; global-reference;
-                                     struct-definition; enum-definition; static-assertion; visibility; diagnostic).
-typedef: -"§typedef", gap, declarator, ws, -";".
+                                     tentative; struct-definition; enum-definition; static-assertion; visibility; diagnostic).
+typedef: -"§typedef", gap, declarator, (ws, attribute)*, ws, -";".
 function: (attribute, ws)*, storage?, inline?, signature, ws, block.
 prototype: (attribute, ws)*, storage?, inline?, signature, (ws, asm-label)?, (ws, attribute)*, ws, -";".
 asm-label: -"§__asm__", ws, -"(", ws, string-sequence, ws, -")".
@@ -10,7 +10,9 @@ attribute: -"§__attribute__", ws, -"((", ws, @name, (ws, attribute-arguments)?,
 -attribute-arguments: -"(", ws, (argument, (ws, -",", ws, argument)*)?, ws, -")".
 argument: name; digits; c-string.
 global: storage?, declarator, dimensions, ws, -"=", ws, (brace; expression), ws, -";".
-global-reference: -"§extern", gap, declarator, (array-bound; unsized-array)?, ws, -";".
+tentative: static-storage?, declarator, dimensions, ws, -";".
+static-storage>storage: -"§", "static", gap.
+global-reference: -"§extern", gap, declarator, dimensions, ws, -";".
 unsized-array: ws, -"[", ws, -"]".
 static-assertion: -"§_Static_assert", ws, -"(", ws, expression, ws, -",", ws, string-sequence, ws, -")", ws, -";".
 visibility: -"#pragma", gap, -"GCC", gap, -"visibility", gap,
@@ -23,9 +25,12 @@ enum-definition: enum, ws, -";".
 storage: -"§", ("extern"; "static"), gap.
 -signature: type, (gap, pointer*; pointer+), @name, ws, -"(", ws, parameters, ws, -")".
 parameters: parameter, (ws, -",", ws, parameter)*, (ws, -",", ws, variadic)?.
-parameter: (declarator; type, (ws, pointer+)?), dimensions.
+parameter: (declarator; type, (ws, pointer+)?), parameter-dimensions?.
+-parameter-dimensions: (parameter-array-bound; unsized-array), array-bound*.
+-parameter-array-bound: ws, -"[", ws, ("§static", gap)?, array-size, ws, -"]".
 variadic: -"...".
--declarator: type, ((gap, pointer*; pointer+), (@name; function-pointer); function-pointer).
+-declarator: type, (gap, declarator-tail; pointer+, (@name; function-pointer); function-pointer).
+-declarator-tail: pointer*, (@name; function-pointer).
 
 type: (qualifier, gap)*, (non-alias; alias).
 qualifier: -"§", ("const"; "volatile"; "__restrict"; "restrict").
@@ -36,36 +41,43 @@ builtin: integer-type; -"§", ("void"; "_Bool"; "float"; "double"); -"§long", g
 -short-type: -"§short", +"short", (gap, +" ", signedness)?, (gap, -"§int")?.
 -long-type: -"§long", +"long", (gap, -"§long", +" long")?, (gap, +" ", signedness)?, (gap, -"§int")?.
 alias: name.
-struct: -"§struct", (gap, @name)?, (ws, -"{", ws, ((member; anonymous-member), ws)+, -"}")?.
-union: -"§union", (gap, @name)?, (ws, -"{", ws, ((member; anonymous-member), ws)+, -"}")?.
-member: declarator, dimensions, (gap, alignment)?, ws, -";".
+struct: -"§struct", record-declaration.
+union: -"§union", record-declaration.
+-record-declaration: gap, @name, (ws, record-body)?; ws, record-body.
+-record-body: -"{", ws, ((member; anonymous-member), ws)+, -"}".
+member: (-"§__extension__", gap)?, declarator, dimensions, (gap, alignment)?, ws, -";".
 anonymous-member: (struct; union), ws, -";".
-function-pointer: -"(", ws, -"*", ws, @name, ws, -")", ws, -"(", ws, parameters, ws, -")".
+function-pointer: -"(", ws, pointer+, @name, dimensions, ws, -")", ws,
+                  -"(", ws, parameters, ws, -")".
 -array-bound: ws, -"[", ws, array-size, ws, -"]".
 -dimensions: unsized-array?, array-bound*.
 array-size: expression.
 alignment: -"§__attribute__", ws, -"((", ws, -"§__aligned__", ws, -"(", ws,
            -"§__alignof__", ws, -"(", ws, type, ws, -")", ws, -")", ws, -"))".
-enum: -"§enum", (gap, @name)?, (ws, -"{", ws, enumerator, (ws, -",", ws, enumerator)*, (ws, -",")?, ws, -"}")?.
+enum: -"§enum", (gap, @name, (ws, enum-body)?; ws, enum-body).
+-enum-body: -"{", ws, enumerator, (ws, -",", ws, enumerator)*, (ws, -",")?, ws, -"}".
 enumerator: @name, (ws, -"=", ws, expression)?.
 pointer: -"*", ws, (qualifier, ws)*.
 
 block: -"{", ws, (statement, ws)*, -"}".
--statement: return; switch; block; declaration; assignment; while; if; break; continue; for; do;
-            expression-statement; goto; label; empty-statement.
+-statement: return; switch; block; declaration; declaration-list; while; if; break; continue; for; do;
+            expression-statement; goto; label; empty-statement; static-assertion; enum-definition;
+            typedef; struct-definition.
 empty-statement: -";".
 goto: -"§goto", gap, @name, ws, -";".
 label: @name, ws, -":".
-return: -"§return", (gap, expression)?, ws, -";".
+return: -"§return", (gap, full-expression)?, ws, -";".
 switch: -"§switch", ws, -"(", ws, expression, ws, -")", ws, -"{", ws, (case; default)+, -"}".
 case: -"§case", gap, expression, ws, -":", ws, arm.
 default: -"§default", ws, -":", ws, arm.
 arm: (statement, ws)*.
 declaration: declaration-body, ws, -";".
--declaration-body: (attribute, ws)*, storage?, declarator, dimensions,
-                   (ws, -"=", ws, (expression; brace))?.
-assignment: set, ws, -";".
--set: (postfix; dereference), ws, assignment-op, ws, expression.
+-declaration-body: (attribute, ws)*, storage?, declarator, declaration-suffix.
+-declaration-suffix: dimensions, (ws, -"=", ws, (expression; brace))?.
+declaration-list: for-declaration, ws, -",", ws, additional-declaration,
+                  (ws, -",", ws, additional-declaration)*, ws, -";".
+additional-declaration>declaration: declarator-tail, declaration-suffix.
+assignment: (postfix; dereference), ws, assignment-op, ws, expression.
 assignment-op: "="; -"§", ("+="; "-="; "*="; "/="; "%="; "&="; "|="; "^="; "<<="; ">>=").
 while: -"§while", ws, -"(", ws, expression, ws, -")", ws, block.
 if: -"§if", ws, -"(", ws, expression, ws, -")", ws, block, (ws, otherwise)?.
@@ -74,15 +86,18 @@ break: -"§break", ws, -";".
 continue: -"§continue", ws, -";".
 for: -"§for", ws, -"(", ws, for-init, ws, -";", ws, for-test, ws, -";", ws,
      (update, ws)?, -")", ws, block.
-for-init: (for-declaration; for-assignment; expression-statement-body)?.
+for-init: (for-declaration-list; for-declaration; update)?.
+for-declaration-list>declaration-list: for-declaration, ws, -",", ws, additional-declaration,
+                                      (ws, -",", ws, additional-declaration)*.
 for-declaration>declaration: declaration-body.
-for-assignment>assignment: set.
-expression-statement-body>expression-statement: expression.
-for-test: expression?.
-update: set; change; prechange.
+for-test: full-expression?.
+update: update-item, (ws, -",", ws, update-item)*.
+update-item>expression-statement: expression.
 do: -"§do", ws, block, ws, -"§while", ws, -"(", ws, expression, ws, -")", ws, -";".
-expression-statement: expression, ws, -";".
--expression: conditional; logical-or.
+expression-statement: full-expression, ws, -";".
+-full-expression: expression; comma-chain.
+comma-chain>comma: expression, (ws, -",", ws, expression)+.
+-expression: assignment; conditional; logical-or.
 conditional: logical-or, ws, -"?", ws, expression, ws, -":", ws, expression.
 -logical-or: logical-and; logical-or-chain.
 logical-or-chain>logical-or: logical-and, (ws, -"§||", ws, logical-and)+.
@@ -112,7 +127,7 @@ additive-op: "+"; "-".
 -multiplicative: unary; multiplicative-chain.
 multiplicative-chain>multiplicative: unary, (ws, multiplicative-op, ws, unary)+.
 multiplicative-op: "*"; "/"; "%".
--unary: cast; sizeof; sizeof-type; alignof; postfix; dereference; address-of; prefix; change; prechange.
+-unary: cast; sizeof; sizeof-type; alignof; offsetof; postfix; dereference; address-of; prefix; change; prechange.
 change: postfix, ws, change-op.
 prechange: change-op, ws, unary.
 change-op: -"§", ("++"; "--").
@@ -121,12 +136,19 @@ prefix-op: "!"; "~"; "+"; "-".
 dereference: -"*", ws, unary.
 address-of: -"&", ws, unary.
 cast: -"(", ws, type, ws, pointer*, -")", ws, unary.
-sizeof: -"§sizeof", ws, (parenthesized; measured-object).
+sizeof: -"§sizeof", ws, (parenthesized; measured-object; dereference; address-of; prefix).
 measured-object>postfix: identifier, (ws, (member-access; pointer-access; subscript))*.
-sizeof-type: -"§sizeof", ws, -"(", ws, (measured-type, ws, pointer*; measured-alias, ws, pointer+), -")".
+sizeof-type: -"§sizeof", ws, -"(", ws, (measured-type, ws, pointer*;
+             measured-marked-alias, ws, pointer*; measured-alias, ws, pointer+), -")".
 measured-type>type: (qualifier, gap)*, non-alias.
-measured-alias>type: (qualifier, gap)*, alias.
+measured-alias>type: (qualifier, gap)*, unmarked-alias.
+measured-marked-alias>type: (qualifier, gap)*, marked-alias.
+unmarked-alias>alias: spelling.
+marked-alias>alias: -"¤", spelling.
 alignof: -"§_Alignof", ws, -"(", ws, type, ws, pointer*, -")".
+offsetof: -"§__builtin_offsetof", ws, -"(", ws, type, ws, -",", ws, first-field,
+          (ws, designator)*, ws, -")".
+first-field>field-designator: @name.
 -postfix: identifier; primary; named-postfix; other-postfix.
 named-postfix>postfix: identifier, (ws, (member-access; pointer-access; subscript; call))+.
 other-postfix>postfix: primary, (ws, (member-access; pointer-access; subscript))+.
@@ -134,23 +156,35 @@ member-access: -".", ws, @name.
 pointer-access: -"§->", ws, @name.
 subscript: -"[", ws, expression, ws, -"]".
 call: -"(", ws, (expression, (ws, -",", ws, expression)*)?, ws, -")".
--primary: compound; parenthesized; number; string-sequence; character.
-compound: -"(", ws, type, ws, -")", ws, brace.
+-primary: compound; parenthesized; number; floating; string-sequence; character.
+compound: -"(", ws, type, ws, pointer*, dimensions, -")", ws, brace.
 brace: -"{", ws, initializer, (ws, -",", ws, initializer)*, (ws, -",")?, ws, -"}".
--initializer: init; index-init; value.
+-initializer: init; value.
 value: expression; brace.
-init: -".", @name, ws, -"=", ws, (expression; brace).
-index-init: -"[", ws, index, ws, -"]", ws, -"=", ws, (expression; brace).
-index: expression.
--parenthesized: -"(", ws, expression, ws, -")".
+init: designator, (ws, designator)*, ws, -"=", ws, (expression; brace).
+-designator: field-designator; index-designator.
+field-designator: -".", @name.
+index-designator: -"[", ws, expression, ws, -"]".
+-parenthesized: -"(", ws, full-expression, ws, -")".
 number: (digits; hex), suffix?.
 digits: ["0"-"9"]+.
 hex: -"0", -["xX"], ["0"-"9"; "A"-"F"; "a"-"f"]+.
 suffix: ["UuLl"]+.
-identifier: name.
+floating: (float-text; hex-float-text), float-suffix?.
+float-text: (digits?, ".", digits; digits, "."), exponent?; digits, exponent.
+-exponent: ["Ee"], ["+-"]?, digits.
+hex-float-text: -"0", -["Xx"], (mantissa, (-".", fraction?)?; -".", fraction),
+                -["Pp"], binary-exponent.
+mantissa: hex-digit+.
+fraction: hex-digit+.
+-hex-digit: ["0"-"9"; "A"-"F"; "a"-"f"].
+binary-exponent: ["+-"]?, digits.
+float-suffix: ["FfLl"].
+identifier: spelling.
 string-sequence: c-string, (ws, c-string)*.
 c-string: -'"', (~['"'; #5c; #a; #d]; #5c, ~[#a; #d])*, -'"'.
 character: -"'", (~["'"; #5c; #a; #d]; #5c, ~[#a; #d]), -"'".
--name: ["A"-"Z"; "a"-"z"; "_"], ["A"-"Z"; "a"-"z"; "_"; "0"-"9"]*.
+-name: (-"¤")?, spelling.
+-spelling: ["A"-"Z"; "a"-"z"; "_"], ["A"-"Z"; "a"-"z"; "_"; "0"-"9"]*.
 -ws: -[" "; #9; #a; #d]*.
 -gap: -[" "; #9; #a; #d]+.

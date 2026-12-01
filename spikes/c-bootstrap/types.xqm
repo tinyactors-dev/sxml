@@ -27,9 +27,13 @@ declare function c:parameter-type($env as map(*), $syntax as element(parameter))
 };
 
 declare function c:type($env as map(*), $syntax as element()) as element() {
-  let $base := typeswitch ($syntax/type/*[not(self::qualifier)])
+  c:type($env, $syntax, $syntax/type)
+};
+
+declare function c:type($env as map(*), $syntax as element(), $base-syntax as element(type)) as element() {
+  let $base := typeswitch ($base-syntax/*[not(self::qualifier)])
     case element(builtin) return
-      let $words := tokenize(string($syntax/type/builtin), " ")
+      let $words := tokenize(string($base-syntax/builtin), " ")
       return
         if ($words = "void") then <void/>
         else if ($words = "_Bool") then c:integer(1, false())
@@ -39,19 +43,29 @@ declare function c:type($env as map(*), $syntax as element()) as element() {
           else if ($words = "long") then 64 else 32,
           not($words = "unsigned")
         )
-    case element(alias) return c:complete($env, c:require($env?types, string($syntax/type/alias)))
-    case element(enum) return c:enum-type($env, $syntax/type/enum)
-    case element(struct) | element(union) return c:structure($env, $syntax/type/*[not(self::qualifier)])
+    case element(alias) return c:complete($env, c:require($env?types, string($base-syntax/alias)))
+    case element(enum) return c:enum-type($env, $base-syntax/enum)
+    case element(struct) | element(union) return c:structure($env, $base-syntax/*[not(self::qualifier)])
     default return c:fail("Unrecognized C type")
-  let $pointed := fold-left($syntax/pointer, $base,
+  let $mode := $syntax/attribute[@name = '__mode__']
+  let $representation :=
+    if (empty($mode)) then $base
+    else if ($base/self::integer and $mode/argument = '__word__')
+    then c:integer(64, $base/@signed = "true")
+    else c:fail("Unsupported integer mode attribute")
+  let $pointed := fold-left($syntax/pointer, $representation,
     function($type, $ignored) { <pointer>{$type}</pointer> })
   let $item :=
-    if ($syntax/function-pointer) then <pointer><function-type>
-      <returns>{$pointed}</returns>
-      <parameters>{c:parameters($syntax/function-pointer/parameters) ! c:parameter-type($env, .)}</parameters>
-    </function-type></pointer>
+    if ($syntax/function-pointer) then
+      fold-left($syntax/function-pointer/pointer,
+        <function-type variadic="{exists($syntax/function-pointer/parameters/variadic)}">
+          <returns>{$pointed}</returns>
+          <parameters>{c:parameters($syntax/function-pointer/parameters) ! c:parameter-type($env, .)}</parameters>
+        </function-type>,
+        function($type, $ignored) { <pointer>{$type}</pointer> })
     else $pointed
-  return fold-right($syntax/*[self::array-size or self::unsized-array], $item,
+  let $bounds := ($syntax, $syntax/function-pointer)/*[self::array-size or self::unsized-array]
+  return fold-right($bounds, $item,
     function($dimension, $element) {
       let $size :=
         if ($dimension/self::array-size) then c:constant-integer($env, $dimension/*)
@@ -69,12 +83,26 @@ declare function c:string-bytes($syntax as element(string-sequence)) as xs:integ
 };
 
 declare function c:const-object($syntax as element()) as xs:boolean {
-  (if ($syntax/pointer) then $syntax/pointer[last()]/qualifier
-   else $syntax/type/qualifier) = "const"
+  c:const-object($syntax, $syntax/type)
+};
+
+declare function c:const-object($syntax as element(), $base-syntax as element(type)) as xs:boolean {
+  (if ($syntax/function-pointer) then $syntax/function-pointer/pointer[last()]/qualifier
+   else if ($syntax/pointer) then $syntax/pointer[last()]/qualifier
+   else $base-syntax/qualifier) = "const"
 };
 
 declare function c:initializers($env as map(*), $type as element(), $brace as element(brace)?) as map(*) {
-  c:placements($env, $type, $brace/*)
+  c:placements($env, $type, c:initializer-items($brace/*))
+};
+
+declare function c:initializer-items($items as element()*) as map(*)* {
+  for $item in $items
+  return map {
+    "syntax": $item/*[last()],
+    "path": for $part in $item/*[position() lt last()]
+            return if ($part/self::field-designator) then string($part/@name) else $part
+  }
 };
 
 declare function c:field-path($type as element(), $name as xs:string) as xs:integer* {
@@ -89,21 +117,23 @@ declare function c:field-path($type as element(), $name as xs:string) as xs:inte
       return ($i, $nested)
 };
 
-declare function c:placements($env as map(*), $type as element(), $items as element()*) as map(*) {
+declare function c:placements($env as map(*), $type as element(), $items as map(*)*) as map(*) {
   fold-left($items, map{"next": 0, "length": 0, "entries": map{}},
     function($state, $entry) {
-      let $path :=
-        if ($entry/self::init and ($type/self::struct or $type/self::union)) then
-          c:field-path($type, string($entry/@name))
-        else ()
+      let $segment := head($entry?path)
+      let $field := if ($segment instance of xs:string and ($type/self::struct or $type/self::union))
+                    then c:field-path($type, $segment) else ()
       let $index :=
-        if ($entry/self::index-init and $type/self::array) then c:constant-integer($env, $entry/index/*)
-        else if (exists($path)) then $path[1] - 1
-        else if ($entry/self::value) then $state?next
-        else c:fail(concat("Designator does not apply to the target type: ", $entry/@name))
+        if ($segment instance of element(index-designator) and $type/self::array)
+        then c:constant-integer($env, $segment/*)
+        else if (exists($field)) then $field[1] - 1
+        else if (empty($segment)) then $state?next
+        else c:fail(concat("Designator does not apply to the target type: ", $segment))
+      let $tail := if (count($field) gt 1) then $entry?path else tail($entry?path)
       let $item :=
-        if (count($path) gt 1) then map{"members": ($state?entries($index)?members, $entry)}
-        else map{"syntax": $entry/*[last()]}
+        if (exists($tail)) then map{"members":
+          ($state?entries($index)?members, map:put($entry, "path", $tail))}
+        else map{"syntax": $entry?syntax}
       return if ($index lt 0) then c:fail("Negative initializer index")
              else map {
                "next": $index + 1,
@@ -197,6 +227,8 @@ declare function c:constant-object-type($env as map(*), $node as element()) as e
               else c:fail("Unsupported constant sizeof operand")
         })
     case element(string-sequence) return <array size="{count(c:string-bytes($node))}">{c:integer(8, true())}</array>
+    case element(dereference) return c:constant-object-type($env, $node/*)/*
+    case element(address-of) return <pointer>{c:constant-object-type($env, $node/*)}</pointer>
     case element(cast) return c:type($env, $node)
     default return c:fail("Unsupported constant sizeof operand")
 };
@@ -210,13 +242,15 @@ declare function c:constant-integer($env as map(*), $node as element()) as xs:in
     case element(identifier) return c:require($env?enums, string($node))
     case element(sizeof-type) return c:size(c:type($env, $node))
     case element(alignof) return c:alignment(c:type($env, $node))
+    case element(offsetof) return c:offsetof($env, $node)
     case element(sizeof) return c:size(c:constant-object-type($env, $node/*))
     case element(prefix) return
       let $value := c:constant-integer($env, $node/*[2])
       return if ($node/prefix-op = "-") then -$value
              else if ($node/prefix-op = "+") then $value
              else c:fail("Unsupported constant prefix operator")
-    case element(shift) | element(additive) | element(multiplicative) return
+    case element(shift) | element(additive) | element(multiplicative) |
+         element(bitwise-or) | element(bitwise-and) | element(bitwise-xor) return
       let $parts := $node/*
       return fold-left(1 to (count($parts) idiv 2), c:constant-integer($env, $parts[1]),
         function($left, $index) {
@@ -233,6 +267,9 @@ declare function c:constant-integer($env as map(*), $node as element()) as xs:in
                 if ($right ge 0 and $right lt 64)
                 then $left * xs:integer(math:pow(2, $right))
                 else c:fail("Shift count out of range")
+              case "|" return c:bitwise($left, "or", $right, 64)
+              case "&amp;" return c:bitwise($left, "and", $right, 64)
+              case "^" return c:bitwise($left, "xor", $right, 64)
               default return c:fail(concat("Unsupported constant operator: ", $op))
         })
     case element(cast) return
@@ -246,6 +283,50 @@ declare function c:constant-integer($env as map(*), $node as element()) as xs:in
     default return
       if (count($node/*) = 1) then c:constant-integer($env, $node/*)
       else c:fail(concat("Unsupported constant expression: ", name($node)))
+};
+
+declare function c:bitwise($a as xs:integer, $op as xs:string, $b as xs:integer,
+                           $width as xs:integer) as xs:integer {
+  let $modulus := xs:integer(math:pow(2, $width))
+  let $left := (($a mod $modulus) + $modulus) mod $modulus
+  let $right := (($b mod $modulus) + $modulus) mod $modulus
+  let $value := sum(for $i in 0 to ($width - 1)
+    let $unit := xs:integer(math:pow(2, $i))
+    let $x := ($left idiv $unit) mod 2
+    let $y := ($right idiv $unit) mod 2
+    where if ($op = "and") then $x + $y = 2
+          else if ($op = "or") then $x + $y gt 0 else $x ne $y
+    return $unit)
+  return if (($a lt 0 or $b lt 0) and $value ge ($modulus idiv 2))
+         then $value - $modulus else $value
+};
+
+declare function c:offsetof($env as map(*), $node as element(offsetof)) as xs:integer {
+  let $start := map {"type": c:type($env, $node), "offset": 0}
+  return fold-left($node/*[not(self::type)], $start,
+    function($current, $field) {
+      let $type := c:complete($env, $current?type)
+      return
+        if ($field/self::index-designator and $type/self::array) then map {
+          "type": $type/*, "offset": $current?offset + c:size($type/*) * c:constant-integer($env, $field/*)
+        }
+        else
+          let $path := c:field-path($type, string($field/@name))
+          return
+            if (empty($path)) then c:fail(concat("Unknown offsetof member: ", $field/@name))
+            else fold-left($path, $current,
+              function($state, $i) {
+                let $record := c:complete($env, $state?type)
+                let $member := $record/member[$i]
+                let $offset :=
+                  if ($record/self::union) then 0
+                  else c:align-up(fold-left(subsequence($record/member, 1, $i - 1), 0,
+                    function($base, $previous) {
+                      c:align-up($base, c:member-alignment($previous)) + c:size($previous/*)
+                    }), c:member-alignment($member))
+                return map {"type": $member/*, "offset": $state?offset + $offset}
+              })
+    })?offset
 };
 
 declare function c:llvm($type as element()) as xs:string {
@@ -271,30 +352,51 @@ declare function c:external-llvm($type as element()) as xs:string {
 };
 
 declare function c:indirect($type as element()) as xs:boolean {
-  ($type/self::struct or $type/self::union) and c:size($type) gt 16
+  ($type/self::struct or $type/self::union) and
+    (c:size($type) gt 16 or c:alignment($type) gt 8)
 };
 
-declare function c:integer-class($type as element()) as xs:boolean {
-  if ($type/self::union)
-  then some $field in $type/member/* satisfies c:size($field) = c:size($type) and c:integer-class($field)
-  else if ($type/self::struct)
-  then every $field in $type/member/* satisfies c:integer-class($field)
-  else if ($type/self::array) then c:integer-class($type/*)
-  else $type/self::pointer or $type/self::integer
+declare function c:fields($type as element(), $base as xs:integer) as element(field)* {
+  typeswitch($type)
+    case element(struct) return
+      fold-left($type/member, map{"offset": $base, "fields": ()},
+        function($state, $member) {
+          let $offset := c:align-up($state?offset, c:member-alignment($member))
+          return map{
+            "offset": $offset + c:size($member/*),
+            "fields": ($state?fields, c:fields($member/*, $offset))
+          }
+        })?fields
+    case element(union) return $type/member/* ! c:fields(., $base)
+    case element(array) return
+      for $i in 0 to (xs:integer($type/@size) - 1)
+      return c:fields($type/*, $base + $i * c:size($type/*))
+    case element(integer) | element(pointer) | element(float) return
+      <field chunk="{$base idiv 8}" type="{if ($type/self::float) then 'double' else 'i64'}"/>
+    default return c:fail("Unsupported x86-64 register field")
+};
+
+(: Each eightbyte gets its own class. Integer fields dominate floating
+   fields in the same eightbyte, including overlapping union members. :)
+declare function c:register-types($type as element()) as xs:string* {
+  if (not($type/self::struct or $type/self::union) or c:indirect($type)) then ()
+  else
+    let $fields := c:fields($type, 0)
+    for $chunk in 0 to ((c:size($type) - 1) idiv 8)
+    let $classes := $fields[@chunk = $chunk]/@type
+    return if ($classes = "i64" or empty($classes)) then "i64" else "double"
 };
 
 declare function c:register-words($type as element()) as xs:integer {
-  if (not($type/self::struct or $type/self::union) or c:indirect($type)) then 0
-  else if (c:integer-class($type) and c:alignment($type) le 8)
-  then (c:size($type) + 7) idiv 8
-  else c:fail("Unsupported x86-64 register class")
+  count(c:register-types($type))
 };
 
 declare function c:return-type($type as element()) as xs:string {
-  if (c:indirect($type)) then "void"
-  else if (c:register-words($type) = 2) then "{ i64, i64 }"
-  else if (c:register-words($type) = 1) then "i64"
-  else c:llvm($type)
+  let $registers := c:register-types($type)
+  return
+    if (c:indirect($type)) then "void"
+    else if (count($registers) = 2) then concat("{ ", string-join($registers, ", "), " }")
+    else ($registers, c:llvm($type))[1]
 };
 
 declare function c:extension($type as element()) as xs:string {
@@ -306,15 +408,20 @@ declare function c:extension($type as element()) as xs:string {
 (: On SysV AMD64, a register aggregate that cannot fit goes entirely on
    the stack. A memory-class result consumes the first integer register. :)
 declare function c:argument-modes($parameters as element()*, $result as element()) as xs:string* {
-  fold-left($parameters, map {"used": if (c:indirect($result)) then 1 else 0, "modes": ()},
+  fold-left($parameters, map {"integer": if (c:indirect($result)) then 1 else 0, "sse": 0, "modes": ()},
     function($state, $type) {
-      let $fields := c:register-words($type)
+      let $fields := c:register-types($type)
+      let $integer := $state?integer +
+        (if (exists($fields)) then count($fields[. = "i64"]) else if ($type/self::float) then 0 else 1)
+      let $sse := $state?sse + count($fields[. = "double"]) +
+        (if ($type/self::float[@name = ("float", "double")]) then 1 else 0)
       let $memory := c:indirect($type) or
-        ($fields gt 0 and $state?used + $fields gt 6)
+        (exists($fields) and ($integer gt 6 or $sse gt 8))
       return map {
-        "used": $state?used + (if ($memory or $type/self::float) then 0 else if ($fields) then $fields else 1),
+        "integer": if ($memory) then $state?integer else min(($integer, 6)),
+        "sse": if ($memory) then $state?sse else min(($sse, 8)),
         "modes": ($state?modes, if ($memory) then "memory"
-                               else if ($fields) then "split" else "direct")
+                               else if (exists($fields)) then "split" else "direct")
       }
     })?modes
 };
@@ -341,10 +448,10 @@ declare function c:size($type as element()) as xs:integer {
     case element(float) return map {"float": 4, "double": 8, "long double": 16}(string($type/@name))
     case element(array) return xs:integer($type/@size) * c:size($type/*)
     case element(union) return
-      if ($type/@incomplete) then c:fail("sizeof an incomplete union")
+      if ($type/@incomplete) then c:fail(concat("sizeof an incomplete union: ", $type/@incomplete))
       else c:align-up(max((0, $type/member/* ! c:size(.))), c:alignment($type))
     case element(struct) return
-      if ($type/@incomplete) then c:fail("sizeof an incomplete struct")
+      if ($type/@incomplete) then c:fail(concat("sizeof an incomplete struct: ", $type/@incomplete))
       else c:align-up(fold-left($type/member, 0,
         function($offset, $field) { c:align-up($offset, c:member-alignment($field)) + c:size($field/*) }),
         c:alignment($type))
