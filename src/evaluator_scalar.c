@@ -24,6 +24,34 @@ typedef struct scalar_stack {
     size_t depth;
 } scalar_stack;
 
+typedef struct scalar_value {
+    int64_t value;
+    bool is_boolean;
+} scalar_value;
+
+static bool read_value(sxml_item item, scalar_value *value) {
+    if (item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN &&
+        item.type_or_node_index == SXML_TYPE_XS_BOOLEAN) {
+        sxml_atomic_datum datum;
+        if (sxml_atomic_item_get_datum(item, &datum) == SXML_STATUS_OK) {
+            *value = (scalar_value){datum.datum_details.boolean, true};
+            return true;
+        }
+    } else if (item.representation == SXML_ITEM_REPRESENTATION_INTEGER &&
+               sxml_item_get_type_annotation(item).index == SXML_TYPE_XS_INTEGER) {
+        *value = (scalar_value){item.payload.integer, false};
+        return true;
+    }
+    return false;
+}
+
+static sxml_sequence box_value(scalar_value value) {
+    const sxml_item item = value.is_boolean
+        ? (value.value == 0 ? sxml_atomic_item_false() : sxml_atomic_item_true())
+        : sxml_atomic_item_from_integer(value.value);
+    return sxml_sequence_from_item(item);
+}
+
 static uint32_t bit(uint8_t slot) {
     return UINT32_C(1) << slot;
 }
@@ -86,7 +114,7 @@ static bool grow_stack(sxml_allocator allocator, scalar_stack *stack, scalar_fra
 
 static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
                  scalar_stack *stack, scalar_frame *local, uint64_t visit_limit,
-                 uint64_t *visited, sxml_sequence *result) {
+                 uint64_t *visited, scalar_value *result) {
     const sxml_scalar_plan *plan = function->scalar_plan;
     scalar_frame *frame = &stack->frames[stack->depth - 1];
     for (;;) {
@@ -196,10 +224,7 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             }
             value = frame->values[output];
             if (--stack->depth == 0) {
-                const sxml_item item = is_boolean
-                    ? (value == 0 ? sxml_atomic_item_false() : sxml_atomic_item_true())
-                    : sxml_atomic_item_from_integer(value);
-                *result = sxml_sequence_from_item(item);
+                *result = (scalar_value){value, is_boolean};
                 return true;
             }
             frame = &stack->frames[stack->depth - 1];
@@ -214,14 +239,18 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
     }
 }
 
+static bool uses_default_frame_limits(const sxml_dynamic_context *context) {
+    return context->maximum_evaluation_depth == SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH &&
+           context->maximum_frame_slot_count == 0 &&
+           context->evaluation_depth < context->maximum_evaluation_depth;
+}
+
 bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
                                     const sxml_ir_function *function,
                                     const sxml_sequence *arguments,
                                     sxml_sequence *result) {
-    if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
-        context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH ||
-        context->maximum_frame_slot_count != 0 ||
-        context->evaluation_depth >= context->maximum_evaluation_depth) {
+    if (!uses_default_frame_limits(context) ||
+        context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT) {
         return false;
     }
     /* Each visit starts one fold or one tail iteration. Bound the
@@ -257,28 +286,124 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
     initialize_registers(plan, local);
     const uint8_t first_scalar_slot = plan->scans_tree ? 2 : 1;
     for (uint8_t slot = first_scalar_slot; slot <= function->parameter_count; ++slot) {
-        const sxml_item item = arguments[slot - 1].content;
-        if (item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN &&
-            item.type_or_node_index == SXML_TYPE_XS_BOOLEAN) {
-            sxml_atomic_datum datum;
-            if (sxml_atomic_item_get_datum(item, &datum) != SXML_STATUS_OK) {
-                return false;
-            }
-            set_value(local, slot, datum.datum_details.boolean, true);
-        } else if (item.representation == SXML_ITEM_REPRESENTATION_INTEGER &&
-                   sxml_item_get_type_annotation(item).index == SXML_TYPE_XS_INTEGER) {
-            set_value(local, slot, item.payload.integer, false);
-        } else {
+        scalar_value argument;
+        if (!read_value(arguments[slot - 1].content, &argument)) {
             return false;
         }
+        set_value(local, slot, argument.value, argument.is_boolean);
     }
 
     scalar_stack stack = {.frames = local, .capacity = sizeof(local) / sizeof(*local), .depth = 1};
     uint64_t visited = 1;
-    const bool success = run(context, function, &stack, local, visit_limit, &visited, result);
+    scalar_value value;
+    const bool success = run(context, function, &stack, local, visit_limit, &visited, &value);
     if (stack.frames != local) {
         sxml_allocator_release(context->allocator, stack.frames);
     }
-    return success && sxml_dynamic_context_charge_steps(
-        context, visited * plan->instruction_count) == SXML_STATUS_OK;
+    if (!success || sxml_dynamic_context_charge_steps(
+            context, visited * plan->instruction_count) != SXML_STATUS_OK) {
+        return false;
+    }
+    *result = box_value(value);
+    return true;
+}
+
+/* Single scalar values go through these signatures without coercion. */
+static bool accepts_any_scalar(sxml_sequence_type type) {
+    return type.item_type.index == SXML_TYPE_ITEM &&
+           (type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) != 0;
+}
+
+static const sxml_ir_function *find_fold_action(sxml_dynamic_context *context, sxml_item item) {
+    for (;;) {
+        sxml_function_item_description description;
+        sxml_call_signature signature;
+        if (sxml_function_item_describe(item, &description) != SXML_STATUS_OK ||
+            description.arity != 2 ||
+            sxml_evaluator_describe_call_signature(context, item, &signature) != SXML_STATUS_OK ||
+            !signature.has_function_type ||
+            signature.parameter_types.sequence_type_count != 2 ||
+            !accepts_any_scalar(signature.parameter_types.sequence_types[0]) ||
+            !accepts_any_scalar(signature.parameter_types.sequence_types[1]) ||
+            !accepts_any_scalar(signature.result_type)) {
+            return NULL;
+        }
+        if (description.body.operations == &sxml_evaluator_function_body_operations &&
+            description.captured_values.sequence_count == 0) {
+            return description.body.state;
+        }
+        if (description.body.operations != &sxml_evaluator_coerced_function_body_operations ||
+            description.captured_values.sequence_count != 1) {
+            return NULL;
+        }
+        item = description.captured_values.sequences[0].content;
+    }
+}
+
+bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequence *result) {
+    sxml_dynamic_context *context = call->dynamic_context;
+    if (context == NULL || !uses_default_frame_limits(context)) {
+        return false;
+    }
+    const sxml_sequence *arguments = call->arguments.sequences;
+    const sxml_sequence input = arguments[0];
+    const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
+    if (representation != SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE &&
+        representation != SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE &&
+        representation != SXML_SEQUENCE_REPRESENTATION_VECTOR &&
+        representation != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM) {
+        return false;
+    }
+    scalar_value accumulator;
+    if (!read_value(arguments[1].content, &accumulator)) {
+        return false;
+    }
+    const sxml_ir_function *function = find_fold_action(context, arguments[2].content);
+    if (function == NULL || function->scalar_plan == NULL) {
+        return false;
+    }
+    const sxml_scalar_plan *plan = function->scalar_plan;
+    if (plan->scans_tree || plan->maximum_inline_depth != 0) {
+        return false;
+    }
+    uint64_t count;
+    const uint64_t per_item = 16 + (uint64_t)plan->instruction_count * 8;
+    uint64_t budget = context->maximum_evaluation_step_count;
+    if (budget == UINT64_MAX) {
+        budget = SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT;
+    } else if (budget == SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT) {
+        budget -= context->evaluation_step_count;
+    } else {
+        return false;
+    }
+    if (!sxml_sequence_read_stored_count(input, &count) || count > budget / per_item) {
+        return false;
+    }
+
+    scalar_frame frame;
+    initialize_registers(plan, &frame);
+    scalar_stack stack = {.frames = &frame, .capacity = 1, .depth = 1};
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input);
+    for (uint64_t index = 0; index < count; ++index) {
+        sxml_iteration_step item;
+        scalar_value input_value;
+        if (sxml_sequence_iterator_next(&iterator, NULL, &item) != SXML_STATUS_OK ||
+            !item.has_item || !read_value(item.item, &input_value)) {
+            return false;
+        }
+        frame.pc = 0;
+        frame.booleans = plan->constant_booleans;
+        set_value(&frame, 1, accumulator.value, accumulator.is_boolean);
+        set_value(&frame, 2, input_value.value, input_value.is_boolean);
+        stack.depth = 1;
+        uint64_t visited = 1;
+        if (!run(context, function, &stack, &frame, 1, &visited, &accumulator)) {
+            return false;
+        }
+    }
+    if (sxml_dynamic_context_charge_steps(context, count * plan->instruction_count) != SXML_STATUS_OK) {
+        return false;
+    }
+    *result = box_value(accumulator);
+    return true;
 }

@@ -571,10 +571,13 @@ static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
 void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
     for (uint32_t i = 1; i < unit->function_count; ++i) {
         sxml_ir_function *function = &unit->functions[i];
+        const bool may_be_fold_action = function->function_name.index == 0 &&
+                                        function->parameter_count == 2;
         if (function->parameter_count == 0 || function->parameter_count > SXML_SCALAR_MAX_PARAMETERS ||
             function->slot_count >= SXML_SCALAR_MAX_SLOTS - 1 ||
-            function->captured_variables.atom_count != 0 || function->defining_function.value != 0 ||
-            function->function_name.index == 0) {
+            function->captured_variables.atom_count != 0 ||
+            (!may_be_fold_action && (function->defining_function.value != 0 ||
+                                    function->function_name.index == 0))) {
             continue;
         }
         const uint8_t output = (uint8_t)(function->slot_count + 1);
@@ -584,7 +587,7 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
         scalar_reader body = {.values = values, .index = function->body, .in_tail_position = true};
         const sxml_scalar_opcode result_check = take_result_coercion(&compiler, &body);
         if (!compile_expression(&compiler, body, output, SXML_SCALAR_MAX_INSTRUCTIONS) ||
-            !(compiler.folds_children || compiler.restarts) ||
+            !(compiler.folds_children || compiler.restarts || may_be_fold_action) ||
             (compiler.uses_node && (compiler.reads_first_parameter || compiler.restarts)) ||
             !emit_result_check(&compiler, result_check, output) ||
             emit(&compiler, SXML_SCALAR_RETURN, output) == NULL) {

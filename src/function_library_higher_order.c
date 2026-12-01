@@ -7,9 +7,8 @@
  * (src/function_library_higher_order_internal.h).
  *
  * Golden file: tests/evaluator_test.c's resumable bodies (D75) for the
- * native steps, src/memory.c for layout and comments. No function here
- * calls a function item: every row that needs one is a resumable body
- * whose steps ask the evaluator for the call (D71), so fold-right over a
+ * native steps, src/memory.c for layout and comments. General function
+ * item calls go through resumable steps (D71), so fold-right over a
  * million items uses constant C stack.
  */
 #include "function_library_higher_order_internal.h"
@@ -17,6 +16,7 @@
 #include "evaluator_internal.h"
 #include "function_library_core_internal.h"
 #include "operator_internal.h"
+#include "scalar_plan_internal.h"
 #include "schema_scope_internal.h"
 #include "xdm_internal.h"
 #include "sxml/name.h"
@@ -1060,6 +1060,11 @@ sxml_status sxml_fold_step(const sxml_native_step_request *request,
     const bool is_scan = operation == SXML_FOLD_OPERATION_SCAN;
     const bool reads_item = state->resumes_after == SXML_FOLD_RESUMES_AFTER_READ;
     if (request->step_number == 0) {
+        sxml_sequence result;
+        if (operation == SXML_FOLD_OPERATION_FOLD_LEFT && !request->has_input_cursor &&
+            !request->yields_items && sxml_evaluate_scalar_fold_left(call, &result)) {
+            return finish_with(result, step);
+        }
         status = fold_start(state, call, operation);
         if (status == SXML_STATUS_OK && is_scan && !request->yields_items) {
             status = create_builder(call, &state->builder);

@@ -56,3 +56,8 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
                                     const sxml_ir_function *function,
                                     const sxml_sequence *arguments,
                                     sxml_sequence *result);
+
+/* Tries a pure scalar callback on a stored sequence. On a miss, the
+ * ordinary fold can start with the original input and accumulator. */
+bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call,
+                                    sxml_sequence *result);

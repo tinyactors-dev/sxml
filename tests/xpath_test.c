@@ -1631,11 +1631,32 @@ static void test_compile_and_evaluate_survive_every_allocation_failure(
     SXML_TEST_EXPECT(state, failing_number > 10);
 }
 
+static void test_scalar_fold_keeps_callback_semantics(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "fold-left(1 to 5, 0, fn($a, $n) { $a + $n }),"
+            "fold-left(reverse(1 to 3), 0, fn($a, $n) { $a * 10 + $n }),"
+            "fold-left((true(), false()), true(), fn($a, $n) { $a eq $n }),"
+            "fold-left((1, 2.5), 0, fn($a, $n) { $a + $n }),"
+            "fold-left((1, 2), 9223372036854775807, fn($a, $n) { $a + $n }),"
+            "fold-left((), 'initial', fn($a, $n) { $a + $n })"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("15 321 false() 3.5 9223372036854775810 \"initial\"")));
+    run.expression_text = TEXT("fold-left((1, 0), 2, fn($a, $n) { $a idiv $n })");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_DYNAMIC_ERROR);
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
     {.name = "aggregates_read_integer_range_bounds", .function = test_aggregates_read_integer_range_bounds},
     {.name = "integer_reduction_keeps_fallback_semantics", .function = test_integer_reduction_keeps_fallback_semantics},
+    {.name = "scalar_fold_keeps_callback_semantics", .function = test_scalar_fold_keeps_callback_semantics},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

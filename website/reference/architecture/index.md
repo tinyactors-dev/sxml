@@ -575,3 +575,18 @@ bytes. The experiment that inlined all the tested choices used
 3,365,860 bytes and compiled the book query in 54,143,150
 instructions. All 124 XQuery grammar corpus cases passed with the
 selected rule set.
+
+## Keeping fold callbacks in registers
+
+`fold-left` can run an eligible two-argument inline function with a
+single register frame for the whole fold. The frame keeps its constants
+and carries the accumulator across callbacks as an unboxed integer or
+boolean. The evaluator boxes the final value once.
+
+One native CLI evaluation of an integer recurrence over 100,000
+items went from 516,910,759 to 44,411,274 instructions, an 11.6×
+reduction. Both runs returned 455,000. The evaluator can replay the
+ordinary fold on a type mismatch or arithmetic overflow because the
+register plan only reads stored items and executes pure operations.
+The ordinary evaluator reports errors and handles wider integers,
+closures that capture variables, and lazy input.
