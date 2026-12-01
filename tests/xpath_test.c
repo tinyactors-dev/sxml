@@ -527,6 +527,12 @@ static void test_integer_reduction_keeps_fallback_semantics(sxml_test_state *sta
         "return ($total, $values)");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("45 3 6 9 12 15")));
+    run.expression_text = TEXT(
+        "(sum(for $i in -3 to 6 return 9 - $i), "
+        "sum(for $i in reverse(-4 to 4) return -7 * $i), "
+        "sum(for $i in 1 to 4 return $i * $i))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("75 0 30")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

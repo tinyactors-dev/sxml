@@ -64,7 +64,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             }
             const sxml_register_instruction op = plan->instructions[pc];
             const bool uses_values = op.opcode >= SXML_REGISTER_OPEN_VALUES &&
-                                     op.opcode <= SXML_REGISTER_ADD_INTEGER;
+                                     op.opcode <= SXML_REGISTER_AFFINE_SUM;
             if (is_integer_sum != uses_values && op.opcode != SXML_REGISTER_OPEN_REDUCTION &&
                 op.opcode != SXML_REGISTER_FINISH_REDUCTION) {
                 return false;
@@ -105,6 +105,23 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 reads = INTEGER | REDUCTION;
                 target = op.b;
                 break;
+            case SXML_REGISTER_AFFINE_SUM: {
+                if (plan->path.count != 0 || op.a >= plan->instruction_count) {
+                    return false;
+                }
+                const sxml_register_instruction projection = plan->instructions[op.a];
+                if (projection.opcode != SXML_REGISTER_INTEGER_BINARY || projection.b > 2 ||
+                    (projection.a != SXML_ARITHMETIC_OPERATOR_ADD &&
+                     projection.a != SXML_ARITHMETIC_OPERATOR_SUBTRACT &&
+                     (projection.a != SXML_ARITHMETIC_OPERATOR_MULTIPLY || projection.b == 2))) {
+                    return false;
+                }
+                reads = VALUE_CURSOR | REDUCTION;
+                branch = op.b;
+                branch_facts = facts;
+                has_branch = true;
+                break;
+            }
             case SXML_REGISTER_OPEN_INPUT:
             case SXML_REGISTER_OPEN_PATH:
                 facts &= ~(unsigned)(TEXT_MASK | ROW | PREDICATE);

@@ -376,6 +376,53 @@ static bool read_inline_integer(sxml_item item, int64_t *value) {
            sxml_lexical_read_inline_integer(text, value);
 }
 
+static bool project_integer(sxml_register_instruction operation, int64_t value,
+                            int64_t operand, int64_t *result) {
+    const int64_t left = operation.b == 1 ? operand : value;
+    const int64_t right = operation.b == 0 ? operand : value;
+    sxml_sequence projected;
+    if (!sxml_operator_inline_integer_arithmetic(
+            (sxml_arithmetic_operator)operation.a, left, right, &projected)) {
+        return false;
+    }
+    *result = projected.content.payload.integer;
+    return true;
+}
+
+/* An affine projection of consecutive integers is an arithmetic
+   progression. If both endpoints fit, every projected value fits. */
+static bool sum_affine_range(sxml_sequence input, uint64_t count,
+                             sxml_register_instruction operation, int64_t operand, int64_t *sum) {
+    sxml_integer_range range;
+    int64_t first;
+    int64_t last;
+    if (!sxml_sequence_read_integer_range(input, &range) ||
+        !project_integer(operation, range.first_integer, operand, &first) ||
+        !project_integer(operation, range.last_integer, operand, &last)) {
+        return false;
+    }
+    int64_t term;
+    const bool odd_count = count % 2 != 0;
+    if (odd_count) {
+        const int64_t low = first < last ? first : last;
+        const int64_t high = first < last ? last : first;
+        term = low + (int64_t)(((uint64_t)high - (uint64_t)low) / 2);
+    } else {
+        sxml_sequence pair;
+        if (!sxml_operator_inline_integer_arithmetic(SXML_ARITHMETIC_OPERATOR_ADD, first, last, &pair)) {
+            return false;
+        }
+        term = pair.content.payload.integer;
+    }
+    sxml_sequence total;
+    const int64_t factor = (int64_t)(odd_count ? count : count / 2);
+    if (!sxml_operator_inline_integer_arithmetic(SXML_ARITHMETIC_OPERATOR_MULTIPLY, term, factor, &total)) {
+        return false;
+    }
+    *sum = total.content.payload.integer;
+    return true;
+}
+
 sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
                                            const sxml_register_plan *plan,
                                            const sxml_register_integer_inputs *inputs,
@@ -450,19 +497,18 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
             }
             break;
         case SXML_REGISTER_INTEGER_BINARY: {
-            if (value.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+            if (value.representation != SXML_ITEM_REPRESENTATION_INTEGER ||
+                !project_integer(instruction, value.payload.integer, inputs->operand, &integer)) {
                 return SXML_STATUS_OK;
             }
-            sxml_sequence projected;
-            const int64_t lhs = instruction.b == 1 ? inputs->operand : value.payload.integer;
-            const int64_t rhs = instruction.b == 0 ? inputs->operand : value.payload.integer;
-            if (!sxml_operator_inline_integer_arithmetic(
-                    (sxml_arithmetic_operator)instruction.a, lhs, rhs, &projected)) {
-                return SXML_STATUS_OK;
-            }
-            integer = projected.content.payload.integer;
             break;
         }
+        case SXML_REGISTER_AFFINE_SUM:
+            if (sum_affine_range(inputs->values, count, plan->instructions[instruction.a],
+                                 inputs->operand, &sum)) {
+                pc = instruction.b;
+            }
+            break;
         case SXML_REGISTER_ADD_INTEGER: {
             sxml_sequence next_sum;
             if (!sxml_operator_inline_integer_arithmetic(
@@ -649,6 +695,7 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
         case SXML_REGISTER_CAST_INTEGER:
         case SXML_REGISTER_INTEGER_BINARY:
         case SXML_REGISTER_ADD_INTEGER:
+        case SXML_REGISTER_AFFINE_SUM:
             status = SXML_STATUS_INVALID_ARGUMENT;
             break;
         }

@@ -827,9 +827,23 @@ static bool compile_integer_sum(reader row, sxml_register_plan *plan) {
     plan->input_rows = producer->map.input;
     emit(plan, SXML_REGISTER_OPEN_VALUES, 0, 0);
     emit(plan, SXML_REGISTER_OPEN_REDUCTION, 0, 0);
-    emit(plan, SXML_REGISTER_NEXT_VALUE, 0, 5);
+    const uint8_t affine = plan->instruction_count;
+    if (projection == SXML_REGISTER_INTEGER_BINARY &&
+        (operation == SXML_ARITHMETIC_OPERATOR_ADD || operation == SXML_ARITHMETIC_OPERATOR_SUBTRACT ||
+         (operation == SXML_ARITHMETIC_OPERATOR_MULTIPLY && inputs != 2))) {
+        emit(plan, SXML_REGISTER_AFFINE_SUM, 0, 0);
+    }
+    const uint8_t loop = plan->instruction_count;
+    emit(plan, SXML_REGISTER_NEXT_VALUE, 0, 0);
+    const uint8_t projection_index = plan->instruction_count;
     emit(plan, projection, operation, inputs);
-    emit(plan, SXML_REGISTER_ADD_INTEGER, 0, 2);
+    emit(plan, SXML_REGISTER_ADD_INTEGER, 0, loop);
+    const uint8_t finish = plan->instruction_count;
+    plan->instructions[loop].b = finish;
+    if (affine != loop) {
+        plan->instructions[affine].a = projection_index;
+        plan->instructions[affine].b = finish;
+    }
     emit(plan, SXML_REGISTER_FINISH_REDUCTION, 0, 0);
     return true;
 }
@@ -1024,7 +1038,7 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             "JumpFalse", "AppendRow", "Jump", "FinishText", "OpenInput", "OpenHash",
             "HashCount", "SortKeys", "NextKey", "LookupCount", "OpenReduction", "Tally",
             "FinishReduction", "AttributeTally", "OpenValues", "NextValue", "CastInteger",
-            "IntegerBinary", "AddInteger"};
+            "IntegerBinary", "AddInteger", "AffineSum"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
         sxml_text_form_write_text(&out, "Register plan (ordinary IR fallback)\n");
         for (size_t i = 0; i < plan->instruction_count; ++i) {
@@ -1166,6 +1180,10 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             }
             case SXML_REGISTER_ADD_INTEGER:
                 sxml_text_form_write_text(&out, " sum <- sum + i0; jump ");
+                sxml_text_form_write_unsigned(&out, instruction.b);
+                break;
+            case SXML_REGISTER_AFFINE_SUM:
+                sxml_text_form_write_text(&out, " try summing a range by its endpoints; jump ");
                 sxml_text_form_write_unsigned(&out, instruction.b);
                 break;
             case SXML_REGISTER_TALLY:

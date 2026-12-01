@@ -30,6 +30,7 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_CAST_INTEGER,
     SXML_REGISTER_INTEGER_BINARY,
     SXML_REGISTER_ADD_INTEGER,
+    SXML_REGISTER_AFFINE_SUM,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {

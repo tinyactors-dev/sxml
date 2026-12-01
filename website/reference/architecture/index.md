@@ -316,3 +316,20 @@ input's persistent tree.
 
 All outputs matched. The merge tests also cover duplicate values with
 different numeric key types and check that entry order is preserved.
+
+## Summing a transformed range without walking it
+
+A register program can recognize when its integer projection preserves
+an arithmetic progression. Adding a fixed integer, subtracting in
+either direction, and multiplying by a fixed integer leave a constant
+stride between the results. The reducer projects the two endpoints
+and uses the input length to compute the sum. It uses the regular
+register loop if the input is another sequence or the calculation
+needs wider integers.
+
+For the XQuery benchmark that multiplies each of 300,001 integers by
+three before summing, three evaluations dropped from 252,622,495
+instructions in the register loop to 21,230. The result matched the
+loop. Tests cover a descending input, negative multipliers,
+subtracting the input from a constant, and a square that still
+requires per-item evaluation.
