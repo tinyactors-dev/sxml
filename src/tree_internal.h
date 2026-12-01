@@ -22,6 +22,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Optional evaluator data on a completed arena tree. Each slot is a
+   single allocator-owned block. It may borrow immutable tree data or
+   hold node numbers, but must never retain the tree or any of its items. */
+typedef enum sxml_tree_optimization_slot {
+    SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX,
+    SXML_TREE_OPTIMIZATION_PATH_CACHE,
+    SXML_TREE_OPTIMIZATION_SLOT_COUNT,
+} sxml_tree_optimization_slot;
+
 /*
  * The tree wrapper. Its layout is internal; the arena tree places one inside
  * its own memory, sized by sxml_tree_memory_requirements.
@@ -42,6 +51,9 @@ struct sxml_tree {
     /* The allocator sxml_tree_create used; the null allocator for a tree
        placed by sxml_tree_initialize. */
     sxml_allocator owning_allocator;
+    bool is_completed_arena;
+    sxml_allocator optimization_allocator;
+    void *optimizations[SXML_TREE_OPTIMIZATION_SLOT_COUNT];
 };
 
 /* The reference count of an immortal tree: retain and release leave it

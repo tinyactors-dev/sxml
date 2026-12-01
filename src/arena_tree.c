@@ -2387,6 +2387,8 @@ sxml_status sxml_arena_tree_finish(sxml_arena_tree *arena_tree,
     if (status != SXML_STATUS_OK) {
         return status;
     }
+    new_tree->is_completed_arena = true;
+    new_tree->optimization_allocator = arena_tree->configuration.allocator;
     arena_tree->tree = new_tree;
     arena_tree->phase = SXML_ARENA_TREE_PHASE_FINISHED;
     *tree = new_tree;

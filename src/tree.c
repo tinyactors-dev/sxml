@@ -99,9 +99,15 @@ sxml_status sxml_tree_initialize(sxml_memory_view memory,
 }
 
 void sxml_tree_finalize(sxml_tree *tree) {
-    /* The wrapper owns nothing: the implementation's data belongs to
-       whoever configured it. */
-    (void)tree;
+    if (tree == NULL || !tree->is_completed_arena) {
+        return;
+    }
+    for (size_t index = 0; index < SXML_TREE_OPTIMIZATION_SLOT_COUNT; index += 1) {
+        if (tree->optimizations[index] != NULL) {
+            sxml_allocator_release(tree->optimization_allocator, tree->optimizations[index]);
+            tree->optimizations[index] = NULL;
+        }
+    }
 }
 
 sxml_status sxml_tree_create(sxml_allocator allocator,
