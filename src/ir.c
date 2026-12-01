@@ -510,6 +510,12 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
                                     (sxml_allocation_request){.byte_count = sizeof(path),
                                                               .alignment = alignof(sxml_forward_path)},
                                     &memory) == SXML_STATUS_OK) {
+            uint32_t fingerprint = 0;
+            for (size_t step = 0; step < path.count; step += 1) {
+                fingerprint = fingerprint * UINT32_C(16777619) ^ path.steps[step].name.index;
+                fingerprint = fingerprint * UINT32_C(16777619) ^ (uint32_t)path.steps[step].axis;
+            }
+            path.fingerprint = fingerprint;
             path.next = unit->forward_paths;
             sxml_forward_path *stored = memory;
             *stored = path;

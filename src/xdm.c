@@ -716,20 +716,11 @@ static const sxml_cell_class sxml_vector_cell_class = {
     .sequence_operations = &sxml_vector_sequence_operations,
 };
 
-sxml_status sxml_sequence_make_vector_taking(sxml_item_heap *item_heap,
-                                             sxml_item_view items,
-                                             sxml_sequence *sequence) {
-    if (items.item_count == 0) {
-        *sequence = sxml_sequence_empty();
-        return SXML_STATUS_OK;
-    }
-    if (items.item_count == 1) {
-        *sequence = sxml_sequence_from_item(items.items[0]);
-        return SXML_STATUS_OK;
-    }
+static sxml_status allocate_vector(sxml_item_heap *item_heap, size_t item_count,
+                                   sxml_vector_cell **vector) {
     size_t items_byte_count = 0;
     sxml_status status =
-        sxml_size_multiply(items.item_count, sizeof(sxml_item),
+        sxml_size_multiply(item_count, sizeof(sxml_item),
                            &items_byte_count);
     size_t cell_byte_count = 0;
     if (status == SXML_STATUS_OK) {
@@ -749,11 +740,54 @@ sxml_status sxml_sequence_make_vector_taking(sxml_item_heap *item_heap,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    sxml_vector_cell *vector = sxml_vector_cell_from_cell(cell);
-    vector->item_count = items.item_count;
-    memcpy(vector->items, items.items, items_byte_count);
-    *sequence =
-        sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, cell);
+    *vector = sxml_vector_cell_from_cell(cell);
+    (*vector)->item_count = item_count;
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_sequence_make_vector_taking(sxml_item_heap *item_heap,
+                                             sxml_item_view items,
+                                             sxml_sequence *sequence) {
+    if (items.item_count == 0) {
+        *sequence = sxml_sequence_empty();
+        return SXML_STATUS_OK;
+    }
+    if (items.item_count == 1) {
+        *sequence = sxml_sequence_from_item(items.items[0]);
+        return SXML_STATUS_OK;
+    }
+    sxml_vector_cell *vector = NULL;
+    const sxml_status status = allocate_vector(item_heap, items.item_count, &vector);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    memcpy(vector->items, items.items, items.item_count * sizeof(sxml_item));
+    *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, &vector->cell);
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_sequence_make_stored_node_vector(sxml_item_heap *heap, sxml_tree *tree,
+                                                  const uint32_t *node_numbers, size_t count,
+                                                  sxml_sequence *sequence) {
+    if (count == 0) {
+        *sequence = sxml_sequence_empty();
+        return SXML_STATUS_OK;
+    }
+    sxml_node_reference node = {.tree = tree, .node_index = {.index = node_numbers[0]}};
+    if (count == 1) {
+        *sequence = sxml_sequence_from_item(sxml_node_item_make(node));
+        return SXML_STATUS_OK;
+    }
+    sxml_vector_cell *vector = NULL;
+    const sxml_status status = allocate_vector(heap, count, &vector);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    for (size_t index = 0; index < count; index += 1) {
+        node.node_index.index = node_numbers[index];
+        vector->items[index] = sxml_node_item_make(node);
+    }
+    *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, &vector->cell);
     return SXML_STATUS_OK;
 }
 

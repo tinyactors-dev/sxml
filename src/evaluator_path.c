@@ -1090,13 +1090,122 @@ sxml_status sxml_evaluator_read_index_matches(sxml_dynamic_context *context,
     return sxml_item_list_finish(&list, context->item_heap, result);
 }
 
+/* Only paths that visit enough nodes to pay for memoization are observed.
+   A second observation records the result; a later hit makes fresh XDM
+   references from node numbers. One bounded table belongs to each tree. */
+enum {
+    SXML_PATH_CACHE_SLOTS = 8,
+    SXML_PATH_CACHE_MAX_RESULT = 2048,
+    SXML_PATH_CACHE_MIN_VISITS = 48,
+};
+
+typedef struct sxml_cached_path {
+    uint32_t origin;
+    uint32_t fingerprint;
+    size_t length;
+    sxml_forward_path_step steps[SXML_FORWARD_PATH_MAX_STEPS];
+    uint8_t step_cost[SXML_FORWARD_PATH_MAX_STEPS + 1];
+    bool has_result;
+    uint32_t result_count;
+    uint64_t step_count;
+} sxml_cached_path;
+
+typedef struct sxml_path_cache {
+    uint32_t result_capacity;
+    sxml_cached_path paths[SXML_PATH_CACHE_SLOTS];
+    uint32_t node_numbers[];
+} sxml_path_cache;
+
+static size_t sxml_path_cache_slot(const sxml_forward_path *path, uint32_t origin) {
+    uint32_t key = path->fingerprint ^ (origin * UINT32_C(0x9e3779b9));
+    key ^= key >> 16;
+    key *= UINT32_C(0x85ebca6b);
+    return (key ^ (key >> 16)) & (SXML_PATH_CACHE_SLOTS - 1);
+}
+
+static bool sxml_cached_path_matches(const sxml_cached_path *entry,
+                                     const sxml_forward_path *path, uint32_t origin) {
+    if (entry->length != path->count || entry->origin != origin ||
+        entry->fingerprint != path->fingerprint ||
+        memcmp(entry->step_cost, path->step_cost, sizeof(entry->step_cost)) != 0) {
+        return false;
+    }
+    for (size_t step = 0; step < path->count; step += 1) {
+        if (entry->steps[step].axis != path->steps[step].axis ||
+            entry->steps[step].name.index != path->steps[step].name.index) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static sxml_path_cache *sxml_path_cache_create(sxml_tree *tree) {
+    const uint32_t count = sxml_tree_get_node_count(tree);
+    const uint32_t capacity = count < SXML_PATH_CACHE_MAX_RESULT ? count : SXML_PATH_CACHE_MAX_RESULT;
+    void *memory = NULL;
+    if (sxml_allocator_allocate(tree->optimization_allocator,
+            (sxml_allocation_request){
+                .byte_count = sizeof(sxml_path_cache) +
+                              SXML_PATH_CACHE_SLOTS * capacity * sizeof(uint32_t),
+                .alignment = alignof(sxml_path_cache)}, &memory) != SXML_STATUS_OK) {
+        return NULL;
+    }
+    sxml_path_cache *cache = memory;
+    *cache = (sxml_path_cache){.result_capacity = capacity};
+    tree->optimizations[SXML_TREE_OPTIMIZATION_PATH_CACHE] = cache;
+    return cache;
+}
+
+static void sxml_path_cache_record(sxml_node_reference root, const sxml_forward_path *path,
+                                   sxml_item_list *list, uint64_t step_count) {
+    if (list->item_count > SXML_PATH_CACHE_MAX_RESULT) {
+        return;
+    }
+    sxml_path_cache *cache = root.tree->optimizations[SXML_TREE_OPTIMIZATION_PATH_CACHE];
+    if (cache == NULL) {
+        cache = sxml_path_cache_create(root.tree);
+        if (cache == NULL) {
+            return;
+        }
+    }
+    const size_t slot = sxml_path_cache_slot(path, root.node_index.index);
+    sxml_cached_path *entry = &cache->paths[slot];
+    if (!sxml_cached_path_matches(entry, path, root.node_index.index)) {
+        *entry = (sxml_cached_path){.origin = root.node_index.index,
+            .fingerprint = path->fingerprint, .length = path->count};
+        memcpy(entry->steps, path->steps, path->count * sizeof(*path->steps));
+        memcpy(entry->step_cost, path->step_cost, sizeof(entry->step_cost));
+        return;
+    }
+    const sxml_item *items = sxml_item_list_items(list);
+    uint32_t *numbers = cache->node_numbers + slot * cache->result_capacity;
+    for (size_t index = 0; index < list->item_count; index += 1) {
+        numbers[index] = items[index].type_or_node_index;
+    }
+    entry->result_count = (uint32_t)list->item_count;
+    entry->step_count = step_count;
+    entry->has_result = true;
+}
+
 /* A fixed-depth stack of forward axes. Materialize only the final nodes. */
 sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
                                            const sxml_forward_path *path,
                                            sxml_node_reference root, sxml_sequence *result,
                                            uint64_t *step_count) {
+    const sxml_path_cache *cache = root.tree->optimizations[SXML_TREE_OPTIMIZATION_PATH_CACHE];
+    if (cache != NULL) {
+        const size_t slot = sxml_path_cache_slot(path, root.node_index.index);
+        const sxml_cached_path *entry = &cache->paths[slot];
+        if (entry->has_result && sxml_cached_path_matches(entry, path, root.node_index.index)) {
+            *step_count = entry->step_count;
+            return sxml_sequence_make_stored_node_vector(
+                context->item_heap, root.tree, cache->node_numbers + slot * cache->result_capacity,
+                entry->result_count, result);
+        }
+    }
     sxml_axis_walk walks[SXML_FORWARD_PATH_MAX_STEPS];
     sxml_item_list list = sxml_item_list_start(context->allocator);
+    uint64_t examined = 0;
     size_t depth = 0;
     *step_count = path->step_cost[0];
     const uint32_t *child_names = sxml_arena_tree_child_name_summary(root.tree);
@@ -1120,6 +1229,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
             depth -= 1;
             continue;
         }
+        examined += 1;
         const sxml_forward_path_step step = path->steps[depth];
         const sxml_node_kind kind =
             step.axis == SXML_AXIS_CHILD ? SXML_NODE_KIND_ELEMENT : SXML_NODE_KIND_ATTRIBUTE;
@@ -1143,6 +1253,9 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
     if (status != SXML_STATUS_OK) {
         sxml_item_list_finalize(&list);
         return status;
+    }
+    if (examined >= SXML_PATH_CACHE_MIN_VISITS) {
+        sxml_path_cache_record(root, path, &list, *step_count);
     }
     return sxml_item_list_finish(&list, context->item_heap, result);
 }

@@ -661,6 +661,38 @@ static void test_reusable_attribute_index(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_forward_path_cache_keeps_tree_and_node_identity(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    const sxml_byte_view input = TEXT(
+        "<root><list><entry tag='one'/><entry tag='two'/>"
+        "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/>"
+        "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/>"
+        "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/>"
+        "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/>"
+        "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/></list></root>");
+    sxml_item first;
+    sxml_item second;
+    const sxml_xml_parse_request parse = {.input = input};
+    SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
+        test_fixture.processor, &parse, &first) == SXML_STATUS_OK);
+    SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
+        test_fixture.processor, &parse, &second) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT("let $nodes := /root/list/entry/@tag "
+                                "return (string-join($nodes, '|'), count(/root/list/missing), "
+                                "$nodes[2] is /root/list/entry[2]/@tag)"),
+        .dynamic_context = {.has_context_value = true}};
+    for (unsigned repeat = 0; repeat < 5; repeat += 1) {
+        run.dynamic_context.context_value = sxml_sequence_from_item(repeat == 3 ? second : first);
+        SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("\"one|two\" 0 true()")));
+    }
+    sxml_item_release(first);
+    sxml_item_release(second);
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static void test_doc_is_stable_and_resolves_through_the_resolver(sxml_test_state *state) {
     fixture test_fixture;
     SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){.failing_allocation_number = 0},
@@ -1481,6 +1513,8 @@ static const sxml_test_case xpath_test_cases[] = {
     {.name = "context_value_is_a_parsed_document",
      .function = test_context_value_is_a_parsed_document},
     {.name = "reusable_attribute_index", .function = test_reusable_attribute_index},
+    {.name = "forward_path_cache_keeps_tree_and_node_identity",
+     .function = test_forward_path_cache_keeps_tree_and_node_identity},
     {.name = "doc_is_stable_and_resolves_through_the_resolver",
      .function = test_doc_is_stable_and_resolves_through_the_resolver},
     {.name = "available_documents_are_the_bound_nodes",

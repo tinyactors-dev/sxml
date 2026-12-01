@@ -1271,6 +1271,7 @@ typedef struct sxml_forward_path {
     struct sxml_forward_path *next;
     sxml_ir_atom input;
     size_t count;
+    uint32_t fingerprint;
     /* Original evaluator work per node at each depth, including the root. */
     uint8_t step_cost[SXML_FORWARD_PATH_MAX_STEPS + 1];
     sxml_forward_path_step steps[SXML_FORWARD_PATH_MAX_STEPS];

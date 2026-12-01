@@ -34,8 +34,16 @@ static sxml_byte_view read_file(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 3) {
-        fail(NULL, "Usage: sxml_basex_compare QUERY DOCUMENT");
+    if (argc < 3 || argc > 4) {
+        fail(NULL, "Usage: sxml_basex_compare QUERY DOCUMENT [WARMUP_COUNT]");
+    }
+    unsigned long warmup_count = 1;
+    if (argc == 4) {
+        char *end = NULL;
+        warmup_count = strtoul(argv[3], &end, 10);
+        if (end == argv[3] || *end != '\0' || warmup_count > 32) {
+            fail(NULL, "WARMUP_COUNT must be an integer from 0 to 32");
+        }
     }
     const sxml_byte_view input = read_file(argv[2]);
     const sxml_byte_view query_text = read_file(argv[1]);
@@ -55,11 +63,13 @@ int main(int argc, char **argv) {
         fail(host, "Could not compile query");
     }
     sxml_host_query_evaluate_request request = {.context_value = document};
-    sxml_host_value *warmup = sxml_host_query_evaluate(query, &request);
-    if (warmup == NULL) {
-        fail(host, "Warm-up query failed");
+    for (unsigned long repeat = 0; repeat < warmup_count; repeat += 1) {
+        sxml_host_value *warmup = sxml_host_query_evaluate(query, &request);
+        if (warmup == NULL) {
+            fail(host, "Warm-up query failed");
+        }
+        sxml_host_value_release(warmup);
     }
-    sxml_host_value_release(warmup);
     CALLGRIND_TOGGLE_COLLECT;
     for (unsigned repeat = 0; repeat < 3; ++repeat) {
         sxml_host_value *value = sxml_host_query_evaluate(query, &request);

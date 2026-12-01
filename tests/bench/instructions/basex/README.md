@@ -106,3 +106,47 @@ the evaluation's index. On the separate fused graph workload,
 `map:merge` accounts for 157.7 million of 333.7 million instructions,
 including 108.2 million under persistent-map insertion. These scopes
 can overlap.
+
+## Optimization series
+
+Each column counts three native C evaluations of the same compiled query
+over the same already parsed tree. One uncounted evaluation precedes the
+three measured evaluations. New document indexes and cached path results
+are populated during the measured evaluations. Each of the four reports
+still produces the same bytes as BaseX.
+
+| XMark query | Shared traversal baseline | Compiled paths | Document attribute index | String hash joins | Adaptive path cache |
+|---|---:|---:|---:|---:|---:|
+| Person ID lookup | 11,951,106 | 12,000,516 | 4,294,674 | 4,294,674 | 4,294,751 |
+| Auction extraction by price | 23,852,398 | 23,598,753 | 23,217,396 | 23,217,396 | 22,989,194 |
+| Group items by location | 40,941,958 | 41,111,293 | 40,559,287 | 40,559,287 | 40,586,592 |
+| Join people to purchases | 74,962,724 | 74,106,954 | 72,612,469 | 66,161,196 | 65,328,550 |
+
+Use the optional fourth argument `2` to warm the document index or path
+cache before counting. For the path-only workload, use `path.xq` with
+the XMark fixture. It counts the 764 names selected by
+`/site/people/person/name`. The catalog lookup uses the generated
+24,448-person fixture.
+
+| Workload | Baseline | Build or fill during measurement | Already warm |
+|---|---:|---:|---:|
+| XMark person ID lookup | 11,951,106 | 4,294,751 | 84,140 |
+| Catalog person ID lookup | 367,247,856 | 4,927,780 | 72,482 |
+| XMark person-name path count | 6,363,192 | 2,489,970 | 485,789 |
+
+The lookup baselines are from the shared traversal commit. The path
+count baseline is from the string-hash commit immediately before the
+path cache. The warm lookup still creates a fresh dynamic context for
+each evaluation. Its attribute index belongs to the loaded tree.
+
+The compiled path covers consecutive named child steps and a possible
+terminal attribute step on a singleton arena XML node. The document
+attribute index handles a named child filtered by direct, codepoint
+string equality against an untyped attribute. The child-name summary
+can rule out a missing step. General expressions, typed attribute
+comparisons, and other collations keep their usual evaluation rules.
+String joins use byte-checked hash buckets, with numeric and node
+comparisons using the ordered index. The path cache stores up to eight
+paths per tree, with up to 2,048 node numbers per path. It observes
+nontrivial paths twice before serving a cached result and reconstructs
+XDM node references on each hit.

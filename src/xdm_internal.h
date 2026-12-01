@@ -338,6 +338,11 @@ static inline sxml_sequence sxml_sequence_from_cell(
  * retain and a release per item; on failure the references stay the
  * caller's. The array itself stays the caller's.
  */
+/* A vector of stored nodes of one live XML tree, with fresh references. */
+SXML_NODISCARD sxml_status sxml_sequence_make_stored_node_vector(
+    sxml_item_heap *heap, sxml_tree *tree, const uint32_t *node_numbers, size_t count,
+    sxml_sequence *sequence);
+
 SXML_NODISCARD sxml_status sxml_sequence_make_vector_taking(
     sxml_item_heap *item_heap, sxml_item_view items, sxml_sequence *sequence);
 
