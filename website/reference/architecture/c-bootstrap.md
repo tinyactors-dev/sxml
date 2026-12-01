@@ -233,3 +233,26 @@ the fixed cost for tiny jobs.
 
 Run the comparison with `spikes/c-bootstrap/benchmark.py`, which
 reports the per-run measurements as JSON.
+
+## 1 December 2026 · Speed of the generated code
+
+Callgrind 3.24.0 counted native instructions across three verified
+evaluations per workload. The measured region includes evaluation and
+result release. Fixture creation, compilation, warm-up, and verification
+happen outside it. Each variant links the same benchmark driver, host shim,
+and third-party archives. Clang rebuilds the same first-party library and
+grammar sources. The optimized SXML variant sends the already-emitted LLVM
+IR through the LLVM backend with `-O2`.
+
+| Workload | SXML default `-O0` | Clang `-O0` | Clang `-O3` | SXML IR at `-O2` |
+| --- | ---: | ---: | ---: | ---: |
+| Dependency graph BFS | 1,318,506,227 | 890,173,196 | 332,803,343 | 350,927,816 |
+| XML permissions audit | 916,514,685 | 664,481,274 | 245,069,685 | 262,980,855 |
+| Directory index XSLT | 3,018,080,887 | 2,216,830,150 | 789,111,511 | 837,120,586 |
+| Inventory validation XSD | 2,469,963,665 | 2,218,918,937 | 780,795,218 | 823,896,917 |
+
+Default SXML output executes 1.11–1.48× as many instructions as
+Clang `-O0` and 3.16–3.96× as many as Clang `-O3`. Optimizing
+the emitted IR brings the counts to within 5.4–7.3% of Clang
+`-O3`. The same checksums passed in every variant. Reproduce the
+comparison with `spikes/c-bootstrap/runtime-benchmark.py`.
