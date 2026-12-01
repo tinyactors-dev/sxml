@@ -77,12 +77,36 @@ const xquery = grammar(xpath, {
     global: ($) => KEYWORDS,
   },
 
-  // The Full Text choice rules (D214) leave no symbol in the parser
-  // tables, which keeps their large-state rows from growing. XPath's
-  // inlined choice rules (perf-17) are not taken: here they would grow
-  // the tables by 560 KB (5,647 to 9,518 states), and a query is parsed
-  // once while a stylesheet's expressions are many.
-  inline: ($) => fullText.inline($),
+  // Inline frequently reduced hidden choices. The intermediate
+  // pipeline, arrow, unary, and path levels keep their grammar symbols
+  // to limit table growth. The named syntax tree is unchanged.
+  inline: ($) => fullText.inline($).concat([
+    $._or_level,
+    $._and_level,
+    $._comparison_level,
+    $._otherwise_level,
+    $._string_concatenation_level,
+    $._range_level,
+    $._additive_level,
+    $._multiplicative_level,
+    $._union_level,
+    $._intersect_except_level,
+    $._but_with_level,
+    $._instance_of_level,
+    $._treat_level,
+    $._castable_level,
+    $._cast_level,
+    $._step_expression,
+    $._postfix_expression,
+    $._primary_expression,
+    $._literal,
+    $._node_test,
+    $._simple_node_test,
+    $._eq_name,
+    $._function_eq_name,
+    $._ncname,
+    $._function_ncname,
+  ]),
 
   conflicts: ($, original) => original.concat([
     // "element instance {...}" (a computed constructor named "instance")

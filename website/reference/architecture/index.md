@@ -556,3 +556,22 @@ then to 3,124,018,528 with indexed update analysis. The combined
 reduction was 14.9%. The book's XQuery compiler stayed at about
 99.5 million. The generated module evaluated to 8,394,752, and tests
 cover overloaded functions and optional parameters.
+
+## Reducing fewer hidden symbols during parsing
+
+The XQuery grammar now inlines selected hidden operator, type-test,
+and name choices. Tree-sitter can reach the same named syntax tree
+with fewer reductions and temporary subtrees. The grammar keeps
+several intermediate expression levels to contain parser table size.
+
+| Three fresh-processor compiles | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| Book's XQuery spreadsheet compiler | 99,482,096 | 65,823,111 | 33.8% |
+| XMark join query | 4,157,932 | 3,124,731 | 24.8% |
+| Generated module with 4,096 functions | 3,124,018,528 | 1,986,886,025 | 36.4% |
+
+The native parser's code and data grew from 2,807,502 to 3,008,099
+bytes. The experiment that inlined all the tested choices used
+3,365,860 bytes and compiled the book query in 54,143,150
+instructions. All 124 XQuery grammar corpus cases passed with the
+selected rule set.
