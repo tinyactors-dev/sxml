@@ -166,6 +166,11 @@ void sxml_arena_record_descendant_scan(sxml_tree *tree, uint32_t examined);
    Returns false if the ordinary XDM string-value rules are needed. */
 bool sxml_arena_flat_untyped_text(sxml_node_reference node, sxml_byte_view *text);
 
+/* Tests kind and exact name from the arena record. Returns false if the
+   reference or test needs the full node matcher. */
+bool sxml_arena_test_simple_node(sxml_node_reference node, const sxml_node_test *test,
+                                bool *matches);
+
 /* ------------------------------------------------------------ Axis walks */
 
 /*

@@ -612,3 +612,20 @@ ordinary IR steps, including steps in regions a plan could handle.
 Each query returned exactly the same result. Callgrind counted
 evaluation instructions after compiling the query and loading its
 context document where applicable.
+
+## Carrying node type facts through a path
+
+An exact-name XML path records the name and node kind shared by every
+node in its packed result. A later `instance of` or `treat as` can
+check that fact and the length without visiting any of the nodes.
+Schema annotations, nested document tests, and wildcard name tests
+still use the full matcher. Simple tests on a single arena node read
+its kind and name directly. Coercion can reuse that result.
+
+| One native CLI evaluation | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| Select 24,448 people and check four sequence types | 14,808,607 | 2,727,894 | 81.6% |
+| Book's workbook compiler | 3,133,004,954 | 3,037,379,144 | 3.1% |
+
+Both runs of each query returned identical output. The counts exclude
+query compilation and serialization.

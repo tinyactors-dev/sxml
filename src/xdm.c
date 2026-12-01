@@ -871,12 +871,9 @@ static sxml_status make_stored_node_view(sxml_item_heap *heap, sxml_stored_node_
     return SXML_STATUS_OK;
 }
 
-sxml_status sxml_sequence_view_stored_nodes(sxml_item_heap *heap, sxml_tree *tree,
-                                           const uint32_t *node_numbers, size_t count,
+sxml_status sxml_sequence_view_stored_nodes(sxml_item_heap *heap, sxml_stored_node_span nodes,
                                            sxml_sequence *sequence) {
-    return make_stored_node_view(heap,
-        (sxml_stored_node_span){.tree = tree, .numbers = node_numbers, .count = count,
-                                .is_document_ordered = true}, false, sequence);
+    return make_stored_node_view(heap, nodes, false, sequence);
 }
 
 sxml_status sxml_sequence_make_stored_node_vector(sxml_item_heap *heap,

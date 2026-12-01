@@ -329,6 +329,9 @@ static sxml_status sxml_test_described_node(const sxml_item_heap *item_heap,
 sxml_status sxml_evaluator_test_node(const sxml_item_heap *item_heap,
                                      const sxml_node_test_request *request,
                                      sxml_type_match *match) {
+    if (sxml_arena_test_simple_node(request->node, request->node_test, &match->is_match)) {
+        return SXML_STATUS_OK;
+    }
     sxml_node_description description;
     const sxml_status status = sxml_node_describe(request->node, &description);
     if (status != SXML_STATUS_OK) {
@@ -732,8 +735,10 @@ static sxml_status collect_descendant_intervals(sxml_dynamic_context *context,
         if (sxml_arena_find_named_descendants(cursor, &matches)) {
             const size_t count = limit != 0 && limit < matches.count ? (size_t)limit : matches.count;
             if (only_interval) {
-                return sxml_sequence_view_stored_nodes(context->item_heap, origins.tree,
-                                                      matches.numbers, count, result);
+                return sxml_sequence_view_stored_nodes(context->item_heap,
+                    (sxml_stored_node_span){.tree = origins.tree, .numbers = matches.numbers,
+                        .count = count, .common_name = name, .common_kind = SXML_NODE_KIND_ELEMENT,
+                        .is_document_ordered = true}, result);
             }
             for (size_t match = 0; match < count && status == SXML_STATUS_OK; match += 1) {
                 status = node_number_list_append(context->allocator, &list, matches.numbers[match]);
@@ -754,7 +759,8 @@ static sxml_status collect_descendant_intervals(sxml_dynamic_context *context,
     if (status == SXML_STATUS_OK) {
         status = sxml_sequence_make_stored_node_vector(context->item_heap,
             (sxml_stored_node_span){.tree = origins.tree, .numbers = node_number_list_data(&list),
-                                    .count = list.count, .is_document_ordered = true}, result);
+                                    .count = list.count, .common_name = name,
+                                    .common_kind = SXML_NODE_KIND_ELEMENT, .is_document_ordered = true}, result);
     }
     node_number_list_finalize(context->allocator, &list);
     return status;
@@ -815,7 +821,8 @@ static sxml_status try_stored_axis_step(sxml_dynamic_context *context, const sxm
     if (status == SXML_STATUS_OK) {
         status = sxml_sequence_make_stored_node_vector(context->item_heap,
             (sxml_stored_node_span){.tree = origins.tree, .numbers = node_number_list_data(&list),
-                                    .count = list.count, .is_document_ordered = ordered}, result);
+                                    .count = list.count, .common_name = name,
+                                    .common_kind = test->node_test.node_kind, .is_document_ordered = ordered}, result);
     }
     node_number_list_finalize(context->allocator, &list);
     return status;
@@ -1405,6 +1412,9 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
             ? sxml_sequence_from_item(sxml_node_item_make(last)) : sxml_sequence_empty();
         return SXML_STATUS_OK;
     }
+    const sxml_forward_path_step last = path->steps[path->count - 1];
+    const sxml_node_kind last_kind = last.axis == SXML_AXIS_ATTRIBUTE
+                                  ? SXML_NODE_KIND_ATTRIBUTE : SXML_NODE_KIND_ELEMENT;
     const sxml_path_cache *cache = root.tree->optimizations[SXML_TREE_OPTIMIZATION_PATH_CACHE];
     if (cache != NULL) {
         const size_t slot = sxml_path_cache_slot(path, root.node_index.index);
@@ -1414,6 +1424,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
             return sxml_sequence_make_stored_node_vector(context->item_heap,
                 (sxml_stored_node_span){.tree = root.tree, .count = entry->result_count,
                                         .numbers = cache->node_numbers + slot * cache->result_capacity,
+                                        .common_name = last.name, .common_kind = last_kind,
                                         .is_document_ordered = true}, result);
         }
     }
@@ -1460,6 +1471,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
         }
         status = sxml_sequence_make_stored_node_vector(context->item_heap,
             (sxml_stored_node_span){.tree = root.tree, .numbers = numbers, .count = list.count,
+                                    .common_name = last.name, .common_kind = last_kind,
                                     .is_document_ordered = true}, result);
     }
     node_number_list_finalize(context->allocator, &list);

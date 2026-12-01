@@ -765,12 +765,16 @@ static void test_forward_path_cache_keeps_tree_and_node_identity(sxml_test_state
     query_run run = {
         .expression_text = TEXT("let $nodes := /root/list/entry/@tag "
                                 "return (string-join($nodes, '|'), count(/root/list/missing), "
-                                "$nodes[2] is /root/list/entry[2]/@tag)"),
+                                "$nodes[2] is /root/list/entry[2]/@tag, "
+                                "$nodes instance of attribute(tag)+, "
+                                "$nodes instance of attribute(other)+, "
+                                "$nodes instance of element(tag)+)"),
         .dynamic_context = {.has_context_value = true}};
     for (unsigned repeat = 0; repeat < 5; repeat += 1) {
         run.dynamic_context.context_value = sxml_sequence_from_item(repeat == 3 ? second : first);
         SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
-        SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("\"one|two\" 0 true()")));
+        SXML_TEST_EXPECT(state, output_is(&test_fixture,
+            TEXT("\"one|two\" 0 true() true() false() false()")));
     }
     sxml_item_release(first);
     sxml_item_release(second);
@@ -809,7 +813,11 @@ static void test_indexed_descendant_ranges(sxml_test_state *state) {
             "string-join($all/descendant-or-self::Q{urn:test}entry/@id, '|'), "
             "string-join($all/descendant::Q{urn:test}entry/@id, '|'), "
             "string-join($all/descendant::Q{urn:test}entry[1]/@id, '|'), "
-            "$all[5] is /root/Q{urn:test}entry[2])"),
+            "$all[5] is /root/Q{urn:test}entry[2], "
+            "$all instance of element(Q{urn:test}entry)+, "
+            "$all instance of element(entry)*, "
+            "$all instance of element(Q{urn:test}*)+, "
+            "$all instance of element()?, count($all treat as element(Q{urn:test}entry)*))"),
         .dynamic_context = {.has_context_value = true,
                             .context_value = sxml_sequence_from_item(document)}};
     for (unsigned repeat = 0; repeat < 5; repeat += 1) {
@@ -817,7 +825,8 @@ static void test_indexed_descendant_ranges(sxml_test_state *state) {
         SXML_TEST_EXPECT(state, output_is(&test_fixture,
             TEXT("5 1 0 \"first|nested|inner|peer|last\" \"first|nested|inner|peer\" "
                  "\"nested|inner|peer\" \"nested|inner|peer\" "
-                 "\"first|nested|inner|peer|last\" \"nested|inner|peer\" \"nested|inner\" true()")));
+                 "\"first|nested|inner|peer|last\" \"nested|inner|peer\" \"nested|inner\" "
+                 "true() true() false() true() false() 5")));
     }
     sxml_item_release(document);
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));

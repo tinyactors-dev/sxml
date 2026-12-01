@@ -1420,6 +1420,47 @@ static sxml_status sxml_match_single_item(sxml_dynamic_context *dynamic_context,
     return status;
 }
 
+/* A named XML path certifies the kind and name of each item it produces.
+   Stored spans have no pending evaluation. */
+static bool sxml_match_stored_nodes(sxml_dynamic_context *context,
+                                    const sxml_type_match_request *request,
+                                    sxml_type_match *match) {
+    sxml_stored_node_span nodes;
+    if (!sxml_sequence_read_stored_node_span(request->value, &nodes)) {
+        return false;
+    }
+    const sxml_sequence_type type = request->sequence_type;
+    match->is_match = sxml_occurrence_allows(type.occurrence, nodes.count);
+    if (!match->is_match || type.item_type.index == SXML_TYPE_ITEM ||
+        type.item_type.index == SXML_TYPE_NODE || type.item_type.index == SXML_TYPE_GENERIC_NODE) {
+        return true;
+    }
+    sxml_type_description description;
+    if (nodes.common_name.index == 0 ||
+        sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(context->item_heap),
+                                         type.item_type, &description) != SXML_STATUS_OK ||
+        description.variety != SXML_TYPE_VARIETY_NODE_TEST) {
+        return false;
+    }
+    const sxml_node_test *test = &description.variety_details.node_test;
+    if (test->type_annotation.index != SXML_TYPE_NONE ||
+        test->document_element_test.index != SXML_TYPE_NONE || test->is_schema_declaration) {
+        return false;
+    }
+    if (test->node_kind == SXML_NODE_KIND_ANY) {
+        return true;
+    }
+    if (nodes.common_kind != test->node_kind) {
+        match->is_match = false;
+        return true;
+    }
+    if (test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME) {
+        match->is_match = nodes.common_name.index == test->name_test.expanded_name.index;
+        return true;
+    }
+    return test->name_test.name_test_kind == SXML_NAME_TEST_KIND_ANY_NAME;
+}
+
 sxml_status sxml_evaluator_match_sequence_type(
     sxml_dynamic_context *dynamic_context, const sxml_type_match_request *request,
     sxml_type_match *match) {
@@ -1444,6 +1485,9 @@ sxml_status sxml_evaluator_match_sequence_type(
             match->is_match = single_match.is_match;
         }
         return single_status;
+    }
+    if (sxml_match_stored_nodes(dynamic_context, request, match)) {
+        return SXML_STATUS_OK;
     }
     const sxml_range_decision decision = sxml_decide_range_match(
         sxml_item_heap_get_type_registry(dynamic_context->item_heap),
@@ -3053,6 +3097,22 @@ static sxml_status sxml_coerce_single_item(sxml_dynamic_context *dynamic_context
             (sxml_choice_coercion){.request = request,
                                    .alternatives = description.variety_details.member_types},
             coercion);
+    }
+    if (status == SXML_STATUS_OK && description.variety == SXML_TYPE_VARIETY_NODE_TEST &&
+        item.representation == SXML_ITEM_REPRESENTATION_NODE) {
+        sxml_node_reference node;
+        sxml_type_match match;
+        status = sxml_item_get_node(item, &node);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_evaluator_test_node(dynamic_context->item_heap,
+                &(sxml_node_test_request){.node = node, .node_test = &description.variety_details.node_test},
+                &match);
+        }
+        if (status == SXML_STATUS_OK && match.is_match) {
+            sxml_sequence_retain(request->value);
+            *coercion = (sxml_single_coercion){.is_decided = true, .value = request->value};
+        }
+        return status;
     }
     if (status != SXML_STATUS_OK || description.variety != SXML_TYPE_VARIETY_ATOMIC) {
         return status;

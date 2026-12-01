@@ -2476,6 +2476,27 @@ bool sxml_arena_flat_untyped_text(sxml_node_reference reference, sxml_byte_view 
     return true;
 }
 
+bool sxml_arena_test_simple_node(sxml_node_reference reference, const sxml_node_test *test,
+                                bool *matches) {
+    if (reference.tree == NULL || !reference.tree->is_completed_arena ||
+        reference.namespace_number != 0 || reference.node_index.index >= reference.tree->node_count ||
+        test->type_annotation.index != SXML_TYPE_NONE ||
+        test->document_element_test.index != SXML_TYPE_NONE || test->is_schema_declaration) {
+        return false;
+    }
+    const sxml_name_test_kind names = test->name_test.name_test_kind;
+    if (names != SXML_NAME_TEST_KIND_ANY_NAME && names != SXML_NAME_TEST_KIND_EXPANDED_NAME) {
+        return false;
+    }
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(reference.tree->state);
+    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, reference.node_index.index);
+    *matches = test->node_kind == SXML_NODE_KIND_ANY ||
+               (test->node_kind == node->node_kind &&
+                (names == SXML_NAME_TEST_KIND_ANY_NAME ||
+                 (node->node_name.index != 0 && node->node_name.index == test->name_test.expanded_name.index)));
+    return true;
+}
+
 static sxml_status sxml_arena_tree_describe_node(
     void *state, sxml_node_index node_index,
     sxml_node_description *description) {
