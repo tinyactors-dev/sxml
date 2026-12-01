@@ -15,6 +15,7 @@
 #include "evaluator_internal.h"
 #include "function_library_core_internal.h"
 #include "function_library_internal.h"
+#include "hash_internal.h"
 #include "processor_internal.h"
 #include "sxml/memory.h"
 #include "sxml/name.h"
@@ -53,6 +54,14 @@ typedef struct indexed_row {
     variadic_types *variadic_types;
 } indexed_row;
 
+enum { SIGNATURE_TYPE_CACHE_SLOTS = 64 };
+
+typedef struct signature_type_cache_entry {
+    /* Borrowed from a native row, which outlives the library. */
+    sxml_byte_view text;
+    sxml_sequence_type type;
+} signature_type_cache_entry;
+
 struct sxml_function_library {
     sxml_allocator allocator;
     /* The allocator of sxml_function_library_create; the null allocator
@@ -61,6 +70,8 @@ struct sxml_function_library {
     sxml_item_heap *item_heap;
     indexed_row *rows;
     size_t row_count;
+    /* Carved from the same allocation as rows. */
+    signature_type_cache_entry *signature_types;
     /* xs:anyAtomicType?, the parameter of every constructor function. */
     sxml_sequence_type constructor_parameter_type;
 };
@@ -229,9 +240,14 @@ sxml_status sxml_function_library_initialize(
         status = count_rows(configuration, &row_count);
     }
     size_t byte_count = 0;
+    size_t rows_byte_count = 0;
     if (status == SXML_STATUS_OK) {
         status = sxml_size_multiply(row_count == 0 ? 1 : row_count, sizeof(indexed_row),
-                                    &byte_count);
+                                    &rows_byte_count);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_size_add(rows_byte_count,
+            SIGNATURE_TYPE_CACHE_SLOTS * sizeof(signature_type_cache_entry), &byte_count);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -257,6 +273,11 @@ sxml_status sxml_function_library_initialize(
         return status;
     }
     placed->rows = rows;
+    _Static_assert(alignof(indexed_row) >= alignof(signature_type_cache_entry),
+                   "signature cache is aligned after the indexed rows");
+    placed->signature_types = (signature_type_cache_entry *)((uint8_t *)rows + rows_byte_count);
+    memset(placed->signature_types, 0,
+           SIGNATURE_TYPE_CACHE_SLOTS * sizeof(signature_type_cache_entry));
     status = index_rows(placed, configuration);
     if (status == SXML_STATUS_OK) {
         /* Before any row is resolved, so rows may name them (D133). */
@@ -279,6 +300,7 @@ void sxml_function_library_finalize(sxml_function_library *library) {
     }
     sxml_allocator_release(library->allocator, library->rows);
     library->rows = NULL;
+    library->signature_types = NULL;
     library->row_count = 0;
 }
 
@@ -364,6 +386,86 @@ static sxml_status resolve_type_text(const sxml_function_library *library,
     return status;
 }
 
+/* Canonical leaf signatures are already expressed in terms of built-in
+   types. Other spellings and composed types use the full XPath grammar. */
+static bool canonical_signature_type(const sxml_function_library *library, sxml_byte_view text,
+                                     sxml_sequence_type *type) {
+    if (text.byte_count == 0) {
+        return false;
+    }
+    sxml_occurrence occurrence = SXML_OCCURRENCE_EXACTLY_ONE;
+    switch (text.bytes[text.byte_count - 1]) {
+    case '?': occurrence = SXML_OCCURRENCE_ZERO_OR_ONE; break;
+    case '*': occurrence = SXML_OCCURRENCE_ZERO_OR_MORE; break;
+    case '+': occurrence = SXML_OCCURRENCE_ONE_OR_MORE; break;
+    default: break;
+    }
+    if (occurrence != SXML_OCCURRENCE_EXACTLY_ONE) {
+        text.byte_count -= 1;
+    }
+    sxml_type_identifier item_type = {0};
+    if (text.byte_count > 3 && memcmp(text.bytes, "xs:", 3) == 0) {
+        const sxml_name_request name = {
+            .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_XML_SCHEMA),
+            .local_name = {.bytes = text.bytes + 3, .byte_count = text.byte_count - 3}};
+        sxml_name_identifier identifier;
+        if (!sxml_name_pool_find_name(sxml_item_heap_get_name_pool(library->item_heap), &name, &identifier) ||
+            !sxml_type_registry_find_type(sxml_item_heap_get_type_registry(library->item_heap),
+                                          identifier, &item_type) ||
+            !((item_type.index >= SXML_TYPE_XS_ANY_ATOMIC_TYPE &&
+               item_type.index <= SXML_TYPE_XS_DATE_TIME_STAMP) ||
+              item_type.index == SXML_TYPE_XS_NUMERIC || item_type.index == SXML_TYPE_XS_ERROR)) {
+            return false;
+        }
+    } else {
+        static const struct {
+            sxml_byte_view text;
+            sxml_builtin_type item_type;
+        } leaves[] = {
+            {SXML_BYTE_VIEW_INITIALIZER("item()"), SXML_TYPE_ITEM},
+            {SXML_BYTE_VIEW_INITIALIZER("node()"), SXML_TYPE_GENERIC_NODE},
+            {SXML_BYTE_VIEW_INITIALIZER("xnode()"), SXML_TYPE_NODE},
+            {SXML_BYTE_VIEW_INITIALIZER("document-node()"), SXML_TYPE_DOCUMENT_NODE},
+            {SXML_BYTE_VIEW_INITIALIZER("map(*)"), SXML_TYPE_MAP},
+            {SXML_BYTE_VIEW_INITIALIZER("array(*)"), SXML_TYPE_ARRAY},
+            {SXML_BYTE_VIEW_INITIALIZER("function(*)"), SXML_TYPE_FUNCTION},
+            {SXML_BYTE_VIEW_INITIALIZER("record(*)"), SXML_TYPE_RECORD},
+        };
+        for (size_t index = 0; index < sizeof(leaves) / sizeof(*leaves); index += 1) {
+            if (sxml_byte_view_equals(text, leaves[index].text)) {
+                item_type = sxml_builtin_type_identifier(leaves[index].item_type);
+                break;
+            }
+        }
+        if (item_type.index == 0) {
+            if (occurrence != SXML_OCCURRENCE_EXACTLY_ONE ||
+                !sxml_byte_view_equals(text, SXML_BYTE_VIEW_FROM_LITERAL("empty-sequence()"))) {
+                return false;
+            }
+            item_type = sxml_builtin_type_identifier(SXML_TYPE_ITEM);
+            occurrence = SXML_OCCURRENCE_ZERO;
+        }
+    }
+    *type = (sxml_sequence_type){.item_type = item_type, .occurrence = occurrence};
+    return true;
+}
+
+static sxml_status resolve_signature_type(sxml_function_library *library, sxml_byte_view text,
+                                          sxml_sequence_type *type) {
+    const size_t slot = sxml_hash_table_bytes(0, text) & (SIGNATURE_TYPE_CACHE_SLOTS - 1);
+    signature_type_cache_entry *cached = &library->signature_types[slot];
+    if (cached->text.bytes != NULL && sxml_byte_view_equals(cached->text, text)) {
+        *type = cached->type;
+        return SXML_STATUS_OK;
+    }
+    const sxml_status status = canonical_signature_type(library, text, type)
+        ? SXML_STATUS_OK : resolve_type_text(library, text, type);
+    if (status == SXML_STATUS_OK) {
+        *cached = (signature_type_cache_entry){.text = text, .type = *type};
+    }
+    return status;
+}
+
 sxml_status sxml_function_library_resolve_type_text(const sxml_function_library *library,
                                                     sxml_byte_view type_text,
                                                     sxml_sequence_type *sequence_type) {
@@ -408,14 +510,14 @@ static sxml_status resolve_row(sxml_function_library *library, indexed_row *row)
     for (size_t parameter_index = 0;
          status == SXML_STATUS_OK && parameter_index < parameters.function_parameter_count;
          parameter_index += 1) {
-        status = resolve_type_text(
+        status = resolve_signature_type(
             library, parameters.function_parameters[parameter_index].parameter_type,
             &parameter_types[parameter_index]);
     }
     sxml_sequence_type result_type = {.item_type = {.index = SXML_TYPE_NONE},
                                       .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE};
     if (status == SXML_STATUS_OK) {
-        status = resolve_type_text(library, row->native_function->result_type,
+        status = resolve_signature_type(library, row->native_function->result_type,
                                    &result_type);
     }
     if (status != SXML_STATUS_OK) {

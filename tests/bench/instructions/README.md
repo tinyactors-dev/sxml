@@ -142,3 +142,16 @@ The comparison uses the same x86-64 Clang 22.1.8 Release build and
 fixtures, with the original evaluator object relinked for the baseline.
 Both builds verified the inventory total of 8,407,035, the audit total of
 2,621,382, and the graph checksum of 30,144,301.
+
+## Cold XPath and XQuery compilation
+
+Build `instruction_compile` and pass the language and a query file.
+Each counted compilation starts with a fresh processor. File I/O and
+processor initialization are outside the measured region.
+
+```sh
+cmake --build build/instructions --target instruction_compile
+valgrind --tool=callgrind --collect-atstart=no \
+  --callgrind-out-file=build/instructions/compile-workbook.callgrind \
+  build/instructions/instruction_compile xquery docs/book/workbook/compile.xq
+```

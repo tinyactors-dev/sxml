@@ -248,3 +248,24 @@ schema-aware atomization, or an error report. Mixed element content still
 follows the XML string-value rules. The XQuery permissions audit dropped
 from 204,749,583 to 185,345,301 instructions over three evaluations, a
 9.5% reduction with the same checksum.
+
+## Cold query compilation
+
+A cold compile was spending instructions parsing native function
+signatures such as `xs:anyAtomicType*` again for each function that
+uses them. The function library now resolves canonical built-in types
+directly and caches resolved signature text within each processor.
+Composed types still use the XPath grammar. Signature views keep the
+same lifetime, and the cache lives in the existing row allocation.
+
+| Three fresh-processor compiles | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| XPath inventory sum | 1,519,963 | 757,182 | 50.2% |
+| XQuery XMark join | 6,189,789 | 4,623,036 | 25.3% |
+| XQuery workbook compiler | 126,263,641 | 113,925,725 | 9.8% |
+
+These counts include parsing, static analysis, code generation, and
+release of the compiled query. The harness prepares the three processors
+and reads the source before counting. It does not evaluate the queries.
+The workbook query's remaining profile is dominated by parsing and
+construction of the abstract syntax tree.

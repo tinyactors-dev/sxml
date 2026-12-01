@@ -17,3 +17,8 @@ add_executable(sxml_basex_compare basex/sxml_compare.c basex/arena_join.c)
 target_compile_features(sxml_basex_compare PRIVATE c_std_17)
 target_include_directories(sxml_basex_compare PRIVATE "${VALGRIND_INCLUDE_DIR}" "../../../src")
 target_link_libraries(sxml_basex_compare PRIVATE sxml_host)
+
+add_executable(instruction_compile compile_bench.c)
+target_compile_features(instruction_compile PRIVATE c_std_17)
+target_include_directories(instruction_compile PRIVATE "${VALGRIND_INCLUDE_DIR}")
+target_link_libraries(instruction_compile PRIVATE sxml_host)
