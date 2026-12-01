@@ -3,10 +3,12 @@ module namespace local = "urn:sxml:c-bootstrap:lower";
 import module namespace c = "urn:sxml:c-bootstrap:types" at "types.xqm";
 declare namespace bin = "http://expath.org/ns/binary";
 
+declare variable $local:id-prefix as xs:string external := "n";
+
 declare function local:id($node as element()) as xs:string {
   (: SXML's generated XNode id contains the arena node index. The syntax
      document is the one arena used here, so drop the process-local tree id. :)
-  concat("n", substring-after(generate-id($node), "n"))
+  concat($local:id-prefix, substring-after(generate-id($node), "n"))
 };
 
 declare function local:result($type as element(), $value as xs:string, $code as element()*) as map(*) {
@@ -1323,7 +1325,7 @@ declare function local:lower-external($env as map(*), $node as element()) as map
   }
 };
 
-declare function local:lower($syntax as document-node()) as element(module) {
+declare function local:prepare($syntax as document-node(), $edit as xs:string?) as map(*) {
   let $functions := $syntax/translation-unit/function
   let $needed := local:reachable($functions, $functions[not(inline and storage = "static")]/@name ! string(.))
   let $unit := fold-left($syntax/translation-unit/*, map{
@@ -1335,6 +1337,37 @@ declare function local:lower($syntax as document-node()) as element(module) {
     </struct></array>}, "tags": map{}, "enum-tags": map{}, "enums": map{}, "signatures": map{}, "globals": map{},
     "data": (), "functions": (), "needed": $needed,
     "defined-globals": $syntax/translation-unit/global ! string((@name, function-pointer/@name)[1])
-  }, local:lower-external#2)
-  return <module>{$unit?data, $unit?functions}</module>
+  }, function($scope, $node) {
+    if ($node/self::function and $node/@name = $edit) then
+      let $signature := local:signature($node, $scope)
+      let $updated := local:lower-external($scope, $node)
+      return map:put($updated, "edit", map {
+        "scope": map:put($scope, "signatures",
+          map:put($scope?signatures, $edit, $signature)),
+        "declarator": <declarator>{$node/@*, $node/*[not(self::block)]}</declarator>,
+        "signature": $signature
+      })
+    else local:lower-external($scope, $node)
+  })
+  return map {
+    "module": <module>{$unit?data, $unit?functions}</module>,
+    "edit": $unit?edit,
+    "omitted": $functions[not(@name = $needed)]/@name ! string(.)
+  }
+};
+
+declare function local:edit($state as map(*), $fragment as document-node()) as element(module) {
+  let $node := $fragment/translation-unit/function
+  let $edit := $state?edit
+  return
+    if (count($fragment/translation-unit/*) ne 1 or count($node) ne 1 or empty($edit) or
+        not($node/@name = $state?module/function/@name) or
+        not(deep-equal($edit?declarator, <declarator>{$node/@*, $node/*[not(self::block)]}</declarator>)) or
+        $node/block//identifier = $state?omitted)
+    then error(xs:QName("C_EDIT"), "The edit requires lowering the complete translation unit")
+    else <module>{local:function($node, $edit?scope, $edit?signature)}</module>
+};
+
+declare function local:lower($syntax as document-node()) as element(module) {
+  local:prepare($syntax, ())?module
 };

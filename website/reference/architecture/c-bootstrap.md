@@ -346,3 +346,28 @@ body edits, header edits, and changes to a type layout. The clean-build
 numbers set a different target. Getting close there requires
 substantially cheaper parsing and lowering even after making the host
 faster.
+
+## 1 December 2026 · The first warm edit-to-run benchmark
+
+The benchmark copies real SXML sources into a temporary directory.
+It changes an alignment limit in `memory.c`, the weekday calculation in
+`calendar.c`, and an input length check in `xpath_parse.c`. For each edit,
+both compilers preprocess the changed C, write new object code, link a new
+test executable, and run it against the same independently computed results.
+The worker setup happens before the warm trials. The cold source-to-object
+measurements are in the compilation baseline above.
+
+These are medians over 21 paired edits on one CPU. The SXML worker reuses the
+compiled grammar, queries, stylesheet, declaration scope, and LLVM text for
+unchanged functions. It lowers the changed function and then emits the full
+translation unit with resident LLVM.
+
+| Edited unit | Clang `-O0` edit to run | SXML edit to run | SXML wins out of 21 |
+| --- | ---: | ---: | ---: |
+| `memory.c` | 100.2 ms | 97.9 ms | 16 |
+| `calendar.c` | 92.8 ms | 93.6 ms | 9 |
+| `xpath_parse.c` | 136.1 ms | 321.1 ms | 0 |
+
+LLVM spends 208 ms on the XPath module after the resident frontend has
+finished the edit in 26 ms. The next experiment will reuse native code for
+unchanged functions.

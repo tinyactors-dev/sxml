@@ -13,8 +13,8 @@ declare function local:lex($tokens as element()*, $reserved as xs:string*,
       else $spelling)
 };
 
-declare function local:typedefs($unit as element(translation-unit)) as xs:string* {
-  let $types := $unit//typedef ! string((@name, function-pointer/@name)[1])
+declare function local:typedefs($unit as element(translation-unit), $declared as xs:string*) as xs:string* {
+  let $types := ($declared, $unit//typedef ! string((@name, function-pointer/@name)[1]))
   let $ordinary-names := $unit//*[self::declaration or self::parameter or self::global or
     self::tentative or self::global-reference or self::function or self::prototype or self::enumerator]
       ! string((@name, function-pointer/@name)[1])
@@ -26,6 +26,11 @@ declare function local:grammar() as function(*) {
 };
 
 declare function local:parse($source as xs:string, $parser as function(*)) as document-node() {
+  local:parse($source, $parser, ())
+};
+
+declare function local:parse($source as xs:string, $parser as function(*),
+                             $declared as xs:string*) as document-node() {
   (: Mark keywords before grammar parsing. Match quoted literals as a unit so
      their spelling is available unchanged for C escape decoding. :)
   let $keywords := tokenize(
@@ -43,7 +48,7 @@ declare function local:parse($source as xs:string, $parser as function(*)) as do
     if ($first/*/@ixml:state = "ambiguous") then
       (: Preserve the ordinary-name namespace. A name with an object or
          enumerator declaration may be shadowed and needs scoped parsing. :)
-      $parser(local:lex($tokens/*, $reserved, local:typedefs($first/translation-unit)))
+      $parser(local:lex($tokens/*, $reserved, local:typedefs($first/translation-unit, $declared)))
     else $first
   return
     if ($tree/*/@ixml:state = "ambiguous") then
