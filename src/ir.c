@@ -299,7 +299,7 @@ static bool named_path_step(const sxml_ir_unit *unit, const sxml_ir_step *step,
     }
     const sxml_node_test *test = &type.variety_details.node_test;
     const sxml_node_kind kind =
-        step->axis == SXML_AXIS_CHILD ? SXML_NODE_KIND_ELEMENT : SXML_NODE_KIND_ATTRIBUTE;
+        step->axis == SXML_AXIS_ATTRIBUTE ? SXML_NODE_KIND_ATTRIBUTE : SXML_NODE_KIND_ELEMENT;
     if (test->node_kind != kind || test->is_schema_declaration ||
         test->type_annotation.index != SXML_TYPE_NONE ||
         (test->name_test.name_test_kind != SXML_NAME_TEST_KIND_EXPANDED_NAME &&
@@ -499,6 +499,47 @@ static void compile_attribute_lookup(sxml_ir_unit *unit, sxml_ir_expression *exp
     }
 }
 
+static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
+                                    sxml_forward_path *path) {
+    if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_LET || expression->let.is_content ||
+        expression->let.is_deferred || expression->item_demand != 0) {
+        return false;
+    }
+    const sxml_ir_expression *step = sxml_ir_unit_get_expression(unit, expression->let.bound_expression);
+    const sxml_ir_expression *filter = sxml_ir_unit_get_expression(unit, expression->let.body);
+    sxml_ir_slot result_slot = {0};
+    sxml_ir_expression_index continuation = {0};
+    if (filter->expression_kind == SXML_IR_EXPRESSION_KIND_LET && !filter->let.is_content &&
+        !filter->let.is_deferred && expression->let.has_single_reader) {
+        result_slot = filter->let.variable;
+        continuation = filter->let.body;
+        filter = sxml_ir_unit_get_expression(unit, filter->let.bound_expression);
+    }
+    if (step->expression_kind != SXML_IR_EXPRESSION_KIND_STEP || step->item_demand != 0 ||
+        filter->expression_kind != SXML_IR_EXPRESSION_KIND_FILTER || filter->deferred_input.value != 0 ||
+        filter->filter.index.key.value != 0 || filter->item_demand != 0 ||
+        !atom_reads_slot(filter->filter.input, expression->let.variable) ||
+        filter->filter.focus.context_size.value == 0) {
+        return false;
+    }
+    const sxml_ir_expression *predicate = sxml_ir_unit_get_expression(unit, filter->filter.predicate);
+    if (predicate->expression_kind != SXML_IR_EXPRESSION_KIND_ATOM ||
+        !atom_reads_slot(predicate->atom, filter->filter.focus.context_size)) {
+        return false;
+    }
+    const sxml_axis axis = step->step.axis;
+    sxml_name_identifier name;
+    if ((axis != SXML_AXIS_CHILD && axis != SXML_AXIS_ATTRIBUTE &&
+         axis != SXML_AXIS_DESCENDANT && axis != SXML_AXIS_DESCENDANT_OR_SELF) ||
+        !named_path_step(unit, &step->step, &name, false) || name.index == 0) {
+        return false;
+    }
+    *path = (sxml_forward_path){.input = step->step.origin, .count = 1, .selects_last = true,
+                                .result_slot = result_slot, .continuation = continuation,
+                                .steps = {{.axis = axis, .name = name}}, .step_cost = {2}};
+    return true;
+}
+
 void sxml_ir_unit_seal(sxml_ir_unit *unit) {
     if (unit->is_sealed) {
         return;
@@ -515,10 +556,11 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
         const sxml_ir_atom input = forward_path_input(unit, expression);
         sxml_forward_path path = {.input = input};
         unsigned fuel = 32;
-        if (input.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
-            !compile_forward_path(unit, (sxml_ir_expression_index){.value = number},
-                                  input.slot, 0, &fuel, &path, false) ||
-            path.count < 2) {
+        if (!compile_last_axis_step(unit, expression, &path) &&
+            (input.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
+             !compile_forward_path(unit, (sxml_ir_expression_index){.value = number},
+                                   input.slot, 0, &fuel, &path, false) ||
+             path.count < 2)) {
             continue;
         }
         void *memory = NULL;

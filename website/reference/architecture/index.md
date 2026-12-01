@@ -296,8 +296,8 @@ parent from a grammar wrapper that has no AST node.
 | XQuery workbook compiler | 113,960,635 | 99,340,074 | 12.8% |
 
 The parser suites passed, including XPath at 20,000 levels of nesting,
-XQuery, Full Text, and XSLT patterns. The full QT4 XPath report matched
-the comparison build's result for every test set.
+XQuery, Full Text, and XSLT patterns. The full QT4 XPath and XQuery
+reports matched the comparison build's result for every test set.
 
 ## Bulk map merges
 
@@ -351,3 +351,21 @@ A positional filter still sees its own axis results for each origin.
 Counts and document order matched. Tests also cover overlapping
 `descendant-or-self` intervals, disjoint roots, and individual
 `[1]` predicates.
+
+## Reading the last node without building the axis result
+
+For an exact name test on a forward child, attribute, or descendant
+axis, `[last()]` needs one node. The evaluator can find it by starting
+at the end of the axis. For descendants it uses a name index when
+available, or scans backward through the subtree. Further path steps
+can take the selected node directly. Each origin keeps its own
+predicate context.
+
+| Three evaluations on the 24,448-person catalog | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| `/site/people/person[last()]/@id` | 6,680,501 | 65,636 | 102× |
+| `/descendant::person[last()]/@id` | 7,325,359 | 49,388 | 148× |
+
+Both queries return the same ID as before. Tests also cover an empty
+axis result, attributes, and a descendant-or-self axis that selects its
+origin.

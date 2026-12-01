@@ -136,6 +136,10 @@ bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_refere
 bool sxml_arena_named_axis_next_counted(sxml_named_axis_cursor *cursor, sxml_node_reference *node,
                                         uint64_t *examined);
 
+/* Exact name tests, on a forward child, attribute or descendant axis. */
+bool sxml_arena_last_named_node(sxml_node_reference origin, sxml_axis axis,
+                               sxml_name_identifier name, sxml_node_reference *result);
+
 typedef struct sxml_named_descendant_cursor {
     sxml_tree *tree;
     sxml_name_identifier name;

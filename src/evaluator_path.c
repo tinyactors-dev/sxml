@@ -1397,6 +1397,14 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
                                            const sxml_forward_path *path,
                                            sxml_node_reference root, sxml_sequence *result,
                                            uint64_t *step_count) {
+    if (path->selects_last) {
+        sxml_node_reference last;
+        const sxml_forward_path_step step = path->steps[0];
+        *step_count = path->step_cost[0];
+        *result = sxml_arena_last_named_node(root, step.axis, step.name, &last)
+            ? sxml_sequence_from_item(sxml_node_item_make(last)) : sxml_sequence_empty();
+        return SXML_STATUS_OK;
+    }
     const sxml_path_cache *cache = root.tree->optimizations[SXML_TREE_OPTIMIZATION_PATH_CACHE];
     if (cache != NULL) {
         const size_t slot = sxml_path_cache_slot(path, root.node_index.index);

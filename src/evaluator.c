@@ -7227,12 +7227,15 @@ static bool sxml_try_forward_path(sxml_dynamic_context *context,
         task->item_demand != 0) {
         return false;
     }
-    sxml_sequence input;
     sxml_node_reference root;
-    if (!sxml_machine_peek_atom(context, path->input, &input) ||
-        input.content.representation != SXML_ITEM_REPRESENTATION_NODE ||
-        sxml_item_get_node(input.content, &root) != SXML_STATUS_OK ||
-        !root.tree->is_completed_arena || root.namespace_number != 0) {
+    if (!sxml_read_register_root(context, path->input, &root)) {
+        return false;
+    }
+    if (path->selects_last &&
+        (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
+         context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH ||
+         16 + (uint64_t)root.tree->node_count * 8 >
+             context->maximum_evaluation_step_count - context->evaluation_step_count)) {
         return false;
     }
     sxml_sequence result;
@@ -7249,7 +7252,13 @@ static bool sxml_try_forward_path(sxml_dynamic_context *context,
     }
     *status = sxml_dynamic_context_charge_steps(context, step_count);
     if (*status == SXML_STATUS_OK) {
-        *status = sxml_machine_finish(context, result);
+        if (path->continuation.value == 0) {
+            *status = sxml_machine_finish(context, result);
+        } else {
+            sxml_machine_bind(context,
+                (sxml_slot_binding){.frame_base = task->frame_base, .slot = path->result_slot}, result);
+            sxml_machine_top(context)->expression = path->continuation;
+        }
     } else {
         sxml_sequence_release(result);
     }

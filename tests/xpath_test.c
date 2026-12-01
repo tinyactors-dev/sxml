@@ -481,6 +481,13 @@ static void test_positional_filters_read_the_known_size(sxml_test_state *state) 
         "name(parse-xml('<p><a/><b/><c/></p>')/p/c/preceding-sibling::*[last()])")};
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("1000000 4 9 8 true() \"one\" \"a\"")));
+    run.expression_text = TEXT(
+        "let $r := parse-xml('<r z=\"1\" a=\"2\"><n v=\"1\"/><n v=\"3\"><n v=\"4\"/></n><!--end--></r>')/r "
+        "return (string($r/child::n[last()]/@v), string($r/descendant::n[last()]/@v), "
+        "string($r/@z[last()]), string($r/n[1]/descendant-or-self::n[last()]/@v), "
+        "empty($r/child::missing[last()]))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("\"3\" \"4\" \"1\" \"1\" true()")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
