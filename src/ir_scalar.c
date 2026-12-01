@@ -568,7 +568,7 @@ static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
     }
 }
 
-void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
+sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit) {
     for (uint32_t i = 1; i < unit->function_count; ++i) {
         sxml_ir_function *function = &unit->functions[i];
         const bool may_be_fold_action = function->function_name.index == 0 &&
@@ -597,23 +597,26 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
         const size_t instruction_bytes = compiler.instruction_count * sizeof(*compiler.instructions);
         const uint8_t constant_count = (uint8_t)(SXML_SCALAR_MAX_SLOTS - compiler.first_constant);
         const size_t constant_bytes = constant_count * sizeof(*compiler.constants);
-        if (sxml_allocator_allocate(unit->allocator,
+        const sxml_status status = sxml_allocator_allocate(unit->allocator,
                 (sxml_allocation_request){.byte_count = sizeof(sxml_scalar_plan) + instruction_bytes + constant_bytes,
-                                          .alignment = alignof(sxml_scalar_plan)}, &memory) == SXML_STATUS_OK) {
-            sxml_scalar_plan *plan = memory;
-            plan->instruction_count = compiler.instruction_count;
-            plan->first_constant = compiler.first_constant;
-            plan->constant_count = constant_count;
-            plan->maximum_inline_depth = compiler.maximum_inline_depth;
-            plan->constant_booleans = compiler.constant_booleans;
-            plan->scans_tree = compiler.uses_node;
-            plan->preserves_call_depth = compiler.restarts && result_check != SXML_SCALAR_COPY;
-            memcpy(plan->instructions, compiler.instructions, instruction_bytes);
-            memcpy(plan->instructions + plan->instruction_count,
-                   compiler.constants + compiler.first_constant, constant_bytes);
-            function->scalar_plan = plan;
+                                          .alignment = alignof(sxml_scalar_plan)}, &memory);
+        if (status != SXML_STATUS_OK) {
+            return status;
         }
+        sxml_scalar_plan *plan = memory;
+        plan->instruction_count = compiler.instruction_count;
+        plan->first_constant = compiler.first_constant;
+        plan->constant_count = constant_count;
+        plan->maximum_inline_depth = compiler.maximum_inline_depth;
+        plan->constant_booleans = compiler.constant_booleans;
+        plan->scans_tree = compiler.uses_node;
+        plan->preserves_call_depth = compiler.restarts && result_check != SXML_SCALAR_COPY;
+        memcpy(plan->instructions, compiler.instructions, instruction_bytes);
+        memcpy(plan->instructions + plan->instruction_count,
+               compiler.constants + compiler.first_constant, constant_bytes);
+        function->scalar_plan = plan;
     }
+    return SXML_STATUS_OK;
 }
 
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out) {

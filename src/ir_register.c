@@ -1255,15 +1255,16 @@ static bool has_register_consumer(const sxml_ir_unit *unit) {
 }
 
 sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
-    if (!has_register_consumer(unit)) {
-        return SXML_STATUS_OK;
+    sxml_status status = sxml_compile_scalar_functions(unit);
+    if (status != SXML_STATUS_OK || !has_register_consumer(unit)) {
+        return status;
     }
     /* Walk supported value regions of all functions. Keep updating and
        stream regions in the semantic evaluator. */
     void *work = NULL;
     void *seen = NULL;
     const uint32_t count = unit->expression_count;
-    sxml_status status = sxml_allocator_allocate_array(unit->allocator,
+    status = sxml_allocator_allocate_array(unit->allocator,
         (sxml_array_allocation_request){.element_count = count, .element_size = sizeof(sxml_ir_expression_index),
             .element_alignment = alignof(sxml_ir_expression_index)}, &work);
     if (status == SXML_STATUS_OK) {

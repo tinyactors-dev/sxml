@@ -11,7 +11,6 @@
 #include "ir_internal.h"
 #include "ir_pass_internal.h"
 #include "register_plan_internal.h"
-#include "scalar_plan_internal.h"
 
 #include "decimal_internal.h"
 #include "text_form_internal.h"
@@ -585,7 +584,6 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
             expression->forward_path = stored;
         }
     }
-    sxml_compile_scalar_functions(unit);
     unit->is_sealed = true;
 }
 

@@ -47,7 +47,7 @@ typedef struct sxml_scalar_plan {
     sxml_scalar_instruction instructions[];
 } sxml_scalar_plan;
 
-void sxml_compile_scalar_functions(sxml_ir_unit *unit);
+SXML_NODISCARD sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit);
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out);
 
 typedef struct sxml_dynamic_context sxml_dynamic_context;
