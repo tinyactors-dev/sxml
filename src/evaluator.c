@@ -7293,11 +7293,11 @@ static bool sxml_try_forward_path(sxml_dynamic_context *context,
     if (!sxml_read_register_root(context, path->input, &root)) {
         return false;
     }
+    uint64_t remaining;
     if (path->selects_last &&
-        (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
+        (!sxml_dynamic_context_plan_budget(context, &remaining) ||
          context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH ||
-         16 + (uint64_t)root.tree->node_count * 8 >
-             context->maximum_evaluation_step_count - context->evaluation_step_count)) {
+         16 + (uint64_t)root.tree->node_count * 8 > remaining)) {
         return false;
     }
     sxml_sequence result;

@@ -104,9 +104,7 @@ static bool append_new_member(const sxml_register_plan *plan, sxml_item membersh
 static bool run_scan(sxml_dynamic_context *context, const sxml_register_plan *plan,
                       const sxml_register_distinct_inputs *inputs, size_t count,
                       uint64_t *seen, sxml_sequence_builder *output, uint64_t steps,
-                      sxml_sequence *result) {
-    const uint64_t remaining =
-        context->maximum_evaluation_step_count - context->evaluation_step_count;
+                      uint64_t remaining, sxml_sequence *result) {
     sxml_sequence_iterator indexes;
     sxml_array_members members;
     sxml_iteration_step item;
@@ -178,7 +176,8 @@ sxml_status sxml_register_distinct_plan_run(sxml_dynamic_context *context,
                                            bool *handled, sxml_sequence *result) {
     *handled = false;
     size_t count;
-    if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
+    uint64_t remaining;
+    if (!sxml_dynamic_context_plan_budget(context, &remaining) ||
         sxml_array_get_size(inputs->array, &count) != SXML_STATUS_OK || count > 1048576) {
         return SXML_STATUS_OK;
     }
@@ -198,14 +197,13 @@ sxml_status sxml_register_distinct_plan_run(sxml_dynamic_context *context,
     sxml_register_distinct_inputs scan = *inputs;
     size_t initial_steps = 0;
     if (!plan->keeps_present) {
-        initial_steps = mark_larger_membership(&scan, count, memory, byte_count,
-            context->maximum_evaluation_step_count - context->evaluation_step_count);
+        initial_steps = mark_larger_membership(&scan, count, memory, byte_count, remaining);
     }
     sxml_sequence_builder *output = NULL;
     if (sxml_sequence_builder_create(context->allocator,
             &(sxml_sequence_builder_configuration){.item_heap = context->item_heap}, &output) ==
         SXML_STATUS_OK) {
-        *handled = run_scan(context, plan, &scan, count, memory, output, initial_steps, result);
+        *handled = run_scan(context, plan, &scan, count, memory, output, initial_steps, remaining, result);
     }
     sxml_sequence_builder_destroy(output);
     if (memory != local) {
@@ -219,9 +217,8 @@ sxml_status sxml_register_append_plan_run(sxml_dynamic_context *context,
                                           bool *handled, sxml_sequence *result) {
     *handled = false;
     uint64_t count;
-    const uint64_t remaining =
-        context->maximum_evaluation_step_count - context->evaluation_step_count;
-    if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
+    uint64_t remaining;
+    if (!sxml_dynamic_context_plan_budget(context, &remaining) ||
         !is_stored_sequence(inputs->keys) ||
         sxml_sequence_count(inputs->keys, NULL, &count) != SXML_STATUS_OK ||
         count > remaining / 32 || (uint64_t)(size_t)count != count) {
@@ -265,11 +262,10 @@ sxml_status sxml_register_cardinality_plan_run(sxml_dynamic_context *context,
                                                const sxml_register_plan *plan, sxml_item collection,
                                                bool *handled, sxml_sequence *result) {
     *handled = false;
-    if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT) {
+    uint64_t remaining;
+    if (!sxml_dynamic_context_plan_budget(context, &remaining)) {
         return SXML_STATUS_OK;
     }
-    const uint64_t remaining =
-        context->maximum_evaluation_step_count - context->evaluation_step_count;
     const bool scans_array = plan->cardinality_source == SXML_REGISTER_CARDINALITY_ARRAY_ITEMS;
     const bool reads_count = plan->cardinality_source == SXML_REGISTER_CARDINALITY_MAP_ENTRIES;
     size_t entry_count;

@@ -415,7 +415,8 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
                                            const sxml_register_integer_inputs *inputs,
                                            bool *handled, sxml_sequence *result) {
     *handled = false;
-    if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
+    uint64_t remaining;
+    if (!sxml_dynamic_context_plan_budget(context, &remaining) ||
         context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH) {
         return SXML_STATUS_OK;
     }
@@ -426,7 +427,6 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
         return SXML_STATUS_OK;
     }
     uint64_t count = scans_path ? inputs->root.tree->node_count : 0;
-    const uint64_t remaining = context->maximum_evaluation_step_count - context->evaluation_step_count;
     if (remaining < 64 || (!scans_path && sxml_sequence_count(inputs->values, NULL, &count) != SXML_STATUS_OK) ||
         count > (remaining - 64) / 8) {
         return SXML_STATUS_OK;
@@ -519,14 +519,14 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
 
 sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_register_plan *plan,
                                    sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result) {
-    /* Use the ordinary evaluator for explicit budgets and near exhaustion.
+    /* Use the ordinary evaluator for custom finite budgets and near exhaustion.
        This upper bound also covers named-field scans and the IR boundary. */
     const uint32_t node_count = sxml_tree_get_node_count(root.tree);
     const uint64_t budget_bound = 64 + (uint64_t)node_count * 64;
     *handled = false;
+    uint64_t remaining;
     if (root.node_index.index >= node_count ||
-        context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
-        budget_bound > context->maximum_evaluation_step_count - context->evaluation_step_count) {
+        !sxml_dynamic_context_plan_budget(context, &remaining) || budget_bound > remaining) {
         return SXML_STATUS_OK;
     }
     if (plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE) {

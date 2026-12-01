@@ -590,3 +590,25 @@ ordinary fold on a type mismatch or arithmetic overflow because the
 register plan only reads stored items and executes pure operations.
 The ordinary evaluator reports errors and handles wider integers,
 closures that capture variables, and lazy input.
+
+The book's workbook compiler uses a fold to decode spreadsheet column
+letters. Its full evaluation dropped from 3,166,099,509 to
+3,132,715,237 instructions. The generated 683,706-byte program XML
+matched byte for byte.
+
+## Running register plans in the CLI
+
+The CLI allows much longer evaluations than the API's default budget.
+Plans now get a bounded work allowance in both configurations. An
+explicit finite budget other than the default continues to count
+ordinary IR steps, including steps in regions a plan could handle.
+
+| One native CLI evaluation | Before | After |
+| --- | ---: | ---: |
+| Sum of a projected 300,001-item integer range | 605,476,385 | 5,939 |
+| Last person in a 24,448-person catalog | 2,707,523 | 283,867 |
+| 30,000 tail iterations with two scalar helpers | 393,431,026 | 19,894,084 |
+
+Each query returned exactly the same result. Callgrind counted
+evaluation instructions after compiling the query and loading its
+context document where applicable.

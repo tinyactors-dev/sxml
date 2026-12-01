@@ -480,6 +480,25 @@ void sxml_dynamic_context_drop_unit_extension(
 SXML_NODISCARD sxml_status sxml_dynamic_context_charge_steps(
     sxml_dynamic_context *dynamic_context, uint64_t step_count);
 
+/* Bound the work a speculative plan can repeat on fallback. Custom finite
+ * limits use the ordinary IR so they retain its step accounting. The CLI
+ * uses UINT64_MAX, where each attempted plan gets the default budget. */
+static inline bool sxml_dynamic_context_plan_budget(const sxml_dynamic_context *context,
+                                                     uint64_t *remaining) {
+    const uint64_t maximum = context->maximum_evaluation_step_count;
+    if (maximum == SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT) {
+        *remaining = maximum - context->evaluation_step_count;
+        return true;
+    }
+    if (maximum == UINT64_MAX) {
+        const uint64_t available = maximum - context->evaluation_step_count;
+        *remaining = available < SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT
+                   ? available : SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT;
+        return true;
+    }
+    return false;
+}
+
 /*
  * Gives the evaluation running step_count more steps before
  * maximum_evaluation_step_count stops it (D295): a streamed document

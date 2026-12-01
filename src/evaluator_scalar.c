@@ -249,16 +249,15 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
                                     const sxml_ir_function *function,
                                     const sxml_sequence *arguments,
                                     sxml_sequence *result) {
-    if (!uses_default_frame_limits(context) ||
-        context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT) {
+    uint64_t budget;
+    if (!uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget)) {
         return false;
     }
     /* Each visit starts one fold or one tail iteration. Bound the
        speculative work so that ordinary IR can still report limits. */
     const sxml_scalar_plan *plan = function->scalar_plan;
     const uint64_t per_visit = 16 + (uint64_t)plan->instruction_count * 8;
-    uint64_t visit_limit =
-        (context->maximum_evaluation_step_count - context->evaluation_step_count) / per_visit;
+    uint64_t visit_limit = budget / per_visit;
     const uint32_t available_depth = context->maximum_evaluation_depth - context->evaluation_depth;
     if (available_depth <= plan->maximum_inline_depth) {
         return false;
@@ -342,7 +341,9 @@ static const sxml_ir_function *find_fold_action(sxml_dynamic_context *context, s
 
 bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequence *result) {
     sxml_dynamic_context *context = call->dynamic_context;
-    if (context == NULL || !uses_default_frame_limits(context)) {
+    uint64_t budget;
+    if (context == NULL || !uses_default_frame_limits(context) ||
+        !sxml_dynamic_context_plan_budget(context, &budget)) {
         return false;
     }
     const sxml_sequence *arguments = call->arguments.sequences;
@@ -368,14 +369,6 @@ bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequenc
     }
     uint64_t count;
     const uint64_t per_item = 16 + (uint64_t)plan->instruction_count * 8;
-    uint64_t budget = context->maximum_evaluation_step_count;
-    if (budget == UINT64_MAX) {
-        budget = SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT;
-    } else if (budget == SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT) {
-        budget -= context->evaluation_step_count;
-    } else {
-        return false;
-    }
     if (!sxml_sequence_read_stored_count(input, &count) || count > budget / per_item) {
         return false;
     }
