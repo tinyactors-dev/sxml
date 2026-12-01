@@ -475,3 +475,20 @@ entries. Sequential traversal is linear in the number of entries.
 
 These counts include building the map. All results matched, and tests
 compare cursor order with indexed lookup across maps and snapshots.
+
+## Running scalar tail recursion as a loop
+
+A declared function can restart its scalar register program when
+it calls itself in tail position. The restart reads all new
+arguments before assigning any parameter, so a call can swap
+arguments or reuse a parameter more than once. Each iteration
+reuses the same registers. Arithmetic outside the inline integer
+range and operations needing normal error reporting use ordinary IR.
+
+| Three evaluations | Ordinary IR | Scalar register loop | Reduction |
+| --- | ---: | ---: | ---: |
+| Sum the first 100,000 integers with a tail-recursive function | 1,227,020,862 | 128,414,271 | 9.6× |
+| Run Euclid's algorithm for 10,000 input pairs | 1,178,073,827 | 212,503,547 | 5.5× |
+
+Both results matched. Tests also cover argument swaps, Boolean
+parameters, wide integer results, and division by zero.

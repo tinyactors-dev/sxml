@@ -14,12 +14,16 @@ typedef struct scalar_compiler {
     uint8_t instruction_count;
     uint8_t next_temporary;
     bool folds_children;
+    bool uses_node;
+    bool reads_first_parameter;
+    bool restarts;
     sxml_scalar_instruction instructions[SXML_SCALAR_MAX_INSTRUCTIONS];
 } scalar_compiler;
 
 typedef struct scalar_reader {
     uint32_t values;
     sxml_ir_expression_index index;
+    bool in_tail_position;
 } scalar_reader;
 
 static bool reads(sxml_ir_atom atom, sxml_ir_slot slot) {
@@ -41,6 +45,7 @@ static bool load_operand(scalar_compiler *compiler, uint32_t values, sxml_ir_ato
     if (atom.atom_kind == SXML_IR_ATOM_KIND_SLOT && atom.slot.value < SXML_SCALAR_MAX_SLOTS &&
         (values & (UINT32_C(1) << atom.slot.value)) != 0) {
         *slot = (uint8_t)atom.slot.value;
+        compiler->reads_first_parameter |= atom.slot.value == 1;
         return true;
     }
     if (atom.atom_kind != SXML_IR_ATOM_KIND_CONSTANT ||
@@ -127,6 +132,7 @@ static bool integer_attribute(scalar_compiler *compiler, sxml_forward_path_step 
         return false;
     }
     instruction->operand.name = step.name;
+    compiler->uses_node = true;
     return true;
 }
 
@@ -253,6 +259,7 @@ static bool take_child_sum(scalar_compiler *compiler, uint32_t values,
     instruction->right = registers[1];
     instruction->operation = registers[2];
     compiler->folds_children = true;
+    compiler->uses_node = true;
     return true;
 }
 
@@ -264,6 +271,10 @@ static bool compile_binary(scalar_compiler *compiler, uint32_t values, const sxm
     case SXML_IR_BINARY_OPERATOR_ADD: operation = SXML_ARITHMETIC_OPERATOR_ADD; break;
     case SXML_IR_BINARY_OPERATOR_SUBTRACT: operation = SXML_ARITHMETIC_OPERATOR_SUBTRACT; break;
     case SXML_IR_BINARY_OPERATOR_MULTIPLY: operation = SXML_ARITHMETIC_OPERATOR_MULTIPLY; break;
+    case SXML_IR_BINARY_OPERATOR_INTEGER_DIVIDE:
+        operation = SXML_ARITHMETIC_OPERATOR_INTEGER_DIVIDE;
+        break;
+    case SXML_IR_BINARY_OPERATOR_MODULO: operation = SXML_ARITHMETIC_OPERATOR_MODULO; break;
     case SXML_IR_BINARY_OPERATOR_VALUE_EQUAL:
     case SXML_IR_BINARY_OPERATOR_VALUE_NOT_EQUAL:
     case SXML_IR_BINARY_OPERATOR_VALUE_LESS:
@@ -369,6 +380,31 @@ static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
     }
     case SXML_IR_EXPRESSION_KIND_BINARY:
         return compile_binary(compiler, reader.values, &value->binary, output);
+    case SXML_IR_EXPRESSION_KIND_STATIC_CALL: {
+        if (!reader.in_tail_position ||
+            value->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION ||
+            value->static_call.target.function.value != compiler->index.value) {
+            return false;
+        }
+        const sxml_ir_atom_view call =
+            sxml_ir_unit_get_atoms(compiler->function->unit, value->static_call.arguments);
+        if (call.atom_count != compiler->function->parameter_count) {
+            return false;
+        }
+        uint8_t inputs[SXML_SCALAR_MAX_PARAMETERS];
+        for (size_t i = 0; i < call.atom_count; ++i) {
+            if (!load_operand(compiler, reader.values, call.atoms[i], &inputs[i])) {
+                return false;
+            }
+        }
+        sxml_scalar_instruction *restart = emit(compiler, SXML_SCALAR_RESTART, 0);
+        if (restart == NULL) {
+            return false;
+        }
+        memcpy(restart->operand.arguments, inputs, call.atom_count);
+        compiler->restarts = true;
+        return true;
+    }
     case SXML_IR_EXPRESSION_KIND_CONDITIONAL: {
         uint8_t condition;
         if (!load_operand(compiler, reader.values, value->conditional.condition, &condition)) {
@@ -412,10 +448,13 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
         const uint8_t output = (uint8_t)(function->slot_count + 1);
         scalar_compiler compiler = {.function = function, .index = {.value = i},
                                    .next_temporary = output + 1};
-        const uint32_t values = ((UINT32_C(1) << (function->parameter_count + 1)) - 1) & ~UINT32_C(3);
-        if (!compile_expression(&compiler, (scalar_reader){.values = values, .index = function->body},
-                                output, SXML_SCALAR_MAX_INSTRUCTIONS) ||
-            !compiler.folds_children || emit(&compiler, SXML_SCALAR_RETURN, output) == NULL) {
+        const uint32_t values = (UINT32_C(1) << (function->parameter_count + 1)) - 2;
+        if (!compile_expression(&compiler,
+                (scalar_reader){.values = values, .index = function->body, .in_tail_position = true},
+                output, SXML_SCALAR_MAX_INSTRUCTIONS) ||
+            !(compiler.folds_children || compiler.restarts) ||
+            (compiler.uses_node && (compiler.reads_first_parameter || compiler.restarts)) ||
+            emit(&compiler, SXML_SCALAR_RETURN, output) == NULL) {
             continue;
         }
         void *memory = NULL;
@@ -425,6 +464,7 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
                                           .alignment = alignof(sxml_scalar_plan)}, &memory) == SXML_STATUS_OK) {
             sxml_scalar_plan *plan = memory;
             plan->instruction_count = compiler.instruction_count;
+            plan->scans_tree = compiler.uses_node;
             memcpy(plan->instructions, compiler.instructions, byte_count);
             function->scalar_plan = plan;
         }
@@ -433,7 +473,7 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
 
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out) {
     static const char *names[] = {"Copy", "CheckInteger", "Constant", "CastAttribute", "Arithmetic",
-        "Compare", "BranchFalse", "Jump", "SumChildren", "Return"};
+        "Compare", "BranchFalse", "Jump", "SumChildren", "Restart", "Return"};
     bool wrote_plan = false;
     for (uint32_t i = 1; i < unit->function_count; ++i) {
         const sxml_scalar_plan *plan = unit->functions[i].scalar_plan;

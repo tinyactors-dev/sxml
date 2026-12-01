@@ -85,7 +85,8 @@ static bool grow_stack(sxml_allocator allocator, scalar_stack *stack, scalar_fra
 }
 
 static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
-                 scalar_stack *stack, scalar_frame *local, uint64_t *visited, int64_t *result) {
+                 scalar_stack *stack, scalar_frame *local, uint64_t visit_limit,
+                 uint64_t *visited, sxml_sequence *result) {
     const sxml_scalar_plan *plan = function->scalar_plan;
     for (;;) {
         scalar_frame *frame = &stack->frames[stack->depth - 1];
@@ -168,13 +169,34 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             *visited += 1;
             break;
         }
-        case SXML_SCALAR_RETURN:
-            if ((booleans & bit(output)) != 0) {
+        case SXML_SCALAR_RESTART: {
+            if (*visited >= visit_limit) {
+                return false;
+            }
+            *visited += 1;
+            int64_t arguments[SXML_SCALAR_MAX_PARAMETERS];
+            uint32_t argument_booleans = 0;
+            for (uint8_t i = 0; i < function->parameter_count; ++i) {
+                const uint8_t input = instruction.operand.arguments[i];
+                arguments[i] = frame->values[input];
+                argument_booleans |= ((booleans >> input) & 1U) << (i + 1);
+            }
+            memcpy(&frame->values[1], arguments, function->parameter_count * sizeof(*arguments));
+            frame->booleans = argument_booleans;
+            frame->pc = 0;
+            break;
+        }
+        case SXML_SCALAR_RETURN: {
+            const bool is_boolean = (booleans & bit(output)) != 0;
+            if (is_boolean && plan->scans_tree) {
                 return false;
             }
             value = frame->values[output];
             if (--stack->depth == 0) {
-                *result = value;
+                const sxml_item item = is_boolean
+                    ? (value == 0 ? sxml_atomic_item_false() : sxml_atomic_item_true())
+                    : sxml_atomic_item_from_integer(value);
+                *result = sxml_sequence_from_item(item);
                 return true;
             }
             frame = &stack->frames[stack->depth - 1];
@@ -184,6 +206,7 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
                 return false;
             }
             break;
+        }
         }
     }
 }
@@ -198,27 +221,33 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
         context->evaluation_depth >= context->maximum_evaluation_depth) {
         return false;
     }
-    sxml_node_reference node;
-    if (arguments[0].content.representation != SXML_ITEM_REPRESENTATION_NODE ||
-        sxml_item_get_node(arguments[0].content, &node) != SXML_STATUS_OK ||
-        node.namespace_number != 0 || !node.tree->is_completed_arena ||
-        node.tree->name_pool != sxml_item_heap_get_name_pool(context->item_heap)) {
+    /* Each visit starts one fold or one tail iteration. Bound the
+       speculative work so that ordinary IR can still report limits. */
+    const sxml_scalar_plan *plan = function->scalar_plan;
+    const uint64_t per_visit = 16 + (uint64_t)plan->instruction_count * 8;
+    const uint64_t visit_limit =
+        (context->maximum_evaluation_step_count - context->evaluation_step_count) / per_visit;
+    if (visit_limit == 0) {
         return false;
     }
-    /* Every reached node can start at most one recursive fold. Bound the
-       original IR cost before speculating, and charge for work on success. */
-    const uint64_t per_node = 16 + (uint64_t)function->scalar_plan->instruction_count * 8;
-    if (node.tree->node_count * per_node >
-        context->maximum_evaluation_step_count - context->evaluation_step_count) {
-        return false;
+    scalar_frame local[16];
+    if (plan->scans_tree) {
+        sxml_node_reference node;
+        if (arguments[0].content.representation != SXML_ITEM_REPRESENTATION_NODE ||
+            sxml_item_get_node(arguments[0].content, &node) != SXML_STATUS_OK ||
+            node.namespace_number != 0 || !node.tree->is_completed_arena ||
+            node.tree->name_pool != sxml_item_heap_get_name_pool(context->item_heap) ||
+            node.tree->node_count > visit_limit) {
+            return false;
+        }
+        local[0].node = node;
     }
 
-    scalar_frame local[16];
-    local[0].node = node;
     local[0].pc = 0;
     local[0].booleans = 0;
     local[0].folding = false;
-    for (uint8_t slot = 2; slot <= function->parameter_count; ++slot) {
+    const uint8_t first_scalar_slot = plan->scans_tree ? 2 : 1;
+    for (uint8_t slot = first_scalar_slot; slot <= function->parameter_count; ++slot) {
         const sxml_item item = arguments[slot - 1].content;
         if (item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN) {
             sxml_atomic_datum datum;
@@ -236,15 +265,10 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
 
     scalar_stack stack = {.frames = local, .capacity = sizeof(local) / sizeof(*local), .depth = 1};
     uint64_t visited = 1;
-    int64_t value;
-    const bool success = run(context, function, &stack, local, &visited, &value);
+    const bool success = run(context, function, &stack, local, visit_limit, &visited, result);
     if (stack.frames != local) {
         sxml_allocator_release(context->allocator, stack.frames);
     }
-    if (!success || sxml_dynamic_context_charge_steps(
-            context, visited * function->scalar_plan->instruction_count) != SXML_STATUS_OK) {
-        return false;
-    }
-    *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(value));
-    return true;
+    return success && sxml_dynamic_context_charge_steps(
+        context, visited * plan->instruction_count) == SXML_STATUS_OK;
 }

@@ -1097,7 +1097,46 @@ static void test_register_appends_map_keys(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_scalar_tail_calls(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    const sxml_byte_view query = TEXT(
+        "declare function local:rotate($left, $right, $turns) { "
+        "if ($turns eq 0) then $left else local:rotate($right, $left, $turns - 1) }; "
+        "(local:rotate(7, 11, 9999), local:rotate(7, 11, 10000), "
+        "local:rotate(false(), true(), 5))");
+    sxml_xquery_query *compiled = NULL;
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = query},
+        &compiled) == SXML_STATUS_OK);
+    char plan[1024] = {0};
+    size_t size = 0;
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+        &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "Restart") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    query_run run = {.expression_text = query};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("11 7 true")));
+
+    run.expression_text = TEXT(
+        "declare function local:increment($left, $value) { if ($left eq 0) then $value "
+        "else local:increment($left - 1, $value + 1) }; local:increment(2, 9223372036854775807)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("9223372036854775809")));
+    run.expression_text = TEXT(
+        "declare function local:divide($left, $value) { if ($left eq 0) then $value "
+        "else local:divide($left - 1, 10 idiv $value) }; local:divide(2, 0)");
+    SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xquery_test_cases[] = {
+    {.name = "scalar_tail_calls", .function = test_scalar_tail_calls},
     {.name = "register_appends_map_keys", .function = test_register_appends_map_keys},
     {.name = "register_scans_array_members", .function = test_register_scans_array_members},
     {.name = "scalar_recursive_function_and_fallback", .function = test_scalar_recursive_function_and_fallback},

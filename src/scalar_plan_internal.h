@@ -19,6 +19,7 @@ typedef enum sxml_scalar_opcode {
     SXML_SCALAR_BRANCH_FALSE,
     SXML_SCALAR_JUMP,
     SXML_SCALAR_SUM_CHILDREN,
+    SXML_SCALAR_RESTART,
     SXML_SCALAR_RETURN,
 } sxml_scalar_opcode;
 
@@ -31,11 +32,13 @@ typedef struct sxml_scalar_instruction {
     union {
         int64_t integer;
         sxml_name_identifier name;
+        uint8_t arguments[SXML_SCALAR_MAX_PARAMETERS];
     } operand;
 } sxml_scalar_instruction;
 
 typedef struct sxml_scalar_plan {
     uint8_t instruction_count;
+    bool scans_tree;
     sxml_scalar_instruction instructions[];
 } sxml_scalar_plan;
 
