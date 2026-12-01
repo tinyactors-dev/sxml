@@ -32,10 +32,14 @@ static bool include_edge(register_facts *target, unsigned facts) {
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan) {
     const bool is_integer_sum = plan->reduction == SXML_REGISTER_SUM;
+    const bool is_distinct = plan->reduction == SXML_REGISTER_DISTINCT;
     if ((plan->result_slot.value != 0) != (plan->continuation.value != 0) ||
-        (!is_integer_sum && plan->continuation.value != 0) ||
-        (is_integer_sum ? (plan->path.count == 0) == (plan->input_rows.atom_kind == SXML_IR_ATOM_KIND_NONE)
-                        : plan->path.count == 0) ||
+        (!is_integer_sum && !is_distinct && plan->continuation.value != 0) ||
+        (is_distinct ? plan->path.count != 0 || plan->input_rows.atom_kind == SXML_IR_ATOM_KIND_NONE ||
+                       plan->indexed_array.atom_kind == SXML_IR_ATOM_KIND_NONE
+                     : is_integer_sum
+                       ? (plan->path.count == 0) == (plan->input_rows.atom_kind == SXML_IR_ATOM_KIND_NONE)
+                       : plan->path.count == 0) ||
         plan->path.count > SXML_FORWARD_PATH_MAX_STEPS ||
         plan->field_count > SXML_REGISTER_MAX_TEXT ||
         plan->part_count > SXML_REGISTER_MAX_PARTS ||
@@ -65,6 +69,10 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             const sxml_register_instruction op = plan->instructions[pc];
             const bool uses_values = op.opcode >= SXML_REGISTER_OPEN_VALUES &&
                                      op.opcode <= SXML_REGISTER_AFFINE_SUM;
+            const bool uses_array = op.opcode >= SXML_REGISTER_OPEN_DISTINCT;
+            if (is_distinct != uses_array) {
+                return false;
+            }
             if (is_integer_sum != uses_values && op.opcode != SXML_REGISTER_OPEN_REDUCTION &&
                 op.opcode != SXML_REGISTER_FINISH_REDUCTION) {
                 return false;
@@ -76,6 +84,38 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             unsigned branch_facts = 0;
             bool has_branch = false;
             switch (op.opcode) {
+            case SXML_REGISTER_OPEN_DISTINCT:
+                if (pc != 0) {
+                    return false;
+                }
+                facts |= VALUE_CURSOR | HASH;
+                break;
+            case SXML_REGISTER_NEXT_INDEX:
+                reads = VALUE_CURSOR;
+                facts &= ~(unsigned)(ROW | VALUE);
+                branch = op.b;
+                branch_facts = facts;
+                has_branch = true;
+                facts |= ROW;
+                break;
+            case SXML_REGISTER_NEXT_MEMBER:
+                reads = ROW;
+                facts &= ~(unsigned)VALUE;
+                branch = op.b;
+                branch_facts = facts;
+                has_branch = true;
+                facts |= VALUE;
+                break;
+            case SXML_REGISTER_ADD_DISTINCT:
+                reads = VALUE | HASH;
+                target = op.b;
+                break;
+            case SXML_REGISTER_FINISH_DISTINCT:
+                if ((facts & HASH) == 0) {
+                    return false;
+                }
+                has_finish = true;
+                continue;
             case SXML_REGISTER_OPEN_VALUES:
                 facts &= ~(unsigned)(VALUE | INTEGER);
                 facts |= VALUE_CURSOR;

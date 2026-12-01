@@ -1,0 +1,181 @@
+#include "register_plan_internal.h"
+
+#include "evaluator_internal.h"
+#include "memory_internal.h"
+#include "xdm_internal.h"
+#include "xdm_map_internal.h"
+
+#include <stdalign.h>
+#include <string.h>
+
+typedef struct sxml_array_members {
+    sxml_item array;
+    sxml_sequence_iterator items;
+    size_t index;
+    size_t count;
+} sxml_array_members;
+
+/* A speculative scan must never resume a producer or force its errors. */
+static bool starts_stored_cursor(sxml_sequence sequence, sxml_sequence_iterator *iterator) {
+    switch (sxml_sequence_get_representation(sequence)) {
+    case SXML_SEQUENCE_REPRESENTATION_EMPTY:
+    case SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM:
+    case SXML_SEQUENCE_REPRESENTATION_VECTOR:
+    case SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE:
+    case SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE:
+        *iterator = sxml_sequence_iterator_start(sequence);
+        return true;
+    case SXML_SEQUENCE_REPRESENTATION_CONCATENATION:
+    case SXML_SEQUENCE_REPRESENTATION_LAZY:
+        return false;
+    }
+    return false;
+}
+
+static bool next_array_item(sxml_array_members *members, uint64_t waiting_steps,
+                             uint64_t *steps, sxml_iteration_step *item) {
+    for (;;) {
+        if (sxml_sequence_iterator_next(&members->items, NULL, item) != SXML_STATUS_OK) {
+            return false;
+        }
+        if (item->has_item || members->index == members->count) {
+            return true;
+        }
+        if (*steps >= waiting_steps) {
+            return false;
+        }
+        *steps += 1;
+        sxml_sequence member;
+        if (sxml_array_get_member(members->array, members->index++, &member) != SXML_STATUS_OK ||
+            !starts_stored_cursor(member, &members->items)) {
+            return false;
+        }
+    }
+}
+
+static bool next_indexed_members(sxml_item array, sxml_item index, size_t count,
+                                  sxml_array_members *members) {
+    if (index.representation != SXML_ITEM_REPRESENTATION_INTEGER || index.payload.integer <= 0 ||
+        (uint64_t)index.payload.integer > count) {
+        return false;
+    }
+    sxml_sequence nested;
+    if (sxml_array_get_member(array, (size_t)index.payload.integer - 1, &nested) != SXML_STATUS_OK ||
+        nested.content.representation != SXML_ITEM_REPRESENTATION_ARRAY_CELL) {
+        return false;
+    }
+    *members = (sxml_array_members){.array = nested.content,
+                                   .items = sxml_sequence_iterator_start(sxml_sequence_empty())};
+    return sxml_array_get_size(members->array, &members->count) == SXML_STATUS_OK;
+}
+
+static bool append_new_member(const sxml_register_plan *plan, sxml_item membership, sxml_item item,
+                              size_t count, uint64_t *seen, sxml_sequence_builder *output) {
+    if (item.representation != SXML_ITEM_REPRESENTATION_INTEGER ||
+        item.type_or_node_index != SXML_TYPE_XS_INTEGER ||
+        item.payload.integer <= 0 || (uint64_t)item.payload.integer > count) {
+        return false;
+    }
+    const size_t index = (size_t)item.payload.integer - 1;
+    const uint64_t bit = UINT64_C(1) << (index % 64);
+    if ((seen[index / 64] & bit) != 0) {
+        return true;
+    }
+    seen[index / 64] |= bit;
+    if (membership.representation != 0) {
+        bool present;
+        if (sxml_map_has_key(membership, item, &present) != SXML_STATUS_OK) {
+            return false;
+        }
+        if (present != plan->keeps_present) {
+            return true;
+        }
+    }
+    return sxml_sequence_builder_append_item(output, item) == SXML_STATUS_OK;
+}
+
+static bool run_scan(sxml_dynamic_context *context, const sxml_register_plan *plan,
+                      const sxml_register_distinct_inputs *inputs, size_t count,
+                      uint64_t *seen, sxml_sequence_builder *output, sxml_sequence *result) {
+    const uint64_t remaining =
+        context->maximum_evaluation_step_count - context->evaluation_step_count;
+    sxml_sequence_iterator indexes;
+    sxml_array_members members;
+    sxml_iteration_step item;
+    uint64_t steps = 0;
+    for (size_t pc = 0; steps < remaining; ++steps) {
+        const sxml_register_instruction instruction = plan->instructions[pc++];
+        switch ((unsigned)instruction.opcode) {
+        case SXML_REGISTER_OPEN_DISTINCT:
+            if (!starts_stored_cursor(inputs->indexes, &indexes)) {
+                return false;
+            }
+            break;
+        case SXML_REGISTER_NEXT_INDEX:
+            if (sxml_sequence_iterator_next(&indexes, NULL, &item) != SXML_STATUS_OK) {
+                return false;
+            }
+            if (!item.has_item) {
+                pc = instruction.b;
+            } else if (!next_indexed_members(inputs->array, item.item, count, &members)) {
+                return false;
+            }
+            break;
+        case SXML_REGISTER_NEXT_MEMBER:
+            if (!next_array_item(&members, remaining, &steps, &item)) {
+                return false;
+            }
+            if (!item.has_item) {
+                pc = instruction.b;
+            }
+            break;
+        case SXML_REGISTER_ADD_DISTINCT:
+            if (!append_new_member(plan, inputs->membership, item.item, count, seen, output)) {
+                return false;
+            }
+            pc = instruction.b;
+            break;
+        case SXML_REGISTER_FINISH_DISTINCT:
+            return sxml_sequence_builder_finish(output, result) == SXML_STATUS_OK &&
+                   sxml_dynamic_context_charge_steps(context, steps) == SXML_STATUS_OK;
+        default:
+            return false;
+        }
+    }
+    return false;
+}
+
+sxml_status sxml_register_distinct_plan_run(sxml_dynamic_context *context,
+                                           const sxml_register_plan *plan,
+                                           const sxml_register_distinct_inputs *inputs,
+                                           bool *handled, sxml_sequence *result) {
+    *handled = false;
+    size_t count;
+    if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
+        sxml_array_get_size(inputs->array, &count) != SXML_STATUS_OK || count > 1048576) {
+        return SXML_STATUS_OK;
+    }
+
+    /* The bitset represents membership of integer values 1 through count. */
+    const size_t words = (count + 63) / 64;
+    uint64_t local[8];
+    void *memory = local;
+    if (words > sizeof(local) / sizeof(*local) &&
+        sxml_allocator_allocate_array(context->allocator,
+            (sxml_array_allocation_request){.element_count = words, .element_size = sizeof(*local),
+                .element_alignment = alignof(uint64_t)}, &memory) != SXML_STATUS_OK) {
+        return SXML_STATUS_OK;
+    }
+    memset(memory, 0, words * sizeof(*local));
+    sxml_sequence_builder *output = NULL;
+    if (sxml_sequence_builder_create(context->allocator,
+            &(sxml_sequence_builder_configuration){.item_heap = context->item_heap}, &output) ==
+        SXML_STATUS_OK) {
+        *handled = run_scan(context, plan, inputs, count, memory, output, result);
+    }
+    sxml_sequence_builder_destroy(output);
+    if (memory != local) {
+        sxml_allocator_release(context->allocator, memory);
+    }
+    return SXML_STATUS_OK;
+}

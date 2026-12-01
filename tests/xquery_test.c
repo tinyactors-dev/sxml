@@ -998,7 +998,55 @@ static void test_scalar_recursive_function_and_fallback(sxml_test_state *state) 
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_register_scans_array_members(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    const sxml_byte_view query = TEXT(
+        "let $array := [[(2, 3), 2], [3, 1], []], $seen := map{3: true()}, $from := (1, 2, 3) "
+        "let $next := distinct-values(for $i in $from for $child in $array($i)?* "
+        "where not(map:contains($seen, $child)) return $child) "
+        "return ($next, count($next))");
+    sxml_xquery_query *compiled = NULL;
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = query},
+        &compiled) == SXML_STATUS_OK);
+    char plan[1024] = {0};
+    size_t size = 0;
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+        &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "NextMember") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "AddDistinct without map membership") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    query_run run = {.expression_text = query};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2 1 2")));
+
+    run.expression_text = TEXT(
+        "let $array := [[1, 2], [2, 1]] "
+        "return distinct-values(for $i in 1 to 2 for $child in $array($i)?* "
+        "where map:contains(map{2: true()}, $child) return $child)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2")));
+
+    run.expression_text = TEXT(
+        "let $array := [[2.0, 2, 0, -2, 0], [1]] "
+        "let $out := distinct-values(for $i in 1 to 2 return $array($i)?*) "
+        "return ($out[1] instance of xs:decimal, $out)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true 2 0 -2 1")));
+
+    run.expression_text = TEXT(
+        "let $array := [[1]] return distinct-values(for $i in 1 to 2 return $array($i)?*)");
+    SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAY0001")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xquery_test_cases[] = {
+    {.name = "register_scans_array_members", .function = test_register_scans_array_members},
     {.name = "scalar_recursive_function_and_fallback", .function = test_scalar_recursive_function_and_fallback},
     {.name = "register_report_and_fallback", .function = test_register_report_and_fallback},
     {.name = "register_keyed_and_scalar_plans", .function = test_register_keyed_and_scalar_plans},

@@ -696,6 +696,11 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
         case SXML_REGISTER_INTEGER_BINARY:
         case SXML_REGISTER_ADD_INTEGER:
         case SXML_REGISTER_AFFINE_SUM:
+        case SXML_REGISTER_OPEN_DISTINCT:
+        case SXML_REGISTER_NEXT_INDEX:
+        case SXML_REGISTER_NEXT_MEMBER:
+        case SXML_REGISTER_ADD_DISTINCT:
+        case SXML_REGISTER_FINISH_DISTINCT:
             status = SXML_STATUS_INVALID_ARGUMENT;
             break;
         }

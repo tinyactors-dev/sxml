@@ -94,7 +94,8 @@ static sxml_ir_atom_view call_arguments(const sxml_ir_unit *unit,
     }
     const sxml_native_function_view libraries[] = {sxml_function_library_string,
                                                      sxml_function_library_sequence,
-                                                     sxml_function_library_numeric};
+                                                     sxml_function_library_numeric,
+                                                     sxml_function_library_map};
     for (size_t library = 0; library < sizeof(libraries) / sizeof(*libraries); ++library) {
         for (size_t i = 0; i < libraries[library].native_function_count; ++i) {
             if (target == &libraries[library].native_functions[i]) {
@@ -876,10 +877,172 @@ static bool compile_path_integer_sum(reader row, sxml_register_plan *plan) {
     return true;
 }
 
+static bool is_wildcard_lookup(const sxml_ir_expression *expression, sxml_ir_slot array) {
+    return expression != NULL && expression->expression_kind == SXML_IR_EXPRESSION_KIND_LOOKUP &&
+           expression->item_demand == 0 && expression->deferred_input.value == 0 &&
+           expression->lookup.key.atom_kind == SXML_IR_ATOM_KIND_NONE &&
+           reads(expression->lookup.value, array);
+}
+
+static bool is_true_literal(reader row) {
+    const sxml_ir_expression *expression = current(row);
+    if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_ATOM ||
+        expression->atom.atom_kind != SXML_IR_ATOM_KIND_CONSTANT) {
+        return false;
+    }
+    const sxml_item item = sxml_ir_unit_get_constant(row.unit, expression->atom.constant).content;
+    sxml_atomic_datum datum;
+    return item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN &&
+           sxml_atomic_item_get_datum(item, &datum) == SXML_STATUS_OK &&
+           datum.datum_details.boolean;
+}
+
+static bool is_empty_expression(const sxml_ir_expression *expression) {
+    return expression->expression_kind == SXML_IR_EXPRESSION_KIND_SEQUENCE &&
+           expression->sequence.atom_count == 0;
+}
+
+/* Find a focus-independent map operand hoisted before a member filter.
+   The witness prevents reading it when the lookup supplies no items. */
+static bool describe_membership(reader row, sxml_ir_slot members, sxml_register_plan *plan) {
+    sxml_ir_slot witness, map_slot;
+    const sxml_ir_expression *some = take_let(&row, &witness);
+    if (some == NULL || some->expression_kind != SXML_IR_EXPRESSION_KIND_QUANTIFIED ||
+        some->quantified.quantifier != SXML_IR_QUANTIFIER_SOME ||
+        !reads(some->quantified.input, members) ||
+        !is_true_literal((reader){row.unit, some->quantified.condition})) {
+        return false;
+    }
+    const sxml_ir_expression *guard = take_let(&row, &map_slot);
+    if (guard == NULL || guard->expression_kind != SXML_IR_EXPRESSION_KIND_CONDITIONAL ||
+        !reads(guard->conditional.condition, witness) ||
+        !is_empty_expression(sxml_ir_unit_get_expression(row.unit, guard->conditional.else_branch))) {
+        return false;
+    }
+    const sxml_ir_expression *coerce =
+        sxml_ir_unit_get_expression(row.unit, guard->conditional.then_branch);
+    if (coerce->expression_kind != SXML_IR_EXPRESSION_KIND_COERCE ||
+        coerce->deferred_input.value != 0 ||
+        coerce->coercion.role != SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT ||
+        coerce->coercion.sequence_type.item_type.index != SXML_TYPE_MAP ||
+        coerce->coercion.sequence_type.occurrence != SXML_OCCURRENCE_EXACTLY_ONE) {
+        return false;
+    }
+    const sxml_ir_expression *selection = tail_value(row);
+    if (selection->expression_kind != SXML_IR_EXPRESSION_KIND_MAP || selection->item_demand != 0 ||
+        selection->deferred_input.value != 0 || !reads(selection->map.input, members) ||
+        selection->map.flags != 0 || selection->map.focus.context_position.value != 0 ||
+        selection->map.focus.context_size.value != 0) {
+        return false;
+    }
+    const sxml_ir_slot focus = selection->map.focus.context_value;
+    row.expression = selection->map.body;
+    sxml_ir_slot key, condition;
+    if (!take_coerce(&row, focus, SXML_TYPE_XS_ANY_ATOMIC_TYPE, SXML_OCCURRENCE_EXACTLY_ONE, &key)) {
+        return false;
+    }
+    const sxml_ir_atom_view lookup = call_arguments(row.unit, take_let(&row, &condition),
+                                                     SXML_BYTE_VIEW_FROM_LITERAL("contains"));
+    if (lookup.atom_count != 2 || !reads(lookup.atoms[0], map_slot) || !reads(lookup.atoms[1], key)) {
+        return false;
+    }
+    plan->keeps_present = true;
+    reader tail = row;
+    sxml_ir_slot negation;
+    const sxml_ir_atom_view negate = call_arguments(row.unit, take_let(&tail, &negation),
+                                                     SXML_BYTE_VIEW_FROM_LITERAL("not"));
+    if (negate.atom_count == 1 && reads(negate.atoms[0], condition)) {
+        row = tail;
+        condition = negation;
+        plan->keeps_present = false;
+    }
+    const sxml_ir_expression *choose = current(row);
+    if (choose->expression_kind != SXML_IR_EXPRESSION_KIND_CONDITIONAL ||
+        choose->deferred_input.value != 0 || !reads(choose->conditional.condition, condition)) {
+        return false;
+    }
+    const sxml_ir_expression *keep = sxml_ir_unit_get_expression(row.unit, choose->conditional.then_branch);
+    if (keep->expression_kind != SXML_IR_EXPRESSION_KIND_ATOM || !reads(keep->atom, focus) ||
+        !is_empty_expression(sxml_ir_unit_get_expression(row.unit, choose->conditional.else_branch))) {
+        return false;
+    }
+    const sxml_ir_atom source = coerce->coercion.value;
+    if (reads(source, members) || reads(source, witness)) {
+        return false;
+    }
+    plan->membership_map = source;
+    return true;
+}
+
+static bool compile_distinct_members(reader row, sxml_register_plan *plan) {
+    const sxml_ir_expression *map_binding = current(row);
+    sxml_ir_slot mapped;
+    const sxml_ir_expression *map = take_let(&row, &mapped);
+    if (map == NULL || map->expression_kind != SXML_IR_EXPRESSION_KIND_MAP || map->item_demand != 0 ||
+        map->map.flags != 0 || map->map.focus.context_position.value != 0 ||
+        map->map.focus.context_size.value != 0) {
+        return false;
+    }
+    const sxml_ir_expression *coerce_binding = current(row);
+    sxml_ir_slot values;
+    if (!take_coerce(&row, mapped, SXML_TYPE_XS_ANY_ATOMIC_TYPE, SXML_OCCURRENCE_ZERO_OR_MORE, &values)) {
+        return false;
+    }
+    const sxml_ir_expression *consumer = tail_value(row);
+    if (consumer->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+        if (!map_binding->let.has_single_reader || !coerce_binding->let.has_single_reader) {
+            return false;
+        }
+        consumer = take_let(&row, &plan->result_slot);
+        plan->continuation = row.expression;
+    }
+    const sxml_ir_atom_view args = call_arguments(row.unit, consumer,
+                                                   SXML_BYTE_VIEW_FROM_LITERAL("distinct-values"));
+    if (args.atom_count != 1 || !reads(args.atoms[0], values) || !codepoint_default(row.unit)) {
+        return false;
+    }
+
+    row.expression = map->map.body;
+    sxml_ir_slot selected;
+    const sxml_ir_expression *lookup = take_let(&row, &selected);
+    if (lookup == NULL || lookup->expression_kind != SXML_IR_EXPRESSION_KIND_DYNAMIC_CALL ||
+        lookup->item_demand != 0 || lookup->dynamic_call.arguments.atom_count != 1) {
+        return false;
+    }
+    const sxml_ir_atom_view indexes = sxml_ir_unit_get_atoms(row.unit, lookup->dynamic_call.arguments);
+    if (indexes.atom_count != 1 || !reads(indexes.atoms[0], map->map.focus.context_value)) {
+        return false;
+    }
+    if (reads(lookup->dynamic_call.function_item, map->map.focus.context_value)) {
+        return false;
+    }
+    if (!is_wildcard_lookup(tail_value(row), selected)) {
+        sxml_ir_slot members;
+        if (!is_wildcard_lookup(take_let(&row, &members), selected) ||
+            !describe_membership(row, members, plan) ||
+            reads(plan->membership_map, selected) ||
+            reads(plan->membership_map, map->map.focus.context_value)) {
+            return false;
+        }
+    }
+    plan->reduction = SXML_REGISTER_DISTINCT;
+    plan->input_rows = map->map.input;
+    plan->indexed_array = lookup->dynamic_call.function_item;
+    emit(plan, SXML_REGISTER_OPEN_DISTINCT, 0, 0);
+    const uint8_t next_index = plan->instruction_count;
+    emit(plan, SXML_REGISTER_NEXT_INDEX, 0, 0);
+    const uint8_t next_member = plan->instruction_count;
+    emit(plan, SXML_REGISTER_NEXT_MEMBER, 0, next_index);
+    emit(plan, SXML_REGISTER_ADD_DISTINCT, 0, next_member);
+    plan->instructions[next_index].b = plan->instruction_count;
+    emit(plan, SXML_REGISTER_FINISH_DISTINCT, 0, 0);
+    return true;
+}
+
 static sxml_status compile_region(sxml_ir_unit *unit, sxml_ir_expression_index index) {
     bool (*const compilers[])(reader, sxml_register_plan *) = {
         compile_reduction, compile_attribute_reduction, compile_report, compile_group, compile_join,
-        compile_path_integer_sum, compile_integer_sum,
+        compile_path_integer_sum, compile_integer_sum, compile_distinct_members,
     };
     for (size_t i = 0; i < sizeof(compilers) / sizeof(*compilers); ++i) {
         sxml_register_plan plan = {.entry = index};
@@ -927,7 +1090,8 @@ static bool has_register_consumer(const sxml_ir_unit *unit) {
             sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("count")) ||
             sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("exists")) ||
             sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("empty")) ||
-            sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("sum"))) {
+            sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("sum")) ||
+            sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("distinct-values"))) {
             return true;
         }
     }
@@ -1036,7 +1200,8 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             "JumpFalse", "AppendRow", "Jump", "FinishText", "OpenInput", "OpenHash",
             "HashCount", "SortKeys", "NextKey", "LookupCount", "OpenReduction", "Tally",
             "FinishReduction", "AttributeTally", "OpenValues", "NextValue", "CastInteger",
-            "IntegerBinary", "AddInteger", "AffineSum"};
+            "IntegerBinary", "AddInteger", "AffineSum", "OpenDistinct", "NextIndex",
+            "NextMember", "AddDistinct", "FinishDistinct"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
         sxml_text_form_write_text(&out, "Register plan (ordinary IR fallback)\n");
         for (size_t i = 0; i < plan->instruction_count; ++i) {
@@ -1189,6 +1354,7 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 sxml_text_form_write_unsigned(&out, instruction.b);
                 break;
             case SXML_REGISTER_FINISH_REDUCTION:
+            case SXML_REGISTER_FINISH_DISTINCT:
                 if (plan->result_slot.value != 0) {
                     sxml_text_form_write_text(&out, " -> $");
                     sxml_text_form_write_unsigned(&out, plan->result_slot.value);
@@ -1200,6 +1366,18 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 break;
             case SXML_REGISTER_SORT_KEYS:
             case SXML_REGISTER_FINISH_TEXT:
+            case SXML_REGISTER_OPEN_DISTINCT:
+                break;
+            case SXML_REGISTER_NEXT_INDEX:
+            case SXML_REGISTER_NEXT_MEMBER:
+            case SXML_REGISTER_ADD_DISTINCT:
+                if (instruction.opcode == SXML_REGISTER_ADD_DISTINCT &&
+                    plan->membership_map.atom_kind != SXML_IR_ATOM_KIND_NONE) {
+                    sxml_text_form_write_text(&out, plan->keeps_present
+                        ? " with map membership" : " without map membership");
+                }
+                sxml_text_form_write_text(&out, " -> ");
+                sxml_text_form_write_unsigned(&out, instruction.b);
                 break;
             }
             sxml_text_form_write_text(&out, "\n");
@@ -1209,6 +1387,9 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 ? "Eligibility: stored value sequence"
                 : "Eligibility: completed arena with flat untyped values");
             sxml_text_form_write_text(&out, ", inline integer arithmetic, default depth and step budgets\n");
+        } else if (plan->reduction == SXML_REGISTER_DISTINCT) {
+            sxml_text_form_write_text(&out,
+                "Eligibility: stored arrays and integer values within the indexed array's bounds\n");
         } else {
             sxml_text_form_write_text(&out,
                 "Eligibility: completed arena, compatible field types and cardinalities, default step budget\n");

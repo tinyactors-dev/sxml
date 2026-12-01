@@ -7177,25 +7177,46 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
         task->output_cursor != NULL || task->item_demand != 0) {
         return false;
     }
-    if (plan->reduction == SXML_REGISTER_SUM) {
-        sxml_register_integer_inputs inputs = {0};
-        const bool has_input = plan->path.count == 0
-            ? sxml_machine_peek_atom(context, plan->input_rows, &inputs.values)
-            : sxml_read_register_root(context, plan->path.input, &inputs.root);
-        if (!has_input) {
-            return false;
-        }
-        if (plan->integer_operand.atom_kind != SXML_IR_ATOM_KIND_NONE) {
-            sxml_sequence operand;
-            if (!sxml_machine_peek_atom(context, plan->integer_operand, &operand) ||
-                operand.content.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
-                return false;
-            }
-            inputs.operand = operand.content.payload.integer;
-        }
+    if (plan->reduction == SXML_REGISTER_SUM || plan->reduction == SXML_REGISTER_DISTINCT) {
         sxml_sequence result;
         bool handled;
-        *status = sxml_register_integer_plan_run(context, plan, &inputs, &handled, &result);
+        if (plan->reduction == SXML_REGISTER_SUM) {
+            sxml_register_integer_inputs inputs = {0};
+            const bool has_input = plan->path.count == 0
+                ? sxml_machine_peek_atom(context, plan->input_rows, &inputs.values)
+                : sxml_read_register_root(context, plan->path.input, &inputs.root);
+            if (!has_input) {
+                return false;
+            }
+            if (plan->integer_operand.atom_kind != SXML_IR_ATOM_KIND_NONE) {
+                sxml_sequence operand;
+                if (!sxml_machine_peek_atom(context, plan->integer_operand, &operand) ||
+                    operand.content.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+                    return false;
+                }
+                inputs.operand = operand.content.payload.integer;
+            }
+            *status = sxml_register_integer_plan_run(context, plan, &inputs, &handled, &result);
+        } else {
+            sxml_register_distinct_inputs inputs = {0};
+            sxml_sequence array;
+            if (!sxml_machine_peek_atom(context, plan->input_rows, &inputs.indexes) ||
+                !sxml_machine_peek_atom(context, plan->indexed_array, &array) ||
+                array.content.representation != SXML_ITEM_REPRESENTATION_ARRAY_CELL) {
+                return false;
+            }
+            inputs.array = array.content;
+            if (plan->membership_map.atom_kind != SXML_IR_ATOM_KIND_NONE) {
+                sxml_sequence map;
+                if (!sxml_machine_peek_atom(context, plan->membership_map, &map) ||
+                    map.content.representation != SXML_ITEM_REPRESENTATION_MAP_CELL ||
+                    map.content.type_or_node_index != SXML_TYPE_MAP) {
+                    return false;
+                }
+                inputs.membership = map.content;
+            }
+            *status = sxml_register_distinct_plan_run(context, plan, &inputs, &handled, &result);
+        }
         if (*status == SXML_STATUS_OK && handled) {
             if (plan->continuation.value == 0) {
                 *status = sxml_machine_finish(context, result);

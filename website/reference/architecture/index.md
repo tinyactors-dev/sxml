@@ -395,3 +395,24 @@ and its scalar operations. Regression tests exercise dynamic calls,
 declared element and integer types, deep trees, wide integers, and
 error propagation. Typed or malformed attribute values that the
 inline reader cannot handle use ordinary IR.
+
+## Deduplicating a scan of nested arrays
+
+The register compiler can connect a lookup over several array indexes
+to `distinct-values()`. The program reads nested array members directly
+and keeps the first occurrence of every value in output order. When
+the query also tests membership in an invariant map, the program
+performs that lookup only once per distinct value.
+
+The current plan handles stored positive integers up to the size of
+the outer array, so it can mark them in a bitset. Mixed types, lazy
+values, or results outside that range use ordinary IR.
+
+| Three dependency-graph evaluations | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| Wide graph, 4,095 vertices | 183,642,970 | 77,328,993 | 57.9% |
+| Chain, 511 vertices | 51,340,862 | 38,445,734 | 25.1% |
+
+Both graph checksums matched. Tests also cover output ordering, a
+sequence within an array member, a decimal equal to an integer, and
+an out-of-bounds lookup.
