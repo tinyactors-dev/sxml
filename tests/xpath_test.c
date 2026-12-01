@@ -467,6 +467,18 @@ static void test_slice_queries_round_trip(sxml_test_state *state) {
     }
 }
 
+static void test_positional_filters_read_the_known_size(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "(1 to 1000000)[last()], (1 to 4)[position() eq last()], "
+        "(9, 8, 7)[last() gt position()], empty(()[last()]), 'one'[last()], "
+        "name(parse-xml('<p><a/><b/><c/></p>')/p/c/preceding-sibling::*[last()])")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("1000000 4 9 8 true() \"one\" \"a\"")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 /* ----------------------------------------------------- Static context */
 
 static void test_static_context_binds_namespaces_and_variables(sxml_test_state *state) {
@@ -1553,6 +1565,7 @@ static void test_compile_and_evaluate_survive_every_allocation_failure(
 
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
+    {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

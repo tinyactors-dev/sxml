@@ -4491,9 +4491,9 @@ static const sxml_ir_expression *sxml_past_global_reads(sxml_dynamic_context *co
 /*
  * Recognizes a positional filter (glossary `positional_filter`): a FILTER
  * whose predicate compares the context position with an atom the FILTER
- * does not bind (a constant, a variable or a global: fixed while the
- * FILTER runs), as $s[position() > 1], $s[position() >= $n] and, with the
- * range hoisted out of the predicate (D224), $s[position() = $n to $m].
+ * does not bind per item (a constant, variable, global or context size),
+ * as $s[position() > 1], $s[position() = last()] and, with the range
+ * hoisted out of the predicate (D224), $s[position() = $n to $m].
  * The other operand must be the empty sequence, one inline xs:integer or,
  * for a general comparison, an integer range; anything else (a double, an
  * untyped value, a type error) is left to the loop, which raises what the
@@ -4522,8 +4522,7 @@ static void sxml_filter_find_positions(sxml_dynamic_context *context,
     }
     const sxml_ir_atom other = is_position_left ? binary->right_operand : binary->left_operand;
     if (other.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
-        (other.slot.value == filter->focus.context_value.value ||
-         other.slot.value == filter->focus.context_size.value)) {
+        other.slot.value == filter->focus.context_value.value) {
         return;
     }
     sxml_position_comparison comparison;
@@ -4531,8 +4530,17 @@ static void sxml_filter_find_positions(sxml_dynamic_context *context,
     if (!sxml_position_comparison_read(
             (sxml_position_operand){.binary_operator = binary->operator,
                                     .is_position_left = is_position_left},
-            &comparison) ||
-        !sxml_machine_peek_atom(context, other, &value)) {
+            &comparison)) {
+        return;
+    }
+    if (other.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
+        other.slot.value == filter->focus.context_size.value) {
+        const uint64_t size = task->details.loop.size;
+        if (size > INT64_MAX) {
+            return;
+        }
+        value = sxml_sequence_from_item(sxml_atomic_item_from_integer((int64_t)size));
+    } else if (!sxml_machine_peek_atom(context, other, &value)) {
         return;
     }
     const sxml_sequence_representation representation = sxml_sequence_get_representation(value);
@@ -4614,6 +4622,20 @@ static sxml_status sxml_filter_by_positions(sxml_dynamic_context *context,
     if (representation == SXML_SEQUENCE_REPRESENTATION_CONCATENATION ||
         representation == SXML_SEQUENCE_REPRESENTATION_LAZY) {
         return SXML_STATUS_OK;
+    }
+    const sxml_evaluator_task *task = sxml_machine_top(context);
+    if (filter->focus.context_size.value != 0 && task->details.loop.size <= INT64_MAX) {
+        /* fn:last() lowers to a read of this loop's context-size slot. */
+        const sxml_ir_expression *predicate =
+            sxml_ir_unit_get_expression(task->function->unit, filter->predicate);
+        if (predicate->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
+            predicate->atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
+            predicate->atom.slot.value == filter->focus.context_size.value) {
+            const int64_t last = (int64_t)task->details.loop.size;
+            outcome->is_handled = true;
+            return sxml_filter_finish_positions(context,
+                (sxml_position_interval){.first_position = last, .last_position = last});
+        }
     }
     sxml_positional_filter positional = {.is_positional = false,
                                          .positions = {.first_position = 0, .last_position = 0}};

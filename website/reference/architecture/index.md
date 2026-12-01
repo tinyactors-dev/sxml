@@ -146,3 +146,24 @@ An experiment that changed only the existing fused path made the ID
 query cheaper but left the names query nearly unchanged. Keeping node
 numbers across individual axis steps let both benefit, even where the
 compiler still uses ordinary IR.
+
+## Positional predicates on sequences with a known length
+
+The evaluator already obtains the context length for `last()` and has a
+way to read a positional slice of a stored sequence. A predicate that
+reads this length directly can select the final item by index. A
+comparison such as `position() eq last()` or `position() lt last()` can
+use the same length as a bound. The shortcut preserves the sequence's
+order, including the direction of a reverse-axis predicate. Lazy and
+concatenated inputs use the regular predicate loop.
+
+| Three XQuery evaluations | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| Catalog names, count and endpoints | 68,083,518 | 17,696,289 | 3.8× |
+| Catalog IDs, count and endpoints | 69,093,132 | 18,705,903 | 3.7× |
+| `(1 to 1000000)[last()]` | 2,046,022,555 | 19,804 | 103,313× |
+| `(1000000 to 2000000)[position() eq last()]` | 5,127,027,488 | 20,078 | 255,355× |
+
+The range queries isolate the positional operation. Their input already
+stores just its endpoints, so the optimized evaluator does constant work.
+All four results matched the baseline.
