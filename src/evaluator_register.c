@@ -3,6 +3,12 @@
 #include "register_plan_internal.h"
 
 #include "evaluator_internal.h"
+#include "hash_internal.h"
+#include "memory_internal.h"
+
+#include <stdalign.h>
+#include <stdlib.h>
+#include <string.h>
 
 typedef struct {
     sxml_named_axis_cursor levels[SXML_FORWARD_PATH_MAX_STEPS];
@@ -27,8 +33,23 @@ static bool next_row(path_cursor *cursor, const sxml_forward_path *path,
     }
 }
 
+static bool read_stored_text(sxml_node_reference node, sxml_byte_view *text) {
+    if (!sxml_arena_flat_untyped_text(node, text)) {
+        return false;
+    }
+    if (text->byte_count == 0) {
+        *text = SXML_BYTE_VIEW_FROM_LITERAL("");
+    }
+    return true;
+}
+
 static bool read_field(sxml_node_reference row, sxml_register_field field, sxml_byte_view *text) {
     sxml_named_axis_cursor cursor;
+    if (field.child.index == 0) {
+        sxml_arena_named_axis_start(row, SXML_AXIS_ATTRIBUTE, field.attribute, &cursor);
+        *text = (sxml_byte_view){0};
+        return !sxml_arena_named_axis_next(&cursor, &row) || read_stored_text(row, text);
+    }
     sxml_arena_named_axis_start(row, SXML_AXIS_CHILD, field.child, &cursor);
     sxml_node_reference child;
     *text = (sxml_byte_view){0};
@@ -45,7 +66,7 @@ static bool read_field(sxml_node_reference row, sxml_register_field field, sxml_
             return true;
         }
     }
-    return sxml_arena_flat_untyped_text(child, text);
+    return read_stored_text(child, text);
 }
 
 /* Exact for unsigned decimal lexicals with a nonnegative integer on the
@@ -82,16 +103,16 @@ static bool decimal_ge(sxml_byte_view text, uint64_t minimum, bool *passes) {
 }
 
 static sxml_status append_row(sxml_output_stream stream, bool has_rows,
-                               const sxml_byte_view *text) {
-    const sxml_byte_view parts[] = {
-        has_rows ? SXML_BYTE_VIEW_FROM_LITERAL("\n") : (sxml_byte_view){0},
-        text[1], SXML_BYTE_VIEW_FROM_LITERAL("|"), text[2],
-        SXML_BYTE_VIEW_FROM_LITERAL("|"), text[0],
-    };
+                               const sxml_register_plan *plan, const sxml_byte_view *text) {
     sxml_status status = SXML_STATUS_OK;
-    for (size_t i = 0; status == SXML_STATUS_OK && i < sizeof(parts) / sizeof(*parts); ++i) {
-        if (parts[i].byte_count != 0) {
-            status = sxml_output_stream_write(stream, parts[i]);
+    if (has_rows && plan->separator.byte_count != 0) {
+        status = sxml_output_stream_write(stream, plan->separator);
+    }
+    for (uint8_t i = 0; status == SXML_STATUS_OK && i < plan->part_count; ++i) {
+        const sxml_register_part part = plan->parts[i];
+        const sxml_byte_view value = part.reads_register ? text[part.text_register] : part.literal;
+        if (value.byte_count != 0) {
+            status = sxml_output_stream_write(stream, value);
         }
     }
     return status;
@@ -113,8 +134,146 @@ static sxml_status finish_text(sxml_item_heap *heap, sxml_byte_view text, sxml_s
     return status;
 }
 
+typedef struct {
+    sxml_byte_view key;
+    uint64_t count;
+    uint64_t last_row;
+} key_count;
+
+typedef struct {
+    key_count *slots;
+    size_t capacity;
+    size_t load;
+    key_count **ordered;
+    size_t position;
+} count_table;
+
+static key_count *lookup(count_table table, sxml_byte_view key) {
+    const size_t mask = table.capacity - 1;
+    size_t slot = sxml_hash_table_bytes(0, key) & mask;
+    while (table.slots[slot].key.bytes != NULL &&
+           !sxml_byte_view_equals(table.slots[slot].key, key)) {
+        slot = (slot + 1) & mask;
+    }
+    return &table.slots[slot];
+}
+
+static sxml_status expand_counts(sxml_allocator allocator, count_table *table) {
+    const size_t capacity = table->capacity == 0 ? 32 : table->capacity * 2;
+    if (capacity <= table->capacity) {
+        return SXML_STATUS_ARITHMETIC_OVERFLOW;
+    }
+    void *memory = NULL;
+    const sxml_status status = sxml_allocator_allocate_array(allocator,
+        (sxml_array_allocation_request){.element_count = capacity, .element_size = sizeof(key_count),
+            .element_alignment = alignof(key_count)}, &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    memset(memory, 0, capacity * sizeof(key_count));
+    count_table grown = {.slots = memory, .capacity = capacity, .load = table->load};
+    for (size_t i = 0; i < table->capacity; ++i) {
+        const key_count entry = table->slots[i];
+        if (entry.key.bytes != NULL) {
+            *lookup(grown, entry.key) = entry;
+        }
+    }
+    sxml_allocator_release(allocator, table->slots);
+    *table = grown;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status count_key(sxml_allocator allocator, count_table *table, sxml_byte_view key,
+                             uint64_t ordinal) {
+    if (key.bytes == NULL) {
+        key = SXML_BYTE_VIEW_FROM_LITERAL("");
+    }
+    key_count *entry = lookup(*table, key);
+    if (entry->key.bytes == NULL) {
+        if (table->load >= table->capacity / 2) {
+            const sxml_status status = expand_counts(allocator, table);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            entry = lookup(*table, key);
+        }
+        entry->key = key;
+        ++table->load;
+    }
+    if (entry->last_row != ordinal) {
+        entry->last_row = ordinal;
+        ++entry->count;
+    }
+    return SXML_STATUS_OK;
+}
+
+static sxml_status count_attributes(sxml_allocator allocator, count_table *table,
+                                    sxml_node_reference row, sxml_register_field field,
+                                    uint64_t ordinal, bool *supported) {
+    sxml_named_axis_cursor children;
+    sxml_arena_named_axis_start(row, SXML_AXIS_CHILD, field.child, &children);
+    sxml_node_reference child;
+    while (sxml_arena_named_axis_next(&children, &child)) {
+        sxml_named_axis_cursor attributes;
+        sxml_arena_named_axis_start(child, SXML_AXIS_ATTRIBUTE, field.attribute, &attributes);
+        sxml_node_reference attribute;
+        if (sxml_arena_named_axis_next(&attributes, &attribute)) {
+            sxml_byte_view key;
+            if (!sxml_arena_flat_untyped_text(attribute, &key)) {
+                *supported = false;
+                break;
+            }
+            const sxml_status status = count_key(allocator, table, key, ordinal);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
+static int compare_counts(const void *left, const void *right) {
+    const sxml_byte_view a = (*(const key_count *const *)left)->key;
+    const sxml_byte_view b = (*(const key_count *const *)right)->key;
+    const size_t common = a.byte_count < b.byte_count ? a.byte_count : b.byte_count;
+    const int cmp = common == 0 ? 0 : memcmp(a.bytes, b.bytes, common);
+    return cmp != 0 ? cmp : (a.byte_count > b.byte_count) - (a.byte_count < b.byte_count);
+}
+
+static sxml_status sort_counts(sxml_allocator allocator, count_table *table) {
+    if (table->load == 0) {
+        return SXML_STATUS_OK;
+    }
+    void *memory = NULL;
+    const sxml_status status = sxml_allocator_allocate_array(allocator,
+        (sxml_array_allocation_request){.element_count = table->load, .element_size = sizeof(key_count *),
+            .element_alignment = alignof(key_count *)}, &memory);
+    if (status == SXML_STATUS_OK) {
+        table->ordered = memory;
+        size_t used = 0;
+        for (size_t i = 0; i < table->capacity; ++i) {
+            if (table->slots[i].key.bytes != NULL) {
+                table->ordered[used++] = &table->slots[i];
+            }
+        }
+        qsort(table->ordered, table->load, sizeof(*table->ordered), compare_counts);
+    }
+    return status;
+}
+
+enum { COUNT_DIGITS = 20 };
+
+static sxml_byte_view count_text(uint64_t count, uint8_t digits[static COUNT_DIGITS]) {
+    size_t i = COUNT_DIGITS;
+    do {
+        digits[--i] = (uint8_t)('0' + count % 10);
+        count /= 10;
+    } while (count != 0);
+    return (sxml_byte_view){.bytes = digits + i, .byte_count = COUNT_DIGITS - i};
+}
+
 sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_register_plan *plan,
-                                   sxml_node_reference root, bool *handled, sxml_sequence *result) {
+                                   sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result) {
     /* Use the ordinary evaluator for explicit budgets and near exhaustion.
        This upper bound also covers named-field scans and the IR boundary. */
     const uint32_t node_count = sxml_tree_get_node_count(root.tree);
@@ -125,9 +284,24 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
         budget_bound > context->maximum_evaluation_step_count - context->evaluation_step_count) {
         return SXML_STATUS_OK;
     }
+    if (plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE) {
+        uint64_t count = 0;
+        const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
+        if ((representation != SXML_SEQUENCE_REPRESENTATION_EMPTY &&
+             representation != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
+             representation != SXML_SEQUENCE_REPRESENTATION_VECTOR) ||
+            sxml_sequence_count(input, NULL, &count) != SXML_STATUS_OK || count > node_count) {
+            return SXML_STATUS_OK;
+        }
+    }
     path_cursor cursor = {0};
+    count_table table = {0};
+    sxml_sequence_iterator input_cursor = {0};
+    bool scans_input = false;
+    uint64_t ordinal = 0;
+    uint8_t digits[COUNT_DIGITS];
     sxml_node_reference row = {0};
-    sxml_byte_view text[3] = {0};
+    sxml_byte_view text[SXML_REGISTER_MAX_TEXT] = {0};
     bool predicate = false;
     sxml_output_buffer *buffer = NULL;
     sxml_output_stream stream = {0};
@@ -141,8 +315,14 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
         const sxml_register_instruction instruction = plan->instructions[pc++];
         steps += 1;
         switch (instruction.opcode) {
+        case SXML_REGISTER_OPEN_INPUT:
+            input_cursor = sxml_sequence_iterator_start(input);
+            scans_input = true;
+            break;
         case SXML_REGISTER_OPEN_PATH:
-            sxml_arena_named_axis_start(root, SXML_AXIS_CHILD, plan->path->steps[0].name,
+            scans_input = false;
+            cursor.depth = 0;
+            sxml_arena_named_axis_start(root, SXML_AXIS_CHILD, plan->path.steps[0].name,
                                        &cursor.levels[0]);
             break;
         case SXML_REGISTER_OPEN_TEXT:
@@ -153,10 +333,57 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             }
             break;
         case SXML_REGISTER_NEXT:
-            if (!next_row(&cursor, plan->path, &row)) {
+            if (scans_input) {
+                sxml_iteration_step value;
+                status = sxml_sequence_iterator_next(&input_cursor, NULL, &value);
+                if (status != SXML_STATUS_OK) {
+                    break;
+                }
+                if (!value.has_item) {
+                    pc = instruction.b;
+                } else {
+                    supported = sxml_item_get_node(value.item, &row) == SXML_STATUS_OK &&
+                                row.tree == root.tree && row.namespace_number == 0 &&
+                                row.node_index.index < node_count;
+                }
+            } else if (!next_row(&cursor, &plan->path, &row)) {
                 pc = instruction.b;
             }
+            ++ordinal;
             break;
+        case SXML_REGISTER_OPEN_HASH:
+            status = expand_counts(context->allocator, &table);
+            break;
+        case SXML_REGISTER_HASH_COUNT:
+            if (instruction.a == 0) {
+                status = count_attributes(context->allocator, &table, row, plan->group_key,
+                                          ordinal, &supported);
+            } else {
+                sxml_byte_view key;
+                supported = read_field(row, plan->group_key, &key);
+                if (supported) {
+                    status = count_key(context->allocator, &table, key, ordinal);
+                }
+            }
+            break;
+        case SXML_REGISTER_SORT_KEYS:
+            status = sort_counts(context->allocator, &table);
+            break;
+        case SXML_REGISTER_NEXT_KEY:
+            if (table.position == table.load) {
+                pc = instruction.b;
+            } else {
+                const key_count *entry = table.ordered[table.position++];
+                text[0] = entry->key;
+                text[1] = count_text(entry->count, digits);
+            }
+            break;
+        case SXML_REGISTER_LOOKUP_COUNT: {
+            const sxml_byte_view key = text[instruction.a];
+            text[instruction.b] = count_text(key.bytes == NULL ? 0 : lookup(table, key)->count,
+                                             digits);
+            break;
+        }
         case SXML_REGISTER_READ_FIELD:
             supported = read_field(row, plan->fields[instruction.a], &text[instruction.b]);
             break;
@@ -169,7 +396,7 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             }
             break;
         case SXML_REGISTER_APPEND_ROW:
-            status = append_row(stream, has_rows, text);
+            status = append_row(stream, has_rows, plan, text);
             has_rows = true;
             break;
         case SXML_REGISTER_JUMP:
@@ -187,6 +414,8 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             status = finish_text(context->item_heap, sxml_output_buffer_get_bytes(buffer), result);
         }
     }
+    sxml_allocator_release(context->allocator, table.ordered);
+    sxml_allocator_release(context->allocator, table.slots);
     sxml_output_buffer_destroy(buffer);
     return status;
 }

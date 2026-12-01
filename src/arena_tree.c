@@ -2202,7 +2202,7 @@ bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_refere
             cursor->next = sxml_arena_node_has_flag(stored, SXML_ARENA_NODE_HAS_NEXT_SIBLING)
                                ? stored->next_sibling : UINT32_MAX;
         }
-        if (stored->node_name.index == cursor->name.index &&
+        if ((cursor->name.index == 0 || stored->node_name.index == cursor->name.index) &&
             stored->node_kind == (cursor->is_attribute ? SXML_NODE_KIND_ATTRIBUTE : SXML_NODE_KIND_ELEMENT)) {
             *node = sxml_node_reference_of_stored_node(
                 (sxml_stored_node_request){.tree = cursor->tree, .node_number = number});

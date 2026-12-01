@@ -7082,16 +7082,21 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
     }
     sxml_sequence input;
     sxml_node_reference root;
-    if (!sxml_machine_peek_atom(context, plan->path->input, &input) ||
+    if (!sxml_machine_peek_atom(context, plan->path.input, &input) ||
         input.content.representation != SXML_ITEM_REPRESENTATION_NODE ||
         sxml_item_get_node(input.content, &root) != SXML_STATUS_OK ||
         !root.tree->is_completed_arena || root.namespace_number != 0 ||
         root.tree->name_pool != sxml_item_heap_get_name_pool(context->item_heap)) {
         return false;
     }
+    sxml_sequence rows = sxml_sequence_empty();
+    if (plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE &&
+        !sxml_machine_peek_atom(context, plan->input_rows, &rows)) {
+        return false;
+    }
     sxml_sequence result;
     bool handled;
-    *status = sxml_register_plan_run(context, plan, root, &handled, &result);
+    *status = sxml_register_plan_run(context, plan, root, rows, &handled, &result);
     if (*status == SXML_STATUS_OK && handled) {
         *status = sxml_machine_finish(context, result);
     }

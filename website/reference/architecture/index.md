@@ -28,3 +28,17 @@ The original XMark extraction query compiles to an 11-instruction program. It re
 Callgrind counts native instructions after the document is loaded and the query is compiled. The original report matched BaseX byte for byte. The scaled report matched ordinary SXML. The prototype specializes flat untyped XML and short unsigned decimals. Other input shapes use the original IR.
 
 [Benchmark methodology](https://github.com/tinyactors-dev/sxml/tree/main/tests/bench/instructions/basex)
+
+### 1 December 2026 · Shared projection and keyed counts
+
+The extraction compiler accepts different field paths, thresholds, literal text, and row separators. A verifier checks register initialization across branches and cursor and buffer use before the evaluator can run a program.
+
+Grouping and joining now share the keyed-count operation. Grouping sorts the keys it emits. The join counts each purchase once per buyer key and probes the table in people order. All three reports use the normal XQuery entry point and match BaseX byte for byte.
+
+| Original XMark, three evaluations | Ordinary SXML | Register plan |
+| --- | ---: | ---: |
+| Extract auctions by price | 22,989,187 | 1,343,665 |
+| Count items by location | 40,586,594 | 2,483,341 |
+| Count purchases per person | 65,328,552 | 3,494,270 |
+
+Each register run rebuilds its query-local state. The join also passed a fixture with repeated keys, empty keys, absent keys, and non-ASCII text.

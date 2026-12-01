@@ -286,7 +286,7 @@ static bool atom_reads_slot(sxml_ir_atom atom, sxml_ir_slot slot) {
 }
 
 static bool named_path_step(const sxml_ir_unit *unit, const sxml_ir_step *step,
-                            sxml_name_identifier *name) {
+                            sxml_name_identifier *name, bool wildcard) {
     sxml_type_description type;
     if (sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(unit->item_heap),
                                        step->node_test, &type) != SXML_STATUS_OK ||
@@ -298,10 +298,13 @@ static bool named_path_step(const sxml_ir_unit *unit, const sxml_ir_step *step,
         step->axis == SXML_AXIS_CHILD ? SXML_NODE_KIND_ELEMENT : SXML_NODE_KIND_ATTRIBUTE;
     if (test->node_kind != kind || test->is_schema_declaration ||
         test->type_annotation.index != SXML_TYPE_NONE ||
-        test->name_test.name_test_kind != SXML_NAME_TEST_KIND_EXPANDED_NAME) {
+        (test->name_test.name_test_kind != SXML_NAME_TEST_KIND_EXPANDED_NAME &&
+         !(wildcard && step->axis == SXML_AXIS_CHILD &&
+           test->name_test.name_test_kind == SXML_NAME_TEST_KIND_ANY_NAME))) {
         return false;
     }
-    *name = test->name_test.expanded_name;
+    *name = test->name_test.name_test_kind == SXML_NAME_TEST_KIND_ANY_NAME
+                ? (sxml_name_identifier){0} : test->name_test.expanded_name;
     return true;
 }
 
@@ -311,7 +314,7 @@ static bool named_path_step(const sxml_ir_unit *unit, const sxml_ir_step *step,
    redundant. An attribute step can terminate the path. */
 static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_index index,
                                  sxml_ir_slot input, size_t depth, unsigned *fuel,
-                                 sxml_forward_path *path) {
+                                 sxml_forward_path *path, bool wildcard) {
     bool is_batched_step = false;
     while (index.value != 0 && path->count < SXML_FORWARD_PATH_MAX_STEPS && *fuel != 0) {
         *fuel -= 1;
@@ -340,7 +343,7 @@ static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_in
             const sxml_ir_let *binding = &expression->let;
             const size_t previous = path->count;
             if (binding->is_content || binding->is_deferred ||
-                !compile_forward_path(unit, binding->bound_expression, input, depth, fuel, path) ||
+                !compile_forward_path(unit, binding->bound_expression, input, depth, fuel, path, wildcard) ||
                 path->count == previous) {
                 return false;
             }
@@ -375,7 +378,7 @@ static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_in
             return false;
         }
         sxml_name_identifier name;
-        if (!named_path_step(unit, step, &name)) {
+        if (!named_path_step(unit, step, &name, wildcard)) {
             return false;
         }
         if (!is_batched_step) {
@@ -392,7 +395,7 @@ bool sxml_ir_describe_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_
                                    sxml_ir_slot input, sxml_forward_path *path) {
     unsigned fuel = 32;
     *path = (sxml_forward_path){.input = sxml_ir_slot_atom(input)};
-    return compile_forward_path(unit, index, input, 0, &fuel, path);
+    return compile_forward_path(unit, index, input, 0, &fuel, path, true);
 }
 
 static sxml_ir_atom forward_path_input(const sxml_ir_unit *unit,
@@ -445,7 +448,7 @@ static void compile_attribute_lookup(sxml_ir_unit *unit, sxml_ir_expression *exp
         return;
     }
     if (child->item_demand != 0 || child->step.axis != SXML_AXIS_CHILD ||
-        !named_path_step(unit, &child->step, &lookup.element_name)) {
+        !named_path_step(unit, &child->step, &lookup.element_name, false)) {
         return;
     }
     const sxml_ir_filter *filter = &selection->filter;
@@ -460,7 +463,7 @@ static void compile_attribute_lookup(sxml_ir_unit *unit, sxml_ir_expression *exp
     if (key->expression_kind != SXML_IR_EXPRESSION_KIND_STEP || key->item_demand != 0 ||
         key->step.axis != SXML_AXIS_ATTRIBUTE ||
         !atom_reads_slot(key->step.origin, filter->focus.context_value) ||
-        !named_path_step(unit, &key->step, &lookup.attribute_name) ||
+        !named_path_step(unit, &key->step, &lookup.attribute_name, false) ||
         comparison->expression_kind != SXML_IR_EXPRESSION_KIND_BINARY ||
         comparison->binary.operator != SXML_IR_BINARY_OPERATOR_GENERAL_EQUAL) {
         return;
@@ -510,7 +513,7 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
         unsigned fuel = 32;
         if (input.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
             !compile_forward_path(unit, (sxml_ir_expression_index){.value = number},
-                                  input.slot, 0, &fuel, &path) ||
+                                  input.slot, 0, &fuel, &path, false) ||
             path.count < 2) {
             continue;
         }

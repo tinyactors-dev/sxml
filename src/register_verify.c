@@ -1,0 +1,150 @@
+/* A register is usable at a program point only if every path that reaches
+   it initializes it. Cursors and the output buffer obey the same rule.
+   A new row invalidates the borrowed values and predicates of its predecessor. */
+#include "register_plan_internal.h"
+
+enum {
+    TEXT_MASK = (1U << SXML_REGISTER_MAX_TEXT) - 1U,
+    PATH = 1U << SXML_REGISTER_MAX_TEXT,
+    BUFFER = PATH << 1,
+    ROW = BUFFER << 1,
+    PREDICATE = ROW << 1,
+    HASH = PREDICATE << 1,
+    SORTED = HASH << 1,
+};
+
+typedef struct {
+    unsigned initialized;
+    bool reachable;
+} register_facts;
+
+static bool include_edge(register_facts *target, unsigned facts) {
+    const unsigned shared = target->reachable ? target->initialized & facts : facts;
+    const bool changed = !target->reachable || shared != target->initialized;
+    *target = (register_facts){.initialized = shared, .reachable = true};
+    return changed;
+}
+
+bool sxml_register_plan_verify(const sxml_register_plan *plan) {
+    if (plan->path.count == 0 ||
+        plan->path.count > SXML_FORWARD_PATH_MAX_STEPS ||
+        plan->field_count > SXML_REGISTER_MAX_TEXT ||
+        plan->part_count > SXML_REGISTER_MAX_PARTS ||
+        plan->instruction_count == 0 || plan->instruction_count > SXML_REGISTER_MAX_INSTRUCTIONS) {
+        return false;
+    }
+    unsigned output_reads = BUFFER;
+    for (uint8_t index = 0; index < plan->part_count; index += 1) {
+        const sxml_register_part part = plan->parts[index];
+        if (part.reads_register) {
+            if (part.text_register >= SXML_REGISTER_MAX_TEXT) {
+                return false;
+            }
+            output_reads |= 1U << part.text_register;
+        }
+    }
+
+    register_facts incoming[SXML_REGISTER_MAX_INSTRUCTIONS] = {{.reachable = true}};
+    bool changed;
+    bool has_finish = false;
+    do {
+        changed = false;
+        for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
+            if (!incoming[pc].reachable) {
+                continue;
+            }
+            const sxml_register_instruction op = plan->instructions[pc];
+            unsigned facts = incoming[pc].initialized;
+            unsigned reads = 0;
+            uint8_t target = pc + 1;
+            uint8_t branch = 0;
+            unsigned branch_facts = 0;
+            bool has_branch = false;
+            switch (op.opcode) {
+            case SXML_REGISTER_OPEN_INPUT:
+            case SXML_REGISTER_OPEN_PATH:
+                facts |= PATH;
+                break;
+            case SXML_REGISTER_OPEN_TEXT:
+                facts |= BUFFER;
+                break;
+            case SXML_REGISTER_NEXT:
+                reads = PATH;
+                facts &= ~(unsigned)(TEXT_MASK | ROW | PREDICATE);
+                branch = op.b;
+                branch_facts = facts;
+                has_branch = true;
+                facts |= ROW;
+                break;
+            case SXML_REGISTER_OPEN_HASH:
+                facts |= HASH;
+                break;
+            case SXML_REGISTER_HASH_COUNT:
+                reads = HASH | ROW;
+                break;
+            case SXML_REGISTER_SORT_KEYS:
+                reads = HASH;
+                facts |= SORTED;
+                break;
+            case SXML_REGISTER_NEXT_KEY:
+                reads = SORTED;
+                facts &= ~(unsigned)TEXT_MASK;
+                branch = op.b;
+                branch_facts = facts;
+                has_branch = true;
+                facts |= 3U;
+                break;
+            case SXML_REGISTER_LOOKUP_COUNT:
+                if (op.a >= SXML_REGISTER_MAX_TEXT || op.b >= SXML_REGISTER_MAX_TEXT) {
+                    return false;
+                }
+                reads = HASH | (1U << op.a);
+                facts |= 1U << op.b;
+                break;
+            case SXML_REGISTER_READ_FIELD:
+                if (op.a >= plan->field_count || op.b >= SXML_REGISTER_MAX_TEXT) {
+                    return false;
+                }
+                reads = ROW;
+                facts |= 1U << op.b;
+                break;
+            case SXML_REGISTER_DECIMAL_GE:
+                if (op.a >= SXML_REGISTER_MAX_TEXT) {
+                    return false;
+                }
+                reads = 1U << op.a;
+                facts |= PREDICATE;
+                break;
+            case SXML_REGISTER_JUMP_FALSE:
+                reads = PREDICATE;
+                branch = op.b;
+                branch_facts = facts;
+                has_branch = true;
+                break;
+            case SXML_REGISTER_APPEND_ROW:
+                reads = output_reads;
+                break;
+            case SXML_REGISTER_JUMP:
+                target = op.b;
+                break;
+            case SXML_REGISTER_FINISH_TEXT:
+                if ((facts & BUFFER) == 0) {
+                    return false;
+                }
+                has_finish = true;
+                continue;
+            default:
+                return false;
+            }
+            if ((incoming[pc].initialized & reads) != reads || target >= plan->instruction_count ||
+                (has_branch && branch >= plan->instruction_count)) {
+                return false;
+            }
+            changed |= include_edge(&incoming[target], facts);
+            if (has_branch) {
+                changed |= include_edge(&incoming[branch], branch_facts);
+            }
+        }
+    } while (changed);
+    return has_finish;
+}

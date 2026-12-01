@@ -15,6 +15,12 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_APPEND_ROW,
     SXML_REGISTER_JUMP,
     SXML_REGISTER_FINISH_TEXT,
+    SXML_REGISTER_OPEN_INPUT,
+    SXML_REGISTER_OPEN_HASH,
+    SXML_REGISTER_HASH_COUNT,
+    SXML_REGISTER_SORT_KEYS,
+    SXML_REGISTER_NEXT_KEY,
+    SXML_REGISTER_LOOKUP_COUNT,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {
@@ -29,15 +35,35 @@ typedef struct sxml_register_field {
     sxml_name_identifier attribute;
 } sxml_register_field;
 
-enum { SXML_REGISTER_REPORT_INSTRUCTION_COUNT = 11 };
+enum {
+    SXML_REGISTER_MAX_TEXT = 8,
+    SXML_REGISTER_MAX_PARTS = 16,
+    SXML_REGISTER_MAX_INSTRUCTIONS = 32,
+};
+
+typedef struct sxml_register_part {
+    /* A literal comes from the unit's retained constant pool. */
+    sxml_byte_view literal;
+    uint8_t text_register;
+    bool reads_register;
+} sxml_register_part;
 
 typedef struct sxml_register_plan {
     sxml_ir_expression_index entry;
-    const sxml_forward_path *path;
-    sxml_register_field fields[3];
+    sxml_forward_path path;
+    sxml_ir_atom input_rows;
+    sxml_register_field group_key;
+    sxml_register_field fields[SXML_REGISTER_MAX_TEXT];
+    sxml_register_part parts[SXML_REGISTER_MAX_PARTS];
+    sxml_byte_view separator;
     uint64_t minimum;
-    sxml_register_instruction instructions[SXML_REGISTER_REPORT_INSTRUCTION_COUNT];
+    uint8_t field_count;
+    uint8_t part_count;
+    uint8_t instruction_count;
+    sxml_register_instruction instructions[SXML_REGISTER_MAX_INSTRUCTIONS];
 } sxml_register_plan;
+
+bool sxml_register_plan_verify(const sxml_register_plan *plan);
 
 void sxml_ir_compile_register_plan(sxml_ir_unit *unit);
 
@@ -53,4 +79,4 @@ struct sxml_dynamic_context;
    original evaluator. The caller still owns the input tree. */
 SXML_NODISCARD sxml_status sxml_register_plan_run(
     struct sxml_dynamic_context *context, const sxml_register_plan *plan,
-    sxml_node_reference root, bool *handled, sxml_sequence *result);
+    sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result);
