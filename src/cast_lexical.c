@@ -204,6 +204,29 @@ static bool sxml_target_is_integer(sxml_atomic_target target) {
            target.builtin_type <= SXML_TYPE_XS_POSITIVE_INTEGER;
 }
 
+static bool read_signed_integer(sxml_byte_view digits, bool negative, int64_t *value) {
+    const uint64_t maximum = (uint64_t)INT64_MAX + (negative ? 1U : 0U);
+    uint64_t magnitude;
+    if (!sxml_lexical_read_digits(
+            (sxml_digit_value_request){.digits = digits, .maximum = maximum}, &magnitude)) {
+        return false;
+    }
+    *value = negative ? (magnitude == maximum ? INT64_MIN : -(int64_t)magnitude)
+                      : (int64_t)magnitude;
+    return true;
+}
+
+bool sxml_lexical_read_inline_integer(sxml_byte_view text, int64_t *value) {
+    sxml_text_cursor cursor = {.text = sxml_xml_text_trim_whitespace(text)};
+    const bool negative = sxml_cursor_accept(&cursor, '-');
+    if (!negative) {
+        (void)sxml_cursor_accept(&cursor, '+');
+    }
+    const sxml_byte_view digits = sxml_cursor_read_digits(&cursor);
+    return digits.byte_count != 0 && sxml_cursor_is_at_end(&cursor) &&
+           read_signed_integer(digits, negative, value);
+}
+
 /*
  * xs:decimal: (\+|-)?([0-9]+(\.[0-9]*)?|\.[0-9]+) (XSD 1.1 Part 2, section
  * 3.3.3); the integer types: (\+|-)?[0-9]+ (section 3.4.13).
@@ -230,21 +253,8 @@ static sxml_status sxml_parse_decimal(sxml_item_heap *item_heap,
     if (is_integer_type) {
         /* The common case without libmpdec: the magnitude fits int64_t
            (INT64_MIN included). */
-        uint64_t magnitude = 0;
-        uint64_t maximum =
-            is_negative ? (uint64_t)INT64_MAX + 1U : (uint64_t)INT64_MAX;
-        if (sxml_lexical_read_digits(
-                (sxml_digit_value_request){.digits = integer_digits,
-                                           .maximum = maximum},
-                &magnitude)) {
-            int64_t integer = 0;
-            if (is_negative) {
-                integer = magnitude == (uint64_t)INT64_MAX + 1U
-                              ? INT64_MIN
-                              : -(int64_t)magnitude;
-            } else {
-                integer = (int64_t)magnitude;
-            }
+        int64_t integer;
+        if (read_signed_integer(integer_digits, is_negative, &integer)) {
             sxml_atomic_datum datum = {.datum_kind = SXML_DATUM_KIND_INTEGER,
                                        .datum_details = {.integer = integer}};
             return sxml_lexical_make(

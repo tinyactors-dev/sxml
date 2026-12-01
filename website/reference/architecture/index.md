@@ -207,3 +207,27 @@ native instructions over three evaluations before the change and
 cover ascending and descending ranges, an empty range with the
 `sum()` fallback argument, half-integer averages, and sums wider than
 64 bits.
+
+## Integer reductions in the register VM
+
+The compiler can connect a per-item integer projection to a sum. The
+register program reads the input once, casts or computes each value,
+and adds it to an integer accumulator. The map of projected values and
+the function's argument coercion never need to materialize. The same
+instructions serve XPath and XQuery.
+
+The first plans cover integer casts and one integer arithmetic
+operation per item. They use stored input sequences and can read flat,
+untyped XML values directly. When a value, intermediate result, or sum
+requires wider arithmetic, the program discards the accumulator and
+uses the original IR. That also preserves the errors for malformed
+lexical values and division by zero.
+
+| Three evaluations | Before | After | Reduction |
+| --- | ---: | ---: | ---: |
+| XPath inventory sum over cast XML attributes | 43,503,911 | 8,792,201 | 4.9× |
+| XQuery sum of a multiplication over 300,001 integers | 1,813,696,020 | 252,622,495 | 7.2× |
+
+The permissions audit and dependency graph instruction counts stayed
+the same. Those queries do not use this form of reduction. All results
+matched their baselines.

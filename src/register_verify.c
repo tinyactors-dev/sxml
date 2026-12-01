@@ -2,6 +2,7 @@
    it initializes it. Cursors and the output buffer obey the same rule.
    A new row invalidates the borrowed values and predicates of its predecessor. */
 #include "register_plan_internal.h"
+#include "operator_internal.h"
 
 enum {
     TEXT_MASK = (1U << SXML_REGISTER_MAX_TEXT) - 1U,
@@ -12,6 +13,9 @@ enum {
     HASH = PREDICATE << 1,
     SORTED = HASH << 1,
     REDUCTION = SORTED << 1,
+    VALUE_CURSOR = REDUCTION << 1,
+    VALUE = VALUE_CURSOR << 1,
+    INTEGER = VALUE << 1,
 };
 
 typedef struct {
@@ -27,7 +31,9 @@ static bool include_edge(register_facts *target, unsigned facts) {
 }
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan) {
-    if (plan->path.count == 0 ||
+    const bool is_integer_sum = plan->reduction == SXML_REGISTER_SUM;
+    if ((is_integer_sum ? plan->path.count != 0 || plan->input_rows.atom_kind == SXML_IR_ATOM_KIND_NONE
+                        : plan->path.count == 0) ||
         plan->path.count > SXML_FORWARD_PATH_MAX_STEPS ||
         plan->field_count > SXML_REGISTER_MAX_TEXT ||
         plan->part_count > SXML_REGISTER_MAX_PARTS ||
@@ -55,6 +61,12 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 continue;
             }
             const sxml_register_instruction op = plan->instructions[pc];
+            const bool uses_values = op.opcode >= SXML_REGISTER_OPEN_VALUES &&
+                                     op.opcode <= SXML_REGISTER_ADD_INTEGER;
+            if (is_integer_sum != uses_values && op.opcode != SXML_REGISTER_OPEN_REDUCTION &&
+                op.opcode != SXML_REGISTER_FINISH_REDUCTION) {
+                return false;
+            }
             unsigned facts = incoming[pc].initialized;
             unsigned reads = 0;
             uint8_t target = pc + 1;
@@ -62,6 +74,34 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             unsigned branch_facts = 0;
             bool has_branch = false;
             switch (op.opcode) {
+            case SXML_REGISTER_OPEN_VALUES:
+                facts &= ~(unsigned)(VALUE | INTEGER);
+                facts |= VALUE_CURSOR;
+                break;
+            case SXML_REGISTER_NEXT_VALUE:
+                reads = VALUE_CURSOR;
+                facts &= ~(unsigned)(VALUE | INTEGER);
+                branch = op.b;
+                branch_facts = facts;
+                has_branch = true;
+                facts |= VALUE;
+                break;
+            case SXML_REGISTER_INTEGER_BINARY:
+                if (op.a > SXML_ARITHMETIC_OPERATOR_MODULO || op.a == SXML_ARITHMETIC_OPERATOR_DIVIDE ||
+                    op.b > 2 || (op.b == 2) != (plan->integer_operand.atom_kind == SXML_IR_ATOM_KIND_NONE)) {
+                    return false;
+                }
+                reads = VALUE;
+                facts |= INTEGER;
+                break;
+            case SXML_REGISTER_CAST_INTEGER:
+                reads = VALUE;
+                facts |= INTEGER;
+                break;
+            case SXML_REGISTER_ADD_INTEGER:
+                reads = INTEGER | REDUCTION;
+                target = op.b;
+                break;
             case SXML_REGISTER_OPEN_INPUT:
             case SXML_REGISTER_OPEN_PATH:
                 facts &= ~(unsigned)(TEXT_MASK | ROW | PREDICATE);

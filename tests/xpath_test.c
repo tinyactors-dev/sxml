@@ -496,6 +496,25 @@ static void test_aggregates_read_integer_range_bounds(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_integer_reduction_keeps_fallback_semantics(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "sum(parse-xml('<r><n v=\" +23 \"/><n v=\"-7\"/><n/></r>')/r/n/@v ! xs:integer(.))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("16")));
+    run.expression_text = TEXT("sum(for $i in 1 to 3 return $i * 9223372036854775807)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("55340232221128654842")));
+    run.expression_text = TEXT("sum(for $i in -1 to 1 return 3 idiv $i)");
+    SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
+    run.expression_text = TEXT("sum(parse-xml('<r><n v=\"12x\"/></r>')/r/n/@v ! (. cast as xs:integer))");
+    SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FORG0001")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 /* ----------------------------------------------------- Static context */
 
 static void test_static_context_binds_namespaces_and_variables(sxml_test_state *state) {
@@ -1584,6 +1603,7 @@ static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
     {.name = "aggregates_read_integer_range_bounds", .function = test_aggregates_read_integer_range_bounds},
+    {.name = "integer_reduction_keeps_fallback_semantics", .function = test_integer_reduction_keeps_fallback_semantics},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

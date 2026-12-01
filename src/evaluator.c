@@ -7146,6 +7146,24 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
         task->output_cursor != NULL || task->item_demand != 0) {
         return false;
     }
+    if (plan->reduction == SXML_REGISTER_SUM) {
+        sxml_sequence rows;
+        sxml_sequence operand = sxml_sequence_from_item(sxml_atomic_item_from_integer(0));
+        if (!sxml_machine_peek_atom(context, plan->input_rows, &rows) ||
+            (plan->integer_operand.atom_kind != SXML_IR_ATOM_KIND_NONE &&
+             (!sxml_machine_peek_atom(context, plan->integer_operand, &operand) ||
+              operand.content.representation != SXML_ITEM_REPRESENTATION_INTEGER))) {
+            return false;
+        }
+        sxml_sequence result;
+        bool handled;
+        *status = sxml_register_integer_plan_run(context, plan, rows, operand.content.payload.integer,
+                                                &handled, &result);
+        if (*status == SXML_STATUS_OK && handled) {
+            *status = sxml_machine_finish(context, result);
+        }
+        return handled || *status != SXML_STATUS_OK;
+    }
     sxml_sequence input;
     sxml_node_reference root;
     if (!sxml_machine_peek_atom(context, plan->path.input, &input) ||

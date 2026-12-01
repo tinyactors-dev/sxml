@@ -2,6 +2,7 @@
    escapes. Unsupported data discards the buffer and resumes the IR. */
 #include "register_plan_internal.h"
 
+#include "cast_internal.h"
 #include "evaluator_internal.h"
 #include "hash_internal.h"
 #include "memory_internal.h"
@@ -362,6 +363,110 @@ static bool tally_attributes(const sxml_register_plan *plan, sxml_node_reference
     return true;
 }
 
+static bool read_inline_integer(sxml_item item, int64_t *value) {
+    if (item.representation == SXML_ITEM_REPRESENTATION_INTEGER) {
+        *value = item.payload.integer;
+        return true;
+    }
+    sxml_node_reference node;
+    sxml_byte_view text;
+    return sxml_item_get_node(item, &node) == SXML_STATUS_OK && node.namespace_number == 0 &&
+           node.tree->is_completed_arena && sxml_arena_flat_untyped_text(node, &text) &&
+           sxml_lexical_read_inline_integer(text, value);
+}
+
+sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
+                                           const sxml_register_plan *plan,
+                                           sxml_sequence input, int64_t operand,
+                                           bool *handled, sxml_sequence *result) {
+    *handled = false;
+    if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
+        context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
+    if (representation == SXML_SEQUENCE_REPRESENTATION_LAZY ||
+        representation == SXML_SEQUENCE_REPRESENTATION_CONCATENATION) {
+        return SXML_STATUS_OK;
+    }
+    uint64_t count = 0;
+    const uint64_t remaining = context->maximum_evaluation_step_count - context->evaluation_step_count;
+    if (remaining < 64 || sxml_sequence_count(input, NULL, &count) != SXML_STATUS_OK ||
+        count > (remaining - 64) / 8) {
+        return SXML_STATUS_OK;
+    }
+    const uint64_t budget_bound = 64 + count * 8;
+    sxml_sequence_iterator cursor = {0};
+    sxml_item value = {0};
+    int64_t integer = 0;
+    int64_t sum = 0;
+    size_t pc = 0;
+    for (uint64_t steps = 1; steps <= budget_bound; steps += 1) {
+        const sxml_register_instruction instruction = plan->instructions[pc++];
+        switch ((unsigned)instruction.opcode) {
+        case SXML_REGISTER_OPEN_VALUES:
+            cursor = sxml_sequence_iterator_start(input);
+            break;
+        case SXML_REGISTER_OPEN_REDUCTION:
+            sum = 0;
+            break;
+        case SXML_REGISTER_NEXT_VALUE: {
+            sxml_iteration_step next;
+            const sxml_status status = sxml_sequence_iterator_next(&cursor, NULL, &next);
+            if (status != SXML_STATUS_OK) {
+                return SXML_STATUS_OK;
+            }
+            if (!next.has_item) {
+                pc = instruction.b;
+            } else {
+                value = next.item;
+            }
+            break;
+        }
+        case SXML_REGISTER_CAST_INTEGER:
+            if (!read_inline_integer(value, &integer)) {
+                return SXML_STATUS_OK;
+            }
+            break;
+        case SXML_REGISTER_INTEGER_BINARY: {
+            if (value.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+                return SXML_STATUS_OK;
+            }
+            sxml_sequence projected;
+            const int64_t lhs = instruction.b == 1 ? operand : value.payload.integer;
+            const int64_t rhs = instruction.b == 0 ? operand : value.payload.integer;
+            if (!sxml_operator_inline_integer_arithmetic(
+                    (sxml_arithmetic_operator)instruction.a, lhs, rhs, &projected)) {
+                return SXML_STATUS_OK;
+            }
+            integer = projected.content.payload.integer;
+            break;
+        }
+        case SXML_REGISTER_ADD_INTEGER: {
+            sxml_sequence next_sum;
+            if (!sxml_operator_inline_integer_arithmetic(
+                    SXML_ARITHMETIC_OPERATOR_ADD, sum, integer, &next_sum)) {
+                return SXML_STATUS_OK;
+            }
+            sum = next_sum.content.payload.integer;
+            pc = instruction.b;
+            break;
+        }
+        case SXML_REGISTER_FINISH_REDUCTION: {
+            const sxml_status status = sxml_dynamic_context_charge_steps(context, steps);
+            *handled = status == SXML_STATUS_OK;
+            if (*handled) {
+                *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(sum));
+            }
+            return status;
+        }
+        default:
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
 sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_register_plan *plan,
                                    sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result) {
     /* Use the ordinary evaluator for explicit budgets and near exhaustion.
@@ -517,6 +622,13 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             break;
         case SXML_REGISTER_FINISH_TEXT:
             finished = true;
+            break;
+        case SXML_REGISTER_OPEN_VALUES:
+        case SXML_REGISTER_NEXT_VALUE:
+        case SXML_REGISTER_CAST_INTEGER:
+        case SXML_REGISTER_INTEGER_BINARY:
+        case SXML_REGISTER_ADD_INTEGER:
+            status = SXML_STATUS_INVALID_ARGUMENT;
             break;
         }
     }

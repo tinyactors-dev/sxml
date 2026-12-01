@@ -25,6 +25,11 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_TALLY,
     SXML_REGISTER_FINISH_REDUCTION,
     SXML_REGISTER_ATTRIBUTE_TALLY,
+    SXML_REGISTER_OPEN_VALUES,
+    SXML_REGISTER_NEXT_VALUE,
+    SXML_REGISTER_CAST_INTEGER,
+    SXML_REGISTER_INTEGER_BINARY,
+    SXML_REGISTER_ADD_INTEGER,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {
@@ -56,6 +61,7 @@ typedef enum sxml_register_reduction {
     SXML_REGISTER_COUNT,
     SXML_REGISTER_EXISTS,
     SXML_REGISTER_EMPTY,
+    SXML_REGISTER_SUM,
 } sxml_register_reduction;
 
 typedef struct sxml_register_plan {
@@ -67,6 +73,7 @@ typedef struct sxml_register_plan {
     sxml_name_identifier indexed_attribute;
     sxml_byte_view indexed_value;
     sxml_ir_atom input_rows;
+    sxml_ir_atom integer_operand;
     sxml_register_field group_key;
     sxml_register_field fields[SXML_REGISTER_MAX_TEXT];
     sxml_register_part parts[SXML_REGISTER_MAX_PARTS];
@@ -95,3 +102,7 @@ struct sxml_dynamic_context;
 SXML_NODISCARD sxml_status sxml_register_plan_run(
     struct sxml_dynamic_context *context, const sxml_register_plan *plan,
     sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result);
+
+SXML_NODISCARD sxml_status sxml_register_integer_plan_run(
+    struct sxml_dynamic_context *context, const sxml_register_plan *plan,
+    sxml_sequence input, int64_t operand, bool *handled, sxml_sequence *result);
