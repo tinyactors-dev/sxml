@@ -172,3 +172,15 @@ write. The compiler now initializes the destination before evaluating
 an initializer that references its own object, then stores the fields
 individually. The XML whitespace case and all 28 cases in its function
 library suite passed after recompiling the affected unit.
+
+## 1 December 2026 · A complete first build
+
+CMake built the CLI from an empty directory with the strict launcher.
+The build log accounts for every one of the 273 first-party production
+source paths. An XQuery scan of the intermediate syntax trees identified
+two units affected by the initializer fix. After recompiling those units,
+the rebuilt CLI kept the text under `xml:space="preserve"`.
+
+That executable is now running the compiler in a second empty build
+directory. The next checks are the second build's source list, its
+executable, and the full test suite.
