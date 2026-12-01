@@ -2510,11 +2510,17 @@ static sxml_arena_string_values *build_string_values(sxml_tree *tree) {
 
 static sxml_arena_string_values *prepare_string_values(sxml_tree *tree, uint32_t examined) {
     /* The ordinary walk is cheaper on small trees or isolated reads. */
-    if (examined < 16 || tree->node_count < 1024 || tree->node_count > 1048576 ||
+    if (tree->node_count < 1024 || tree->node_count > 1048576 ||
         tree->optimization_allocator.operations == NULL) {
         return NULL;
     }
     sxml_arena_string_values *values = tree->optimizations[SXML_TREE_OPTIMIZATION_STRING_VALUES];
+    if (values != NULL && values->has_offsets) {
+        return values;
+    }
+    if (examined < 16) {
+        return NULL;
+    }
     if (values == NULL) {
         void *memory = NULL;
         if (sxml_allocator_allocate(tree->optimization_allocator,
@@ -2525,9 +2531,6 @@ static sxml_arena_string_values *prepare_string_values(sxml_tree *tree, uint32_t
         values = memory;
         *values = (sxml_arena_string_values){0};
         tree->optimizations[SXML_TREE_OPTIMIZATION_STRING_VALUES] = values;
-    }
-    if (values->has_offsets) {
-        return values;
     }
     if (values->examined == UINT64_MAX) {
         return NULL;
@@ -2548,6 +2551,7 @@ static sxml_arena_string_values *prepare_string_values(sxml_tree *tree, uint32_t
 
 typedef struct sxml_arena_text {
     sxml_byte_view bytes;
+    const sxml_arena_string_values *values;
     const uint32_t *codepoint_offsets;
     uint32_t first;
     uint32_t end;
@@ -2591,6 +2595,7 @@ static bool read_arena_text(sxml_node_reference reference, sxml_arena_text *text
     *text = (sxml_arena_text){
         .bytes = {.bytes = bytes + values->offsets[first],
                   .byte_count = values->offsets[end] - values->offsets[first]},
+        .values = values,
         .codepoint_offsets = values->has_codepoint_offsets ? codepoint_offsets : NULL,
         .first = first, .end = end, .has_bytes = true};
     return true;
@@ -2655,14 +2660,129 @@ static size_t advance_text_search(const sxml_text_search *search, size_t matched
     return matched + (byte == search->needle.bytes[matched]);
 }
 
-static void search_text_bytes(sxml_text_search *search, sxml_byte_view bytes) {
+static size_t search_text_bytes(sxml_text_search *search, sxml_byte_view bytes) {
     for (size_t index = 0; index < bytes.byte_count; ++index) {
         search->matched = advance_text_search(search, search->matched, bytes.bytes[index]);
         if (search->matched == search->needle.byte_count) {
             search->found = true;
-            return;
+            return index + 1;
         }
     }
+    return bytes.byte_count;
+}
+
+static sxml_text_search text_search_start(sxml_byte_view needle) {
+    sxml_text_search search = {.needle = needle, .found = needle.byte_count == 0};
+    for (size_t index = 1; index < needle.byte_count; ++index) {
+        search.prefix[index] = (uint8_t)advance_text_search(
+            &search, search.prefix[index - 1], needle.bytes[index]);
+    }
+    return search;
+}
+
+/* For each preorder boundary, record the end of the first match whose
+   start is at or after its byte offset. */
+typedef struct sxml_arena_text_matches {
+    uint64_t examined;
+    size_t needle_length;
+    uint8_t needle[SXML_ARENA_TEXT_NEEDLE_CAPACITY];
+    bool has_ends;
+    uint32_t ends[];
+} sxml_arena_text_matches;
+
+static bool same_needle(const sxml_arena_text_matches *matches, sxml_byte_view needle) {
+    return matches->needle_length == needle.byte_count &&
+           memcmp(matches->needle, needle.bytes, needle.byte_count) == 0;
+}
+
+static sxml_arena_text_matches *build_text_matches(sxml_tree *tree,
+    const sxml_arena_string_values *values, const sxml_arena_text_matches *demand) {
+    const size_t count = (size_t)tree->node_count + 1;
+    void *memory = NULL;
+    if (sxml_allocator_allocate(tree->optimization_allocator,
+            (sxml_allocation_request){.byte_count = sizeof(*demand) + count * sizeof(uint32_t),
+                                      .alignment = alignof(sxml_arena_text_matches)}, &memory) != SXML_STATUS_OK) {
+        return NULL;
+    }
+    sxml_arena_text_matches *matches = memory;
+    *matches = *demand;
+    matches->has_ends = true;
+    uint8_t reversed[SXML_ARENA_TEXT_NEEDLE_CAPACITY];
+    const size_t length = demand->needle_length;
+    for (size_t index = 0; index < length; ++index) {
+        reversed[index] = demand->needle[length - index - 1];
+    }
+    const sxml_text_search search = text_search_start(
+        (sxml_byte_view){.bytes = reversed, .byte_count = length});
+    const uint8_t *bytes = (const uint8_t *)(values->offsets + count * 2);
+    uint32_t position = values->offsets[tree->node_count];
+    uint32_t next_end = UINT32_MAX;
+    size_t matched = 0;
+    for (size_t boundary = count; boundary != 0;) {
+        boundary -= 1;
+        while (position > values->offsets[boundary]) {
+            position -= 1;
+            matched = advance_text_search(&search, matched, bytes[position]);
+            if (matched == length) {
+                next_end = position + (uint32_t)length;
+                matched = search.prefix[length - 1];
+            }
+        }
+        matches->ends[boundary] = next_end;
+    }
+    return matches;
+}
+
+static bool cached_text_match(sxml_tree *tree, const sxml_arena_text *text, sxml_byte_view needle,
+                              bool *contains) {
+    sxml_arena_text_matches *matches = tree->optimizations[SXML_TREE_OPTIMIZATION_TEXT_MATCHES];
+    if (matches == NULL || !same_needle(matches, needle)) {
+        return false;
+    }
+    const sxml_arena_string_values *values = text->values;
+    if (!matches->has_ends) {
+        if (matches->examined == UINT64_MAX ||
+            matches->examined < (uint64_t)values->offsets[tree->node_count] * 2) {
+            return false;
+        }
+        sxml_arena_text_matches *built = build_text_matches(tree, values, matches);
+        if (built == NULL) {
+            matches->examined = UINT64_MAX;
+            return false;
+        }
+        sxml_allocator_release(tree->optimization_allocator, matches);
+        tree->optimizations[SXML_TREE_OPTIMIZATION_TEXT_MATCHES] = built;
+        matches = built;
+    }
+    *contains = matches->ends[text->first] <= values->offsets[text->end];
+    return true;
+}
+
+static void record_text_scan(sxml_tree *tree, sxml_byte_view needle, size_t examined) {
+    if (examined < 64) {
+        return;
+    }
+    sxml_arena_text_matches *demand = tree->optimizations[SXML_TREE_OPTIMIZATION_TEXT_MATCHES];
+    if (demand == NULL) {
+        void *memory = NULL;
+        if (sxml_allocator_allocate(tree->optimization_allocator,
+                (sxml_allocation_request){.byte_count = sizeof(*demand),
+                    .alignment = alignof(sxml_arena_text_matches)}, &memory) != SXML_STATUS_OK) {
+            return;
+        }
+        demand = memory;
+        *demand = (sxml_arena_text_matches){0};
+        tree->optimizations[SXML_TREE_OPTIMIZATION_TEXT_MATCHES] = demand;
+    }
+    if (demand->has_ends || demand->examined == UINT64_MAX) {
+        return;
+    }
+    if (!same_needle(demand, needle)) {
+        demand->examined = 0;
+        demand->needle_length = needle.byte_count;
+        memcpy(demand->needle, needle.bytes, needle.byte_count);
+    }
+    demand->examined += examined;
 }
 
 bool sxml_arena_read_string_contains(sxml_node_reference reference, sxml_byte_view needle,
@@ -2671,18 +2791,21 @@ bool sxml_arena_read_string_contains(sxml_node_reference reference, sxml_byte_vi
     if (needle.byte_count > SXML_ARENA_TEXT_NEEDLE_CAPACITY || !read_arena_text(reference, &value)) {
         return false;
     }
-    sxml_text_search search = {.needle = needle, .found = needle.byte_count == 0};
-    for (size_t index = 1; index < needle.byte_count; ++index) {
-        search.prefix[index] = (uint8_t)advance_text_search(
-            &search, search.prefix[index - 1], needle.bytes[index]);
+    const bool can_index = value.codepoint_offsets != NULL && needle.byte_count != 0;
+    if (can_index && cached_text_match(reference.tree, &value, needle, contains)) {
+        return true;
     }
+    sxml_text_search search = text_search_start(needle);
     if (value.has_bytes) {
         sxml_utf8_validation validation;
         if (value.codepoint_offsets == NULL && sxml_utf8_validate(value.bytes, &validation) != SXML_STATUS_OK) {
             return false;
         }
         if (!search.found && needle.byte_count <= value.bytes.byte_count) {
-            search_text_bytes(&search, value.bytes);
+            const size_t examined = search_text_bytes(&search, value.bytes);
+            if (can_index) {
+                record_text_scan(reference.tree, needle, examined);
+            }
         }
     } else {
         const sxml_arena_tree *arena = sxml_arena_tree_from_state(reference.tree->state);
@@ -2694,7 +2817,7 @@ bool sxml_arena_read_string_contains(sxml_node_reference reference, sxml_byte_vi
                     return false;
                 }
                 if (!search.found) {
-                    search_text_bytes(&search, node->content);
+                    (void)search_text_bytes(&search, node->content);
                 }
             }
             index += 1 + node->attribute_count;

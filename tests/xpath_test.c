@@ -1666,16 +1666,23 @@ static void test_nested_string_values_keep_only_descendant_text(sxml_test_state 
     enum { depth = 320 };
     const char open[] = "<n a='attribute'>a<!--comment-->\xC3\xA9";
     const char close[] = "</n>";
-    uint8_t input[depth * (sizeof(open) + sizeof(close) - 2)];
-    size_t size = 0;
+    const char start[] = "<root>";
+    const char end[] = "<n><m/>a<!--comment-->\xC3\xA9</n><tail>end</tail></root>";
+    uint8_t input[depth * (sizeof(open) + sizeof(close) - 2) + sizeof(start) + sizeof(end) + 3];
+    memcpy(input, start, sizeof(start) - 1);
+    size_t size = sizeof(start) - 1;
     for (size_t i = 0; i < depth; ++i) {
         memcpy(input + size, open, sizeof(open) - 1);
         size += sizeof(open) - 1;
     }
+    memcpy(input + size, "end", 3);
+    size += 3;
     for (size_t i = 0; i < depth; ++i) {
         memcpy(input + size, close, sizeof(close) - 1);
         size += sizeof(close) - 1;
     }
+    memcpy(input + size, end, sizeof(end) - 1);
+    size += sizeof(end) - 1;
     sxml_item document;
     const sxml_xml_parse_request parse = {.input = {.bytes = input, .byte_count = size}};
     SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
@@ -1689,13 +1696,17 @@ static void test_nested_string_values_keep_only_descendant_text(sxml_test_state 
                             .context_value = sxml_sequence_from_item(document)}};
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture,
-        TEXT("640 638 636 \"a\xC3\xA9" "a\xC3\xA9\" \"attribute\"")));
+        TEXT("643 641 639 \"a\xC3\xA9" "a\xC3\xA9" "end\" \"attribute\"")));
     run.expression_text = TEXT("string-length(string(())), string-length(string(123))");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("0 3")));
     run.expression_text = TEXT("string-length(string([1]))");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_TYPE_ERROR);
     SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOTY0014")));
+    /* The final n's text ends before the match that crosses into tail. */
+    run.expression_text = TEXT("count(/descendant::n[contains(string(.), '\xC3\xA9" "end')])");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("320")));
     run.expression_text = TEXT(
         "(count(/descendant::n[contains(string(.), '\xC3\xA9" "a')]), "
         "count(/descendant::n[contains(string(.), 'comment')]), "

@@ -701,3 +701,15 @@ or an argument needing general coercion uses the original IR.
 | Search for absent text in 4,096 overlapping XML subtrees | 1,313,782,598 | 387,059,387 |
 
 Both versions returned 55 for XMark and 0 for the missing text.
+
+### Sharing match positions across subtrees
+
+When enough scans repeat one literal pattern, the arena searches
+the shared text once in reverse. At each preorder boundary it
+records where the next match ends. A subtree contains the pattern
+if that match ends inside its text range. The index holds one
+pattern per tree and adds four bytes per stored node.
+
+The overlapping-subtree query fell from 387,059,387 to 10,123,057
+instructions with the match index. The XMark query used 15,742,237,
+roughly the same as the direct search. Both results matched.
