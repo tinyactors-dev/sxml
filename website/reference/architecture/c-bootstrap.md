@@ -184,3 +184,10 @@ the rebuilt CLI kept the text under `xml:space="preserve"`.
 That executable is now running the compiler in a second empty build
 directory. The next checks are the second build's source list, its
 executable, and the full test suite.
+
+## 1 December 2026 · The corrected build passes the full suite
+
+The corrected 273-unit CMake build passed 511 tests and skipped two.
+It also produced the same executable as the one running the second
+build. The full run includes the test for whitespace under
+`xml:space="preserve"` that exposed the initializer bug.
