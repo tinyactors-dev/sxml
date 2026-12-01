@@ -442,6 +442,43 @@ sxml_status sxml_map_make(sxml_item_heap *item_heap,
     return SXML_STATUS_OK;
 }
 
+sxml_status sxml_map_batch_merge_entries(sxml_item_heap *heap,
+                                         const sxml_map_batch_merge *request,
+                                         sxml_item *map) {
+    sxml_entry_block *block = NULL;
+    sxml_status status = sxml_entry_block_allocate(heap, request->entry_capacity, &block);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    const sxml_map_request add = {.duplicate_key_policy = request->policy};
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(request->maps);
+    while (status == SXML_STATUS_OK) {
+        sxml_iteration_step next;
+        status = sxml_sequence_iterator_next(&iterator, request->error_record, &next);
+        if (status != SXML_STATUS_OK || !next.has_item) {
+            break;
+        }
+        size_t count = 0;
+        status = sxml_map_get_size(next.item, &count);
+        if (status == SXML_STATUS_OK && count > request->entry_capacity - block->entry_count) {
+            status = SXML_STATUS_INVALID_ARGUMENT;
+        }
+        for (size_t index = 0; index < count && status == SXML_STATUS_OK; index += 1) {
+            sxml_map_entry entry;
+            status = sxml_map_get_entry(next.item, index, &entry);
+            if (status == SXML_STATUS_OK) {
+                status = sxml_entry_block_add(block, &add, entry);
+            }
+        }
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_entry_block_discard(block);
+        return status;
+    }
+    *map = sxml_map_item_from_cell(&block->cell, sxml_builtin_type_identifier(SXML_TYPE_MAP));
+    return SXML_STATUS_OK;
+}
+
 /* ------------------------------------------------------------ Map nodes */
 
 static size_t sxml_map_node_get_height(const sxml_map_node *node) {

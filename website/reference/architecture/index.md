@@ -298,3 +298,21 @@ parent from a grammar wrapper that has no AST node.
 The parser suites passed, including XPath at 20,000 levels of nesting,
 XQuery, Full Text, and XSLT patterns. The full QT4 XPath report matched
 the comparison build's result for every test set.
+
+## Bulk map merges
+
+When a merge adds a substantial number of entries, it can build one
+ordered entry block with a hash index. This avoids assembling an
+intermediate persistent map for each key. The result retains the first
+key and its insertion position. The duplicate policy chooses whether
+to keep its first or last value. Small merges still share their largest
+input's persistent tree.
+
+| Three XQuery evaluations | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| Merge into a 2,000-entry seed with overlapping keys | 319,770,236 | 159,418,430 | 50.1% |
+| Wide dependency graph | 216,525,810 | 183,930,827 | 15.1% |
+| Chain dependency graph | 51,103,100 | 51,191,022 | 0.17% more |
+
+All outputs matched. The merge tests also cover duplicate values with
+different numeric key types and check that entry order is preserved.

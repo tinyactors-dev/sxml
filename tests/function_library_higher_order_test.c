@@ -1387,6 +1387,16 @@ static void test_map_merge_scales(sxml_test_state *state) {
         "deep-equal(map:keys($two), (1 to 20, 100, 70, 110)), "
         "$one(70), $two(70), count($seed(70)) eq 0)",
         "true true true true -70 -700 true"));
+    SXML_TEST_EXPECT(state, evaluates_to(
+        "let $seed := map {xs:decimal(1): 'prior', 3: 'first'}, "
+        "$maps := for $i in 1 to 128 return map{$i: $i}, "
+        "$first := map:merge(($seed, $maps)), "
+        "$last := map:merge(($seed, $maps, {65: -65}), {'duplicates': 'use-last'}), "
+        "$keys := map:keys($last) "
+        "return (map:size($first), map:size($last), "
+        "deep-equal(($keys[1], $keys[2], $keys[3], $keys[4]), (1, 3, 2, 4)), "
+        "$keys[1] instance of xs:integer, $first(1), $last(1), $last(65), $seed(3))",
+        "128 128 true false prior 1 -65 first"));
 }
 
 /* ----------------------------------------------------- Arrays (slice) */

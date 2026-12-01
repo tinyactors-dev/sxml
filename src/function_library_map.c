@@ -752,13 +752,18 @@ static sxml_status merge_put_first(assembly_state *state, const sxml_function_ca
     return status;
 }
 
-/* Finds the first largest of map:merge's maps: *largest_index. */
+typedef struct merge_sizes {
+    uint64_t largest_index;
+    size_t largest;
+    size_t total;
+} merge_sizes;
+
+/* Finds the first largest map and bounds the size of the merged map. */
 static sxml_status merge_find_largest(const assembly_state *state,
                                       const sxml_function_call *call,
-                                      uint64_t *largest_index) {
+                                      merge_sizes *sizes) {
     sxml_sequence_iterator iterator = state->iterator;
-    size_t largest_count = 0;
-    *largest_index = 0;
+    *sizes = (merge_sizes){0};
     for (uint64_t map_index = 0;; map_index += 1) {
         sxml_iteration_step map_step;
         sxml_status status = sxml_sequence_iterator_next(&iterator, call->error_record, &map_step);
@@ -770,9 +775,10 @@ static sxml_status merge_find_largest(const assembly_state *state,
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        if (entry_count > largest_count) {
-            largest_count = entry_count;
-            *largest_index = map_index;
+        sizes->total = entry_count > SIZE_MAX - sizes->total ? SIZE_MAX : sizes->total + entry_count;
+        if (entry_count > sizes->largest) {
+            sizes->largest = entry_count;
+            sizes->largest_index = map_index;
         }
     }
 }
@@ -783,12 +789,32 @@ static sxml_status merge_into_largest(assembly_state *state, const sxml_function
     if (state->policy == SXML_DUPLICATES_POLICY_FUNCTION) {
         return SXML_STATUS_OK;
     }
-    uint64_t largest_index = 0;
-    sxml_status status = merge_find_largest(state, call, &largest_index);
-    if (status != SXML_STATUS_OK || largest_index == 0) {
+    merge_sizes sizes;
+    sxml_status status = merge_find_largest(state, call, &sizes);
+    if (status != SXML_STATUS_OK) {
         return status;
     }
     const sxml_sequence maps = map_argument(call, 0);
+    const size_t other_entries = sizes.total - sizes.largest;
+    if (other_entries >= 64 && other_entries >= sizes.largest / 4 && sizes.total <= 65536 &&
+        state->policy != SXML_DUPLICATES_POLICY_REJECT && state->policy != SXML_DUPLICATES_POLICY_COMBINE) {
+        sxml_item merged;
+        status = sxml_map_batch_merge_entries(call->item_heap,
+            &(sxml_map_batch_merge){.maps = maps, .entry_capacity = sizes.total,
+                .policy = state->policy == SXML_DUPLICATES_POLICY_USE_LAST
+                    ? SXML_DUPLICATE_KEY_POLICY_USE_LAST : SXML_DUPLICATE_KEY_POLICY_USE_FIRST,
+                .error_record = call->error_record}, &merged);
+        if (status == SXML_STATUS_OK) {
+            sxml_item_release(state->map);
+            state->map = merged;
+            state->iterator = sxml_sequence_iterator_start(sxml_sequence_empty());
+        }
+        return status;
+    }
+    const uint64_t largest_index = sizes.largest_index;
+    if (largest_index == 0) {
+        return SXML_STATUS_OK;
+    }
     sxml_item largest = {.representation = 0};
     status = sxml_sequence_get_item(
         maps, (sxml_item_request){.item_index = largest_index, .error_record = call->error_record},

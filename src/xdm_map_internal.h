@@ -27,6 +27,18 @@ SXML_NODISCARD sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml
                                                 sxml_item key, sxml_sequence value,
                                                 bool keeps_existing);
 
+typedef struct sxml_map_batch_merge {
+    sxml_sequence maps;
+    size_t entry_capacity;
+    sxml_duplicate_key_policy policy;
+    sxml_error_record *error_record;
+} sxml_map_batch_merge;
+
+/* Builds a hashed entry block in input order without intermediate maps. */
+SXML_NODISCARD sxml_status sxml_map_batch_merge_entries(sxml_item_heap *heap,
+                                                        const sxml_map_batch_merge *request,
+                                                        sxml_item *map);
+
 /*
  * Makes the map with update->key set to update->value as its first entry,
  * the other entries keeping their order; an entry with an equal key is
