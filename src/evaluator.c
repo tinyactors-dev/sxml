@@ -3305,9 +3305,9 @@ static sxml_status sxml_make_composite_cast(sxml_dynamic_context *context,
 }
 
 /* CAST and CASTABLE (XPath 4.0, section 4.19). */
-/* Atomization of a single unvalidated attribute supplies its text as
-   xs:untypedAtomic. An integer cast can read that text directly. */
-static bool sxml_try_attribute_integer_cast(sxml_dynamic_context *context,
+/* An untyped attribute or flat element supplies its text as xs:untypedAtomic.
+   The common inline integer uses the lexical read shared with the register VM. */
+static bool sxml_try_untyped_integer_cast(sxml_dynamic_context *context,
                                              sxml_type_identifier target, sxml_sequence value,
                                              sxml_sequence *result, sxml_status *status) {
     if (target.index != SXML_TYPE_XS_INTEGER ||
@@ -3315,14 +3315,26 @@ static bool sxml_try_attribute_integer_cast(sxml_dynamic_context *context,
         return false;
     }
     sxml_node_reference node;
-    sxml_node_description description;
     sxml_byte_view text;
-    if (sxml_item_get_node(value.content, &node) != SXML_STATUS_OK ||
-        sxml_node_describe(node, &description) != SXML_STATUS_OK ||
-        description.node_kind != SXML_NODE_KIND_ATTRIBUTE ||
-        !sxml_type_annotation_is_untyped(description.type_annotation) ||
-        sxml_node_get_content(node, &text) != SXML_STATUS_OK) {
+    if (sxml_item_get_node(value.content, &node) != SXML_STATUS_OK) {
         return false;
+    }
+    if (node.tree->is_completed_arena && node.namespace_number == 0 &&
+        sxml_arena_flat_untyped_text(node, &text)) {
+        int64_t integer;
+        if (sxml_lexical_read_inline_integer(text, &integer)) {
+            *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(integer));
+            *status = SXML_STATUS_OK;
+            return true;
+        }
+    } else {
+        sxml_node_description description;
+        if (sxml_node_describe(node, &description) != SXML_STATUS_OK ||
+            description.node_kind != SXML_NODE_KIND_ATTRIBUTE ||
+            !sxml_type_annotation_is_untyped(description.type_annotation) ||
+            sxml_node_get_content(node, &text) != SXML_STATUS_OK) {
+            return false;
+        }
     }
     *status = sxml_cast_make_value_from_text(
         context->item_heap,
@@ -3357,7 +3369,7 @@ static sxml_status sxml_make_cast_value(sxml_dynamic_context *context,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (!is_castable && sxml_try_attribute_integer_cast(context, cast->target_type,
+    if (!is_castable && sxml_try_untyped_integer_cast(context, cast->target_type,
                                                         value, result, &status)) {
         return status;
     }
@@ -5913,7 +5925,7 @@ static sxml_status sxml_start_static_call(sxml_dynamic_context *context,
         sxml_sequence atomized = sxml_sequence_empty();
         sxml_sequence result = sxml_sequence_empty();
         if (values.value_count == 1 &&
-            sxml_try_attribute_integer_cast(context, target.constructor_type,
+            sxml_try_untyped_integer_cast(context, target.constructor_type,
                                             values.values[0], &result, &status)) {
             sxml_atom_values_finalize(context, &values);
             return status == SXML_STATUS_OK ? sxml_machine_finish(context, result) : status;

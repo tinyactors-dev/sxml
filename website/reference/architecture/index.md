@@ -238,3 +238,13 @@ hands each attribute to the cast instruction. Eliminating the boundary
 between path and projection brought the count from 8,792,201 to
 7,340,936, a further 16.5% reduction. The permissions and graph control
 counts both rose by less than 0.01%.
+
+## Inline integer casts in the ordinary evaluator
+
+The ordinary evaluator now shares the register VM's lexical integer
+reader. It reads a flat untyped element or attribute directly from the
+arena and uses the existing cast when the value needs wider arithmetic,
+schema-aware atomization, or an error report. Mixed element content still
+follows the XML string-value rules. The XQuery permissions audit dropped
+from 204,749,583 to 185,345,301 instructions over three evaluations, a
+9.5% reduction with the same checksum.

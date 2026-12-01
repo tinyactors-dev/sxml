@@ -282,6 +282,11 @@ static const slice_case slice_cases[] = {
                 "parse-xml('<e a=\"1.5\"/>')/e/@a cast as xs:integer", "FORG0001"),
     SLICE_ERROR("integer-attribute-cast-cardinality",
                 "xs:integer(parse-xml('<e a=\"1\" b=\"2\"/>')/e/@*)", "XPTY0004"),
+    SLICE_VALUE("integer-element-cast",
+                "let $e := parse-xml('<root><flat> +0042 </flat><nested>1<n>2</n>3</nested>"
+                "<wide>184467440737095516161</wide></root>')/root "
+                "return ($e/flat cast as xs:integer, xs:integer($e/nested), xs:integer($e/wide))",
+                "42 123 184467440737095516161"),
     SLICE_ERROR("treat-as-1",
                 "let $var := (100+200) div 2 return fn:concat($var treat as xs:string,\"a "
                 "string\")",
