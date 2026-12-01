@@ -46,3 +46,23 @@ choose an empty CMake build directory.
 
 If the Clang installation uses a private sysroot, reuse the stage 0
 build's `SXML_MATH_LIBRARY` location when configuring CMake.
+
+## Measure compilation and generated code
+
+`benchmark.py` times each compiler stage and the Clang comparison.
+`runtime-benchmark.py` uses the project's Callgrind workloads and
+requires a complete strict build and the Valgrind development headers.
+The relinked CLI lets you rerun compiler measurements with an optimized
+host. The batch benchmark checks twelve distinct LLVM modules against
+separate processes.
+
+```sh
+python spikes/c-bootstrap/benchmark.py \
+  --sxml /tmp/sxml-bootstrap-clean/apps/sxml --work /tmp/sxml-compile-bench \
+  src/version.c src/memory.c src/ixml_earley.c src/xpath_parse.c grammars/xml/src/parser.c
+python spikes/c-bootstrap/runtime-benchmark.py \
+  --build /tmp/sxml-bootstrap-clean --work /tmp/sxml-runtime-bench \
+  --variant bootstrap_IR_O2 --link-cli
+python spikes/c-bootstrap/benchmark-batch.py \
+  --sxml /tmp/sxml-runtime-bench/bootstrap_IR_O2/apps/sxml --work /tmp/sxml-batch-bench
+```

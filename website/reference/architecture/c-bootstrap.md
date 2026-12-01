@@ -244,15 +244,105 @@ and third-party archives. Clang rebuilds the same first-party library and
 grammar sources. The optimized SXML variant sends the already-emitted LLVM
 IR through the LLVM backend with `-O2`.
 
-| Workload | SXML default `-O0` | Clang `-O0` | Clang `-O3` | SXML IR at `-O2` |
-| --- | ---: | ---: | ---: | ---: |
-| Dependency graph BFS | 1,318,506,227 | 890,173,196 | 332,803,343 | 350,927,816 |
-| XML permissions audit | 916,514,685 | 664,481,274 | 245,069,685 | 262,980,855 |
-| Directory index XSLT | 3,018,080,887 | 2,216,830,150 | 789,111,511 | 837,120,586 |
-| Inventory validation XSD | 2,469,963,665 | 2,218,918,937 | 780,795,218 | 823,896,917 |
+| Workload | SXML default `-O0` | Clang `-O0` | Clang `-O3` | SXML IR at `-O2` | SXML IR at `-O3` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dependency graph BFS | 1,318,506,227 | 890,173,196 | 332,803,343 | 350,927,816 | 348,320,258 |
+| XML permissions audit | 916,514,685 | 664,481,274 | 245,069,685 | 262,980,855 | 261,267,762 |
+| Directory index XSLT | 3,018,080,887 | 2,216,830,150 | 789,111,511 | 837,120,586 | 834,926,254 |
+| Inventory validation XSD | 2,469,963,665 | 2,218,918,937 | 780,795,218 | 823,896,917 | 821,430,590 |
 
 Default SXML output executes 1.11–1.48× as many instructions as
 Clang `-O0` and 3.16–3.96× as many as Clang `-O3`. Optimizing
 the emitted IR brings the counts to within 5.4–7.3% of Clang
-`-O3`. The same checksums passed in every variant. Reproduce the
+`-O3` at `-O2`, and 4.7–6.6% at `-O3`. The same checksums passed in every variant. Reproduce the
 comparison with `spikes/c-bootstrap/runtime-benchmark.py`.
+
+## 1 December 2026 · Making the compiler faster to run
+
+We relinked the compiler host with its SXML library and grammar objects
+built from the bootstrap's LLVM IR at `-O2`. The C compiler programs
+and their output backend stayed the same. The four rebuilt objects
+matched the baseline output byte for byte.
+
+| Translation unit | Default host | Host built at `-O2` | Speedup |
+| --- | ---: | ---: | ---: |
+| `src/version.c` | 254 ms | 200 ms | 1.27× |
+| `src/memory.c` | 1.21 s | 361 ms | 3.36× |
+| `src/xpath_parse.c` | 6.04 s | 1.37 s | 4.40× |
+| `grammars/xml/src/parser.c` | 45.45 s | 7.13 s | 6.37× |
+
+The optimized host takes 5.81 s to lower the XML parser and 0.85 s to
+parse it. Clang compiled it at `-O0` in 141 ms in that run. A separate
+Callgrind profile of the default lowering subprocess for `src/memory.c`
+counted 3.01 billion instructions. Expression dispatch and item lifetime
+management recur across the hottest functions. The largest single
+function, the check for whether an item has a cell, accounts for 5.1%.
+
+At project scale, Ninja recorded 34 min 37 s to link the earlier
+four-job self-rebuild, and 1 min 35 s to build the Clang `-O3`
+CLI in a later three-job run. Those runs had different job counts
+and concurrent work. The serial translation-unit table above is
+the more controlled comparison.
+
+## 1 December 2026 · Reusing the compiler between inputs
+
+Passing the syntax tree and LLVM IR tree in memory through one XQuery
+process cut the tree-to-LLVM pipeline by roughly 4–6% for the version,
+memory, and XPath parser units. Here the pipeline starts with preprocessed
+C, so this measurement includes iXML parsing, XQuery lowering, and XSLT
+emission.
+
+Reuse made a larger difference. We gave the optimized host twelve
+preprocessed versions of the small version function, each with a
+different return value. The median of three runs went from **1.33 s
+for twelve processes to 172 ms in one process**, or about **14 ms per
+input**. The batch shares one compiled XQuery and one iXML grammar.
+All twelve LLVM modules matched the separately produced modules apart
+from trailing newlines. Preprocessing, object emission, and linking
+are outside this experiment. Run it with
+`spikes/c-bootstrap/benchmark-batch.py`.
+
+## Where the open pipeline gives us leverage
+
+- **Use types to choose a cheaper representation.** In a prototype,
+  an integer initializer table became a typed payload in the XML IR.
+  XQuery resolved the values and XSLT emitted the same LLVM text.
+  On the generated XML parser with the optimized host, lowering and
+  emission fell from 6.24 s to 5.57 s and the IR shrank from 1.85 MB to
+  1.52 MB. This was a targeted prototype. The main compiler keeps its
+  general initializer representation.
+- **Carry C facts into LLVM.** The typed IR can distinguish stack slots
+  whose addresses escape from slots that can go straight into SSA. It
+  can also preserve source proofs such as `restrict` and alignment.
+  The same XML passes can annotate, inspect, and test those facts
+  before emitting LLVM. The matching `-O3` instruction counts leave
+  a 4.7–6.6% gap on these workloads.
+- **Specialize the lowering queries.** Most of the cost on large
+  inputs is evaluating the compiler itself. Compile the closed set of
+  type checks, map lookups, and node traversals used by lowering into
+  typed register loops. Keep the query and its IR inspectable so a
+  change can be checked against the ordinary interpreter.
+
+## How to compete with Clang on edit-to-run latency
+
+I would start with a resident compiler worker. It would keep the
+compiled grammar, lowering query, and stylesheet alive, cache
+preprocessed headers by macro state and dependencies, and pass native
+tree handles between stages. The batch result shows how much process
+and query setup that can amortize.
+
+Next I would reuse machine code for unchanged functions. A function's
+cache key should cover its body, resolved types and layout, referenced
+declarations, and code generation flags. A body-only edit could then
+lower one function and update an object or JIT block. Edits to a macro,
+layout, or symbol signature would invalidate the functions that depend
+on it. An in-process LLVM backend is a reasonable starting point.
+A direct x86-64 emitter becomes attractive once profiling shows the
+remaining backend cost matters.
+
+The benchmark to beat is a warm edit, rebuild, and run of the same
+test against Clang with Ninja and an equivalent cache policy. Include
+body edits, header edits, and changes to a type layout. The clean-build
+numbers set a different target. Getting close there requires
+substantially cheaper parsing and lowering even after making the host
+faster.

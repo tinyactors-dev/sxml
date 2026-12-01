@@ -8,7 +8,7 @@ import shlex
 import subprocess
 
 from benchmark import native_command
-from bootstrap import HERE, REPO, mixed_inputs, run, unit_name
+from bootstrap import HERE, REPO, link as link_target, mixed_inputs, run, unit_name
 
 
 WORKLOADS = ("graph", "xml", "xslt", "xsd")
@@ -45,6 +45,7 @@ def main():
     parser.add_argument("--valgrind-include", type=Path, default=Path("/usr/include"))
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--variant", choices=VARIANTS, action="append")
+    parser.add_argument("--link-cli", action="store_true", help="Also relink the SXML CLI with each variant")
     args = parser.parse_args()
     build = args.build.resolve()
     work = args.work.resolve()
@@ -73,6 +74,8 @@ def main():
         directory = work / variant
         directory.mkdir(exist_ok=True)
         libraries = compile_variant(entries.values(), build, directory, variant, args.jobs)
+        if args.link_cli:
+            link_target(build, directory, libraries, "apps/sxml")
         executable = directory / "bench"
         run([link[0], *driver, "-o", executable,
              *(libraries.get(flag, flag) for flag in link[first_library:])], cwd=build)
