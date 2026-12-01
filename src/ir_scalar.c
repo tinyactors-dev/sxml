@@ -1,0 +1,456 @@
+#include "scalar_plan_internal.h"
+
+#include "function_library_internal.h"
+#include "operator_internal.h"
+#include "register_plan_internal.h"
+#include "xdm_internal.h"
+
+#include <stdalign.h>
+#include <string.h>
+
+typedef struct scalar_compiler {
+    const sxml_ir_function *function;
+    sxml_ir_function_index index;
+    uint8_t instruction_count;
+    uint8_t next_temporary;
+    bool folds_children;
+    sxml_scalar_instruction instructions[SXML_SCALAR_MAX_INSTRUCTIONS];
+} scalar_compiler;
+
+typedef struct scalar_reader {
+    uint32_t values;
+    sxml_ir_expression_index index;
+} scalar_reader;
+
+static bool reads(sxml_ir_atom atom, sxml_ir_slot slot) {
+    return atom.atom_kind == SXML_IR_ATOM_KIND_SLOT && atom.slot.value == slot.value;
+}
+
+static sxml_scalar_instruction *emit(scalar_compiler *compiler, sxml_scalar_opcode opcode,
+                                      uint8_t output) {
+    if (compiler->instruction_count == SXML_SCALAR_MAX_INSTRUCTIONS) {
+        return NULL;
+    }
+    sxml_scalar_instruction *instruction = &compiler->instructions[compiler->instruction_count++];
+    *instruction = (sxml_scalar_instruction){.opcode = opcode, .output = output};
+    return instruction;
+}
+
+static bool load_operand(scalar_compiler *compiler, uint32_t values, sxml_ir_atom atom,
+                         uint8_t *slot) {
+    if (atom.atom_kind == SXML_IR_ATOM_KIND_SLOT && atom.slot.value < SXML_SCALAR_MAX_SLOTS &&
+        (values & (UINT32_C(1) << atom.slot.value)) != 0) {
+        *slot = (uint8_t)atom.slot.value;
+        return true;
+    }
+    if (atom.atom_kind != SXML_IR_ATOM_KIND_CONSTANT ||
+        compiler->next_temporary == SXML_SCALAR_MAX_SLOTS) {
+        return false;
+    }
+    const sxml_item item = sxml_ir_unit_get_constant(compiler->function->unit, atom.constant).content;
+    const bool is_boolean = item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN;
+    if (!is_boolean && (item.representation != SXML_ITEM_REPRESENTATION_INTEGER ||
+        sxml_item_get_type_annotation(item).index != SXML_TYPE_XS_INTEGER)) {
+        return false;
+    }
+    sxml_scalar_instruction *instruction =
+        emit(compiler, SXML_SCALAR_CONSTANT, compiler->next_temporary);
+    if (instruction == NULL) {
+        return false;
+    }
+    *slot = compiler->next_temporary++;
+    instruction->operation = is_boolean;
+    if (is_boolean) {
+        sxml_atomic_datum datum;
+        if (sxml_atomic_item_get_datum(item, &datum) != SXML_STATUS_OK) {
+            return false;
+        }
+        instruction->operand.integer = datum.datum_details.boolean;
+    } else {
+        instruction->operand.integer = item.payload.integer;
+    }
+    return true;
+}
+
+static const sxml_ir_expression *get_expression(const scalar_compiler *compiler,
+                                                 sxml_ir_expression_index index) {
+    return sxml_ir_unit_get_expression(compiler->function->unit, index);
+}
+
+static bool is_binding(const sxml_ir_expression *expression) {
+    return expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET &&
+           !expression->let.is_deferred && !expression->let.is_content &&
+           expression->let.variable.value > 1 &&
+           expression->let.variable.value < SXML_SCALAR_MAX_SLOTS;
+}
+
+static bool uses_direct_input(const sxml_ir_expression *expression) {
+    return expression->deferred_input.value == 0;
+}
+
+/* Read one named axis from the node parameter. Leave both sequence slots
+   outside the scalar register set; any later reference to either bails. */
+static bool take_path(const scalar_compiler *compiler, const sxml_ir_expression *binding,
+                      sxml_forward_path_step *step, sxml_ir_slot *value,
+                      sxml_ir_expression_index *tail) {
+    sxml_forward_path path;
+    if (!sxml_ir_describe_forward_path(compiler->function->unit, binding->let.bound_expression,
+                                      (sxml_ir_slot){.value = 1}, &path) ||
+        path.count != 1 || path.steps[0].name.index == 0) {
+        return false;
+    }
+    *step = path.steps[0];
+    *value = binding->let.variable;
+    *tail = binding->let.body;
+    const sxml_ir_expression *order_binding = get_expression(compiler, *tail);
+    if (is_binding(order_binding)) {
+        const sxml_ir_expression *order = get_expression(compiler, order_binding->let.bound_expression);
+        if (order->expression_kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER &&
+            uses_direct_input(order) && reads(order->document_order.input, *value)) {
+            *value = order_binding->let.variable;
+            *tail = order_binding->let.body;
+        }
+    }
+    return true;
+}
+
+static bool integer_attribute(scalar_compiler *compiler, sxml_forward_path_step step,
+                              const sxml_ir_expression *cast, sxml_ir_slot input,
+                              uint8_t output) {
+    if (step.axis != SXML_AXIS_ATTRIBUTE || cast->expression_kind != SXML_IR_EXPRESSION_KIND_CAST ||
+        !uses_direct_input(cast) || cast->cast.target_type.index != SXML_TYPE_XS_INTEGER ||
+        !reads(cast->cast.value, input)) {
+        return false;
+    }
+    sxml_scalar_instruction *instruction = emit(compiler, SXML_SCALAR_CAST_ATTRIBUTE, output);
+    if (instruction == NULL) {
+        return false;
+    }
+    instruction->operand.name = step.name;
+    return true;
+}
+
+static bool is_builtin_sum(const sxml_ir_expression *expression) {
+    if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
+        !uses_direct_input(expression) ||
+        expression->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+        return false;
+    }
+    const sxml_native_function *target = expression->static_call.target.native_function;
+    if (!sxml_byte_view_equals(target->local_name, SXML_BYTE_VIEW_FROM_LITERAL("sum"))) {
+        return false;
+    }
+    for (size_t i = 0; i < sxml_function_library_numeric.native_function_count; ++i) {
+        if (target == &sxml_function_library_numeric.native_functions[i]) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool accepts_child(const sxml_ir_unit *unit, const sxml_ir_coercion *coercion,
+                           sxml_ir_slot focus, sxml_name_identifier name) {
+    if (coercion->role != SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT ||
+        !reads(coercion->value, focus) ||
+        (coercion->sequence_type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) == 0) {
+        return false;
+    }
+    sxml_type_description description;
+    if (sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(unit->item_heap),
+            coercion->sequence_type.item_type, &description) != SXML_STATUS_OK ||
+        description.variety != SXML_TYPE_VARIETY_NODE_TEST) {
+        return false;
+    }
+    const sxml_node_test *test = &description.variety_details.node_test;
+    return test->node_kind == SXML_NODE_KIND_ELEMENT && !test->is_schema_declaration &&
+           test->type_annotation.index == SXML_TYPE_NONE &&
+           (test->name_test.name_test_kind == SXML_NAME_TEST_KIND_ANY_NAME ||
+            (test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME &&
+             test->name_test.expanded_name.index == name.index));
+}
+
+static bool take_child_sum(scalar_compiler *compiler, uint32_t values,
+                           sxml_forward_path_step step, sxml_ir_slot children,
+                           sxml_ir_expression_index *tail, uint8_t *destination) {
+    if (compiler->folds_children) {
+        return false;
+    }
+    const sxml_ir_expression *map_binding = get_expression(compiler, *tail);
+    if (step.axis != SXML_AXIS_CHILD || !is_binding(map_binding)) {
+        return false;
+    }
+    const sxml_ir_expression *map = get_expression(compiler, map_binding->let.bound_expression);
+    if (map->expression_kind != SXML_IR_EXPRESSION_KIND_MAP || !uses_direct_input(map) ||
+        map->item_demand != 0 ||
+        map->map.flags != 0 || !reads(map->map.input, children) ||
+        map->map.focus.context_position.value != 0 || map->map.focus.context_size.value != 0) {
+        return false;
+    }
+    const sxml_ir_unit *unit = compiler->function->unit;
+    const sxml_ir_expression *recursive = get_expression(compiler, map->map.body);
+    sxml_ir_slot child_argument = map->map.focus.context_value;
+    if (is_binding(recursive) && uses_direct_input(recursive)) {
+        const sxml_ir_expression *convert = get_expression(compiler, recursive->let.bound_expression);
+        if (convert->expression_kind != SXML_IR_EXPRESSION_KIND_COERCE ||
+            !uses_direct_input(convert) || !accepts_child(unit, &convert->coercion, child_argument, step.name)) {
+            return false;
+        }
+        child_argument = recursive->let.variable;
+        recursive = get_expression(compiler, recursive->let.body);
+    }
+    if (recursive->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL || !uses_direct_input(recursive) ||
+        recursive->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION ||
+        recursive->static_call.target.function.value != compiler->index.value) {
+        return false;
+    }
+    const sxml_ir_atom_view call = sxml_ir_unit_get_atoms(unit, recursive->static_call.arguments);
+    if (call.atom_count != compiler->function->parameter_count ||
+        !reads(call.atoms[0], child_argument)) {
+        return false;
+    }
+
+    const sxml_ir_expression *coerce_binding = get_expression(compiler, map_binding->let.body);
+    if (!is_binding(coerce_binding)) {
+        return false;
+    }
+    const sxml_ir_expression *coerce = get_expression(compiler, coerce_binding->let.bound_expression);
+    if (coerce->expression_kind != SXML_IR_EXPRESSION_KIND_COERCE || !uses_direct_input(coerce) ||
+        coerce->item_demand != 0 ||
+        !reads(coerce->coercion.value, map_binding->let.variable) ||
+        coerce->coercion.role != SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT ||
+        coerce->coercion.sequence_type.item_type.index != SXML_TYPE_XS_ANY_ATOMIC_TYPE ||
+        coerce->coercion.sequence_type.occurrence != SXML_OCCURRENCE_ZERO_OR_MORE) {
+        return false;
+    }
+
+    const sxml_ir_expression *sum = get_expression(compiler, coerce_binding->let.body);
+    *tail = (sxml_ir_expression_index){0};
+    if (is_binding(sum)) {
+        *destination = (uint8_t)sum->let.variable.value;
+        *tail = sum->let.body;
+        sum = get_expression(compiler, sum->let.bound_expression);
+    }
+    if (!is_builtin_sum(sum)) {
+        return false;
+    }
+    const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(unit, sum->static_call.arguments);
+    if (arguments.atom_count != 1 || !reads(arguments.atoms[0], coerce_binding->let.variable)) {
+        return false;
+    }
+
+    uint8_t registers[SXML_SCALAR_MAX_PARAMETERS - 1] = {0};
+    for (size_t i = 1; i < call.atom_count; ++i) {
+        if (!load_operand(compiler, values, call.atoms[i], &registers[i - 1])) {
+            return false;
+        }
+    }
+    sxml_scalar_instruction *instruction = emit(compiler, SXML_SCALAR_SUM_CHILDREN, *destination);
+    if (instruction == NULL) {
+        return false;
+    }
+    instruction->operand.name = step.name;
+    instruction->left = registers[0];
+    instruction->right = registers[1];
+    instruction->operation = registers[2];
+    compiler->folds_children = true;
+    return true;
+}
+
+static bool compile_binary(scalar_compiler *compiler, uint32_t values, const sxml_ir_binary *binary,
+                           uint8_t output) {
+    sxml_scalar_opcode opcode = SXML_SCALAR_ARITHMETIC;
+    uint8_t operation;
+    switch ((unsigned)binary->operator) {
+    case SXML_IR_BINARY_OPERATOR_ADD: operation = SXML_ARITHMETIC_OPERATOR_ADD; break;
+    case SXML_IR_BINARY_OPERATOR_SUBTRACT: operation = SXML_ARITHMETIC_OPERATOR_SUBTRACT; break;
+    case SXML_IR_BINARY_OPERATOR_MULTIPLY: operation = SXML_ARITHMETIC_OPERATOR_MULTIPLY; break;
+    case SXML_IR_BINARY_OPERATOR_VALUE_EQUAL:
+    case SXML_IR_BINARY_OPERATOR_VALUE_NOT_EQUAL:
+    case SXML_IR_BINARY_OPERATOR_VALUE_LESS:
+    case SXML_IR_BINARY_OPERATOR_VALUE_LESS_OR_EQUAL:
+    case SXML_IR_BINARY_OPERATOR_VALUE_GREATER:
+    case SXML_IR_BINARY_OPERATOR_VALUE_GREATER_OR_EQUAL:
+        opcode = SXML_SCALAR_COMPARE;
+        operation = (uint8_t)binary->operator;
+        break;
+    default:
+        return false;
+    }
+    uint8_t left, right;
+    if (!load_operand(compiler, values, binary->left_operand, &left) ||
+        !load_operand(compiler, values, binary->right_operand, &right)) {
+        return false;
+    }
+    sxml_scalar_instruction *instruction = emit(compiler, opcode, output);
+    if (instruction == NULL) {
+        return false;
+    }
+    instruction->left = left;
+    instruction->right = right;
+    instruction->operation = operation;
+    return true;
+}
+
+static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
+                                uint8_t output, unsigned fuel) {
+    if (fuel == 0) {
+        return false;
+    }
+    const sxml_ir_expression *value = get_expression(compiler, reader.index);
+    if (!uses_direct_input(value)) {
+        return false;
+    }
+    switch ((unsigned)value->expression_kind) {
+    case SXML_IR_EXPRESSION_KIND_LET: {
+        if (!is_binding(value)) {
+            return false;
+        }
+        sxml_forward_path_step step;
+        sxml_ir_slot slot;
+        sxml_ir_expression_index tail;
+        if (take_path(compiler, value, &step, &slot, &tail)) {
+            uint8_t destination = output;
+            if (step.axis == SXML_AXIS_ATTRIBUTE) {
+                const sxml_ir_expression *cast = get_expression(compiler, tail);
+                tail = (sxml_ir_expression_index){0};
+                if (is_binding(cast)) {
+                    destination = (uint8_t)cast->let.variable.value;
+                    tail = cast->let.body;
+                    cast = get_expression(compiler, cast->let.bound_expression);
+                }
+                if (!integer_attribute(compiler, step, cast, slot, destination)) {
+                    return false;
+                }
+            } else if (!take_child_sum(compiler, reader.values, step, slot, &tail, &destination)) {
+                return false;
+            }
+            if (tail.value == 0) {
+                return true;
+            }
+            reader.values |= UINT32_C(1) << destination;
+            reader.index = tail;
+        } else {
+            const uint8_t destination = (uint8_t)value->let.variable.value;
+            if (!compile_expression(compiler,
+                    (scalar_reader){.values = reader.values, .index = value->let.bound_expression},
+                    destination, fuel - 1)) {
+                return false;
+            }
+            reader.values |= UINT32_C(1) << destination;
+            reader.index = value->let.body;
+        }
+        return compile_expression(compiler, reader, output, fuel - 1);
+    }
+    case SXML_IR_EXPRESSION_KIND_COERCE:
+    case SXML_IR_EXPRESSION_KIND_ATOM: {
+        sxml_ir_atom atom;
+        sxml_scalar_opcode opcode = SXML_SCALAR_COPY;
+        if (value->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE) {
+            if (value->coercion.role != SXML_IR_COERCION_ROLE_FUNCTION_RESULT ||
+                value->coercion.sequence_type.item_type.index != SXML_TYPE_XS_INTEGER ||
+                (value->coercion.sequence_type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) == 0) {
+                return false;
+            }
+            atom = value->coercion.value;
+            opcode = SXML_SCALAR_CHECK_INTEGER;
+        } else {
+            atom = value->atom;
+        }
+        uint8_t source;
+        if (!load_operand(compiler, reader.values, atom, &source)) {
+            return false;
+        }
+        sxml_scalar_instruction *copy = emit(compiler, opcode, output);
+        if (copy == NULL) {
+            return false;
+        }
+        copy->left = source;
+        return true;
+    }
+    case SXML_IR_EXPRESSION_KIND_BINARY:
+        return compile_binary(compiler, reader.values, &value->binary, output);
+    case SXML_IR_EXPRESSION_KIND_CONDITIONAL: {
+        uint8_t condition;
+        if (!load_operand(compiler, reader.values, value->conditional.condition, &condition)) {
+            return false;
+        }
+        sxml_scalar_instruction *branch = emit(compiler, SXML_SCALAR_BRANCH_FALSE, 0);
+        if (branch == NULL) {
+            return false;
+        }
+        branch->left = condition;
+        reader.index = value->conditional.then_branch;
+        if (!compile_expression(compiler, reader, output, fuel - 1)) {
+            return false;
+        }
+        sxml_scalar_instruction *jump = emit(compiler, SXML_SCALAR_JUMP, 0);
+        if (jump == NULL) {
+            return false;
+        }
+        branch->right = compiler->instruction_count;
+        reader.index = value->conditional.else_branch;
+        if (!compile_expression(compiler, reader, output, fuel - 1)) {
+            return false;
+        }
+        jump->right = compiler->instruction_count;
+        return true;
+    }
+    default:
+        return false;
+    }
+}
+
+void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
+    for (uint32_t i = 1; i < unit->function_count; ++i) {
+        sxml_ir_function *function = &unit->functions[i];
+        if (function->parameter_count == 0 || function->parameter_count > SXML_SCALAR_MAX_PARAMETERS ||
+            function->slot_count >= SXML_SCALAR_MAX_SLOTS - 1 ||
+            function->captured_variables.atom_count != 0 || function->defining_function.value != 0 ||
+            function->function_name.index == 0) {
+            continue;
+        }
+        const uint8_t output = (uint8_t)(function->slot_count + 1);
+        scalar_compiler compiler = {.function = function, .index = {.value = i},
+                                   .next_temporary = output + 1};
+        const uint32_t values = ((UINT32_C(1) << (function->parameter_count + 1)) - 1) & ~UINT32_C(3);
+        if (!compile_expression(&compiler, (scalar_reader){.values = values, .index = function->body},
+                                output, SXML_SCALAR_MAX_INSTRUCTIONS) ||
+            !compiler.folds_children || emit(&compiler, SXML_SCALAR_RETURN, output) == NULL) {
+            continue;
+        }
+        void *memory = NULL;
+        const size_t byte_count = compiler.instruction_count * sizeof(*compiler.instructions);
+        if (sxml_allocator_allocate(unit->allocator,
+                (sxml_allocation_request){.byte_count = sizeof(sxml_scalar_plan) + byte_count,
+                                          .alignment = alignof(sxml_scalar_plan)}, &memory) == SXML_STATUS_OK) {
+            sxml_scalar_plan *plan = memory;
+            plan->instruction_count = compiler.instruction_count;
+            memcpy(plan->instructions, compiler.instructions, byte_count);
+            function->scalar_plan = plan;
+        }
+    }
+}
+
+bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out) {
+    static const char *names[] = {"Copy", "CheckInteger", "Constant", "CastAttribute", "Arithmetic",
+        "Compare", "BranchFalse", "Jump", "SumChildren", "Return"};
+    bool wrote_plan = false;
+    for (uint32_t i = 1; i < unit->function_count; ++i) {
+        const sxml_scalar_plan *plan = unit->functions[i].scalar_plan;
+        if (plan == NULL) {
+            continue;
+        }
+        wrote_plan = true;
+        sxml_text_form_write_text(out, "Scalar register function ");
+        sxml_text_form_write_unsigned(out, i);
+        sxml_text_form_write_text(out, " (ordinary IR fallback)\n");
+        for (size_t pc = 0; pc < plan->instruction_count; ++pc) {
+            const sxml_scalar_instruction instruction = plan->instructions[pc];
+            sxml_text_form_write_unsigned(out, pc);
+            sxml_text_form_write_text(out, " ");
+            sxml_text_form_write_text(out, names[instruction.opcode]);
+            sxml_text_form_write_text(out, "\n");
+        }
+    }
+    return wrote_plan;
+}

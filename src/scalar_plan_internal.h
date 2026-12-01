@@ -1,0 +1,50 @@
+#pragma once
+
+#include "ir_internal.h"
+#include "text_form_internal.h"
+
+enum {
+    SXML_SCALAR_MAX_SLOTS = 24,
+    SXML_SCALAR_MAX_PARAMETERS = 4,
+    SXML_SCALAR_MAX_INSTRUCTIONS = 64,
+};
+
+typedef enum sxml_scalar_opcode {
+    SXML_SCALAR_COPY,
+    SXML_SCALAR_CHECK_INTEGER,
+    SXML_SCALAR_CONSTANT,
+    SXML_SCALAR_CAST_ATTRIBUTE,
+    SXML_SCALAR_ARITHMETIC,
+    SXML_SCALAR_COMPARE,
+    SXML_SCALAR_BRANCH_FALSE,
+    SXML_SCALAR_JUMP,
+    SXML_SCALAR_SUM_CHILDREN,
+    SXML_SCALAR_RETURN,
+} sxml_scalar_opcode;
+
+typedef struct sxml_scalar_instruction {
+    sxml_scalar_opcode opcode;
+    uint8_t output;
+    uint8_t left;
+    uint8_t right;
+    uint8_t operation;
+    union {
+        int64_t integer;
+        sxml_name_identifier name;
+    } operand;
+} sxml_scalar_instruction;
+
+typedef struct sxml_scalar_plan {
+    uint8_t instruction_count;
+    sxml_scalar_instruction instructions[];
+} sxml_scalar_plan;
+
+void sxml_compile_scalar_functions(sxml_ir_unit *unit);
+bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out);
+
+typedef struct sxml_dynamic_context sxml_dynamic_context;
+
+bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
+                                    const sxml_ir_function *function,
+                                    const sxml_sequence *arguments,
+                                    sxml_sequence *result);

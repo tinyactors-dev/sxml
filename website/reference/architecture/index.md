@@ -369,3 +369,29 @@ predicate context.
 Both queries return the same ID as before. Tests also cover an empty
 axis result, attributes, and a descendant-or-self axis that selects its
 origin.
+
+## Running recursive tree folds in registers
+
+A declared XQuery function can keep its local scalars and recursive
+calls in registers. The compiler recognizes a sum of calls to the
+same function over named children. It compiles the surrounding
+arithmetic, comparisons, branches, and integer attribute casts into
+instructions. Each frame keeps a child cursor and an accumulator. The
+VM can visit children in order and add each return value without
+building a sequence of child results or allocating an evaluator frame
+for every expression.
+
+| Three evaluations of the 4,095-element permissions audit | Instructions |
+| --- | ---: |
+| Ordinary IR | 186,027,474 |
+| Scalar register function | 14,087,111 |
+
+The checksum stayed at 2,621,382 and the register function used 13.2×
+fewer instructions. Cold compilation changed by less than 0.13% on
+the inventory, XMark join, and spreadsheet compiler queries.
+
+`sxml xquery --explain` lists the function's `SumChildren` instruction
+and its scalar operations. Regression tests exercise dynamic calls,
+declared element and integer types, deep trees, wide integers, and
+error propagation. Typed or malformed attribute values that the
+inline reader cannot handle use ordinary IR.

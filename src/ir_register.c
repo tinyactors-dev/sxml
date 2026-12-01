@@ -2,6 +2,7 @@
    accounts for all bindings in the region, including coercions. Anything
    outside this fragment simply keeps its original evaluator. */
 #include "register_plan_internal.h"
+#include "scalar_plan_internal.h"
 
 #include "function_library_internal.h"
 #include "memory_internal.h"
@@ -1030,9 +1031,6 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
     }
     sxml_text_form_writer out = {.output = output};
     const sxml_register_plan *plan = unit->register_plan;
-    if (plan == NULL) {
-        sxml_text_form_write_text(&out, "Ordinary IR\n");
-    }
     for (; plan != NULL; plan = plan->next) {
         static const char *names[] = {"OpenPath", "OpenText", "Next", "ReadField", "DecimalGE",
             "JumpFalse", "AppendRow", "Jump", "FinishText", "OpenInput", "OpenHash",
@@ -1215,6 +1213,9 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             sxml_text_form_write_text(&out,
                 "Eligibility: completed arena, compatible field types and cardinalities, default step budget\n");
         }
+    }
+    if (!sxml_write_scalar_functions(unit, &out) && unit->register_plan == NULL) {
+        sxml_text_form_write_text(&out, "Ordinary IR\n");
     }
     *byte_count = out.byte_count;
     return out.byte_count > output.byte_count ? SXML_STATUS_CAPACITY_EXCEEDED : SXML_STATUS_OK;

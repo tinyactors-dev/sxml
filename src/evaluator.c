@@ -15,6 +15,7 @@
  * simple map). The machine is described in src/evaluator_internal.h.
  */
 #include "register_plan_internal.h"
+#include "scalar_plan_internal.h"
 #include "cast_internal.h"
 #include "collation_internal.h"
 #include "decimal_internal.h"
@@ -1415,6 +1416,14 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
     if (call->argument_count != parameter_count ||
         callee->slot_count < parameter_count + call->captured_values.sequence_count) {
         return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (callee->scalar_plan != NULL && call->captured_values.sequence_count == 0 &&
+        task->item_demand == 0 && !task->delivers_content &&
+        task->input_cursor == NULL && task->output_cursor == NULL) {
+        sxml_sequence result;
+        if (sxml_evaluate_scalar_function(context, callee, call->arguments, &result)) {
+            return sxml_machine_finish(context, result);
+        }
     }
     if (callee->unit->global_variable_count > 1 &&
         sxml_evaluator_find_global_table(context, callee->unit) == NULL) {

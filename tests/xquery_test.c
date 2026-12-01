@@ -929,7 +929,77 @@ static void test_register_keyed_and_scalar_plans(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_scalar_recursive_function_and_fallback(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+#define SCORE_DECLARATION \
+    "declare function local:score($node, $active) { " \
+    "  let $mode := xs:integer($node/@mode) " \
+    "  let $enabled := if ($mode eq 0) then $active else $mode eq 1 " \
+    "  let $value := if ($enabled) then xs:integer($node/@value) else 0 " \
+    "  return $value + sum(for $child in $node/entry return local:score($child, $enabled)) " \
+    "}; "
+    const sxml_byte_view query = TEXT(SCORE_DECLARATION
+        "let $f := local:score#2, $root := parse-xml('<entry mode=''1'' value=''7''>"
+        "<entry mode=''0'' value=''6''/><entry mode=''2'' value=''ignored''>"
+        "<entry mode=''1'' value=''5''/></entry><other mode=''1'' value=''99''/>"
+        "</entry>')/entry return ($f($root, false()), local:score($root, true()))");
+    sxml_xquery_query *compiled = NULL;
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = query},
+        &compiled) == SXML_STATUS_OK);
+    char plan[1024] = {0};
+    size_t size = 0;
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+        &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "SumChildren") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    query_run run = {.expression_text = query};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("18 18")));
+
+    run.expression_text = TEXT(SCORE_DECLARATION
+        "local:score(parse-xml(string-join((for $i in 1 to 25 return '<entry mode=''1'' value=''1''>', "
+        "for $i in 1 to 25 return '</entry>'), ''))/entry, false())");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("25")));
+
+    run.expression_text = TEXT(SCORE_DECLARATION
+        "local:score(<entry mode='1' value='9223372036854775807'><entry mode='0' value='1'/></entry>, false())");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("9223372036854775808")));
+
+    run.expression_text = TEXT(SCORE_DECLARATION
+        "local:score(<entry mode='1'><entry mode='1' value='malformed'/></entry>, false())");
+    SXML_TEST_EXPECT(state, sxml_status_has_error_record(run_query(&test_fixture, &run)));
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FORG0001")));
+#undef SCORE_DECLARATION
+    run.expression_text = TEXT(
+        "declare function local:units($node as element()) as xs:integer { "
+        "let $units := xs:integer($node/@units) return $units * 2 + "
+        "sum(for $child in $node/part return local:units($child)) }; "
+        "local:units(<part units='5'><part units='9'/><part units='2'/></part>)");
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = run.expression_text},
+        &compiled) == SXML_STATUS_OK);
+    memset(plan, 0, sizeof(plan));
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+        &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "CheckInteger") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("32")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xquery_test_cases[] = {
+    {.name = "scalar_recursive_function_and_fallback", .function = test_scalar_recursive_function_and_fallback},
     {.name = "register_report_and_fallback", .function = test_register_report_and_fallback},
     {.name = "register_keyed_and_scalar_plans", .function = test_register_keyed_and_scalar_plans},
     {.name = "queries_round_trip", .function = test_queries_round_trip},
