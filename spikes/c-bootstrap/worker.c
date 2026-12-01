@@ -36,6 +36,13 @@ static sxml_byte_view read_file(const char *path, sxml_host_processor *processor
     return result;
 }
 
+static int hex_digit(unsigned char ch) {
+    if (ch >= '0' && ch <= '9') return ch - '0';
+    if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+    if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+    return -1;
+}
+
 static uint32_t resolve(void *state, const sxml_host_resource_request *request,
                         sxml_host_resource *resource) {
     (void)state;
@@ -44,19 +51,34 @@ static uint32_t resolve(void *state, const sxml_host_resource_request *request,
     if (uri.byte_count <= sizeof(prefix) - 1 ||
         memcmp(uri.bytes, prefix, sizeof(prefix) - 1) != 0 ||
         uri.bytes[sizeof(prefix) - 1] != '/') {
-        return 0;
+        return SXML_STATUS_OK;
     }
     size_t size = uri.byte_count - (sizeof(prefix) - 1);
     char *path = malloc(size + 1);
     if (path == NULL) {
         return SXML_STATUS_OUT_OF_MEMORY;
     }
-    memcpy(path, uri.bytes + sizeof(prefix) - 1, size);
-    path[size] = '\0';
+    size_t written = 0;
+    for (size_t i = sizeof(prefix) - 1; i < uri.byte_count; ++i) {
+        int ch = uri.bytes[i];
+        if (ch == '%') {
+            int high = i + 2 < uri.byte_count ? hex_digit(uri.bytes[i + 1]) : -1;
+            int low = i + 2 < uri.byte_count ? hex_digit(uri.bytes[i + 2]) : -1;
+            if (high < 0 || low < 0 || (high == 0 && low == 0)) {
+                free(path);
+                return SXML_STATUS_INVALID_ARGUMENT;
+            }
+            ch = high * 16 + low;
+            i += 2;
+        }
+        path[written++] = (char)ch;
+    }
+    path[written] = '\0';
     resource->content = read_file(path, request->processor);
     free(path);
-    resource->resource_form = resource->content.bytes != NULL ? 1 : 0;
-    return 0;
+    resource->resource_form = resource->content.bytes != NULL
+        ? SXML_RESOURCE_FORM_BYTES : SXML_RESOURCE_FORM_NONE;
+    return SXML_STATUS_OK;
 }
 
 static void failure(sxml_host_processor *processor, const char *phase) {
@@ -91,18 +113,19 @@ static int send_module(sxml_host_processor *processor, sxml_host_stylesheet *she
             .initial_match_selection = module, .selects_unnamed_mode = 1,
             .invocation_kind = SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES,
             .result_delivery = SXML_XSLT_RESULT_DELIVERY_SERIALIZED}) : NULL;
-    if (result != NULL) {
+    int ok = result != NULL;
+    if (ok) {
         const sxml_byte_view *output = sxml_host_output_of(processor);
-        printf("%zu\n", output->byte_count);
-        fwrite(output->bytes, 1, output->byte_count, stdout);
+        ok = printf("%zu\n", output->byte_count) >= 0 &&
+            fwrite(output->bytes, 1, output->byte_count, stdout) == output->byte_count;
     } else {
         failure(processor, "emit module");
         puts("0");
     }
-    fflush(stdout);
+    ok = fflush(stdout) == 0 && ok;
     sxml_host_value_release(result);
     sxml_host_value_release(module);
-    return result != NULL;
+    return ok;
 }
 
 int main(int argc, char **argv) {

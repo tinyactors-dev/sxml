@@ -704,6 +704,20 @@ declare function local:initialize-storage($type as element(), $items as map(*)*,
       )
 };
 
+declare function local:clear-storage($type as element(), $address as xs:string) as element() {
+  let $llvm := c:llvm($type)
+  return
+    if (c:size($type) lt 64) then
+      <store type="{$llvm}" value="zeroinitializer" to="{$address}"/>
+    else
+      <call type="void" name="llvm.memset.p0.i64" pointer="">
+        <argument type="ptr" value="{$address}"/>
+        <argument type="i8" value="0"/>
+        <argument type="i64" value="ptrtoint (ptr getelementptr ({$llvm}, ptr null, i32 1) to i64)"/>
+        <argument type="i1" value="0"/>
+      </call>
+};
+
 declare function local:function-pointer($signature as map(*)) as element(pointer) {
   <pointer><function-type variadic="{boolean($signature?variadic)}">
     <returns>{$signature?returns}</returns>
@@ -971,13 +985,15 @@ declare function local:declaration($node as element(declaration), $env as map(*)
         local:static-value($init, $type, $env)
       }</struct-global>
     else if (empty($init)) then ()
-    else if ($init/self::brace and $init//identifier = $name and
-             ($type/self::array or $type/self::struct or $type/self::union)) then
-      (: The initializer can write through the object's address. Initialize
-         the storage first so later field stores preserve those writes. :)
-      (<store type="{c:llvm($type)}" value="zeroinitializer" to="%{$id}"/>,
-       local:initialize-storage($type, c:initializer-items($init/*), $extended,
-                                concat("%", $id), concat($id, ".init")))
+    else if ($init/self::brace and ($type/self::array or $type/self::struct or $type/self::union)
+             and ($init//identifier = $name or c:size($type) ge 64)) then
+      (: Initialize the backing storage before any field expressions run.
+         This also avoids expanding a large zero aggregate into SSA values. :)
+      let $address := concat("%", $id)
+      return (local:clear-storage($type, $address),
+        if (c:zero-initializer($init)) then ()
+        else local:initialize-storage($type, c:initializer-items($init/*), $extended,
+                                      $address, concat($id, ".init")))
     else
       let $value := local:initialize($init, $type, $extended, concat($id, ".init"))
       return ($value?code, <store type="{c:llvm($type)}" value="{$value?value}" to="%{$id}"/>)
@@ -1293,7 +1309,8 @@ declare function local:external($env as map(*), $node as element()) as map(*) {
             local:static-value($init, $type, map:put($env, "locals", $env?globals))
           }</struct-global>
       return map:merge(($env, map {
-          "globals": map:put($env?globals, $name, local:result($type, concat("@", $name), ())),
+          "globals": map:put($env?globals, $name,
+            map:put(local:result($type, concat("@", $name), ()), "constant", c:const-object($node))),
           "data": ($env?data, $data)
         }), map {"duplicates": "use-last"})
     case element(function) | element(prototype) return
@@ -1341,8 +1358,12 @@ declare function local:prepare($syntax as document-node(), $edit as xs:string?) 
     if ($node/self::function and $node/@name = $edit) then
       let $signature := local:signature($node, $scope)
       let $updated := local:lower-external($scope, $node)
+      let $external-globals := map:merge(
+        for $name in map:keys($scope?globals)
+        return map:entry($name, map:put($scope?globals($name), "external", $name))
+      )
       return map:put($updated, "edit", map {
-        "scope": map:put($scope, "signatures",
+        "scope": map:put(map:put($scope, "globals", $external-globals), "signatures",
           map:put($scope?signatures, $edit, $signature)),
         "declarator": <declarator>{$node/@*, $node/*[not(self::block)]}</declarator>,
         "signature": $signature

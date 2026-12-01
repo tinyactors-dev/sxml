@@ -66,3 +66,40 @@ python spikes/c-bootstrap/runtime-benchmark.py \
 python spikes/c-bootstrap/benchmark-batch.py \
   --sxml /tmp/sxml-runtime-bench/bootstrap_IR_O2/apps/sxml --work /tmp/sxml-batch-bench
 ```
+
+### Warm edits
+
+The edit benchmark requires a complete Clang/Ninja bootstrap build and
+the x86-64 LLVM C API shared library from the same Clang installation.
+Use the optimized bootstrap archives produced above for the published
+configuration. If the bootstrap build used a compiler outside your
+usual `PATH`, add its tooling to `PATH` first. Choose an available
+logical CPU to keep the serial trials on the same core.
+
+```sh
+python spikes/c-bootstrap/build-worker.py \
+  --build /tmp/sxml-bootstrap-clean \
+  --optimized-archives /tmp/sxml-runtime-bench/bootstrap_IR_O2 \
+  --output /tmp/sxml-warm-worker
+taskset -c "$BENCH_CPU" python spikes/c-bootstrap/benchmark-edit.py \
+  --build /tmp/sxml-bootstrap-clean --work /tmp/sxml-warm-bench \
+  --worker /tmp/sxml-warm-worker --llvm "$LLVM_SHARED_LIBRARY" --samples 41
+
+taskset -c "$BENCH_CPU" python spikes/c-bootstrap/benchmark.py \
+  --build /tmp/sxml-bootstrap-clean --work /tmp/sxml-cold-bench --repeat 5 \
+  --sxml /tmp/sxml-runtime-bench/bootstrap_IR_O2/apps/sxml \
+  src/memory.c src/calendar.c src/xpath_parse.c
+```
+
+The warm benchmark runs both paths against each new source edit. It
+alternates order, reports compiler, linker and test process time separately,
+and counts wins within each pair. The edit worker starts from the original
+unit and verifies that the bytes outside the chosen function body are
+identical after full preprocessing. It emits one replacement object,
+which the linker combines with the cached object for the rest of the unit.
+The benchmark fails on unsupported edits or test failures. Use the full
+bootstrap pipeline for changes to declarations, macros, or type layouts.
+
+The JSON reports the time to populate each worker's cache separately.
+Pass `--whole-object` to re-emit the full native object after incremental
+lowering and compare the contribution of the object cache.

@@ -35,7 +35,8 @@ class Backend:
             signatures[f"LLVMInitializeX86{suffix}"] = (None,)
         for name, signature in signatures.items():
             function = getattr(self.llvm, name)
-            function.restype, *function.argtypes = signature
+            function.restype = signature[0]
+            function.argtypes = signature[1:]
         for suffix in ("TargetInfo", "Target", "TargetMC", "AsmPrinter"):
             getattr(self.llvm, f"LLVMInitializeX86{suffix}")()
         self.triple = b"x86_64-unknown-linux-gnu"

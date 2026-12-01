@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """Measure a verified edit from a changed C file to a relinked test program."""
 import argparse
-from contextlib import contextmanager, nullcontext
+from contextlib import nullcontext
 import json
 from pathlib import Path
-import re
 import shlex
 import statistics
 import subprocess
 import time
 
 from benchmark import native_command
-from bootstrap import HERE, REPO, compiler_entry, preprocess
+from bootstrap import REPO, compiler_entry, preprocess
 from llvm_backend import Backend
+from warm import worker
 
 
 WORKLOADS = {
@@ -84,41 +84,6 @@ int main(int argc, char **argv) {
 }
 """
 
-C_PUNCTUATION = re.compile(rb''' "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*' | [{};] ''', re.X)
-
-
-def fragment_bounds(source, function):
-    """Find a candidate definition in preprocessed C; iXML verifies it later."""
-    head = re.compile(rb"^[^{};\n]*\b" + function.encode() + rb"\s*\(", re.M)
-    for match in head.finditer(source):
-        depth = 0
-        for token in C_PUNCTUATION.finditer(source, match.end()):
-            if token[0] == b"{" and depth == 0:
-                opening = token.start()
-                depth = 1
-            elif token[0] == b"{":
-                depth += 1
-            elif token[0] == b"}":
-                depth -= 1
-                if depth == 0:
-                    return match.start(), opening, token.end()
-            elif token[0] == b";" and depth == 0:
-                break
-    raise ValueError(f"No candidate definition for {function}")
-
-
-def edited_fragment(original, edited, bounds, function):
-    start, opening, end = bounds
-    suffix = original[end:]
-    if not edited.startswith(original[:opening]) or not edited.endswith(suffix):
-        raise ValueError("An edit outside the original function requires a full compile")
-    fragment = edited[start:len(edited) - len(suffix)]
-    # Confirm that the fixed declaration and suffix bound exactly one body.
-    if fragment_bounds(fragment, function) != (0, opening - start, len(fragment)):
-        raise ValueError("The replacement is not one complete function")
-    return fragment
-
-
 def command(entry):
     return shlex.split(entry["command"])
 
@@ -129,80 +94,15 @@ def measure(operation):
     return result, time.perf_counter() - begin
 
 
-LLVM_FUNCTION = re.compile(rb"^define [^\n]*? @([-\w.$]+)\([^\n]*\) \{\n.*?^\}\n", re.M | re.S)
-LLVM_SYMBOL = re.compile(rb"^(?:(declare|define) [^\n]*? )?@([-\w.$]+)[ (=]")
-
-
-class EditableModule:
-    def __init__(self, base, function):
-        self.base = base
-        self.name = function.encode()
-        self.definition, = [match for match in LLVM_FUNCTION.finditer(base) if match[1] == self.name]
-        self.symbols = {
-            entry[2] for line in base.splitlines() if (entry := LLVM_SYMBOL.match(line))
-        }
-
-    def replace(self, fragment):
-        replacement, = LLVM_FUNCTION.finditer(fragment)
-        if replacement[1] != self.name or fragment[replacement.end():].strip():
-            raise ValueError("LLVM edit has an unexpected definition")
-        extra = []
-        for line in fragment[:replacement.start()].splitlines(keepends=True):
-            if not line.strip():
-                continue
-            entry = LLVM_SYMBOL.match(line)
-            if entry is None:
-                raise ValueError("Unexpected LLVM edit header")
-            if entry[2] in self.symbols:
-                if entry[1] == b"declare" or b" = external " in line:
-                    continue
-                raise ValueError("Edited function uses an existing private symbol")
-            extra.append(line)
-        return (self.base[:self.definition.start()] + b"".join(extra) +
-                replacement[0] + self.base[self.definition.end():])
-
-
-def receive(process):
-    reply = process.stdout.readline()
-    count = int(reply) if reply else 0
-    result = process.stdout.read(count)
-    if not count or len(result) != count:
-        raise RuntimeError("The SXML worker failed to emit LLVM")
-    return result
-
-
-@contextmanager
-def worker(path, source, function):
-    if path is None:
-        yield None
-        return
-    with subprocess.Popen([path, HERE.as_uri() + "/", source.as_uri(), function],
-                          cwd=HERE, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
-        assert process.stdin is not None and process.stdout is not None
-        try:
-            yield process, EditableModule(receive(process), function)
-        finally:
-            process.stdin.close()
-        if process.wait() != 0:
-            raise RuntimeError("SXML worker exited unsuccessfully")
-
-
-def compile_edit(session, backend, entry, original, bounds, function, work, output):
-    process, module = session
+def compile_edit(session, backend, entry, work, output):
     preprocessed = work / "edited.i"
-    fragment = work / "fragment.i"
     _, preprocessing = measure(lambda: preprocess(entry, preprocessed))
-    start = time.perf_counter()
-    fragment.write_bytes(edited_fragment(original, preprocessed.read_bytes(), bounds, function))
-    process.stdin.write(fragment.as_uri().encode() + b"\n")
-    process.stdin.flush()
-    llvm = module.replace(receive(process))
-    frontend = time.perf_counter() - start
+    llvm, frontend = measure(lambda: session.replace(preprocessed, work / "fragment.i"))
     _, codegen = measure(lambda: output.write_bytes(backend.emit(llvm)))
     return {"preprocess": preprocessing, "frontend": frontend, "backend": codegen}
 
 
-def benchmark(build, work, name, samples, resident, backend):
+def benchmark(build, work, name, samples, resident, backend, whole_object):
     work.mkdir(parents=True, exist_ok=True)
     function, old, new, limit_for = WORKLOADS[name]
     source = REPO / f"src/{name}.c"
@@ -215,18 +115,16 @@ def benchmark(build, work, name, samples, resident, backend):
     copy.write_text(original_source)
     flags = command(entry)
     flags[flags.index("-c") + 1] = str(copy)
-    entry = {**entry, "arguments": [*flags, "-iquote", str(source.parent)]}
+    entry = {**entry, "arguments": [*flags, "-fPIC", "-iquote", str(source.parent)]}
     initial = work / "initial.i"
     preprocess(entry, initial)
-    original = initial.read_bytes()
-    bounds = fragment_bounds(original, function)
     driver = work / "driver.c"
     driver.write_text(DRIVER)
     subprocess.run([clang, "-O2", "-I", REPO / "include", "-I", REPO / "src", "-c",
                     driver, "-o", work / "driver.o"], check=True)
 
-    def relink(obj, exe):
-        subprocess.run([clang, work / "driver.o", obj, build / "libsxml.a",
+    def relink(objects, exe):
+        subprocess.run([clang, work / "driver.o", *objects, build / "libsxml.a",
                         build / "grammars/libsxml_grammar_xpath.a",
                         build / "third_party/libsxml_tree_sitter.a", "-lm",
                         "-o", exe], check=True)
@@ -234,7 +132,13 @@ def benchmark(build, work, name, samples, resident, backend):
     results = {"clang": []}
     if resident is not None:
         results["sxml"] = []
-    with worker(resident, initial, function) as process:
+    start = time.perf_counter()
+    with (worker(resident, initial, function, whole_object) if resident else nullcontext()) as session:
+        cached = None
+        if session is not None and not whole_object:
+            cached = work / "unchanged.o"
+            cached.write_bytes(backend.emit(session.unchanged()))
+        setup = time.perf_counter() - start
         for index in range(samples):
             limit = limit_for(index)
             copy.write_text(original_source.replace(old, new.format(limit=limit)))
@@ -247,8 +151,9 @@ def benchmark(build, work, name, samples, resident, backend):
                     stages = {}
                 else:
                     stages, compilation = measure(lambda: compile_edit(
-                        process, backend, entry, original, bounds, function, work, obj))
-                _, linking = measure(lambda: relink(obj, exe))
+                        session, backend, entry, work, obj))
+                objects = [cached, obj] if cached is not None and mode == "sxml" else [obj]
+                _, linking = measure(lambda: relink(objects, exe))
                 _, execution = measure(lambda: subprocess.run([exe, name, str(limit)], check=True))
                 results[mode].append({"compile": compilation, "link": linking, "run": execution,
                                       "total": compilation + linking + execution, **stages})
@@ -260,6 +165,7 @@ def benchmark(build, work, name, samples, resident, backend):
         summary["paired"] = {"median_seconds_saved": statistics.median(differences),
                              "sxml_wins": sum(difference > 0 for difference in differences),
                              "trials": len(differences)}
+        summary["sxml_setup_seconds"] = setup
     return summary
 
 
@@ -270,13 +176,14 @@ def main():
     parser.add_argument("--worker", type=Path)
     parser.add_argument("--llvm", type=Path)
     parser.add_argument("--samples", type=int, default=15)
+    parser.add_argument("--whole-object", action="store_true", help="regenerate the whole edited object")
     args = parser.parse_args()
-    if bool(args.worker) != bool(args.llvm) or args.samples < 1:
-        parser.error("Provide both --worker and --llvm for the comparison, and a positive sample count")
+    if bool(args.worker) != bool(args.llvm) or not 1 <= args.samples <= 120:
+        parser.error("Provide both --worker and --llvm for the comparison, and 1 to 120 samples")
     engine = Backend(args.llvm.resolve()) if args.llvm else nullcontext()
     with engine as backend:
         print(json.dumps({name: benchmark(args.build.resolve(), args.work.resolve() / name,
-                                         name, args.samples, args.worker, backend)
+                                         name, args.samples, args.worker, backend, args.whole_object)
                           for name in WORKLOADS}, indent=2))
 
 

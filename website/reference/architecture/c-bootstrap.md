@@ -371,3 +371,60 @@ translation unit with resident LLVM.
 LLVM spends 208 ms on the XPath module after the resident frontend has
 finished the edit in 26 ms. The next experiment will reuse native code for
 unchanged functions.
+
+## 1 December 2026 · Rebuilding only the edited function beats Clang
+
+The resident compiler now emits two native objects. One holds the
+unchanged functions and data. The other holds the new version of the
+edited function. The linker resolves cross-object references to C
+`static` names through unit-specific hidden symbols. Each edit still
+preprocesses the complete translation unit and compares its surrounding
+bytes with the original. The worker checks that the function declaration
+and the set of available definitions still support the edit.
+
+Splitting the object still left about 160 ms of LLVM code generation for
+the edited XPath function in a smoke run. Its local parser state contains
+thousands of bytes of scratch arrays. The old lowering built the whole
+initializer as an LLVM aggregate value. The new lowering clears the
+destination with `llvm.memset` and stores the explicit fields in place.
+The LLVM stage for the XPath edit now takes 4.3 ms. This lowering also runs
+in the cold compiler.
+
+### Warm edit to run
+
+These are medians over 41 paired edits per file on one logical CPU of an
+Intel Xeon Platinum 8370C, with Clang and LLVM 22.1.8 on x86-64 Linux. Both
+paths compile the changed code, relink with the same test and library
+inputs, and run the same checks. The Clang path compiles the changed
+translation unit at `-O0`. The SXML path reuses its resident worker and
+the native object for the rest of the unit. Trial order alternates.
+
+| Edited unit | Clang edit to run | SXML edit to run | Median paired saving | SXML wins out of 41 |
+| --- | ---: | ---: | ---: | ---: |
+| `memory.c` | 105.9 ms | 91.7 ms | 14.7 ms | 36 |
+| `calendar.c` | 96.6 ms | 87.6 ms | 7.5 ms | 35 |
+| `xpath_parse.c` | 144.4 ms | 124.5 ms | 20.7 ms | 37 |
+
+Worker setup took 350 ms, 272 ms, and 1,220 ms respectively. It is
+measured separately from the warm trials. This session handles single
+function body edits with an identical surrounding preprocessed unit.
+Changes that invalidate declarations, type layouts, or other functions
+require a full compile. The benchmark uses three workload-specific test
+drivers in one executable, with 8,192 alignment queries, 2,049 dates, or
+128 XPath inputs per edit.
+
+### Cold source to object
+
+These are medians over five compilations with fresh compiler processes
+and warm filesystem caches. SXML uses the optimized bootstrap host.
+
+| Translation unit | Clang `-O0` | SXML | SXML lowering |
+| --- | ---: | ---: | ---: |
+| `memory.c` | 55.2 ms | 346.8 ms | 188.1 ms |
+| `calendar.c` | 43.3 ms | 231.1 ms | 122.8 ms |
+| `xpath_parse.c` | 89.6 ms | 1,139.5 ms | 667.7 ms |
+
+Warm relinking takes about 50 ms across all three workloads. Once the
+worker is ready, preprocessing takes another 30–37 ms. Cold compilation
+has a different cost profile, with XQuery lowering the largest stage
+for every measured file.
