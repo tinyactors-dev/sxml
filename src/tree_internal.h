@@ -133,6 +133,8 @@ typedef struct sxml_named_axis_cursor {
 void sxml_arena_named_axis_start(sxml_node_reference origin, sxml_axis axis,
                                  sxml_name_identifier name, sxml_named_axis_cursor *cursor);
 bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_reference *node);
+bool sxml_arena_named_axis_next_counted(sxml_named_axis_cursor *cursor, sxml_node_reference *node,
+                                        uint64_t *examined);
 
 typedef struct sxml_named_descendant_cursor {
     sxml_tree *tree;

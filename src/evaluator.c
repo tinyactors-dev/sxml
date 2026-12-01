@@ -3895,8 +3895,10 @@ static sxml_status sxml_loop_advance_focus(sxml_dynamic_context *context,
  */
 static sxml_status sxml_loop_convert_to_json_nodes(sxml_dynamic_context *context,
                                                    sxml_loop_state *loop) {
-    if (sxml_is_integer_range(loop->input)) {
-        /* Integers only (and possibly very many). */
+    sxml_stored_node_span nodes;
+    if (sxml_is_integer_range(loop->input) ||
+        sxml_sequence_read_stored_node_span(loop->input, &nodes)) {
+        /* Integers or XNodes only (and possibly very many). */
         return SXML_STATUS_OK;
     }
     sxml_sequence_builder *builder = NULL;
@@ -4007,21 +4009,26 @@ static sxml_status sxml_map_step_at_once(sxml_dynamic_context *context,
     const sxml_sequence input = sxml_machine_top(context)->details.loop.input;
     outcome->is_handled = false;
     uint64_t item_count = 0;
-    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input);
-    for (;;) {
-        sxml_iteration_step item;
-        const sxml_status status =
-            sxml_sequence_iterator_next(&iterator, context->error_record, &item);
-        if (status != SXML_STATUS_OK) {
-            return status;
+    sxml_stored_node_span nodes;
+    if (sxml_sequence_read_stored_node_span(input, &nodes)) {
+        item_count = nodes.count;
+    } else {
+        sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input);
+        for (;;) {
+            sxml_iteration_step item;
+            const sxml_status status =
+                sxml_sequence_iterator_next(&iterator, context->error_record, &item);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            if (!item.has_item) {
+                break;
+            }
+            if (sxml_item_get_representation(item.item) != SXML_ITEM_REPRESENTATION_NODE) {
+                return SXML_STATUS_OK;
+            }
+            item_count += 1;
         }
-        if (!item.has_item) {
-            break;
-        }
-        if (sxml_item_get_representation(item.item) != SXML_ITEM_REPRESENTATION_NODE) {
-            return SXML_STATUS_OK;
-        }
-        item_count += 1;
     }
     outcome->is_handled = true;
     sxml_status status = sxml_dynamic_context_charge_steps(context, 2 * item_count);

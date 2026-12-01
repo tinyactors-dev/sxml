@@ -122,3 +122,27 @@ The XPath inventory and XQuery permissions benchmarks used 0.05% and
 0.22% more instructions respectively. The dependency graph was unchanged.
 The queries are in
 [the instruction benchmark suite](https://github.com/tinyactors-dev/sxml/tree/main/tests/bench/instructions/basex).
+
+## Child and attribute steps over node numbers
+
+A path still paid to make an XDM item for every match, retain its tree,
+and read the result again to check that it was sorted. Named child and
+attribute steps on one arena tree can now pass packed 32-bit node numbers
+to the next step. The sequence retains the tree once, and the next step
+can read the numbers directly. A path can skip the document-order pass
+when its result numbers are strictly increasing. Paths through nested
+origins can interleave children, so those results still go through the
+normal sort and deduplication.
+
+| Three evaluations | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| XQuery catalog names, count and endpoints | 156,197,208 | 68,083,518 | 56.4% |
+| XQuery catalog IDs, count and endpoints | 114,507,832 | 69,093,132 | 39.7% |
+| XPath inventory total | 54,445,286 | 43,504,037 | 20.1% |
+| XQuery permissions audit | 227,822,952 | 204,841,734 | 10.1% |
+| XQuery dependency graph | 332,674,781 | 332,714,478 | 0.01% more |
+
+An experiment that changed only the existing fused path made the ID
+query cheaper but left the names query nearly unchanged. Keeping node
+numbers across individual axis steps let both benefit, even where the
+compiler still uses ordinary IR.

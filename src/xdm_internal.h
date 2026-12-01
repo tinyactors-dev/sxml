@@ -331,6 +331,25 @@ static inline sxml_sequence sxml_sequence_from_cell(
     return sequence;
 }
 
+typedef struct sxml_stored_node_span {
+    sxml_tree *tree;
+    const uint32_t *numbers;
+    size_t count;
+    bool is_document_ordered;
+} sxml_stored_node_span;
+
+/* Copies stored node numbers of one XML tree. The order flag certifies
+   strictly increasing numbers, so neither sort nor deduplication is needed. */
+SXML_NODISCARD sxml_status sxml_sequence_make_stored_node_vector(
+    sxml_item_heap *heap, sxml_stored_node_span nodes, sxml_sequence *sequence);
+
+/* A vector over an immutable, document-ordered range owned by tree. */
+SXML_NODISCARD sxml_status sxml_sequence_view_stored_nodes(
+    sxml_item_heap *heap, sxml_tree *tree, const uint32_t *node_numbers, size_t count,
+    sxml_sequence *sequence);
+bool sxml_sequence_is_ordered_stored_node_view(sxml_sequence sequence);
+bool sxml_sequence_read_stored_node_span(sxml_sequence sequence, sxml_stored_node_span *nodes);
+
 /*
  * Makes the sequence of items (the empty sequence, the item itself or a
  * vector), taking over the caller's reference to each item on success
@@ -338,17 +357,6 @@ static inline sxml_sequence sxml_sequence_from_cell(
  * retain and a release per item; on failure the references stay the
  * caller's. The array itself stays the caller's.
  */
-/* A vector of stored nodes of one live XML tree, with fresh references. */
-SXML_NODISCARD sxml_status sxml_sequence_make_stored_node_vector(
-    sxml_item_heap *heap, sxml_tree *tree, const uint32_t *node_numbers, size_t count,
-    sxml_sequence *sequence);
-
-/* A vector over an immutable, document-ordered range owned by tree. */
-SXML_NODISCARD sxml_status sxml_sequence_view_stored_nodes(
-    sxml_item_heap *heap, sxml_tree *tree, const uint32_t *node_numbers, size_t count,
-    sxml_sequence *sequence);
-bool sxml_sequence_is_ordered_stored_node_view(sxml_sequence sequence);
-
 SXML_NODISCARD sxml_status sxml_sequence_make_vector_taking(
     sxml_item_heap *item_heap, sxml_item_view items, sxml_sequence *sequence);
 

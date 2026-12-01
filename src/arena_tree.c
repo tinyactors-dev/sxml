@@ -2190,11 +2190,15 @@ void sxml_arena_named_axis_start(sxml_node_reference origin, sxml_axis axis,
     }
 }
 
-bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_reference *node) {
+static inline bool advance_named_axis(sxml_named_axis_cursor *cursor, sxml_node_reference *node,
+                                       uint64_t *examined) {
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(cursor->tree->state);
     while (cursor->next != UINT32_MAX) {
         const uint32_t number = cursor->next;
         const sxml_arena_node *stored = sxml_arena_tree_get_node(arena, number);
+        if (examined != NULL) {
+            *examined += 1;
+        }
         if (cursor->is_attribute) {
             cursor->attributes_left -= 1;
             cursor->next = cursor->attributes_left != 0 ? number + 1 : UINT32_MAX;
@@ -2210,6 +2214,15 @@ bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_refere
         }
     }
     return false;
+}
+
+bool sxml_arena_named_axis_next(sxml_named_axis_cursor *cursor, sxml_node_reference *node) {
+    return advance_named_axis(cursor, node, NULL);
+}
+
+bool sxml_arena_named_axis_next_counted(sxml_named_axis_cursor *cursor, sxml_node_reference *node,
+                                        uint64_t *examined) {
+    return advance_named_axis(cursor, node, examined);
 }
 
 sxml_named_descendant_cursor sxml_arena_named_descendants_start(

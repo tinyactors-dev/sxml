@@ -706,7 +706,8 @@ static void test_indexed_descendant_ranges(sxml_test_state *state) {
     SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
     uint8_t input[4096];
     const sxml_byte_view start = TEXT("<root xmlns:p='urn:test'><p:entry id='first'>"
-                                      "<p:entry id='nested'/><entry id='other'/>");
+                                      "<p:entry id='nested'><p:entry id='inner'/></p:entry>"
+                                      "<p:entry id='peer'/><entry id='other'/>");
     const sxml_byte_view padding = TEXT("<pad/><!--gap-->");
     const sxml_byte_view end = TEXT("</p:entry><p:entry id='last'/></root>");
     size_t size = start.byte_count;
@@ -728,13 +729,15 @@ static void test_indexed_descendant_ranges(sxml_test_state *state) {
             "string-join($all/@id, '|'), "
             "string-join($first/descendant-or-self::Q{urn:test}entry/@id, '|'), "
             "string-join($first/descendant::Q{urn:test}entry/@id, '|'), "
-            "$all[3] is /root/Q{urn:test}entry[2])"),
+            "string-join($all/Q{urn:test}entry/@id, '|'), "
+            "$all[5] is /root/Q{urn:test}entry[2])"),
         .dynamic_context = {.has_context_value = true,
                             .context_value = sxml_sequence_from_item(document)}};
     for (unsigned repeat = 0; repeat < 5; repeat += 1) {
         SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
         SXML_TEST_EXPECT(state, output_is(&test_fixture,
-            TEXT("3 1 0 \"first|nested|last\" \"first|nested\" \"nested\" true()")));
+            TEXT("5 1 0 \"first|nested|inner|peer|last\" \"first|nested|inner|peer\" "
+                 "\"nested|inner|peer\" \"nested|inner|peer\" true()")));
     }
     sxml_item_release(document);
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));

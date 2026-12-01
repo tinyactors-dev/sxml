@@ -235,6 +235,50 @@ static sxml_status sxml_item_list_finish(sxml_item_list *list,
     return status;
 }
 
+typedef struct sxml_node_number_list {
+    uint32_t inline_numbers[16];
+    uint32_t *allocated;
+    size_t count;
+    size_t capacity;
+} sxml_node_number_list;
+
+static const uint32_t *node_number_list_data(const sxml_node_number_list *list) {
+    return list->allocated == NULL ? list->inline_numbers : list->allocated;
+}
+
+static sxml_status node_number_list_append(sxml_allocator allocator, sxml_node_number_list *list,
+                                          uint32_t number) {
+    if (list->allocated == NULL && list->count < sizeof(list->inline_numbers) / sizeof(uint32_t)) {
+        list->inline_numbers[list->count++] = number;
+        return SXML_STATUS_OK;
+    }
+    if (list->count >= list->capacity) {
+        const bool uses_inline = list->allocated == NULL;
+        void *memory = list->allocated;
+        const sxml_status status = sxml_evaluator_grow(allocator,
+            &(sxml_evaluator_growth){.elements = &memory, .element_capacity = &list->capacity,
+                                     .element_count = uses_inline ? 0 : list->count,
+                                     .required_count = list->count + 1,
+                                     .element_byte_count = sizeof(uint32_t),
+                                     .alignment = alignof(uint32_t)});
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        list->allocated = memory;
+        if (uses_inline) {
+            memcpy(list->allocated, list->inline_numbers, sizeof(list->inline_numbers));
+        }
+    }
+    list->allocated[list->count++] = number;
+    return SXML_STATUS_OK;
+}
+
+static void node_number_list_finalize(sxml_allocator allocator, const sxml_node_number_list *list) {
+    if (list->allocated != NULL) {
+        sxml_allocator_release(allocator, list->allocated);
+    }
+}
+
 /* ------------------------------------------------------------ Node tests */
 
 /* A name and the name test it should match. */
@@ -644,17 +688,75 @@ static sxml_status sxml_step_output_take_json_node(
     return sxml_item_list_take(output->list, json_node);
 }
 
-static bool named_descendant_step(const sxml_step_output *output, sxml_node_reference origin,
-                                   sxml_axis axis) {
-    const sxml_node_test *test = &output->test->node_test;
-    return (axis == SXML_AXIS_DESCENDANT || axis == SXML_AXIS_DESCENDANT_OR_SELF) &&
-           origin.namespace_number == 0 && origin.tree->is_completed_arena &&
-           origin.tree->name_pool == sxml_item_heap_get_name_pool(output->dynamic_context->item_heap) &&
-           output->test->test_kind == SXML_STEP_TEST_KIND_NODE_TEST &&
-           test->node_kind == SXML_NODE_KIND_ELEMENT &&
+static bool is_exact_name_test(const sxml_step_test *step_test, sxml_node_kind kind) {
+    const sxml_node_test *test = &step_test->node_test;
+    return step_test->test_kind == SXML_STEP_TEST_KIND_NODE_TEST && test->node_kind == kind &&
            test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME &&
            test->name_test.expanded_name.index != 0 &&
            test->type_annotation.index == SXML_TYPE_NONE && !test->is_schema_declaration;
+}
+
+static bool is_arena_step_tree(const sxml_dynamic_context *context, const sxml_tree *tree) {
+    return tree->is_completed_arena && tree->name_pool == sxml_item_heap_get_name_pool(context->item_heap);
+}
+
+static bool named_descendant_step(const sxml_step_output *output, sxml_node_reference origin,
+                                   sxml_axis axis) {
+    return (axis == SXML_AXIS_DESCENDANT || axis == SXML_AXIS_DESCENDANT_OR_SELF) &&
+           origin.namespace_number == 0 && is_arena_step_tree(output->dynamic_context, origin.tree) &&
+           is_exact_name_test(output->test, SXML_NODE_KIND_ELEMENT);
+}
+
+/* Batch an entire axis step over a single XML node or a span of stored
+   nodes. Appending children of nested origins can yield an unordered
+   span, which the ordinary DOCUMENT_ORDER operation will normalize. */
+static sxml_status try_stored_axis_step(sxml_dynamic_context *context, const sxml_step_request *request,
+                                       const sxml_step_test *test, bool *handled, sxml_sequence *result) {
+    *handled = false;
+    const sxml_axis axis = request->axis;
+    if ((axis != SXML_AXIS_CHILD && axis != SXML_AXIS_ATTRIBUTE) ||
+        !is_exact_name_test(test, axis == SXML_AXIS_CHILD ? SXML_NODE_KIND_ELEMENT : SXML_NODE_KIND_ATTRIBUTE)) {
+        return SXML_STATUS_OK;
+    }
+    sxml_stored_node_span origins;
+    sxml_node_reference singleton;
+    if (sxml_item_get_node(request->origin.content, &singleton) == SXML_STATUS_OK &&
+        singleton.namespace_number == 0) {
+        origins = (sxml_stored_node_span){.tree = singleton.tree, .numbers = &singleton.node_index.index,
+                                          .count = 1, .is_document_ordered = true};
+    } else if (!sxml_sequence_read_stored_node_span(request->origin, &origins)) {
+        return SXML_STATUS_OK;
+    }
+    if (!is_arena_step_tree(context, origins.tree)) {
+        return SXML_STATUS_OK;
+    }
+    *handled = true;
+    sxml_node_number_list list = {0};
+    bool ordered = true;
+    uint32_t previous = 0;
+    const sxml_name_identifier name = test->node_test.name_test.expanded_name;
+    const uint64_t limit = request->maximum_node_count;
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t index = 0; index < origins.count && status == SXML_STATUS_OK; index += 1) {
+        const sxml_node_reference origin = {.tree = origins.tree, .node_index = {.index = origins.numbers[index]}};
+        sxml_named_axis_cursor cursor;
+        sxml_arena_named_axis_start(origin, axis, name, &cursor);
+        sxml_node_reference node;
+        for (uint64_t count = 0; status == SXML_STATUS_OK && (limit == 0 || count < limit) &&
+                                sxml_arena_named_axis_next(&cursor, &node); count += 1) {
+            const uint32_t number = node.node_index.index;
+            ordered = ordered && previous < number;
+            previous = number;
+            status = node_number_list_append(context->allocator, &list, number);
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_make_stored_node_vector(context->item_heap,
+            (sxml_stored_node_span){.tree = origins.tree, .numbers = node_number_list_data(&list),
+                                    .count = list.count, .is_document_ordered = ordered}, result);
+    }
+    node_number_list_finalize(context->allocator, &list);
+    return status;
 }
 
 static sxml_status append_stored_element(const sxml_step_output *output, sxml_tree *tree,
@@ -1205,8 +1307,8 @@ static sxml_path_cache *sxml_path_cache_create(sxml_tree *tree) {
 }
 
 static void sxml_path_cache_record(sxml_node_reference root, const sxml_forward_path *path,
-                                   sxml_item_list *list, uint64_t step_count) {
-    if (list->item_count > SXML_PATH_CACHE_MAX_RESULT) {
+                                   sxml_node_number_view result, uint64_t step_count) {
+    if (result.count > SXML_PATH_CACHE_MAX_RESULT) {
         return;
     }
     sxml_path_cache *cache = root.tree->optimizations[SXML_TREE_OPTIMIZATION_PATH_CACHE];
@@ -1225,12 +1327,9 @@ static void sxml_path_cache_record(sxml_node_reference root, const sxml_forward_
         memcpy(entry->step_cost, path->step_cost, sizeof(entry->step_cost));
         return;
     }
-    const sxml_item *items = sxml_item_list_items(list);
     uint32_t *numbers = cache->node_numbers + slot * cache->result_capacity;
-    for (size_t index = 0; index < list->item_count; index += 1) {
-        numbers[index] = items[index].type_or_node_index;
-    }
-    entry->result_count = (uint32_t)list->item_count;
+    memcpy(numbers, result.numbers, result.count * sizeof(*numbers));
+    entry->result_count = (uint32_t)result.count;
     entry->step_count = step_count;
     entry->has_result = true;
 }
@@ -1246,15 +1345,12 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
         const sxml_cached_path *entry = &cache->paths[slot];
         if (entry->has_result && sxml_cached_path_matches(entry, path, root.node_index.index)) {
             *step_count = entry->step_count;
-            return sxml_sequence_make_stored_node_vector(
-                context->item_heap, root.tree, cache->node_numbers + slot * cache->result_capacity,
-                entry->result_count, result);
+            return sxml_sequence_make_stored_node_vector(context->item_heap,
+                (sxml_stored_node_span){.tree = root.tree, .count = entry->result_count,
+                                        .numbers = cache->node_numbers + slot * cache->result_capacity,
+                                        .is_document_ordered = true}, result);
         }
     }
-    sxml_axis_walk walks[SXML_FORWARD_PATH_MAX_STEPS];
-    sxml_item_list list = sxml_item_list_start(context->allocator);
-    uint64_t examined = 0;
-    size_t depth = 0;
     *step_count = path->step_cost[0];
     const uint32_t *child_names = sxml_arena_tree_child_name_summary(root.tree);
     if (child_names != NULL && path->steps[0].axis == SXML_AXIS_CHILD &&
@@ -1262,50 +1358,46 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
         *result = sxml_sequence_empty();
         return SXML_STATUS_OK;
     }
-    sxml_status status = sxml_axis_walk_start(
-        (sxml_axis_request){.origin = root, .axis = path->steps[0].axis}, &walks[0]);
+    sxml_named_axis_cursor walks[SXML_FORWARD_PATH_MAX_STEPS];
+    sxml_arena_named_axis_start(root, path->steps[0].axis, path->steps[0].name, &walks[0]);
+    sxml_node_number_list list = {0};
+    uint64_t examined = 0;
+    size_t depth = 0;
+    sxml_status status = SXML_STATUS_OK;
     while (status == SXML_STATUS_OK) {
-        sxml_described_node node;
-        status = sxml_axis_walk_next(&walks[depth], &node);
-        if (status != SXML_STATUS_OK) {
-            break;
-        }
-        if (!node.has_node) {
+        sxml_node_reference node;
+        if (!sxml_arena_named_axis_next_counted(&walks[depth], &node, &examined)) {
             if (depth == 0) {
                 break;
             }
             depth -= 1;
             continue;
         }
-        examined += 1;
-        const sxml_forward_path_step step = path->steps[depth];
-        const sxml_node_kind kind =
-            step.axis == SXML_AXIS_CHILD ? SXML_NODE_KIND_ELEMENT : SXML_NODE_KIND_ATTRIBUTE;
-        if (node.description.node_kind != kind || node.description.node_name.index != step.name.index) {
-            continue;
-        }
         *step_count += path->step_cost[depth + 1];
         if (depth + 1 == path->count) {
-            status = sxml_item_list_take(&list, sxml_node_item_make(node.node));
+            status = node_number_list_append(context->allocator, &list, node.node_index.index);
         } else {
             const sxml_forward_path_step next = path->steps[depth + 1];
             if (child_names != NULL && next.axis == SXML_AXIS_CHILD &&
-                (child_names[node.node.node_index.index] & sxml_arena_name_summary_bit(next.name)) == 0) {
+                (child_names[node.node_index.index] & sxml_arena_name_summary_bit(next.name)) == 0) {
                 continue;
             }
             depth += 1;
-            status = sxml_axis_walk_start(
-                (sxml_axis_request){.origin = node.node, .axis = next.axis}, &walks[depth]);
+            sxml_arena_named_axis_start(node, next.axis, next.name, &walks[depth]);
         }
     }
-    if (status != SXML_STATUS_OK) {
-        sxml_item_list_finalize(&list);
-        return status;
+    if (status == SXML_STATUS_OK) {
+        const uint32_t *numbers = node_number_list_data(&list);
+        if (examined >= SXML_PATH_CACHE_MIN_VISITS) {
+            sxml_path_cache_record(root, path,
+                (sxml_node_number_view){.numbers = numbers, .count = list.count}, *step_count);
+        }
+        status = sxml_sequence_make_stored_node_vector(context->item_heap,
+            (sxml_stored_node_span){.tree = root.tree, .numbers = numbers, .count = list.count,
+                                    .is_document_ordered = true}, result);
     }
-    if (examined >= SXML_PATH_CACHE_MIN_VISITS) {
-        sxml_path_cache_record(root, path, &list, *step_count);
-    }
-    return sxml_item_list_finish(&list, context->item_heap, result);
+    node_number_list_finalize(context->allocator, &list);
+    return status;
 }
 
 /* True for a step whose results from several origins need sorting: every
@@ -1322,6 +1414,11 @@ sxml_status sxml_evaluator_make_step_value(sxml_dynamic_context *dynamic_context
     sxml_status status =
         sxml_step_test_resolve(dynamic_context->item_heap, request->node_test, &test);
     if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    bool handled = false;
+    status = try_stored_axis_step(dynamic_context, request, &test, &handled, result);
+    if (handled || status != SXML_STATUS_OK) {
         return status;
     }
     test.has_qualified_name_test = request->has_qualified_name_test;
