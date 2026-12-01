@@ -93,9 +93,11 @@ typedef struct sxml_map_node {
     sxml_map_entry entry;
 } sxml_map_node;
 
-/* A persistent map: two trees over the same entries. */
+/* A persistent map: two trees over the same entries. The trees may
+   extend a shared immutable entry block in insertion order. */
 typedef struct sxml_persistent_map {
     sxml_cell cell;
+    sxml_entry_block *prefix;
     /* Ordered by entry stamp; NULL when the map is empty. */
     sxml_map_node *entry_root;
     /* Ordered by key hash, then entry stamp. */
@@ -1213,12 +1215,17 @@ static sxml_status sxml_map_tree_build(sxml_item_heap *item_heap,
 
 static void sxml_persistent_map_release_contents(sxml_cell *cell) {
     sxml_persistent_map *map = (sxml_persistent_map *)cell;
+    if (map->prefix != NULL) {
+        sxml_cell_release(&map->prefix->cell);
+    }
     sxml_map_node_release(map->entry_root);
     sxml_map_node_release(map->key_root);
 }
 
 /* The trees of a persistent map to make. */
 typedef struct sxml_persistent_map_parts {
+    /* Borrowed. */
+    sxml_entry_block *prefix;
     sxml_map_node *entry_root;
     sxml_map_node *key_root;
     uint64_t next_entry_stamp;
@@ -1244,6 +1251,10 @@ sxml_persistent_map_make_taking(sxml_item_heap *item_heap,
         return status;
     }
     sxml_persistent_map *persistent_map = (sxml_persistent_map *)cell;
+    persistent_map->prefix = parts->prefix;
+    if (parts->prefix != NULL) {
+        sxml_cell_retain(&parts->prefix->cell);
+    }
     persistent_map->entry_root = parts->entry_root;
     persistent_map->key_root = parts->key_root;
     persistent_map->next_entry_stamp = parts->next_entry_stamp;
@@ -1303,8 +1314,8 @@ static sxml_status sxml_persistent_map_build(sxml_item_heap *item_heap,
 }
 
 /*
- * Makes the persistent map with the entries of map (an entry block or a
- * record) and writes it, owned, to *persistent_map. O(n log n).
+ * Materializes the map's entries in two persistent trees and writes it,
+ * owned, to *persistent_map. O(n log n).
  */
 static sxml_status sxml_persistent_map_make_from(sxml_item_heap *item_heap,
                                                  sxml_item map,
@@ -1379,6 +1390,7 @@ sxml_persistent_map_insert(sxml_item_heap *item_heap,
     const sxml_map_update *update = insertion->update;
     const sxml_persistent_map *old_map = sxml_persistent_map_of(update->map);
     sxml_persistent_map_parts trees = {
+        .prefix = old_map->prefix,
         .entry_root = NULL,
         .key_root = NULL,
         .next_entry_stamp = old_map->next_entry_stamp,
@@ -1433,6 +1445,7 @@ static sxml_status sxml_persistent_map_put(sxml_item_heap *item_heap,
         return SXML_STATUS_OK;
     }
     sxml_persistent_map_parts trees = {
+        .prefix = old_map->prefix,
         .entry_root = NULL,
         .key_root = NULL,
         .next_entry_stamp = old_map->next_entry_stamp,
@@ -1476,6 +1489,7 @@ static sxml_status sxml_persistent_map_remove(sxml_item_heap *item_heap,
         return SXML_STATUS_OK;
     }
     sxml_persistent_map_parts trees = {
+        .prefix = old_map->prefix,
         .entry_root = NULL,
         .key_root = NULL,
         .next_entry_stamp = old_map->next_entry_stamp,
@@ -1703,15 +1717,21 @@ static bool sxml_record_find_field(const sxml_record_cell *record,
 
 /* ------------------------------------------------------- Reading maps */
 
+static size_t sxml_persistent_prefix_size(const sxml_persistent_map *map) {
+    return map->prefix == NULL ? 0 : map->prefix->entry_count;
+}
+
 sxml_status sxml_map_get_size(sxml_item map, size_t *map_entry_count) {
     switch (sxml_map_get_variety(map)) {
     case SXML_MAP_VARIETY_ENTRY_BLOCK:
         *map_entry_count = sxml_entry_block_of(map)->entry_count;
         return SXML_STATUS_OK;
-    case SXML_MAP_VARIETY_PERSISTENT_MAP:
-        *map_entry_count = sxml_map_node_get_entry_count(
-            sxml_persistent_map_of(map)->entry_root);
+    case SXML_MAP_VARIETY_PERSISTENT_MAP: {
+        const sxml_persistent_map *stored = sxml_persistent_map_of(map);
+        *map_entry_count = sxml_persistent_prefix_size(stored) +
+                           sxml_map_node_get_entry_count(stored->entry_root);
         return SXML_STATUS_OK;
+    }
     case SXML_MAP_VARIETY_RECORD:
         *map_entry_count = sxml_record_cell_of(map)->field_count;
         return SXML_STATUS_OK;
@@ -1748,11 +1768,14 @@ sxml_status sxml_map_get_entry(sxml_item map, size_t entry_index,
     case SXML_MAP_VARIETY_ENTRY_BLOCK:
         *entry = sxml_entry_block_of(map)->entries[entry_index];
         return SXML_STATUS_OK;
-    case SXML_MAP_VARIETY_PERSISTENT_MAP:
-        *entry = sxml_entry_tree_get_node(
-                     sxml_persistent_map_of(map)->entry_root, entry_index)
-                     ->entry;
+    case SXML_MAP_VARIETY_PERSISTENT_MAP: {
+        const sxml_persistent_map *stored = sxml_persistent_map_of(map);
+        const size_t prefix_size = sxml_persistent_prefix_size(stored);
+        *entry = entry_index < prefix_size
+            ? stored->prefix->entries[entry_index]
+            : sxml_entry_tree_get_node(stored->entry_root, entry_index - prefix_size)->entry;
         return SXML_STATUS_OK;
+    }
     case SXML_MAP_VARIETY_RECORD:
         /* May make the field keys: the heap's failures (P3). */
         return sxml_record_get_entry(sxml_record_cell_of(map), entry_index,
@@ -1769,10 +1792,13 @@ static const sxml_map_lookup sxml_map_lookup_not_found = {
     .entry = {.key = {.representation = 0}, .value = {{.representation = 0}}},
 };
 
-static const sxml_map_node *sxml_persistent_map_find_key(const sxml_persistent_map *map,
-                                                         sxml_item key) {
+static bool sxml_persistent_prefix_contains(const sxml_persistent_map *map, sxml_item key) {
+    if (map->prefix == NULL) {
+        return false;
+    }
     const sxml_key_search search = {.key = key, .key_hash = sxml_atomic_item_hash(key)};
-    return sxml_key_tree_find(map->key_root, &search);
+    size_t index;
+    return sxml_entry_block_find(map->prefix, &search, &index);
 }
 
 sxml_status sxml_map_find(sxml_item map, sxml_item key,
@@ -1796,10 +1822,14 @@ sxml_status sxml_map_find(sxml_item map, sxml_item key,
     }
     case SXML_MAP_VARIETY_PERSISTENT_MAP: {
         const sxml_persistent_map *persistent_map = sxml_persistent_map_of(map);
-        const sxml_map_node *key_node =
-            sxml_persistent_map_find_key(persistent_map, key);
+        const sxml_key_search search = {.key = key, .key_hash = sxml_atomic_item_hash(key)};
+        const sxml_map_node *key_node = sxml_key_tree_find(persistent_map->key_root, &search);
         if (key_node == NULL) {
-            *lookup = sxml_map_lookup_not_found;
+            size_t index;
+            const sxml_entry_block *prefix = persistent_map->prefix;
+            *lookup = prefix != NULL && sxml_entry_block_find(prefix, &search, &index)
+                ? (sxml_map_lookup){.is_found = true, .entry_index = index, .entry = prefix->entries[index]}
+                : sxml_map_lookup_not_found;
             return SXML_STATUS_OK;
         }
         sxml_entry_tree_position position = sxml_entry_tree_find_stamp(
@@ -1810,7 +1840,7 @@ sxml_status sxml_map_find(sxml_item map, sxml_item key,
             return SXML_STATUS_OK;
         }
         *lookup = (sxml_map_lookup){.is_found = true,
-                                    .entry_index = position.entry_index,
+                                    .entry_index = sxml_persistent_prefix_size(persistent_map) + position.entry_index,
                                     .entry = position.node->entry};
         return SXML_STATUS_OK;
     }
@@ -1838,7 +1868,11 @@ sxml_status sxml_map_find(sxml_item map, sxml_item key,
 
 sxml_status sxml_map_has_key(sxml_item map, sxml_item key, bool *found) {
     if (sxml_map_get_variety(map) == SXML_MAP_VARIETY_PERSISTENT_MAP) {
-        *found = sxml_persistent_map_find_key(sxml_persistent_map_of(map), key) != NULL;
+        const sxml_persistent_map *stored = sxml_persistent_map_of(map);
+        const sxml_key_search search = {.key = key, .key_hash = sxml_atomic_item_hash(key)};
+        size_t index;
+        *found = sxml_key_tree_find(stored->key_root, &search) != NULL ||
+                 (stored->prefix != NULL && sxml_entry_block_find(stored->prefix, &search, &index));
         return SXML_STATUS_OK;
     }
     sxml_map_lookup lookup;
@@ -1931,8 +1965,16 @@ static sxml_status sxml_map_change_apply(sxml_item_heap *item_heap,
     const bool is_removal = change->change_kind == SXML_MAP_CHANGE_KIND_REMOVE;
     const bool keeps_existing = change->change_kind == SXML_MAP_CHANGE_KIND_PUT_IF_ABSENT;
     if (variety == SXML_MAP_VARIETY_PERSISTENT_MAP) {
-        return is_removal ? sxml_persistent_map_remove(item_heap, update, map)
-                          : sxml_persistent_map_put(item_heap, update, keeps_existing, map);
+        if (!sxml_persistent_prefix_contains(sxml_persistent_map_of(update->map), update->key)) {
+            return is_removal ? sxml_persistent_map_remove(item_heap, update, map)
+                              : sxml_persistent_map_put(item_heap, update, keeps_existing, map);
+        }
+        if (keeps_existing) {
+            sxml_item_retain(update->map);
+            *map = update->map;
+            return SXML_STATUS_OK;
+        }
+        /* Replacing or removing a prefix entry requires a writable tree. */
     }
     sxml_map_lookup lookup;
     sxml_status status = sxml_map_find(update->map, update->key, &lookup);
@@ -1962,8 +2004,15 @@ static sxml_status sxml_map_change_apply(sxml_item_heap *item_heap,
             map);
     }
     sxml_item persistent_map = {.representation = 0};
-    status =
-        sxml_persistent_map_make_from(item_heap, update->map, &persistent_map);
+    if (!is_removal && !lookup.is_found && variety == SXML_MAP_VARIETY_ENTRY_BLOCK && entry_count >= 64) {
+        status = sxml_persistent_map_make_taking(item_heap,
+            &(sxml_persistent_map_parts){.prefix = sxml_entry_block_of(update->map),
+                                        .next_entry_stamp = SXML_MAP_MIDDLE_ENTRY_STAMP,
+                                        .previous_entry_stamp = SXML_MAP_MIDDLE_ENTRY_STAMP - 1},
+            &persistent_map);
+    } else {
+        status = sxml_persistent_map_make_from(item_heap, update->map, &persistent_map);
+    }
     if (status != SXML_STATUS_OK) {
         return status;
     }
@@ -2004,7 +2053,10 @@ sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml_item *map,
         if (accumulator->cell.state.reference_count == 1 && accumulator->cell.item_heap == item_heap) {
             const sxml_key_search search = {.key = key, .key_hash = sxml_atomic_item_hash(key)};
             const sxml_map_node *existing = sxml_key_tree_find(accumulator->key_root, &search);
-            if (existing == NULL) {
+            size_t prefix_index;
+            const bool prefix_has_key = existing == NULL && accumulator->prefix != NULL &&
+                sxml_entry_block_find(accumulator->prefix, &search, &prefix_index);
+            if (existing == NULL && !prefix_has_key) {
                 sxml_map_tree_insertion insertion = {
                     .tree_kind = SXML_MAP_TREE_KIND_ENTRY,
                     .root = accumulator->entry_root,
@@ -2117,11 +2169,12 @@ static sxml_status sxml_persistent_map_put_first(sxml_item_heap *item_heap,
 sxml_status sxml_map_put_first(sxml_item_heap *item_heap,
                                const sxml_map_update *update,
                                sxml_item *map) {
-    if (sxml_map_get_variety(update->map) == SXML_MAP_VARIETY_NOT_A_MAP ||
-        !sxml_item_is_atomic(update->key)) {
+    const sxml_map_variety variety = sxml_map_get_variety(update->map);
+    if (variety == SXML_MAP_VARIETY_NOT_A_MAP || !sxml_item_is_atomic(update->key)) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
-    if (sxml_map_get_variety(update->map) == SXML_MAP_VARIETY_PERSISTENT_MAP) {
+    if (variety == SXML_MAP_VARIETY_PERSISTENT_MAP &&
+        sxml_persistent_map_of(update->map)->prefix == NULL) {
         return sxml_persistent_map_put_first(item_heap, update, map);
     }
     sxml_map_lookup lookup;

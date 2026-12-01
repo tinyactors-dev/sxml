@@ -728,6 +728,56 @@ static void test_large_blocks_convert_on_change(sxml_test_state *state) {
     map_fixture_destroy(&fixture);
 }
 
+static void test_large_block_can_be_shared_by_appends(sxml_test_state *state) {
+    map_fixture fixture;
+    SXML_TEST_REQUIRE(state, map_fixture_create(&fixture) == SXML_STATUS_OK);
+    int64_t keys[66];
+    sxml_map_entry entries[64];
+    for (size_t i = 0; i < SXML_TEST_COUNT(entries); ++i) {
+        keys[i] = (int64_t)i + 1;
+        entries[i] = (sxml_map_entry){.key = integer_key(keys[i]), .value = value_of(integer_key(keys[i] * 10))};
+    }
+    keys[64] = 100;
+    keys[65] = 101;
+    sxml_map_request request = entries_request(entries, SXML_TEST_COUNT(entries));
+    sxml_item base = {0};
+    SXML_TEST_REQUIRE(state, make_map(&fixture, &request, &base) == SXML_STATUS_OK);
+
+    sxml_item extended = base;
+    sxml_item_retain(extended);
+    for (size_t i = 64; i < SXML_TEST_COUNT(keys); ++i) {
+        SXML_TEST_REQUIRE(state, put_into(&fixture,
+            (put_step){.key = integer_key(keys[i]), .value = value_of(integer_key(keys[i] * 10))},
+            &extended) == SXML_STATUS_OK);
+    }
+    SXML_TEST_EXPECT(state, size_of(base) == 64);
+    SXML_TEST_EXPECT(state, map_has_keys_in_order(extended, (expected_keys){.keys = keys, .key_count = 66}));
+    SXML_TEST_EXPECT(state, find_key(extended, sxml_atomic_item_from_double(2.0)).entry_index == 1);
+    sxml_item changed = extended;
+    sxml_item_retain(changed);
+    SXML_TEST_REQUIRE(state, remove_from(&fixture, integer_key(keys[65]), &changed) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, map_has_keys_in_order(changed, (expected_keys){.keys = keys, .key_count = 65}));
+    SXML_TEST_REQUIRE(state, put_into(&fixture,
+        (put_step){.key = integer_key(keys[0]), .value = value_of(integer_key(9))},
+        &changed) == SXML_STATUS_OK);
+    const sxml_map_lookup first = find_key(changed, integer_key(keys[0]));
+    SXML_TEST_EXPECT(state, first.is_found && first.entry_index == 0 &&
+        has_integer(single_item(first.entry.value), 9));
+    SXML_TEST_EXPECT(state, has_integer(single_item(find_key(extended, integer_key(keys[0])).entry.value), 10));
+    sxml_item_release(changed);
+    changed = extended;
+    sxml_item_retain(changed);
+    SXML_TEST_REQUIRE(state, remove_from(&fixture, integer_key(keys[0]), &changed) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, map_has_keys_in_order(changed, (expected_keys){.keys = keys + 1, .key_count = 65}));
+    SXML_TEST_EXPECT(state, map_has_keys_in_order(extended, (expected_keys){.keys = keys, .key_count = 66}));
+    sxml_item_release(changed);
+    sxml_item_release(extended);
+    sxml_item_release(base);
+    SXML_TEST_EXPECT(state, live_cell_count(&fixture) == 0);
+    SXML_TEST_EXPECT(state, live_byte_count(&fixture) == 0);
+    map_fixture_destroy(&fixture);
+}
+
 /* Registers record(name as xs:string, size as xs:integer, note). */
 static sxml_type_identifier register_record_type(map_fixture *fixture) {
     const sxml_record_field fields[] = {
@@ -875,8 +925,8 @@ static void test_records_share_their_shape(sxml_test_state *state) {
 
 /* Makes, changes and reads maps of every variety; releases everything. */
 static sxml_status exercise_maps(map_fixture *fixture) {
-    sxml_map_entry entries[20];
-    for (size_t entry_index = 0; entry_index < 20; entry_index += 1) {
+    sxml_map_entry entries[72];
+    for (size_t entry_index = 0; entry_index < SXML_TEST_COUNT(entries); entry_index += 1) {
         entries[entry_index] = (sxml_map_entry){
             .key = integer_key((int64_t)entry_index),
             .value = value_of(integer_key((int64_t)entry_index))};
@@ -889,7 +939,7 @@ static sxml_status exercise_maps(map_fixture *fixture) {
     }
     entries[0].value = value_of(key);
     sxml_item map = {.representation = 0};
-    sxml_map_request request = entries_request(entries, 20);
+    sxml_map_request request = entries_request(entries, SXML_TEST_COUNT(entries));
     status = make_map(fixture, &request, &map);
     for (int64_t step_number = 0; status == SXML_STATUS_OK && step_number < 12;
          step_number += 1) {
@@ -1025,6 +1075,8 @@ static const sxml_test_case xdm_map_test_cases[] = {
     {.name = "persistent_maps_scale", .function = test_persistent_maps_scale},
     {.name = "large_blocks_convert_on_change",
      .function = test_large_blocks_convert_on_change},
+    {.name = "large_block_can_be_shared_by_appends",
+     .function = test_large_block_can_be_shared_by_appends},
     {.name = "records_share_their_shape",
      .function = test_records_share_their_shape},
     {.name = "changes_survive_every_allocation_failure",

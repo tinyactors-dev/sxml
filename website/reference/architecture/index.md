@@ -416,3 +416,17 @@ values, or results outside that range use ordinary IR.
 Both graph checksums matched. Tests also cover output ordering, a
 sequence within an array member, a decimal equal to an integer, and
 an out-of-bounds lookup.
+
+## Sharing the hash index when appending to a map
+
+A large immutable map can keep its ordered entry block and hash
+index when a new key is appended. The persistent trees hold the new
+entries, while lookups can consult both structures. Older versions
+retain their entries and order. Replacing or removing an entry in
+the shared block materializes the trees when needed.
+
+The wide graph dropped from 77,328,993 to 56,616,234 instructions
+over three evaluations, a 26.8% reduction. The chain changed from
+38,445,734 to 38,499,443 instructions. Both checksums matched.
+The map tests cover branched snapshots, lookup positions, mutation
+of an original entry, and injected allocation failures.
