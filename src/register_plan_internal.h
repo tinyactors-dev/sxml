@@ -21,6 +21,10 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_SORT_KEYS,
     SXML_REGISTER_NEXT_KEY,
     SXML_REGISTER_LOOKUP_COUNT,
+    SXML_REGISTER_OPEN_REDUCTION,
+    SXML_REGISTER_TALLY,
+    SXML_REGISTER_FINISH_REDUCTION,
+    SXML_REGISTER_ATTRIBUTE_TALLY,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {
@@ -48,9 +52,20 @@ typedef struct sxml_register_part {
     bool reads_register;
 } sxml_register_part;
 
+typedef enum sxml_register_reduction {
+    SXML_REGISTER_COUNT,
+    SXML_REGISTER_EXISTS,
+    SXML_REGISTER_EMPTY,
+} sxml_register_reduction;
+
 typedef struct sxml_register_plan {
+    struct sxml_register_plan *next;
+    sxml_register_reduction reduction;
     sxml_ir_expression_index entry;
     sxml_forward_path path;
+    sxml_name_identifier indexed_element;
+    sxml_name_identifier indexed_attribute;
+    sxml_byte_view indexed_value;
     sxml_ir_atom input_rows;
     sxml_register_field group_key;
     sxml_register_field fields[SXML_REGISTER_MAX_TEXT];
@@ -65,7 +80,7 @@ typedef struct sxml_register_plan {
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan);
 
-void sxml_ir_compile_register_plan(sxml_ir_unit *unit);
+SXML_NODISCARD sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit);
 
 bool sxml_ir_describe_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_index index,
                                    sxml_ir_slot input, sxml_forward_path *path);

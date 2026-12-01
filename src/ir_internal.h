@@ -1290,6 +1290,7 @@ typedef struct sxml_ir_attribute_lookup {
 typedef struct sxml_ir_expression {
     sxml_ir_expression_kind expression_kind;
     sxml_ir_source_span source_span;
+    const struct sxml_register_plan *register_plan;
     const sxml_forward_path *forward_path;
     const sxml_ir_attribute_lookup *attribute_lookup;
     /* The item demand (glossary `item_demand`, D259): its value is read

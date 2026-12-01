@@ -12,6 +12,7 @@
  * and flags; D109, D110) have a hand-built unit of their own.
  */
 #include "ir_internal.h"
+#include "register_plan_internal.h"
 #include "ir_pass_internal.h"
 #include "xpath_lower_internal.h"
 #include "sxml/name.h"
@@ -2013,7 +2014,31 @@ static void test_lowering_seam_survives_every_allocation_failure(
     SXML_TEST_EXPECT(state, failing_allocation_number > 20);
 }
 
+static void test_register_plan_verification(sxml_test_state *state) {
+    sxml_register_plan plan = {
+        .path = {.count = 1},
+        .instruction_count = 5,
+        .instructions = {
+            {SXML_REGISTER_OPEN_PATH, 0, 0},
+            {SXML_REGISTER_OPEN_REDUCTION, 0, 0},
+            {SXML_REGISTER_NEXT, 0, 4},
+            {SXML_REGISTER_TALLY, 0, 2},
+            {SXML_REGISTER_FINISH_REDUCTION, 0, 0},
+        },
+    };
+    SXML_TEST_EXPECT(state, sxml_register_plan_verify(&plan));
+    plan.instructions[3].b = 255;
+    SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
+    plan.instructions[3].b = 2;
+    plan.instructions[2].b = 3; /* Exhausted cursor cannot tally a row. */
+    SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
+    plan.instructions[2].b = 4;
+    plan.instructions[1].opcode = SXML_REGISTER_OPEN_PATH;
+    SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
+}
+
 static const sxml_test_case ir_test_cases[] = {
+    {.name = "register_plan_verification", .function = test_register_plan_verification},
     {.name = "unit_initializes_in_caller_memory_and_copies_source_name",
      .function = test_unit_initializes_in_caller_memory_and_copies_source_name},
     {.name = "unit_rejects_invalid_configuration",

@@ -10,11 +10,11 @@ The compiler retains the original IR for each selected region. If a runtime inpu
 
 | Milestone | What we’re measuring |
 | --- | --- |
-| Reusable register programs | Can extraction variations share field access, branching, and output instructions? |
-| Reductions and joins | Can grouping and joining share a keyed accumulator? |
-| Region selection | Can the compiler use consumer requirements and producer guarantees across equivalent query formulations? |
-| Shared semantics | Can XPath and XSLT use the same executor with safe conversion, error, and resource boundaries? |
-| Plan selection and tuning | When do scans, indexes, and early stopping pay off across cold and warm runs? |
+| Reusable register programs | Variable projections and separators share a verified program format. |
+| Reductions and joins | Grouping and joining share keyed counters. |
+| Region selection | Counts and witnesses use scalar sinks. The compiler recognizes equivalent tail bindings across query languages. |
+| Shared semantics | XPath and XSLT execute the same scalar plans. Shared casts, result delivery, and guarded fallback preserve semantics. |
+| Plan selection and tuning | The executor chooses early scans, persistent indexes, or temporary hash state and fuses counted loop tails. |
 
 ### 1 December 2026 · Extraction prototype
 
@@ -27,7 +27,7 @@ The original XMark extraction query compiles to an 11-instruction program. It re
 
 Callgrind counts native instructions after the document is loaded and the query is compiled. The original report matched BaseX byte for byte. The scaled report matched ordinary SXML. The prototype specializes flat untyped XML and short unsigned decimals. Other input shapes use the original IR.
 
-[Benchmark methodology](https://github.com/tinyactors-dev/sxml/tree/main/tests/bench/instructions/basex)
+The comparison uses Clang Release builds and one warm-up before the three measured evaluations. Parsing, query compilation, and output serialization are outside the measured region. The report string is built inside it.
 
 ### 1 December 2026 · Shared projection and keyed counts
 
@@ -42,3 +42,29 @@ Grouping and joining now share the keyed-count operation. Grouping sorts the key
 | Count purchases per person | 65,328,552 | 3,494,270 |
 
 Each register run rebuilds its query-local state. The join also passed a fixture with repeated keys, empty keys, absent keys, and non-ASCII text.
+
+### 1 December 2026 · Shared evaluator and plan selection
+
+The compiler now finds eligible regions in function and template bodies as well as the main query. Counts, existence checks, and empty checks can consume a cursor directly. An existence check stops when the cursor produces a witness. XPath and XSLT both executed the same register count over the XMark fixture.
+
+Field reads still happen behind their original predicates. The decimal instruction uses the ordinary SXML cast and comparison outside its inline lexical range. If a cast fails, the original IR reports the error at the original location. A completed register result goes through the ordinary evaluator’s value and constructor delivery boundary. Streamed and updating regions keep their semantic evaluator.
+
+Attribute reductions can reuse the loaded tree’s document index. On a cold tree, a witness search scans to the first match. Repeated counts can build the index and amortize the setup cost. Small grouping and join tables start inline and promote to a hash table as the distinct key count grows.
+
+From a native development build, inspect a scalar plan with:
+
+```sh
+sxml xquery --explain --expression='exists(/catalog/book)'
+```
+
+The plan shows cursor sources, field reads, branches, the output or reduction sink, and the runtime eligibility checks. Compilation and the register verifier also share the ordinary allocation error contract.
+
+| Original XMark, three evaluations | Ordinary SXML | Register plan | Reduction |
+| --- | ---: | ---: | ---: |
+| Extract auctions by price | 22,989,187 | 1,359,901 | 16.9× |
+| Count items by location | 40,586,594 | 2,501,590 | 16.2× |
+| Count purchases per person | 65,328,552 | 3,531,059 | 18.5× |
+
+On the four-copy fixtures, the grouping plan used 7.87 million instructions and the join used 14.11 million. Both matched ordinary SXML. The original reports matched BaseX. The ordinary person-name lookup stayed at about 4.30 million instructions.
+
+Counting matching person IDs took 4.43 million instructions across three runs starting with a cold document index and 28,783 with an already built index. The cold existence check took 29,913 instructions across three runs, using early scans. These results separate index setup from its later use.

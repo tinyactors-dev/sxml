@@ -157,3 +157,31 @@ and custom step limits use ordinary evaluation. The report buffer is
 private until completion, so a failed guard can discard partial rows
 before the fallback runs.
 [Native instruction measurements](../tests/bench/instructions/basex/README.md#register-extraction)
+
+### Register VM roadmap result
+
+The extraction, grouping, and join plans now share a verified register
+format. Extraction composes variable field projections and literal text.
+Grouping and joining use the same keyed accumulator. The join keeps
+input document order and counts each input row once for each matching
+key. The compiler recognizes count, existence, and emptiness consumers
+of ordered paths and eligible filtered paths. Witness plans can stop
+after one result. Multiple eligible function or template regions can
+carry their own plans.
+
+XPath, XQuery, and XSLT use the shared executor. CLI traces confirmed
+register execution for the same XPath and XSLT count. The slower decimal
+instruction path calls the ordinary cast and value comparison. The
+semantic evaluator retains responsibility for reporting any failed
+guard, unsupported type or collation, and caller-supplied step limits.
+A private register region can deliver a completed XDM value to a caller
+or constructor. Streaming and updating boundaries stay in the shared
+IR evaluator.
+
+At runtime, small keyed reductions keep their table inline and promote
+to a hash table when keys accumulate. An eligible attribute count can
+scan or use the existing document index. A witness search reuses a
+warm index and uses early scanning on a cold tree. The count instruction
+also branches directly to its next cursor step. The native instruction
+benchmarks cover the original reports, larger inputs, duplicate keys,
+and cold and warm lookups.

@@ -6,6 +6,7 @@
  * and lowering, then evaluated with a dynamic context of its own); the
  * XSLT functions are native rows as in src/function_library_format.c.
  */
+#include "register_plan_internal.h"
 #include "xslt_static_internal.h"
 
 #include "evaluator_internal.h"
@@ -354,6 +355,11 @@ static sxml_status run_static_ast(sxml_xslt_static_scope *scope, const static_ru
         return status;
     }
     sxml_ir_unit_seal(unit);
+    status = sxml_ir_compile_register_plan(unit);
+    if (status != SXML_STATUS_OK) {
+        sxml_ir_unit_release(unit);
+        return status;
+    }
     /* Global n of the unit is declaration n (sxml_xpath_lower). */
     const size_t global_count = request->declarations.variable_declaration_count;
     void *slot_memory = NULL;

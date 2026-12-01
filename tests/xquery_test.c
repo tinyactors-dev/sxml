@@ -869,8 +869,69 @@ static void test_register_report_and_fallback(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_register_keyed_and_scalar_plans(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    sxml_item document;
+    SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
+        test_fixture.processor, &(sxml_xml_parse_request){.input = TEXT(
+            "<site><regions><r><item><location>z</location></item>"
+            "<item/><item><location/></item><item><location>a</location></item>"
+            "</r></regions><people><person id='a'/><person id=''/><person/><person id='b'/>"
+            "</people><closed_auctions><closed_auction><buyer person='a'/><buyer person='a'/>"
+            "<buyer person='b'/></closed_auction><closed_auction><buyer person=''/></closed_auction>"
+            "</closed_auctions></site>")}, &document) == SXML_STATUS_OK);
+    const struct {
+        sxml_byte_view query;
+        const char *instruction;
+        sxml_byte_view expected;
+    } tests[] = {
+        {TEXT("declare option output:method 'text'; "
+              "string-join(for $item in /site/regions/*/item "
+              "group by $key := string($item/location) order by $key "
+              "return concat($key, '|', count($item)), codepoints-to-string(10))"),
+         "HashCount", TEXT("|2\na|1\nz|1")},
+        {TEXT("declare option output:method 'text'; "
+              "let $sales := /site/closed_auctions/closed_auction "
+              "return string-join(for $person in /site/people/person "
+              "let $matches := $sales[buyer/@person = $person/@id] "
+              "return concat($person/@id, '|', count($matches)), codepoints-to-string(10))"),
+         "LookupCount", TEXT("a|1\n|1\n|0\nb|1")},
+        {TEXT("declare option output:method 'text'; count(/site/regions/*/item)"),
+         "OpenReduction count", TEXT("4")},
+        {TEXT("declare option output:method 'text'; count(/site/people/person[@id = ''])"),
+         "AttributeTally", TEXT("1")},
+        {TEXT("declare option output:method 'text'; empty(/site/people/person[@id = 'none'])"),
+         "OpenReduction empty", TEXT("true")},
+        {TEXT("declare default collation 'http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive'; "
+              "declare option output:method 'text'; count(/site/people/person[@id = 'A'])"),
+         "Ordinary IR", TEXT("1")},
+    };
+    for (size_t i = 0; i < SXML_TEST_COUNT(tests); ++i) {
+        sxml_xquery_query *compiled = NULL;
+        SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+            fixture_allocator(&test_fixture),
+            &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                .expression_text = tests[i].query}, &compiled) == SXML_STATUS_OK);
+        char plan[1024] = {0};
+        size_t size = 0;
+        SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+            (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+            &size) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, strstr(plan, tests[i].instruction) != NULL);
+        sxml_xquery_query_destroy(compiled);
+        query_run run = {.expression_text = tests[i].query, .dynamic_context = {
+            .has_context_value = true, .context_value = sxml_sequence_from_item(document)}};
+        SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, output_is(&test_fixture, tests[i].expected));
+    }
+    sxml_item_release(document);
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xquery_test_cases[] = {
     {.name = "register_report_and_fallback", .function = test_register_report_and_fallback},
+    {.name = "register_keyed_and_scalar_plans", .function = test_register_keyed_and_scalar_plans},
     {.name = "queries_round_trip", .function = test_queries_round_trip},
     {.name = "cursor_high_position_under_heap_limit",
      .function = test_cursor_high_position_under_heap_limit},

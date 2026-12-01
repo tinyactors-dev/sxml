@@ -2351,6 +2351,9 @@ bool sxml_arena_tree_lookup_attribute(const sxml_arena_attribute_lookup *request
         return false;
     }
     sxml_arena_attribute_index *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX];
+    if (request->only_if_built && (index == NULL || index->bucket_count == 0)) {
+        return false;
+    }
     if (index == NULL) {
         void *memory = NULL;
         if (sxml_allocator_allocate(tree->optimization_allocator,

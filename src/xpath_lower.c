@@ -50,6 +50,7 @@
  * entry lowers an XPath AST inside a caller's scope; sxml_xpath_lower
  * itself lowers its main function through it.
  */
+#include "register_plan_internal.h"
 #include "xpath_lower_internal.h"
 
 #include "decimal_internal.h"
@@ -10671,6 +10672,11 @@ sxml_status sxml_xpath_compile(const sxml_xpath_compile_request *request,
         return status;
     }
     sxml_ir_unit_seal(new_unit);
+    status = sxml_ir_compile_register_plan(new_unit);
+    if (status != SXML_STATUS_OK) {
+        sxml_ir_unit_release(new_unit);
+        return status;
+    }
     *unit = new_unit;
     return SXML_STATUS_OK;
 }

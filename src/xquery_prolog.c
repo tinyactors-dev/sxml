@@ -2455,7 +2455,11 @@ sxml_status sxml_xquery_compile_module(const sxml_xquery_lowering_request *reque
         return status;
     }
     sxml_ir_unit_seal(new_unit);
-    sxml_ir_compile_register_plan(new_unit);
+    status = sxml_ir_compile_register_plan(new_unit);
+    if (status != SXML_STATUS_OK) {
+        sxml_ir_unit_release(new_unit);
+        return status;
+    }
     *unit = new_unit;
     return SXML_STATUS_OK;
 }

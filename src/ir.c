@@ -147,7 +147,11 @@ void sxml_ir_unit_finalize(sxml_ir_unit *unit) {
         sxml_sequence_release(unit->constants[constant_index]);
     }
     sxml_allocator allocator = unit->allocator;
-    sxml_allocator_release(allocator, unit->register_plan);
+    while (unit->register_plan != NULL) {
+        sxml_register_plan *plan = unit->register_plan;
+        unit->register_plan = plan->next;
+        sxml_allocator_release(allocator, plan);
+    }
     while (unit->forward_paths != NULL) {
         sxml_forward_path *path = unit->forward_paths;
         unit->forward_paths = path->next;
@@ -319,7 +323,7 @@ static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_in
     while (index.value != 0 && path->count < SXML_FORWARD_PATH_MAX_STEPS && *fuel != 0) {
         *fuel -= 1;
         const sxml_ir_expression *expression = sxml_ir_unit_get_expression(unit, index);
-        if (expression->item_demand != 0 || expression->deferred_input.value != 0) {
+        if ((!wildcard && expression->item_demand != 0) || expression->deferred_input.value != 0) {
             return false;
         }
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_MAP) {

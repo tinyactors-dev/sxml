@@ -324,3 +324,40 @@ matches the ordinary evaluator byte for byte. The trace contains the
 register executor for both inputs. The earlier handwritten C control
 uses full node descriptions; the register plan uses the narrower arena
 cursor.
+
+## Register VM roadmap benchmarks
+
+Use the same C comparison driver and fixtures. Query compilation selects
+the physical plans through the normal entry point. The original reports
+match BaseX. For the larger grouping input, copy the regions four times
+with SXML. The larger join input is the four-copy `scale-join.xq` fixture.
+
+```sh
+build/release/apps/sxml xquery --context-item="$fixture" \
+  --expression='<site><regions>{ for $copy in 1 to 4 return /site/regions/* }</regions></site>' \
+  > "$results/groups-large.xml"
+```
+
+| Workload, three evaluations | Ordinary evaluator | Register VM build |
+| --- | ---: | ---: |
+| XMark extraction | 22,989,187 | 1,359,901 |
+| XMark grouping | 40,586,594 | 2,501,590 |
+| XMark join | 65,328,552 | 3,531,059 |
+| XMark person-name lookup | 4,294,753 | 4,295,539 |
+| Four-copy grouping | — | 7,871,923 |
+| Four-copy join | 263,397,369 | 14,113,392 |
+| Quarter-size join | 13,439,514 | 970,066 |
+| Join with duplicate, empty and missing keys | — | 96,544 |
+
+The person-name lookup keeps ordinary IR. The scaled and duplicate-key
+reports match the ordinary evaluator byte for byte. The filtered
+existence query above took 39,610 instructions with the register VM.
+The path count `count(/site/regions/*/item)` took 303,007 instructions;
+a preceding build before loop-tail fusion took 328,165.
+
+For the index test, write
+`count(/site/people/person[@id = "person0"])` as a text-output query.
+Pass warm-up count `0` to include first use or `2` to measure a warm
+index. These runs took 4,432,749 and 28,783 instructions, respectively.
+The same input and predicate with `exists` took 29,913 instructions
+starting cold, with early scans and the same three-evaluation window.

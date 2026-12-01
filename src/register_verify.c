@@ -11,6 +11,7 @@ enum {
     PREDICATE = ROW << 1,
     HASH = PREDICATE << 1,
     SORTED = HASH << 1,
+    REDUCTION = SORTED << 1,
 };
 
 typedef struct {
@@ -63,9 +64,13 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             switch (op.opcode) {
             case SXML_REGISTER_OPEN_INPUT:
             case SXML_REGISTER_OPEN_PATH:
+                facts &= ~(unsigned)(TEXT_MASK | ROW | PREDICATE);
                 facts |= PATH;
                 break;
             case SXML_REGISTER_OPEN_TEXT:
+                if ((facts & BUFFER) != 0) {
+                    return false;
+                }
                 facts |= BUFFER;
                 break;
             case SXML_REGISTER_NEXT:
@@ -76,13 +81,41 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 has_branch = true;
                 facts |= ROW;
                 break;
+            case SXML_REGISTER_OPEN_REDUCTION:
+                facts |= REDUCTION;
+                break;
+            case SXML_REGISTER_ATTRIBUTE_TALLY:
+                reads = ROW | REDUCTION;
+                branch = op.b;
+                branch_facts = facts;
+                has_branch = true;
+                break;
+            case SXML_REGISTER_TALLY:
+                reads = ROW | REDUCTION;
+                target = op.b;
+                break;
+            case SXML_REGISTER_FINISH_REDUCTION:
+                if ((facts & REDUCTION) == 0) {
+                    return false;
+                }
+                has_finish = true;
+                continue;
             case SXML_REGISTER_OPEN_HASH:
+                if ((facts & HASH) != 0) {
+                    return false;
+                }
                 facts |= HASH;
                 break;
             case SXML_REGISTER_HASH_COUNT:
+                if ((facts & SORTED) != 0) {
+                    return false;
+                }
                 reads = HASH | ROW;
                 break;
             case SXML_REGISTER_SORT_KEYS:
+                if ((facts & SORTED) != 0) {
+                    return false;
+                }
                 reads = HASH;
                 facts |= SORTED;
                 break;

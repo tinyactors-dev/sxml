@@ -4,6 +4,7 @@
 #include "register_plan_internal.h"
 
 #include "function_library_internal.h"
+#include "memory_internal.h"
 #include "text_form_internal.h"
 #include "xquery_flwor_internal.h"
 
@@ -21,6 +22,26 @@ static const sxml_ir_expression *current(reader row) {
 
 static bool reads(sxml_ir_atom atom, sxml_ir_slot slot) {
     return atom.atom_kind == SXML_IR_ATOM_KIND_SLOT && atom.slot.value == slot.value;
+}
+
+/* XSLT leaves a tail LET around a scalar select result. It has the
+   same consumer as the direct expression emitted by XPath and XQuery. */
+static const sxml_ir_expression *tail_value(reader row) {
+    const sxml_ir_expression *value = current(row);
+    while (value->expression_kind == SXML_IR_EXPRESSION_KIND_LET &&
+           !value->let.is_content && !value->let.is_deferred) {
+        const sxml_ir_expression *body =
+            sxml_ir_unit_get_expression(row.unit, value->let.body);
+        if (body->expression_kind != SXML_IR_EXPRESSION_KIND_ATOM ||
+            !reads(body->atom, value->let.variable)) {
+            break;
+        }
+        value = sxml_ir_unit_get_expression(row.unit, value->let.bound_expression);
+        if (value->deferred_input.value != 0) {
+            break;
+        }
+    }
+    return value;
 }
 
 static const sxml_ir_expression *take_let(reader *row, sxml_ir_slot *slot) {
@@ -61,6 +82,7 @@ static sxml_ir_atom_view call_arguments(const sxml_ir_unit *unit,
                                         const sxml_ir_expression *expression,
                                         sxml_byte_view name) {
     if (expression == NULL || expression->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
+        expression->deferred_input.value != 0 ||
         expression->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
         return (sxml_ir_atom_view){0};
     }
@@ -191,7 +213,7 @@ typedef struct {
 static bool compile_concat(reader row, const projection *operands, size_t operand_count,
                            sxml_register_plan *plan) {
     const sxml_ir_atom_view args =
-        call_arguments(row.unit, current(row), SXML_BYTE_VIEW_FROM_LITERAL("concat"));
+        call_arguments(row.unit, tail_value(row), SXML_BYTE_VIEW_FROM_LITERAL("concat"));
     if (args.atom_count == 0 || args.atom_count > SXML_REGISTER_MAX_PARTS) {
         return false;
     }
@@ -256,39 +278,39 @@ static bool compile_projection(reader row, sxml_ir_slot focus, sxml_register_pla
     return compile_concat(row, operands, operand_count, plan);
 }
 
-static bool compile_row(reader row, sxml_ir_slot focus, sxml_register_plan *plan) {
+static bool compile_guard(reader *row, sxml_ir_slot focus, uint8_t loop, sxml_register_plan *plan) {
     sxml_ir_slot price, cast_slot, comparison_slot;
     sxml_register_field price_field;
-    if (!take_field(&row, focus, &price_field, &price) || price_field.attribute.index != 0) {
+    if (!take_field(row, focus, &price_field, &price) || price_field.attribute.index != 0) {
         return false;
     }
-    const sxml_ir_expression *cast = take_let(&row, &cast_slot);
-    const sxml_ir_expression *comparison = take_let(&row, &comparison_slot);
+    const sxml_ir_expression *cast = take_let(row, &cast_slot);
+    const sxml_ir_expression *comparison = take_let(row, &comparison_slot);
     if (cast == NULL || cast->expression_kind != SXML_IR_EXPRESSION_KIND_CAST ||
         cast->cast.target_type.index != SXML_TYPE_XS_DECIMAL || !cast->cast.allows_empty ||
         !reads(cast->cast.value, price) ||
         comparison == NULL || comparison->expression_kind != SXML_IR_EXPRESSION_KIND_BINARY ||
         comparison->binary.operator != SXML_IR_BINARY_OPERATOR_VALUE_GREATER_OR_EQUAL ||
         !reads(comparison->binary.left_operand, cast_slot) ||
-        !integer(row.unit, comparison->binary.right_operand, &plan->minimum)) {
+        !integer(row->unit, comparison->binary.right_operand, &plan->minimum)) {
         return false;
     }
-    const sxml_ir_expression *conditional = current(row);
+    const sxml_ir_expression *conditional = current(*row);
     if (conditional->expression_kind != SXML_IR_EXPRESSION_KIND_CONDITIONAL ||
         !reads(conditional->conditional.condition, comparison_slot)) {
         return false;
     }
     const sxml_ir_expression *otherwise =
-        sxml_ir_unit_get_expression(row.unit, conditional->conditional.else_branch);
+        sxml_ir_unit_get_expression(row->unit, conditional->conditional.else_branch);
     if (otherwise->expression_kind != SXML_IR_EXPRESSION_KIND_SEQUENCE ||
-        sxml_ir_unit_get_atoms(row.unit, otherwise->sequence).atom_count != 0) {
+        sxml_ir_unit_get_atoms(row->unit, otherwise->sequence).atom_count != 0) {
         return false;
     }
     const uint8_t input = emit_field(plan, price_field);
     emit(plan, SXML_REGISTER_DECIMAL_GE, input, 0);
-    emit(plan, SXML_REGISTER_JUMP_FALSE, 0, 2);
-    row.expression = conditional->conditional.then_branch;
-    return compile_projection(row, focus, plan);
+    emit(plan, SXML_REGISTER_JUMP_FALSE, 0, loop);
+    row->expression = conditional->conditional.then_branch;
+    return true;
 }
 
 static bool compile_sink(reader row, sxml_ir_slot output, sxml_register_plan *plan) {
@@ -309,7 +331,7 @@ static bool compile_sink(reader row, sxml_ir_slot output, sxml_register_plan *pl
         return false;
     }
     const sxml_ir_atom_view args =
-        call_arguments(row.unit, current(row), SXML_BYTE_VIEW_FROM_LITERAL("string-join"));
+        call_arguments(row.unit, tail_value(row), SXML_BYTE_VIEW_FROM_LITERAL("string-join"));
     if (args.atom_count != 2 || !reads(args.atoms[0], values)) {
         return false;
     }
@@ -369,7 +391,9 @@ static bool compile_report(reader row, sxml_register_plan *plan) {
     emit(plan, SXML_REGISTER_OPEN_PATH, 0, 0);
     emit(plan, SXML_REGISTER_OPEN_TEXT, 0, 0);
     emit(plan, SXML_REGISTER_NEXT, 0, 0);
-    if (!compile_row((reader){row.unit, map->body}, map->focus.context_value, plan) ||
+    reader body = {row.unit, map->body};
+    if (!compile_guard(&body, map->focus.context_value, 2, plan) ||
+        !compile_projection(body, map->focus.context_value, plan) ||
         !compile_sink(row, output, plan)) {
         return false;
     }
@@ -611,29 +635,233 @@ static bool compile_group(reader row, sxml_register_plan *plan) {
     return true;
 }
 
-void sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
-    bool (*const compilers[])(reader, sxml_register_plan *) = {
-        compile_report, compile_group, compile_join,
-    };
-    const sxml_ir_function *main = sxml_ir_unit_get_function(unit, (sxml_ir_function_index){.value = 1});
-    reader row = {unit, main->body};
-    while (current(row)->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
-        for (size_t i = 0; i < sizeof(compilers) / sizeof(*compilers); ++i) {
-            sxml_register_plan plan = {.entry = row.expression};
-            if (!compilers[i](row, &plan) || !sxml_register_plan_verify(&plan)) {
-                continue;
-            }
-            void *memory = NULL;
-            if (sxml_allocator_allocate(unit->allocator,
-                    (sxml_allocation_request){.byte_count = sizeof(plan), .alignment = alignof(sxml_register_plan)},
-                    &memory) == SXML_STATUS_OK) {
-                unit->register_plan = memory;
-                *unit->register_plan = plan;
-            }
-            return;
+static bool reduction_of(reader row, sxml_ir_slot input, sxml_register_reduction *reduction) {
+    const char *names[] = {"count", "exists", "empty"};
+    for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i) {
+        const sxml_ir_atom_view call = call_arguments(
+            row.unit, tail_value(row), sxml_byte_view_from_c_string(names[i]));
+        if (call.atom_count == 1 && reads(call.atoms[0], input)) {
+            *reduction = (sxml_register_reduction)i;
+            return true;
         }
-        row.expression = current(row)->let.body;
     }
+    return false;
+}
+
+static bool compile_reduction(reader row, sxml_register_plan *plan) {
+    sxml_ir_slot rows;
+    if (!take_scan(&row, plan, &rows)) {
+        return false;
+    }
+    reader filter_body = {0};
+    sxml_ir_slot focus = {0};
+    if (!reduction_of(row, rows, &plan->reduction)) {
+        sxml_ir_slot filtered;
+        const sxml_ir_map *filter = take_map(&row, rows, &filtered);
+        if (filter == NULL || !reduction_of(row, filtered, &plan->reduction)) {
+            return false;
+        }
+        filter_body = (reader){row.unit, filter->body};
+        focus = filter->focus.context_value;
+    }
+    emit(plan, SXML_REGISTER_OPEN_PATH, 0, 0);
+    emit(plan, SXML_REGISTER_OPEN_REDUCTION, 0, 0);
+    const uint8_t loop = plan->instruction_count;
+    emit(plan, SXML_REGISTER_NEXT, 0, 0);
+    if (filter_body.unit != NULL &&
+        (!compile_guard(&filter_body, focus, loop, plan) ||
+         current(filter_body)->expression_kind != SXML_IR_EXPRESSION_KIND_ATOM ||
+         !reads(current(filter_body)->atom, focus))) {
+        return false;
+    }
+    const uint8_t finish = plan->instruction_count + 1;
+    emit(plan, SXML_REGISTER_TALLY, 0,
+         plan->reduction == SXML_REGISTER_COUNT ? loop : finish);
+    plan->instructions[loop].b = finish;
+    emit(plan, SXML_REGISTER_FINISH_REDUCTION, 0, 0);
+    return true;
+}
+
+/* Use the existing attribute-predicate proof. This matcher accounts for
+   the path before the predicate and its sole scalar consumer. */
+static bool compile_attribute_reduction(reader row, sxml_register_plan *plan) {
+    if (!codepoint_default(row.unit)) {
+        return false;
+    }
+    sxml_ir_slot selected, ordered;
+    const sxml_ir_expression *outer = current(row);
+    const sxml_ir_expression *path = take_let(&row, &selected);
+    if (path == NULL || path->expression_kind != SXML_IR_EXPRESSION_KIND_LET ||
+        !take_order(&row, selected, &ordered) || !reduction_of(row, ordered, &plan->reduction)) {
+        return false;
+    }
+    reader prefix = {row.unit, outer->let.bound_expression};
+    const sxml_ir_expression *first =
+        sxml_ir_unit_get_expression(row.unit, path->let.bound_expression);
+    if (first->expression_kind != SXML_IR_EXPRESSION_KIND_MAP ||
+        first->map.input.atom_kind != SXML_IR_ATOM_KIND_SLOT) {
+        return false;
+    }
+    sxml_ir_slot source = first->map.input.slot;
+    plan->path.input = first->map.input;
+    while (plan->path.count < SXML_FORWARD_PATH_MAX_STEPS) {
+        reader tail = prefix;
+        sxml_forward_path step;
+        sxml_ir_slot next;
+        const sxml_ir_expression *binding = current(tail);
+        if (binding->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
+            return false;
+        }
+        const sxml_ir_expression *value =
+            sxml_ir_unit_get_expression(tail.unit, binding->let.bound_expression);
+        if (value->attribute_lookup != NULL) {
+            const sxml_ir_attribute_lookup *lookup = value->attribute_lookup;
+            sxml_ir_slot matched;
+            if (plan->path.count == 0 || !reads(lookup->input, source) ||
+                !string_constant(row.unit, lookup->probe, &plan->indexed_value) ||
+                take_let(&tail, &matched) == NULL ||
+                current(tail)->expression_kind != SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER ||
+                !reads(current(tail)->document_order.input, matched)) {
+                return false;
+            }
+            plan->indexed_element = lookup->element_name;
+            plan->indexed_attribute = lookup->attribute_name;
+            emit(plan, SXML_REGISTER_OPEN_PATH, 0, 0);
+            emit(plan, SXML_REGISTER_OPEN_REDUCTION, 0, 0);
+            emit(plan, SXML_REGISTER_NEXT, 0, 5);
+            emit(plan, SXML_REGISTER_ATTRIBUTE_TALLY, 0, 5);
+            emit(plan, SXML_REGISTER_JUMP, 0, 2);
+            emit(plan, SXML_REGISTER_FINISH_REDUCTION, 0, 0);
+            return true;
+        }
+        if (!take_path(&tail, source, &step, &next)) {
+            /* The first child map can be consumed without DOCUMENT_ORDER
+               before the second child step. A singleton root makes it ordered. */
+            tail = prefix;
+            if (plan->path.count != 0 || take_let(&tail, &next) == NULL ||
+                !sxml_ir_describe_forward_path(row.unit, binding->let.bound_expression, source, &step)) {
+                return false;
+            }
+        }
+        if (step.count != 1 || step.steps[0].axis != SXML_AXIS_CHILD) {
+            return false;
+        }
+        plan->path.steps[plan->path.count++] = step.steps[0];
+        source = next;
+        prefix = tail;
+    }
+    return false;
+}
+
+static sxml_status compile_region(sxml_ir_unit *unit, sxml_ir_expression_index index) {
+    bool (*const compilers[])(reader, sxml_register_plan *) = {
+        compile_reduction, compile_attribute_reduction, compile_report, compile_group, compile_join,
+    };
+    for (size_t i = 0; i < sizeof(compilers) / sizeof(*compilers); ++i) {
+        sxml_register_plan plan = {.entry = index};
+        if (!compilers[i]((reader){unit, index}, &plan) || !sxml_register_plan_verify(&plan)) {
+            continue;
+        }
+        void *memory = NULL;
+        const sxml_status status = sxml_allocator_allocate(unit->allocator,
+            (sxml_allocation_request){.byte_count = sizeof(plan), .alignment = alignof(sxml_register_plan)},
+            &memory);
+        if (status == SXML_STATUS_OK) {
+            plan.next = unit->register_plan;
+            unit->register_plan = memory;
+            *unit->register_plan = plan;
+            unit->expressions[index.value].register_plan = memory;
+        }
+        return status;
+    }
+    return SXML_STATUS_OK;
+}
+
+typedef struct {
+    sxml_ir_expression_index *work;
+    uint8_t *seen;
+    size_t pending;
+    uint32_t count;
+} region_walk;
+
+static void visit(region_walk *walk, sxml_ir_expression_index index) {
+    if (index.value != 0 && index.value < walk->count && !walk->seen[index.value]) {
+        walk->seen[index.value] = 1;
+        walk->work[walk->pending++] = index;
+    }
+}
+
+static bool has_register_consumer(const sxml_ir_unit *unit) {
+    for (uint32_t i = 1; i < unit->expression_count; ++i) {
+        const sxml_ir_expression *expr = &unit->expressions[i];
+        if (expr->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
+            expr->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+            continue;
+        }
+        const sxml_byte_view name = expr->static_call.target.native_function->local_name;
+        if (sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("string-join")) ||
+            sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("count")) ||
+            sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("exists")) ||
+            sxml_byte_view_equals(name, SXML_BYTE_VIEW_FROM_LITERAL("empty"))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
+    if (!has_register_consumer(unit)) {
+        return SXML_STATUS_OK;
+    }
+    /* Walk supported value regions of all functions. Keep updating and
+       stream regions in the semantic evaluator. */
+    void *work = NULL;
+    void *seen = NULL;
+    const uint32_t count = unit->expression_count;
+    sxml_status status = sxml_allocator_allocate_array(unit->allocator,
+        (sxml_array_allocation_request){.element_count = count, .element_size = sizeof(sxml_ir_expression_index),
+            .element_alignment = alignof(sxml_ir_expression_index)}, &work);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_allocator_allocate(unit->allocator,
+            (sxml_allocation_request){.byte_count = count, .alignment = 1}, &seen);
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(unit->allocator, work);
+        return status;
+    }
+    memset(seen, 0, count);
+    region_walk walk = {.work = work, .seen = seen, .count = count};
+    for (uint32_t i = 1; i < unit->function_count; ++i) {
+        visit(&walk, unit->functions[i].body);
+    }
+    while (status == SXML_STATUS_OK && walk.pending != 0) {
+        const sxml_ir_expression_index index = walk.work[--walk.pending];
+        const sxml_ir_expression *expression = sxml_ir_unit_get_expression(unit, index);
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+            const sxml_ir_expression *bound =
+                sxml_ir_unit_get_expression(unit, expression->let.bound_expression);
+            if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_MAP ||
+                bound->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+                status = compile_region(unit, index);
+            }
+            visit(&walk, expression->let.body);
+            visit(&walk, expression->let.bound_expression);
+        } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_CONDITIONAL) {
+            visit(&walk, expression->conditional.then_branch);
+            visit(&walk, expression->conditional.else_branch);
+        } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_MAP) {
+            visit(&walk, expression->map.body);
+        } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_GLOBAL_READ) {
+            visit(&walk, expression->global_read.body);
+        } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_CONSTRUCTOR ||
+                   expression->expression_kind == SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR ||
+                   expression->expression_kind == SXML_IR_EXPRESSION_KIND_TEXT_CONSTRUCTOR) {
+            visit(&walk, expression->node_construction.content);
+        }
+    }
+    sxml_allocator_release(unit->allocator, seen);
+    sxml_allocator_release(unit->allocator, work);
+    return status;
 }
 
 static void write_name(sxml_text_form_writer *out, sxml_name_pool *pool, sxml_name_identifier id) {
@@ -680,10 +908,12 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
     const sxml_register_plan *plan = unit->register_plan;
     if (plan == NULL) {
         sxml_text_form_write_text(&out, "Ordinary IR\n");
-    } else {
+    }
+    for (; plan != NULL; plan = plan->next) {
         static const char *names[] = {"OpenPath", "OpenText", "Next", "ReadField", "DecimalGE",
             "JumpFalse", "AppendRow", "Jump", "FinishText", "OpenInput", "OpenHash",
-            "HashCount", "SortKeys", "NextKey", "LookupCount"};
+            "HashCount", "SortKeys", "NextKey", "LookupCount", "OpenReduction", "Tally",
+            "FinishReduction", "AttributeTally"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
         sxml_text_form_write_text(&out, "Register plan (ordinary IR fallback)\n");
         for (size_t i = 0; i < plan->instruction_count; ++i) {
@@ -779,13 +1009,38 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 sxml_text_form_write_text(&out, " c0 <- $");
                 sxml_text_form_write_unsigned(&out, plan->input_rows.slot.value);
                 break;
+            case SXML_REGISTER_ATTRIBUTE_TALLY:
+                sxml_text_form_write_text(&out, " r0/");
+                write_name(&out, pool, plan->indexed_element);
+                sxml_text_form_write_text(&out, "[@");
+                write_name(&out, pool, plan->indexed_attribute);
+                sxml_text_form_write_text(&out, "=");
+                write_literal(&out, plan->indexed_value);
+                sxml_text_form_write_text(&out, "] using document index or named scan");
+                break;
+            case SXML_REGISTER_OPEN_REDUCTION:
+                sxml_text_form_write_text(&out, plan->reduction == SXML_REGISTER_COUNT ? " count" :
+                    plan->reduction == SXML_REGISTER_EXISTS ? " exists" : " empty");
+                break;
+            case SXML_REGISTER_TALLY:
+                sxml_text_form_write_text(&out, " -> ");
+                sxml_text_form_write_unsigned(&out, instruction.b);
+                break;
+            case SXML_REGISTER_FINISH_REDUCTION:
+                break;
             case SXML_REGISTER_OPEN_HASH:
+                sxml_text_form_write_text(&out, " inline keys, promote to hash");
+                break;
             case SXML_REGISTER_SORT_KEYS:
             case SXML_REGISTER_FINISH_TEXT:
                 break;
             }
             sxml_text_form_write_text(&out, "\n");
         }
+    }
+    if (unit->register_plan != NULL) {
+        sxml_text_form_write_text(&out,
+            "Eligibility: completed arena, compatible field types and cardinalities, default step budget\n");
     }
     *byte_count = out.byte_count;
     return out.byte_count > output.byte_count ? SXML_STATUS_CAPACITY_EXCEEDED : SXML_STATUS_OK;

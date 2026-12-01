@@ -7076,7 +7076,7 @@ static sxml_status sxml_machine_read_deferred_input(sxml_dynamic_context *contex
 static bool sxml_try_register_plan(sxml_dynamic_context *context,
                                    const sxml_register_plan *plan, sxml_status *status) {
     const sxml_evaluator_task *task = sxml_machine_top(context);
-    if (task->phase != 0 || task->delivers_content || task->input_cursor != NULL ||
+    if (task->phase != 0 || task->input_cursor != NULL ||
         task->output_cursor != NULL || task->item_demand != 0) {
         return false;
     }
@@ -7196,7 +7196,7 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
     const sxml_ir_expression *expression =
         sxml_ir_unit_get_expression(task->function->unit, task->expression);
     sxml_status path_status;
-    const sxml_register_plan *plan = task->function->unit->register_plan;
+    const sxml_register_plan *plan = expression->register_plan;
     if (plan != NULL && task->expression.value == plan->entry.value &&
         sxml_try_register_plan(context, plan, &path_status)) {
         return path_status;

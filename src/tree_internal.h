@@ -91,6 +91,8 @@ typedef struct sxml_arena_attribute_lookup {
     sxml_name_identifier element_name;
     sxml_name_identifier attribute_name;
     sxml_byte_view value;
+    /* A witness search can scan until its first result on a cold tree. */
+    bool only_if_built;
 } sxml_arena_attribute_lookup;
 
 typedef struct sxml_arena_attribute_matches {

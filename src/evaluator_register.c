@@ -5,6 +5,7 @@
 #include "evaluator_internal.h"
 #include "hash_internal.h"
 #include "memory_internal.h"
+#include "operator_internal.h"
 
 #include <stdalign.h>
 #include <stdlib.h>
@@ -102,6 +103,47 @@ static bool decimal_ge(sxml_byte_view text, uint64_t minimum, bool *passes) {
     return offset == text.byte_count;
 }
 
+/* Use the ordinary cast and value comparison outside the inline lexical
+   range. A failure declines this private region, so the semantic evaluator
+   raises the original error with its source location. */
+static bool general_decimal_ge(sxml_item_heap *heap, sxml_byte_view text,
+                                uint64_t minimum, bool *passes) {
+    sxml_string string;
+    if (sxml_string_from_utf8(text, &string) != SXML_STATUS_OK) {
+        return false;
+    }
+    sxml_item lexical;
+    if (sxml_atomic_item_make(heap,
+            &(sxml_atomic_item_request){.type = sxml_builtin_type_identifier(SXML_TYPE_XS_UNTYPED_ATOMIC),
+                .datum = {.datum_kind = SXML_DATUM_KIND_STRING, .datum_details.string = string}},
+            &lexical) != SXML_STATUS_OK) {
+        return false;
+    }
+    sxml_item decimal;
+    sxml_status status = sxml_operator_cast_item(heap,
+        &(sxml_operator_cast){.item = lexical, .target_type = SXML_TYPE_XS_DECIMAL}, &decimal);
+    sxml_item_release(lexical);
+    if (status != SXML_STATUS_OK) {
+        return false;
+    }
+    sxml_sequence comparison = sxml_sequence_empty();
+    status = sxml_operator_make_value_comparison(heap,
+        &(sxml_comparison_request){.comparison_operator = SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL,
+            .left_operand = sxml_sequence_from_item(decimal),
+            .right_operand = sxml_sequence_from_item(sxml_atomic_item_from_integer((int64_t)minimum))},
+        &comparison);
+    sxml_item_release(decimal);
+    if (status == SXML_STATUS_OK) {
+        sxml_atomic_datum datum;
+        status = sxml_atomic_item_get_datum(comparison.content, &datum);
+        if (status == SXML_STATUS_OK) {
+            *passes = datum.datum_details.boolean;
+        }
+    }
+    sxml_sequence_release(comparison);
+    return status == SXML_STATUS_OK;
+}
+
 static sxml_status append_row(sxml_output_stream stream, bool has_rows,
                                const sxml_register_plan *plan, const sxml_byte_view *text) {
     sxml_status status = SXML_STATUS_OK;
@@ -140,15 +182,26 @@ typedef struct {
     uint64_t last_row;
 } key_count;
 
+enum { INLINE_KEYS = 8 };
+
 typedef struct {
     key_count *slots;
     size_t capacity;
     size_t load;
     key_count **ordered;
     size_t position;
+    bool owns_slots;
 } count_table;
 
 static key_count *lookup(count_table table, sxml_byte_view key) {
+    if (!table.owns_slots) {
+        size_t slot = 0;
+        while (table.slots[slot].key.bytes != NULL &&
+               !sxml_byte_view_equals(table.slots[slot].key, key)) {
+            ++slot;
+        }
+        return &table.slots[slot];
+    }
     const size_t mask = table.capacity - 1;
     size_t slot = sxml_hash_table_bytes(0, key) & mask;
     while (table.slots[slot].key.bytes != NULL &&
@@ -171,14 +224,16 @@ static sxml_status expand_counts(sxml_allocator allocator, count_table *table) {
         return status;
     }
     memset(memory, 0, capacity * sizeof(key_count));
-    count_table grown = {.slots = memory, .capacity = capacity, .load = table->load};
+    count_table grown = {.slots = memory, .capacity = capacity, .load = table->load, .owns_slots = true};
     for (size_t i = 0; i < table->capacity; ++i) {
         const key_count entry = table->slots[i];
         if (entry.key.bytes != NULL) {
             *lookup(grown, entry.key) = entry;
         }
     }
-    sxml_allocator_release(allocator, table->slots);
+    if (table->owns_slots) {
+        sxml_allocator_release(allocator, table->slots);
+    }
     *table = grown;
     return SXML_STATUS_OK;
 }
@@ -272,6 +327,41 @@ static sxml_byte_view count_text(uint64_t count, uint8_t digits[static COUNT_DIG
     return (sxml_byte_view){.bytes = digits + i, .byte_count = COUNT_DIGITS - i};
 }
 
+static bool tally_attributes(const sxml_register_plan *plan, sxml_node_reference parent,
+                              uint64_t *tally) {
+    const sxml_arena_attribute_lookup lookup = {.parent = parent,
+        .element_name = plan->indexed_element, .attribute_name = plan->indexed_attribute,
+        .value = plan->indexed_value, .only_if_built = plan->reduction != SXML_REGISTER_COUNT};
+    sxml_arena_attribute_matches matches;
+    sxml_node_reference row;
+    const bool stops_early = plan->reduction != SXML_REGISTER_COUNT;
+    if (sxml_arena_tree_lookup_attribute(&lookup, &matches)) {
+        while (sxml_arena_tree_next_attribute_match(&matches, &row)) {
+            ++*tally;
+            if (stops_early) {
+                break;
+            }
+        }
+        return true;
+    }
+    sxml_named_axis_cursor children;
+    sxml_arena_named_axis_start(parent, SXML_AXIS_CHILD, lookup.element_name, &children);
+    const sxml_register_field field = {.attribute = lookup.attribute_name};
+    while (sxml_arena_named_axis_next(&children, &row)) {
+        sxml_byte_view value;
+        if (!read_field(row, field, &value)) {
+            return false;
+        }
+        if (value.bytes != NULL && sxml_byte_view_equals(value, lookup.value)) {
+            ++*tally;
+            if (stops_early) {
+                break;
+            }
+        }
+    }
+    return true;
+}
+
 sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_register_plan *plan,
                                    sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result) {
     /* Use the ordinary evaluator for explicit budgets and near exhaustion.
@@ -295,6 +385,7 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
         }
     }
     path_cursor cursor = {0};
+    key_count inline_keys[INLINE_KEYS];
     count_table table = {0};
     sxml_sequence_iterator input_cursor = {0};
     bool scans_input = false;
@@ -308,13 +399,32 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
     bool has_rows = false;
     bool supported = true;
     bool finished = false;
+    bool returns_scalar = false;
+    uint64_t tally = 0;
     uint64_t steps = 0;
     sxml_status status = SXML_STATUS_OK;
     size_t pc = 0;
-    while (status == SXML_STATUS_OK && supported && !finished) {
+    while (status == SXML_STATUS_OK && supported && !finished && steps < budget_bound) {
         const sxml_register_instruction instruction = plan->instructions[pc++];
         steps += 1;
         switch (instruction.opcode) {
+        case SXML_REGISTER_OPEN_REDUCTION:
+            tally = 0;
+            break;
+        case SXML_REGISTER_ATTRIBUTE_TALLY:
+            supported = tally_attributes(plan, row, &tally);
+            if (tally != 0 && plan->reduction != SXML_REGISTER_COUNT) {
+                pc = instruction.b;
+            }
+            break;
+        case SXML_REGISTER_TALLY:
+            tally += 1;
+            pc = instruction.b;
+            break;
+        case SXML_REGISTER_FINISH_REDUCTION:
+            returns_scalar = true;
+            finished = true;
+            break;
         case SXML_REGISTER_OPEN_INPUT:
             input_cursor = sxml_sequence_iterator_start(input);
             scans_input = true;
@@ -352,7 +462,8 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             ++ordinal;
             break;
         case SXML_REGISTER_OPEN_HASH:
-            status = expand_counts(context->allocator, &table);
+            memset(inline_keys, 0, sizeof(inline_keys));
+            table = (count_table){.slots = inline_keys, .capacity = INLINE_KEYS};
             break;
         case SXML_REGISTER_HASH_COUNT:
             if (instruction.a == 0) {
@@ -388,7 +499,9 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             supported = read_field(row, plan->fields[instruction.a], &text[instruction.b]);
             break;
         case SXML_REGISTER_DECIMAL_GE:
-            supported = decimal_ge(text[instruction.a], plan->minimum, &predicate);
+            supported = decimal_ge(text[instruction.a], plan->minimum, &predicate) ||
+                        general_decimal_ge(context->item_heap, text[instruction.a],
+                                           plan->minimum, &predicate);
             break;
         case SXML_REGISTER_JUMP_FALSE:
             if (!predicate) {
@@ -407,15 +520,24 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             break;
         }
     }
-    *handled = supported;
+    *handled = supported && (finished || status != SXML_STATUS_OK);
     if (status == SXML_STATUS_OK && finished) {
         status = sxml_dynamic_context_charge_steps(context, steps);
         if (status == SXML_STATUS_OK) {
-            status = finish_text(context->item_heap, sxml_output_buffer_get_bytes(buffer), result);
+            if (returns_scalar) {
+                *result = sxml_sequence_from_item(plan->reduction == SXML_REGISTER_COUNT
+                    ? sxml_atomic_item_from_integer((int64_t)tally)
+                    : (tally != 0) == (plan->reduction == SXML_REGISTER_EXISTS)
+                        ? sxml_atomic_item_true() : sxml_atomic_item_false());
+            } else {
+                status = finish_text(context->item_heap, sxml_output_buffer_get_bytes(buffer), result);
+            }
         }
     }
     sxml_allocator_release(context->allocator, table.ordered);
-    sxml_allocator_release(context->allocator, table.slots);
+    if (table.owns_slots) {
+        sxml_allocator_release(context->allocator, table.slots);
+    }
     sxml_output_buffer_destroy(buffer);
     return status;
 }
