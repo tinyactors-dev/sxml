@@ -380,13 +380,7 @@ static bool project_integer(sxml_register_instruction operation, int64_t value,
                             int64_t operand, int64_t *result) {
     const int64_t left = operation.b == 1 ? operand : value;
     const int64_t right = operation.b == 0 ? operand : value;
-    sxml_sequence projected;
-    if (!sxml_operator_inline_integer_arithmetic(
-            (sxml_arithmetic_operator)operation.a, left, right, &projected)) {
-        return false;
-    }
-    *result = projected.content.payload.integer;
-    return true;
+    return sxml_operator_inline_integer_value((sxml_arithmetic_operator)operation.a, left, right, result);
 }
 
 /* An affine projection of consecutive integers is an arithmetic
@@ -408,19 +402,12 @@ static bool sum_affine_range(sxml_sequence input, uint64_t count,
         const int64_t high = first < last ? last : first;
         term = low + (int64_t)(((uint64_t)high - (uint64_t)low) / 2);
     } else {
-        sxml_sequence pair;
-        if (!sxml_operator_inline_integer_arithmetic(SXML_ARITHMETIC_OPERATOR_ADD, first, last, &pair)) {
+        if (!sxml_operator_inline_integer_value(SXML_ARITHMETIC_OPERATOR_ADD, first, last, &term)) {
             return false;
         }
-        term = pair.content.payload.integer;
     }
-    sxml_sequence total;
     const int64_t factor = (int64_t)(odd_count ? count : count / 2);
-    if (!sxml_operator_inline_integer_arithmetic(SXML_ARITHMETIC_OPERATOR_MULTIPLY, term, factor, &total)) {
-        return false;
-    }
-    *sum = total.content.payload.integer;
-    return true;
+    return sxml_operator_inline_integer_value(SXML_ARITHMETIC_OPERATOR_MULTIPLY, term, factor, sum);
 }
 
 sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
@@ -509,16 +496,12 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
                 pc = instruction.b;
             }
             break;
-        case SXML_REGISTER_ADD_INTEGER: {
-            sxml_sequence next_sum;
-            if (!sxml_operator_inline_integer_arithmetic(
-                    SXML_ARITHMETIC_OPERATOR_ADD, sum, integer, &next_sum)) {
+        case SXML_REGISTER_ADD_INTEGER:
+            if (!sxml_operator_inline_integer_value(SXML_ARITHMETIC_OPERATOR_ADD, sum, integer, &sum)) {
                 return SXML_STATUS_OK;
             }
-            sum = next_sum.content.payload.integer;
             pc = instruction.b;
             break;
-        }
         case SXML_REGISTER_FINISH_REDUCTION: {
             const sxml_status status = sxml_dynamic_context_charge_steps(context, steps);
             *handled = status == SXML_STATUS_OK;

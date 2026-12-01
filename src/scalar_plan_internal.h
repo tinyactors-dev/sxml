@@ -12,7 +12,6 @@ enum {
 typedef enum sxml_scalar_opcode {
     SXML_SCALAR_COPY,
     SXML_SCALAR_CHECK_INTEGER,
-    SXML_SCALAR_CONSTANT,
     SXML_SCALAR_CAST_ATTRIBUTE,
     SXML_SCALAR_ARITHMETIC,
     SXML_SCALAR_COMPARE,
@@ -30,7 +29,6 @@ typedef struct sxml_scalar_instruction {
     uint8_t right;
     uint8_t operation;
     union {
-        int64_t integer;
         sxml_name_identifier name;
         uint8_t arguments[SXML_SCALAR_MAX_PARAMETERS];
     } operand;
@@ -38,7 +36,11 @@ typedef struct sxml_scalar_instruction {
 
 typedef struct sxml_scalar_plan {
     uint8_t instruction_count;
+    uint8_t first_constant;
+    uint8_t constant_count;
     bool scans_tree;
+    uint32_t constant_booleans;
+    /* A packed array of int64_t constants follows the instructions. */
     sxml_scalar_instruction instructions[];
 } sxml_scalar_plan;
 

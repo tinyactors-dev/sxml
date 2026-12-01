@@ -538,15 +538,25 @@ sxml_inline_integers_compute(sxml_arithmetic_operator arithmetic_operator,
     return outcome;
 }
 
-bool sxml_operator_inline_integer_arithmetic(sxml_arithmetic_operator operator,
-                                              int64_t left, int64_t right,
-                                              sxml_sequence *result) {
+bool sxml_operator_inline_integer_value(sxml_arithmetic_operator operator,
+                                         int64_t left, int64_t right, int64_t *result) {
     const sxml_inline_integer_result outcome = sxml_inline_integers_compute(
         operator, (sxml_integer_operands){.left_operand = left, .right_operand = right});
     if (outcome.has_result) {
-        *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(outcome.integer));
+        *result = outcome.integer;
     }
     return outcome.has_result;
+}
+
+bool sxml_operator_inline_integer_arithmetic(sxml_arithmetic_operator operator,
+                                              int64_t left, int64_t right,
+                                              sxml_sequence *result) {
+    int64_t value;
+    if (!sxml_operator_inline_integer_value(operator, left, right, &value)) {
+        return false;
+    }
+    *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(value));
+    return true;
 }
 
 /* ------------------------------------------------- Binary floating point */

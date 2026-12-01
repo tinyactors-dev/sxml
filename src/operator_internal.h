@@ -60,6 +60,8 @@ typedef enum sxml_arithmetic_operator {
 } sxml_arithmetic_operator;
 
 /* Computes on two inline integers if the result also fits inline. */
+bool sxml_operator_inline_integer_value(sxml_arithmetic_operator operator,
+                                         int64_t left, int64_t right, int64_t *result);
 bool sxml_operator_inline_integer_arithmetic(sxml_arithmetic_operator operator,
                                               int64_t left, int64_t right,
                                               sxml_sequence *result);

@@ -35,14 +35,14 @@ static void set_value(scalar_frame *frame, uint8_t destination, int64_t value,
                       (is_boolean ? bit(destination) : 0);
 }
 
-static bool inline_integer(sxml_arithmetic_operator operator, int64_t left, int64_t right,
-                           int64_t *value) {
-    sxml_sequence result;
-    if (!sxml_operator_inline_integer_arithmetic(operator, left, right, &result)) {
-        return false;
+static void initialize_registers(const sxml_scalar_plan *plan, scalar_frame *frame) {
+    frame->pc = 0;
+    frame->folding = false;
+    frame->booleans = plan->constant_booleans;
+    if (plan->constant_count != 0) {
+        memcpy(frame->values + plan->first_constant, plan->instructions + plan->instruction_count,
+               plan->constant_count * sizeof(*frame->values));
     }
-    *value = result.content.payload.integer;
-    return true;
 }
 
 static bool read_attribute(sxml_node_reference node, sxml_name_identifier name, int64_t *value) {
@@ -88,8 +88,8 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
                  scalar_stack *stack, scalar_frame *local, uint64_t visit_limit,
                  uint64_t *visited, sxml_sequence *result) {
     const sxml_scalar_plan *plan = function->scalar_plan;
+    scalar_frame *frame = &stack->frames[stack->depth - 1];
     for (;;) {
-        scalar_frame *frame = &stack->frames[stack->depth - 1];
         const sxml_scalar_instruction instruction = plan->instructions[frame->pc++];
         const uint8_t output = instruction.output;
         const uint8_t left = instruction.left;
@@ -106,9 +106,6 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             }
             set_value(frame, output, frame->values[left], false);
             break;
-        case SXML_SCALAR_CONSTANT:
-            set_value(frame, output, instruction.operand.integer, instruction.operation != 0);
-            break;
         case SXML_SCALAR_CAST_ATTRIBUTE:
             if (!read_attribute(frame->node, instruction.operand.name, &value)) {
                 return false;
@@ -117,8 +114,8 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             break;
         case SXML_SCALAR_ARITHMETIC:
             if ((booleans & (bit(left) | bit(right))) != 0 ||
-                !inline_integer((sxml_arithmetic_operator)instruction.operation,
-                                frame->values[left], frame->values[right], &value)) {
+                !sxml_operator_inline_integer_value((sxml_arithmetic_operator)instruction.operation,
+                                                     frame->values[left], frame->values[right], &value)) {
                 return false;
             }
             set_value(frame, output, value, false);
@@ -158,14 +155,13 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             frame->pc -= 1;
             scalar_frame *next = &stack->frames[stack->depth++];
             next->node = child;
-            next->pc = 0;
-            next->folding = false;
-            next->booleans = 0;
+            initialize_registers(plan, next);
             const uint8_t inputs[] = {left, right, instruction.operation};
             for (uint8_t slot = 2; slot <= function->parameter_count; ++slot) {
                 const uint8_t input = inputs[slot - 2];
                 set_value(next, slot, frame->values[input], (booleans & bit(input)) != 0);
             }
+            frame = next;
             *visited += 1;
             break;
         }
@@ -182,7 +178,7 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
                 argument_booleans |= ((booleans >> input) & 1U) << (i + 1);
             }
             memcpy(&frame->values[1], arguments, function->parameter_count * sizeof(*arguments));
-            frame->booleans = argument_booleans;
+            frame->booleans = plan->constant_booleans | argument_booleans;
             frame->pc = 0;
             break;
         }
@@ -201,8 +197,8 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             }
             frame = &stack->frames[stack->depth - 1];
             const uint8_t sum = plan->instructions[frame->pc].output;
-            if (!inline_integer(SXML_ARITHMETIC_OPERATOR_ADD, frame->values[sum], value,
-                                &frame->values[sum])) {
+            if (!sxml_operator_inline_integer_value(SXML_ARITHMETIC_OPERATOR_ADD, frame->values[sum],
+                                                     value, &frame->values[sum])) {
                 return false;
             }
             break;
@@ -243,9 +239,7 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
         local[0].node = node;
     }
 
-    local[0].pc = 0;
-    local[0].booleans = 0;
-    local[0].folding = false;
+    initialize_registers(plan, local);
     const uint8_t first_scalar_slot = plan->scans_tree ? 2 : 1;
     for (uint8_t slot = first_scalar_slot; slot <= function->parameter_count; ++slot) {
         const sxml_item item = arguments[slot - 1].content;

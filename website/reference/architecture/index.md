@@ -492,3 +492,15 @@ range and operations needing normal error reporting use ordinary IR.
 
 Both results matched. Tests also cover argument swaps, Boolean
 parameters, wide integer results, and division by zero.
+
+The scalar compiler initializes literal registers when it enters a
+frame. A tail restart keeps those registers and moves only arguments.
+The register evaluators also keep intermediate integer arithmetic as
+native values and create an XDM value at the boundary.
+
+| Three evaluations | Before these changes | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| Tail-recursive integer sum | 128,414,271 | 92,714,253 | 27.8% |
+| Euclid's algorithm | 212,503,547 | 194,370,377 | 8.5% |
+| Recursive XML permissions audit | 13,816,232 | 12,836,480 | 7.1% |
+| XPath inventory sum | 7,291,817 | 6,984,674 | 4.2% |

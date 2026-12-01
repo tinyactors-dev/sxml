@@ -12,11 +12,14 @@ typedef struct scalar_compiler {
     const sxml_ir_function *function;
     sxml_ir_function_index index;
     uint8_t instruction_count;
-    uint8_t next_temporary;
+    uint8_t first_constant;
+    uint8_t constant_count;
     bool folds_children;
     bool uses_node;
     bool reads_first_parameter;
     bool restarts;
+    uint32_t constant_booleans;
+    int64_t constants[SXML_SCALAR_MAX_SLOTS];
     sxml_scalar_instruction instructions[SXML_SCALAR_MAX_INSTRUCTIONS];
 } scalar_compiler;
 
@@ -48,8 +51,7 @@ static bool load_operand(scalar_compiler *compiler, uint32_t values, sxml_ir_ato
         compiler->reads_first_parameter |= atom.slot.value == 1;
         return true;
     }
-    if (atom.atom_kind != SXML_IR_ATOM_KIND_CONSTANT ||
-        compiler->next_temporary == SXML_SCALAR_MAX_SLOTS) {
+    if (atom.atom_kind != SXML_IR_ATOM_KIND_CONSTANT) {
         return false;
     }
     const sxml_item item = sxml_ir_unit_get_constant(compiler->function->unit, atom.constant).content;
@@ -58,22 +60,30 @@ static bool load_operand(scalar_compiler *compiler, uint32_t values, sxml_ir_ato
         sxml_item_get_type_annotation(item).index != SXML_TYPE_XS_INTEGER)) {
         return false;
     }
-    sxml_scalar_instruction *instruction =
-        emit(compiler, SXML_SCALAR_CONSTANT, compiler->next_temporary);
-    if (instruction == NULL) {
-        return false;
-    }
-    *slot = compiler->next_temporary++;
-    instruction->operation = is_boolean;
+    int64_t value;
     if (is_boolean) {
         sxml_atomic_datum datum;
         if (sxml_atomic_item_get_datum(item, &datum) != SXML_STATUS_OK) {
             return false;
         }
-        instruction->operand.integer = datum.datum_details.boolean;
+        value = datum.datum_details.boolean;
     } else {
-        instruction->operand.integer = item.payload.integer;
+        value = item.payload.integer;
     }
+    for (uint8_t i = 0; i < compiler->constant_count; ++i) {
+        const uint8_t existing = compiler->first_constant + i;
+        if (compiler->constants[i] == value &&
+            (((compiler->constant_booleans >> existing) & 1U) != 0) == is_boolean) {
+            *slot = existing;
+            return true;
+        }
+    }
+    *slot = compiler->first_constant + compiler->constant_count;
+    if (*slot == SXML_SCALAR_MAX_SLOTS) {
+        return false;
+    }
+    compiler->constants[compiler->constant_count++] = value;
+    compiler->constant_booleans |= (uint32_t)is_boolean << *slot;
     return true;
 }
 
@@ -447,7 +457,7 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
         }
         const uint8_t output = (uint8_t)(function->slot_count + 1);
         scalar_compiler compiler = {.function = function, .index = {.value = i},
-                                   .next_temporary = output + 1};
+                                   .first_constant = output + 1};
         const uint32_t values = (UINT32_C(1) << (function->parameter_count + 1)) - 2;
         if (!compile_expression(&compiler,
                 (scalar_reader){.values = values, .index = function->body, .in_tail_position = true},
@@ -458,21 +468,26 @@ void sxml_compile_scalar_functions(sxml_ir_unit *unit) {
             continue;
         }
         void *memory = NULL;
-        const size_t byte_count = compiler.instruction_count * sizeof(*compiler.instructions);
+        const size_t instruction_bytes = compiler.instruction_count * sizeof(*compiler.instructions);
+        const size_t constant_bytes = compiler.constant_count * sizeof(*compiler.constants);
         if (sxml_allocator_allocate(unit->allocator,
-                (sxml_allocation_request){.byte_count = sizeof(sxml_scalar_plan) + byte_count,
+                (sxml_allocation_request){.byte_count = sizeof(sxml_scalar_plan) + instruction_bytes + constant_bytes,
                                           .alignment = alignof(sxml_scalar_plan)}, &memory) == SXML_STATUS_OK) {
             sxml_scalar_plan *plan = memory;
             plan->instruction_count = compiler.instruction_count;
+            plan->first_constant = compiler.first_constant;
+            plan->constant_count = compiler.constant_count;
+            plan->constant_booleans = compiler.constant_booleans;
             plan->scans_tree = compiler.uses_node;
-            memcpy(plan->instructions, compiler.instructions, byte_count);
+            memcpy(plan->instructions, compiler.instructions, instruction_bytes);
+            memcpy(plan->instructions + plan->instruction_count, compiler.constants, constant_bytes);
             function->scalar_plan = plan;
         }
     }
 }
 
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out) {
-    static const char *names[] = {"Copy", "CheckInteger", "Constant", "CastAttribute", "Arithmetic",
+    static const char *names[] = {"Copy", "CheckInteger", "CastAttribute", "Arithmetic",
         "Compare", "BranchFalse", "Jump", "SumChildren", "Restart", "Return"};
     bool wrote_plan = false;
     for (uint32_t i = 1; i < unit->function_count; ++i) {
