@@ -55,20 +55,33 @@ def compile_object(entry, sxml, work, source, output=None):
     return obj
 
 
-def mixed_archive(build, work, objects):
-    archive = work / "libsxml.a"
-    shutil.copyfile(build / archive.name, archive)
-    run(["ar", "r", archive, *objects])
-    return archive
+def mixed_inputs(build, work, objects):
+    replacements = {}
+    archives = {}
+    for original, compiled in objects:
+        parts = original.parts
+        cmake = parts.index("CMakeFiles")
+        target = parts[cmake + 1].removesuffix(".dir")
+        archive = Path(*parts[:cmake]) / f"lib{target}.a"
+        if (build / archive).is_file():
+            archives.setdefault(archive, []).append(compiled)
+        else:
+            replacements[str(original)] = str(compiled)
+    for relative, members in archives.items():
+        archive = work / relative
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(build / relative, archive)
+        run(["ar", "r", archive, *members])
+        replacements[str(relative)] = str(archive)
+    return replacements
 
 
-def link(build, work, archive, target):
+def link(build, work, replacements, target):
     commands = subprocess.check_output(["ninja", "-t", "commands", target], cwd=build, text=True)
     command = shlex.split(commands.splitlines()[-1])
     if command[:2] != [":", "&&"] or command[-2:] != ["&&", ":"]:
         raise ValueError(f"Unexpected link command for {target}")
-    command = command[2:-2]
-    command[command.index("libsxml.a")] = str(archive)
+    command = [replacements.get(argument, argument) for argument in command[2:-2]]
     output = work / target
     output.parent.mkdir(parents=True, exist_ok=True)
     command[command.index("-o") + 1] = str(output)
@@ -91,13 +104,17 @@ def main():
     objects = []
     for path in args.sources:
         source = (REPO / path).resolve()
-        obj = compile_object(compiler_entry(build, source), sxml, work, source)
-        objects.append(obj)
+        entry = compiler_entry(build, source)
+        relative = source.relative_to(REPO)
+        unit_work = work if relative.parts[0] == "src" else work / relative.parent
+        unit_work.mkdir(parents=True, exist_ok=True)
+        obj = compile_object(entry, sxml, unit_work, source)
+        objects.append((Path(entry["output"]), obj))
         print(obj)
     if args.link:
-        archive = mixed_archive(build, work, objects)
+        replacements = mixed_inputs(build, work, objects)
         for target in args.link:
-            link(build, work, archive, target)
+            link(build, work, replacements, target)
 
 
 if __name__ == "__main__":

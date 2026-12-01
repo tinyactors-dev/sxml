@@ -7,3 +7,6 @@ src/allocator.c
 src/memory.c
 src/xml_segment.c
 src/text_decoding.c
+grammars/json/src/parser.c
+grammars/xml/src/parser.c
+grammars/xml/src/scanner.c

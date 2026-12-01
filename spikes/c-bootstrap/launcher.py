@@ -21,7 +21,7 @@ def main():
         return
 
     stage = Path(os.environ["SXML_BOOTSTRAP"]).resolve(strict=True)
-    work = Path.cwd() / "bootstrap-ir" / source.stem
+    work = Path.cwd() / "bootstrap-ir" / source.relative_to(REPO).with_suffix("")
     work.mkdir(parents=True, exist_ok=True)
     output = Path(command[command.index("-o") + 1]).resolve()
     entry = {"arguments": command, "directory": Path.cwd()}

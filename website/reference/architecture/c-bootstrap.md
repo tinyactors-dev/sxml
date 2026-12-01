@@ -83,3 +83,17 @@ fall-through, and ABI packing for small integer structs with mixed field
 sizes. The XML, XPath, binary, and memory suites passed with all nine
 objects installed. The CLI then rebuilt all nine units. The resulting
 objects and executables matched the first mixed build byte for byte.
+
+## 1 December 2026 · The XML and JSON grammar objects
+
+The compiler built the generated JSON and XML parsers and the
+hand-written XML scanner. The XML parser alone is more than 14,000
+lines of C. Its initializer tables exercised sparse array designators,
+integer union storage, string escapes, and references to external
+scanner functions. The compiler assembled the tables from the C source
+and lowered the generated lexer states with ordinary branches and labels.
+
+The mixed CLI used these objects to read its own XML intermediates.
+The XML, iXML, JSON, and XPath suites passed. The CLI then rebuilt all
+twelve selected units, including both parser tables and the scanner.
+Every object and the resulting mixed executable matched byte for byte.

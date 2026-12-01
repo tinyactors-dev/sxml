@@ -1,7 +1,9 @@
 import module namespace c = "urn:sxml:c-bootstrap:types" at "types.xqm";
 
 declare function local:id($node as element()) as xs:string {
-  concat("n", count($node/preceding::* | $node/ancestor::*))
+  (: SXML's generated XNode id contains the arena node index. The syntax
+     document is the one arena used here, so drop the process-local tree id. :)
+  concat("n", substring-after(generate-id($node), "n"))
 };
 
 declare function local:result($type as element(), $value as xs:string, $code as element()*) as map(*) {
@@ -18,10 +20,25 @@ declare function local:normalize-integer($value as xs:integer, $type as element(
 declare function local:literal-bytes($characters as xs:integer*) as xs:integer* {
   if (empty($characters)) then ()
   else if ($characters[1] = 92) then
-    let $escaped := map { 97: 7, 98: 8, 102: 12, 110: 10, 114: 13, 116: 9, 118: 11,
-                         34: 34, 39: 39, 63: 63, 92: 92, 48: 0 }($characters[2])
-    return if (exists($escaped)) then ($escaped, local:literal-bytes(subsequence($characters, 3)))
-           else c:fail("Unsupported C escape sequence")
+    let $character := $characters[2]
+    return
+      if ($character = 120 or ($character ge 48 and $character le 55)) then
+        let $hex := $character = 120
+        let $input := codepoints-to-string(subsequence($characters, if ($hex) then 3 else 2))
+        let $digits := string(analyze-string($input, if ($hex) then "^[0-9A-Fa-f]+" else "^[0-7]{1,3}")/*:match)
+        let $number := fold-left(string-to-codepoints(upper-case($digits)), 0,
+          function($sum, $digit) {
+            $sum * (if ($hex) then 16 else 8) + (if ($digit lt 65) then $digit - 48 else $digit - 55)
+          })
+        let $next := (if ($hex) then 3 else 2) + string-length($digits)
+        return
+          if (empty(string-to-codepoints($digits)) or $number gt 255) then c:fail("Invalid C byte escape")
+          else ($number, local:literal-bytes(subsequence($characters, $next)))
+      else
+        let $escaped := map { 97: 7, 98: 8, 102: 12, 110: 10, 114: 13, 116: 9, 118: 11,
+                             34: 34, 39: 39, 63: 63, 92: 92 }($character)
+        return if (exists($escaped)) then ($escaped, local:literal-bytes(subsequence($characters, 3)))
+              else c:fail("Unsupported C escape sequence")
   else if ($characters[1] ge 32 and $characters[1] lt 127) then
     ($characters[1], local:literal-bytes(tail($characters)))
   else c:fail("Only ASCII literals are supported")
@@ -201,6 +218,14 @@ declare function local:address($node as element(), $env as map(*)) as map(*) {
     return if ($address?type/self::pointer)
            then map:put($address, "type", c:complete($env, $address?type/*))
            else c:fail("Dereference requires a pointer")
+  else if ($node/self::compound) then
+    let $id := concat(local:id($node), ".storage")
+    let $type := c:type($env, $node)
+    let $value := local:compound($type, $node/brace, $env)
+    let $llvm := c:llvm($type)
+    return local:result($type, concat("%", $id), ($value?code,
+      <allocate id="{$id}" type="{$llvm}"/>,
+      <store type="{$llvm}" value="{$value?value}" to="%{$id}"/>))
   else c:fail(concat("Unsupported lvalue: ", name($node)))
 };
 
@@ -228,9 +253,17 @@ declare function local:access($first as element(), $steps as element()*,
             return map { "type": if ($is-pointer) then $type else $type/*, "code": $index?code,
                          "index": concat("i64 ", $index?value) }
           else c:fail(concat("Unsupported address operation: ", name($access)))
-        return local:result($indices?type, concat("%", $id), ($reference?code, $indices?code,
-          <gep id="{$id}" type="{c:llvm($type)}" base="{$reference?value}" index="{$indices?index}"
-            single="{$is-pointer and $access/self::subscript}"/>))
+        let $single := $is-pointer and $access/self::subscript
+        let $code := ($reference?code, $indices?code)
+        return
+          if (empty($code) and not($is-pointer) and
+              (starts-with($reference?value, "@") or starts-with($reference?value, "getelementptr")) and
+              not(contains($indices?index, "%")))
+          then local:result($indices?type,
+            concat("getelementptr (", c:llvm($type), ", ptr ", $reference?value, ", i32 0, ", $indices?index, ")"), ())
+          else local:result($indices?type, concat("%", $id), ($code,
+            <gep id="{$id}" type="{c:llvm($type)}" base="{$reference?value}" index="{$indices?index}"
+              single="{$single}"/>))
       })
 };
 
@@ -315,7 +348,7 @@ declare function local:call($name as xs:string, $node as element(call), $env as 
     else c:fail(concat("Wrong number of arguments for ", $name))
   let $code := ($pointer?code, $args?code,
     if ($indirect) then <allocate id="{$id}.result" type="{c:llvm($result)}"/> else (),
-    <call id="{if ($indirect or $result/self::void) then '' else $id}" name="{$name}"
+    <call id="{if ($indirect or $result/self::void) then '' else $id}" name="{($signature?symbol, $name)[1]}"
           pointer="{$pointer?value}"
           type="{$return-type}"
           extension="{c:extension($result)}">{
@@ -405,6 +438,24 @@ declare function local:function-pointer($signature as map(*)) as element(pointer
   </function-type></pointer>
 };
 
+declare function local:function-address($signature as map(*)) as map(*) {
+  let $name := $signature?symbol
+  let $result := $signature?returns
+  let $modes := c:argument-modes($signature?parameters, $result)
+  let $parameters := (
+    if (c:indirect($result)) then concat("ptr sret(", c:llvm($result), ") align 8") else (),
+    for $type at $i in $signature?parameters
+    return
+      if ($modes[$i] = "split") then for $j in 1 to c:register-words($type) return "i64"
+      else if ($modes[$i] = "memory") then concat("ptr byval(", c:llvm($type), ") align 8")
+      else string-join((c:llvm($type), c:extension($type)[. ne ""]), " ")
+  )
+  return local:result(local:function-pointer($signature), concat("@", $name),
+    <function-ref name="{$name}" type="{c:return-type($result)}" extension="{c:extension($result)}">{
+      for $type in $parameters return <argument type="{$type}"/>
+    }</function-ref>)
+};
+
 declare function local:expression($node as element(), $env as map(*)) as map(*) {
   typeswitch ($node)
     case element(logical-or) | element(logical-and) | element(equality) |
@@ -481,7 +532,7 @@ declare function local:expression($node as element(), $env as map(*)) as map(*) 
                     "object-size", c:size($type))
           else local:load($address, local:id($node))
         else if (map:contains($env?signatures, $name)) then
-          local:result(local:function-pointer($env?signatures($name)), concat("@", $name), ())
+          local:function-address($env?signatures($name))
         else local:result(c:integer(32, true()), string(c:require($env?enums, $name)), ())
     case element(string-sequence) return
       let $bytes := (
@@ -547,7 +598,10 @@ declare function local:set($node as element(), $env as map(*)) as element()* {
   let $id := local:id($node)
   let $to := local:address($node/*[1], $env)
   let $value := local:expression($node/*[3], $env)
-  let $arithmetic := map {"+=": "add", "-=": "sub", "/=": "div"}(string($node/assignment-op))
+  let $arithmetic := map {
+    "+=": "add", "-=": "sub", "*=": "mul", "/=": "div", "%=": "rem",
+    "&amp;=": "and", "|=": "or", "^=": "xor", "<<=": "shl", ">>=": "shr"
+  }(string($node/assignment-op))
   let $updated :=
     if (exists($arithmetic)) then
       local:binary(local:load(map:put($to, "code", ()), concat($id, ".old")),
@@ -565,14 +619,18 @@ declare function local:loop($node as element(), $env as map(*)) as element()* {
   let $test := if ($node/self::forever) then local:result($bool, "1", ())
                else local:convert(local:expression(
                  $node/*[not(self::declaration or self::block or self::update)], $loop-env), $bool, $id)
-  let $body := local:body($node/block/*, map:put($loop-env, "break", concat($id, ".end")))
+  let $resume := concat($id, if ($node/update) then ".update" else ".test")
+  let $scope := map:put(map:put($loop-env, "break", concat($id, ".end")), "continue", $resume)
+  let $body := local:body($node/block/*, $scope)
   return (
     $initial?code, <jump to="{$id}.{if ($node/self::do) then 'body' else 'test'}"/>,
     <label id="{$id}.test"/>, $test?code,
     <branch test="{$test?value}" yes="{$id}.body" no="{$id}.end"/>,
     <label id="{$id}.body"/>, $body?code,
-    if ($body?terminated) then ()
-    else (if ($node/update) then local:set($node/update, $loop-env) else (), <jump to="{$id}.test"/>),
+    if ($body?terminated) then () else <jump to="{$resume}"/>,
+    if ($node/update) then
+      (<label id="{$resume}"/>, local:set($node/update, $loop-env), <jump to="{$id}.test"/>)
+    else (),
     <label id="{$id}.end"/>
   )
 };
@@ -617,7 +675,8 @@ declare function local:statement($node as element(), $env as map(*)) as map(*) {
         let $static := $node/storage = "static"
         let $extended := map:put($env, "locals", map:put($env?locals, $name,
           local:result($type, concat(if ($static) then "@local." else "%", $id), ())))
-        let $init := $node/*[not(self::type or self::pointer or self::array-size or self::storage or self::unsized-array)]
+        let $init := $node/*[not(self::type or self::pointer or self::array-size or
+          self::storage or self::unsized-array or self::attribute)]
         let $code :=
           if ($static) then
             <struct-global name="local.{$id}" mutable="true">{
@@ -653,15 +712,27 @@ declare function local:statement($node as element(), $env as map(*)) as map(*) {
         return map { "code": local:loop($node, $env) }
       case element(switch) return map { "code": local:switch($node, $env) }
       case element(block) return map:remove(local:body($node/*, $env), "env")
+      case element(goto) return map { "code": <jump to="label.{$node/@name}"/>, "terminated": true() }
+      case element(empty-statement) return map {}
       case element(break) return
         if ($env?break) then map { "code": <jump to="{$env?break}"/>, "terminated": true() }
         else c:fail("break without a loop")
+      case element(continue) return
+        if ($env?continue) then map { "code": <jump to="{$env?continue}"/>, "terminated": true() }
+        else c:fail("continue without a loop")
       case element(return) return map { "code": local:return($node, $env), "terminated": true() }
       default return c:fail(concat("Unsupported statement: ", name($node)))
 };
 
 declare function local:step($state as map(*), $node as element()) as map(*) {
-  if ($state?terminated) then $state
+  if ($node/self::label) then map {
+    "env": $state?env,
+    "terminated": false(),
+    "code": ($state?code,
+      if ($state?terminated) then () else <jump to="label.{$node/@name}"/>,
+      <label id="label.{$node/@name}"/>)
+  }
+  else if ($state?terminated) then $state
   else
     let $statement := local:statement($node, $state?env)
     return map {
@@ -677,8 +748,10 @@ declare function local:body($nodes as element()*, $env as map(*)) as map(*) {
 
 declare function local:signature($node as element(), $env as map(*)) as map(*) {
   map {
-    "parameters": c:parameters($node/parameters) ! c:type($env, .),
-    "returns": c:type($env, $node)
+    "parameters": c:parameters($node/parameters) ! c:parameter-type($env, .),
+    "returns": c:type($env, $node),
+    "symbol": if ($node/asm-label) then string-join($node/asm-label/string-sequence/c-string)
+              else string($node/@name)
   }
 };
 
@@ -691,26 +764,73 @@ declare function local:remember-tag($env as map(*), $type as element()) as map(*
 declare function local:static-value($syntax as element()?, $type as element(), $env as map(*))
     as element(constant) {
   let $llvm := c:llvm($type)
+  let $init := if ($syntax/self::brace) then c:initializers($env, $type, $syntax) else map{}
   return
     if (empty($syntax)) then <constant type="{$llvm}" value="zeroinitializer"/>
     else if ($syntax/self::brace and $type/self::array) then
-      if ($syntax/init or count($syntax/value) gt xs:integer($type/@size))
+      if ($init?length gt xs:integer($type/@size))
       then c:fail("Invalid constant array initializer")
       else <constant type="{$llvm}" array="true">{
-        for $i in 1 to xs:integer($type/@size)
-        return local:static-value($syntax/value[$i]/*, $type/*, $env)
+        for $i in 0 to (xs:integer($type/@size) - 1)
+        return local:static-value($init?entries($i), $type/*, $env)
       }</constant>
     else if ($syntax/self::brace and $type/self::struct) then
-      <constant type="{$llvm}">{
-        for $member in $type/member
-        let $init := $syntax/init[@name = $member/@name]
-        return local:static-value($init/*, $member/*, $env)
+      if ($init?length gt count($type/member)) then c:fail("Excess constant structure initializers")
+      else <constant type="{$llvm}">{
+        for $member at $i in $type/member
+        return local:static-value($init?entries($i - 1), $member/*, $env)
       }</constant>
+    else if ($syntax/self::brace and $type/self::union) then
+      let $index := map:keys($init?entries)
+      return
+        if (count($index) ne 1 or $index ge count($type/member)) then c:fail("Expected one union member")
+        else
+          let $field := $type/member[$index + 1]/*
+          let $value := local:static-value($init?entries($index), $field, $env)
+          let $data := local:object-bytes($value, $field)
+          let $storage := ($data, for $i in 1 to (c:size($type) - count($data)) return 0)
+          let $chunk := c:alignment($type)
+          return <constant type="{$llvm}" array="true">{
+            for $i in 0 to ((count($storage) idiv $chunk) - 1)
+            let $bytes := subsequence($storage, $i * $chunk + 1, $chunk)
+            let $word := sum(for $byte at $shift in $bytes return $byte * xs:integer(math:pow(256, $shift - 1)))
+            return <constant type="i{8 * $chunk}" value="{$word}"/>
+          }</constant>
     else
       let $value := local:convert(local:expression($syntax, $env), $type, "static")
       return
-        if ($value?code[not(self::string)]) then c:fail("Unsupported constant initializer")
+        if ($value?code[not(self::string or self::function-ref)]) then c:fail("Unsupported constant initializer")
         else <constant type="{$llvm}" value="{$value?value}">{$value?code}</constant>
+};
+
+declare function local:integer-bytes($number as xs:integer, $size as xs:integer) as xs:integer* {
+  let $modulus := xs:integer(math:pow(256, $size))
+  let $unsigned := (($number mod $modulus) + $modulus) mod $modulus
+  return for $i in 0 to ($size - 1)
+         return ($unsigned idiv xs:integer(math:pow(256, $i))) mod 256
+};
+
+(: Static union objects use the storage of their selected member.
+   Record padding is zeroed and integer fields use the target byte order. :)
+declare function local:object-bytes($constant as element(constant), $type as element()) as xs:integer* {
+  if ($constant/@value = ("zeroinitializer", "null")) then
+    for $i in 1 to c:size($type) return 0
+  else typeswitch($type)
+    case element(integer) return local:integer-bytes(xs:integer($constant/@value), c:size($type))
+    case element(struct) return
+      let $bytes := fold-left(1 to count($type/member), (), function($bytes, $i) {
+        let $member := $type/member[$i]
+        let $offset := c:align-up(count($bytes), c:member-alignment($member))
+        return ($bytes, for $pad in 1 to ($offset - count($bytes)) return 0,
+          local:object-bytes($constant/constant[$i], $member/*))
+      })
+      return ($bytes, for $pad in 1 to (c:size($type) - count($bytes)) return 0)
+    case element(array) return
+      for $part in $constant/constant return local:object-bytes($part, $type/*)
+    case element(union) return
+      for $part in $constant/constant
+      return local:integer-bytes(xs:integer($part/@value), c:alignment($type))
+    default return c:fail("A static union initializer needs a byte representation")
 };
 
 declare function local:function($node as element(function), $env as map(*),
@@ -777,7 +897,7 @@ declare function local:external($env as map(*), $node as element()) as map(*) {
       return
         if (empty($assertion?code) and $assertion?value = "1") then $env
         else c:fail(concat("Static assertion failed: ", $node/string-sequence))
-    case element(visibility) return $env
+    case element(visibility) | element(diagnostic) return $env
     case element(global-reference) return
       let $name := string($node/@name)
       let $type := c:type($env, $node)

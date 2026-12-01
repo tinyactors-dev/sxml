@@ -45,18 +45,40 @@ declare function c:type($env as map(*), $syntax as element()) as element() {
     default return c:fail("Unrecognized C type")
   let $pointed := fold-left($syntax/pointer, $base,
     function($type, $ignored) { <pointer>{$type}</pointer> })
-  return
+  let $item :=
     if ($syntax/function-pointer) then <pointer><function-type>
       <returns>{$pointed}</returns>
       <parameters>{c:parameters($syntax/function-pointer/parameters) ! c:parameter-type($env, .)}</parameters>
     </function-type></pointer>
-    else if ($syntax/array-size) then
-      let $size := c:constant-integer($env, $syntax/array-size/*)
-      return if ($size gt 0) then <array size="{$size}">{$pointed}</array>
-             else c:fail("Array size must be positive")
-    else if ($syntax/unsized-array) then
-      <array size="{count($syntax/brace/value)}">{$pointed}</array>
     else $pointed
+  return fold-right($syntax/*[self::array-size or self::unsized-array], $item,
+    function($dimension, $element) {
+      let $size :=
+        if ($dimension/self::array-size) then c:constant-integer($env, $dimension/*)
+        else c:initializers($env, <array/>, $syntax/brace)?length
+      return if ($size ge 0) then <array size="{$size}">{$element}</array>
+             else c:fail("Array size cannot be negative")
+    })
+};
+
+declare function c:initializers($env as map(*), $type as element(), $brace as element(brace)?) as map(*) {
+  fold-left($brace/*, map{"next": 0, "length": 0, "entries": map{}},
+    function($state, $entry) {
+      let $index :=
+        if ($entry/self::index-init and $type/self::array) then c:constant-integer($env, $entry/index/*)
+        else if ($entry/self::init and ($type/self::struct or $type/self::union)) then
+          let $field := index-of($type/member/@name ! string(.), string($entry/@name))
+          return if (count($field) = 1) then $field - 1
+                 else c:fail(concat("Unknown member in initializer: ", $entry/@name))
+        else if ($entry/self::value) then $state?next
+        else c:fail("Designator does not apply to the target type")
+      return if ($index lt 0) then c:fail("Negative initializer index")
+             else map {
+               "next": $index + 1,
+               "length": max(($state?length, $index + 1)),
+               "entries": map:put($state?entries, $index, $entry/*[last()])
+             }
+    })
 };
 
 declare function c:complete($env as map(*), $type as element()) as element() {
