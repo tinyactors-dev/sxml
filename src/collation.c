@@ -1110,6 +1110,100 @@ static bool is_match(match_candidate candidate) {
     return true;
 }
 
+typedef struct sxml_critical_factorization {
+    size_t split;
+    size_t period;
+} sxml_critical_factorization;
+
+/* A reversed view lets the same search find the last match. */
+static inline uint8_t search_byte(sxml_byte_view text, size_t index, bool reverse) {
+    return text.bytes[reverse ? text.byte_count - index - 1 : index];
+}
+
+/* Find the maximal suffix in one of the two lexicographic orders.
+   split is its starting index, one past the last byte on the left. */
+static sxml_critical_factorization maximal_suffix(sxml_byte_view needle,
+                                                   bool reverse, bool invert_order) {
+    size_t split = 0;
+    size_t candidate = 0;
+    size_t compared = 1;
+    size_t period = 1;
+    while (compared < needle.byte_count - candidate) {
+        const uint8_t first = search_byte(needle, split + compared - 1, reverse);
+        const uint8_t second = search_byte(needle, candidate + compared, reverse);
+        if (first == second) {
+            if (compared < period) {
+                compared += 1;
+            } else {
+                candidate += period;
+                compared = 1;
+            }
+        } else if ((first > second) != invert_order) {
+            candidate += compared;
+            period = candidate + 1 - split;
+            compared = 1;
+        } else {
+            candidate += 1;
+            split = candidate;
+            compared = 1;
+            period = 1;
+        }
+    }
+    return (sxml_critical_factorization){.split = split, .period = period};
+}
+
+/* Crochemore and Perrin's Two-Way search. The right half rules out a
+   run of alignments. For a periodic needle, remember the matching
+   prefix that survives a shift so it is not compared again. */
+static bool find_two_way(sxml_byte_view input, sxml_byte_view needle, bool reverse,
+                          size_t *match_offset) {
+    sxml_critical_factorization cut = maximal_suffix(needle, reverse, false);
+    const sxml_critical_factorization other = maximal_suffix(needle, reverse, true);
+    if (other.split > cut.split) {
+        cut = other;
+    }
+    const size_t length = needle.byte_count;
+    size_t seen = 0;
+    while (seen < cut.split && seen < length - cut.period &&
+           search_byte(needle, seen, reverse) == search_byte(needle, seen + cut.period, reverse)) {
+        seen += 1;
+    }
+    size_t period = cut.period;
+    size_t shared = length - period;
+    if (seen < cut.split) {
+        const size_t right = length - cut.split;
+        period = cut.split > right ? cut.split : right + 1;
+        shared = 0;
+    }
+    const size_t last = input.byte_count - length;
+    size_t remembered = 0;
+    size_t offset = 0;
+    while (offset <= last) {
+        size_t right = remembered > cut.split ? remembered : cut.split;
+        while (right < length && search_byte(needle, right, reverse) ==
+                                 search_byte(input, offset + right, reverse)) {
+            right += 1;
+        }
+        if (right < length) {
+            offset += right - cut.split + 1;
+            remembered = 0;
+            continue;
+        }
+        size_t left = cut.split;
+        while (left > remembered && search_byte(needle, left - 1, reverse) ==
+                                    search_byte(input, offset + left - 1, reverse)) {
+            left -= 1;
+        }
+        if (left <= remembered) {
+            *match_offset = reverse ? last - offset : offset;
+            return true;
+        }
+        offset += period;
+        remembered = shared;
+    }
+    return false;
+}
+
 /* Byte search for the codepoint collation: UTF-8 is self-synchronizing,
    so a byte match is a codepoint match. */
 static sxml_collation_match find_bytes(const sxml_collation_match_request *request) {
@@ -1134,6 +1228,17 @@ static sxml_collation_match find_bytes(const sxml_collation_match_request *reque
         break;
     }
     const bool is_from_end = request->match_kind == SXML_COLLATION_MATCH_KIND_LAST;
+    if (search.byte_count >= 32 && last - first >= 64) {
+        const size_t edge = is_from_end ? last : first;
+        match.byte_offset = edge;
+        if (memcmp(input.bytes + edge, search.bytes, search.byte_count) == 0 ||
+            find_two_way(input, search, is_from_end, &match.byte_offset)) {
+            match.is_found = true;
+            match.byte_count = search.byte_count;
+            return match;
+        }
+        return (sxml_collation_match){0};
+    }
     for (size_t attempt = 0; attempt <= last - first; attempt += 1) {
         const size_t offset = is_from_end ? last - attempt : first + attempt;
         if (search.byte_count == 0 ||

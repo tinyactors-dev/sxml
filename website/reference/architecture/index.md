@@ -669,3 +669,19 @@ and still returned 16,781,312. That is 48.5× fewer instructions
 than with the string-value index and string copies, and about
 1,182× fewer than the original nested walks. The index uses
 eight bytes of offsets per stored node plus the shared text.
+
+## Linear search for long codepoint substrings
+
+Codepoint substring functions use Crochemore and Perrin's Two-Way
+algorithm when both the pattern and the search span are long. It
+uses the pattern's period to avoid comparing overlapping parts
+again. The search runs in either direction, so the functions
+that find the last match use the same algorithm. It uses constant
+scratch space and leaves the other collations' matching rules in place.
+
+In an XQuery that searched 262,144 repeated characters for an
+8,193-character pattern, the two collation calls dropped from
+286,464,742 to 6,269,498 native instructions. The full evaluation,
+including reading the input and returning the last match's suffix,
+dropped from 333,067,927 to 52,872,683. Both versions returned
+the same no-match Boolean and the same suffix, `-tail`.

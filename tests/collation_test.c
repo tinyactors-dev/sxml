@@ -306,6 +306,55 @@ static void test_matching(sxml_test_state *state) {
     }
 }
 
+static void test_long_codepoint_search_matches_linear_reference(sxml_test_state *state) {
+    const sxml_collation codepoint = sxml_collation_codepoint();
+    uint32_t seed = 17;
+    for (size_t trial = 0; trial < 512; ++trial) {
+        uint8_t input[256];
+        uint8_t needle[96];
+        const size_t length = 32 + trial % 64;
+        for (size_t index = 0; index < sizeof(input); ++index) {
+            seed = seed * UINT32_C(1664525) + UINT32_C(1013904223);
+            const size_t letter = trial % 2 == 0 ? index % (1 + trial % 7) : seed >> 30;
+            input[index] = (uint8_t)('a' + letter);
+        }
+        const size_t last = sizeof(input) - length;
+        memcpy(needle, input + trial % (last + 1), length);
+        if (trial % 3 == 0) {
+            needle[trial % length] = 'z';
+        }
+
+        size_t first_match = SIZE_MAX;
+        size_t last_match = SIZE_MAX;
+        for (size_t offset = 0; offset <= last; ++offset) {
+            if (memcmp(input + offset, needle, length) == 0) {
+                if (first_match == SIZE_MAX) {
+                    first_match = offset;
+                }
+                last_match = offset;
+            }
+        }
+        const sxml_collation_match_kind kinds[] = {
+            SXML_COLLATION_MATCH_KIND_FIRST, SXML_COLLATION_MATCH_KIND_LAST};
+        const size_t expected[] = {first_match, last_match};
+        for (size_t kind = 0; kind < SXML_TEST_COUNT(kinds); ++kind) {
+            sxml_collation_match match;
+            SXML_TEST_REQUIRE(state, sxml_collation_find_match(
+                &(sxml_collation_match_request){
+                    .collation = &codepoint,
+                    .input = {.utf8 = {.bytes = input, .byte_count = sizeof(input)},
+                              .codepoint_count = sizeof(input), .is_ascii = true},
+                    .search = {.utf8 = {.bytes = needle, .byte_count = length},
+                               .codepoint_count = length, .is_ascii = true},
+                    .match_kind = kinds[kind]},
+                &match) == SXML_STATUS_OK);
+            SXML_TEST_EXPECT(state, match.is_found == (expected[kind] != SIZE_MAX));
+            SXML_TEST_EXPECT(state, !match.is_found ||
+                                     (match.byte_offset == expected[kind] && match.byte_count == length));
+        }
+    }
+}
+
 /* How one run with a failing allocation ended. */
 typedef struct failure_run {
     sxml_status status;
@@ -694,6 +743,8 @@ static const sxml_test_case collation_test_cases[] = {
     {.name = "collation_uris", .function = test_collation_uris},
     {.name = "ordering", .function = test_ordering},
     {.name = "matching", .function = test_matching},
+    {.name = "long_codepoint_search_matches_linear_reference",
+     .function = test_long_codepoint_search_matches_linear_reference},
     {.name = "collation_survives_every_allocation_failure",
      .function = test_collation_survives_every_allocation_failure},
     {.name = "string_functions", .function = test_string_functions},
