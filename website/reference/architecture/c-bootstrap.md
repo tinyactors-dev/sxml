@@ -139,3 +139,21 @@ The earlier 32-unit CLI also rebuilt all 32 of its replacement objects.
 Those objects and the resulting executable matched byte for byte,
 including the generated XQuery parser. The build still uses ordinary
 C objects for the units outside each selected set.
+
+## 1 December 2026 · All 273 first-party translation units produced objects
+
+The 251-unit mixed build passed focused tests that included XML, XPath,
+XQuery, XSLT, schema validation, EXI, and the evaluator. It included
+the CLI platform sources and the twelve generated registry units.
+
+All 273 first-party production translation units have now produced
+objects through the compiler at least once. The last group included
+the main evaluator, the register VM compiler, and XQuery static
+analysis. An independently compiled C caller also checked eight
+calling paths across 1,001 inputs, including mixed integer and
+floating-point structs and a call that exhausts the SSE registers.
+
+A clean build is now running with a launcher that errors if any
+first-party production unit would go through the ordinary C compiler.
+The platform libraries, bundled third-party dependencies, and test
+executables use the ordinary toolchain.
