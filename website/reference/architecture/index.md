@@ -231,3 +231,10 @@ lexical values and division by zero.
 The permissions audit and dependency graph instruction counts stayed
 the same. Those queries do not use this form of reduction. All results
 matched their baselines.
+
+The same reducer can now open a named child and attribute path directly.
+For the inventory sum, the cursor reads `/inventory/entry/@units` and
+hands each attribute to the cast instruction. Eliminating the boundary
+between path and projection brought the count from 8,792,201 to
+7,340,936, a further 16.5% reduction. The permissions and graph control
+counts both rose by less than 0.01%.

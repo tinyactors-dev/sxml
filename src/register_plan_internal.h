@@ -103,6 +103,13 @@ SXML_NODISCARD sxml_status sxml_register_plan_run(
     struct sxml_dynamic_context *context, const sxml_register_plan *plan,
     sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result);
 
+typedef struct sxml_register_integer_inputs {
+    sxml_sequence values;
+    /* A non-null tree reads the verified path in place of values. */
+    sxml_node_reference root;
+    int64_t operand;
+} sxml_register_integer_inputs;
+
 SXML_NODISCARD sxml_status sxml_register_integer_plan_run(
     struct sxml_dynamic_context *context, const sxml_register_plan *plan,
-    sxml_sequence input, int64_t operand, bool *handled, sxml_sequence *result);
+    const sxml_register_integer_inputs *inputs, bool *handled, sxml_sequence *result);

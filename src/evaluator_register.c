@@ -25,7 +25,8 @@ static bool next_row(path_cursor *cursor, const sxml_forward_path *path,
                 return true;
             }
             cursor->depth += 1;
-            sxml_arena_named_axis_start(*row, SXML_AXIS_CHILD, path->steps[cursor->depth].name,
+            const sxml_forward_path_step step = path->steps[cursor->depth];
+            sxml_arena_named_axis_start(*row, step.axis, step.name,
                                        &cursor->levels[cursor->depth]);
         } else if (cursor->depth == 0) {
             return false;
@@ -377,26 +378,29 @@ static bool read_inline_integer(sxml_item item, int64_t *value) {
 
 sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
                                            const sxml_register_plan *plan,
-                                           sxml_sequence input, int64_t operand,
+                                           const sxml_register_integer_inputs *inputs,
                                            bool *handled, sxml_sequence *result) {
     *handled = false;
     if (context->maximum_evaluation_step_count != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_STEP_COUNT ||
         context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH) {
         return SXML_STATUS_OK;
     }
-    const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
+    const bool scans_path = inputs->root.tree != NULL;
+    const sxml_sequence_representation representation = sxml_sequence_get_representation(inputs->values);
     if (representation == SXML_SEQUENCE_REPRESENTATION_LAZY ||
         representation == SXML_SEQUENCE_REPRESENTATION_CONCATENATION) {
         return SXML_STATUS_OK;
     }
-    uint64_t count = 0;
+    uint64_t count = scans_path ? inputs->root.tree->node_count : 0;
     const uint64_t remaining = context->maximum_evaluation_step_count - context->evaluation_step_count;
-    if (remaining < 64 || sxml_sequence_count(input, NULL, &count) != SXML_STATUS_OK ||
+    if (remaining < 64 || (!scans_path && sxml_sequence_count(inputs->values, NULL, &count) != SXML_STATUS_OK) ||
         count > (remaining - 64) / 8) {
         return SXML_STATUS_OK;
     }
     const uint64_t budget_bound = 64 + count * 8;
     sxml_sequence_iterator cursor = {0};
+    path_cursor path = {0};
+    sxml_node_reference row = {0};
     sxml_item value = {0};
     int64_t integer = 0;
     int64_t sum = 0;
@@ -405,12 +409,23 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
         const sxml_register_instruction instruction = plan->instructions[pc++];
         switch ((unsigned)instruction.opcode) {
         case SXML_REGISTER_OPEN_VALUES:
-            cursor = sxml_sequence_iterator_start(input);
+            if (scans_path) {
+                const sxml_forward_path_step first = plan->path.steps[0];
+                sxml_arena_named_axis_start(inputs->root, first.axis, first.name, &path.levels[0]);
+            } else {
+                cursor = sxml_sequence_iterator_start(inputs->values);
+            }
             break;
         case SXML_REGISTER_OPEN_REDUCTION:
             sum = 0;
             break;
         case SXML_REGISTER_NEXT_VALUE: {
+            if (scans_path) {
+                if (!next_row(&path, &plan->path, &row)) {
+                    pc = instruction.b;
+                }
+                break;
+            }
             sxml_iteration_step next;
             const sxml_status status = sxml_sequence_iterator_next(&cursor, NULL, &next);
             if (status != SXML_STATUS_OK) {
@@ -424,7 +439,13 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
             break;
         }
         case SXML_REGISTER_CAST_INTEGER:
-            if (!read_inline_integer(value, &integer)) {
+            if (scans_path) {
+                sxml_byte_view text;
+                if (!sxml_arena_flat_untyped_text(row, &text) ||
+                    !sxml_lexical_read_inline_integer(text, &integer)) {
+                    return SXML_STATUS_OK;
+                }
+            } else if (!read_inline_integer(value, &integer)) {
                 return SXML_STATUS_OK;
             }
             break;
@@ -433,8 +454,8 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
                 return SXML_STATUS_OK;
             }
             sxml_sequence projected;
-            const int64_t lhs = instruction.b == 1 ? operand : value.payload.integer;
-            const int64_t rhs = instruction.b == 0 ? operand : value.payload.integer;
+            const int64_t lhs = instruction.b == 1 ? inputs->operand : value.payload.integer;
+            const int64_t rhs = instruction.b == 0 ? inputs->operand : value.payload.integer;
             if (!sxml_operator_inline_integer_arithmetic(
                     (sxml_arithmetic_operator)instruction.a, lhs, rhs, &projected)) {
                 return SXML_STATUS_OK;
@@ -537,7 +558,7 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
         case SXML_REGISTER_OPEN_PATH:
             scans_input = false;
             cursor.depth = 0;
-            sxml_arena_named_axis_start(root, SXML_AXIS_CHILD, plan->path.steps[0].name,
+            sxml_arena_named_axis_start(root, plan->path.steps[0].axis, plan->path.steps[0].name,
                                        &cursor.levels[0]);
             break;
         case SXML_REGISTER_OPEN_TEXT:

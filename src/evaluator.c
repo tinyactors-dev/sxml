@@ -7139,6 +7139,16 @@ static sxml_status sxml_machine_read_deferred_input(sxml_dynamic_context *contex
     return sxml_machine_push_operand(context, &operand);
 }
 
+static bool sxml_read_register_root(sxml_dynamic_context *context, sxml_ir_atom atom,
+                                     sxml_node_reference *root) {
+    sxml_sequence input;
+    return sxml_machine_peek_atom(context, atom, &input) &&
+           input.content.representation == SXML_ITEM_REPRESENTATION_NODE &&
+           sxml_item_get_node(input.content, root) == SXML_STATUS_OK && root->namespace_number == 0 &&
+           root->tree->is_completed_arena &&
+           root->tree->name_pool == sxml_item_heap_get_name_pool(context->item_heap);
+}
+
 static bool sxml_try_register_plan(sxml_dynamic_context *context,
                                    const sxml_register_plan *plan, sxml_status *status) {
     const sxml_evaluator_task *task = sxml_machine_top(context);
@@ -7147,30 +7157,31 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
         return false;
     }
     if (plan->reduction == SXML_REGISTER_SUM) {
-        sxml_sequence rows;
-        sxml_sequence operand = sxml_sequence_from_item(sxml_atomic_item_from_integer(0));
-        if (!sxml_machine_peek_atom(context, plan->input_rows, &rows) ||
-            (plan->integer_operand.atom_kind != SXML_IR_ATOM_KIND_NONE &&
-             (!sxml_machine_peek_atom(context, plan->integer_operand, &operand) ||
-              operand.content.representation != SXML_ITEM_REPRESENTATION_INTEGER))) {
+        sxml_register_integer_inputs inputs = {0};
+        const bool has_input = plan->path.count == 0
+            ? sxml_machine_peek_atom(context, plan->input_rows, &inputs.values)
+            : sxml_read_register_root(context, plan->path.input, &inputs.root);
+        if (!has_input) {
             return false;
+        }
+        if (plan->integer_operand.atom_kind != SXML_IR_ATOM_KIND_NONE) {
+            sxml_sequence operand;
+            if (!sxml_machine_peek_atom(context, plan->integer_operand, &operand) ||
+                operand.content.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+                return false;
+            }
+            inputs.operand = operand.content.payload.integer;
         }
         sxml_sequence result;
         bool handled;
-        *status = sxml_register_integer_plan_run(context, plan, rows, operand.content.payload.integer,
-                                                &handled, &result);
+        *status = sxml_register_integer_plan_run(context, plan, &inputs, &handled, &result);
         if (*status == SXML_STATUS_OK && handled) {
             *status = sxml_machine_finish(context, result);
         }
         return handled || *status != SXML_STATUS_OK;
     }
-    sxml_sequence input;
     sxml_node_reference root;
-    if (!sxml_machine_peek_atom(context, plan->path.input, &input) ||
-        input.content.representation != SXML_ITEM_REPRESENTATION_NODE ||
-        sxml_item_get_node(input.content, &root) != SXML_STATUS_OK ||
-        !root.tree->is_completed_arena || root.namespace_number != 0 ||
-        root.tree->name_pool != sxml_item_heap_get_name_pool(context->item_heap)) {
+    if (!sxml_read_register_root(context, plan->path.input, &root)) {
         return false;
     }
     sxml_sequence rows = sxml_sequence_empty();

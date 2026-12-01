@@ -824,10 +824,31 @@ static bool compile_integer_sum(reader row, sxml_register_plan *plan) {
     return true;
 }
 
+static bool compile_path_integer_sum(reader row, sxml_register_plan *plan) {
+    const sxml_ir_expression *outer = current(row);
+    if (outer->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
+        return false;
+    }
+    const sxml_ir_expression *bound = sxml_ir_unit_get_expression(row.unit, outer->let.bound_expression);
+    if (bound->expression_kind != SXML_IR_EXPRESSION_KIND_MAP ||
+        bound->map.input.atom_kind != SXML_IR_ATOM_KIND_SLOT) {
+        return false;
+    }
+    sxml_forward_path path;
+    sxml_ir_slot selected;
+    if (!take_path(&row, bound->map.input.slot, &path, &selected) ||
+        !compile_integer_sum(row, plan) || !reads(plan->input_rows, selected)) {
+        return false;
+    }
+    plan->path = path;
+    plan->input_rows = (sxml_ir_atom){0};
+    return true;
+}
+
 static sxml_status compile_region(sxml_ir_unit *unit, sxml_ir_expression_index index) {
     bool (*const compilers[])(reader, sxml_register_plan *) = {
         compile_reduction, compile_attribute_reduction, compile_report, compile_group, compile_join,
-        compile_integer_sum,
+        compile_path_integer_sum, compile_integer_sum,
     };
     for (size_t i = 0; i < sizeof(compilers) / sizeof(*compilers); ++i) {
         sxml_register_plan plan = {.entry = index};
@@ -1098,7 +1119,20 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                     plan->reduction == SXML_REGISTER_SUM ? " sum" : " empty");
                 break;
             case SXML_REGISTER_OPEN_VALUES:
-                sxml_text_form_write_text(&out, " c0 <- value sequence");
+                if (plan->path.count == 0) {
+                    sxml_text_form_write_text(&out, " c0 <- value sequence");
+                    break;
+                }
+                sxml_text_form_write_text(&out, " c0 <- ");
+                for (size_t step = 0; step < plan->path.count; ++step) {
+                    sxml_text_form_write_text(&out, plan->path.steps[step].axis == SXML_AXIS_ATTRIBUTE
+                                                    ? "/@" : "/");
+                    if (plan->path.steps[step].name.index == 0) {
+                        sxml_text_form_write_text(&out, "*");
+                    } else {
+                        write_name(&out, pool, plan->path.steps[step].name);
+                    }
+                }
                 break;
             case SXML_REGISTER_NEXT_VALUE:
                 sxml_text_form_write_text(&out, " c0 -> v0; end ");
@@ -1133,9 +1167,15 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             }
             sxml_text_form_write_text(&out, "\n");
         }
-        sxml_text_form_write_text(&out, plan->reduction == SXML_REGISTER_SUM
-            ? "Eligibility: stored value sequence, inline integer arithmetic, default depth and step budgets\n"
-            : "Eligibility: completed arena, compatible field types and cardinalities, default step budget\n");
+        if (plan->reduction == SXML_REGISTER_SUM) {
+            sxml_text_form_write_text(&out, plan->path.count == 0
+                ? "Eligibility: stored value sequence"
+                : "Eligibility: completed arena with flat untyped values");
+            sxml_text_form_write_text(&out, ", inline integer arithmetic, default depth and step budgets\n");
+        } else {
+            sxml_text_form_write_text(&out,
+                "Eligibility: completed arena, compatible field types and cardinalities, default step budget\n");
+        }
     }
     *byte_count = out.byte_count;
     return out.byte_count > output.byte_count ? SXML_STATUS_CAPACITY_EXCEEDED : SXML_STATUS_OK;

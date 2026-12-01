@@ -32,7 +32,7 @@ static bool include_edge(register_facts *target, unsigned facts) {
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan) {
     const bool is_integer_sum = plan->reduction == SXML_REGISTER_SUM;
-    if ((is_integer_sum ? plan->path.count != 0 || plan->input_rows.atom_kind == SXML_IR_ATOM_KIND_NONE
+    if ((is_integer_sum ? (plan->path.count == 0) == (plan->input_rows.atom_kind == SXML_IR_ATOM_KIND_NONE)
                         : plan->path.count == 0) ||
         plan->path.count > SXML_FORWARD_PATH_MAX_STEPS ||
         plan->field_count > SXML_REGISTER_MAX_TEXT ||
@@ -87,7 +87,8 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 facts |= VALUE;
                 break;
             case SXML_REGISTER_INTEGER_BINARY:
-                if (op.a > SXML_ARITHMETIC_OPERATOR_MODULO || op.a == SXML_ARITHMETIC_OPERATOR_DIVIDE ||
+                if (plan->path.count != 0 || op.a > SXML_ARITHMETIC_OPERATOR_MODULO ||
+                    op.a == SXML_ARITHMETIC_OPERATOR_DIVIDE ||
                     op.b > 2 || (op.b == 2) != (plan->integer_operand.atom_kind == SXML_IR_ATOM_KIND_NONE)) {
                     return false;
                 }
