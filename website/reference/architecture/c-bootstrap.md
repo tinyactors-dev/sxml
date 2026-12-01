@@ -42,3 +42,17 @@ A separate C caller compared calendar results from the ordinary and
 mixed archives on 41,238 day numbers. All 206,190 lines matched.
 The rebuilt CLI then compiled the same sources again. The calendar
 object and the two mixed CLI executables matched byte for byte.
+
+## 1 December 2026 · Text output and sorting
+
+The compiler added `src/text_form.c` and `src/sort.c`. These units
+exercise pointer arithmetic, stack arrays, `sizeof`, and the ABI for
+passing small structs in registers. The sort also makes indirect calls
+to a C comparator and calls the system `memcpy`.
+
+The mixed build passed the status, date-formatting, and IR suites. An
+independently compiled caller compared the replacement sorter with
+`qsort` for every array length from 0 to 257. The elements span several
+swap chunks, and the callback crosses the compiler boundary. The query
+plan printed by the mixed CLI matched the ordinary CLI. The rebuilt
+CLI compiled all five units again with byte-identical objects.

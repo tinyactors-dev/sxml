@@ -3,8 +3,13 @@
   <xsl:variable name="hex" select="'0123456789ABCDEF'"/>
 
   <xsl:template match="module">
+    <xsl:variable name="definitions" select="function/@name"/>
     <xsl:apply-templates select=".//string" mode="globals"/>
     <xsl:apply-templates select="global" mode="globals"/>
+    <xsl:for-each-group select=".//call[@pointer = '' and not(@name = $definitions)]" group-by="@name">
+      <xsl:value-of select="concat('declare ', if (string(@extension)) then concat(@extension, ' ') else '',
+        @type, ' @', @name, '(', string-join(argument/@type, ', '), ')', '&#10;')"/>
+    </xsl:for-each-group>
     <xsl:text>&#10;</xsl:text>
     <xsl:apply-templates select="function"/>
   </xsl:template>
@@ -25,7 +30,7 @@
 
   <xsl:template match="function">
     <xsl:value-of select="concat('define ', if (@private = 'true') then 'internal ' else '',
-                                 if (@zeroext = 'true') then 'zeroext ' else '',
+                                 if (string(@extension)) then concat(@extension, ' ') else '',
                                  @returns, ' @', @name, '(',
                                  string-join(parameter ! concat(@type, ' %', @name), ', '),
                                  ') {', '&#10;entry:&#10;')"/>
@@ -53,12 +58,14 @@
   </xsl:template>
 
   <xsl:template match="gep">
-    <xsl:value-of select="concat('  %', @id, ' = getelementptr ', @type, ', ptr ', @base, ', i32 0, ', @index, '&#10;')"/>
+    <xsl:value-of select="concat('  %', @id, ' = getelementptr ', @type, ', ptr ', @base,
+      if (@single = 'true') then ', ' else ', i32 0, ', @index, '&#10;')"/>
   </xsl:template>
 
   <xsl:template match="call">
     <xsl:value-of select="concat('  ', if (string(@id)) then concat('%', @id, ' = ') else '',
-      'call ', if (@zeroext = 'true') then 'zeroext ' else '', @type, ' @', @name, '(',
+      'call ', if (string(@extension)) then concat(@extension, ' ') else '', @type, ' ',
+      if (string(@pointer)) then @pointer else concat('@', @name), '(',
       string-join(argument ! concat(@type, ' ', @value), ', '), ')', '&#10;')"/>
   </xsl:template>
 
@@ -93,6 +100,11 @@
   <xsl:template match="insert">
     <xsl:value-of select="concat('  %', @id, ' = insertvalue ', @type, ' ', @aggregate,
       ', ', @field-type, ' ', @value, ', ', @index, '&#10;')"/>
+  </xsl:template>
+
+  <xsl:template match="extract">
+    <xsl:value-of select="concat('  %', @id, ' = extractvalue ', @type, ' ', @aggregate,
+      ', ', @index, '&#10;')"/>
   </xsl:template>
 
   <xsl:template match="switch">

@@ -29,7 +29,7 @@ def compiler_entry(build, source):
 
 
 def preprocess(entry, output):
-    command = shlex.split(entry["command"])
+    command = list(entry["arguments"]) if "arguments" in entry else shlex.split(entry["command"])
     output_index = command.index("-o")
     del command[output_index:output_index + 2]
     command.remove("-c")
@@ -37,13 +37,13 @@ def preprocess(entry, output):
     return command[0]
 
 
-def compile_object(entry, sxml, work, source):
+def compile_object(entry, sxml, work, source, output=None):
     prefix = work / source.stem
     preprocessed = prefix.with_suffix(".i")
     syntax = prefix.with_suffix(".syntax.xml")
     lowered = prefix.with_suffix(".ir.xml")
     llvm = prefix.with_suffix(".ll")
-    obj = work / Path(entry["output"]).name
+    obj = output if output is not None else work / Path(entry["output"]).name
     clang = preprocess(entry, preprocessed)
     run([sxml, "xquery", "--method=xml", f"--param=source={preprocessed}", "parse.xq"],
         cwd=HERE, output=syntax)

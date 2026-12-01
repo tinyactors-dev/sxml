@@ -4,7 +4,7 @@ declare variable $source as xs:string external;
 (: Mark keywords before grammar parsing. Match quoted literals as a unit so
    their spelling is available unchanged for C escape decoding. :)
 let $keywords := tokenize(
-  "typedef extern static const char void signed unsigned short int long _Bool float double struct enum __attribute__ __aligned__ __alignof__ return switch case sizeof while if break",
+  "typedef extern static const char void signed unsigned short int long _Bool float double struct enum __attribute__ __aligned__ __alignof__ __restrict return switch case sizeof while if break for do",
   " "
 )
 let $tokens := analyze-string(
