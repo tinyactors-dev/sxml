@@ -68,6 +68,10 @@ struct sxml_tree {
     void *optimizations[SXML_TREE_OPTIMIZATION_SLOT_COUNT];
 };
 
+/* Relocates a compatible element span within the built-in tree storage. */
+SXML_NODISCARD sxml_status sxml_arena_tree_try_copy_element(sxml_tree_builder builder,
+    const sxml_copy_request *request, bool *handled);
+
 /* The reference count of an immortal tree: retain and release leave it
    unchanged (D33). */
 #define SXML_TREE_IMMORTAL_REFERENCE_COUNT SIZE_MAX

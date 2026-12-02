@@ -275,6 +275,15 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $source := <root><before/><part key='x'><first/>text<!--note--><?keep data?><last/></part><after/></root> "
+     "let $copy := <out>{('prefix', $source/part, $source/part, 'suffix')}</out> "
+     "let $namespaced := <out xmlns:p='urn:copy'>{$source/part}</out> "
+     "return (deep-equal($copy/part[1], $source/part), $copy/part[1] is $source/part, "
+     "$copy/part[1] is $copy/part[2], $copy/part[1]/following-sibling::part is $copy/part[2], "
+     "$copy/part[2]/last/parent::part is $copy/part[2], count($copy/part/comment()), "
+     "count($copy/part/processing-instruction('keep')), "
+     "string-join($copy/text(), '-'), string(namespace-uri-for-prefix('p', $namespaced/part)))",
+     "true() false() false() true() true() 2 2 \"prefix-suffix\" \"urn:copy\""},
     /* 4.13.8: groups in the order of their first tuples; non-grouping
        variables become sequences, constants too. */
     {"for $x in (1, 2, 3, 4, 5) let $c := 7 group by $k := $x mod 2 "

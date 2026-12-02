@@ -764,6 +764,22 @@ typedef struct sxml_new_node {
     sxml_source_location location;
 } sxml_new_node;
 
+static void sxml_arena_tree_link_child(sxml_arena_tree *arena, sxml_arena_node *node,
+                                      uint32_t number) {
+    sxml_arena_node *parent = sxml_arena_tree_get_node(arena, arena->open_node);
+    node->parent = arena->open_node;
+    node->flags |= SXML_ARENA_NODE_HAS_PARENT;
+    if ((parent->flags & SXML_ARENA_NODE_HAS_CHILD) != 0) {
+        sxml_arena_node *previous = sxml_arena_tree_get_node(arena, parent->last_child);
+        previous->next_sibling = number;
+        previous->flags |= SXML_ARENA_NODE_HAS_NEXT_SIBLING;
+        node->previous_sibling = parent->last_child;
+        node->flags |= SXML_ARENA_NODE_HAS_PREVIOUS_SIBLING;
+    }
+    parent->last_child = number;
+    parent->flags |= SXML_ARENA_NODE_HAS_CHILD;
+}
+
 /*
  * Adds a node after the last one: as a child of the open node, as an
  * attribute of the header element, or as the parentless root. Location
@@ -805,20 +821,7 @@ static sxml_status sxml_arena_tree_add_node(sxml_arena_tree *arena_tree,
         node->flags |= SXML_ARENA_NODE_HAS_PARENT;
         element->attribute_count += 1;
     } else if (arena_tree->has_open_node) {
-        sxml_arena_node *parent =
-            sxml_arena_tree_get_node(arena_tree, arena_tree->open_node);
-        node->parent = arena_tree->open_node;
-        node->flags |= SXML_ARENA_NODE_HAS_PARENT;
-        if ((parent->flags & SXML_ARENA_NODE_HAS_CHILD) != 0) {
-            sxml_arena_node *previous =
-                sxml_arena_tree_get_node(arena_tree, parent->last_child);
-            previous->next_sibling = number;
-            previous->flags |= SXML_ARENA_NODE_HAS_NEXT_SIBLING;
-            node->previous_sibling = parent->last_child;
-            node->flags |= SXML_ARENA_NODE_HAS_PREVIOUS_SIBLING;
-        }
-        parent->last_child = number;
-        parent->flags |= SXML_ARENA_NODE_HAS_CHILD;
+        sxml_arena_tree_link_child(arena_tree, node, number);
     }
     if (arena_tree->configuration.keeps_locations) {
         *sxml_arena_tree_get_location(arena_tree, number) = new_node->location;
@@ -2155,6 +2158,129 @@ sxml_tree_builder sxml_arena_tree_as_tree_builder(sxml_arena_tree *arena_tree) {
         .state = arena_tree,
         .operations = &sxml_arena_tree_builder_operations,
     };
+}
+
+static bool sxml_arena_tree_has_only_xml_binding(const sxml_arena_node *node) {
+    return node->namespace_bindings.namespace_binding_count == 1 &&
+           node->namespace_bindings.namespace_bindings[0].namespace_uri.index == SXML_NAMESPACE_XML;
+}
+
+static bool sxml_arena_tree_can_relocate(const sxml_arena_tree *arena, uint32_t first,
+                                         uint32_t last, bool strips_identity) {
+    for (uint32_t number = first; number <= last; ++number) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
+        if (node->node_kind == SXML_NODE_KIND_ELEMENT && !sxml_arena_tree_has_only_xml_binding(node)) {
+            return false;
+        }
+        if (strips_identity && node->node_kind == SXML_NODE_KIND_ATTRIBUTE &&
+            (node->flags & SXML_ARENA_NODE_IS_ID) != 0) {
+            /* The event path distinguishes xml:id from other ID attributes. */
+            return false;
+        }
+    }
+    return true;
+}
+
+static sxml_status sxml_arena_tree_relocate_nodes(sxml_arena_tree *target, const sxml_arena_tree *source,
+                                                 uint32_t first, uint32_t last,
+                                                 const sxml_copy_request *request) {
+    const uint32_t destination = target->node_count;
+    const uint32_t offset = destination - first;
+    const bool strips_identity = request->strips_identity && !request->preserves_type_annotations;
+    for (uint32_t number = first; number <= last; ++number) {
+        sxml_status status = sxml_arena_tree_reserve_node(target);
+        if (status != SXML_STATUS_OK) {
+            target->node_count = destination;
+            return status;
+        }
+        sxml_arena_node *node = sxml_arena_tree_get_node(target, target->node_count);
+        *node = *sxml_arena_tree_get_node(source, number);
+        node->last_descendant += offset;
+        if ((node->flags & SXML_ARENA_NODE_HAS_CHILD) != 0) {
+            node->last_child += offset;
+        }
+        if (number == first) {
+            node->parent = node->previous_sibling = node->next_sibling = 0;
+            node->flags = (uint16_t)(node->flags & ~(SXML_ARENA_NODE_HAS_PARENT |
+                SXML_ARENA_NODE_HAS_PREVIOUS_SIBLING | SXML_ARENA_NODE_HAS_NEXT_SIBLING));
+        } else {
+            node->parent += offset;
+            if ((node->flags & SXML_ARENA_NODE_HAS_PREVIOUS_SIBLING) != 0) {
+                node->previous_sibling += offset;
+            }
+            if ((node->flags & SXML_ARENA_NODE_HAS_NEXT_SIBLING) != 0) {
+                node->next_sibling += offset;
+            }
+        }
+        if (node->node_kind == SXML_NODE_KIND_ELEMENT) {
+            node->namespace_bindings = target->base_bindings;
+            if (!request->preserves_type_annotations) {
+                node->type_annotation.index = SXML_TYPE_XS_UNTYPED;
+                node->flags = (uint16_t)(node->flags & ~SXML_ARENA_NODE_IS_NILLED);
+            }
+        } else {
+            status = sxml_arena_tree_copy_text(target, node->content, &node->content);
+            if (status != SXML_STATUS_OK) {
+                target->node_count = destination;
+                return status;
+            }
+            if (node->node_kind == SXML_NODE_KIND_ATTRIBUTE && !request->preserves_type_annotations) {
+                node->type_annotation.index = SXML_TYPE_XS_UNTYPED_ATOMIC;
+            }
+        }
+        if (strips_identity) {
+            node->flags = (uint16_t)(node->flags & ~(SXML_ARENA_NODE_IS_ID | SXML_ARENA_NODE_IS_IDREFS));
+        }
+        target->node_count += 1;
+    }
+    if (target->has_open_node) {
+        sxml_arena_tree_link_child(target, sxml_arena_tree_get_node(target, destination), destination);
+    } else {
+        target->phase = SXML_ARENA_TREE_PHASE_COMPLETE;
+    }
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_arena_tree_try_copy_element(sxml_tree_builder builder,
+    const sxml_copy_request *request, bool *handled) {
+    *handled = false;
+    const sxml_node_reference origin = request->node;
+    if (builder.operations != &sxml_arena_tree_builder_operations || !origin.tree->is_completed_arena ||
+        origin.namespace_number != 0 || origin.node_index.index >= origin.tree->node_count) {
+        return SXML_STATUS_OK;
+    }
+    sxml_arena_tree *target = sxml_arena_tree_from_state(builder.state);
+    const sxml_arena_tree *source = sxml_arena_tree_from_state(origin.tree->state);
+    if (source->name_pool != target->name_pool || !sxml_arena_tree_accepts_content(target) ||
+        target->configuration.keeps_locations || target->configuration.maximum_depth != 0 ||
+        target->configuration.maximum_node_count != 0 || target->configuration.maximum_text_byte_count != 0) {
+        return SXML_STATUS_OK;
+    }
+    const uint32_t first = origin.node_index.index;
+    const sxml_arena_node *root = sxml_arena_tree_get_node(source, first);
+    if (root->node_kind != SXML_NODE_KIND_ELEMENT ||
+        !sxml_arena_tree_can_relocate(source, first, root->last_descendant,
+            request->strips_identity && !request->preserves_type_annotations)) {
+        return SXML_STATUS_OK;
+    }
+    sxml_status status = sxml_arena_tree_prepare_content(target);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (request->inherits_namespaces && sxml_arena_tree_open_node_is(target, SXML_NODE_KIND_ELEMENT) &&
+        !sxml_arena_tree_has_only_xml_binding(sxml_arena_tree_get_node(target, target->open_node))) {
+        return SXML_STATUS_OK;
+    }
+    if ((uint64_t)target->node_count + root->last_descendant - first + 1 >= UINT32_MAX) {
+        return SXML_STATUS_LIMIT_EXCEEDED;
+    }
+    sxml_namespace_binding_view bindings;
+    status = sxml_arena_tree_get_base_bindings(target, &bindings);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    *handled = true;
+    return sxml_arena_tree_relocate_nodes(target, source, first, root->last_descendant, request);
 }
 
 /* ----------------------------------------------------- Tree operations */

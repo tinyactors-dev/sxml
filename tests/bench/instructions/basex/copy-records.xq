@@ -1,0 +1,1 @@
+<report>{/report/record}</report>

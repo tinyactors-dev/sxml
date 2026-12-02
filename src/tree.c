@@ -954,6 +954,11 @@ sxml_status sxml_tree_builder_copy_node(sxml_tree_builder builder,
     if (builder.operations == NULL || request->node.tree == NULL) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
+    bool handled;
+    sxml_status status = sxml_arena_tree_try_copy_element(builder, request, &handled);
+    if (status != SXML_STATUS_OK || handled) {
+        return status;
+    }
     sxml_node_copy copy = {
         .builder = builder,
         .request = request,
@@ -975,7 +980,7 @@ sxml_status sxml_tree_builder_copy_node(sxml_tree_builder builder,
     }
     const uint32_t root_number = request->node.node_index.index;
     sxml_node_description root = sxml_node_description_empty();
-    sxml_status status = sxml_node_describe_stored(request->node, &root);
+    status = sxml_node_describe_stored(request->node, &root);
     if (status != SXML_STATUS_OK) {
         return status;
     }

@@ -1440,3 +1440,25 @@ progressions also passed directly and as values in nested maps. The
 earlier scalar call change left the workbook evaluation at 2,520,553,004
 instructions and brought the C experiment query to 665,757,402, with
 identical outputs in both cases.
+
+## Copying element subtrees as stored records
+
+The built-in tree stores each complete subtree in a contiguous sequence
+of node numbers. For compatible trees, the builder copies the stored
+records, offsets their internal links, and attaches the copied root.
+Text belongs to the new tree and copied nodes have fresh identities.
+The event builder still handles namespace fixup, source locations, and
+builders with tree limits.
+
+| One query evaluation | Before | After |
+| --- | ---: | ---: |
+| Copy 12,000 records from an already loaded document | 105,448,407 | 26,320,406 |
+| Generate and copy the same records in one query | 442,358,695 | 363,230,694 |
+| Workbook compiler query | 2,520,553,004 | 2,431,902,055 |
+| C experiment query on preprocessed `memory.c` | 665,757,402 | 651,125,190 |
+
+All four outputs matched byte for byte. To reproduce the first row,
+run `generate-copy-records.xq` to make the input document, then run
+`copy-records.xq` with that document as the context item. Count native
+instructions in query evaluation, excluding input parsing and output
+serialization.
