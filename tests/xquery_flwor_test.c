@@ -275,6 +275,18 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $keys := (10.0, -1.2, 1.2, 0.0, -1.20, 0.001), "
+     "$ascending := for $i in 1 to 72 stable order by $keys[($i - 1) mod 6 + 1] "
+     "return $i, "
+     "$descending := for $i in 1 to 72 stable order by $keys[($i - 1) mod 6 + 1] "
+     "descending, $i mod 2 ascending return $i, "
+     "$wide := (100000000000000000.2, -1.2, 1.2, 0.0, -1.20, 0.001), "
+     "$fallback := for $i in 1 to 72 stable order by $wide[($i - 1) mod 6 + 1] "
+     "descending, $i mod 2 ascending return $i, "
+     "$sorted := sort(for $i in 1 to 72 return $keys[($i - 1) mod 6 + 1]) "
+     "return ($ascending[1 to 5], $descending[1 to 3], $fallback[1 to 3], "
+     "$sorted[(1, 25, 37, 49, 61)])",
+     "2 5 8 11 14 1 7 13 1 7 13 -1.2 0 0.001 1.2 10"},
     {"let $prices := (12.33, -9.271, 4.5, 0.00), "
      "$column := for $i in 1 to 8 return $prices[1 + $i mod 4], "
      "$wide := for $i in 1 to 3 return (1000000000000000000000000.125, "

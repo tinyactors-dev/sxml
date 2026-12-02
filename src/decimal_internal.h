@@ -240,6 +240,9 @@ typedef struct sxml_scaled_integer {
 /* Reads a decimal whose coefficient has at most 15 digits. */
 bool sxml_decimal_read_scaled_integer(const sxml_decimal *decimal, sxml_scaled_integer *scaled);
 
+/* A decimal's exact signed sort key, when coefficient and scale fit. */
+bool sxml_decimal_read_sort_key(const sxml_decimal *decimal, int64_t *key);
+
 /* Constructs an exact decimal with a power between -18 and 18. */
 SXML_NODISCARD sxml_status sxml_decimal_from_scaled_integer(const sxml_decimal_configuration *configuration,
     sxml_scaled_integer scaled, sxml_decimal *decimal);

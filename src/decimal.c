@@ -745,6 +745,29 @@ bool sxml_decimal_read_scaled_integer(const sxml_decimal *decimal, sxml_scaled_i
     return true;
 }
 
+/* Compare magnitude first by adjusted exponent, then by the coefficient
+   padded to 15 digits. Both fields fit in the positive half of int64_t. */
+bool sxml_decimal_read_sort_key(const sxml_decimal *decimal, int64_t *key) {
+    sxml_scaled_integer scaled;
+    if (decimal == NULL || !sxml_decimal_read_scaled_integer(decimal, &scaled) ||
+        scaled.power < -4111 || scaled.power > 4095) {
+        return false;
+    }
+    if (scaled.mantissa == 0) {
+        *key = 0;
+        return true;
+    }
+    const int64_t digits = decimal->number.digits;
+    const int64_t exponent = scaled.power + digits;
+    if (exponent < -4096 || exponent > 4095) {
+        return false;
+    }
+    const uint64_t coefficient = scaled.mantissa * sxml_decimal_powers_of_ten[15 - digits];
+    const int64_t magnitude = (int64_t)(((uint64_t)(exponent + 4096) << 50) | coefficient);
+    *key = scaled.is_negative ? -magnitude : magnitude;
+    return true;
+}
+
 double sxml_decimal_to_double(const sxml_decimal *decimal) {
     if (mpd_iszero(&decimal->number)) {
         return 0.0;

@@ -906,9 +906,10 @@ typedef struct sxml_numeric_key_sort_request {
     uint64_t descending_columns;
 } sxml_numeric_key_sort_request;
 
-/* Attempts a stable lexicographic sort of singleton numeric keys.
-   Each column is either inline integers or binary floating-point items.
-   Other keys leave the original permutation unchanged. */
+/* Attempts a stable lexicographic sort of singleton numeric keys on
+   indices initialized to 0..item_count-1. A column may contain inline
+   integers, binary floating-point items, or decimals with exact keys.
+   Unsupported columns leave indices in their original order. */
 SXML_NODISCARD sxml_status sxml_evaluator_sort_numeric_keys(
     sxml_dynamic_context *context, const sxml_numeric_key_sort_request *request, bool *handled);
 

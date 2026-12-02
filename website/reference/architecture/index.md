@@ -1960,3 +1960,21 @@ Summing and averaging a column of 120,000 decimals went from
 with identical results. The benchmark includes constructing the column
 from four decimal literals. A regression checks the result type and
 the arbitrary-precision fallback.
+
+## Sorting exact decimal keys by byte
+
+For a decimal with at most 15 coefficient digits and a supported
+scale, the adjusted exponent and padded coefficient fit in a signed
+64-bit sort key. This preserves exact decimal order, including ties
+between values written with different scales. The existing stable
+radix sorter can use these keys for both `sort` and `order by`.
+Wider values or mixed numeric columns use the ordinary comparator.
+
+| Workload | Before | With exact decimal keys |
+| --- | ---: | ---: |
+| Sort 80,000 decimals | 808,331,237 | 339,292,506 |
+| Stable two-key order of 50,000 rows | 934,025,629 | 564,439,879 |
+
+Both workloads produced identical output. The workbook and C queries
+also matched, with fewer than 0.02% additional instructions each
+since the previous measured checkpoint.
