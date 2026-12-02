@@ -123,6 +123,7 @@ bool sxml_describe_attribute_string_projection(const sxml_ir_function *owner,
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out);
 
 typedef struct sxml_dynamic_context sxml_dynamic_context;
+void sxml_scalar_loop_cache_release(sxml_dynamic_context *context);
 
 /* Borrows an already evaluated atom without forcing deferred values. */
 typedef bool (*sxml_scalar_capture_reader)(sxml_dynamic_context *context, sxml_ir_atom source,

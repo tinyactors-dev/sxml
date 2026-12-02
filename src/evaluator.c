@@ -275,6 +275,7 @@ sxml_status sxml_dynamic_context_initialize(
 
 /* Releases every entry of the evaluation memo and its array. */
 static void sxml_release_memo(sxml_dynamic_context *context) {
+    sxml_scalar_loop_cache_release(context);
     for (size_t entry_index = 0; entry_index < context->memo_entry_count; entry_index += 1) {
         sxml_item_release(context->memo_entries[entry_index].key.subject);
         sxml_sequence_release(context->memo_entries[entry_index].value);

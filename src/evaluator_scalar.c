@@ -1412,6 +1412,86 @@ sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool
         : SXML_STATUS_OK;
 }
 
+typedef struct scalar_loop_key {
+    const sxml_ir_function *owner;
+    sxml_ir_expression_index body;
+    sxml_ir_focus focus;
+    bool maps_nodes;
+} scalar_loop_key;
+
+typedef struct scalar_loop_cache_entry {
+    scalar_loop_key key;
+    sxml_scalar_plan *plan;
+    sxml_scalar_loop_captures captures;
+} scalar_loop_cache_entry;
+
+enum { SXML_SCALAR_LOOP_CACHE_CAPACITY = 16 };
+
+struct sxml_scalar_loop_cache {
+    scalar_loop_cache_entry entries[SXML_SCALAR_LOOP_CACHE_CAPACITY];
+};
+
+void sxml_scalar_loop_cache_release(sxml_dynamic_context *context) {
+    struct sxml_scalar_loop_cache *cache = context->scalar_loop_cache;
+    if (cache == NULL) {
+        return;
+    }
+    for (size_t index = 0; index < SXML_SCALAR_LOOP_CACHE_CAPACITY; ++index) {
+        sxml_allocator_release(context->allocator, cache->entries[index].plan);
+    }
+    sxml_allocator_release(context->allocator, cache);
+    context->scalar_loop_cache = NULL;
+}
+
+/* The outer evaluation retains its IR unit for this cache's lifetime. */
+static scalar_loop_cache_entry *loop_cache_entry(sxml_dynamic_context *context, scalar_loop_key key) {
+    if (context->unit != key.owner->unit) {
+        return NULL;
+    }
+    if (context->scalar_loop_cache == NULL) {
+        void *memory = NULL;
+        if (sxml_allocator_allocate(context->allocator,
+                (sxml_allocation_request){.byte_count = sizeof(struct sxml_scalar_loop_cache),
+                                          .alignment = alignof(struct sxml_scalar_loop_cache)},
+                &memory) != SXML_STATUS_OK) {
+            return NULL;
+        }
+        context->scalar_loop_cache = memory;
+        *context->scalar_loop_cache = (struct sxml_scalar_loop_cache){0};
+    }
+    const uint32_t index = (key.body.value * 5U + (key.maps_nodes ? 7U : 0U)) &
+                           (SXML_SCALAR_LOOP_CACHE_CAPACITY - 1);
+    return &context->scalar_loop_cache->entries[index];
+}
+
+static bool same_loop(scalar_loop_key first, scalar_loop_key second) {
+    return first.owner == second.owner && first.body.value == second.body.value &&
+        first.focus.context_value.value == second.focus.context_value.value &&
+        first.focus.context_position.value == second.focus.context_position.value &&
+        first.focus.context_size.value == second.focus.context_size.value &&
+        first.maps_nodes == second.maps_nodes;
+}
+
+typedef struct scalar_loop_preparation {
+    scalar_loop_key key;
+    const sxml_scalar_loop_request *loop;
+} scalar_loop_preparation;
+
+static sxml_status prepare_scalar_loop(sxml_dynamic_context *context, scalar_loop_preparation request,
+                                       scalar_loop_cache_entry *entry) {
+    if (same_loop(entry->key, request.key)) {
+        return SXML_STATUS_OK;
+    }
+    scalar_loop_cache_entry compiled = {.key = request.key};
+    const sxml_status status = sxml_compile_scalar_loop(context->allocator, request.key.owner, request.loop,
+                                                       &compiled.captures, &compiled.plan);
+    if (status == SXML_STATUS_OK) {
+        sxml_allocator_release(context->allocator, entry->plan);
+        *entry = compiled;
+    }
+    return status;
+}
+
 sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_ir_function *owner,
                                       const sxml_scalar_loop_request *loop, sxml_scalar_capture_reader read_capture,
                                       sxml_sequence *result, bool *handled) {
@@ -1430,28 +1510,40 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
     } else if (!read_batch_input(loop->input, &batch)) {
         return SXML_STATUS_OK;
     }
-    sxml_scalar_plan *plan = NULL;
-    sxml_scalar_loop_captures captures;
-    sxml_status status = sxml_compile_scalar_loop(context->allocator, owner, loop, &captures, &plan);
-    if (status != SXML_STATUS_OK || plan == NULL) {
+    const scalar_loop_key key = {.owner = owner, .body = loop->body, .focus = loop->focus,
+                                 .maps_nodes = batch.nodes != NULL};
+    scalar_loop_cache_entry temporary;
+    scalar_loop_cache_entry *entry = loop_cache_entry(context, key);
+    if (entry == NULL) {
+        temporary = (scalar_loop_cache_entry){0};
+        entry = &temporary;
+    }
+    sxml_status status = prepare_scalar_loop(context, (scalar_loop_preparation){.key = key, .loop = loop}, entry);
+    if (status != SXML_STATUS_OK || entry->plan == NULL) {
         return status;
     }
+    const sxml_scalar_plan *plan = entry->plan;
+    const sxml_scalar_loop_captures *captures = &entry->captures;
     if (context->maximum_evaluation_depth - context->evaluation_depth <= plan->maximum_inline_depth) {
-        sxml_allocator_release(context->allocator, plan);
+        if (entry == &temporary) {
+            sxml_allocator_release(context->allocator, temporary.plan);
+        }
         return SXML_STATUS_OK;
     }
     scalar_loop_batch batches = {
         .action = {.function = owner, .plan = plan,
-                   .passes_position = loop->focus.context_position.value != 0, .capture_count = captures.count},
+                   .passes_position = loop->focus.context_position.value != 0, .capture_count = captures->count},
         .input = batch, .count = count, .budget = budget};
-    for (uint8_t i = 0; i < captures.count; ++i) {
+    for (uint8_t i = 0; i < captures->count; ++i) {
         sxml_sequence value;
-        if (!read_capture(context, captures.bindings[i].source, &value) ||
+        if (!read_capture(context, captures->bindings[i].source, &value) ||
             !read_value(value.content, &batches.action.captures[i])) {
-            sxml_allocator_release(context->allocator, plan);
+            if (entry == &temporary) {
+                sxml_allocator_release(context->allocator, temporary.plan);
+            }
             return SXML_STATUS_OK;
         }
-        batches.action.capture_slots[i] = captures.bindings[i].register_index;
+        batches.action.capture_slots[i] = captures->bindings[i].register_index;
     }
     if (plan->scans_tree == (batch.nodes != NULL) &&
         is_batch_program(&batches.action, loop->operation != SXML_SCALAR_LOOP_MAP)) {
@@ -1469,7 +1561,9 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
             break;
         }
     }
-    sxml_allocator_release(context->allocator, plan);
+    if (entry == &temporary) {
+        sxml_allocator_release(context->allocator, temporary.plan);
+    }
     return status;
 }
 

@@ -369,6 +369,7 @@ struct sxml_dynamic_context {
        entries (D163). */
     size_t *memo_index;
     size_t memo_index_capacity;
+    struct sxml_scalar_loop_cache *scalar_loop_cache;
 };
 
 /* Writes sizeof(sxml_dynamic_context) and its alignment. */

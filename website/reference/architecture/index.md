@@ -2108,3 +2108,18 @@ addition, and subtraction went from 25,329,799 to 21,655,531 native
 instructions. The checksum and sampled values matched. A range
 whose products cross the signed integer limit still returns the
 arbitrary-precision results.
+
+## Reusing register plans for repeated loops
+
+A bounded cache keeps scalar loop programs and their capture layouts
+within one evaluation. Each iteration still reads and checks its
+current captures. The cache also records which loop shapes the
+scalar compiler could not lower, then releases all entries when
+the evaluation ends.
+
+Running the same 136-item projection 5,000 times with a changing
+captured offset went from 79,494,809 to 70,968,623 native
+instructions, with the same checksum. Before the change the
+scalar compiler accounted for about 11% of the instructions
+on this workload. The workbook and C outputs matched, with
+instruction counts within 0.02% of the preceding checkpoint.
