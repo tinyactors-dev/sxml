@@ -330,6 +330,16 @@ static const value_case value_cases[] = {
      "$reference/@id ! empty(preceding-sibling::*[last()]), "
      "$root ! string(preceding-sibling-or-self::*[last()]/name()))",
      "\"earliest\" \"latest\" \"final\" \"earliest\" \"latest\" true() \"top\""},
+    {"let $nodes := <root>{(1 to 1024) ! <row value='{.}'/>}</root>/row, "
+     "$left := subsequence($nodes, 20, 800), $right := subsequence($nodes, 200, 800), "
+     "$inside := subsequence($nodes, 400, 100), $prefix := subsequence($nodes, 1, 200), "
+     "$adjacent := subsequence($nodes, 201, 200), $distant := subsequence($nodes, 700, 200) "
+     "return (count($left intersect $right), head($left intersect $right) is $nodes[200], "
+     "($left union $right)[last()] is $nodes[999], count($left except $right), "
+     "head($right except $left) is $nodes[820], count($left except $inside), "
+     "empty($inside except $left), count($prefix union $adjacent), count($prefix union $distant), "
+     "empty($prefix intersect $distant), count($nodes intersect $right))",
+     "620 true() true() 180 true() 700 true() 400 400 true() 800"},
     {"let $output := (3037000490 to 3037000620) ! (. * . - 7) "
      "return ($output[1], $output[11], $output[12], $output[last()])",
      "9223371976260240093 9223372037000249993 9223372043074250994 9223372765880384393"},

@@ -2257,3 +2257,19 @@ the last child. Both stop at the origin and respect the node test.
 Two endpoint lookups at each of 50 positions in the 24,448-person
 XMark input went from 617,601,472 to 2,923,180 native instructions
 with the same IDs. The fixture is `sibling-axis-last.xq`.
+
+## Reusing slices for XML node-set operations
+
+If two operands are slices of the same ordered node vector, the
+evaluator can compute the result from their index bounds whenever it
+forms one contiguous slice. This covers intersection, overlapping
+and adjacent union, and difference that removes a prefix or suffix.
+The result keeps its document order and original node identities.
+Operations with separate storage or a gap in the result use the
+ordinary packed merge.
+
+Computing intersection, union, and both differences for 300 pairs of
+18,000-node slices went from 589,812,594 to 13,968,163 native
+instructions. The results matched. Tests also check node identity,
+adjacent and disjoint operands, and a difference with two separate
+runs. The fixture is `shared-node-slice-sets.xq`.

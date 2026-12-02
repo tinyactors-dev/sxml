@@ -2047,6 +2047,49 @@ static sxml_status merge_packed_node_sets(sxml_dynamic_context *context, const s
     return status;
 }
 
+/* Two views of a strictly ordered vector share node identity at every
+   index. A result covering one interval can borrow the same storage. */
+static bool shared_node_set_span(const sxml_node_set_request *request, const sxml_packed_set_merge *merge,
+                                 sxml_item_span *result) {
+    sxml_item_span left = {.input = request->left_operand, .has_end = true, .end_index = merge->left.count};
+    sxml_item_span right = {.input = request->right_operand, .has_end = true, .end_index = merge->right.count};
+    const bool left_is_slice = sxml_sequence_read_slice_span(request->left_operand, &left);
+    const bool right_is_slice = sxml_sequence_read_slice_span(request->right_operand, &right);
+    if ((!left_is_slice && !right_is_slice) ||
+        left.input.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL ||
+        right.input.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL ||
+        sxml_item_get_cell(left.input.content) != sxml_item_get_cell(right.input.content)) {
+        return false;
+    }
+    const uint64_t overlap_start = left.first_index > right.first_index ? left.first_index : right.first_index;
+    const uint64_t overlap_end = left.end_index < right.end_index ? left.end_index : right.end_index;
+    switch (merge->operation) {
+    case SXML_NODE_SET_OPERATOR_INTERSECT:
+        left.first_index = overlap_start;
+        left.end_index = overlap_end;
+        break;
+    case SXML_NODE_SET_OPERATOR_UNION:
+        if (overlap_start > overlap_end) {
+            return false;
+        }
+        left.first_index = left.first_index < right.first_index ? left.first_index : right.first_index;
+        left.end_index = left.end_index > right.end_index ? left.end_index : right.end_index;
+        break;
+    case SXML_NODE_SET_OPERATOR_EXCEPT:
+        if (left.first_index == overlap_start) {
+            left.first_index = overlap_end;
+        } else if (left.end_index == overlap_end) {
+            left.end_index = overlap_start;
+        } else {
+            /* Keeping both ends requires two intervals. */
+            return false;
+        }
+        break;
+    }
+    *result = left;
+    return true;
+}
+
 typedef struct sxml_packed_set_outcome {
     bool handled;
     sxml_sequence value;
@@ -2083,9 +2126,12 @@ static sxml_status try_packed_node_set(sxml_dynamic_context *context, const sxml
         }
         return SXML_STATUS_OK;
     }
-    return merge_packed_node_sets(context,
-        &(sxml_packed_set_merge){.left = left.span, .right = right.span, .operation = operation},
-        &outcome->value);
+    const sxml_packed_set_merge merge = {.left = left.span, .right = right.span, .operation = operation};
+    sxml_item_span span;
+    if (shared_node_set_span(request, &merge, &span)) {
+        return sxml_sequence_make_slice(context->item_heap, &span, &outcome->value);
+    }
+    return merge_packed_node_sets(context, &merge, &outcome->value);
 }
 
 /* Reads one operand of a node set operator, sorted and without
