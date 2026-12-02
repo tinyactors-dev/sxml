@@ -2370,3 +2370,59 @@ The query in `multiple-origin-axis-counts.xq` counts wildcard and named
 attributes, named children, and all child nodes across the same 24,448
 XMark people. Evaluation went from 30,281,427 to 7,408,060 native
 instructions on the preloaded XML input. The five counts matched.
+
+## Reusing path results across prepared evaluations
+
+A completed XML tree can retain one immutable forward path result of
+2,049 to 65,536 node numbers. A new XDM view shares those numbers
+and holds a reference to their tree. Reuse requires an exact match
+on the starting node, axis steps, expanded names, and step costs.
+Counts over the full span also reuse up to eight scalar results keyed
+by their axis and node test. A slice or another document takes its own
+route through the evaluator.
+
+| Three evaluations of the 24,448-person query | Native instructions |
+| --- | ---: |
+| SXML before, with one warm-up | 21,485,085 |
+| SXML after, including the first evaluation | 7,228,231 |
+| SXML after, with one warm-up | 97,966 |
+| BaseX 13.1 with the same prepared processor and retained path caches | 510,480 |
+
+Both engines evaluated the same query against already parsed XML
+and returned the same five counts. The SXML runner creates a new
+dynamic context for each evaluation and reuses the query and document.
+
+## Passing scalar demand through a path helper
+
+The shared IR recognizes a closed helper whose single argument feeds
+a forward XML path. The call site still evaluates and checks the
+argument. The caller can send a count or existence request through
+the helper when its return type accepts every result the path can
+produce. Counting accumulates matches directly. An existence test can
+finish after the first match. A stricter return type keeps its runtime
+check, including cardinality errors.
+
+On the same preloaded document, `path-helper-reductions.xq` counted
+people, checked for a person, and checked that a missing element was
+absent. Evaluation used 2,745,505 native instructions, down from
+5,886,384 at the previous checkpoint, and returned the same results.
+
+## Running consecutive bindings in the register frame
+
+The workbook and C examples spend much of their evaluation inside
+the general expression dispatcher. The shared IR now marks bindings
+that can execute against their current frame registers. A run can
+combine value operations, non-suspending native calls, and axis steps
+over singleton nodes. The evaluator writes each result directly to
+its destination slot. The next expression resumes normal dispatch
+whenever it needs a separate task or another physical plan.
+
+| Complete XQuery evaluation | Before register runs | After |
+| --- | ---: | ---: |
+| Workbook compiler | 1,985,602,291 | 1,978,168,521 |
+| C bootstrap compiler, `memory.c` | 570,572,657 | 567,076,878 |
+
+Both outputs matched byte for byte. The gains were 0.4% and 0.6%.
+An ordinary binding could already evaluate many simple operands in
+place. The new runs extend that behavior across several bindings and
+give the compiler a place to use stronger proofs about their operands.
