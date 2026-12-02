@@ -831,7 +831,13 @@ static sxml_status matches_with(const sxml_function_call *call, call_shape shape
     }
     sxml_regex_search_result found = {.is_found = false};
     if (status == SXML_STATUS_OK) {
-        status = find_first(call, (search_start){.pattern = &pattern, .value = inputs.value}, &found);
+        uint64_t budget;
+        if (call->dynamic_context != NULL && sxml_dynamic_context_plan_budget(call->dynamic_context, &budget)) {
+            status = charge_search(call, &pattern, sxml_regex_matcher_test(pattern.matcher,
+                &(sxml_regex_search_request){.regex_input = inputs.value}, &found.is_found));
+        } else {
+            status = find_first(call, (search_start){.pattern = &pattern, .value = inputs.value}, &found);
+        }
     }
     release_pattern(&pattern);
     if (status == SXML_STATUS_OK) {

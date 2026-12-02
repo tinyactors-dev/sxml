@@ -1100,3 +1100,16 @@ lookup per node.
 
 Four wildcard counts on the same tree fell from 2,011,916,651 to
 3,398,584 native instructions. All results matched.
+
+## Merging equivalent threads in Boolean regex searches
+
+`fn:matches` only needs to find out whether a match exists. An eligible
+pattern starts with the ordinary regex engine. If that search exceeds
+a linear allowance, a state-set search merges threads that reach
+the same instruction and input position. A small transition cache
+reuses the work when the same character and state set recur.
+
+Two searches using overlapping alternatives went from 143,937,714
+to 161,404 native instructions. The answers remained false and true.
+A differential check of 560 seeded inputs matched the ordinary engine.
+Capture, replacement, and lookaround keep the original matching rules.

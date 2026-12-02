@@ -4453,22 +4453,13 @@ static sxml_status sxml_regex_matcher_end_iteration(
                                        new_counter);
 }
 
-/* Runs instruction, one that reads one character (CODEPOINT, CLASS, ANY,
-   ANY_BUT_NEWLINE), at *byte_offset: true, with *byte_offset after the
-   character, when it matches. */
-static bool sxml_regex_matcher_read_character(
-    const sxml_regex_matcher *matcher, sxml_regex_instruction instruction,
-    size_t *byte_offset) {
-    uint32_t codepoint = 0;
-    if (!sxml_regex_matcher_read_codepoint(matcher, byte_offset, &codepoint)) {
-        return false;
-    }
+static bool sxml_regex_accepts_character(const sxml_regex *regex,
+                                        sxml_regex_instruction instruction, uint32_t codepoint) {
     switch (instruction.operation) {
     case SXML_REGEX_OPERATION_CODEPOINT:
         return codepoint == instruction.operand;
     case SXML_REGEX_OPERATION_CLASS:
-        return sxml_regex_class_contains(matcher->regex, instruction.operand,
-                                         codepoint);
+        return sxml_regex_class_contains(regex, instruction.operand, codepoint);
     case SXML_REGEX_OPERATION_ANY_BUT_NEWLINE:
         return codepoint != '\n' && codepoint != '\r';
     case SXML_REGEX_OPERATION_ANY:
@@ -4498,6 +4489,16 @@ static bool sxml_regex_matcher_read_character(
         break;
     }
     return false;
+}
+
+/* Runs instruction at *byte_offset and reports whether it accepts the
+   character there. */
+static bool sxml_regex_matcher_read_character(
+    const sxml_regex_matcher *matcher, sxml_regex_instruction instruction,
+    size_t *byte_offset) {
+    uint32_t codepoint;
+    return sxml_regex_matcher_read_codepoint(matcher, byte_offset, &codepoint) &&
+           sxml_regex_accepts_character(matcher->regex, instruction, codepoint);
 }
 
 /*
@@ -5029,6 +5030,236 @@ sxml_status sxml_regex_matcher_find(sxml_regex_matcher *matcher,
     }
     return sxml_regex_matcher_scan(matcher, request->start_byte_offset,
                                    result);
+}
+
+/* Boolean search can merge threads that reach the same instruction at
+   the same input position. Their start offsets and captures are unused. */
+enum { SXML_REGEX_BOOLEAN_STATES = 64, SXML_REGEX_TRANSITION_CACHE_SIZE = 64 };
+
+typedef struct sxml_regex_boolean_program {
+    uint64_t closure[SXML_REGEX_BOOLEAN_STATES];
+    uint64_t anchors;
+    uint64_t accepting;
+} sxml_regex_boolean_program;
+
+static unsigned sxml_regex_take_state(uint64_t *states) {
+    const uint64_t word = *states;
+    *states = word & (word - 1);
+#if defined(__GNUC__) || defined(__clang__)
+    return (unsigned)__builtin_ctzll(word);
+#else
+    unsigned position = 0;
+    for (uint64_t bit = 1; (word & bit) == 0; bit <<= 1) {
+        position += 1;
+    }
+    return position;
+#endif
+}
+
+static uint64_t sxml_regex_state_bit(unsigned state) {
+    return UINT64_C(1) << state;
+}
+
+static bool sxml_regex_prepare_boolean(const sxml_regex *regex, sxml_regex_boolean_program *program) {
+    const uint32_t count = regex->instruction_count;
+    if (count == 0 || count > SXML_REGEX_BOOLEAN_STATES || regex->flags.is_xsd_pattern ||
+        regex->required_literal.is_used) {
+        return false;
+    }
+    uint64_t edges[SXML_REGEX_BOOLEAN_STATES] = {0};
+    uint64_t visible = 0;
+    bool repeats = false;
+    program->anchors = 0;
+    program->accepting = 0;
+    for (uint32_t index = 0; index < count; ++index) {
+        const uint64_t bit = sxml_regex_state_bit(index);
+        const sxml_regex_instruction instruction = regex->instructions[index];
+        switch (instruction.operation) {
+        case SXML_REGEX_OPERATION_CODEPOINT:
+        case SXML_REGEX_OPERATION_CLASS:
+        case SXML_REGEX_OPERATION_ANY_BUT_NEWLINE:
+        case SXML_REGEX_OPERATION_ANY:
+            visible |= bit;
+            break;
+        case SXML_REGEX_OPERATION_SPLIT_NEXT_FIRST:
+        case SXML_REGEX_OPERATION_SPLIT_TARGET_FIRST:
+            edges[index] = sxml_regex_state_bit(index + 1) | sxml_regex_state_bit(instruction.operand);
+            break;
+        case SXML_REGEX_OPERATION_JUMP:
+            edges[index] = sxml_regex_state_bit(instruction.operand);
+            repeats = repeats || instruction.operand <= index;
+            break;
+        case SXML_REGEX_OPERATION_SAVE:
+        case SXML_REGEX_OPERATION_CHECK_PROGRESS:
+            /* Captures have no readers. Visiting each state once also
+               prevents a nullable loop from repeating at one position. */
+            edges[index] = sxml_regex_state_bit(index + 1);
+            break;
+        case SXML_REGEX_OPERATION_STRING_START:
+        case SXML_REGEX_OPERATION_STRING_END:
+        case SXML_REGEX_OPERATION_LINE_START:
+        case SXML_REGEX_OPERATION_LINE_END:
+            program->anchors |= bit;
+            visible |= bit;
+            break;
+        case SXML_REGEX_OPERATION_REPEAT_CHARACTER:
+            visible |= bit;
+            edges[index] = sxml_regex_state_bit(index + 2);
+            repeats = true;
+            break;
+        case SXML_REGEX_OPERATION_MATCH:
+            program->accepting |= bit;
+            visible |= bit;
+            break;
+        case SXML_REGEX_OPERATION_BACK_REFERENCE:
+        case SXML_REGEX_OPERATION_WORD_BOUNDARY:
+        case SXML_REGEX_OPERATION_NOT_WORD_BOUNDARY:
+        case SXML_REGEX_OPERATION_POSITIVE_LOOK_START:
+        case SXML_REGEX_OPERATION_NEGATIVE_LOOK_START:
+        case SXML_REGEX_OPERATION_LOOK_END:
+        case SXML_REGEX_OPERATION_STEP_BACK:
+        case SXML_REGEX_OPERATION_COUNTED_LOOP_START:
+        case SXML_REGEX_OPERATION_COUNTED_LOOP_CHOOSE:
+        case SXML_REGEX_OPERATION_COUNTED_LOOP_BODY:
+        case SXML_REGEX_OPERATION_COUNTED_LOOP_END:
+            return false;
+        }
+    }
+    if (!repeats) {
+        return false;
+    }
+    for (uint32_t index = 0; index < count; ++index) {
+        uint64_t pending = sxml_regex_state_bit(index);
+        uint64_t reached = pending;
+        while (pending != 0) {
+            const unsigned state = sxml_regex_take_state(&pending);
+            pending |= edges[state] & ~reached;
+            reached |= edges[state];
+        }
+        program->closure[index] = reached & visible;
+    }
+    return true;
+}
+
+static uint64_t sxml_regex_check_boolean_anchors(const sxml_regex_matcher *matcher,
+                                                 const sxml_regex_boolean_program *program,
+                                                 uint64_t active, size_t offset, uint64_t *work) {
+    uint64_t checked = 0;
+    uint64_t pending = active & program->anchors;
+    while (pending != 0) {
+        const unsigned state = sxml_regex_take_state(&pending);
+        checked |= sxml_regex_state_bit(state);
+        *work += 1;
+        const sxml_regex_operation operation = matcher->regex->instructions[state].operation;
+        const bool passes = operation == SXML_REGEX_OPERATION_STRING_START ? offset == 0 :
+            operation == SXML_REGEX_OPERATION_STRING_END ? offset == matcher->regex_input.utf8.byte_count :
+            operation == SXML_REGEX_OPERATION_LINE_START ? sxml_regex_matcher_is_at_line_start(matcher, offset) :
+                                                           sxml_regex_matcher_is_at_line_end(matcher, offset);
+        if (passes) {
+            active |= program->closure[state + 1];
+            pending = active & program->anchors & ~checked;
+        }
+    }
+    return active & ~program->anchors;
+}
+
+typedef struct sxml_regex_boolean_transition {
+    uint64_t active;
+    uint64_t next;
+    uint32_t codepoint;
+} sxml_regex_boolean_transition;
+
+static uint64_t sxml_regex_boolean_next(const sxml_regex *regex, const sxml_regex_boolean_program *program,
+                                      sxml_regex_boolean_transition *cache, uint64_t active,
+                                      uint32_t codepoint, uint64_t *work) {
+    const uint64_t hash = (active ^ (active >> 32) ^ (uint64_t)codepoint) * UINT64_C(0x9e3779b97f4a7c15);
+    sxml_regex_boolean_transition *entry = &cache[hash >> 58];
+    if (active == entry->active && codepoint == entry->codepoint) {
+        return entry->next;
+    }
+    uint64_t next = 0;
+    uint64_t pending = active;
+    while (pending != 0) {
+        const unsigned state = sxml_regex_take_state(&pending);
+        const sxml_regex_instruction instruction = regex->instructions[state];
+        const bool repeats = instruction.operation == SXML_REGEX_OPERATION_REPEAT_CHARACTER;
+        const sxml_regex_instruction character = repeats ? regex->instructions[state + 1] : instruction;
+        *work += 1;
+        if (sxml_regex_accepts_character(regex, character, codepoint)) {
+            next |= program->closure[repeats ? state : state + 1];
+        }
+    }
+    *entry = (sxml_regex_boolean_transition){.active = active, .next = next, .codepoint = codepoint};
+    return next;
+}
+
+static sxml_status sxml_regex_test_boolean(sxml_regex_matcher *matcher,
+                                           const sxml_regex_boolean_program *program,
+                                           size_t offset, bool *is_found) {
+    sxml_regex_boolean_transition cache[SXML_REGEX_TRANSITION_CACHE_SIZE] = {0};
+    uint64_t active = 0;
+    for (;;) {
+        uint64_t work = 1;
+        /* Start a new search thread at each codepoint boundary. */
+        active |= program->closure[0];
+        if ((active & program->anchors) != 0) {
+            active = sxml_regex_check_boolean_anchors(matcher, program, active, offset, &work);
+        }
+        const bool found = (active & program->accepting) != 0;
+        uint32_t codepoint;
+        const bool advances = !found && sxml_regex_matcher_read_codepoint(matcher, &offset, &codepoint);
+        if (advances && active != 0) {
+            active = sxml_regex_boolean_next(matcher->regex, program, cache, active, codepoint, &work);
+        }
+        if (work > matcher->maximum_step_count - matcher->step_count) {
+            return SXML_STATUS_LIMIT_EXCEEDED;
+        }
+        matcher->step_count += work;
+        if (!advances) {
+            *is_found = found;
+            return SXML_STATUS_OK;
+        }
+    }
+}
+
+sxml_status sxml_regex_matcher_test(sxml_regex_matcher *matcher,
+                                    const sxml_regex_search_request *request, bool *is_found) {
+    const uint64_t original_limit = matcher->maximum_step_count;
+    const size_t bytes = request->regex_input.utf8.byte_count;
+    const sxml_regex *regex = matcher->regex;
+    const bool may_switch = bytes >= 32 && original_limit == SXML_REGEX_DEFAULT_MAXIMUM_STEP_COUNT &&
+        regex->instruction_count <= SXML_REGEX_BOOLEAN_STATES && !regex->flags.is_xsd_pattern &&
+        !regex->required_literal.is_used;
+    if (may_switch) {
+        /* The ordered engine wins on a short or nearly linear search.
+           Give it a linear allowance before merging equivalent threads. */
+        const uint64_t maximum_trial = original_limit / 4;
+        matcher->maximum_step_count = bytes >= (maximum_trial - 64) / 8 ? maximum_trial
+                                       : 64 + (uint64_t)bytes * 8;
+    }
+    sxml_regex_search_result found;
+    sxml_status status = sxml_regex_matcher_find(matcher, request, &found);
+    matcher->maximum_step_count = original_limit;
+    if (may_switch && status == SXML_STATUS_LIMIT_EXCEEDED) {
+        sxml_regex_boolean_program program;
+        if (sxml_regex_prepare_boolean(regex, &program)) {
+            const uint64_t tried = matcher->step_count;
+            status = sxml_regex_matcher_start_search(matcher, request);
+            if (status == SXML_STATUS_OK) {
+                matcher->step_count = tried;
+                matcher->entry_count = 0;
+                status = sxml_regex_test_boolean(matcher, &program, request->start_byte_offset, is_found);
+            }
+            return status;
+        }
+        status = sxml_regex_matcher_find(matcher, request, &found);
+    }
+    if (status == SXML_STATUS_OK) {
+        *is_found = found.is_found;
+        matcher->has_match = false;
+        matcher->has_next_search = false;
+    }
+    return status;
 }
 
 sxml_status sxml_regex_matcher_find_next(sxml_regex_matcher *matcher,

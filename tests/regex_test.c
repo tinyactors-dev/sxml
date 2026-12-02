@@ -2267,7 +2267,47 @@ static void test_matcher_reset(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, test_release(&compilation));
 }
 
+static void test_boolean_search_agrees_with_capture_search(sxml_test_state *state) {
+    static const test_search cases[] = {
+        {"^([a]|[a][a])+[bc][z]*$", "", "aaaaaaaaaaaaaaaaaazzzzzzzzzzzzzzzzzzzz"},
+        {"^([a]|[a][a])+[yz][z]*$", "", "aaaaaaaaaaaaaaaaaazzzzzzzzzzzzzzzzzzzz"},
+        {"^([a]?)*[bc][z]*$", "", "aaaaaaaaaaaaabzzzzzzzzzzzzzzzzzzzzzzzz"},
+        {"^([a]?)*[bc][z]*$", "", "aaaaazzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"},
+        {"^[a]*[bc]$", "m", "padding padding padding padding\naabc\naac\n"},
+        {"^[a]*[bc]$", "m", "padding padding padding padding\naabc\naad\n"},
+        {"[a]*[bc]", "", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzaaac"},
+        {"[K]*[XY]", "i", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzk\xE2\x84\xAAy"},
+        {"^([a]*)\\1[bc]$", "", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"},
+    };
+    for (size_t i = 0; i < SXML_TEST_COUNT(cases); ++i) {
+        test_compilation compilation = {.regex_text = cases[i].regex_text, .flags_text = cases[i].flags_text};
+        test_compile(&compilation);
+        SXML_TEST_REQUIRE(state, compilation.status == SXML_STATUS_OK);
+        const sxml_regex_search_request request = {.regex_input = test_string(cases[i].input_text)};
+        sxml_regex_search_result searched = {0};
+        SXML_TEST_EXPECT(state, sxml_regex_matcher_find(compilation.matcher, &request, &searched) == SXML_STATUS_OK);
+        bool found = false;
+        SXML_TEST_EXPECT(state, sxml_regex_matcher_test(compilation.matcher, &request, &found) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, searched.is_found == found);
+        SXML_TEST_EXPECT(state, test_release(&compilation));
+    }
+    test_compilation compilation = {.regex_text = "^([a]|[a][a])+[bc][z]*$", .flags_text = ""};
+    test_compile(&compilation);
+    SXML_TEST_REQUIRE(state, compilation.status == SXML_STATUS_OK);
+    char input[4097];
+    memset(input, 'a', sizeof(input) - 2);
+    input[sizeof(input) - 2] = 'z';
+    input[sizeof(input) - 1] = '\0';
+    bool found = false;
+    SXML_TEST_EXPECT(state, sxml_regex_matcher_test(compilation.matcher,
+        &(sxml_regex_search_request){.regex_input = test_string(input)}, &found) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, !found);
+    SXML_TEST_EXPECT(state, sxml_regex_matcher_get_step_count(compilation.matcher) < sizeof(input) * 12);
+    SXML_TEST_EXPECT(state, test_release(&compilation));
+}
+
 static const sxml_test_case regex_test_cases[] = {
+    {.name = "boolean_search_agrees_with_capture_search", .function = test_boolean_search_agrees_with_capture_search},
     {.name = "flags_are_read", .function = test_flags_are_read},
     {.name = "unknown_flag_raises_forx0001",
      .function = test_unknown_flag_raises_forx0001},
