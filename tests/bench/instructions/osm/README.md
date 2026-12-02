@@ -1,0 +1,93 @@
+# OpenStreetMap in SXML and BaseX
+
+The same XQuery files run against the same uncompressed OSM XML document.
+Each query returns a deterministic text result. The runner compares the
+entire result before writing the benchmark row.
+
+| Query | Work |
+| --- | --- |
+| `inventory.xq` | Count top-level nodes, ways, and relations. |
+| `highway-classes.xq` | Find highway tags on ways, group them by value, and sort the counts. |
+| `resolve-way-nodes.xq` | Take the first 32 primary ways in document order, resolve their distinct node references, and sum the exact coordinates as a checksum. The output reports missing references implicitly through the distinct and resolved counts. |
+
+## Dataset
+
+The Luxembourg extract used to set up the benchmark has 790,647,911 bytes
+of XML after conversion with Osmium 1.18.0. Its source is the snapshot for
+replication sequence 4986 at 2026-12-01T20:58:13Z. Monaco makes a smaller
+smoke test. The benchmark also accepts any well-formed OSM XML extract.
+Data © OpenStreetMap contributors, available under ODbL. [Geofabrik Luxembourg extracts](https://download.geofabrik.de/europe/luxembourg.html) · [OpenStreetMap copyright](https://www.openstreetmap.org/copyright)
+
+```sh
+curl -fL https://download.geofabrik.de/europe/luxembourg-latest.osm.pbf -o luxembourg.osm.pbf
+osmium cat -f osm -o luxembourg.osm luxembourg.osm.pbf
+sha256sum luxembourg.osm.pbf luxembourg.osm
+```
+
+The `latest` link moves. Save the original PBF if you want to reproduce a
+run exactly. These are the recorded SHA-256 values for this snapshot.
+
+```text
+9a11e97a74239ea37fa6689285d76763356f5fd2b12475c25c988c044f8464c7  luxembourg.osm.pbf
+25d9af70e1774166785a214d0e71a5e89b30ac6c58f3a629525f690539314bbe  luxembourg.osm
+```
+
+## Run
+
+Use a Release SXML build, Valgrind with development headers, BaseX 13.1,
+and a JDK such as OpenJDK 21. The BaseX jar used here has SHA-256
+`07841f974ff82cae19ff6e97a8d247ed276a4b0694279c76244482a04fbbd49d`.
+Set `JAVA_HOME` so the runner can find the JNI headers. [BaseX 13.1 jar](https://repo.maven.apache.org/maven2/org/basex/basex/13.1/basex-13.1.jar)
+
+From the repository root, with `basex_jar` set to the jar's path, run:
+
+```sh
+cmake -S tests/bench/instructions -B build/instructions -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/instructions --target sxml_basex_compare
+
+suite=tests/bench/instructions/osm
+driver=build/instructions/sxml_basex_compare
+OSM_BENCH_PHASE=verify SXML_BENCH_BASEX_WARMUP=0 \
+  "$suite/run.sh" luxembourg.osm osm-verify "$driver" "$basex_jar"
+"$suite/run.sh" luxembourg.osm osm-eval "$driver" "$basex_jar"
+OSM_BENCH_PHASE=prepare \
+  "$suite/run.sh" luxembourg.osm osm-prepare "$driver" "$basex_jar"
+OSM_BENCH_PHASE=load \
+  "$suite/run.sh" luxembourg.osm osm-load "$driver" "$basex_jar"
+```
+
+Each run creates a new results directory with a TSV summary, input and
+binary hashes, settings, and each engine's raw output and logs.
+`OSM_BENCH_WORKLOAD` selects one filename stem. The evaluation run
+defaults to three warm-up evaluations on the loaded document and one
+measured evaluation per engine. Use `SXML_BENCH_BASEX_WARMUP`,
+`SXML_BENCH_SXML_WARMUP`, and `SXML_BENCH_EVALUATIONS` to change those
+settings. `BASEX_HEAP` defaults to `6g`. The runner raises SXML's step
+limit for large scans.
+
+## What the counters cover
+
+- **Evaluate.** Each engine loads the XML into memory and prepares the
+  query before measurement. Callgrind counts native instructions used
+  for evaluation, including any query-time index construction that was
+  deferred until the measured call. Neither engine uses a persistent
+  database in this comparison. BaseX receives a fresh query processor
+  after warm-up while retaining the loaded document. Compare these
+  counts alongside preparation. BaseX can resolve parts of a query
+  against the bound document during optimization.
+- **Prepare.** Compile one query over an already loaded document.
+  BaseX binds the document and optimizes the query within the measured
+  region. The SXML compiler receives the query without a context item,
+  which is supplied when its compiled query is evaluated.
+- **Load.** Each engine reads the bytes before measurement. The measured
+  region parses those bytes and builds the in-memory document. This
+  phase includes no XQuery or file reads.
+- **Verify.** Execute the queries with Callgrind disabled and compare
+  the resulting bytes. This is a practical first check on a new large
+  extract.
+
+Callgrind adds substantial overhead to a gigabyte-scale XML load. Its
+instruction counts cover the measured regions, including Java code
+executed by the VM, with JVM startup and work outside the markers
+excluded. These counts describe the selected workload and warm-up
+settings and do not estimate elapsed time.

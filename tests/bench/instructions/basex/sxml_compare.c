@@ -1,5 +1,6 @@
 #include "arena_join.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,6 +50,22 @@ int main(int argc, char **argv) {
             fail(NULL, "WARMUP_COUNT must be an integer from 0 to 32");
         }
     }
+    const char *phase = getenv("SXML_BENCH_PHASE");
+    const bool loads_only = phase != NULL && strcmp(phase, "load") == 0;
+    const bool prepares_only = phase != NULL && strcmp(phase, "prepare") == 0;
+    if ((phase != NULL && !loads_only && !prepares_only && strcmp(phase, "evaluate") != 0) ||
+        ((loads_only || prepares_only) && argc == 5)) {
+        fail(NULL, "SXML_BENCH_PHASE must be evaluate, prepare, or load (XML input only)");
+    }
+    unsigned long evaluations = 3;
+    const char *requested = getenv("SXML_BENCH_EVALUATIONS");
+    if (requested != NULL) {
+        char *end = NULL;
+        evaluations = strtoul(requested, &end, 10);
+        if (end == requested || *end != '\0' || evaluations < 1 || evaluations > 32) {
+            fail(NULL, "SXML_BENCH_EVALUATIONS must be an integer from 1 to 32");
+        }
+    }
     arena_join_mode evaluation_mode = ARENA_JOIN_FRESH;
     const bool context_is_query = argc == 5 && strcmp(argv[4], "xquery-context") == 0;
     if (argc == 5 && !context_is_query) {
@@ -77,9 +94,19 @@ int main(int argc, char **argv) {
         }
     }
     const sxml_byte_view input = read_file(argv[2]);
-    const sxml_byte_view query_text = read_file(argv[1]);
+    const char *step_limit = getenv("SXML_BENCH_MAX_STEPS");
+    uint64_t maximum_steps = 0;
+    if (step_limit != NULL) {
+        char *end = NULL;
+        errno = 0;
+        maximum_steps = strtoull(step_limit, &end, 10);
+        if (errno == ERANGE || *step_limit < '0' || *step_limit > '9' || *end != '\0') {
+            fail(NULL, "SXML_BENCH_MAX_STEPS must be an unsigned integer");
+        }
+    }
     sxml_host_processor *host = sxml_host_processor_create(
-        &(sxml_host_processor_configuration){.feature_mask = UINT32_MAX});
+        &(sxml_host_processor_configuration){.feature_mask = UINT32_MAX,
+                                             .maximum_evaluation_step_count = maximum_steps});
     if (host == NULL) {
         fail(NULL, "Could not create XQuery processor");
     }
@@ -93,15 +120,50 @@ int main(int argc, char **argv) {
         document = sxml_host_query_evaluate(setup, &(sxml_host_query_evaluate_request){0});
         sxml_host_query_destroy(setup);
     } else {
+        if (loads_only) {
+            CALLGRIND_START_INSTRUMENTATION;
+            CALLGRIND_TOGGLE_COLLECT;
+        }
         document = sxml_host_parse(host, &(sxml_host_parse_request){.input = input});
+        if (loads_only) {
+            CALLGRIND_TOGGLE_COLLECT;
+            CALLGRIND_STOP_INSTRUMENTATION;
+        }
     }
     if (document == NULL) {
         fail(host, "Could not create context item");
     }
+    if (loads_only) {
+        sxml_host_value_release(document);
+        if (sxml_host_processor_destroy(host) != 0) {
+            fail(NULL, "Processor leaked allocations");
+        }
+        free((void *)input.bytes);
+        return fputs("loaded", stdout) < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
+    }
+    const sxml_byte_view query_text = read_file(argv[1]);
+    if (prepares_only) {
+        CALLGRIND_START_INSTRUMENTATION;
+        CALLGRIND_TOGGLE_COLLECT;
+    }
     sxml_host_query *query = sxml_host_query_compile(
         host, &(sxml_host_query_compile_request){.query_text = query_text});
+    if (prepares_only) {
+        CALLGRIND_TOGGLE_COLLECT;
+        CALLGRIND_STOP_INSTRUMENTATION;
+    }
     if (query == NULL) {
         fail(host, "Could not compile query");
+    }
+    if (prepares_only) {
+        sxml_host_query_destroy(query);
+        sxml_host_value_release(document);
+        if (sxml_host_processor_destroy(host) != 0) {
+            fail(NULL, "Processor leaked allocations");
+        }
+        free((void *)input.bytes);
+        free((void *)query_text.bytes);
+        return fputs("prepared", stdout) < 0 ? EXIT_FAILURE : EXIT_SUCCESS;
     }
     arena_join *join = argc == 5 && !context_is_query ? arena_join_create(document) : NULL;
     sxml_host_query_evaluate_request request = {.context_value = document};
@@ -114,8 +176,9 @@ int main(int argc, char **argv) {
         }
         sxml_host_value_release(warmup);
     }
+    CALLGRIND_START_INSTRUMENTATION;
     CALLGRIND_TOGGLE_COLLECT;
-    for (unsigned repeat = 0; repeat < 3; ++repeat) {
+    for (unsigned repeat = 0; repeat < evaluations; ++repeat) {
         sxml_host_value *value =
             join == NULL ? sxml_host_query_evaluate(query, &request)
                          : arena_join_evaluate(join, evaluation_mode);
@@ -125,6 +188,7 @@ int main(int argc, char **argv) {
         sxml_host_value_release(value);
     }
     CALLGRIND_TOGGLE_COLLECT;
+    CALLGRIND_STOP_INSTRUMENTATION;
     sxml_host_value *result =
         join == NULL ? sxml_host_query_evaluate(query, &request)
                      : arena_join_evaluate(join, evaluation_mode);
