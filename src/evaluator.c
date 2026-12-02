@@ -7667,15 +7667,22 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
             if (!has_input) {
                 return false;
             }
-            if (plan->integer_operand.atom_kind != SXML_IR_ATOM_KIND_NONE) {
-                sxml_sequence operand;
-                if (!sxml_machine_peek_atom(context, plan->integer_operand, &operand) ||
-                    operand.content.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
-                    return false;
+            if (plan->scalar_body.value != 0) {
+                *status = sxml_evaluate_scalar_loop(context, task->function,
+                    &(sxml_scalar_loop_request){.operation = SXML_SCALAR_LOOP_SUM, .input = inputs.values,
+                        .focus = plan->scalar_focus, .body = plan->scalar_body},
+                    sxml_machine_peek_atom, &result, &handled);
+            } else {
+                if (plan->integer_operand.atom_kind != SXML_IR_ATOM_KIND_NONE) {
+                    sxml_sequence operand;
+                    if (!sxml_machine_peek_atom(context, plan->integer_operand, &operand) ||
+                        operand.content.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+                        return false;
+                    }
+                    inputs.operand = operand.content.payload.integer;
                 }
-                inputs.operand = operand.content.payload.integer;
+                *status = sxml_register_integer_plan_run(context, plan, &inputs, &handled, &result);
             }
-            *status = sxml_register_integer_plan_run(context, plan, &inputs, &handled, &result);
         } else if (plan->reduction == SXML_REGISTER_DISTINCT) {
             sxml_register_distinct_inputs inputs = {0};
             sxml_sequence array;

@@ -31,6 +31,14 @@ static bool include_edge(register_facts *target, unsigned facts) {
 }
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan) {
+    if (plan->scalar_body.value != 0) {
+        return plan->reduction == SXML_REGISTER_SUM &&
+               (plan->result_slot.value != 0) == (plan->continuation.value != 0) &&
+               plan->scalar_focus.context_value.value != 0 && plan->scalar_focus.context_size.value == 0 &&
+               plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE &&
+               plan->path.count == 0 && plan->instruction_count == 1 &&
+               plan->instructions[0].opcode == SXML_REGISTER_SUM_POLYNOMIAL;
+    }
     if (plan->reduction == SXML_REGISTER_STRING_LENGTH ||
         plan->reduction == SXML_REGISTER_STRING_CONTAINS) {
         const bool is_length = plan->reduction == SXML_REGISTER_STRING_LENGTH;
@@ -297,6 +305,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             case SXML_REGISTER_COUNT_COLLECTION:
             case SXML_REGISTER_READ_STRING_LENGTH:
             case SXML_REGISTER_TEST_STRING_CONTAINS:
+            case SXML_REGISTER_SUM_POLYNOMIAL:
             default:
                 return false;
             }

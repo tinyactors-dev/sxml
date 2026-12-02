@@ -882,7 +882,6 @@ static bool compile_integer_sum(reader row, sxml_register_plan *plan) {
     const sxml_ir_expression *producer = take_let(&row, &mapped);
     if (producer == NULL || producer->expression_kind != SXML_IR_EXPRESSION_KIND_MAP ||
         producer->map.flags != 0 || producer->item_demand != 0 ||
-        producer->map.focus.context_position.value != 0 ||
         producer->map.focus.context_size.value != 0) {
         return false;
     }
@@ -912,13 +911,24 @@ static bool compile_integer_sum(reader row, sxml_register_plan *plan) {
     uint8_t operation = 0;
     uint8_t inputs = 0;
     sxml_register_opcode projection = SXML_REGISTER_CAST_INTEGER;
-    if (output->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY &&
+    if (producer->map.focus.context_position.value == 0 &&
+        output->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY &&
         integer_binary_instruction(&output->binary, focus, plan, &operation, &inputs)) {
         projection = SXML_REGISTER_INTEGER_BINARY;
-    } else if (output->expression_kind != SXML_IR_EXPRESSION_KIND_CAST ||
+    } else if (producer->map.focus.context_position.value != 0 ||
+               output->expression_kind != SXML_IR_EXPRESSION_KIND_CAST ||
                output->cast.target_type.index != SXML_TYPE_XS_INTEGER ||
                !reads(output->cast.value, focus)) {
-        return false;
+        if (output->expression_kind != SXML_IR_EXPRESSION_KIND_LET &&
+            output->expression_kind != SXML_IR_EXPRESSION_KIND_BINARY) {
+            return false;
+        }
+        plan->reduction = SXML_REGISTER_SUM;
+        plan->input_rows = producer->map.input;
+        plan->scalar_body = producer->map.body;
+        plan->scalar_focus = producer->map.focus;
+        emit(plan, SXML_REGISTER_SUM_POLYNOMIAL, 0, 0);
+        return true;
     }
     plan->reduction = SXML_REGISTER_SUM;
     plan->input_rows = producer->map.input;
@@ -958,7 +968,7 @@ static bool compile_path_integer_sum(reader row, sxml_register_plan *plan) {
     sxml_forward_path path;
     sxml_ir_slot selected;
     if (!take_path(&row, bound->map.input.slot, &path, &selected) ||
-        !compile_integer_sum(row, plan) || !reads(plan->input_rows, selected)) {
+        !compile_integer_sum(row, plan) || plan->scalar_body.value != 0 || !reads(plan->input_rows, selected)) {
         return false;
     }
     if (plan->continuation.value != 0) {
@@ -1551,7 +1561,7 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             "FinishReduction", "AttributeTally", "OpenValues", "NextValue", "CastInteger",
             "IntegerBinary", "AddInteger", "AffineSum", "OpenDistinct", "NextIndex",
             "NextMember", "AddDistinct", "FinishDistinct", "AppendMapKeys", "CountCollection",
-            "ReadStringLength", "TestStringContains"};
+            "ReadStringLength", "TestStringContains", "SumPolynomial"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
         sxml_text_form_write_text(&out, "Register plan (ordinary IR fallback)\n");
         for (size_t i = 0; i < plan->instruction_count; ++i) {
@@ -1708,6 +1718,7 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             case SXML_REGISTER_APPEND_MAP_KEYS:
             case SXML_REGISTER_COUNT_COLLECTION:
             case SXML_REGISTER_READ_STRING_LENGTH:
+            case SXML_REGISTER_SUM_POLYNOMIAL:
                 if (instruction.opcode == SXML_REGISTER_APPEND_MAP_KEYS && plan->may_consume_base) {
                     sxml_text_form_write_text(&out, " may reuse private base");
                 }
@@ -1742,7 +1753,9 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             }
             sxml_text_form_write_text(&out, "\n");
         }
-        if (plan->reduction == SXML_REGISTER_SUM) {
+        if (plan->scalar_body.value != 0) {
+            sxml_text_form_write_text(&out, "Eligibility: bounded integer polynomial on a stored progression\n");
+        } else if (plan->reduction == SXML_REGISTER_SUM) {
             sxml_text_form_write_text(&out, plan->path.count == 0
                 ? "Eligibility: stored value sequence"
                 : "Eligibility: completed arena with flat untyped values");

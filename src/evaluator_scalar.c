@@ -1047,6 +1047,22 @@ static sxml_status evaluate_map_batches(sxml_dynamic_context *context,
     return SXML_STATUS_OK;
 }
 
+static bool evaluate_polynomial_sum(sxml_dynamic_context *context, const scalar_loop_batch *loop,
+                                    sxml_sequence *result) {
+    const sxml_scalar_plan *plan = loop->action.plan;
+    const uint64_t work = (uint64_t)plan->instruction_count * 8 + 16;
+    sxml_scalar_range_request range;
+    scalar_frame constants;
+    int64_t sum;
+    if (loop->budget < work || !read_affine_input(&loop->action, loop->input, loop->count, &constants, &range) ||
+        !sxml_scalar_sum_polynomial(plan, &range, &sum) ||
+        sxml_dynamic_context_charge_steps(context, work) != SXML_STATUS_OK) {
+        return false;
+    }
+    *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(sum));
+    return true;
+}
+
 sxml_status sxml_try_scalar_integer_projection(
     sxml_dynamic_context *context, sxml_sequence input, sxml_sequence action,
     sxml_scalar_projection *projection) {
@@ -1660,6 +1676,10 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
         }
         doubles = vector.packed_doubles;
     }
+    if (loop->operation == SXML_SCALAR_LOOP_SUM &&
+        (batch.items != NULL || batch.packed_integers != NULL || batch.nodes != NULL || batch.modulus != 0)) {
+        return SXML_STATUS_OK;
+    }
     const scalar_loop_key key = {.owner = owner, .body = loop->body, .focus = loop->focus,
                                  .maps_nodes = batch.nodes != NULL, .maps_doubles = doubles != NULL};
     scalar_loop_cache_entry temporary;
@@ -1705,9 +1725,12 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
         }
         batches.action.capture_slots[i] = captures->bindings[i].register_index;
     }
-    if (plan->scans_tree == (batch.nodes != NULL) &&
-        is_batch_program(&batches.action, loop->operation != SXML_SCALAR_LOOP_MAP)) {
+    const bool predicate = loop->operation != SXML_SCALAR_LOOP_MAP && loop->operation != SXML_SCALAR_LOOP_SUM;
+    if (plan->scans_tree == (batch.nodes != NULL) && is_batch_program(&batches.action, predicate)) {
         switch (loop->operation) {
+        case SXML_SCALAR_LOOP_SUM:
+            *handled = evaluate_polynomial_sum(context, &batches, result);
+            break;
         case SXML_SCALAR_LOOP_MAP:
             status = evaluate_map_batches(context, &batches, result, handled);
             break;

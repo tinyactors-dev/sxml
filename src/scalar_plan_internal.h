@@ -87,10 +87,15 @@ bool sxml_scalar_project_range(const sxml_scalar_plan *plan,
 uint64_t sxml_scalar_prove_inline_arithmetic(const sxml_scalar_plan *plan,
                                             const sxml_scalar_range_request *request);
 
+/* Proves and sums a degree-three-or-less integer polynomial over a range. */
+bool sxml_scalar_sum_polynomial(const sxml_scalar_plan *plan, const sxml_scalar_range_request *request,
+                                int64_t *sum);
+
 SXML_NODISCARD sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit);
 
 typedef enum sxml_scalar_loop_operation {
     SXML_SCALAR_LOOP_MAP,
+    SXML_SCALAR_LOOP_SUM,
     SXML_SCALAR_LOOP_FILTER,
     SXML_SCALAR_LOOP_SOME,
     SXML_SCALAR_LOOP_EVERY,

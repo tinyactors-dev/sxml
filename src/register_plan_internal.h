@@ -40,6 +40,7 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_COUNT_COLLECTION,
     SXML_REGISTER_READ_STRING_LENGTH,
     SXML_REGISTER_TEST_STRING_CONTAINS,
+    SXML_REGISTER_SUM_POLYNOMIAL,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {
@@ -97,6 +98,8 @@ typedef struct sxml_register_plan {
     sxml_byte_view indexed_value;
     sxml_ir_atom input_rows;
     sxml_ir_atom integer_operand;
+    sxml_ir_expression_index scalar_body;
+    sxml_ir_focus scalar_focus;
     sxml_ir_atom indexed_array;
     sxml_ir_atom membership_map;
     bool keeps_present;

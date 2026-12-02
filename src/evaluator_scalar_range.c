@@ -375,3 +375,125 @@ uint64_t sxml_scalar_prove_inline_arithmetic(const sxml_scalar_plan *plan,
     }
     return proven;
 }
+
+enum { SXML_POLYNOMIAL_SAMPLE_COUNT = 4 };
+
+typedef struct scalar_polynomial_samples {
+    int64_t values[SXML_POLYNOMIAL_SAMPLE_COUNT];
+    unsigned degree;
+} scalar_polynomial_samples;
+
+/* Cancel the small denominator before multiplying the factors. */
+static bool choose_small(int64_t count, unsigned order, int64_t *coefficient) {
+    int64_t denominator = 1;
+    for (unsigned index = 2; index <= order; ++index) {
+        denominator *= (int64_t)index;
+    }
+    int64_t product = 1;
+    for (unsigned index = 0; index < order; ++index) {
+        const int64_t factor = count - (int64_t)index;
+        int64_t divisor = denominator;
+        int64_t remainder = factor % divisor;
+        while (remainder != 0) {
+            const int64_t next = divisor % remainder;
+            divisor = remainder;
+            remainder = next;
+        }
+        denominator /= divisor;
+        if (!sxml_integer_multiply_fits(product, factor / divisor, &product)) {
+            return false;
+        }
+    }
+    *coefficient = product;
+    return true;
+}
+
+/* A polynomial is a sum of forward differences times binomial terms.
+   Summing binomial(i, k) for i in [0, count) gives binomial(count, k+1). */
+static bool sum_differences(scalar_polynomial_samples samples, int64_t count, int64_t *sum) {
+    int64_t total = 0;
+    for (unsigned order = 0; order <= samples.degree; ++order) {
+        int64_t coefficient;
+        int64_t term;
+        if (samples.values[0] != 0 &&
+            (!choose_small(count, order + 1, &coefficient) ||
+             !sxml_integer_multiply_fits(coefficient, samples.values[0], &term) ||
+             !sxml_integer_add_fits(total, term, &total))) {
+            return false;
+        }
+        for (unsigned sample = 0; sample < samples.degree - order; ++sample) {
+            if (!sxml_integer_subtract_fits(samples.values[sample + 1], samples.values[sample],
+                                            &samples.values[sample])) {
+                return false;
+            }
+        }
+    }
+    *sum = total;
+    return true;
+}
+
+bool sxml_scalar_sum_polynomial(const sxml_scalar_plan *plan, const sxml_scalar_range_request *request,
+                                int64_t *sum) {
+    int64_t distance;
+    if (plan->has_branches || request->count < SXML_POLYNOMIAL_SAMPLE_COUNT ||
+        request->count > INT64_MAX || request->input_modulus != 0 ||
+        !sxml_integer_subtract_fits(request->last, request->first, &distance)) {
+        return false;
+    }
+    const uint64_t safe = sxml_scalar_prove_inline_arithmetic(plan, request);
+    const int64_t count = (int64_t)request->count;
+    const int64_t step = distance / (count - 1);
+    scalar_polynomial_samples registers[SXML_SCALAR_MAX_SLOTS];
+    for (uint8_t slot = 1; slot < SXML_SCALAR_MAX_SLOTS; ++slot) {
+        if ((request->fixed_slots & (UINT32_C(1) << slot)) != 0) {
+            const int64_t literal = request->fixed_values[slot];
+            registers[slot] = (scalar_polynomial_samples){.values = {literal, literal, literal, literal}};
+        }
+    }
+    registers[1].degree = step == 0 ? 0 : 1;
+    /* Every sampled addition stays between the checked endpoints. */
+    for (unsigned sample = 0; sample < SXML_POLYNOMIAL_SAMPLE_COUNT; ++sample) {
+        registers[1].values[sample] = request->first + (int64_t)sample * step;
+    }
+    if (request->passes_position) {
+        registers[2] = (scalar_polynomial_samples){.values = {1, 2, 3, 4}, .degree = 1};
+    }
+    for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
+        const sxml_scalar_instruction instruction = plan->instructions[pc];
+        scalar_polynomial_samples *output = &registers[instruction.output];
+        switch ((unsigned)instruction.opcode) {
+        case SXML_SCALAR_COPY:
+        case SXML_SCALAR_CHECK_INTEGER:
+            *output = registers[instruction.left];
+            break;
+        case SXML_SCALAR_ARITHMETIC: {
+            const sxml_arithmetic_operator operator = (sxml_arithmetic_operator)instruction.operation;
+            if ((safe & (UINT64_C(1) << pc)) == 0 ||
+                (operator != SXML_ARITHMETIC_OPERATOR_ADD && operator != SXML_ARITHMETIC_OPERATOR_SUBTRACT &&
+                 operator != SXML_ARITHMETIC_OPERATOR_MULTIPLY)) {
+                return false;
+            }
+            const scalar_polynomial_samples *left = &registers[instruction.left];
+            const scalar_polynomial_samples *right = &registers[instruction.right];
+            const unsigned degree = operator == SXML_ARITHMETIC_OPERATOR_MULTIPLY ? left->degree + right->degree :
+                (left->degree > right->degree ? left->degree : right->degree);
+            if (degree >= SXML_POLYNOMIAL_SAMPLE_COUNT) {
+                return false;
+            }
+            output->degree = degree;
+            for (size_t sample = 0; sample < SXML_POLYNOMIAL_SAMPLE_COUNT; ++sample) {
+                if (!sxml_operator_inline_integer_value(operator, left->values[sample],
+                                                         right->values[sample], &output->values[sample])) {
+                    return false;
+                }
+            }
+            break;
+        }
+        case SXML_SCALAR_RETURN:
+            return sum_differences(*output, count, sum);
+        default:
+            return false;
+        }
+    }
+    return false;
+}
