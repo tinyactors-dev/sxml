@@ -794,3 +794,18 @@ ordinary arbitrary-precision reduction.
 
 All three returned 41,428,614,284. The summary also serves
 ordinary XPath and XQuery vectors produced outside `for-each`.
+
+## Dispatching integer callbacks in blocks
+
+A straight-line callback on stored integers can run each
+register instruction across 32 items before dispatching the
+next instruction. This pays for opcode dispatch once per block,
+keeps values unboxed within the block, and still checks each
+operation for overflow or division by zero. If a check fails,
+the ordinary evaluator runs the original callback in item order.
+
+On the same query, block execution brought the native
+instruction count from 55,709,526 to 16,222,285 with the same
+result. The shared checked multiplication also reduced the
+100,000-step scalar fold from 44,411,354 to 39,711,354
+instructions, with its result unchanged.

@@ -1664,6 +1664,15 @@ static void test_scalar_callbacks_keep_language_semantics(sxml_test_state *state
         "head(for-each(1 to 2, fn($x) { 10 idiv (2 - $x) })))");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2 4 6 3 3 2 3.5 10")));
+    run.expression_text = TEXT(
+        "sum(for-each(reverse(1 to 65), fn($x, $p) { ((($x + $p) * 2 - 1) idiv 2) mod 33 })), "
+        "sum(for-each((1 to 67) ! (. * 2), fn($x) { $x - 1 })), "
+        "max(for-each(9223372036854775740 to 9223372036854775807, fn($x) { $x * 2 }))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2080 4489 18446744073709551614")));
+    run.expression_text = TEXT("sum(for-each(1 to 65, fn($x) { 256 idiv (65 - $x) }))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_DYNAMIC_ERROR);
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

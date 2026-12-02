@@ -68,6 +68,51 @@ static inline bool sxml_integer_add_fits(int64_t left, int64_t right, int64_t *s
     return true;
 }
 
+static inline bool sxml_integer_subtract_fits(int64_t left, int64_t right, int64_t *difference) {
+    if ((right < 0 && left > INT64_MAX + right) ||
+        (right > 0 && left < INT64_MIN + right)) {
+        return false;
+    }
+    *difference = left - right;
+    return true;
+}
+
+static inline bool sxml_integer_multiply_fits(int64_t left, int64_t right, int64_t *product) {
+#if defined(__has_builtin)
+#if __has_builtin(__builtin_mul_overflow)
+    int64_t value;
+    if (__builtin_mul_overflow(left, right, &value)) {
+        return false;
+    }
+    *product = value;
+    return true;
+#endif
+#endif
+    if ((left > 0 && (right > 0 ? left > INT64_MAX / right : right < INT64_MIN / left)) ||
+        (left < 0 && (right > 0 ? left < INT64_MIN / right : right < INT64_MAX / left))) {
+        return false;
+    }
+    *product = left * right;
+    return true;
+}
+
+static inline bool sxml_integer_divide_fits(int64_t left, int64_t right, int64_t *quotient) {
+    if (right == 0 || (right == -1 && left == INT64_MIN)) {
+        return false;
+    }
+    *quotient = left / right;
+    return true;
+}
+
+static inline bool sxml_integer_modulo_fits(int64_t left, int64_t right, int64_t *remainder) {
+    if (right == 0) {
+        return false;
+    }
+    /* INT64_MIN % -1 is undefined in C. */
+    *remainder = right == -1 ? 0 : left % right;
+    return true;
+}
+
 /* Computes on two inline integers if the result also fits inline. */
 bool sxml_operator_inline_integer_value(sxml_arithmetic_operator operator,
                                          int64_t left, int64_t right, int64_t *result);

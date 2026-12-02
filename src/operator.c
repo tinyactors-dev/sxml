@@ -279,41 +279,6 @@ typedef struct sxml_integer_operands {
     int64_t right_operand;
 } sxml_integer_operands;
 
-static bool sxml_integer_subtract_fits(sxml_integer_operands operands,
-                                       int64_t *difference) {
-    int64_t left = operands.left_operand;
-    int64_t right = operands.right_operand;
-    if ((right < 0 && left > INT64_MAX + right) ||
-        (right > 0 && left < INT64_MIN + right)) {
-        return false;
-    }
-    *difference = left - right;
-    return true;
-}
-
-static bool sxml_integer_multiply_fits(sxml_integer_operands operands,
-                                       int64_t *product) {
-    int64_t left = operands.left_operand;
-    int64_t right = operands.right_operand;
-    if (left == 0 || right == 0) {
-        *product = 0;
-        return true;
-    }
-    bool overflows = false;
-    if (left > 0) {
-        overflows =
-            right > 0 ? left > INT64_MAX / right : right < INT64_MIN / left;
-    } else {
-        overflows =
-            right > 0 ? left < INT64_MIN / right : right < INT64_MAX / left;
-    }
-    if (overflows) {
-        return false;
-    }
-    *product = left * right;
-    return true;
-}
-
 /* ---------------------------------------------- Decimal and integer path */
 
 /* What a decimal computation needs besides its operands. */
@@ -491,36 +456,22 @@ sxml_inline_integers_compute(sxml_arithmetic_operator arithmetic_operator,
             operands.left_operand, operands.right_operand, &outcome.integer);
         break;
     case SXML_ARITHMETIC_OPERATOR_SUBTRACT:
-        outcome.has_result =
-            sxml_integer_subtract_fits(operands, &outcome.integer);
+        outcome.has_result = sxml_integer_subtract_fits(
+            operands.left_operand, operands.right_operand, &outcome.integer);
         break;
     case SXML_ARITHMETIC_OPERATOR_MULTIPLY:
-        outcome.has_result =
-            sxml_integer_multiply_fits(operands, &outcome.integer);
+        outcome.has_result = sxml_integer_multiply_fits(
+            operands.left_operand, operands.right_operand, &outcome.integer);
         break;
     case SXML_ARITHMETIC_OPERATOR_DIVIDE:
         break;
     case SXML_ARITHMETIC_OPERATOR_INTEGER_DIVIDE:
-        /* C division truncates toward zero, as op:numeric-integer-divide
-           does; INT64_MIN idiv -1 overflows. */
-        if (operands.right_operand != 0 &&
-            !(operands.left_operand == INT64_MIN &&
-              operands.right_operand == -1)) {
-            outcome.has_result = true;
-            outcome.integer = operands.left_operand / operands.right_operand;
-        }
+        outcome.has_result = sxml_integer_divide_fits(
+            operands.left_operand, operands.right_operand, &outcome.integer);
         break;
     case SXML_ARITHMETIC_OPERATOR_MODULO:
-        /* The remainder takes the sign of the dividend in C as in
-           op:numeric-mod; x mod -1 is 0 (and INT64_MIN % -1 is undefined
-           in C). */
-        if (operands.right_operand == -1) {
-            outcome.has_result = true;
-            outcome.integer = 0;
-        } else if (operands.right_operand != 0) {
-            outcome.has_result = true;
-            outcome.integer = operands.left_operand % operands.right_operand;
-        }
+        outcome.has_result = sxml_integer_modulo_fits(
+            operands.left_operand, operands.right_operand, &outcome.integer);
         break;
     }
     return outcome;
