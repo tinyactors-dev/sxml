@@ -620,6 +620,12 @@ static bool read_batch_input(sxml_sequence input, scalar_batch_input *batch) {
     return true;
 }
 
+static bool read_batch_nodes(const sxml_dynamic_context *context, sxml_sequence input,
+                              sxml_stored_node_span *nodes) {
+    return sxml_sequence_read_stored_node_span(input, nodes) && nodes->tree->is_completed_arena &&
+           nodes->tree->name_pool == sxml_item_heap_get_name_pool(context->item_heap);
+}
+
 static int64_t range_numerator_at(scalar_batch_input input, uint64_t index) {
     return sxml_integer_progression_at((sxml_integer_progression){.first = input.first, .step = input.step}, index);
 }
@@ -1305,7 +1311,7 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
         count > INT64_MAX) {
         return SXML_STATUS_OK;
     }
-    if (sxml_sequence_read_stored_node_span(loop->input, &nodes) && nodes.tree->is_completed_arena) {
+    if (read_batch_nodes(context, loop->input, &nodes)) {
         batch.nodes = &nodes;
     } else if (!read_batch_input(loop->input, &batch)) {
         return SXML_STATUS_OK;
@@ -1350,5 +1356,58 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
         }
     }
     sxml_allocator_release(context->allocator, plan);
+    return status;
+}
+
+sxml_status sxml_evaluate_attribute_string_projection(
+    sxml_dynamic_context *context, const sxml_ir_function *owner, const sxml_scalar_loop_request *loop,
+    sxml_sequence *result, bool *handled) {
+    *handled = false;
+    uint64_t budget;
+    sxml_stored_node_span nodes;
+    sxml_name_identifier name;
+    if (!uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget) ||
+        !read_batch_nodes(context, loop->input, &nodes) ||
+        nodes.count < 128 || nodes.count > budget / 24 ||
+        !sxml_describe_attribute_string_projection(owner, loop, &name)) {
+        return SXML_STATUS_OK;
+    }
+    void *memory = NULL;
+    sxml_status status = sxml_allocator_allocate_array(context->allocator,
+        (sxml_array_allocation_request){.element_count = nodes.count,
+                                        .element_size = sizeof(sxml_item), .element_alignment = alignof(sxml_item)},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_item *items = memory;
+    uint32_t hint = 0;
+    size_t produced = 0;
+    while (produced < nodes.count) {
+        const sxml_node_reference row = {.tree = nodes.tree, .node_index = {.index = nodes.numbers[produced]}};
+        sxml_byte_view text;
+        if (!sxml_arena_flat_untyped_attribute(row, name, &hint, &text)) {
+            break;
+        }
+        status = sxml_atomic_string_from_utf8(context->item_heap, text, &items[produced]);
+        if (status != SXML_STATUS_OK) {
+            break;
+        }
+        produced += 1;
+    }
+    if (status == SXML_STATUS_OK && produced == nodes.count) {
+        status = sxml_dynamic_context_charge_steps(context, (uint64_t)produced * 8);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_sequence_make_vector_taking(context->item_heap,
+                (sxml_item_view){.items = items, .item_count = produced}, result);
+            *handled = status == SXML_STATUS_OK;
+        }
+    }
+    if (!*handled) {
+        for (size_t i = 0; i < produced; ++i) {
+            sxml_item_release(items[i]);
+        }
+    }
+    sxml_allocator_release(context->allocator, memory);
     return status;
 }

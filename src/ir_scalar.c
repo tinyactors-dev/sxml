@@ -199,23 +199,22 @@ static bool uses_direct_input(const sxml_ir_expression *expression) {
 
 /* Read one named axis from the node parameter. Leave both sequence slots
    outside the scalar register set; any later reference to either bails. */
-static bool take_path(const scalar_compiler *compiler, const sxml_ir_expression *binding,
+static bool take_path(const sxml_ir_unit *unit, sxml_ir_slot focus, bool attributes_only,
+                      const sxml_ir_expression *binding,
                       sxml_forward_path_step *step, sxml_ir_slot *value,
                       sxml_ir_expression_index *tail) {
     sxml_forward_path path;
-    const sxml_ir_slot focus = compiler->maps_region ? compiler->region_slots[1] : (sxml_ir_slot){.value = 1};
-    if (!sxml_ir_describe_forward_path(compiler->function->unit, binding->let.bound_expression,
-                                      focus, &path) ||
+    if (!sxml_ir_describe_forward_path(unit, binding->let.bound_expression, focus, &path) ||
         path.count != 1 || path.steps[0].name.index == 0 ||
-        (compiler->maps_region && path.steps[0].axis != SXML_AXIS_ATTRIBUTE)) {
+        (attributes_only && path.steps[0].axis != SXML_AXIS_ATTRIBUTE)) {
         return false;
     }
     *step = path.steps[0];
     *value = binding->let.variable;
     *tail = binding->let.body;
-    const sxml_ir_expression *order_binding = get_expression(compiler, *tail);
+    const sxml_ir_expression *order_binding = sxml_ir_unit_get_expression(unit, *tail);
     if (is_binding(order_binding)) {
-        const sxml_ir_expression *order = get_expression(compiler, order_binding->let.bound_expression);
+        const sxml_ir_expression *order = sxml_ir_unit_get_expression(unit, order_binding->let.bound_expression);
         if (order->expression_kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER &&
             uses_direct_input(order) && reads(order->document_order.input, *value)) {
             *value = order_binding->let.variable;
@@ -223,6 +222,50 @@ static bool take_path(const scalar_compiler *compiler, const sxml_ir_expression 
         }
     }
     return true;
+}
+
+bool sxml_describe_attribute_string_projection(const sxml_ir_function *owner,
+                                                const sxml_scalar_loop_request *loop,
+                                                sxml_name_identifier *name) {
+    const sxml_ir_unit *unit = owner->unit;
+    const sxml_ir_expression *binding = sxml_ir_unit_get_expression(unit, loop->body);
+    sxml_forward_path_step step;
+    sxml_ir_slot value;
+    sxml_ir_expression_index tail;
+    if (!is_binding(binding) || !uses_direct_input(binding) ||
+        !take_path(unit, loop->focus.context_value, true, binding, &step, &value, &tail)) {
+        return false;
+    }
+    const sxml_ir_expression *call = sxml_ir_unit_get_expression(unit, tail);
+    if (is_binding(call)) {
+        const sxml_ir_expression *check = sxml_ir_unit_get_expression(unit, call->let.bound_expression);
+        if (check->expression_kind != SXML_IR_EXPRESSION_KIND_COERCE || !uses_direct_input(check) ||
+            check->coercion.role != SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT ||
+            check->coercion.sequence_type.item_type.index != SXML_TYPE_ITEM ||
+            check->coercion.sequence_type.occurrence != SXML_OCCURRENCE_ZERO_OR_ONE ||
+            !reads(check->coercion.value, value)) {
+            return false;
+        }
+        value = call->let.variable;
+        call = sxml_ir_unit_get_expression(unit, call->let.body);
+    }
+    if (call->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL || !uses_direct_input(call) ||
+        call->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+        return false;
+    }
+    const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(unit, call->static_call.arguments);
+    if (arguments.atom_count != 1 || !reads(arguments.atoms[0], value)) {
+        return false;
+    }
+    const sxml_native_function *target = call->static_call.target.native_function;
+    for (size_t i = 0; i < sxml_function_library_string.native_function_count; ++i) {
+        if (target == &sxml_function_library_string.native_functions[i] &&
+            sxml_byte_view_equals(target->local_name, SXML_BYTE_VIEW_FROM_LITERAL("string"))) {
+            *name = step.name;
+            return true;
+        }
+    }
+    return false;
 }
 
 static bool integer_attribute(scalar_compiler *compiler, sxml_forward_path_step step,
@@ -570,8 +613,9 @@ static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
         sxml_forward_path_step step;
         sxml_ir_slot slot;
         sxml_ir_expression_index tail;
+        const sxml_ir_slot focus = compiler->maps_region ? compiler->region_slots[1] : (sxml_ir_slot){.value = 1};
         if ((!compiler->maps_region || compiler->maps_tree) && reader.inline_local == 0 &&
-            take_path(compiler, value, &step, &slot, &tail)) {
+            take_path(compiler->function->unit, focus, compiler->maps_region, value, &step, &slot, &tail)) {
             uint8_t destination = output;
             if (step.axis == SXML_AXIS_ATTRIBUTE) {
                 const sxml_ir_expression *cast = get_expression(compiler, tail);

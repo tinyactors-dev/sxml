@@ -112,6 +112,9 @@ SXML_NODISCARD sxml_status sxml_compile_scalar_loop(sxml_allocator allocator,
                                                     const sxml_scalar_loop_request *loop,
                                                     sxml_scalar_loop_captures *captures,
                                                     sxml_scalar_plan **plan);
+bool sxml_describe_attribute_string_projection(const sxml_ir_function *owner,
+                                                const sxml_scalar_loop_request *loop,
+                                                sxml_name_identifier *name);
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out);
 
 typedef struct sxml_dynamic_context sxml_dynamic_context;
@@ -138,6 +141,9 @@ SXML_NODISCARD sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_c
 SXML_NODISCARD sxml_status sxml_evaluate_scalar_loop(
     sxml_dynamic_context *context, const sxml_ir_function *owner, const sxml_scalar_loop_request *loop,
     sxml_scalar_capture_reader read_capture, sxml_sequence *result, bool *handled);
+SXML_NODISCARD sxml_status sxml_evaluate_attribute_string_projection(
+    sxml_dynamic_context *context, const sxml_ir_function *owner, const sxml_scalar_loop_request *loop,
+    sxml_sequence *result, bool *handled);
 
 typedef struct sxml_scalar_projection {
     sxml_sequence value;

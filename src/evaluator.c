@@ -4122,8 +4122,11 @@ static sxml_status sxml_try_scalar_loop(sxml_dynamic_context *context,
         return SXML_STATUS_OK;
     }
     sxml_sequence result;
-    const sxml_status status =
+    sxml_status status =
         sxml_evaluate_scalar_loop(context, task->function, request, sxml_machine_peek_atom, &result, handled);
+    if (status == SXML_STATUS_OK && !*handled && request->operation == SXML_SCALAR_LOOP_MAP) {
+        status = sxml_evaluate_attribute_string_projection(context, task->function, request, &result, handled);
+    }
     return status == SXML_STATUS_OK && *handled ? sxml_machine_finish(context, result) : status;
 }
 
@@ -5669,6 +5672,40 @@ static sxml_status sxml_resolve_sort_key_rules(sxml_dynamic_context *context,
     return status;
 }
 
+static sxml_status sxml_sorted_value(sxml_dynamic_context *context, const sxml_loop_state *loop,
+                                     const size_t *indices, sxml_sequence *value) {
+    const sxml_sort_state *state = loop->sort_state;
+    sxml_stored_node_span nodes;
+    const bool stores_nodes = sxml_sequence_read_stored_node_span(loop->input, &nodes);
+    void *memory = NULL;
+    sxml_status status = sxml_allocator_allocate_array(context->allocator,
+        (sxml_array_allocation_request){.element_count = state->item_count,
+            .element_size = stores_nodes ? sizeof(uint32_t) : sizeof(sxml_item),
+            .element_alignment = stores_nodes ? alignof(uint32_t) : alignof(sxml_item)}, &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (stores_nodes) {
+        uint32_t *numbers = memory;
+        nodes.is_document_ordered = true;
+        for (size_t position = 0; position < state->item_count; ++position) {
+            numbers[position] = nodes.numbers[indices[position]];
+            nodes.is_document_ordered &= position == 0 || numbers[position - 1] < numbers[position];
+        }
+        nodes.numbers = numbers;
+        status = sxml_sequence_make_stored_node_vector(context->item_heap, nodes, value);
+    } else {
+        sxml_item *items = memory;
+        for (size_t position = 0; position < state->item_count; ++position) {
+            items[position] = state->items[indices[position]];
+        }
+        status = sxml_sequence_make_vector(context->item_heap,
+            (sxml_item_view){.items = items, .item_count = state->item_count}, value);
+    }
+    sxml_allocator_release(context->allocator, memory);
+    return status;
+}
+
 /* Sorts the items of the SORT on top by their computed keys and finishes
    with them. */
 static sxml_status sxml_sort_finish(sxml_dynamic_context *context,
@@ -5753,27 +5790,9 @@ static sxml_status sxml_sort_finish(sxml_dynamic_context *context,
                                        .compare = sxml_compare_sort_keys,
                                        .compare_state = &comparison});
     }
-    sxml_item *sorted_items = NULL;
-    void *sorted_memory = NULL;
-    if (status == SXML_STATUS_OK) {
-        status = sxml_allocator_allocate(
-            context->allocator,
-            (sxml_allocation_request){.byte_count = item_count * sizeof(sxml_item),
-                                      .alignment = alignof(sxml_item)},
-            &sorted_memory);
-        sorted_items = sorted_memory;
-    }
     sxml_sequence value = sxml_sequence_empty();
     if (status == SXML_STATUS_OK) {
-        for (size_t position = 0; position < item_count; position += 1) {
-            sorted_items[position] = sort_state->items[indices[position]];
-        }
-        status = sxml_sequence_make_vector(
-            context->item_heap,
-            (sxml_item_view){.items = sorted_items, .item_count = item_count}, &value);
-    }
-    if (sorted_memory != NULL) {
-        sxml_allocator_release(context->allocator, sorted_memory);
+        status = sxml_sorted_value(context, &task->details.loop, indices, &value);
     }
     sxml_allocator_release(context->allocator, memory);
     sxml_allocator_release(context->allocator, rules_memory);

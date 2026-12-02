@@ -1355,3 +1355,15 @@ Sorting the catalog on two numeric attributes went from 253,775,471
 to 116,242,532 native instructions. All 24,448 ordered IDs matched.
 Tests cover a sort with one integer and one string key, plus an
 invalid cast that must still raise an error.
+
+## Keeping sorted XML rows packed through projection
+
+A sort can carry forward the original node numbers in the new order.
+A loop whose body reads one named attribute with `fn:string` can
+then build the result strings straight from those rows. It reuses
+the verified attribute offset and the ordinary UTF-8 string builder.
+
+The catalog sort and ID projection fell from 116,242,532 to
+35,150,569 native instructions. All ordered IDs matched. Tests
+cover namespace-qualified attributes, Unicode text, missing
+attributes, and a path that restores document order after sorting.

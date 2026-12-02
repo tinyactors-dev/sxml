@@ -318,6 +318,18 @@ static const value_case value_cases[] = {
      "return try { for $row in $tree/row order by xs:integer($row/@k) return $row/@n } "
      "catch err:FORG0001 { 'bad key' }",
      "\"bad key\""},
+    {"declare namespace p = 'urn:labels'; "
+     "let $tree := <rows>{for $i in 1 to 160 "
+     "return <row n='{$i}' label='other' p:label='β{$i}'/>}</rows>, "
+     "$sorted := for $row in $tree/row order by xs:integer($row/@n) descending return $row, "
+     "$labels := for $row in $sorted return string($row/@p:label) "
+     "return (count($labels), $labels[1], $labels[33], $labels[last()], string(($sorted/@n)[1]))",
+     "160 \"β160\" \"β128\" \"β1\" \"1\""},
+    {"let $tree := <rows>{for $i in 1 to 160 "
+     "return if ($i eq 159) then <row/> else <row label='{$i}'/>}</rows>, "
+     "$labels := for $row in $tree/row return string($row/@label) "
+     "return (count($labels), $labels[158], $labels[159], $labels[160])",
+     "160 \"158\" \"\" \"160\""},
     {"for $x in ([2], [1]) order by $x(1) return $x(1)", "1 2"},
     {"for $x allowing empty in () order by $x return (exists($x), 'row')", "false() \"row\""},
     {"for $x in (3, 1, 2) let $label := 'row' order by $x count $n return $label || $n || $x",
