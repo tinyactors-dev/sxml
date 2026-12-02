@@ -2245,3 +2245,15 @@ with the same output. The fixture is `sibling-axis-ranks.xq`.
 The counts cover an expanded name, an element wildcard, and `node()`.
 The regression also covers mixed XML content, nested elements, and
 the sibling-or-self variants.
+
+## Selecting the last sibling in axis order
+
+A sibling step with the predicate `[last()]` can start at the far
+end of its parent's children and find the nearest match there. On
+the reverse preceding-sibling axis, this returns the earliest
+matching sibling in document order. The forward axis starts at
+the last child. Both stop at the origin and respect the node test.
+
+Two endpoint lookups at each of 50 positions in the 24,448-person
+XMark input went from 617,601,472 to 2,923,180 native instructions
+with the same IDs. The fixture is `sibling-axis-last.xq`.

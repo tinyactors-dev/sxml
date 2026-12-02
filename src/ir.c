@@ -535,7 +535,9 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
     if ((axis != SXML_AXIS_CHILD && axis != SXML_AXIS_ATTRIBUTE &&
          axis != SXML_AXIS_DESCENDANT && axis != SXML_AXIS_DESCENDANT_OR_SELF &&
          axis != SXML_AXIS_PRECEDING && axis != SXML_AXIS_PRECEDING_OR_SELF &&
-         axis != SXML_AXIS_FOLLOWING && axis != SXML_AXIS_FOLLOWING_OR_SELF) ||
+         axis != SXML_AXIS_FOLLOWING && axis != SXML_AXIS_FOLLOWING_OR_SELF &&
+         axis != SXML_AXIS_PRECEDING_SIBLING && axis != SXML_AXIS_PRECEDING_SIBLING_OR_SELF &&
+         axis != SXML_AXIS_FOLLOWING_SIBLING && axis != SXML_AXIS_FOLLOWING_SIBLING_OR_SELF) ||
         !named_path_step(unit, &step->step, &name, true)) {
         return false;
     }

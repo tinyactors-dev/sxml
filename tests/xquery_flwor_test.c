@@ -318,6 +318,18 @@ static const value_case value_cases[] = {
      "and count(following-sibling::*) eq 300 - $position "
      "and count(preceding-sibling::node()) eq $position - 1)",
      "true()"},
+    {"declare namespace t = 'urn:sibling-last'; "
+     "let $root := <top><outer><t:row id='nested'/></outer><t:row id='earliest'/><t:row id='near'/>"
+     "<!-- split --><reference id='ref'/><t:row id='later'/><t:row id='latest'/><other id='final'/></top>, "
+     "$reference := $root/reference "
+     "return ($reference ! string(preceding-sibling::t:row[last()]/@id), "
+     "$reference ! string(following-sibling::t:row[last()]/@id), "
+     "$reference ! string(following-sibling::*[last()]/@id), "
+     "$root/t:row[1] ! string(preceding-sibling-or-self::t:row[last()]/@id), "
+     "$root/t:row[last()] ! string(following-sibling-or-self::t:row[last()]/@id), "
+     "$reference/@id ! empty(preceding-sibling::*[last()]), "
+     "$root ! string(preceding-sibling-or-self::*[last()]/name()))",
+     "\"earliest\" \"latest\" \"final\" \"earliest\" \"latest\" true() \"top\""},
     {"let $output := (3037000490 to 3037000620) ! (. * . - 7) "
      "return ($output[1], $output[11], $output[12], $output[last()])",
      "9223371976260240093 9223372037000249993 9223372043074250994 9223372765880384393"},
