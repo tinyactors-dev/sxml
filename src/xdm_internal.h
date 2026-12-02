@@ -392,9 +392,10 @@ SXML_NODISCARD sxml_status sxml_sequence_join_stored_pair(sxml_item_heap *heap, 
                                                         sxml_sequence *result);
 
 typedef struct sxml_atomic_vector {
-    /* Exactly one of the two storage pointers is set. */
+    /* Exactly one storage pointer is set. */
     const sxml_item *items;
     const int64_t *packed_integers;
+    const double *packed_doubles;
     size_t count;
     /* xs:anyAtomicType when the annotations differ. */
     sxml_type_identifier common_type;

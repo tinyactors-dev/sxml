@@ -2141,3 +2141,16 @@ end of the axis, including the reverse order of `preceding`.
 Both queries produced identical output over the 24,448-person tree.
 The tests also check nested elements, comments, attribute origins,
 and the `-or-self` axes.
+
+## Storing double columns without item headers
+
+A large homogeneous `xs:double` sequence can store eight bytes per
+value. Slices share the packed storage, and numeric reducers can read
+it directly. Indexed access and iteration still return `xs:double`
+items, including signed zero.
+
+The 100,000-value construction, slice, and reduction benchmark went
+from 410,557,817 to 410,945,391 native instructions, an increase of
+0.09%. It produced identical output while halving the vector's
+per-value storage. The layout provides contiguous operands for
+floating-point register programs.

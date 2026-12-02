@@ -603,7 +603,13 @@ static bool is_float_column(sxml_atomic_vector vector) {
 static bool sum_floating_vector(const sxml_function_call *call, sxml_atomic_vector vector,
                                 aggregate_sum *sum) {
     sxml_item item;
-    if (is_double_column(vector)) {
+    if (vector.packed_doubles != NULL) {
+        double total = vector.packed_doubles[0];
+        for (size_t index = 1; index < vector.count; ++index) {
+            total += vector.packed_doubles[index];
+        }
+        item = sxml_atomic_item_from_double(total);
+    } else if (is_double_column(vector)) {
         double total = vector.items[0].payload.double_number;
         for (size_t index = 1; index < vector.count; ++index) {
             total += vector.items[index].payload.double_number;
@@ -1045,8 +1051,13 @@ typedef struct floating_extreme_result {
     sxml_sequence value;
 } floating_extreme_result;
 
-static double floating_value(sxml_item item, bool is_double) {
-    return is_double ? item.payload.double_number : (double)item.payload.float_number;
+static double floating_value(const sxml_atomic_vector *vector, size_t index) {
+    if (vector->packed_doubles != NULL) {
+        return vector->packed_doubles[index];
+    }
+    const sxml_item item = vector->items[index];
+    return vector->common_representation == SXML_ITEM_REPRESENTATION_DOUBLE
+        ? item.payload.double_number : (double)item.payload.float_number;
 }
 
 static sxml_status floating_extreme(const sxml_function_call *call, extreme_kind kind,
@@ -1061,11 +1072,11 @@ static sxml_status floating_extreme(const sxml_function_call *call, extreme_kind
     }
     result->handled = true;
     size_t best_index = 0;
-    double best = floating_value(vector.items[0], is_double);
+    double best = floating_value(&vector, 0);
     if (!isnan(best)) {
         /* The generic comparator reads the implicit timezone at its
            first comparison, which only follows two non-NaN items. */
-        if (call->dynamic_context != NULL && !isnan(floating_value(vector.items[1], is_double))) {
+        if (call->dynamic_context != NULL && !isnan(floating_value(&vector, 1))) {
             int16_t timezone;
             const sxml_status status = sxml_dynamic_context_read_implicit_timezone(call->dynamic_context, &timezone);
             if (status != SXML_STATUS_OK) {
@@ -1073,7 +1084,7 @@ static sxml_status floating_extreme(const sxml_function_call *call, extreme_kind
             }
         }
         for (size_t index = 1; index < vector.count; ++index) {
-            const double candidate = floating_value(vector.items[index], is_double);
+            const double candidate = floating_value(&vector, index);
             if (isnan(candidate)) {
                 best_index = index;
                 break;
@@ -1084,7 +1095,8 @@ static sxml_status floating_extreme(const sxml_function_call *call, extreme_kind
             }
         }
     }
-    result->value = sxml_sequence_from_item(vector.items[best_index]);
+    result->value = sxml_sequence_from_item(vector.packed_doubles != NULL
+        ? sxml_atomic_item_from_double(vector.packed_doubles[best_index]) : vector.items[best_index]);
     return SXML_STATUS_OK;
 }
 

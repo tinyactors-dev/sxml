@@ -13,6 +13,7 @@
 #include "test_runner.h"
 #include "xdm_internal.h"
 
+#include <math.h>
 #include <stdalign.h>
 #include <string.h>
 
@@ -552,6 +553,34 @@ static void test_vectors_hold_their_items(sxml_test_state *state) {
     heap_fixture_destroy(&fixture);
 }
 
+static void test_packed_double_vectors_and_slices(sxml_test_state *state) {
+    heap_fixture fixture;
+    SXML_TEST_REQUIRE(state, default_heap_fixture_create(&fixture) == SXML_STATUS_OK);
+    sxml_item items[96];
+    for (size_t index = 0; index < SXML_TEST_COUNT(items); ++index) {
+        items[index] = sxml_atomic_item_from_double(index == 4 ? -0.0 : (double)index / 2.0);
+    }
+    sxml_sequence sequence;
+    SXML_TEST_REQUIRE(state, sxml_sequence_make_vector(fixture.item_heap,
+        (sxml_item_view){.items = items, .item_count = SXML_TEST_COUNT(items)}, &sequence) == SXML_STATUS_OK);
+    sxml_sequence slice;
+    SXML_TEST_REQUIRE(state, sxml_sequence_make_slice(fixture.item_heap,
+        &(sxml_item_span){.input = sequence, .first_index = 4, .has_end = true, .end_index = 92},
+        &slice) == SXML_STATUS_OK);
+    sxml_sequence_release(sequence);
+    sxml_atomic_vector proof;
+    SXML_TEST_REQUIRE(state, sxml_sequence_read_atomic_vector(slice, &proof) && proof.packed_doubles != NULL);
+    SXML_TEST_EXPECT(state, proof.count == 88 && proof.common_type.index == SXML_TYPE_XS_DOUBLE);
+    SXML_TEST_EXPECT(state, signbit(proof.packed_doubles[0]) && proof.packed_doubles[87] == 45.5);
+    sxml_item item;
+    SXML_TEST_REQUIRE(state, sxml_sequence_get_item(slice, (sxml_item_request){.item_index = 0}, &item) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_item_get_type_annotation(item).index == SXML_TYPE_XS_DOUBLE &&
+                            signbit(item.payload.double_number));
+    sxml_sequence_release(slice);
+    SXML_TEST_EXPECT(state, live_cell_count(&fixture) == 0);
+    heap_fixture_destroy(&fixture);
+}
+
 static void test_short_vectors_need_no_cell(sxml_test_state *state) {
     heap_fixture fixture;
     SXML_TEST_REQUIRE(state, default_heap_fixture_create(&fixture) ==
@@ -978,6 +1007,8 @@ static const sxml_test_case xdm_test_cases[] = {
      .function = test_empty_and_single_item_sequences},
     {.name = "vectors_hold_their_items",
      .function = test_vectors_hold_their_items},
+    {.name = "packed_double_vectors_and_slices",
+     .function = test_packed_double_vectors_and_slices},
     {.name = "short_vectors_need_no_cell",
      .function = test_short_vectors_need_no_cell},
     {.name = "iterator_walks_single_item_once",

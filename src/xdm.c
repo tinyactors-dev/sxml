@@ -842,6 +842,88 @@ sxml_status sxml_sequence_allocate_packed_integers(sxml_item_heap *heap, size_t 
     return SXML_STATUS_OK;
 }
 
+typedef struct sxml_packed_double_cell {
+    sxml_cell cell;
+    size_t count;
+    double values[];
+} sxml_packed_double_cell;
+
+static sxml_status packed_double_count(sxml_cell *cell, sxml_error_record *error_record, uint64_t *count) {
+    (void)error_record;
+    *count = ((const sxml_packed_double_cell *)cell)->count;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status packed_double_get_item(sxml_cell *cell, sxml_item_request request, sxml_item *item) {
+    const sxml_packed_double_cell *vector = (const sxml_packed_double_cell *)cell;
+    if (request.item_index >= vector->count) {
+        return SXML_STATUS_INDEX_OUT_OF_RANGE;
+    }
+    *item = sxml_atomic_item_from_double(vector->values[request.item_index]);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status packed_double_next(sxml_sequence_iterator *iterator,
+                                     sxml_error_record *error_record, sxml_iteration_step *step) {
+    (void)error_record;
+    const sxml_packed_double_cell *vector =
+        (const sxml_packed_double_cell *)sxml_item_get_cell(iterator->sequence.content);
+    if (iterator->next_item_index >= vector->count) {
+        *step = (sxml_iteration_step){0};
+    } else {
+        *step = (sxml_iteration_step){.has_item = true,
+            .item = sxml_atomic_item_from_double(vector->values[iterator->next_item_index++])};
+    }
+    return SXML_STATUS_OK;
+}
+
+static const sxml_sequence_cell_operations packed_double_operations = {
+    .sequence_representation = SXML_SEQUENCE_REPRESENTATION_VECTOR,
+    .count = packed_double_count,
+    .get_item = packed_double_get_item,
+    .next = packed_double_next,
+};
+
+static const sxml_cell_class packed_double_cell_class = {
+    .class_name = SXML_BYTE_VIEW_INITIALIZER("packed doubles"),
+    .sequence_operations = &packed_double_operations,
+};
+
+static bool contains_only_doubles(sxml_item_view items) {
+    for (size_t index = 0; index < items.item_count; ++index) {
+        const sxml_item item = items.items[index];
+        if (item.type_or_node_index != SXML_TYPE_XS_DOUBLE || item.representation != SXML_ITEM_REPRESENTATION_DOUBLE) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static sxml_status make_packed_doubles(sxml_item_heap *heap, sxml_item_view items, sxml_sequence *sequence) {
+    size_t byte_count;
+    sxml_status status = sxml_size_multiply(items.item_count, sizeof(double), &byte_count);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_size_add(sizeof(sxml_packed_double_cell), byte_count, &byte_count);
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_cell *cell = NULL;
+    status = sxml_item_heap_allocate_cell(heap,
+        &(sxml_cell_request){.cell_class = &packed_double_cell_class, .byte_count = byte_count,
+                             .alignment = alignof(sxml_packed_double_cell)}, &cell);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_packed_double_cell *vector = (sxml_packed_double_cell *)cell;
+    vector->count = items.item_count;
+    for (size_t index = 0; index < items.item_count; ++index) {
+        vector->values[index] = items.items[index].payload.double_number;
+    }
+    *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, cell);
+    return SXML_STATUS_OK;
+}
+
 static sxml_status allocate_vector(sxml_item_heap *item_heap, size_t item_count,
                                    sxml_vector_cell **vector) {
     size_t items_byte_count = 0;
@@ -907,6 +989,13 @@ static bool read_base_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *
             .common_representation = SXML_ITEM_REPRESENTATION_INTEGER, .all_inline_integers = true};
         return true;
     }
+    if (cell->cell_class == &packed_double_cell_class) {
+        const sxml_packed_double_cell *vector = (const sxml_packed_double_cell *)cell;
+        *proof = (sxml_atomic_vector){.packed_doubles = vector->values, .count = vector->count,
+            .common_type = sxml_builtin_type_identifier(SXML_TYPE_XS_DOUBLE),
+            .common_representation = SXML_ITEM_REPRESENTATION_DOUBLE};
+        return true;
+    }
     if (cell->cell_class != &sxml_vector_cell_class) {
         return false;
     }
@@ -934,6 +1023,8 @@ bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector
     const size_t start = (size_t)slice.first_index;
     if (proof->packed_integers != NULL) {
         proof->packed_integers += start;
+    } else if (proof->packed_doubles != NULL) {
+        proof->packed_doubles += start;
     } else {
         proof->items += start;
     }
@@ -950,6 +1041,9 @@ static sxml_status make_raw_vector_taking(sxml_item_heap *item_heap, sxml_item_v
     if (items.item_count == 1) {
         *sequence = sxml_sequence_from_item(items.items[0]);
         return SXML_STATUS_OK;
+    }
+    if (items.item_count >= 64 && contains_only_doubles(items)) {
+        return make_packed_doubles(item_heap, items, sequence);
     }
     sxml_vector_cell *vector = NULL;
     const sxml_status status = allocate_vector(item_heap, items.item_count, &vector);
@@ -1198,9 +1292,10 @@ sxml_status sxml_sequence_make_vector(sxml_item_heap *item_heap,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    for (size_t item_index = 0; item_index < items.item_count;
-         item_index += 1) {
-        sxml_item_retain(items.items[item_index]);
+    if (sxml_item_get_cell(vector_sequence.content)->cell_class != &packed_double_cell_class) {
+        for (size_t item_index = 0; item_index < items.item_count; item_index += 1) {
+            sxml_item_retain(items.items[item_index]);
+        }
     }
     *sequence = vector_sequence;
     return SXML_STATUS_OK;
