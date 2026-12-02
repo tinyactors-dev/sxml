@@ -4110,6 +4110,9 @@ static sxml_status sxml_map_step_at_once(sxml_dynamic_context *context,
 static sxml_status sxml_try_fused_map(sxml_dynamic_context *context,
                                      const sxml_ir_map *map, bool *handled);
 
+static bool sxml_machine_peek_atom(sxml_dynamic_context *context, sxml_ir_atom atom,
+                                  sxml_sequence *value);
+
 static sxml_status sxml_try_scalar_loop(sxml_dynamic_context *context,
                                        const sxml_scalar_loop_request *request, bool *handled) {
     const sxml_evaluator_task *task = sxml_machine_top(context);
@@ -4120,7 +4123,7 @@ static sxml_status sxml_try_scalar_loop(sxml_dynamic_context *context,
     }
     sxml_sequence result;
     const sxml_status status =
-        sxml_evaluate_scalar_loop(context, task->function, request, &result, handled);
+        sxml_evaluate_scalar_loop(context, task->function, request, sxml_machine_peek_atom, &result, handled);
     return status == SXML_STATUS_OK && *handled ? sxml_machine_finish(context, result) : status;
 }
 

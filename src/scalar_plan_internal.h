@@ -97,13 +97,28 @@ typedef struct sxml_scalar_loop_request {
     sxml_ir_expression_index body;
 } sxml_scalar_loop_request;
 
+typedef struct sxml_scalar_loop_capture {
+    sxml_ir_atom source;
+    uint8_t register_index;
+} sxml_scalar_loop_capture;
+
+typedef struct sxml_scalar_loop_captures {
+    sxml_scalar_loop_capture bindings[SXML_SCALAR_MAX_CAPTURES];
+    uint8_t count;
+} sxml_scalar_loop_captures;
+
 SXML_NODISCARD sxml_status sxml_compile_scalar_loop(sxml_allocator allocator,
                                                     const sxml_ir_function *owner,
                                                     const sxml_scalar_loop_request *loop,
+                                                    sxml_scalar_loop_captures *captures,
                                                     sxml_scalar_plan **plan);
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out);
 
 typedef struct sxml_dynamic_context sxml_dynamic_context;
+
+/* Borrows an already evaluated atom without forcing deferred values. */
+typedef bool (*sxml_scalar_capture_reader)(sxml_dynamic_context *context, sxml_ir_atom source,
+                                          sxml_sequence *value);
 
 bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
                                     const sxml_ir_function *function,
@@ -122,7 +137,7 @@ SXML_NODISCARD sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_c
                                                            bool *handled, sxml_sequence *result);
 SXML_NODISCARD sxml_status sxml_evaluate_scalar_loop(
     sxml_dynamic_context *context, const sxml_ir_function *owner, const sxml_scalar_loop_request *loop,
-    sxml_sequence *result, bool *handled);
+    sxml_scalar_capture_reader read_capture, sxml_sequence *result, bool *handled);
 
 typedef struct sxml_scalar_projection {
     sxml_sequence value;

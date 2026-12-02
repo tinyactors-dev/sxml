@@ -27,6 +27,8 @@ typedef struct scalar_compiler {
     bool maps_tree;
     bool has_branches;
     uint32_t constant_booleans;
+    uint32_t captured_registers;
+    sxml_scalar_loop_captures *loop_captures;
     sxml_ir_slot region_slots[SXML_SCALAR_MAX_SLOTS];
     int64_t constants[SXML_SCALAR_MAX_SLOTS];
     sxml_scalar_instruction instructions[SXML_SCALAR_MAX_INSTRUCTIONS];
@@ -76,12 +78,39 @@ static uint8_t region_register(const scalar_compiler *compiler, sxml_ir_slot slo
 }
 
 static uint8_t bind_region_register(scalar_compiler *compiler, sxml_ir_slot slot) {
-    if (compiler->next_local == compiler->first_constant) {
+    if (compiler->next_local == compiler->first_constant ||
+        (compiler->captured_registers & (UINT32_C(1) << region_register(compiler, slot))) != 0) {
         return 0;
     }
     const uint8_t binding = compiler->next_local++;
     compiler->region_slots[binding] = slot;
     return binding;
+}
+
+static bool same_capture_source(sxml_ir_atom first, sxml_ir_atom second) {
+    return first.atom_kind == second.atom_kind &&
+           (first.atom_kind == SXML_IR_ATOM_KIND_SLOT ? first.slot.value == second.slot.value
+               : first.global_variable.value == second.global_variable.value);
+}
+
+static bool load_loop_capture(scalar_compiler *compiler, sxml_ir_atom atom, uint8_t *slot) {
+    sxml_scalar_loop_captures *captures = compiler->loop_captures;
+    for (uint8_t i = 0; i < captures->count; ++i) {
+        if (same_capture_source(captures->bindings[i].source, atom)) {
+            *slot = captures->bindings[i].register_index;
+            return true;
+        }
+    }
+    if (captures->count == SXML_SCALAR_MAX_CAPTURES || compiler->next_local == compiler->first_constant) {
+        return false;
+    }
+    *slot = compiler->next_local++;
+    compiler->captured_registers |= UINT32_C(1) << *slot;
+    if (atom.atom_kind == SXML_IR_ATOM_KIND_SLOT) {
+        compiler->region_slots[*slot] = atom.slot;
+    }
+    captures->bindings[captures->count++] = (sxml_scalar_loop_capture){.source = atom, .register_index = *slot};
+    return true;
 }
 
 static bool load_literal(scalar_compiler *compiler, int64_t value, bool is_boolean, uint8_t *slot) {
@@ -105,13 +134,19 @@ static bool load_operand(scalar_compiler *compiler, scalar_reader reader, sxml_i
                          uint8_t *slot) {
     if (atom.atom_kind == SXML_IR_ATOM_KIND_SLOT && atom.slot.value != 0) {
         const uint32_t binding = compiler->maps_region ? region_register(compiler, atom.slot) : atom.slot.value;
+        if (binding == 0 && compiler->maps_region) {
+            return load_loop_capture(compiler, atom, slot);
+        }
         if (binding == 0 || binding >= SXML_SCALAR_MAX_SLOTS ||
-            (reader.values & (UINT32_C(1) << binding)) == 0) {
+            ((reader.values | compiler->captured_registers) & (UINT32_C(1) << binding)) == 0) {
             return false;
         }
         *slot = register_of(reader, (uint8_t)binding);
         compiler->reads_first_parameter |= *slot == 1;
         return true;
+    }
+    if (atom.atom_kind == SXML_IR_ATOM_KIND_GLOBAL_VARIABLE && compiler->maps_region) {
+        return load_loop_capture(compiler, atom, slot);
     }
     if (atom.atom_kind != SXML_IR_ATOM_KIND_CONSTANT) {
         return false;
@@ -687,8 +722,10 @@ static sxml_status store_scalar_plan(sxml_allocator allocator, const scalar_comp
 }
 
 sxml_status sxml_compile_scalar_loop(sxml_allocator allocator, const sxml_ir_function *owner,
-                                     const sxml_scalar_loop_request *loop, sxml_scalar_plan **plan) {
+                                     const sxml_scalar_loop_request *loop,
+                                     sxml_scalar_loop_captures *captures, sxml_scalar_plan **plan) {
     *plan = NULL;
+    captures->count = 0;
     const uint32_t input = loop->focus.context_value.value;
     const uint32_t position = loop->focus.context_position.value;
     if (input == 0 || input > owner->slot_count || position > owner->slot_count ||
@@ -699,6 +736,7 @@ sxml_status sxml_compile_scalar_loop(sxml_allocator allocator, const sxml_ir_fun
     sxml_stored_node_span nodes;
     scalar_compiler compiler = {.function = owner, .first_constant = SXML_SCALAR_MAX_SLOTS,
                                .next_local = output + 1, .maps_region = true,
+                               .loop_captures = captures,
                                .maps_tree = sxml_sequence_read_stored_node_span(loop->input, &nodes)};
     compiler.region_slots[1] = loop->focus.context_value;
     compiler.region_slots[2] = loop->focus.context_position;

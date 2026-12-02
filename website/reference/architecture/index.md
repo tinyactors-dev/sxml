@@ -1317,3 +1317,16 @@ native instructions. With 16 unrelated attributes placed before
 the two it reads, the same query fell from 102,226,986 to 36,117,372.
 Both outputs matched, and the tests include rows with alternating
 attribute orders.
+
+## Reading a loop's invariant operands once
+
+A compiled loop can load an already bound integer or Boolean from
+its enclosing frame into a register. Every row sees that same value.
+On ranges, the arithmetic analysis can use it as a constant. Deferred
+values and values that need coercion still use the ordinary evaluator.
+
+The parameterized catalog calculation took 15,703,865 native
+instructions, down from 177,980,945. A negative multiplier that
+the compiler lifts out of a loop took 19,872 instructions over one
+million items, down from 1,299,306,779. The billion-item version
+took 19,860. Both million-item outputs matched their baselines.

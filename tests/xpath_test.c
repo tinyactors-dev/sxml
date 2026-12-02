@@ -2171,7 +2171,26 @@ static void test_compare_integer_columns_without_pairwise_conversion(sxml_test_s
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_loop_reads_an_invariant_scalar_register(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $values := (1 to 1000000000) ! (. * -3 + 1) "
+        "return (count($values), sum($values), $values[12345], $values[last()])")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT(
+        "1000000000 -1500000000500000000 -37034 -2999999999")));
+    run.expression_text = TEXT(
+        "let $factor := xs:decimal('1.25'), $items := (1 to 160) ! (. * $factor) "
+        "return (count($items), head($items), $items[last()], sum($items))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("160 1.25 200 16100")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "loop_reads_an_invariant_scalar_register",
+     .function = test_loop_reads_an_invariant_scalar_register},
     {.name = "compare_integer_columns_without_pairwise_conversion",
      .function = test_compare_integer_columns_without_pairwise_conversion},
     {.name = "general_comparison_uses_compact_integer_bounds",

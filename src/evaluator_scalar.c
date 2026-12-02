@@ -34,6 +34,7 @@ typedef struct scalar_action {
     const sxml_ir_function *function;
     const sxml_scalar_plan *plan;
     scalar_value captures[SXML_SCALAR_MAX_CAPTURES];
+    uint8_t capture_slots[SXML_SCALAR_MAX_CAPTURES];
     uint8_t capture_count;
     bool passes_position;
 } scalar_action;
@@ -84,10 +85,9 @@ static void initialize_registers(const sxml_scalar_plan *plan, scalar_frame *fra
 
 static void initialize_action(const scalar_action *action, scalar_frame *frame) {
     initialize_registers(action->plan, frame);
-    const uint8_t first = (uint8_t)(action->function->parameter_count + 1);
     for (uint8_t index = 0; index < action->capture_count; ++index) {
         const scalar_value value = action->captures[index];
-        set_value(frame, (uint8_t)(first + index), value.value, value.is_boolean);
+        set_value(frame, action->capture_slots[index], value.value, value.is_boolean);
     }
 }
 
@@ -377,6 +377,7 @@ static bool find_scalar_action(sxml_dynamic_context *context, sxml_item item,
                                 &action->captures[index])) {
                     return false;
                 }
+                action->capture_slots[index] = (uint8_t)(function->parameter_count + index + 1);
             }
             action->function = function;
             action->plan = function->scalar_plan;
@@ -495,11 +496,10 @@ static void merge_batch_types(batch_register_types *incoming, uint64_t *reached,
    Only forward branches are admitted to this executor. */
 static bool is_batch_program(const scalar_action *action, bool predicate) {
     const sxml_scalar_plan *plan = action->plan;
-    const uint32_t parameter_count = action->function->parameter_count;
     uint32_t integers = (plan->scans_tree ? 0 : bit(1)) | (action->passes_position ? bit(2) : 0);
     uint32_t booleans = plan->constant_booleans;
     for (uint8_t index = 0; index < action->capture_count; ++index) {
-        const uint32_t capture = bit((uint8_t)(parameter_count + 1 + index));
+        const uint32_t capture = bit(action->capture_slots[index]);
         if (action->captures[index].is_boolean) {
             booleans |= capture;
         } else {
@@ -640,7 +640,7 @@ static bool read_affine_input(const scalar_action *action, scalar_batch_input in
         fixed |= bit(slot);
     }
     for (uint8_t index = 0; index < action->capture_count; ++index) {
-        fixed |= bit((uint8_t)(action->function->parameter_count + 1 + index));
+        fixed |= bit(action->capture_slots[index]);
     }
     *request = (sxml_scalar_range_request){.first = input.first,
         .last = range_numerator_at(input, count - 1), .input_modulus = input.modulus, .count = count,
@@ -777,7 +777,6 @@ static bool run_selected_lanes(sxml_scalar_instruction instruction, size_t lengt
 static bool run_scalar_batches(const scalar_action *action, scalar_batch_input input,
                                 size_t count, scalar_batch_output *results) {
     const sxml_scalar_plan *plan = action->plan;
-    const uint32_t arity = action->function->parameter_count;
     int64_t columns[SXML_SCALAR_MAX_SLOTS][SXML_SCALAR_BATCH_SIZE];
     uint32_t attribute_offsets[SXML_SCALAR_MAX_INSTRUCTIONS];
     if (input.nodes != NULL) {
@@ -793,7 +792,7 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
     }
     for (uint8_t index = 0; index < action->capture_count; ++index) {
         for (size_t lane = 0; lane < SXML_SCALAR_BATCH_SIZE; ++lane) {
-            columns[arity + index + 1][lane] = action->captures[index].value;
+            columns[action->capture_slots[index]][lane] = action->captures[index].value;
         }
     }
     for (size_t start = 0; start < count;) {
@@ -1294,8 +1293,8 @@ sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool
 }
 
 sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_ir_function *owner,
-                                      const sxml_scalar_loop_request *loop, sxml_sequence *result,
-                                      bool *handled) {
+                                      const sxml_scalar_loop_request *loop, sxml_scalar_capture_reader read_capture,
+                                      sxml_sequence *result, bool *handled) {
     *handled = false;
     uint64_t budget;
     uint64_t count;
@@ -1312,14 +1311,24 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
         return SXML_STATUS_OK;
     }
     sxml_scalar_plan *plan = NULL;
-    sxml_status status = sxml_compile_scalar_loop(context->allocator, owner, loop, &plan);
+    sxml_scalar_loop_captures captures;
+    sxml_status status = sxml_compile_scalar_loop(context->allocator, owner, loop, &captures, &plan);
     if (status != SXML_STATUS_OK || plan == NULL) {
         return status;
     }
-    const scalar_loop_batch batches = {
+    scalar_loop_batch batches = {
         .action = {.function = owner, .plan = plan,
-                   .passes_position = loop->focus.context_position.value != 0},
+                   .passes_position = loop->focus.context_position.value != 0, .capture_count = captures.count},
         .input = batch, .count = count, .budget = budget};
+    for (uint8_t i = 0; i < captures.count; ++i) {
+        sxml_sequence value;
+        if (!read_capture(context, captures.bindings[i].source, &value) ||
+            !read_value(value.content, &batches.action.captures[i])) {
+            sxml_allocator_release(context->allocator, plan);
+            return SXML_STATUS_OK;
+        }
+        batches.action.capture_slots[i] = captures.bindings[i].register_index;
+    }
     if (plan->scans_tree == (batch.nodes != NULL) &&
         is_batch_program(&batches.action, loop->operation != SXML_SCALAR_LOOP_MAP)) {
         switch (loop->operation) {
