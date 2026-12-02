@@ -1878,6 +1878,126 @@ sxml_status sxml_evaluator_make_document_order_value(
 
 /* ------------------------------------------------------------ Node sets */
 
+typedef struct sxml_packed_node_set {
+    sxml_stored_node_span span;
+    uint32_t single_number;
+} sxml_packed_node_set;
+
+static bool read_packed_node_set(sxml_sequence value, sxml_packed_node_set *operand) {
+    *operand = (sxml_packed_node_set){0};
+    if (sxml_sequence_read_stored_node_span(value, &operand->span)) {
+        return operand->span.is_document_ordered;
+    }
+    sxml_item_span slice;
+    if (sxml_sequence_read_slice_span(value, &slice) &&
+        sxml_sequence_read_stored_node_span(slice.input, &operand->span)) {
+        operand->span.numbers += (size_t)slice.first_index;
+        operand->span.count = (size_t)(slice.end_index - slice.first_index);
+        return operand->span.is_document_ordered;
+    }
+    if (value.content.representation == SXML_ITEM_REPRESENTATION_NONE) {
+        return true;
+    }
+    sxml_node_reference node;
+    if (value.content.representation != SXML_ITEM_REPRESENTATION_NODE ||
+        sxml_item_get_node(value.content, &node) != SXML_STATUS_OK ||
+        node.namespace_number != 0 || !node.tree->is_completed_arena) {
+        return false;
+    }
+    operand->single_number = node.node_index.index;
+    operand->span = (sxml_stored_node_span){.tree = node.tree, .numbers = &operand->single_number,
+        .count = 1, .common_kind = SXML_NODE_KIND_ANY, .is_document_ordered = true};
+    return true;
+}
+
+typedef struct sxml_packed_set_merge {
+    sxml_stored_node_span left;
+    sxml_stored_node_span right;
+    sxml_node_set_operator operation;
+} sxml_packed_set_merge;
+
+static sxml_status merge_packed_node_sets(sxml_dynamic_context *context, const sxml_packed_set_merge *merge,
+                                          sxml_sequence *result) {
+    const sxml_stored_node_span left = merge->left;
+    const sxml_stored_node_span right = merge->right;
+    const bool is_union = merge->operation == SXML_NODE_SET_OPERATOR_UNION;
+    const bool is_difference = merge->operation == SXML_NODE_SET_OPERATOR_EXCEPT;
+    sxml_node_number_list list = {0};
+    size_t i = 0;
+    size_t j = 0;
+    sxml_status status = SXML_STATUS_OK;
+    while (status == SXML_STATUS_OK && i < left.count && j < right.count) {
+        const uint32_t a = left.numbers[i];
+        const uint32_t b = right.numbers[j];
+        if (a == b) {
+            if (!is_difference) {
+                status = node_number_list_append(context->allocator, &list, a);
+            }
+            ++i;
+            ++j;
+        } else if (a < b) {
+            if (is_union || is_difference) {
+                status = node_number_list_append(context->allocator, &list, a);
+            }
+            ++i;
+        } else {
+            if (is_union) {
+                status = node_number_list_append(context->allocator, &list, b);
+            }
+            ++j;
+        }
+    }
+    while (status == SXML_STATUS_OK && (is_union || is_difference) && i < left.count) {
+        status = node_number_list_append(context->allocator, &list, left.numbers[i++]);
+    }
+    while (status == SXML_STATUS_OK && is_union && j < right.count) {
+        status = node_number_list_append(context->allocator, &list, right.numbers[j++]);
+    }
+    if (status == SXML_STATUS_OK) {
+        const sxml_name_identifier name = !is_union || left.common_name.index == right.common_name.index
+            ? left.common_name : (sxml_name_identifier){0};
+        const sxml_node_kind kind = !is_union || left.common_kind == right.common_kind
+            ? left.common_kind : SXML_NODE_KIND_ANY;
+        status = sxml_sequence_make_stored_node_vector(context->item_heap,
+            (sxml_stored_node_span){.tree = left.tree, .numbers = node_number_list_data(&list),
+                .count = list.count, .common_name = name, .common_kind = kind, .is_document_ordered = true}, result);
+    }
+    node_number_list_finalize(context->allocator, &list);
+    return status;
+}
+
+typedef struct sxml_packed_set_outcome {
+    bool handled;
+    sxml_sequence value;
+} sxml_packed_set_outcome;
+
+static sxml_status try_packed_node_set(sxml_dynamic_context *context, const sxml_node_set_request *request,
+                                      sxml_packed_set_outcome *outcome) {
+    sxml_packed_node_set left;
+    sxml_packed_node_set right;
+    if (!read_packed_node_set(request->left_operand, &left) ||
+        !read_packed_node_set(request->right_operand, &right) ||
+        (left.span.count != 0 && right.span.count != 0 && left.span.tree != right.span.tree)) {
+        return SXML_STATUS_OK;
+    }
+    outcome->handled = true;
+    const sxml_node_set_operator operation = request->node_set_operator;
+    const bool same = left.span.count == right.span.count && left.span.numbers == right.span.numbers;
+    if (same || left.span.count == 0 || right.span.count == 0) {
+        if (operation == SXML_NODE_SET_OPERATOR_UNION) {
+            outcome->value = left.span.count != 0 ? request->left_operand : request->right_operand;
+        } else if ((operation == SXML_NODE_SET_OPERATOR_INTERSECT && same) ||
+                   (operation == SXML_NODE_SET_OPERATOR_EXCEPT && !same && right.span.count == 0)) {
+            outcome->value = request->left_operand;
+        }
+        sxml_sequence_retain(outcome->value);
+        return SXML_STATUS_OK;
+    }
+    return merge_packed_node_sets(context,
+        &(sxml_packed_set_merge){.left = left.span, .right = right.span, .operation = operation},
+        &outcome->value);
+}
+
 /* Reads one operand of a node set operator, sorted and without
    duplicates, as an owned sequence and its items. */
 typedef struct sxml_node_set_operand {
@@ -1929,8 +2049,16 @@ static void sxml_node_set_operand_finalize(sxml_node_set_operand *read) {
 sxml_status sxml_evaluator_make_node_set_value(
     sxml_dynamic_context *dynamic_context, const sxml_node_set_request *request,
     sxml_sequence *result) {
+    sxml_packed_set_outcome packed = {0};
+    sxml_status status = try_packed_node_set(dynamic_context, request, &packed);
+    if (status != SXML_STATUS_OK || packed.handled) {
+        if (status == SXML_STATUS_OK) {
+            *result = packed.value;
+        }
+        return status;
+    }
     sxml_node_set_operand left;
-    sxml_status status = sxml_node_set_operand_read(
+    status = sxml_node_set_operand_read(
         dynamic_context,
         (sxml_document_order_request){.input = request->left_operand,
                                       .error_record = request->error_record},

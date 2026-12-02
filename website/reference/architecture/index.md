@@ -1795,3 +1795,15 @@ that need XPath coercion still go through ordinary evaluation.
 
 Both results matched byte for byte. A separate fixture found all 6,000
 matching children with the expected order and identities.
+
+## Merging packed XML node sets
+
+Set operators can merge ordered node numbers from the same arena
+directly. A positional slice retains the ordering proof of its source.
+The result stays packed and retains the original node identities.
+An operator with an empty operand or two views of the same span can
+return an existing sequence when the set operation permits it.
+
+Union, intersection and difference on overlapping selections from
+24,448 people took 49,618,256 native instructions before and 4,605,675
+after. The results matched in counts, order and node identity.

@@ -971,6 +971,20 @@ sxml_status sxml_sequence_make_slice(sxml_item_heap *item_heap,
     return SXML_STATUS_OK;
 }
 
+bool sxml_sequence_read_slice_span(sxml_sequence sequence, sxml_item_span *span) {
+    if (sequence.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL) {
+        return false;
+    }
+    sxml_cell *cell = sxml_item_get_cell(sequence.content);
+    if (cell->cell_class != &sxml_slice_cell_class) {
+        return false;
+    }
+    const sxml_slice_cell *slice = sxml_slice_cell_from_cell(cell);
+    *span = (sxml_item_span){.input = slice->slice_base, .first_index = slice->first_index,
+        .has_end = true, .end_index = slice->first_index + slice->item_count};
+    return true;
+}
+
 sxml_sequence sxml_sequence_get_slice_base(sxml_sequence sequence) {
     if (sequence.content.representation ==
             SXML_ITEM_REPRESENTATION_VECTOR_CELL &&

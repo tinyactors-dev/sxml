@@ -533,6 +533,8 @@ SXML_NODISCARD sxml_status sxml_sequence_make_slice(sxml_item_heap *item_heap,
 /* The slice base of a sequence slice (a vector holding every item of the
    slice); any other sequence itself. Borrowed from sequence. */
 sxml_sequence sxml_sequence_get_slice_base(sxml_sequence sequence);
+/* Borrows the base and bounds of an existing vector slice. */
+bool sxml_sequence_read_slice_span(sxml_sequence sequence, sxml_item_span *span);
 
 /* -------------------------------------------------------------- JNodes */
 

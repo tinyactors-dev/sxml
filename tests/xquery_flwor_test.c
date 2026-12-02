@@ -275,6 +275,12 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $tree := <rows>{for $i in 1 to 80 return <row i='{$i}'/>}</rows>, "
+     "$rows := $tree/row, $left := $rows[position() le 64], $right := $rows[position() ge 32] "
+     "return (count($left union $right), count($left intersect $right), count($left except $right), "
+     "($left intersect $right)[1] is $rows[32], count($left except $left), count($left union ()), "
+     "count($left intersect $rows[80]), count($left union <separate/>))",
+     "80 33 31 true() 0 64 0 65"},
     {"let $items := fold-left(1 to 96, (), fn($out, $i) { ($out, [$i, $i + 1]) }), "
      "$joined := ([-1], $items), $slice := subsequence($joined, 32, 40) "
      "return (count($items), $items[32]?2, $items[33]?2, $items[last()]?2, "
