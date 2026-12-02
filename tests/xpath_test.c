@@ -2096,6 +2096,15 @@ static void test_modular_series_cross_zero_and_keep_cardinality(sxml_test_state 
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture,
         TEXT("4094999972561 8190 -500000000500000000 9223372036854775808")));
+    run.expression_text = TEXT(
+        "let $r := (1 to 1000000000) ! ((. * 14 + 1) mod 35), "
+        "$hit := $r[. eq 22], $reduced := $r ! (. mod 7) "
+        "return (count($hit), sum($hit), max($hit), "
+        "some $x in $r satisfies $x eq 20, every($r, fn($x) { $x eq 22 }), "
+        "count($reduced), sum($reduced))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("200000000 4400000000 22 false() false() 1000000000 1000000000")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

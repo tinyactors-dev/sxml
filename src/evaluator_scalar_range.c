@@ -18,18 +18,24 @@ typedef struct affine_comparison {
 
 static bool calculate_endpoints(sxml_arithmetic_operator operator, affine_value left,
                                 affine_value right, affine_value *result) {
-    if (left.modulus != 0 || right.modulus != 0) {
-        return false;
-    }
     if (operator == SXML_ARITHMETIC_OPERATOR_MODULO) {
         /* A bounded modulus keeps the Euclidean solver in portable int64_t. */
-        if (right.first != right.last || right.first == 0 ||
+        if (right.modulus != 0 || right.first != right.last || right.first == 0 ||
             right.first < -INT32_MAX || right.first > INT32_MAX) {
             return false;
         }
+        const int64_t modulus = right.first < 0 ? -right.first : right.first;
+        if (left.modulus != 0 && modulus < left.modulus && left.modulus % modulus != 0) {
+            return false;
+        }
         *result = left;
-        result->modulus = right.first < 0 ? -right.first : right.first;
+        if (left.modulus == 0 || modulus < left.modulus) {
+            result->modulus = modulus;
+        }
         return true;
+    }
+    if (left.modulus != 0 || right.modulus != 0) {
+        return false;
     }
     if (operator == SXML_ARITHMETIC_OPERATOR_MULTIPLY) {
         if (left.first != left.last && right.first != right.last) {
@@ -178,7 +184,8 @@ static bool analyze_range(const sxml_scalar_plan *plan, const sxml_scalar_range_
             values[slot] = (affine_value){.first = literal, .last = literal};
         }
     }
-    values[1] = (affine_value){.first = request->first, .last = request->last};
+    values[1] = (affine_value){.first = request->first, .last = request->last,
+                                .modulus = request->input_modulus};
     if (request->passes_position) {
         values[2] = (affine_value){.first = 1, .last = (int64_t)request->count};
     }

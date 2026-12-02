@@ -51,6 +51,7 @@ typedef struct sxml_scalar_plan {
 typedef struct sxml_scalar_range_request {
     int64_t first;
     int64_t last;
+    int64_t input_modulus;
     uint64_t count;
     const int64_t *fixed_values;
     uint32_t fixed_slots;

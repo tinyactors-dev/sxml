@@ -1214,3 +1214,12 @@ Looking for a negative and a positive remainder across a million
 items fell from 300,031,998 to 23,614 native instructions. Both sets
 of positions matched. A billion-item query found 200 million
 matching positions and read the first and last in 29,912 instructions.
+
+A filter or quantifier can pass a stored modular sequence directly
+to the congruence solver. A second modulus can also reuse the
+numerator when it divides the first modulus or is at least as large.
+
+A filter, two quantifiers, and a second projection over a million
+stored remainders fell from 122,688,214 to 29,837 native instructions.
+The same calculation over a billion items took 29,842 instructions.
+The filter counts, sums, and Boolean results matched.

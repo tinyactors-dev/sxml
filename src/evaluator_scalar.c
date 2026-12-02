@@ -565,15 +565,18 @@ static bool read_batch_input(sxml_sequence input, scalar_batch_input *batch) {
     return true;
 }
 
+static int64_t range_numerator_at(scalar_batch_input input, uint64_t index) {
+    return sxml_integer_progression_at((sxml_integer_progression){.first = input.first, .step = input.step}, index);
+}
+
 static int64_t range_item(scalar_batch_input input, uint64_t index) {
-    return sxml_integer_formula_at(
-        (sxml_integer_formula){.numerator = {.first = input.first, .step = input.step},
-                               .modulus = input.modulus}, index);
+    const int64_t numerator = range_numerator_at(input, index);
+    return input.modulus == 0 ? numerator : numerator % input.modulus;
 }
 
 static bool read_affine_input(const scalar_action *action, scalar_batch_input input, uint64_t count,
                               scalar_frame *constants, sxml_scalar_range_request *request) {
-    if (input.items != NULL || input.packed_integers != NULL || input.modulus != 0) {
+    if (input.items != NULL || input.packed_integers != NULL) {
         return false;
     }
     initialize_action(action, constants);
@@ -585,7 +588,7 @@ static bool read_affine_input(const scalar_action *action, scalar_batch_input in
         fixed |= bit((uint8_t)(action->function->parameter_count + 1 + index));
     }
     *request = (sxml_scalar_range_request){.first = input.first,
-        .last = range_item(input, count - 1), .count = count,
+        .last = range_numerator_at(input, count - 1), .input_modulus = input.modulus, .count = count,
         .fixed_values = constants->values, .fixed_slots = fixed,
         .passes_position = action->passes_position};
     return true;
@@ -974,20 +977,22 @@ static bool select_integer_range(const scalar_loop_batch *predicate,
 
 static sxml_status make_selected_range(sxml_item_heap *heap, scalar_batch_input input,
                                        sxml_scalar_range_span span, sxml_sequence *result) {
-    sxml_integer_progression selected = {
-        .first = range_item(input, span.start), .step = input.step, .count = span.count};
+    sxml_integer_formula selected = {.numerator = {
+        .first = range_numerator_at(input, span.start), .step = input.step, .count = span.count},
+        .modulus = input.modulus};
     if (span.stride != 1 && span.count > 1) {
-        const int64_t next = range_item(input, span.start + span.stride);
-        if (!sxml_integer_subtract_fits(next, selected.first, &selected.step)) {
+        const uint64_t next = span.start + span.stride;
+        if (!sxml_integer_subtract_fits(range_numerator_at(input, next), selected.numerator.first,
+                                        &selected.numerator.step)) {
             /* Such a gap fits only once in the signed 64-bit domain. */
             const sxml_sequence pair[] = {
-                sxml_sequence_from_item(sxml_atomic_item_from_integer(selected.first)),
-                sxml_sequence_from_item(sxml_atomic_item_from_integer(next))};
+                sxml_sequence_from_item(sxml_atomic_item_from_integer(range_item(input, span.start))),
+                sxml_sequence_from_item(sxml_atomic_item_from_integer(range_item(input, next)))};
             return sxml_sequence_concatenate(heap,
                 (sxml_sequence_view){.sequences = pair, .sequence_count = 2}, result);
         }
     }
-    return sxml_sequence_make_integer_progression(heap, selected, result);
+    return sxml_sequence_make_integer_formula(heap, selected, result);
 }
 
 static sxml_status finish_range_filter(sxml_dynamic_context *context, scalar_batch_input input,
