@@ -65,6 +65,13 @@ measured evaluation per engine. Use `SXML_BENCH_BASEX_WARMUP`,
 settings. `BASEX_HEAP` defaults to `6g`. The runner raises SXML's step
 limit for large scans.
 
+For larger extracts, `OSM_BENCH_PHASE=batch` loads the document once per
+engine and records individual Callgrind profiles for all selected
+queries. It runs inventory, highway classes, then way-node resolution
+in both engines. Each query gets its own preparation and warm-up, and
+the document can retain its indexes and caches between workloads. Use
+`evaluate` to compare queries with separately loaded documents.
+
 ## What the counters cover
 
 - **Evaluate.** Each engine loads the XML into memory and prepares the

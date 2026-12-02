@@ -30,8 +30,8 @@ sxml_warmup=${SXML_BENCH_SXML_WARMUP:-$SXML_BENCH_BASEX_WARMUP}
 basex_heap=${BASEX_HEAP:-6g}
 phase=${OSM_BENCH_PHASE:-evaluate}
 case "$phase" in
-    load|prepare|evaluate|all|verify) ;;
-    *) echo "OSM_BENCH_PHASE must be load, prepare, evaluate, all, or verify" >&2; exit 2 ;;
+    load|prepare|evaluate|batch|all|verify) ;;
+    *) echo "OSM_BENCH_PHASE must be load, prepare, evaluate, batch, all, or verify" >&2; exit 2 ;;
 esac
 workloads=(inventory highway-classes resolve-way-nodes)
 if [[ -n ${OSM_BENCH_WORKLOAD:-} ]]; then
@@ -63,6 +63,13 @@ count_instructions() {
     awk '/^totals:/ {count=$2} END {if (count > 0) print count; else exit 1}' "$1"
 }
 
+basex_command=(
+    "$java" -Duser.home="$results" -Djava.io.tmpdir="$results" -Xbatch -XX:+UseSerialGC
+        -XX:ActiveProcessorCount=1 -Xmx"$basex_heap" -XX:+UnlockDiagnosticVMOptions -XX:-ImplicitNullChecks
+        -XX:ErrorFile="$results/hs_err_pid%p.log" -XX:-CreateCoredumpOnCrash -cp "$results:$jar"
+    BaseXBench
+)
+
 compare() {
     local phase=$1 name=$2 query="$suite/$2.xq" prefix="$results/$1-$2"
     printf 'Measuring %s %s\n' "$phase" "$name" >&2
@@ -76,11 +83,8 @@ compare() {
     if [[ $phase == verify ]]; then execution=evaluate; fi
     SXML_BENCH_PHASE="$execution" "${sxml_prefix[@]}" \
         "$driver" "$query" "$input" "$sxml_warmup" > "$prefix-sxml.out" 2> "$prefix-sxml.log"
-    SXML_BENCH_PHASE="$execution" "${basex_prefix[@]}" \
-        "$java" -Duser.home="$results" -Djava.io.tmpdir="$results" -Xbatch -XX:+UseSerialGC \
-        -XX:ActiveProcessorCount=1 -Xmx"$basex_heap" -XX:+UnlockDiagnosticVMOptions -XX:-ImplicitNullChecks \
-        -XX:ErrorFile="$results/hs_err_pid%p.log" -XX:-CreateCoredumpOnCrash -cp "$results:$jar" \
-        BaseXBench "$query" "$input" "$results/libmarkers.so" > "$prefix-basex.out" 2> "$prefix-basex.log"
+    SXML_BENCH_PHASE="$execution" "${basex_prefix[@]}" "${basex_command[@]}" \
+        "$query" "$input" "$results/libmarkers.so" > "$prefix-basex.out" 2> "$prefix-basex.log"
     cmp "$prefix-sxml.out" "$prefix-basex.out"
     if [[ $phase == verify ]]; then
         printf '%s\t%s\t-\t-\n' "$phase" "$name" | tee -a "$results/results.tsv"
@@ -91,6 +95,29 @@ compare() {
     basex_count=$(count_instructions "$prefix-basex.cg")
     printf '%s\t%s\t%s\t%s\n' "$phase" "$name" "$sxml_count" "$basex_count" | tee -a "$results/results.tsv"
 }
+
+if [[ $phase == batch ]]; then
+    for workload in "${workloads[@]}"; do
+        printf '%s\t%s\n' "$suite/$workload.xq" "$results/$workload-sxml.out" >> "$results/sxml.queries"
+        printf '%s\t%s\n' "$suite/$workload.xq" "$results/$workload-basex.out" >> "$results/basex.queries"
+    done
+    callgrind=("$valgrind" --tool=callgrind --collect-atstart=no --instr-atstart=no)
+    printf 'Measuring batch in SXML\n' >&2
+    SXML_BENCH_PHASE=batch "${callgrind[@]}" --callgrind-out-file="$results/batch-sxml.cg" \
+        "$driver" "$results/sxml.queries" "$input" "$sxml_warmup" 2> "$results/batch-sxml.log"
+    printf 'Measuring batch in BaseX\n' >&2
+    SXML_BENCH_PHASE=batch "${callgrind[@]}" --callgrind-out-file="$results/batch-basex.cg" \
+        "${basex_command[@]}" "$results/basex.queries" "$input" "$results/libmarkers.so" 2> "$results/batch-basex.log"
+    part=1
+    for workload in "${workloads[@]}"; do
+        cmp "$results/$workload-sxml.out" "$results/$workload-basex.out"
+        sxml_count=$(count_instructions "$results/batch-sxml.cg.$part")
+        basex_count=$(count_instructions "$results/batch-basex.cg.$part")
+        printf 'batch\t%s\t%s\t%s\n' "$workload" "$sxml_count" "$basex_count" | tee -a "$results/results.tsv"
+        part=$((part + 1))
+    done
+    exit 0
+fi
 
 if [[ $phase == load || $phase == all ]]; then compare load inventory; fi
 if [[ $phase != load ]]; then

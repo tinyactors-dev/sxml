@@ -8,9 +8,12 @@ JNIEXPORT void JNICALL Java_BaseXBench_begin(JNIEnv *env, jclass type) {
     CALLGRIND_TOGGLE_COLLECT;
 }
 
-JNIEXPORT void JNICALL Java_BaseXBench_end(JNIEnv *env, jclass type) {
+JNIEXPORT void JNICALL Java_BaseXBench_end(JNIEnv *env, jclass type, jboolean dump) {
     (void)env;
     (void)type;
     CALLGRIND_TOGGLE_COLLECT;
+    if (dump) {
+        CALLGRIND_DUMP_STATS;
+    }
     CALLGRIND_STOP_INSTRUMENTATION;
 }

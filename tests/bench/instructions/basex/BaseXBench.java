@@ -1,3 +1,4 @@
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,7 +19,7 @@ public final class BaseXBench {
     private static volatile Value sink;
 
     private static native void begin();
-    private static native void end();
+    private static native void end(boolean dump);
 
     private static QueryProcessor prepare(String source, Context context, DBNode document)
             throws Exception {
@@ -43,7 +44,8 @@ public final class BaseXBench {
         return value;
     }
 
-    private static void evaluate(String source, Context context, DBNode document) throws Exception {
+    private static void evaluate(String source, Context context, DBNode document,
+            OutputStream destination, boolean batch) throws Exception {
         int evaluationsCount = count("SXML_BENCH_EVALUATIONS", 3, 1);
         int warmupCount = count("SXML_BENCH_BASEX_WARMUP", 24, 0);
         boolean keepPathCache = Boolean.getBoolean("sxml.benchmark.keepPathCache");
@@ -59,7 +61,7 @@ public final class BaseXBench {
                 for (int repeat = 0; repeat < evaluationsCount; ++repeat) {
                     sink = warm.value();
                 }
-                end();
+                end(batch);
             } else {
                 QueryProcessor[] evaluations = new QueryProcessor[evaluationsCount];
                 try {
@@ -70,7 +72,7 @@ public final class BaseXBench {
                     for (QueryProcessor query : evaluations) {
                         sink = query.value();
                     }
-                    end();
+                    end(batch);
                 } finally {
                     for (QueryProcessor query : evaluations) {
                         if (query != null) {
@@ -83,9 +85,23 @@ public final class BaseXBench {
             if (!(result instanceof String text)) {
                 throw new IllegalStateException("Expected a single string result");
             }
-            System.out.write(text.getBytes(StandardCharsets.UTF_8));
+            destination.write(text.getBytes(StandardCharsets.UTF_8));
             if (Boolean.getBoolean("sxml.benchmark.plan")) {
                 System.err.println(warm.toXml().serialize());
+            }
+        }
+    }
+
+    private static void evaluateBatch(Path manifest, Context context, DBNode document)
+            throws Exception {
+        for (String line : Files.readAllLines(manifest)) {
+            String[] paths = line.split("\t", -1);
+            if (paths.length != 2 || paths[0].isEmpty() || paths[1].isEmpty()) {
+                throw new IllegalArgumentException("Batch manifest requires a query and result path per line");
+            }
+            String source = Files.readString(Path.of(paths[0]));
+            try (OutputStream output = Files.newOutputStream(Path.of(paths[1]))) {
+                evaluate(source, context, document, output, true);
             }
         }
     }
@@ -97,11 +113,12 @@ public final class BaseXBench {
         }
         System.load(Path.of(args[2]).toAbsolutePath().toString());
         String phase = System.getenv("SXML_BENCH_PHASE");
+        boolean batch = "batch".equals(phase);
         boolean loadsOnly = "load".equals(phase);
         boolean preparesOnly = "prepare".equals(phase);
-        if ((phase != null && !loadsOnly && !preparesOnly && !"evaluate".equals(phase)) ||
-                (indexed && (loadsOnly || preparesOnly))) {
-            throw new IllegalArgumentException("SXML_BENCH_PHASE must be evaluate, prepare, or load (in-memory XML only)");
+        if ((phase != null && !loadsOnly && !preparesOnly && !batch && !"evaluate".equals(phase)) ||
+                (indexed && (loadsOnly || preparesOnly || batch))) {
+            throw new IllegalArgumentException("SXML_BENCH_PHASE must be evaluate, batch, prepare, or load (in-memory XML only)");
         }
         Context context = new Context(false);
         Path database = indexed ? Files.createTempDirectory("sxml-basex-index") : null;
@@ -119,7 +136,7 @@ public final class BaseXBench {
                 try {
                     document = new DBNode(new XMLParser(xml, context.options));
                 } finally {
-                    end();
+                    end(false);
                 }
             } else {
                 document = new DBNode(new XMLParser(new IOFile(args[1]), context.options));
@@ -127,6 +144,8 @@ public final class BaseXBench {
             try {
                 if (loadsOnly) {
                     System.out.print("loaded");
+                } else if (batch) {
+                    evaluateBatch(Path.of(args[0]), context, document);
                 } else {
                     String source = Files.readString(Path.of(args[0]));
                     if (preparesOnly) {
@@ -135,12 +154,12 @@ public final class BaseXBench {
                         try {
                             query = prepare(source, context, document);
                         } finally {
-                            end();
+                            end(false);
                         }
                         query.close();
                         System.out.print("prepared");
                     } else {
-                        evaluate(source, context, document);
+                        evaluate(source, context, document, System.out, false);
                     }
                 }
             } finally {
