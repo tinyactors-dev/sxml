@@ -311,6 +311,24 @@ static const value_case value_cases[] = {
     {"for $x allowing empty in () order by $x return (exists($x), 'row')", "false() \"row\""},
     {"for $x in (3, 1, 2) let $label := 'row' order by $x count $n return $label || $n || $x",
      "\"row11\" \"row22\" \"row33\""},
+    {"declare function local:key($row as element()) { $row/@id }; "
+     "declare function local:id($row) { local:key($row) }; "
+     "declare function local:buyer($row) { $row/buyer/@person }; "
+     "let $d := <site><people><person id='p1'/><person id='p2'/></people><auctions>"
+     "<auction><buyer person='p1'/></auction><auction><buyer person='p2'/><buyer person='p1'/></auction>"
+     "</auctions></site>, $a := $d/auctions/auction "
+     "return string-join(for $p in $d/people/person let $m := $a[local:buyer(.) = local:id($p)] "
+     "return concat(local:id($p), '|', count($m)), ',')",
+     "\"p1|2,p2|1\""},
+    {"declare function local:id($row as element(other)) { $row/@id }; "
+     "let $d := <site><people><person id='p1'/></people></site> "
+     "return string-join(for $p in $d/people/person return concat(local:id($p), '|'), ',')",
+     "error:XPTY0004"},
+    {"declare function local:buyer($row as element()) { $row/buyer/@person }; "
+     "let $d := <site><people><person id='p1'/></people><auctions id='a1'/></site>, $a := $d/auctions/@id "
+     "return string-join(for $p in $d/people/person let $m := $a[local:buyer(.) = $p/@id] "
+     "return concat($p/@id, '|', count($m)), ',')",
+     "error:XPTY0004"},
     /* A grouping key of two items is XPTY0004. */
     {"for $x in 1 to 2 group by $k := (1, 2) return $k", "error:XPTY0004"},
     {"for $x in 1 to 2 group by $k as xs:string := $x return $k", "error:XPTY0004"},

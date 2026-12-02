@@ -185,6 +185,89 @@ static bool take_path(reader *row, sxml_ir_slot input, sxml_forward_path *path,
     return false;
 }
 
+/* The physical scans supply one XML element per row. These parameter
+   types accept it without inspecting the node's name or annotation. */
+static bool parameter_accepts_row(sxml_sequence_type type) {
+    return (type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) != 0 &&
+           (type.item_type.index == SXML_TYPE_ITEM || type.item_type.index == SXML_TYPE_GENERIC_NODE ||
+            type.item_type.index == SXML_TYPE_NODE || type.item_type.index == SXML_TYPE_ELEMENT_NODE);
+}
+
+static const sxml_ir_function *read_row_function(reader *row, sxml_ir_slot input, sxml_ir_slot *output) {
+    reader after_coercion = *row;
+    sxml_ir_slot coerced;
+    const sxml_ir_expression *check = take_let(&after_coercion, &coerced);
+    if (check != NULL && check->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE &&
+        check->coercion.role == SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT &&
+        reads(check->coercion.value, input) && parameter_accepts_row(check->coercion.sequence_type)) {
+        *row = after_coercion;
+        input = coerced;
+    }
+    const sxml_ir_expression *call = output == NULL ? tail_value(*row) : take_let(row, output);
+    if (call == NULL || call->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
+        call->deferred_input.value != 0 ||
+        call->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) {
+        return NULL;
+    }
+    const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(row->unit, call->static_call.arguments);
+    if (arguments.atom_count != 1 || !reads(arguments.atoms[0], input)) {
+        return NULL;
+    }
+    const sxml_ir_function *function = sxml_ir_unit_get_function(row->unit, call->static_call.target.function);
+    sxml_type_description signature;
+    if (function->parameter_count != 1 || function->defining_function.value != 0 ||
+        function->captured_variables.atom_count != 0 ||
+        sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(row->unit->item_heap),
+            function->signature, &signature) != SXML_STATUS_OK ||
+        signature.variety != SXML_TYPE_VARIETY_FUNCTION ||
+        signature.variety_details.function_type.parameter_types.sequence_type_count != 1 ||
+        !parameter_accepts_row(signature.variety_details.function_type.parameter_types.sequence_types[0])) {
+        return NULL;
+    }
+    return function;
+}
+
+static bool describe_field_path(const sxml_forward_path *path, sxml_register_field *field) {
+    const sxml_forward_path_step first = path->steps[0];
+    if (first.name.index == 0) {
+        return false;
+    }
+    if (path->count == 1 && first.axis == SXML_AXIS_ATTRIBUTE) {
+        *field = (sxml_register_field){.attribute = first.name};
+        return true;
+    }
+    if (first.axis == SXML_AXIS_CHILD && path->count == 1) {
+        *field = (sxml_register_field){.child = first.name};
+        return true;
+    }
+    if (first.axis == SXML_AXIS_CHILD && path->count == 2 && path->steps[1].axis == SXML_AXIS_ATTRIBUTE &&
+        path->steps[1].name.index != 0) {
+        *field = (sxml_register_field){.child = first.name, .attribute = path->steps[1].name};
+        return true;
+    }
+    return false;
+}
+
+/* A helper may forward its row to another simple helper, or return the
+   same path that the physical reader already supports. */
+static bool take_field_helper(reader *row, sxml_ir_slot source, sxml_register_field *field,
+                               sxml_ir_slot *output) {
+    reader tail = *row;
+    const sxml_ir_function *function = read_row_function(&tail, source, output);
+    const sxml_ir_slot parameter = {.value = 1};
+    for (unsigned depth = 0; depth < 4 && function != NULL; ++depth) {
+        sxml_forward_path path;
+        if (sxml_ir_describe_forward_path(row->unit, function->body, parameter, &path) &&
+            describe_field_path(&path, field)) {
+            *row = tail;
+            return true;
+        }
+        reader body = {row->unit, function->body};
+        function = read_row_function(&body, parameter, NULL);
+    }
+    return false;
+}
+
 static bool take_field(reader *row, sxml_ir_slot source,
                        sxml_register_field *field, sxml_ir_slot *output) {
     reader tail = *row;
@@ -192,7 +275,7 @@ static bool take_field(reader *row, sxml_ir_slot source,
     sxml_ir_slot child;
     if (!take_path(&tail, source, &path, &child) || path.count != 1 ||
         path.steps[0].name.index == 0) {
-        return false;
+        return take_field_helper(row, source, field, output);
     }
     if (path.steps[0].axis == SXML_AXIS_ATTRIBUTE) {
         *field = (sxml_register_field){.attribute = path.steps[0].name};

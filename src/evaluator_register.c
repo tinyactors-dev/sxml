@@ -607,9 +607,13 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
                 if (!value.has_item) {
                     pc = instruction.b;
                 } else {
+                    static const sxml_node_test element = {.node_kind = SXML_NODE_KIND_ELEMENT,
+                        .name_test.name_test_kind = SXML_NAME_TEST_KIND_ANY_NAME};
+                    bool is_element;
                     supported = sxml_item_get_node(value.item, &row) == SXML_STATUS_OK &&
                                 row.tree == root.tree && row.namespace_number == 0 &&
-                                row.node_index.index < node_count;
+                                row.node_index.index < node_count &&
+                                sxml_arena_test_simple_node(row, &element, &is_element) && is_element;
                 }
             } else if (!next_row(&cursor, &plan->path, &row)) {
                 pc = instruction.b;

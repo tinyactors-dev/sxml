@@ -1189,3 +1189,16 @@ tuple arrays so the empty row keeps its place.
 On the same 24,448-record catalog, removing the one-member arrays
 cut evaluation from 398,634,649 to 253,726,560 native instructions.
 The ordered IDs matched byte for byte.
+
+## Keeping field helpers inside a register plan
+
+A resolved XQuery helper that returns a named field, or forwards the
+same row to another such helper, can use the register plan's field
+reader. The compiler verifies the call and parameter type. The
+evaluator checks the input rows before relying on those types.
+Helpers with extra computation continue through ordinary calls.
+
+An XMark join that reads both keys through helpers went from
+17,278,770 to 1,096,567 native instructions. The 764 output rows
+matched byte for byte. Tests also exercise typed arguments and
+a row with multiple buyers, which uses the ordinary comparison.
