@@ -753,6 +753,18 @@ sxml_status sxml_array_get_member(sxml_item array, size_t member_index,
     return SXML_STATUS_OK;
 }
 
+bool sxml_array_read_flat_members(sxml_item array, sxml_sequence_view *members) {
+    const sxml_array_node *node = sxml_array_get_root(array);
+    if (node == NULL || node->node_kind == SXML_ARRAY_NODE_KIND_BRANCH) {
+        return false;
+    }
+    const size_t count = node->member_count;
+    const sxml_sequence *first = node->node_kind == SXML_ARRAY_NODE_KIND_RUN
+        ? node->shape.run.flat_node->members + node->shape.run.first_member_index : node->members;
+    *members = (sxml_sequence_view){.sequences = first, .sequence_count = count};
+    return true;
+}
+
 /*
  * The trees one update works with: every non-NULL node is owned and
  * released by sxml_array_edit_finish, whatever happened.

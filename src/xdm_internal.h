@@ -355,6 +355,9 @@ bool sxml_sequence_is_ordered_stored_node_view(sxml_sequence sequence);
 bool sxml_sequence_read_stored_count(sxml_sequence sequence, uint64_t *count);
 bool sxml_sequence_read_stored_node_span(sxml_sequence sequence, sxml_stored_node_span *nodes);
 
+/* Borrows a flat array's members or the contiguous part named by a run. */
+bool sxml_array_read_flat_members(sxml_item array, sxml_sequence_view *members);
+
 /* Reads the inclusive bounds of a stored range, in ascending order. */
 bool sxml_sequence_read_integer_range(sxml_sequence sequence, sxml_integer_range *range);
 

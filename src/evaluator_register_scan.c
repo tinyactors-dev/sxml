@@ -10,9 +10,11 @@
 
 typedef struct sxml_array_members {
     sxml_item array;
+    const sxml_sequence *flat;
     sxml_sequence_iterator items;
     size_t index;
     size_t count;
+    bool reads_items;
 } sxml_array_members;
 
 /* A speculative scan must never resume a producer or force its errors. */
@@ -42,37 +44,68 @@ static bool starts_stored_cursor(sxml_sequence sequence, sxml_sequence_iterator 
 static bool next_array_item(sxml_array_members *members, uint64_t waiting_steps,
                              uint64_t *steps, sxml_iteration_step *item) {
     for (;;) {
-        if (sxml_sequence_iterator_next(&members->items, NULL, item) != SXML_STATUS_OK) {
-            return false;
+        if (members->reads_items) {
+            if (sxml_sequence_iterator_next(&members->items, NULL, item) != SXML_STATUS_OK) {
+                return false;
+            }
+            if (item->has_item) {
+                return true;
+            }
+            members->reads_items = false;
         }
-        if (item->has_item || members->index == members->count) {
+        if (members->index == members->count) {
+            *item = (sxml_iteration_step){0};
             return true;
         }
         if (*steps >= waiting_steps) {
             return false;
         }
         *steps += 1;
+        const size_t index = members->index++;
         sxml_sequence member;
-        if (sxml_array_get_member(members->array, members->index++, &member) != SXML_STATUS_OK ||
-            !starts_stored_cursor(member, &members->items)) {
+        if (members->flat != NULL) {
+            member = members->flat[index];
+        } else if (sxml_array_get_member(members->array, index, &member) != SXML_STATUS_OK) {
             return false;
         }
+        const uint8_t representation = member.content.representation;
+        if (representation == SXML_ITEM_REPRESENTATION_NONE) {
+            continue;
+        }
+        if (representation < SXML_ITEM_REPRESENTATION_FIRST_SEQUENCE_CELL) {
+            *item = (sxml_iteration_step){.has_item = true, .item = member.content};
+            return true;
+        }
+        if (!starts_stored_cursor(member, &members->items)) {
+            return false;
+        }
+        members->reads_items = true;
     }
 }
 
-static bool next_indexed_members(sxml_item array, sxml_item index, size_t count,
+static bool next_indexed_members(sxml_item array, const sxml_sequence *flat, sxml_item index, size_t count,
                                   sxml_array_members *members) {
     if (index.representation != SXML_ITEM_REPRESENTATION_INTEGER || index.payload.integer <= 0 ||
         (uint64_t)index.payload.integer > count) {
         return false;
     }
     sxml_sequence nested;
-    if (sxml_array_get_member(array, (size_t)index.payload.integer - 1, &nested) != SXML_STATUS_OK ||
-        nested.content.representation != SXML_ITEM_REPRESENTATION_ARRAY_CELL) {
+    const size_t member_index = (size_t)index.payload.integer - 1;
+    if (flat != NULL) {
+        nested = flat[member_index];
+    } else if (sxml_array_get_member(array, member_index, &nested) != SXML_STATUS_OK) {
         return false;
     }
-    *members = (sxml_array_members){.array = nested.content,
-                                   .items = sxml_sequence_iterator_start(sxml_sequence_empty())};
+    if (nested.content.representation != SXML_ITEM_REPRESENTATION_ARRAY_CELL) {
+        return false;
+    }
+    *members = (sxml_array_members){.array = nested.content};
+    sxml_sequence_view view;
+    if (sxml_array_read_flat_members(members->array, &view)) {
+        members->flat = view.sequences;
+        members->count = view.sequence_count;
+        return true;
+    }
     return sxml_array_get_size(members->array, &members->count) == SXML_STATUS_OK;
 }
 
@@ -108,6 +141,8 @@ static bool run_scan(sxml_dynamic_context *context, const sxml_register_plan *pl
     sxml_sequence_iterator indexes;
     sxml_array_members members;
     sxml_iteration_step item;
+    sxml_sequence_view flat = {0};
+    (void)sxml_array_read_flat_members(inputs->array, &flat);
     for (size_t pc = 0; steps < remaining; ++steps) {
         const sxml_register_instruction instruction = plan->instructions[pc++];
         switch ((unsigned)instruction.opcode) {
@@ -122,7 +157,7 @@ static bool run_scan(sxml_dynamic_context *context, const sxml_register_plan *pl
             }
             if (!item.has_item) {
                 pc = instruction.b;
-            } else if (!next_indexed_members(inputs->array, item.item, count, &members)) {
+            } else if (!next_indexed_members(inputs->array, flat.sequences, item.item, count, &members)) {
                 return false;
             }
             break;

@@ -1032,6 +1032,13 @@ static void test_register_scans_array_members(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2")));
 
     run.expression_text = TEXT(
+        "let $row := array:subarray([4, (), (2, 3), (2 to 4)], 2), "
+        "$array := array:append(array:subarray([[1], $row, [3, 1], [4]], 2, 3), []) "
+        "return distinct-values(for $i in 1 to 4 return $array($i)?*)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2 3 4 1")));
+
+    run.expression_text = TEXT(
         "let $array := [[2.0, 2, 0, -2, 0], [1]] "
         "let $out := distinct-values(for $i in 1 to 2 return $array($i)?*) "
         "return ($out[1] instance of xs:decimal, $out)");

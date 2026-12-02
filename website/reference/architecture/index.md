@@ -713,3 +713,16 @@ pattern per tree and adds four bytes per stored node.
 The overlapping-subtree query fell from 387,059,387 to 10,123,057
 instructions with the match index. The XMark query used 15,742,237,
 roughly the same as the direct search. Both results matched.
+
+## Reading flat array members in place
+
+The indexed distinct scan can borrow the member span of a flat
+array or a contiguous slice. A singleton member goes straight to
+the register scan, and a stored multi-item member keeps its cursor.
+The same program handles persistent array branches through their
+regular member access.
+
+Three wide dependency-graph evaluations fell from 27,796,456 to
+22,048,744 instructions. The chain fell from 25,876,799 to
+25,505,693. Both graph checksums matched. The chain still spends
+about 43% of its instructions extending the persistent visited map.
