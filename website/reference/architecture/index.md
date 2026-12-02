@@ -1656,3 +1656,13 @@ ordinary concatenation order.
 | C experiment query on preprocessed `memory.c` | 601,683,255 | 592,814,600 |
 
 All four results matched byte for byte.
+
+## Sharing the storage of joined arrays
+
+Joining large arrays links their existing branches and leaves. Adjacent
+small operands collect into one flat block. Splitting an array into
+single-member arrays reads each member directly.
+
+Creating a 120,000-member array and joining three copies with small
+arrays between them went from 70,514,599 to 15,028,692 native
+instructions. The result kept all 360,002 members and the same order.

@@ -371,13 +371,13 @@ static sxml_status call_split(const sxml_function_call *call, sxml_sequence *res
     }
     for (size_t member_index = 0; status == SXML_STATUS_OK && member_index < member_count;
          member_index += 1) {
+        sxml_sequence member;
         sxml_item single = {.representation = 0};
-        status = sxml_array_slice(call->item_heap,
-                                  &(sxml_array_slice_request){.array = array,
-                                                              .first_member_index =
-                                                                  member_index,
-                                                              .member_count = 1},
-                                  &single);
+        status = sxml_array_get_member(array, member_index, &member);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_array_make(call->item_heap,
+                (sxml_sequence_view){.sequences = &member, .sequence_count = 1}, &single);
+        }
         if (status == SXML_STATUS_OK) {
             status = sxml_sequence_builder_append_item(builder, single);
             sxml_item_release(single);
@@ -434,9 +434,42 @@ static sxml_status call_reverse(const sxml_function_call *call, sxml_sequence *r
     return finish_collection(call, &collection, result);
 }
 
-/* array:join($arrays) (15.2.17). */
+static sxml_status append_join_operand(sxml_item_heap *heap, sxml_item *assembled, sxml_item operand) {
+    if (assembled->representation == SXML_ITEM_REPRESENTATION_NONE) {
+        *assembled = operand;
+        sxml_item_retain(operand);
+        return SXML_STATUS_OK;
+    }
+    sxml_item joined;
+    const sxml_status status = sxml_array_join_pair(heap,
+        (sxml_item_pair){.first = *assembled, .second = operand}, &joined);
+    if (status == SXML_STATUS_OK) {
+        sxml_item_release(*assembled);
+        *assembled = joined;
+    }
+    return status;
+}
+
+static sxml_status append_buffered_members(const sxml_function_call *call,
+                                          member_collection *buffer, sxml_item *assembled) {
+    if (buffer->members.sequence_count == 0) {
+        return SXML_STATUS_OK;
+    }
+    sxml_item part;
+    sxml_status status = sxml_member_list_make_array(call->item_heap, &buffer->members, &part);
+    if (status == SXML_STATUS_OK) {
+        status = append_join_operand(call->item_heap, assembled, part);
+        sxml_item_release(part);
+    }
+    sxml_member_list_release(buffer->allocator, &buffer->members);
+    return status;
+}
+
+/* array:join($arrays) (15.2.17). Share large operands, collecting adjacent
+   small operands in a flat block so they need no branches of their own. */
 static sxml_status call_join(const sxml_function_call *call, sxml_sequence *result) {
     member_collection collection = {.allocator = array_call_allocator(call)};
+    sxml_item assembled = {0};
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(array_argument(call, 0));
     sxml_status status = SXML_STATUS_OK;
     for (;;) {
@@ -447,6 +480,16 @@ static sxml_status call_join(const sxml_function_call *call, sxml_sequence *resu
         }
         size_t member_count = 0;
         status = sxml_array_get_size(array_step.item, &member_count);
+        if (status == SXML_STATUS_OK && member_count >= 64) {
+            status = append_buffered_members(call, &collection, &assembled);
+            if (status == SXML_STATUS_OK) {
+                status = append_join_operand(call->item_heap, &assembled, array_step.item);
+            }
+            if (status != SXML_STATUS_OK) {
+                break;
+            }
+            continue;
+        }
         for (size_t member_index = 0; status == SXML_STATUS_OK && member_index < member_count;
              member_index += 1) {
             sxml_sequence member = sxml_sequence_empty();
@@ -458,6 +501,18 @@ static sxml_status call_join(const sxml_function_call *call, sxml_sequence *resu
         if (status != SXML_STATUS_OK) {
             break;
         }
+    }
+    if (assembled.representation != SXML_ITEM_REPRESENTATION_NONE) {
+        if (status == SXML_STATUS_OK) {
+            status = append_buffered_members(call, &collection, &assembled);
+        }
+        sxml_member_list_release(collection.allocator, &collection.members);
+        if (status == SXML_STATUS_OK) {
+            *result = array_sequence(assembled);
+        } else {
+            sxml_item_release(assembled);
+        }
+        return status;
     }
     collection.status = status;
     return finish_collection(call, &collection, result);

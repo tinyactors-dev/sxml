@@ -359,6 +359,9 @@ bool sxml_sequence_read_stored_node_span(sxml_sequence sequence, sxml_stored_nod
 /* Borrows a flat array's members or the contiguous part named by a run. */
 bool sxml_array_read_flat_members(sxml_item array, sxml_sequence_view *members);
 
+/* Returns an owned concatenation of two borrowed arrays, sharing members. */
+SXML_NODISCARD sxml_status sxml_array_join_pair(sxml_item_heap *heap, sxml_item_pair arrays, sxml_item *result);
+
 typedef struct sxml_atomic_vector {
     /* Exactly one of the two storage pointers is set. */
     const sxml_item *items;

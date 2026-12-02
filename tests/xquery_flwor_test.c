@@ -275,6 +275,12 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $first := array { 1 to 80 }, "
+     "$second := fold-left(200 to 264, [], fn($array,$i) {array:append($array, ($i, $i + 1))}), "
+     "$joined := array:join(([0], $first, [], [()], $second, [99])) "
+     "return (array:size($joined), $joined(1), count($joined(82)), $joined(83), "
+     "$joined(147), $joined(148), (array:split($second))[65]?1, array:size($second))",
+     "148 0 0 200 201 264 265 99 264 265 65"},
     {"let $map := map{'x': 1 to 200, 'y': 201 to 300}, $array := [1 to 200, (), 9] "
      "return (count($map?x), count($map?missing), count($map?('y', 'x')), "
      "sum($array?1), count($array?(xs:untypedAtomic('2'))), $array?3, "

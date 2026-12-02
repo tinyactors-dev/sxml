@@ -764,6 +764,30 @@ sxml_status sxml_array_make(sxml_item_heap *item_heap,
     return sxml_array_item_from_tree(item_heap, flat_node, array);
 }
 
+sxml_status sxml_array_join_pair(sxml_item_heap *heap, sxml_item_pair arrays, sxml_item *result) {
+    sxml_array_node *left = sxml_array_get_root(arrays.first);
+    sxml_array_node *right = sxml_array_get_root(arrays.second);
+    if (left == NULL || right == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (left->member_count == 0 || right->member_count == 0) {
+        *result = left->member_count == 0 ? arrays.second : arrays.first;
+        sxml_item_retain(*result);
+        return SXML_STATUS_OK;
+    }
+    sxml_array_node_pair trees = {0};
+    sxml_status status = sxml_array_tree_for_edit(heap, left, &trees.left_node);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_array_tree_for_edit(heap, right, &trees.right_node);
+    }
+    sxml_array_node *joined = NULL;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_array_node_join(heap, trees, &joined);
+    }
+    sxml_array_node_pair_release(trees);
+    return status == SXML_STATUS_OK ? sxml_array_item_from_tree(heap, joined, result) : status;
+}
+
 sxml_status sxml_array_get_size(sxml_item array, size_t *member_count) {
     const sxml_array_node *root_node = sxml_array_get_root(array);
     if (root_node == NULL) {
