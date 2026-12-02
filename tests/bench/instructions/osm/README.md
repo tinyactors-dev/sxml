@@ -91,3 +91,30 @@ instruction counts cover the measured regions, including Java code
 executed by the VM, with JVM startup and work outside the markers
 excluded. These counts describe the selected workload and warm-up
 settings and do not estimate elapsed time.
+
+## Smoke results
+
+On the 10,302,980-byte Monaco extract, SXML at `74ea9803c` and BaseX
+13.1 on OpenJDK 21 returned identical results for all three queries.
+These Callgrind counts cover one measured evaluation after one
+warm-up per engine.
+
+| Evaluation | SXML instructions | BaseX instructions |
+| --- | ---: | ---: |
+| Inventory | 10,503,634 | 22,047 |
+| Highway classes | 95,293,926 | 71,484,040 |
+| Resolve way nodes | 3,556,472,564 | 142,590,975 |
+
+Separate fresh-process runs measured 8,671,932,773 load instructions
+in SXML and 3,762,852,846 in BaseX. Preparing the inventory query used
+780,947 instructions in SXML and 1,079,299,991 in BaseX. Preparation
+also includes JVM initialization triggered inside the phase. These
+rows and the warmed evaluation rows describe different starting states.
+
+## Luxembourg verification
+
+All three results matched byte for byte on the 790,647,911-byte extract
+using the uninstrumented verification phase. The document contains
+4,262,521 nodes, 614,474 ways, and 7,270 relations. The reference query
+resolved all 210 distinct node IDs from its 32 sampled primary ways.
+The Callgrind results above are from Monaco.
