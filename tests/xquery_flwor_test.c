@@ -930,6 +930,33 @@ static void test_path_summaries_and_demands(sxml_test_state *state) {
     fixture_destroy(&test_fixture);
 }
 
+static void test_integer_sum_through_row_helpers(sxml_test_state *state) {
+    static fixture test_fixture;
+    static query_outcome outcome;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    evaluate_query(&test_fixture,
+        "declare function local:read($row as element()) as xs:integer { xs:integer($row/@n) }; "
+        "declare function local:adjust($n as xs:integer) as xs:integer { $n * 3 + 7 }; "
+        "declare function local:score($row as element()) as xs:integer { local:adjust(local:read($row)) }; "
+        "declare function local:total($rows as node()*) { sum($rows ! local:score(.)) }; "
+        "for $case in ('good', 'wide-total', 'wide-row', 'bad', 'missing', 'wrong-kind') "
+        "let $root := <root>{for $i in 1 to 160 return "
+        "if ($i ne 160) then <row n='{$i}'/> else switch ($case) "
+        "case 'wide-total' return <row n='3074457345618258598'/> "
+        "case 'wide-row' return <row n='9223372036854775808'/> "
+        "case 'bad' return <row n='oops'/> "
+        "case 'missing' return <row/> "
+        "default return <row n='{$i}'/>}</root> "
+        "return try { local:total(if ($case = 'wrong-kind') then $root/row/@n else $root/row) } "
+        "catch * { local-name-from-QName($err:code) }",
+        &outcome);
+    SXML_TEST_EXPECT(state, outcome.status == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strcmp(outcome.text,
+        "39760 9223372036854815074 27670116110564366704 \"FORG0001\" \"XPTY0004\" \"XPTY0004\"") == 0);
+    SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
+    fixture_destroy(&test_fixture);
+}
+
 /* -------------------------------------------------- Allocation failure */
 
 /* Each value case again, failing each allocation in turn until one run
@@ -967,6 +994,7 @@ static void test_queries_survive_every_allocation_failure(sxml_test_state *state
 static const sxml_test_case xquery_flwor_test_cases[] = {
     {.name = "queries_match_golden_text", .function = test_queries_match_golden_text},
     {.name = "queries_give_values", .function = test_queries_give_values},
+    {.name = "integer_sum_through_row_helpers", .function = test_integer_sum_through_row_helpers},
     {.name = "path_summaries_and_demands", .function = test_path_summaries_and_demands},
     {.name = "large_stored_array", .function = test_large_stored_array},
     {.name = "large_stored_concatenation", .function = test_large_stored_concatenation},

@@ -830,11 +830,12 @@ static void load_input_column(scalar_batch_input input, size_t start, size_t len
 
 typedef struct scalar_batch_output {
     int64_t *projected;
+    int64_t *sum;
     sxml_sequence_builder *selected;
     uint32_t *selected_nodes;
     size_t selection_count;
     sxml_status status;
-    /* With neither output buffer, stop on this Boolean value. */
+    /* In quantifier mode, stop on this Boolean value. */
     bool stop_for;
     size_t stop_after;
 } scalar_batch_output;
@@ -1057,6 +1058,12 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
                 }
                 if (results->projected != NULL) {
                     memcpy(results->projected + start, output, length * sizeof(*output));
+                } else if (results->sum != NULL) {
+                    for (size_t lane = 0; lane < length; ++lane) {
+                        if (!sxml_integer_add_fits(*results->sum, output[lane], results->sum)) {
+                            return false;
+                        }
+                    }
                 } else if (results->selected_nodes != NULL) {
                     for (size_t lane = 0; lane < length; ++lane) {
                         if (output[lane] != 0) {
@@ -1194,6 +1201,20 @@ static sxml_status evaluate_map_batches(sxml_dynamic_context *context,
     *handled = true;
     *result = projection.value;
     return SXML_STATUS_OK;
+}
+
+static bool evaluate_batch_sum(sxml_dynamic_context *context, const scalar_loop_batch *loop,
+                               sxml_sequence *result) {
+    int64_t sum = 0;
+    scalar_batch_output output = {.sum = &sum};
+    const uint64_t steps = loop->count * loop->action.plan->instruction_count;
+    if (!fits_batch_budget(loop) ||
+        !run_scalar_batches(&loop->action, loop->input, (size_t)loop->count, &output) ||
+        sxml_dynamic_context_charge_steps(context, steps) != SXML_STATUS_OK) {
+        return false;
+    }
+    *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(sum));
+    return true;
 }
 
 static bool evaluate_polynomial_sum(sxml_dynamic_context *context, const scalar_loop_batch *loop,
@@ -1582,6 +1603,7 @@ typedef struct scalar_loop_key {
     sxml_ir_expression_index body;
     sxml_ir_focus focus;
     bool maps_nodes;
+    bool maps_elements;
     bool maps_doubles;
 } scalar_loop_key;
 
@@ -1625,7 +1647,8 @@ static scalar_loop_cache_entry *loop_cache_entry(sxml_dynamic_context *context, 
         context->scalar_loop_cache = memory;
         *context->scalar_loop_cache = (struct sxml_scalar_loop_cache){0};
     }
-    const uint32_t index = (key.body.value * 5U + (key.maps_nodes ? 7U : 0U) + (key.maps_doubles ? 11U : 0U)) &
+    const uint32_t index = (key.body.value * 5U + (key.maps_nodes ? 7U : 0U) +
+                            (key.maps_elements ? 3U : 0U) + (key.maps_doubles ? 11U : 0U)) &
                            (SXML_SCALAR_LOOP_CACHE_CAPACITY - 1);
     return &context->scalar_loop_cache->entries[index];
 }
@@ -1635,7 +1658,8 @@ static bool same_loop(scalar_loop_key first, scalar_loop_key second) {
         first.focus.context_value.value == second.focus.context_value.value &&
         first.focus.context_position.value == second.focus.context_position.value &&
         first.focus.context_size.value == second.focus.context_size.value &&
-        first.maps_nodes == second.maps_nodes && first.maps_doubles == second.maps_doubles;
+        first.maps_nodes == second.maps_nodes && first.maps_elements == second.maps_elements &&
+        first.maps_doubles == second.maps_doubles;
 }
 
 typedef struct scalar_loop_preparation {
@@ -1826,11 +1850,13 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
         doubles = vector.packed_doubles;
     }
     if (loop->operation == SXML_SCALAR_LOOP_SUM &&
-        (batch.items != NULL || batch.packed_integers != NULL || batch.nodes != NULL || batch.modulus != 0)) {
+        (batch.items != NULL || batch.packed_integers != NULL || batch.modulus != 0)) {
         return SXML_STATUS_OK;
     }
     const scalar_loop_key key = {.owner = owner, .body = loop->body, .focus = loop->focus,
-                                 .maps_nodes = batch.nodes != NULL, .maps_doubles = doubles != NULL};
+                                 .maps_nodes = batch.nodes != NULL,
+                                 .maps_elements = batch.nodes != NULL && nodes.common_kind == SXML_NODE_KIND_ELEMENT,
+                                 .maps_doubles = doubles != NULL};
     scalar_loop_cache_entry temporary;
     scalar_loop_cache_entry *entry = loop_cache_entry(context, key);
     if (entry == NULL) {
@@ -1878,7 +1904,8 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
     if (plan->scans_tree == (batch.nodes != NULL) && is_batch_program(&batches.action, predicate)) {
         switch (loop->operation) {
         case SXML_SCALAR_LOOP_SUM:
-            *handled = evaluate_polynomial_sum(context, &batches, result);
+            *handled = batch.nodes != NULL ? evaluate_batch_sum(context, &batches, result)
+                                           : evaluate_polynomial_sum(context, &batches, result);
             break;
         case SXML_SCALAR_LOOP_MAP:
             status = evaluate_map_batches(context, &batches, result, handled);
