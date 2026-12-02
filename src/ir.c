@@ -838,25 +838,34 @@ static void resolve_function_path(sxml_ir_unit *unit, sxml_path_dependency *depe
 }
 
 static void summarize_function_paths(sxml_ir_unit *unit) {
-    if (unit->function_count <= 2) {
-        return;
-    }
-    void *memory = NULL;
-    if (sxml_allocator_allocate_array(unit->allocator,
-            (sxml_array_allocation_request){.element_count = unit->function_count,
-                .element_size = sizeof(sxml_path_dependency),
-                .element_alignment = alignof(sxml_path_dependency)}, &memory) != SXML_STATUS_OK) {
-        return;
-    }
-    sxml_path_dependency *dependencies = memory;
-    memset(dependencies, 0, unit->function_count * sizeof(*dependencies));
+    sxml_path_dependency *dependencies = NULL;
+    bool allocation_failed = false;
     for (uint32_t number = 1; number < unit->function_count; ++number) {
-        describe_function_path(unit, &unit->functions[number], &dependencies[number]);
+        sxml_path_dependency dependency = {0};
+        describe_function_path(unit, &unit->functions[number], &dependency);
+        if (dependency.callee.value == 0 || allocation_failed) {
+            continue;
+        }
+        if (dependencies == NULL) {
+            void *memory = NULL;
+            if (sxml_allocator_allocate_array(unit->allocator,
+                    (sxml_array_allocation_request){.element_count = unit->function_count,
+                        .element_size = sizeof(*dependencies), .element_alignment = alignof(sxml_path_dependency)},
+                    &memory) != SXML_STATUS_OK) {
+                allocation_failed = true;
+                continue;
+            }
+            dependencies = memory;
+            memset(dependencies, 0, unit->function_count * sizeof(*dependencies));
+        }
+        dependencies[number] = dependency;
     }
-    for (uint32_t number = 1; number < unit->function_count; ++number) {
-        resolve_function_path(unit, dependencies, number);
+    if (dependencies != NULL) {
+        for (uint32_t number = 1; number < unit->function_count; ++number) {
+            resolve_function_path(unit, dependencies, number);
+        }
+        sxml_allocator_release(unit->allocator, dependencies);
     }
-    sxml_allocator_release(unit->allocator, memory);
 }
 
 /* The call site's coercions have already run. Specialize the use of the
