@@ -2594,3 +2594,38 @@ parsed XML. All results matched. Generate the context document
 with `make-query-time-join.xq` by supplying `probes`, `rows`, and
 `keys`. Run `join-field-helpers.xq` for the report or `join-counts.xq`
 for the total.
+
+## Resuming register producers in queries and stylesheets
+
+A named forward path can supply a cursor to a native sequence function.
+The demand pass defers an eligible single-reader binding. At runtime a
+completed XML arena supplies the path cursor, which advances only when
+the consumer asks for another item. The cursor retains its current axis
+and position between reads. It counts examined nodes against the step
+budget and preserves document order and node identity. Consumers such as
+`take-while` can stop early, and another resumable sequence function can
+sit between the scan and its final consumer.
+
+XSLT uses the same demand pass and evaluator. Its lowering can bind the
+result of a select expression before the surrounding template uses it.
+The count-join plan recognizes that binding, stores the integer total in
+its slot, and resumes the remaining template instructions. The two
+query-time index strategies use the same runtime selection as in XPath
+and XQuery. Shapes and sources outside these proofs use ordinary
+evaluation.
+
+| Workload over 25,000 auction rows | Before | After |
+| --- | ---: | ---: |
+| Prefix selected by an XPath expression | 2,349,205 | 101,176 |
+| Prefix selected by an XQuery expression | 2,351,852 | 103,929 |
+| Prefix selected inside a matched XSLT template | 2,305,694 | 58,054 |
+| XSLT join total with three probe keys | 502,042,699 | 20,177,829 |
+| XSLT join total with 1,000 probe keys | 520,804,585 | 30,425,430 |
+
+Callgrind counted native instructions in `sxml_evaluate_unit`,
+including plan selection and index builds, with the XML already
+parsed. Every result matched. The XPath join already used the
+optimized plan and stayed near 20.2 million instructions. The prefix
+query is `register-path-prefix.xq`. The two stylesheet fixtures are
+`register-path-prefix.xsl` and `register-join-counts.xsl`. Generate the
+input with `make-query-time-join.xq` using 25,000 rows and distinct keys.
