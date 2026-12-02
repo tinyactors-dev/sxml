@@ -634,6 +634,7 @@ static sxml_status finish_with_tuple_array(sxml_xpath_lowering_machine *machine,
     sxml_ir_atom *atoms = atom_memory;
     size_t member_count = 0;
     uint32_t packed_count = 0;
+    size_t singleton_member = SIZE_MAX;
     for (size_t entry_index = first_entry;
          entry_index < state->scope_entry_count; entry_index += 1) {
         const sxml_xpath_lowering_scope_entry *entry =
@@ -668,6 +669,9 @@ static sxml_status finish_with_tuple_array(sxml_xpath_lowering_machine *machine,
             atoms[packed_count] = entry->atom;
             packed_count += 1;
             member.member_number = packed_count;
+            if (entry->is_single_item) {
+                singleton_member = member_count;
+            }
         }
         members[member_count] = member;
         member_count += 1;
@@ -679,6 +683,18 @@ static sxml_status finish_with_tuple_array(sxml_xpath_lowering_machine *machine,
     flwor->members = members;
     flwor->member_count = member_count;
     flwor->stop_clause = locals->position.clause;
+    if (packed_count == 1 && singleton_member != SIZE_MAX &&
+        node_of(state, locals->position.clause)->kind == SXML_AST_KIND_ORDER_BY_CLAUSE) {
+        /* A plain for binding supplies exactly one item per tuple. The
+           sort can carry that item without constructing an array for it. */
+        members[singleton_member].holds_row_item = true;
+        const sxml_ir_atom row = atoms[0];
+        sxml_xpath_lowerer_release_scratch(state, atom_memory);
+        sxml_ir_expression_index body;
+        status = add_new_expression(state, (expression_at){.node = locals->position.clause,
+            .expression = {.expression_kind = SXML_IR_EXPRESSION_KIND_ATOM, .atom = row}}, &body);
+        return status == SXML_STATUS_OK ? sxml_xpath_lowering_finish_frame(machine, frame, body) : status;
+    }
     sxml_ir_atom_list member_atoms = {0};
     status = sxml_ir_unit_add_atoms(
         state->unit, (sxml_ir_atom_view){.atoms = atoms, .atom_count = packed_count},
@@ -706,7 +722,9 @@ sxml_status sxml_xquery_unpack_tuple(sxml_xpath_lowerer *lowerer,
          member_index += 1) {
         const tuple_member *member = &request->layout.members[member_index];
         sxml_ir_atom value = member->atom;
-        if (member->member_number != 0) {
+        if (member->holds_row_item) {
+            value = request->tuple;
+        } else if (member->member_number != 0) {
             sxml_ir_atom key = {0};
             status = sxml_xpath_lowerer_add_item_constant(
                 state, sxml_atomic_item_from_integer(member->member_number), &key);
@@ -724,7 +742,10 @@ sxml_status sxml_xquery_unpack_tuple(sxml_xpath_lowerer *lowerer,
             }
         }
         if (status == SXML_STATUS_OK) {
-            status = push_scope_variable(state, member->variable_name, value);
+            status = sxml_xpath_lowerer_push_variable(state,
+                (sxml_xpath_lowering_scope_entry){.variable_name = member->variable_name,
+                    .function_level = state->function->function_level, .atom = value,
+                    .is_single_item = member->holds_row_item});
         }
     }
     return status;
@@ -952,7 +973,15 @@ static sxml_status bind_for_variables(sxml_xpath_lowering_machine *machine,
     clause_locals *locals = frame->locals;
     const sxml_ast_node_index binding = locals->position.binding;
     const sxml_ast_node_index positional = child_of(state, binding, SXML_AST_FIELD_POSITION);
+    const size_t before = state->scope_entry_count;
     sxml_status status = push_range_variables(state, frame);
+    const sxml_ast_node *binding_node = node_of(state, binding);
+    if (status == SXML_STATUS_OK && binding_node->kind == SXML_AST_KIND_FOR_ITEM_BINDING &&
+        (binding_node->flags & SXML_AST_FLAG_ALLOWING_EMPTY) == 0 && state->scope_entry_count == before + 1) {
+        sxml_xpath_lowering_scope_entry *range = &state->scope_entries[before];
+        range->is_single_item = range->atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
+                               range->atom.slot.value == locals->item.value;
+    }
     if (status == SXML_STATUS_OK && positional.value != 0) {
         status = push_position_variable(state, frame, positional);
     }

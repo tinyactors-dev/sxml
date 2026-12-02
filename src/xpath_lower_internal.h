@@ -90,6 +90,8 @@ typedef struct sxml_xpath_lowering_scope_entry {
     uint32_t function_level;
     /* Where its value is, in that function's frame. */
     sxml_ir_atom atom;
+    /* This atom always holds one item when the binding is in scope. */
+    bool is_single_item;
 } sxml_xpath_lowering_scope_entry;
 
 /* A free variable of an inline function: a captured slot, or the

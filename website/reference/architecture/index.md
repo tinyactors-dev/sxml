@@ -1177,3 +1177,15 @@ negative literal divisor use the same modular proof. On the
 100,000-item callback followed by a reversed slice and aggregates,
 evaluation fell from 542,593,122 to 31,487 native instructions.
 A negation that needs a wider integer still produces its exact value.
+
+## Sorting single-item XQuery rows directly
+
+When a FLWOR segment carries one variable proved to hold exactly one
+item per tuple, the compiler can use that item as the sort row.
+The key expressions and the following clauses read the item directly.
+Bindings that may contribute an empty sequence still carry their
+tuple arrays so the empty row keeps its place.
+
+On the same 24,448-record catalog, removing the one-member arrays
+cut evaluation from 398,634,649 to 253,726,560 native instructions.
+The ordered IDs matched byte for byte.

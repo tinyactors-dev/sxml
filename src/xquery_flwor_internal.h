@@ -45,15 +45,16 @@
  * Thread safety: the thread of the item heap (D35).
  */
 
-/* One variable of a tuple array's layout (glossary `tuple_layout`): its
-   name and either its member number (a packed variable) or its atom (a
-   constant or global, which is not packed). */
+/* One variable of a tuple layout (glossary `tuple_layout`): its name and
+   either its member number, its loose row item, or its constant or global atom. */
 typedef struct sxml_xquery_tuple_member {
     sxml_name_identifier variable_name;
     /* From 1; 0 when the variable is not packed. */
     uint32_t member_number;
     /* The variable's atom when it is not packed. */
     sxml_ir_atom atom;
+    /* An order-by row can hold a single item directly. */
+    bool holds_row_item;
 } sxml_xquery_tuple_member;
 
 typedef struct sxml_xquery_tuple_layout {

@@ -307,6 +307,10 @@ static const value_case value_cases[] = {
     {"let $rows := (for $i in 1 to 129 stable order by $i mod 7 descending, $i mod 3 ascending "
      "return $i) return (subsequence($rows, 1, 8), subsequence($rows, 122))",
      "6 27 48 69 90 111 13 34 91 112 14 35 56 77 98 119"},
+    {"for $x in ([2], [1]) order by $x(1) return $x(1)", "1 2"},
+    {"for $x allowing empty in () order by $x return (exists($x), 'row')", "false() \"row\""},
+    {"for $x in (3, 1, 2) let $label := 'row' order by $x count $n return $label || $n || $x",
+     "\"row11\" \"row22\" \"row33\""},
     /* A grouping key of two items is XPTY0004. */
     {"for $x in 1 to 2 group by $k := (1, 2) return $k", "error:XPTY0004"},
     {"for $x in 1 to 2 group by $k as xs:string := $x return $k", "error:XPTY0004"},
