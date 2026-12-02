@@ -1888,13 +1888,6 @@ static bool read_packed_node_set(sxml_sequence value, sxml_packed_node_set *oper
     if (sxml_sequence_read_stored_node_span(value, &operand->span)) {
         return operand->span.is_document_ordered;
     }
-    sxml_item_span slice;
-    if (sxml_sequence_read_slice_span(value, &slice) &&
-        sxml_sequence_read_stored_node_span(slice.input, &operand->span)) {
-        operand->span.numbers += (size_t)slice.first_index;
-        operand->span.count = (size_t)(slice.end_index - slice.first_index);
-        return operand->span.is_document_ordered;
-    }
     if (value.content.representation == SXML_ITEM_REPRESENTATION_NONE) {
         return true;
     }

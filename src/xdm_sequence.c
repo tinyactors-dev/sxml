@@ -943,6 +943,12 @@ sxml_status sxml_sequence_make_slice(sxml_item_heap *item_heap,
     }
     if (item_count <= SXML_SLICE_MAXIMUM_COPIED_ITEM_COUNT ||
         item_count < base_count / SXML_SLICE_MINIMUM_BASE_SHARE) {
+        sxml_stored_node_span nodes;
+        if (sxml_sequence_read_stored_node_span(slice_base, &nodes)) {
+            nodes.numbers += (size_t)base_first_index;
+            nodes.count = (size_t)item_count;
+            return sxml_sequence_make_stored_node_vector(item_heap, nodes, sequence);
+        }
         const sxml_item_span copied = {.input = slice_base,
                                        .first_index = base_first_index,
                                        .has_end = true,

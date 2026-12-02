@@ -1861,3 +1861,20 @@ entries in order through the existing cursor.
 A query that reads indexed positions from a joined array and counts
 the two large ranges in a map went from 596,816,504 to 29,857 native
 instructions. Both runs returned the same values.
+
+## Preserving packed storage through slices
+
+A slice of a stored vector keeps its base sequence alive. Downstream
+operators can use the base's type information and the slice's offset
+to read the corresponding run directly. A short XML slice that is
+copied can still store node numbers and retain the tree once.
+
+| Slice and downstream operations | Before | After |
+| --- | ---: | ---: |
+| Type checks and array construction over 16,000 XML nodes | 14,727,394 | 2,760,893 |
+| Sum, average and bounds over 60,000 stored integers | 277,296,565 | 140,014,222 |
+
+Both results matched, including the identities of nodes read back
+from the array. The XML benchmark uses positional predicates to take
+the slice. A separate `subsequence` pipeline that streams its producer
+used about the same instructions before and after this change.

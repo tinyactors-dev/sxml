@@ -849,7 +849,7 @@ static void summarize_vector(sxml_vector_cell *vector) {
                                   vector->common_atomic_representation == SXML_ITEM_REPRESENTATION_INTEGER;
 }
 
-bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *proof) {
+static bool read_base_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *proof) {
     if (sequence.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL) {
         return false;
     }
@@ -874,6 +874,24 @@ bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector
     *proof = (sxml_atomic_vector){.items = vector->items, .count = vector->item_count,
         .common_type = vector->common_atomic_type, .common_representation = vector->common_atomic_representation,
         .all_inline_integers = vector->has_inline_integers};
+    return true;
+}
+
+bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *proof) {
+    if (read_base_atomic_vector(sequence, proof)) {
+        return true;
+    }
+    sxml_item_span slice;
+    if (!sxml_sequence_read_slice_span(sequence, &slice) || !read_base_atomic_vector(slice.input, proof)) {
+        return false;
+    }
+    const size_t start = (size_t)slice.first_index;
+    if (proof->packed_integers != NULL) {
+        proof->packed_integers += start;
+    } else {
+        proof->items += start;
+    }
+    proof->count = (size_t)(slice.end_index - slice.first_index);
     return true;
 }
 
@@ -1014,12 +1032,25 @@ sxml_status sxml_sequence_make_stored_node_vector(sxml_item_heap *heap,
     return make_stored_node_view(heap, nodes, true, sequence);
 }
 
-bool sxml_sequence_read_stored_node_span(sxml_sequence sequence, sxml_stored_node_span *nodes) {
+static bool read_base_stored_node_span(sxml_sequence sequence, sxml_stored_node_span *nodes) {
     if (sequence.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL ||
         sxml_item_get_cell(sequence.content)->cell_class != &sxml_stored_node_view_class) {
         return false;
     }
     *nodes = ((sxml_stored_node_view_cell *)sxml_item_get_cell(sequence.content))->nodes;
+    return true;
+}
+
+bool sxml_sequence_read_stored_node_span(sxml_sequence sequence, sxml_stored_node_span *nodes) {
+    if (read_base_stored_node_span(sequence, nodes)) {
+        return true;
+    }
+    sxml_item_span slice;
+    if (!sxml_sequence_read_slice_span(sequence, &slice) || !read_base_stored_node_span(slice.input, nodes)) {
+        return false;
+    }
+    nodes->numbers += (size_t)slice.first_index;
+    nodes->count = (size_t)(slice.end_index - slice.first_index);
     return true;
 }
 
