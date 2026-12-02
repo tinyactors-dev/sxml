@@ -1249,3 +1249,16 @@ instructions, down from 2,354,107,387, with matching results. The
 billion-item variant took 34,108 instructions. A differential check
 of 360 generated inputs covered both operand orders, all six general
 comparisons, and first-occurrence deduplication.
+
+## Reusing an indexed XQuery where result
+
+A filter index narrows an XQuery `where` clause to candidate rows.
+The filter evaluates the full condition on those candidates. When
+the filter also evaluates every binding leading to the condition
+and the return expression reads none of those bindings, the return
+can consume the selected rows directly.
+
+A nested XMark join that returns each buyer and item reference went
+from 17,455,637 to 16,332,176 native instructions. All 288 records
+matched. A closure that captures a binding from the condition still
+gets that binding.

@@ -1443,6 +1443,10 @@ static sxml_status add_constant_atom(loop_pass *pass, sxml_ir_constant_index con
         expression);
 }
 
+static sxml_status where_body_reads_prefix(loop_pass *pass, uint32_t owner,
+                                           sxml_ir_expression_index prefix,
+                                           sxml_ir_expression_index body, bool *reads_prefix);
+
 /*
  * The where clause of a for clause (XQuery 4.0, 4.13.2, 4.13.7): a MAP
  * over the for clause's input (no flags, no positional variable) whose
@@ -1454,8 +1458,9 @@ static sxml_status add_constant_atom(loop_pass *pass, sxml_ir_constant_index con
  *
  * gets a filter index, the MAP becomes LET(new slot, that FILTER, the MAP
  * over the new slot): the body runs for the items the condition holds
- * for, as before, and tests it again. Errors may then come in another
- * order, which XQuery 4.0, 2.4.4 allows.
+ * for. When all the leading LETs are evaluated by the filter and the
+ * return reads none of their slots, the MAP can run the then branch.
+ * Errors may come in another order, which XQuery 4.0, 2.4.4 allows.
  */
 static sxml_status index_where_clause(loop_pass *pass, sxml_ir_expression_index index) {
     if (is_left_alone(pass, index)) {
@@ -1470,17 +1475,24 @@ static sxml_status index_where_clause(loop_pass *pass, sxml_ir_expression_index 
     pass->lets.element_count = 0;
     pass->read_slots.element_count = 0;
     sxml_ir_expression_index body = map.map.body;
+    sxml_ir_expression_index then_branch_without_test = {0};
+    bool can_drop_prefix = true;
     sxml_status status = SXML_STATUS_OK;
     sxml_ir_atom condition = {.atom_kind = SXML_IR_ATOM_KIND_NONE};
     while (status == SXML_STATUS_OK && body.value != 0) {
         const sxml_ir_expression expression = expression_at(pass, body);
         body = (sxml_ir_expression_index){.value = 0};
         if (expression.expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+            can_drop_prefix &= !expression.let.is_content && !expression.let.is_deferred;
             status = add_let(pass, &expression.let);
             body = expression.let.body;
         } else if (expression.expression_kind == SXML_IR_EXPRESSION_KIND_CONDITIONAL &&
                    expression_is_false(pass, expression.conditional.else_branch)) {
             condition = expression.conditional.condition;
+            const sxml_ir_expression other = expression_at(pass, expression.conditional.else_branch);
+            if (other.expression_kind == SXML_IR_EXPRESSION_KIND_SEQUENCE && other.sequence.atom_count == 0) {
+                then_branch_without_test = expression.conditional.then_branch;
+            }
         }
     }
     if (status != SXML_STATUS_OK || condition.atom_kind != SXML_IR_ATOM_KIND_SLOT) {
@@ -1492,6 +1504,9 @@ static sxml_status index_where_clause(loop_pass *pass, sxml_ir_expression_index 
         &is_valid);
     if (status != SXML_STATUS_OK || !is_valid) {
         return status;
+    }
+    for (size_t i = 0; can_drop_prefix && i < pass->lets.element_count; ++i) {
+        can_drop_prefix = let_at(pass, i)->is_in_closure;
     }
     sxml_ir_constant_index true_constant = {.value = 0};
     sxml_ir_constant_index false_constant = {.value = 0};
@@ -1557,6 +1572,17 @@ static sxml_status index_where_clause(loop_pass *pass, sxml_ir_expression_index 
     const sxml_ir_slot filtered = {.value = function.slot_count};
     sxml_ir_expression new_map = map;
     new_map.map.input = sxml_ir_slot_atom(filtered);
+    if (can_drop_prefix && then_branch_without_test.value != 0) {
+        bool reads_prefix;
+        status = where_body_reads_prefix(pass, owner, map.map.body,
+                                         then_branch_without_test, &reads_prefix);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (!reads_prefix) {
+            new_map.map.body = then_branch_without_test;
+        }
+    }
     sxml_ir_expression_index moved_map = {.value = 0};
     status = sxml_ir_unit_add_expression(pass->unit, &new_map, &moved_map);
     if (status == SXML_STATUS_OK) {
@@ -2060,6 +2086,35 @@ static sxml_status start_slot_census(const loop_pass *pass, uint32_t function_nu
     census->uses = memory;
     memset(census->uses, 0, census->use_count * sizeof(slot_use));
     return SXML_STATUS_OK;
+}
+
+static sxml_status where_body_reads_prefix(loop_pass *pass, uint32_t owner,
+                                           sxml_ir_expression_index prefix,
+                                           sxml_ir_expression_index body, bool *reads_prefix) {
+    slot_census census = {0};
+    sxml_status status = start_slot_census(pass, owner, &census);
+    pass->walk.element_count = 0;
+    if (status == SXML_STATUS_OK) {
+        status = pass_array_append(pass->allocator, &pass->walk, &body);
+    }
+    while (status == SXML_STATUS_OK && pass->walk.element_count > 0) {
+        const sxml_ir_expression_index index =
+            ((const sxml_ir_expression_index *)pass->walk.elements)[--pass->walk.element_count];
+        count_own_reads(pass, sxml_ir_unit_get_expression(pass->unit, index), &census);
+        status = push_every_child(pass, index);
+    }
+    *reads_prefix = false;
+    while (status == SXML_STATUS_OK && !*reads_prefix) {
+        const sxml_ir_expression *expression = sxml_ir_unit_get_expression(pass->unit, prefix);
+        if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
+            break;
+        }
+        *reads_prefix = expression->let.variable.value >= census.use_count ||
+                        census.uses[expression->let.variable.value].read_count != 0;
+        prefix = expression->let.body;
+    }
+    slot_census_finalize(pass, &census);
+    return status;
 }
 
 /* Counts the slots the expression at index reads and binds. */

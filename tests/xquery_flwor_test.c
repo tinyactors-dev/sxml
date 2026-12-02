@@ -311,6 +311,16 @@ static const value_case value_cases[] = {
     {"for $x allowing empty in () order by $x return (exists($x), 'row')", "false() \"row\""},
     {"for $x in (3, 1, 2) let $label := 'row' order by $x count $n return $label || $n || $x",
      "\"row11\" \"row22\" \"row33\""},
+    {"let $rows := for $i in 1 to 24 return <row k='{$i mod 4}' n='{$i}'/> "
+     "return for $probe in ('2', '1', '9') "
+     "for $row in $rows where $row/@k = $probe return xs:integer($row/@n)",
+     "2 6 10 14 18 22 1 5 9 13 17 21"},
+    {"let $rows := for $i in 1 to 24 return <row k='{$i mod 4}' n='{$i}'/> "
+     "return for $probe in ('2', '1', '9') "
+     "for $row in $rows let $key := $row/@k where $key = $probe "
+     "return (fn() { string($key) })() || ':' || $row/@n",
+     "\"2:2\" \"2:6\" \"2:10\" \"2:14\" \"2:18\" \"2:22\" "
+     "\"1:1\" \"1:5\" \"1:9\" \"1:13\" \"1:17\" \"1:21\""},
     {"declare function local:key($row as element()) { $row/@id }; "
      "declare function local:id($row) { local:key($row) }; "
      "declare function local:buyer($row) { $row/buyer/@person }; "
