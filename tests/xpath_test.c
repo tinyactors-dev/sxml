@@ -729,12 +729,14 @@ static void test_reusable_attribute_index(sxml_test_state *state) {
     query_run run = {
         .expression_text = TEXT("string-join(/catalog/list[1]/item[@id = 'hit']/@n, '|'), "
                                 "empty(/catalog/list[1]/item[@id = 'missing']), "
-                                "count(/catalog/list[1]/item[@id = 'hit' and @n = '2'])"),
+                                "count(/catalog/list[1]/item[@id = 'hit' and @n = '2']), "
+                                "string(/catalog/list[2]/item[@id = 'hit']/@n), "
+                                "string(/catalog/list[1]/item[@n = '2']/@id)"),
         .dynamic_context = {.has_context_value = true,
                             .context_value = sxml_sequence_from_item(document)}};
     for (unsigned repeat = 0; repeat < 3; repeat += 1) {
         SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
-        SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("\"1|2\" true() 1")));
+        SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("\"1|2\" true() 1 \"3\" \"hit\"")));
     }
     run.static_context.default_collation_uri =
         TEXT("http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive");

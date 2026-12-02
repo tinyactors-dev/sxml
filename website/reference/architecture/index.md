@@ -1757,7 +1757,7 @@ All four reports matched byte for byte.
 | Group items by location | 2,450,463 | 16,474,951 |
 | Join people to purchases | 3,025,427 | 24,445,502 |
 
-SXML builds its attribute index during the measured lookups. With an
+In this checkpoint SXML built its attribute index during the measured lookups. With an
 already built index, the SXML lookup used 60,880 instructions. With
 BaseX reusing a query processor and its path cache, it used 68,480.
 
@@ -1779,3 +1779,19 @@ path and order.
 Both tests count and sum the result and check indexed items. Their
 outputs matched byte for byte. The workbook and C experiment queries
 also matched, with less than 0.04% additional native instructions each.
+
+## Indexing the child axis used by a lookup
+
+An equality lookup can index the matching attribute only on the named
+children of the requested parent. The index belongs to the loaded
+tree, so subsequent values can use the same table. It stores preorder
+numbers and resolves duplicates in document order. Typed attributes
+that need XPath coercion still go through ordinary evaluation.
+
+| First evaluation on an already parsed tree | Before | After |
+| --- | ---: | ---: |
+| XMark ID lookup, 764 people | 1,870,059 | 230,152 |
+| Scaled ID lookup, 24,448 people | 57,788,472 | 4,240,419 |
+
+Both results matched byte for byte. A separate fixture found all 6,000
+matching children with the expected order and identities.

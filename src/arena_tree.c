@@ -3739,6 +3739,132 @@ typedef struct sxml_arena_attribute_index {
     uint32_t entries[];
 } sxml_arena_attribute_index;
 
+/* One direct child axis. Each bucket is a list in document order. After
+   the bucket array come the entries referenced by those lists. */
+typedef struct sxml_local_attribute_entry {
+    uint32_t attribute_number;
+    uint32_t next_entry;
+} sxml_local_attribute_entry;
+
+typedef struct sxml_local_attribute_index {
+    sxml_node_index parent;
+    sxml_name_identifier element_name;
+    sxml_name_identifier attribute_name;
+    uint32_t bucket_mask;
+    uint32_t buckets[];
+} sxml_local_attribute_index;
+
+static sxml_local_attribute_entry *local_index_entries(sxml_local_attribute_index *index) {
+    return (sxml_local_attribute_entry *)(index->buckets + index->bucket_mask + 1);
+}
+
+static uint32_t find_local_attribute(sxml_node_reference child, sxml_name_identifier name) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(child.tree->state);
+    const uint32_t number = child.node_index.index;
+    const sxml_arena_node *element = sxml_arena_tree_get_node(arena, number);
+    for (uint32_t i = 1; i <= element->attribute_count; ++i) {
+        if (sxml_arena_tree_get_node(arena, number + i)->node_name.index == name.index) {
+            return number + i;
+        }
+    }
+    return 0;
+}
+
+static bool count_local_attributes(const sxml_arena_attribute_lookup *request, uint32_t *count) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(request->parent.tree->state);
+    sxml_named_axis_cursor children;
+    sxml_arena_named_axis_start(request->parent, SXML_AXIS_CHILD, request->element_name, &children);
+    *count = 0;
+    sxml_node_reference child;
+    while (sxml_arena_named_axis_next(&children, &child)) {
+        const uint32_t attribute = find_local_attribute(child, request->attribute_name);
+        if (attribute != 0) {
+            if (sxml_arena_tree_get_node(arena, attribute)->type_annotation.index != SXML_TYPE_XS_UNTYPED_ATOMIC) {
+                return false;
+            }
+            ++*count;
+        }
+    }
+    return true;
+}
+
+static uint32_t local_attribute_bucket(const sxml_local_attribute_index *index, sxml_byte_view text) {
+    return (uint32_t)(sxml_hash_table_bytes(index->attribute_name.index, text) & index->bucket_mask);
+}
+
+static void index_local_attributes(sxml_local_attribute_index *index, const sxml_arena_attribute_lookup *request) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(request->parent.tree->state);
+    const sxml_arena_node *parent = sxml_arena_tree_get_node(arena, request->parent.node_index.index);
+    uint32_t number = sxml_arena_node_has_flag(parent, SXML_ARENA_NODE_HAS_CHILD) ? parent->last_child : UINT32_MAX;
+    sxml_local_attribute_entry *entries = local_index_entries(index);
+    uint32_t count = 0;
+    while (number != UINT32_MAX) {
+        const sxml_arena_node *child = sxml_arena_tree_get_node(arena, number);
+        if (child->node_kind == SXML_NODE_KIND_ELEMENT && child->node_name.index == request->element_name.index) {
+            const sxml_node_reference child_ref = sxml_node_reference_of_stored_node(
+                (sxml_stored_node_request){.tree = request->parent.tree, .node_number = number});
+            const uint32_t attribute = find_local_attribute(child_ref, request->attribute_name);
+            if (attribute != 0) {
+                const uint32_t bucket = local_attribute_bucket(index, sxml_arena_tree_get_node(arena, attribute)->content);
+                entries[count] = (sxml_local_attribute_entry){.attribute_number = attribute,
+                    .next_entry = index->buckets[bucket]};
+                index->buckets[bucket] = ++count;
+            }
+        }
+        number = sxml_arena_node_has_flag(child, SXML_ARENA_NODE_HAS_PREVIOUS_SIBLING)
+            ? child->previous_sibling : UINT32_MAX;
+    }
+}
+
+static sxml_local_attribute_index *build_local_attribute_index(const sxml_arena_attribute_lookup *request) {
+    uint32_t count;
+    if (!count_local_attributes(request, &count)) {
+        return NULL;
+    }
+    uint32_t bucket_count = 8;
+    while (bucket_count < count) {
+        bucket_count *= 2;
+    }
+    void *memory = NULL;
+    if (sxml_allocator_allocate(request->parent.tree->optimization_allocator,
+            (sxml_allocation_request){.byte_count = sizeof(sxml_local_attribute_index) +
+                (size_t)bucket_count * sizeof(uint32_t) + (size_t)count * sizeof(sxml_local_attribute_entry),
+                .alignment = alignof(sxml_local_attribute_index)},
+            &memory) != SXML_STATUS_OK) {
+        return NULL;
+    }
+    sxml_local_attribute_index *index = memory;
+    *index = (sxml_local_attribute_index){.parent = request->parent.node_index,
+        .element_name = request->element_name, .attribute_name = request->attribute_name,
+        .bucket_mask = bucket_count - 1};
+    memset(index->buckets, 0, bucket_count * sizeof(uint32_t));
+    index_local_attributes(index, request);
+    return index;
+}
+
+static bool lookup_local_attribute(const sxml_arena_attribute_lookup *request,
+                                   sxml_arena_attribute_matches *matches) {
+    sxml_tree *tree = request->parent.tree;
+    sxml_local_attribute_index *index = tree->optimizations[SXML_TREE_OPTIMIZATION_LOCAL_ATTRIBUTE_INDEX];
+    if (index == NULL && !request->only_if_built) {
+        const sxml_arena_attribute_index *global = tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX];
+        if (global != NULL && global->bucket_count != 0) {
+            return false;
+        }
+        index = build_local_attribute_index(request);
+        tree->optimizations[SXML_TREE_OPTIMIZATION_LOCAL_ATTRIBUTE_INDEX] = index;
+    }
+    if (index == NULL || index->parent.index != request->parent.node_index.index ||
+        index->element_name.index != request->element_name.index ||
+        index->attribute_name.index != request->attribute_name.index) {
+        return false;
+    }
+    *matches = (sxml_arena_attribute_matches){.request = *request,
+        .next_attribute = index->buckets[local_attribute_bucket(index, request->value)],
+        .local_entries = local_index_entries(index)};
+    return true;
+}
+
 static sxml_arena_attribute_index *build_attribute_index(sxml_tree *tree) {
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
     const uint32_t node_count = sxml_tree_get_node_count(tree);
@@ -3789,6 +3915,9 @@ bool sxml_arena_tree_lookup_attribute(const sxml_arena_attribute_lookup *request
         sxml_tree_get_node_count(tree) < 64 || sxml_tree_get_node_count(tree) > 500000) {
         return false;
     }
+    if (lookup_local_attribute(request, matches)) {
+        return true;
+    }
     sxml_arena_attribute_index *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX];
     if (request->only_if_built && (index == NULL || index->bucket_count == 0)) {
         return false;
@@ -3832,8 +3961,27 @@ bool sxml_arena_tree_lookup_attribute(const sxml_arena_attribute_lookup *request
     return true;
 }
 
+static bool next_local_attribute(sxml_arena_attribute_matches *matches, sxml_node_reference *element) {
+    sxml_tree *tree = matches->request.parent.tree;
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    while (matches->next_attribute != 0) {
+        const sxml_local_attribute_entry *entry = &matches->local_entries[matches->next_attribute - 1];
+        matches->next_attribute = entry->next_entry;
+        const sxml_arena_node *attribute = sxml_arena_tree_get_node(arena, entry->attribute_number);
+        if (sxml_byte_view_equals(attribute->content, matches->request.value)) {
+            *element = sxml_node_reference_of_stored_node(
+                (sxml_stored_node_request){.tree = tree, .node_number = attribute->parent});
+            return true;
+        }
+    }
+    return false;
+}
+
 bool sxml_arena_tree_next_attribute_match(sxml_arena_attribute_matches *matches,
                                           sxml_node_reference *element) {
+    if (matches->local_entries != NULL) {
+        return next_local_attribute(matches, element);
+    }
     sxml_tree *tree = matches->request.parent.tree;
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
     while (matches->next_attribute != 0) {

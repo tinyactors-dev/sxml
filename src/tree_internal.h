@@ -34,6 +34,7 @@ static inline bool sxml_type_annotation_is_untyped(sxml_type_identifier annotati
    hold node numbers, but must never retain the tree or any of its items. */
 typedef enum sxml_tree_optimization_slot {
     SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX,
+    SXML_TREE_OPTIMIZATION_LOCAL_ATTRIBUTE_INDEX,
     SXML_TREE_OPTIMIZATION_PATH_CACHE,
     SXML_TREE_OPTIMIZATION_ELEMENT_NAMES,
     SXML_TREE_OPTIMIZATION_ANCESTOR_NAMES,
@@ -121,6 +122,7 @@ typedef struct sxml_arena_attribute_matches {
     sxml_arena_attribute_lookup request;
     uint32_t next_attribute;
     const uint32_t *links;
+    const struct sxml_local_attribute_entry *local_entries;
 } sxml_arena_attribute_matches;
 
 /* False when ordinary evaluation should run. When available, matches
