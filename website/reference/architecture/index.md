@@ -1015,3 +1015,9 @@ The benchmark projects 100,000 integers twice, then reads the count,
 a value by position, both extrema, and the sum. It took 25,210 native
 instructions, down from 12,411,326 with packed integer blocks. All five
 results matched.
+
+A proved projection uses a budget proportional to the scalar program.
+Increasing the input from 100,000 to a billion items took 25,214 native
+instructions for the same operations, including a sum of
+`4000000011000000000`. Packed blocks still use a budget based on the
+number of items they visit.

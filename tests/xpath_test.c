@@ -1963,6 +1963,15 @@ static void test_linear_projections_keep_sequence_semantics(sxml_test_state *sta
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture,
         TEXT("65 190 100 193 100 193 4688 true() 455 6955 32 103")));
+    run.expression_text = TEXT(
+        "let $first := for-each(1 to 1000000000, fn($x, $p) { $x * 3 + $p + 5 }), "
+        "$second := $first ! (. * 2 - 3), "
+        "$third := for $x in $second return $x + 2 "
+        "return (count($second), $second[1733], min($second), max($second), sum($second), "
+        "sum($third), count($third[. ge 4000000009]))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("1000000000 13871 15 8000000007 4000000011000000000 4000000013000000000 500000001")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
