@@ -280,13 +280,6 @@ sxml_numbers_promote(sxml_number_operands operands) {
     return operands;
 }
 
-/* ------------------------------------------------ Checked int64 helpers */
-
-typedef struct sxml_integer_operands {
-    int64_t left_operand;
-    int64_t right_operand;
-} sxml_integer_operands;
-
 /* ---------------------------------------------- Decimal and integer path */
 
 /* What a decimal computation needs besides its operands. */
@@ -458,41 +451,14 @@ static sxml_inline_integer_result
 sxml_inline_integers_compute(sxml_arithmetic_operator arithmetic_operator,
                              sxml_integer_operands operands) {
     sxml_inline_integer_result outcome = {.has_result = false, .integer = 0};
-    switch (arithmetic_operator) {
-    case SXML_ARITHMETIC_OPERATOR_ADD:
-        outcome.has_result = sxml_integer_add_fits(
-            operands.left_operand, operands.right_operand, &outcome.integer);
-        break;
-    case SXML_ARITHMETIC_OPERATOR_SUBTRACT:
-        outcome.has_result = sxml_integer_subtract_fits(
-            operands.left_operand, operands.right_operand, &outcome.integer);
-        break;
-    case SXML_ARITHMETIC_OPERATOR_MULTIPLY:
-        outcome.has_result = sxml_integer_multiply_fits(
-            operands.left_operand, operands.right_operand, &outcome.integer);
-        break;
-    case SXML_ARITHMETIC_OPERATOR_DIVIDE:
-        break;
-    case SXML_ARITHMETIC_OPERATOR_INTEGER_DIVIDE:
-        outcome.has_result = sxml_integer_divide_fits(
-            operands.left_operand, operands.right_operand, &outcome.integer);
-        break;
-    case SXML_ARITHMETIC_OPERATOR_MODULO:
-        outcome.has_result = sxml_integer_modulo_fits(
-            operands.left_operand, operands.right_operand, &outcome.integer);
-        break;
-    }
+    outcome.has_result = sxml_integer_operation_fits(arithmetic_operator, operands, &outcome.integer);
     return outcome;
 }
 
 bool sxml_operator_inline_integer_value(sxml_arithmetic_operator operator,
                                          int64_t left, int64_t right, int64_t *result) {
-    const sxml_inline_integer_result outcome = sxml_inline_integers_compute(
-        operator, (sxml_integer_operands){.left_operand = left, .right_operand = right});
-    if (outcome.has_result) {
-        *result = outcome.integer;
-    }
-    return outcome.has_result;
+    return sxml_integer_operation_fits(
+        operator, (sxml_integer_operands){.left_operand = left, .right_operand = right}, result);
 }
 
 bool sxml_operator_inline_integer_arithmetic(sxml_arithmetic_operator operator,

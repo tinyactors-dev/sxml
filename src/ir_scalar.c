@@ -787,8 +787,107 @@ static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
     }
 }
 
-static sxml_status store_scalar_plan(sxml_allocator allocator, const scalar_compiler *compiler,
+typedef struct scalar_type_facts {
+    uint32_t integers;
+    uint32_t booleans;
+    bool is_reached;
+} scalar_type_facts;
+
+static void merge_scalar_facts(scalar_type_facts *destination, scalar_type_facts facts) {
+    if (!destination->is_reached) {
+        *destination = facts;
+        return;
+    }
+    destination->integers &= facts.integers;
+    destination->booleans &= facts.booleans;
+}
+
+/* The physical program has forward edges between instructions. A restart
+   begins a new invocation with the same unknown types at its entry. */
+static void simplify_scalar_checks(scalar_compiler *compiler) {
+    scalar_type_facts incoming[SXML_SCALAR_MAX_INSTRUCTIONS + 1] = {0};
+    const uint32_t constants = UINT32_MAX << compiler->first_constant;
+    incoming[0] = (scalar_type_facts){.integers = constants & ~compiler->constant_booleans,
+        .booleans = compiler->constant_booleans, .is_reached = true};
+    uint8_t locations[SXML_SCALAR_MAX_INSTRUCTIONS + 1];
+    uint8_t output = 0;
+    for (uint8_t index = 0; index < compiler->instruction_count; ++index) {
+        sxml_scalar_instruction instruction = compiler->instructions[index];
+        locations[index] = output;
+        scalar_type_facts facts = incoming[index];
+        if (!facts.is_reached) {
+            compiler->instructions[output++] = instruction;
+            continue;
+        }
+        const uint32_t source = UINT32_C(1) << instruction.left;
+        const uint32_t target = UINT32_C(1) << instruction.output;
+        bool is_integer = false;
+        bool is_boolean = false;
+        switch (instruction.opcode) {
+        case SXML_SCALAR_COPY:
+            is_integer = (facts.integers & source) != 0;
+            is_boolean = (facts.booleans & source) != 0;
+            break;
+        case SXML_SCALAR_CHECK_INTEGER:
+        case SXML_SCALAR_CHECK_BOOLEAN:
+            is_integer = instruction.opcode == SXML_SCALAR_CHECK_INTEGER;
+            is_boolean = !is_integer;
+            if (((is_integer ? facts.integers : facts.booleans) & source) != 0) {
+                instruction.opcode = SXML_SCALAR_COPY;
+            }
+            break;
+        case SXML_SCALAR_CAST_ATTRIBUTE:
+        case SXML_SCALAR_ARITHMETIC:
+        case SXML_SCALAR_SUM_CHILDREN:
+            is_integer = true;
+            break;
+        case SXML_SCALAR_COMPARE:
+            is_boolean = true;
+            break;
+        case SXML_SCALAR_BRANCH_FALSE:
+            merge_scalar_facts(&incoming[instruction.right], facts);
+            merge_scalar_facts(&incoming[index + 1], facts);
+            compiler->instructions[output++] = instruction;
+            continue;
+        case SXML_SCALAR_JUMP:
+            merge_scalar_facts(&incoming[instruction.right], facts);
+            compiler->instructions[output++] = instruction;
+            continue;
+        case SXML_SCALAR_RESTART:
+        case SXML_SCALAR_RETURN:
+            compiler->instructions[output++] = instruction;
+            continue;
+        }
+        facts.integers = (facts.integers & ~target) | (is_integer ? target : 0);
+        facts.booleans = (facts.booleans & ~target) | (is_boolean ? target : 0);
+        merge_scalar_facts(&incoming[index + 1], facts);
+        if (instruction.opcode != SXML_SCALAR_COPY || instruction.left != instruction.output) {
+            compiler->instructions[output++] = instruction;
+        }
+    }
+    locations[compiler->instruction_count] = output;
+    compiler->instruction_count = output;
+    for (uint8_t index = 0; index < output; ++index) {
+        sxml_scalar_instruction *instruction = &compiler->instructions[index];
+        if (instruction->opcode == SXML_SCALAR_BRANCH_FALSE || instruction->opcode == SXML_SCALAR_JUMP) {
+            instruction->right = locations[instruction->right];
+        }
+    }
+}
+
+static sxml_status store_scalar_plan(sxml_allocator allocator, scalar_compiler *compiler,
                                      bool preserves_call_depth, sxml_scalar_plan **result) {
+    if (!compiler->maps_doubles) {
+        simplify_scalar_checks(compiler);
+    }
+    for (uint8_t index = 1; index < compiler->instruction_count; ++index) {
+        sxml_scalar_instruction *compare = &compiler->instructions[index - 1];
+        const sxml_scalar_instruction branch = compiler->instructions[index];
+        if (compare->opcode == SXML_SCALAR_COMPARE && branch.opcode == SXML_SCALAR_BRANCH_FALSE &&
+            compare->output == branch.left) {
+            compare->operand.comparison_false_target = branch.right;
+        }
+    }
     const size_t instruction_bytes = compiler->instruction_count * sizeof(*compiler->instructions);
     const uint8_t constant_count = (uint8_t)(SXML_SCALAR_MAX_SLOTS - compiler->first_constant);
     const size_t constant_bytes = constant_count * sizeof(*compiler->constants);

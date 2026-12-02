@@ -33,6 +33,9 @@ typedef struct sxml_scalar_instruction {
     union {
         sxml_name_identifier name;
         uint8_t arguments[SXML_SCALAR_MAX_PARAMETERS];
+        /* A compare can consume its following branch in single-row execution.
+           The branch remains in the program for range and batch analysis. */
+        uint8_t comparison_false_target;
     } operand;
 } sxml_scalar_instruction;
 

@@ -60,6 +60,16 @@ typedef enum sxml_arithmetic_operator {
 } sxml_arithmetic_operator;
 
 static inline bool sxml_integer_add_fits(int64_t left, int64_t right, int64_t *sum) {
+#if defined(__has_builtin)
+#if __has_builtin(__builtin_add_overflow)
+    int64_t value;
+    if (__builtin_add_overflow(left, right, &value)) {
+        return false;
+    }
+    *sum = value;
+    return true;
+#endif
+#endif
     if ((right > 0 && left > INT64_MAX - right) ||
         (right < 0 && left < INT64_MIN - right)) {
         return false;
@@ -69,6 +79,16 @@ static inline bool sxml_integer_add_fits(int64_t left, int64_t right, int64_t *s
 }
 
 static inline bool sxml_integer_subtract_fits(int64_t left, int64_t right, int64_t *difference) {
+#if defined(__has_builtin)
+#if __has_builtin(__builtin_sub_overflow)
+    int64_t value;
+    if (__builtin_sub_overflow(left, right, &value)) {
+        return false;
+    }
+    *difference = value;
+    return true;
+#endif
+#endif
     if ((right < 0 && left > INT64_MAX + right) ||
         (right > 0 && left < INT64_MIN + right)) {
         return false;
@@ -117,6 +137,30 @@ static inline bool sxml_integer_modulo_fits(int64_t left, int64_t right, int64_t
 bool sxml_operator_read_promoted_double(const sxml_item_heap *item_heap, sxml_item item, double *value);
 
 /* Computes on two inline integers if the result also fits inline. */
+typedef struct sxml_integer_operands {
+    int64_t left_operand;
+    int64_t right_operand;
+} sxml_integer_operands;
+
+static inline bool sxml_integer_operation_fits(sxml_arithmetic_operator operator,
+                                                sxml_integer_operands operands, int64_t *result) {
+    switch (operator) {
+    case SXML_ARITHMETIC_OPERATOR_ADD:
+        return sxml_integer_add_fits(operands.left_operand, operands.right_operand, result);
+    case SXML_ARITHMETIC_OPERATOR_SUBTRACT:
+        return sxml_integer_subtract_fits(operands.left_operand, operands.right_operand, result);
+    case SXML_ARITHMETIC_OPERATOR_MULTIPLY:
+        return sxml_integer_multiply_fits(operands.left_operand, operands.right_operand, result);
+    case SXML_ARITHMETIC_OPERATOR_INTEGER_DIVIDE:
+        return sxml_integer_divide_fits(operands.left_operand, operands.right_operand, result);
+    case SXML_ARITHMETIC_OPERATOR_MODULO:
+        return sxml_integer_modulo_fits(operands.left_operand, operands.right_operand, result);
+    case SXML_ARITHMETIC_OPERATOR_DIVIDE:
+        return false;
+    }
+    return false;
+}
+
 bool sxml_operator_inline_integer_value(sxml_arithmetic_operator operator,
                                          int64_t left, int64_t right, int64_t *result);
 bool sxml_operator_inline_integer_arithmetic(sxml_arithmetic_operator operator,

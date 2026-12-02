@@ -166,19 +166,25 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             break;
         case SXML_SCALAR_ARITHMETIC:
             if ((booleans & (bit(left) | bit(right))) != 0 ||
-                !sxml_operator_inline_integer_value((sxml_arithmetic_operator)instruction.operation,
-                                                     frame->values[left], frame->values[right], &value)) {
+                !sxml_integer_operation_fits((sxml_arithmetic_operator)instruction.operation,
+                    (sxml_integer_operands){.left_operand = frame->values[left],
+                                            .right_operand = frame->values[right]}, &value)) {
                 return false;
             }
             set_value(frame, output, value, false);
             break;
-        case SXML_SCALAR_COMPARE:
+        case SXML_SCALAR_COMPARE: {
             if (((booleans >> left) ^ (booleans >> right)) & 1U) {
                 return false;
             }
-            set_value(frame, output, compare_values((sxml_ir_binary_operator)instruction.operation,
-                frame->values[left], frame->values[right]), true);
+            const bool matches = compare_values((sxml_ir_binary_operator)instruction.operation,
+                                                frame->values[left], frame->values[right]);
+            set_value(frame, output, matches, true);
+            if (instruction.operand.comparison_false_target != 0) {
+                frame->pc = matches ? frame->pc + 1 : instruction.operand.comparison_false_target;
+            }
             break;
+        }
         case SXML_SCALAR_BRANCH_FALSE:
             if (frame->values[left] == 0) {
                 frame->pc = right;
@@ -247,8 +253,7 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             }
             frame = &stack->frames[stack->depth - 1];
             const uint8_t sum = plan->instructions[frame->pc].output;
-            if (!sxml_operator_inline_integer_value(SXML_ARITHMETIC_OPERATOR_ADD, frame->values[sum],
-                                                     value, &frame->values[sum])) {
+            if (!sxml_integer_add_fits(frame->values[sum], value, &frame->values[sum])) {
                 return false;
             }
             break;

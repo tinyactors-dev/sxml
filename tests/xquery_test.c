@@ -991,7 +991,8 @@ static void test_scalar_recursive_function_and_fallback(sxml_test_state *state) 
     SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
         (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
         &size) == SXML_STATUS_OK);
-    SXML_TEST_EXPECT(state, strstr(plan, "CheckInteger") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "SumChildren") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "CheckInteger") == NULL);
     sxml_xquery_query_destroy(compiled);
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("32")));
