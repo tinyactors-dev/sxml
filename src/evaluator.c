@@ -7702,150 +7702,163 @@ static bool sxml_try_attribute_lookup(sxml_dynamic_context *context,
     return true;
 }
 
-/* Runs the EXPRESSION task on top for one step. */
+/* A transition in the same expression task still counts as one turn.
+   Leave limit reporting and error cleanup to the outer dispatch. */
+static bool sxml_machine_charge_inline_step(sxml_dynamic_context *context) {
+    const uint64_t maximum = context->maximum_evaluation_step_count;
+    if (maximum == 0) {
+        return true;
+    }
+    if (context->evaluation_step_count >= maximum) {
+        return false;
+    }
+    context->evaluation_step_count += 1;
+    return true;
+}
+
+/* Follow frame-local continuations until the expression suspends or finishes. */
 static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
-    sxml_evaluator_task *task = sxml_machine_top(context);
-    const sxml_ir_expression *expression =
-        sxml_ir_unit_get_expression(task->function->unit, task->expression);
-    sxml_status path_status;
-    const sxml_register_plan *plan = expression->register_plan;
-    if (plan != NULL && task->expression.value == plan->entry.value &&
-        sxml_try_register_plan(context, plan, &path_status)) {
-        return path_status;
-    }
-    if (expression->attribute_lookup != NULL && sxml_try_attribute_lookup(context, expression, &path_status)) {
-        return path_status;
-    }
-    if (expression->forward_path != NULL && sxml_try_forward_path(context, expression, &path_status)) {
-        return path_status;
-    }
-    if (expression->deferred_input.value != 0) {
-        sxml_deferred_input_step step = {.is_handled = false};
-        const sxml_status status = sxml_machine_read_deferred_input(context, expression, &step);
-        if (status != SXML_STATUS_OK || step.is_handled) {
-            return status;
+    for (;;) {
+        sxml_evaluator_task *task = sxml_machine_top(context);
+        const sxml_ir_expression *expression =
+            sxml_ir_unit_get_expression(task->function->unit, task->expression);
+        sxml_status path_status;
+        const sxml_register_plan *plan = expression->register_plan;
+        if (plan != NULL && task->expression.value == plan->entry.value &&
+            sxml_try_register_plan(context, plan, &path_status)) {
+            return path_status;
         }
-    }
-    switch (expression->expression_kind) {
-    case SXML_IR_EXPRESSION_KIND_LET:
-        if (task->phase == 0) {
-            if (expression->let.is_deferred) {
-                sxml_machine_defer_binding(context, &expression->let);
-                task->expression = expression->let.body;
-                return SXML_STATUS_OK;
-            }
-            const sxml_ir_expression *body =
-                sxml_ir_unit_get_expression(task->function->unit, expression->let.body);
-            if (body->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
-                body->atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
-                body->atom.slot.value == expression->let.variable.value) {
-                /* "let $v := E return $v" is E, which replaces the LET
-                   (tail; so a delivering E delivers, D166). */
-                task->expression = expression->let.bound_expression;
-                return SXML_STATUS_OK;
-            }
-            task->phase = 1;
-            sxml_evaluator_task bound = sxml_expression_task(
-                task->function, task->frame_base, expression->let.bound_expression);
-            /* A content LET's value goes into the construction (D166). */
-            bound.delivers_content = task->delivers_content && expression->let.is_content;
-            const size_t task_count = context->task_stack.task_count;
-            const sxml_status status = sxml_machine_push_operand(context, &bound);
-            if (status != SXML_STATUS_OK || context->task_stack.task_count != task_count ||
-                !context->has_task_value) {
+        if (expression->attribute_lookup != NULL && sxml_try_attribute_lookup(context, expression, &path_status)) {
+            return path_status;
+        }
+        if (expression->forward_path != NULL && sxml_try_forward_path(context, expression, &path_status)) {
+            return path_status;
+        }
+        if (expression->deferred_input.value != 0) {
+            sxml_deferred_input_step step = {.is_handled = false};
+            const sxml_status status = sxml_machine_read_deferred_input(context, expression, &step);
+            if (status != SXML_STATUS_OK || step.is_handled) {
                 return status;
             }
-            /* An in-place operand finished without a task of its own.
-               Take its value here, charging the LET's usual resume. */
-            const uint64_t maximum = context->maximum_evaluation_step_count;
-            if (maximum != 0) {
-                if (context->evaluation_step_count >= maximum) {
+        }
+        switch (expression->expression_kind) {
+        case SXML_IR_EXPRESSION_KIND_LET:
+            if (task->phase == 0) {
+                if (expression->let.is_deferred) {
+                    sxml_machine_defer_binding(context, &expression->let);
+                    task->expression = expression->let.body;
+                    break;
+                }
+                const sxml_ir_expression *body =
+                    sxml_ir_unit_get_expression(task->function->unit, expression->let.body);
+                if (body->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
+                    body->atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
+                    body->atom.slot.value == expression->let.variable.value) {
+                    /* "let $v := E return $v" is E, which replaces the LET
+                       (tail; so a delivering E delivers, D166). */
+                    task->expression = expression->let.bound_expression;
+                    break;
+                }
+                task->phase = 1;
+                sxml_evaluator_task bound = sxml_expression_task(
+                    task->function, task->frame_base, expression->let.bound_expression);
+                /* A content LET's value goes into the construction (D166). */
+                bound.delivers_content = task->delivers_content && expression->let.is_content;
+                const size_t task_count = context->task_stack.task_count;
+                const sxml_status status = sxml_machine_push_operand(context, &bound);
+                if (status != SXML_STATUS_OK || context->task_stack.task_count != task_count ||
+                    !context->has_task_value) {
+                    return status;
+                }
+                /* An in-place operand finished without a task of its own.
+                   Take its value here, charging the LET's usual resume. */
+                if (!sxml_machine_charge_inline_step(context)) {
                     return SXML_STATUS_OK;
                 }
-                context->evaluation_step_count += 1;
+                task = sxml_machine_top(context);
             }
-            task = sxml_machine_top(context);
-        }
-        /* The body replaces the LET: no task waits for it (tail). */
-        sxml_machine_bind(context,
-                          (sxml_slot_binding){.frame_base = task->frame_base,
-                                              .slot = expression->let.variable},
-                          sxml_machine_take_value(context));
-        task->expression = expression->let.body;
-        task->phase = 0;
-        return SXML_STATUS_OK;
-    case SXML_IR_EXPRESSION_KIND_CONDITIONAL: {
-        /* XPath 4.0, section 4.14: the effective boolean value chooses;
-           the branch replaces the conditional (tail). */
-        sxml_sequence condition = sxml_sequence_empty();
-        sxml_status status = sxml_machine_read_atom(context, expression->conditional.condition, &condition);
-        sxml_effective_boolean_value effective_boolean_value = {.is_true = false};
-        if (status == SXML_STATUS_OK) {
-            status = sxml_evaluator_compute_effective_boolean_value(
-                condition, context->error_record, &effective_boolean_value);
-        }
-        if (status == SXML_STATUS_OK) {
+            /* The body replaces the LET: no task waits for it (tail). */
+            sxml_machine_bind(context,
+                              (sxml_slot_binding){.frame_base = task->frame_base,
+                                                  .slot = expression->let.variable},
+                              sxml_machine_take_value(context));
+            task->expression = expression->let.body;
+            task->phase = 0;
+            break;
+        case SXML_IR_EXPRESSION_KIND_CONDITIONAL: {
+            /* XPath 4.0, section 4.14: the effective boolean value chooses;
+               the branch replaces the conditional (tail). */
+            sxml_sequence condition = sxml_sequence_empty();
+            sxml_status status = sxml_machine_read_atom(context, expression->conditional.condition, &condition);
+            sxml_effective_boolean_value effective_boolean_value = {.is_true = false};
+            if (status == SXML_STATUS_OK) {
+                status = sxml_evaluator_compute_effective_boolean_value(
+                    condition, context->error_record, &effective_boolean_value);
+            }
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
             task->expression = effective_boolean_value.is_true
                                    ? expression->conditional.then_branch
                                    : expression->conditional.else_branch;
+            break;
         }
-        return status;
+        case SXML_IR_EXPRESSION_KIND_STATIC_CALL:
+            return sxml_start_static_call(context, &expression->static_call);
+        case SXML_IR_EXPRESSION_KIND_DYNAMIC_CALL:
+            return sxml_start_dynamic_call(context, &expression->dynamic_call);
+        case SXML_IR_EXPRESSION_KIND_GLOBAL_READ:
+            return sxml_machine_step_global_read(context, &expression->global_read);
+        case SXML_IR_EXPRESSION_KIND_MAP:
+            return sxml_machine_step_map(context, &expression->map);
+        case SXML_IR_EXPRESSION_KIND_FILTER:
+            return sxml_machine_step_filter(context, &expression->filter);
+        case SXML_IR_EXPRESSION_KIND_QUANTIFIED:
+            return sxml_machine_step_quantified(context, &expression->quantified);
+        case SXML_IR_EXPRESSION_KIND_SORT:
+            return sxml_machine_step_sort(context, &expression->sort);
+        case SXML_IR_EXPRESSION_KIND_TRY_CATCH:
+        case SXML_IR_EXPRESSION_KIND_DOCUMENT_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_ATTRIBUTE_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_NAMESPACE_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_TEXT_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_COMMENT_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_PROCESSING_INSTRUCTION_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_SHALLOW_COPY:
+        case SXML_IR_EXPRESSION_KIND_APPLY_TEMPLATES:
+        case SXML_IR_EXPRESSION_KIND_STREAM:
+        case SXML_IR_EXPRESSION_KIND_MERGE:
+            /* Evaluated by evaluator parts (XQuery and XSLT, D101). */
+            return sxml_machine_start_part_kind(context, expression->expression_kind);
+        case SXML_IR_EXPRESSION_KIND_NONE:
+        case SXML_IR_EXPRESSION_KIND_ATOM:
+        case SXML_IR_EXPRESSION_KIND_SEQUENCE:
+        case SXML_IR_EXPRESSION_KIND_BINARY:
+        case SXML_IR_EXPRESSION_KIND_UNARY:
+        case SXML_IR_EXPRESSION_KIND_FUNCTION_DEFINITION:
+        case SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE:
+        case SXML_IR_EXPRESSION_KIND_LOOKUP:
+        case SXML_IR_EXPRESSION_KIND_STEP:
+        case SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER:
+        case SXML_IR_EXPRESSION_KIND_CAST:
+        case SXML_IR_EXPRESSION_KIND_CASTABLE:
+        case SXML_IR_EXPRESSION_KIND_INSTANCE_OF:
+        case SXML_IR_EXPRESSION_KIND_TREAT:
+        case SXML_IR_EXPRESSION_KIND_COERCE:
+        case SXML_IR_EXPRESSION_KIND_MAP_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_RAISE:
+        case SXML_IR_EXPRESSION_KIND_COUNT: {
+            sxml_sequence value = sxml_sequence_empty();
+            const sxml_status status = sxml_make_leaf_value(context, expression, &value);
+            return status == SXML_STATUS_OK ? sxml_machine_finish(context, value) : status;
+        }
+        }
+        if (!sxml_machine_charge_inline_step(context)) {
+            return SXML_STATUS_OK;
+        }
     }
-    case SXML_IR_EXPRESSION_KIND_STATIC_CALL:
-        return sxml_start_static_call(context, &expression->static_call);
-    case SXML_IR_EXPRESSION_KIND_DYNAMIC_CALL:
-        return sxml_start_dynamic_call(context, &expression->dynamic_call);
-    case SXML_IR_EXPRESSION_KIND_GLOBAL_READ:
-        return sxml_machine_step_global_read(context, &expression->global_read);
-    case SXML_IR_EXPRESSION_KIND_MAP:
-        return sxml_machine_step_map(context, &expression->map);
-    case SXML_IR_EXPRESSION_KIND_FILTER:
-        return sxml_machine_step_filter(context, &expression->filter);
-    case SXML_IR_EXPRESSION_KIND_QUANTIFIED:
-        return sxml_machine_step_quantified(context, &expression->quantified);
-    case SXML_IR_EXPRESSION_KIND_SORT:
-        return sxml_machine_step_sort(context, &expression->sort);
-    case SXML_IR_EXPRESSION_KIND_TRY_CATCH:
-    case SXML_IR_EXPRESSION_KIND_DOCUMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_ATTRIBUTE_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_NAMESPACE_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_TEXT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_COMMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_PROCESSING_INSTRUCTION_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_SHALLOW_COPY:
-    case SXML_IR_EXPRESSION_KIND_APPLY_TEMPLATES:
-    case SXML_IR_EXPRESSION_KIND_STREAM:
-    case SXML_IR_EXPRESSION_KIND_MERGE:
-        /* Evaluated by evaluator parts (XQuery and XSLT, D101). */
-        return sxml_machine_start_part_kind(context, expression->expression_kind);
-    case SXML_IR_EXPRESSION_KIND_NONE:
-    case SXML_IR_EXPRESSION_KIND_ATOM:
-    case SXML_IR_EXPRESSION_KIND_SEQUENCE:
-    case SXML_IR_EXPRESSION_KIND_BINARY:
-    case SXML_IR_EXPRESSION_KIND_UNARY:
-    case SXML_IR_EXPRESSION_KIND_FUNCTION_DEFINITION:
-    case SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE:
-    case SXML_IR_EXPRESSION_KIND_LOOKUP:
-    case SXML_IR_EXPRESSION_KIND_STEP:
-    case SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER:
-    case SXML_IR_EXPRESSION_KIND_CAST:
-    case SXML_IR_EXPRESSION_KIND_CASTABLE:
-    case SXML_IR_EXPRESSION_KIND_INSTANCE_OF:
-    case SXML_IR_EXPRESSION_KIND_TREAT:
-    case SXML_IR_EXPRESSION_KIND_COERCE:
-    case SXML_IR_EXPRESSION_KIND_MAP_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_RAISE:
-    case SXML_IR_EXPRESSION_KIND_COUNT:
-        break;
-    }
-    sxml_sequence value = sxml_sequence_empty();
-    const sxml_status status = sxml_make_leaf_value(context, expression, &value);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    return sxml_machine_finish(context, value);
 }
 
 /* Uses the nearest expression with a source span. Generated code

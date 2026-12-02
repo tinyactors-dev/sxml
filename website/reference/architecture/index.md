@@ -1367,3 +1367,15 @@ The catalog sort and ID projection fell from 116,242,532 to
 35,150,569 native instructions. All ordered IDs matched. Tests
 cover namespace-qualified attributes, Unicode text, missing
 attributes, and a path that restores document order after sorting.
+
+## Following local continuations in the evaluator
+
+The general evaluator follows a completed binding or chosen branch
+while it still has the same task on the stack. Each continuation
+charges the same evaluation step it charged before. Suspensions and
+exhausted step limits still return through the common dispatcher.
+
+The workbook query went from 2,598,574,480 to 2,558,681,870 native
+instructions. Evaluating the C experiment on preprocessed `memory.c`
+went from 686,468,126 to 676,878,331. The generated outputs matched
+byte for byte.
