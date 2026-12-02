@@ -15,9 +15,17 @@
 typedef struct {
     sxml_named_axis_cursor levels[SXML_FORWARD_PATH_MAX_STEPS];
     size_t depth;
-} path_cursor;
+} path_producer;
 
-static bool next_row(path_cursor *cursor, const sxml_forward_path *path,
+/* The path is borrowed from the plan. Each resume advances just far
+   enough to yield another stored node or reach the end. */
+static void open_path_producer(path_producer *producer, sxml_node_reference root,
+                               const sxml_forward_path *path) {
+    producer->depth = 0;
+    sxml_arena_named_axis_start(root, path->steps[0].axis, path->steps[0].name, &producer->levels[0]);
+}
+
+static bool resume_path(path_producer *cursor, const sxml_forward_path *path,
                       sxml_node_reference *row) {
     for (;;) {
         if (sxml_arena_named_axis_next(&cursor->levels[cursor->depth], row)) {
@@ -266,7 +274,7 @@ static sxml_status count_key(sxml_allocator allocator, count_table *table, sxml_
 
 static sxml_status count_attributes(sxml_allocator allocator, count_table *table,
                                     sxml_node_reference row, sxml_register_field field,
-                                    uint64_t ordinal, bool *supported) {
+                                    uint64_t ordinal, bool matches_only, bool *supported) {
     sxml_named_axis_cursor children;
     sxml_arena_named_axis_start(row, SXML_AXIS_CHILD, field.child, &children);
     sxml_node_reference child;
@@ -280,10 +288,96 @@ static sxml_status count_attributes(sxml_allocator allocator, count_table *table
                 *supported = false;
                 break;
             }
-            const sxml_status status = count_key(allocator, table, key, ordinal);
-            if (status != SXML_STATUS_OK) {
-                return status;
+            if (matches_only) {
+                key_count *entry = lookup(*table, key);
+                if (entry->key.bytes != NULL && entry->last_row != ordinal) {
+                    entry->last_row = ordinal;
+                    ++entry->count;
+                }
+            } else {
+                const sxml_status status = count_key(allocator, table, key, ordinal);
+                if (status != SXML_STATUS_OK) {
+                    return status;
+                }
             }
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
+typedef struct {
+    path_producer path;
+    sxml_node_reference prefix[INLINE_KEYS / 2 + 1];
+    size_t count;
+    size_t position;
+} join_probe;
+
+/* A full query-time index stores every distinct key. A small probe
+   input only needs counters for the keys that the query will read. */
+static sxml_status build_join_counts(sxml_allocator allocator, const sxml_register_plan *plan,
+    sxml_node_reference root, sxml_sequence input, uint64_t input_count, join_probe *probe,
+    count_table *table, uint64_t *steps, bool *supported) {
+    open_path_producer(&probe->path, root, &plan->path);
+    /* Reserve the sampling work for cases where each sampled row could
+       save several index entries. One more row ends the bounded sample. */
+    const uint64_t threshold = input_count / 8;
+    const size_t limit = threshold < INLINE_KEYS / 2 ? (size_t)threshold : INLINE_KEYS / 2;
+    bool matches_only = false;
+    if (limit != 0) {
+        while (probe->count <= limit) {
+            ++*steps;
+            if (!resume_path(&probe->path, &plan->path, &probe->prefix[probe->count])) {
+                matches_only = true;
+                break;
+            }
+            ++probe->count;
+        }
+    }
+    if (matches_only) {
+        for (size_t i = 0; i < probe->count; ++i) {
+            sxml_byte_view key;
+            if (!read_field(probe->prefix[i], plan->fields[plan->instructions[0].a], &key)) {
+                *supported = false;
+                return SXML_STATUS_OK;
+            }
+            if (key.bytes != NULL) {
+                /* These keys fit the inline table and need no allocation. */
+                const sxml_status status = count_key(allocator, table, key, 0);
+                if (status != SXML_STATUS_OK) {
+                    return status;
+                }
+            }
+        }
+        /* An empty probe has no predicates to evaluate. Missing keys on
+           nonempty probes still require validating the opposite input. */
+        if (probe->count == 0) {
+            return SXML_STATUS_OK;
+        }
+    }
+
+    sxml_node_reference row;
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input);
+    const uint32_t node_count = sxml_tree_get_node_count(root.tree);
+    static const sxml_node_test element = {.node_kind = SXML_NODE_KIND_ELEMENT,
+        .name_test.name_test_kind = SXML_NAME_TEST_KIND_ANY_NAME};
+    for (uint64_t ordinal = 1; ordinal <= input_count; ++ordinal) {
+        sxml_iteration_step value;
+        const sxml_status status = sxml_sequence_iterator_next(&iterator, NULL, &value);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        bool is_element;
+        *supported = value.has_item && sxml_item_get_node(value.item, &row) == SXML_STATUS_OK &&
+            row.tree == root.tree && row.namespace_number == 0 && row.node_index.index < node_count &&
+            sxml_arena_test_simple_node(row, &element, &is_element) && is_element;
+        if (!*supported) {
+            return SXML_STATUS_OK;
+        }
+        *steps += 3;
+        const sxml_status counted = count_attributes(allocator, table, row, plan->group_key,
+                                                     ordinal, matches_only, supported);
+        if (counted != SXML_STATUS_OK || !*supported) {
+            return counted;
         }
     }
     return SXML_STATUS_OK;
@@ -433,7 +527,7 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
     }
     const uint64_t budget_bound = 64 + count * 8;
     sxml_sequence_iterator cursor = {0};
-    path_cursor path = {0};
+    path_producer path = {0};
     sxml_node_reference row = {0};
     sxml_item value = {0};
     int64_t integer = 0;
@@ -444,8 +538,7 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
         switch ((unsigned)instruction.opcode) {
         case SXML_REGISTER_OPEN_VALUES:
             if (scans_path) {
-                const sxml_forward_path_step first = plan->path.steps[0];
-                sxml_arena_named_axis_start(inputs->root, first.axis, first.name, &path.levels[0]);
+                open_path_producer(&path, inputs->root, &plan->path);
             } else {
                 cursor = sxml_sequence_iterator_start(inputs->values);
             }
@@ -455,7 +548,7 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
             break;
         case SXML_REGISTER_NEXT_VALUE: {
             if (scans_path) {
-                if (!next_row(&path, &plan->path, &row)) {
+                if (!resume_path(&path, &plan->path, &row)) {
                     pc = instruction.b;
                 }
                 break;
@@ -522,7 +615,8 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
 __attribute__((always_inline))
 #endif
 static inline sxml_status run_register_program(sxml_dynamic_context *context, const sxml_register_plan *plan,
-    sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result, bool uses_inner) {
+    sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result,
+    bool uses_inner, bool uses_join) {
     /* Use the ordinary evaluator for custom finite budgets and near exhaustion.
        This upper bound also covers named-field scans and the IR boundary. */
     const uint32_t node_count = sxml_tree_get_node_count(root.tree);
@@ -533,21 +627,20 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
         !sxml_dynamic_context_plan_budget(context, &remaining) || budget_bound > remaining) {
         return SXML_STATUS_OK;
     }
+    uint64_t input_count = 0;
     if (plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE) {
-        uint64_t count = 0;
         const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
         if ((representation != SXML_SEQUENCE_REPRESENTATION_EMPTY &&
              representation != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
              representation != SXML_SEQUENCE_REPRESENTATION_VECTOR) ||
-            sxml_sequence_count(input, NULL, &count) != SXML_STATUS_OK || count > node_count) {
+            sxml_sequence_count(input, NULL, &input_count) != SXML_STATUS_OK || input_count > node_count) {
             return SXML_STATUS_OK;
         }
     }
-    path_cursor cursors[SXML_REGISTER_CURSOR_COUNT] = {0};
+    path_producer cursors[SXML_REGISTER_CURSOR_COUNT] = {0};
+    join_probe probe = {0};
     key_count inline_keys[INLINE_KEYS];
     count_table table = {0};
-    sxml_sequence_iterator input_cursor = {0};
-    bool scans_input = false;
     uint64_t ordinal = 0;
     uint8_t digits[COUNT_DIGITS];
     sxml_node_reference rows[SXML_REGISTER_ROW_COUNT] = {0};
@@ -578,6 +671,16 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
                 pc = instruction.b;
             }
             break;
+        case SXML_REGISTER_TALLY_JOIN: {
+            const sxml_byte_view key = text[instruction.a];
+            const uint64_t count = key.bytes == NULL ? 0 : lookup(table, key)->count;
+            supported = count <= INT64_MAX - tally;
+            if (supported) {
+                tally += count;
+            }
+            pc = instruction.b;
+            break;
+        }
         case SXML_REGISTER_TALLY:
             tally += 1;
             pc = instruction.b;
@@ -586,20 +689,16 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             returns_scalar = true;
             finished = true;
             break;
-        case SXML_REGISTER_OPEN_INPUT:
-            input_cursor = sxml_sequence_iterator_start(input);
-            scans_input = true;
+        case SXML_REGISTER_BUILD_JOIN_COUNTS:
+            memset(inline_keys, 0, sizeof(inline_keys));
+            table = (count_table){.slots = inline_keys, .capacity = INLINE_KEYS};
+            status = build_join_counts(context->allocator, plan, root, input, input_count,
+                                       &probe, &table, &steps, &supported);
             break;
         case SXML_REGISTER_OPEN_PATH: {
             const bool outer = cursor_index == 0;
-            const sxml_forward_path *path = outer ? &plan->path : &plan->inner_path;
-            if (outer) {
-                scans_input = false;
-            }
-            path_cursor *cursor = &cursors[cursor_index];
-            cursor->depth = 0;
-            sxml_arena_named_axis_start(outer ? root : *row, path->steps[0].axis, path->steps[0].name,
-                                       &cursor->levels[0]);
+            open_path_producer(&cursors[cursor_index], outer ? root : *row,
+                               outer ? &plan->path : &plan->inner_path);
             break;
         }
         case SXML_REGISTER_OPEN_TEXT:
@@ -610,24 +709,10 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             }
             break;
         case SXML_REGISTER_NEXT:
-            if (cursor_index == 0 && scans_input) {
-                sxml_iteration_step value;
-                status = sxml_sequence_iterator_next(&input_cursor, NULL, &value);
-                if (status != SXML_STATUS_OK) {
-                    break;
-                }
-                if (!value.has_item) {
-                    pc = instruction.b;
-                } else {
-                    static const sxml_node_test element = {.node_kind = SXML_NODE_KIND_ELEMENT,
-                        .name_test.name_test_kind = SXML_NAME_TEST_KIND_ANY_NAME};
-                    bool is_element;
-                    supported = sxml_item_get_node(value.item, row) == SXML_STATUS_OK &&
-                                row->tree == root.tree && row->namespace_number == 0 &&
-                                row->node_index.index < node_count &&
-                                sxml_arena_test_simple_node(*row, &element, &is_element) && is_element;
-                }
-            } else if (!next_row(&cursors[cursor_index], cursor_index == 0 ? &plan->path : &plan->inner_path, row)) {
+            if (uses_join && probe.position < probe.count) {
+                *row = probe.prefix[probe.position++];
+            } else if (!resume_path(uses_join ? &probe.path : &cursors[cursor_index],
+                                    cursor_index == 0 ? &plan->path : &plan->inner_path, row)) {
                 pc = instruction.b;
             }
             ++ordinal;
@@ -636,18 +721,14 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             memset(inline_keys, 0, sizeof(inline_keys));
             table = (count_table){.slots = inline_keys, .capacity = INLINE_KEYS};
             break;
-        case SXML_REGISTER_HASH_COUNT:
-            if (instruction.a == 0) {
-                status = count_attributes(context->allocator, &table, *row, plan->group_key,
-                                          ordinal, &supported);
-            } else {
-                sxml_byte_view key;
-                supported = read_field(*row, plan->group_key, &key);
-                if (supported) {
-                    status = count_key(context->allocator, &table, key, ordinal);
-                }
+        case SXML_REGISTER_HASH_COUNT: {
+            sxml_byte_view key;
+            supported = read_field(*row, plan->group_key, &key);
+            if (supported) {
+                status = count_key(context->allocator, &table, key, ordinal);
             }
             break;
+        }
         case SXML_REGISTER_SORT_KEYS:
             status = sort_counts(context->allocator, &table);
             break;
@@ -733,8 +814,11 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
 
 sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_register_plan *plan,
                                    sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result) {
-    if (plan->inner_path.count != 0) {
-        return run_register_program(context, plan, root, input, handled, result, true);
+    if (plan->instructions[0].opcode == SXML_REGISTER_BUILD_JOIN_COUNTS) {
+        return run_register_program(context, plan, root, input, handled, result, false, true);
     }
-    return run_register_program(context, plan, root, input, handled, result, false);
+    if (plan->inner_path.count != 0) {
+        return run_register_program(context, plan, root, input, handled, result, true, false);
+    }
+    return run_register_program(context, plan, root, input, handled, result, false, false);
 }

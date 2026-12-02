@@ -15,7 +15,7 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_APPEND_ROW,
     SXML_REGISTER_JUMP,
     SXML_REGISTER_FINISH_TEXT,
-    SXML_REGISTER_OPEN_INPUT,
+    SXML_REGISTER_BUILD_JOIN_COUNTS,
     SXML_REGISTER_OPEN_HASH,
     SXML_REGISTER_HASH_COUNT,
     SXML_REGISTER_SORT_KEYS,
@@ -41,6 +41,7 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_READ_STRING_LENGTH,
     SXML_REGISTER_TEST_STRING_CONTAINS,
     SXML_REGISTER_SUM_POLYNOMIAL,
+    SXML_REGISTER_TALLY_JOIN,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {

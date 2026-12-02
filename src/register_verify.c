@@ -204,14 +204,19 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 has_branch = true;
                 break;
             }
-            case SXML_REGISTER_OPEN_INPUT:
-                if (op.a != 0 || op.row != 0) {
+            case SXML_REGISTER_BUILD_JOIN_COUNTS:
+                if (pc != 0 || (facts & (HASH | PATH)) != 0 || plan->inner_path.count != 0 ||
+                    plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
+                    plan->group_key.child.index == 0 || plan->group_key.attribute.index == 0 ||
+                    op.a >= plan->field_count || plan->fields[op.a].child.index != 0 ||
+                    plan->fields[op.a].attribute.index == 0 || op.b != 0 || op.row != 0) {
                     return false;
                 }
-                facts |= PATH;
+                facts |= HASH | PATH;
                 break;
             case SXML_REGISTER_OPEN_PATH:
-                if (op.a >= SXML_REGISTER_CURSOR_COUNT || (op.a != 0 && plan->inner_path.count == 0)) {
+                if (plan->instructions[0].opcode == SXML_REGISTER_BUILD_JOIN_COUNTS ||
+                    op.a >= SXML_REGISTER_CURSOR_COUNT || (op.a != 0 && plan->inner_path.count == 0)) {
                     return false;
                 }
                 if (op.a == 0) {
@@ -246,6 +251,13 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 branch = op.b;
                 branch_facts = facts;
                 has_branch = true;
+                break;
+            case SXML_REGISTER_TALLY_JOIN:
+                if (plan->reduction != SXML_REGISTER_COUNT || op.a >= SXML_REGISTER_MAX_TEXT) {
+                    return false;
+                }
+                reads = HASH | REDUCTION | (1U << op.a);
+                target = op.b;
                 break;
             case SXML_REGISTER_TALLY:
                 reads = row | REDUCTION;

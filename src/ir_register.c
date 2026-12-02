@@ -546,43 +546,71 @@ static bool compile_join_predicate(reader pred, sxml_ir_slot buyer_row, sxml_ir_
            reads(comparison->binary.left_operand, key) && reads(comparison->binary.right_operand, probe);
 }
 
+static bool join_total(reader row, sxml_ir_slot counts) {
+    sxml_ir_slot converted;
+    if (!take_coerce(&row, counts, SXML_TYPE_XS_ANY_ATOMIC_TYPE, SXML_OCCURRENCE_ZERO_OR_MORE,
+                     &converted)) {
+        return false;
+    }
+    const sxml_ir_atom_view args =
+        call_arguments(row.unit, tail_value(row), SXML_BYTE_VIEW_FROM_LITERAL("sum"));
+    return args.atom_count == 1 && reads(args.atoms[0], converted);
+}
+
 static bool compile_join(reader row, sxml_register_plan *plan) {
     sxml_ir_slot rows, output;
     if (!codepoint_default(row.unit) || !take_scan(&row, plan, &rows)) {
         return false;
     }
     const sxml_ir_map *people = take_map(&row, rows, &output);
-    if (people == NULL || !compile_sink(row, output, plan)) {
+    const bool total = people != NULL && join_total(row, output);
+    if (people == NULL || (!total && !compile_sink(row, output, plan))) {
         return false;
     }
     reader person = {row.unit, people->body};
-    sxml_ir_slot matches, key, count;
+    sxml_ir_slot matches;
     const sxml_ir_expression *filter = take_let(&person, &matches);
-    sxml_register_field probe, projected;
+    sxml_register_field probe;
     if (filter == NULL || filter->expression_kind != SXML_IR_EXPRESSION_KIND_FILTER ||
         filter->filter.input.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
         filter->filter.focus.context_position.value != 0 ||
         filter->filter.focus.context_size.value != 0 ||
         !compile_join_predicate((reader){row.unit, filter->filter.predicate},
-            filter->filter.focus.context_value, people->focus.context_value, plan, &probe) ||
-        !take_field(&person, people->focus.context_value, &projected, &key) ||
-        projected.child.index != probe.child.index || projected.attribute.index != probe.attribute.index ||
-        !take_count(&person, matches, &count) || !compile_count_output(person, key, count, plan)) {
+            filter->filter.focus.context_value, people->focus.context_value, plan, &probe)) {
         return false;
     }
+    if (total) {
+        const sxml_ir_atom_view args =
+            call_arguments(row.unit, tail_value(person), SXML_BYTE_VIEW_FROM_LITERAL("count"));
+        if (args.atom_count != 1 || !reads(args.atoms[0], matches)) {
+            return false;
+        }
+    } else {
+        sxml_register_field projected;
+        sxml_ir_slot key, count;
+        if (!take_field(&person, people->focus.context_value, &projected, &key) ||
+            projected.child.index != probe.child.index || projected.attribute.index != probe.attribute.index ||
+            !take_count(&person, matches, &count) || !compile_count_output(person, key, count, plan)) {
+            return false;
+        }
+    }
     plan->input_rows = filter->filter.input;
-    emit(plan, SXML_REGISTER_OPEN_INPUT, 0, 0);
-    emit(plan, SXML_REGISTER_OPEN_TEXT, 0, 0);
-    emit(plan, SXML_REGISTER_OPEN_HASH, 0, 0);
-    emit(plan, SXML_REGISTER_NEXT, 0, 6);
-    emit(plan, SXML_REGISTER_HASH_COUNT, 0, 0);
-    emit(plan, SXML_REGISTER_JUMP, 0, 3);
-    emit(plan, SXML_REGISTER_OPEN_PATH, 0, 0);
+    const uint8_t build = plan->instruction_count;
+    emit(plan, SXML_REGISTER_BUILD_JOIN_COUNTS, 0, 0);
+    emit(plan, total ? SXML_REGISTER_OPEN_REDUCTION : SXML_REGISTER_OPEN_TEXT, 0, 0);
     const uint8_t loop = plan->instruction_count;
     emit(plan, SXML_REGISTER_NEXT, 0, 0);
-    (void)emit_field(plan, probe);
-    emit(plan, SXML_REGISTER_LOOKUP_COUNT, 0, 1);
-    emit_output_loop_end(plan, loop);
+    const uint8_t field = emit_field(plan, probe);
+    plan->instructions[build].a = field;
+    if (total) {
+        plan->reduction = SXML_REGISTER_COUNT;
+        emit(plan, SXML_REGISTER_TALLY_JOIN, field, loop);
+        plan->instructions[loop].b = plan->instruction_count;
+        emit(plan, SXML_REGISTER_FINISH_REDUCTION, 0, 0);
+    } else {
+        emit(plan, SXML_REGISTER_LOOKUP_COUNT, field, 1);
+        emit_output_loop_end(plan, loop);
+    }
     return true;
 }
 
@@ -720,7 +748,7 @@ static bool compile_group(reader row, sxml_register_plan *plan) {
     emit(plan, SXML_REGISTER_OPEN_TEXT, 0, 0);
     emit(plan, SXML_REGISTER_OPEN_HASH, 0, 0);
     emit(plan, SXML_REGISTER_NEXT, 0, 6);
-    emit(plan, SXML_REGISTER_HASH_COUNT, 1, 0);
+    emit(plan, SXML_REGISTER_HASH_COUNT, 0, 0);
     emit(plan, SXML_REGISTER_JUMP, 0, 3);
     emit(plan, SXML_REGISTER_SORT_KEYS, 0, 0);
     const uint8_t loop = plan->instruction_count;
@@ -1590,12 +1618,12 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
     const sxml_register_plan *plan = unit->register_plan;
     for (; plan != NULL; plan = plan->next) {
         static const char *names[] = {"OpenPath", "OpenText", "Next", "ReadField", "DecimalGE",
-            "JumpFalse", "AppendRow", "Jump", "FinishText", "OpenInput", "OpenHash",
+            "JumpFalse", "AppendRow", "Jump", "FinishText", "BuildJoinCounts", "OpenHash",
             "HashCount", "SortKeys", "NextKey", "LookupCount", "OpenReduction", "Tally",
             "FinishReduction", "AttributeTally", "OpenValues", "NextValue", "CastInteger",
             "IntegerBinary", "AddInteger", "AffineSum", "OpenDistinct", "NextIndex",
             "NextMember", "AddDistinct", "FinishDistinct", "AppendMapKeys", "CountCollection",
-            "ReadStringLength", "TestStringContains", "SumPolynomial"};
+            "ReadStringLength", "TestStringContains", "SumPolynomial", "TallyJoin"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
         const bool kernel = plan->instruction_count == 1;
         sxml_text_form_write_text(&out, kernel ? "Register kernel (ordinary IR fallback)\n"
@@ -1608,12 +1636,20 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             }
             sxml_text_form_write_text(&out, names[instruction.opcode]);
             switch (instruction.opcode) {
+            case SXML_REGISTER_BUILD_JOIN_COUNTS:
             case SXML_REGISTER_OPEN_PATH: {
-                const sxml_forward_path *path = instruction.a == 0 ? &plan->path : &plan->inner_path;
+                const bool join = instruction.opcode == SXML_REGISTER_BUILD_JOIN_COUNTS;
+                const uint8_t cursor = join ? 0 : instruction.a;
+                const sxml_forward_path *path = cursor == 0 ? &plan->path : &plan->inner_path;
+                if (join) {
+                    sxml_text_form_write_text(&out, " $");
+                    sxml_text_form_write_unsigned(&out, plan->input_rows.slot.value);
+                    sxml_text_form_write_text(&out, " using probe keys or a full query-time index;");
+                }
                 sxml_text_form_write_text(&out, " c");
-                sxml_text_form_write_unsigned(&out, instruction.a);
+                sxml_text_form_write_unsigned(&out, cursor);
                 sxml_text_form_write_text(&out, " <- ");
-                if (instruction.a != 0) {
+                if (cursor != 0) {
                     sxml_text_form_write_text(&out, "r");
                     sxml_text_form_write_unsigned(&out, instruction.row);
                 }
@@ -1704,9 +1740,11 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 sxml_text_form_write_text(&out, " -> t");
                 sxml_text_form_write_unsigned(&out, instruction.b);
                 break;
-            case SXML_REGISTER_OPEN_INPUT:
-                sxml_text_form_write_text(&out, " c0 <- $");
-                sxml_text_form_write_unsigned(&out, plan->input_rows.slot.value);
+            case SXML_REGISTER_TALLY_JOIN:
+                sxml_text_form_write_text(&out, " t");
+                sxml_text_form_write_unsigned(&out, instruction.a);
+                sxml_text_form_write_text(&out, " -> tally; then ");
+                sxml_text_form_write_unsigned(&out, instruction.b);
                 break;
             case SXML_REGISTER_ATTRIBUTE_TALLY:
                 sxml_text_form_write_text(&out, " r0/");

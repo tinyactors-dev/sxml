@@ -2064,6 +2064,28 @@ static void test_register_plan_verification(sxml_test_state *state) {
     plan.instructions[3].opcode = SXML_REGISTER_JUMP;
     plan.instructions[3].b = 4;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
+    plan = (sxml_register_plan){
+        .path = {.count = 1},
+        .input_rows = {.atom_kind = SXML_IR_ATOM_KIND_SLOT, .slot = {.value = 1}},
+        .group_key = {.child = {.index = 1}, .attribute = {.index = 2}},
+        .fields = {{.attribute = {.index = 3}}},
+        .field_count = 1,
+        .instruction_count = 6,
+        .instructions = {
+            {.opcode = SXML_REGISTER_BUILD_JOIN_COUNTS},
+            {.opcode = SXML_REGISTER_OPEN_REDUCTION},
+            {.opcode = SXML_REGISTER_NEXT, .b = 5},
+            {.opcode = SXML_REGISTER_READ_FIELD},
+            {.opcode = SXML_REGISTER_TALLY_JOIN, .b = 2},
+            {.opcode = SXML_REGISTER_FINISH_REDUCTION},
+        },
+    };
+    SXML_TEST_EXPECT(state, sxml_register_plan_verify(&plan));
+    plan.instructions[0].a = 1;
+    SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
+    plan.instructions[0].a = 0;
+    plan.instructions[1].opcode = SXML_REGISTER_OPEN_PATH;
+    SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
 }
 
 static const sxml_test_case ir_test_cases[] = {
