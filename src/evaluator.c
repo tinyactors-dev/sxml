@@ -2971,6 +2971,21 @@ typedef struct sxml_lookup_target {
     const sxml_sequence *keys;
 } sxml_lookup_target;
 
+static sxml_status sxml_lookup_all_map_values(sxml_dynamic_context *context, sxml_item map,
+                                              sxml_sequence_builder *builder) {
+    sxml_map_entry_cursor cursor;
+    sxml_status status = sxml_map_entry_cursor_start(map, &cursor);
+    while (status == SXML_STATUS_OK) {
+        sxml_map_entry_step step;
+        status = sxml_map_entry_cursor_next(&cursor, &step);
+        if (status != SXML_STATUS_OK || !step.has_entry) {
+            break;
+        }
+        status = sxml_sequence_builder_append_sequence(builder, step.entry.value, context->error_record);
+    }
+    return status;
+}
+
 static sxml_status sxml_lookup_in_item(sxml_dynamic_context *context,
                                        sxml_lookup_target target,
                                        sxml_sequence_builder *builder) {
@@ -2982,19 +2997,15 @@ static sxml_status sxml_lookup_in_item(sxml_dynamic_context *context,
     sxml_status status = SXML_STATUS_OK;
     if (target.keys == NULL) {
         /* "?*": every value, in entry or member order. */
+        if (kind == SXML_ITEM_KIND_MAP) {
+            return sxml_lookup_all_map_values(context, target.item, builder);
+        }
         size_t part_count = 0;
-        status = kind == SXML_ITEM_KIND_MAP ? sxml_map_get_size(target.item, &part_count)
-                                            : sxml_array_get_size(target.item, &part_count);
+        status = sxml_array_get_size(target.item, &part_count);
         for (size_t part_index = 0; status == SXML_STATUS_OK && part_index < part_count;
              part_index += 1) {
             sxml_sequence value = sxml_sequence_empty();
-            if (kind == SXML_ITEM_KIND_MAP) {
-                sxml_map_entry entry;
-                status = sxml_map_get_entry(target.item, part_index, &entry);
-                value = entry.value;
-            } else {
-                status = sxml_array_get_member(target.item, part_index, &value);
-            }
+            status = sxml_array_get_member(target.item, part_index, &value);
             if (status == SXML_STATUS_OK) {
                 status = sxml_sequence_builder_append_sequence(builder, value,
                                                                context->error_record);
@@ -3054,6 +3065,12 @@ static sxml_status sxml_make_lookup_value(sxml_dynamic_context *context,
     sxml_sequence keys = sxml_sequence_empty();
     sxml_status status = sxml_machine_read_atom(context, lookup->value, &value);
     const bool is_wildcard = lookup->key.atom_kind == SXML_IR_ATOM_KIND_NONE;
+    if (status == SXML_STATUS_OK && is_wildcard && value.content.representation == SXML_ITEM_REPRESENTATION_ARRAY_CELL) {
+        return sxml_function_library_array_items(
+            &(sxml_function_call){.arguments = {.sequences = &value, .sequence_count = 1},
+                .dynamic_context = context, .item_heap = context->item_heap, .error_record = context->error_record},
+            result);
+    }
     if (status == SXML_STATUS_OK && !is_wildcard) {
         sxml_sequence raw_keys = sxml_sequence_empty();
         status = sxml_machine_read_atom(context, lookup->key, &raw_keys);
@@ -7644,13 +7661,16 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
             *status = sxml_register_append_plan_run(context, &inputs, &handled, &result);
         } else {
             sxml_item item;
-            if (plan->cardinality_source == SXML_REGISTER_CARDINALITY_ARRAY_ITEMS) {
-                sxml_sequence array;
-                if (!sxml_machine_peek_atom(context, plan->input_rows, &array) ||
-                    array.content.representation != SXML_ITEM_REPRESENTATION_ARRAY_CELL) {
+            const bool wildcard = plan->cardinality_source == SXML_REGISTER_CARDINALITY_LOOKUP_ITEMS;
+            if (plan->cardinality_source == SXML_REGISTER_CARDINALITY_ARRAY_ITEMS || wildcard) {
+                sxml_sequence collection;
+                if (!sxml_machine_peek_atom(context, plan->input_rows, &collection) ||
+                    (collection.content.representation != SXML_ITEM_REPRESENTATION_ARRAY_CELL &&
+                     !(wildcard && collection.content.representation == SXML_ITEM_REPRESENTATION_MAP_CELL &&
+                       collection.content.type_or_node_index == SXML_TYPE_MAP))) {
                     return false;
                 }
-                item = array.content;
+                item = collection.content;
             } else if (!sxml_read_register_map(context, plan->input_rows, &item)) {
                 return false;
             }

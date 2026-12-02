@@ -412,7 +412,7 @@ static sxml_status array_output_finish(array_output *output, sxml_sequence *resu
 }
 
 /* array:items($array) (15.2.16): the members' concatenation. */
-static sxml_status call_items(const sxml_function_call *call, sxml_sequence *result) {
+sxml_status sxml_function_library_array_items(const sxml_function_call *call, sxml_sequence *result) {
     const sxml_item array = array_argument(call, 0).content;
     sxml_array_item_span span;
     if (sxml_array_read_item_span(array, &span)) {
@@ -1049,7 +1049,7 @@ static const sxml_native_function array_functions[] = {
     LEAF("index-of", index_of_parameters, "xs:integer*", call_index_of),
     RESUMABLE("index-where", predicate_parameters, "xs:integer*", index_where_body),
     LEAF("insert-before", insert_before_parameters, "array(*)", call_insert_before),
-    LEAF("items", array_parameters, "item()*", call_items),
+    LEAF("items", array_parameters, "item()*", sxml_function_library_array_items),
     LEAF("join", join_parameters, "array(*)", call_join),
     LEAF("members", array_parameters, "jnode()*", call_members),
     LEAF("of-members", of_members_parameters, "array(*)", call_of_members),

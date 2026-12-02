@@ -95,6 +95,10 @@
 sxml_sequence sxml_function_library_get_argument(const sxml_function_call *call,
                                                  size_t argument_index);
 
+/* The shared array member projection used by array:items and ?*. */
+SXML_NODISCARD sxml_status sxml_function_library_array_items(const sxml_function_call *call,
+                                                            sxml_sequence *result);
+
 /* An argument of zero or one item. */
 typedef struct sxml_optional_item {
     bool has_item;

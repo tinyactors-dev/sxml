@@ -1849,3 +1849,15 @@ The graph was held out of training. Callgrind counted query compilation
 and evaluation separately. The plans and outputs matched. Both GCC
 builds treated compiler warnings about shadowing, conversions and
 potentially uninitialized variables as warnings.
+
+## Reading collection wildcards through stored spans
+
+The `?*` lookup on one array now uses the same member projection as
+`array:items`, so it can retain the stored pieces of a joined array.
+The register cardinality plan can count wildcard results from a stored
+map or array without constructing those results. Map iteration reads
+entries in order through the existing cursor.
+
+A query that reads indexed positions from a joined array and counts
+the two large ranges in a map went from 596,816,504 to 29,857 native
+instructions. Both runs returned the same values.

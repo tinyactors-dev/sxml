@@ -1232,11 +1232,16 @@ static bool compile_map_append(reader row, sxml_register_plan *plan) {
     return true;
 }
 
-static bool compile_collection_cardinality(reader row, sxml_register_plan *plan) {
-    const sxml_ir_expression *binding = current(row);
-    sxml_ir_slot projected;
-    const sxml_ir_expression *producer = take_let(&row, &projected);
-    if (producer == NULL || producer->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
+static bool describe_collection_projection(const sxml_ir_unit *unit, const sxml_ir_expression *producer,
+                                            sxml_register_plan *plan) {
+    if (producer->expression_kind == SXML_IR_EXPRESSION_KIND_LOOKUP &&
+        producer->lookup.key.atom_kind == SXML_IR_ATOM_KIND_NONE && producer->item_demand == 0 &&
+        producer->deferred_input.value == 0) {
+        plan->cardinality_source = SXML_REGISTER_CARDINALITY_LOOKUP_ITEMS;
+        plan->input_rows = producer->lookup.value;
+        return true;
+    }
+    if (producer->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL ||
         producer->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
         return false;
     }
@@ -1257,8 +1262,19 @@ static bool compile_collection_cardinality(reader row, sxml_register_plan *plan)
     } else {
         return false;
     }
-    const sxml_ir_atom_view args = call_arguments(row.unit, producer, name);
+    const sxml_ir_atom_view args = call_arguments(unit, producer, name);
     if (args.atom_count != 1) {
+        return false;
+    }
+    plan->input_rows = args.atoms[0];
+    return true;
+}
+
+static bool compile_collection_cardinality(reader row, sxml_register_plan *plan) {
+    const sxml_ir_expression *binding = current(row);
+    sxml_ir_slot projected;
+    const sxml_ir_expression *producer = take_let(&row, &projected);
+    if (producer == NULL || !describe_collection_projection(row.unit, producer, plan)) {
         return false;
     }
     const sxml_ir_expression *consumer = tail_value(row);
@@ -1272,7 +1288,6 @@ static bool compile_collection_cardinality(reader row, sxml_register_plan *plan)
     if (!reduction_call(row.unit, consumer, projected, &plan->reduction)) {
         return false;
     }
-    plan->input_rows = args.atoms[0];
     emit(plan, SXML_REGISTER_COUNT_COLLECTION, 0, 0);
     return true;
 }
@@ -1445,6 +1460,12 @@ sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
                        bound->coercion.sequence_type.occurrence == SXML_OCCURRENCE_ZERO_OR_ONE) {
                 sxml_register_plan plan = {.entry = index};
                 if (compile_text_consumer((reader){unit, index}, &plan) && sxml_register_plan_verify(&plan)) {
+                    status = store_plan(unit, &plan);
+                }
+            } else if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_LOOKUP &&
+                       bound->lookup.key.atom_kind == SXML_IR_ATOM_KIND_NONE) {
+                sxml_register_plan plan = {.entry = index};
+                if (compile_collection_cardinality((reader){unit, index}, &plan) && sxml_register_plan_verify(&plan)) {
                     status = store_plan(unit, &plan);
                 }
             } else if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&

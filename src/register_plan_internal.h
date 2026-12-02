@@ -83,6 +83,7 @@ typedef enum sxml_register_cardinality_source {
     SXML_REGISTER_CARDINALITY_MAP_ENTRIES,
     SXML_REGISTER_CARDINALITY_MAP_ITEMS,
     SXML_REGISTER_CARDINALITY_ARRAY_ITEMS,
+    SXML_REGISTER_CARDINALITY_LOOKUP_ITEMS,
 } sxml_register_cardinality_source;
 
 typedef struct sxml_register_plan {

@@ -380,7 +380,9 @@ sxml_status sxml_register_cardinality_plan_run(sxml_dynamic_context *context,
     if (!sxml_dynamic_context_plan_budget(context, &remaining)) {
         return SXML_STATUS_OK;
     }
-    const bool scans_array = plan->cardinality_source == SXML_REGISTER_CARDINALITY_ARRAY_ITEMS;
+    const bool scans_array = plan->cardinality_source == SXML_REGISTER_CARDINALITY_ARRAY_ITEMS ||
+        (plan->cardinality_source == SXML_REGISTER_CARDINALITY_LOOKUP_ITEMS &&
+         collection.representation == SXML_ITEM_REPRESENTATION_ARRAY_CELL);
     const bool reads_count = plan->cardinality_source == SXML_REGISTER_CARDINALITY_MAP_ENTRIES;
     size_t entry_count;
     const sxml_status size_status = scans_array ? sxml_array_get_size(collection, &entry_count)

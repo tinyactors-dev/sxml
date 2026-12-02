@@ -275,6 +275,10 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $array := array:join(([0, ()], array { 1 to 80 }, [[81]])), $map := map{'range': 1 to 90, 'other': ()} "
+     "return (count($array?*), ($array?*)[2], ($array?*)[last()]?1, count($map?*), "
+     "empty([]?*), exists($map?*), try { count((1)?*) } catch err:XPTY0004 { 'invalid' })",
+     "82 1 81 90 true() true() \"invalid\""},
     {"let $tree := <rows>{for $i in 1 to 80 return <row i='{$i}'/>}</rows>, "
      "$rows := $tree/row, $left := $rows[position() le 64], $right := $rows[position() ge 32] "
      "return (count($left union $right), count($left intersect $right), count($left except $right), "
@@ -576,10 +580,11 @@ static void test_large_stored_array(sxml_test_state *state) {
         "$flattened := array:flatten(([-1], [$joined, [-2]])) "
         "return (count(array:flatten($array)), array:items(array:subarray($array, 999999999)), "
         "count(array:items($joined)), $items[1000000001], $items[2000000001], "
-        "count($flattened), $flattened[1000000002], $flattened[2000000003])", &outcome);
+        "count($flattened), $flattened[1000000002], $flattened[2000000003], "
+        "count($joined?*), ($joined?*)[1000000001])", &outcome);
     SXML_TEST_EXPECT(state, outcome.status == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, strcmp(outcome.text,
-        "1000000000 999999999 1000000000 2000000001 0 1000000000 2000000003 0 -2") == 0);
+        "1000000000 999999999 1000000000 2000000001 0 1000000000 2000000003 0 -2 2000000001 0") == 0);
     SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
     fixture_destroy(&test_fixture);
 }
