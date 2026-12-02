@@ -1891,6 +1891,17 @@ static sxml_status continue_flwor(sxml_xpath_lowering_machine *machine,
 
 /* ======================================================= typeswitch */
 
+enum { SXML_TYPESWITCH_NAMED_CASE_LIMIT = 64 };
+
+/* Cases are lowered last to first. Replacing a repeated name therefore
+   keeps the branch that would be tested first. */
+typedef struct typeswitch_cases {
+    sxml_ir_named_case entries[SXML_TYPESWITCH_NAMED_CASE_LIMIT];
+    size_t count;
+    bool has_other_tests;
+    sxml_ir_expression_index branch;
+} typeswitch_cases;
+
 typedef struct typeswitch_locals {
     sxml_ir_atom operand;
     /* The bodies of the case clauses and, last, the default clause
@@ -1924,7 +1935,47 @@ static sxml_status push_case_variable(sxml_xpath_lowerer *state,
 typedef struct type_test_request {
     sxml_ast_node_index clause;
     sxml_ir_atom operand;
+    typeswitch_cases *cases;
 } type_test_request;
+
+static void record_named_type_test(const sxml_type_registry *registry, sxml_sequence_type type,
+                                   typeswitch_cases *cases) {
+    if (cases->has_other_tests) {
+        return;
+    }
+    sxml_type_description description;
+    if (type.occurrence != SXML_OCCURRENCE_EXACTLY_ONE ||
+        sxml_type_registry_describe_type(registry, type.item_type, &description) != SXML_STATUS_OK ||
+        description.variety != SXML_TYPE_VARIETY_NODE_TEST) {
+        cases->has_other_tests = true;
+        return;
+    }
+    const sxml_node_test *node = &description.variety_details.node_test;
+    if (node->node_kind != SXML_NODE_KIND_ELEMENT ||
+        node->name_test.name_test_kind != SXML_NAME_TEST_KIND_EXPANDED_NAME ||
+        node->type_annotation.index != SXML_TYPE_NONE || node->is_schema_declaration) {
+        cases->has_other_tests = true;
+        return;
+    }
+    const sxml_name_identifier name = node->name_test.expanded_name;
+    size_t position = 0;
+    while (position < cases->count && cases->entries[position].name.index < name.index) {
+        position += 1;
+    }
+    if (position < cases->count && cases->entries[position].name.index == name.index) {
+        cases->entries[position].branch = cases->branch;
+        return;
+    }
+    if (cases->count == SXML_TYPESWITCH_NAMED_CASE_LIMIT) {
+        cases->has_other_tests = true;
+        return;
+    }
+    for (size_t entry_index = cases->count; entry_index > position; --entry_index) {
+        cases->entries[entry_index] = cases->entries[entry_index - 1];
+    }
+    cases->entries[position] = (sxml_ir_named_case){.name = name, .branch = cases->branch};
+    cases->count += 1;
+}
 
 static sxml_status add_type_tests(sxml_xpath_lowerer *state,
                                   type_test_request request,
@@ -1944,6 +1995,7 @@ static sxml_status add_type_tests(sxml_xpath_lowerer *state,
         status = sxml_xpath_lowerer_resolve_sequence_type(state, type_node, &sequence_type);
         sxml_ir_expression_index instance_of = {0};
         if (status == SXML_STATUS_OK) {
+            record_named_type_test(sxml_item_heap_get_type_registry(state->item_heap), sequence_type, request.cases);
             status = add_new_expression(state, (expression_at){.node = type_node, .expression = (sxml_ir_expression){
                     .expression_kind = SXML_IR_EXPRESSION_KIND_INSTANCE_OF,
                     .type_test = {.value = operand, .sequence_type = sequence_type}}}, &instance_of);
@@ -2024,12 +2076,43 @@ static sxml_status add_chain_link(sxml_xpath_lowerer *state, chain_link request,
         link);
 }
 
+typedef struct named_dispatch_request {
+    sxml_ir_atom input;
+    sxml_ir_expression_index default_branch;
+    const typeswitch_cases *cases;
+} named_dispatch_request;
+
+static void store_named_dispatch(sxml_ir_unit *unit, sxml_ir_expression_index root,
+                                 const named_dispatch_request *request) {
+    sxml_ir_expression *entry = &unit->expressions[root.value];
+    if (entry->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
+        return;
+    }
+    const size_t case_bytes = request->cases->count * sizeof(sxml_ir_named_case);
+    const size_t bytes = sizeof(sxml_ir_named_dispatch) + case_bytes;
+    void *memory = NULL;
+    if (sxml_allocator_allocate(unit->allocator, (sxml_allocation_request){
+        .byte_count = bytes, .alignment = alignof(sxml_ir_named_dispatch)}, &memory) != SXML_STATUS_OK) {
+        return;
+    }
+    sxml_ir_named_dispatch *dispatch = memory;
+    *dispatch = (sxml_ir_named_dispatch){.next = unit->named_dispatches,
+        .input = request->input, .default_branch = request->default_branch,
+        .case_count = request->cases->count};
+    memcpy(dispatch->cases, request->cases->entries, case_bytes);
+    unit->named_dispatches = dispatch;
+    entry->let.named_dispatch = dispatch;
+}
+
 /* The CONDITIONAL chain from the last case clause to the first. */
 static sxml_status finish_typeswitch(sxml_xpath_lowering_machine *machine,
                                      sxml_xpath_lowering_frame *frame) {
     sxml_xpath_lowerer *state = machine->state;
     typeswitch_locals *locals = frame->locals;
     sxml_ir_expression_index rest = locals->bodies[locals->case_count];
+    typeswitch_cases cases;
+    cases.count = 0;
+    cases.has_other_tests = locals->case_count < 2;
     sxml_status status = SXML_STATUS_OK;
     for (size_t case_number = locals->case_count;
          status == SXML_STATUS_OK && case_number > 0; case_number -= 1) {
@@ -2038,7 +2121,9 @@ static sxml_status finish_typeswitch(sxml_xpath_lowering_machine *machine,
             clause = next_of(state, clause);
         }
         sxml_ir_expression_index test = {0};
-        status = add_type_tests(state, (type_test_request){.clause = clause, .operand = locals->operand}, &test);
+        cases.branch = locals->bodies[case_number - 1];
+        status = add_type_tests(state,
+            (type_test_request){.clause = clause, .operand = locals->operand, .cases = &cases}, &test);
         if (status == SXML_STATUS_OK) {
             status = add_chain_link(state,
                                     (chain_link){.node = clause,
@@ -2050,6 +2135,10 @@ static sxml_status finish_typeswitch(sxml_xpath_lowering_machine *machine,
     }
     if (status != SXML_STATUS_OK) {
         return status;
+    }
+    if (!cases.has_other_tests) {
+        store_named_dispatch(state->unit, rest, &(named_dispatch_request){.input = locals->operand,
+            .default_branch = locals->bodies[locals->case_count], .cases = &cases});
     }
     return sxml_xpath_lowering_finish_frame(machine, frame, rest);
 }

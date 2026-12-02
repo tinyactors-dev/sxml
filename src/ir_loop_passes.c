@@ -1614,11 +1614,10 @@ typedef struct prefix_let {
     bool is_hoisted;
 } prefix_let;
 
-/* True for a LET the passes may move: not a content LET (D166), whose
-   place in its block matters when it delivers. */
+/* Content LETs and case dispatches depend on their position in the IR. */
 static bool is_movable_let(const sxml_ir_expression *expression) {
     return expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET &&
-           !expression->let.is_content;
+           !expression->let.is_content && expression->let.named_dispatch == NULL;
 }
 
 /*

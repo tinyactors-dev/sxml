@@ -1473,3 +1473,22 @@ For 12,000 namespaced records, evaluation went from 112,115,712 to
 29,495,714 native instructions with identical XML. The plain-record
 copy fell from 26,320,406 to 25,012,406 by using the source arena's
 namespace summary to skip a preflight scan.
+
+## Dispatching named element cases
+
+XQuery can compile a `typeswitch` over named elements into a table
+keyed by expanded name. The evaluator reads a stored node's kind and
+name once. Cases with several names share a branch, and the first
+case still wins when a name appears twice. Other tests and input
+representations use the ordinary conditional chain. `xquery --explain`
+shows each dispatch table's size.
+
+| One query evaluation | Before | After |
+| --- | ---: | ---: |
+| A named case near the end of the switch, over 12,000 records | 149,127,310 | 45,315,589 |
+| Workbook compiler query | 2,430,470,755 | 2,213,989,137 |
+| C experiment query on preprocessed `memory.c` | 650,849,056 | 617,236,618 |
+
+The results matched byte for byte. The workbook query took 21,701,805
+native instructions to compile, up from 21,700,299. The record query
+runs against the document produced by `generate-copy-records.xq`.

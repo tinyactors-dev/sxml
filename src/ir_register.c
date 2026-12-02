@@ -1741,7 +1741,14 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 "Eligibility: completed arena, compatible field types and cardinalities, default step budget\n");
         }
     }
-    if (!sxml_write_scalar_functions(unit, &out) && unit->register_plan == NULL) {
+    const bool has_scalar_functions = sxml_write_scalar_functions(unit, &out);
+    for (const sxml_ir_named_dispatch *dispatch = unit->named_dispatches;
+         dispatch != NULL; dispatch = dispatch->next) {
+        sxml_text_form_write_text(&out, "Named element dispatch: ");
+        sxml_text_form_write_unsigned(&out, dispatch->case_count);
+        sxml_text_form_write_text(&out, " names, with ordinary IR fallback\n");
+    }
+    if (!has_scalar_functions && unit->register_plan == NULL && unit->named_dispatches == NULL) {
         sxml_text_form_write_text(&out, "Ordinary IR\n");
     }
     *byte_count = out.byte_count;

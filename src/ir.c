@@ -162,6 +162,11 @@ void sxml_ir_unit_finalize(sxml_ir_unit *unit) {
         unit->attribute_lookups = lookup->next;
         sxml_allocator_release(allocator, lookup);
     }
+    while (unit->named_dispatches != NULL) {
+        sxml_ir_named_dispatch *dispatch = unit->named_dispatches;
+        unit->named_dispatches = dispatch->next;
+        sxml_allocator_release(allocator, dispatch);
+    }
     sxml_allocator_release(allocator, unit->expressions);
     sxml_allocator_release(allocator, unit->atoms);
     sxml_allocator_release(allocator, unit->map_entries);

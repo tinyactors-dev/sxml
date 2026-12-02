@@ -275,6 +275,14 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"declare namespace p = 'urn:case'; "
+     "declare function local:kind($value) { typeswitch ($value) "
+     "case $match as element(p:b) | element(b) return string($match/@id) "
+     "case element(b) return error() case element(c) return 'c' default return 'other' }; "
+     "(local:kind(<b id='plain'/>), local:kind(<p:b id='qualified'/>), local:kind(<c/>), "
+     "local:kind(<p:c/>), local:kind((<b/>, <c/>)), local:kind(()), local:kind(42), "
+     "typeswitch (<b/>) case element() return 'any' case element(b) return error() default return error())",
+     "\"plain\" \"qualified\" \"c\" \"other\" \"other\" \"other\" \"other\" \"any\""},
     {"let $source := <root><before/><part key='x'><first/>text<!--note--><?keep data?><last/></part><after/></root> "
      "let $copy := <out>{('prefix', $source/part, $source/part, 'suffix')}</out> "
      "let $namespaced := <out xmlns:p='urn:copy'>{$source/part}</out> "

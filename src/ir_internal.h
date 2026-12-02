@@ -530,6 +530,21 @@ typedef enum sxml_ir_expression_kind {
     SXML_IR_EXPRESSION_KIND_COUNT,
 } sxml_ir_expression_kind;
 
+/* A physical dispatch table for typeswitch case tests on named elements.
+   The original conditional chain is retained in the LET. */
+typedef struct sxml_ir_named_case {
+    sxml_name_identifier name;
+    sxml_ir_expression_index branch;
+} sxml_ir_named_case;
+
+typedef struct sxml_ir_named_dispatch {
+    struct sxml_ir_named_dispatch *next;
+    sxml_ir_atom input;
+    sxml_ir_expression_index default_branch;
+    size_t case_count;
+    sxml_ir_named_case cases[];
+} sxml_ir_named_dispatch;
+
 /* LET: binds variable to the value of bound_expression, then body. */
 typedef struct sxml_ir_let {
     sxml_ir_slot variable;
@@ -548,6 +563,7 @@ typedef struct sxml_ir_let {
     /* The final demand census found this binding and exactly one local
        read of its slot. Physical plans use this to remove intermediates. */
     bool has_single_reader;
+    const sxml_ir_named_dispatch *named_dispatch;
 } sxml_ir_let;
 
 /* CONDITIONAL. */
@@ -1668,6 +1684,7 @@ struct sxml_ir_unit {
     struct sxml_register_plan *register_plan;
     sxml_forward_path *forward_paths;
     sxml_ir_attribute_lookup *attribute_lookups;
+    sxml_ir_named_dispatch *named_dispatches;
     sxml_ir_expression *expressions;
     uint32_t expression_count;
     uint32_t expression_capacity;

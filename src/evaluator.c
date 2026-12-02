@@ -7721,6 +7721,44 @@ static bool sxml_machine_charge_inline_step(sxml_dynamic_context *context) {
     return true;
 }
 
+static bool sxml_machine_dispatch_element(sxml_dynamic_context *context,
+                                          const sxml_ir_named_dispatch *dispatch,
+                                          sxml_ir_expression_index *branch) {
+    uint64_t remaining;
+    sxml_sequence input;
+    sxml_node_reference node;
+    sxml_node_description description;
+    if (!sxml_dynamic_context_plan_budget(context, &remaining) || remaining < 8 ||
+        !sxml_machine_peek_atom(context, dispatch->input, &input) ||
+        input.content.representation != SXML_ITEM_REPRESENTATION_NODE ||
+        sxml_item_get_node(input.content, &node) != SXML_STATUS_OK ||
+        !node.tree->is_completed_arena || node.namespace_number != 0 ||
+        sxml_node_describe(node, &description) != SXML_STATUS_OK) {
+        return false;
+    }
+    *branch = dispatch->default_branch;
+    if (description.node_kind == SXML_NODE_KIND_ELEMENT) {
+        const uint32_t name = description.node_name.index;
+        size_t first = 0;
+        size_t last = dispatch->case_count;
+        while (first < last) {
+            const size_t middle = first + (last - first) / 2;
+            const sxml_ir_named_case *entry = &dispatch->cases[middle];
+            if (entry->name.index == name) {
+                *branch = entry->branch;
+                break;
+            }
+            if (entry->name.index < name) {
+                first = middle + 1;
+            } else {
+                last = middle;
+            }
+        }
+    }
+    context->evaluation_step_count += 7;
+    return true;
+}
+
 /* Follow frame-local continuations until the expression suspends or finishes. */
 static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
     for (;;) {
@@ -7749,6 +7787,10 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
         switch (expression->expression_kind) {
         case SXML_IR_EXPRESSION_KIND_LET:
             if (task->phase == 0) {
+                if (expression->let.named_dispatch != NULL &&
+                    sxml_machine_dispatch_element(context, expression->let.named_dispatch, &task->expression)) {
+                    break;
+                }
                 if (expression->let.is_deferred) {
                     sxml_machine_defer_binding(context, &expression->let);
                     task->expression = expression->let.body;
