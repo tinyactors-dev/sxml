@@ -72,6 +72,23 @@ static uint8_t region_register(const scalar_compiler *compiler, sxml_ir_slot slo
     return 0;
 }
 
+static bool load_literal(scalar_compiler *compiler, int64_t value, bool is_boolean, uint8_t *slot) {
+    for (uint8_t existing = compiler->first_constant; existing < SXML_SCALAR_MAX_SLOTS; ++existing) {
+        if (compiler->constants[existing] == value &&
+            (((compiler->constant_booleans >> existing) & 1U) != 0) == is_boolean) {
+            *slot = existing;
+            return true;
+        }
+    }
+    if (compiler->next_local == compiler->first_constant) {
+        return false;
+    }
+    *slot = --compiler->first_constant;
+    compiler->constants[*slot] = value;
+    compiler->constant_booleans |= (uint32_t)is_boolean << *slot;
+    return true;
+}
+
 static bool load_operand(scalar_compiler *compiler, scalar_reader reader, sxml_ir_atom atom,
                          uint8_t *slot) {
     if (atom.atom_kind == SXML_IR_ATOM_KIND_SLOT && atom.slot.value != 0) {
@@ -104,20 +121,7 @@ static bool load_operand(scalar_compiler *compiler, scalar_reader reader, sxml_i
     } else {
         value = item.payload.integer;
     }
-    for (uint8_t existing = compiler->first_constant; existing < SXML_SCALAR_MAX_SLOTS; ++existing) {
-        if (compiler->constants[existing] == value &&
-            (((compiler->constant_booleans >> existing) & 1U) != 0) == is_boolean) {
-            *slot = existing;
-            return true;
-        }
-    }
-    if (compiler->next_local == compiler->first_constant) {
-        return false;
-    }
-    *slot = --compiler->first_constant;
-    compiler->constants[*slot] = value;
-    compiler->constant_booleans |= (uint32_t)is_boolean << *slot;
-    return true;
+    return load_literal(compiler, value, is_boolean, slot);
 }
 
 static const sxml_ir_expression *get_expression(const scalar_compiler *compiler,
@@ -371,6 +375,34 @@ static sxml_scalar_opcode scalar_coercion(const sxml_ir_coercion *coercion) {
     return SXML_SCALAR_COPY;
 }
 
+static bool compile_unary(scalar_compiler *compiler, scalar_reader reader,
+                          const sxml_ir_unary *unary, uint8_t output) {
+    uint8_t source;
+    if (!load_operand(compiler, reader, unary->operand, &source)) {
+        return false;
+    }
+    if (unary->operator == SXML_IR_UNARY_OPERATOR_PLUS) {
+        sxml_scalar_instruction *instruction = emit(compiler, SXML_SCALAR_CHECK_INTEGER, output);
+        if (instruction == NULL) {
+            return false;
+        }
+        instruction->left = source;
+        return true;
+    }
+    uint8_t zero;
+    if (!load_literal(compiler, 0, false, &zero)) {
+        return false;
+    }
+    sxml_scalar_instruction *instruction = emit(compiler, SXML_SCALAR_ARITHMETIC, output);
+    if (instruction == NULL) {
+        return false;
+    }
+    instruction->left = zero;
+    instruction->right = source;
+    instruction->operation = SXML_ARITHMETIC_OPERATOR_SUBTRACT;
+    return true;
+}
+
 /* A result coercion to the exact scalar type can check the final return
    once. In particular it need not hold up the caller's tail position. */
 static sxml_scalar_opcode take_result_coercion(const scalar_compiler *compiler,
@@ -543,6 +575,8 @@ static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
     }
     case SXML_IR_EXPRESSION_KIND_BINARY:
         return compile_binary(compiler, reader, &value->binary, output);
+    case SXML_IR_EXPRESSION_KIND_UNARY:
+        return compile_unary(compiler, reader, &value->unary, output);
     case SXML_IR_EXPRESSION_KIND_STATIC_CALL: {
         if (compiler->maps_region ||
             value->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) {

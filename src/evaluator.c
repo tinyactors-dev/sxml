@@ -4266,7 +4266,8 @@ static sxml_status sxml_machine_step_map(sxml_dynamic_context *context,
             task->details.loop.item_demand == 0;
         if (reads_all && !task->feeds_parent_map &&
             (body->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
-             body->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY)) {
+             body->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY ||
+             body->expression_kind == SXML_IR_EXPRESSION_KIND_UNARY)) {
             bool handled;
             status = sxml_try_scalar_loop(context,
                 &(sxml_scalar_loop_request){.operation = SXML_SCALAR_LOOP_MAP,

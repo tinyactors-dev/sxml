@@ -2089,6 +2089,13 @@ static void test_modular_series_cross_zero_and_keep_cardinality(sxml_test_state 
         "return (min($r), max($r), min($s), max($s), min($c), max($c), max(($s, $c)))");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("-996714 996716 -996714 -6846 1 25 25")));
+    run.expression_text = TEXT(
+        "let $r := for-each(1 to 1000000000, fn($x) { (+$x * 104729 + 1) mod -8191 }) "
+        "return (sum($r), max($r), sum((1 to 1000000000) ! (-.)), "
+        "max((-9223372036854775808 to -9223372036854775680) ! (-.)))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("4094999972561 8190 -500000000500000000 9223372036854775808")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

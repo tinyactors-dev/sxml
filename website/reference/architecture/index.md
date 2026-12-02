@@ -1170,3 +1170,10 @@ Four extrema over a million-item projection and a reversed slice
 fell from 875,053,533 to 57,013 native instructions. A billion-item
 query returned `0 8190` in 13,644 instructions. A differential check
 matched the previous evaluator on 420 seeded inputs.
+
+Scalar compilation lowers unary plus to an integer check and unary
+minus to checked subtraction from zero. That lets a callback with a
+negative literal divisor use the same modular proof. On the
+100,000-item callback followed by a reversed slice and aggregates,
+evaluation fell from 542,593,122 to 31,487 native instructions.
+A negation that needs a wider integer still produces its exact value.
