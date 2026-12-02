@@ -2629,3 +2629,35 @@ optimized plan and stayed near 20.2 million instructions. The prefix
 query is `register-path-prefix.xq`. The two stylesheet fixtures are
 `register-path-prefix.xsl` and `register-join-counts.xsl`. Generate the
 input with `make-query-time-join.xq` using 25,000 rows and distinct keys.
+
+## Avoiding repeated work on OpenStreetMap
+
+The Monaco profiles showed three different costs. Inventory spent nearly
+all its evaluator instructions recounting children. Highway grouping
+paid for individual XPath steps and group tuples. Way-node resolution
+spent most of its instructions comparing the same node ID against many
+reference strings.
+
+The evaluator now batches named child counts into one sibling walk for
+cache misses. It retains the counts on the immutable tree and formats the
+report directly when the consumer needs text. The register planner also
+lets an attribute filter feed a grouping counter as it walks the path.
+Only group keys and counts survive the scan, and the final sort orders
+those keys.
+
+An equality filter with a stored list of string probes can build a small
+hash table of the probe values and scan named child attributes once.
+Matches leave the scan as packed node numbers in document order.
+Unsupported attribute annotations, collations, and probe types still
+use ordinary evaluation.
+
+| Monaco evaluation | Previous SXML | Updated SXML | BaseX 13.1 |
+| --- | ---: | ---: | ---: |
+| Inventory | 10,503,634 | 11,397 | 22,047 |
+| Highway classes | 95,293,926 | 16,696,903 | 71,484,040 |
+| Resolve way nodes | 3,556,472,564 | 118,857,561 | 142,590,975 |
+
+Callgrind counted native instructions for one prepared evaluation after
+one warm-up per engine. All results matched byte for byte. The benchmark
+separates loading and query preparation from evaluation. These rows
+measure the Monaco extract, which has 10,302,980 bytes of XML.

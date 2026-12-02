@@ -118,3 +118,20 @@ using the uninstrumented verification phase. The document contains
 4,262,521 nodes, 614,474 ways, and 7,270 relations. The reference query
 resolved all 210 distinct node IDs from its 32 sampled primary ways.
 The Callgrind results above are from Monaco.
+
+## Optimized Monaco evaluation
+
+The optimizations batch named child counts, fuse filtered grouping into
+a register scan, and hash string probes once for an XML attribute filter.
+Both engines used the same query files and the same Monaco input. The
+evaluation counts exclude loading and query preparation and use one
+warm-up per engine.
+
+| Evaluation | Previous SXML | Updated SXML | BaseX 13.1 |
+| --- | ---: | ---: | ---: |
+| Inventory | 10,503,634 | 11,397 | 22,047 |
+| Highway classes | 95,293,926 | 16,696,903 | 71,484,040 |
+| Resolve way nodes | 3,556,472,564 | 118,857,561 | 142,590,975 |
+
+Every result matched byte for byte. The Monaco XML SHA-256 is
+`8086dff777e35a1272d31a5641db4aece265336a8a54642f8386a6e0c2865532`.
