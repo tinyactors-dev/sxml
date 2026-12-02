@@ -1918,6 +1918,28 @@ static void test_singleton_comparisons_keep_types_and_collations(sxml_test_state
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_affine_predicates_select_integer_ranges(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $r := -32 to 32, $rev := reverse($r), "
+            "$negative := filter($r, fn($x, $p) { 2 * $x lt $p - 33 }), "
+            "$without := filter($rev, fn($x) { 2 * $x ne 10 }) "
+            "return (count($negative), sum($negative), count($without), sum($without), "
+            "head($without), $without[last()], count(filter($r, fn($x) { 2 * $x eq 9 })), "
+            "some($r, fn($x) { 2 * $x eq 10 }), every($r, fn($x) { 2 * $x ne 9 }))"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("32 -528 64 -5 32 -32 0 true() true()")));
+    run.expression_text = TEXT(
+        "max(filter(9223372036854775744 to 9223372036854775807, "
+        "fn($x) { 2 * $x gt 9223372036854775807 }))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("9223372036854775807")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
@@ -1944,6 +1966,8 @@ static const sxml_test_case xpath_test_cases[] = {
      .function = test_scalar_predicate_regions_keep_language_rules},
     {.name = "singleton_comparisons_keep_types_and_collations",
      .function = test_singleton_comparisons_keep_types_and_collations},
+    {.name = "affine_predicates_select_integer_ranges",
+     .function = test_affine_predicates_select_integer_ranges},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

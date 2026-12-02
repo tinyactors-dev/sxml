@@ -48,6 +48,31 @@ typedef struct sxml_scalar_plan {
     sxml_scalar_instruction instructions[];
 } sxml_scalar_plan;
 
+typedef struct sxml_scalar_range_request {
+    int64_t first;
+    int64_t last;
+    uint64_t count;
+    const int64_t *fixed_values;
+    uint32_t fixed_slots;
+    bool passes_position;
+} sxml_scalar_range_request;
+
+typedef struct sxml_scalar_range_span {
+    uint64_t start;
+    uint64_t end;
+} sxml_scalar_range_span;
+
+typedef struct sxml_scalar_range_selection {
+    sxml_scalar_range_span spans[2];
+    size_t count;
+} sxml_scalar_range_selection;
+
+/* After the scalar type check, proves a Boolean program selects at most
+   two contiguous spans of an integer range, in input order. */
+bool sxml_scalar_select_range(const sxml_scalar_plan *plan,
+                              const sxml_scalar_range_request *request,
+                              sxml_scalar_range_selection *selection);
+
 SXML_NODISCARD sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit);
 
 typedef enum sxml_scalar_loop_operation {

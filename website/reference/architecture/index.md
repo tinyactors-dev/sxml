@@ -982,3 +982,17 @@ from 102,725,968 to 95,782,637 native instructions. Compiling
 the book's XQuery compiler fell from 65,888,280 to 65,304,402.
 An ordered path test checks that taking its first result
 leaves a later predicate error unread.
+
+## Finding the boundaries of an integer predicate
+
+For arithmetic that is linear in the input and its position,
+the scalar evaluator checks the endpoint of each intermediate
+register at both ends of the range. If each fits, the predicate
+can find its boundaries by binary search. A filter returns up
+to two ranges in the input's order, and a quantifier can answer
+from the lengths of those ranges.
+
+One evaluation applied three predicates to a million integers
+each. Instruction count fell from 223,166,733 with blocks to
+33,837 with the boundary calculation. The filtered sum,
+`every` result, and descending filter count matched.

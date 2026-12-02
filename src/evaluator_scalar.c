@@ -882,9 +882,84 @@ static bool prepare_batch_predicate(const sxml_function_call *call,
     return true;
 }
 
+static int64_t range_item(scalar_batch_input input, uint64_t index) {
+    return input.descending ? input.first - (int64_t)index : input.first + (int64_t)index;
+}
+
+static bool select_integer_range(const scalar_loop_batch *predicate,
+                                  sxml_scalar_range_selection *selection) {
+    if (predicate->input.items != NULL || predicate->input.packed_integers != NULL) {
+        return false;
+    }
+    const scalar_action *action = &predicate->action;
+    scalar_frame constants;
+    initialize_action(action, &constants);
+    uint32_t fixed = 0;
+    for (uint8_t slot = action->plan->first_constant; slot < SXML_SCALAR_MAX_SLOTS; ++slot) {
+        fixed |= bit(slot);
+    }
+    for (uint8_t index = 0; index < action->capture_count; ++index) {
+        fixed |= bit((uint8_t)(action->function->parameter_count + 1 + index));
+    }
+    return sxml_scalar_select_range(action->plan,
+        &(sxml_scalar_range_request){.first = predicate->input.first,
+            .last = range_item(predicate->input, predicate->count - 1),
+            .count = predicate->count, .fixed_values = constants.values, .fixed_slots = fixed,
+            .passes_position = action->passes_position}, selection);
+}
+
+static sxml_status make_selected_range(sxml_item_heap *heap, scalar_batch_input input,
+                                       sxml_scalar_range_span span, sxml_sequence *result) {
+    const int64_t first = range_item(input, span.start);
+    const int64_t last = range_item(input, span.end - 1);
+    if (input.descending) {
+        return sxml_sequence_make_descending_integer_range(
+            heap, (sxml_integer_range){.first_integer = last, .last_integer = first}, result);
+    }
+    return sxml_sequence_make_integer_range(
+        heap, (sxml_integer_range){.first_integer = first, .last_integer = last}, result);
+}
+
+static sxml_status finish_range_filter(sxml_dynamic_context *context, scalar_batch_input input,
+                                     const sxml_scalar_range_selection *selected, sxml_sequence *result) {
+    if (selected->count == 0) {
+        *result = sxml_sequence_empty();
+        return SXML_STATUS_OK;
+    }
+    if (selected->count == 1) {
+        return make_selected_range(context->item_heap, input, selected->spans[0], result);
+    }
+    sxml_sequence parts[2] = {0};
+    sxml_status status = make_selected_range(context->item_heap, input, selected->spans[0], &parts[0]);
+    if (status == SXML_STATUS_OK) {
+        status = make_selected_range(context->item_heap, input, selected->spans[1], &parts[1]);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_concatenate(context->item_heap,
+            (sxml_sequence_view){.sequences = parts, .sequence_count = 2}, result);
+    }
+    sxml_sequence_release(parts[0]);
+    sxml_sequence_release(parts[1]);
+    return status;
+}
+
+/* Two binary searches of an int64 range, plus one visit per instruction. */
+static sxml_status charge_range_selection(sxml_dynamic_context *context, const scalar_action *action) {
+    return sxml_dynamic_context_charge_steps(context, 128 + action->plan->instruction_count);
+}
+
 static sxml_status evaluate_filter_batches(sxml_dynamic_context *context,
                                             const scalar_loop_batch *predicate,
                                             bool *handled, sxml_sequence *result) {
+    sxml_scalar_range_selection selection;
+    if (select_integer_range(predicate, &selection)) {
+        sxml_status status = charge_range_selection(context, &predicate->action);
+        if (status == SXML_STATUS_OK) {
+            status = finish_range_filter(context, predicate->input, &selection, result);
+        }
+        *handled = status == SXML_STATUS_OK;
+        return status;
+    }
     sxml_sequence_builder *builder = NULL;
     sxml_status status = sxml_sequence_builder_create(context->allocator,
         &(sxml_sequence_builder_configuration){.item_heap = context->item_heap}, &builder);
@@ -918,6 +993,20 @@ sxml_status sxml_evaluate_scalar_filter(const sxml_function_call *call, bool *ha
 static sxml_status evaluate_quantifier_batches(sxml_dynamic_context *context,
                                                 const scalar_loop_batch *predicate, bool every,
                                                 bool *handled, sxml_sequence *result) {
+    sxml_scalar_range_selection selection;
+    if (select_integer_range(predicate, &selection)) {
+        uint64_t selected = 0;
+        for (size_t i = 0; i < selection.count; ++i) {
+            selected += selection.spans[i].end - selection.spans[i].start;
+        }
+        const sxml_status status = charge_range_selection(context, &predicate->action);
+        if (status == SXML_STATUS_OK) {
+            const bool truth = every ? selected == predicate->count : selected != 0;
+            *result = sxml_sequence_from_item(truth ? sxml_atomic_item_true() : sxml_atomic_item_false());
+            *handled = true;
+        }
+        return status;
+    }
     scalar_batch_output output = {.stop_for = !every};
     /* Overflow or a failed division in any lane replays the ordinary
        order, where an earlier item may already decide the answer. */
