@@ -4028,19 +4028,8 @@ bool sxml_arena_flat_untyped_text(sxml_node_reference reference, sxml_byte_view 
     return true;
 }
 
-static const sxml_arena_node *find_named_attribute(sxml_node_reference origin, sxml_name_identifier name,
-                                                    uint32_t *hint) {
-    if (origin.tree == NULL || !origin.tree->is_completed_arena ||
-        origin.namespace_number != 0 || origin.node_index.index >= origin.tree->node_count) {
-        return NULL;
-    }
-    const sxml_arena_tree *arena = sxml_arena_tree_from_state(origin.tree->state);
-    const uint32_t row = origin.node_index.index;
-    const sxml_arena_node *element = sxml_arena_tree_get_node(arena, row);
-    const uint32_t count = element->attribute_count;
-    if (element->node_kind != SXML_NODE_KIND_ELEMENT || count == 0) {
-        return NULL;
-    }
+static inline const sxml_arena_node *find_stored_attribute(const sxml_arena_tree *arena,
+    uint32_t row, uint32_t count, sxml_name_identifier name, uint32_t *hint) {
     uint32_t offset = *hint;
     const sxml_arena_node *attribute = NULL;
     if (offset != 0 && offset <= count) {
@@ -4062,6 +4051,43 @@ static const sxml_arena_node *find_named_attribute(sxml_node_reference origin, s
         *hint = offset;
     }
     return attribute;
+}
+
+static const sxml_arena_node *find_named_attribute(sxml_node_reference origin, sxml_name_identifier name,
+                                                    uint32_t *hint) {
+    if (origin.tree == NULL || !origin.tree->is_completed_arena ||
+        origin.namespace_number != 0 || origin.node_index.index >= origin.tree->node_count) {
+        return NULL;
+    }
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(origin.tree->state);
+    const uint32_t row = origin.node_index.index;
+    const sxml_arena_node *element = sxml_arena_tree_get_node(arena, row);
+    return element->node_kind == SXML_NODE_KIND_ELEMENT
+        ? find_stored_attribute(arena, row, element->attribute_count, name, hint) : NULL;
+}
+
+bool sxml_arena_next_child_attribute(sxml_named_axis_cursor *cursor, sxml_name_identifier name,
+    uint32_t *hint, uint64_t budget, uint64_t *examined, sxml_stored_child_attribute *value) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(cursor->tree->state);
+    while (cursor->next != UINT32_MAX && *examined <= budget) {
+        const uint32_t row = cursor->next;
+        const sxml_arena_node *element = sxml_arena_tree_get_node(arena, row);
+        cursor->next = sxml_arena_node_has_flag(element, SXML_ARENA_NODE_HAS_NEXT_SIBLING)
+            ? element->next_sibling : UINT32_MAX;
+        *examined += 1;
+        if ((cursor->name.index != 0 && element->node_name.index != cursor->name.index) ||
+            element->node_kind != SXML_NODE_KIND_ELEMENT) {
+            continue;
+        }
+        const sxml_arena_node *attribute =
+            find_stored_attribute(arena, row, element->attribute_count, name, hint);
+        if (attribute != NULL) {
+            *value = (sxml_stored_child_attribute){.row = row, .text = attribute->content,
+                .is_untyped = attribute->type_annotation.index == SXML_TYPE_XS_UNTYPED_ATOMIC};
+            return true;
+        }
+    }
+    return false;
 }
 
 uint32_t sxml_arena_find_named_attribute(sxml_node_reference origin, sxml_name_identifier name, uint32_t *hint) {

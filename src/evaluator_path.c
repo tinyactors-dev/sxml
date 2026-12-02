@@ -1492,19 +1492,13 @@ sxml_status sxml_evaluator_match_attribute_strings(
     sxml_status status = SXML_STATUS_OK;
     sxml_named_axis_cursor cursor;
     sxml_arena_named_axis_start(scan->parent, SXML_AXIS_CHILD, scan->element_name, &cursor);
-    sxml_node_reference row;
     uint32_t hint = 0;
+    sxml_stored_child_attribute key;
     while (supported && status == SXML_STATUS_OK && examined <= budget &&
-           sxml_arena_named_axis_next_counted(&cursor, &row, &examined)) {
-        const uint32_t attribute = sxml_arena_find_named_attribute(row, scan->attribute_name, &hint);
-        if (attribute == UINT32_MAX) {
-            continue;
-        }
-        sxml_byte_view key;
-        supported = sxml_arena_flat_untyped_text(
-            (sxml_node_reference){.tree = row.tree, .node_index = {.index = attribute}}, &key);
-        if (supported && attribute_probe_slot(table, capacity - 1, key)->bytes != NULL) {
-            status = node_number_list_append(context->allocator, &matches, row.node_index.index);
+           sxml_arena_next_child_attribute(&cursor, scan->attribute_name, &hint, budget, &examined, &key)) {
+        supported = key.is_untyped;
+        if (supported && attribute_probe_slot(table, capacity - 1, key.text)->bytes != NULL) {
+            status = node_number_list_append(context->allocator, &matches, key.row);
         }
     }
     sxml_allocator_release(context->allocator, table);

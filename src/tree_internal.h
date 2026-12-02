@@ -262,6 +262,17 @@ bool sxml_arena_flat_untyped_attribute(sxml_node_reference origin, sxml_name_ide
    Updates the offset hint on a match, or returns UINT32_MAX. */
 uint32_t sxml_arena_find_named_attribute(sxml_node_reference origin, sxml_name_identifier name, uint32_t *hint);
 
+typedef struct sxml_stored_child_attribute {
+    uint32_t row;
+    sxml_byte_view text;
+    bool is_untyped;
+} sxml_stored_child_attribute;
+
+/* Advances a named child cursor to the next element having the attribute.
+   Counts skipped siblings and returns the element number with its key. */
+bool sxml_arena_next_child_attribute(sxml_named_axis_cursor *cursor, sxml_name_identifier name,
+    uint32_t *hint, uint64_t budget, uint64_t *examined, sxml_stored_child_attribute *value);
+
 /* Borrows a simple string value directly, or one indexed in preorder. */
 bool sxml_arena_read_string_value(sxml_node_reference node, sxml_byte_view *text);
 bool sxml_arena_read_string_length(sxml_node_reference node, size_t *length);
