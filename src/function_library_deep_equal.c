@@ -68,6 +68,7 @@
 #include "ir_internal.h"
 #include "memory_internal.h"
 #include "sort_internal.h"
+#include "tree_internal.h"
 #include "unicode_internal.h"
 #include "xml_internal.h"
 
@@ -1790,7 +1791,34 @@ static sxml_status compare_element_contents(deep_comparison *comparison, describ
                : compare_string_values(comparison, pair.nodes);
 }
 
+/* Try once at the root of a node comparison. The ordinary child walk
+   must not retry a full proof on every descendant after a mismatch. */
+static uint64_t proven_equal_xml_nodes(const deep_comparison *comparison, node_pair pair) {
+    if (comparison->pair_count == 0 ||
+        comparison->pairs[comparison->pair_count - 1].kind != SXML_PAIR_KIND_SEQUENCES) {
+        return 0;
+    }
+    const deep_equal_options *options = &comparison->options;
+    const sxml_dynamic_context *context = comparison->call->dynamic_context;
+    uint64_t budget;
+    if (options->has_items_equal || options->compares_base_uri || options->compares_in_scope_namespaces ||
+        options->compares_namespace_prefixes || options->compares_id_property || options->compares_idrefs_property ||
+        options->compares_nilled_property || options->has_normalization_form ||
+        options->whitespace != SXML_WHITESPACE_HANDLING_PRESERVE ||
+        sxml_sequence_get_representation(options->unordered_elements) != SXML_SEQUENCE_REPRESENTATION_EMPTY ||
+        !sxml_collation_is_codepoint_order(&options->collation) || context == NULL ||
+        !sxml_dynamic_context_plan_budget(context, &budget)) {
+        return 0;
+    }
+    return sxml_arena_prove_equal_xml_content((sxml_node_pair){.first = pair.first_node,
+        .second = pair.second_node}, budget / 4);
+}
+
 static sxml_status compare_nodes(deep_comparison *comparison, node_pair pair) {
+    const uint64_t proven_nodes = proven_equal_xml_nodes(comparison, pair);
+    if (proven_nodes != 0) {
+        return sxml_function_library_charge_steps(comparison->call, proven_nodes * 4);
+    }
     sxml_node_description first;
     sxml_node_description second;
     sxml_status status = sxml_node_describe(pair.first_node, &first);

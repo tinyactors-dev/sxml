@@ -2250,7 +2250,24 @@ static void test_deep_equal_compares_stored_integer_sequences(sxml_test_state *s
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_deep_equal_compares_untyped_xml_records(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $source := '<r><p:item xmlns:p=\"urn:example\" a=\"1\" b=\"2\"><a/>text<!--note--><b/></p:item><z/></r>', "
+        "$first := parse-xml($source), $second := parse-xml($source), "
+        "$reordered := parse-xml('<r><q:item xmlns:q=\"urn:example\" b=\"2\" a=\"1\"><a/>text<!--note--><b/></q:item><z/></r>') "
+        "return (deep-equal($first, $second), deep-equal($first, $reordered), "
+        "deep-equal($first, $reordered, map{'namespace-prefixes': true()}), "
+        "deep-equal($first, parse-xml(replace($source, 'text', 'changed'))), "
+        "deep-equal($first, $second, map{'items-equal': fn($a,$b) { false() }}))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() true() false() false() false()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "deep_equal_compares_untyped_xml_records", .function = test_deep_equal_compares_untyped_xml_records},
     {.name = "deep_equal_compares_stored_integer_sequences",
      .function = test_deep_equal_compares_stored_integer_sequences},
     {.name = "integer_subsequence_search_reuses_matched_prefixes",

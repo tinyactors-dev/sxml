@@ -1516,3 +1516,18 @@ Comparing 4,000 integers with a shuffled copy went from 1,332,105,601
 to 1,001,526 native instructions. Both versions returned true. A
 180-case comparison with the original evaluator also matched,
 including signed, reversed, and shifted modular sequences.
+
+## Comparing untyped XML records directly
+
+Deep equality can prove that two stored subtrees are equal by comparing
+their node kinds, expanded names, relative parent links, attributes,
+and text. It tries the proof once per node comparison. If the layout
+differs, the ordinary comparer still handles cases such as reordered
+attributes. Collation, namespace, and user callback options that need
+additional work retain that comparer.
+
+Comparing two copies of a 12,000-record XML report went from
+155,729,814 to 9,100,465 native instructions. Both versions returned
+true. Generate the paired fixture with `duplicate-report.xq`, using
+the output of `generate-copy-records.xq` as its context document, then
+run `deep-equal-xml-records.xq` against the pair.

@@ -2363,6 +2363,51 @@ sxml_status sxml_arena_tree_try_copy_element(sxml_tree_builder builder,
     return sxml_arena_tree_relocate_nodes(target, span, request);
 }
 
+uint64_t sxml_arena_prove_equal_xml_content(sxml_node_pair pair, uint64_t maximum_nodes) {
+    const sxml_node_reference first = pair.first;
+    const sxml_node_reference second = pair.second;
+    if (first.tree == NULL || second.tree == NULL ||
+        !first.tree->is_completed_arena || !second.tree->is_completed_arena ||
+        first.namespace_number != 0 || second.namespace_number != 0 ||
+        first.tree->name_pool != second.tree->name_pool ||
+        first.node_index.index >= first.tree->node_count || second.node_index.index >= second.tree->node_count) {
+        return 0;
+    }
+    const sxml_arena_tree *left = sxml_arena_tree_from_state(first.tree->state);
+    const sxml_arena_tree *right = sxml_arena_tree_from_state(second.tree->state);
+    const uint32_t first_start = first.node_index.index;
+    const uint32_t second_start = second.node_index.index;
+    const sxml_arena_node *first_root = sxml_arena_tree_get_node(left, first_start);
+    const sxml_arena_node *second_root = sxml_arena_tree_get_node(right, second_start);
+    const uint32_t count = first_root->last_descendant - first_start + 1;
+    if ((first_root->node_kind != SXML_NODE_KIND_ELEMENT && first_root->node_kind != SXML_NODE_KIND_DOCUMENT) ||
+        first_root->node_kind != second_root->node_kind || count < 8 || count > maximum_nodes ||
+        second_root->last_descendant - second_start + 1 != count) {
+        return 0;
+    }
+    for (uint32_t offset = 0; offset < count; ++offset) {
+        const sxml_arena_node *a = sxml_arena_tree_get_node(left, first_start + offset);
+        const sxml_arena_node *b = sxml_arena_tree_get_node(right, second_start + offset);
+        if (a->node_kind != b->node_kind || a->node_name.index != b->node_name.index ||
+            (offset != 0 && a->parent - first_start != b->parent - second_start)) {
+            return 0;
+        }
+        if (a->node_kind == SXML_NODE_KIND_ELEMENT || a->node_kind == SXML_NODE_KIND_DOCUMENT) {
+            if (a->attribute_count != b->attribute_count || a->type_annotation.index != b->type_annotation.index ||
+                (a->node_kind == SXML_NODE_KIND_ELEMENT && a->type_annotation.index != SXML_TYPE_XS_UNTYPED &&
+                 a->type_annotation.index != SXML_TYPE_XS_ANY_TYPE)) {
+                return 0;
+            }
+        } else if ((a->node_kind == SXML_NODE_KIND_ATTRIBUTE &&
+                    (a->type_annotation.index != SXML_TYPE_XS_UNTYPED_ATOMIC ||
+                     b->type_annotation.index != SXML_TYPE_XS_UNTYPED_ATOMIC)) ||
+                   !sxml_byte_view_equals(a->content, b->content)) {
+            return 0;
+        }
+    }
+    return count;
+}
+
 /* ----------------------------------------------------- Tree operations */
 
 static sxml_status sxml_arena_tree_describe_tree(

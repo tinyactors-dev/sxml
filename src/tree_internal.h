@@ -72,6 +72,10 @@ struct sxml_tree {
 SXML_NODISCARD sxml_status sxml_arena_tree_try_copy_element(sxml_tree_builder builder,
     const sxml_copy_request *request, bool *handled);
 
+/* Proves equality for untyped stored subtrees with identical structure
+   and text. A zero return leaves the answer to the general evaluator. */
+uint64_t sxml_arena_prove_equal_xml_content(sxml_node_pair pair, uint64_t maximum_nodes);
+
 /* The reference count of an immortal tree: retain and release leave it
    unchanged (D33). */
 #define SXML_TREE_IMMORTAL_REFERENCE_COUNT SIZE_MAX
