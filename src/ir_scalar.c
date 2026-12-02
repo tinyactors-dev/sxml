@@ -828,7 +828,6 @@ sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit) {
         scalar_reader body = {.values = values, .index = function->body, .in_tail_position = true};
         const sxml_scalar_opcode result_check = take_result_coercion(&compiler, &body);
         if (!compile_expression(&compiler, body, output, SXML_SCALAR_MAX_INSTRUCTIONS) ||
-            !(compiler.folds_children || compiler.restarts || may_be_callback) ||
             (captures != 0 && (compiler.uses_node || compiler.restarts)) ||
             (compiler.uses_node && (compiler.reads_first_parameter || compiler.restarts)) ||
             !emit_result_check(&compiler, result_check, output) ||

@@ -1392,3 +1392,15 @@ native instructions. The workbook query went from 2,558,681,870
 to 2,520,553,004, and the C experiment query from 676,878,331 to
 669,972,712. Outputs matched. Compiling the workbook query took
 0.16% more native instructions.
+
+## Running ordinary scalar calls in registers
+
+Small named functions with scalar bodies can use the register evaluator
+when called from ordinary XQuery, including from XML constructors.
+The call checks the argument representation before entering that plan.
+If an integer operation exceeds the inline range or a cast needs a
+diagnostic, the ordinary function body evaluates it.
+
+Constructing an XML report of 24,448 catalog rows with a scalar scoring
+function went from 452,438,763 to 315,958,582 native instructions. The
+reports matched byte for byte.

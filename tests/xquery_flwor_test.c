@@ -343,6 +343,11 @@ static const value_case value_cases[] = {
      "try { local:labels(<other/>) } catch err:XPTY0004 { 'wrong element' }, "
      "try { local:optional(()) } catch err:XPTY0004 { 'empty row' })",
      "\"a\" \"b\" \"wrong element\" \"empty row\""},
+    {"declare function local:scale($row as element(r), $factor as xs:integer) as xs:integer { "
+     "xs:integer($row/@n) * $factor }; "
+     "(local:scale(<r n='42'/>, 2), local:scale(<r n='9223372036854775807'/>, 2), "
+     "try { local:scale(<r n='bad'/>, 2) } catch err:FORG0001 { 'invalid' })",
+     "84 18446744073709551614 \"invalid\""},
     {"let $catalog := <catalog>{for $i in 1 to 160 return "
      "if ($i mod 2 eq 0) then <row b='{$i mod 5}' a='{$i}'/> else <row a='{$i}' b='{$i mod 5}'/>}</catalog>, "
      "$rows := $catalog/row, "
