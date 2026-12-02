@@ -1040,3 +1040,17 @@ clearing all of that storage on entry and scanning it on return.
 | Evaluate the C compiler pipeline on preprocessed `memory.c` | 733,955,833 | 703,391,031 |
 
 The workbook XML and LLVM IR matched byte for byte.
+
+## Solving modular equality predicates
+
+When a predicate tests a linear integer expression modulo a constant,
+the evaluator can solve for the first matching position and the stride
+between matches. The extended Euclidean algorithm also detects a
+remainder that cannot occur. Negative remainders keep XPath's rule
+that a nonzero remainder has the dividend's sign.
+
+A million-item filter and a quantified expression over the same
+input went from 148,130,737 to 23,061 native instructions. The filtered
+count, a value by position, both extrema, the sum, and the quantifier
+result matched. A differential check matched the prior evaluator
+on 300 seeded inputs with mixed signs, strides, and orders.

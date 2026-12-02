@@ -1983,7 +1983,35 @@ static void test_linear_projections_keep_sequence_semantics(sxml_test_state *sta
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_modular_predicates_select_integer_progressions(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $r := -50 to 50, "
+            "$a := filter($r, fn($x) { ($x * 3 - 1) mod 7 eq -2 }), "
+            "$b := filter(reverse($r), fn($x) { ($x * 3 - 1) mod -7 = 2 }), "
+            "$c := filter($r, fn($x, $p) { ($x + $p) mod 4 eq 1 }), "
+            "$d := filter($r, fn($x) { ($x * 20 + 2) mod 10 eq 2 }), "
+            "$e := filter($r, fn($x) { ($x * 20 + 2) mod 10 eq 3 }) "
+            "return (count($a), head($a), $a[last()], count($b), head($b), $b[last()], "
+            "count($c), head($c), $c[last()], count($d), min($d), count($e))"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("7 -47 -5 8 50 1 38 -25 49 51 0 0")));
+    run.expression_text = TEXT(
+        "let $r := 1 to 1000000000, $v := $r[(. * 14 + 1) mod 35 eq 22] "
+        "return (count($v), $v[1733], min($v), max($v), sum($v), "
+        "some $x in $r satisfies ($x * 14 + 1) mod 35 eq 20)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("200000000 8664 4 999999999 100000000300000000 false()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "modular_predicates_select_integer_progressions",
+     .function = test_modular_predicates_select_integer_progressions},
     {.name = "linear_projections_keep_sequence_semantics",
      .function = test_linear_projections_keep_sequence_semantics},
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},

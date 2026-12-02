@@ -59,7 +59,8 @@ typedef struct sxml_scalar_range_request {
 
 typedef struct sxml_scalar_range_span {
     uint64_t start;
-    uint64_t end;
+    uint64_t count;
+    uint64_t stride;
 } sxml_scalar_range_span;
 
 typedef struct sxml_scalar_range_selection {
@@ -68,7 +69,7 @@ typedef struct sxml_scalar_range_selection {
 } sxml_scalar_range_selection;
 
 /* After the scalar type check, proves a Boolean program selects at most
-   two contiguous spans of an integer range, in input order. */
+   two disjoint spans with constant stride, in input order. */
 bool sxml_scalar_select_range(const sxml_scalar_plan *plan,
                               const sxml_scalar_range_request *request,
                               sxml_scalar_range_selection *selection);

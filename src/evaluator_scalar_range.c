@@ -1,12 +1,12 @@
 #include "scalar_plan_internal.h"
 #include "operator_internal.h"
 
-/* An integer register is affine in the position, with both endpoints
-   computed using ordinary checked arithmetic. Every intermediate value
-   lies between the endpoints. */
+/* A register denotes an affine integer, optionally reduced by a final
+   modulo. Both endpoints are checked before any reduction. */
 typedef struct affine_value {
     int64_t first;
     int64_t last;
+    int64_t modulus;
 } affine_value;
 
 typedef struct affine_comparison {
@@ -17,6 +17,19 @@ typedef struct affine_comparison {
 
 static bool calculate_endpoints(sxml_arithmetic_operator operator, affine_value left,
                                 affine_value right, affine_value *result) {
+    if (left.modulus != 0 || right.modulus != 0) {
+        return false;
+    }
+    if (operator == SXML_ARITHMETIC_OPERATOR_MODULO) {
+        /* A bounded modulus keeps the Euclidean solver in portable int64_t. */
+        if (right.first != right.last || right.first == 0 ||
+            right.first < -INT32_MAX || right.first > INT32_MAX) {
+            return false;
+        }
+        *result = left;
+        result->modulus = right.first < 0 ? -right.first : right.first;
+        return true;
+    }
     if (operator == SXML_ARITHMETIC_OPERATOR_MULTIPLY) {
         if (left.first != left.last && right.first != right.last) {
             return false;
@@ -25,6 +38,7 @@ static bool calculate_endpoints(sxml_arithmetic_operator operator, affine_value 
                operator != SXML_ARITHMETIC_OPERATOR_SUBTRACT) {
         return false;
     }
+    result->modulus = 0;
     return sxml_operator_inline_integer_value(operator, left.first, right.first, &result->first) &&
            sxml_operator_inline_integer_value(operator, left.last, right.last, &result->last);
 }
@@ -62,14 +76,94 @@ static uint64_t comparison_boundary(const affine_search *search, bool strict) {
 static void append_span(sxml_scalar_range_selection *selection, const affine_search *search,
                          uint64_t start, uint64_t end) {
     if (start < end) {
-        selection->spans[selection->count++] = search->reversed
-            ? (sxml_scalar_range_span){search->count - end, search->count - start}
-            : (sxml_scalar_range_span){start, end};
+        selection->spans[selection->count++] = (sxml_scalar_range_span){
+            .start = search->reversed ? search->count - end : start,
+            .count = end - start, .stride = 1};
     }
+}
+
+static int64_t positive_residue(int64_t value, int64_t modulus) {
+    const int64_t remainder = value % modulus;
+    return remainder < 0 ? remainder + modulus : remainder;
+}
+
+/* Solve multiplier * position == target modulo modulus. Extended Euclid
+   finds gcd(multiplier, modulus) and the coefficient of multiplier. */
+static bool solve_congruence(int64_t multiplier, int64_t modulus, int64_t target,
+                              uint64_t *first, uint64_t *period) {
+    int64_t remaining = modulus;
+    int64_t candidate = multiplier;
+    int64_t coefficient = 0;
+    int64_t next_coefficient = 1;
+    while (candidate != 0) {
+        const int64_t quotient = remaining / candidate;
+        const int64_t next = remaining % candidate;
+        const int64_t updated = coefficient - quotient * next_coefficient;
+        remaining = candidate;
+        candidate = next;
+        coefficient = next_coefficient;
+        next_coefficient = updated;
+    }
+    if (target % remaining != 0) {
+        return false;
+    }
+    const int64_t reduced_modulus = modulus / remaining;
+    *first = (uint64_t)positive_residue(coefficient * (target / remaining), reduced_modulus);
+    *period = (uint64_t)reduced_modulus;
+    return true;
+}
+
+static bool select_residue(affine_value numerator, affine_value target, uint64_t count,
+                            sxml_scalar_range_selection *selection) {
+    int64_t difference;
+    if (target.modulus != 0 || target.first != target.last ||
+        !sxml_integer_subtract_fits(numerator.last, numerator.first, &difference)) {
+        return false;
+    }
+    const int64_t modulus = numerator.modulus;
+    if (target.first <= -modulus || target.first >= modulus) {
+        return true;
+    }
+    const int64_t step = difference / (int64_t)(count - 1);
+    const int64_t remaining = positive_residue(target.first - positive_residue(numerator.first, modulus), modulus);
+    uint64_t phase;
+    uint64_t period;
+    if (!solve_congruence(positive_residue(step, modulus), modulus, remaining, &phase, &period)) {
+        return true;
+    }
+    uint64_t start = 0;
+    uint64_t end = count;
+    if (target.first != 0) {
+        /* XPath's remainder has the dividend's sign. The congruence
+           already handles zero. Other targets must also match its sign. */
+        const affine_search search = {.left_start = numerator.first, .left_step = step,
+                                      .count = count, .reversed = step < 0};
+        const bool positive = target.first > 0;
+        const uint64_t boundary = comparison_boundary(&search, positive);
+        if (positive == search.reversed) {
+            end = search.reversed ? count - boundary : boundary;
+        } else {
+            start = search.reversed ? count - boundary : boundary;
+        }
+    }
+    const uint64_t first = start + (phase + period - start % period) % period;
+    if (first < end) {
+        selection->spans[0] = (sxml_scalar_range_span){
+            .start = first, .count = (end - 1 - first) / period + 1, .stride = period};
+        selection->count = 1;
+    }
+    return true;
 }
 
 static bool select_comparison(affine_comparison comparison, uint64_t count,
                                sxml_scalar_range_selection *selection) {
+    if (comparison.left.modulus != 0 || comparison.right.modulus != 0) {
+        if (comparison.operator != SXML_IR_BINARY_OPERATOR_VALUE_EQUAL) {
+            return false;
+        }
+        return comparison.left.modulus != 0 ? select_residue(comparison.left, comparison.right, count, selection)
+                                           : select_residue(comparison.right, comparison.left, count, selection);
+    }
     int64_t left_difference, right_difference;
     if (!sxml_integer_subtract_fits(comparison.left.last, comparison.left.first, &left_difference) ||
         !sxml_integer_subtract_fits(comparison.right.last, comparison.right.first, &right_difference)) {
@@ -132,12 +226,12 @@ static bool analyze_range(const sxml_scalar_plan *plan, const sxml_scalar_range_
     for (uint8_t slot = 1; slot < SXML_SCALAR_MAX_SLOTS; ++slot) {
         if ((request->fixed_slots & (UINT32_C(1) << slot)) != 0) {
             const int64_t literal = request->fixed_values[slot];
-            values[slot] = (affine_value){literal, literal};
+            values[slot] = (affine_value){.first = literal, .last = literal};
         }
     }
-    values[1] = (affine_value){request->first, request->last};
+    values[1] = (affine_value){.first = request->first, .last = request->last};
     if (request->passes_position) {
-        values[2] = (affine_value){1, (int64_t)request->count};
+        values[2] = (affine_value){.first = 1, .last = (int64_t)request->count};
     }
     affine_comparison comparison = {0};
     bool has_comparison = false;
@@ -191,7 +285,7 @@ bool sxml_scalar_select_range(const sxml_scalar_plan *plan, const sxml_scalar_ra
         return select_comparison(proof.comparison, request->count, selection);
     }
     if (proof.value.first != 0) {
-        selection->spans[0] = (sxml_scalar_range_span){0, request->count};
+        selection->spans[0] = (sxml_scalar_range_span){.count = request->count, .stride = 1};
         selection->count = 1;
     }
     return true;
@@ -201,7 +295,7 @@ bool sxml_scalar_project_range(const sxml_scalar_plan *plan, const sxml_scalar_r
                                int64_t *first, int64_t *step) {
     affine_result proof;
     int64_t difference;
-    if (!analyze_range(plan, request, &proof) || proof.is_comparison ||
+    if (!analyze_range(plan, request, &proof) || proof.is_comparison || proof.value.modulus != 0 ||
         !sxml_integer_subtract_fits(proof.value.last, proof.value.first, &difference)) {
         return false;
     }

@@ -970,9 +970,20 @@ static bool select_integer_range(const scalar_loop_batch *predicate,
 
 static sxml_status make_selected_range(sxml_item_heap *heap, scalar_batch_input input,
                                        sxml_scalar_range_span span, sxml_sequence *result) {
-    return sxml_sequence_make_integer_progression(heap,
-        (sxml_integer_progression){.first = range_item(input, span.start),
-                                  .step = input.step, .count = span.end - span.start}, result);
+    sxml_integer_progression selected = {
+        .first = range_item(input, span.start), .step = input.step, .count = span.count};
+    if (span.stride != 1 && span.count > 1) {
+        const int64_t next = range_item(input, span.start + span.stride);
+        if (!sxml_integer_subtract_fits(next, selected.first, &selected.step)) {
+            /* Such a gap fits only once in the signed 64-bit domain. */
+            const sxml_sequence pair[] = {
+                sxml_sequence_from_item(sxml_atomic_item_from_integer(selected.first)),
+                sxml_sequence_from_item(sxml_atomic_item_from_integer(next))};
+            return sxml_sequence_concatenate(heap,
+                (sxml_sequence_view){.sequences = pair, .sequence_count = 2}, result);
+        }
+    }
+    return sxml_sequence_make_integer_progression(heap, selected, result);
 }
 
 static sxml_status finish_range_filter(sxml_dynamic_context *context, scalar_batch_input input,
@@ -998,7 +1009,7 @@ static sxml_status finish_range_filter(sxml_dynamic_context *context, scalar_bat
     return status;
 }
 
-/* Two binary searches of an int64 range, plus one visit per instruction. */
+/* Bounds two binary searches, or one search and a small Euclidean solve. */
 static sxml_status charge_range_selection(sxml_dynamic_context *context, const scalar_action *action) {
     return sxml_dynamic_context_charge_steps(context, 128 + action->plan->instruction_count);
 }
@@ -1055,7 +1066,7 @@ static sxml_status evaluate_quantifier_batches(sxml_dynamic_context *context,
     if (select_integer_range(predicate, &selection)) {
         uint64_t selected = 0;
         for (size_t i = 0; i < selection.count; ++i) {
-            selected += selection.spans[i].end - selection.spans[i].start;
+            selected += selection.spans[i].count;
         }
         const sxml_status status = charge_range_selection(context, &predicate->action);
         if (status == SXML_STATUS_OK) {
