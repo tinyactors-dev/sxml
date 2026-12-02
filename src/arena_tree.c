@@ -2493,7 +2493,8 @@ bool sxml_arena_named_descendants_next(sxml_named_descendant_cursor *cursor, uin
         const uint32_t current = cursor->next;
         const sxml_arena_node *node = sxml_arena_tree_get_node(arena, current);
         cursor->next = current + 1 + node->attribute_count;
-        if (node->node_kind == SXML_NODE_KIND_ELEMENT && node->node_name.index == cursor->name.index) {
+        if (node->node_kind == SXML_NODE_KIND_ELEMENT &&
+            (cursor->name.index == 0 || node->node_name.index == cursor->name.index)) {
             *number = current;
             return true;
         }
@@ -2651,7 +2652,7 @@ bool sxml_arena_find_named_descendants(sxml_named_descendant_cursor cursor,
         *matches = (sxml_node_number_view){0};
         return true;
     }
-    if (index == NULL) {
+    if (index == NULL || cursor.name.index == 0) {
         return false;
     }
     if (index->name_count == 0) {

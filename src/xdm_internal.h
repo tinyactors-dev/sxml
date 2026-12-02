@@ -335,7 +335,8 @@ typedef struct sxml_stored_node_span {
     sxml_tree *tree;
     const uint32_t *numbers;
     size_t count;
-    /* A nonzero name certifies the name and kind of every node. */
+    /* A nonzero name and a kind other than ANY certify the name and kind,
+       respectively, of every node in the span. */
     sxml_name_identifier common_name;
     sxml_node_kind common_kind;
     bool is_document_ordered;

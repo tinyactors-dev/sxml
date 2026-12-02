@@ -798,12 +798,16 @@ static sxml_status sxml_step_output_take_json_node(
     return sxml_item_list_take(output->list, json_node);
 }
 
-static bool is_exact_name_test(const sxml_step_test *step_test, sxml_node_kind kind) {
+static bool is_plain_node_test(const sxml_step_test *step_test, sxml_node_kind kind) {
     const sxml_node_test *test = &step_test->node_test;
     return step_test->test_kind == SXML_STEP_TEST_KIND_NODE_TEST && test->node_kind == kind &&
-           test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME &&
-           test->name_test.expanded_name.index != 0 &&
            test->type_annotation.index == SXML_TYPE_NONE && !test->is_schema_declaration;
+}
+
+static bool is_exact_name_test(const sxml_step_test *step_test, sxml_node_kind kind) {
+    const sxml_name_test *name = &step_test->node_test.name_test;
+    return is_plain_node_test(step_test, kind) && name->name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME &&
+           name->expanded_name.index != 0;
 }
 
 static bool is_arena_step_tree(const sxml_dynamic_context *context, const sxml_tree *tree) {
@@ -857,7 +861,9 @@ static sxml_status collect_descendant_intervals(sxml_dynamic_context *context,
                                     sxml_arena_named_descendants_next(&cursor, &number); count += 1) {
                 status = node_number_list_append(context->allocator, &list, number);
             }
-            sxml_arena_record_descendant_scan(origins.tree, cursor.next - first);
+            if (name.index != 0) {
+                sxml_arena_record_descendant_scan(origins.tree, cursor.next - first);
+            }
         }
         if (only_interval) {
             break;
@@ -881,8 +887,11 @@ static sxml_status try_stored_axis_step(sxml_dynamic_context *context, const sxm
     *handled = false;
     const sxml_axis axis = request->axis;
     const bool is_descendant = axis == SXML_AXIS_DESCENDANT || axis == SXML_AXIS_DESCENDANT_OR_SELF;
+    const sxml_node_kind kind = axis == SXML_AXIS_ATTRIBUTE ? SXML_NODE_KIND_ATTRIBUTE : SXML_NODE_KIND_ELEMENT;
+    const sxml_name_test *name_test = &test->node_test.name_test;
+    const bool matches_any_name = name_test->name_test_kind == SXML_NAME_TEST_KIND_ANY_NAME;
     if ((axis != SXML_AXIS_CHILD && axis != SXML_AXIS_ATTRIBUTE && !is_descendant) ||
-        !is_exact_name_test(test, axis == SXML_AXIS_ATTRIBUTE ? SXML_NODE_KIND_ATTRIBUTE : SXML_NODE_KIND_ELEMENT)) {
+        (!is_exact_name_test(test, kind) && !(matches_any_name && is_plain_node_test(test, kind)))) {
         return SXML_STATUS_OK;
     }
     sxml_stored_node_span origins;
@@ -897,7 +906,7 @@ static sxml_status try_stored_axis_step(sxml_dynamic_context *context, const sxm
     if (!is_arena_step_tree(context, origins.tree)) {
         return SXML_STATUS_OK;
     }
-    const sxml_name_identifier name = test->node_test.name_test.expanded_name;
+    const sxml_name_identifier name = matches_any_name ? (sxml_name_identifier){0} : name_test->expanded_name;
     if (is_descendant) {
         /* A per-origin prefix must keep even the contained roots. */
         if (origins.count > 1 && (!origins.is_document_ordered || request->maximum_node_count != 0)) {

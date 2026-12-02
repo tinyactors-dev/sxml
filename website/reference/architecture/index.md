@@ -1562,3 +1562,15 @@ comparer.
 | Stable FLWOR sort by a floating key and integer position | 1,081,031,797 | 822,401,956 |
 
 The values and the complete row-order output matched byte for byte.
+
+## Keeping wildcard axis results as node numbers
+
+Child, attribute, and descendant wildcards over a completed XML arena
+can return a span of node numbers. The span certifies the node kind
+even when the names differ, so `element()*` and `attribute()*` can check
+the type from the span and its length. Namespaced wildcard tests,
+schema-aware tests, and JSON nodes keep their ordinary semantics.
+
+Counting child, attribute, and descendant selections with type checks
+over the XMark auction document went from 35,457,726 to 18,543,159
+native instructions. Both versions returned `3834 389 16932`.

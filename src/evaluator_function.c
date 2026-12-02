@@ -1445,8 +1445,7 @@ static bool sxml_match_stored_nodes(sxml_dynamic_context *context,
         return true;
     }
     sxml_type_description description;
-    if (nodes.common_name.index == 0 ||
-        sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(context->item_heap),
+    if (sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(context->item_heap),
                                          type.item_type, &description) != SXML_STATUS_OK ||
         description.variety != SXML_TYPE_VARIETY_NODE_TEST) {
         return false;
@@ -1459,11 +1458,14 @@ static bool sxml_match_stored_nodes(sxml_dynamic_context *context,
     if (test->node_kind == SXML_NODE_KIND_ANY) {
         return true;
     }
+    if (nodes.common_kind == SXML_NODE_KIND_ANY) {
+        return false;
+    }
     if (nodes.common_kind != test->node_kind) {
         match->is_match = false;
         return true;
     }
-    if (test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME) {
+    if (test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME && nodes.common_name.index != 0) {
         match->is_match = nodes.common_name.index == test->name_test.expanded_name.index;
         return true;
     }

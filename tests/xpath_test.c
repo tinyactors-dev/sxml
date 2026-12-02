@@ -2285,7 +2285,25 @@ static void test_binary_floating_point_reductions_preserve_order(sxml_test_state
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_wildcard_axes_preserve_node_types_and_order(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $doc := parse-xml('<r xmlns:n=\"urn:n\"><a x=\"1\"><c/></a><!--skip--><n:b y=\"2\" z=\"3\"/></r>'), "
+        "$children := $doc/r/*, $attributes := $children/@*, "
+        "$descendants := ($doc/r, $doc/r/a)/descendant-or-self::* "
+        "return (count($children treat as element()*), count($attributes treat as attribute()*), "
+        "$children instance of element(a)*, $attributes instance of element()*, "
+        "string-join($descendants ! local-name(.), ','), string-join($attributes ! string(.), ','), "
+        "count($doc/r/Q{urn:n}*), count(jtree(map{'a': 1, 'b': 2})/*))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2 3 false() false() \"r,a,c,b\" \"1,2,3\" 1 2")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "wildcard_axes_preserve_node_types_and_order",
+     .function = test_wildcard_axes_preserve_node_types_and_order},
     {.name = "binary_floating_point_reductions_preserve_order",
      .function = test_binary_floating_point_reductions_preserve_order},
     {.name = "deep_equal_compares_untyped_xml_records", .function = test_deep_equal_compares_untyped_xml_records},
