@@ -1389,7 +1389,10 @@ sxml_status sxml_evaluate_attribute_string_projection(
         if (!sxml_arena_flat_untyped_attribute(row, name, &hint, &text)) {
             break;
         }
-        status = sxml_atomic_string_from_utf8(context->item_heap, text, &items[produced]);
+        status = sxml_atomic_item_make(context->item_heap,
+            &(sxml_atomic_item_request){.type = sxml_builtin_type_identifier(SXML_TYPE_XS_STRING),
+                .datum = {.datum_kind = SXML_DATUM_KIND_STRING, .datum_details.string.utf8 = text}},
+            &items[produced]);
         if (status != SXML_STATUS_OK) {
             break;
         }
