@@ -65,8 +65,8 @@ count_instructions() {
 
 basex_command=(
     "$java" -Duser.home="$results" -Djava.io.tmpdir="$results" -Xbatch -XX:+UseSerialGC
-        -XX:ActiveProcessorCount=1 -Xmx"$basex_heap" -XX:+UnlockDiagnosticVMOptions -XX:-ImplicitNullChecks
-        -XX:ErrorFile="$results/hs_err_pid%p.log" -XX:-CreateCoredumpOnCrash -cp "$results:$jar"
+    -XX:ActiveProcessorCount=1 -Xmx"$basex_heap" -XX:+UnlockDiagnosticVMOptions -XX:-ImplicitNullChecks
+    -XX:ErrorFile="$results/hs_err_pid%p.log" -XX:-CreateCoredumpOnCrash -cp "$results:$jar"
     BaseXBench
 )
 

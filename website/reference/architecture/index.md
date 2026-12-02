@@ -2661,3 +2661,37 @@ Callgrind counted native instructions for one prepared evaluation after
 one warm-up per engine. All results matched byte for byte. The benchmark
 separates loading and query preparation from evaluation. These rows
 measure the Monaco extract, which has 10,302,980 bytes of XML.
+
+### Stop at the requested prefix
+
+The way-node query asks for the first 32 primary ways. Before resolving
+their node references, the old plan filtered every way and applied
+`position() le 32` to the result. The new register plan looks for one
+`tag` child that satisfies both attribute predicates on each way. It
+stops looking for tags after the first witness and stops looking for
+ways after the 32nd match. It can take this path on raw XML because the
+parser guarantees untyped attributes and the comparisons use codepoint
+collation.
+
+On Monaco this reduced way-node resolution from 118,842,283 to
+21,007,547 instructions in batch profiles. The remaining cost is
+dominated by scanning the `node` elements and testing their IDs
+against the collected references.
+
+| Monaco batch evaluation | SXML | BaseX 13.1 |
+| --- | ---: | ---: |
+| Inventory | 11,406 | 23,726 |
+| Highway classes | 16,561,067 | 79,448,611 |
+| Resolve way nodes | 21,007,547 | 147,040,350 |
+
+These are native instruction counts from one evaluation after one
+warm-up per workload. All three results matched byte for byte.
+
+The [OSM benchmark](https://github.com/tinyactors-dev/sxml/tree/main/tests/bench/instructions/osm)
+can load an extract once per engine and put each query's evaluation
+in its own Callgrind region. For the separate Monaco load measurements,
+SXML used 8,671,932,773 instructions and BaseX used 3,762,852,846.
+Inventory preparation used 780,947 in SXML and 1,079,299,991 in BaseX,
+including JVM work triggered during BaseX preparation. BaseX binds
+the document before optimizing the query. SXML binds it when the
+prepared query is evaluated.
