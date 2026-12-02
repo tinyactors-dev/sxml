@@ -1113,3 +1113,18 @@ Two searches using overlapping alternatives went from 143,937,714
 to 161,404 native instructions. The answers remained false and true.
 A differential check of 560 seeded inputs matched the ordinary engine.
 Capture, replacement, and lookaround keep the original matching rules.
+
+## Binding completed operands in the current VM turn
+
+A plain native call can run in the current expression frame when its
+arguments are ready and it needs neither a cursor nor caller focus.
+When an operand finishes in place, its LET can bind the value and
+advance directly. The evaluator charges the same logical steps and
+retains the original call location for errors.
+
+| One native CLI evaluation | Before | After |
+| --- | ---: | ---: |
+| Evaluate the book's workbook compiler | 2,662,574,600 | 2,605,189,690 |
+| Evaluate the C compiler pipeline on preprocessed `memory.c` | 703,787,399 | 689,762,378 |
+
+The generated XML and LLVM IR matched byte for byte.

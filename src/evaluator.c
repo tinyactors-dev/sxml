@@ -4943,6 +4943,20 @@ static sxml_status sxml_prepared_predicate_demand(sxml_dynamic_context *context,
 static sxml_status sxml_make_leaf_value(sxml_dynamic_context *context,
                                         const sxml_ir_expression *expression,
                                         sxml_sequence *result);
+static inline sxml_status sxml_static_leaf_value(sxml_dynamic_context *context,
+                                                 const sxml_ir_static_call *static_call,
+                                                 sxml_sequence *result);
+
+static bool sxml_static_call_is_inline(const sxml_ir_static_call *call) {
+    const sxml_ir_function_target target = call->target;
+    return target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
+           target.native_function->call != NULL &&
+           (target.native_function->properties &
+            (SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT |
+             SXML_NATIVE_FUNCTION_IS_NONDETERMINISTIC |
+             SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS |
+             SXML_NATIVE_FUNCTION_TAKES_CALLER_FOCUS)) == 0;
+}
 
 /* Expression kinds sxml_make_leaf_value computes: their value needs no
    nested evaluation. */
@@ -5069,6 +5083,21 @@ static sxml_status sxml_machine_push_operand(sxml_dynamic_context *context,
             return sxml_machine_push_at(context, operand, index);
         }
         status = sxml_make_leaf_value(context, expression, &value);
+    } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
+               expression->deferred_input.value == 0 && expression->item_demand == 0 &&
+               operand->item_demand == 0 && sxml_static_call_is_inline(&expression->static_call)) {
+        if (sxml_dynamic_context_charge_steps(context, 1) != SXML_STATUS_OK) {
+            return sxml_machine_push_at(context, operand, index);
+        }
+        sxml_evaluator_task *parent = sxml_machine_top(context);
+        const sxml_ir_expression_index previous = parent->expression;
+        const uint64_t demand = parent->item_demand;
+        parent->expression = index;
+        parent->item_demand = 0;
+        status = sxml_static_leaf_value(context, &expression->static_call, &value);
+        parent = sxml_machine_top(context);
+        parent->expression = previous;
+        parent->item_demand = demand;
     } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_MAP &&
                expression->deferred_input.value == 0) {
         const sxml_ir_map *map = &expression->map;
@@ -6670,14 +6699,7 @@ static bool sxml_fused_map_leaf(const sxml_ir_expression *expression) {
         return expression->item_demand == 0 &&
                sxml_expression_kind_is_leaf(expression->expression_kind);
     }
-    const sxml_ir_function_target target = expression->static_call.target;
-    return target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
-           target.native_function->call != NULL &&
-           (target.native_function->properties &
-            (SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT |
-             SXML_NATIVE_FUNCTION_IS_NONDETERMINISTIC |
-             SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS |
-             SXML_NATIVE_FUNCTION_TAKES_CALLER_FOCUS)) == 0;
+    return sxml_static_call_is_inline(&expression->static_call);
 }
 
 /* The bound limits both the temporary plan size and the compiler's C
@@ -7720,7 +7742,22 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
                 task->function, task->frame_base, expression->let.bound_expression);
             /* A content LET's value goes into the construction (D166). */
             bound.delivers_content = task->delivers_content && expression->let.is_content;
-            return sxml_machine_push_operand(context, &bound);
+            const size_t task_count = context->task_stack.task_count;
+            const sxml_status status = sxml_machine_push_operand(context, &bound);
+            if (status != SXML_STATUS_OK || context->task_stack.task_count != task_count ||
+                !context->has_task_value) {
+                return status;
+            }
+            /* An in-place operand finished without a task of its own.
+               Take its value here, charging the LET's usual resume. */
+            const uint64_t maximum = context->maximum_evaluation_step_count;
+            if (maximum != 0) {
+                if (context->evaluation_step_count >= maximum) {
+                    return SXML_STATUS_OK;
+                }
+                context->evaluation_step_count += 1;
+            }
+            task = sxml_machine_top(context);
         }
         /* The body replaces the LET: no task waits for it (tail). */
         sxml_machine_bind(context,
