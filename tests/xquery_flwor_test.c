@@ -275,6 +275,12 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $root := <root rate='-0E0'><value> +.50 </value>"
+     "<multi>-<digit>2</digit>.25</multi><bad>x</bad></root> "
+     "return (xs:decimal($root/value), $root/multi cast as xs:decimal, "
+     "xs:float($root/@rate) eq 0, 1e0 div xs:double($root/@rate) lt 0e0, "
+     "try { xs:decimal($root/bad) } catch * { local-name-from-QName($err:code) })",
+     "0.5 -2.25 true() true() \"FORG0001\""},
     {"declare namespace s = 'urn:typed-child'; "
      "declare function local:row($i as xs:integer) as element() { "
      "if ($i mod 2 eq 0) then <s:row n='{$i}'/> else <row n='{$i}'/> }; "

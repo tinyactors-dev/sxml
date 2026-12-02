@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 1,988,490,957 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 570,508,113 |
+| Workbook compiler query | 3,166,099,509 | 1,984,875,296 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 570,529,479 |
 
 Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
 [descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
@@ -2070,3 +2070,15 @@ from 327,164,595 to 238,037,927 native instructions. The workbook
 and C queries also matched at 1,988,490,957 and 570,508,113 instructions.
 The regression exercises namespace-qualified children and an invalid
 named element result inside a catch.
+
+## Casting numbers from stored XML text
+
+A singleton untyped attribute or element with a flat text value can
+pass its stored bytes directly to the numeric cast. This extends the
+integer shortcut to decimal, float, and double. Complex element text,
+schema-typed values, and other operands still use ordinary atomization.
+
+In the 50,000-row fixture, three casts per row followed by numeric
+reductions went from 751,772,839 to 638,142,424 native instructions.
+The outputs matched. The workbook used 1,984,875,296 instructions and
+the C query used 570,529,479, with their outputs unchanged.
