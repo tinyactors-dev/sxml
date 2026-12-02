@@ -669,6 +669,7 @@ typedef struct scalar_arithmetic_columns {
     const int64_t *left;
     const int64_t *right;
     int64_t *output;
+    bool has_proved_range;
 } scalar_arithmetic_columns;
 
 static bool run_arithmetic_batch(sxml_arithmetic_operator operator,
@@ -677,6 +678,24 @@ static bool run_arithmetic_batch(sxml_arithmetic_operator operator,
     const int64_t *left = columns->left;
     const int64_t *right = columns->right;
     int64_t *output = columns->output;
+    if (columns->has_proved_range) {
+#define SXML_RUN_PROVEN_BATCH(operation)                     \
+        do {                                                  \
+            for (size_t index = 0; index < count; ++index) {   \
+                output[index] = left[index] operation right[index]; \
+            }                                                 \
+            return true;                                      \
+        } while (0)
+        switch ((unsigned)operator) {
+        case SXML_ARITHMETIC_OPERATOR_ADD: SXML_RUN_PROVEN_BATCH(+);
+        case SXML_ARITHMETIC_OPERATOR_SUBTRACT: SXML_RUN_PROVEN_BATCH(-);
+        case SXML_ARITHMETIC_OPERATOR_MULTIPLY: SXML_RUN_PROVEN_BATCH(*);
+        case SXML_ARITHMETIC_OPERATOR_INTEGER_DIVIDE: SXML_RUN_PROVEN_BATCH(/);
+        case SXML_ARITHMETIC_OPERATOR_MODULO: SXML_RUN_PROVEN_BATCH(%);
+        default: return false;
+        }
+#undef SXML_RUN_PROVEN_BATCH
+    }
 /* Add and subtract in unsigned bits. The sign bit of the accumulated
    mask reports any signed overflow. int64_t has the same width and a
    two's-complement representation, so copying the bits is portable.
@@ -829,6 +848,10 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
     }
     scalar_frame constants;
     initialize_registers(plan, &constants);
+    sxml_scalar_range_request range;
+    const uint64_t proven = count >= SXML_SCALAR_BATCH_SIZE * 4 && !plan->has_branches &&
+        read_affine_input(action, input, count, &constants, &range)
+        ? sxml_scalar_prove_inline_arithmetic(plan, &range) : 0;
     for (uint8_t index = 0; index < plan->constant_count; ++index) {
         const uint8_t slot = (uint8_t)(plan->first_constant + index);
         for (size_t lane = 0; lane < SXML_SCALAR_BATCH_SIZE; ++lane) {
@@ -930,7 +953,8 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
             } else if (instruction.opcode == SXML_SCALAR_ARITHMETIC) {
                 if (!run_arithmetic_batch((sxml_arithmetic_operator)instruction.operation,
                         &(scalar_arithmetic_columns){.count = length, .left = left,
-                            .right = columns[instruction.right], .output = output})) {
+                            .right = columns[instruction.right], .output = output,
+                            .has_proved_range = (proven & (UINT64_C(1) << pc)) != 0})) {
                     return false;
                 }
             } else if (instruction.opcode == SXML_SCALAR_COMPARE) {

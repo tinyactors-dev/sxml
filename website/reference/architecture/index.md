@@ -2095,3 +2095,16 @@ Projecting 180,000 stored integers with a mixture of additions,
 subtractions, and modulo went from 41,672,228 to 27,711,940 native
 instructions. The results matched. A regression checks both signed
 overflow directions after the first block has completed.
+
+## Proving integer register bounds before projection
+
+A straight-line register program over a known integer range can
+propagate minimum and maximum values through its arithmetic.
+The evaluator then omits checks on operations proved safe for every
+input. An unproved operation still runs with its ordinary checks.
+
+Projecting 300,001 values through a mixture of multiplication,
+addition, and subtraction went from 25,329,799 to 21,655,531 native
+instructions. The checksum and sampled values matched. A range
+whose products cross the signed integer limit still returns the
+arbitrary-precision results.

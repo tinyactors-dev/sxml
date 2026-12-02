@@ -81,6 +81,11 @@ bool sxml_scalar_project_range(const sxml_scalar_plan *plan,
                                const sxml_scalar_range_request *request,
                                int64_t *first, int64_t *step, int64_t *modulus);
 
+/* One bit per straight-line arithmetic instruction whose operands and
+   result are safe for the machine operation throughout the input range. */
+uint64_t sxml_scalar_prove_inline_arithmetic(const sxml_scalar_plan *plan,
+                                            const sxml_scalar_range_request *request);
+
 SXML_NODISCARD sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit);
 
 typedef enum sxml_scalar_loop_operation {

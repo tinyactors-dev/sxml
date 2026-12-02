@@ -270,3 +270,108 @@ bool sxml_scalar_project_range(const sxml_scalar_plan *plan, const sxml_scalar_r
     *modulus = proof.value.modulus;
     return true;
 }
+
+typedef struct scalar_interval {
+    int64_t minimum;
+    int64_t maximum;
+} scalar_interval;
+
+typedef struct scalar_interval_operands {
+    scalar_interval left;
+    scalar_interval right;
+} scalar_interval_operands;
+
+static scalar_interval bound_residue(scalar_interval input, int64_t divisor) {
+    const int64_t limit = divisor - 1;
+    if (input.minimum >= -limit && input.maximum <= limit) {
+        return input;
+    }
+    return (scalar_interval){.minimum = input.minimum >= 0 ? 0 : -limit,
+                             .maximum = input.maximum <= 0 ? 0 : limit};
+}
+
+static bool bound_arithmetic(sxml_arithmetic_operator operator, scalar_interval_operands operands,
+                             scalar_interval *result) {
+    const scalar_interval left = operands.left;
+    const scalar_interval right = operands.right;
+    switch ((unsigned)operator) {
+    case SXML_ARITHMETIC_OPERATOR_ADD:
+        return sxml_integer_add_fits(left.minimum, right.minimum, &result->minimum) &&
+               sxml_integer_add_fits(left.maximum, right.maximum, &result->maximum);
+    case SXML_ARITHMETIC_OPERATOR_SUBTRACT:
+        return sxml_integer_subtract_fits(left.minimum, right.maximum, &result->minimum) &&
+               sxml_integer_subtract_fits(left.maximum, right.minimum, &result->maximum);
+    case SXML_ARITHMETIC_OPERATOR_MULTIPLY: {
+        const int64_t left_ends[] = {left.minimum, left.maximum};
+        const int64_t right_ends[] = {right.minimum, right.maximum};
+        *result = (scalar_interval){.minimum = INT64_MAX, .maximum = INT64_MIN};
+        for (size_t left_index = 0; left_index < 2; ++left_index) {
+            for (size_t right_index = 0; right_index < 2; ++right_index) {
+                int64_t product;
+                if (!sxml_integer_multiply_fits(left_ends[left_index], right_ends[right_index], &product)) {
+                    return false;
+                }
+                result->minimum = product < result->minimum ? product : result->minimum;
+                result->maximum = product > result->maximum ? product : result->maximum;
+            }
+        }
+        return true;
+    }
+    case SXML_ARITHMETIC_OPERATOR_INTEGER_DIVIDE:
+    case SXML_ARITHMETIC_OPERATOR_MODULO:
+        if (right.minimum != right.maximum || right.minimum <= 0) {
+            return false;
+        }
+        *result = operator == SXML_ARITHMETIC_OPERATOR_MODULO ? bound_residue(left, right.minimum) :
+            (scalar_interval){.minimum = left.minimum / right.minimum, .maximum = left.maximum / right.minimum};
+        return true;
+    default:
+        return false;
+    }
+}
+
+uint64_t sxml_scalar_prove_inline_arithmetic(const sxml_scalar_plan *plan,
+                                           const sxml_scalar_range_request *request) {
+    if (plan->has_branches || request->count == 0 || request->count > INT64_MAX || request->input_modulus < 0) {
+        return 0;
+    }
+    scalar_interval values[SXML_SCALAR_MAX_SLOTS];
+    for (uint8_t slot = 1; slot < SXML_SCALAR_MAX_SLOTS; ++slot) {
+        if ((request->fixed_slots & (UINT32_C(1) << slot)) != 0) {
+            const int64_t literal = request->fixed_values[slot];
+            values[slot] = (scalar_interval){.minimum = literal, .maximum = literal};
+        }
+    }
+    const bool is_ascending = request->first <= request->last;
+    values[1] = (scalar_interval){.minimum = is_ascending ? request->first : request->last,
+                                  .maximum = is_ascending ? request->last : request->first};
+    if (request->input_modulus > 0) {
+        values[1] = bound_residue(values[1], request->input_modulus);
+    }
+    uint32_t known = request->fixed_slots | (UINT32_C(1) << 1);
+    if (request->passes_position) {
+        values[2] = (scalar_interval){.minimum = 1, .maximum = (int64_t)request->count};
+        known |= UINT32_C(1) << 2;
+    }
+    uint64_t proven = 0;
+    for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
+        const sxml_scalar_instruction instruction = plan->instructions[pc];
+        const uint32_t output = UINT32_C(1) << instruction.output;
+        const uint32_t left = UINT32_C(1) << instruction.left;
+        const uint32_t right = UINT32_C(1) << instruction.right;
+        if (instruction.opcode == SXML_SCALAR_ARITHMETIC && (known & (left | right)) == (left | right) &&
+            bound_arithmetic((sxml_arithmetic_operator)instruction.operation,
+                (scalar_interval_operands){.left = values[instruction.left], .right = values[instruction.right]},
+                &values[instruction.output])) {
+            known |= output;
+            proven |= UINT64_C(1) << pc;
+        } else if ((instruction.opcode == SXML_SCALAR_COPY || instruction.opcode == SXML_SCALAR_CHECK_INTEGER ||
+                    instruction.opcode == SXML_SCALAR_CHECK_BOOLEAN) && (known & left) != 0) {
+            values[instruction.output] = values[instruction.left];
+            known |= output;
+        } else {
+            known &= ~output;
+        }
+    }
+    return proven;
+}

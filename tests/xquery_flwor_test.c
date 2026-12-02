@@ -275,6 +275,9 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $output := (3037000490 to 3037000620) ! (. * . - 7) "
+     "return ($output[1], $output[11], $output[12], $output[last()])",
+     "9223371976260240093 9223372037000249993 9223372043074250994 9223372765880384393"},
     {"let $values := for $i in 1 to 70 return "
      "if ($i eq 33) then xs:integer('9223372036854775807') "
      "else if ($i eq 65) then xs:integer('-9223372036854775808') else $i, "
