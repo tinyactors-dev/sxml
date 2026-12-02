@@ -1503,3 +1503,16 @@ operands still deliver through the value slot.
 The workbook query went from 2,213,989,137 to 2,172,054,953
 instructions. The C experiment query went from 617,236,618 to
 606,855,462. Both generated outputs matched.
+
+## Comparing integer sequences without regard to order
+
+With `ordered: false()`, deep equality can sort exact integer columns
+by byte and compare the sorted values, including duplicate counts.
+Compact modular sequences that span complete cycles can compare the
+congruence class and its multiplicity directly. Other inputs retain the
+general comparison and its treatment of custom equality functions.
+
+Comparing 4,000 integers with a shuffled copy went from 1,332,105,601
+to 1,001,526 native instructions. Both versions returned true. A
+180-case comparison with the original evaluator also matched,
+including signed, reversed, and shifted modular sequences.

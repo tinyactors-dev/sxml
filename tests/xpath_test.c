@@ -2234,6 +2234,19 @@ static void test_deep_equal_compares_stored_integer_sequences(sxml_test_state *s
         "deep-equal($column, $column, map{'items-equal': fn($a, $b) { false() }}))");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() false() true() false()")));
+    run.expression_text = TEXT(
+        "let $options := map{'ordered': false()}, "
+        "$a := (1 to 200) ! (. * . mod 23), "
+        "$b := (1 to 200) ! ((201 - .) * (201 - .) mod 23), "
+        "$c := (1 to 200) ! (if (. eq 10) then 4 else (201 - .) * (201 - .) mod 23), "
+        "$range := 1 to 1000000000 "
+        "return (deep-equal($a, $b, $options), deep-equal($a, $c, $options), "
+        "deep-equal($range ! (. * 3 mod 100), $range ! (. * 7 mod 100), $options), "
+        "deep-equal($range ! (. * 4 mod 100), $range ! (. * 4 + 1) ! (. mod 100), $options), "
+        "deep-equal((-1000000000 to -1) ! (. * 3 mod 100), "
+        "(-1000000000 to -1) ! (. * 7 mod 100), $options))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() false() true() false() true()")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
