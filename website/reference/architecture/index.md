@@ -2198,3 +2198,16 @@ Summing a shifted quadratic across 1,200,001 integers went from
 68,638,333 to 10,925 native instructions. Both builds returned the exact
 integer `144000360025400021`. The fixture is
 `tests/bench/instructions/basex/polynomial-range-sum.xq`.
+
+## Parsing short XML integers in one pass
+
+Integer casts in register loops often read short, unpadded values from
+XML attributes. The lexical reader validates and accumulates up to
+18 digits in one pass. The full parser still handles whitespace,
+19-digit signed integers, invalid input, and values outside the
+machine integer range.
+
+A weighted reduction over two attributes on each of 100,000 rows went
+from 63,571,548 to 52,288,139 native instructions with the same result.
+The input generator and query are under
+`tests/bench/instructions/basex/numeric-attribute-reduction*.xq`.

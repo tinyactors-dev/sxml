@@ -321,6 +321,12 @@ static const value_case value_cases[] = {
      "xs:float($root/@rate) eq 0, 1e0 div xs:double($root/@rate) lt 0e0, "
      "try { xs:decimal($root/bad) } catch * { local-name-from-QName($err:code) })",
      "0.5 -2.25 true() true() \"FORG0001\""},
+    {"let $root := <root><n>+999999999999999999</n><n>-999999999999999999</n>"
+     "<n> &#x9;+007 </n><n>-9223372036854775808</n><n>9223372036854775808</n>"
+     "<n>12 3</n><n>+</n></root> "
+     "return $root/n ! (try { xs:integer(.) } catch * { local-name-from-QName($err:code) })",
+     "999999999999999999 -999999999999999999 7 -9223372036854775808 "
+     "9223372036854775808 \"FORG0001\" \"FORG0001\""},
     {"declare namespace s = 'urn:typed-child'; "
      "declare function local:row($i as xs:integer) as element() { "
      "if ($i mod 2 eq 0) then <s:row n='{$i}'/> else <row n='{$i}'/> }; "

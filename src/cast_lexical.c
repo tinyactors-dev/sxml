@@ -217,6 +217,25 @@ static bool read_signed_integer(sxml_byte_view digits, bool negative, int64_t *v
 }
 
 bool sxml_lexical_read_inline_integer(sxml_byte_view text, int64_t *value) {
+    /* Eighteen digits always fit. Parse the common unpadded form in one pass. */
+    if (text.byte_count != 0 && text.byte_count <= 19) {
+        const bool negative = text.bytes[0] == '-';
+        size_t offset = negative || text.bytes[0] == '+';
+        if (offset < text.byte_count && text.byte_count - offset <= 18) {
+            int64_t magnitude = 0;
+            for (; offset < text.byte_count; ++offset) {
+                const unsigned digit = (unsigned)(text.bytes[offset] - '0');
+                if (digit > 9) {
+                    break;
+                }
+                magnitude = magnitude * 10 + digit;
+            }
+            if (offset == text.byte_count) {
+                *value = negative ? -magnitude : magnitude;
+                return true;
+            }
+        }
+    }
     sxml_text_cursor cursor = {.text = sxml_xml_text_trim_whitespace(text)};
     const bool negative = sxml_cursor_accept(&cursor, '-');
     if (!negative) {
