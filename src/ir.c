@@ -547,8 +547,46 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
     return true;
 }
 
+typedef struct sxml_axis_count_source {
+    const sxml_ir_step *step;
+    sxml_ir_atom origin;
+} sxml_axis_count_source;
+
+static sxml_axis_count_source axis_count_source(const sxml_ir_unit *unit, const sxml_ir_expression *axis) {
+    if (axis->item_demand != 0 || axis->deferred_input.value != 0) {
+        return (sxml_axis_count_source){0};
+    }
+    if (axis->expression_kind == SXML_IR_EXPRESSION_KIND_STEP) {
+        return (sxml_axis_count_source){.step = &axis->step, .origin = axis->step.origin};
+    }
+    if (axis->expression_kind == SXML_IR_EXPRESSION_KIND_MAP && axis->map.flags == SXML_IR_MAP_REQUIRES_NODES &&
+        axis->map.focus.context_position.value == 0 && axis->map.focus.context_size.value == 0) {
+        const sxml_ir_expression *body = sxml_ir_unit_get_expression(unit, axis->map.body);
+        if (body->expression_kind == SXML_IR_EXPRESSION_KIND_STEP && body->item_demand == 0 &&
+            body->deferred_input.value == 0 && atom_reads_slot(body->step.origin, axis->map.focus.context_value)) {
+            /* The executor still requires a single XML origin. */
+            return (sxml_axis_count_source){.step = &body->step, .origin = axis->map.input};
+        }
+    }
+    return (sxml_axis_count_source){0};
+}
+
+static bool countable_axis(sxml_axis axis) {
+    return axis == SXML_AXIS_CHILD || axis == SXML_AXIS_ATTRIBUTE ||
+           axis == SXML_AXIS_ANCESTOR || axis == SXML_AXIS_ANCESTOR_OR_SELF ||
+           axis == SXML_AXIS_DESCENDANT || axis == SXML_AXIS_DESCENDANT_OR_SELF ||
+           axis == SXML_AXIS_PRECEDING || axis == SXML_AXIS_PRECEDING_OR_SELF ||
+           axis == SXML_AXIS_FOLLOWING || axis == SXML_AXIS_FOLLOWING_OR_SELF ||
+           axis == SXML_AXIS_PRECEDING_SIBLING || axis == SXML_AXIS_PRECEDING_SIBLING_OR_SELF ||
+           axis == SXML_AXIS_FOLLOWING_SIBLING || axis == SXML_AXIS_FOLLOWING_SIBLING_OR_SELF;
+}
+
 static bool compile_axis_count(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
                                    const sxml_ir_expression *axis, sxml_forward_path *path) {
+    const sxml_axis_count_source source = axis_count_source(unit, axis);
+    if (source.step == NULL || !countable_axis(source.step->axis)) {
+        return false;
+    }
     sxml_ir_slot input = expression->let.variable;
     sxml_ir_slot result_slot = {0};
     sxml_ir_expression_index continuation = {0};
@@ -580,14 +618,16 @@ static bool compile_axis_count(const sxml_ir_unit *unit, const sxml_ir_expressio
         !sxml_byte_view_equals(function->local_name, SXML_BYTE_VIEW_FROM_LITERAL("count")) ||
         arguments.atom_count != 1 || !atom_reads_slot(arguments.atoms[0], input) ||
         sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(unit->item_heap),
-            axis->step.node_test, &description) != SXML_STATUS_OK ||
+            source.step->node_test, &description) != SXML_STATUS_OK ||
         description.variety != SXML_TYPE_VARIETY_NODE_TEST) {
         return false;
     }
     const sxml_node_test *test = &description.variety_details.node_test;
     const bool matches_nodes = test->node_kind == SXML_NODE_KIND_ANY;
+    const sxml_node_kind principal_kind = source.step->axis == SXML_AXIS_ATTRIBUTE
+        ? SXML_NODE_KIND_ATTRIBUTE : SXML_NODE_KIND_ELEMENT;
     if (test->is_schema_declaration || test->type_annotation.index != SXML_TYPE_NONE ||
-        (!matches_nodes && test->node_kind != SXML_NODE_KIND_ELEMENT)) {
+        (!matches_nodes && test->node_kind != principal_kind)) {
         return false;
     }
     sxml_name_identifier name = {0};
@@ -596,10 +636,10 @@ static bool compile_axis_count(const sxml_ir_unit *unit, const sxml_ir_expressio
     } else if (test->name_test.name_test_kind != SXML_NAME_TEST_KIND_ANY_NAME) {
         return false;
     }
-    *path = (sxml_forward_path){.input = axis->step.origin, .count = 1, .has_axis_count = true,
+    *path = (sxml_forward_path){.input = source.origin, .count = 1, .has_axis_count = true,
         .result_slot = result_slot, .continuation = continuation,
         .axis_count_matches_nodes = matches_nodes,
-        .steps = {{.axis = axis->step.axis, .name = name}}};
+        .steps = {{.axis = source.step->axis, .name = name}}};
     return true;
 }
 
@@ -610,20 +650,11 @@ static bool compile_axis_consumer(const sxml_ir_unit *unit, const sxml_ir_expres
         return false;
     }
     const sxml_ir_expression *axis = sxml_ir_unit_get_expression(unit, expression->let.bound_expression);
-    if (axis->expression_kind != SXML_IR_EXPRESSION_KIND_STEP || axis->item_demand != 0) {
-        return false;
+    if (compile_axis_count(unit, expression, axis, path)) {
+        return true;
     }
-    if (axis->step.axis == SXML_AXIS_ANCESTOR || axis->step.axis == SXML_AXIS_ANCESTOR_OR_SELF ||
-        axis->step.axis == SXML_AXIS_DESCENDANT || axis->step.axis == SXML_AXIS_DESCENDANT_OR_SELF ||
-        axis->step.axis == SXML_AXIS_PRECEDING || axis->step.axis == SXML_AXIS_PRECEDING_OR_SELF ||
-        axis->step.axis == SXML_AXIS_FOLLOWING || axis->step.axis == SXML_AXIS_FOLLOWING_OR_SELF ||
-        axis->step.axis == SXML_AXIS_PRECEDING_SIBLING || axis->step.axis == SXML_AXIS_PRECEDING_SIBLING_OR_SELF ||
-        axis->step.axis == SXML_AXIS_FOLLOWING_SIBLING || axis->step.axis == SXML_AXIS_FOLLOWING_SIBLING_OR_SELF) {
-        if (compile_axis_count(unit, expression, axis, path)) {
-            return true;
-        }
-    }
-    return compile_last_axis_step(unit, expression, axis, path);
+    return axis->expression_kind == SXML_IR_EXPRESSION_KIND_STEP && axis->item_demand == 0 &&
+           compile_last_axis_step(unit, expression, axis, path);
 }
 
 /* The size is fixed throughout a filter. Recognize a short scalar

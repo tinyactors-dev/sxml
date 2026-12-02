@@ -203,8 +203,11 @@ uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t 
 uint32_t sxml_arena_count_document_order_axis(sxml_axis_count_request request, sxml_axis axis,
                                              uint64_t *examined);
 
-/* Counts matching children on either side of an XML node. */
-uint32_t sxml_arena_count_siblings(sxml_axis_count_request request, sxml_axis axis, uint64_t *examined);
+/* Counts matching children or siblings of an XML node. */
+uint32_t sxml_arena_count_children_or_siblings(sxml_axis_count_request request, sxml_axis axis, uint64_t *examined);
+
+/* Counts all attributes, or the unique attribute with a nonzero name. */
+uint32_t sxml_arena_count_attributes(sxml_axis_count_request request, uint64_t *examined);
 
 typedef struct sxml_arena_id_lookup {
     sxml_byte_view token;

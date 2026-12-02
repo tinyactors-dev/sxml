@@ -3147,19 +3147,32 @@ static sxml_sibling_postings *read_sibling_postings(sxml_axis_count_request requ
     return NULL;
 }
 
-uint32_t sxml_arena_count_siblings(sxml_axis_count_request request, sxml_axis axis, uint64_t *examined) {
+uint32_t sxml_arena_count_children_or_siblings(sxml_axis_count_request request, sxml_axis axis, uint64_t *examined) {
     sxml_tree *tree = request.origin.tree;
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
     const uint32_t number = request.origin.node_index.index;
     const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
     const uint32_t self = request.includes_self && matches_axis_count(node, request);
     *examined = 1;
-    const uint32_t first = sibling_number(node, axis);
-    if (first == UINT32_MAX || !sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_PARENT)) {
+    const bool reads_children = axis == SXML_AXIS_CHILD;
+    uint32_t parent = number;
+    uint32_t first = UINT32_MAX;
+    if (reads_children) {
+        if (sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_CHILD)) {
+            first = number + 1 + node->attribute_count;
+        }
+    } else if (sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_PARENT)) {
+        parent = node->parent;
+        first = sibling_number(node, axis);
+    }
+    if (first == UINT32_MAX) {
         return self;
     }
-    sxml_sibling_postings *postings = read_sibling_postings(request, node->parent, examined);
+    sxml_sibling_postings *postings = read_sibling_postings(request, parent, examined);
     if (postings != NULL && postings->is_ready) {
+        if (reads_children) {
+            return postings->count;
+        }
         const bool follows = sibling_axis_follows(axis);
         const uint32_t split = (uint32_t)lower_node_number(postings->numbers, postings->count, number + follows);
         *examined += 32;
@@ -3167,17 +3180,30 @@ uint32_t sxml_arena_count_siblings(sxml_axis_count_request request, sxml_axis ax
     }
     uint32_t count = self;
     uint32_t walked = 0;
+    const sxml_axis direction = reads_children ? SXML_AXIS_FOLLOWING_SIBLING : axis;
     for (uint32_t sibling = first; sibling != UINT32_MAX;) {
         const sxml_arena_node *next = sxml_arena_tree_get_node(arena, sibling);
         count += matches_axis_count(next, request);
         walked += 1;
-        sibling = sibling_number(next, axis);
+        sibling = sibling_number(next, direction);
     }
     if (postings != NULL && postings->examined != UINT64_MAX) {
         postings->examined += walked;
     }
     *examined += walked;
     return count;
+}
+
+uint32_t sxml_arena_count_attributes(sxml_axis_count_request request, uint64_t *examined) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(request.origin.tree->state);
+    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, request.origin.node_index.index);
+    *examined = 1;
+    if (request.name.index == 0) {
+        return node->attribute_count;
+    }
+    *examined += node->attribute_count;
+    uint32_t hint = 0;
+    return sxml_arena_find_named_attribute(request.origin, request.name, &hint) != UINT32_MAX;
 }
 
 typedef struct sxml_arena_id_index {

@@ -7622,9 +7622,12 @@ static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forwa
         count = sxml_arena_count_ancestors(request, &examined);
     } else if (step.axis == SXML_AXIS_DESCENDANT || step.axis == SXML_AXIS_DESCENDANT_OR_SELF) {
         count = sxml_arena_count_descendants(request, &examined);
-    } else if (step.axis == SXML_AXIS_PRECEDING_SIBLING || step.axis == SXML_AXIS_PRECEDING_SIBLING_OR_SELF ||
+    } else if (step.axis == SXML_AXIS_ATTRIBUTE) {
+        count = sxml_arena_count_attributes(request, &examined);
+    } else if (step.axis == SXML_AXIS_CHILD ||
+               step.axis == SXML_AXIS_PRECEDING_SIBLING || step.axis == SXML_AXIS_PRECEDING_SIBLING_OR_SELF ||
                step.axis == SXML_AXIS_FOLLOWING_SIBLING || step.axis == SXML_AXIS_FOLLOWING_SIBLING_OR_SELF) {
-        count = sxml_arena_count_siblings(request, step.axis, &examined);
+        count = sxml_arena_count_children_or_siblings(request, step.axis, &examined);
     } else {
         count = sxml_arena_count_document_order_axis(request, step.axis, &examined);
     }

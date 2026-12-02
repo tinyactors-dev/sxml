@@ -310,6 +310,15 @@ static const value_case value_cases[] = {
      "$row/@id ! count(following-sibling-or-self::node()), "
      "$root ! count(preceding-sibling-or-self::node()))",
      "3 1 1 2 2 0 1 1"},
+    {"declare namespace t = 'urn:axis-count'; "
+     "let $doc := document {<top t:key='first' other='second'>"
+     "<t:a><leaf/></t:a><a><leaf/></a><!-- split -->text<t:a/></top>} "
+     "return $doc/top ! (count(child::node()), count(child::*), count(child::t:a), "
+     "count(attribute::*), count(attribute::node()), count(attribute::t:key), "
+     "count(attribute::key), count(attribute::t:missing), "
+     "@other ! (count(child::node()), count(attribute::*)), "
+     "count((child::t:a, child::a)/child::leaf), count(child::t:a[1]/child::leaf))",
+     "5 3 2 2 2 1 0 0 0 0 2 1"},
     {"declare namespace t = 'urn:sibling'; "
      "let $root := <top>{for $i in 1 to 300 return "
      "if ($i mod 2 eq 1) then <t:row/> else <row><t:row/></row>}</top>, $rows := $root/* "

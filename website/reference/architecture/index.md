@@ -18,9 +18,10 @@ outputs.
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
 | Workbook compiler query | 3,166,099,509 | 1,985,687,859 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 570,916,623 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 570,547,108 |
 
-Recent execution changes include [sibling counts by rank](#counting-siblings-by-rank),
+Recent execution changes include [child and attribute counts](#counting-children-and-attributes-without-building-sequences),
+[sibling counts by rank](#counting-siblings-by-rank),
 [reused integer attribute values](#reusing-parsed-integer-attributes-across-scans),
 and [closed-form integer sums](#summing-an-integer-polynomial-without-iterating-the-range).
 
@@ -2337,3 +2338,22 @@ The explicit numeric casts workload went from 52,110,367 to
 from 50,851,731 to 40,301,807. Both results matched. The
 regression checks a missing attribute, a namespaced attribute,
 and attributes at different offsets.
+
+## Counting children and attributes without building sequences
+
+The sibling index also stores the total number of matches for its
+parent and node test. Repeated child counts can return that total.
+An attribute wildcard reads the element's stored attribute count,
+and a named attribute contributes zero or one. The compiler can
+select these operations when the last path step has one XML origin
+at runtime. Paths over multiple origins keep their document-order
+processing.
+
+| Preloaded XML workload | Before | After |
+| --- | ---: | ---: |
+| Two child counts at 300 positions in the XMark person list | 2,813,474,055 | 14,129,123 |
+| Wildcard, named, and missing attribute counts on 50,000 rows | 223,406,831 | 116,406,633 |
+
+Both workloads produced identical output. The fixtures are
+`child-axis-counts.xq` and `attribute-axis-counts.xq`. The second uses the
+XML input from `numeric-argument-coercion-input.xq`.
