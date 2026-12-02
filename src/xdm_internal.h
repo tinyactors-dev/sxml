@@ -437,6 +437,9 @@ typedef struct sxml_index_progression {
    False means the modulus or cardinality is outside the exact solver. */
 bool sxml_integer_formula_find(sxml_integer_formula formula, int64_t target, sxml_index_progression *matches);
 
+/* A modular progression's cycle length for a positive divisor. */
+uint64_t sxml_integer_modular_period(int64_t step, uint64_t modulus);
+
 /* Reads an integer vector stored as a progression with a non-unit step. */
 bool sxml_sequence_read_integer_progression(sxml_sequence sequence, sxml_integer_progression *values);
 SXML_NODISCARD sxml_status sxml_sequence_make_integer_progression(

@@ -4,6 +4,16 @@ static uint64_t unsigned_magnitude(int64_t value) {
     return value < 0 ? 0 - (uint64_t)value : (uint64_t)value;
 }
 
+uint64_t sxml_integer_modular_period(int64_t step, uint64_t modulus) {
+    uint64_t gcd = modulus;
+    for (uint64_t divisor = unsigned_magnitude(step) % modulus; divisor != 0;) {
+        const uint64_t remainder = gcd % divisor;
+        gcd = divisor;
+        divisor = remainder;
+    }
+    return modulus / gcd;
+}
+
 uint64_t sxml_integer_progression_sign_prefix(sxml_integer_progression values) {
     if (values.count < 2) {
         return values.count;

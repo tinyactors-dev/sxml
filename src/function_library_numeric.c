@@ -620,13 +620,9 @@ static bool sum_modular_series(sxml_sequence input, modular_sum *sum) {
 }
 
 static uint64_t modular_run_extreme(modular_run run, bool largest) {
-    uint64_t gcd = run.modulus;
-    for (uint64_t divisor = run.step; divisor != 0;) {
-        const uint64_t remainder = gcd % divisor;
-        gcd = divisor;
-        divisor = remainder;
-    }
-    if (run.count >= run.modulus / gcd) {
+    const uint64_t period = sxml_integer_modular_period((int64_t)run.step, run.modulus);
+    if (run.count >= period) {
+        const uint64_t gcd = run.modulus / period;
         const uint64_t residue = run.first % gcd;
         return largest ? residue + run.modulus - gcd : residue;
     }

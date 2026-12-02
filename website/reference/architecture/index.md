@@ -1223,3 +1223,15 @@ A filter, two quantifiers, and a second projection over a million
 stored remainders fell from 122,688,214 to 29,837 native instructions.
 The same calculation over a billion items took 29,842 instructions.
 The filter counts, sums, and Boolean results matched.
+
+## Deduplicating a stored integer sequence
+
+A modular sequence repeats after a period determined by its stride and
+modulus. On each side of zero, `fn:distinct-values` keeps at most the
+first period. It drops the second zero if both parts contain one. This
+preserves first-occurrence order using slices of the original sequence.
+
+Deduplicating a million remainders and checking the result with
+`sum`, `all-equal`, and `all-different` fell from 1,661,960,751 to
+115,622 native instructions. The results matched, and a billion-input
+version took the same instruction count.

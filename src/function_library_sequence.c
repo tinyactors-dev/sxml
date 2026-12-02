@@ -896,6 +896,56 @@ static sxml_status add_distinct(distinct_set *set, sxml_item item,
     return SXML_STATUS_OK;
 }
 
+/* Each signed part visits distinct residues until the modular cycle
+   repeats. Zero is the only value that can occur in both parts. */
+static sxml_status distinct_modular_values(const sxml_function_call *call, sxml_sequence input,
+                                           sxml_integer_formula formula, sxml_sequence *result) {
+    const uint64_t count = formula.numerator.count;
+    const uint64_t period = sxml_integer_modular_period(formula.numerator.step, (uint64_t)formula.modulus);
+    const uint64_t prefix = sxml_integer_progression_sign_prefix(formula.numerator);
+    const uint64_t first_count = prefix < period ? prefix : period;
+    if (first_count == count) {
+        sxml_sequence_retain(input);
+        *result = input;
+        return SXML_STATUS_OK;
+    }
+    const uint64_t tail = count - prefix;
+    const uint64_t second_count = tail < period ? tail : period;
+    const uint64_t end = prefix + second_count;
+    sxml_item_span spans[3] = {{.input = input, .end_index = first_count, .has_end = true}};
+    size_t span_count = 1;
+    if (second_count != 0) {
+        sxml_integer_formula first = formula;
+        first.numerator.count = first_count;
+        sxml_integer_formula second = formula;
+        second.numerator.first = sxml_integer_progression_at(formula.numerator, prefix);
+        second.numerator.count = second_count;
+        sxml_index_progression first_zero, second_zero;
+        const bool duplicate_zero = sxml_integer_formula_find(first, 0, &first_zero) && first_zero.count != 0 &&
+            sxml_integer_formula_find(second, 0, &second_zero) && second_zero.count != 0;
+        const uint64_t stop = duplicate_zero ? prefix + second_zero.start : end;
+        spans[span_count++] = (sxml_item_span){.input = input, .first_index = prefix,
+                                              .end_index = stop, .has_end = true};
+        if (duplicate_zero && stop + 1 < end) {
+            spans[span_count++] = (sxml_item_span){.input = input, .first_index = stop + 1,
+                                                  .end_index = end, .has_end = true};
+        }
+    }
+    sxml_sequence parts[3] = {0};
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t i = 0; status == SXML_STATUS_OK && i < span_count; ++i) {
+        status = sxml_sequence_make_slice(call->item_heap, &spans[i], &parts[i]);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_concatenate(call->item_heap,
+            (sxml_sequence_view){.sequences = parts, .sequence_count = span_count}, result);
+    }
+    for (size_t i = 0; i < span_count; ++i) {
+        sxml_sequence_release(parts[i]);
+    }
+    return status;
+}
+
 /* fn:distinct-values($values, $collation := default) (F&O 4.0, section
    14.2.5): the first of each group of atomic-equal items, in order (NaN
    equals NaN; strings, xs:anyURI and xs:untypedAtomic compare by
@@ -907,6 +957,26 @@ static sxml_status call_distinct_values(const sxml_function_call *call,
     if (status != SXML_STATUS_OK) {
         return status;
     }
+    const sxml_sequence input = sxml_function_library_get_argument(call, 0);
+    sxml_integer_formula formula;
+    uint64_t budget;
+    if (call->dynamic_context != NULL && sxml_dynamic_context_plan_budget(call->dynamic_context, &budget) &&
+        budget >= 128 && read_counted_integer_formula(input, &formula) && formula.modulus <= INT32_MAX) {
+        status = sxml_function_library_charge_steps(call, 128);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (formula.modulus != 0) {
+            return distinct_modular_values(call, input, formula, result);
+        }
+        if (formula.numerator.step == 0) {
+            *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(formula.numerator.first));
+        } else {
+            sxml_sequence_retain(input);
+            *result = input;
+        }
+        return SXML_STATUS_OK;
+    }
     distinct_set set = {.call = call,
                         .item_heap = call->item_heap,
                         .collation = &collation,
@@ -916,8 +986,7 @@ static sxml_status call_distinct_values(const sxml_function_call *call,
                         .item_count = 0,
                         .slots = NULL,
                         .slot_count = 0};
-    sxml_sequence_iterator iterator =
-        sxml_sequence_iterator_start(sxml_function_library_get_argument(call, 0));
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input);
     for (;;) {
         sxml_iteration_step step;
         status = sxml_sequence_iterator_next(&iterator, call->error_record, &step);

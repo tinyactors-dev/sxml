@@ -2123,7 +2123,23 @@ static void test_index_of_uses_integer_formula_positions(sxml_test_state *state)
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_distinct_integer_formulas_keep_first_occurrences(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $r := (-140 to 139) ! (. mod 7), "
+        "$odd := (-140 to 139) ! ((. * 2 + 1) mod 4) "
+        "return (distinct-values($r), distinct-values(reverse($r)), count(distinct-values($odd)), "
+        "all-different((1 to 1000000000) ! (. * 3)), all-equal((1 to 1000000000) ! (. mod 1)))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT(
+        "0 -6 -5 -4 -3 -2 -1 1 2 3 4 5 6 6 5 4 3 2 1 0 -1 -2 -3 -4 -5 -6 4 true() true()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "distinct_integer_formulas_keep_first_occurrences",
+     .function = test_distinct_integer_formulas_keep_first_occurrences},
     {.name = "index_of_uses_integer_formula_positions",
      .function = test_index_of_uses_integer_formula_positions},
     {.name = "modular_series_cross_zero_and_keep_cardinality",
