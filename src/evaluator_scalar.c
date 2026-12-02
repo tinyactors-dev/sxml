@@ -264,11 +264,13 @@ static bool uses_default_frame_limits(const sxml_dynamic_context *context) {
 }
 
 bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
-                                    const sxml_ir_function *function,
-                                    const sxml_sequence *arguments,
+                                    const sxml_scalar_call *call,
                                     sxml_sequence *result) {
+    const sxml_ir_function *function = call->function;
+    const sxml_sequence *arguments = call->arguments;
     uint64_t budget;
-    if (!uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget)) {
+    if (call->captures.sequence_count != function->captured_variables.atom_count ||
+        !uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget)) {
         return false;
     }
     /* Each visit starts one fold or one tail iteration. Bound the
@@ -308,6 +310,13 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
             return false;
         }
         set_value(local, slot, argument.value, argument.is_boolean);
+    }
+    for (size_t i = 0; i < call->captures.sequence_count; ++i) {
+        scalar_value capture;
+        if (!read_value(call->captures.sequences[i].content, &capture)) {
+            return false;
+        }
+        set_value(local, (uint8_t)(function->parameter_count + i + 1), capture.value, capture.is_boolean);
     }
 
     scalar_stack stack = {.frames = local, .capacity = sizeof(local) / sizeof(*local), .depth = 1};

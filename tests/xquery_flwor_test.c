@@ -275,6 +275,10 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $scale := 3, $shift := 1, "
+     "$convert := fn($n as xs:integer) as xs:integer { $n * $scale + $shift } "
+     "return ($convert(7), $convert(9223372036854775807))",
+     "22 27670116110564327422"},
     {"let $array := array:join(([0, ()], array { 1 to 80 }, [[81]])), $map := map{'range': 1 to 90, 'other': ()} "
      "return (count($array?*), ($array?*)[2], ($array?*)[last()]?1, count($map?*), "
      "empty([]?*), exists($map?*), try { count((1)?*) } catch err:XPTY0004 { 'invalid' })",

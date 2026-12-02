@@ -1486,11 +1486,12 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
         callee->slot_count < parameter_count + call->captured_values.sequence_count) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
-    if (callee->scalar_plan != NULL && call->captured_values.sequence_count == 0 &&
-        task->item_demand == 0 && !task->delivers_content &&
+    if (callee->scalar_plan != NULL && task->item_demand == 0 && !task->delivers_content &&
         task->input_cursor == NULL && task->output_cursor == NULL) {
         sxml_sequence result;
-        if (sxml_evaluate_scalar_function(context, callee, call->arguments, &result)) {
+        if (sxml_evaluate_scalar_function(context,
+                &(sxml_scalar_call){.function = callee, .arguments = call->arguments,
+                    .captures = call->captured_values}, &result)) {
             return sxml_machine_finish(context, result);
         }
     }

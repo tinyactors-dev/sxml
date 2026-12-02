@@ -123,9 +123,13 @@ typedef struct sxml_dynamic_context sxml_dynamic_context;
 typedef bool (*sxml_scalar_capture_reader)(sxml_dynamic_context *context, sxml_ir_atom source,
                                           sxml_sequence *value);
 
-bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
-                                    const sxml_ir_function *function,
-                                    const sxml_sequence *arguments,
+typedef struct sxml_scalar_call {
+    const sxml_ir_function *function;
+    const sxml_sequence *arguments;
+    sxml_sequence_view captures;
+} sxml_scalar_call;
+
+bool sxml_evaluate_scalar_function(sxml_dynamic_context *context, const sxml_scalar_call *call,
                                     sxml_sequence *result);
 
 /* Tries a pure scalar callback on a stored sequence. On a miss, the

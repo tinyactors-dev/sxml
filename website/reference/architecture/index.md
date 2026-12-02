@@ -1878,3 +1878,14 @@ Both results matched, including the identities of nodes read back
 from the array. The XML benchmark uses positional predicates to take
 the slice. A separate `subsequence` pipeline that streams its producer
 used about the same instructions before and after this change.
+
+## Running captured scalar functions in registers
+
+An ordinary call can start an existing scalar program with the
+closure's captured integers and Booleans in the registers assigned
+to them at compile time. Wider values and arithmetic overflow use
+ordinary evaluation with the original captured values.
+
+Calling a captured two-coefficient function 50,000 times went from
+197,255,573 to 133,255,573 native instructions. The checksum and the last
+value matched. A regression test checks the arbitrary-precision fallback.
