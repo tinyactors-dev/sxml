@@ -713,6 +713,14 @@ static const value_case value_cases[] = {
     {"declare function local:members($d as node()) as element()* { $d/root/member }; "
      "count(local:members(1))",
      "error:XPTY0004"},
+    {"declare function local:rows($nodes as element(row)*) as element(row)* { $nodes }; "
+     "declare function local:carry($row, $map, $array, $number) { "
+     "if ($number gt 0) then ($row, $map?answer, $array?1) else () }; "
+     "let $root := <root><row/><other/><row/></root>, $rows := local:rows($root/row), "
+     "$out := local:carry($rows[1], map { 'answer': 7 }, [8], count($rows)) "
+     "return ($out[1] is $rows[1], $out[2], $out[3], "
+     "try { count(local:rows($root/*)) } catch err:XPTY0004 { 99 })",
+     "true() 7 8 99"},
     {"declare function local:key($row as element()) { $row/@id }; "
      "declare function local:id($row) { local:key($row) }; "
      "declare function local:buyer($row) { $row/buyer/@person }; "

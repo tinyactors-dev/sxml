@@ -868,6 +868,21 @@ static inline bool sxml_ir_coercion_role_is_xslt(sxml_ir_coercion_role role) {
            role == SXML_IR_COERCION_ROLE_XSLT_BINDING;
 }
 
+typedef enum sxml_ir_type_guard_kind {
+    SXML_IR_TYPE_GUARD_NONE,
+    SXML_IR_TYPE_GUARD_MAP,
+    SXML_IR_TYPE_GUARD_ARRAY,
+    SXML_IR_TYPE_GUARD_GENERIC_NODE,
+    SXML_IR_TYPE_GUARD_XML_NODE,
+} sxml_ir_type_guard_kind;
+
+/* A positive match after checking cardinality leaves the register unchanged. */
+typedef struct sxml_ir_type_guard {
+    sxml_name_identifier name;
+    uint8_t kind;
+    uint8_t node_kind;
+} sxml_ir_type_guard;
+
 /* COERCE. */
 typedef struct sxml_ir_coercion {
     sxml_ir_atom value;
@@ -875,6 +890,7 @@ typedef struct sxml_ir_coercion {
     sxml_ir_coercion_role role;
     /* The producer proves that the value matches and needs no conversion. */
     bool is_identity;
+    sxml_ir_type_guard guard;
 } sxml_ir_coercion;
 
 /* One entry of a map constructor. A NONE value means the key atom holds
@@ -1329,6 +1345,7 @@ typedef enum sxml_frame_opcode {
     SXML_FRAME_VALUE,
     SXML_FRAME_NATIVE,
     SXML_FRAME_AXIS,
+    SXML_FRAME_BRANCH,
 } sxml_frame_opcode;
 
 /* One expression: its kind, where it comes from, and the payload its kind
@@ -1350,7 +1367,7 @@ typedef struct sxml_ir_expression {
     sxml_ir_slot deferred_input;
     /* A FILTER whose deferred input always returns at least one item. */
     bool has_nonempty_deferred_input;
-    /* A LET operand that can execute against its current frame registers. */
+    /* A binding or branch that can execute against its current frame registers. */
     uint8_t frame_opcode;
     union {
         sxml_ir_atom atom;

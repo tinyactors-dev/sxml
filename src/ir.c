@@ -852,15 +852,59 @@ static sxml_frame_opcode compile_frame_binding(const sxml_ir_unit *unit, const s
     return SXML_FRAME_ORDINARY;
 }
 
+static sxml_ir_type_guard compile_type_guard(const sxml_type_registry *registry, const sxml_ir_coercion *coercion) {
+    const sxml_type_identifier type = coercion->sequence_type.item_type;
+    if (coercion->is_identity || (coercion->sequence_type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) == 0) {
+        return (sxml_ir_type_guard){0};
+    }
+    if (type.index == SXML_TYPE_GENERIC_NODE) {
+        return (sxml_ir_type_guard){.kind = SXML_IR_TYPE_GUARD_GENERIC_NODE};
+    }
+    if (type.index == SXML_TYPE_ITEM || type.index < SXML_TYPE_GENERIC_NODE) {
+        return (sxml_ir_type_guard){0};
+    }
+    sxml_type_description description;
+    if (sxml_type_registry_describe_type(registry, type, &description) != SXML_STATUS_OK) {
+        return (sxml_ir_type_guard){0};
+    }
+    if (description.variety == SXML_TYPE_VARIETY_MAP && description.variety_details.map_type.is_any_map) {
+        return (sxml_ir_type_guard){.kind = SXML_IR_TYPE_GUARD_MAP};
+    }
+    if (description.variety == SXML_TYPE_VARIETY_ARRAY && description.variety_details.array_type.is_any_array) {
+        return (sxml_ir_type_guard){.kind = SXML_IR_TYPE_GUARD_ARRAY};
+    }
+    if (description.variety != SXML_TYPE_VARIETY_NODE_TEST) {
+        return (sxml_ir_type_guard){0};
+    }
+    const sxml_node_test *test = &description.variety_details.node_test;
+    if (test->type_annotation.index != SXML_TYPE_NONE || test->document_element_test.index != SXML_TYPE_NONE ||
+        test->is_schema_declaration ||
+        (test->name_test.name_test_kind != SXML_NAME_TEST_KIND_ANY_NAME &&
+         test->name_test.name_test_kind != SXML_NAME_TEST_KIND_EXPANDED_NAME)) {
+        return (sxml_ir_type_guard){0};
+    }
+    return (sxml_ir_type_guard){.kind = SXML_IR_TYPE_GUARD_XML_NODE, .node_kind = (uint8_t)test->node_kind,
+        .name = test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME
+                ? test->name_test.expanded_name : (sxml_name_identifier){0}};
+}
+
 void sxml_ir_unit_seal(sxml_ir_unit *unit) {
     if (unit->is_sealed) {
         return;
     }
+    const sxml_type_registry *registry = sxml_item_heap_get_type_registry(unit->item_heap);
     for (uint32_t number = 1; number < unit->expression_count; number += 1) {
         sxml_ir_expression *expression = &unit->expressions[number];
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_FILTER) {
             expression->filter.evaluates_once_with_size =
                 filter_evaluates_once_with_size(unit, &expression->filter);
+        }
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE) {
+            expression->coercion.guard = compile_type_guard(registry, &expression->coercion);
+        }
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_CONDITIONAL &&
+            expression->deferred_input.value == 0) {
+            expression->frame_opcode = SXML_FRAME_BRANCH;
         }
         if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_MAP &&
             expression->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
@@ -904,7 +948,6 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
             expression->forward_path = stored;
         }
     }
-    const sxml_type_registry *registry = sxml_item_heap_get_type_registry(unit->item_heap);
     for (uint32_t number = 1; number < unit->function_count; ++number) {
         sxml_ir_function *function = &unit->functions[number];
         function->accepts_unconstrained_arguments = has_unconstrained_parameters(registry, function);

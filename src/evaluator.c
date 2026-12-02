@@ -1435,9 +1435,28 @@ typedef struct sxml_ir_call {
     sxml_sequence *arguments;
     size_t argument_count;
     bool arguments_are_inline;
+    /* Owns the function item for the duration of a dynamic call. */
+    sxml_item function_item;
     /* Borrowed from the function item; retained into the slots. */
     sxml_sequence_view captured_values;
 } sxml_ir_call;
+
+static void sxml_release_ir_call(sxml_dynamic_context *context, const sxml_ir_call *call) {
+    for (size_t index = 0; index < call->argument_count; ++index) {
+        sxml_sequence_release(call->arguments[index]);
+    }
+    if (!call->arguments_are_inline && call->arguments != NULL) {
+        sxml_allocator_release(context->allocator, call->arguments);
+    }
+    sxml_item_release(call->function_item);
+}
+
+static void sxml_take_ir_call_owner(sxml_evaluator_task *task, sxml_ir_call *call) {
+    call->function_item = task->details.call.function_item;
+    task->details.call.function_item = (sxml_item){.representation = SXML_ITEM_REPRESENTATION_NONE};
+    task->details.call.arguments = NULL;
+    task->details.call.argument_count = 0;
+}
 
 /* Fills the frame at frame_base: parameters, then captured values (D38). */
 static void sxml_machine_fill_frame(sxml_dynamic_context *context,
@@ -1472,11 +1491,11 @@ static sxml_status sxml_add_unbound_global_table(sxml_dynamic_context *context,
                                                  sxml_ir_unit *unit, size_t *table_index);
 
 /*
- * Replaces the CALL task on top with the call of an IR function: a tail
- * call when the task below is the RETURN of the CALL's own frame (the
+ * Replaces the task on top with the call of an IR function: a tail
+ * call when the task below is the RETURN of the caller's own frame (the
  * call's value is that function's value), which then reuses that frame;
  * otherwise the CALL becomes the RETURN of a new frame. The callee's body
- * is pushed. The CALL's function item is released here.
+ * is pushed. Takes ownership of the arguments and any function item.
  */
 static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
                                                   sxml_ir_call *call) {
@@ -1485,6 +1504,7 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
     const size_t parameter_count = callee->parameter_count;
     if (call->argument_count != parameter_count ||
         callee->slot_count < parameter_count + call->captured_values.sequence_count) {
+        sxml_release_ir_call(context, call);
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     if (callee->scalar_plan != NULL && task->item_demand == 0 && !task->delivers_content &&
@@ -1493,6 +1513,7 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
         if (sxml_evaluate_scalar_function(context,
                 &(sxml_scalar_call){.function = callee, .arguments = call->arguments,
                     .captures = call->captured_values}, &result)) {
+            sxml_release_ir_call(context, call);
             return sxml_machine_finish(context, result);
         }
     }
@@ -1506,6 +1527,7 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
         const sxml_status table_status =
             sxml_add_unbound_global_table(context, callee->unit, &table_index);
         if (table_status != SXML_STATUS_OK) {
+            sxml_release_ir_call(context, call);
             return table_status;
         }
         task = sxml_machine_top(context);
@@ -1518,12 +1540,6 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
                               below->task_kind == SXML_EVALUATOR_TASK_KIND_RETURN &&
                               below->function == task->function &&
                               below->frame_base == task->frame_base;
-    /* The function item keeps the captured values alive until they are
-       retained into the frame. */
-    const sxml_item function_item = task->details.call.function_item;
-    task->details.call.function_item = (sxml_item){.representation = 0};
-    task->details.call.arguments = NULL;
-    task->details.call.argument_count = 0;
     sxml_status status = SXML_STATUS_OK;
     size_t frame_base = 0;
     if (is_tail_call) {
@@ -1554,16 +1570,8 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
            reach the receiver unchanged. */
         body.delivers_content = sxml_machine_top(context)->delivers_content;
         status = sxml_machine_push(context, &body);
-    } else {
-        for (size_t argument_index = 0; argument_index < call->argument_count;
-             argument_index += 1) {
-            sxml_sequence_release(call->arguments[argument_index]);
-        }
-        if (!call->arguments_are_inline && call->arguments != NULL) {
-            sxml_allocator_release(context->allocator, call->arguments);
-        }
     }
-    sxml_item_release(function_item);
+    sxml_release_ir_call(context, call);
     return status;
 }
 
@@ -1811,6 +1819,7 @@ static sxml_status sxml_machine_step_call(sxml_dynamic_context *context) {
                              .argument_count = task->details.call.argument_count,
                              .arguments_are_inline = is_inline,
                              .captured_values = {.sequences = NULL, .sequence_count = 0}};
+        sxml_take_ir_call_owner(task, &call);
         return sxml_machine_enter_ir_function(context, &call);
     }
     if (task->details.call.native_function != NULL) {
@@ -1848,6 +1857,7 @@ static sxml_status sxml_machine_step_call(sxml_dynamic_context *context) {
                              .arguments = task->details.call.arguments,
                              .argument_count = task->details.call.argument_count,
                              .captured_values = description.captured_values};
+        sxml_take_ir_call_owner(task, &call);
         return sxml_machine_enter_ir_function(context, &call);
     }
     if (operations == &sxml_native_function_body_operations) {
@@ -6242,6 +6252,54 @@ static inline sxml_status sxml_static_leaf_value(sxml_dynamic_context *context,
 }
 
 /* STATIC_CALL (XPath 4.0, section 4.5.1): arguments coerced by lowering. */
+static bool sxml_machine_charge_inline_step(sxml_dynamic_context *context);
+
+/* Bound static calls transfer their arguments straight into the callee
+   frame. The pending CALL form preserves the machine's limit handling
+   if it cannot take the call's turn here. */
+static sxml_status sxml_start_static_ir_call(sxml_dynamic_context *context,
+                                             const sxml_ir_static_call *static_call) {
+    const sxml_ir_unit *unit = sxml_machine_top(context)->function->unit;
+    sxml_sequence inline_arguments[SXML_INLINE_IR_ARGUMENT_COUNT];
+    const size_t count = static_call->arguments.atom_count;
+    sxml_ir_call call = {
+        .callee = sxml_ir_unit_get_function(unit, static_call->target.function),
+        .argument_count = count,
+        .arguments_are_inline = count <= SXML_INLINE_IR_ARGUMENT_COUNT,
+    };
+    if (call.arguments_are_inline) {
+        const sxml_ir_atom_view atoms = sxml_ir_unit_get_atoms(unit, static_call->arguments);
+        call.arguments = inline_arguments;
+        call.argument_count = 0;
+        for (size_t index = 0; index < atoms.atom_count; ++index) {
+            const sxml_status status = sxml_machine_copy_atom(context, atoms.atoms[index],
+                                                              &inline_arguments[index]);
+            if (status != SXML_STATUS_OK) {
+                sxml_release_ir_call(context, &call);
+                return status;
+            }
+            call.argument_count += 1;
+        }
+    } else {
+        const sxml_status status = sxml_machine_copy_atoms(context, static_call->arguments, &call.arguments);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    if (sxml_machine_charge_inline_step(context)) {
+        return sxml_machine_enter_ir_function(context, &call);
+    }
+    sxml_call_state pending = {.callee = call.callee, .argument_count = count,
+                               .arguments_are_inline = call.arguments_are_inline};
+    if (call.arguments_are_inline) {
+        memcpy(pending.inline_arguments, inline_arguments, count * sizeof(*inline_arguments));
+    } else {
+        pending.arguments = call.arguments;
+    }
+    sxml_machine_become_call(context, &pending);
+    return SXML_STATUS_OK;
+}
+
 static sxml_status sxml_start_static_call(sxml_dynamic_context *context,
                                           const sxml_ir_static_call *static_call) {
     sxml_evaluator_task *task = sxml_machine_top(context);
@@ -6276,32 +6334,8 @@ static sxml_status sxml_start_static_call(sxml_dynamic_context *context,
         }
         return status;
     }
-    case SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION: {
-        sxml_call_state call = {
-            .callee = sxml_ir_unit_get_function(task->function->unit, target.function),
-            .argument_count = static_call->arguments.atom_count,
-            .arguments_are_inline = static_call->arguments.atom_count <= SXML_INLINE_IR_ARGUMENT_COUNT,
-        };
-        if (call.arguments_are_inline) {
-            const sxml_ir_atom_view atoms =
-                sxml_ir_unit_get_atoms(task->function->unit, static_call->arguments);
-            call.argument_count = 0;
-            for (size_t index = 0; index < atoms.atom_count; ++index) {
-                status = sxml_machine_copy_atom(context, atoms.atoms[index], &call.inline_arguments[index]);
-                if (status != SXML_STATUS_OK) {
-                    sxml_release_arguments(context, &call);
-                    return status;
-                }
-                call.argument_count += 1;
-            }
-        } else {
-            status = sxml_machine_copy_atoms(context, static_call->arguments, &call.arguments);
-        }
-        if (status == SXML_STATUS_OK) {
-            sxml_machine_become_call(context, &call);
-        }
-        return status;
-    }
+    case SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION:
+        return sxml_start_static_ir_call(context, static_call);
     case SXML_IR_FUNCTION_TARGET_KIND_CONSTRUCTOR: {
         sxml_atom_values values;
         status = sxml_atom_values_read(context, static_call->arguments, &values);
@@ -6608,6 +6642,52 @@ static sxml_status sxml_start_dynamic_call(sxml_dynamic_context *context,
     return SXML_STATUS_OK;
 }
 
+static bool sxml_frame_type_guard(const sxml_item_heap *heap, const sxml_ir_coercion *coercion,
+                                  sxml_sequence value) {
+    const sxml_ir_type_guard guard = coercion->guard;
+    const sxml_occurrence occurrence = coercion->sequence_type.occurrence;
+    const sxml_item_representation representation = sxml_item_get_representation(value.content);
+    if (representation == SXML_ITEM_REPRESENTATION_NONE) {
+        return (occurrence & SXML_OCCURRENCE_ZERO) != 0;
+    }
+    if (guard.kind == SXML_IR_TYPE_GUARD_MAP || guard.kind == SXML_IR_TYPE_GUARD_ARRAY) {
+        return representation == (guard.kind == SXML_IR_TYPE_GUARD_MAP
+            ? SXML_ITEM_REPRESENTATION_MAP_CELL : SXML_ITEM_REPRESENTATION_ARRAY_CELL);
+    }
+    const bool any_node = guard.node_kind == SXML_NODE_KIND_ANY ||
+                          guard.kind == SXML_IR_TYPE_GUARD_GENERIC_NODE;
+    if (representation == SXML_ITEM_REPRESENTATION_VECTOR_CELL) {
+        sxml_stored_node_span nodes;
+        const bool allows_many = occurrence == SXML_OCCURRENCE_ONE_OR_MORE ||
+                                 occurrence == SXML_OCCURRENCE_ZERO_OR_MORE;
+        if (!sxml_sequence_read_stored_node_span(value, &nodes) ||
+            (nodes.count > 1 && !allows_many)) {
+            return false;
+        }
+        return any_node || (nodes.common_kind == guard.node_kind &&
+            (guard.name.index == 0 || (guard.name.index == nodes.common_name.index &&
+                                      nodes.tree->name_pool == sxml_item_heap_get_name_pool(heap))));
+    }
+    if (representation != SXML_ITEM_REPRESENTATION_NODE) {
+        return guard.kind == SXML_IR_TYPE_GUARD_GENERIC_NODE &&
+               representation == SXML_ITEM_REPRESENTATION_JSON_NODE_CELL;
+    }
+    if (any_node) {
+        return true;
+    }
+    sxml_node_reference node;
+    if (sxml_item_get_node(value.content, &node) != SXML_STATUS_OK ||
+        (guard.name.index != 0 && node.tree->name_pool != sxml_item_heap_get_name_pool(heap))) {
+        return false;
+    }
+    const sxml_node_test test = {.node_kind = (sxml_node_kind)guard.node_kind,
+        .name_test = {.name_test_kind = guard.name.index == 0
+                       ? SXML_NAME_TEST_KIND_ANY_NAME : SXML_NAME_TEST_KIND_EXPANDED_NAME,
+                      .expanded_name = guard.name}};
+    bool matches;
+    return sxml_arena_test_simple_node(node, &test, &matches) && matches;
+}
+
 /* Expressions whose value needs no nested evaluation. */
 static sxml_status sxml_make_leaf_value(sxml_dynamic_context *context,
     const sxml_ir_expression *expression,
@@ -6766,7 +6846,9 @@ static sxml_status sxml_make_leaf_value(sxml_dynamic_context *context,
     }
     case SXML_IR_EXPRESSION_KIND_COERCE:
         status = sxml_machine_read_atom(context, expression->coercion.value, &value);
-        if (status == SXML_STATUS_OK && expression->coercion.is_identity) {
+        if (status == SXML_STATUS_OK && (expression->coercion.is_identity ||
+            (expression->coercion.guard.kind != SXML_IR_TYPE_GUARD_NONE &&
+             sxml_frame_type_guard(context->item_heap, &expression->coercion, value)))) {
             sxml_sequence_retain(value);
             *result = value;
             return SXML_STATUS_OK;
@@ -7938,6 +8020,27 @@ typedef struct sxml_frame_run {
     bool yields;
 } sxml_frame_run;
 
+static sxml_status sxml_branch_on_register(sxml_dynamic_context *context,
+                                          const sxml_ir_conditional *conditional) {
+    sxml_sequence condition;
+    sxml_status status = sxml_machine_read_atom(context, conditional->condition, &condition);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_effective_boolean_value truth;
+    if (condition.content.representation == SXML_ITEM_REPRESENTATION_BOOLEAN) {
+        truth.is_true = condition.content.payload.integer != 0;
+    } else {
+        status = sxml_evaluator_compute_effective_boolean_value(condition, context->error_record, &truth);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    sxml_machine_top(context)->expression = truth.is_true ? conditional->then_branch
+                                                           : conditional->else_branch;
+    return SXML_STATUS_OK;
+}
+
 /* Finish consecutive predecoded bindings in the current register frame.
    The untouched continuation can suspend, enter a physical plan, or
    deliver its result exactly as it would after an ordinary LET. */
@@ -7949,6 +8052,19 @@ static sxml_frame_run sxml_run_frame_registers(sxml_dynamic_context *context,
     while (expression->frame_opcode != SXML_FRAME_ORDINARY &&
            expression->register_plan == NULL && expression->forward_path == NULL &&
            expression->attribute_lookup == NULL && expression->deferred_input.value == 0) {
+        if (expression->frame_opcode == SXML_FRAME_BRANCH) {
+            const sxml_status status = sxml_branch_on_register(context, &expression->conditional);
+            if (status != SXML_STATUS_OK) {
+                return (sxml_frame_run){.status = status};
+            }
+            if (!sxml_machine_charge_inline_step(context)) {
+                return (sxml_frame_run){.yields = true};
+            }
+            task = sxml_machine_top(context);
+            expression = sxml_ir_unit_get_expression(unit, task->expression);
+            run.advances = true;
+            continue;
+        }
         const sxml_ir_let *binding = &expression->let;
         const sxml_ir_expression_index index = binding->bound_expression;
         const sxml_ir_expression *operand = sxml_ir_unit_get_expression(unit, index);
@@ -8156,19 +8272,10 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
         case SXML_IR_EXPRESSION_KIND_CONDITIONAL: {
             /* XPath 4.0, section 4.14: the effective boolean value chooses;
                the branch replaces the conditional (tail). */
-            sxml_sequence condition = sxml_sequence_empty();
-            sxml_status status = sxml_machine_read_atom(context, expression->conditional.condition, &condition);
-            sxml_effective_boolean_value effective_boolean_value = {.is_true = false};
-            if (status == SXML_STATUS_OK) {
-                status = sxml_evaluator_compute_effective_boolean_value(
-                    condition, context->error_record, &effective_boolean_value);
-            }
+            const sxml_status status = sxml_branch_on_register(context, &expression->conditional);
             if (status != SXML_STATUS_OK) {
                 return status;
             }
-            task->expression = effective_boolean_value.is_true
-                                   ? expression->conditional.then_branch
-                                   : expression->conditional.else_branch;
             break;
         }
         case SXML_IR_EXPRESSION_KIND_STATIC_CALL:
