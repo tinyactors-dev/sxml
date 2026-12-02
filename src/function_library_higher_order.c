@@ -3923,6 +3923,15 @@ static const sxml_resumable_native_body for_each_body = {
 };
 
 static sxml_status step_filter(const sxml_native_step_request *request, sxml_native_step *step) {
+    if (request->step_number == 0 && request->item_demand == 0 &&
+        !request->has_input_cursor && !request->yields_items) {
+        bool handled;
+        sxml_sequence result;
+        const sxml_status status = sxml_evaluate_scalar_filter(request->call, &handled, &result);
+        if (status != SXML_STATUS_OK || handled) {
+            return status != SXML_STATUS_OK ? status : finish_with(result, step);
+        }
+    }
     return sxml_traversal_step(request, step, SXML_TRAVERSAL_OPERATION_FILTER);
 }
 

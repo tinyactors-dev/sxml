@@ -903,3 +903,14 @@ values and types across items.
 A `for-each` callback using an offset passed to its enclosing
 function fell from 433,011,602 to 5,593,259 native instructions
 over 100,000 items. Both runs returned 49,950,000.
+
+## Selecting by a Boolean register column
+
+A straight-line `filter` predicate can evaluate a block of
+stored integers and use its Boolean result column to select
+the original values in order. Prefix queries and lazy inputs
+continue through the resumable filter.
+
+Filtering 100,000 integers and checking their count and sum
+fell from 344,078,226 to 9,135,492 native instructions.
+Both runs selected 20,060 items with a sum of 1,002,510,588.

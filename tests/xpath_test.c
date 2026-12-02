@@ -1824,6 +1824,24 @@ static void test_scalar_callbacks_keep_captured_values(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_scalar_filter_preserves_order_and_prefix_demand(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $limit := 7, $descending := filter(reverse(1 to 67), fn($x, $p) { $p le $limit }) "
+            "return (count($descending), head($descending), $descending[last()], sum($descending), "
+            "count(filter(1 to 65, fn($x) { true() })), "
+            "head(filter(1 to 65, fn($x) { 1 idiv (2 - $x) eq 1 })))"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("7 67 61 448 65 1")));
+    run.expression_text = TEXT("sum(filter(1 to 65, fn($x) { 1 idiv (65 - $x) eq 0 }))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_DYNAMIC_ERROR);
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
@@ -1840,6 +1858,8 @@ static const sxml_test_case xpath_test_cases[] = {
      .function = test_aggregates_read_stored_integer_parts},
     {.name = "scalar_callbacks_keep_captured_values",
      .function = test_scalar_callbacks_keep_captured_values},
+    {.name = "scalar_filter_preserves_order_and_prefix_demand",
+     .function = test_scalar_filter_preserves_order_and_prefix_demand},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",
