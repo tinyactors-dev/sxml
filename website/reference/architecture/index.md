@@ -2426,3 +2426,42 @@ Both outputs matched byte for byte. The gains were 0.4% and 0.6%.
 An ordinary binding could already evaluate many simple operands in
 place. The new runs extend that behavior across several bindings and
 give the compiler a place to use stronger proofs about their operands.
+
+## What Lua and SQLite teach us about register execution
+
+Lua enters a callee's register frame directly and specializes common
+operations on tagged values. SXML now transfers a static call's
+arguments directly into the callee frame. The evaluator still charges
+the call's logical step and preserves argument ownership, tail position,
+and error handling. Consecutive frame operations can also follow
+conditional branches. A Boolean register gives the branch its answer
+directly. Other values use the full XPath effective Boolean value rules.
+[Lua 5.4 VM source](https://www.lua.org/source/5.4/lvm.c.html)
+
+SQLite's bytecode gives each prepared program numbered registers and
+lets opcodes act on the register's current value kind. SXML predecodes
+positive type guards for unconstrained maps and arrays and for simple
+XML node tests. A stored path span can satisfy a matching node type and
+cardinality from its existing metadata. A guard miss runs the usual XDM
+coercion, including any needed conversion or type error.
+[SQLite bytecode engine](https://sqlite.org/opcode.html)
+
+The scalar compiler also propagates type facts along forward edges and
+keeps only facts true on every incoming edge. That removes checks already
+guaranteed by earlier operations. Single-row execution can consume a
+comparison and its following branch together. It performs checked
+machine arithmetic directly on the unboxed register values. Overflow and
+other values outside that representation use ordinary XDM evaluation.
+
+| XQuery evaluation | Before | After | Fewer instructions |
+| --- | ---: | ---: | ---: |
+| Branch-heavy integer loop, 200,000 rounds | 90,258,650 | 75,564,526 | 16.3% |
+| Workbook compiler | 1,978,453,254 | 1,929,820,350 | 2.5% |
+| C bootstrap compiler, `memory.c` | 567,214,689 | 556,323,148 | 1.9% |
+
+These are native Callgrind instruction counts from equivalent Release
+builds, against commit `5853d374f`. All three outputs matched byte
+for byte. The integer benchmark is `register-branch-loop.xq` and
+returns `551878`. The XMark extraction, grouping, and join controls
+also returned identical results. Their instruction counts changed
+by less than 0.01% across three warmed evaluations.
