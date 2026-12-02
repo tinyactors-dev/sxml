@@ -521,8 +521,9 @@ typedef struct sxml_item_span {
  * in O(1) for a stored input: a range stays a range, a vector or a
  * sequence slice gives a sequence slice that shares the items of its
  * slice base (src/xdm_sequence.c says when a short one is copied
- * instead). A concatenation or lazy input is read item by item into a
- * vector, as far as the span reaches.
+ * instead). A stored concatenation shares its whole parts and slices the
+ * boundary parts. Deferred input is read item by item as far as the span
+ * reaches.
  *
  * Returns the input's failures (a lazy input's error) and the heap's.
  */

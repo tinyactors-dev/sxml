@@ -1903,3 +1903,16 @@ The XML `subsequence` pipeline that materialized 16,000 nodes went from
 size and original node identities matched. The workbook and C queries
 produced identical bytes with increases of about 0.004% and 0.14% at
 this checkpoint.
+
+## Slicing stored concatenations
+
+When all part lengths are known, a slice can locate its boundaries
+with the concatenation's cumulative lengths. It retains the whole
+parts between those boundaries and trims the boundary parts in their
+original representation. Positional predicates can use the same
+operation. A deferred producer still reads only the requested prefix.
+
+Selecting across three ranges containing 2.4 million items went from
+2,883,367,952 native instructions to 26,684 with identical results.
+A regression also checks both sides of a boundary between two
+billion-item ranges.

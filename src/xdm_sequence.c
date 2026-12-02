@@ -15,6 +15,8 @@
  */
 #include "xdm_internal.h"
 
+#include "memory_internal.h"
+
 #include <stdalign.h>
 #include <string.h>
 
@@ -485,6 +487,20 @@ static sxml_status sxml_concatenation_cell_count(
     return SXML_STATUS_OK;
 }
 
+static size_t resolved_part_at(const sxml_concatenation_cell *concatenation, uint64_t index) {
+    size_t lower = 0;
+    size_t upper = concatenation->resolved_part_count;
+    while (lower < upper) {
+        const size_t middle = lower + (upper - lower) / 2;
+        if (concatenation->parts[middle].part_end <= index) {
+            lower = middle + 1;
+        } else {
+            upper = middle;
+        }
+    }
+    return lower;
+}
+
 /*
  * Reads the item at request.item_index: by binary search over the resolved
  * parts, else by walking the unresolved ones in order. Each part is asked
@@ -501,24 +517,13 @@ static sxml_status sxml_concatenation_cell_get_item(sxml_cell *cell,
     if (resolved_part_count != 0 &&
         request.item_index <
             concatenation->parts[resolved_part_count - 1].part_end) {
-        size_t low_part_index = 0;
-        size_t high_part_index = resolved_part_count - 1;
-        while (low_part_index < high_part_index) {
-            size_t middle_part_index =
-                low_part_index + (high_part_index - low_part_index) / 2;
-            if (concatenation->parts[middle_part_index].part_end >
-                request.item_index) {
-                high_part_index = middle_part_index;
-            } else {
-                low_part_index = middle_part_index + 1;
-            }
-        }
+        const size_t part_index = resolved_part_at(concatenation, request.item_index);
         return sxml_sequence_get_item(
-            concatenation->parts[low_part_index].sequence,
+            concatenation->parts[part_index].sequence,
             (sxml_item_request){
                 .item_index = request.item_index -
                               sxml_concatenation_get_part_start(
-                                  concatenation, low_part_index),
+                                  concatenation, part_index),
                 .error_record = request.error_record},
             item);
     }
@@ -888,9 +893,8 @@ static sxml_status sxml_sequence_copy_span(sxml_item_heap *item_heap,
     return status;
 }
 
-sxml_status sxml_sequence_make_slice(sxml_item_heap *item_heap,
-                                     const sxml_item_span *span,
-                                     sxml_sequence *sequence) {
+static sxml_status make_direct_slice(sxml_item_heap *item_heap, const sxml_item_span *span,
+                                      sxml_sequence *sequence) {
     const sxml_sequence input = span->input;
     if (input.content.representation ==
         SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL) {
@@ -975,6 +979,83 @@ sxml_status sxml_sequence_make_slice(sxml_item_heap *item_heap,
     *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL,
                                         slice_cell);
     return SXML_STATUS_OK;
+}
+
+/* Stored parts have known boundaries. Retain whole parts and slice only
+   the two that a boundary crosses. Deferred concatenations use the
+   ordinary prefix-reading path. */
+static sxml_status make_concatenation_slice(sxml_item_heap *heap, const sxml_item_span *span,
+                                             sxml_sequence *sequence) {
+    uint64_t count;
+    if (!sxml_sequence_read_stored_count(span->input, &count)) {
+        return sxml_sequence_copy_span(heap, span, sequence);
+    }
+    const uint64_t end = span->has_end && span->end_index < count ? span->end_index : count;
+    if (span->first_index >= end) {
+        *sequence = sxml_sequence_empty();
+        return SXML_STATUS_OK;
+    }
+    if (span->first_index == 0 && end == count) {
+        sxml_sequence_retain(span->input);
+        *sequence = span->input;
+        return SXML_STATUS_OK;
+    }
+    sxml_concatenation_cell *cell = sxml_concatenation_cell_from_cell(sxml_item_get_cell(span->input.content));
+    sxml_status status = sxml_concatenation_cell_count(&cell->cell, span->error_record, &count);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    const size_t first = resolved_part_at(cell, span->first_index);
+    const size_t last = resolved_part_at(cell, end - 1);
+    const size_t part_count = last - first + 1;
+    sxml_sequence inline_parts[4];
+    sxml_sequence *parts = inline_parts;
+    const sxml_allocator allocator = sxml_item_heap_as_allocator(heap);
+    if (part_count > sizeof(inline_parts) / sizeof(*inline_parts)) {
+        void *memory;
+        status = sxml_allocator_allocate_array(allocator,
+            (sxml_array_allocation_request){.element_count = part_count, .element_size = sizeof(sxml_sequence),
+                .element_alignment = alignof(sxml_sequence)}, &memory);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        parts = memory;
+    }
+    size_t prepared = 0;
+    while (status == SXML_STATUS_OK && prepared < part_count) {
+        const size_t index = first + prepared;
+        const uint64_t start = sxml_concatenation_get_part_start(cell, index);
+        const uint64_t stop = cell->parts[index].part_end;
+        const sxml_sequence part = cell->parts[index].sequence;
+        if (span->first_index <= start && stop <= end) {
+            sxml_sequence_retain(part);
+            parts[prepared] = part;
+        } else {
+            status = make_direct_slice(heap, &(sxml_item_span){.input = part,
+                .first_index = span->first_index > start ? span->first_index - start : 0,
+                .has_end = true, .end_index = (end < stop ? end : stop) - start,
+                .error_record = span->error_record}, &parts[prepared]);
+        }
+        prepared += status == SXML_STATUS_OK;
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_concatenate(heap,
+            (sxml_sequence_view){.sequences = parts, .sequence_count = part_count}, sequence);
+    }
+    for (size_t i = 0; i < prepared; ++i) {
+        sxml_sequence_release(parts[i]);
+    }
+    if (parts != inline_parts) {
+        sxml_allocator_release(allocator, parts);
+    }
+    return status;
+}
+
+sxml_status sxml_sequence_make_slice(sxml_item_heap *heap, const sxml_item_span *span, sxml_sequence *sequence) {
+    if (span->input.content.representation == SXML_ITEM_REPRESENTATION_CONCATENATION_CELL) {
+        return make_concatenation_slice(heap, span, sequence);
+    }
+    return make_direct_slice(heap, span, sequence);
 }
 
 bool sxml_sequence_read_slice_span(sxml_sequence sequence, sxml_item_span *span) {

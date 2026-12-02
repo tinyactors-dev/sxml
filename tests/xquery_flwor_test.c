@@ -275,6 +275,10 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $values := (1 to 4, 10 to 12, 20 to 23, 30 to 33, 40 to 43, 50 to 54, 60 to 63) "
+     "return (subsequence($values, 4, 19), $values[position() ge 24], "
+     "count(subsequence($values, 30)), ($values[position() le 1])[last()])",
+     "4 10 11 12 20 21 22 23 30 31 32 33 40 41 42 43 50 51 52 54 60 61 62 63 0 1"},
     {"let $scale := 3, $shift := 1, "
      "$convert := fn($n as xs:integer) as xs:integer { $n * $scale + $shift } "
      "return ($convert(7), $convert(9223372036854775807))",
@@ -595,6 +599,23 @@ static void test_large_stored_array(sxml_test_state *state) {
     fixture_destroy(&test_fixture);
 }
 
+static void test_large_stored_concatenation(sxml_test_state *state) {
+    static fixture test_fixture;
+    static query_outcome outcome;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    evaluate_query(&test_fixture,
+        "let $values := (1 to 1000000000, -1000000000 to -1), "
+        "$crossing := subsequence($values, 1000000000, 1000000001), "
+        "$negative := $values[position() gt 1000000000] "
+        "return (count($crossing), $crossing[1], $crossing[2], $crossing[last()], "
+        "count($negative), $negative[1], $negative[last()])", &outcome);
+    SXML_TEST_EXPECT(state, outcome.status == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strcmp(outcome.text,
+        "1000000001 1000000000 -1000000000 -1 1000000000 -1000000000 -1") == 0);
+    SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
+    fixture_destroy(&test_fixture);
+}
+
 /* ------------------------------------------------------ Static errors */
 
 typedef struct error_case {
@@ -672,6 +693,7 @@ static const sxml_test_case xquery_flwor_test_cases[] = {
     {.name = "queries_match_golden_text", .function = test_queries_match_golden_text},
     {.name = "queries_give_values", .function = test_queries_give_values},
     {.name = "large_stored_array", .function = test_large_stored_array},
+    {.name = "large_stored_concatenation", .function = test_large_stored_concatenation},
     {.name = "static_errors_have_codes", .function = test_static_errors_have_codes},
     {.name = "queries_survive_every_allocation_failure",
      .function = test_queries_survive_every_allocation_failure},

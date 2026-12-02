@@ -4776,9 +4776,8 @@ static void sxml_filter_find_positions(sxml_dynamic_context *context,
 /*
  * A positional filter over a stored input (a vector, a sequence slice or
  * a range) is the slice of its input at those positions, shared, not
- * copied (sxml_sequence_make_slice): one step, as the FILTER's turn,
- * instead of one per item. A concatenation or a lazy input is left to
- * the loop, which reads it item by item as before.
+ * copied (sxml_sequence_make_slice): one step, as the FILTER's turn.
+ * The loop still reads deferred inputs item by item.
  */
 typedef struct sxml_position_filter {
     bool is_handled;
@@ -4811,8 +4810,10 @@ static sxml_status sxml_filter_by_positions(sxml_dynamic_context *context,
     outcome->is_handled = false;
     const sxml_sequence input = sxml_machine_top(context)->details.loop.input;
     const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
-    if (representation == SXML_SEQUENCE_REPRESENTATION_CONCATENATION ||
-        representation == SXML_SEQUENCE_REPRESENTATION_LAZY) {
+    uint64_t stored_count;
+    if (representation == SXML_SEQUENCE_REPRESENTATION_LAZY ||
+        (representation == SXML_SEQUENCE_REPRESENTATION_CONCATENATION &&
+         !sxml_sequence_read_stored_count(input, &stored_count))) {
         return SXML_STATUS_OK;
     }
     const sxml_evaluator_task *task = sxml_machine_top(context);
