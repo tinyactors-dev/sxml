@@ -555,14 +555,29 @@ static bool compile_ancestor_count(const sxml_ir_unit *unit, const sxml_ir_expre
     }
     const sxml_native_function *function = call->static_call.target.native_function;
     const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(unit, call->static_call.arguments);
-    sxml_name_identifier name;
+    sxml_type_description description;
     if (function->function_namespace != SXML_NAMESPACE_FUNCTIONS ||
         !sxml_byte_view_equals(function->local_name, SXML_BYTE_VIEW_FROM_LITERAL("count")) ||
         arguments.atom_count != 1 || !atom_reads_slot(arguments.atoms[0], input) ||
-        !named_path_step(unit, &axis->step, &name, false) || name.index == 0) {
+        sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(unit->item_heap),
+            axis->step.node_test, &description) != SXML_STATUS_OK ||
+        description.variety != SXML_TYPE_VARIETY_NODE_TEST) {
+        return false;
+    }
+    const sxml_node_test *test = &description.variety_details.node_test;
+    const bool matches_nodes = test->node_kind == SXML_NODE_KIND_ANY;
+    if (test->is_schema_declaration || test->type_annotation.index != SXML_TYPE_NONE ||
+        (!matches_nodes && test->node_kind != SXML_NODE_KIND_ELEMENT)) {
+        return false;
+    }
+    sxml_name_identifier name = {0};
+    if (!matches_nodes && test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME) {
+        name = test->name_test.expanded_name;
+    } else if (test->name_test.name_test_kind != SXML_NAME_TEST_KIND_ANY_NAME) {
         return false;
     }
     *path = (sxml_forward_path){.input = axis->step.origin, .count = 1, .counts_ancestors = true,
+        .ancestor_matches_nodes = matches_nodes,
         .steps = {{.axis = axis->step.axis, .name = name}}};
     return true;
 }

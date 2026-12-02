@@ -7403,8 +7403,10 @@ static bool sxml_read_ancestor_count(sxml_dynamic_context *context, const sxml_f
     }
     uint64_t examined;
     const sxml_forward_path_step step = path->steps[0];
-    const uint32_t count = sxml_arena_count_named_ancestors(
-        root, step.name, step.axis == SXML_AXIS_ANCESTOR_OR_SELF, &examined);
+    const uint32_t count = sxml_arena_count_ancestors(
+        (sxml_ancestor_count_request){.origin = root, .name = step.name,
+            .includes_self = step.axis == SXML_AXIS_ANCESTOR_OR_SELF,
+            .matches_nodes = path->ancestor_matches_nodes}, &examined);
     *status = sxml_dynamic_context_charge_steps(context, examined + 1);
     if (*status == SXML_STATUS_OK) {
         *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(count));

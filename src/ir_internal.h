@@ -1279,6 +1279,7 @@ typedef struct sxml_forward_path {
     uint8_t step_cost[SXML_FORWARD_PATH_MAX_STEPS + 1];
     bool selects_last;
     bool counts_ancestors;
+    bool ancestor_matches_nodes;
     sxml_ir_slot result_slot;
     sxml_ir_expression_index continuation;
     sxml_forward_path_step steps[SXML_FORWARD_PATH_MAX_STEPS];

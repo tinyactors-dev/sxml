@@ -1091,3 +1091,12 @@ On a tree with 1,040 nested elements and additional leaf siblings,
 four counts took 4,276,063 native instructions, down from
 1,391,935,733. The results matched, including a count of ancestors
 from attribute nodes and a name that never occurs.
+
+Wildcard ancestor counts can read the element depth directly. A bit
+records whether the parent chain also reaches a document node, so
+`ancestor::*` and `ancestor::node()` keep their respective counts.
+The depth table is built on demand in document order, one parent
+lookup per node.
+
+Four wildcard counts on the same tree fell from 2,011,916,651 to
+3,398,584 native instructions. All results matched.

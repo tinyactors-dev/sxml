@@ -2429,10 +2429,10 @@ bool sxml_arena_find_named_descendants(sxml_named_descendant_cursor cursor,
     return true;
 }
 
-uint32_t sxml_arena_count_named_ancestors(sxml_node_reference origin, sxml_name_identifier name,
-                                         bool includes_self, uint64_t *examined) {
-    sxml_tree *tree = origin.tree;
-    const uint32_t number = origin.node_index.index;
+static bool read_named_ancestor_count(sxml_ancestor_count_request request,
+                                       uint32_t *count, uint64_t *examined) {
+    sxml_tree *tree = request.origin.tree;
+    const uint32_t number = request.origin.node_index.index;
     const sxml_tree_optimization_slot slot = SXML_TREE_OPTIMIZATION_ANCESTOR_NAMES;
     sxml_arena_element_names *index = tree->optimizations[slot];
     *examined = 0;
@@ -2449,34 +2449,144 @@ uint32_t sxml_arena_count_named_ancestors(sxml_node_reference origin, sxml_name_
         }
     }
     if (index != NULL && index->name_count != 0) {
-        const uint32_t key = name.index - index->first_name;
+        const uint32_t key = request.name.index - index->first_name;
         if (key >= index->name_count) {
-            return 0;
+            *count = 0;
+            return true;
         }
         const uint32_t *starts = index->offsets + index->name_count + 1 + index->offsets[key];
         const uint32_t *ends = starts + index->offsets[index->name_count];
-        const size_t count = index->offsets[key + 1] - index->offsets[key];
+        const size_t length = index->offsets[key + 1] - index->offsets[key];
         /* A matching ancestor has opened at this position and has yet to
            close. Strictly earlier starts exclude the origin itself. */
         *examined += 64;
-        return (uint32_t)(lower_node_number(starts, count, number + (includes_self ? 1 : 0)) -
-                          lower_node_number(ends, count, number));
+        *count = (uint32_t)(lower_node_number(starts, length, number + (request.includes_self ? 1 : 0)) -
+                            lower_node_number(ends, length, number));
+        return true;
     }
+    return false;
+}
+
+typedef struct sxml_arena_ancestor_depths {
+    uint64_t examined;
+    bool has_depths;
+    uint32_t depths[];
+} sxml_arena_ancestor_depths;
+
+/* In a completed XML arena, a parent always precedes its children and
+   attributes. Store the element depth and one bit for a document parent. */
+#define SXML_ANCESTOR_DOCUMENT_BIT UINT32_C(0x80000000)
+
+static sxml_arena_ancestor_depths *build_ancestor_depths(sxml_tree *tree) {
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
-    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
-    uint32_t count = includes_self && node->node_kind == SXML_NODE_KIND_ELEMENT &&
-                     node->node_name.index == name.index;
-    uint32_t parents = 0;
-    while (sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_PARENT)) {
-        node = sxml_arena_tree_get_node(arena, node->parent);
-        count += node->node_kind == SXML_NODE_KIND_ELEMENT && node->node_name.index == name.index;
-        parents += 1;
+    void *memory = NULL;
+    if (sxml_allocator_allocate(tree->optimization_allocator,
+            (sxml_allocation_request){.byte_count = sizeof(sxml_arena_ancestor_depths) +
+                (size_t)tree->node_count * sizeof(uint32_t), .alignment = alignof(sxml_arena_ancestor_depths)},
+            &memory) != SXML_STATUS_OK) {
+        return NULL;
     }
-    if (parents >= 16 && tree->node_count >= 128 && tree->node_count <= 1000000) {
-        index = ensure_element_name_index(tree, slot);
+    sxml_arena_ancestor_depths *index = memory;
+    *index = (sxml_arena_ancestor_depths){.has_depths = true};
+    for (uint32_t i = 0; i < tree->node_count; ++i) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, i);
+        uint32_t depth = 0;
+        if (sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_PARENT)) {
+            const sxml_arena_node *parent = sxml_arena_tree_get_node(arena, node->parent);
+            depth = index->depths[node->parent];
+            depth += parent->node_kind == SXML_NODE_KIND_ELEMENT;
+            if (parent->node_kind == SXML_NODE_KIND_DOCUMENT) {
+                depth |= SXML_ANCESTOR_DOCUMENT_BIT;
+            }
+        }
+        index->depths[i] = depth;
+    }
+    return index;
+}
+
+static bool read_ancestor_depth(sxml_ancestor_count_request request,
+                                 uint32_t *count, uint64_t *examined) {
+    sxml_tree *tree = request.origin.tree;
+    sxml_arena_ancestor_depths *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ANCESTOR_DEPTHS];
+    if (index == NULL) {
+        return false;
+    }
+    if (!index->has_depths) {
+        if (index->examined == UINT64_MAX || index->examined < (uint64_t)tree->node_count * 2) {
+            return false;
+        }
+        *examined = (uint64_t)tree->node_count * 2;
+        sxml_arena_ancestor_depths *built = build_ancestor_depths(tree);
+        if (built == NULL) {
+            index->examined = UINT64_MAX;
+            return false;
+        }
+        sxml_allocator_release(tree->optimization_allocator, index);
+        tree->optimizations[SXML_TREE_OPTIMIZATION_ANCESTOR_DEPTHS] = built;
+        index = built;
+    }
+    const uint32_t number = request.origin.node_index.index;
+    const uint32_t depth = index->depths[number];
+    *count = depth & ~SXML_ANCESTOR_DOCUMENT_BIT;
+    *count += request.matches_nodes && (depth & SXML_ANCESTOR_DOCUMENT_BIT) != 0;
+    if (request.includes_self) {
+        const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+        *count += request.matches_nodes || sxml_arena_tree_get_node(arena, number)->node_kind == SXML_NODE_KIND_ELEMENT;
+    }
+    return true;
+}
+
+static void record_ancestor_walk(sxml_tree *tree, bool wildcard, uint32_t parents) {
+    if (!wildcard) {
+        sxml_arena_element_names *index = ensure_element_name_index(tree, SXML_TREE_OPTIMIZATION_ANCESTOR_NAMES);
         if (index != NULL && index->examined != UINT64_MAX) {
             index->examined += parents;
         }
+        return;
+    }
+    sxml_arena_ancestor_depths *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ANCESTOR_DEPTHS];
+    if (index == NULL) {
+        void *memory = NULL;
+        if (sxml_allocator_allocate(tree->optimization_allocator,
+                (sxml_allocation_request){.byte_count = sizeof(*index), .alignment = alignof(sxml_arena_ancestor_depths)},
+                &memory) != SXML_STATUS_OK) {
+            return;
+        }
+        index = memory;
+        *index = (sxml_arena_ancestor_depths){0};
+        tree->optimizations[SXML_TREE_OPTIMIZATION_ANCESTOR_DEPTHS] = index;
+    }
+    if (index->examined != UINT64_MAX) {
+        index->examined += parents;
+    }
+}
+
+static bool matches_ancestor(const sxml_arena_node *node, sxml_ancestor_count_request request) {
+    return request.matches_nodes || (node->node_kind == SXML_NODE_KIND_ELEMENT &&
+        (request.name.index == 0 || request.name.index == node->node_name.index));
+}
+
+uint32_t sxml_arena_count_ancestors(sxml_ancestor_count_request request, uint64_t *examined) {
+    sxml_tree *tree = request.origin.tree;
+    const uint32_t number = request.origin.node_index.index;
+    const bool wildcard = request.name.index == 0;
+    *examined = 0;
+    uint32_t count;
+    if (wildcard ? read_ancestor_depth(request, &count, examined)
+                 : read_named_ancestor_count(request, &count, examined)) {
+        return count;
+    }
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
+    count = request.includes_self && matches_ancestor(node, request);
+    uint32_t parents = 0;
+    while (sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_PARENT)) {
+        node = sxml_arena_tree_get_node(arena, node->parent);
+        count += matches_ancestor(node, request);
+        parents += 1;
+    }
+    if (parents >= 16 && tree->node_count >= 128 && tree->node_count <= 1000000) {
+        record_ancestor_walk(tree, wildcard, parents);
     }
     *examined += parents;
     return count;

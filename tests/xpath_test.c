@@ -2044,10 +2044,15 @@ static void test_count_ancestors_after_indexing_multiple_names(sxml_test_state *
             "return (sum($d/descendant::n ! count(ancestor::n)), "
             "sum($d/descendant::m ! count(ancestor-or-self::m)), "
             "sum($d/descendant::n/@id ! count(ancestor::n)), "
-            "sum($d/descendant::n ! count(ancestor::unknown)))"),
+            "sum($d/descendant::n ! count(ancestor::unknown)), "
+            "sum($d/descendant::n ! count(ancestor::*)), "
+            "sum($d/descendant::m ! count(ancestor-or-self::node())), "
+            "sum($d/descendant::n/@id ! count(ancestor-or-self::*)), "
+            "sum($d/descendant::n/@id ! count(ancestor-or-self::node())), "
+            "$d ! count(ancestor-or-self::node()), $d ! count(ancestor-or-self::*))"),
     };
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
-    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("6320 6560 3240 0")));
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("6320 6560 3240 0 12960 13280 6560 6720 1 0")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
