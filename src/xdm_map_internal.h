@@ -27,12 +27,14 @@ bool sxml_map_mark_integer_keys(sxml_item map, sxml_integer_key_marks marks);
 enum { SXML_MAP_CURSOR_PATH_CAPACITY = 96 };
 struct sxml_map_node;
 struct sxml_record_cell;
+struct sxml_map_block_edits;
 
 /* A borrowed map's entries in insertion order. Do not edit or release
    the map while the cursor is in use. */
 typedef struct sxml_map_entry_cursor {
     const sxml_map_entry *entries;
     struct sxml_record_cell *record;
+    const struct sxml_map_block_edits *edited_block;
     size_t index;
     size_t prefix_count;
     const struct sxml_map_node *next_tree;

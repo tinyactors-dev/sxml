@@ -4,11 +4,12 @@
  *
  * Imitates src/memory.c for its lifecycle and failure paths and src/xdm.c
  * for its cells. A map item (SXML_ITEM_REPRESENTATION_MAP_CELL) points to
- * one of three cells, told apart by their cell class:
+ * one of these cells, told apart by their cell class:
  *
  * - an entry block, made by sxml_map_make: the entries in entry order in
  *   one cell, plus a hash index for maps of more than
  *   SXML_MAP_SMALL_ENTRY_COUNT entries;
+ * - a shared entry block with a bounded list of replacements and removals;
  * - a persistent map, made by sxml_map_put and sxml_map_remove: an entry
  *   tree and a key tree of map nodes, shared by path copying with the map
  *   it came from, so a change costs O(log n), not a copy of the map;
@@ -75,6 +76,21 @@ typedef struct sxml_entry_block {
     sxml_map_entry entries[];
 } sxml_entry_block;
 
+typedef struct sxml_map_block_edit {
+    size_t index;
+    sxml_sequence value;
+    bool is_removal;
+} sxml_map_block_edit;
+
+typedef struct sxml_map_block_edits {
+    sxml_cell cell;
+    sxml_entry_block *base;
+    size_t count;
+    size_t removed_count;
+    /* Sorted by the index in base. */
+    sxml_map_block_edit edits[];
+} sxml_map_block_edits;
+
 /*
  * A node of an entry tree or a key tree (AVL trees). Nodes are cells, so
  * trees share subtrees by reference. In a key tree the entry's value is the
@@ -120,6 +136,7 @@ typedef struct sxml_record_cell {
 } sxml_record_cell;
 
 static void sxml_entry_block_release_contents(sxml_cell *cell);
+static void sxml_edited_block_release_contents(sxml_cell *cell);
 static void sxml_map_node_release_contents(sxml_cell *cell);
 static void sxml_persistent_map_release_contents(sxml_cell *cell);
 static void sxml_record_cell_release_contents(sxml_cell *cell);
@@ -128,6 +145,11 @@ static const sxml_cell_class sxml_entry_block_class = {
     .class_name = SXML_BYTE_VIEW_INITIALIZER("map entry block"),
     .release_contents = sxml_entry_block_release_contents,
     .sequence_operations = NULL,
+};
+
+static const sxml_cell_class sxml_edited_block_class = {
+    .class_name = SXML_BYTE_VIEW_INITIALIZER("edited map entry block"),
+    .release_contents = sxml_edited_block_release_contents,
 };
 
 static const sxml_cell_class sxml_map_node_class = {
@@ -152,6 +174,7 @@ static const sxml_cell_class sxml_record_cell_class = {
 typedef enum sxml_map_variety {
     SXML_MAP_VARIETY_NOT_A_MAP,
     SXML_MAP_VARIETY_ENTRY_BLOCK,
+    SXML_MAP_VARIETY_EDITED_BLOCK,
     SXML_MAP_VARIETY_PERSISTENT_MAP,
     SXML_MAP_VARIETY_RECORD,
 } sxml_map_variety;
@@ -171,11 +194,18 @@ static sxml_map_variety sxml_map_get_variety(sxml_item map) {
     if (cell_class == &sxml_record_cell_class) {
         return SXML_MAP_VARIETY_RECORD;
     }
+    if (cell_class == &sxml_edited_block_class) {
+        return SXML_MAP_VARIETY_EDITED_BLOCK;
+    }
     return SXML_MAP_VARIETY_NOT_A_MAP;
 }
 
 static sxml_entry_block *sxml_entry_block_of(sxml_item map) {
     return (sxml_entry_block *)sxml_item_get_cell(map);
+}
+
+static const sxml_map_block_edits *sxml_edited_block_of(sxml_item map) {
+    return (const sxml_map_block_edits *)sxml_item_get_cell(map);
 }
 
 static sxml_persistent_map *sxml_persistent_map_of(sxml_item map) {
@@ -231,6 +261,14 @@ static void sxml_entry_block_release_contents(sxml_cell *cell) {
         sxml_map_entry_release(block->entries[entry_index]);
     }
     sxml_entry_block_release_hash_slots(block);
+}
+
+static void sxml_edited_block_release_contents(sxml_cell *cell) {
+    const sxml_map_block_edits *block = (const sxml_map_block_edits *)cell;
+    for (size_t index = 0; index < block->count; ++index) {
+        sxml_sequence_release(block->edits[index].value);
+    }
+    sxml_cell_release(&block->base->cell);
 }
 
 /* Frees a block that was never handed out. */
@@ -1814,11 +1852,36 @@ static size_t sxml_persistent_prefix_size(const sxml_persistent_map *map) {
     return map->prefix == NULL ? 0 : map->prefix->entry_count;
 }
 
+/* Translate an entry position after removals back to the flat block. */
+static size_t edited_block_base_index(const sxml_map_block_edits *block, size_t index) {
+    for (size_t edit = 0; edit < block->count && block->edits[edit].index <= index; ++edit) {
+        index += block->edits[edit].is_removal;
+    }
+    return index;
+}
+
+static sxml_map_entry edited_block_entry(const sxml_map_block_edits *block, size_t index) {
+    const size_t base_index = edited_block_base_index(block, index);
+    sxml_map_entry entry = block->base->entries[base_index];
+    for (size_t edit = 0; edit < block->count && block->edits[edit].index <= base_index; ++edit) {
+        if (block->edits[edit].index == base_index) {
+            entry.value = block->edits[edit].value;
+            break;
+        }
+    }
+    return entry;
+}
+
 sxml_status sxml_map_get_size(sxml_item map, size_t *map_entry_count) {
     switch (sxml_map_get_variety(map)) {
     case SXML_MAP_VARIETY_ENTRY_BLOCK:
         *map_entry_count = sxml_entry_block_of(map)->entry_count;
         return SXML_STATUS_OK;
+    case SXML_MAP_VARIETY_EDITED_BLOCK: {
+        const sxml_map_block_edits *block = sxml_edited_block_of(map);
+        *map_entry_count = block->base->entry_count - block->removed_count;
+        return SXML_STATUS_OK;
+    }
     case SXML_MAP_VARIETY_PERSISTENT_MAP: {
         const sxml_persistent_map *stored = sxml_persistent_map_of(map);
         *map_entry_count = sxml_persistent_prefix_size(stored) +
@@ -1850,6 +1913,7 @@ static sxml_status sxml_record_get_entry(sxml_record_cell *record,
 sxml_status sxml_map_entry_cursor_start(sxml_item map, sxml_map_entry_cursor *cursor) {
     cursor->entries = NULL;
     cursor->record = NULL;
+    cursor->edited_block = NULL;
     cursor->index = 0;
     cursor->prefix_count = 0;
     cursor->next_tree = NULL;
@@ -1861,6 +1925,10 @@ sxml_status sxml_map_entry_cursor_start(sxml_item map, sxml_map_entry_cursor *cu
         cursor->prefix_count = block->entry_count;
         return SXML_STATUS_OK;
     }
+    case SXML_MAP_VARIETY_EDITED_BLOCK:
+        cursor->edited_block = sxml_edited_block_of(map);
+        cursor->prefix_count = cursor->edited_block->base->entry_count - cursor->edited_block->removed_count;
+        return SXML_STATUS_OK;
     case SXML_MAP_VARIETY_PERSISTENT_MAP: {
         const sxml_persistent_map *stored = sxml_persistent_map_of(map);
         if (stored->prefix != NULL) {
@@ -1886,7 +1954,9 @@ sxml_status sxml_map_entry_cursor_next(sxml_map_entry_cursor *cursor, sxml_map_e
         if (cursor->record != NULL) {
             return sxml_record_get_entry(cursor->record, cursor->index++, &step->entry);
         }
-        step->entry = cursor->entries[cursor->index++];
+        const size_t index = cursor->index++;
+        step->entry = cursor->edited_block == NULL ? cursor->entries[index]
+                                                   : edited_block_entry(cursor->edited_block, index);
         return SXML_STATUS_OK;
     }
     while (cursor->next_tree != NULL) {
@@ -1919,6 +1989,9 @@ sxml_status sxml_map_get_entry(sxml_item map, size_t entry_index,
     case SXML_MAP_VARIETY_ENTRY_BLOCK:
         *entry = sxml_entry_block_of(map)->entries[entry_index];
         return SXML_STATUS_OK;
+    case SXML_MAP_VARIETY_EDITED_BLOCK:
+        *entry = edited_block_entry(sxml_edited_block_of(map), entry_index);
+        return SXML_STATUS_OK;
     case SXML_MAP_VARIETY_PERSISTENT_MAP: {
         const sxml_persistent_map *stored = sxml_persistent_map_of(map);
         const size_t prefix_size = sxml_persistent_prefix_size(stored);
@@ -1942,6 +2015,28 @@ static const sxml_map_lookup sxml_map_lookup_not_found = {
     .entry_index = 0,
     .entry = {.key = {.representation = 0}, .value = {{.representation = 0}}},
 };
+
+static sxml_map_lookup find_in_edited_block(const sxml_map_block_edits *block, sxml_item key) {
+    const sxml_key_search search = {.key = key, .key_hash = sxml_atomic_item_hash(key)};
+    size_t base_index;
+    if (!sxml_entry_block_find(block->base, &search, &base_index)) {
+        return sxml_map_lookup_not_found;
+    }
+    sxml_map_lookup lookup = {.is_found = true, .entry_index = base_index,
+                              .entry = block->base->entries[base_index]};
+    for (size_t edit = 0; edit < block->count && block->edits[edit].index <= base_index; ++edit) {
+        const sxml_map_block_edit change = block->edits[edit];
+        if (change.index == base_index) {
+            if (change.is_removal) {
+                return sxml_map_lookup_not_found;
+            }
+            lookup.entry.value = change.value;
+            break;
+        }
+        lookup.entry_index -= change.is_removal;
+    }
+    return lookup;
+}
 
 static bool sxml_persistent_prefix_contains(const sxml_persistent_map *map, sxml_item key) {
     if (map->prefix == NULL) {
@@ -1971,6 +2066,9 @@ sxml_status sxml_map_find(sxml_item map, sxml_item key,
                                     .entry = block->entries[entry_index]};
         return SXML_STATUS_OK;
     }
+    case SXML_MAP_VARIETY_EDITED_BLOCK:
+        *lookup = find_in_edited_block(sxml_edited_block_of(map), key);
+        return SXML_STATUS_OK;
     case SXML_MAP_VARIETY_PERSISTENT_MAP: {
         const sxml_persistent_map *persistent_map = sxml_persistent_map_of(map);
         const sxml_key_search search = {.key = key, .key_hash = sxml_atomic_item_hash(key)};
@@ -2152,12 +2250,65 @@ typedef enum sxml_map_change_kind {
 
 /*
  * Applies a change to an entry block or record: as a copy when the result
- * is small, else on the persistent map made from it.
+ * is small, through a shared block edit when eligible, or on a persistent tree.
  */
 typedef struct sxml_map_change {
     const sxml_map_update *update;
     sxml_map_change_kind change_kind;
 } sxml_map_change;
+
+enum { SXML_MAP_MAXIMUM_BLOCK_EDITS = 8 };
+
+/* Keep a short set of changes over the shared block. Once it fills, the
+   ordinary persistent trees can absorb the changes and any later edits. */
+static bool try_edit_flat_map(sxml_item_heap *heap, const sxml_map_change *change,
+                              const sxml_map_lookup *lookup, sxml_map_variety variety,
+                              sxml_item *map, sxml_status *status) {
+    const sxml_map_block_edits *previous = variety == SXML_MAP_VARIETY_EDITED_BLOCK
+        ? sxml_edited_block_of(change->update->map) : NULL;
+    sxml_entry_block *base = previous == NULL ? sxml_entry_block_of(change->update->map) : previous->base;
+    const size_t old_count = previous == NULL ? 0 : previous->count;
+    const size_t base_index = previous == NULL ? lookup->entry_index
+        : edited_block_base_index(previous, lookup->entry_index);
+    size_t edit = 0;
+    while (edit < old_count && previous->edits[edit].index < base_index) {
+        ++edit;
+    }
+    const bool is_new = edit == old_count || previous->edits[edit].index != base_index;
+    const size_t count = old_count + is_new;
+    if (count > SXML_MAP_MAXIMUM_BLOCK_EDITS) {
+        return false;
+    }
+    sxml_cell *cell = NULL;
+    *status = sxml_item_heap_allocate_cell(
+        heap, &(sxml_cell_request){.cell_class = &sxml_edited_block_class,
+            .byte_count = sizeof(sxml_map_block_edits) + count * sizeof(sxml_map_block_edit),
+            .alignment = alignof(sxml_map_block_edits)}, &cell);
+    if (*status != SXML_STATUS_OK) {
+        return true;
+    }
+    const bool is_removal = change->change_kind == SXML_MAP_CHANGE_KIND_REMOVE;
+    sxml_map_block_edits *block = (sxml_map_block_edits *)cell;
+    block->base = base;
+    sxml_cell_retain(&base->cell);
+    block->count = count;
+    /* lookup found a live key, so we are never replacing an earlier removal. */
+    block->removed_count = (previous == NULL ? 0 : previous->removed_count) + is_removal;
+    if (edit != 0) {
+        memcpy(block->edits, previous->edits, edit * sizeof(*block->edits));
+    }
+    block->edits[edit] = (sxml_map_block_edit){.index = base_index, .is_removal = is_removal,
+        .value = is_removal ? sxml_sequence_empty() : change->update->value};
+    if (edit + 1 < count) {
+        memcpy(block->edits + edit + 1, previous->edits + edit + !is_new,
+               (count - edit - 1) * sizeof(*block->edits));
+    }
+    for (size_t index = 0; index < count; ++index) {
+        sxml_sequence_retain(block->edits[index].value);
+    }
+    *map = sxml_map_item_from_cell(cell, sxml_builtin_type_identifier(SXML_TYPE_MAP));
+    return true;
+}
 
 static sxml_status sxml_map_change_apply(sxml_item_heap *item_heap,
                                          const sxml_map_change *change,
@@ -2194,6 +2345,12 @@ static sxml_status sxml_map_change_apply(sxml_item_heap *item_heap,
         sxml_item_retain(update->map);
         *map = update->map;
         return SXML_STATUS_OK;
+    }
+    if (lookup.is_found &&
+        (variety == SXML_MAP_VARIETY_EDITED_BLOCK ||
+         (variety == SXML_MAP_VARIETY_ENTRY_BLOCK && entry_count >= 64)) &&
+        try_edit_flat_map(item_heap, change, &lookup, variety, map, &status)) {
+        return status;
     }
     size_t result_count = entry_count;
     if (is_removal) {

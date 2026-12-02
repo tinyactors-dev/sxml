@@ -684,7 +684,7 @@ static void test_persistent_maps_scale(sxml_test_state *state) {
     map_fixture_destroy(&fixture);
 }
 
-static void test_large_blocks_convert_on_change(sxml_test_state *state) {
+static void test_large_block_edits_keep_order_and_snapshots(sxml_test_state *state) {
     map_fixture fixture;
     SXML_TEST_REQUIRE(state, map_fixture_create(&fixture) == SXML_STATUS_OK);
     int64_t keys[100];
@@ -709,6 +709,16 @@ static void test_large_blocks_convert_on_change(sxml_test_state *state) {
     SXML_TEST_EXPECT(
         state, map_has_keys_in_order(
                    map, (expected_keys){.keys = keys + 1, .key_count = 99}));
+    SXML_TEST_REQUIRE(state, remove_from(&fixture, integer_key(keys[1]), &map) == SXML_STATUS_OK);
+    SXML_TEST_REQUIRE(
+        state, put_into(&fixture, (put_step){.key = integer_key(keys[50]),
+                                             .value = value_of(integer_key(-1))}, &map) == SXML_STATUS_OK);
+    sxml_map_lookup replaced = find_key(map, integer_key(keys[50]));
+    SXML_TEST_EXPECT(state, replaced.is_found && replaced.entry_index == 48 &&
+                            has_integer(single_item(replaced.entry.value), -1));
+    SXML_TEST_EXPECT(state, has_integer(key_at(map, 48), keys[50]));
+    SXML_TEST_EXPECT(state, !find_key(map, integer_key(keys[1])).is_found);
+    SXML_TEST_EXPECT(state, map_has_keys_in_order(block, (expected_keys){.keys = keys, .key_count = 100}));
     sxml_item_release(map);
     map = block;
     sxml_item_retain(map);
@@ -721,11 +731,15 @@ static void test_large_blocks_convert_on_change(sxml_test_state *state) {
     SXML_TEST_EXPECT(state,
                      map_has_keys_in_order(
                          map, (expected_keys){.keys = keys, .key_count = 100}));
-    /* Shrink a persistent map to nothing. */
+    /* Remove enough keys to promote the edited block, then shrink it to nothing. */
     for (size_t entry_index = 0; entry_index < 100; entry_index += 1) {
         SXML_TEST_REQUIRE(state,
                           remove_from(&fixture, integer_key(keys[entry_index]),
                                       &map) == SXML_STATUS_OK);
+        if (entry_index == 9) {
+            SXML_TEST_EXPECT(state, map_has_keys_in_order(
+                map, (expected_keys){.keys = keys + 10, .key_count = 90}));
+        }
     }
     SXML_TEST_EXPECT(state, size_of(map) == 0);
     SXML_TEST_EXPECT(state, !find_key(map, integer_key(keys[0])).is_found);
@@ -1081,8 +1095,8 @@ static const sxml_test_case xdm_map_test_cases[] = {
      .function = test_keys_compare_by_atomic_equal},
     {.name = "put_keeps_positions", .function = test_put_keeps_positions},
     {.name = "persistent_maps_scale", .function = test_persistent_maps_scale},
-    {.name = "large_blocks_convert_on_change",
-     .function = test_large_blocks_convert_on_change},
+    {.name = "large_block_edits_keep_order_and_snapshots",
+     .function = test_large_block_edits_keep_order_and_snapshots},
     {.name = "large_block_can_be_shared_by_appends",
      .function = test_large_block_can_be_shared_by_appends},
     {.name = "records_share_their_shape",

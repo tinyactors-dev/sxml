@@ -846,3 +846,18 @@ Later replacements and removals can then update only their
 paths. The QT4 case that builds 421,875 distinct string keys
 and edits each in turn passes within the existing 512 MiB
 test budget.
+
+## Sharing flat maps across small edits
+
+Replacing or removing an existing key in a large flat map
+can preserve the underlying hash block and store the edit by
+its entry position. The original and edited values share the
+index. Lookups, entry positions, and iteration account for the
+edits. A version can hold up to eight distinct changes before
+it graduates to persistent trees.
+
+One native evaluation made 200 replacements and 200 removals
+against a shared 10,000-entry map. It fell from 8,721,690,101 to
+71,941,863 instructions. Both runs returned the same value
+checksum, the same 200 successful removals, and the original
+value for key 1.
