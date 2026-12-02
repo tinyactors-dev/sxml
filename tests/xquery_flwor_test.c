@@ -340,6 +340,15 @@ static const value_case value_cases[] = {
      "empty($inside except $left), count($prefix union $adjacent), count($prefix union $distant), "
      "empty($prefix intersect $distant), count($nodes intersect $right))",
      "620 true() true() 180 true() 700 true() 400 400 true() 800"},
+    {"let $nodes := <root>{(1 to 4096) ! <row value='{.}'/>}</root>/row, "
+     "$universe := subsequence($nodes, 201, 3600), $gap := subsequence($nodes, 1301, 1200), "
+     "$outside := $universe except $gap, $window := subsequence($nodes, 401, 3200), "
+     "$common := $outside intersect $window "
+     "return (count($outside), count($common), count($outside union $gap), "
+     "count($outside except $window), ($outside union $gap)[last()] is $nodes[3800], "
+     "$common[900] is $nodes[1300], $common[901] is $nodes[2501], "
+     "count(($window, $universe) union $gap), count($common/self::row))",
+     "2400 2000 3600 400 true() true() true() 3600 2000"},
     {"let $output := (3037000490 to 3037000620) ! (. * . - 7) "
      "return ($output[1], $output[11], $output[12], $output[last()])",
      "9223371976260240093 9223372037000249993 9223372043074250994 9223372765880384393"},

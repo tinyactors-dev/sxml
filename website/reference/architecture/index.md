@@ -2260,16 +2260,29 @@ with the same IDs. The fixture is `sibling-axis-last.xq`.
 
 ## Reusing slices for XML node-set operations
 
-If two operands are slices of the same ordered node vector, the
-evaluator can compute the result from their index bounds whenever it
-forms one contiguous slice. This covers intersection, overlapping
-and adjacent union, and difference that removes a prefix or suffix.
-The result keeps its document order and original node identities.
-Operations with separate storage or a gap in the result use the
-ordinary packed merge.
+The first version used index bounds when two operands were slices of
+the same ordered node vector and the result formed one contiguous
+slice. This covered intersection, overlapping and adjacent union,
+and difference that removed a prefix or suffix. The result kept its
+document order and original node identities.
 
 Computing intersection, union, and both differences for 300 pairs of
 18,000-node slices went from 589,812,594 to 13,968,163 native
 instructions. The results matched. Tests also check node identity,
 adjacent and disjoint operands, and a difference with two separate
 runs. The fixture is `shared-node-slice-sets.xq`.
+
+## Composing node sets from multiple slices
+
+The evaluator can merge several disjoint index intervals from a common
+ordered node vector. It tracks membership on each side as it scans the
+interval boundaries, then passes the surviving slices on as a sequence.
+The same proof lets document-order normalization keep an already
+ordered concatenation. A later set operation can reuse the intervals
+when all its operands still share the same vector.
+
+Removing the middle of a selection and combining the two remaining
+runs with other windows went from 265,744,451 to 9,001,278 native
+instructions across 150 repetitions. Output matched. The earlier
+single-slice control went from 13,968,163 to 14,421,421 instructions,
+an increase of 3.2%. The new fixture is `segmented-node-slice-sets.xq`.

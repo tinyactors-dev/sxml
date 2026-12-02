@@ -1849,6 +1849,25 @@ static sxml_status sxml_make_sorted_nodes(sxml_dynamic_context *dynamic_context,
     return sxml_item_list_finish(&list, dynamic_context->item_heap, result);
 }
 
+static bool ordered_node_concatenation(sxml_sequence sequence) {
+    sxml_concatenation_view concatenation;
+    if (!sxml_sequence_read_concatenation(sequence, &concatenation)) {
+        return false;
+    }
+    sxml_stored_node_span previous = {0};
+    for (size_t part = 0; part < concatenation.count; ++part) {
+        sxml_stored_node_span current;
+        if (!sxml_sequence_read_stored_node_span(concatenation.parts[part].sequence, &current) ||
+            !current.is_document_ordered ||
+            (previous.tree != NULL && (previous.tree != current.tree ||
+             previous.numbers[previous.count - 1] >= current.numbers[0]))) {
+            return false;
+        }
+        previous = current;
+    }
+    return true;
+}
+
 sxml_status sxml_evaluator_make_document_order_value(
     sxml_dynamic_context *dynamic_context,
     const sxml_document_order_request *request, sxml_sequence *result) {
@@ -1857,7 +1876,8 @@ sxml_status sxml_evaluator_make_document_order_value(
     if (representation == SXML_SEQUENCE_REPRESENTATION_EMPTY ||
         representation == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
         representation == SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE ||
-        sxml_sequence_is_ordered_stored_node_view(request->input)) {
+        sxml_sequence_is_ordered_stored_node_view(request->input) ||
+        (representation == SXML_SEQUENCE_REPRESENTATION_CONCATENATION && ordered_node_concatenation(request->input))) {
         sxml_sequence_retain(request->input);
         *result = request->input;
         return SXML_STATUS_OK;
@@ -2047,53 +2067,127 @@ static sxml_status merge_packed_node_sets(sxml_dynamic_context *context, const s
     return status;
 }
 
-/* Two views of a strictly ordered vector share node identity at every
-   index. A result covering one interval can borrow the same storage. */
-static bool shared_node_set_span(const sxml_node_set_request *request, const sxml_packed_set_merge *merge,
-                                 sxml_item_span *result) {
-    sxml_item_span left = {.input = request->left_operand, .has_end = true, .end_index = merge->left.count};
-    sxml_item_span right = {.input = request->right_operand, .has_end = true, .end_index = merge->right.count};
-    const bool left_is_slice = sxml_sequence_read_slice_span(request->left_operand, &left);
-    const bool right_is_slice = sxml_sequence_read_slice_span(request->right_operand, &right);
-    if ((!left_is_slice && !right_is_slice) ||
-        left.input.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL ||
-        right.input.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL ||
-        sxml_item_get_cell(left.input.content) != sxml_item_get_cell(right.input.content)) {
-        return false;
-    }
-    const uint64_t overlap_start = left.first_index > right.first_index ? left.first_index : right.first_index;
-    const uint64_t overlap_end = left.end_index < right.end_index ? left.end_index : right.end_index;
-    switch (merge->operation) {
-    case SXML_NODE_SET_OPERATOR_INTERSECT:
-        left.first_index = overlap_start;
-        left.end_index = overlap_end;
-        break;
-    case SXML_NODE_SET_OPERATOR_UNION:
-        if (overlap_start > overlap_end) {
-            return false;
-        }
-        left.first_index = left.first_index < right.first_index ? left.first_index : right.first_index;
-        left.end_index = left.end_index > right.end_index ? left.end_index : right.end_index;
-        break;
-    case SXML_NODE_SET_OPERATOR_EXCEPT:
-        if (left.first_index == overlap_start) {
-            left.first_index = overlap_end;
-        } else if (left.end_index == overlap_end) {
-            left.end_index = overlap_start;
-        } else {
-            /* Keeping both ends requires two intervals. */
-            return false;
-        }
-        break;
-    }
-    *result = left;
-    return true;
-}
-
 typedef struct sxml_packed_set_outcome {
     bool handled;
     sxml_sequence value;
 } sxml_packed_set_outcome;
+
+enum { SXML_SHARED_NODE_SET_MAXIMUM_PARTS = 8 };
+
+typedef struct sxml_node_set_intervals {
+    sxml_sequence base;
+    /* Even positions open a half-open interval. Odd positions close it. */
+    uint64_t endpoints[SXML_SHARED_NODE_SET_MAXIMUM_PARTS * 2];
+    size_t endpoint_count;
+} sxml_node_set_intervals;
+
+static bool read_node_set_interval(sxml_sequence sequence, sxml_node_set_intervals *set) {
+    sxml_item_span slice;
+    const bool is_slice = sxml_sequence_read_slice_span(sequence, &slice);
+    const sxml_sequence base = is_slice ? slice.input : sequence;
+    sxml_stored_node_span nodes;
+    if (!sxml_sequence_read_stored_node_span(base, &nodes) || !nodes.is_document_ordered ||
+        (set->endpoint_count != 0 && sxml_item_get_cell(base.content) != sxml_item_get_cell(set->base.content))) {
+        return false;
+    }
+    const uint64_t start = is_slice ? slice.first_index : 0;
+    const uint64_t end = is_slice ? slice.end_index : nodes.count;
+    if (set->endpoint_count != 0) {
+        const uint64_t previous_end = set->endpoints[set->endpoint_count - 1];
+        if (start < previous_end) {
+            return false;
+        }
+        if (start == previous_end) {
+            set->endpoints[set->endpoint_count - 1] = end;
+            return true;
+        }
+    }
+    set->base = base;
+    set->endpoints[set->endpoint_count++] = start;
+    set->endpoints[set->endpoint_count++] = end;
+    return true;
+}
+
+static bool read_node_set_intervals(sxml_sequence sequence, sxml_node_set_intervals *set) {
+    sxml_concatenation_view concatenation;
+    if (!sxml_sequence_read_concatenation(sequence, &concatenation)) {
+        return read_node_set_interval(sequence, set);
+    }
+    if (concatenation.count > SXML_SHARED_NODE_SET_MAXIMUM_PARTS) {
+        return false;
+    }
+    for (size_t part = 0; part < concatenation.count; ++part) {
+        if (!read_node_set_interval(concatenation.parts[part].sequence, set)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+typedef struct sxml_shared_node_sets {
+    sxml_node_set_intervals left;
+    sxml_node_set_intervals right;
+    sxml_node_set_operator operation;
+} sxml_shared_node_sets;
+
+static sxml_status merge_node_set_intervals(sxml_item_heap *heap, const sxml_shared_node_sets *sets,
+                                            sxml_sequence *result) {
+    sxml_sequence parts[SXML_SHARED_NODE_SET_MAXIMUM_PARTS * 2];
+    size_t count = 0;
+    size_t left = 0;
+    size_t right = 0;
+    bool contains_point = false;
+    uint64_t start = 0;
+    sxml_status status = SXML_STATUS_OK;
+    while (status == SXML_STATUS_OK && (left < sets->left.endpoint_count || right < sets->right.endpoint_count)) {
+        const uint64_t left_end = left < sets->left.endpoint_count ? sets->left.endpoints[left] : UINT64_MAX;
+        const uint64_t right_end = right < sets->right.endpoint_count ? sets->right.endpoints[right] : UINT64_MAX;
+        const uint64_t endpoint = left_end < right_end ? left_end : right_end;
+        left += left_end == endpoint;
+        right += right_end == endpoint;
+        const bool in_left = (left & 1) != 0;
+        const bool in_right = (right & 1) != 0;
+        const bool contains_next = sets->operation == SXML_NODE_SET_OPERATOR_UNION ? in_left || in_right
+            : sets->operation == SXML_NODE_SET_OPERATOR_INTERSECT ? in_left && in_right : in_left && !in_right;
+        if (contains_point && !contains_next) {
+            status = sxml_sequence_make_slice(heap, &(sxml_item_span){.input = sets->left.base,
+                .first_index = start, .has_end = true, .end_index = endpoint}, &parts[count]);
+            count += status == SXML_STATUS_OK;
+        } else if (!contains_point && contains_next) {
+            start = endpoint;
+        }
+        contains_point = contains_next;
+    }
+    if (status == SXML_STATUS_OK && count < 2) {
+        *result = count == 0 ? sxml_sequence_empty() : parts[0];
+        return status;
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_concatenate(heap,
+            (sxml_sequence_view){.sequences = parts, .sequence_count = count}, result);
+    }
+    for (size_t part = 0; part < count; ++part) {
+        sxml_sequence_release(parts[part]);
+    }
+    return status;
+}
+
+/* Both operands must share the strictly ordered vector that defines their
+   node identities. Sweep the interval endpoints without reading nodes. */
+static sxml_status try_shared_node_sets(sxml_item_heap *heap, const sxml_node_set_request *request,
+                                       sxml_packed_set_outcome *outcome) {
+    sxml_shared_node_sets sets;
+    sets.left.endpoint_count = 0;
+    sets.right.endpoint_count = 0;
+    sets.operation = request->node_set_operator;
+    if (!read_node_set_intervals(request->left_operand, &sets.left) ||
+        !read_node_set_intervals(request->right_operand, &sets.right) ||
+        sxml_item_get_cell(sets.left.base.content) != sxml_item_get_cell(sets.right.base.content)) {
+        return SXML_STATUS_OK;
+    }
+    outcome->handled = true;
+    return merge_node_set_intervals(heap, &sets, &outcome->value);
+}
 
 static sxml_status try_packed_node_set(sxml_dynamic_context *context, const sxml_node_set_request *request,
                                       sxml_packed_set_outcome *outcome) {
@@ -2126,12 +2220,15 @@ static sxml_status try_packed_node_set(sxml_dynamic_context *context, const sxml
         }
         return SXML_STATUS_OK;
     }
-    const sxml_packed_set_merge merge = {.left = left.span, .right = right.span, .operation = operation};
-    sxml_item_span span;
-    if (shared_node_set_span(request, &merge, &span)) {
-        return sxml_sequence_make_slice(context->item_heap, &span, &outcome->value);
+    sxml_packed_set_outcome shared = {0};
+    sxml_status status = try_shared_node_sets(context->item_heap, request, &shared);
+    if (shared.handled || status != SXML_STATUS_OK) {
+        outcome->value = shared.value;
+        return status;
     }
-    return merge_packed_node_sets(context, &merge, &outcome->value);
+    return merge_packed_node_sets(context,
+        &(sxml_packed_set_merge){.left = left.span, .right = right.span, .operation = operation},
+        &outcome->value);
 }
 
 /* Reads one operand of a node set operator, sorted and without
@@ -2186,7 +2283,14 @@ sxml_status sxml_evaluator_make_node_set_value(
     sxml_dynamic_context *dynamic_context, const sxml_node_set_request *request,
     sxml_sequence *result) {
     sxml_packed_set_outcome packed = {0};
-    sxml_status status = try_packed_node_set(dynamic_context, request, &packed);
+    sxml_status status = SXML_STATUS_OK;
+    if (request->left_operand.content.representation == SXML_ITEM_REPRESENTATION_CONCATENATION_CELL ||
+        request->right_operand.content.representation == SXML_ITEM_REPRESENTATION_CONCATENATION_CELL) {
+        status = try_shared_node_sets(dynamic_context->item_heap, request, &packed);
+    }
+    if (status == SXML_STATUS_OK && !packed.handled) {
+        status = try_packed_node_set(dynamic_context, request, &packed);
+    }
     if (status != SXML_STATUS_OK || packed.handled) {
         if (status == SXML_STATUS_OK) {
             *result = packed.value;
