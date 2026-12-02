@@ -1640,7 +1640,7 @@ static void test_compile_and_evaluate_survive_every_allocation_failure(
     SXML_TEST_EXPECT(state, failing_number > 10);
 }
 
-static void test_scalar_fold_keeps_callback_semantics(sxml_test_state *state) {
+static void test_scalar_callbacks_keep_language_semantics(sxml_test_state *state) {
     fixture test_fixture;
     SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
     query_run run = {
@@ -1657,6 +1657,13 @@ static void test_scalar_fold_keeps_callback_semantics(sxml_test_state *state) {
     run.expression_text = TEXT("fold-left((1, 0), 2, fn($a, $n) { $a idiv $n })");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_DYNAMIC_ERROR);
     SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
+    run.expression_text = TEXT(
+        "(for-each(1 to 3, fn($x) { $x * 2 }), "
+        "for-each(4 to 5, fn($x, $position as xs:integer) { $x - $position }), "
+        "for-each((1, 2.5), fn($x) { $x + 1 }), "
+        "head(for-each(1 to 2, fn($x) { 10 idiv (2 - $x) })))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2 4 6 3 3 2 3.5 10")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
@@ -1730,7 +1737,7 @@ static const sxml_test_case xpath_test_cases[] = {
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
     {.name = "aggregates_read_integer_range_bounds", .function = test_aggregates_read_integer_range_bounds},
     {.name = "integer_reduction_keeps_fallback_semantics", .function = test_integer_reduction_keeps_fallback_semantics},
-    {.name = "scalar_fold_keeps_callback_semantics", .function = test_scalar_fold_keeps_callback_semantics},
+    {.name = "scalar_callbacks_keep_language_semantics", .function = test_scalar_callbacks_keep_language_semantics},
     {.name = "nested_string_values_keep_only_descendant_text",
      .function = test_nested_string_values_keep_only_descendant_text},
     {.name = "static_context_binds_namespaces_and_variables",

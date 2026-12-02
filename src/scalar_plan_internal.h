@@ -61,3 +61,5 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
  * ordinary fold can start with the original input and accumulator. */
 bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call,
                                     sxml_sequence *result);
+SXML_NODISCARD sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call,
+                                                        bool *handled, sxml_sequence *result);

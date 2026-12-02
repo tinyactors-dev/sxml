@@ -313,19 +313,32 @@ static bool accepts_any_scalar(sxml_sequence_type type) {
            (type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) != 0;
 }
 
-static const sxml_ir_function *find_fold_action(sxml_dynamic_context *context, sxml_item item) {
+static bool can_read_position(sxml_sequence_type type) {
+    return accepts_any_scalar(type) ||
+           (type.item_type.index == SXML_TYPE_XS_INTEGER &&
+            (type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) != 0);
+}
+
+static const sxml_ir_function *find_scalar_action(sxml_dynamic_context *context,
+                                                   sxml_item item, bool passes_position) {
     for (;;) {
         sxml_function_item_description description;
         sxml_call_signature signature;
         if (sxml_function_item_describe(item, &description) != SXML_STATUS_OK ||
-            description.arity != 2 ||
+            description.arity == 0 || description.arity > 2 ||
+            (!passes_position && description.arity != 2) ||
             sxml_evaluator_describe_call_signature(context, item, &signature) != SXML_STATUS_OK ||
             !signature.has_function_type ||
-            signature.parameter_types.sequence_type_count != 2 ||
+            signature.parameter_types.sequence_type_count != description.arity ||
             !accepts_any_scalar(signature.parameter_types.sequence_types[0]) ||
-            !accepts_any_scalar(signature.parameter_types.sequence_types[1]) ||
             !accepts_any_scalar(signature.result_type)) {
             return NULL;
+        }
+        if (description.arity == 2) {
+            const sxml_sequence_type other = signature.parameter_types.sequence_types[1];
+            if (!(passes_position ? can_read_position(other) : accepts_any_scalar(other))) {
+                return NULL;
+            }
         }
         if (description.body.operations == &sxml_evaluator_function_body_operations &&
             description.captured_values.sequence_count == 0) {
@@ -339,6 +352,17 @@ static const sxml_ir_function *find_fold_action(sxml_dynamic_context *context, s
     }
 }
 
+static bool scalar_input_count(sxml_sequence input, uint64_t *count) {
+    const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
+    if (representation != SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE &&
+        representation != SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE &&
+        representation != SXML_SEQUENCE_REPRESENTATION_VECTOR &&
+        representation != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM) {
+        return false;
+    }
+    return sxml_sequence_read_stored_count(input, count);
+}
+
 bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequence *result) {
     sxml_dynamic_context *context = call->dynamic_context;
     uint64_t budget;
@@ -348,18 +372,15 @@ bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequenc
     }
     const sxml_sequence *arguments = call->arguments.sequences;
     const sxml_sequence input = arguments[0];
-    const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
-    if (representation != SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE &&
-        representation != SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE &&
-        representation != SXML_SEQUENCE_REPRESENTATION_VECTOR &&
-        representation != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM) {
+    uint64_t count;
+    if (!scalar_input_count(input, &count)) {
         return false;
     }
     scalar_value accumulator;
     if (!read_value(arguments[1].content, &accumulator)) {
         return false;
     }
-    const sxml_ir_function *function = find_fold_action(context, arguments[2].content);
+    const sxml_ir_function *function = find_scalar_action(context, arguments[2].content, false);
     if (function == NULL || function->scalar_plan == NULL) {
         return false;
     }
@@ -367,9 +388,8 @@ bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequenc
     if (plan->scans_tree || plan->maximum_inline_depth != 0) {
         return false;
     }
-    uint64_t count;
     const uint64_t per_item = 16 + (uint64_t)plan->instruction_count * 8;
-    if (!sxml_sequence_read_stored_count(input, &count) || count > budget / per_item) {
+    if (count > budget / per_item) {
         return false;
     }
 
@@ -399,4 +419,73 @@ bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequenc
     }
     *result = box_value(accumulator);
     return true;
+}
+
+sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *handled,
+                                          sxml_sequence *result) {
+    *handled = false;
+    sxml_dynamic_context *context = call->dynamic_context;
+    uint64_t budget;
+    if (context == NULL || !uses_default_frame_limits(context) ||
+        !sxml_dynamic_context_plan_budget(context, &budget)) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_sequence *arguments = call->arguments.sequences;
+    const sxml_sequence input = arguments[0];
+    uint64_t count;
+    if (!scalar_input_count(input, &count)) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_ir_function *function = find_scalar_action(context, arguments[1].content, true);
+    if (function == NULL || function->scalar_plan == NULL) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_scalar_plan *plan = function->scalar_plan;
+    if (plan->scans_tree || plan->maximum_inline_depth != 0 ||
+        count > budget / (16 + (uint64_t)plan->instruction_count * 8)) {
+        return SXML_STATUS_OK;
+    }
+    sxml_sequence_builder *builder = NULL;
+    sxml_status status = sxml_sequence_builder_create(context->allocator,
+        &(sxml_sequence_builder_configuration){.item_heap = call->item_heap}, &builder);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    scalar_frame frame;
+    initialize_registers(plan, &frame);
+    scalar_stack stack = {.frames = &frame, .capacity = 1, .depth = 1};
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input);
+    for (uint64_t index = 0; status == SXML_STATUS_OK && index < count; ++index) {
+        scalar_value input_value;
+        sxml_iteration_step item;
+        if (sxml_sequence_iterator_next(&iterator, NULL, &item) != SXML_STATUS_OK ||
+            !item.has_item || !read_value(item.item, &input_value)) {
+            sxml_sequence_builder_destroy(builder);
+            return SXML_STATUS_OK;
+        }
+        frame.pc = 0;
+        frame.booleans = plan->constant_booleans;
+        set_value(&frame, 1, input_value.value, input_value.is_boolean);
+        set_value(&frame, 2, (int64_t)(index + 1), false);
+        stack.depth = 1;
+        uint64_t visited = 1;
+        scalar_value value;
+        if (!run(context, function, &stack, &frame, 1, &visited, &value)) {
+            sxml_sequence_builder_destroy(builder);
+            return SXML_STATUS_OK;
+        }
+        status = sxml_sequence_builder_append_item(builder, box_value(value).content);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_builder_finish(builder, result);
+    }
+    sxml_sequence_builder_destroy(builder);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_dynamic_context_charge_steps(context, count * plan->instruction_count);
+        if (status != SXML_STATUS_OK) {
+            sxml_sequence_release(*result);
+        }
+        *handled = status == SXML_STATUS_OK;
+    }
+    return status;
 }

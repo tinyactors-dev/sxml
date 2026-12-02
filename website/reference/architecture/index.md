@@ -762,3 +762,16 @@ plan validates every key before taking the map, then reads the
 stored sequence again so the check uses bounded scratch space.
 That brought the wide graph to 17,041,689 instructions. The chain
 stayed at about 10.66 million, with both checksums unchanged.
+
+## Running scalar `for-each` callbacks in registers
+
+`for-each` can reuse a register frame for an inline function
+that accepts stored scalar values and emits one integer or
+Boolean per item. A two-argument callback receives its position
+directly in a register. Prefix demand and lazy inputs keep the
+resumable evaluator, and a wider or unsupported value replays
+the ordinary callback sequence.
+
+One native CLI evaluation mapping and summing 100,000 items
+fell from 452,009,496 to 155,209,993 instructions. Both runs
+returned 41,428,614,284. The scalar fold stayed at 44.4 million.
