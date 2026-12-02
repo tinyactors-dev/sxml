@@ -1223,11 +1223,9 @@ static sxml_status sxml_type_matcher_unwind(sxml_type_matcher *matcher,
 }
 
 /*
- * A range of integers (D62) against a sequence type, in O(1): every item
- * is an xs:integer, so the range matches when xs:integer is a subtype of
- * the item type and the occurrence allows more than one item. A range
- * cell always holds at least two items. Its exact count need not fit
- * uint64_t for this check.
+ * A stored range or progression against a sequence type, in O(1).
+ * Both representations hold at least two xs:integer items. Their exact
+ * count need not fit uint64_t for this check.
  */
 typedef struct sxml_range_decision {
     bool is_decided;
@@ -1236,7 +1234,9 @@ typedef struct sxml_range_decision {
 
 static sxml_range_decision sxml_decide_range_match(const sxml_type_registry *registry,
                                                    sxml_sequence value, sxml_sequence_type type) {
-    if (value.content.representation != SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL) {
+    sxml_integer_progression progression;
+    if (value.content.representation != SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL &&
+        !sxml_sequence_read_integer_progression(value, &progression)) {
         return (sxml_range_decision){0};
     }
     const bool holds_integers =
@@ -1493,6 +1493,12 @@ static bool concatenation_matches_atomic_type(sxml_sequence value, uint32_t type
 sxml_status sxml_evaluator_match_sequence_type(
     sxml_dynamic_context *dynamic_context, const sxml_type_match_request *request,
     sxml_type_match *match) {
+    const uint32_t type = request->sequence_type.item_type.index;
+    uint64_t stored_count;
+    if (type == SXML_TYPE_ITEM && sxml_sequence_read_stored_count(request->value, &stored_count)) {
+        match->is_match = sxml_occurrence_allows(request->sequence_type.occurrence, stored_count);
+        return SXML_STATUS_OK;
+    }
     if (sxml_sequence_get_representation(request->value) ==
             SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
         sxml_item_is_atomic(request->value.content) &&
@@ -1518,19 +1524,12 @@ sxml_status sxml_evaluator_match_sequence_type(
     if (sxml_match_stored_nodes(dynamic_context, request, match)) {
         return SXML_STATUS_OK;
     }
-    const uint32_t type = request->sequence_type.item_type.index;
     sxml_atomic_vector vector;
     if (type >= SXML_TYPE_XS_ANY_ATOMIC_TYPE && type <= SXML_TYPE_XS_DATE_TIME_STAMP &&
         sxml_sequence_read_atomic_vector(request->value, &vector) &&
         (type == SXML_TYPE_XS_ANY_ATOMIC_TYPE || type == vector.common_type.index)) {
         match->is_match = sxml_occurrence_allows(request->sequence_type.occurrence,
                                                 vector.count);
-        return SXML_STATUS_OK;
-    }
-    sxml_integer_progression progression;
-    if ((type == SXML_TYPE_XS_INTEGER || type == SXML_TYPE_XS_ANY_ATOMIC_TYPE) &&
-        sxml_sequence_read_integer_progression(request->value, &progression)) {
-        match->is_match = sxml_occurrence_allows(request->sequence_type.occurrence, progression.count);
         return SXML_STATUS_OK;
     }
     if (type >= SXML_TYPE_XS_ANY_ATOMIC_TYPE && type <= SXML_TYPE_XS_DATE_TIME_STAMP &&
@@ -3233,8 +3232,14 @@ sxml_status sxml_evaluator_coerce(sxml_dynamic_context *dynamic_context,
                                   const sxml_coercion_request *request,
                                   sxml_sequence *result) {
     const sxml_sequence_type sequence_type = request->sequence_type;
+    uint64_t stored_count;
     if (sequence_type.item_type.index == SXML_TYPE_ITEM &&
-        sequence_type.occurrence == SXML_OCCURRENCE_ZERO_OR_MORE) {
+        (sequence_type.occurrence == SXML_OCCURRENCE_ZERO_OR_MORE ||
+         sxml_sequence_read_stored_count(request->value, &stored_count))) {
+        if (sequence_type.occurrence != SXML_OCCURRENCE_ZERO_OR_MORE &&
+            !sxml_occurrence_allows(sequence_type.occurrence, stored_count)) {
+            return sxml_report_coercion_error(request->role, request->error_record);
+        }
         sxml_sequence_retain(request->value);
         *result = request->value;
         return SXML_STATUS_OK;

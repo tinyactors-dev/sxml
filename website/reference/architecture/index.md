@@ -1128,3 +1128,16 @@ retains the original call location for errors.
 | Evaluate the C compiler pipeline on preprocessed `memory.c` | 703,787,399 | 689,762,378 |
 
 The generated XML and LLVM IR matched byte for byte.
+
+## Carrying stored integer types across calls
+
+An integer progression proves its item type and cardinality. Passing
+it to a parameter declared as `xs:decimal*` can reuse the sequence,
+since every item is already an instance of decimal. The same proof
+serves `instance of` and `treat as`. Stored cardinality also answers
+checks against `item()` without opening the sequence.
+
+A projection, two type tests, a typed function call, and a positional
+read over 100,000 items took 19,797 native instructions, down from
+39,621,467. The results matched. A billion-item test also checks that
+the progression crosses the function boundary without materialization.

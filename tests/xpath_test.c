@@ -1980,6 +1980,13 @@ static void test_linear_projections_keep_sequence_semantics(sxml_test_state *sta
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture,
         TEXT("250000000 27 5000000007 625000004250000000 27 87 147 207 267")));
+    run.expression_text = TEXT(
+        "let $p := (1 to 1000000000) ! (. * 3 + 1), "
+        "$total := fn($values as xs:decimal*) as xs:decimal { sum($values) } "
+        "return ($p instance of xs:decimal*, $p instance of xs:decimal?, $p instance of xs:double*, "
+        "$total($p), ($p treat as item()+)[123])");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() false() false() 1500000002500000000 370")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
