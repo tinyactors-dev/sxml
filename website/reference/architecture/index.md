@@ -1492,3 +1492,14 @@ shows each dispatch table's size.
 The results matched byte for byte. The workbook query took 21,701,805
 native instructions to compile, up from 21,700,299. The record query
 runs against the document produced by `generate-copy-records.xq`.
+
+## Writing completed bindings directly to the frame
+
+When a LET operand can finish in the current evaluator turn, its
+value can go straight into the binding slot. The frame keeps the
+ordinary step charges and the operand's error location. Suspended
+operands still deliver through the value slot.
+
+The workbook query went from 2,213,989,137 to 2,172,054,953
+instructions. The C experiment query went from 617,236,618 to
+606,855,462. Both generated outputs matched.

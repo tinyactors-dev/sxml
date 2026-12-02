@@ -7785,7 +7785,8 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
             }
         }
         switch (expression->expression_kind) {
-        case SXML_IR_EXPRESSION_KIND_LET:
+        case SXML_IR_EXPRESSION_KIND_LET: {
+            sxml_sequence value;
             if (task->phase == 0) {
                 if (expression->let.named_dispatch != NULL &&
                     sxml_machine_dispatch_element(context, expression->let.named_dispatch, &task->expression)) {
@@ -7811,27 +7812,50 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
                     task->function, task->frame_base, expression->let.bound_expression);
                 /* A content LET's value goes into the construction (D166). */
                 bound.delivers_content = task->delivers_content && expression->let.is_content;
-                const size_t task_count = context->task_stack.task_count;
-                const sxml_status status = sxml_machine_push_operand(context, &bound);
-                if (status != SXML_STATUS_OK || context->task_stack.task_count != task_count ||
-                    !context->has_task_value) {
-                    return status;
-                }
-                /* An in-place operand finished without a task of its own.
-                   Take its value here, charging the LET's usual resume. */
-                if (!sxml_machine_charge_inline_step(context)) {
-                    return SXML_STATUS_OK;
+                const sxml_ir_expression *operand = sxml_ir_unit_get_expression(task->function->unit, bound.expression);
+                if (!bound.delivers_content && sxml_expression_kind_is_leaf(operand->expression_kind) &&
+                    sxml_machine_charge_inline_step(context)) {
+                    const sxml_status status = sxml_make_leaf_value(context, operand, &value);
+                    if (status != SXML_STATUS_OK) {
+                        /* Preserve the operand as the source of its error. */
+                        const sxml_status pushed = sxml_machine_push(context, &bound);
+                        return pushed == SXML_STATUS_OK ? status : pushed;
+                    }
+                    if (context->has_task_value) {
+                        sxml_sequence_release(sxml_machine_take_value(context));
+                    }
+                    if (!sxml_machine_charge_inline_step(context)) {
+                        context->task_value = value;
+                        context->has_task_value = true;
+                        return SXML_STATUS_OK;
+                    }
+                } else {
+                    const size_t task_count = context->task_stack.task_count;
+                    const sxml_status status = sxml_machine_push_operand(context, &bound);
+                    if (status != SXML_STATUS_OK || context->task_stack.task_count != task_count ||
+                        !context->has_task_value) {
+                        return status;
+                    }
+                    /* An in-place operand finished without a task of its own.
+                       Take its value here, charging the LET's usual resume. */
+                    if (!sxml_machine_charge_inline_step(context)) {
+                        return SXML_STATUS_OK;
+                    }
+                    value = sxml_machine_take_value(context);
                 }
                 task = sxml_machine_top(context);
+            } else {
+                value = sxml_machine_take_value(context);
             }
             /* The body replaces the LET: no task waits for it (tail). */
             sxml_machine_bind(context,
                               (sxml_slot_binding){.frame_base = task->frame_base,
                                                   .slot = expression->let.variable},
-                              sxml_machine_take_value(context));
+                              value);
             task->expression = expression->let.body;
             task->phase = 0;
             break;
+        }
         case SXML_IR_EXPRESSION_KIND_CONDITIONAL: {
             /* XPath 4.0, section 4.14: the effective boolean value chooses;
                the branch replaces the conditional (tail). */
