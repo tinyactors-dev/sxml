@@ -1330,3 +1330,15 @@ instructions, down from 177,980,945. A negative multiplier that
 the compiler lifts out of a loop took 19,872 instructions over one
 million items, down from 1,299,306,779. The billion-item version
 took 19,860. Both million-item outputs matched their baselines.
+
+## Inlining scalar helpers in a register block
+
+An integer or Boolean field calculation can call a small, statically
+resolved helper. The compiler binds helper parameters to the current
+registers and checks scalar coercions. Temporary registers from the
+helper stay separate from invariants and literals initialized before
+the loop.
+
+The catalog calculation with nested helpers went from 556,108,755
+to 21,144,636 native instructions. A separate check compared every
+projected value and selected row ID in order.

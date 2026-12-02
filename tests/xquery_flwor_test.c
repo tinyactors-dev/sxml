@@ -335,6 +335,19 @@ static const value_case value_cases[] = {
      "every $row in $rows satisfies if (xs:integer($row/@kind) gt 0) "
      "then xs:integer($row/@a) gt 0 else xs:integer($row/@b) gt 0)",
      "-80 \"157\" \"159\" true()"},
+    {"declare function local:scale($x as xs:integer, $rate as xs:integer) as xs:integer { "
+     "if ($x lt 0) then $x + 10 else $x * $rate + 1 }; "
+     "declare function local:score($x as xs:integer, $rate as xs:integer) as xs:integer { "
+     "local:scale($x, $rate) + 1 }; "
+     "declare function local:above($x as xs:integer, $minimum as xs:integer) as xs:boolean { "
+     "$x gt $minimum }; "
+     "declare function local:report($rows, $rate as xs:integer, $minimum as xs:integer) { "
+     "let $scores := for $row in $rows return local:score(xs:integer($row/@n), $rate), "
+     "$selected := $rows[local:above(local:score(xs:integer(@n), $rate), $minimum)] "
+     "return (sum($scores), count($selected), $selected/@n ! xs:integer(.)) }; "
+     "let $tree := <nodes>{for $i in -90 to 89 return <row n='{$i}'/>}</nodes> "
+     "return local:report($tree/row, 2, 177)",
+     "5085 2 88 89"},
     {"let $rows := for $i in 1 to 24 return <row k='{$i mod 4}' n='{$i}'/> "
      "return for $probe in ('2', '1', '9') "
      "for $row in $rows where $row/@k = $probe return xs:integer($row/@n)",

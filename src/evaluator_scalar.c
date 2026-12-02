@@ -1316,6 +1316,10 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
     if (status != SXML_STATUS_OK || plan == NULL) {
         return status;
     }
+    if (context->maximum_evaluation_depth - context->evaluation_depth <= plan->maximum_inline_depth) {
+        sxml_allocator_release(context->allocator, plan);
+        return SXML_STATUS_OK;
+    }
     scalar_loop_batch batches = {
         .action = {.function = owner, .plan = plan,
                    .passes_position = loop->focus.context_position.value != 0, .capture_count = captures.count},
