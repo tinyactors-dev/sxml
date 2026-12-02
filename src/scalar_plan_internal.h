@@ -100,6 +100,7 @@ typedef struct sxml_scalar_loop_request {
     sxml_sequence input;
     sxml_ir_focus focus;
     sxml_ir_expression_index body;
+    bool maps_doubles;
 } sxml_scalar_loop_request;
 
 typedef struct sxml_scalar_loop_capture {

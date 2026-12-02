@@ -899,9 +899,13 @@ static bool contains_only_doubles(sxml_item_view items) {
     return true;
 }
 
-static sxml_status make_packed_doubles(sxml_item_heap *heap, sxml_item_view items, sxml_sequence *sequence) {
+sxml_status sxml_sequence_allocate_packed_doubles(sxml_item_heap *heap, size_t count,
+                                                   sxml_packed_double_output *output) {
+    if (count < 2) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
     size_t byte_count;
-    sxml_status status = sxml_size_multiply(items.item_count, sizeof(double), &byte_count);
+    sxml_status status = sxml_size_multiply(count, sizeof(double), &byte_count);
     if (status == SXML_STATUS_OK) {
         status = sxml_size_add(sizeof(sxml_packed_double_cell), byte_count, &byte_count);
     }
@@ -916,11 +920,22 @@ static sxml_status make_packed_doubles(sxml_item_heap *heap, sxml_item_view item
         return status;
     }
     sxml_packed_double_cell *vector = (sxml_packed_double_cell *)cell;
-    vector->count = items.item_count;
-    for (size_t index = 0; index < items.item_count; ++index) {
-        vector->values[index] = items.items[index].payload.double_number;
+    vector->count = count;
+    *output = (sxml_packed_double_output){
+        .sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, cell), .values = vector->values};
+    return SXML_STATUS_OK;
+}
+
+static sxml_status make_packed_doubles(sxml_item_heap *heap, sxml_item_view items, sxml_sequence *sequence) {
+    sxml_packed_double_output output;
+    const sxml_status status = sxml_sequence_allocate_packed_doubles(heap, items.item_count, &output);
+    if (status != SXML_STATUS_OK) {
+        return status;
     }
-    *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, cell);
+    for (size_t index = 0; index < items.item_count; ++index) {
+        output.values[index] = items.items[index].payload.double_number;
+    }
+    *sequence = output.sequence;
     return SXML_STATUS_OK;
 }
 

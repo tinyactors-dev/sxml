@@ -414,6 +414,15 @@ static inline int64_t sxml_atomic_vector_integer_at(sxml_atomic_vector vector, s
    type facts. No sequence producers are run. */
 bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *vector);
 
+typedef struct sxml_packed_double_output {
+    sxml_sequence sequence;
+    double *values;
+} sxml_packed_double_output;
+
+/* Allocates the owned sequence. Fill every value before reading it. */
+SXML_NODISCARD sxml_status sxml_sequence_allocate_packed_doubles(sxml_item_heap *heap, size_t count,
+                                                                 sxml_packed_double_output *output);
+
 typedef struct sxml_concatenation_part {
     /* Never empty or a concatenation. */
     sxml_sequence sequence;

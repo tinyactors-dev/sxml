@@ -1417,6 +1417,7 @@ typedef struct scalar_loop_key {
     sxml_ir_expression_index body;
     sxml_ir_focus focus;
     bool maps_nodes;
+    bool maps_doubles;
 } scalar_loop_key;
 
 typedef struct scalar_loop_cache_entry {
@@ -1459,7 +1460,7 @@ static scalar_loop_cache_entry *loop_cache_entry(sxml_dynamic_context *context, 
         context->scalar_loop_cache = memory;
         *context->scalar_loop_cache = (struct sxml_scalar_loop_cache){0};
     }
-    const uint32_t index = (key.body.value * 5U + (key.maps_nodes ? 7U : 0U)) &
+    const uint32_t index = (key.body.value * 5U + (key.maps_nodes ? 7U : 0U) + (key.maps_doubles ? 11U : 0U)) &
                            (SXML_SCALAR_LOOP_CACHE_CAPACITY - 1);
     return &context->scalar_loop_cache->entries[index];
 }
@@ -1469,7 +1470,7 @@ static bool same_loop(scalar_loop_key first, scalar_loop_key second) {
         first.focus.context_value.value == second.focus.context_value.value &&
         first.focus.context_position.value == second.focus.context_position.value &&
         first.focus.context_size.value == second.focus.context_size.value &&
-        first.maps_nodes == second.maps_nodes;
+        first.maps_nodes == second.maps_nodes && first.maps_doubles == second.maps_doubles;
 }
 
 typedef struct scalar_loop_preparation {
@@ -1483,11 +1484,123 @@ static sxml_status prepare_scalar_loop(sxml_dynamic_context *context, scalar_loo
         return SXML_STATUS_OK;
     }
     scalar_loop_cache_entry compiled = {.key = request.key};
-    const sxml_status status = sxml_compile_scalar_loop(context->allocator, request.key.owner, request.loop,
+    sxml_scalar_loop_request loop = *request.loop;
+    loop.maps_doubles = request.key.maps_doubles;
+    const sxml_status status = sxml_compile_scalar_loop(context->allocator, request.key.owner, &loop,
                                                        &compiled.captures, &compiled.plan);
     if (status == SXML_STATUS_OK) {
         sxml_allocator_release(context->allocator, entry->plan);
         *entry = compiled;
+    }
+    return status;
+}
+
+typedef struct scalar_double_window {
+    const double *input;
+    double *output;
+    size_t count;
+} scalar_double_window;
+
+static bool run_double_block(const sxml_scalar_plan *plan, scalar_double_window window,
+                             double columns[SXML_SCALAR_MAX_SLOTS][SXML_SCALAR_BATCH_SIZE]) {
+    const size_t byte_count = window.count * sizeof(double);
+    memcpy(columns[1], window.input, byte_count);
+    for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
+        const sxml_scalar_instruction instruction = plan->instructions[pc];
+        double *output = columns[instruction.output];
+        const double *left = columns[instruction.left];
+        const double *right = columns[instruction.right];
+        switch ((unsigned)instruction.opcode) {
+        case SXML_SCALAR_RETURN:
+            memcpy(window.output, output, byte_count);
+            return true;
+        case SXML_SCALAR_COPY:
+            if (output != left) {
+                memcpy(output, left, byte_count);
+            }
+            break;
+        case SXML_SCALAR_ARITHMETIC:
+#define SXML_RUN_DOUBLE_BATCH(operation)                                      \
+            for (size_t index = 0; index < window.count; ++index) {           \
+                output[index] = left[index] operation right[index];          \
+            }                                                                 \
+            break
+            switch ((unsigned)instruction.operation) {
+            case SXML_ARITHMETIC_OPERATOR_ADD: SXML_RUN_DOUBLE_BATCH(+);
+            case SXML_ARITHMETIC_OPERATOR_SUBTRACT: SXML_RUN_DOUBLE_BATCH(-);
+            case SXML_ARITHMETIC_OPERATOR_MULTIPLY: SXML_RUN_DOUBLE_BATCH(*);
+            case SXML_ARITHMETIC_OPERATOR_DIVIDE: SXML_RUN_DOUBLE_BATCH(/);
+            default: return false;
+            }
+#undef SXML_RUN_DOUBLE_BATCH
+            break;
+        default:
+            return false;
+        }
+    }
+    return false;
+}
+
+typedef struct scalar_double_loop_execution {
+    const scalar_loop_cache_entry *entry;
+    const double *input;
+    sxml_scalar_capture_reader read_capture;
+    size_t count;
+    uint64_t budget;
+} scalar_double_loop_execution;
+
+/* The double program contains only copies and binary double arithmetic.
+   Its input, literals and captured operands must all be xs:double. */
+static sxml_status evaluate_double_loop(sxml_dynamic_context *context,
+                                        const scalar_double_loop_execution *request,
+                                        sxml_sequence *result) {
+    const sxml_scalar_plan *plan = request->entry->plan;
+    const uint64_t cost_per_item = 16 + (uint64_t)plan->instruction_count * 8;
+    if (request->count > request->budget / cost_per_item) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    double columns[SXML_SCALAR_MAX_SLOTS][SXML_SCALAR_BATCH_SIZE];
+    const uint8_t *constants = (const uint8_t *)(plan->instructions + plan->instruction_count);
+    for (uint8_t index = 0; index < plan->constant_count; ++index) {
+        double value;
+        memcpy(&value, constants + (size_t)index * sizeof(value), sizeof(value));
+        for (size_t lane = 0; lane < SXML_SCALAR_BATCH_SIZE; ++lane) {
+            columns[plan->first_constant + index][lane] = value;
+        }
+    }
+    const sxml_scalar_loop_captures *captures = &request->entry->captures;
+    for (uint8_t index = 0; index < captures->count; ++index) {
+        const sxml_scalar_loop_capture *capture = &captures->bindings[index];
+        sxml_sequence value;
+        if (!request->read_capture(context, capture->source, &value) ||
+            value.content.representation != SXML_ITEM_REPRESENTATION_DOUBLE ||
+            value.content.type_or_node_index != SXML_TYPE_XS_DOUBLE) {
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+        for (size_t lane = 0; lane < SXML_SCALAR_BATCH_SIZE; ++lane) {
+            columns[capture->register_index][lane] = value.content.payload.double_number;
+        }
+    }
+    sxml_packed_double_output output;
+    sxml_status status = sxml_sequence_allocate_packed_doubles(context->item_heap, request->count, &output);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    for (size_t index = 0; index < request->count;) {
+        const size_t remaining = request->count - index;
+        const size_t length = remaining < SXML_SCALAR_BATCH_SIZE ? remaining : SXML_SCALAR_BATCH_SIZE;
+        if (!run_double_block(plan, (scalar_double_window){.input = request->input + index,
+                .output = output.values + index, .count = length}, columns)) {
+            sxml_sequence_release(output.sequence);
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+        index += length;
+    }
+    status = sxml_dynamic_context_charge_steps(context, cost_per_item * request->count);
+    if (status == SXML_STATUS_OK) {
+        *result = output.sequence;
+    } else {
+        sxml_sequence_release(output.sequence);
     }
     return status;
 }
@@ -1500,6 +1613,7 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
     uint64_t count;
     sxml_stored_node_span nodes;
     scalar_batch_input batch = {0};
+    const double *doubles = NULL;
     if (!uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget) ||
         !scalar_input_count(loop->input, &count) || count < 128 ||
         count > INT64_MAX) {
@@ -1508,10 +1622,15 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
     if (read_batch_nodes(context, loop->input, &nodes)) {
         batch.nodes = &nodes;
     } else if (!read_batch_input(loop->input, &batch)) {
-        return SXML_STATUS_OK;
+        sxml_atomic_vector vector;
+        if (loop->operation != SXML_SCALAR_LOOP_MAP ||
+            !sxml_sequence_read_atomic_vector(loop->input, &vector) || vector.packed_doubles == NULL) {
+            return SXML_STATUS_OK;
+        }
+        doubles = vector.packed_doubles;
     }
     const scalar_loop_key key = {.owner = owner, .body = loop->body, .focus = loop->focus,
-                                 .maps_nodes = batch.nodes != NULL};
+                                 .maps_nodes = batch.nodes != NULL, .maps_doubles = doubles != NULL};
     scalar_loop_cache_entry temporary;
     scalar_loop_cache_entry *entry = loop_cache_entry(context, key);
     if (entry == NULL) {
@@ -1529,6 +1648,16 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
             sxml_allocator_release(context->allocator, temporary.plan);
         }
         return SXML_STATUS_OK;
+    }
+    if (doubles != NULL) {
+        status = evaluate_double_loop(context,
+            &(scalar_double_loop_execution){.entry = entry, .input = doubles, .read_capture = read_capture,
+                                            .count = (size_t)count, .budget = budget}, result);
+        if (entry == &temporary) {
+            sxml_allocator_release(context->allocator, temporary.plan);
+        }
+        *handled = status == SXML_STATUS_OK;
+        return status == SXML_STATUS_INVALID_ARGUMENT ? SXML_STATUS_OK : status;
     }
     scalar_loop_batch batches = {
         .action = {.function = owner, .plan = plan,

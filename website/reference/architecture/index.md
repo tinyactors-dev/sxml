@@ -2154,3 +2154,18 @@ from 410,557,817 to 410,945,391 native instructions, an increase of
 0.09%. It produced identical output while halving the vector's
 per-value storage. The layout provides contiguous operands for
 floating-point register programs.
+
+## Executing double arithmetic in register blocks
+
+The scalar compiler can lower a projection whose operands are all
+`xs:double` to the same register instruction format used by integer
+blocks. The evaluator reads packed operands, applies addition,
+subtraction, multiplication, and division in blocks, and writes
+directly into a packed result column. Other operand types and
+unsupported expressions use the original evaluation path.
+
+A weighted projection over 100,000 doubles followed by reductions went
+from 905,849,742 to 357,472,691 native instructions. The results matched,
+including the sample value. Tests also check mixed operand fallback,
+signed zero, NaN, and infinity. The workbook and C query outputs matched
+with instruction counts within 0.04% of the preceding measured checkpoint.

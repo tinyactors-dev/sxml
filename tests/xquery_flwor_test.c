@@ -275,6 +275,13 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"declare function local:scale($source, $scale) { $source ! (. div $scale) }; "
+     "let $source := for $i in 1 to 140 return if ($i eq 1) then -0e0 else xs:double($i), "
+     "$halves := local:scale($source, 2e0), $mixed := local:scale($source, 2), "
+     "$infinite := local:scale($source, 0e0) "
+     "return (deep-equal($halves, $mixed), 1e0 div $halves[1] lt 0e0, "
+     "$halves[last()] eq 70e0, not($infinite[1] eq $infinite[1]), $infinite[2] eq xs:double('INF'))",
+     "true() true() true() true() true()"},
     {"let $doc := document {<top><row id='first'><leaf/></row><!-- split -->"
      "<row id='middle'><leaf/></row><row id='last'/></top>}, "
      "$middle := $doc/top/row[2] "

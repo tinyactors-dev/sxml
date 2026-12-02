@@ -26,6 +26,7 @@ typedef struct scalar_compiler {
     bool restarts;
     bool maps_region;
     bool maps_tree;
+    bool maps_doubles;
     bool has_branches;
     uint32_t constant_booleans;
     uint32_t captured_registers;
@@ -163,6 +164,16 @@ static bool load_operand(scalar_compiler *compiler, scalar_reader reader, sxml_i
         return false;
     }
     const sxml_item item = sxml_ir_unit_get_constant(compiler->function->unit, atom.constant).content;
+    if (compiler->maps_doubles) {
+        if (item.representation != SXML_ITEM_REPRESENTATION_DOUBLE ||
+            item.type_or_node_index != SXML_TYPE_XS_DOUBLE) {
+            return false;
+        }
+        int64_t bits;
+        _Static_assert(sizeof(bits) == sizeof(double), "Double constants fit scalar registers");
+        memcpy(&bits, &item.payload.double_number, sizeof(bits));
+        return load_literal(compiler, bits, false, slot);
+    }
     const bool is_boolean = item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN &&
                             item.type_or_node_index == SXML_TYPE_XS_BOOLEAN;
     if (!is_boolean && (item.representation != SXML_ITEM_REPRESENTATION_INTEGER ||
@@ -420,6 +431,12 @@ static bool compile_binary(scalar_compiler *compiler, scalar_reader reader, cons
     case SXML_IR_BINARY_OPERATOR_ADD: operation = SXML_ARITHMETIC_OPERATOR_ADD; break;
     case SXML_IR_BINARY_OPERATOR_SUBTRACT: operation = SXML_ARITHMETIC_OPERATOR_SUBTRACT; break;
     case SXML_IR_BINARY_OPERATOR_MULTIPLY: operation = SXML_ARITHMETIC_OPERATOR_MULTIPLY; break;
+    case SXML_IR_BINARY_OPERATOR_DIVIDE:
+        if (!compiler->maps_doubles) {
+            return false;
+        }
+        operation = SXML_ARITHMETIC_OPERATOR_DIVIDE;
+        break;
     case SXML_IR_BINARY_OPERATOR_INTEGER_DIVIDE:
         operation = SXML_ARITHMETIC_OPERATOR_INTEGER_DIVIDE;
         break;
@@ -446,6 +463,10 @@ static bool compile_binary(scalar_compiler *compiler, scalar_reader reader, cons
                              (binary->operator - SXML_IR_BINARY_OPERATOR_GENERAL_EQUAL));
         break;
     default:
+        return false;
+    }
+    if (compiler->maps_doubles && (opcode != SXML_SCALAR_ARITHMETIC ||
+        operation == SXML_ARITHMETIC_OPERATOR_INTEGER_DIVIDE || operation == SXML_ARITHMETIC_OPERATOR_MODULO)) {
         return false;
     }
     uint8_t left, right;
@@ -601,6 +622,11 @@ static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
     }
     const sxml_ir_expression *value = get_expression(compiler, reader.index);
     if (!uses_direct_input(value)) {
+        return false;
+    }
+    if (compiler->maps_doubles && value->expression_kind != SXML_IR_EXPRESSION_KIND_LET &&
+        value->expression_kind != SXML_IR_EXPRESSION_KIND_ATOM &&
+        value->expression_kind != SXML_IR_EXPRESSION_KIND_BINARY) {
         return false;
     }
     const bool uses_region_slots = compiler->maps_region && reader.inline_local == 0;
@@ -787,7 +813,7 @@ sxml_status sxml_compile_scalar_loop(sxml_allocator allocator, const sxml_ir_fun
     const uint32_t input = loop->focus.context_value.value;
     const uint32_t position = loop->focus.context_position.value;
     if (input == 0 || input > owner->slot_count || position > owner->slot_count ||
-        loop->focus.context_size.value != 0) {
+        loop->focus.context_size.value != 0 || (loop->maps_doubles && position != 0)) {
         return SXML_STATUS_OK;
     }
     const uint8_t output = 3;
@@ -795,7 +821,8 @@ sxml_status sxml_compile_scalar_loop(sxml_allocator allocator, const sxml_ir_fun
     scalar_compiler compiler = {.function = owner, .first_constant = SXML_SCALAR_MAX_SLOTS,
                                .next_local = output + 1, .maps_region = true,
                                .loop_captures = captures,
-                               .maps_tree = sxml_sequence_read_stored_node_span(loop->input, &nodes)};
+                               .maps_tree = sxml_sequence_read_stored_node_span(loop->input, &nodes),
+                               .maps_doubles = loop->maps_doubles};
     compiler.region_slots[1] = loop->focus.context_value;
     compiler.region_slots[2] = loop->focus.context_position;
     const uint32_t values = position == 0 ? UINT32_C(2) : UINT32_C(6);
