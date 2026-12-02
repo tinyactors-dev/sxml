@@ -569,12 +569,14 @@ void sxml_dynamic_context_finalize(sxml_dynamic_context *dynamic_context) {
         sxml_allocator_release(dynamic_context->allocator,
                                dynamic_context->frame_stack.slots);
     }
+    if (dynamic_context->frame_stack.written_slots != NULL) {
+        sxml_allocator_release(dynamic_context->allocator, dynamic_context->frame_stack.written_slots);
+    }
     if (dynamic_context->task_stack.tasks != NULL) {
         sxml_allocator_release(dynamic_context->allocator,
                                dynamic_context->task_stack.tasks);
     }
-    dynamic_context->frame_stack =
-        (sxml_evaluator_frame_stack){.slots = NULL, .slot_count_in_use = 0, .slot_capacity = 0};
+    dynamic_context->frame_stack = (sxml_evaluator_frame_stack){0};
     dynamic_context->task_stack =
         (sxml_evaluator_task_stack){.tasks = NULL, .task_count = 0, .task_capacity = 0};
 }
@@ -1016,16 +1018,47 @@ static void sxml_release_arguments(sxml_dynamic_context *context,
     call->argument_count = 0;
 }
 
-/* Ends the frame at frame_base: releases its slots. */
+static unsigned sxml_most_significant_slot_bit(uint64_t word) {
+#if defined(__GNUC__) || defined(__clang__)
+    return 63U - (unsigned)__builtin_clzll(word);
+#else
+    unsigned index = 0;
+    while ((word >>= 1) != 0) {
+        index += 1;
+    }
+    return index;
+#endif
+}
+
+/* Ends the frame at frame_base. Restore only slots that were written. */
 static void sxml_machine_pop_frame(sxml_dynamic_context *context, size_t frame_base) {
     sxml_evaluator_frame_stack *frames = &context->frame_stack;
-    while (frames->slot_count_in_use > frame_base) {
-        frames->slot_count_in_use -= 1;
-        const sxml_item item = frames->slots[frames->slot_count_in_use].value.content;
-        if (sxml_item_has_cell(item) || item.representation == SXML_ITEM_REPRESENTATION_NODE) {
-            sxml_item_release(item);
-        }
+    if (frames->slot_count_in_use <= frame_base) {
+        return;
     }
+    const size_t first_word = frame_base / 64;
+    const uint64_t caller_slots = (UINT64_C(1) << (frame_base % 64)) - 1;
+    size_t word_index = (frames->slot_count_in_use - 1) / 64;
+    for (;;) {
+        const uint64_t keep = word_index == first_word ? caller_slots : 0;
+        uint64_t used = frames->written_slots[word_index] & ~keep;
+        frames->written_slots[word_index] &= keep;
+        while (used != 0) {
+            const unsigned bit = sxml_most_significant_slot_bit(used);
+            sxml_evaluator_slot *slot = &frames->slots[word_index * 64 + bit];
+            const sxml_item item = slot->value.content;
+            if (sxml_item_has_cell(item) || item.representation == SXML_ITEM_REPRESENTATION_NODE) {
+                sxml_item_release(item);
+            }
+            *slot = (sxml_evaluator_slot){0};
+            used ^= UINT64_C(1) << bit;
+        }
+        if (word_index == first_word) {
+            break;
+        }
+        word_index -= 1;
+    }
+    frames->slot_count_in_use = frame_base;
 }
 
 static void sxml_release_native_call(sxml_dynamic_context *context,
@@ -1199,6 +1232,23 @@ static sxml_status sxml_machine_push_frame(sxml_dynamic_context *context,
         required > context->maximum_frame_slot_count) {
         return SXML_STATUS_LIMIT_EXCEEDED;
     }
+    const size_t required_words = required == 0 ? 0 : (required - 1) / 64 + 1;
+    if (required_words > frames->written_word_capacity) {
+        const size_t old_words = frames->written_word_capacity;
+        void *words = frames->written_slots;
+        const sxml_status status = sxml_evaluator_grow(context->allocator,
+            &(sxml_evaluator_growth){.elements = &words,
+                .element_capacity = &frames->written_word_capacity, .element_count = old_words,
+                .required_count = required_words, .element_byte_count = sizeof(uint64_t),
+                .alignment = alignof(uint64_t)});
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        frames->written_slots = words;
+        memset(frames->written_slots + old_words, 0,
+               (frames->written_word_capacity - old_words) * sizeof(*frames->written_slots));
+    }
+    const size_t old_capacity = frames->slot_capacity;
     void *elements = frames->slots;
     sxml_status status = sxml_evaluator_grow(
         context->allocator,
@@ -1212,11 +1262,11 @@ static sxml_status sxml_machine_push_frame(sxml_dynamic_context *context,
         return status;
     }
     frames->slots = elements;
-    if (slot_count != 0) {
+    if (frames->slot_capacity != old_capacity) {
         /* All-zero storage is an absent slot with an empty value. */
         _Static_assert(SXML_EVALUATOR_SLOT_STATE_ABSENT == 0 && SXML_ITEM_REPRESENTATION_NONE == 0,
                        "Zero-initialized slots are absent");
-        memset(frames->slots + base, 0, slot_count * sizeof(*frames->slots));
+        memset(frames->slots + base, 0, (frames->slot_capacity - base) * sizeof(*frames->slots));
     }
     frames->slot_count_in_use = required;
     *frame_base = base;
@@ -1230,14 +1280,19 @@ typedef struct sxml_slot_binding {
     sxml_ir_slot slot;
 } sxml_slot_binding;
 
+static sxml_evaluator_slot *sxml_machine_write_slot(sxml_dynamic_context *context, size_t index) {
+    sxml_evaluator_frame_stack *frames = &context->frame_stack;
+    frames->written_slots[index / 64] |= UINT64_C(1) << (index % 64);
+    return &frames->slots[index];
+}
+
 static void sxml_machine_bind(sxml_dynamic_context *context,
                               sxml_slot_binding binding, sxml_sequence value) {
     if (binding.slot.value == 0) {
         sxml_sequence_release(value);
         return;
     }
-    sxml_evaluator_slot *slot =
-        &context->frame_stack.slots[binding.frame_base + binding.slot.value - 1];
+    sxml_evaluator_slot *slot = sxml_machine_write_slot(context, binding.frame_base + binding.slot.value - 1);
     sxml_sequence_release(slot->value);
     slot->value = value;
     slot->slot_state = SXML_EVALUATOR_SLOT_STATE_BOUND;
@@ -7000,7 +7055,7 @@ static sxml_status sxml_machine_step_global_read(sxml_dynamic_context *context,
 static void sxml_machine_defer_binding(sxml_dynamic_context *context,
                                         const sxml_ir_let *let) {
     const sxml_evaluator_task *task = sxml_machine_top(context);
-    sxml_evaluator_slot *slot = &context->frame_stack.slots[task->frame_base + let->variable.value - 1];
+    sxml_evaluator_slot *slot = sxml_machine_write_slot(context, task->frame_base + let->variable.value - 1);
     sxml_sequence_release(slot->value);
     *slot = (sxml_evaluator_slot){.slot_state = SXML_EVALUATOR_SLOT_STATE_DEFERRED,
                                  .deferred_expression = let->bound_expression};

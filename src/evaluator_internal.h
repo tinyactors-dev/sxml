@@ -128,6 +128,9 @@ typedef struct sxml_evaluator_frame_stack {
     sxml_evaluator_slot *slots;
     size_t slot_count_in_use;
     size_t slot_capacity;
+    /* One bit per slot written since its frame was pushed. */
+    uint64_t *written_slots;
+    size_t written_word_capacity;
 } sxml_evaluator_frame_stack;
 
 /* ----------------------------------------------------- Document loader */

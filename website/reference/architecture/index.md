@@ -1026,3 +1026,17 @@ number of items they visit.
 fourth item or reverses the sampling order. Taking every fourth item
 backward from a million integers, scaling the sample, and computing
 five results took 21,427 instructions, down from 59,630,173.
+
+## Clearing only frame slots a function wrote
+
+The VM keeps direct indexing for frame reads. A bitset records which
+slots were written, and frame teardown clears those slots for reuse.
+Calls with many slots reserved for branches or loop bodies avoid
+clearing all of that storage on entry and scanning it on return.
+
+| One native CLI evaluation | Before | After |
+| --- | ---: | ---: |
+| Evaluate the book's workbook compiler | 2,908,543,579 | 2,660,002,318 |
+| Evaluate the C compiler pipeline on preprocessed `memory.c` | 733,955,833 | 703,391,031 |
+
+The workbook XML and LLVM IR matched byte for byte.
