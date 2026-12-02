@@ -2108,9 +2108,10 @@ static bool sxml_is_integer_range(sxml_sequence value) {
 static sxml_status sxml_value_has_temporal_item(sxml_sequence value,
                                                 sxml_temporal_check *check) {
     check->has_temporal_item = false;
-    /* A range holds integers only, and may be far too long to walk:
+    /* A compact integer sequence may be far too long to walk:
        "1 = 1 to 100000000000" (found by tests/fuzz/xpath_evaluate_fuzz.c). */
-    if (sxml_is_integer_range(value)) {
+    sxml_integer_formula formula;
+    if (sxml_is_integer_range(value) || sxml_sequence_read_integer_formula(value, &formula)) {
         return SXML_STATUS_OK;
     }
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(value);
@@ -2527,8 +2528,7 @@ static sxml_status sxml_charge_item_pairs(sxml_dynamic_context *context,
     return sxml_dynamic_context_charge_steps(context, pair_count);
 }
 
-/* A general comparison of an integer range with one xs:integer item, in
-   either order: decided from the range's bounds in O(1). */
+/* A general comparison of a compact integer sequence with one integer. */
 typedef struct sxml_range_comparison_request {
     sxml_comparison_operator comparison_operator;
     /* The two atomized operands, borrowed. */
@@ -2536,7 +2536,7 @@ typedef struct sxml_range_comparison_request {
 } sxml_range_comparison_request;
 
 typedef struct sxml_range_comparison {
-    /* False when the operands are not a range and one integer. */
+    /* False when the representation cannot decide the comparison. */
     bool is_decided;
     bool is_true;
 } sxml_range_comparison;
@@ -2580,6 +2580,33 @@ static bool sxml_binary_operator_compares(sxml_ir_binary_operator binary_operato
     return false;
 }
 
+static bool sxml_compare_integer_formula(sxml_integer_formula formula,
+                                         sxml_comparison_operator op,
+                                         bool formula_is_left, int64_t value,
+                                         bool *result) {
+    if (op == SXML_COMPARISON_OPERATOR_EQUAL || op == SXML_COMPARISON_OPERATOR_NOT_EQUAL) {
+        sxml_index_progression matches;
+        if (!sxml_integer_formula_find(formula, value, &matches)) {
+            return false;
+        }
+        *result = op == SXML_COMPARISON_OPERATOR_EQUAL
+            ? matches.count > 0 : matches.count < formula.numerator.count;
+        return true;
+    }
+    const bool less = op == SXML_COMPARISON_OPERATOR_LESS ||
+                      op == SXML_COMPARISON_OPERATOR_LESS_OR_EQUAL;
+    int64_t extreme;
+    if (!sxml_integer_formula_extreme(formula, less != formula_is_left, &extreme)) {
+        return false;
+    }
+    const int64_t left = formula_is_left ? extreme : value;
+    const int64_t right = formula_is_left ? value : extreme;
+    const bool inclusive = op == SXML_COMPARISON_OPERATOR_LESS_OR_EQUAL ||
+                           op == SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL;
+    *result = (less ? left < right : left > right) || (inclusive && left == right);
+    return true;
+}
+
 /*
  * XPath 4.0, section 4.11.2: a general comparison is true when some pair
  * of items compares true. For the items first to last of a range R (in
@@ -2593,6 +2620,18 @@ static sxml_status sxml_compare_with_range(sxml_dynamic_context *context,
                                            sxml_range_comparison *comparison) {
     comparison->is_decided = false;
     const sxml_sequence *operands = request.operands;
+    sxml_integer_formula formula;
+    const bool formula_is_left = sxml_sequence_read_integer_formula(operands[0], &formula);
+    if (formula_is_left || sxml_sequence_read_integer_formula(operands[1], &formula)) {
+        const sxml_sequence other = operands[formula_is_left ? 1 : 0];
+        if (sxml_sequence_get_representation(other) == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
+            sxml_item_get_representation(other.content) == SXML_ITEM_REPRESENTATION_INTEGER) {
+            comparison->is_decided = sxml_compare_integer_formula(
+                formula, request.comparison_operator, formula_is_left,
+                other.content.payload.integer, &comparison->is_true);
+        }
+        return SXML_STATUS_OK;
+    }
     const bool range_is_left = sxml_is_integer_range(operands[0]);
     const sxml_sequence range = operands[range_is_left ? 0 : 1];
     const sxml_sequence other = operands[range_is_left ? 1 : 0];

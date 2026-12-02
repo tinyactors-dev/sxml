@@ -1235,3 +1235,17 @@ Deduplicating a million remainders and checking the result with
 `sum`, `all-equal`, and `all-different` fell from 1,661,960,751 to
 115,622 native instructions. The results matched, and a billion-input
 version took the same instruction count.
+
+## Comparing compact integer sequences
+
+An XPath general comparison succeeds if any pair of items satisfies
+it. When one operand is a compact integer sequence and the other is
+a single integer, equality uses the position solver and ordering uses
+the appropriate minimum or maximum. Atomization and timezone checks
+can also identify the sequence as all-integer without visiting items.
+
+Ten comparisons over million-item progressions took 40,881 native
+instructions, down from 2,354,107,387, with matching results. The
+billion-item variant took 34,108 instructions. A differential check
+of 360 generated inputs covered both operand orders, all six general
+comparisons, and first-occurrence deduplication.

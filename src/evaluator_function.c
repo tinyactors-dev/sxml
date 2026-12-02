@@ -160,7 +160,16 @@ static sxml_status sxml_sequence_is_atomic(sxml_sequence sequence,
     case SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM:
         *is_atomic = sxml_item_is_atomic(sequence.content);
         return SXML_STATUS_OK;
-    case SXML_SEQUENCE_REPRESENTATION_VECTOR:
+    case SXML_SEQUENCE_REPRESENTATION_VECTOR: {
+        sxml_atomic_vector vector;
+        sxml_integer_formula formula;
+        if (sxml_sequence_read_atomic_vector(sequence, &vector) ||
+            sxml_sequence_read_integer_formula(sequence, &formula)) {
+            *is_atomic = true;
+            return SXML_STATUS_OK;
+        }
+        break;
+    }
     case SXML_SEQUENCE_REPRESENTATION_CONCATENATION:
     case SXML_SEQUENCE_REPRESENTATION_LAZY:
         break;

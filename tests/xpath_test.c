@@ -2137,7 +2137,26 @@ static void test_distinct_integer_formulas_keep_first_occurrences(sxml_test_stat
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_general_comparison_uses_compact_integer_bounds(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $signed := (-500000000 to 499999999) ! (. mod 31), "
+        "$linear := (1 to 1000000000) ! (1 - . * 3), "
+        "$constant := (1 to 1000000000) ! (. mod 1) "
+        "return ($signed = -30, -31 = $signed, $signed < -30, 30 <= $signed, "
+        "$linear = -11, $linear = -10, $linear >= -2, -2 > $linear, "
+        "$constant != 0, 1 != $constant, "
+        "((1 to 200) ! (. * 2)) = xs:double(4))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT(
+        "true() false() false() true() true() false() true() true() false() true() true()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "general_comparison_uses_compact_integer_bounds",
+     .function = test_general_comparison_uses_compact_integer_bounds},
     {.name = "distinct_integer_formulas_keep_first_occurrences",
      .function = test_distinct_integer_formulas_keep_first_occurrences},
     {.name = "index_of_uses_integer_formula_positions",

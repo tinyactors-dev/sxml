@@ -440,6 +440,15 @@ bool sxml_integer_formula_find(sxml_integer_formula formula, int64_t target, sxm
 /* A modular progression's cycle length for a positive divisor. */
 uint64_t sxml_integer_modular_period(int64_t step, uint64_t modulus);
 
+typedef struct sxml_integer_modular_total {
+    int64_t total;
+    int64_t count;
+} sxml_integer_modular_total;
+
+/* Bounded exact reductions on a validated integer formula. */
+bool sxml_integer_modular_sum(sxml_integer_formula formula, sxml_integer_modular_total *sum);
+bool sxml_integer_formula_extreme(sxml_integer_formula formula, bool largest, int64_t *best);
+
 /* Reads an integer vector stored as a progression with a non-unit step. */
 bool sxml_sequence_read_integer_progression(sxml_sequence sequence, sxml_integer_progression *values);
 SXML_NODISCARD sxml_status sxml_sequence_make_integer_progression(

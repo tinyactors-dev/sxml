@@ -515,146 +515,10 @@ static sxml_status range_arithmetic(const sxml_function_call *call, sxml_arithme
                                    .error_record = call->error_record}, result);
 }
 
-/* n choose 2 in unsigned arithmetic. Divide the even factor before
-   multiplying so the result remains correct modulo 2^64. */
-static uint64_t triangular_number(uint64_t n) {
-    return (n & UINT64_C(1)) != 0 ? n * ((n - 1) / 2) : (n / 2) * (n - 1);
-}
-
-/* Sum floor((step*i + first) / modulus) for 0 <= i < count, modulo 2^64.
-   Reduce whole quotients, then swap axes to count the same lattice
-   points. The modulus decreases as in the Euclidean algorithm. */
-static uint64_t floor_sum(uint64_t count, uint64_t modulus, uint64_t step, uint64_t first) {
-    uint64_t total = 0;
-    for (;;) {
-        total += triangular_number(count) * (step / modulus) + count * (first / modulus);
-        step %= modulus;
-        first %= modulus;
-        /* The caller bounds count*(original modulus - 1), and neither
-           count nor modulus increases after the swap. */
-        const uint64_t upper = step * count + first;
-        if (upper < modulus) {
-            return total;
-        }
-        count = upper / modulus;
-        first = upper % modulus;
-        const uint64_t divisor = modulus;
-        modulus = step;
-        step = divisor;
-    }
-}
-
-typedef struct modular_run {
-    uint64_t first;
-    uint64_t step;
-    uint64_t count;
-    uint64_t modulus;
-    bool negative;
-} modular_run;
-
-/* Exact residues of numerator magnitudes within one sign. */
-static modular_run modular_run_from(sxml_integer_progression values, int64_t modulus) {
-    const int64_t first = values.first;
-    const bool negative = first < 0;
-    const int64_t initial = first % modulus;
-    int64_t increment = values.step % modulus;
-    increment = negative ? -increment : increment;
-    return (modular_run){.first = (uint64_t)(negative ? -initial : initial),
-        .step = (uint64_t)(increment < 0 ? increment + modulus : increment),
-        .count = values.count, .modulus = (uint64_t)modulus, .negative = negative};
-}
-
-typedef struct modular_runs {
-    modular_run runs[2];
-    size_t count;
-} modular_runs;
-
-static bool read_modular_runs(sxml_sequence input, modular_runs *runs) {
+static bool sum_modular_series(sxml_sequence input, sxml_integer_modular_total *sum) {
     sxml_integer_formula formula;
-    if (!sxml_sequence_read_integer_formula(input, &formula) || formula.modulus <= 1 ||
-        formula.modulus > INT32_MAX) {
-        return false;
-    }
-    const sxml_integer_progression values = formula.numerator;
-    const uint64_t prefix = sxml_integer_progression_sign_prefix(values);
-    runs->runs[0] = modular_run_from((sxml_integer_progression){.first = values.first,
-        .step = values.step, .count = prefix}, formula.modulus);
-    runs->count = 1;
-    if (prefix < values.count) {
-        runs->runs[1] = modular_run_from((sxml_integer_progression){
-            .first = sxml_integer_progression_at(values, prefix), .step = values.step,
-            .count = values.count - prefix}, formula.modulus);
-        runs->count = 2;
-    }
-    return true;
-}
-
-static int64_t sum_modular_run(modular_run run) {
-    const uint64_t quotient_sum = floor_sum(run.count, run.modulus, run.step, run.first);
-    /* The two large terms may wrap, but their exact difference is a
-       bounded, nonnegative sum of remainders. */
-    const uint64_t sum = run.first * run.count + run.step * triangular_number(run.count) - run.modulus * quotient_sum;
-    return run.negative ? -(int64_t)sum : (int64_t)sum;
-}
-
-typedef struct modular_sum {
-    int64_t total;
-    int64_t count;
-} modular_sum;
-
-static bool sum_modular_series(sxml_sequence input, modular_sum *sum) {
-    modular_runs runs;
-    if (!read_modular_runs(input, &runs)) {
-        return false;
-    }
-    const uint64_t count = runs.runs[0].count + (runs.count == 2 ? runs.runs[1].count : 0);
-    if (count > (uint64_t)INT64_MAX / (runs.runs[0].modulus - 1)) {
-        return false;
-    }
-    sum->total = sum_modular_run(runs.runs[0]);
-    if (runs.count == 2) {
-        sum->total += sum_modular_run(runs.runs[1]);
-    }
-    sum->count = (int64_t)count;
-    return true;
-}
-
-static uint64_t modular_run_extreme(modular_run run, bool largest) {
-    const uint64_t period = sxml_integer_modular_period((int64_t)run.step, run.modulus);
-    if (run.count >= period) {
-        const uint64_t gcd = run.modulus / period;
-        const uint64_t residue = run.first % gcd;
-        return largest ? residue + run.modulus - gcd : residue;
-    }
-    /* Adding modulus - k increases a quotient when its residue is at
-       least k. The difference of the floor sums counts those items. */
-    const uint64_t baseline = floor_sum(run.count, run.modulus, run.step, run.first);
-    uint64_t low = 0;
-    uint64_t high = run.modulus;
-    while (low < high) {
-        const uint64_t middle = low + (high - low) / 2;
-        const uint64_t above = floor_sum(run.count, run.modulus, run.step,
-                                          run.first + run.modulus - middle) - baseline;
-        if (largest ? above > 0 : above == run.count) {
-            low = middle + 1;
-        } else {
-            high = middle;
-        }
-    }
-    return low - 1;
-}
-
-static bool modular_series_extreme(sxml_sequence input, bool largest, int64_t *best) {
-    modular_runs runs;
-    if (!read_modular_runs(input, &runs)) {
-        return false;
-    }
-    /* If both signs occur, the other run cannot improve the answer. */
-    const size_t pick = runs.count == 2 && runs.runs[0].negative == largest ? 1 : 0;
-    const modular_run run = runs.runs[pick];
-    const int64_t magnitude = (int64_t)modular_run_extreme(run, largest != run.negative);
-    *best = run.negative ? -magnitude : magnitude;
-    return true;
+    return sxml_sequence_read_integer_formula(input, &formula) &&
+           sxml_integer_modular_sum(formula, sum);
 }
 
 /* Read ordered endpoints and the last logical index. Using the last
@@ -858,7 +722,7 @@ static sxml_status add_values(const sxml_function_call *call, sxml_sequence valu
 
 /* fn:sum($values, $zero := 0) (F&O 4.0, section 14.4.5). */
 static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *result) {
-    modular_sum modular;
+    sxml_integer_modular_total modular;
     if (sum_modular_series(sxml_function_library_get_argument(call, 0), &modular)) {
         *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(modular.total));
         return SXML_STATUS_OK;
@@ -894,7 +758,7 @@ static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *resul
 /* fn:avg($values) (F&O 4.0, section 14.4.1): the sum divided by the
    count. */
 static sxml_status call_avg(const sxml_function_call *call, sxml_sequence *result) {
-    modular_sum modular;
+    sxml_integer_modular_total modular;
     if (sum_modular_series(sxml_function_library_get_argument(call, 0), &modular)) {
         return range_arithmetic(call, SXML_ARITHMETIC_OPERATOR_DIVIDE,
             sxml_sequence_from_item(sxml_atomic_item_from_integer(modular.total)),
@@ -1032,7 +896,9 @@ static bool integer_extreme(sxml_sequence sequence, extreme_kind kind, int64_t *
         *best = kind == SXML_EXTREME_KIND_MAXIMUM ? range.last_integer : range.first_integer;
         return true;
     }
-    if (modular_series_extreme(sequence, kind == SXML_EXTREME_KIND_MAXIMUM, best)) {
+    sxml_integer_formula formula;
+    if (sxml_sequence_read_integer_formula(sequence, &formula) &&
+        sxml_integer_formula_extreme(formula, kind == SXML_EXTREME_KIND_MAXIMUM, best)) {
         return true;
     }
     sxml_atomic_vector vector;
