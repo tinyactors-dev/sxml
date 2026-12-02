@@ -9,6 +9,21 @@ SXML lowers XPath, XQuery, and XSLT into a shared intermediate representation (I
 
 The compiler retains the original IR for each selected region. If a runtime input needs general XDM evaluation, the evaluator can discard the register plan’s private state and execute the original region. The `xquery --explain` command displays the compiled plan.
 
+## Recent query benchmarks
+
+These counts measure native instructions in query evaluation. The older
+checkpoints and current runs used the same inputs and produced identical
+outputs.
+
+| Query | Older checkpoint | Current |
+| --- | ---: | ---: |
+| Workbook compiler query | 3,166,099,509 | 2,140,203,262 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 601,676,754 |
+
+Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
+[descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
+and [repeated XML ID lookup](#indexing-xml-id-attributes).
+
 ## Register VM development
 
 | Milestone | What we’re measuring |
@@ -1590,3 +1605,18 @@ the same counts. The measurement includes building the indexes.
 Generate the fixture with `generate-descendant-chain.xq` and the text
 serialization method, then use it as the context document for
 `count-descendant-intervals.xq`.
+
+## Indexing XML ID attributes
+
+A cold arena can scan for an ID attribute directly. After enough probes
+to justify the setup, it sorts the stored ID attribute numbers by value.
+Later lookups binary-search those numbers. Equal IDs keep document
+order, so the first matching element still wins. Schema-typed elements
+with the ID property and other tree implementations use the ordinary
+search.
+
+Following 1,500 links with `fn:id` in the 12,000-vertex XML graph went
+from 10,568,981,899 to 73,968,711 native instructions. Both runs found
+all 1,500 targets. The measured region includes the cold scans and
+index construction. Generate the input with `generate-xml-id-graph.xq`
+and use it as the context document for `lookup-xml-id-edges.xq`.

@@ -2317,7 +2317,25 @@ static void test_descendant_counts_use_preorder_intervals(sxml_test_state *state
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_id_index_preserves_document_order_and_first_match(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $doc := parse-xml('<r>' || string-join((1 to 140) ! "
+        "('<v xml:id=\"n' || . || '\" value=\"' || . || '\"/>')) || "
+        "'<v xml:id=\"n10\" value=\"later\"/></r>'), "
+        "$missing := (1 to 10) ! id('missing' || ., $doc) "
+        "return (count($missing), string(id('n10', $doc)/@value), "
+        "string(element-with-id('n140', $doc)/@value), "
+        "string-join(id(('n5 n1', 'n5', 'invalid:name'), $doc)/@value ! string(.), ','))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("0 \"10\" \"140\" \"1,5\"")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "id_index_preserves_document_order_and_first_match",
+     .function = test_id_index_preserves_document_order_and_first_match},
     {.name = "descendant_counts_use_preorder_intervals", .function = test_descendant_counts_use_preorder_intervals},
     {.name = "wildcard_axes_preserve_node_types_and_order",
      .function = test_wildcard_axes_preserve_node_types_and_order},

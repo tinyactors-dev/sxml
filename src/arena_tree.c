@@ -41,7 +41,9 @@
  * linear.
  */
 #include "hash_internal.h"
+#include "sort_internal.h"
 #include "tree_internal.h"
+#include "xml_internal.h"
 
 #include "sxml/string.h"
 #include "sxml/xdm.h"
@@ -2993,6 +2995,160 @@ uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t 
     *examined += end - first;
     record_descendant_rank_scan(tree, end - first);
     return count;
+}
+
+typedef struct sxml_arena_id_index {
+    uint64_t examined;
+    uint32_t count;
+    bool is_ready;
+    bool has_element_ids;
+    uint32_t attributes[];
+} sxml_arena_id_index;
+
+static bool is_stored_id_attribute(const sxml_arena_node *node) {
+    return node->node_kind == SXML_NODE_KIND_ATTRIBUTE &&
+           (node->flags & (SXML_ARENA_NODE_IS_ID | SXML_ARENA_NODE_HAS_PARENT)) ==
+               (SXML_ARENA_NODE_IS_ID | SXML_ARENA_NODE_HAS_PARENT);
+}
+
+static bool is_stored_id_element(const sxml_arena_node *node) {
+    return node->node_kind == SXML_NODE_KIND_ELEMENT && (node->flags & SXML_ARENA_NODE_IS_ID) != 0;
+}
+
+static int compare_id_tokens(sxml_byte_view first, sxml_byte_view second) {
+    const size_t prefix = first.byte_count < second.byte_count ? first.byte_count : second.byte_count;
+    const int difference = prefix == 0 ? 0 : memcmp(first.bytes, second.bytes, prefix);
+    return difference != 0 ? difference : (first.byte_count > second.byte_count) - (first.byte_count < second.byte_count);
+}
+
+static bool is_id_attribute_before(const void *state, sxml_sort_pair pair) {
+    const sxml_arena_tree *arena = state;
+    const uint32_t left = *(const uint32_t *)pair.first;
+    const uint32_t right = *(const uint32_t *)pair.second;
+    const sxml_byte_view first = sxml_xml_text_trim_whitespace(sxml_arena_tree_get_node(arena, left)->content);
+    const sxml_byte_view second = sxml_xml_text_trim_whitespace(sxml_arena_tree_get_node(arena, right)->content);
+    const int order = compare_id_tokens(first, second);
+    return order == 0 ? left < right : order < 0;
+}
+
+static sxml_arena_id_index *build_attribute_id_index(sxml_tree *tree, sxml_arena_id_index *pending) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    uint32_t count = 0;
+    for (uint32_t number = 0; number < tree->node_count; ++number) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
+        if (is_stored_id_element(node)) {
+            pending->has_element_ids = true;
+            return pending;
+        }
+        count += is_stored_id_attribute(node);
+    }
+    if (count == 0) {
+        pending->is_ready = true;
+        return pending;
+    }
+    void *memory = NULL;
+    const sxml_status status = sxml_allocator_allocate(tree->optimization_allocator,
+        (sxml_allocation_request){.byte_count = sizeof(sxml_arena_id_index) + (size_t)count * sizeof(uint32_t),
+            .alignment = alignof(sxml_arena_id_index)}, &memory);
+    if (status != SXML_STATUS_OK) {
+        pending->examined = UINT64_MAX;
+        return pending;
+    }
+    sxml_arena_id_index *index = memory;
+    *index = (sxml_arena_id_index){.count = count, .is_ready = true};
+    uint32_t position = 0;
+    for (uint32_t number = 0; number < tree->node_count; ++number) {
+        if (is_stored_id_attribute(sxml_arena_tree_get_node(arena, number))) {
+            index->attributes[position++] = number;
+        }
+    }
+    sxml_sort_in_place(&(sxml_sort_request){.elements = index->attributes,
+        .element_count = count, .element_size = sizeof(uint32_t),
+        .is_before = is_id_attribute_before, .state = arena});
+    sxml_allocator_release(tree->optimization_allocator, pending);
+    tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_IDS] = index;
+    return index;
+}
+
+static void find_indexed_attribute_id(const sxml_arena_tree *arena, const sxml_arena_id_index *index,
+                                      sxml_byte_view token, sxml_arena_id_match *match) {
+    uint32_t first = 0;
+    uint32_t end = index->count;
+    while (first < end) {
+        const uint32_t middle = first + (end - first) / 2;
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, index->attributes[middle]);
+        const int order = compare_id_tokens(sxml_xml_text_trim_whitespace(node->content), token);
+        match->examined += 1;
+        if (order < 0) {
+            first = middle + 1;
+        } else {
+            if (order == 0) {
+                match->is_found = true;
+                match->element.index = node->parent;
+            }
+            end = middle;
+        }
+    }
+}
+
+static bool scan_for_attribute_id(const sxml_arena_tree *arena, sxml_byte_view token, sxml_arena_id_match *match) {
+    for (uint32_t number = 0; number < arena->node_count; ++number) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
+        if (is_stored_id_element(node)) {
+            return false;
+        }
+        if (is_stored_id_attribute(node) &&
+            sxml_byte_view_equals(sxml_xml_text_trim_whitespace(node->content), token)) {
+            match->examined += number + 1;
+            match->is_found = true;
+            match->element.index = node->parent;
+            return true;
+        }
+    }
+    match->examined += arena->node_count;
+    return true;
+}
+
+bool sxml_arena_lookup_attribute_id(sxml_tree *tree, const sxml_arena_id_lookup *lookup,
+                                   sxml_arena_id_match *match) {
+    if (!tree->is_completed_arena || lookup->work_budget < 64) {
+        return false;
+    }
+    *match = (sxml_arena_id_match){0};
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    sxml_arena_id_index *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_IDS];
+    if (index != NULL && index->has_element_ids) {
+        return false;
+    }
+    if (index != NULL && !index->is_ready && index->examined != UINT64_MAX &&
+        index->examined >= (uint64_t)tree->node_count * 2 && tree->node_count <= (lookup->work_budget - 64) / 48) {
+        index = build_attribute_id_index(tree, index);
+        match->examined = (uint64_t)tree->node_count * 47;
+    }
+    if (index != NULL && index->is_ready) {
+        find_indexed_attribute_id(arena, index, lookup->token, match);
+        return true;
+    }
+    if (tree->node_count > lookup->work_budget - match->examined - 1 ||
+        (index != NULL && index->has_element_ids)) {
+        return false;
+    }
+    const bool handled = scan_for_attribute_id(arena, lookup->token, match);
+    if (index == NULL && tree->node_count >= 128 && tree->node_count <= 1000000) {
+        void *memory = NULL;
+        if (sxml_allocator_allocate(tree->optimization_allocator,
+            (sxml_allocation_request){.byte_count = sizeof(*index), .alignment = alignof(sxml_arena_id_index)},
+            &memory) == SXML_STATUS_OK) {
+            index = memory;
+            *index = (sxml_arena_id_index){0};
+            tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_IDS] = index;
+        }
+    }
+    if (index != NULL && index->examined != UINT64_MAX) {
+        index->has_element_ids = !handled;
+        index->examined += match->examined;
+    }
+    return handled;
 }
 
 static bool last_named_descendant(sxml_named_descendant_cursor cursor, uint32_t *number) {

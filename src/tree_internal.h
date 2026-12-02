@@ -39,6 +39,7 @@ typedef enum sxml_tree_optimization_slot {
     SXML_TREE_OPTIMIZATION_ANCESTOR_NAMES,
     SXML_TREE_OPTIMIZATION_ANCESTOR_DEPTHS,
     SXML_TREE_OPTIMIZATION_DESCENDANT_RANK,
+    SXML_TREE_OPTIMIZATION_ATTRIBUTE_IDS,
     SXML_TREE_OPTIMIZATION_STRING_VALUES,
     SXML_TREE_OPTIMIZATION_TEXT_MATCHES,
     SXML_TREE_OPTIMIZATION_SLOT_COUNT,
@@ -188,6 +189,22 @@ uint32_t sxml_arena_count_ancestors(sxml_axis_count_request request, uint64_t *e
 
 /* Counts matching nodes in the preorder interval below an origin. */
 uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t *examined);
+
+typedef struct sxml_arena_id_lookup {
+    sxml_byte_view token;
+    uint64_t work_budget;
+} sxml_arena_id_lookup;
+
+typedef struct sxml_arena_id_match {
+    sxml_node_index element;
+    uint64_t examined;
+    bool is_found;
+} sxml_arena_id_match;
+
+/* Finds the first element with a matching ID attribute. False lets the
+   caller handle other tree backends and schema-typed ID elements. */
+bool sxml_arena_lookup_attribute_id(sxml_tree *tree, const sxml_arena_id_lookup *lookup,
+                                   sxml_arena_id_match *match);
 
 /* Borrows the string value of an untyped attribute or flat element.
    Returns false if the ordinary XDM string-value rules are needed. */

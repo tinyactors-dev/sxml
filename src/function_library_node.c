@@ -1307,6 +1307,18 @@ typedef struct id_finding {
 static sxml_status find_element_with_id(const sxml_function_call *call, const id_search *search,
                                         id_finding *finding) {
     finding->is_found = false;
+    uint64_t remaining;
+    sxml_arena_id_match match;
+    if (sxml_dynamic_context_plan_budget(call->dynamic_context, &remaining) &&
+        sxml_arena_lookup_attribute_id(search->document.tree,
+            &(sxml_arena_id_lookup){.token = search->token, .work_budget = remaining}, &match)) {
+        const sxml_status status = sxml_function_library_charge_steps(call, match.examined + 1);
+        if (status == SXML_STATUS_OK && match.is_found) {
+            *finding = (id_finding){.is_found = true,
+                .element = {.tree = search->document.tree, .node_index = match.element}};
+        }
+        return status;
+    }
     sxml_status status = sxml_function_library_charge_steps(call, search->document.node_count);
     for (uint32_t node_index = 0; status == SXML_STATUS_OK && !finding->is_found &&
                                   node_index < search->document.node_count;
