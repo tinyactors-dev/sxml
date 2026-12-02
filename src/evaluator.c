@@ -4804,6 +4804,41 @@ static sxml_status sxml_filter_finish_positions(sxml_dynamic_context *context,
     return sxml_machine_finish(context, value);
 }
 
+static sxml_status sxml_filter_try_size_relative_positions(sxml_dynamic_context *context,
+    const sxml_ir_filter *filter, sxml_position_filter *outcome) {
+    const sxml_evaluator_task *task = sxml_machine_top(context);
+    const sxml_loop_state *loop = &task->details.loop;
+    if (filter->focus.context_position.value == 0 || filter->focus.context_size.value == 0 ||
+        filter->index.key.value != 0 || task->delivers_content || task->input_cursor != NULL ||
+        task->output_cursor != NULL || loop->item_demand != 0) {
+        return SXML_STATUS_OK;
+    }
+    sxml_scalar_position_outcome selected;
+    sxml_status status = sxml_evaluate_scalar_positions(context,
+        &(sxml_scalar_position_request){.owner = task->function, .predicate = filter->predicate,
+            .focus = filter->focus, .size = loop->size, .read_capture = sxml_machine_peek_atom}, &selected);
+    if (status != SXML_STATUS_OK || !selected.handled) {
+        return status;
+    }
+    outcome->is_handled = true;
+    sxml_sequence parts[2] = {0};
+    for (size_t i = 0; status == SXML_STATUS_OK && i < selected.ranges.count; ++i) {
+        const sxml_scalar_range_span span = selected.ranges.spans[i];
+        status = sxml_sequence_make_slice(context->item_heap, &(sxml_item_span){
+            .input = loop->input, .first_index = span.start, .has_end = true,
+            .end_index = span.start + span.count, .error_record = context->error_record}, &parts[i]);
+    }
+    sxml_sequence value;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_concatenate(context->item_heap,
+            (sxml_sequence_view){.sequences = parts, .sequence_count = selected.ranges.count}, &value);
+    }
+    for (size_t i = 0; i < selected.ranges.count; ++i) {
+        sxml_sequence_release(parts[i]);
+    }
+    return status == SXML_STATUS_OK ? sxml_machine_finish(context, value) : status;
+}
+
 static sxml_status sxml_filter_by_positions(sxml_dynamic_context *context,
                                             const sxml_ir_filter *filter,
                                             sxml_position_filter *outcome) {
@@ -4834,7 +4869,7 @@ static sxml_status sxml_filter_by_positions(sxml_dynamic_context *context,
                                          .positions = {.first_position = 0, .last_position = 0}};
     sxml_filter_find_positions(context, filter, &positional);
     if (!positional.is_positional) {
-        return SXML_STATUS_OK;
+        return sxml_filter_try_size_relative_positions(context, filter, outcome);
     }
     outcome->is_handled = true;
     return sxml_filter_finish_positions(context, positional.positions);

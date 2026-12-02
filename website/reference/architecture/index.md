@@ -1916,3 +1916,15 @@ Selecting across three ranges containing 2.4 million items went from
 2,883,367,952 native instructions to 26,684 with identical results.
 A regression also checks both sides of a boundary between two
 billion-item ranges.
+
+## Solving predicates over position and length
+
+A Boolean predicate can use `position()` as the scalar program's input
+and `last()` as a captured constant. The existing range solver turns
+proved comparisons into positions. For a contiguous selection or two
+contiguous pieces, the evaluator can slice the original input directly.
+
+On 300,000 stored values, selecting the tail, excluding one position,
+and selecting the midpoint went from 1,658,884,712 instructions to
+29,013. The results matched. The tests also check that a division by
+zero in the bound still reports its original error.

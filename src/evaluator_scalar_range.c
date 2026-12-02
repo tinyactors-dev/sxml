@@ -18,6 +18,16 @@ typedef struct affine_comparison {
 
 static bool calculate_endpoints(sxml_arithmetic_operator operator, affine_value left,
                                 affine_value right, affine_value *result) {
+    if (left.first == left.last && right.first == right.last) {
+        const int64_t l = left.modulus == 0 ? left.first : left.first % left.modulus;
+        const int64_t r = right.modulus == 0 ? right.first : right.first % right.modulus;
+        int64_t value;
+        if (!sxml_operator_inline_integer_value(operator, l, r, &value)) {
+            return false;
+        }
+        *result = (affine_value){.first = value, .last = value};
+        return true;
+    }
     if (operator == SXML_ARITHMETIC_OPERATOR_MODULO) {
         /* A bounded modulus keeps the Euclidean solver in portable int64_t. */
         if (right.modulus != 0 || right.first != right.last || right.first == 0 ||

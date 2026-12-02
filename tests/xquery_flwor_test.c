@@ -275,6 +275,11 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $values := (1 to 100, 200 to 299) "
+     "return ($values[position() > last() - 2], count($values[position() != last() idiv 2]), "
+     "$values[2 * position() = last()], "
+     "try { $values[position() > last() idiv 0] } catch err:FOAR0001 { 'zero' })",
+     "298 299 199 100 \"zero\""},
     {"let $values := (1 to 4, 10 to 12, 20 to 23, 30 to 33, 40 to 43, 50 to 54, 60 to 63) "
      "return (subsequence($values, 4, 19), $values[position() ge 24], "
      "count(subsequence($values, 30)), ($values[position() le 1])[last()])",

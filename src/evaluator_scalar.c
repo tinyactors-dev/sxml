@@ -1152,6 +1152,56 @@ static bool select_integer_range(const scalar_loop_batch *predicate,
            sxml_scalar_select_range(action->plan, &request, selection);
 }
 
+sxml_status sxml_evaluate_scalar_positions(sxml_dynamic_context *context,
+    const sxml_scalar_position_request *request, sxml_scalar_position_outcome *outcome) {
+    *outcome = (sxml_scalar_position_outcome){0};
+    uint64_t budget;
+    const sxml_ir_focus focus = request->focus;
+    if (focus.context_value.value != 0 || focus.context_position.value == 0 || focus.context_size.value == 0 ||
+        request->size < 128 || request->size > INT64_MAX ||
+        !uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget)) {
+        return SXML_STATUS_OK;
+    }
+    sxml_scalar_plan *plan = NULL;
+    sxml_scalar_loop_captures captures;
+    sxml_status status = sxml_compile_scalar_loop(context->allocator, request->owner,
+        &(sxml_scalar_loop_request){.operation = SXML_SCALAR_LOOP_FILTER,
+            .focus.context_value = focus.context_position, .body = request->predicate}, &captures, &plan);
+    if (status != SXML_STATUS_OK || plan == NULL) {
+        return status;
+    }
+    scalar_loop_batch positions = {
+        .action = {.function = request->owner, .plan = plan, .capture_count = captures.count},
+        .input = {.first = 1, .step = 1}, .count = request->size, .budget = budget};
+    bool eligible = context->maximum_evaluation_depth - context->evaluation_depth > plan->maximum_inline_depth;
+    for (uint8_t i = 0; eligible && i < captures.count; ++i) {
+        const sxml_ir_atom source = captures.bindings[i].source;
+        positions.action.capture_slots[i] = captures.bindings[i].register_index;
+        if (source.atom_kind == SXML_IR_ATOM_KIND_SLOT && source.slot.value == focus.context_size.value) {
+            positions.action.captures[i] = (scalar_value){.value = (int64_t)request->size};
+        } else {
+            sxml_sequence value;
+            eligible = request->read_capture(context, source, &value) &&
+                       read_value(value.content, &positions.action.captures[i]);
+        }
+    }
+    if (eligible && is_batch_program(&positions.action, true) &&
+        select_integer_range(&positions, &outcome->ranges)) {
+        outcome->handled = true;
+        for (size_t i = 0; i < outcome->ranges.count; ++i) {
+            if (outcome->ranges.spans[i].stride != 1) {
+                outcome->handled = false;
+                break;
+            }
+        }
+        if (outcome->handled) {
+            status = sxml_dynamic_context_charge_steps(context, plan->instruction_count);
+        }
+    }
+    sxml_allocator_release(context->allocator, plan);
+    return status;
+}
+
 static sxml_status make_selected_range(sxml_item_heap *heap, scalar_batch_input input,
                                        sxml_scalar_range_span span, sxml_sequence *result) {
     sxml_integer_formula selected = {.numerator = {

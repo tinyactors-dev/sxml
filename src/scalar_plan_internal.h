@@ -123,6 +123,22 @@ typedef struct sxml_dynamic_context sxml_dynamic_context;
 typedef bool (*sxml_scalar_capture_reader)(sxml_dynamic_context *context, sxml_ir_atom source,
                                           sxml_sequence *value);
 
+typedef struct sxml_scalar_position_request {
+    const sxml_ir_function *owner;
+    sxml_ir_expression_index predicate;
+    sxml_ir_focus focus;
+    uint64_t size;
+    sxml_scalar_capture_reader read_capture;
+} sxml_scalar_position_request;
+
+typedef struct sxml_scalar_position_outcome {
+    bool handled;
+    sxml_scalar_range_selection ranges;
+} sxml_scalar_position_outcome;
+
+SXML_NODISCARD sxml_status sxml_evaluate_scalar_positions(sxml_dynamic_context *context,
+    const sxml_scalar_position_request *request, sxml_scalar_position_outcome *outcome);
+
 typedef struct sxml_scalar_call {
     const sxml_ir_function *function;
     const sxml_sequence *arguments;
