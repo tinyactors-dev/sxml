@@ -285,6 +285,11 @@ and reads the source before counting. It does not evaluate the queries.
 The workbook query's remaining profile is dominated by parsing and
 construction of the abstract syntax tree.
 
+In a later single compilation of the workbook query, the compiler entry
+point took 21,717,762 native instructions. Parsing and AST construction
+accounted for 15,768,533. This profile covers query creation, with query
+execution measured separately in the table above.
+
 ## Register reductions inside a function body
 
 A scalar register plan can bind its result to a local slot and return
@@ -2301,3 +2306,19 @@ function went from 401,610,749 to 50,851,731 native instructions
 with identical output. Regressions check signed zero, infinity,
 NaN, wider integers, and invalid lexical text. The query and input
 generator are `numeric-argument-coercion*.xq` in the instruction suite.
+
+## Building packed columns from explicit XML casts
+
+An explicit mapping such as `@price ! xs:double(.)` can use the same
+conversion as a typed function argument. The shared evaluator recognizes
+a cast of the context item and fills one packed column from the input
+node span. The original mapping handles other casts and supplies the
+diagnostic if a lexical value fails conversion.
+
+Casting 50,000 prices and 50,000 unit counts before computing their
+statistics went from 192,911,868 to 52,110,367 native instructions.
+The XQuery result and the standalone XPath price sum matched their
+previous outputs. The fixture is `numeric-attribute-casts.xq`.
+In the typed-argument profile, advancing the named axes and assembling
+their result spans accounted for 25,150,896 of its 50,851,731
+instructions.

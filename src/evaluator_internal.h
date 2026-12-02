@@ -16,8 +16,8 @@
 /*
  * The evaluator (docs/DECISIONS.md, D38, D46, D55). Internal to sxml.
  *
- * Walks the IR of a sealed unit (src/ir_internal.h) and computes its value.
- * No bytecode (PLAN.md non-goal). Defined in src/evaluator.c,
+ * Walks the IR of a sealed unit (src/ir_internal.h) and executes its
+ * verified register plans where eligible. Defined in src/evaluator.c,
  * src/evaluator_path.c and src/evaluator_function.c (packet 1.18), except
  * where a declaration names another file. The task types, the machine API
  * and the evaluator parts that evaluate the XQuery and XSLT kinds are in
@@ -774,6 +774,16 @@ typedef struct sxml_coercion_request {
 SXML_NODISCARD sxml_status sxml_evaluator_coerce(
     sxml_dynamic_context *dynamic_context,
     const sxml_coercion_request *request, sxml_sequence *result);
+
+typedef struct sxml_numeric_node_conversion {
+    sxml_sequence input;
+    sxml_sequence_type type;
+} sxml_numeric_node_conversion;
+
+/* Converts a stored span of flat, untyped nodes into one packed numeric
+   sequence. False leaves the original conversion and its diagnostics. */
+bool sxml_evaluator_convert_numeric_nodes(sxml_dynamic_context *context,
+    const sxml_numeric_node_conversion *request, sxml_sequence *result);
 
 /*
  * Calls call->function_item as a dynamic function call does (XPath 4.0,

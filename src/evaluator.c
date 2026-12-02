@@ -4274,6 +4274,17 @@ static sxml_status sxml_machine_step_map(sxml_dynamic_context *context,
         const bool reads_all = map->flags == 0 && !task->delivers_content &&
             task->input_cursor == NULL && task->output_cursor == NULL &&
             task->details.loop.item_demand == 0;
+        if (reads_all && !task->feeds_parent_map && body->expression_kind == SXML_IR_EXPRESSION_KIND_CAST &&
+            body->deferred_input.value == 0 && body->cast.value.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
+            body->cast.value.slot.value == map->focus.context_value.value) {
+            sxml_sequence converted;
+            if (sxml_evaluator_convert_numeric_nodes(context,
+                    &(sxml_numeric_node_conversion){.input = task->details.loop.input,
+                        .type = {.item_type = body->cast.target_type,
+                                 .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE}}, &converted)) {
+                return sxml_machine_finish(context, converted);
+            }
+        }
         if (reads_all && !task->feeds_parent_map && body->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
             body->deferred_input.value == 0 && body->atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
             body->atom.slot.value == map->focus.context_value.value) {

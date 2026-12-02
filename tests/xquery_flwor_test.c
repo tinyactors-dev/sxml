@@ -397,9 +397,12 @@ static const value_case value_cases[] = {
      "invalid=\"{if ($index eq 160) then 'bad' else '2'}\" "
      "wide=\"{if ($index eq 1) then '9223372036854775808' else '1'}\"/>}</catalog> "
      "return (local:check($catalog/row/@price), local:total($catalog/row/@units), "
+     "deep-equal(local:check($catalog/row/@price), local:check($catalog/row/@price ! xs:double(.))), "
+     "sum($catalog/row/@units ! xs:integer(.)), "
      "local:total($catalog/row/@wide), "
-     "try { local:check($catalog/row/@invalid) } catch * { local-name-from-QName($err:code) })",
-     "160 true() true() true() true() 12880 9223372036854775967 \"FORG0001\""},
+     "try { local:check($catalog/row/@invalid) } catch * { local-name-from-QName($err:code) }, "
+     "try { sum($catalog/row/@invalid ! xs:double(.)) } catch * { local-name-from-QName($err:code) })",
+     "160 true() true() true() true() 12880 true() 12880 9223372036854775967 \"FORG0001\" \"FORG0001\""},
     {"declare namespace s = 'urn:typed-child'; "
      "declare function local:row($i as xs:integer) as element() { "
      "if ($i mod 2 eq 0) then <s:row n='{$i}'/> else <row n='{$i}'/> }; "
