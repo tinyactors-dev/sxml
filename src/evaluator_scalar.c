@@ -474,8 +474,25 @@ typedef struct scalar_batch_input {
     int64_t modulus;
 } scalar_batch_input;
 
-/* A linear scalar program has no cross-item state. The compiler can reuse
-   slot numbers, so check the current type before each instruction. */
+typedef struct batch_register_types {
+    uint32_t integers;
+    uint32_t booleans;
+} batch_register_types;
+
+static void merge_batch_types(batch_register_types *incoming, uint64_t *reached,
+                              uint8_t pc, batch_register_types types) {
+    const uint64_t marker = UINT64_C(1) << pc;
+    if ((*reached & marker) == 0) {
+        incoming[pc] = types;
+        *reached |= marker;
+    } else {
+        incoming[pc].integers &= types.integers;
+        incoming[pc].booleans &= types.booleans;
+    }
+}
+
+/* Register types at a merge must hold on every route to the instruction.
+   Only forward branches are admitted to this executor. */
 static bool is_batch_program(const scalar_action *action, bool predicate) {
     const sxml_scalar_plan *plan = action->plan;
     const uint32_t parameter_count = action->function->parameter_count;
@@ -493,8 +510,34 @@ static bool is_batch_program(const scalar_action *action, bool predicate) {
         integers |= bit((uint8_t)(plan->first_constant + index));
     }
     integers &= ~booleans;
+    batch_register_types incoming[SXML_SCALAR_MAX_INSTRUCTIONS];
+    uint64_t reached = 1;
+    if (plan->has_branches) {
+        incoming[0] = (batch_register_types){.integers = integers, .booleans = booleans};
+    }
     for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
+        if (plan->has_branches) {
+            if ((reached & (UINT64_C(1) << pc)) == 0) {
+                continue;
+            }
+            integers = incoming[pc].integers;
+            booleans = incoming[pc].booleans;
+        }
         const sxml_scalar_instruction instruction = plan->instructions[pc];
+        if (instruction.opcode == SXML_SCALAR_BRANCH_FALSE || instruction.opcode == SXML_SCALAR_JUMP) {
+            if (!plan->has_branches || instruction.right <= pc || instruction.right >= plan->instruction_count) {
+                return false;
+            }
+            const batch_register_types types = {.integers = integers, .booleans = booleans};
+            merge_batch_types(incoming, &reached, instruction.right, types);
+            if (instruction.opcode == SXML_SCALAR_BRANCH_FALSE) {
+                if (((integers | booleans) & bit(instruction.left)) == 0) {
+                    return false;
+                }
+                merge_batch_types(incoming, &reached, (uint8_t)(pc + 1), types);
+            }
+            continue;
+        }
         const uint32_t left = bit(instruction.left);
         const uint32_t operands = left | bit(instruction.right);
         bool output_is_boolean = false;
@@ -533,7 +576,8 @@ static bool is_batch_program(const scalar_action *action, bool predicate) {
             output_is_boolean = true;
             break;
         case SXML_SCALAR_RETURN:
-            return ((predicate ? booleans : integers) & bit(instruction.output)) != 0;
+            return pc + 1 == plan->instruction_count &&
+                   ((predicate ? booleans : integers) & bit(instruction.output)) != 0;
         default:
             return false;
         }
@@ -544,6 +588,10 @@ static bool is_batch_program(const scalar_action *action, bool predicate) {
         } else {
             integers |= output;
             booleans &= ~output;
+        }
+        if (plan->has_branches && pc + 1 < plan->instruction_count) {
+            merge_batch_types(incoming, &reached, (uint8_t)(pc + 1),
+                              (batch_register_types){.integers = integers, .booleans = booleans});
         }
     }
     return false;
@@ -675,6 +723,47 @@ typedef struct scalar_batch_output {
     size_t stop_after;
 } scalar_batch_output;
 
+static bool run_selected_lanes(sxml_scalar_instruction instruction, scalar_batch_input input,
+                               size_t start, size_t length, uint32_t active,
+                               int64_t *output, const int64_t *left, const int64_t *right) {
+    for (size_t lane = 0; lane < length; ++lane) {
+        if ((active & (UINT32_C(1) << lane)) == 0) {
+            continue;
+        }
+        switch (instruction.opcode) {
+        case SXML_SCALAR_CAST_ATTRIBUTE: {
+            const sxml_node_reference node = {.tree = input.nodes->tree,
+                .node_index = {.index = input.nodes->numbers[start + lane]}};
+            if (!read_attribute(node, instruction.operand.name, &output[lane])) {
+                return false;
+            }
+            break;
+        }
+        case SXML_SCALAR_ARITHMETIC:
+            if (!sxml_operator_inline_integer_value((sxml_arithmetic_operator)instruction.operation,
+                                                     left[lane], right[lane], &output[lane])) {
+                return false;
+            }
+            break;
+        case SXML_SCALAR_COMPARE:
+            output[lane] = compare_values((sxml_ir_binary_operator)instruction.operation, left[lane], right[lane]);
+            break;
+        case SXML_SCALAR_COPY:
+        case SXML_SCALAR_CHECK_INTEGER:
+        case SXML_SCALAR_CHECK_BOOLEAN:
+            output[lane] = left[lane];
+            break;
+        case SXML_SCALAR_BRANCH_FALSE:
+        case SXML_SCALAR_JUMP:
+        case SXML_SCALAR_SUM_CHILDREN:
+        case SXML_SCALAR_RESTART:
+        case SXML_SCALAR_RETURN:
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool run_scalar_batches(const scalar_action *action, scalar_batch_input input,
                                 size_t count, scalar_batch_output *results) {
     const sxml_scalar_plan *plan = action->plan;
@@ -704,11 +793,45 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
                 columns[2][lane] = (int64_t)(start + lane) + 1;
             }
         }
+        const uint32_t all = UINT32_MAX >> (SXML_SCALAR_BATCH_SIZE - length);
+        uint32_t reached[SXML_SCALAR_MAX_INSTRUCTIONS];
+        if (plan->has_branches) {
+            memset(reached, 0, plan->instruction_count * sizeof(*reached));
+            reached[0] = all;
+        }
         for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
+            const uint32_t active = plan->has_branches ? reached[pc] : all;
+            if (active == 0) {
+                continue;
+            }
             const sxml_scalar_instruction instruction = plan->instructions[pc];
             int64_t *output = columns[instruction.output];
             const int64_t *left = columns[instruction.left];
+            if (plan->has_branches) {
+                if (instruction.opcode == SXML_SCALAR_BRANCH_FALSE) {
+                    uint32_t taken = 0;
+                    for (size_t lane = 0; lane < length; ++lane) {
+                        const uint32_t marker = UINT32_C(1) << lane;
+                        if ((active & marker) != 0 && left[lane] != 0) {
+                            taken |= marker;
+                        }
+                    }
+                    reached[pc + 1] |= taken;
+                    reached[instruction.right] |= active ^ taken;
+                    continue;
+                }
+                if (instruction.opcode == SXML_SCALAR_JUMP) {
+                    reached[instruction.right] |= active;
+                    continue;
+                }
+                if (pc + 1 < plan->instruction_count) {
+                    reached[pc + 1] |= active;
+                }
+            }
             if (instruction.opcode == SXML_SCALAR_RETURN) {
+                if (active != all) {
+                    return false;
+                }
                 if (results->projected != NULL) {
                     memcpy(results->projected + start, output, length * sizeof(*output));
                 } else if (results->selected_nodes != NULL) {
@@ -737,13 +860,10 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
                 }
                 break;
             }
-            if (instruction.opcode == SXML_SCALAR_CAST_ATTRIBUTE) {
-                for (size_t lane = 0; lane < length; ++lane) {
-                    const sxml_node_reference node = {.tree = input.nodes->tree,
-                        .node_index = {.index = input.nodes->numbers[start + lane]}};
-                    if (!read_attribute(node, instruction.operand.name, &output[lane])) {
-                        return false;
-                    }
+            if (active != all || instruction.opcode == SXML_SCALAR_CAST_ATTRIBUTE) {
+                if (!run_selected_lanes(instruction, input, start, length, active,
+                                        output, left, columns[instruction.right])) {
+                    return false;
                 }
             } else if (instruction.opcode == SXML_SCALAR_ARITHMETIC) {
                 if (!run_arithmetic_batch((sxml_arithmetic_operator)instruction.operation,
@@ -1168,7 +1288,7 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
         count > INT64_MAX) {
         return SXML_STATUS_OK;
     }
-    if (sxml_sequence_read_stored_node_span(loop->input, &nodes)) {
+    if (sxml_sequence_read_stored_node_span(loop->input, &nodes) && nodes.tree->is_completed_arena) {
         batch.nodes = &nodes;
     } else if (!read_batch_input(loop->input, &batch)) {
         return SXML_STATUS_OK;

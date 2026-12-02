@@ -324,6 +324,16 @@ static const value_case value_cases[] = {
      "return (some $row in $rows satisfies xs:integer($row/@n) eq 1, "
      "try { sum(for $row in $rows return xs:integer($row/@n)) } catch err:FORG0001 { 'invalid' })",
      "true() \"invalid\""},
+    {"let $catalog := <catalog>{for $i in 1 to 160 "
+     "let $odd := $i mod 2 return <row kind='{$odd}' "
+     "a='{if ($odd gt 0) then $i else \"invalid\"}' b='{if ($odd gt 0) then \"invalid\" else $i}'/>}"
+     "</catalog>, $rows := $catalog/row, "
+     "$values := for $row in $rows return "
+     "if (xs:integer($row/@kind) gt 0) then xs:integer($row/@a) else -xs:integer($row/@b) "
+     "return (sum($values), $rows[xs:integer(@kind) gt 0 and xs:integer(@a) ge 157]/@a ! string(.), "
+     "every $row in $rows satisfies if (xs:integer($row/@kind) gt 0) "
+     "then xs:integer($row/@a) gt 0 else xs:integer($row/@b) gt 0)",
+     "-80 \"157\" \"159\" true()"},
     {"let $rows := for $i in 1 to 24 return <row k='{$i mod 4}' n='{$i}'/> "
      "return for $probe in ('2', '1', '9') "
      "for $row in $rows where $row/@k = $probe return xs:integer($row/@n)",

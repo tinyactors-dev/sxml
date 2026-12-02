@@ -1290,3 +1290,16 @@ and a quantified comparison went from 451,069,042 to 51,387,064
 native instructions. Counts, sums, selected IDs, and the Boolean
 result matched. Schema-typed or invalid values use the ordinary
 cast, and a failed block replays the original evaluation order.
+
+## Evaluating different branches within an integer block
+
+Each forward branch divides the current block into two sets of rows.
+An instruction runs only for the rows that reach it. At a merge,
+the compiler's type check uses the facts that hold along both paths.
+This keeps casts and arithmetic inside the branches that need them.
+
+A conditional projection and a short-circuit filter over the catalog
+went from 275,576,151 to 34,915,347 native instructions. The outputs
+matched, including the selected row IDs. The straight-line catalog
+control used 3% more instructions. A test with invalid values in
+untaken branches checks that those values are never cast.

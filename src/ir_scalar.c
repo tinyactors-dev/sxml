@@ -25,6 +25,7 @@ typedef struct scalar_compiler {
     bool restarts;
     bool maps_region;
     bool maps_tree;
+    bool has_branches;
     uint32_t constant_booleans;
     sxml_ir_slot region_slots[SXML_SCALAR_MAX_SLOTS];
     int64_t constants[SXML_SCALAR_MAX_SLOTS];
@@ -51,6 +52,7 @@ static sxml_scalar_instruction *emit(scalar_compiler *compiler, sxml_scalar_opco
     }
     sxml_scalar_instruction *instruction = &compiler->instructions[compiler->instruction_count++];
     *instruction = (sxml_scalar_instruction){.opcode = opcode, .output = output};
+    compiler->has_branches |= opcode == SXML_SCALAR_BRANCH_FALSE;
     return instruction;
 }
 
@@ -676,6 +678,7 @@ static sxml_status store_scalar_plan(sxml_allocator allocator, const scalar_comp
     plan->constant_booleans = compiler->constant_booleans;
     plan->scans_tree = compiler->uses_node;
     plan->preserves_call_depth = preserves_call_depth;
+    plan->has_branches = compiler->has_branches;
     memcpy(plan->instructions, compiler->instructions, instruction_bytes);
     memcpy(plan->instructions + plan->instruction_count,
            compiler->constants + compiler->first_constant, constant_bytes);
