@@ -227,27 +227,27 @@ static const sxml_static_error sxml_construct_copy_cardinality_error = {
 
 /* ------------------------------------------------------- Text buffer */
 
-/* Text being joined in allocator memory. */
+/* Text being joined in stack storage, growing into allocator memory. */
 typedef struct sxml_construct_text_buffer {
     sxml_allocator allocator;
     uint8_t *bytes;
     size_t byte_count;
     size_t byte_capacity;
+    uint8_t inline_bytes[64];
 } sxml_construct_text_buffer;
 
-static sxml_construct_text_buffer sxml_construct_text_buffer_start(
-    sxml_allocator allocator) {
-    return (sxml_construct_text_buffer){
-        .allocator = allocator, .bytes = NULL, .byte_count = 0, .byte_capacity = 0};
+static void sxml_construct_text_buffer_initialize(sxml_construct_text_buffer *buffer,
+                                                  sxml_allocator allocator) {
+    buffer->allocator = allocator;
+    buffer->bytes = buffer->inline_bytes;
+    buffer->byte_count = 0;
+    buffer->byte_capacity = sizeof(buffer->inline_bytes);
 }
 
 static void sxml_construct_text_buffer_release(sxml_construct_text_buffer *buffer) {
-    if (buffer->bytes != NULL) {
+    if (buffer->bytes != buffer->inline_bytes) {
         sxml_allocator_release(buffer->allocator, buffer->bytes);
     }
-    buffer->bytes = NULL;
-    buffer->byte_count = 0;
-    buffer->byte_capacity = 0;
 }
 
 static sxml_byte_view sxml_construct_text_buffer_view(
@@ -260,25 +260,35 @@ static sxml_status sxml_construct_text_buffer_append(sxml_construct_text_buffer 
     if (text.byte_count == 0) {
         return SXML_STATUS_OK;
     }
-    size_t required = 0;
-    sxml_status status = sxml_size_add(buffer->byte_count, text.byte_count, &required);
-    if (status == SXML_STATUS_OK) {
-        void *elements = buffer->bytes;
+    if (text.byte_count > buffer->byte_capacity - buffer->byte_count) {
+        size_t required = 0;
+        sxml_status status = sxml_size_add(buffer->byte_count, text.byte_count, &required);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        const bool is_inline = buffer->bytes == buffer->inline_bytes;
+        void *elements = is_inline ? NULL : buffer->bytes;
+        size_t capacity = is_inline ? 0 : buffer->byte_capacity;
         status = sxml_evaluator_grow(
             buffer->allocator,
             &(sxml_evaluator_growth){.elements = &elements,
-                                     .element_capacity = &buffer->byte_capacity,
-                                     .element_count = buffer->byte_count,
+                                     .element_capacity = &capacity,
+                                     .element_count = is_inline ? 0 : buffer->byte_count,
                                      .required_count = required,
                                      .element_byte_count = 1,
                                      .alignment = 1});
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (is_inline) {
+            memcpy(elements, buffer->inline_bytes, buffer->byte_count);
+        }
         buffer->bytes = elements;
+        buffer->byte_capacity = capacity;
     }
-    if (status == SXML_STATUS_OK) {
-        memcpy(buffer->bytes + buffer->byte_count, text.bytes, text.byte_count);
-        buffer->byte_count = required;
-    }
-    return status;
+    memcpy(buffer->bytes + buffer->byte_count, text.bytes, text.byte_count);
+    buffer->byte_count += text.byte_count;
+    return SXML_STATUS_OK;
 }
 
 /* Where the canonical text of an atomic item goes. */
@@ -1208,8 +1218,8 @@ static sxml_status sxml_construction_send_text(sxml_construction *construction,
    another atomic item (XQuery 4.0, section 4.12.1.3, step 1e). */
 static sxml_status sxml_construction_add_atomic(sxml_construction *construction,
                                                 sxml_item item) {
-    sxml_construct_text_buffer buffer =
-        sxml_construct_text_buffer_start(construction->dynamic_context->allocator);
+    sxml_construct_text_buffer buffer;
+    sxml_construct_text_buffer_initialize(&buffer, construction->dynamic_context->allocator);
     sxml_status status = SXML_STATUS_OK;
     if (construction->follows_atomic_item) {
         status = sxml_construct_text_buffer_append(&buffer, sxml_byte_view_from_c_string(" "));
@@ -2266,8 +2276,8 @@ static sxml_status sxml_construct_step_attribute(sxml_dynamic_context *dynamic_c
     if (status == SXML_STATUS_OK) {
         status = sxml_construct_mark_xml_id(dynamic_context, &leaf);
     }
-    sxml_construct_text_buffer buffer =
-        sxml_construct_text_buffer_start(dynamic_context->allocator);
+    sxml_construct_text_buffer buffer;
+    sxml_construct_text_buffer_initialize(&buffer, dynamic_context->allocator);
     sxml_construct_join_result joined = {.has_items = false};
     if (status == SXML_STATUS_OK) {
         status = sxml_construct_read_joined_value(dynamic_context, &buffer, &joined);
@@ -2294,8 +2304,8 @@ static sxml_status sxml_construct_step_text(sxml_dynamic_context *dynamic_contex
     const uint32_t construction_flags =
         sxml_construct_expression(sxml_evaluator_machine_top(dynamic_context))
             ->node_construction.construction_flags;
-    sxml_construct_text_buffer buffer =
-        sxml_construct_text_buffer_start(dynamic_context->allocator);
+    sxml_construct_text_buffer buffer;
+    sxml_construct_text_buffer_initialize(&buffer, dynamic_context->allocator);
     sxml_construct_join_result joined = {.has_items = false};
     sxml_status status = sxml_construct_read_joined_value(dynamic_context, &buffer, &joined);
     sxml_sequence result = sxml_sequence_empty();
@@ -2325,8 +2335,8 @@ static sxml_status sxml_construct_step_text(sxml_dynamic_context *dynamic_contex
 static sxml_status sxml_construct_step_comment(sxml_dynamic_context *dynamic_context,
                                                sxml_evaluator_task *task) {
     (void)task;
-    sxml_construct_text_buffer buffer =
-        sxml_construct_text_buffer_start(dynamic_context->allocator);
+    sxml_construct_text_buffer buffer;
+    sxml_construct_text_buffer_initialize(&buffer, dynamic_context->allocator);
     sxml_construct_join_result joined = {.has_items = false};
     sxml_status status = sxml_construct_read_joined_value(dynamic_context, &buffer, &joined);
     const sxml_byte_view text = sxml_construct_text_buffer_view(&buffer);
@@ -2355,10 +2365,10 @@ static sxml_status sxml_construct_step_comment(sxml_dynamic_context *dynamic_con
 static sxml_status sxml_construct_step_processing_instruction(
     sxml_dynamic_context *dynamic_context, sxml_evaluator_task *task) {
     const sxml_ir_atom name_atom = sxml_construct_expression(task)->node_construction.name;
-    sxml_construct_text_buffer target =
-        sxml_construct_text_buffer_start(dynamic_context->allocator);
-    sxml_construct_text_buffer buffer =
-        sxml_construct_text_buffer_start(dynamic_context->allocator);
+    sxml_construct_text_buffer target;
+    sxml_construct_text_buffer_initialize(&target, dynamic_context->allocator);
+    sxml_construct_text_buffer buffer;
+    sxml_construct_text_buffer_initialize(&buffer, dynamic_context->allocator);
     sxml_status status = sxml_construct_read_ncname(
         dynamic_context,
         &(sxml_construct_ncname_request){.atom = name_atom,
@@ -2402,9 +2412,10 @@ static sxml_status sxml_construct_step_namespace(sxml_dynamic_context *dynamic_c
                                                  sxml_evaluator_task *task) {
     const sxml_ir_node_construction *construction =
         &sxml_construct_expression(task)->node_construction;
-    sxml_construct_text_buffer prefix =
-        sxml_construct_text_buffer_start(dynamic_context->allocator);
-    sxml_construct_text_buffer uri = sxml_construct_text_buffer_start(dynamic_context->allocator);
+    sxml_construct_text_buffer prefix;
+    sxml_construct_text_buffer_initialize(&prefix, dynamic_context->allocator);
+    sxml_construct_text_buffer uri;
+    sxml_construct_text_buffer_initialize(&uri, dynamic_context->allocator);
     sxml_status status = sxml_construct_read_ncname(
         dynamic_context,
         &(sxml_construct_ncname_request){.atom = construction->name,

@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 2,006,915,022 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 576,728,726 |
+| Workbook compiler query | 3,166,099,509 | 2,002,042,088 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 574,336,622 |
 
 Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
 [descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
@@ -2027,3 +2027,17 @@ matches. On the scaled XMark workload of mostly unique IDs, building
 the index and running the query went from 82,426,162 to 84,526,388
 instructions. The packed index saves the old link slot for every
 document node that is not an attribute.
+
+## Constructing short XML text on the stack
+
+XQuery and XSLT constructors can join up to 64 bytes of text in
+their local workspace. Longer values grow through the injected
+allocator and preserve the prefix already written. Attributes, text
+nodes, comments, processing instructions, and namespace constructors
+share the buffer.
+
+Constructing 30,000 rows with computed attributes and text went
+from 549,090,286 to 517,200,277 native instructions. The workbook used
+2,002,042,088 instructions and the C experiment used 574,336,622.
+The outputs matched, and the regression checks that a constructor
+crossing the buffer boundary preserves both its prefix and suffix.

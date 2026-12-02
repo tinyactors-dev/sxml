@@ -275,6 +275,11 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $long := string-join((1 to 90) ! 'x'), "
+     "$node := element row {attribute id { ('p', $long, 'q') }, text { ('left', $long, 'right') }} "
+     "return (string-length($node/@id), $node/@id = ('p ' || $long || ' q'), "
+     "string-length($node), string($node) = ('left ' || $long || ' right'))",
+     "94 true() 101 true()"},
     {"let $document := <root>"
      "<person id='same' n='self'><person id='same' n='1'/>"
      "<group><person id='same' n='2'/></group><other id='same' n='3'/>"
