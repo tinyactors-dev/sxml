@@ -2266,7 +2266,28 @@ static void test_deep_equal_compares_untyped_xml_records(sxml_test_state *state)
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_binary_floating_point_reductions_preserve_order(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $float := (1 to 200) ! xs:float(0.125), "
+        "$ordered := (1 to 200) ! (if (. eq 1) then 1e16 else if (. eq 200) then -1e16 else 1e0), "
+        "$zeros := (1 to 200) ! xs:double('-0'), "
+        "$nonfinite := (1 to 200) ! (if (. eq 100) then xs:double('INF') else xs:double('-INF')) "
+        "return (sum($float) instance of xs:float, avg($float) instance of xs:float, "
+        "sum($float) eq xs:float(25), avg($float) eq xs:float(0.125), "
+        "sum($ordered) eq 0e0, 1e0 div sum($zeros) eq xs:double('-INF'), is-NaN(sum($nonfinite)), "
+        "min($float) instance of xs:float, max($ordered) eq 1e16, "
+        "1e0 div min($zeros) eq xs:double('-INF'), max($nonfinite) eq xs:double('INF'))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() true() true() true() true() true() true() "
+                                                        "true() true() true() true()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "binary_floating_point_reductions_preserve_order",
+     .function = test_binary_floating_point_reductions_preserve_order},
     {.name = "deep_equal_compares_untyped_xml_records", .function = test_deep_equal_compares_untyped_xml_records},
     {.name = "deep_equal_compares_stored_integer_sequences",
      .function = test_deep_equal_compares_stored_integer_sequences},

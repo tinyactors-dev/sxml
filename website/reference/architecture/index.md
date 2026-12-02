@@ -1531,3 +1531,18 @@ Comparing two copies of a 12,000-record XML report went from
 true. Generate the paired fixture with `duplicate-report.xq`, using
 the output of `generate-copy-records.xq` as its context document, then
 run `deep-equal-xml-records.xq` against the pair.
+
+## Reducing stored floating-point columns
+
+A homogeneous `xs:float` or `xs:double` column lets `sum`, `avg`,
+`min`, and `max` operate on the stored numeric fields. The sum follows
+input order and rounds every float addition back to float. Extrema
+keep the first value on ties and return the first NaN.
+
+| Create two 100,000-item columns and reduce both | Before | After |
+| --- | ---: | ---: |
+| Sum and average | 833,727,737 | 572,330,261 |
+| Minimum and maximum | 707,129,804 | 575,930,755 |
+
+Both queries produced byte-for-byte identical results. Tests cover
+cancellation, negative zero, and infinities.

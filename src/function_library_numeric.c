@@ -587,10 +587,53 @@ static sxml_status reduce_integer_series(const sxml_function_call *call, sxml_in
     return status;
 }
 
-static bool sum_inline_vector(sxml_sequence values, aggregate_sum *sum) {
-    sxml_atomic_vector vector;
-    if (!sxml_sequence_read_atomic_vector(values, &vector) || !vector.all_inline_integers) {
+static bool is_double_column(sxml_atomic_vector vector) {
+    return vector.common_type.index == SXML_TYPE_XS_DOUBLE &&
+           vector.common_representation == SXML_ITEM_REPRESENTATION_DOUBLE;
+}
+
+static bool is_float_column(sxml_atomic_vector vector) {
+    return vector.common_type.index == SXML_TYPE_XS_FLOAT &&
+           vector.common_representation == SXML_ITEM_REPRESENTATION_FLOAT;
+}
+
+/* Keep the same left-to-right additions as the generic operator, rounding
+   each addition back to float for an xs:float column. Start with the first
+   item so an all-negative-zero column keeps its sign. */
+static bool sum_floating_vector(const sxml_function_call *call, sxml_atomic_vector vector,
+                                aggregate_sum *sum) {
+    sxml_item item;
+    if (is_double_column(vector)) {
+        double total = vector.items[0].payload.double_number;
+        for (size_t index = 1; index < vector.count; ++index) {
+            total += vector.items[index].payload.double_number;
+        }
+        item = sxml_atomic_item_from_double(total);
+    } else if (is_float_column(vector)) {
+        float total = vector.items[0].payload.float_number;
+        for (size_t index = 1; index < vector.count; ++index) {
+            total = (float)((double)total + (double)vector.items[index].payload.float_number);
+        }
+        if (sxml_atomic_item_make(call->item_heap, &(sxml_atomic_item_request){.type = {.index = SXML_TYPE_XS_FLOAT},
+                .datum = {.datum_kind = SXML_DATUM_KIND_FLOAT, .datum_details = {.float_number = total}}},
+                &item) != SXML_STATUS_OK) {
+            return false;
+        }
+    } else {
         return false;
+    }
+    *sum = (aggregate_sum){.total = sxml_sequence_from_item(item),
+                           .family = SXML_AGGREGATE_FAMILY_NUMERIC, .item_count = vector.count};
+    return true;
+}
+
+static bool sum_inline_vector(const sxml_function_call *call, sxml_sequence values, aggregate_sum *sum) {
+    sxml_atomic_vector vector;
+    if (!sxml_sequence_read_atomic_vector(values, &vector)) {
+        return false;
+    }
+    if (!vector.all_inline_integers) {
+        return sum_floating_vector(call, vector, sum);
     }
     int64_t total = 0;
     for (size_t index = 0; index < vector.count; ++index) {
@@ -671,7 +714,7 @@ static bool sum_integer_concatenation(sxml_sequence values, aggregate_sum *sum) 
 static sxml_status add_values(const sxml_function_call *call, sxml_sequence values,
                               aggregate_sum *sum) {
     if (sum->item_count == 0 &&
-        (sum_inline_vector(values, sum) || sum_integer_concatenation(values, sum))) {
+        (sum_inline_vector(call, values, sum) || sum_integer_concatenation(values, sum))) {
         return SXML_STATUS_OK;
     }
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(values);
@@ -934,6 +977,54 @@ static bool integer_concatenation_extreme(sxml_sequence sequence, extreme_kind k
     return true;
 }
 
+typedef struct floating_extreme_result {
+    bool handled;
+    sxml_sequence value;
+} floating_extreme_result;
+
+static double floating_value(sxml_item item, bool is_double) {
+    return is_double ? item.payload.double_number : (double)item.payload.float_number;
+}
+
+static sxml_status floating_extreme(const sxml_function_call *call, extreme_kind kind,
+                                     floating_extreme_result *result) {
+    sxml_atomic_vector vector;
+    if (!sxml_sequence_read_atomic_vector(sxml_function_library_get_argument(call, 0), &vector)) {
+        return SXML_STATUS_OK;
+    }
+    const bool is_double = is_double_column(vector);
+    if (!is_double && !is_float_column(vector)) {
+        return SXML_STATUS_OK;
+    }
+    result->handled = true;
+    size_t best_index = 0;
+    double best = floating_value(vector.items[0], is_double);
+    if (!isnan(best)) {
+        /* The generic comparator reads the implicit timezone at its
+           first comparison, which only follows two non-NaN items. */
+        if (call->dynamic_context != NULL && !isnan(floating_value(vector.items[1], is_double))) {
+            int16_t timezone;
+            const sxml_status status = sxml_dynamic_context_read_implicit_timezone(call->dynamic_context, &timezone);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+        }
+        for (size_t index = 1; index < vector.count; ++index) {
+            const double candidate = floating_value(vector.items[index], is_double);
+            if (isnan(candidate)) {
+                best_index = index;
+                break;
+            }
+            if (kind == SXML_EXTREME_KIND_MAXIMUM ? candidate > best : candidate < best) {
+                best = candidate;
+                best_index = index;
+            }
+        }
+    }
+    result->value = sxml_sequence_from_item(vector.items[best_index]);
+    return SXML_STATUS_OK;
+}
+
 /* fn:max and fn:min (F&O 4.0, sections 14.4.3 and 14.4.4): the item
    itself, without numeric promotion, ordered by fn:compare (so durations
    and QNames order too, PR2256), strings under the collation (D116,
@@ -953,6 +1044,14 @@ static sxml_status call_extreme(const sxml_function_call *call, extreme_kind kin
     if (integer_extreme(input, kind, &best) || integer_concatenation_extreme(input, kind, &best)) {
         *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(best));
         return SXML_STATUS_OK;
+    }
+    floating_extreme_result floating = {0};
+    status = floating_extreme(call, kind, &floating);
+    if (status != SXML_STATUS_OK || floating.handled) {
+        if (status == SXML_STATUS_OK) {
+            *result = floating.value;
+        }
+        return status;
     }
     extreme_search search = {.kind = kind,
                              .best = {.representation = 0},

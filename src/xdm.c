@@ -653,6 +653,7 @@ typedef struct sxml_vector_cell {
     sxml_cell cell;
     size_t item_count;
     sxml_type_identifier common_atomic_type;
+    uint8_t common_atomic_representation;
     bool has_atomic_summary;
     bool has_inline_integers;
     sxml_item items[];
@@ -822,6 +823,7 @@ static sxml_status allocate_vector(sxml_item_heap *item_heap, size_t item_count,
     *vector = sxml_vector_cell_from_cell(cell);
     (*vector)->item_count = item_count;
     (*vector)->common_atomic_type = sxml_builtin_type_identifier(SXML_TYPE_NONE);
+    (*vector)->common_atomic_representation = 0;
     (*vector)->has_atomic_summary = false;
     (*vector)->has_inline_integers = false;
     return SXML_STATUS_OK;
@@ -830,6 +832,7 @@ static sxml_status allocate_vector(sxml_item_heap *item_heap, size_t item_count,
 static void summarize_vector(sxml_vector_cell *vector) {
     vector->has_atomic_summary = true;
     const uint32_t first_type = vector->items[0].type_or_node_index;
+    const uint8_t first_representation = vector->items[0].representation;
     uint32_t type_difference = 0;
     uint32_t representation_difference = 0;
     for (size_t index = 0; index < vector->item_count; ++index) {
@@ -838,11 +841,12 @@ static void summarize_vector(sxml_vector_cell *vector) {
             return;
         }
         type_difference |= item.type_or_node_index ^ first_type;
-        representation_difference |= item.representation ^ SXML_ITEM_REPRESENTATION_INTEGER;
+        representation_difference |= item.representation ^ first_representation;
     }
     vector->common_atomic_type.index = type_difference == 0 ? first_type : SXML_TYPE_XS_ANY_ATOMIC_TYPE;
+    vector->common_atomic_representation = representation_difference == 0 ? first_representation : 0;
     vector->has_inline_integers = type_difference == 0 && first_type == SXML_TYPE_XS_INTEGER &&
-                                  representation_difference == 0;
+                                  vector->common_atomic_representation == SXML_ITEM_REPRESENTATION_INTEGER;
 }
 
 bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *proof) {
@@ -853,7 +857,8 @@ bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector
     if (cell->cell_class == &packed_integer_cell_class) {
         const sxml_packed_integer_cell *vector = (const sxml_packed_integer_cell *)cell;
         *proof = (sxml_atomic_vector){.packed_integers = vector->integers, .count = vector->count,
-            .common_type = sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER), .all_inline_integers = true};
+            .common_type = sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER),
+            .common_representation = SXML_ITEM_REPRESENTATION_INTEGER, .all_inline_integers = true};
         return true;
     }
     if (cell->cell_class != &sxml_vector_cell_class) {
@@ -867,7 +872,8 @@ bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector
         return false;
     }
     *proof = (sxml_atomic_vector){.items = vector->items, .count = vector->item_count,
-        .common_type = vector->common_atomic_type, .all_inline_integers = vector->has_inline_integers};
+        .common_type = vector->common_atomic_type, .common_representation = vector->common_atomic_representation,
+        .all_inline_integers = vector->has_inline_integers};
     return true;
 }
 

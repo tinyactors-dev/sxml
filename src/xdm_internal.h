@@ -365,6 +365,8 @@ typedef struct sxml_atomic_vector {
     size_t count;
     /* xs:anyAtomicType when the annotations differ. */
     sxml_type_identifier common_type;
+    /* Zero when representations differ. */
+    uint8_t common_representation;
     bool all_inline_integers;
 } sxml_atomic_vector;
 
