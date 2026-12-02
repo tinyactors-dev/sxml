@@ -1828,3 +1828,24 @@ rules out the existing early-exit check.
 The 8,000-append fold went from 57,281,053 to 50,849,440 native
 instructions with identical output. Compiling the workbook query
 used 833 additional instructions, from 21,701,750 to 21,702,583.
+
+## Testing a profile-guided native build
+
+Profiles of fresh query compilation put most instructions in
+Tree-sitter parsing and traversal. A separate GCC 14.2 Release
+experiment trained on the workbook and C experiment queries, four
+XMark reports, an XPath query, an XSLT transformation, and stored
+sequence and array examples.
+
+| Measured operation | GCC Release | With profile-guided optimization |
+| --- | ---: | ---: |
+| Compile the workbook query | 22,300,951 | 20,264,875 |
+| Evaluate the workbook query | 2,101,741,956 | 1,905,930,529 |
+| Compile the C experiment query | 292,651,737 | 264,914,449 |
+| Evaluate the C experiment query | 596,353,920 | 549,055,514 |
+| Evaluate the XML ID graph | 70,296,950 | 66,164,459 |
+
+The graph was held out of training. Callgrind counted query compilation
+and evaluation separately. The plans and outputs matched. Both GCC
+builds treated compiler warnings about shadowing, conversions and
+potentially uninitialized variables as warnings.
