@@ -747,6 +747,40 @@ static bool reduction_of(reader row, sxml_ir_slot input, sxml_register_reduction
     return reduction_call(row.unit, tail_value(row), input, reduction);
 }
 
+/* Each outer row owns the descendants selected by a child-only path.
+   The simple map concatenates those results without deduplicating them. */
+static bool compile_nested_reduction(reader row, sxml_register_plan *plan) {
+    sxml_ir_slot outer, selected;
+    if (!take_scan(&row, plan, &outer)) {
+        return false;
+    }
+    const sxml_ir_map *map = take_map(&row, outer, &selected);
+    if (map == NULL || !reduction_of(row, selected, &plan->reduction) ||
+        !sxml_ir_describe_forward_path(row.unit, map->body, map->focus.context_value, &plan->inner_path)) {
+        return false;
+    }
+    for (size_t step = 0; step < plan->inner_path.count; ++step) {
+        if (plan->inner_path.steps[step].axis != SXML_AXIS_CHILD) {
+            return false;
+        }
+    }
+    emit(plan, SXML_REGISTER_OPEN_PATH, 0, 0);
+    emit(plan, SXML_REGISTER_OPEN_REDUCTION, 0, 0);
+    const uint8_t outer_loop = plan->instruction_count;
+    emit(plan, SXML_REGISTER_NEXT, 0, 0);
+    emit(plan, SXML_REGISTER_OPEN_PATH, 1, 0);
+    const uint8_t inner_loop = plan->instruction_count;
+    emit(plan, SXML_REGISTER_NEXT, 1, outer_loop);
+    plan->instructions[inner_loop].row = 1;
+    const uint8_t tally = plan->instruction_count;
+    const uint8_t finish = tally + 1;
+    emit(plan, SXML_REGISTER_TALLY, 0, plan->reduction == SXML_REGISTER_COUNT ? inner_loop : finish);
+    plan->instructions[tally].row = 1;
+    plan->instructions[outer_loop].b = finish;
+    emit(plan, SXML_REGISTER_FINISH_REDUCTION, 0, 0);
+    return true;
+}
+
 static bool compile_reduction(reader row, sxml_register_plan *plan) {
     sxml_ir_slot rows;
     if (!take_scan(&row, plan, &rows)) {
@@ -1377,7 +1411,7 @@ static sxml_status store_plan(sxml_ir_unit *unit, sxml_register_plan *plan) {
 
 static sxml_status compile_region(sxml_ir_unit *unit, sxml_ir_expression_index index) {
     bool (*const compilers[])(reader, sxml_register_plan *) = {
-        compile_reduction, compile_attribute_reduction, compile_report, compile_group, compile_join,
+        compile_reduction, compile_nested_reduction, compile_attribute_reduction, compile_report, compile_group, compile_join,
         compile_path_integer_sum, compile_integer_sum, compile_distinct_members, compile_map_append,
     };
     for (size_t i = 0; i < sizeof(compilers) / sizeof(*compilers); ++i) {
@@ -1563,27 +1597,40 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             "NextMember", "AddDistinct", "FinishDistinct", "AppendMapKeys", "CountCollection",
             "ReadStringLength", "TestStringContains", "SumPolynomial"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
-        sxml_text_form_write_text(&out, "Register plan (ordinary IR fallback)\n");
+        const bool kernel = plan->instruction_count == 1;
+        sxml_text_form_write_text(&out, kernel ? "Register kernel (ordinary IR fallback)\n"
+                                              : "Register plan (ordinary IR fallback)\n");
         for (size_t i = 0; i < plan->instruction_count; ++i) {
             const sxml_register_instruction instruction = plan->instructions[i];
-            sxml_text_form_write_unsigned(&out, i);
-            sxml_text_form_write_text(&out, " ");
+            if (!kernel) {
+                sxml_text_form_write_unsigned(&out, i);
+                sxml_text_form_write_text(&out, " ");
+            }
             sxml_text_form_write_text(&out, names[instruction.opcode]);
             switch (instruction.opcode) {
-            case SXML_REGISTER_OPEN_PATH:
-                sxml_text_form_write_text(&out, " c0 <- ");
-                for (size_t step = 0; step < plan->path.count; ++step) {
+            case SXML_REGISTER_OPEN_PATH: {
+                const sxml_forward_path *path = instruction.a == 0 ? &plan->path : &plan->inner_path;
+                sxml_text_form_write_text(&out, " c");
+                sxml_text_form_write_unsigned(&out, instruction.a);
+                sxml_text_form_write_text(&out, " <- ");
+                if (instruction.a != 0) {
+                    sxml_text_form_write_text(&out, "r");
+                    sxml_text_form_write_unsigned(&out, instruction.row);
+                }
+                for (size_t step = 0; step < path->count; ++step) {
                     sxml_text_form_write_text(&out, "/");
-                    if (plan->path.steps[step].name.index == 0) {
+                    if (path->steps[step].name.index == 0) {
                         sxml_text_form_write_text(&out, "*");
                     } else {
-                        write_name(&out, pool, plan->path.steps[step].name);
+                        write_name(&out, pool, path->steps[step].name);
                     }
                 }
                 break;
+            }
             case SXML_REGISTER_READ_FIELD: {
                 const sxml_register_field field = plan->fields[instruction.a];
-                sxml_text_form_write_text(&out, " r0");
+                sxml_text_form_write_text(&out, " r");
+                sxml_text_form_write_unsigned(&out, instruction.row);
                 if (field.child.index != 0) {
                     sxml_text_form_write_text(&out, "/");
                     write_name(&out, pool, field.child);
@@ -1604,7 +1651,11 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 sxml_text_form_write_text(&out, " -> p0");
                 break;
             case SXML_REGISTER_NEXT:
-                sxml_text_form_write_text(&out, " c0 -> r0; end ");
+                sxml_text_form_write_text(&out, " c");
+                sxml_text_form_write_unsigned(&out, instruction.a);
+                sxml_text_form_write_text(&out, " -> r");
+                sxml_text_form_write_unsigned(&out, instruction.row);
+                sxml_text_form_write_text(&out, "; end ");
                 sxml_text_form_write_unsigned(&out, instruction.b);
                 break;
             case SXML_REGISTER_JUMP_FALSE:
@@ -1710,6 +1761,8 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 sxml_text_form_write_unsigned(&out, instruction.b);
                 break;
             case SXML_REGISTER_TALLY:
+                sxml_text_form_write_text(&out, " r");
+                sxml_text_form_write_unsigned(&out, instruction.row);
                 sxml_text_form_write_text(&out, " -> ");
                 sxml_text_form_write_unsigned(&out, instruction.b);
                 break;

@@ -2465,3 +2465,36 @@ for byte. The integer benchmark is `register-branch-loop.xq` and
 returns `551878`. The XMark extraction, grouping, and join controls
 also returned identical results. Their instruction counts changed
 by less than 0.01% across three warmed evaluations.
+
+## Composing register plans
+
+A register plan can open a second XML cursor from a row in the first
+cursor. In the nested reduction, `Next c0 -> r0` finds a parent,
+`OpenPath c1 <- r0/item` opens its children, and `Next c1 -> r1`
+supplies each matching child to `Tally r1`. Exhaustion clears the
+destination row on that branch. The verifier checks cursor and row
+initialization across all incoming edges.
+
+`CallScalar` can link a named caller to an already compiled scalar
+helper. The helper has no captures, tree operations, or calls of its
+own. The two frames pass unboxed integer or Boolean values and share
+one copy of the helper's instructions. A failed operation returns to
+ordinary IR with the original inputs, so overflow and dynamic errors
+follow normal XDM rules.
+
+`--explain` prints scalar register operands, constants, target
+addresses, and comparisons with a fused single-row branch. A whole
+operation dispatched by the evaluator is labeled a register kernel.
+
+| XQuery evaluation | Before | After |
+| --- | ---: | ---: |
+| Count nested children across 15,000 groups | 38,020,190 | 10,872,109 |
+| Three scalar helper calls over 20,000 rounds | 172,677,835 | 30,563,299 |
+| Branch-only scalar control | 75,564,577 | 75,564,580 |
+| XMark extraction control | 523,953 | 526,223 |
+
+The numbers count native Callgrind instructions during evaluation.
+The outputs matched byte for byte. The nested query uses
+`nested-register-scan.xq` over a `root` with 15,000 `group`
+elements, where group number `i` has `i mod 7` child `item`
+elements. The helper query is `linked-scalar-helpers.xq`.

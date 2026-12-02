@@ -517,8 +517,12 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
     return SXML_STATUS_OK;
 }
 
-sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_register_plan *plan,
-                                   sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result) {
+/* Specialize the dispatch loop for the common plan without a second cursor. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline sxml_status run_register_program(sxml_dynamic_context *context, const sxml_register_plan *plan,
+    sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result, bool uses_inner) {
     /* Use the ordinary evaluator for custom finite budgets and near exhaustion.
        This upper bound also covers named-field scans and the IR boundary. */
     const uint32_t node_count = sxml_tree_get_node_count(root.tree);
@@ -539,14 +543,14 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             return SXML_STATUS_OK;
         }
     }
-    path_cursor cursor = {0};
+    path_cursor cursors[SXML_REGISTER_CURSOR_COUNT] = {0};
     key_count inline_keys[INLINE_KEYS];
     count_table table = {0};
     sxml_sequence_iterator input_cursor = {0};
     bool scans_input = false;
     uint64_t ordinal = 0;
     uint8_t digits[COUNT_DIGITS];
-    sxml_node_reference row = {0};
+    sxml_node_reference rows[SXML_REGISTER_ROW_COUNT] = {0};
     sxml_byte_view text[SXML_REGISTER_MAX_TEXT] = {0};
     bool predicate = false;
     sxml_output_buffer *buffer = NULL;
@@ -561,13 +565,15 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
     size_t pc = 0;
     while (status == SXML_STATUS_OK && supported && !finished && steps < budget_bound) {
         const sxml_register_instruction instruction = plan->instructions[pc++];
+        const uint8_t cursor_index = uses_inner ? instruction.a : 0;
+        sxml_node_reference *row = &rows[uses_inner ? instruction.row : 0];
         steps += 1;
         switch (instruction.opcode) {
         case SXML_REGISTER_OPEN_REDUCTION:
             tally = 0;
             break;
         case SXML_REGISTER_ATTRIBUTE_TALLY:
-            supported = tally_attributes(plan, row, &tally);
+            supported = tally_attributes(plan, *row, &tally);
             if (tally != 0 && plan->reduction != SXML_REGISTER_COUNT) {
                 pc = instruction.b;
             }
@@ -584,12 +590,18 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             input_cursor = sxml_sequence_iterator_start(input);
             scans_input = true;
             break;
-        case SXML_REGISTER_OPEN_PATH:
-            scans_input = false;
-            cursor.depth = 0;
-            sxml_arena_named_axis_start(root, plan->path.steps[0].axis, plan->path.steps[0].name,
-                                       &cursor.levels[0]);
+        case SXML_REGISTER_OPEN_PATH: {
+            const bool outer = cursor_index == 0;
+            const sxml_forward_path *path = outer ? &plan->path : &plan->inner_path;
+            if (outer) {
+                scans_input = false;
+            }
+            path_cursor *cursor = &cursors[cursor_index];
+            cursor->depth = 0;
+            sxml_arena_named_axis_start(outer ? root : *row, path->steps[0].axis, path->steps[0].name,
+                                       &cursor->levels[0]);
             break;
+        }
         case SXML_REGISTER_OPEN_TEXT:
             status = sxml_output_buffer_create(context->allocator,
                 &(sxml_output_buffer_configuration){.allocator = context->allocator}, &buffer);
@@ -598,7 +610,7 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             }
             break;
         case SXML_REGISTER_NEXT:
-            if (scans_input) {
+            if (cursor_index == 0 && scans_input) {
                 sxml_iteration_step value;
                 status = sxml_sequence_iterator_next(&input_cursor, NULL, &value);
                 if (status != SXML_STATUS_OK) {
@@ -610,12 +622,12 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
                     static const sxml_node_test element = {.node_kind = SXML_NODE_KIND_ELEMENT,
                         .name_test.name_test_kind = SXML_NAME_TEST_KIND_ANY_NAME};
                     bool is_element;
-                    supported = sxml_item_get_node(value.item, &row) == SXML_STATUS_OK &&
-                                row.tree == root.tree && row.namespace_number == 0 &&
-                                row.node_index.index < node_count &&
-                                sxml_arena_test_simple_node(row, &element, &is_element) && is_element;
+                    supported = sxml_item_get_node(value.item, row) == SXML_STATUS_OK &&
+                                row->tree == root.tree && row->namespace_number == 0 &&
+                                row->node_index.index < node_count &&
+                                sxml_arena_test_simple_node(*row, &element, &is_element) && is_element;
                 }
-            } else if (!next_row(&cursor, &plan->path, &row)) {
+            } else if (!next_row(&cursors[cursor_index], cursor_index == 0 ? &plan->path : &plan->inner_path, row)) {
                 pc = instruction.b;
             }
             ++ordinal;
@@ -626,11 +638,11 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             break;
         case SXML_REGISTER_HASH_COUNT:
             if (instruction.a == 0) {
-                status = count_attributes(context->allocator, &table, row, plan->group_key,
+                status = count_attributes(context->allocator, &table, *row, plan->group_key,
                                           ordinal, &supported);
             } else {
                 sxml_byte_view key;
-                supported = read_field(row, plan->group_key, &key);
+                supported = read_field(*row, plan->group_key, &key);
                 if (supported) {
                     status = count_key(context->allocator, &table, key, ordinal);
                 }
@@ -655,7 +667,7 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
             break;
         }
         case SXML_REGISTER_READ_FIELD:
-            supported = read_field(row, plan->fields[instruction.a], &text[instruction.b]);
+            supported = read_field(*row, plan->fields[instruction.a], &text[instruction.b]);
             break;
         case SXML_REGISTER_DECIMAL_GE:
             supported = decimal_ge(text[instruction.a], plan->minimum, &predicate) ||
@@ -717,4 +729,12 @@ sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_reg
     }
     sxml_output_buffer_destroy(buffer);
     return status;
+}
+
+sxml_status sxml_register_plan_run(sxml_dynamic_context *context, const sxml_register_plan *plan,
+                                   sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result) {
+    if (plan->inner_path.count != 0) {
+        return run_register_program(context, plan, root, input, handled, result, true);
+    }
+    return run_register_program(context, plan, root, input, handled, result, false);
 }

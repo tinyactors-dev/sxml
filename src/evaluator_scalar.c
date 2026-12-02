@@ -15,6 +15,7 @@ typedef struct scalar_frame {
     sxml_named_axis_cursor children;
     int64_t values[SXML_SCALAR_MAX_SLOTS];
     uint32_t booleans;
+    const sxml_ir_function *caller;
     uint8_t pc;
     bool folding;
 } scalar_frame;
@@ -75,6 +76,7 @@ static void set_value(scalar_frame *frame, uint8_t destination, int64_t value,
 
 static void initialize_registers(const sxml_scalar_plan *plan, scalar_frame *frame) {
     frame->pc = 0;
+    frame->caller = NULL;
     frame->folding = false;
     frame->booleans = plan->constant_booleans;
     if (plan->constant_count != 0) {
@@ -130,9 +132,13 @@ static bool grow_stack(sxml_allocator allocator, scalar_stack *stack, scalar_fra
     return true;
 }
 
-static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
+/* Specialize the dispatch loop for the common plan without a second frame. */
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline bool run_program(sxml_dynamic_context *context, const sxml_ir_function *function,
                  scalar_stack *stack, scalar_frame *local, uint64_t visit_limit,
-                 uint64_t *visited, scalar_value *result) {
+                 uint64_t *visited, scalar_value *result, bool uses_helpers) {
     const sxml_scalar_plan *plan = function->scalar_plan;
     scalar_frame *frame = &stack->frames[stack->depth - 1];
     for (;;) {
@@ -241,12 +247,42 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
             frame->pc = 0;
             break;
         }
+        case SXML_SCALAR_CALL: {
+            if (!uses_helpers) {
+                return false;
+            }
+            const sxml_ir_function *callee = sxml_ir_unit_get_function(function->unit, instruction.operand.function);
+            if (stack->depth == stack->capacity && !grow_stack(context->allocator, stack, local)) {
+                return false;
+            }
+            frame = &stack->frames[stack->depth - 1];
+            scalar_frame *next = &stack->frames[stack->depth++];
+            initialize_registers(callee->scalar_plan, next);
+            next->caller = function;
+            const uint8_t inputs[] = {left, right, instruction.operation};
+            for (uint8_t index = 0; index < callee->parameter_count; ++index) {
+                const uint8_t source = inputs[index];
+                set_value(next, index + 1, frame->values[source], (booleans & bit(source)) != 0);
+            }
+            function = callee;
+            plan = callee->scalar_plan;
+            frame = next;
+            break;
+        }
         case SXML_SCALAR_RETURN: {
             const bool is_boolean = (booleans & bit(output)) != 0;
             if (is_boolean && plan->scans_tree) {
                 return false;
             }
             value = frame->values[output];
+            if (uses_helpers && frame->caller != NULL) {
+                function = frame->caller;
+                plan = function->scalar_plan;
+                stack->depth -= 1;
+                frame = &stack->frames[stack->depth - 1];
+                set_value(frame, plan->instructions[frame->pc - 1].output, value, is_boolean);
+                break;
+            }
             if (--stack->depth == 0) {
                 *result = (scalar_value){value, is_boolean};
                 return true;
@@ -260,6 +296,15 @@ static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
         }
         }
     }
+}
+
+static bool run(sxml_dynamic_context *context, const sxml_ir_function *function,
+                 scalar_stack *stack, scalar_frame *local, uint64_t visit_limit,
+                 uint64_t *visited, scalar_value *result) {
+    if (function->scalar_plan->helper_cost != 0) {
+        return run_program(context, function, stack, local, visit_limit, visited, result, true);
+    }
+    return run_program(context, function, stack, local, visit_limit, visited, result, false);
 }
 
 static bool uses_default_frame_limits(const sxml_dynamic_context *context) {
@@ -281,7 +326,8 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
     /* Each visit starts one fold or one tail iteration. Bound the
        speculative work so that ordinary IR can still report limits. */
     const sxml_scalar_plan *plan = function->scalar_plan;
-    const uint64_t per_visit = 16 + (uint64_t)plan->instruction_count * 8;
+    const uint64_t visit_cost = (uint64_t)plan->instruction_count + plan->helper_cost;
+    const uint64_t per_visit = 16 + visit_cost * 8;
     uint64_t visit_limit = budget / per_visit;
     const uint32_t available_depth = context->maximum_evaluation_depth - context->evaluation_depth;
     if (available_depth <= plan->maximum_inline_depth) {
@@ -332,7 +378,7 @@ bool sxml_evaluate_scalar_function(sxml_dynamic_context *context,
         sxml_allocator_release(context->allocator, stack.frames);
     }
     if (!success || sxml_dynamic_context_charge_steps(
-            context, visited * plan->instruction_count) != SXML_STATUS_OK) {
+            context, visited * visit_cost) != SXML_STATUS_OK) {
         return false;
     }
     *result = box_value(value);
@@ -382,7 +428,8 @@ static bool find_scalar_action(sxml_dynamic_context *context, sxml_item item,
         if (description.body.operations == &sxml_evaluator_function_body_operations) {
             const sxml_ir_function *function = description.body.state;
             const size_t count = description.captured_values.sequence_count;
-            if (function->scalar_plan == NULL || count > SXML_SCALAR_MAX_CAPTURES ||
+            if (function->scalar_plan == NULL || function->scalar_plan->helper_cost != 0 ||
+                count > SXML_SCALAR_MAX_CAPTURES ||
                 count != function->captured_variables.atom_count) {
                 return false;
             }
@@ -925,6 +972,7 @@ static bool run_selected_lanes(sxml_scalar_instruction instruction, size_t lengt
         case SXML_SCALAR_CAST_ATTRIBUTE:
         case SXML_SCALAR_SUM_CHILDREN:
         case SXML_SCALAR_RESTART:
+        case SXML_SCALAR_CALL:
         case SXML_SCALAR_RETURN:
             return false;
         }

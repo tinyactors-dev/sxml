@@ -16,6 +16,8 @@ enum {
     VALUE_CURSOR = REDUCTION << 1,
     VALUE = VALUE_CURSOR << 1,
     INTEGER = VALUE << 1,
+    INNER_PATH = INTEGER << 1,
+    INNER_ROW = INNER_PATH << 1,
 };
 
 typedef struct {
@@ -75,6 +77,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                        ? (plan->path.count == 0) == (plan->input_rows.atom_kind == SXML_IR_ATOM_KIND_NONE)
                        : plan->path.count == 0) ||
         plan->path.count > SXML_FORWARD_PATH_MAX_STEPS ||
+        plan->inner_path.count > SXML_FORWARD_PATH_MAX_STEPS ||
         plan->field_count > SXML_REGISTER_MAX_TEXT ||
         plan->part_count > SXML_REGISTER_MAX_PARTS ||
         plan->instruction_count == 0 || plan->instruction_count > SXML_REGISTER_MAX_INSTRUCTIONS) {
@@ -101,6 +104,10 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 continue;
             }
             const sxml_register_instruction op = plan->instructions[pc];
+            if (op.row >= SXML_REGISTER_ROW_COUNT) {
+                return false;
+            }
+            const unsigned row = op.row == 0 ? ROW : INNER_ROW;
             const bool uses_values = op.opcode >= SXML_REGISTER_OPEN_VALUES &&
                                      op.opcode <= SXML_REGISTER_AFFINE_SUM;
             const bool uses_array = op.opcode >= SXML_REGISTER_OPEN_DISTINCT &&
@@ -131,10 +138,10 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 branch = op.b;
                 branch_facts = facts;
                 has_branch = true;
-                facts |= ROW;
+                facts |= row;
                 break;
             case SXML_REGISTER_NEXT_MEMBER:
-                reads = ROW;
+                reads = row;
                 facts &= ~(unsigned)VALUE;
                 branch = op.b;
                 branch_facts = facts;
@@ -198,9 +205,21 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 break;
             }
             case SXML_REGISTER_OPEN_INPUT:
-            case SXML_REGISTER_OPEN_PATH:
-                facts &= ~(unsigned)(TEXT_MASK | ROW | PREDICATE);
+                if (op.a != 0 || op.row != 0) {
+                    return false;
+                }
                 facts |= PATH;
+                break;
+            case SXML_REGISTER_OPEN_PATH:
+                if (op.a >= SXML_REGISTER_CURSOR_COUNT || (op.a != 0 && plan->inner_path.count == 0)) {
+                    return false;
+                }
+                if (op.a == 0) {
+                    facts |= PATH;
+                } else {
+                    reads = row;
+                    facts |= INNER_PATH;
+                }
                 break;
             case SXML_REGISTER_OPEN_TEXT:
                 if ((facts & BUFFER) != 0) {
@@ -209,24 +228,27 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 facts |= BUFFER;
                 break;
             case SXML_REGISTER_NEXT:
-                reads = PATH;
-                facts &= ~(unsigned)(TEXT_MASK | ROW | PREDICATE);
+                if (op.a >= SXML_REGISTER_CURSOR_COUNT) {
+                    return false;
+                }
+                reads = op.a == 0 ? PATH : INNER_PATH;
+                facts &= ~(TEXT_MASK | row | PREDICATE);
                 branch = op.b;
                 branch_facts = facts;
                 has_branch = true;
-                facts |= ROW;
+                facts |= row;
                 break;
             case SXML_REGISTER_OPEN_REDUCTION:
                 facts |= REDUCTION;
                 break;
             case SXML_REGISTER_ATTRIBUTE_TALLY:
-                reads = ROW | REDUCTION;
+                reads = row | REDUCTION;
                 branch = op.b;
                 branch_facts = facts;
                 has_branch = true;
                 break;
             case SXML_REGISTER_TALLY:
-                reads = ROW | REDUCTION;
+                reads = row | REDUCTION;
                 target = op.b;
                 break;
             case SXML_REGISTER_FINISH_REDUCTION:
@@ -245,7 +267,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 if ((facts & SORTED) != 0) {
                     return false;
                 }
-                reads = HASH | ROW;
+                reads = HASH | row;
                 break;
             case SXML_REGISTER_SORT_KEYS:
                 if ((facts & SORTED) != 0) {
@@ -273,7 +295,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 if (op.a >= plan->field_count || op.b >= SXML_REGISTER_MAX_TEXT) {
                     return false;
                 }
-                reads = ROW;
+                reads = row;
                 facts |= 1U << op.b;
                 break;
             case SXML_REGISTER_DECIMAL_GE:

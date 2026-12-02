@@ -14,6 +14,7 @@ typedef struct scalar_compiler {
     const sxml_ir_function *function;
     sxml_ir_function_index index;
     uint8_t instruction_count;
+    uint16_t helper_cost;
     uint8_t first_constant;
     uint8_t next_local;
     uint8_t temporary_end;
@@ -573,6 +574,47 @@ static bool emit_result_check(scalar_compiler *compiler, sxml_scalar_opcode opco
 static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
                                 uint8_t output, unsigned fuel);
 
+/* Link a previously compiled leaf once its body is large enough that
+   duplicating it at each call site exhausts the scalar instruction budget. */
+static bool can_link_scalar_helper(const scalar_compiler *compiler, const sxml_ir_function *callee) {
+    const sxml_scalar_plan *plan = callee->scalar_plan;
+    return !compiler->maps_region && compiler->function->function_name.index != 0 &&
+           compiler->function->captured_variables.atom_count == 0 &&
+           callee != compiler->function && callee->defining_function.value == 0 &&
+           callee->captured_variables.atom_count == 0 && callee->parameter_count <= 3 &&
+           plan != NULL && !plan->scans_tree && !plan->restarts && plan->helper_cost == 0 &&
+           plan->instruction_count >= 8;
+}
+
+static bool emit_scalar_call(scalar_compiler *compiler, scalar_reader reader,
+                             const sxml_ir_static_call *call, uint8_t output) {
+    const sxml_ir_function *callee = sxml_ir_unit_get_function(compiler->function->unit, call->target.function);
+    const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(callee->unit, call->arguments);
+    if (arguments.atom_count != callee->parameter_count) {
+        return false;
+    }
+    uint8_t inputs[3] = {0};
+    for (size_t index = 0; index < arguments.atom_count; ++index) {
+        if (!load_operand(compiler, reader, arguments.atoms[index], &inputs[index])) {
+            return false;
+        }
+    }
+    sxml_scalar_instruction *instruction = emit(compiler, SXML_SCALAR_CALL, output);
+    if (instruction == NULL) {
+        return false;
+    }
+    instruction->left = inputs[0];
+    instruction->right = inputs[1];
+    instruction->operation = inputs[2];
+    instruction->operand.function = call->target.function;
+    compiler->helper_cost += callee->scalar_plan->instruction_count;
+    const unsigned depth = (unsigned)compiler->inline_depth + 1U + callee->scalar_plan->maximum_inline_depth;
+    if (depth > compiler->maximum_inline_depth) {
+        compiler->maximum_inline_depth = (uint8_t)depth;
+    }
+    return true;
+}
+
 /* Callee parameters refer to the caller's registers. Scope-local bindings
    get a temporary range disjoint from live caller values and literals. */
 static bool compile_inline_call(scalar_compiler *compiler, scalar_reader reader,
@@ -732,6 +774,11 @@ static bool compile_expression(scalar_compiler *compiler, scalar_reader reader,
             return false;
         }
         if (compiler->maps_region || value->static_call.target.function.value != compiler->index.value) {
+            const sxml_ir_function *callee = sxml_ir_unit_get_function(compiler->function->unit,
+                value->static_call.target.function);
+            if (callee != NULL && can_link_scalar_helper(compiler, callee)) {
+                return emit_scalar_call(compiler, reader, &value->static_call, output);
+            }
             return compile_inline_call(compiler, reader, &value->static_call, output, fuel - 1);
         }
         if (!reader.in_tail_position) {
@@ -853,6 +900,8 @@ static void simplify_scalar_checks(scalar_compiler *compiler) {
             merge_scalar_facts(&incoming[instruction.right], facts);
             compiler->instructions[output++] = instruction;
             continue;
+        case SXML_SCALAR_CALL:
+            break;
         case SXML_SCALAR_RESTART:
         case SXML_SCALAR_RETURN:
             compiler->instructions[output++] = instruction;
@@ -908,6 +957,8 @@ static sxml_status store_scalar_plan(sxml_allocator allocator, scalar_compiler *
     plan->scans_tree = compiler->uses_node;
     plan->preserves_call_depth = preserves_call_depth;
     plan->has_branches = compiler->has_branches;
+    plan->restarts = compiler->restarts;
+    plan->helper_cost = compiler->helper_cost;
     memcpy(plan->instructions, compiler->instructions, instruction_bytes);
     memcpy(plan->instructions + plan->instruction_count,
            compiler->constants + compiler->first_constant, constant_bytes);
@@ -980,9 +1031,82 @@ sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit) {
     return SXML_STATUS_OK;
 }
 
+static void write_scalar_register(sxml_text_form_writer *out, uint8_t slot) {
+    sxml_text_form_write_text(out, " r");
+    sxml_text_form_write_unsigned(out, slot);
+}
+
+static void write_scalar_operands(sxml_text_form_writer *out, const sxml_ir_function *function,
+                                  sxml_scalar_instruction instruction) {
+    static const char *arithmetic[] = {"+", "-", "*", "div", "idiv", "mod"};
+    static const char *comparisons[] = {"eq", "ne", "lt", "le", "gt", "ge"};
+    switch (instruction.opcode) {
+    case SXML_SCALAR_COPY:
+    case SXML_SCALAR_CHECK_INTEGER:
+    case SXML_SCALAR_CHECK_BOOLEAN:
+        write_scalar_register(out, instruction.left);
+        break;
+    case SXML_SCALAR_CAST_ATTRIBUTE:
+    case SXML_SCALAR_SUM_CHILDREN:
+        sxml_text_form_write_text(out, " name#");
+        sxml_text_form_write_unsigned(out, instruction.operand.name.index);
+        if (instruction.opcode == SXML_SCALAR_SUM_CHILDREN) {
+            const uint8_t inputs[] = {instruction.left, instruction.right, instruction.operation};
+            for (size_t index = 1; index < function->parameter_count; ++index) {
+                write_scalar_register(out, inputs[index - 1]);
+            }
+        }
+        break;
+    case SXML_SCALAR_ARITHMETIC:
+    case SXML_SCALAR_COMPARE:
+        write_scalar_register(out, instruction.left);
+        sxml_text_form_write_text(out, " ");
+        sxml_text_form_write_text(out, instruction.opcode == SXML_SCALAR_ARITHMETIC
+            ? arithmetic[instruction.operation]
+            : comparisons[instruction.operation - SXML_IR_BINARY_OPERATOR_VALUE_EQUAL]);
+        write_scalar_register(out, instruction.right);
+        break;
+    case SXML_SCALAR_BRANCH_FALSE:
+        write_scalar_register(out, instruction.left);
+        sxml_text_form_write_text(out, " -> ");
+        sxml_text_form_write_unsigned(out, instruction.right);
+        return;
+    case SXML_SCALAR_JUMP:
+        sxml_text_form_write_text(out, " -> ");
+        sxml_text_form_write_unsigned(out, instruction.right);
+        return;
+    case SXML_SCALAR_RESTART:
+        for (size_t index = 0; index < function->parameter_count; ++index) {
+            write_scalar_register(out, instruction.operand.arguments[index]);
+        }
+        sxml_text_form_write_text(out, " -> 0");
+        return;
+    case SXML_SCALAR_RETURN:
+        write_scalar_register(out, instruction.output);
+        return;
+    case SXML_SCALAR_CALL: {
+        const sxml_ir_function *callee = sxml_ir_unit_get_function(function->unit, instruction.operand.function);
+        sxml_text_form_write_text(out, " function#");
+        sxml_text_form_write_unsigned(out, instruction.operand.function.value);
+        const uint8_t inputs[] = {instruction.left, instruction.right, instruction.operation};
+        for (size_t index = 0; index < callee->parameter_count; ++index) {
+            write_scalar_register(out, inputs[index]);
+        }
+        break;
+    }
+    }
+    sxml_text_form_write_text(out, " ->");
+    write_scalar_register(out, instruction.output);
+    if (instruction.opcode == SXML_SCALAR_COMPARE && instruction.operand.comparison_false_target != 0) {
+        sxml_text_form_write_text(out, " [single-row fused branch; false -> ");
+        sxml_text_form_write_unsigned(out, instruction.operand.comparison_false_target);
+        sxml_text_form_write_text(out, "]");
+    }
+}
+
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out) {
     static const char *names[] = {"Copy", "CheckInteger", "CheckBoolean", "CastAttribute", "Arithmetic",
-        "Compare", "BranchFalse", "Jump", "SumChildren", "Restart", "Return"};
+        "Compare", "BranchFalse", "Jump", "SumChildren", "Restart", "Return", "CallScalar"};
     bool wrote_plan = false;
     for (uint32_t i = 1; i < unit->function_count; ++i) {
         const sxml_scalar_plan *plan = unit->functions[i].scalar_plan;
@@ -994,8 +1118,27 @@ bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer
         sxml_text_form_write_unsigned(out, i);
         sxml_text_form_write_text(out, " (ordinary IR fallback)\n");
         if (plan->maximum_inline_depth != 0) {
-            sxml_text_form_write_text(out, "Inlined helper depth ");
+            sxml_text_form_write_text(out, plan->helper_cost == 0 ? "Inlined helper depth "
+                                                                : "Additional helper depth ");
             sxml_text_form_write_unsigned(out, plan->maximum_inline_depth);
+            sxml_text_form_write_text(out, "\n");
+        }
+        const uint8_t *constants = (const uint8_t *)(plan->instructions + plan->instruction_count);
+        for (uint8_t index = 0; index < plan->constant_count; ++index) {
+            int64_t value;
+            memcpy(&value, constants + index * sizeof(value), sizeof(value));
+            const uint8_t slot = plan->first_constant + index;
+            sxml_text_form_write_text(out, "Constant");
+            write_scalar_register(out, slot);
+            sxml_text_form_write_text(out, " = ");
+            if ((plan->constant_booleans & (UINT32_C(1) << slot)) != 0) {
+                sxml_text_form_write_text(out, value != 0 ? "true()" : "false()");
+            } else {
+                if (value < 0) {
+                    sxml_text_form_write_text(out, "-");
+                }
+                sxml_text_form_write_unsigned(out, value < 0 ? UINT64_C(0) - (uint64_t)value : (uint64_t)value);
+            }
             sxml_text_form_write_text(out, "\n");
         }
         for (size_t pc = 0; pc < plan->instruction_count; ++pc) {
@@ -1003,6 +1146,7 @@ bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer
             sxml_text_form_write_unsigned(out, pc);
             sxml_text_form_write_text(out, " ");
             sxml_text_form_write_text(out, names[instruction.opcode]);
+            write_scalar_operands(out, &unit->functions[i], instruction);
             sxml_text_form_write_text(out, "\n");
         }
     }

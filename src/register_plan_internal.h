@@ -47,6 +47,7 @@ typedef struct sxml_register_instruction {
     sxml_register_opcode opcode;
     uint8_t a;
     uint8_t b;
+    uint8_t row;
 } sxml_register_instruction;
 
 typedef struct sxml_register_field {
@@ -57,6 +58,8 @@ typedef struct sxml_register_field {
 
 enum {
     SXML_REGISTER_MAX_TEXT = 8,
+    SXML_REGISTER_CURSOR_COUNT = 2,
+    SXML_REGISTER_ROW_COUNT = 2,
     SXML_REGISTER_MAX_PARTS = 16,
     SXML_REGISTER_MAX_INSTRUCTIONS = 32,
 };
@@ -93,6 +96,7 @@ typedef struct sxml_register_plan {
     sxml_register_cardinality_source cardinality_source;
     sxml_ir_expression_index entry;
     sxml_forward_path path;
+    sxml_forward_path inner_path;
     sxml_name_identifier indexed_element;
     sxml_name_identifier indexed_attribute;
     sxml_byte_view indexed_value;

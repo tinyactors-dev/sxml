@@ -899,6 +899,12 @@ static void test_register_keyed_and_scalar_plans(sxml_test_state *state) {
          "LookupCount", TEXT("a|1\n|1\n|0\nb|1")},
         {TEXT("declare option output:method 'text'; count(/site/regions/*/item)"),
          "OpenReduction count", TEXT("4")},
+        {TEXT("declare option output:method 'text'; "
+              "count(for $region in /site/regions/* return $region/item)"),
+         "Next c1 -> r1", TEXT("4")},
+        {TEXT("declare option output:method 'text'; "
+              "empty(/site/regions/* ! missing)"),
+         "Next c1 -> r1", TEXT("true")},
         {TEXT("declare option output:method 'text'; count(/site/people/person[@id = ''])"),
          "AttributeTally", TEXT("1")},
         {TEXT("declare option output:method 'text'; empty(/site/people/person[@id = 'none'])"),
@@ -996,6 +1002,33 @@ static void test_scalar_recursive_function_and_fallback(sxml_test_state *state) 
     sxml_xquery_query_destroy(compiled);
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("32")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
+static void test_linked_scalar_helper(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    const sxml_byte_view query = TEXT(
+        "declare function local:mix($x as xs:integer) as xs:integer { "
+        "if ($x gt 900000) then ($x idiv ($x - 1000000)) + 13 "
+        "else (($x * 3 + 17) mod 1000003) - 5 }; "
+        "declare function local:twice($x as xs:integer) as xs:integer { local:mix(local:mix($x)) }; "
+        "(local:twice(5), try { local:twice(1000000) } catch err:FOAR0001 { 'zero' })");
+    sxml_xquery_query *compiled = NULL;
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor, .expression_text = query},
+        &compiled) == SXML_STATUS_OK);
+    char plan[2048] = {0};
+    size_t size = 0;
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1}, &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "CallScalar function#") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "idiv r") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "fused branch; false ->") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    query_run run = {.expression_text = query};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("93 zero")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
@@ -1287,6 +1320,7 @@ static const sxml_test_case xquery_test_cases[] = {
     {.name = "scalar_tail_calls", .function = test_scalar_tail_calls},
     {.name = "register_appends_map_keys", .function = test_register_appends_map_keys},
     {.name = "register_scans_array_members", .function = test_register_scans_array_members},
+    {.name = "linked_scalar_helper", .function = test_linked_scalar_helper},
     {.name = "scalar_recursive_function_and_fallback", .function = test_scalar_recursive_function_and_fallback},
     {.name = "register_report_and_fallback", .function = test_register_report_and_fallback},
     {.name = "register_keyed_and_scalar_plans", .function = test_register_keyed_and_scalar_plans},

@@ -2019,11 +2019,11 @@ static void test_register_plan_verification(sxml_test_state *state) {
         .path = {.count = 1},
         .instruction_count = 5,
         .instructions = {
-            {SXML_REGISTER_OPEN_PATH, 0, 0},
-            {SXML_REGISTER_OPEN_REDUCTION, 0, 0},
-            {SXML_REGISTER_NEXT, 0, 4},
-            {SXML_REGISTER_TALLY, 0, 2},
-            {SXML_REGISTER_FINISH_REDUCTION, 0, 0},
+            {SXML_REGISTER_OPEN_PATH, 0, 0, 0},
+            {SXML_REGISTER_OPEN_REDUCTION, 0, 0, 0},
+            {SXML_REGISTER_NEXT, 0, 4, 0},
+            {SXML_REGISTER_TALLY, 0, 2, 0},
+            {SXML_REGISTER_FINISH_REDUCTION, 0, 0, 0},
         },
     };
     SXML_TEST_EXPECT(state, sxml_register_plan_verify(&plan));
@@ -2034,6 +2034,30 @@ static void test_register_plan_verification(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
     plan.instructions[2].b = 4;
     plan.instructions[1].opcode = SXML_REGISTER_OPEN_PATH;
+    SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
+    plan = (sxml_register_plan){
+        .path = {.count = 1},
+        .inner_path = {.count = 1},
+        .instruction_count = 7,
+        .instructions = {
+            {.opcode = SXML_REGISTER_OPEN_PATH},
+            {.opcode = SXML_REGISTER_OPEN_REDUCTION},
+            {.opcode = SXML_REGISTER_NEXT, .b = 6},
+            {.opcode = SXML_REGISTER_OPEN_PATH, .a = 1},
+            {.opcode = SXML_REGISTER_NEXT, .a = 1, .b = 2, .row = 1},
+            {.opcode = SXML_REGISTER_TALLY, .b = 4, .row = 1},
+            {.opcode = SXML_REGISTER_FINISH_REDUCTION},
+        },
+    };
+    SXML_TEST_EXPECT(state, sxml_register_plan_verify(&plan));
+    plan.instructions[3].row = 1;
+    SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
+    plan.instructions[3].row = 0;
+    plan.instructions[4].b = 5;
+    SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
+    plan.instructions[4].b = 2;
+    plan.instructions[3].opcode = SXML_REGISTER_JUMP;
+    plan.instructions[3].b = 4;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
 }
 

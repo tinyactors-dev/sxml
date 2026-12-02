@@ -22,6 +22,7 @@ typedef enum sxml_scalar_opcode {
     SXML_SCALAR_SUM_CHILDREN,
     SXML_SCALAR_RESTART,
     SXML_SCALAR_RETURN,
+    SXML_SCALAR_CALL,
 } sxml_scalar_opcode;
 
 typedef struct sxml_scalar_instruction {
@@ -32,6 +33,7 @@ typedef struct sxml_scalar_instruction {
     uint8_t operation;
     union {
         sxml_name_identifier name;
+        sxml_ir_function_index function;
         uint8_t arguments[SXML_SCALAR_MAX_PARAMETERS];
         /* A compare can consume its following branch in single-row execution.
            The branch remains in the program for range and batch analysis. */
@@ -47,6 +49,8 @@ typedef struct sxml_scalar_plan {
     bool scans_tree;
     bool preserves_call_depth;
     bool has_branches;
+    bool restarts;
+    uint16_t helper_cost;
     uint32_t constant_booleans;
     uint32_t promoted_constants;
     /* A packed array of int64_t constants follows the instructions. */
