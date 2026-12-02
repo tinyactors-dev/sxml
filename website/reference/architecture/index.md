@@ -1364,7 +1364,7 @@ then build the result strings straight from those rows. It reuses
 the verified attribute offset and the ordinary UTF-8 string builder.
 
 The catalog sort and ID projection fell from 116,242,532 to
-35,150,569 native instructions. All ordered IDs matched. Tests
+37,602,005 native instructions. All ordered IDs matched. Tests
 cover namespace-qualified attributes, Unicode text, missing
 attributes, and a path that restores document order after sorting.
 
