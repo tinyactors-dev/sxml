@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 2,054,146,805 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 585,359,074 |
+| Workbook compiler query | 3,166,099,509 | 2,054,731,745 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 585,575,988 |
 
 Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
 [descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
@@ -1760,3 +1760,22 @@ All four reports matched byte for byte.
 SXML builds its attribute index during the measured lookups. With an
 already built index, the SXML lookup used 60,880 instructions. With
 BaseX reusing a query processor and its path cache, it used 68,480.
+
+## Sharing the prefix of a growing XDM sequence
+
+Repeatedly concatenating a stored sequence used to copy its whole list
+of parts. A long binary concatenation can now use the persistent array
+tree as a sequence of singleton members. It stores small appends in
+a bounded tail and shares unchanged branches on larger joins. Count
+reads the root's size. Indexed access descends by subtree size.
+Concatenations with deferred producers keep the existing evaluation
+path and order.
+
+| Sequence construction and reading | Before | After |
+| --- | ---: | ---: |
+| 8,000 singleton appends in a fold | 1,355,372,696 | 57,282,116 |
+| 3,000 three-item range appends in a fold | 266,314,765 | 53,403,336 |
+
+Both tests count and sum the result and check indexed items. Their
+outputs matched byte for byte. The workbook and C experiment queries
+also matched, with less than 0.04% additional native instructions each.

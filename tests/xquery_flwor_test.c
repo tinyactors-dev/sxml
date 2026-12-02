@@ -275,6 +275,11 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $items := fold-left(1 to 96, (), fn($out, $i) { ($out, [$i, $i + 1]) }), "
+     "$joined := ([-1], $items), $slice := subsequence($joined, 32, 40) "
+     "return (count($items), $items[32]?2, $items[33]?2, $items[last()]?2, "
+     "$joined[1]?1, $joined[2]?1, count($slice), $slice[1]?1, $slice[last()]?1)",
+     "96 33 34 97 -1 1 40 31 70"},
     {"let $stored := 1 to 10, $combined := (21 to 23, 31 to 34) "
      "return ($stored[last() - 2], $combined[last() + 1 - 1], $combined[last() idiv 2], "
      "count($combined[last() + 1]), count($combined[last() > 4]), "

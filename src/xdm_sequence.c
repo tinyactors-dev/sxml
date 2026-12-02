@@ -627,6 +627,18 @@ static sxml_status sxml_concatenation_cell_get_byte_count(
 sxml_status sxml_sequence_concatenate(sxml_item_heap *item_heap,
                                       sxml_sequence_view sequences,
                                       sxml_sequence *sequence) {
+    if (sequences.sequence_count == 2 &&
+        (sequences.sequences[0].content.representation >= SXML_ITEM_REPRESENTATION_FIRST_SEQUENCE_CELL ||
+         sequences.sequences[1].content.representation >= SXML_ITEM_REPRESENTATION_FIRST_SEQUENCE_CELL)) {
+        sxml_sequence tree;
+        const sxml_status status = sxml_sequence_join_stored_pair(item_heap, sequences, &tree);
+        if (status != SXML_STATUS_OK || tree.content.representation != SXML_ITEM_REPRESENTATION_NONE) {
+            if (status == SXML_STATUS_OK) {
+                *sequence = tree;
+            }
+            return status;
+        }
+    }
     size_t part_count = 0;
     size_t last_part_sequence_index = 0;
     for (size_t sequence_index = 0; sequence_index < sequences.sequence_count;

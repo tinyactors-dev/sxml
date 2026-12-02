@@ -36,6 +36,8 @@
  * Appending keeps a short tail outside the AVL tree, so each append copies
  * only the tail. A full tail joins the tree as a flat leaf. Edits that split
  * the array also join its tail before using the ordinary tree algorithms.
+ * Stored sequences can use the same layout when every member is one item.
+ * Their roots use the vector sequence representation with tree operations.
  *
  * Ownership inside this file follows D33: functions borrow the nodes they
  * are given and write owned nodes; on failure they release what they made
@@ -145,10 +147,22 @@ static void sxml_array_node_release_contents(sxml_cell *cell) {
     }
 }
 
+static sxml_status sxml_sequence_tree_count(sxml_cell *cell, sxml_error_record *error_record, uint64_t *count);
+static sxml_status sxml_sequence_tree_get_item(sxml_cell *cell, sxml_item_request request, sxml_item *item);
+static sxml_status sxml_sequence_tree_next(sxml_sequence_iterator *iterator, sxml_error_record *error_record,
+                                          sxml_iteration_step *step);
+
+static const sxml_sequence_cell_operations sxml_sequence_tree_operations = {
+    .sequence_representation = SXML_SEQUENCE_REPRESENTATION_VECTOR,
+    .count = sxml_sequence_tree_count,
+    .get_item = sxml_sequence_tree_get_item,
+    .next = sxml_sequence_tree_next,
+};
+
 static const sxml_cell_class sxml_array_node_cell_class = {
     .class_name = SXML_BYTE_VIEW_INITIALIZER("array node"),
     .release_contents = sxml_array_node_release_contents,
-    .sequence_operations = NULL,
+    .sequence_operations = &sxml_sequence_tree_operations,
 };
 
 /* A node to allocate and the number of members stored in its own allocation. */
@@ -720,6 +734,43 @@ static sxml_status sxml_array_node_get_member(const sxml_array_node *node,
     return SXML_STATUS_OK;
 }
 
+/* A stored sequence reuses the same tree layout. Every member is one
+   item, and these roots are exposed as sequences, never as array items. */
+static sxml_status sxml_sequence_tree_count(sxml_cell *cell, sxml_error_record *error_record, uint64_t *count) {
+    (void)error_record;
+    *count = sxml_array_node_from_cell(cell)->member_count;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_sequence_tree_get_item(sxml_cell *cell, sxml_item_request request, sxml_item *item) {
+    const sxml_array_node *node = sxml_array_node_from_cell(cell);
+    if (request.item_index >= node->member_count) {
+        return SXML_STATUS_INDEX_OUT_OF_RANGE;
+    }
+    sxml_sequence member;
+    const sxml_status status = sxml_array_node_get_member(node, (size_t)request.item_index, &member);
+    if (status == SXML_STATUS_OK) {
+        *item = member.content;
+    }
+    return status;
+}
+
+static sxml_status sxml_sequence_tree_next(sxml_sequence_iterator *iterator, sxml_error_record *error_record,
+                                          sxml_iteration_step *step) {
+    sxml_item item;
+    const sxml_status status = sxml_sequence_tree_get_item(sxml_item_get_cell(iterator->sequence.content),
+        (sxml_item_request){.item_index = iterator->next_item_index, .error_record = error_record}, &item);
+    if (status == SXML_STATUS_INDEX_OUT_OF_RANGE) {
+        *step = (sxml_iteration_step){0};
+        return SXML_STATUS_OK;
+    }
+    if (status == SXML_STATUS_OK) {
+        *step = (sxml_iteration_step){.has_item = true, .item = item};
+        iterator->next_item_index += 1;
+    }
+    return status;
+}
+
 /* ----------------------------------------------------------- Array items */
 
 /* The root node of an array item, or NULL when item is not an array. */
@@ -786,6 +837,20 @@ sxml_status sxml_array_make(sxml_item_heap *item_heap,
     return sxml_array_item_from_tree(item_heap, flat_node, array);
 }
 
+static sxml_status make_counted_item_leaf(sxml_item_heap *heap, const sxml_array_item_span *values,
+                                         sxml_item *result) {
+    sxml_array_node *node;
+    const sxml_status status = sxml_array_node_allocate(heap,
+        (sxml_array_node_request){.node_kind = SXML_ARRAY_NODE_KIND_ITEMS}, &node);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_sequence_retain(values->input);
+    node->shape.items = values->input;
+    node->member_count = values->member_count;
+    return sxml_array_item_from_tree(heap, node, result);
+}
+
 static bool stored_items_count(sxml_sequence values, uint64_t *count) {
     sxml_integer_formula formula;
     if (sxml_sequence_read_counted_integer_formula(values, &formula)) {
@@ -811,16 +876,8 @@ sxml_status sxml_array_make_stored_items(sxml_item_heap *heap, sxml_sequence val
     if (!stored_items_count(values, &count) || count < 64 || count > SIZE_MAX || count > INT64_MAX) {
         return SXML_STATUS_OK;
     }
-    sxml_array_node *node;
-    const sxml_status status = sxml_array_node_allocate(heap,
-        (sxml_array_node_request){.node_kind = SXML_ARRAY_NODE_KIND_ITEMS}, &node);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    sxml_sequence_retain(values);
-    node->shape.items = values;
-    node->member_count = (size_t)count;
-    return sxml_array_item_from_tree(heap, node, result);
+    return make_counted_item_leaf(heap,
+        &(sxml_array_item_span){.input = values, .member_count = (size_t)count}, result);
 }
 
 bool sxml_array_read_item_span(sxml_item array, sxml_array_item_span *span) {
@@ -861,6 +918,98 @@ bool sxml_array_read_piece(sxml_item array, size_t member_index, sxml_array_piec
         *piece = (sxml_array_piece){.members = node->members + member_index, .items.member_count = count};
     }
     return true;
+}
+
+static bool is_sequence_tree(sxml_sequence value) {
+    return value.content.representation == SXML_ITEM_REPRESENTATION_VECTOR_CELL &&
+           sxml_item_get_cell(value.content)->cell_class == &sxml_array_node_cell_class;
+}
+
+static sxml_item sequence_tree_as_array(sxml_sequence tree) {
+    sxml_item view = tree.content;
+    view.representation = SXML_ITEM_REPRESENTATION_ARRAY_CELL;
+    return view;
+}
+
+/* A stored leaf cannot hide another tree or a deferred producer through a
+   slice. This keeps lookup through leaf storage at a bounded stack depth. */
+static bool can_store_sequence_leaf(sxml_sequence value) {
+    const sxml_sequence base = sxml_sequence_get_slice_base(value);
+    const uint8_t representation = base.content.representation;
+    return representation != SXML_ITEM_REPRESENTATION_LAZY_CELL &&
+           representation != SXML_ITEM_REPRESENTATION_CONCATENATION_CELL && !is_sequence_tree(base);
+}
+
+static bool read_sequence_tree_operand(sxml_sequence value, sxml_array_item_span *operand) {
+    sxml_concatenation_view parts;
+    if (sxml_sequence_read_concatenation(value, &parts)) {
+        for (size_t i = 0; i < parts.count; ++i) {
+            if (!can_store_sequence_leaf(parts.parts[i].sequence)) {
+                return false;
+            }
+        }
+    } else if (!is_sequence_tree(value) && !can_store_sequence_leaf(value)) {
+        return false;
+    }
+    uint64_t count;
+    if (!sxml_sequence_read_stored_count(value, &count) || count == 0 || count > SIZE_MAX || count > INT64_MAX) {
+        return false;
+    }
+    *operand = (sxml_array_item_span){.input = value, .member_count = (size_t)count};
+    return true;
+}
+
+static sxml_status make_sequence_tree_operand(sxml_item_heap *heap, const sxml_array_item_span *operand,
+                                             sxml_item *root) {
+    if (is_sequence_tree(operand->input)) {
+        *root = sequence_tree_as_array(operand->input);
+        sxml_item_retain(*root);
+        return SXML_STATUS_OK;
+    }
+    return make_counted_item_leaf(heap, operand, root);
+}
+
+static bool concatenation_is_large(sxml_sequence value) {
+    enum { part_limit = 32 };
+    sxml_concatenation_view parts;
+    return sxml_sequence_read_concatenation(value, &parts) && parts.count >= part_limit;
+}
+
+sxml_status sxml_sequence_join_stored_pair(sxml_item_heap *heap, sxml_sequence_view pair, sxml_sequence *result) {
+    *result = sxml_sequence_empty();
+    const sxml_sequence first = pair.sequences[0];
+    const sxml_sequence second = pair.sequences[1];
+    if (first.content.representation == SXML_ITEM_REPRESENTATION_NONE ||
+        second.content.representation == SXML_ITEM_REPRESENTATION_NONE ||
+        (!is_sequence_tree(first) && !is_sequence_tree(second) &&
+         !concatenation_is_large(first) && !concatenation_is_large(second))) {
+        return SXML_STATUS_OK;
+    }
+    sxml_array_item_span left;
+    sxml_array_item_span right;
+    if (!read_sequence_tree_operand(first, &left) || !read_sequence_tree_operand(second, &right) ||
+        right.member_count > SIZE_MAX - left.member_count ||
+        right.member_count > INT64_MAX - left.member_count) {
+        return SXML_STATUS_OK;
+    }
+    sxml_item left_root = {0};
+    sxml_item right_root = {0};
+    sxml_item joined = {0};
+    sxml_status status = make_sequence_tree_operand(heap, &left, &left_root);
+    if (status == SXML_STATUS_OK && second.content.representation < SXML_ITEM_REPRESENTATION_FIRST_SEQUENCE_CELL) {
+        status = sxml_array_append(heap, &(sxml_array_update){.array = left_root, .member = second}, &joined);
+    } else if (status == SXML_STATUS_OK) {
+        status = make_sequence_tree_operand(heap, &right, &right_root);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_array_join_pair(heap, (sxml_item_pair){.first = left_root, .second = right_root}, &joined);
+        }
+    }
+    sxml_item_release(right_root);
+    sxml_item_release(left_root);
+    if (status == SXML_STATUS_OK) {
+        *result = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, sxml_item_get_cell(joined));
+    }
+    return status;
 }
 
 sxml_status sxml_array_join_pair(sxml_item_heap *heap, sxml_item_pair arrays, sxml_item *result) {

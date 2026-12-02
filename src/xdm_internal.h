@@ -385,6 +385,12 @@ typedef struct sxml_array_piece {
 /* Borrows the remainder of the leaf containing member_index. */
 bool sxml_array_read_piece(sxml_item array, size_t member_index, sxml_array_piece *piece);
 
+/* Joins stored sequences when flat concatenation would repeatedly copy
+   a long part list. An empty result means the caller should use its
+   usual concatenation, including for deferred inputs. */
+SXML_NODISCARD sxml_status sxml_sequence_join_stored_pair(sxml_item_heap *heap, sxml_sequence_view pair,
+                                                        sxml_sequence *result);
+
 typedef struct sxml_atomic_vector {
     /* Exactly one of the two storage pointers is set. */
     const sxml_item *items;
