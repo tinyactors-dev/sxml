@@ -44,6 +44,7 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_TALLY_JOIN,
     SXML_REGISTER_TEXT_EQUALS,
     SXML_REGISTER_REPORT_CHILD_COUNTS,
+    SXML_REGISTER_CHILD_WITNESS_PREFIX,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {
@@ -65,6 +66,7 @@ enum {
     SXML_REGISTER_ROW_COUNT = 2,
     SXML_REGISTER_MAX_PARTS = 16,
     SXML_REGISTER_MAX_INSTRUCTIONS = 32,
+    SXML_REGISTER_MAX_WITNESS_PREFIX = 4096,
 };
 
 typedef struct sxml_register_part {
@@ -84,6 +86,7 @@ typedef enum sxml_register_reduction {
     SXML_REGISTER_STRING_LENGTH,
     SXML_REGISTER_STRING_CONTAINS,
     SXML_REGISTER_CHILD_COUNT_REPORT,
+    SXML_REGISTER_FILTERED_PREFIX,
 } sxml_register_reduction;
 
 typedef enum sxml_register_cardinality_source {
@@ -161,6 +164,10 @@ SXML_NODISCARD sxml_status sxml_register_plan_run(
     sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result);
 
 SXML_NODISCARD sxml_status sxml_register_child_count_report_run(
+    struct sxml_dynamic_context *context, const sxml_register_plan *plan,
+    sxml_node_reference root, bool *handled, sxml_sequence *result);
+
+SXML_NODISCARD sxml_status sxml_register_filtered_prefix_run(
     struct sxml_dynamic_context *context, const sxml_register_plan *plan,
     sxml_node_reference root, bool *handled, sxml_sequence *result);
 

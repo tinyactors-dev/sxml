@@ -824,6 +824,113 @@ static bool compile_group_render(reader row, sxml_ir_slot members, sxml_ir_slot 
     return true;
 }
 
+static bool compile_child_attribute_checks(reader row, sxml_ir_slot input,
+                                           sxml_register_plan *plan) {
+    while (plan->field_count < SXML_REGISTER_MAX_TEXT) {
+        sxml_ir_slot next = {0};
+        const sxml_ir_expression *filter = current(row);
+        if (filter->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+            filter = take_let(&row, &next);
+        }
+        if (filter == NULL || filter->expression_kind != SXML_IR_EXPRESSION_KIND_FILTER ||
+            filter->deferred_input.value != 0 ||
+            !reads(filter->filter.input, input)) {
+            return false;
+        }
+        reader predicate = {row.unit, filter->filter.predicate};
+        sxml_ir_slot key;
+        const uint8_t index = plan->field_count;
+        sxml_register_field *field = &plan->fields[index];
+        if (!take_field(&predicate, filter->filter.focus.context_value, field, &key) ||
+            field->child.index != 0 || field->attribute.index == 0) {
+            return false;
+        }
+        const sxml_ir_expression *equals = tail_value(predicate);
+        if (equals->expression_kind != SXML_IR_EXPRESSION_KIND_BINARY ||
+            equals->binary.operator != SXML_IR_BINARY_OPERATOR_GENERAL_EQUAL) {
+            return false;
+        }
+        const sxml_ir_atom left = equals->binary.left_operand;
+        const sxml_ir_atom right = equals->binary.right_operand;
+        if ((!reads(left, key) || !string_constant(row.unit, right, &plan->parts[index].literal)) &&
+            (!reads(right, key) || !string_constant(row.unit, left, &plan->parts[index].literal))) {
+            return false;
+        }
+        ++plan->field_count;
+        if (next.value == 0) {
+            return true;
+        }
+        input = next;
+    }
+    return false;
+}
+
+/* A bounded filter over a named path with an existential child predicate.
+   Runtime can stop at the bound when the raw XML tree proves that no
+   later attribute could require a typed comparison. */
+static bool compile_child_witness_prefix(reader row, sxml_register_plan *plan) {
+    const sxml_ir_expression *first = current(row);
+    if (first->expression_kind != SXML_IR_EXPRESSION_KIND_LET || first->let.is_content) {
+        return false;
+    }
+    const sxml_ir_expression *step = sxml_ir_unit_get_expression(row.unit, first->let.bound_expression);
+    if (step->expression_kind != SXML_IR_EXPRESSION_KIND_STEP ||
+        step->step.origin.atom_kind != SXML_IR_ATOM_KIND_SLOT) {
+        return false;
+    }
+    const sxml_ir_slot rows = first->let.variable;
+    if (!sxml_ir_describe_forward_path(row.unit, first->let.bound_expression,
+            step->step.origin.slot, &plan->path) ||
+        plan->path.count != 1 || plan->path.steps[0].axis != SXML_AXIS_CHILD ||
+        plan->path.steps[0].name.index == 0) {
+        return false;
+    }
+    row.expression = first->let.body;
+    const sxml_ir_expression *binding = current(row);
+    if (binding->expression_kind != SXML_IR_EXPRESSION_KIND_LET ||
+        binding->let.is_deferred || binding->let.is_content) {
+        return false;
+    }
+    const sxml_ir_expression *filter = sxml_ir_unit_get_expression(row.unit, binding->let.bound_expression);
+    const sxml_ir_slot filtered = binding->let.variable;
+    row.expression = binding->let.body;
+    const sxml_ir_expression *prefix = tail_value(row);
+    const uint32_t deferred = first->let.is_deferred ? rows.value : 0;
+    if (filter->expression_kind != SXML_IR_EXPRESSION_KIND_FILTER ||
+        filter->deferred_input.value != deferred || filter->item_demand != 0 ||
+        !reads(filter->filter.input, rows) ||
+        prefix->expression_kind != SXML_IR_EXPRESSION_KIND_FILTER ||
+        prefix->deferred_input.value != 0 || !reads(prefix->filter.input, filtered) ||
+        prefix->filter.focus.context_position.value == 0) {
+        return false;
+    }
+    reader bound = {row.unit, prefix->filter.predicate};
+    const sxml_ir_expression *limit = tail_value(bound);
+    if (limit->expression_kind != SXML_IR_EXPRESSION_KIND_BINARY ||
+        limit->binary.operator != SXML_IR_BINARY_OPERATOR_VALUE_LESS_OR_EQUAL ||
+        !reads(limit->binary.left_operand, prefix->filter.focus.context_position) ||
+        !integer(row.unit, limit->binary.right_operand, &plan->minimum) ||
+        plan->minimum == 0 || plan->minimum > SXML_REGISTER_MAX_WITNESS_PREFIX) {
+        return false;
+    }
+    if (prefix->item_demand != 0 && prefix->item_demand < plan->minimum) {
+        plan->minimum = prefix->item_demand;
+    }
+    reader witness = {row.unit, filter->filter.predicate};
+    sxml_ir_slot children;
+    sxml_forward_path path;
+    if (!take_path(&witness, filter->filter.focus.context_value, &path, &children) ||
+        path.count != 1 || path.steps[0].axis != SXML_AXIS_CHILD || path.steps[0].name.index == 0 ||
+        !compile_child_attribute_checks(witness, children, plan) || !codepoint_default(row.unit)) {
+        return false;
+    }
+    plan->indexed_element = path.steps[0].name;
+    plan->part_count = plan->field_count;
+    plan->reduction = SXML_REGISTER_FILTERED_PREFIX;
+    emit(plan, SXML_REGISTER_CHILD_WITNESS_PREFIX, 0, 0);
+    return true;
+}
+
 static bool compile_child_count_report(reader row, sxml_register_plan *plan) {
     const sxml_ir_expression *first = current(row);
     if (first->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
@@ -1708,7 +1815,16 @@ sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
             const sxml_ir_expression *bound =
                 sxml_ir_unit_get_expression(unit, expression->let.bound_expression);
-            if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_MAP ||
+            if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_STEP &&
+                bound->step.axis == SXML_AXIS_CHILD &&
+                sxml_ir_unit_get_expression(unit, expression->let.body)->expression_kind ==
+                    SXML_IR_EXPRESSION_KIND_LET) {
+                sxml_register_plan plan = {.entry = index};
+                if (compile_child_witness_prefix((reader){unit, index}, &plan) &&
+                    sxml_register_plan_verify(&plan)) {
+                    status = store_plan(unit, &plan);
+                }
+            } else if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_MAP ||
                 bound->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
                 status = compile_region(unit, index);
             } else if (bound->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE &&
@@ -1807,7 +1923,7 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             "FinishReduction", "AttributeTally", "OpenValues", "NextValue", "CastInteger",
             "IntegerBinary", "AddInteger", "AffineSum", "OpenDistinct", "NextIndex",
             "NextMember", "AddDistinct", "FinishDistinct", "AppendMapKeys", "CountCollection",
-            "ReadStringLength", "TestStringContains", "SumPolynomial", "TallyJoin", "TextEquals", "ReportChildCounts"};
+            "ReadStringLength", "TestStringContains", "SumPolynomial", "TallyJoin", "TextEquals", "ReportChildCounts", "ChildWitnessPrefix"};
         sxml_name_pool *pool = sxml_item_heap_get_name_pool(unit->item_heap);
         const bool kernel = plan->instruction_count == 1;
         sxml_text_form_write_text(&out, kernel ? "Register kernel (ordinary IR fallback)\n"
@@ -1926,6 +2042,14 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
                 sxml_text_form_write_unsigned(&out, instruction.a);
                 sxml_text_form_write_text(&out, " -> t");
                 sxml_text_form_write_unsigned(&out, instruction.b);
+                break;
+            case SXML_REGISTER_CHILD_WITNESS_PREFIX:
+                sxml_text_form_write_text(&out, " ");
+                write_name(&out, pool, plan->path.steps[0].name);
+                sxml_text_form_write_text(&out, " with child ");
+                write_name(&out, pool, plan->indexed_element);
+                sxml_text_form_write_text(&out, " limit ");
+                sxml_text_form_write_unsigned(&out, plan->minimum);
                 break;
             case SXML_REGISTER_REPORT_CHILD_COUNTS:
                 for (uint8_t field = 0; field < plan->field_count; ++field) {

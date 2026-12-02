@@ -33,6 +33,25 @@ static bool include_edge(register_facts *target, unsigned facts) {
 }
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan) {
+    if (plan->reduction == SXML_REGISTER_FILTERED_PREFIX) {
+        if (plan->path.input.atom_kind != SXML_IR_ATOM_KIND_SLOT || plan->path.count != 1 ||
+            plan->path.steps[0].axis != SXML_AXIS_CHILD || plan->path.steps[0].name.index == 0 ||
+            plan->indexed_element.index == 0 || plan->continuation.value != 0 ||
+            plan->result_slot.value != 0 || plan->minimum == 0 ||
+            plan->minimum > SXML_REGISTER_MAX_WITNESS_PREFIX ||
+            plan->field_count == 0 || plan->field_count > SXML_REGISTER_MAX_TEXT ||
+            plan->field_count != plan->part_count || plan->instruction_count != 1 ||
+            plan->instructions[0].opcode != SXML_REGISTER_CHILD_WITNESS_PREFIX) {
+            return false;
+        }
+        for (uint8_t i = 0; i < plan->field_count; ++i) {
+            if (plan->fields[i].attribute.index == 0 || plan->fields[i].child.index != 0 ||
+                plan->parts[i].reads_register) {
+                return false;
+            }
+        }
+        return true;
+    }
     if (plan->reduction == SXML_REGISTER_CHILD_COUNT_REPORT) {
         if (plan->continuation.value != 0 || plan->result_slot.value != 0 ||
             plan->path.input.atom_kind != SXML_IR_ATOM_KIND_SLOT || plan->path.count != 0 ||
@@ -365,6 +384,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             case SXML_REGISTER_TEST_STRING_CONTAINS:
             case SXML_REGISTER_SUM_POLYNOMIAL:
             case SXML_REGISTER_REPORT_CHILD_COUNTS:
+            case SXML_REGISTER_CHILD_WITNESS_PREFIX:
             default:
                 return false;
             }

@@ -74,6 +74,8 @@ struct sxml_tree {
        placed by sxml_tree_initialize. */
     sxml_allocator owning_allocator;
     bool is_completed_arena;
+    /* Set only on completed trees built by the raw XML parser. */
+    bool has_untyped_xml_attributes;
     sxml_allocator optimization_allocator;
     void *optimizations[SXML_TREE_OPTIMIZATION_SLOT_COUNT];
 };

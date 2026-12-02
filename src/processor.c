@@ -21,6 +21,7 @@
 #include "source_code_internal.h"
 #include "sxml/tree.h"
 #include "sxml/xml.h"
+#include "tree_internal.h"
 #include "xdm_internal.h"
 #include "xpath_static_internal.h"
 
@@ -834,6 +835,7 @@ sxml_status sxml_processor_parse_document(sxml_processor *processor,
         sxml_arena_tree_destroy(arena_tree);
         return status;
     }
+    tree->has_untyped_xml_attributes = true;
     *document_node = sxml_node_item_make((sxml_node_reference){
         .tree = tree, .node_index = {.index = 0}, .namespace_number = 0});
     sxml_tree_release(tree);

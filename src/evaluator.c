@@ -7937,10 +7937,13 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
     if (!sxml_read_register_root(context, plan->path.input, &root)) {
         return false;
     }
-    if (plan->reduction == SXML_REGISTER_CHILD_COUNT_REPORT) {
+    if (plan->reduction == SXML_REGISTER_CHILD_COUNT_REPORT ||
+        plan->reduction == SXML_REGISTER_FILTERED_PREFIX) {
         sxml_sequence result;
         bool handled;
-        *status = sxml_register_child_count_report_run(context, plan, root, &handled, &result);
+        *status = plan->reduction == SXML_REGISTER_CHILD_COUNT_REPORT
+            ? sxml_register_child_count_report_run(context, plan, root, &handled, &result)
+            : sxml_register_filtered_prefix_run(context, plan, root, &handled, &result);
         if (handled && *status == SXML_STATUS_OK) {
             *status = sxml_machine_finish(context, result);
         }

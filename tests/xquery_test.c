@@ -878,7 +878,12 @@ static void test_register_keyed_and_scalar_plans(sxml_test_state *state) {
             "<site><regions><r><item><location>z</location></item>"
             "<item/><item><location/></item><item><location>a</location></item>"
             "</r></regions><people><person id='a'/><person id=''/><person/><person id='b'/>"
-            "</people><closed_auctions><closed_auction><buyer person='a'/><buyer person='a'/>"
+            "</people><ways><way id='split'><tag k='highway'/><tag v='primary'/></way>"
+            "<way id='empty'><tag k='highway' v=''/></way>"
+            "<way id='a'><tag v='primary'/><tag k='highway' v='primary'/></way>"
+            "<way id='b'><tag k='highway' v='primary'/></way>"
+            "<way id='c'><tag k='highway' v='primary'/></way></ways>"
+            "<closed_auctions><closed_auction><buyer person='a'/><buyer person='a'/>"
             "<buyer person='b'/></closed_auction><closed_auction><buyer person=''/></closed_auction>"
             "</closed_auctions></site>")}, &document) == SXML_STATUS_OK);
     const struct {
@@ -909,6 +914,13 @@ static void test_register_keyed_and_scalar_plans(sxml_test_state *state) {
          "AttributeTally", TEXT("1")},
         {TEXT("declare option output:method 'text'; empty(/site/people/person[@id = 'none'])"),
          "OpenReduction empty", TEXT("true")},
+        {TEXT("declare option output:method 'text'; "
+              "string-join(/site/ways/way[tag[@k = 'highway'][@v = 'primary']]"
+              "[position() le 2]/@id ! string(.), ',')"),
+         "ChildWitnessPrefix", TEXT("a,b")},
+        {TEXT("declare option output:method 'text'; "
+              "count(/site/ways/way[tag[@k = 'highway'][@v = 'none']][position() le 2])"),
+         "ChildWitnessPrefix", TEXT("0")},
         {TEXT("declare default collation 'http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive'; "
               "declare option output:method 'text'; count(/site/people/person[@id = 'A'])"),
          "Ordinary IR", TEXT("1")},

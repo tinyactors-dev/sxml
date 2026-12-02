@@ -425,6 +425,74 @@ static sxml_byte_view count_text(uint64_t count, uint8_t digits[static COUNT_DIG
     return (sxml_byte_view){.bytes = digits + i, .byte_count = COUNT_DIGITS - i};
 }
 
+static bool has_matching_child(sxml_node_reference row, const sxml_register_plan *plan,
+                               uint64_t *examined, bool *supported) {
+    sxml_named_axis_cursor children;
+    sxml_arena_named_axis_start(row, SXML_AXIS_CHILD, plan->indexed_element, &children);
+    sxml_node_reference child;
+    while (sxml_arena_named_axis_next_counted(&children, &child, examined)) {
+        uint8_t checked = 0;
+        while (checked < plan->field_count) {
+            sxml_byte_view value;
+            *supported = read_field(child, plan->fields[checked], &value);
+            if (!*supported) {
+                return false;
+            }
+            if (value.bytes == NULL || !sxml_byte_view_equals(value, plan->parts[checked].literal)) {
+                break;
+            }
+            ++checked;
+        }
+        if (checked == plan->field_count) {
+            return true;
+        }
+    }
+    return false;
+}
+
+sxml_status sxml_register_filtered_prefix_run(sxml_dynamic_context *context,
+    const sxml_register_plan *plan, sxml_node_reference root, bool *handled, sxml_sequence *result) {
+    *handled = false;
+    uint64_t budget;
+    if (!root.tree->has_untyped_xml_attributes || !sxml_dynamic_context_plan_budget(context, &budget)) {
+        return SXML_STATUS_OK;
+    }
+    void *memory = NULL;
+    if (sxml_allocator_allocate_array(context->allocator,
+            (sxml_array_allocation_request){.element_count = (size_t)plan->minimum,
+                .element_size = sizeof(uint32_t), .element_alignment = alignof(uint32_t)},
+            &memory) != SXML_STATUS_OK) {
+        return SXML_STATUS_OK;
+    }
+    uint32_t *numbers = memory;
+    size_t count = 0;
+    uint64_t examined = 0;
+    bool supported = true;
+    const sxml_name_identifier name = plan->path.steps[0].name;
+    sxml_named_axis_cursor rows;
+    sxml_arena_named_axis_start(root, SXML_AXIS_CHILD, name, &rows);
+    sxml_node_reference row;
+    while (supported && examined < budget && count < plan->minimum &&
+           sxml_arena_named_axis_next_counted(&rows, &row, &examined)) {
+        if (has_matching_child(row, plan, &examined, &supported)) {
+            numbers[count++] = row.node_index.index;
+        }
+    }
+    sxml_status status = SXML_STATUS_OK;
+    if (supported && examined < budget) {
+        status = sxml_dynamic_context_charge_steps(context, examined);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_sequence_make_stored_node_vector(context->item_heap,
+                (sxml_stored_node_span){.tree = root.tree, .numbers = numbers,
+                    .count = count, .common_name = name, .common_kind = SXML_NODE_KIND_ELEMENT,
+                    .is_document_ordered = true}, result);
+        }
+        *handled = true;
+    }
+    sxml_allocator_release(context->allocator, numbers);
+    return status;
+}
+
 sxml_status sxml_register_child_count_report_run(sxml_dynamic_context *context,
     const sxml_register_plan *plan, sxml_node_reference root, bool *handled, sxml_sequence *result) {
     *handled = false;
@@ -838,6 +906,7 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
         case SXML_REGISTER_TEST_STRING_CONTAINS:
         case SXML_REGISTER_SUM_POLYNOMIAL:
         case SXML_REGISTER_REPORT_CHILD_COUNTS:
+        case SXML_REGISTER_CHILD_WITNESS_PREFIX:
             status = SXML_STATUS_INVALID_ARGUMENT;
             break;
         }
