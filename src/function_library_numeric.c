@@ -515,6 +515,79 @@ static sxml_status range_arithmetic(const sxml_function_call *call, sxml_arithme
                                    .error_record = call->error_record}, result);
 }
 
+/* n choose 2 in unsigned arithmetic. Divide the even factor before
+   multiplying so the result remains correct modulo 2^64. */
+static uint64_t triangular_number(uint64_t n) {
+    return (n & UINT64_C(1)) != 0 ? n * ((n - 1) / 2) : (n / 2) * (n - 1);
+}
+
+/* Sum floor((step*i + first) / modulus) for 0 <= i < count, modulo 2^64.
+   Reduce whole quotients, then swap axes to count the same lattice
+   points. The modulus decreases as in the Euclidean algorithm. */
+static uint64_t floor_sum(uint64_t count, uint64_t modulus, uint64_t step, uint64_t first) {
+    uint64_t total = 0;
+    for (;;) {
+        total += triangular_number(count) * (step / modulus) + count * (first / modulus);
+        step %= modulus;
+        first %= modulus;
+        /* The caller bounds count*(original modulus - 1), and neither
+           count nor modulus increases after the swap. */
+        const uint64_t upper = step * count + first;
+        if (upper < modulus) {
+            return total;
+        }
+        count = upper / modulus;
+        first = upper % modulus;
+        const uint64_t divisor = modulus;
+        modulus = step;
+        step = divisor;
+    }
+}
+
+/* These numerators have one sign. Use Euclidean residues of their
+   magnitudes and restore XPath's dividend sign after summing. */
+static int64_t sum_remainders_of_one_sign(int64_t first, int64_t step, uint64_t count, int64_t modulus) {
+    const bool negative = first < 0;
+    const int64_t initial = first % modulus;
+    int64_t increment = step % modulus;
+    increment = negative ? -increment : increment;
+    const uint64_t start = (uint64_t)(negative ? -initial : initial);
+    const uint64_t stride = (uint64_t)(increment < 0 ? increment + modulus : increment);
+    const uint64_t divisor = (uint64_t)modulus;
+    const uint64_t quotient_sum = floor_sum(count, divisor, stride, start);
+    /* The two large terms may wrap, but their exact difference is a
+       bounded, nonnegative sum of remainders. */
+    const uint64_t sum = start * count + stride * triangular_number(count) - divisor * quotient_sum;
+    return negative ? -(int64_t)sum : (int64_t)sum;
+}
+
+typedef struct modular_sum {
+    int64_t total;
+    int64_t count;
+} modular_sum;
+
+static bool sum_modular_series(sxml_sequence input, modular_sum *sum) {
+    sxml_integer_formula formula;
+    if (!sxml_sequence_read_integer_formula(input, &formula) || formula.modulus <= 1 ||
+        formula.numerator.count > (uint64_t)INT64_MAX / (uint64_t)(formula.modulus - 1)) {
+        return false;
+    }
+    const sxml_integer_progression values = formula.numerator;
+    const int64_t last = sxml_integer_progression_at(values, values.count - 1);
+    uint64_t prefix = values.count;
+    if ((values.first < 0) != (last < 0)) {
+        prefix = values.first < 0 ? (0 - (uint64_t)values.first - 1) / (uint64_t)values.step + 1
+                                  : (uint64_t)values.first / (0 - (uint64_t)values.step) + 1;
+    }
+    sum->total = sum_remainders_of_one_sign(values.first, values.step, prefix, formula.modulus);
+    if (prefix < values.count) {
+        sum->total += sum_remainders_of_one_sign(sxml_integer_progression_at(values, prefix),
+            values.step, values.count - prefix, formula.modulus);
+    }
+    sum->count = (int64_t)values.count;
+    return true;
+}
+
 /* Read ordered endpoints and the last logical index. Using the last
    index also represents a range of all 2^64 signed integers. */
 static bool read_integer_series(sxml_sequence part, sxml_integer_range *range, uint64_t *last_offset) {
@@ -716,6 +789,11 @@ static sxml_status add_values(const sxml_function_call *call, sxml_sequence valu
 
 /* fn:sum($values, $zero := 0) (F&O 4.0, section 14.4.5). */
 static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *result) {
+    modular_sum modular;
+    if (sum_modular_series(sxml_function_library_get_argument(call, 0), &modular)) {
+        *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(modular.total));
+        return SXML_STATUS_OK;
+    }
     sxml_integer_range range;
     uint64_t last_offset;
     if (series_can_reduce(call, &range, &last_offset)) {
@@ -747,6 +825,12 @@ static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *resul
 /* fn:avg($values) (F&O 4.0, section 14.4.1): the sum divided by the
    count. */
 static sxml_status call_avg(const sxml_function_call *call, sxml_sequence *result) {
+    modular_sum modular;
+    if (sum_modular_series(sxml_function_library_get_argument(call, 0), &modular)) {
+        return range_arithmetic(call, SXML_ARITHMETIC_OPERATOR_DIVIDE,
+            sxml_sequence_from_item(sxml_atomic_item_from_integer(modular.total)),
+            sxml_atomic_item_from_integer(modular.count), result);
+    }
     sxml_integer_range range;
     uint64_t last_offset;
     if (series_can_reduce(call, &range, &last_offset)) {

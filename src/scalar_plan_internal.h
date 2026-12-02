@@ -74,10 +74,10 @@ bool sxml_scalar_select_range(const sxml_scalar_plan *plan,
                               const sxml_scalar_range_request *request,
                               sxml_scalar_range_selection *selection);
 
-/* Returns the first value and stride of a proved integer projection. */
+/* Returns the affine numerator of an integer projection and its optional modulus. */
 bool sxml_scalar_project_range(const sxml_scalar_plan *plan,
                                const sxml_scalar_range_request *request,
-                               int64_t *first, int64_t *step);
+                               int64_t *first, int64_t *step, int64_t *modulus);
 
 SXML_NODISCARD sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit);
 

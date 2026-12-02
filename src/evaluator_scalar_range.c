@@ -292,14 +292,15 @@ bool sxml_scalar_select_range(const sxml_scalar_plan *plan, const sxml_scalar_ra
 }
 
 bool sxml_scalar_project_range(const sxml_scalar_plan *plan, const sxml_scalar_range_request *request,
-                               int64_t *first, int64_t *step) {
+                               int64_t *first, int64_t *step, int64_t *modulus) {
     affine_result proof;
     int64_t difference;
-    if (!analyze_range(plan, request, &proof) || proof.is_comparison || proof.value.modulus != 0 ||
+    if (!analyze_range(plan, request, &proof) || proof.is_comparison ||
         !sxml_integer_subtract_fits(proof.value.last, proof.value.first, &difference)) {
         return false;
     }
     *first = proof.value.first;
     *step = difference / (int64_t)(request->count - 1);
+    *modulus = proof.value.modulus;
     return true;
 }

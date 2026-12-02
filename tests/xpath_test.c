@@ -2063,7 +2063,32 @@ static void test_count_ancestors_after_indexing_multiple_names(sxml_test_state *
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_modular_series_cross_zero_and_keep_cardinality(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $divisor := -65521, "
+            "$r := for-each(-130 to 129, fn($x) { ($x * 193 + 8192) mod $divisor }), "
+            "$s := reverse(subsequence($r, 13, 103)), $sorted := sort($r), "
+            "$zeros := (1 to 1000000000) ! (. mod 1) "
+            "return ($r[97], $s[97], sum($r), sum($s), head($sorted), $sorted[last()], "
+            "sum($r ! (. + 1)), count($zeros), sum($zeros))"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("1630 -13424 2104830 -488117 -16898 33089 2105090 1000000000 0")));
+    run.expression_text = TEXT(
+        "let $r := (1 to 1000000000) ! ((. * 104729 + 1) mod 8191) "
+        "return (count($r), $r[1733], sum($r), avg($r) eq 4094.999972561)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("1000000000 7371 4094999972561 true()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "modular_series_cross_zero_and_keep_cardinality",
+     .function = test_modular_series_cross_zero_and_keep_cardinality},
     {.name = "count_ancestors_after_indexing_multiple_names",
      .function = test_count_ancestors_after_indexing_multiple_names},
     {.name = "radix_sort_keeps_integer_order", .function = test_radix_sort_keeps_integer_order},

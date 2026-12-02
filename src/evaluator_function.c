@@ -1234,9 +1234,9 @@ typedef struct sxml_range_decision {
 
 static sxml_range_decision sxml_decide_range_match(const sxml_type_registry *registry,
                                                    sxml_sequence value, sxml_sequence_type type) {
-    sxml_integer_progression progression;
+    sxml_integer_formula formula;
     if (value.content.representation != SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL &&
-        !sxml_sequence_read_integer_progression(value, &progression)) {
+        !sxml_sequence_read_integer_formula(value, &formula)) {
         return (sxml_range_decision){0};
     }
     const bool holds_integers =
@@ -1469,9 +1469,9 @@ static bool concatenation_matches_atomic_type(sxml_sequence value, uint32_t type
     const bool any_atomic = type == SXML_TYPE_XS_ANY_ATOMIC_TYPE;
     for (size_t index = 0; index < view.count; ++index) {
         const sxml_sequence part = view.parts[index].sequence;
-        sxml_integer_progression progression;
+        sxml_integer_formula formula;
         if (part.content.representation == SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL ||
-            sxml_sequence_read_integer_progression(part, &progression)) {
+            sxml_sequence_read_integer_formula(part, &formula)) {
             if (!any_atomic && type != SXML_TYPE_XS_INTEGER) {
                 return false;
             }

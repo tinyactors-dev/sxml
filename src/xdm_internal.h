@@ -407,16 +407,30 @@ typedef struct sxml_integer_progression {
     uint64_t count;
 } sxml_integer_progression;
 
+typedef struct sxml_integer_formula {
+    sxml_integer_progression numerator;
+    /* Zero keeps the numerator. A positive divisor applies XPath mod. */
+    int64_t modulus;
+} sxml_integer_formula;
+
 /* Requires a validated progression and an index within its count. */
 static inline int64_t sxml_integer_progression_at(sxml_integer_progression values, uint64_t index) {
     const uint64_t bits = (uint64_t)values.first + index * (uint64_t)values.step;
     return bits <= (uint64_t)INT64_MAX ? (int64_t)bits : -(int64_t)(UINT64_MAX - bits) - 1;
 }
 
+static inline int64_t sxml_integer_formula_at(sxml_integer_formula formula, uint64_t index) {
+    const int64_t value = sxml_integer_progression_at(formula.numerator, index);
+    return formula.modulus == 0 ? value : value % formula.modulus;
+}
+
 /* Reads an integer vector stored as a progression with a non-unit step. */
 bool sxml_sequence_read_integer_progression(sxml_sequence sequence, sxml_integer_progression *values);
 SXML_NODISCARD sxml_status sxml_sequence_make_integer_progression(
     sxml_item_heap *heap, sxml_integer_progression values, sxml_sequence *sequence);
+bool sxml_sequence_read_integer_formula(sxml_sequence sequence, sxml_integer_formula *formula);
+SXML_NODISCARD sxml_status sxml_sequence_make_integer_formula(
+    sxml_item_heap *heap, sxml_integer_formula formula, sxml_sequence *sequence);
 
 /*
  * Makes the sequence of items (the empty sequence, the item itself or a

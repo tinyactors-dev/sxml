@@ -1141,3 +1141,22 @@ A projection, two type tests, a typed function call, and a positional
 read over 100,000 items took 19,797 native instructions, down from
 39,621,467. The results matched. A billion-item test also checks that
 the progression crosses the function boundary without materialization.
+
+## Summing modular integer sequences by quotient
+
+A projection ending in integer modulo can store its linear numerator,
+divisor, and length. Indexing, slicing, reversing, and passing the
+sequence through a typed parameter preserve that representation.
+When the numerator crosses zero, the reducer splits there to keep
+XPath's signed remainder.
+
+The sum is the linear numerator sum minus the divisor times a sum of
+rounded-down quotients. A Euclidean recurrence computes those quotients
+without opening any items. The code uses unsigned arithmetic for the
+intermediate terms and proves the final total fits a signed integer.
+
+Projecting and slicing a million items, then reading five results,
+fell from 226,294,335 to 28,073 native instructions. A billion-item
+projection returned its count, one item, sum, and average in 21,839
+instructions. Its sum of `4094999972561` also matched an independent
+calculation over one residue cycle.
