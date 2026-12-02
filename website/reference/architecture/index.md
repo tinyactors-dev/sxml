@@ -775,3 +775,22 @@ the ordinary callback sequence.
 One native CLI evaluation mapping and summing 100,000 items
 fell from 452,009,496 to 155,209,993 instructions. Both runs
 returned 41,428,614,284. The scalar fold stayed at 44.4 million.
+
+## Reusing atomic type information across consumers
+
+The first consumer that needs the type of a stored vector records
+whether all entries are atomic and whether they share the same
+type annotation. Later coercions and type checks can use that
+summary and the stored length. If the elements are all inline
+`xs:integer` values, numeric reducers can read the payloads
+directly. A sum that exceeds the inline integer range replays the
+ordinary arbitrary-precision reduction.
+
+| One native evaluation of the same 100,000-item query | Instructions |
+| --- | ---: |
+| Reused callback frame | 155,209,993 |
+| With atomic type summaries | 115,308,988 |
+| With direct integer reduction | 55,709,526 |
+
+All three returned 41,428,614,284. The summary also serves
+ordinary XPath and XQuery vectors produced outside `for-each`.

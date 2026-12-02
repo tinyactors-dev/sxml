@@ -652,6 +652,9 @@ void sxml_sequence_release(sxml_sequence sequence) {
 typedef struct sxml_vector_cell {
     sxml_cell cell;
     size_t item_count;
+    sxml_type_identifier common_atomic_type;
+    bool has_atomic_summary;
+    bool has_inline_integers;
     sxml_item items[];
 } sxml_vector_cell;
 
@@ -742,7 +745,45 @@ static sxml_status allocate_vector(sxml_item_heap *item_heap, size_t item_count,
     }
     *vector = sxml_vector_cell_from_cell(cell);
     (*vector)->item_count = item_count;
+    (*vector)->common_atomic_type = sxml_builtin_type_identifier(SXML_TYPE_NONE);
+    (*vector)->has_atomic_summary = false;
+    (*vector)->has_inline_integers = false;
     return SXML_STATUS_OK;
+}
+
+static void summarize_vector(sxml_vector_cell *vector) {
+    vector->has_atomic_summary = true;
+    const uint32_t first_type = vector->items[0].type_or_node_index;
+    uint32_t type_difference = 0;
+    uint32_t representation_difference = 0;
+    for (size_t index = 0; index < vector->item_count; ++index) {
+        const sxml_item item = vector->items[index];
+        if (!sxml_item_is_atomic(item)) {
+            return;
+        }
+        type_difference |= item.type_or_node_index ^ first_type;
+        representation_difference |= item.representation ^ SXML_ITEM_REPRESENTATION_INTEGER;
+    }
+    vector->common_atomic_type.index = type_difference == 0 ? first_type : SXML_TYPE_XS_ANY_ATOMIC_TYPE;
+    vector->has_inline_integers = type_difference == 0 && first_type == SXML_TYPE_XS_INTEGER &&
+                                  representation_difference == 0;
+}
+
+bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *proof) {
+    if (sequence.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL ||
+        sxml_item_get_cell(sequence.content)->cell_class != &sxml_vector_cell_class) {
+        return false;
+    }
+    sxml_vector_cell *vector = sxml_vector_cell_from_cell(sxml_item_get_cell(sequence.content));
+    if (!vector->has_atomic_summary) {
+        summarize_vector(vector);
+    }
+    if (vector->common_atomic_type.index == SXML_TYPE_NONE) {
+        return false;
+    }
+    *proof = (sxml_atomic_vector){.items = {.items = vector->items, .item_count = vector->item_count},
+        .common_type = vector->common_atomic_type, .all_inline_integers = vector->has_inline_integers};
+    return true;
 }
 
 sxml_status sxml_sequence_make_vector_taking(sxml_item_heap *item_heap,

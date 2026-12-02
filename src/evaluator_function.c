@@ -1489,6 +1489,15 @@ sxml_status sxml_evaluator_match_sequence_type(
     if (sxml_match_stored_nodes(dynamic_context, request, match)) {
         return SXML_STATUS_OK;
     }
+    const uint32_t type = request->sequence_type.item_type.index;
+    sxml_atomic_vector vector;
+    if (type >= SXML_TYPE_XS_ANY_ATOMIC_TYPE && type <= SXML_TYPE_XS_DATE_TIME_STAMP &&
+        sxml_sequence_read_atomic_vector(request->value, &vector) &&
+        (type == SXML_TYPE_XS_ANY_ATOMIC_TYPE || type == vector.common_type.index)) {
+        match->is_match = sxml_occurrence_allows(request->sequence_type.occurrence,
+                                                vector.items.item_count);
+        return SXML_STATUS_OK;
+    }
     const sxml_range_decision decision = sxml_decide_range_match(
         sxml_item_heap_get_type_registry(dynamic_context->item_heap),
         request->value, request->sequence_type);

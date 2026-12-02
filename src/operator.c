@@ -279,19 +279,6 @@ typedef struct sxml_integer_operands {
     int64_t right_operand;
 } sxml_integer_operands;
 
-/* True, with *sum written, when the sum fits in int64_t. */
-static bool sxml_integer_add_fits(sxml_integer_operands operands,
-                                  int64_t *sum) {
-    int64_t left = operands.left_operand;
-    int64_t right = operands.right_operand;
-    if ((right > 0 && left > INT64_MAX - right) ||
-        (right < 0 && left < INT64_MIN - right)) {
-        return false;
-    }
-    *sum = left + right;
-    return true;
-}
-
 static bool sxml_integer_subtract_fits(sxml_integer_operands operands,
                                        int64_t *difference) {
     int64_t left = operands.left_operand;
@@ -500,7 +487,8 @@ sxml_inline_integers_compute(sxml_arithmetic_operator arithmetic_operator,
     sxml_inline_integer_result outcome = {.has_result = false, .integer = 0};
     switch (arithmetic_operator) {
     case SXML_ARITHMETIC_OPERATOR_ADD:
-        outcome.has_result = sxml_integer_add_fits(operands, &outcome.integer);
+        outcome.has_result = sxml_integer_add_fits(
+            operands.left_operand, operands.right_operand, &outcome.integer);
         break;
     case SXML_ARITHMETIC_OPERATOR_SUBTRACT:
         outcome.has_result =

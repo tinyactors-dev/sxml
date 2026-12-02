@@ -358,6 +358,17 @@ bool sxml_sequence_read_stored_node_span(sxml_sequence sequence, sxml_stored_nod
 /* Borrows a flat array's members or the contiguous part named by a run. */
 bool sxml_array_read_flat_members(sxml_item array, sxml_sequence_view *members);
 
+typedef struct sxml_atomic_vector {
+    sxml_item_view items;
+    /* xs:anyAtomicType when the annotations differ. */
+    sxml_type_identifier common_type;
+    bool all_inline_integers;
+} sxml_atomic_vector;
+
+/* Borrows a materialized atomic vector. The first request computes the
+   type facts. No sequence producers are run. */
+bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *vector);
+
 /* Reads the inclusive bounds of a stored range, in ascending order. */
 bool sxml_sequence_read_integer_range(sxml_sequence sequence, sxml_integer_range *range);
 

@@ -1732,6 +1732,28 @@ static void test_nested_string_values_keep_only_descendant_text(sxml_test_state 
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_stored_atomic_vectors_keep_annotations(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $values := (10 to 20) ! (. * .), $mixed := (1, true(), 'a') "
+            "return ($values instance of xs:integer+, $values instance of xs:integer, "
+            "$mixed instance of xs:anyAtomicType*, $mixed instance of xs:integer*, "
+            "(xs:int(1), xs:int(2)) instance of xs:integer+, "
+            "count($values treat as xs:integer*))"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() false() true() false() true() 11")));
+    run.expression_text = TEXT(
+        "let $values := (1, 3, 2) ! (. * .) "
+        "return (sum($values), avg($values) gt 4, min($values), max($values), "
+        "sum((9223372036854775807, 1, -1)), sum((xs:untypedAtomic('2'), 3)))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("14 true() 1 9 9223372036854775807 5.0e0")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
@@ -1740,6 +1762,8 @@ static const sxml_test_case xpath_test_cases[] = {
     {.name = "scalar_callbacks_keep_language_semantics", .function = test_scalar_callbacks_keep_language_semantics},
     {.name = "nested_string_values_keep_only_descendant_text",
      .function = test_nested_string_values_keep_only_descendant_text},
+    {.name = "stored_atomic_vectors_keep_annotations",
+     .function = test_stored_atomic_vectors_keep_annotations},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

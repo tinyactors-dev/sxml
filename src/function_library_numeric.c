@@ -553,9 +553,29 @@ static sxml_status reduce_sum_range(const sxml_function_call *call, sxml_integer
     return status;
 }
 
+static bool sum_inline_vector(sxml_sequence values, aggregate_sum *sum) {
+    sxml_atomic_vector vector;
+    if (!sxml_sequence_read_atomic_vector(values, &vector) || !vector.all_inline_integers) {
+        return false;
+    }
+    int64_t total = 0;
+    for (size_t index = 0; index < vector.items.item_count; ++index) {
+        if (!sxml_integer_add_fits(total, vector.items.items[index].payload.integer, &total)) {
+            return false;
+        }
+    }
+    *sum = (aggregate_sum){.total = sxml_sequence_from_item(sxml_atomic_item_from_integer(total)),
+                           .family = SXML_AGGREGATE_FAMILY_NUMERIC,
+                           .item_count = vector.items.item_count};
+    return true;
+}
+
 /* Adds every item of values to *sum (owned total). */
 static sxml_status add_values(const sxml_function_call *call, sxml_sequence values,
                               aggregate_sum *sum) {
+    if (sum->item_count == 0 && sum_inline_vector(values, sum)) {
+        return SXML_STATUS_OK;
+    }
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(values);
     for (;;) {
         sxml_iteration_step step;
@@ -773,6 +793,18 @@ static sxml_status call_extreme(const sxml_function_call *call, extreme_kind kin
     if (sxml_sequence_read_integer_range(input, &range)) {
         *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(
             kind == SXML_EXTREME_KIND_MAXIMUM ? range.last_integer : range.first_integer));
+        return SXML_STATUS_OK;
+    }
+    sxml_atomic_vector vector;
+    if (sxml_sequence_read_atomic_vector(input, &vector) && vector.all_inline_integers) {
+        int64_t best = vector.items.items[0].payload.integer;
+        for (size_t index = 1; index < vector.items.item_count; ++index) {
+            const int64_t item = vector.items.items[index].payload.integer;
+            if (kind == SXML_EXTREME_KIND_MAXIMUM ? item > best : item < best) {
+                best = item;
+            }
+        }
+        *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(best));
         return SXML_STATUS_OK;
     }
     extreme_search search = {.kind = kind,

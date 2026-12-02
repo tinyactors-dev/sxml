@@ -59,6 +59,15 @@ typedef enum sxml_arithmetic_operator {
     SXML_ARITHMETIC_OPERATOR_MODULO,
 } sxml_arithmetic_operator;
 
+static inline bool sxml_integer_add_fits(int64_t left, int64_t right, int64_t *sum) {
+    if ((right > 0 && left > INT64_MAX - right) ||
+        (right < 0 && left < INT64_MIN - right)) {
+        return false;
+    }
+    *sum = left + right;
+    return true;
+}
+
 /* Computes on two inline integers if the result also fits inline. */
 bool sxml_operator_inline_integer_value(sxml_arithmetic_operator operator,
                                          int64_t left, int64_t right, int64_t *result);
