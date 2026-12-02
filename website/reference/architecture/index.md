@@ -2678,15 +2678,6 @@ On Monaco this reduced way-node resolution from 118,842,283 to
 dominated by scanning the `node` elements and testing their IDs
 against the collected references.
 
-| Monaco batch evaluation | SXML | BaseX 13.1 |
-| --- | ---: | ---: |
-| Inventory | 11,406 | 23,726 |
-| Highway classes | 16,561,067 | 79,448,611 |
-| Resolve way nodes | 21,007,547 | 147,040,350 |
-
-These are native instruction counts from one evaluation after one
-warm-up per workload. All three results matched byte for byte.
-
 ### Read the join key during the scan
 
 The next profile showed the membership scan reconstructing a node
@@ -2697,35 +2688,70 @@ numbers go into the result. In a fresh-process Monaco comparison
 with equal warm-up, this cut the resolution query from 21,008,724
 to 17,925,023 instructions. The result matched byte for byte.
 
+| Monaco batch evaluation | SXML | BaseX 13.1 |
+| --- | ---: | ---: |
+| Inventory | 11,406 | 23,726 |
+| Highway classes | 16,561,030 | 79,460,413 |
+| Resolve way nodes | 17,923,442 | 147,038,580 |
+
+These are native instruction counts from one evaluation after one
+warm-up per workload. All three results matched byte for byte.
+
 ### Loading and query preparation
 
 The OSM benchmark runner in `tests/bench/instructions/osm` can load an
 extract once per engine and put each query's evaluation in its own
-Callgrind region. The Monaco load and preparation measurements used
-separate fresh processes.
+Callgrind region. The batch cost run measures the load and each query
+preparation separately in the same process. Each engine reads the
+XML bytes before the load region begins.
 
 | Monaco phase | SXML | BaseX 13.1 |
 | --- | ---: | ---: |
-| Load XML | 8,671,932,773 | 3,762,852,846 |
-| Prepare inventory | 786,938 | 1,082,509,696 |
-| Prepare highway classes | 913,779 | 1,097,816,645 |
-| Prepare way-node resolution | 1,821,633 | 1,130,183,140 |
+| Load XML | 8,671,932,499 | 3,837,126,223 |
+| Prepare inventory | 786,911 | 1,083,090,041 |
+| Prepare highway classes | 823,243 | 36,347,022 |
+| Prepare way-node resolution | 1,727,149 | 35,917,455 |
 
 The loading region covers parsing and building the in-memory document.
-Preparation includes JVM work triggered during BaseX compilation.
+Preparation includes JVM work triggered during BaseX compilation,
+with most of that initialization paid by the first preparation.
 BaseX binds the document before optimizing the query. SXML binds it
 when the prepared query is evaluated.
+
+### Evaluate without a warm-up
+
+With a loaded document and zero warm-up evaluations, the first
+inventory read still scans the root element's children to populate
+its counts. BaseX folded the inventory string during preparation.
+The Monaco results used the same compile and cache policies as the
+warmed runs and changed only the number of warm-up evaluations.
+
+| Monaco first evaluation | SXML | BaseX 13.1 |
+| --- | ---: | ---: |
+| Inventory | 2,680,505 | 239,808 |
+| Highway classes | 16,561,627 | 156,800,274 |
+| Resolve way nodes | 17,877,725 | 223,167,168 |
+
+All three outputs matched. Loading and preparation were outside
+each measured region.
 
 ### Check the larger extract
 
 The Luxembourg extract is 790,647,911 bytes, about 77 times the size
-of the Monaco input. In the separate inventory run, SXML used 11,206
-evaluator instructions and BaseX used 22,139. Each engine retained
-its in-memory document and ran one warm-up. Their output matched
-byte for byte.
+of the Monaco input. The batch profiles used the same query order,
+the same XML bytes, and one warm-up per query in each engine.
+All three results matched byte for byte.
 
-The earlier SXML build, before the bounded scan and join-key changes,
-used 1,342,326,930 instructions for highway classes and 8,948,906,772
-for way-node resolution on Luxembourg. Both outputs match the BaseX
-verification run. Paired instruction counts for those queries and
-separate Luxembourg load and preparation measurements are pending.
+| Luxembourg batch evaluation | SXML | BaseX 13.1 |
+| --- | ---: | ---: |
+| Inventory | 11,215 | 23,726 |
+| Highway classes | 1,332,591,913 | 4,289,192,771 |
+| Resolve way nodes | 1,166,484,103 | 11,354,847,647 |
+
+The bounded scan and join-key changes reduced the SXML way-node
+query from 8,948,906,772 instructions to 1,166,484,103 on Luxembourg.
+The query resolved all 210 distinct node IDs in the first 32
+primary ways and matched BaseX's exact coordinate sums.
+
+These results cover prepared evaluation. A separate Luxembourg
+profile is measuring loading and preparation.

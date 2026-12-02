@@ -167,3 +167,17 @@ in SXML and 239,808 in BaseX. SXML populated its child counts during
 that first evaluation. The BaseX plan showed that it folded the
 inventory result to a string during preparation, outside the
 evaluation region.
+
+The same build and warm-up policy produced the following batch
+instruction counts on the Luxembourg snapshot. Each result matched
+the corresponding BaseX result byte for byte.
+
+| Luxembourg evaluation | SXML instructions | BaseX instructions |
+| --- | ---: | ---: |
+| Inventory | 11,215 | 23,726 |
+| Highway classes | 1,332,591,913 | 4,289,192,771 |
+| Resolve way nodes | 1,166,484,103 | 11,354,847,647 |
+
+The earlier SXML build without the bounded scan and join-key
+projection used 8,948,906,772 instructions for way-node resolution
+on the same extract.
