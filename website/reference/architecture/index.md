@@ -2169,3 +2169,16 @@ from 905,849,742 to 357,472,691 native instructions. The results matched,
 including the sample value. Tests also check mixed operand fallback,
 signed zero, NaN, and infinity. The workbook and C query outputs matched
 with instruction counts within 0.04% of the preceding measured checkpoint.
+
+## Preserving numeric promotion within a double block
+
+A double projection can use integer, decimal, and float operands.
+The planner keeps their original types and proves each operation
+has a double operand before using the ordinary double-promotion
+rule. If two non-double operands would compute a value first,
+the original evaluator handles that expression at its own precision.
+
+The weighted 100,000-value projection written with ordinary decimal
+and integer literals went from 958,050,500 to 357,495,384 native
+instructions. Its output matched. The regression checks arithmetic
+on both sides of the exact integer limit for doubles.

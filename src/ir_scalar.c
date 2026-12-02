@@ -29,6 +29,7 @@ typedef struct scalar_compiler {
     bool maps_doubles;
     bool has_branches;
     uint32_t constant_booleans;
+    uint32_t promoted_constants;
     uint32_t captured_registers;
     sxml_scalar_loop_captures *loop_captures;
     sxml_ir_slot region_slots[SXML_SCALAR_MAX_SLOTS];
@@ -121,10 +122,17 @@ static bool load_loop_capture(scalar_compiler *compiler, sxml_ir_atom atom, uint
     return true;
 }
 
-static bool load_literal(scalar_compiler *compiler, int64_t value, bool is_boolean, uint8_t *slot) {
+typedef struct scalar_literal {
+    int64_t bits;
+    bool is_boolean;
+    bool was_promoted;
+} scalar_literal;
+
+static bool load_literal(scalar_compiler *compiler, scalar_literal literal, uint8_t *slot) {
     for (uint8_t existing = compiler->first_constant; existing < SXML_SCALAR_MAX_SLOTS; ++existing) {
-        if (compiler->constants[existing] == value &&
-            (((compiler->constant_booleans >> existing) & 1U) != 0) == is_boolean) {
+        if (compiler->constants[existing] == literal.bits &&
+            (((compiler->constant_booleans >> existing) & 1U) != 0) == literal.is_boolean &&
+            (((compiler->promoted_constants >> existing) & 1U) != 0) == literal.was_promoted) {
             *slot = existing;
             return true;
         }
@@ -135,8 +143,9 @@ static bool load_literal(scalar_compiler *compiler, int64_t value, bool is_boole
         return false;
     }
     *slot = --compiler->first_constant;
-    compiler->constants[*slot] = value;
-    compiler->constant_booleans |= (uint32_t)is_boolean << *slot;
+    compiler->constants[*slot] = literal.bits;
+    compiler->constant_booleans |= (uint32_t)literal.is_boolean << *slot;
+    compiler->promoted_constants |= (uint32_t)literal.was_promoted << *slot;
     return true;
 }
 
@@ -165,14 +174,15 @@ static bool load_operand(scalar_compiler *compiler, scalar_reader reader, sxml_i
     }
     const sxml_item item = sxml_ir_unit_get_constant(compiler->function->unit, atom.constant).content;
     if (compiler->maps_doubles) {
-        if (item.representation != SXML_ITEM_REPRESENTATION_DOUBLE ||
-            item.type_or_node_index != SXML_TYPE_XS_DOUBLE) {
+        double value;
+        if (!sxml_operator_read_promoted_double(compiler->function->unit->item_heap, item, &value)) {
             return false;
         }
         int64_t bits;
         _Static_assert(sizeof(bits) == sizeof(double), "Double constants fit scalar registers");
-        memcpy(&bits, &item.payload.double_number, sizeof(bits));
-        return load_literal(compiler, bits, false, slot);
+        memcpy(&bits, &value, sizeof(bits));
+        return load_literal(compiler, (scalar_literal){.bits = bits,
+            .was_promoted = item.representation != SXML_ITEM_REPRESENTATION_DOUBLE}, slot);
     }
     const bool is_boolean = item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN &&
                             item.type_or_node_index == SXML_TYPE_XS_BOOLEAN;
@@ -190,7 +200,7 @@ static bool load_operand(scalar_compiler *compiler, scalar_reader reader, sxml_i
     } else {
         value = item.payload.integer;
     }
-    return load_literal(compiler, value, is_boolean, slot);
+    return load_literal(compiler, (scalar_literal){.bits = value, .is_boolean = is_boolean}, slot);
 }
 
 static const sxml_ir_expression *get_expression(const scalar_compiler *compiler,
@@ -514,7 +524,7 @@ static bool compile_unary(scalar_compiler *compiler, scalar_reader reader,
         return true;
     }
     uint8_t zero;
-    if (!load_literal(compiler, 0, false, &zero)) {
+    if (!load_literal(compiler, (scalar_literal){0}, &zero)) {
         return false;
     }
     sxml_scalar_instruction *instruction = emit(compiler, SXML_SCALAR_ARITHMETIC, output);
@@ -795,6 +805,7 @@ static sxml_status store_scalar_plan(sxml_allocator allocator, const scalar_comp
     plan->constant_count = constant_count;
     plan->maximum_inline_depth = compiler->maximum_inline_depth;
     plan->constant_booleans = compiler->constant_booleans;
+    plan->promoted_constants = compiler->promoted_constants;
     plan->scans_tree = compiler->uses_node;
     plan->preserves_call_depth = preserves_call_depth;
     plan->has_branches = compiler->has_branches;

@@ -228,6 +228,14 @@ static double sxml_number_to_double(sxml_number_operand number) {
     }
 }
 
+bool sxml_operator_read_promoted_double(const sxml_item_heap *item_heap, sxml_item item, double *value) {
+    if (!sxml_atomic_item_is_numeric(item)) {
+        return false;
+    }
+    *value = sxml_number_to_double(sxml_number_operand_of(item_heap, item));
+    return true;
+}
+
 /* Only called for integers and decimals: floats and doubles do not
    become xs:float. */
 static float sxml_number_to_float(sxml_number_operand number) {

@@ -275,6 +275,14 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"declare function local:offset($source, $left, $right) { $source ! (. + ($left + $right)) }; "
+     "let $zero := (1 to 140) ! (xs:double(.) - xs:double(.)), "
+     "$wide := xs:integer('9007199254740993'), "
+     "$promoted := local:offset($zero, 0e0, $wide), $exact := local:offset($zero, $wide, 1), "
+     "$independent := $zero ! 7 "
+     "return (max($promoted) eq 9007199254740992e0, max($exact) eq 9007199254740994e0, "
+     "$independent instance of xs:integer*)",
+     "true() true() true()"},
     {"declare function local:scale($source, $scale) { $source ! (. div $scale) }; "
      "let $source := for $i in 1 to 140 return if ($i eq 1) then -0e0 else xs:double($i), "
      "$halves := local:scale($source, 2e0), $mixed := local:scale($source, 2), "

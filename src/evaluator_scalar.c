@@ -1549,8 +1549,32 @@ typedef struct scalar_double_loop_execution {
     uint64_t budget;
 } scalar_double_loop_execution;
 
-/* The double program contains only copies and binary double arithmetic.
-   Its input, literals and captured operands must all be xs:double. */
+/* The numeric values loaded as doubles carry their original types.
+   A promotion is valid only at a binary operation with a double operand. */
+static bool preserves_double_promotion(const sxml_scalar_plan *plan, uint32_t promoted) {
+    for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
+        const sxml_scalar_instruction instruction = plan->instructions[pc];
+        const uint32_t output = bit(instruction.output);
+        const uint32_t left = bit(instruction.left);
+        switch ((unsigned)instruction.opcode) {
+        case SXML_SCALAR_COPY:
+            promoted = (promoted & ~output) | ((promoted & left) != 0 ? output : 0);
+            break;
+        case SXML_SCALAR_ARITHMETIC:
+            if ((promoted & left) != 0 && (promoted & bit(instruction.right)) != 0) {
+                return false;
+            }
+            promoted &= ~output;
+            break;
+        case SXML_SCALAR_RETURN:
+            return (promoted & output) == 0;
+        default:
+            return false;
+        }
+    }
+    return false;
+}
+
 static sxml_status evaluate_double_loop(sxml_dynamic_context *context,
                                         const scalar_double_loop_execution *request,
                                         sxml_sequence *result) {
@@ -1568,18 +1592,25 @@ static sxml_status evaluate_double_loop(sxml_dynamic_context *context,
             columns[plan->first_constant + index][lane] = value;
         }
     }
+    uint32_t promoted = plan->promoted_constants;
     const sxml_scalar_loop_captures *captures = &request->entry->captures;
     for (uint8_t index = 0; index < captures->count; ++index) {
         const sxml_scalar_loop_capture *capture = &captures->bindings[index];
         sxml_sequence value;
+        double number;
         if (!request->read_capture(context, capture->source, &value) ||
-            value.content.representation != SXML_ITEM_REPRESENTATION_DOUBLE ||
-            value.content.type_or_node_index != SXML_TYPE_XS_DOUBLE) {
+            !sxml_operator_read_promoted_double(context->item_heap, value.content, &number)) {
             return SXML_STATUS_INVALID_ARGUMENT;
         }
-        for (size_t lane = 0; lane < SXML_SCALAR_BATCH_SIZE; ++lane) {
-            columns[capture->register_index][lane] = value.content.payload.double_number;
+        if (value.content.representation != SXML_ITEM_REPRESENTATION_DOUBLE) {
+            promoted |= bit(capture->register_index);
         }
+        for (size_t lane = 0; lane < SXML_SCALAR_BATCH_SIZE; ++lane) {
+            columns[capture->register_index][lane] = number;
+        }
+    }
+    if (promoted != 0 && !preserves_double_promotion(plan, promoted)) {
+        return SXML_STATUS_INVALID_ARGUMENT;
     }
     sxml_packed_double_output output;
     sxml_status status = sxml_sequence_allocate_packed_doubles(context->item_heap, request->count, &output);

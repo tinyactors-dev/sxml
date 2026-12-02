@@ -113,6 +113,9 @@ static inline bool sxml_integer_modulo_fits(int64_t left, int64_t right, int64_t
     return true;
 }
 
+/* Reads a numeric item using the arithmetic operator's double promotion. */
+bool sxml_operator_read_promoted_double(const sxml_item_heap *item_heap, sxml_item item, double *value);
+
 /* Computes on two inline integers if the result also fits inline. */
 bool sxml_operator_inline_integer_value(sxml_arithmetic_operator operator,
                                          int64_t left, int64_t right, int64_t *result);

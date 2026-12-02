@@ -45,6 +45,7 @@ typedef struct sxml_scalar_plan {
     bool preserves_call_depth;
     bool has_branches;
     uint32_t constant_booleans;
+    uint32_t promoted_constants;
     /* A packed array of int64_t constants follows the instructions. */
     sxml_scalar_instruction instructions[];
 } sxml_scalar_plan;
