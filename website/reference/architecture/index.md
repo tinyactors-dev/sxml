@@ -837,3 +837,12 @@ One evaluation of the 100,000-item map-and-sum query used
 6,547,954 instructions, down from 16,222,285 with boxed results
 and 452,009,496 before the callback work. All runs returned
 41,428,614,284.
+
+## Promoting large private maps before publishing them
+
+When a private assembly reaches the flat block limit, it
+converts all of its entries into the persistent trees once.
+Later replacements and removals can then update only their
+paths. The QT4 case that builds 421,875 distinct string keys
+and edits each in turn passes within the existing 512 MiB
+test budget.

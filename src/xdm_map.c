@@ -2286,7 +2286,7 @@ static sxml_status grow_private_entry_block(sxml_item_heap *heap, sxml_item *map
 
 sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml_item *map,
                                   sxml_item key, sxml_sequence value, bool keeps_existing) {
-    const sxml_map_variety variety = sxml_map_get_variety(*map);
+    sxml_map_variety variety = sxml_map_get_variety(*map);
     if (variety == SXML_MAP_VARIETY_ENTRY_BLOCK && sxml_item_is_atomic(key) &&
         sxml_map_has_private_assembly(item_heap, *map)) {
         sxml_entry_block *block = sxml_entry_block_of(*map);
@@ -2318,6 +2318,16 @@ sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml_item *map,
                 return status;
             }
         }
+        /* Promote once while the map is private. Keeping the full block as
+           a prefix would copy the published map on edits to any prefix key. */
+        sxml_item persistent;
+        const sxml_status status = sxml_persistent_map_make_from(item_heap, *map, &persistent);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        sxml_item_release(*map);
+        *map = persistent;
+        variety = SXML_MAP_VARIETY_PERSISTENT_MAP;
     }
     if (variety == SXML_MAP_VARIETY_PERSISTENT_MAP && sxml_item_is_atomic(key)) {
         sxml_persistent_map *accumulator = sxml_persistent_map_of(*map);
