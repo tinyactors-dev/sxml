@@ -166,6 +166,7 @@ typedef struct sxml_call_state {
     const sxml_ir_function *callee;
     const sxml_native_function *native_function;
     /* CALL: owned inline for a small static IR call, or in allocator memory. */
+    bool arguments_are_inline;
     union {
         sxml_sequence *arguments;
         sxml_sequence inline_arguments[SXML_INLINE_IR_ARGUMENT_COUNT];

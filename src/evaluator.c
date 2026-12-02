@@ -1000,14 +1000,10 @@ static uint64_t sxml_expression_item_demand(const sxml_evaluator_task *task) {
         ? fixed : task->item_demand;
 }
 
-static bool sxml_call_has_inline_arguments(const sxml_call_state *call) {
-    return call->callee != NULL && call->argument_count <= SXML_INLINE_IR_ARGUMENT_COUNT;
-}
-
 /* Releases the arguments of a CALL task. */
 static void sxml_release_arguments(sxml_dynamic_context *context,
                                    sxml_call_state *call) {
-    const bool is_inline = sxml_call_has_inline_arguments(call);
+    const bool is_inline = call->arguments_are_inline;
     sxml_sequence *arguments = is_inline ? call->inline_arguments : call->arguments;
     for (size_t argument_index = 0; argument_index < call->argument_count;
          argument_index += 1) {
@@ -1734,7 +1730,7 @@ static sxml_status sxml_machine_step_call(sxml_dynamic_context *context) {
     sxml_evaluator_task *task = sxml_machine_top(context);
     if (task->details.call.callee != NULL) {
         sxml_sequence inline_arguments[SXML_INLINE_IR_ARGUMENT_COUNT];
-        const bool is_inline = sxml_call_has_inline_arguments(&task->details.call);
+        const bool is_inline = task->details.call.arguments_are_inline;
         if (is_inline) {
             /* The task becomes a return or disappears on tail calls. Keep
                the arguments independent of it while entering the frame. */
@@ -5929,8 +5925,9 @@ static sxml_status sxml_start_static_call(sxml_dynamic_context *context,
         sxml_call_state call = {
             .callee = sxml_ir_unit_get_function(task->function->unit, target.function),
             .argument_count = static_call->arguments.atom_count,
+            .arguments_are_inline = static_call->arguments.atom_count <= SXML_INLINE_IR_ARGUMENT_COUNT,
         };
-        if (sxml_call_has_inline_arguments(&call)) {
+        if (call.arguments_are_inline) {
             const sxml_ir_atom_view atoms =
                 sxml_ir_unit_get_atoms(task->function->unit, static_call->arguments);
             call.argument_count = 0;
