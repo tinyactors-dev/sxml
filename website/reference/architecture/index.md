@@ -2498,3 +2498,32 @@ The outputs matched byte for byte. The nested query uses
 `nested-register-scan.xq` over a `root` with 15,000 `group`
 elements, where group number `i` has `i mod 7` child `item`
 elements. The helper query is `linked-scalar-helpers.xq`.
+
+## Propagating path facts across a compilation unit
+
+The compiler summarizes a named XML path helper once when it seals
+the unit. A summary describes the forward path from a singleton arena
+node. Child and attribute steps determine the result order and the
+kind and name of the resulting nodes. A forwarding helper can inherit
+the summary if its argument and result checks accept the values the
+plan can supply. The pass resolves those dependencies independently of
+declaration order, including statically imported functions in the unit.
+
+At each call site the consumer selects the work it needs. A count can
+use the arena's axis counter. An existence test can stop at the first
+match. A single-axis last-position filter can seek the last matching
+node. Callers that need every node receive the actual nodes in order.
+Dynamic targets, recursive wrappers, and checks that the summary
+cannot prove use ordinary IR evaluation.
+
+| Evaluation over 50,000 child elements | Before | After |
+| --- | ---: | ---: |
+| Count, exists, and empty through an imported helper | 9,049,406 | 1,868,054 |
+| Same query plus a last-node identity check | 13,567,386 | 1,873,047 |
+
+Both queries produced identical output. These are native Callgrind
+instruction counts during evaluation against already parsed XML. The
+fixtures are `whole-unit-path-demand.xq`, `whole-unit-paths.xq`,
+and `whole-unit-items.xqm`. Run the queries from their directory
+with a context document containing `/root/group` and 50,000 child
+`item` elements.
