@@ -333,12 +333,7 @@ sxml_status sxml_register_append_plan_run(sxml_dynamic_context *context,
     return SXML_STATUS_OK;
 }
 
-static bool add_stored_length(sxml_sequence sequence, sxml_register_reduction reduction,
-                               uint64_t *total) {
-    uint64_t length;
-    if (!sxml_sequence_read_stored_count(sequence, &length)) {
-        return false;
-    }
+static bool add_length(uint64_t length, sxml_register_reduction reduction, uint64_t *total) {
     if (reduction != SXML_REGISTER_COUNT) {
         *total |= length != 0;
         return true;
@@ -347,6 +342,33 @@ static bool add_stored_length(sxml_sequence sequence, sxml_register_reduction re
         return false;
     }
     *total += length;
+    return true;
+}
+
+static bool add_stored_length(sxml_sequence sequence, sxml_register_reduction reduction,
+                               uint64_t *total) {
+    uint64_t length;
+    return sxml_sequence_read_stored_count(sequence, &length) && add_length(length, reduction, total);
+}
+
+static bool count_array_items(sxml_item array, sxml_register_reduction reduction, uint64_t *total) {
+    size_t index = 0;
+    sxml_array_piece piece;
+    while (sxml_array_read_piece(array, index, &piece)) {
+        const size_t count = piece.items.member_count;
+        if (piece.members == NULL) {
+            if (!add_length(count, reduction, total)) {
+                return false;
+            }
+        } else {
+            for (size_t i = 0; i < count; ++i) {
+                if (!add_stored_length(piece.members[i], reduction, total)) {
+                    return false;
+                }
+            }
+        }
+        index += count;
+    }
     return true;
 }
 
@@ -368,16 +390,11 @@ sxml_status sxml_register_cardinality_plan_run(sxml_dynamic_context *context,
         return SXML_STATUS_OK;
     }
     uint64_t total = 0;
-    sxml_array_item_span span;
-    if (reads_count || (scans_array && sxml_array_read_item_span(collection, &span))) {
+    if (reads_count) {
         total = entry_count;
     } else if (scans_array) {
-        for (size_t i = 0; i < entry_count; ++i) {
-            sxml_sequence member;
-            if (sxml_array_get_member(collection, i, &member) != SXML_STATUS_OK ||
-                !add_stored_length(member, plan->reduction, &total)) {
-                return SXML_STATUS_OK;
-            }
+        if (!count_array_items(collection, plan->reduction, &total)) {
+            return SXML_STATUS_OK;
         }
     } else {
         sxml_map_entry_cursor cursor;

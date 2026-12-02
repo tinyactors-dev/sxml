@@ -289,6 +289,10 @@ static const value_case value_cases[] = {
      "return (array:size($joined), $joined(1), count($joined(82)), $joined(83), "
      "$joined(147), $joined(148), (array:split($second))[65]?1, array:size($second))",
      "148 0 0 200 201 264 265 99 264 265 65"},
+    {"let $range := array { 1 to 80 }, "
+     "$mixed := array:join(([0], array:subarray($range, 77), [[81, 82]], array:subarray($range, 1, 4), [99])) "
+     "return (array:items($mixed), array:flatten($mixed))",
+     "0 77 78 79 80 [81,82] 1 2 3 4 99 0 77 78 79 80 81 82 1 2 3 4 99"},
     {"let $map := map{'x': 1 to 200, 'y': 201 to 300}, $array := [1 to 200, (), 9] "
      "return (count($map?x), count($map?missing), count($map?('y', 'x')), "
      "sum($array?1), count($array?(xs:untypedAtomic('2'))), $array?3, "
@@ -548,11 +552,16 @@ static void test_large_stored_array(sxml_test_state *state) {
     static query_outcome outcome;
     SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
     evaluate_query(&test_fixture,
-        "let $array := array { 1 to 1000000000 } "
-        "return (count(array:flatten($array)), array:items(array:subarray($array, 999999999)))",
-        &outcome);
+        "let $array := array { 1 to 1000000000 }, "
+        "$joined := array:join(($array, [0], $array)), "
+        "$items := array:items($joined), "
+        "$flattened := array:flatten(([-1], [$joined, [-2]])) "
+        "return (count(array:flatten($array)), array:items(array:subarray($array, 999999999)), "
+        "count(array:items($joined)), $items[1000000001], $items[2000000001], "
+        "count($flattened), $flattened[1000000002], $flattened[2000000003])", &outcome);
     SXML_TEST_EXPECT(state, outcome.status == SXML_STATUS_OK);
-    SXML_TEST_EXPECT(state, strcmp(outcome.text, "1000000000 999999999 1000000000") == 0);
+    SXML_TEST_EXPECT(state, strcmp(outcome.text,
+        "1000000000 999999999 1000000000 2000000001 0 1000000000 2000000003 0 -2") == 0);
     SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
     fixture_destroy(&test_fixture);
 }

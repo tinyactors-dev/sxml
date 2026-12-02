@@ -676,26 +676,33 @@ sxml_array_node_split(sxml_item_heap *item_heap,
     return SXML_STATUS_OK;
 }
 
-/* The member at member_index (below the node's member count), borrowed. */
-static sxml_status sxml_array_node_get_member(const sxml_array_node *node,
-                                              size_t member_index, sxml_sequence *member) {
+/* Find the leaf and adjust the index to be relative to it. A tail is
+   returned only for an index in its bounded inline suffix. */
+static const sxml_array_node *sxml_array_leaf_at(const sxml_array_node *node, size_t *member_index) {
     if (node->node_kind == SXML_ARRAY_NODE_KIND_TAIL) {
         const sxml_array_node *prefix = node->shape.tail_prefix;
-        if (member_index >= prefix->member_count) {
-            *member = node->members[member_index - prefix->member_count];
-            return SXML_STATUS_OK;
+        if (*member_index >= prefix->member_count) {
+            *member_index -= prefix->member_count;
+            return node;
         }
         node = prefix;
     }
     while (node->node_kind == SXML_ARRAY_NODE_KIND_BRANCH) {
         const sxml_array_node *left_node = node->shape.branch.left_node;
-        if (member_index < left_node->member_count) {
+        if (*member_index < left_node->member_count) {
             node = left_node;
         } else {
-            member_index -= left_node->member_count;
+            *member_index -= left_node->member_count;
             node = node->shape.branch.right_node;
         }
     }
+    return node;
+}
+
+/* The member at member_index (below the node's member count), borrowed. */
+static sxml_status sxml_array_node_get_member(const sxml_array_node *node,
+                                              size_t member_index, sxml_sequence *member) {
+    node = sxml_array_leaf_at(node, &member_index);
     if (node->node_kind == SXML_ARRAY_NODE_KIND_RUN) {
         member_index += node->shape.run.first_member_index;
         node = node->shape.run.leaf_node;
@@ -831,6 +838,28 @@ bool sxml_array_read_item_span(sxml_item array, sxml_array_item_span *span) {
         return false;
     }
     *span = (sxml_array_item_span){.input = node->shape.items, .first_index = first, .member_count = count};
+    return true;
+}
+
+bool sxml_array_read_piece(sxml_item array, size_t member_index, sxml_array_piece *piece) {
+    const sxml_array_node *node = sxml_array_get_root(array);
+    if (node == NULL || member_index >= node->member_count) {
+        return false;
+    }
+    node = sxml_array_leaf_at(node, &member_index);
+    const size_t prefix_count = node->node_kind == SXML_ARRAY_NODE_KIND_TAIL
+        ? node->shape.tail_prefix->member_count : 0;
+    const size_t count = node->member_count - prefix_count - member_index;
+    if (node->node_kind == SXML_ARRAY_NODE_KIND_RUN) {
+        member_index += node->shape.run.first_member_index;
+        node = node->shape.run.leaf_node;
+    }
+    if (node->node_kind == SXML_ARRAY_NODE_KIND_ITEMS) {
+        *piece = (sxml_array_piece){.items = {.input = node->shape.items, .first_index = member_index,
+            .member_count = count}};
+    } else {
+        *piece = (sxml_array_piece){.members = node->members + member_index, .items.member_count = count};
+    }
     return true;
 }
 

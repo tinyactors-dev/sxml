@@ -343,6 +343,74 @@ static sxml_status make_stored_array_item_span(const sxml_function_call *call,
         result);
 }
 
+/* Ordinary members are consumed eagerly. Stored runs interrupt the buffer
+   and are attached as already evaluated sequence parts. */
+typedef struct array_output {
+    const sxml_function_call *call;
+    sxml_sequence_builder *builder;
+    sxml_sequence *parts;
+    size_t part_count;
+    size_t part_capacity;
+} array_output;
+
+static void array_output_destroy(array_output *output) {
+    for (size_t index = 0; index < output->part_count; ++index) {
+        sxml_sequence_release(output->parts[index]);
+    }
+    if (output->parts != NULL) {
+        sxml_allocator_release(array_call_allocator(output->call), output->parts);
+    }
+    sxml_sequence_builder_destroy(output->builder);
+}
+
+/* Consumes the part. Empty parts need no space. */
+static sxml_status array_output_add_part(array_output *output, sxml_sequence part) {
+    if (array_sequence_is_empty(part)) {
+        return SXML_STATUS_OK;
+    }
+    if (output->part_count == output->part_capacity) {
+        void *parts = output->parts;
+        const sxml_status status = sxml_evaluator_grow(array_call_allocator(output->call),
+            &(sxml_evaluator_growth){.elements = &parts, .element_capacity = &output->part_capacity,
+                .element_count = output->part_count, .required_count = output->part_count + 1,
+                .element_byte_count = sizeof(sxml_sequence), .alignment = alignof(sxml_sequence)});
+        output->parts = parts;
+        if (status != SXML_STATUS_OK) {
+            sxml_sequence_release(part);
+            return status;
+        }
+    }
+    output->parts[output->part_count++] = part;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status array_output_flush(array_output *output) {
+    sxml_sequence part = sxml_sequence_empty();
+    const sxml_status status = sxml_sequence_builder_finish(output->builder, &part);
+    return status == SXML_STATUS_OK ? array_output_add_part(output, part) : status;
+}
+
+static sxml_status array_output_append_span(array_output *output, const sxml_array_item_span *span) {
+    sxml_status status = array_output_flush(output);
+    sxml_sequence part = sxml_sequence_empty();
+    if (status == SXML_STATUS_OK) {
+        status = make_stored_array_item_span(output->call, span, &part);
+    }
+    return status == SXML_STATUS_OK ? array_output_add_part(output, part) : status;
+}
+
+static sxml_status array_output_finish(array_output *output, sxml_sequence *result) {
+    if (output->part_count == 0) {
+        return sxml_sequence_builder_finish(output->builder, result);
+    }
+    const sxml_status status = array_output_flush(output);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    return sxml_sequence_concatenate(output->call->item_heap,
+        (sxml_sequence_view){.sequences = output->parts, .sequence_count = output->part_count}, result);
+}
+
 /* array:items($array) (15.2.16): the members' concatenation. */
 static sxml_status call_items(const sxml_function_call *call, sxml_sequence *result) {
     const sxml_item array = array_argument(call, 0).content;
@@ -350,25 +418,32 @@ static sxml_status call_items(const sxml_function_call *call, sxml_sequence *res
     if (sxml_array_read_item_span(array, &span)) {
         return make_stored_array_item_span(call, &span, result);
     }
-    size_t member_count = 0;
+    array_output output = {.call = call};
+    size_t member_count;
     sxml_status status = read_size(call, &member_count);
-    sxml_sequence_builder *builder = NULL;
     if (status == SXML_STATUS_OK) {
-        status = create_array_builder(call, &builder);
+        status = create_array_builder(call, &output.builder);
     }
-    for (size_t member_index = 0; status == SXML_STATUS_OK && member_index < member_count;
-         member_index += 1) {
-        sxml_sequence member = sxml_sequence_empty();
-        status = sxml_array_get_member(array, member_index, &member);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_sequence_builder_append_sequence(builder, member,
-                                                           call->error_record);
+    size_t index = 0;
+    sxml_array_piece piece;
+    while (status == SXML_STATUS_OK && index < member_count) {
+        if (!sxml_array_read_piece(array, index, &piece)) {
+            status = SXML_STATUS_INDEX_OUT_OF_RANGE;
+            break;
         }
+        if (piece.members == NULL) {
+            status = array_output_append_span(&output, &piece.items);
+        } else {
+            for (size_t i = 0; status == SXML_STATUS_OK && i < piece.items.member_count; ++i) {
+                status = sxml_sequence_builder_append_sequence(output.builder, piece.members[i], call->error_record);
+            }
+        }
+        index += piece.items.member_count;
     }
     if (status == SXML_STATUS_OK) {
-        status = sxml_sequence_builder_finish(builder, result);
+        status = array_output_finish(&output, result);
     }
-    sxml_sequence_builder_destroy(builder);
+    array_output_destroy(&output);
     return status;
 }
 
@@ -714,29 +789,26 @@ static sxml_status flatten_push(flatten_stack *stack, flatten_frame frame) {
     return SXML_STATUS_OK;
 }
 
-static sxml_status flatten_step(flatten_stack *stack, const sxml_function_call *call,
-                                sxml_sequence_builder *builder) {
+static sxml_status flatten_step(flatten_stack *stack, array_output *output) {
     flatten_frame *frame = &stack->frames[stack->frame_count - 1];
     if (frame->is_array) {
-        sxml_sequence member = sxml_sequence_empty();
-        const sxml_status status = sxml_array_get_member(
-            frame->value.content, (size_t)frame->next_index, &member);
-        if (status == SXML_STATUS_INDEX_OUT_OF_RANGE) {
+        sxml_array_piece piece;
+        if (!sxml_array_read_piece(frame->value.content, (size_t)frame->next_index, &piece)) {
             stack->frame_count -= 1;
             return SXML_STATUS_OK;
         }
-        frame->next_index += 1;
-        if (status != SXML_STATUS_OK) {
-            return status;
+        if (piece.members == NULL) {
+            frame->next_index += piece.items.member_count;
+            return array_output_append_span(output, &piece.items);
         }
-        return flatten_push(stack, (flatten_frame){.value = member, .is_array = false,
-                                                   .next_index = 0});
+        frame->next_index += 1;
+        return flatten_push(stack, (flatten_frame){.value = piece.members[0]});
     }
     sxml_item item = {.representation = 0};
     const sxml_status status = sxml_sequence_get_item(
         frame->value,
         (sxml_item_request){.item_index = frame->next_index,
-                            .error_record = call->error_record},
+                            .error_record = output->call->error_record},
         &item);
     if (status == SXML_STATUS_INDEX_OUT_OF_RANGE) {
         stack->frame_count -= 1;
@@ -751,7 +823,7 @@ static sxml_status flatten_step(flatten_stack *stack, const sxml_function_call *
                                                    .is_array = true,
                                                    .next_index = 0});
     }
-    return sxml_sequence_builder_append_item(builder, item);
+    return sxml_sequence_builder_append_item(output->builder, item);
 }
 
 static sxml_status call_flatten(const sxml_function_call *call, sxml_sequence *result) {
@@ -760,20 +832,20 @@ static sxml_status call_flatten(const sxml_function_call *call, sxml_sequence *r
         return make_stored_array_item_span(call, &span, result);
     }
     flatten_stack stack = {.allocator = array_call_allocator(call)};
-    sxml_sequence_builder *builder = NULL;
-    sxml_status status = create_array_builder(call, &builder);
+    array_output output = {.call = call};
+    sxml_status status = create_array_builder(call, &output.builder);
     if (status == SXML_STATUS_OK) {
         status = flatten_push(&stack, (flatten_frame){.value = array_argument(call, 0),
                                                       .is_array = false,
                                                       .next_index = 0});
     }
     while (status == SXML_STATUS_OK && stack.frame_count > 0) {
-        status = flatten_step(&stack, call, builder);
+        status = flatten_step(&stack, &output);
     }
     if (status == SXML_STATUS_OK) {
-        status = sxml_sequence_builder_finish(builder, result);
+        status = array_output_finish(&output, result);
     }
-    sxml_sequence_builder_destroy(builder);
+    array_output_destroy(&output);
     if (stack.frames != NULL) {
         sxml_allocator_release(stack.allocator, stack.frames);
     }

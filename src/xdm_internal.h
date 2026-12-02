@@ -376,6 +376,15 @@ typedef struct sxml_array_item_span {
 /* Borrows a single run of stored singleton members, with no nested arrays. */
 bool sxml_array_read_item_span(sxml_item array, sxml_array_item_span *span);
 
+typedef struct sxml_array_piece {
+    /* A run of ordinary members, or a run with one item per member. */
+    const sxml_sequence *members;
+    sxml_array_item_span items;
+} sxml_array_piece;
+
+/* Borrows the remainder of the leaf containing member_index. */
+bool sxml_array_read_piece(sxml_item array, size_t member_index, sxml_array_piece *piece);
+
 typedef struct sxml_atomic_vector {
     /* Exactly one of the two storage pointers is set. */
     const sxml_item *items;

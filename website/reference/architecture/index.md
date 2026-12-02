@@ -1698,3 +1698,17 @@ endpoint and stops at the first node of the requested kind.
 
 The outputs matched byte for byte. The tests also cover wildcard results
 with mixed names, trailing comments, node identity, and type checks.
+
+## Reading stored runs through array edits
+
+A consumer can read the rest of an array leaf in one operation. The
+cardinality plan adds the length of a stored run directly. `array:items`
+and `array:flatten` share each already evaluated run, even when an edit
+or join puts ordinary members between runs. Ordinary members still
+evaluate in order, and flattening still opens nested arrays.
+
+Editing an 800,000-member array, joining it with the original, and
+reading counts and selected positions from both the joined and nested
+forms went from 908,894,556 to 67,670 native instructions with identical
+output. The large native test also joins two billion-member spans and
+checks positions across the join and inside the flattened result.
