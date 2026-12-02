@@ -202,6 +202,7 @@ struct sxml_arena_tree {
     /* The base namespace list, holding only the xml binding (XML
        Namespaces 1.0, section 3: xml is bound in every element). */
     sxml_namespace_binding_view base_bindings;
+    bool has_extended_namespace_bindings;
     uint32_t generated_prefix_count;
 
     sxml_byte_view document_uri;
@@ -1375,6 +1376,7 @@ static sxml_status sxml_arena_tree_make_scope(sxml_arena_tree *arena_tree,
     }
     element->namespace_bindings = (sxml_namespace_binding_view){
         .namespace_bindings = bindings, .namespace_binding_count = binding_count};
+    arena_tree->has_extended_namespace_bindings |= binding_count > 1;
     return SXML_STATUS_OK;
 }
 
@@ -2165,12 +2167,54 @@ static bool sxml_arena_tree_has_only_xml_binding(const sxml_arena_node *node) {
            node->namespace_bindings.namespace_bindings[0].namespace_uri.index == SXML_NAMESPACE_XML;
 }
 
-static bool sxml_arena_tree_can_relocate(const sxml_arena_tree *arena, uint32_t first,
-                                         uint32_t last, bool strips_identity) {
-    for (uint32_t number = first; number <= last; ++number) {
-        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
-        if (node->node_kind == SXML_NODE_KIND_ELEMENT && !sxml_arena_tree_has_only_xml_binding(node)) {
+/* The event builder emits inherited prefixes first, then new declarations.
+   When copied under a new parent, every extra prefix would be inherited. */
+static bool sxml_arena_tree_scope_replays(sxml_namespace_binding_view parent,
+                                          sxml_namespace_binding_view child,
+                                          bool permits_undeclarations) {
+    if (parent.namespace_bindings == child.namespace_bindings ||
+        parent.namespace_binding_count == 1) {
+        return true;
+    }
+    size_t index = 0;
+    for (size_t parent_index = 0; parent_index < parent.namespace_binding_count; ++parent_index) {
+        const sxml_namespace_prefix_identifier prefix = parent.namespace_bindings[parent_index].namespace_prefix;
+        if (!sxml_binding_view_find_prefix(child, prefix).is_found) {
+            if (permits_undeclarations) {
+                continue;
+            }
             return false;
+        }
+        if (child.namespace_bindings[index++].namespace_prefix.index != prefix.index) {
+            return false;
+        }
+    }
+    return true;
+}
+
+typedef struct sxml_arena_element_span {
+    const sxml_arena_tree *tree;
+    uint32_t first;
+    uint32_t last;
+} sxml_arena_element_span;
+
+static bool sxml_arena_tree_can_relocate(sxml_arena_element_span span, const sxml_copy_request *request) {
+    const bool strips_identity = request->strips_identity && !request->preserves_type_annotations;
+    if (!span.tree->has_extended_namespace_bindings && !strips_identity) {
+        return true;
+    }
+    for (uint32_t number = span.first; number <= span.last; ++number) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(span.tree, number);
+        if (node->node_kind == SXML_NODE_KIND_ELEMENT && !sxml_arena_tree_has_only_xml_binding(node)) {
+            if (!request->preserves_namespaces) {
+                return false;
+            }
+            if (number != span.first) {
+                const sxml_arena_node *parent = sxml_arena_tree_get_node(span.tree, node->parent);
+                if (!sxml_arena_tree_scope_replays(parent->namespace_bindings, node->namespace_bindings, true)) {
+                    return false;
+                }
+            }
         }
         if (strips_identity && node->node_kind == SXML_NODE_KIND_ATTRIBUTE &&
             (node->flags & SXML_ARENA_NODE_IS_ID) != 0) {
@@ -2181,25 +2225,54 @@ static bool sxml_arena_tree_can_relocate(const sxml_arena_tree *arena, uint32_t 
     return true;
 }
 
-static sxml_status sxml_arena_tree_relocate_nodes(sxml_arena_tree *target, const sxml_arena_tree *source,
-                                                 uint32_t first, uint32_t last,
+static sxml_status sxml_arena_tree_relocate_scope(sxml_arena_tree *target, sxml_arena_node *node,
+                                                 const sxml_arena_node *source_parent) {
+    const sxml_namespace_binding_view bindings = node->namespace_bindings;
+    if (source_parent != NULL) {
+        if (source_parent->namespace_bindings.namespace_bindings == bindings.namespace_bindings) {
+            node->namespace_bindings = sxml_arena_tree_get_node(target, node->parent)->namespace_bindings;
+            return SXML_STATUS_OK;
+        }
+    } else if (sxml_arena_tree_open_node_is(target, SXML_NODE_KIND_ELEMENT)) {
+        const sxml_namespace_binding_view parent = sxml_arena_tree_get_node(target, target->open_node)->namespace_bindings;
+        if (parent.namespace_binding_count == bindings.namespace_binding_count &&
+            memcmp(parent.namespace_bindings, bindings.namespace_bindings,
+                   bindings.namespace_binding_count * sizeof(sxml_namespace_binding)) == 0) {
+            node->namespace_bindings = parent;
+            return SXML_STATUS_OK;
+        }
+    }
+    void *memory = NULL;
+    const sxml_status status = sxml_arena_tree_allocate_array(target,
+        (sxml_array_request){.element_count = bindings.namespace_binding_count,
+                             .element_byte_count = sizeof(sxml_namespace_binding),
+                             .alignment = alignof(sxml_namespace_binding)}, &memory);
+    if (status == SXML_STATUS_OK) {
+        memcpy(memory, bindings.namespace_bindings, bindings.namespace_binding_count * sizeof(sxml_namespace_binding));
+        node->namespace_bindings.namespace_bindings = memory;
+    }
+    return status;
+}
+
+static sxml_status sxml_arena_tree_relocate_nodes(sxml_arena_tree *target, sxml_arena_element_span span,
                                                  const sxml_copy_request *request) {
     const uint32_t destination = target->node_count;
-    const uint32_t offset = destination - first;
+    const uint32_t offset = destination - span.first;
     const bool strips_identity = request->strips_identity && !request->preserves_type_annotations;
-    for (uint32_t number = first; number <= last; ++number) {
+    for (uint32_t number = span.first; number <= span.last; ++number) {
         sxml_status status = sxml_arena_tree_reserve_node(target);
         if (status != SXML_STATUS_OK) {
             target->node_count = destination;
             return status;
         }
         sxml_arena_node *node = sxml_arena_tree_get_node(target, target->node_count);
-        *node = *sxml_arena_tree_get_node(source, number);
+        const sxml_arena_node *original = sxml_arena_tree_get_node(span.tree, number);
+        *node = *original;
         node->last_descendant += offset;
         if ((node->flags & SXML_ARENA_NODE_HAS_CHILD) != 0) {
             node->last_child += offset;
         }
-        if (number == first) {
+        if (number == span.first) {
             node->parent = node->previous_sibling = node->next_sibling = 0;
             node->flags = (uint16_t)(node->flags & ~(SXML_ARENA_NODE_HAS_PARENT |
                 SXML_ARENA_NODE_HAS_PREVIOUS_SIBLING | SXML_ARENA_NODE_HAS_NEXT_SIBLING));
@@ -2213,23 +2286,29 @@ static sxml_status sxml_arena_tree_relocate_nodes(sxml_arena_tree *target, const
             }
         }
         if (node->node_kind == SXML_NODE_KIND_ELEMENT) {
-            node->namespace_bindings = target->base_bindings;
+            if (node->namespace_bindings.namespace_binding_count == 1) {
+                node->namespace_bindings = target->base_bindings;
+            } else {
+                const sxml_arena_node *source_parent = number == span.first ? NULL
+                    : sxml_arena_tree_get_node(span.tree, original->parent);
+                status = sxml_arena_tree_relocate_scope(target, node, source_parent);
+            }
             if (!request->preserves_type_annotations) {
                 node->type_annotation.index = SXML_TYPE_XS_UNTYPED;
                 node->flags = (uint16_t)(node->flags & ~SXML_ARENA_NODE_IS_NILLED);
             }
         } else {
             status = sxml_arena_tree_copy_text(target, node->content, &node->content);
-            if (status != SXML_STATUS_OK) {
-                target->node_count = destination;
-                return status;
-            }
             if (node->node_kind == SXML_NODE_KIND_ATTRIBUTE && !request->preserves_type_annotations) {
                 node->type_annotation.index = SXML_TYPE_XS_UNTYPED_ATOMIC;
             }
         }
         if (strips_identity) {
             node->flags = (uint16_t)(node->flags & ~(SXML_ARENA_NODE_IS_ID | SXML_ARENA_NODE_IS_IDREFS));
+        }
+        if (status != SXML_STATUS_OK) {
+            target->node_count = destination;
+            return status;
         }
         target->node_count += 1;
     }
@@ -2238,6 +2317,7 @@ static sxml_status sxml_arena_tree_relocate_nodes(sxml_arena_tree *target, const
     } else {
         target->phase = SXML_ARENA_TREE_PHASE_COMPLETE;
     }
+    target->has_extended_namespace_bindings |= span.tree->has_extended_namespace_bindings;
     return SXML_STATUS_OK;
 }
 
@@ -2258,9 +2338,8 @@ sxml_status sxml_arena_tree_try_copy_element(sxml_tree_builder builder,
     }
     const uint32_t first = origin.node_index.index;
     const sxml_arena_node *root = sxml_arena_tree_get_node(source, first);
-    if (root->node_kind != SXML_NODE_KIND_ELEMENT ||
-        !sxml_arena_tree_can_relocate(source, first, root->last_descendant,
-            request->strips_identity && !request->preserves_type_annotations)) {
+    const sxml_arena_element_span span = {.tree = source, .first = first, .last = root->last_descendant};
+    if (root->node_kind != SXML_NODE_KIND_ELEMENT || !sxml_arena_tree_can_relocate(span, request)) {
         return SXML_STATUS_OK;
     }
     sxml_status status = sxml_arena_tree_prepare_content(target);
@@ -2268,7 +2347,8 @@ sxml_status sxml_arena_tree_try_copy_element(sxml_tree_builder builder,
         return status;
     }
     if (request->inherits_namespaces && sxml_arena_tree_open_node_is(target, SXML_NODE_KIND_ELEMENT) &&
-        !sxml_arena_tree_has_only_xml_binding(sxml_arena_tree_get_node(target, target->open_node))) {
+        !sxml_arena_tree_scope_replays(sxml_arena_tree_get_node(target, target->open_node)->namespace_bindings,
+                                      root->namespace_bindings, false)) {
         return SXML_STATUS_OK;
     }
     if ((uint64_t)target->node_count + root->last_descendant - first + 1 >= UINT32_MAX) {
@@ -2280,7 +2360,7 @@ sxml_status sxml_arena_tree_try_copy_element(sxml_tree_builder builder,
         return status;
     }
     *handled = true;
-    return sxml_arena_tree_relocate_nodes(target, source, first, root->last_descendant, request);
+    return sxml_arena_tree_relocate_nodes(target, span, request);
 }
 
 /* ----------------------------------------------------- Tree operations */

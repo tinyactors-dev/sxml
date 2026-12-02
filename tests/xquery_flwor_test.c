@@ -284,6 +284,14 @@ static const value_case value_cases[] = {
      "count($copy/part/processing-instruction('keep')), "
      "string-join($copy/text(), '-'), string(namespace-uri-for-prefix('p', $namespaced/part)))",
      "true() false() false() true() true() 2 2 \"prefix-suffix\" \"urn:copy\""},
+    {"let $source := <a xmlns:p='urn:outer'><p:b><inner xmlns='urn:default'>"
+     "<clear xmlns='' xmlns:p='urn:inner' p:code='x'/></inner></p:b></a> "
+     "let $copy := <out xmlns:p='urn:target'>{$source/*}</out> "
+     "let $clear := $copy/*/*/clear "
+     "return (string(namespace-uri($copy/*)), string(namespace-uri($copy/*/*)), "
+     "string(namespace-uri($clear)), string(namespace-uri-for-prefix('p', $clear)), "
+     "string(namespace-uri($clear/@*)), deep-equal($source/*, $copy/*, map{'in-scope-namespaces': true()}))",
+     "\"urn:outer\" \"urn:default\" \"\" \"urn:inner\" \"urn:inner\" true()"},
     /* 4.13.8: groups in the order of their first tuples; non-grouping
        variables become sequences, constants too. */
     {"for $x in (1, 2, 3, 4, 5) let $c := 7 group by $k := $x mod 2 "

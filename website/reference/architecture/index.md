@@ -1462,3 +1462,14 @@ run `generate-copy-records.xq` to make the input document, then run
 `copy-records.xq` with that document as the context item. Count native
 instructions in query evaluation, excluding input parsing and output
 serialization.
+
+The same copy now handles namespaces when the stored binding lists
+match the scopes the event builder would produce. It preserves
+declaration order, prefix overrides, and undeclarations. A subtree
+can share the destination parent's binding list when both lists
+match, or copy its own list into the destination tree.
+
+For 12,000 namespaced records, evaluation went from 112,115,712 to
+29,495,714 native instructions with identical XML. The plain-record
+copy fell from 26,320,406 to 25,012,406 by using the source arena's
+namespace summary to skip a preflight scan.
