@@ -1054,3 +1054,16 @@ input went from 148,130,737 to 23,061 native instructions. The filtered
 count, a value by position, both extrema, the sum, and the quantifier
 result matched. A differential check matched the prior evaluator
 on 300 seeded inputs with mixed signs, strides, and orders.
+
+## Sorting stored integers by byte
+
+With the default key, `fn:sort` can use the type of an integer sequence
+to choose its sort. Already ordered inputs can be returned directly.
+A descending progression can be reversed without visiting its items.
+For unsorted vectors of inline `xs:integer` values, a stable radix
+sort handles the significant bytes of the observed key range.
+
+Generating and sorting 100,000 signed integers took 9,855,808 native
+instructions, down from 363,373,739. The complete sorted output matched
+byte for byte. Tests also exercise both ends of the signed 64-bit
+domain and a separate explicit key function.

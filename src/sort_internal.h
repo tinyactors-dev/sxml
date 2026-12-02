@@ -11,6 +11,7 @@
  */
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 /* Two elements of the array, borrowed for the call. */
 typedef struct sxml_sort_pair {
@@ -35,3 +36,7 @@ typedef struct sxml_sort_request {
 
 /* Puts request->elements into the order of request->is_before. */
 void sxml_sort_in_place(const sxml_sort_request *request);
+
+/* Stable byte-wise sort for signed integers. Scratch holds count items. */
+void sxml_sort_integer_radix(int64_t *values, int64_t *scratch, size_t count,
+                             int64_t minimum, int64_t maximum);

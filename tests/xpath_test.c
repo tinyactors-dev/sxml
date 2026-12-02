@@ -2009,7 +2009,27 @@ static void test_modular_predicates_select_integer_progressions(sxml_test_state 
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_radix_sort_keeps_integer_order(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $values := (1 to 129) ! (if (. mod 3 eq 0) then -9223372036854775808 "
+            "else if (. mod 3 eq 1) then 9223372036854775807 else -1), "
+            "$sorted := sort($values), "
+            "$ascending := sort(reverse(1 to 1000000000)), "
+            "$by-key := sort((3, 1, 2), (), fn($x) { -$x }) "
+            "return (count($sorted), $sorted[43], $sorted[44], $sorted[86], $sorted[87], "
+            "head($ascending), $ascending[last()], $by-key)"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT(
+        "129 -9223372036854775808 -1 -1 9223372036854775807 1 1000000000 3 2 1")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "radix_sort_keeps_integer_order", .function = test_radix_sort_keeps_integer_order},
     {.name = "modular_predicates_select_integer_progressions",
      .function = test_modular_predicates_select_integer_progressions},
     {.name = "linear_projections_keep_sequence_semantics",

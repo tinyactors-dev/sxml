@@ -84,3 +84,35 @@ void sxml_sort_in_place(const sxml_sort_request *request) {
         sift_down(request, (heap_bounds){.root = 0, .element_count = heap_end - 1});
     }
 }
+
+void sxml_sort_integer_radix(int64_t *values, int64_t *scratch, size_t count,
+                             int64_t minimum, int64_t maximum) {
+    const uint64_t base = (uint64_t)minimum;
+    uint64_t width = (uint64_t)maximum - base;
+    int64_t *source = values;
+    int64_t *destination = scratch;
+    for (unsigned shift = 0; width != 0; width >>= 8, shift += 8) {
+        size_t positions[256] = {0};
+        for (size_t i = 0; i < count; ++i) {
+            const uint64_t key = (uint64_t)source[i] - base;
+            positions[(key >> shift) & UINT64_C(255)] += 1;
+        }
+        size_t start = 0;
+        for (size_t i = 0; i < 256; ++i) {
+            const size_t length = positions[i];
+            positions[i] = start;
+            start += length;
+        }
+        for (size_t i = 0; i < count; ++i) {
+            const int64_t value = source[i];
+            const uint64_t key = (uint64_t)value - base;
+            destination[positions[(key >> shift) & UINT64_C(255)]++] = value;
+        }
+        int64_t *previous = source;
+        source = destination;
+        destination = previous;
+    }
+    if (source != values) {
+        memcpy(values, source, count * sizeof(*values));
+    }
+}

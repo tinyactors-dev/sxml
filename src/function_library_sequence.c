@@ -26,6 +26,7 @@
 #include "evaluator_internal.h"
 #include "function_library_core_internal.h"
 #include "operator_internal.h"
+#include "sort_internal.h"
 
 #include <math.h>
 #include <stdalign.h>
@@ -972,12 +973,9 @@ static sxml_status allocate_array(const sort_state *sort, size_t element_size,
 /* Reads the input into the state's arrays (step 0). On failure what was
    allocated is left to release_sort_state. */
 static sxml_status start_sort(const sxml_function_call *call, sort_state *sort) {
-    sxml_status status = sxml_function_library_resolve_collation(call, 1, &sort->collation);
     const sxml_sequence input = sxml_function_library_get_argument(call, 0);
     uint64_t item_count = 0;
-    if (status == SXML_STATUS_OK) {
-        status = sxml_sequence_count(input, call->error_record, &item_count);
-    }
+    sxml_status status = sxml_sequence_count(input, call->error_record, &item_count);
     if (status == SXML_STATUS_OK && item_count > SIZE_MAX / sizeof(sxml_sequence)) {
         status = SXML_STATUS_ARITHMETIC_OVERFLOW;
     }
@@ -1010,6 +1008,105 @@ static sxml_status start_sort(const sxml_function_call *call, sort_state *sort) 
         sort->positions[item_index] = item_index;
     }
     return status;
+}
+
+static sxml_status sort_integer_vector(const sxml_function_call *call, sxml_sequence input,
+                                       sxml_atomic_vector vector, sxml_sequence *result) {
+    int64_t minimum = sxml_atomic_vector_integer_at(vector, 0);
+    int64_t maximum = minimum;
+    int64_t previous = minimum;
+    bool ascending = true;
+    for (size_t i = 1; i < vector.count; ++i) {
+        const int64_t value = sxml_atomic_vector_integer_at(vector, i);
+        minimum = value < minimum ? value : minimum;
+        maximum = value > maximum ? value : maximum;
+        ascending = ascending && value >= previous;
+        previous = value;
+    }
+    sxml_status status = sxml_function_library_charge_steps(call, vector.count);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (ascending) {
+        sxml_sequence_retain(input);
+        *result = input;
+        return SXML_STATUS_OK;
+    }
+    const size_t bytes = vector.count * sizeof(int64_t);
+    void *scratch = NULL;
+    status = sxml_item_heap_allocate_bytes(call->item_heap,
+        (sxml_allocation_request){.byte_count = bytes, .alignment = alignof(int64_t)}, &scratch);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    int64_t *values;
+    sxml_sequence sorted;
+    status = sxml_sequence_allocate_packed_integers(call->item_heap, vector.count, &sorted, &values);
+    if (status == SXML_STATUS_OK) {
+        uint64_t passes = 0;
+        for (uint64_t width = (uint64_t)maximum - (uint64_t)minimum; width != 0; width >>= 8) {
+            passes += 1;
+        }
+        status = sxml_function_library_charge_steps(call, vector.count * (1 + 2 * passes));
+        if (status == SXML_STATUS_OK) {
+            for (size_t i = 0; i < vector.count; ++i) {
+                values[i] = sxml_atomic_vector_integer_at(vector, i);
+            }
+            sxml_sort_integer_radix(values, scratch, vector.count, minimum, maximum);
+            *result = sorted;
+        } else {
+            sxml_sequence_release(sorted);
+        }
+    }
+    sxml_item_heap_release_bytes(call->item_heap, (sxml_heap_bytes){.memory = scratch, .byte_count = bytes});
+    return status;
+}
+
+/* Integer keys need neither atomization nor dynamic comparisons. The
+   original sequence can be reused when its order is already correct. */
+static sxml_status try_sort_stored_integers(const sxml_function_call *call,
+                                             sxml_sequence *result, bool *handled) {
+    *handled = false;
+    uint64_t budget;
+    if (!sxml_dynamic_context_plan_budget(call->dynamic_context, &budget) || budget == 0) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_sequence input = sxml_function_library_get_argument(call, 0);
+    const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
+    sxml_integer_progression progression;
+    const bool is_series = representation == SXML_SEQUENCE_REPRESENTATION_INTEGER_RANGE ||
+        representation == SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE ||
+        sxml_sequence_read_integer_progression(input, &progression);
+    sxml_atomic_vector vector;
+    if (!is_series && (!sxml_sequence_read_atomic_vector(input, &vector) ||
+        !vector.all_inline_integers || vector.count < 32 || vector.count > budget / 18 ||
+        vector.count > SIZE_MAX / sizeof(int64_t))) {
+        return SXML_STATUS_OK;
+    }
+    uint64_t count;
+    if (is_series && !sxml_sequence_read_stored_count(input, &count)) {
+        return SXML_STATUS_OK;
+    }
+    *handled = true;
+    int16_t implicit_timezone;
+    sxml_status status = sxml_dynamic_context_read_implicit_timezone(call->dynamic_context, &implicit_timezone);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (!is_series) {
+        return sort_integer_vector(call, input, vector, result);
+    }
+    status = sxml_function_library_charge_steps(call, 1);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (representation == SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE ||
+        (representation == SXML_SEQUENCE_REPRESENTATION_VECTOR && progression.step < 0)) {
+        return call_reverse(call, result);
+    }
+    sxml_sequence_retain(input);
+    *result = input;
+    return SXML_STATUS_OK;
 }
 
 /* Orders two sort key values (F&O 4.0, fn:sort): item by item with
@@ -1137,6 +1234,18 @@ static sxml_status step_sort(const sxml_native_step_request *request,
     sxml_optional_item key_function = {.has_item = false};
     sxml_status status = sxml_function_library_read_optional_item(call, 2, &key_function);
     if (request->step_number == 0) {
+        if (status == SXML_STATUS_OK) {
+            status = sxml_function_library_resolve_collation(call, 1, &sort->collation);
+        }
+        if (status == SXML_STATUS_OK && !key_function.has_item) {
+            sxml_sequence sorted;
+            bool handled;
+            status = try_sort_stored_integers(call, &sorted, &handled);
+            if (status == SXML_STATUS_OK && handled) {
+                *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH, .result = sorted};
+                return SXML_STATUS_OK;
+            }
+        }
         if (status == SXML_STATUS_OK) {
             status = start_sort(call, sort);
         }
