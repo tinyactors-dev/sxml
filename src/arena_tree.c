@@ -3153,7 +3153,7 @@ bool sxml_arena_lookup_attribute_id(sxml_tree *tree, const sxml_arena_id_lookup 
 
 static bool last_named_descendant(sxml_named_descendant_cursor cursor, uint32_t *number) {
     sxml_node_number_view matches;
-    if (sxml_arena_find_named_descendants(cursor, &matches)) {
+    if (cursor.name.index != 0 && sxml_arena_find_named_descendants(cursor, &matches)) {
         if (matches.count == 0) {
             return false;
         }
@@ -3165,7 +3165,8 @@ static bool last_named_descendant(sxml_named_descendant_cursor cursor, uint32_t 
     for (uint32_t position = cursor.last + 1; position > cursor.next;) {
         const sxml_arena_node *node = sxml_arena_tree_get_node(arena, --position);
         examined += 1;
-        if (node->node_kind == SXML_NODE_KIND_ELEMENT && node->node_name.index == cursor.name.index) {
+        if (node->node_kind == SXML_NODE_KIND_ELEMENT &&
+            (cursor.name.index == 0 || node->node_name.index == cursor.name.index)) {
             sxml_arena_record_descendant_scan(cursor.tree, examined);
             *number = position;
             return true;
@@ -3195,7 +3196,7 @@ bool sxml_arena_last_named_node(sxml_node_reference origin, sxml_axis axis,
         }
         while (number != UINT32_MAX) {
             node = sxml_arena_tree_get_node(arena, number);
-            if (node->node_kind == kind && node->node_name.index == name.index) {
+            if (node->node_kind == kind && (name.index == 0 || node->node_name.index == name.index)) {
                 break;
             }
             if (attribute) {

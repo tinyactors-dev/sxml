@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 2,100,444,753 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 592,814,600 |
+| Workbook compiler query | 3,166,099,509 | 2,081,895,398 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 592,905,858 |
 
 Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
 [descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
@@ -1682,3 +1682,19 @@ joining it, then reading individual members, a count, and a sum took
 337,977,495 native instructions before and 32,007 after. Both runs
 produced the same output. A native regression also checks a billion-member
 range through `array:flatten` and reads its last two members through a slice.
+
+## Fusing wildcard XML paths
+
+The physical path evaluator can run child and attribute wildcard steps
+in the same cursor as named steps. It preserves node identity and
+document order and materializes only the final selection. For
+`*[last()]` and `@*[last()]`, it walks backward from the stored axis
+endpoint and stops at the first node of the requested kind.
+
+| XMark query | Before | After |
+| --- | ---: | ---: |
+| Combined wildcard paths, counts and positions | 724,060 | 645,785 |
+| Last person via a wildcard child step | 164,167 | 84,623 |
+
+The outputs matched byte for byte. The tests also cover wildcard results
+with mixed names, trailing comments, node identity, and type checks.

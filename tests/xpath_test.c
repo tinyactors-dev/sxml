@@ -749,12 +749,12 @@ static void test_forward_path_cache_keeps_tree_and_node_identity(sxml_test_state
     fixture test_fixture;
     SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
     const sxml_byte_view input = TEXT(
-        "<root><list><entry tag='one'/><entry tag='two'/>"
+        "<root><list><entry tag='one'/><entry tag='two'/><different other='three'/>"
         "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/>"
         "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/>"
         "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/>"
         "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/>"
-        "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/></list></root>");
+        "<pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><pad/><!--tail--></list></root>");
     sxml_item first;
     sxml_item second;
     const sxml_xml_parse_request parse = {.input = input};
@@ -763,18 +763,21 @@ static void test_forward_path_cache_keeps_tree_and_node_identity(sxml_test_state
     SXML_TEST_REQUIRE(state, sxml_processor_parse_document(
         test_fixture.processor, &parse, &second) == SXML_STATUS_OK);
     query_run run = {
-        .expression_text = TEXT("let $nodes := /root/list/entry/@tag "
+        .expression_text = TEXT("let $nodes := /root/list/entry/@tag, $all := /root/list/*/@* "
                                 "return (string-join($nodes, '|'), count(/root/list/missing), "
                                 "$nodes[2] is /root/list/entry[2]/@tag, "
                                 "$nodes instance of attribute(tag)+, "
                                 "$nodes instance of attribute(other)+, "
-                                "$nodes instance of element(tag)+)"),
+                                "$nodes instance of element(tag)+, string-join($all, '|'), "
+                                "$all[2] is $nodes[2], $all instance of attribute(tag)+, "
+                                "name(/root/list/*[last()]), name(/root/descendant::*[last()]), "
+                                "name(/root/list/different/@*[last()]))"),
         .dynamic_context = {.has_context_value = true}};
     for (unsigned repeat = 0; repeat < 5; repeat += 1) {
         run.dynamic_context.context_value = sxml_sequence_from_item(repeat == 3 ? second : first);
         SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
         SXML_TEST_EXPECT(state, output_is(&test_fixture,
-            TEXT("\"one|two\" 0 true() true() false() false()")));
+            TEXT("\"one|two\" 0 true() true() false() false() \"one|two|three\" true() false() \"pad\" \"pad\" \"other\"")));
     }
     sxml_item_release(first);
     sxml_item_release(second);

@@ -1546,7 +1546,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
     }
     *step_count = path->step_cost[0];
     const uint32_t *child_names = sxml_arena_tree_child_name_summary(root.tree);
-    if (child_names != NULL && path->steps[0].axis == SXML_AXIS_CHILD &&
+    if (child_names != NULL && path->steps[0].axis == SXML_AXIS_CHILD && path->steps[0].name.index != 0 &&
         (child_names[root.node_index.index] & sxml_arena_name_summary_bit(path->steps[0].name)) == 0) {
         *result = sxml_sequence_empty();
         return SXML_STATUS_OK;
@@ -1571,7 +1571,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
             status = node_number_list_append(context->allocator, &list, node.node_index.index);
         } else {
             const sxml_forward_path_step next = path->steps[depth + 1];
-            if (child_names != NULL && next.axis == SXML_AXIS_CHILD &&
+            if (child_names != NULL && next.axis == SXML_AXIS_CHILD && next.name.index != 0 &&
                 (child_names[node.node_index.index] & sxml_arena_name_summary_bit(next.name)) == 0) {
                 continue;
             }

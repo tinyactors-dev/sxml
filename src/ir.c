@@ -311,8 +311,7 @@ static bool named_path_step(const sxml_ir_unit *unit, const sxml_ir_step *step,
     if (test->node_kind != kind || test->is_schema_declaration ||
         test->type_annotation.index != SXML_TYPE_NONE ||
         (test->name_test.name_test_kind != SXML_NAME_TEST_KIND_EXPANDED_NAME &&
-         !(wildcard && step->axis == SXML_AXIS_CHILD &&
-           test->name_test.name_test_kind == SXML_NAME_TEST_KIND_ANY_NAME))) {
+         !(wildcard && test->name_test.name_test_kind == SXML_NAME_TEST_KIND_ANY_NAME))) {
         return false;
     }
     *name = test->name_test.name_test_kind == SXML_NAME_TEST_KIND_ANY_NAME
@@ -326,12 +325,12 @@ static bool named_path_step(const sxml_ir_unit *unit, const sxml_ir_step *step,
    redundant. An attribute step can terminate the path. */
 static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_index index,
                                  sxml_ir_slot input, size_t depth, unsigned *fuel,
-                                 sxml_forward_path *path, bool wildcard) {
+                                 sxml_forward_path *path, bool allows_item_demand) {
     bool is_batched_step = false;
     while (index.value != 0 && path->count < SXML_FORWARD_PATH_MAX_STEPS && *fuel != 0) {
         *fuel -= 1;
         const sxml_ir_expression *expression = sxml_ir_unit_get_expression(unit, index);
-        if ((!wildcard && expression->item_demand != 0) || expression->deferred_input.value != 0) {
+        if ((!allows_item_demand && expression->item_demand != 0) || expression->deferred_input.value != 0) {
             return false;
         }
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_MAP) {
@@ -355,7 +354,7 @@ static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_in
             const sxml_ir_let *binding = &expression->let;
             const size_t previous = path->count;
             if (binding->is_content || binding->is_deferred ||
-                !compile_forward_path(unit, binding->bound_expression, input, depth, fuel, path, wildcard) ||
+                !compile_forward_path(unit, binding->bound_expression, input, depth, fuel, path, allows_item_demand) ||
                 path->count == previous) {
                 return false;
             }
@@ -390,7 +389,7 @@ static bool compile_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_in
             return false;
         }
         sxml_name_identifier name;
-        if (!named_path_step(unit, step, &name, wildcard)) {
+        if (!named_path_step(unit, step, &name, true)) {
             return false;
         }
         if (!is_batched_step) {
@@ -533,7 +532,7 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
     sxml_name_identifier name;
     if ((axis != SXML_AXIS_CHILD && axis != SXML_AXIS_ATTRIBUTE &&
          axis != SXML_AXIS_DESCENDANT && axis != SXML_AXIS_DESCENDANT_OR_SELF) ||
-        !named_path_step(unit, &step->step, &name, false) || name.index == 0) {
+        !named_path_step(unit, &step->step, &name, true)) {
         return false;
     }
     *path = (sxml_forward_path){.input = step->step.origin, .count = 1, .selects_last = true,
