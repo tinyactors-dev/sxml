@@ -1000,15 +1000,21 @@ static uint64_t sxml_expression_item_demand(const sxml_evaluator_task *task) {
         ? fixed : task->item_demand;
 }
 
+static bool sxml_call_has_inline_arguments(const sxml_call_state *call) {
+    return call->callee != NULL && call->argument_count <= SXML_INLINE_IR_ARGUMENT_COUNT;
+}
+
 /* Releases the arguments of a CALL task. */
 static void sxml_release_arguments(sxml_dynamic_context *context,
                                    sxml_call_state *call) {
+    const bool is_inline = sxml_call_has_inline_arguments(call);
+    sxml_sequence *arguments = is_inline ? call->inline_arguments : call->arguments;
     for (size_t argument_index = 0; argument_index < call->argument_count;
          argument_index += 1) {
-        sxml_sequence_release(call->arguments[argument_index]);
+        sxml_sequence_release(arguments[argument_index]);
     }
-    if (call->arguments != NULL) {
-        sxml_allocator_release(context->allocator, call->arguments);
+    if (!is_inline && arguments != NULL) {
+        sxml_allocator_release(context->allocator, arguments);
     }
     call->arguments = NULL;
     call->argument_count = 0;
@@ -1019,10 +1025,10 @@ static void sxml_machine_pop_frame(sxml_dynamic_context *context, size_t frame_b
     sxml_evaluator_frame_stack *frames = &context->frame_stack;
     while (frames->slot_count_in_use > frame_base) {
         frames->slot_count_in_use -= 1;
-        sxml_evaluator_slot *slot = &frames->slots[frames->slot_count_in_use];
-        sxml_sequence_release(slot->value);
-        slot->value = sxml_sequence_empty();
-        slot->slot_state = SXML_EVALUATOR_SLOT_STATE_ABSENT;
+        const sxml_item item = frames->slots[frames->slot_count_in_use].value.content;
+        if (sxml_item_has_cell(item) || item.representation == SXML_ITEM_REPRESENTATION_NODE) {
+            sxml_item_release(item);
+        }
     }
 }
 
@@ -1210,10 +1216,11 @@ static sxml_status sxml_machine_push_frame(sxml_dynamic_context *context,
         return status;
     }
     frames->slots = elements;
-    for (size_t slot_index = base; slot_index < required; slot_index += 1) {
-        frames->slots[slot_index] = (sxml_evaluator_slot){
-            .value = sxml_sequence_empty(),
-            .slot_state = SXML_EVALUATOR_SLOT_STATE_ABSENT};
+    if (slot_count != 0) {
+        /* All-zero storage is an absent slot with an empty value. */
+        _Static_assert(SXML_EVALUATOR_SLOT_STATE_ABSENT == 0 && SXML_ITEM_REPRESENTATION_NONE == 0,
+                       "Zero-initialized slots are absent");
+        memset(frames->slots + base, 0, slot_count * sizeof(*frames->slots));
     }
     frames->slot_count_in_use = required;
     *frame_base = base;
@@ -1365,6 +1372,7 @@ typedef struct sxml_ir_call {
     /* Owned, moved into the parameter slots; the array is released. */
     sxml_sequence *arguments;
     size_t argument_count;
+    bool arguments_are_inline;
     /* Borrowed from the function item; retained into the slots. */
     sxml_sequence_view captured_values;
 } sxml_ir_call;
@@ -1391,7 +1399,7 @@ static void sxml_machine_fill_frame(sxml_dynamic_context *context,
                           value);
         slot_number += 1;
     }
-    if (call->arguments != NULL) {
+    if (!call->arguments_are_inline && call->arguments != NULL) {
         sxml_allocator_release(context->allocator, call->arguments);
     }
     call->arguments = NULL;
@@ -1488,7 +1496,7 @@ static sxml_status sxml_machine_enter_ir_function(sxml_dynamic_context *context,
              argument_index += 1) {
             sxml_sequence_release(call->arguments[argument_index]);
         }
-        if (call->arguments != NULL) {
+        if (!call->arguments_are_inline && call->arguments != NULL) {
             sxml_allocator_release(context->allocator, call->arguments);
         }
     }
@@ -1725,9 +1733,18 @@ static sxml_status sxml_machine_call_at_place(sxml_dynamic_context *context,
 static sxml_status sxml_machine_step_call(sxml_dynamic_context *context) {
     sxml_evaluator_task *task = sxml_machine_top(context);
     if (task->details.call.callee != NULL) {
+        sxml_sequence inline_arguments[SXML_INLINE_IR_ARGUMENT_COUNT];
+        const bool is_inline = sxml_call_has_inline_arguments(&task->details.call);
+        if (is_inline) {
+            /* The task becomes a return or disappears on tail calls. Keep
+               the arguments independent of it while entering the frame. */
+            memcpy(inline_arguments, task->details.call.inline_arguments,
+                   task->details.call.argument_count * sizeof(*inline_arguments));
+        }
         sxml_ir_call call = {.callee = task->details.call.callee,
-                             .arguments = task->details.call.arguments,
+                             .arguments = is_inline ? inline_arguments : task->details.call.arguments,
                              .argument_count = task->details.call.argument_count,
+                             .arguments_are_inline = is_inline,
                              .captured_values = {.sequences = NULL, .sequence_count = 0}};
         return sxml_machine_enter_ir_function(context, &call);
     }
@@ -5909,19 +5926,27 @@ static sxml_status sxml_start_static_call(sxml_dynamic_context *context,
         return status;
     }
     case SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION: {
-        sxml_sequence *arguments = NULL;
-        status = sxml_machine_copy_atoms(context, static_call->arguments, &arguments);
+        sxml_call_state call = {
+            .callee = sxml_ir_unit_get_function(task->function->unit, target.function),
+            .argument_count = static_call->arguments.atom_count,
+        };
+        if (sxml_call_has_inline_arguments(&call)) {
+            const sxml_ir_atom_view atoms =
+                sxml_ir_unit_get_atoms(task->function->unit, static_call->arguments);
+            call.argument_count = 0;
+            for (size_t index = 0; index < atoms.atom_count; ++index) {
+                status = sxml_machine_copy_atom(context, atoms.atoms[index], &call.inline_arguments[index]);
+                if (status != SXML_STATUS_OK) {
+                    sxml_release_arguments(context, &call);
+                    return status;
+                }
+                call.argument_count += 1;
+            }
+        } else {
+            status = sxml_machine_copy_atoms(context, static_call->arguments, &call.arguments);
+        }
         if (status == SXML_STATUS_OK) {
-            sxml_machine_become_call(
-                context,
-                &(sxml_call_state){
-                    .function_item = {.representation = 0},
-                    .callee = sxml_ir_unit_get_function(task->function->unit,
-                                                        target.function),
-                    .native_function = NULL,
-                    .arguments = arguments,
-                    .argument_count = static_call->arguments.atom_count,
-                    .native_call = NULL});
+            sxml_machine_become_call(context, &call);
         }
         return status;
     }

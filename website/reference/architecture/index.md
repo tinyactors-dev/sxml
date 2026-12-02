@@ -809,3 +809,18 @@ instruction count from 55,709,526 to 16,222,285 with the same
 result. The shared checked multiplication also reduced the
 100,000-step scalar fold from 44,411,354 to 39,711,354
 instructions, with its result unchanged.
+
+## Keeping short static calls on the task stack
+
+Calls of known IR functions with up to three arguments keep
+their owned arguments in existing task storage until the callee
+takes them. Frame creation zeroes the slots together, and frame
+release skips values that own neither cells nor trees.
+
+| One native CLI evaluation | Before | After |
+| --- | ---: | ---: |
+| 100,001 tail calls with a string argument | 806,696,255 | 769,095,486 |
+| Book's workbook compiler | 3,005,530,721 | 2,932,738,166 |
+
+The tail query returned the same string and the workbook XML
+matched byte for byte.

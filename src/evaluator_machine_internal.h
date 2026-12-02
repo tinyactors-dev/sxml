@@ -158,17 +158,25 @@ typedef struct sxml_loop_state {
 } sxml_loop_state;
 
 /* Calls: CALL, NATIVE_STEP. */
+enum { SXML_INLINE_IR_ARGUMENT_COUNT = 3 };
+
 typedef struct sxml_call_state {
     /* Owned; a zero item for a static call. */
     sxml_item function_item;
     const sxml_ir_function *callee;
     const sxml_native_function *native_function;
-    /* CALL: owned arguments in allocator memory. */
-    sxml_sequence *arguments;
+    /* CALL: owned inline for a small static IR call, or in allocator memory. */
+    union {
+        sxml_sequence *arguments;
+        sxml_sequence inline_arguments[SXML_INLINE_IR_ARGUMENT_COUNT];
+    };
     size_t argument_count;
     /* NATIVE_STEP: the call record. */
     sxml_native_call_record *native_call;
 } sxml_call_state;
+
+_Static_assert(sizeof(sxml_call_state) <= sizeof(sxml_loop_state),
+               "Inline static call arguments fit in the existing task state");
 
 /*
  * One step of a part task, which is on top of the task stack: task points
