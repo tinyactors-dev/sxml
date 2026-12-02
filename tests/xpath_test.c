@@ -1972,6 +1972,14 @@ static void test_linear_projections_keep_sequence_semantics(sxml_test_state *sta
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture,
         TEXT("1000000000 13871 15 8000000007 4000000011000000000 4000000013000000000 500000001")));
+    run.expression_text = TEXT(
+        "let $sample := slice(1 to 1000000000, -1, 1, -4), "
+        "$scaled := $sample ! (. * 5 + 7), "
+        "$few := slice($scaled, -1, -13, -3) "
+        "return (count($scaled), min($scaled), max($scaled), sum($scaled), $few)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("250000000 27 5000000007 625000004250000000 27 87 147 207 267")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

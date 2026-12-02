@@ -25,6 +25,7 @@
  */
 #include "evaluator_internal.h"
 #include "function_library_core_internal.h"
+#include "operator_internal.h"
 
 #include <math.h>
 #include <stdalign.h>
@@ -1653,6 +1654,48 @@ static int64_t negate_bound(int64_t bound) {
     return bound == INT64_MIN ? INT64_MAX : -bound;
 }
 
+/* For a stored arithmetic progression, picking indices at a uniform
+   stride is another progression. Two values give its first term and step. */
+static sxml_status try_slice_integer_series(const sxml_function_call *call, sxml_sequence input,
+                                            sxml_integer_progression indices, bool *handled,
+                                            sxml_sequence *result) {
+    *handled = false;
+    sxml_integer_progression values;
+    sxml_integer_range range;
+    uint64_t budget;
+    if (call->dynamic_context == NULL ||
+        !sxml_dynamic_context_plan_budget(call->dynamic_context, &budget) || budget < 2 ||
+        (!sxml_sequence_read_integer_range(input, &range) &&
+         !sxml_sequence_read_integer_progression(input, &values))) {
+        return SXML_STATUS_OK;
+    }
+    sxml_item first;
+    sxml_status status = sxml_sequence_get_item(input,
+        (sxml_item_request){.item_index = (uint64_t)indices.first, .error_record = call->error_record}, &first);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    values = (sxml_integer_progression){.first = first.payload.integer, .count = indices.count};
+    if (indices.count > 1) {
+        sxml_item next;
+        status = sxml_sequence_get_item(input,
+            (sxml_item_request){.item_index = (uint64_t)sxml_integer_progression_at(indices, 1),
+                                .error_record = call->error_record}, &next);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (!sxml_integer_subtract_fits(next.payload.integer, values.first, &values.step)) {
+            return SXML_STATUS_OK;
+        }
+    }
+    status = sxml_dynamic_context_charge_steps(call->dynamic_context, indices.count > 1 ? 2 : 1);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_make_integer_progression(call->item_heap, values, result);
+    }
+    *handled = status == SXML_STATUS_OK;
+    return status;
+}
+
 /*
  * fn:slice($input, $start := 0, $end := 0, $step := 0) (F&O 4.0, section
  * 14.1.13). A negative $STEP is fn:slice(fn:reverse($input), -$S, -$E,
@@ -1716,6 +1759,17 @@ static sxml_status call_slice(const sxml_function_call *call, sxml_sequence *res
                                      .has_end = true,
                                      .end_index = (uint64_t)last},
                          result);
+    }
+    const uint64_t selected = (uint64_t)(last - first) / step + 1;
+    const sxml_integer_progression indices = {
+        .first = is_reversed ? item_count - first : first - 1,
+        .step = selected == 1 ? 0 : (is_reversed ? -(int64_t)step : (int64_t)step),
+        .count = selected,
+    };
+    bool handled;
+    status = try_slice_integer_series(call, input, indices, &handled, result);
+    if (status != SXML_STATUS_OK || handled) {
+        return status;
     }
     sxml_sequence_builder *builder = NULL;
     status = sxml_sequence_builder_create(

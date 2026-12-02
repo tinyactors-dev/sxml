@@ -1021,3 +1021,8 @@ Increasing the input from 100,000 to a billion items took 25,214 native
 instructions for the same operations, including a sum of
 `4000000011000000000`. Packed blocks still use a budget based on the
 number of items they visit.
+
+`fn:slice` can keep the same representation when it samples every
+fourth item or reverses the sampling order. Taking every fourth item
+backward from a million integers, scaling the sample, and computing
+five results took 21,427 instructions, down from 59,630,173.
