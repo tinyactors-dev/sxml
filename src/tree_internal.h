@@ -181,6 +181,11 @@ uint32_t sxml_arena_count_ancestors(sxml_ancestor_count_request request, uint64_
    Returns false if the ordinary XDM string-value rules are needed. */
 bool sxml_arena_flat_untyped_text(sxml_node_reference node, sxml_byte_view *text);
 
+/* Reads a named attribute, with its last relative offset as a hint.
+   Each hit verifies the name and untyped annotation against this row. */
+bool sxml_arena_flat_untyped_attribute(sxml_node_reference origin, sxml_name_identifier name,
+                                       uint32_t *hint, sxml_byte_view *text);
+
 /* Borrows a simple string value directly, or one indexed in preorder. */
 bool sxml_arena_read_string_value(sxml_node_reference node, sxml_byte_view *text);
 bool sxml_arena_read_string_length(sxml_node_reference node, size_t *length);

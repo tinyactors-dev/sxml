@@ -1303,3 +1303,17 @@ went from 275,576,151 to 34,915,347 native instructions. The outputs
 matched, including the selected row IDs. The straight-line catalog
 control used 3% more instructions. A test with invalid values in
 untaken branches checks that those values are never cast.
+
+## Reusing attribute offsets between XML rows
+
+A named attribute read remembers where it found the attribute on
+the previous row. The next read checks that offset against the
+current row's attribute count, name, and type. If the order changes,
+it scans the current row and updates the offset. The hint belongs
+to one execution of the register program.
+
+The straight-line catalog query fell from 52,904,554 to 36,080,668
+native instructions. With 16 unrelated attributes placed before
+the two it reads, the same query fell from 102,226,986 to 36,117,372.
+Both outputs matched, and the tests include rows with alternating
+attribute orders.

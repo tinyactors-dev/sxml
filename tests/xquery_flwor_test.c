@@ -311,7 +311,8 @@ static const value_case value_cases[] = {
     {"for $x allowing empty in () order by $x return (exists($x), 'row')", "false() \"row\""},
     {"for $x in (3, 1, 2) let $label := 'row' order by $x count $n return $label || $n || $x",
      "\"row11\" \"row22\" \"row33\""},
-    {"let $catalog := <catalog>{for $i in 1 to 160 return <row a='{$i}' b='{$i mod 5}'/>}</catalog>, "
+    {"let $catalog := <catalog>{for $i in 1 to 160 return "
+     "if ($i mod 2 eq 0) then <row b='{$i mod 5}' a='{$i}'/> else <row a='{$i}' b='{$i mod 5}'/>}</catalog>, "
      "$rows := $catalog/row, "
      "$values := for $row in $rows return xs:integer($row/@a) + 2 * xs:integer($row/@b), "
      "$selected := $rows[xs:integer(@a) + 2 * xs:integer(@b) gt 159] "

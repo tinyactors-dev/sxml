@@ -723,22 +723,31 @@ typedef struct scalar_batch_output {
     size_t stop_after;
 } scalar_batch_output;
 
-static bool run_selected_lanes(sxml_scalar_instruction instruction, scalar_batch_input input,
-                               size_t start, size_t length, uint32_t active,
+static bool load_attribute_column(const sxml_stored_node_span *nodes, sxml_name_identifier name,
+                                   size_t start, size_t length, uint32_t active,
+                                   uint32_t *hint, int64_t *output) {
+    for (size_t lane = 0; lane < length; ++lane) {
+        if ((active & (UINT32_C(1) << lane)) == 0) {
+            continue;
+        }
+        const sxml_node_reference node = {.tree = nodes->tree,
+            .node_index = {.index = nodes->numbers[start + lane]}};
+        sxml_byte_view text;
+        if (!sxml_arena_flat_untyped_attribute(node, name, hint, &text) ||
+            !sxml_lexical_read_inline_integer(text, &output[lane])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool run_selected_lanes(sxml_scalar_instruction instruction, size_t length, uint32_t active,
                                int64_t *output, const int64_t *left, const int64_t *right) {
     for (size_t lane = 0; lane < length; ++lane) {
         if ((active & (UINT32_C(1) << lane)) == 0) {
             continue;
         }
         switch (instruction.opcode) {
-        case SXML_SCALAR_CAST_ATTRIBUTE: {
-            const sxml_node_reference node = {.tree = input.nodes->tree,
-                .node_index = {.index = input.nodes->numbers[start + lane]}};
-            if (!read_attribute(node, instruction.operand.name, &output[lane])) {
-                return false;
-            }
-            break;
-        }
         case SXML_SCALAR_ARITHMETIC:
             if (!sxml_operator_inline_integer_value((sxml_arithmetic_operator)instruction.operation,
                                                      left[lane], right[lane], &output[lane])) {
@@ -755,6 +764,7 @@ static bool run_selected_lanes(sxml_scalar_instruction instruction, scalar_batch
             break;
         case SXML_SCALAR_BRANCH_FALSE:
         case SXML_SCALAR_JUMP:
+        case SXML_SCALAR_CAST_ATTRIBUTE:
         case SXML_SCALAR_SUM_CHILDREN:
         case SXML_SCALAR_RESTART:
         case SXML_SCALAR_RETURN:
@@ -769,6 +779,10 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
     const sxml_scalar_plan *plan = action->plan;
     const uint32_t arity = action->function->parameter_count;
     int64_t columns[SXML_SCALAR_MAX_SLOTS][SXML_SCALAR_BATCH_SIZE];
+    uint32_t attribute_offsets[SXML_SCALAR_MAX_INSTRUCTIONS];
+    if (input.nodes != NULL) {
+        memset(attribute_offsets, 0, plan->instruction_count * sizeof(*attribute_offsets));
+    }
     scalar_frame constants;
     initialize_registers(plan, &constants);
     for (uint8_t index = 0; index < plan->constant_count; ++index) {
@@ -860,9 +874,13 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
                 }
                 break;
             }
-            if (active != all || instruction.opcode == SXML_SCALAR_CAST_ATTRIBUTE) {
-                if (!run_selected_lanes(instruction, input, start, length, active,
-                                        output, left, columns[instruction.right])) {
+            if (instruction.opcode == SXML_SCALAR_CAST_ATTRIBUTE) {
+                if (!load_attribute_column(input.nodes, instruction.operand.name, start, length,
+                                           active, &attribute_offsets[pc], output)) {
+                    return false;
+                }
+            } else if (active != all) {
+                if (!run_selected_lanes(instruction, length, active, output, left, columns[instruction.right])) {
                     return false;
                 }
             } else if (instruction.opcode == SXML_SCALAR_ARITHMETIC) {
