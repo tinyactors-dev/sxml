@@ -104,7 +104,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 continue;
             }
             const sxml_register_instruction op = plan->instructions[pc];
-            if (op.row >= SXML_REGISTER_ROW_COUNT) {
+            if (op.row >= SXML_REGISTER_ROW_COUNT || (op.row != 0 && plan->inner_path.count == 0)) {
                 return false;
             }
             const unsigned row = op.row == 0 ? ROW : INNER_ROW;

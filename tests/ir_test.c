@@ -2027,6 +2027,11 @@ static void test_register_plan_verification(sxml_test_state *state) {
         },
     };
     SXML_TEST_EXPECT(state, sxml_register_plan_verify(&plan));
+    plan.instructions[2].row = 1;
+    plan.instructions[3].row = 1;
+    SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
+    plan.instructions[2].row = 0;
+    plan.instructions[3].row = 0;
     plan.instructions[3].b = 255;
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
     plan.instructions[3].b = 2;
