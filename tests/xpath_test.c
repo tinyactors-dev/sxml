@@ -1770,6 +1770,24 @@ static void test_stored_atomic_vectors_keep_annotations(sxml_test_state *state) 
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_map_build_projects_keys_and_values_in_input_order(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $m := map:build(1 to 67, fn($x, $p) { ($x + $p) mod 4 }, "
+            "    fn($x, $p) { $x - $p + 2 * $p }) "
+            "return (map:keys($m), head($m(2)), $m(2)[last()], sum($m(2)), count($m(0)))"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2 0 2 134 2312 33")));
+    run.expression_text = TEXT(
+        "map:build(1 to 65, fn($x) { $x mod 2 }, fn($x) { $x idiv (65 - $x) })");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_DYNAMIC_ERROR);
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
@@ -1780,6 +1798,8 @@ static const sxml_test_case xpath_test_cases[] = {
      .function = test_nested_string_values_keep_only_descendant_text},
     {.name = "stored_atomic_vectors_keep_annotations",
      .function = test_stored_atomic_vectors_keep_annotations},
+    {.name = "map_build_projects_keys_and_values_in_input_order",
+     .function = test_map_build_projects_keys_and_values_in_input_order},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

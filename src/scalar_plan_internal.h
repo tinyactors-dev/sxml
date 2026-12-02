@@ -63,3 +63,14 @@ bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call,
                                     sxml_sequence *result);
 SXML_NODISCARD sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call,
                                                         bool *handled, sxml_sequence *result);
+
+typedef struct sxml_scalar_projection {
+    sxml_sequence value;
+    uint64_t steps;
+} sxml_scalar_projection;
+
+/* Projects stored integers with a pure callback (or the default identity).
+   An empty value means no plan ran. The caller charges steps when it commits. */
+SXML_NODISCARD sxml_status sxml_try_scalar_integer_projection(
+    sxml_dynamic_context *context, sxml_sequence input, sxml_sequence action,
+    sxml_scalar_projection *projection);

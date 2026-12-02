@@ -319,6 +319,12 @@ static bool can_read_position(sxml_sequence_type type) {
             (type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) != 0);
 }
 
+static bool can_return_scalar(sxml_sequence_type type) {
+    return accepts_any_scalar(type) ||
+           (type.item_type.index == SXML_TYPE_XS_ANY_ATOMIC_TYPE &&
+            (type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) != 0);
+}
+
 static const sxml_ir_function *find_scalar_action(sxml_dynamic_context *context,
                                                    sxml_item item, bool passes_position) {
     for (;;) {
@@ -331,7 +337,7 @@ static const sxml_ir_function *find_scalar_action(sxml_dynamic_context *context,
             !signature.has_function_type ||
             signature.parameter_types.sequence_type_count != description.arity ||
             !accepts_any_scalar(signature.parameter_types.sequence_types[0]) ||
-            !accepts_any_scalar(signature.result_type)) {
+            !can_return_scalar(signature.result_type)) {
             return NULL;
         }
         if (description.arity == 2) {
@@ -549,6 +555,58 @@ static bool map_integer_batches(const sxml_scalar_plan *plan, scalar_batch_input
     return true;
 }
 
+static sxml_status make_integer_projection(sxml_item_heap *heap, const sxml_scalar_plan *plan,
+                                           scalar_batch_input input, size_t count,
+                                           sxml_scalar_projection *projection) {
+    int64_t *integers;
+    sxml_sequence packed;
+    const sxml_status status = sxml_sequence_allocate_packed_integers(heap, count, &packed, &integers);
+    if (status == SXML_STATUS_LIMIT_EXCEEDED || status == SXML_STATUS_ARITHMETIC_OVERFLOW) {
+        /* The ordinary callback might report an earlier error. */
+        return SXML_STATUS_OK;
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (!map_integer_batches(plan, input, count, integers)) {
+        sxml_sequence_release(packed);
+        return SXML_STATUS_OK;
+    }
+    *projection = (sxml_scalar_projection){.value = packed, .steps = count * (uint64_t)plan->instruction_count};
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_try_scalar_integer_projection(
+    sxml_dynamic_context *context, sxml_sequence input, sxml_sequence action,
+    sxml_scalar_projection *projection) {
+    *projection = (sxml_scalar_projection){0};
+    uint64_t budget;
+    uint64_t count;
+    scalar_batch_input batch;
+    if (context == NULL || !uses_default_frame_limits(context) ||
+        !sxml_dynamic_context_plan_budget(context, &budget) ||
+        !scalar_input_count(input, &count) || count < SXML_SCALAR_BATCH_SIZE ||
+        count > INT64_MAX || (uint64_t)(size_t)count != count || !read_batch_input(input, &batch)) {
+        return SXML_STATUS_OK;
+    }
+    if (action.content.representation == SXML_ITEM_REPRESENTATION_NONE) {
+        sxml_sequence_retain(input);
+        projection->value = input;
+        return SXML_STATUS_OK;
+    }
+    const sxml_ir_function *function = find_scalar_action(context, action.content, true);
+    if (function == NULL || function->scalar_plan == NULL) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_scalar_plan *plan = function->scalar_plan;
+    if (plan->scans_tree || plan->maximum_inline_depth != 0 ||
+        count > budget / (16 + (uint64_t)plan->instruction_count * 8) ||
+        !is_batch_program(plan, function->parameter_count)) {
+        return SXML_STATUS_OK;
+    }
+    return make_integer_projection(context->item_heap, plan, batch, (size_t)count, projection);
+}
+
 static sxml_status map_scalar_items(sxml_dynamic_context *context, const sxml_ir_function *function,
                                     sxml_sequence input, uint64_t count,
                                     sxml_sequence_builder *builder, bool *completed) {
@@ -614,21 +672,13 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
                            read_batch_input(input, &batch);
     sxml_status status;
     if (can_batch) {
-        int64_t *integers;
-        sxml_sequence packed;
-        status = sxml_sequence_allocate_packed_integers(call->item_heap, (size_t)count, &packed, &integers);
-        if (status == SXML_STATUS_LIMIT_EXCEEDED || status == SXML_STATUS_ARITHMETIC_OVERFLOW) {
-            /* The ordinary callback might report an earlier error. */
-            return SXML_STATUS_OK;
-        }
-        if (status != SXML_STATUS_OK) {
+        sxml_scalar_projection projection = {0};
+        status = make_integer_projection(call->item_heap, plan, batch, (size_t)count, &projection);
+        if (status != SXML_STATUS_OK ||
+            projection.value.content.representation == SXML_ITEM_REPRESENTATION_NONE) {
             return status;
         }
-        if (!map_integer_batches(plan, batch, count, integers)) {
-            sxml_sequence_release(packed);
-            return SXML_STATUS_OK;
-        }
-        *result = packed;
+        *result = projection.value;
     } else {
         sxml_sequence_builder *builder = NULL;
         status = sxml_sequence_builder_create(context->allocator,

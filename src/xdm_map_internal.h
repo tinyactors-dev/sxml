@@ -65,6 +65,10 @@ SXML_NODISCARD sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml
 
 bool sxml_map_has_private_assembly(sxml_item_heap *heap, sxml_item map);
 
+/* Makes an empty private ordered block with space for up to capacity keys. */
+SXML_NODISCARD sxml_status sxml_map_make_assembly(sxml_item_heap *heap, size_t capacity,
+                                                 sxml_item *map);
+
 typedef struct sxml_map_batch_merge {
     sxml_sequence maps;
     size_t entry_capacity;

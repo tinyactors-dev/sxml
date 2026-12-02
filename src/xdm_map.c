@@ -394,6 +394,15 @@ static sxml_status sxml_entry_block_allocate(sxml_item_heap *item_heap,
     return SXML_STATUS_OK;
 }
 
+sxml_status sxml_map_make_assembly(sxml_item_heap *heap, size_t capacity, sxml_item *map) {
+    sxml_entry_block *block = NULL;
+    const sxml_status status = sxml_entry_block_allocate(heap, capacity, &block);
+    if (status == SXML_STATUS_OK) {
+        *map = sxml_map_item_from_cell(&block->cell, sxml_builtin_type_identifier(SXML_TYPE_MAP));
+    }
+    return status;
+}
+
 static bool
 sxml_duplicate_key_policy_is_valid(sxml_duplicate_key_policy policy) {
     switch (policy) {

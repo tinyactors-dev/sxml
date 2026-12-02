@@ -13,6 +13,7 @@
 #include "function_library_higher_order_internal.h"
 
 #include "evaluator_internal.h"
+#include "scalar_plan_internal.h"
 #include "xdm_internal.h"
 #include "xdm_map_internal.h"
 #include "sxml/name.h"
@@ -1054,10 +1055,93 @@ static sxml_status step_assembly(const sxml_native_step_request *request,
     return assembly_run(state, call, step);
 }
 
+static sxml_status build_projected_map(const sxml_function_call *call, assembly_state *state,
+                                      const sxml_scalar_projection *keys,
+                                      const sxml_scalar_projection *values, uint64_t count,
+                                      sxml_native_step *step, bool *handled) {
+    sxml_dynamic_context *context = call->dynamic_context;
+    const uint64_t steps = keys->steps + values->steps + count;
+    uint64_t budget;
+    if (!sxml_dynamic_context_plan_budget(context, &budget) || steps > budget) {
+        return SXML_STATUS_OK;
+    }
+    sxml_status status = sxml_map_make_assembly(call->item_heap, (size_t)count, &state->map);
+    if (status == SXML_STATUS_LIMIT_EXCEEDED) {
+        return SXML_STATUS_OK;
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    state->policy = SXML_DUPLICATES_POLICY_COMBINE;
+    sxml_sequence_iterator key_iterator = sxml_sequence_iterator_start(keys->value);
+    sxml_sequence_iterator value_iterator = sxml_sequence_iterator_start(values->value);
+    for (uint64_t index = 0; index < count; ++index) {
+        sxml_iteration_step key, value;
+        status = sxml_sequence_iterator_next(&key_iterator, call->error_record, &key);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_sequence_iterator_next(&value_iterator, call->error_record, &value);
+        }
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (!key.has_item || !value.has_item) {
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+        state->keys = sxml_sequence_from_item(key.item);
+        state->value = sxml_sequence_from_item(value.item);
+        state->key_index = 0;
+        assembly_progress progress = {0};
+        status = assembly_insert(state, call, &progress);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    status = sxml_dynamic_context_charge_steps(context, steps);
+    if (status == SXML_STATUS_OK) {
+        *step = (sxml_native_step){.step_kind = SXML_NATIVE_STEP_KIND_FINISH,
+                                   .result = sxml_sequence_from_item(state->map)};
+        state->map = (sxml_item){0};
+        *handled = true;
+    }
+    return status;
+}
+
+/* Both projections are pure and stored, so they can run in blocks before
+   inserting the results in input order. Duplicate keys still combine. */
+static sxml_status try_projected_map_build(const sxml_native_step_request *request,
+                                          sxml_native_step *step, bool *handled) {
+    const sxml_function_call *call = request->call;
+    const sxml_sequence input = map_argument(call, 0);
+    uint64_t count;
+    if (request->step_number != 0 ||
+        !map_sequence_is_empty(map_argument(call, 3)) ||
+        !sxml_sequence_read_stored_count(input, &count) || count > 32768) {
+        return SXML_STATUS_OK;
+    }
+    sxml_scalar_projection keys;
+    sxml_status status = sxml_try_scalar_integer_projection(
+        call->dynamic_context, input, map_argument(call, 1), &keys);
+    if (status != SXML_STATUS_OK || map_sequence_is_empty(keys.value)) {
+        return status;
+    }
+    sxml_scalar_projection values;
+    status = sxml_try_scalar_integer_projection(
+        call->dynamic_context, input, map_argument(call, 2), &values);
+    if (status == SXML_STATUS_OK && !map_sequence_is_empty(values.value)) {
+        status = build_projected_map(call, request->state, &keys, &values, count, step, handled);
+    }
+    sxml_sequence_release(keys.value);
+    sxml_sequence_release(values.value);
+    return status;
+}
+
 /* map:build($input, $key, $value, $options) (14.4.1). */
 static sxml_status step_build(const sxml_native_step_request *request,
                               sxml_native_step *step) {
-    return step_assembly(request, step, SXML_ASSEMBLY_KIND_BUILD);
+    bool handled = false;
+    const sxml_status status = try_projected_map_build(request, step, &handled);
+    return status != SXML_STATUS_OK || handled ? status
+        : step_assembly(request, step, SXML_ASSEMBLY_KIND_BUILD);
 }
 
 /* map:merge($maps, $options) (14.4.12). */

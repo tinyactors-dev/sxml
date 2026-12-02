@@ -861,3 +861,19 @@ against a shared 10,000-entry map. It fell from 8,721,690,101 to
 71,941,863 instructions. Both runs returned the same value
 checksum, the same 200 successful removals, and the original
 value for key 1.
+
+## Building maps from integer register blocks
+
+`map:build` can use the same integer projection as `for-each`
+for both the key and the value. It reserves an ordered hash
+block once, inserts the pairs in input order, and combines
+duplicates using the ordinary assembly rules. A callback that
+exceeds the integer range falls back to the ordinary evaluator.
+
+| One native CLI evaluation | Before | After |
+| --- | ---: | ---: |
+| Build and read a 10,000-entry map with the default projections | 12,692,683 | 8,318,393 |
+| Project 10,000 key/value pairs with callbacks and combine duplicate keys | 73,257,678 | 8,758,865 |
+
+The callback workload produced 9,973 distinct keys and the
+same combined values. The default workload also matched.
