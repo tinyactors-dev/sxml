@@ -24,6 +24,7 @@
 #include "evaluator_machine_internal.h"
 #include "function_library_core_internal.h"
 #include "operator_internal.h"
+#include "tree_internal.h"
 #include "xdm_internal.h"
 
 #include <stdalign.h>
@@ -3239,6 +3240,53 @@ static sxml_status sxml_coerce_single_item(sxml_dynamic_context *dynamic_context
     return SXML_STATUS_OK;
 }
 
+/* Flat untyped XML nodes each atomize to one untyped atomic value. For
+   an exact built-in integer or double target, the lexical conversion
+   can fill the result column directly. A miss leaves coercion to IR. */
+static bool sxml_coerce_numeric_node_vector(sxml_dynamic_context *context,
+                                           const sxml_coercion_request *request, sxml_sequence *result) {
+    const sxml_sequence_type type = request->sequence_type;
+    const bool is_integer = type.item_type.index == SXML_TYPE_XS_INTEGER;
+    sxml_stored_node_span nodes;
+    uint64_t budget;
+    if ((!is_integer && type.item_type.index != SXML_TYPE_XS_DOUBLE) || request->applies_cast_rules ||
+        !sxml_sequence_read_stored_node_span(request->value, &nodes) || nodes.count < 128 ||
+        !nodes.tree->is_completed_arena || !sxml_occurrence_allows(type.occurrence, nodes.count) ||
+        !sxml_dynamic_context_plan_budget(context, &budget) || nodes.count > budget / 16) {
+        return false;
+    }
+    sxml_sequence packed;
+    int64_t *integers = NULL;
+    sxml_packed_double_output doubles;
+    if (is_integer) {
+        if (sxml_sequence_allocate_packed_integers(context->item_heap, nodes.count, &packed, &integers) !=
+            SXML_STATUS_OK) {
+            return false;
+        }
+    } else {
+        if (sxml_sequence_allocate_packed_doubles(context->item_heap, nodes.count, &doubles) != SXML_STATUS_OK) {
+            return false;
+        }
+        packed = doubles.sequence;
+    }
+    for (size_t index = 0; index < nodes.count; ++index) {
+        const sxml_node_reference node = {.tree = nodes.tree, .node_index = {.index = nodes.numbers[index]}};
+        sxml_byte_view text;
+        if (!sxml_arena_flat_untyped_text(node, &text) ||
+            !(is_integer ? sxml_lexical_read_inline_integer(text, &integers[index])
+                         : sxml_lexical_read_inline_double(text, &doubles.values[index]))) {
+            sxml_sequence_release(packed);
+            return false;
+        }
+    }
+    if (sxml_dynamic_context_charge_steps(context, (uint64_t)nodes.count * 16) != SXML_STATUS_OK) {
+        sxml_sequence_release(packed);
+        return false;
+    }
+    *result = packed;
+    return true;
+}
+
 sxml_status sxml_evaluator_coerce(sxml_dynamic_context *dynamic_context,
                                   const sxml_coercion_request *request,
                                   sxml_sequence *result) {
@@ -3253,6 +3301,10 @@ sxml_status sxml_evaluator_coerce(sxml_dynamic_context *dynamic_context,
         }
         sxml_sequence_retain(request->value);
         *result = request->value;
+        return SXML_STATUS_OK;
+    }
+    if (request->value.content.representation == SXML_ITEM_REPRESENTATION_VECTOR_CELL &&
+        sxml_coerce_numeric_node_vector(dynamic_context, request, result)) {
         return SXML_STATUS_OK;
     }
     sxml_single_coercion single = {.is_decided = false, .value = sxml_sequence_empty()};

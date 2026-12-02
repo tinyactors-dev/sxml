@@ -491,7 +491,7 @@ sxml_write_binary_conversion_text(const sxml_binary_lexical_form *form,
  * The form as a double by Clinger's fast path
  * (sxml_scaled_integer_to_double): the digits, without the point, as the
  * mantissa and the power of ten of the last digit. False when the path does
- * not apply; zero mantissas are left to the general path for their signs.
+ * not apply. A zero mantissa keeps its lexical sign.
  */
 static bool sxml_binary_form_exact_double(const sxml_binary_lexical_form *form,
                                           double *number) {
@@ -507,6 +507,10 @@ static bool sxml_binary_form_exact_double(const sxml_binary_lexical_form *form,
             }
         }
     }
+    if (mantissa == 0) {
+        *number = form->is_negative ? -0.0 : 0.0;
+        return true;
+    }
     /* The exponent is clamped (sxml_cast_exponent_clamp): no overflow. */
     return sxml_scaled_integer_to_double(
         (sxml_scaled_integer){
@@ -514,6 +518,22 @@ static bool sxml_binary_form_exact_double(const sxml_binary_lexical_form *form,
             .mantissa = mantissa,
             .power = form->exponent - (int64_t)form->fraction_digits.byte_count},
         number);
+}
+
+bool sxml_lexical_read_inline_double(sxml_byte_view text, double *value) {
+    sxml_binary_lexical_form form;
+    if (!sxml_split_binary_lexical_form(sxml_xml_text_trim_whitespace(text), &form)) {
+        return false;
+    }
+    if (form.is_nan) {
+        *value = (double)NAN;
+        return true;
+    }
+    if (form.is_infinite) {
+        *value = form.is_negative ? -(double)INFINITY : (double)INFINITY;
+        return true;
+    }
+    return sxml_binary_form_exact_double(&form, value);
 }
 
 static sxml_status

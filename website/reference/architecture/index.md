@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 1,984,875,296 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 570,529,479 |
+| Workbook compiler query | 3,166,099,509 | 1,986,774,277 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 570,998,632 |
 
 Recent execution changes include [sibling counts by rank](#counting-siblings-by-rank),
 [reused integer attribute values](#reusing-parsed-integer-attributes-across-scans),
@@ -2286,3 +2286,18 @@ runs with other windows went from 265,744,451 to 9,001,278 native
 instructions across 150 repetitions. Output matched. The earlier
 single-slice control went from 13,968,163 to 14,421,421 instructions,
 an increase of 3.2%. The new fixture is `segmented-node-slice-sets.xq`.
+
+## Passing XML numbers directly into typed function arguments
+
+A function parameter declared as `xs:integer*` or `xs:double*` can
+receive packed numeric storage directly from a flat, untyped XML
+selection. The conversion reads its XML text with the shared lexical
+readers. For doubles, Clinger's fast path uses exactly representable
+operands to round short decimal forms. Values outside the fast
+conversion use the original coercion rules and diagnostics.
+
+Passing 50,000 prices and 50,000 unit counts into a typed XQuery
+function went from 401,610,749 to 50,851,731 native instructions
+with identical output. Regressions check signed zero, infinity,
+NaN, wider integers, and invalid lexical text. The query and input
+generator are `numeric-argument-coercion*.xq` in the instruction suite.

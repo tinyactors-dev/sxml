@@ -387,6 +387,19 @@ static const value_case value_cases[] = {
      "      else if (xs:integer(@value) lt 0) then 1 else $pass)) "
      "} catch * { local-name-from-QName($err:code) }",
      "1199 2397 3595 4793 \"FORG0001\""},
+    {"declare function local:check($numbers as xs:double*) { "
+     "  (count($numbers), 1e0 div $numbers[1] lt 0e0, "
+     "   $numbers[2] eq xs:double('INF'), not($numbers[3] eq $numbers[3]), $numbers[4] eq 1.25e0) "
+     "}; declare function local:total($numbers as xs:integer*) { sum($numbers) }; "
+     "let $catalog := <catalog>{for $index in 1 to 160 return "
+     "<row price=\"{switch($index) case 1 return ' -0e5 ' case 2 return '+INF' "
+     "case 3 return 'NaN' default return '1.25'}\" units='{$index}' "
+     "invalid=\"{if ($index eq 160) then 'bad' else '2'}\" "
+     "wide=\"{if ($index eq 1) then '9223372036854775808' else '1'}\"/>}</catalog> "
+     "return (local:check($catalog/row/@price), local:total($catalog/row/@units), "
+     "local:total($catalog/row/@wide), "
+     "try { local:check($catalog/row/@invalid) } catch * { local-name-from-QName($err:code) })",
+     "160 true() true() true() true() 12880 9223372036854775967 \"FORG0001\""},
     {"declare namespace s = 'urn:typed-child'; "
      "declare function local:row($i as xs:integer) as element() { "
      "if ($i mod 2 eq 0) then <s:row n='{$i}'/> else <row n='{$i}'/> }; "

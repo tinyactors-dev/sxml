@@ -253,6 +253,8 @@ typedef struct sxml_digit_value_request {
 bool sxml_lexical_read_digits(sxml_digit_value_request request, uint64_t *value);
 /* An xs:integer lexical value that fits int64_t after XML whitespace trimming. */
 bool sxml_lexical_read_inline_integer(sxml_byte_view text, int64_t *value);
+/* A double lexical form that can be converted without conversion text. */
+bool sxml_lexical_read_inline_double(sxml_byte_view text, double *value);
 
 /* -------------------------------------------- Facets: src/cast_facet.c */
 
