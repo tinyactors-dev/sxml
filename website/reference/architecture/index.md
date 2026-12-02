@@ -2687,11 +2687,45 @@ against the collected references.
 These are native instruction counts from one evaluation after one
 warm-up per workload. All three results matched byte for byte.
 
-The [OSM benchmark](https://github.com/tinyactors-dev/sxml/tree/main/tests/bench/instructions/osm)
-can load an extract once per engine and put each query's evaluation
-in its own Callgrind region. For the separate Monaco load measurements,
-SXML used 8,671,932,773 instructions and BaseX used 3,762,852,846.
-Inventory preparation used 780,947 in SXML and 1,079,299,991 in BaseX,
-including JVM work triggered during BaseX preparation. BaseX binds
-the document before optimizing the query. SXML binds it when the
-prepared query is evaluated.
+### Read the join key during the scan
+
+The next profile showed the membership scan reconstructing a node
+reference for each candidate and looking up its ID twice, first to
+find the attribute and then to read it. The arena cursor now returns
+the stored key and candidate node number together. Only matching node
+numbers go into the result. In a fresh-process Monaco comparison
+with equal warm-up, this cut the resolution query from 21,008,724
+to 17,925,023 instructions. The result matched byte for byte.
+
+### Loading and query preparation
+
+The OSM benchmark runner in `tests/bench/instructions/osm` can load an
+extract once per engine and put each query's evaluation in its own
+Callgrind region. The Monaco load and preparation measurements used
+separate fresh processes.
+
+| Monaco phase | SXML | BaseX 13.1 |
+| --- | ---: | ---: |
+| Load XML | 8,671,932,773 | 3,762,852,846 |
+| Prepare inventory | 786,938 | 1,082,509,696 |
+| Prepare highway classes | 913,779 | 1,097,816,645 |
+| Prepare way-node resolution | 1,821,633 | 1,130,183,140 |
+
+The loading region covers parsing and building the in-memory document.
+Preparation includes JVM work triggered during BaseX compilation.
+BaseX binds the document before optimizing the query. SXML binds it
+when the prepared query is evaluated.
+
+### Check the larger extract
+
+The Luxembourg extract is 790,647,911 bytes, about 77 times the size
+of the Monaco input. In the separate inventory run, SXML used 11,206
+evaluator instructions and BaseX used 22,139. Each engine retained
+its in-memory document and ran one warm-up. Their output matched
+byte for byte.
+
+The earlier SXML build, before the bounded scan and join-key changes,
+used 1,342,326,930 instructions for highway classes and 8,948,906,772
+for way-node resolution on Luxembourg. Both outputs match the BaseX
+verification run. Paired instruction counts for those queries and
+separate Luxembourg load and preparation measurements are pending.
