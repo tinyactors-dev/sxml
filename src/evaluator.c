@@ -7281,6 +7281,15 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
                  !sxml_machine_peek_atom(context, plan->entry_value, &inputs.value))) {
                 return false;
             }
+            const size_t depth = context->task_stack.task_count;
+            if (plan->may_consume_base && depth >= 2 && !task->delivers_content) {
+                const sxml_evaluator_task *frame = &context->task_stack.tasks[depth - 2];
+                if (frame->task_kind == SXML_EVALUATOR_TASK_KIND_RETURN &&
+                    frame->function == task->function && frame->frame_base == task->frame_base) {
+                    inputs.movable_base = &context->frame_stack.slots[
+                        task->frame_base + plan->base_map.slot.value - 1].value;
+                }
+            }
             *status = sxml_register_append_plan_run(context, &inputs, &handled, &result);
         } else {
             sxml_item item;

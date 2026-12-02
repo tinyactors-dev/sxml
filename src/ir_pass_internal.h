@@ -167,6 +167,11 @@ SXML_NODISCARD sxml_status sxml_ir_set_item_demands(const sxml_ir_pass_request *
  */
 SXML_NODISCARD sxml_status sxml_ir_read_globals_lazily(const sxml_ir_pass_request *request);
 
+/* Proves nothing in the rest of a frame reads slot. The caller must
+ * separately establish that continuation is in tail position. */
+bool sxml_ir_tail_does_not_read_slot(const sxml_ir_unit *unit,
+                                     sxml_ir_expression_index continuation, sxml_ir_slot slot);
+
 /*
  * The passes compile runs, in order (src/ir.c, packet 1.12):
  * {"verify", sxml_ir_verify}, {"descendant", sxml_ir_shorten_descendant_paths},

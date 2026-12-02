@@ -247,6 +247,39 @@ sxml_status sxml_register_distinct_plan_run(sxml_dynamic_context *context,
     return SXML_STATUS_OK;
 }
 
+/* Prove the complete replay-free input before taking the caller's
+   reference. A failed allocation then discards private assembly state. */
+static sxml_status try_append_owned(sxml_item_heap *heap,
+    const sxml_register_append_inputs *inputs, uint64_t count, bool *handled, sxml_item *output) {
+    sxml_item keys[32];
+    if (inputs->movable_base == NULL || count == 0 || count > sizeof(keys) / sizeof(*keys) ||
+        !sxml_item_is_atomic(inputs->value.content) ||
+        !sxml_map_has_private_assembly(heap, inputs->base)) {
+        return SXML_STATUS_OK;
+    }
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(inputs->keys);
+    for (size_t i = 0; i < count; ++i) {
+        sxml_iteration_step step;
+        if (sxml_sequence_iterator_next(&iterator, NULL, &step) != SXML_STATUS_OK ||
+            !step.has_item || !sxml_item_is_atomic(step.item)) {
+            return SXML_STATUS_OK;
+        }
+        keys[i] = step.item;
+    }
+    *inputs->movable_base = sxml_sequence_empty();
+    sxml_item map = inputs->base;
+    for (size_t i = 0; i < count; ++i) {
+        const sxml_status status = sxml_map_assembly_put(heap, &map, keys[i], inputs->value, true);
+        if (status != SXML_STATUS_OK) {
+            sxml_item_release(map);
+            return status;
+        }
+    }
+    *output = map;
+    *handled = true;
+    return SXML_STATUS_OK;
+}
+
 sxml_status sxml_register_append_plan_run(sxml_dynamic_context *context,
                                           const sxml_register_append_inputs *inputs,
                                           bool *handled, sxml_sequence *result) {
@@ -260,11 +293,17 @@ sxml_status sxml_register_append_plan_run(sxml_dynamic_context *context,
         return SXML_STATUS_OK;
     }
     sxml_item map;
-    const sxml_status status = sxml_map_append_keys(context->item_heap,
-        &(sxml_map_key_append){.base = inputs->base, .keys = inputs->keys, .key_count = (size_t)count,
-                              .value = inputs->value}, &map);
+    sxml_status status = try_append_owned(context->item_heap, inputs, count, handled, &map);
     if (status != SXML_STATUS_OK) {
-        return SXML_STATUS_OK;
+        return status;
+    }
+    if (!*handled) {
+        status = sxml_map_append_keys(context->item_heap,
+            &(sxml_map_key_append){.base = inputs->base, .keys = inputs->keys, .key_count = (size_t)count,
+                                  .value = inputs->value}, &map);
+        if (status != SXML_STATUS_OK) {
+            return SXML_STATUS_OK;
+        }
     }
     const sxml_status charged = sxml_dynamic_context_charge_steps(context, count * 8);
     if (charged != SXML_STATUS_OK) {

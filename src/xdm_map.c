@@ -2251,6 +2251,14 @@ sxml_status sxml_map_put_if_absent(sxml_item_heap *item_heap,
         map);
 }
 
+bool sxml_map_has_private_assembly(sxml_item_heap *heap, sxml_item map) {
+    if (sxml_map_get_variety(map) != SXML_MAP_VARIETY_PERSISTENT_MAP) {
+        return false;
+    }
+    const sxml_persistent_map *assembly = sxml_persistent_map_of(map);
+    return assembly->cell.state.reference_count == 1 && assembly->cell.item_heap == heap;
+}
+
 sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml_item *map,
                                   sxml_item key, sxml_sequence value, bool keeps_existing) {
     if (sxml_map_get_variety(*map) == SXML_MAP_VARIETY_PERSISTENT_MAP && sxml_item_is_atomic(key)) {

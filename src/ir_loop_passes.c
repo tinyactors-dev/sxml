@@ -292,6 +292,52 @@ static expression_atoms atoms_of(const sxml_ir_expression *expression) {
     return read;
 }
 
+static bool has_slot_read(sxml_ir_atom_view atoms, sxml_ir_slot slot) {
+    for (size_t index = 0; index < atoms.atom_count; ++index) {
+        const sxml_ir_atom atom = atoms.atoms[index];
+        if (atom.atom_kind == SXML_IR_ATOM_KIND_SLOT && atom.slot.value == slot.value) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool sxml_ir_tail_does_not_read_slot(const sxml_ir_unit *unit,
+                                     sxml_ir_expression_index continuation, sxml_ir_slot slot) {
+    if (continuation.value == 0) {
+        return true;
+    }
+    sxml_ir_expression_index pending[64] = {continuation};
+    size_t count = 1;
+    for (unsigned fuel = 256; count != 0 && fuel != 0; --fuel) {
+        const sxml_ir_expression *expression = sxml_ir_unit_get_expression(unit, pending[--count]);
+        if (!kind_is_plain(expression->expression_kind) || expression->deferred_input.value != 0 ||
+            (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET && expression->let.is_deferred)) {
+            return false;
+        }
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
+            expression->static_call.target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
+            (expression->static_call.target.native_function->properties &
+             (SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT | SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS |
+              SXML_NATIVE_FUNCTION_TAKES_CALLER_FOCUS)) != 0) {
+            return false;
+        }
+        const expression_atoms read = atoms_of(expression);
+        if (has_slot_read((sxml_ir_atom_view){.atoms = read.atoms, .atom_count = read.atom_count}, slot) ||
+            has_slot_read(sxml_ir_unit_get_atoms(unit, read.list), slot)) {
+            return false;
+        }
+        const expression_children children = children_of(expression);
+        if (children.child_count > sizeof(pending) / sizeof(*pending) - count) {
+            return false;
+        }
+        for (size_t index = 0; index < children.child_count; ++index) {
+            pending[count++] = children.children[index];
+        }
+    }
+    return count == 0;
+}
+
 /* ------------------------------------------------------------- The pass */
 
 /* What the pass knows of a function: whether its body is plain. */

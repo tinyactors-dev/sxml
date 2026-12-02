@@ -5,6 +5,7 @@
 #include "scalar_plan_internal.h"
 
 #include "function_library_internal.h"
+#include "ir_pass_internal.h"
 #include "memory_internal.h"
 #include "operator_internal.h"
 #include "text_form_internal.h"
@@ -1141,6 +1142,9 @@ static bool compile_map_append(reader row, sxml_register_plan *plan) {
     if (implicit_true.value == 0) {
         plan->entry_value = arguments.atoms[1];
     }
+    plan->may_consume_base = plan->base_map.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
+        !reads(plan->entry_value, plan->base_map.slot) &&
+        sxml_ir_tail_does_not_read_slot(row.unit, plan->continuation, plan->base_map.slot);
     emit(plan, SXML_REGISTER_APPEND_MAP_KEYS, 0, 0);
     return true;
 }
@@ -1600,6 +1604,9 @@ sxml_status sxml_register_plan_write(const sxml_ir_unit *unit, sxml_memory_view 
             case SXML_REGISTER_APPEND_MAP_KEYS:
             case SXML_REGISTER_COUNT_COLLECTION:
             case SXML_REGISTER_READ_STRING_LENGTH:
+                if (instruction.opcode == SXML_REGISTER_APPEND_MAP_KEYS && plan->may_consume_base) {
+                    sxml_text_form_write_text(&out, " may reuse private base");
+                }
                 if (plan->result_slot.value != 0) {
                     sxml_text_form_write_text(&out, " -> $");
                     sxml_text_form_write_unsigned(&out, plan->result_slot.value);

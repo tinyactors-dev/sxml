@@ -726,3 +726,16 @@ Three wide dependency-graph evaluations fell from 27,796,456 to
 22,048,744 instructions. The chain fell from 25,876,799 to
 25,505,693. Both graph checksums matched. The chain still spends
 about 43% of its instructions extending the persistent visited map.
+
+## Reusing a map after its last read
+
+An append plan can take the base map out of a frame that is about
+to return when the rest of the IR does not read that slot. The
+runtime verifies that the map has one owner and that the complete
+batch is ready before it updates the map. Shared maps and earlier
+snapshots keep the persistent update path and their insertion order.
+
+Three chain-graph evaluations fell from 25,505,693 to 16,192,751
+instructions. The wide graph moved from 22,048,744 to 21,952,137.
+The graph checksums and a test that retains the caller's original
+map agreed with the previous evaluator.

@@ -1083,6 +1083,7 @@ static void test_register_appends_map_keys(sxml_test_state *state) {
         (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
         &size) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, strstr(plan, "AppendMapKeys") != NULL);
+    SXML_TEST_EXPECT(state, strstr(plan, "may reuse private base") == NULL);
     sxml_xquery_query_destroy(compiled);
     query_run run = {.expression_text = query};
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
@@ -1101,6 +1102,28 @@ static void test_register_appends_map_keys(sxml_test_state *state) {
         "return ($m?x, $m?y)");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("7 0")));
+
+    run.expression_text = TEXT(
+        "declare function local:grow($seen, $i) { "
+        "if ($i gt 16) then $seen else "
+        "let $keys := $i to ($i + 1) "
+        "let $next := map:merge(($seen, for $key in $keys return map:entry($key, true()))) "
+        "return local:grow($next, $i + 2) }; "
+        "let $seed := map:put(map {0: true()}, 1, true()), $out := local:grow($seed, 2) "
+        "return (map:size($seed), map:size($out), map:contains($seed, 16), map:contains($out, 16))");
+    SXML_TEST_REQUIRE(state, sxml_xquery_query_create(
+        fixture_allocator(&test_fixture),
+        &(sxml_xquery_query_configuration){.processor = test_fixture.processor,
+                                          .expression_text = run.expression_text},
+        &compiled) == SXML_STATUS_OK);
+    memset(plan, 0, sizeof(plan));
+    SXML_TEST_EXPECT(state, sxml_xquery_query_write_plan(compiled,
+        (sxml_memory_view){.bytes = (uint8_t *)plan, .byte_count = sizeof(plan) - 1},
+        &size) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strstr(plan, "AppendMapKeys may reuse private base") != NULL);
+    sxml_xquery_query_destroy(compiled);
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("2 18 false true")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

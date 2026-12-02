@@ -100,6 +100,7 @@ typedef struct sxml_register_plan {
     sxml_ir_atom membership_map;
     bool keeps_present;
     sxml_ir_atom base_map;
+    bool may_consume_base;
     /* No atom means the hoisted value is true(). */
     sxml_ir_atom entry_value;
     /* When set, bind the scalar result and enter the remaining IR. */
@@ -159,6 +160,8 @@ typedef struct sxml_register_append_inputs {
     sxml_item base;
     sxml_sequence keys;
     sxml_sequence value;
+    /* Owned frame slot proven dead after a successful append. */
+    sxml_sequence *movable_base;
 } sxml_register_append_inputs;
 
 SXML_NODISCARD sxml_status sxml_register_append_plan_run(

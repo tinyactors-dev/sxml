@@ -53,6 +53,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
         return (plan->result_slot.value != 0) == (plan->continuation.value != 0) &&
                plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE &&
                plan->base_map.atom_kind != SXML_IR_ATOM_KIND_NONE &&
+               (!plan->may_consume_base || plan->base_map.atom_kind == SXML_IR_ATOM_KIND_SLOT) &&
                plan->path.count == 0 && plan->instruction_count == 1 &&
                plan->instructions[0].opcode == SXML_REGISTER_APPEND_MAP_KEYS;
     }
