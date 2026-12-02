@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 2,049,152,066 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 584,302,175 |
+| Workbook compiler query | 3,166,099,509 | 2,006,915,022 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 576,728,726 |
 
 Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
 [descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
@@ -1978,3 +1978,21 @@ Wider values or mixed numeric columns use the ordinary comparator.
 Both workloads produced identical output. The workbook and C queries
 also matched, with fewer than 0.02% additional instructions each
 since the previous measured checkpoint.
+
+## Reusing small XDM cell allocations
+
+After releasing a cell's contents, an item heap using the default
+allocator can retain one small allocation per slot and reuse it only
+for the same byte count and a compatible alignment. The cache retains
+at most 8 KiB, drains on memory pressure and at heap finalization,
+and stays disabled for custom or explicitly bounded heaps.
+
+| Workload | Before | With cell reuse |
+| --- | ---: | ---: |
+| Format and measure 60,000 integers | 188,043,244 | 175,685,664 |
+| Workbook compiler query | 2,049,486,569 | 2,006,915,022 |
+| C experiment query | 584,384,685 | 576,728,726 |
+
+All three outputs matched. Recycling allocations reduced the workbook
+and C query counts by 2.08% and 1.31%. The changes use the item heap's
+injected allocator for every backing allocation and release.

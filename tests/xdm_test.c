@@ -350,6 +350,31 @@ static void test_cell_requests_are_checked(sxml_test_state *state) {
     heap_fixture_destroy(&fixture);
 }
 
+static void test_reused_cells_respect_alignment_and_live_counts(sxml_test_state *state) {
+    heap_fixture fixture;
+    SXML_TEST_REQUIRE(state, default_heap_fixture_create(&fixture) == SXML_STATUS_OK);
+    sxml_cell_request request = {.cell_class = &chain_cell_class, .byte_count = sizeof(chain_cell),
+                                 .alignment = alignof(sxml_cell)};
+    sxml_cell *cell = NULL;
+    SXML_TEST_REQUIRE(state, sxml_item_heap_allocate_cell(fixture.item_heap, &request, &cell) == SXML_STATUS_OK);
+    sxml_item_heap_discard_cell(cell);
+    SXML_TEST_EXPECT(state, live_byte_count(&fixture) == 0);
+    request.alignment = 2 * alignof(sxml_cell);
+    sxml_cell *aligned = NULL;
+    SXML_TEST_REQUIRE(state, sxml_item_heap_allocate_cell(fixture.item_heap, &request, &aligned) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, (uintptr_t)aligned % request.alignment == 0);
+    request.alignment = alignof(sxml_cell);
+    sxml_cell *reused = NULL;
+    SXML_TEST_REQUIRE(state, sxml_item_heap_allocate_cell(fixture.item_heap, &request, &reused) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, reused == cell && reused != aligned);
+    SXML_TEST_EXPECT(state, live_cell_count(&fixture) == 2);
+    SXML_TEST_EXPECT(state, live_byte_count(&fixture) == 2 * sizeof(chain_cell));
+    sxml_item_heap_discard_cell(reused);
+    sxml_item_heap_discard_cell(aligned);
+    SXML_TEST_EXPECT(state, live_byte_count(&fixture) == 0);
+    heap_fixture_destroy(&fixture);
+}
+
 static void test_heap_stops_at_maximum_byte_count(sxml_test_state *state) {
     heap_fixture fixture;
     SXML_TEST_REQUIRE(state,
@@ -943,6 +968,8 @@ static const sxml_test_case xdm_test_cases[] = {
      .function = test_immortal_cells_ignore_counting},
     {.name = "cell_requests_are_checked",
      .function = test_cell_requests_are_checked},
+    {.name = "reused_cells_respect_alignment_and_live_counts",
+     .function = test_reused_cells_respect_alignment_and_live_counts},
     {.name = "heap_stops_at_maximum_byte_count",
      .function = test_heap_stops_at_maximum_byte_count},
     {.name = "heap_allocator_counts_hidden_headers",

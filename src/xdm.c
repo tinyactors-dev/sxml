@@ -17,6 +17,9 @@
 
 /* ------------------------------------------------------------ Item heap */
 
+/* One reusable allocation per slot, with at most 8 KiB retained. */
+enum { SXML_CELL_CACHE_SLOT_COUNT = 32, SXML_CELL_CACHE_MAXIMUM_SIZE = 256 };
+
 struct sxml_item_heap {
     sxml_item_heap_configuration configuration;
     /* The allocator sxml_item_heap_create used; the null allocator for a
@@ -29,6 +32,9 @@ struct sxml_item_heap {
        released; see "Cells" in src/xdm_internal.h. */
     sxml_cell *pending_cells;
     bool is_releasing_cells;
+    /* Bounded and custom allocators retain their allocation behavior. */
+    bool can_cache_cells;
+    sxml_cell *cell_cache[SXML_CELL_CACHE_SLOT_COUNT];
     sxml_decimal_configuration decimal_configuration;
     /* The raised error (D41): its copied text in one block, and its
        value. */
@@ -81,6 +87,9 @@ sxml_status sxml_item_heap_initialize(
         .issued_tree_identifier_count = 0,
         .pending_cells = NULL,
         .is_releasing_cells = false,
+        .can_cache_cells = configuration->maximum_byte_count == 0 &&
+            configuration->allocator.state == NULL &&
+            configuration->allocator.operations == sxml_default_allocator().operations,
         .has_raised_error = false,
         .raised_error_text = {.memory = NULL, .byte_count = 0},
         .raised_error_has_value = false,
@@ -97,11 +106,21 @@ sxml_status sxml_item_heap_initialize(
     return SXML_STATUS_OK;
 }
 
+static void sxml_item_heap_trim_cell_cache(sxml_item_heap *item_heap) {
+    for (size_t index = 0; index < SXML_CELL_CACHE_SLOT_COUNT; ++index) {
+        sxml_allocator_release(item_heap->configuration.allocator, item_heap->cell_cache[index]);
+        item_heap->cell_cache[index] = NULL;
+    }
+}
+
 void sxml_item_heap_finalize(sxml_item_heap *item_heap) {
     if (item_heap == NULL) {
         return;
     }
     sxml_item_heap_clear_raised_error(item_heap);
+    if (item_heap->can_cache_cells) {
+        sxml_item_heap_trim_cell_cache(item_heap);
+    }
 }
 
 sxml_status sxml_item_heap_create(
@@ -195,6 +214,10 @@ sxml_status sxml_item_heap_allocate_bytes(sxml_item_heap *item_heap,
     void *allocation = NULL;
     sxml_status status = sxml_allocator_allocate(
         item_heap->configuration.allocator, request, &allocation);
+    if (status == SXML_STATUS_OUT_OF_MEMORY && item_heap->can_cache_cells) {
+        sxml_item_heap_trim_cell_cache(item_heap);
+        status = sxml_allocator_allocate(item_heap->configuration.allocator, request, &allocation);
+    }
     if (status != SXML_STATUS_OK) {
         return status;
     }
@@ -285,6 +308,10 @@ sxml_allocator sxml_item_heap_as_allocator(sxml_item_heap *item_heap) {
 
 /* ------------------------------------------------------------------ Cells */
 
+static size_t sxml_cell_cache_slot(size_t byte_count) {
+    return (byte_count ^ (byte_count >> 5)) & (SXML_CELL_CACHE_SLOT_COUNT - 1);
+}
+
 sxml_status sxml_item_heap_allocate_cell(sxml_item_heap *item_heap,
                                          const sxml_cell_request *request,
                                          sxml_cell **cell) {
@@ -295,13 +322,22 @@ sxml_status sxml_item_heap_allocate_cell(sxml_item_heap *item_heap,
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     void *memory = NULL;
-    sxml_status status = sxml_item_heap_allocate_bytes(
-        item_heap,
-        (sxml_allocation_request){.byte_count = request->byte_count,
-                                  .alignment = request->alignment},
-        &memory);
-    if (status != SXML_STATUS_OK) {
-        return status;
+    if (item_heap->can_cache_cells && request->byte_count <= SXML_CELL_CACHE_MAXIMUM_SIZE &&
+        request->alignment == alignof(sxml_cell)) {
+        sxml_cell **slot = &item_heap->cell_cache[sxml_cell_cache_slot(request->byte_count)];
+        if (*slot != NULL && (*slot)->byte_count == request->byte_count) {
+            memory = *slot;
+            *slot = NULL;
+            item_heap->live_byte_count += request->byte_count;
+        }
+    }
+    if (memory == NULL) {
+        const sxml_allocation_request allocation = {
+            .byte_count = request->byte_count, .alignment = request->alignment};
+        sxml_status status = sxml_item_heap_allocate_bytes(item_heap, allocation, &memory);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
     }
     sxml_cell *new_cell = memory;
     *new_cell = (sxml_cell){
@@ -319,6 +355,14 @@ sxml_status sxml_item_heap_allocate_cell(sxml_item_heap *item_heap,
 static void sxml_item_heap_free_cell(sxml_cell *cell) {
     sxml_item_heap *item_heap = cell->item_heap;
     item_heap->live_cell_count -= 1;
+    if (item_heap->can_cache_cells && cell->byte_count <= SXML_CELL_CACHE_MAXIMUM_SIZE) {
+        sxml_cell **slot = &item_heap->cell_cache[sxml_cell_cache_slot(cell->byte_count)];
+        if (*slot == NULL) {
+            item_heap->live_byte_count -= cell->byte_count;
+            *slot = cell;
+            return;
+        }
+    }
     sxml_item_heap_release_bytes(
         item_heap,
         (sxml_heap_bytes){.memory = cell, .byte_count = cell->byte_count});
