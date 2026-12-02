@@ -1108,8 +1108,12 @@ static void sxml_release_sort_state(sxml_dynamic_context *context,
 /* Releases what task holds (not the task's place on the stack). */
 static void sxml_machine_release_task(sxml_dynamic_context *context,
                                       sxml_evaluator_task *task) {
-    sxml_sequence_release(task->prepared_predicate);
-    sxml_release_sequence_cursor(context, task->input_cursor);
+    if (task->prepared_predicate.content.representation != SXML_ITEM_REPRESENTATION_NONE) {
+        sxml_sequence_release(task->prepared_predicate);
+    }
+    if (task->input_cursor != NULL) {
+        sxml_release_sequence_cursor(context, task->input_cursor);
+    }
     if (task->counts_depth) {
         context->evaluation_depth -= 1;
         task->counts_depth = false;
@@ -1117,12 +1121,18 @@ static void sxml_machine_release_task(sxml_dynamic_context *context,
     switch (task->task_kind) {
     case SXML_EVALUATOR_TASK_KIND_EXPRESSION: {
         sxml_loop_state *loop = &task->details.loop;
-        sxml_sequence_release(loop->input);
-        loop->input = sxml_sequence_empty();
-        sxml_sequence_builder_destroy(loop->builder);
-        loop->builder = NULL;
-        sxml_release_sort_state(context, loop->sort_state);
-        loop->sort_state = NULL;
+        if (loop->input.content.representation != SXML_ITEM_REPRESENTATION_NONE) {
+            sxml_sequence_release(loop->input);
+            loop->input = sxml_sequence_empty();
+        }
+        if (loop->builder != NULL) {
+            sxml_sequence_builder_destroy(loop->builder);
+            loop->builder = NULL;
+        }
+        if (loop->sort_state != NULL) {
+            sxml_release_sort_state(context, loop->sort_state);
+            loop->sort_state = NULL;
+        }
         return;
     }
     case SXML_EVALUATOR_TASK_KIND_CALL:
@@ -7873,16 +7883,17 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
                     break;
                 }
                 task->phase = 1;
-                sxml_evaluator_task bound = sxml_expression_task(
-                    task->function, task->frame_base, expression->let.bound_expression);
                 /* A content LET's value goes into the construction (D166). */
-                bound.delivers_content = task->delivers_content && expression->let.is_content;
-                const sxml_ir_expression *operand = sxml_ir_unit_get_expression(task->function->unit, bound.expression);
-                if (!bound.delivers_content && sxml_expression_kind_is_leaf(operand->expression_kind) &&
+                const bool delivers_content = task->delivers_content && expression->let.is_content;
+                const sxml_ir_expression *operand = sxml_ir_unit_get_expression(
+                    task->function->unit, expression->let.bound_expression);
+                if (!delivers_content && sxml_expression_kind_is_leaf(operand->expression_kind) &&
                     sxml_machine_charge_inline_step(context)) {
                     const sxml_status status = sxml_make_leaf_value(context, operand, &value);
                     if (status != SXML_STATUS_OK) {
                         /* Preserve the operand as the source of its error. */
+                        const sxml_evaluator_task bound = sxml_expression_task(
+                            task->function, task->frame_base, expression->let.bound_expression);
                         const sxml_status pushed = sxml_machine_push(context, &bound);
                         return pushed == SXML_STATUS_OK ? status : pushed;
                     }
@@ -7895,6 +7906,9 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
                         return SXML_STATUS_OK;
                     }
                 } else {
+                    sxml_evaluator_task bound = sxml_expression_task(
+                        task->function, task->frame_base, expression->let.bound_expression);
+                    bound.delivers_content = delivers_content;
                     const size_t task_count = context->task_stack.task_count;
                     const sxml_status status = sxml_machine_push_operand(context, &bound);
                     if (status != SXML_STATUS_OK || context->task_stack.task_count != task_count ||

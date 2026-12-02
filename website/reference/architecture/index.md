@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 2,081,895,398 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 592,905,858 |
+| Workbook compiler query | 3,166,099,509 | 2,054,146,805 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 585,359,074 |
 
 Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
 [descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
@@ -1726,3 +1726,18 @@ Changing the previous array fixture to select its final items with
 `[last() + 1 - 1]` took 5,353,683,753 native instructions before this
 change and 71,299 after. The outputs matched. The same mechanism covers
 `[last() - 1]`, `[last() idiv 2]`, and Boolean tests on the length.
+
+## Avoiding transient evaluator tasks
+
+A simple operand that writes directly into a local binding now creates
+an operand task only if it needs to suspend or report an error.
+Finishing an expression skips cleanup calls for loop state and cursors
+that were never allocated. The evaluator keeps the usual instruction
+charges and error locations.
+
+| Query | Before | After |
+| --- | ---: | ---: |
+| Workbook compiler | 2,081,924,965 | 2,054,146,805 |
+| C experiment on preprocessed `memory.c` | 592,914,215 | 585,359,074 |
+
+Both generated outputs matched byte for byte.
