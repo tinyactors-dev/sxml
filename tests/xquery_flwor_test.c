@@ -692,6 +692,14 @@ static const value_case value_cases[] = {
      "return (fn() { string($key) })() || ':' || $row/@n",
      "\"2:2\" \"2:6\" \"2:10\" \"2:14\" \"2:18\" \"2:22\" "
      "\"1:1\" \"1:5\" \"1:9\" \"1:13\" \"1:17\" \"1:21\""},
+    {"declare function local:rows($tree) { $tree/site/row }; "
+     "let $tree := document { <site>{for $i in 1 to 2050 return <row id='{$i}'/>}</site> }, "
+     "$other := document { <site><row/><row/></site> } "
+     "return for $doc in ($tree, $other, $tree) "
+     "let $rows := local:rows($doc) "
+     "return (count($rows), count($rows/@id), count(subsequence($rows, 2)/@id), "
+     "local:rows($doc)[last()] is $rows[last()])",
+     "2050 2050 2049 true() 2 0 0 true() 2050 2050 2049 true()"},
     {"declare function local:key($row as element()) { $row/@id }; "
      "declare function local:id($row) { local:key($row) }; "
      "declare function local:buyer($row) { $row/buyer/@person }; "

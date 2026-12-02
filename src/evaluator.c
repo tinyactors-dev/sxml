@@ -7622,7 +7622,7 @@ static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forwa
         /* Each child or attribute belongs to one origin. The ordered
            span certifies distinct origins even when their subtrees overlap. */
         uint64_t examined;
-        const uint32_t count = sxml_arena_count_axis_span(&(sxml_axis_span_count_request){
+        const uint32_t count = sxml_evaluator_count_axis_span(&(sxml_axis_span_count_request){
             .tree = origins.tree, .origins = {.numbers = origins.numbers, .count = origins.count},
             .axis = step.axis, .name = step.name, .matches_nodes = path->axis_count_matches_nodes}, &examined);
         *status = sxml_dynamic_context_charge_steps(context, examined + 1);

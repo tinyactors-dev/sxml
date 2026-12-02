@@ -935,6 +935,10 @@ SXML_NODISCARD sxml_status sxml_evaluator_run_forward_path(
     sxml_dynamic_context *context, const sxml_forward_path *path,
     sxml_node_reference root, sxml_sequence *result, uint64_t *step_count);
 
+struct sxml_axis_span_count_request;
+uint32_t sxml_evaluator_count_axis_span(const struct sxml_axis_span_count_request *request,
+                                       uint64_t *examined);
+
 typedef struct sxml_step_request {
     /* The origin: generic nodes (XPTY0004 for anything else). */
     sxml_sequence origin;
