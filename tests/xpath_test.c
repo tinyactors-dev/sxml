@@ -2033,7 +2033,27 @@ static void test_radix_sort_keeps_integer_order(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_count_ancestors_after_indexing_multiple_names(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $d := parse-xml('<r>' || string-join((1 to 160) ! "
+            "(if (. mod 2 eq 0) then '<n id=\"a\"><m/>' else '<m><n/>')) || "
+            "string-join(reverse(1 to 160) ! (if (. mod 2 eq 0) then '</n>' else '</m>')) || '</r>') "
+            "return (sum($d/descendant::n ! count(ancestor::n)), "
+            "sum($d/descendant::m ! count(ancestor-or-self::m)), "
+            "sum($d/descendant::n/@id ! count(ancestor::n)), "
+            "sum($d/descendant::n ! count(ancestor::unknown)))"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("6320 6560 3240 0")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "count_ancestors_after_indexing_multiple_names",
+     .function = test_count_ancestors_after_indexing_multiple_names},
     {.name = "radix_sort_keeps_integer_order", .function = test_radix_sort_keeps_integer_order},
     {.name = "modular_predicates_select_integer_progressions",
      .function = test_modular_predicates_select_integer_progressions},

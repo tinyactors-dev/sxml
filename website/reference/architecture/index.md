@@ -1076,3 +1076,18 @@ significant and keeps the input order of ties. This applies to
 A query ordering 24,448 XML records by two integer attributes,
 one descending and one ascending, fell from 506,834,432 to
 415,064,065 instructions. The full ordered list of IDs matched.
+
+## Counting named ancestors from subtree endpoints
+
+Repeated ancestor counts used to walk and sort a chain for every
+origin. The query compiler now lets an exact-name ancestor axis and its
+count run together. After enough parent links have been traversed, the
+tree records sorted openings and closings for each element name.
+The count at a position is the number of matching elements that have
+opened and are still in scope. The same index handles nested elements,
+siblings, attributes, and `ancestor-or-self`.
+
+On a tree with 1,040 nested elements and additional leaf siblings,
+four counts took 4,276,063 native instructions, down from
+1,391,935,733. The results matched, including a count of ancestors
+from attribute nodes and a name that never occurs.

@@ -503,12 +503,7 @@ static void compile_attribute_lookup(sxml_ir_unit *unit, sxml_ir_expression *exp
 }
 
 static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
-                                    sxml_forward_path *path) {
-    if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_LET || expression->let.is_content ||
-        expression->let.is_deferred || expression->item_demand != 0) {
-        return false;
-    }
-    const sxml_ir_expression *step = sxml_ir_unit_get_expression(unit, expression->let.bound_expression);
+                                    const sxml_ir_expression *step, sxml_forward_path *path) {
     const sxml_ir_expression *filter = sxml_ir_unit_get_expression(unit, expression->let.body);
     sxml_ir_slot result_slot = {0};
     sxml_ir_expression_index continuation = {0};
@@ -518,8 +513,7 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
         continuation = filter->let.body;
         filter = sxml_ir_unit_get_expression(unit, filter->let.bound_expression);
     }
-    if (step->expression_kind != SXML_IR_EXPRESSION_KIND_STEP || step->item_demand != 0 ||
-        filter->expression_kind != SXML_IR_EXPRESSION_KIND_FILTER || filter->deferred_input.value != 0 ||
+    if (filter->expression_kind != SXML_IR_EXPRESSION_KIND_FILTER || filter->deferred_input.value != 0 ||
         filter->filter.index.key.value != 0 || filter->item_demand != 0 ||
         !atom_reads_slot(filter->filter.input, expression->let.variable) ||
         filter->filter.focus.context_size.value == 0) {
@@ -543,6 +537,52 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
     return true;
 }
 
+static bool compile_ancestor_count(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
+                                   const sxml_ir_expression *axis, sxml_forward_path *path) {
+    sxml_ir_slot input = expression->let.variable;
+    const sxml_ir_expression *call = sxml_ir_unit_get_expression(unit, expression->let.body);
+    if (call->expression_kind == SXML_IR_EXPRESSION_KIND_LET && !call->let.is_content && !call->let.is_deferred) {
+        const sxml_ir_expression *order = sxml_ir_unit_get_expression(unit, call->let.bound_expression);
+        if (order->expression_kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER &&
+            atom_reads_slot(order->document_order.input, input)) {
+            input = call->let.variable;
+            call = sxml_ir_unit_get_expression(unit, call->let.body);
+        }
+    }
+    if (call->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL || call->deferred_input.value != 0 ||
+        call->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+        return false;
+    }
+    const sxml_native_function *function = call->static_call.target.native_function;
+    const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(unit, call->static_call.arguments);
+    sxml_name_identifier name;
+    if (function->function_namespace != SXML_NAMESPACE_FUNCTIONS ||
+        !sxml_byte_view_equals(function->local_name, SXML_BYTE_VIEW_FROM_LITERAL("count")) ||
+        arguments.atom_count != 1 || !atom_reads_slot(arguments.atoms[0], input) ||
+        !named_path_step(unit, &axis->step, &name, false) || name.index == 0) {
+        return false;
+    }
+    *path = (sxml_forward_path){.input = axis->step.origin, .count = 1, .counts_ancestors = true,
+        .steps = {{.axis = axis->step.axis, .name = name}}};
+    return true;
+}
+
+static bool compile_axis_consumer(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
+                                  sxml_forward_path *path) {
+    if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_LET || expression->let.is_content ||
+        expression->let.is_deferred || expression->item_demand != 0) {
+        return false;
+    }
+    const sxml_ir_expression *axis = sxml_ir_unit_get_expression(unit, expression->let.bound_expression);
+    if (axis->expression_kind != SXML_IR_EXPRESSION_KIND_STEP || axis->item_demand != 0) {
+        return false;
+    }
+    if (axis->step.axis == SXML_AXIS_ANCESTOR || axis->step.axis == SXML_AXIS_ANCESTOR_OR_SELF) {
+        return compile_ancestor_count(unit, expression, axis, path);
+    }
+    return compile_last_axis_step(unit, expression, axis, path);
+}
+
 void sxml_ir_unit_seal(sxml_ir_unit *unit) {
     if (unit->is_sealed) {
         return;
@@ -559,7 +599,7 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
         const sxml_ir_atom input = forward_path_input(unit, expression);
         sxml_forward_path path = {.input = input};
         unsigned fuel = 32;
-        if (!compile_last_axis_step(unit, expression, &path) &&
+        if (!compile_axis_consumer(unit, expression, &path) &&
             (input.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
              !compile_forward_path(unit, (sxml_ir_expression_index){.value = number},
                                    input.slot, 0, &fuel, &path, false) ||
