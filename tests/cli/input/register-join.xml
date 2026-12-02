@@ -1,0 +1,39 @@
+<site>
+  <people>
+    <person id="p1"/>
+  </people>
+  <closed_auctions>
+    <closed_auction>
+      <buyer person="p1"/>
+      <buyer person="p1"/>
+    </closed_auction>
+    <closed_auction>
+      <buyer person="p2"/>
+      <buyer person="p2"/>
+    </closed_auction>
+    <closed_auction>
+      <buyer person="p3"/>
+      <buyer person="p3"/>
+    </closed_auction>
+    <closed_auction>
+      <buyer person="p1"/>
+      <buyer person="p1"/>
+    </closed_auction>
+    <closed_auction>
+      <buyer person="p2"/>
+      <buyer person="p2"/>
+    </closed_auction>
+    <closed_auction>
+      <buyer person="p3"/>
+      <buyer person="p3"/>
+    </closed_auction>
+    <closed_auction>
+      <buyer person="p1"/>
+      <buyer person="p1"/>
+    </closed_auction>
+    <closed_auction>
+      <buyer person="p2"/>
+      <buyer person="p2"/>
+    </closed_auction>
+  </closed_auctions>
+</site>

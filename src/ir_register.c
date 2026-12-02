@@ -546,15 +546,31 @@ static bool compile_join_predicate(reader pred, sxml_ir_slot buyer_row, sxml_ir_
            reads(comparison->binary.left_operand, key) && reads(comparison->binary.right_operand, probe);
 }
 
-static bool join_total(reader row, sxml_ir_slot counts) {
+static bool join_total(reader row, sxml_ir_slot counts, bool single_reader, sxml_register_plan *plan) {
+    const sxml_ir_expression *conversion = current(row);
     sxml_ir_slot converted;
     if (!take_coerce(&row, counts, SXML_TYPE_XS_ANY_ATOMIC_TYPE, SXML_OCCURRENCE_ZERO_OR_MORE,
                      &converted)) {
         return false;
     }
+    const sxml_ir_expression *call = tail_value(row);
+    sxml_ir_slot output = {0};
+    if (call->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+        if (!single_reader || !conversion->let.has_single_reader) {
+            return false;
+        }
+        call = take_let(&row, &output);
+    }
     const sxml_ir_atom_view args =
-        call_arguments(row.unit, tail_value(row), SXML_BYTE_VIEW_FROM_LITERAL("sum"));
-    return args.atom_count == 1 && reads(args.atoms[0], converted);
+        call_arguments(row.unit, call, SXML_BYTE_VIEW_FROM_LITERAL("sum"));
+    if (args.atom_count != 1 || !reads(args.atoms[0], converted)) {
+        return false;
+    }
+    if (output.value != 0) {
+        plan->result_slot = output;
+        plan->continuation = row.expression;
+    }
+    return true;
 }
 
 static bool compile_join(reader row, sxml_register_plan *plan) {
@@ -562,8 +578,9 @@ static bool compile_join(reader row, sxml_register_plan *plan) {
     if (!codepoint_default(row.unit) || !take_scan(&row, plan, &rows)) {
         return false;
     }
+    const sxml_ir_expression *binding = current(row);
     const sxml_ir_map *people = take_map(&row, rows, &output);
-    const bool total = people != NULL && join_total(row, output);
+    const bool total = people != NULL && join_total(row, output, binding->let.has_single_reader, plan);
     if (people == NULL || (!total && !compile_sink(row, output, plan))) {
         return false;
     }

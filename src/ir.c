@@ -427,6 +427,17 @@ static sxml_ir_atom forward_path_input(const sxml_ir_unit *unit,
     return (sxml_ir_atom){0};
 }
 
+bool sxml_ir_describe_path_producer(const sxml_ir_unit *unit, sxml_ir_expression_index index,
+                                    sxml_forward_path *path) {
+    const sxml_ir_atom input = forward_path_input(unit, sxml_ir_unit_get_expression(unit, index));
+    if (input.atom_kind != SXML_IR_ATOM_KIND_SLOT) {
+        return false;
+    }
+    unsigned fuel = 32;
+    *path = (sxml_forward_path){.input = input};
+    return compile_forward_path(unit, index, input.slot, 0, &fuel, path, false);
+}
+
 /* A document index can replace the whole selection only when the
    predicate is one comparison. The per-evaluation filter index can also
    narrow a conjunction, which still needs its other tests. */

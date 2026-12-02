@@ -969,15 +969,24 @@ static sxml_status sxml_machine_push(sxml_dynamic_context *context,
 static sxml_status sxml_machine_push_operand(sxml_dynamic_context *context,
                                              const sxml_evaluator_task *operand);
 
-/* A sequence cursor (glossary `sequence_cursor`, D75, D259) belongs to
-   its reader. A producer runs directly above that reader
-   on the existing evaluator stack. Between items the cursor holds just
-   its suspended native task, including any input cursor of its own. */
+typedef struct sxml_path_cursor_state {
+    sxml_forward_path path;
+    sxml_register_path_producer producer;
+} sxml_path_cursor_state;
+
+/* A sequence cursor belongs to its reader. Native producers suspend
+   their evaluator task. Register paths suspend only the axis state. */
 struct sxml_sequence_cursor {
     sxml_evaluator_task producer;
     sxml_cursor_selection selection;
+    sxml_path_cursor_state *path_state;
     bool has_saved_task;
 };
+
+typedef struct sxml_path_sequence_cursor {
+    sxml_sequence_cursor cursor;
+    sxml_path_cursor_state state;
+} sxml_path_sequence_cursor;
 
 /* A task evaluating expression in the frame of function at frame_base. */
 static sxml_evaluator_task sxml_expression_task(const sxml_ir_function *function,
@@ -1962,6 +1971,19 @@ static sxml_status sxml_machine_read_cursor_item(sxml_dynamic_context *context,
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     task->phase = SXML_NATIVE_PHASE_INPUT_ITEM;
+    if (cursor->path_state != NULL) {
+        sxml_path_cursor_state *path = cursor->path_state;
+        sxml_node_reference node;
+        uint64_t examined = 0;
+        const bool found = sxml_register_path_resume(&path->producer, &path->path, &node, &examined);
+        const sxml_status status = sxml_dynamic_context_charge_steps(context, examined);
+        if (status == SXML_STATUS_OK && found) {
+            sxml_sequence_release(context->task_value);
+            context->task_value = sxml_sequence_from_item(sxml_node_item_make(node));
+            context->has_task_value = true;
+        }
+        return status;
+    }
     if (!cursor->has_saved_task) {
         return SXML_STATUS_OK;
     }
@@ -7422,13 +7444,17 @@ typedef struct sxml_cursor_call {
     const sxml_native_function *reader;
     sxml_sequence_view arguments;
     sxml_cursor_selection selection;
+    const sxml_forward_path *path;
+    sxml_node_reference path_root;
 } sxml_cursor_call;
 
 static sxml_status sxml_start_cursor_call(sxml_dynamic_context *context, sxml_cursor_call call) {
+    const bool uses_path = call.path != NULL;
     void *memory = NULL;
     sxml_status status = sxml_allocator_allocate(
-        context->allocator, (sxml_allocation_request){.byte_count = sizeof(sxml_sequence_cursor),
-                                                      .alignment = alignof(sxml_sequence_cursor)},
+        context->allocator, (sxml_allocation_request){
+            .byte_count = uses_path ? sizeof(sxml_path_sequence_cursor) : sizeof(sxml_sequence_cursor),
+            .alignment = uses_path ? alignof(sxml_path_sequence_cursor) : alignof(sxml_sequence_cursor)},
         &memory);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -7443,10 +7469,17 @@ static sxml_status sxml_start_cursor_call(sxml_dynamic_context *context, sxml_cu
         demand - 1 <= (selection.last_position - selection.first_position) / selection.stride) {
         selection.last_position = selection.first_position + (demand - 1) * selection.stride;
     }
-    *cursor = (sxml_sequence_cursor){
-        .producer = sxml_expression_task(task->function, task->frame_base, call.producer),
-        .selection = selection, .has_saved_task = true};
-    cursor->producer.output_cursor = cursor;
+    *cursor = (sxml_sequence_cursor){.selection = selection};
+    if (uses_path) {
+        sxml_path_sequence_cursor *path_cursor = memory;
+        cursor->path_state = &path_cursor->state;
+        path_cursor->state.path = *call.path;
+        sxml_register_path_open(&path_cursor->state.producer, call.path_root, call.path);
+    } else {
+        cursor->producer = sxml_expression_task(task->function, task->frame_base, call.producer);
+        cursor->producer.output_cursor = cursor;
+        cursor->has_saved_task = true;
+    }
     task->input_cursor = cursor;
     sxml_sequence *arguments = NULL;
     if (call.arguments.sequence_count != 0) {
@@ -7573,6 +7606,28 @@ typedef struct sxml_deferred_input_step {
     bool is_handled;
 } sxml_deferred_input_step;
 
+static bool sxml_read_register_root(sxml_dynamic_context *context, sxml_ir_atom atom,
+                                     sxml_node_reference *root) {
+    sxml_sequence input;
+    return sxml_machine_peek_atom(context, atom, &input) &&
+           input.content.representation == SXML_ITEM_REPRESENTATION_NODE &&
+           sxml_item_get_node(input.content, root) == SXML_STATUS_OK && root->namespace_number == 0 &&
+           root->tree->is_completed_arena &&
+           root->tree->name_pool == sxml_item_heap_get_name_pool(context->item_heap);
+}
+
+static bool sxml_prepare_path_cursor(sxml_dynamic_context *context,
+    sxml_ir_expression_index producer, sxml_forward_path *path, sxml_node_reference *root) {
+    const sxml_ir_unit *unit = sxml_machine_top(context)->function->unit;
+    uint64_t remaining;
+    return sxml_ir_describe_path_producer(unit, producer, path) &&
+           sxml_read_register_root(context, path->input, root) &&
+           context->maximum_evaluation_depth == SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH &&
+           context->maximum_frame_slot_count == 0 &&
+           sxml_dynamic_context_plan_budget(context, &remaining) &&
+           128 + (uint64_t)root->tree->node_count * 8 <= remaining;
+}
+
 static sxml_status sxml_machine_read_deferred_input(sxml_dynamic_context *context,
                                                     const sxml_ir_expression *expression,
                                                     sxml_deferred_input_step *outcome) {
@@ -7605,7 +7660,10 @@ static sxml_status sxml_machine_read_deferred_input(sxml_dynamic_context *contex
         task->has_prepared_predicate = true;
     }
     const sxml_ir_expression_index producer = slot->deferred_expression;
-    const bool can_pull = sxml_deferred_producer_can_yield(context, producer);
+    sxml_forward_path path;
+    sxml_node_reference path_root = {0};
+    const bool uses_path = sxml_prepare_path_cursor(context, producer, &path, &path_root);
+    const bool can_pull = uses_path || sxml_deferred_producer_can_yield(context, producer);
     sxml_cursor_selection selection = {0};
     uint64_t demand = 0;
     sxml_status demand_status = SXML_STATUS_OK;
@@ -7617,7 +7675,8 @@ static sxml_status sxml_machine_read_deferred_input(sxml_dynamic_context *contex
         if (demand_status == SXML_STATUS_OK && can_pull) {
             if (row->resumable_body != NULL && row->resumable_body->pulls_input) {
                 return sxml_start_cursor_call(context, (sxml_cursor_call){.producer = producer,
-                    .reader = row, .arguments = native.call.arguments});
+                    .reader = row, .arguments = native.call.arguments,
+                    .path = uses_path ? &path : NULL, .path_root = path_root});
             }
             if (row->select_input_positions != NULL) {
                 demand_status = row->select_input_positions(&native.call, &selection);
@@ -7643,22 +7702,13 @@ static sxml_status sxml_machine_read_deferred_input(sxml_dynamic_context *contex
     }
     if (selection.stride != 0) {
         return sxml_start_cursor_call(context, (sxml_cursor_call){.producer = producer,
-            .reader = &sxml_cursor_select_function, .selection = selection});
+            .reader = &sxml_cursor_select_function, .selection = selection,
+            .path = uses_path ? &path : NULL, .path_root = path_root});
     }
     sxml_evaluator_task operand = sxml_expression_task(task->function, task->frame_base, producer);
     operand.item_demand = demand;
     task->phase = SXML_EXPRESSION_PHASE_READING_DEFERRED_INPUT;
     return sxml_machine_push_operand(context, &operand);
-}
-
-static bool sxml_read_register_root(sxml_dynamic_context *context, sxml_ir_atom atom,
-                                     sxml_node_reference *root) {
-    sxml_sequence input;
-    return sxml_machine_peek_atom(context, atom, &input) &&
-           input.content.representation == SXML_ITEM_REPRESENTATION_NODE &&
-           sxml_item_get_node(input.content, root) == SXML_STATUS_OK && root->namespace_number == 0 &&
-           root->tree->is_completed_arena &&
-           root->tree->name_pool == sxml_item_heap_get_name_pool(context->item_heap);
 }
 
 static bool sxml_fits_helper_frames(const sxml_dynamic_context *context, const sxml_forward_path *path) {
@@ -7772,6 +7822,17 @@ static bool sxml_read_register_text(sxml_dynamic_context *context,
     return true;
 }
 
+static sxml_status sxml_deliver_register_result(sxml_dynamic_context *context,
+    const sxml_register_plan *plan, size_t frame_base, sxml_sequence result) {
+    if (plan->continuation.value == 0) {
+        return sxml_machine_finish(context, result);
+    }
+    sxml_machine_bind(context,
+        (sxml_slot_binding){.frame_base = frame_base, .slot = plan->result_slot}, result);
+    sxml_machine_top(context)->expression = plan->continuation;
+    return SXML_STATUS_OK;
+}
+
 static bool sxml_try_register_plan(sxml_dynamic_context *context,
                                    const sxml_register_plan *plan, sxml_status *status) {
     const sxml_evaluator_task *task = sxml_machine_top(context);
@@ -7868,13 +7929,7 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
             *status = sxml_register_cardinality_plan_run(context, plan, item, &handled, &result);
         }
         if (*status == SXML_STATUS_OK && handled) {
-            if (plan->continuation.value == 0) {
-                *status = sxml_machine_finish(context, result);
-            } else {
-                sxml_machine_bind(context,
-                    (sxml_slot_binding){.frame_base = task->frame_base, .slot = plan->result_slot}, result);
-                sxml_machine_top(context)->expression = plan->continuation;
-            }
+            *status = sxml_deliver_register_result(context, plan, task->frame_base, result);
         }
         return handled || *status != SXML_STATUS_OK;
     }
@@ -7891,7 +7946,7 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
     bool handled;
     *status = sxml_register_plan_run(context, plan, root, rows, &handled, &result);
     if (*status == SXML_STATUS_OK && handled) {
-        *status = sxml_machine_finish(context, result);
+        *status = sxml_deliver_register_result(context, plan, task->frame_base, result);
     }
     return handled || *status != SXML_STATUS_OK;
 }

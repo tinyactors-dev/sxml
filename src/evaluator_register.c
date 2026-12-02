@@ -12,23 +12,20 @@
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct {
-    sxml_named_axis_cursor levels[SXML_FORWARD_PATH_MAX_STEPS];
-    size_t depth;
-} path_producer;
-
 /* The path is borrowed from the plan. Each resume advances just far
    enough to yield another stored node or reach the end. */
-static void open_path_producer(path_producer *producer, sxml_node_reference root,
+void sxml_register_path_open(sxml_register_path_producer *producer, sxml_node_reference root,
                                const sxml_forward_path *path) {
     producer->depth = 0;
     sxml_arena_named_axis_start(root, path->steps[0].axis, path->steps[0].name, &producer->levels[0]);
 }
 
-static bool resume_path(path_producer *cursor, const sxml_forward_path *path,
-                      sxml_node_reference *row) {
+static inline bool resume_path(sxml_register_path_producer *cursor, const sxml_forward_path *path,
+                               sxml_node_reference *row, uint64_t *examined) {
     for (;;) {
-        if (sxml_arena_named_axis_next(&cursor->levels[cursor->depth], row)) {
+        sxml_named_axis_cursor *axis = &cursor->levels[cursor->depth];
+        if (examined == NULL ? sxml_arena_named_axis_next(axis, row)
+                             : sxml_arena_named_axis_next_counted(axis, row, examined)) {
             if (cursor->depth + 1 == path->count) {
                 return true;
             }
@@ -42,6 +39,11 @@ static bool resume_path(path_producer *cursor, const sxml_forward_path *path,
             cursor->depth -= 1;
         }
     }
+}
+
+bool sxml_register_path_resume(sxml_register_path_producer *producer, const sxml_forward_path *path,
+                                sxml_node_reference *row, uint64_t *examined) {
+    return resume_path(producer, path, row, examined);
 }
 
 static bool read_stored_text(sxml_node_reference node, sxml_byte_view *text) {
@@ -306,7 +308,7 @@ static sxml_status count_attributes(sxml_allocator allocator, count_table *table
 }
 
 typedef struct {
-    path_producer path;
+    sxml_register_path_producer path;
     sxml_node_reference prefix[INLINE_KEYS / 2 + 1];
     size_t count;
     size_t position;
@@ -317,7 +319,7 @@ typedef struct {
 static sxml_status build_join_counts(sxml_allocator allocator, const sxml_register_plan *plan,
     sxml_node_reference root, sxml_sequence input, uint64_t input_count, join_probe *probe,
     count_table *table, uint64_t *steps, bool *supported) {
-    open_path_producer(&probe->path, root, &plan->path);
+    sxml_register_path_open(&probe->path, root, &plan->path);
     /* Reserve the sampling work for cases where each sampled row could
        save several index entries. One more row ends the bounded sample. */
     const uint64_t threshold = input_count / 8;
@@ -326,7 +328,7 @@ static sxml_status build_join_counts(sxml_allocator allocator, const sxml_regist
     if (limit != 0) {
         while (probe->count <= limit) {
             ++*steps;
-            if (!resume_path(&probe->path, &plan->path, &probe->prefix[probe->count])) {
+            if (!resume_path(&probe->path, &plan->path, &probe->prefix[probe->count], NULL)) {
                 matches_only = true;
                 break;
             }
@@ -527,7 +529,7 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
     }
     const uint64_t budget_bound = 64 + count * 8;
     sxml_sequence_iterator cursor = {0};
-    path_producer path = {0};
+    sxml_register_path_producer path = {0};
     sxml_node_reference row = {0};
     sxml_item value = {0};
     int64_t integer = 0;
@@ -538,7 +540,7 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
         switch ((unsigned)instruction.opcode) {
         case SXML_REGISTER_OPEN_VALUES:
             if (scans_path) {
-                open_path_producer(&path, inputs->root, &plan->path);
+                sxml_register_path_open(&path, inputs->root, &plan->path);
             } else {
                 cursor = sxml_sequence_iterator_start(inputs->values);
             }
@@ -548,7 +550,7 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
             break;
         case SXML_REGISTER_NEXT_VALUE: {
             if (scans_path) {
-                if (!resume_path(&path, &plan->path, &row)) {
+                if (!resume_path(&path, &plan->path, &row, NULL)) {
                     pc = instruction.b;
                 }
                 break;
@@ -637,7 +639,7 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             return SXML_STATUS_OK;
         }
     }
-    path_producer cursors[SXML_REGISTER_CURSOR_COUNT] = {0};
+    sxml_register_path_producer cursors[SXML_REGISTER_CURSOR_COUNT] = {0};
     join_probe probe = {0};
     key_count inline_keys[INLINE_KEYS];
     count_table table = {0};
@@ -697,7 +699,7 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             break;
         case SXML_REGISTER_OPEN_PATH: {
             const bool outer = cursor_index == 0;
-            open_path_producer(&cursors[cursor_index], outer ? root : *row,
+            sxml_register_path_open(&cursors[cursor_index], outer ? root : *row,
                                outer ? &plan->path : &plan->inner_path);
             break;
         }
@@ -712,7 +714,7 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             if (uses_join && probe.position < probe.count) {
                 *row = probe.prefix[probe.position++];
             } else if (!resume_path(uses_join ? &probe.path : &cursors[cursor_index],
-                                    cursor_index == 0 ? &plan->path : &plan->inner_path, row)) {
+                                    cursor_index == 0 ? &plan->path : &plan->inner_path, row, NULL)) {
                 pc = instruction.b;
             }
             ++ordinal;

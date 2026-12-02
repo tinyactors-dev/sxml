@@ -69,8 +69,10 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
     }
     const bool is_integer_sum = plan->reduction == SXML_REGISTER_SUM;
     const bool is_distinct = plan->reduction == SXML_REGISTER_DISTINCT;
+    const bool is_join_total = plan->reduction == SXML_REGISTER_COUNT &&
+        plan->instructions[0].opcode == SXML_REGISTER_BUILD_JOIN_COUNTS;
     if ((plan->result_slot.value != 0) != (plan->continuation.value != 0) ||
-        (!is_integer_sum && !is_distinct && plan->continuation.value != 0) ||
+        (!is_integer_sum && !is_distinct && !is_join_total && plan->continuation.value != 0) ||
         (is_distinct ? plan->path.count != 0 || plan->input_rows.atom_kind == SXML_IR_ATOM_KIND_NONE ||
                        plan->indexed_array.atom_kind == SXML_IR_ATOM_KIND_NONE
                      : is_integer_sum
@@ -330,7 +332,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 target = op.b;
                 break;
             case SXML_REGISTER_FINISH_TEXT:
-                if ((facts & BUFFER) == 0) {
+                if ((facts & BUFFER) == 0 || plan->continuation.value != 0) {
                     return false;
                 }
                 has_finish = true;

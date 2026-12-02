@@ -136,6 +136,19 @@ bool sxml_ir_describe_forward_path(const sxml_ir_unit *unit, sxml_ir_expression_
 SXML_NODISCARD sxml_status sxml_register_plan_write(
     const sxml_ir_unit *unit, sxml_memory_view output, size_t *byte_count);
 
+typedef struct sxml_register_path_producer {
+    sxml_named_axis_cursor levels[SXML_FORWARD_PATH_MAX_STEPS];
+    size_t depth;
+} sxml_register_path_producer;
+
+void sxml_register_path_open(sxml_register_path_producer *producer, sxml_node_reference root,
+                             const sxml_forward_path *path);
+bool sxml_register_path_resume(sxml_register_path_producer *producer, const sxml_forward_path *path,
+                                sxml_node_reference *row, uint64_t *examined);
+
+bool sxml_ir_describe_path_producer(const sxml_ir_unit *unit, sxml_ir_expression_index index,
+                                    sxml_forward_path *path);
+
 struct sxml_dynamic_context;
 
 /* Declines before publishing any result if the runtime data needs the

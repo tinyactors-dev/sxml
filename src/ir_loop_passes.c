@@ -48,6 +48,7 @@
  * Golden file: src/ir_verify.c (a pass over a unit, explicit task stacks,
  * arrays in the unit's allocator).
  */
+#include "register_plan_internal.h"
 #include "ir_pass_internal.h"
 
 #include "function_library_core_internal.h"
@@ -3472,6 +3473,10 @@ static const sxml_resumable_native_body *target_producing_body(sxml_ir_function_
 static demand_producer describe_demand_producer(const loop_pass *pass,
                                                 const slot_census *census,
                                                 sxml_ir_expression_index index) {
+    sxml_forward_path path;
+    if (sxml_ir_describe_path_producer(pass->unit, index, &path)) {
+        return (demand_producer){.can_pull = true};
+    }
     sxml_ir_expression expression = expression_at(pass, index);
     while (expression.expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
         expression = expression_at(pass, expression.let.body);

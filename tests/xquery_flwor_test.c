@@ -988,6 +988,36 @@ static void test_register_join_counts(sxml_test_state *state) {
     }
 }
 
+static void test_register_path_cursor(sxml_test_state *state) {
+    static const char query[] =
+        "let $root := <root><row n='1'/><row n='2'/><row n='3'/></root> "
+        "return $root ! ("
+        "  head(for-each(child::row, function($r) { if ($r/@n = '1') then $r else error() })) is child::row[1], "
+        "  count(take-while(child::missing, function($r) { error() })), "
+        "  count(take-while(child::row, function($r) { $r/@n = '1' })))";
+    static fixture test_fixture;
+    static query_outcome outcome;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    SXML_TEST_REQUIRE(state, compile_query(&test_fixture, query, &outcome) == SXML_STATUS_OK);
+    bool deferred_axis = false;
+    for (uint32_t i = 1; i < outcome.unit->expression_count; ++i) {
+        const sxml_ir_expression *expression = &outcome.unit->expressions[i];
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET && expression->let.is_deferred) {
+            const sxml_ir_expression *producer =
+                sxml_ir_unit_get_expression(outcome.unit, expression->let.bound_expression);
+            deferred_axis |= producer->expression_kind == SXML_IR_EXPRESSION_KIND_STEP &&
+                             producer->step.axis == SXML_AXIS_CHILD;
+        }
+    }
+    SXML_TEST_EXPECT(state, deferred_axis);
+    sxml_ir_unit_release(outcome.unit);
+    evaluate_query(&test_fixture, query, &outcome);
+    SXML_TEST_EXPECT(state, outcome.status == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strcmp(outcome.text, "true() 0 1") == 0);
+    SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
+    fixture_destroy(&test_fixture);
+}
+
 /* -------------------------------------------------- Allocation failure */
 
 /* Each value case again, failing each allocation in turn until one run
@@ -1025,6 +1055,7 @@ static void test_queries_survive_every_allocation_failure(sxml_test_state *state
 static const sxml_test_case xquery_flwor_test_cases[] = {
     {.name = "queries_match_golden_text", .function = test_queries_match_golden_text},
     {.name = "queries_give_values", .function = test_queries_give_values},
+    {.name = "register_path_cursor", .function = test_register_path_cursor},
     {.name = "register_join_counts", .function = test_register_join_counts},
     {.name = "integer_sum_through_row_helpers", .function = test_integer_sum_through_row_helpers},
     {.name = "path_summaries_and_demands", .function = test_path_summaries_and_demands},
