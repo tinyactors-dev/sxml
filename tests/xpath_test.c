@@ -2025,6 +2025,11 @@ static void test_radix_sort_keeps_integer_order(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT(
         "129 -9223372036854775808 -1 -1 9223372036854775807 1 1000000000 3 2 1")));
+    run.expression_text = TEXT(
+        "let $s := sort(130 to 258, (), fn($x) { $x mod 5 }) "
+        "return ($s[1], $s[2], $s[26], $s[27], $s[last()])");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("130 135 255 131 254")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 

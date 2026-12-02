@@ -1190,7 +1190,13 @@ static sxml_status finish_sort(const sxml_function_call *call, sort_state *sort,
         }
         status = sxml_function_library_charge_steps(call, comparison_count);
     }
+    bool did_sort = false;
     if (status == SXML_STATUS_OK) {
+        status = sxml_evaluator_sort_integer_keys(call->dynamic_context,
+            &(sxml_integer_key_sort_request){.indices = sort->positions, .keys = sort->keys,
+                .item_count = sort->item_count, .key_count = 1}, &did_sort);
+    }
+    if (status == SXML_STATUS_OK && !did_sort) {
         status = sxml_evaluator_sort_indices(
             sxml_item_heap_as_allocator(call->item_heap),
             &(sxml_index_sort_request){.indices = sort->positions,

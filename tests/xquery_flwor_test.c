@@ -304,6 +304,9 @@ static const value_case value_cases[] = {
     /* order by over an empty tuple stream sorts nothing. */
     {"for $x in () order by $x return $x", ""},
     {"for $x in (1, 2) where $x > 2 order by $x descending return $x", ""},
+    {"let $rows := (for $i in 1 to 129 stable order by $i mod 7 descending, $i mod 3 ascending "
+     "return $i) return (subsequence($rows, 1, 8), subsequence($rows, 122))",
+     "6 27 48 69 90 111 13 34 91 112 14 35 56 77 98 119"},
     /* A grouping key of two items is XPTY0004. */
     {"for $x in 1 to 2 group by $k := (1, 2) return $k", "error:XPTY0004"},
     {"for $x in 1 to 2 group by $k as xs:string := $x return $k", "error:XPTY0004"},

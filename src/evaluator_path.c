@@ -17,6 +17,7 @@
  * explicit stack, sorting is bottom-up.
  */
 #include "evaluator_internal.h"
+#include "sort_internal.h"
 #include "tree_internal.h"
 #include "xdm_internal.h"
 
@@ -131,6 +132,59 @@ sxml_status sxml_evaluator_sort_indices(sxml_allocator allocator,
         memcpy(request->indices, source, scratch_byte_count);
     }
     sxml_allocator_release(allocator, memory);
+    return status;
+}
+
+sxml_status sxml_evaluator_sort_integer_keys(sxml_dynamic_context *context,
+                                            const sxml_integer_key_sort_request *request,
+                                            bool *handled) {
+    *handled = false;
+    const size_t rows = request->item_count;
+    const size_t columns = request->key_count;
+    uint64_t budget;
+    if (rows < 64 || columns == 0 || columns > 64 ||
+        !sxml_dynamic_context_plan_budget(context, &budget) || rows > budget / 18 / columns ||
+        rows > SIZE_MAX / (sizeof(size_t) + sizeof(int64_t))) {
+        return SXML_STATUS_OK;
+    }
+    for (size_t i = 0; i < rows * columns; ++i) {
+        if (request->keys[i].content.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+            return SXML_STATUS_OK;
+        }
+    }
+    void *key_memory = NULL;
+    void *scratch = NULL;
+    sxml_status status = sxml_allocator_allocate(context->allocator,
+        (sxml_allocation_request){.byte_count = rows * sizeof(int64_t), .alignment = alignof(int64_t)},
+        &key_memory);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_allocator_allocate(context->allocator,
+            (sxml_allocation_request){.byte_count = rows * sizeof(size_t), .alignment = alignof(size_t)},
+            &scratch);
+    }
+    if (status == SXML_STATUS_OK) {
+        int64_t *keys = key_memory;
+        /* A stable sort on each key from least to most significant gives
+           lexical order and preserves ties across the entire key. */
+        for (size_t remaining = columns; remaining > 0; --remaining) {
+            const size_t column = remaining - 1;
+            int64_t minimum = request->keys[column].content.payload.integer;
+            int64_t maximum = minimum;
+            for (size_t row = 0; row < rows; ++row) {
+                const int64_t key = request->keys[row * columns + column].content.payload.integer;
+                keys[row] = key;
+                minimum = key < minimum ? key : minimum;
+                maximum = key > maximum ? key : maximum;
+            }
+            const bool descending = ((request->descending_columns >> column) & UINT64_C(1)) != 0;
+            sxml_sort_integer_indices(request->indices, scratch, rows, keys, minimum, maximum, descending);
+        }
+        sxml_allocator_release(context->allocator, scratch);
+        *handled = true;
+    }
+    if (key_memory != NULL) {
+        sxml_allocator_release(context->allocator, key_memory);
+    }
     return status;
 }
 

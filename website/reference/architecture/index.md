@@ -1067,3 +1067,12 @@ Generating and sorting 100,000 signed integers took 9,855,808 native
 instructions, down from 363,373,739. The complete sorted output matched
 byte for byte. Tests also exercise both ends of the signed 64-bit
 domain and a separate explicit key function.
+
+The same sorter can permute items by integer keys after the query has
+evaluated those keys. It processes key columns from least to most
+significant and keeps the input order of ties. This applies to
+`fn:sort` with a key function and to XQuery and XSLT sorting.
+
+A query ordering 24,448 XML records by two integer attributes,
+one descending and one ascending, fell from 506,834,432 to
+415,064,065 instructions. The full ordered list of IDs matched.

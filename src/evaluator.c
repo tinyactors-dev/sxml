@@ -5775,7 +5775,20 @@ static sxml_status sxml_sort_finish(sxml_dynamic_context *context,
                                        .sort_state = sort_state,
                                        .key_rules = key_rules,
                                        .implicit_timezone_offset_minutes = timezone};
-    if (status == SXML_STATUS_OK) {
+    bool did_sort = false;
+    if (status == SXML_STATUS_OK && sort_keys.sort_key_count <= 64) {
+        uint64_t descending = 0;
+        for (size_t key = 0; key < sort_keys.sort_key_count; ++key) {
+            if (key_rules[key].is_descending) {
+                descending |= UINT64_C(1) << key;
+            }
+        }
+        status = sxml_evaluator_sort_integer_keys(context,
+            &(sxml_integer_key_sort_request){.indices = indices, .keys = sort_state->key_values,
+                .item_count = item_count, .key_count = sort_keys.sort_key_count,
+                .descending_columns = descending}, &did_sort);
+    }
+    if (status == SXML_STATUS_OK && !did_sort) {
         status = sxml_evaluator_sort_indices(
             context->allocator,
             &(sxml_index_sort_request){.indices = indices,

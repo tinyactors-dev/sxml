@@ -85,16 +85,22 @@ void sxml_sort_in_place(const sxml_sort_request *request) {
     }
 }
 
-void sxml_sort_integer_radix(int64_t *values, int64_t *scratch, size_t count,
-                             int64_t minimum, int64_t maximum) {
-    const uint64_t base = (uint64_t)minimum;
-    uint64_t width = (uint64_t)maximum - base;
-    int64_t *source = values;
-    int64_t *destination = scratch;
+static inline uint64_t radix_value(const void *source, size_t index, const int64_t *keys) {
+    return (uint64_t)(keys == NULL ? ((const int64_t *)source)[index]
+                                   : keys[((const size_t *)source)[index]]);
+}
+
+static inline void radix_sort(void *values, void *scratch, size_t count, const int64_t *keys,
+                              int64_t minimum, int64_t maximum, bool descending) {
+    const uint64_t invert = descending ? UINT64_MAX : 0;
+    const uint64_t base = (uint64_t)(descending ? maximum : minimum) ^ invert;
+    uint64_t width = (uint64_t)maximum - (uint64_t)minimum;
+    void *source = values;
+    void *destination = scratch;
     for (unsigned shift = 0; width != 0; width >>= 8, shift += 8) {
         size_t positions[256] = {0};
         for (size_t i = 0; i < count; ++i) {
-            const uint64_t key = (uint64_t)source[i] - base;
+            const uint64_t key = (radix_value(source, i, keys) ^ invert) - base;
             positions[(key >> shift) & UINT64_C(255)] += 1;
         }
         size_t start = 0;
@@ -104,15 +110,31 @@ void sxml_sort_integer_radix(int64_t *values, int64_t *scratch, size_t count,
             start += length;
         }
         for (size_t i = 0; i < count; ++i) {
-            const int64_t value = source[i];
-            const uint64_t key = (uint64_t)value - base;
-            destination[positions[(key >> shift) & UINT64_C(255)]++] = value;
+            const uint64_t key = (radix_value(source, i, keys) ^ invert) - base;
+            const size_t position = positions[(key >> shift) & UINT64_C(255)]++;
+            if (keys == NULL) {
+                ((int64_t *)destination)[position] = ((const int64_t *)source)[i];
+            } else {
+                ((size_t *)destination)[position] = ((const size_t *)source)[i];
+            }
         }
-        int64_t *previous = source;
+        void *previous = source;
         source = destination;
         destination = previous;
     }
     if (source != values) {
-        memcpy(values, source, count * sizeof(*values));
+        const size_t entry_size = keys == NULL ? sizeof(int64_t) : sizeof(size_t);
+        memcpy(values, source, count * entry_size);
     }
+}
+
+void sxml_sort_integer_radix(int64_t *values, int64_t *scratch, size_t count,
+                             int64_t minimum, int64_t maximum) {
+    radix_sort(values, scratch, count, NULL, minimum, maximum, false);
+}
+
+void sxml_sort_integer_indices(size_t *indices, size_t *scratch, size_t count,
+                               const int64_t *keys, int64_t minimum, int64_t maximum,
+                               bool descending) {
+    radix_sort(indices, scratch, count, keys, minimum, maximum, descending);
 }

@@ -897,6 +897,20 @@ typedef struct sxml_index_sort_request {
 SXML_NODISCARD sxml_status sxml_evaluator_sort_indices(
     sxml_allocator allocator, const sxml_index_sort_request *request);
 
+typedef struct sxml_integer_key_sort_request {
+    size_t *indices;
+    /* One row per item, one singleton key per column. */
+    const sxml_sequence *keys;
+    size_t item_count;
+    size_t key_count;
+    uint64_t descending_columns;
+} sxml_integer_key_sort_request;
+
+/* Attempts a stable lexicographic sort of already evaluated integer keys.
+   Mixed or deferred keys leave the original permutation unchanged. */
+SXML_NODISCARD sxml_status sxml_evaluator_sort_integer_keys(
+    sxml_dynamic_context *context, const sxml_integer_key_sort_request *request, bool *handled);
+
 /* One axis step (src/evaluator_path.c). */
 struct sxml_arena_attribute_matches;
 
