@@ -209,6 +209,17 @@ uint32_t sxml_arena_count_children_or_siblings(sxml_axis_count_request request, 
 /* Counts all attributes, or the unique attribute with a nonzero name. */
 uint32_t sxml_arena_count_attributes(sxml_axis_count_request request, uint64_t *examined);
 
+typedef struct sxml_axis_span_count_request {
+    sxml_tree *tree;
+    sxml_node_number_view origins;
+    sxml_axis axis;
+    sxml_name_identifier name;
+    bool matches_nodes;
+} sxml_axis_span_count_request;
+
+/* Counts a child or attribute axis across distinct origins in one arena. */
+uint32_t sxml_arena_count_axis_span(const sxml_axis_span_count_request *request, uint64_t *examined);
+
 typedef struct sxml_arena_id_lookup {
     sxml_byte_view token;
     uint64_t work_budget;

@@ -564,7 +564,7 @@ static sxml_axis_count_source axis_count_source(const sxml_ir_unit *unit, const 
         const sxml_ir_expression *body = sxml_ir_unit_get_expression(unit, axis->map.body);
         if (body->expression_kind == SXML_IR_EXPRESSION_KIND_STEP && body->item_demand == 0 &&
             body->deferred_input.value == 0 && atom_reads_slot(body->step.origin, axis->map.focus.context_value)) {
-            /* The executor still requires a single XML origin. */
+            /* The executor checks whether it can count across the origins. */
             return (sxml_axis_count_source){.step = &body->step, .origin = axis->map.input};
         }
     }

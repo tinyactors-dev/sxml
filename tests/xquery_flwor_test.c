@@ -319,6 +319,13 @@ static const value_case value_cases[] = {
      "@other ! (count(child::node()), count(attribute::*)), "
      "count((child::t:a, child::a)/child::leaf), count(child::t:a[1]/child::leaf))",
      "5 3 2 2 2 1 0 0 0 0 2 1"},
+    {"declare namespace t = 'urn:axis-span'; "
+     "let $root := <top><p t:key='a'><p t:key='b'><leaf/></p><!-- split --></p><p other='c'><leaf/></p></top>, "
+     "$parents := $root/descendant::p "
+     "return (count($parents/child::node()), count($parents/child::*), count($parents/child::leaf), "
+     "count($parents/attribute::*), count($parents/attribute::t:key), "
+     "count(($parents, $parents)/child::node()), count(reverse($parents)/attribute::t:key))",
+     "4 3 2 3 2 4 2"},
     {"declare namespace t = 'urn:sibling'; "
      "let $root := <top>{for $i in 1 to 300 return "
      "if ($i mod 2 eq 1) then <t:row/> else <row><t:row/></row>}</top>, $rows := $root/* "

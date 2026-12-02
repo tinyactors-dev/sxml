@@ -7601,16 +7601,40 @@ static bool sxml_read_register_root(sxml_dynamic_context *context, sxml_ir_atom 
 
 static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forward_path *path,
                                      sxml_sequence *result, sxml_status *status) {
-    sxml_node_reference root;
     uint64_t remaining;
-    if (!sxml_read_register_root(context, path->input, &root) ||
-        !sxml_dynamic_context_plan_budget(context, &remaining) ||
-        context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH ||
-        128 + (uint64_t)root.tree->node_count * 8 > remaining) {
+    if (!sxml_dynamic_context_plan_budget(context, &remaining) ||
+        context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH) {
+        return false;
+    }
+    const sxml_forward_path_step step = path->steps[0];
+    sxml_node_reference root;
+    if (!sxml_read_register_root(context, path->input, &root)) {
+        sxml_sequence input;
+        sxml_stored_node_span origins;
+        if ((step.axis != SXML_AXIS_CHILD && step.axis != SXML_AXIS_ATTRIBUTE) ||
+            !sxml_machine_peek_atom(context, path->input, &input) ||
+            !sxml_sequence_read_stored_node_span(input, &origins) || !origins.is_document_ordered ||
+            !origins.tree->is_completed_arena ||
+            origins.tree->name_pool != sxml_item_heap_get_name_pool(context->item_heap) ||
+            128 + (uint64_t)origins.tree->node_count * 2 > remaining) {
+            return false;
+        }
+        /* Each child or attribute belongs to one origin. The ordered
+           span certifies distinct origins even when their subtrees overlap. */
+        uint64_t examined;
+        const uint32_t count = sxml_arena_count_axis_span(&(sxml_axis_span_count_request){
+            .tree = origins.tree, .origins = {.numbers = origins.numbers, .count = origins.count},
+            .axis = step.axis, .name = step.name, .matches_nodes = path->axis_count_matches_nodes}, &examined);
+        *status = sxml_dynamic_context_charge_steps(context, examined + 1);
+        if (*status == SXML_STATUS_OK) {
+            *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(count));
+        }
+        return true;
+    }
+    if (128 + (uint64_t)root.tree->node_count * 8 > remaining) {
         return false;
     }
     uint64_t examined;
-    const sxml_forward_path_step step = path->steps[0];
     const sxml_axis_count_request request = {.origin = root, .name = step.name,
         .includes_self = step.axis == SXML_AXIS_ANCESTOR_OR_SELF || step.axis == SXML_AXIS_DESCENDANT_OR_SELF ||
                          step.axis == SXML_AXIS_PRECEDING_OR_SELF || step.axis == SXML_AXIS_FOLLOWING_OR_SELF ||

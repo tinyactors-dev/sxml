@@ -2346,8 +2346,7 @@ parent and node test. Repeated child counts can return that total.
 An attribute wildcard reads the element's stored attribute count,
 and a named attribute contributes zero or one. The compiler can
 select these operations when the last path step has one XML origin
-at runtime. Paths over multiple origins keep their document-order
-processing.
+at runtime.
 
 | Preloaded XML workload | Before | After |
 | --- | ---: | ---: |
@@ -2357,3 +2356,17 @@ processing.
 Both workloads produced identical output. The fixtures are
 `child-axis-counts.xq` and `attribute-axis-counts.xq`. The second uses the
 XML input from `numeric-argument-coercion-input.xq`.
+
+## Counting across distinct XML origins
+
+A stored node span in document order certifies that its origins are
+distinct. Each child or attribute has one parent, so the count of a
+child or attribute path can add the matches from each origin, including
+when their subtrees overlap. The evaluator reads arena links directly
+and reuses the attribute offset across elements. Inputs without that
+ordering proof use the general path.
+
+The query in `multiple-origin-axis-counts.xq` counts wildcard and named
+attributes, named children, and all child nodes across the same 24,448
+XMark people. Evaluation went from 30,281,427 to 7,408,060 native
+instructions on the preloaded XML input. The five counts matched.
