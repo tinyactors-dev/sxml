@@ -157,20 +157,18 @@ static const golden_case golden_cases[] = {
      "        true()\n"
      "        false()))))\n"},
     {"for $x in (3, 1) order by $x empty greatest collation 'http://www.w3.org/2005/xpath-functions/collation/codepoint' count $n return $n",
-     "(function 1 main (parameters 0) (captures) (slots 12)\n"
+     "(function 1 main (parameters 0) (captures) (slots 10)\n"
      "  (let $1 (sequence 3 1)\n"
      "    (let $3 (map $1 (focus $2 _ _)\n"
-     "              (array-constructor square $2))\n"
-     "      (let $6 (sort $3 (focus $4 _ _)\n"
+     "              $2)\n"
+     "      (let $5 (sort $3 (focus $4 _ _)\n"
      "                (key ascending empty-greatest\n"
-     "                  (let $5 (lookup $4 1)\n"
-     "                    $5)))\n"
-     "        (let $9 (map $6 (focus $7 _ _)\n"
-     "                  (let $8 (lookup $7 1)\n"
-     "                    (array-constructor square $8)))\n"
-     "          (map $9 (focus $10 $11 _)\n"
-     "            (let $12 (lookup $10 1)\n"
-     "              $11)))))))\n"},
+     "                  $4))\n"
+     "        (let $7 (map $5 (focus $6 _ _)\n"
+     "                  (array-constructor square $6))\n"
+     "          (map $7 (focus $8 $9 _)\n"
+     "            (let $10 (lookup $8 1)\n"
+     "              $9)))))))\n"},
     {"typeswitch (1) case $s as xs:string | xs:anyURI return $s case xs:integer return 2 default $d return $d",
      "(function 1 main (parameters 0) (captures) (slots 3)\n"
      "  (let $3 (let $2 (instance-of 1 xs:string)\n"
