@@ -275,6 +275,16 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $doc := document {<top><row id='first'><leaf/></row><!-- split -->"
+     "<row id='middle'><leaf/></row><row id='last'/></top>}, "
+     "$middle := $doc/top/row[2] "
+     "return ($middle ! count(preceding::row), $middle/@id ! count(following::*), "
+     "$middle/@id ! count(following-or-self::node()), $middle/leaf ! count(preceding::node()), "
+     "$middle/leaf ! count(preceding-or-self::*), $doc/top/row[last()] ! count(following::node()), "
+     "$middle ! (preceding::row[last()]/@id ! string()), "
+     "$middle/@id ! (following::row[last()]/@id ! string()), "
+     "$doc/top/row[1] ! (preceding-or-self::row[last()]/@id ! string()))",
+     "1 2 3 3 3 0 \"first\" \"last\" \"first\""},
     {"let $output := (3037000490 to 3037000620) ! (. * . - 7) "
      "return ($output[1], $output[11], $output[12], $output[last()])",
      "9223371976260240093 9223372037000249993 9223372043074250994 9223372765880384393"},

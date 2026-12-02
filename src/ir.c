@@ -533,7 +533,9 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
     const sxml_axis axis = step->step.axis;
     sxml_name_identifier name;
     if ((axis != SXML_AXIS_CHILD && axis != SXML_AXIS_ATTRIBUTE &&
-         axis != SXML_AXIS_DESCENDANT && axis != SXML_AXIS_DESCENDANT_OR_SELF) ||
+         axis != SXML_AXIS_DESCENDANT && axis != SXML_AXIS_DESCENDANT_OR_SELF &&
+         axis != SXML_AXIS_PRECEDING && axis != SXML_AXIS_PRECEDING_OR_SELF &&
+         axis != SXML_AXIS_FOLLOWING && axis != SXML_AXIS_FOLLOWING_OR_SELF) ||
         !named_path_step(unit, &step->step, &name, true)) {
         return false;
     }
@@ -599,7 +601,9 @@ static bool compile_axis_consumer(const sxml_ir_unit *unit, const sxml_ir_expres
         return false;
     }
     if (axis->step.axis == SXML_AXIS_ANCESTOR || axis->step.axis == SXML_AXIS_ANCESTOR_OR_SELF ||
-        axis->step.axis == SXML_AXIS_DESCENDANT || axis->step.axis == SXML_AXIS_DESCENDANT_OR_SELF) {
+        axis->step.axis == SXML_AXIS_DESCENDANT || axis->step.axis == SXML_AXIS_DESCENDANT_OR_SELF ||
+        axis->step.axis == SXML_AXIS_PRECEDING || axis->step.axis == SXML_AXIS_PRECEDING_OR_SELF ||
+        axis->step.axis == SXML_AXIS_FOLLOWING || axis->step.axis == SXML_AXIS_FOLLOWING_OR_SELF) {
         if (compile_axis_count(unit, expression, axis, path)) {
             return true;
         }

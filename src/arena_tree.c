@@ -2954,17 +2954,21 @@ static void record_descendant_rank_scan(sxml_tree *tree, uint32_t examined) {
     }
 }
 
-uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t *examined) {
+typedef struct sxml_arena_count_interval {
+    uint32_t first;
+    uint32_t end;
+} sxml_arena_count_interval;
+
+static uint32_t count_axis_interval(sxml_axis_count_request request, sxml_arena_count_interval interval,
+                                    uint64_t *examined) {
     sxml_tree *tree = request.origin.tree;
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
-    const uint32_t number = request.origin.node_index.index;
-    const sxml_arena_node *root = sxml_arena_tree_get_node(arena, number);
-    const uint32_t first = number + 1 + root->attribute_count;
-    const uint32_t end = root->last_descendant + 1;
-    uint32_t count = request.includes_self && matches_axis_count(root, request);
+    const uint32_t first = interval.first;
+    const uint32_t end = interval.end;
+    uint32_t count = 0;
     *examined = 0;
     if (first >= end) {
-        return count;
+        return 0;
     }
     if (request.name.index != 0) {
         sxml_named_descendant_cursor cursor = {.tree = tree, .name = request.name, .next = first, .last = end - 1};
@@ -2973,7 +2977,7 @@ uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t 
         sxml_node_number_view matches;
         if (sxml_arena_find_named_descendants(cursor, &matches)) {
             *examined = 64 + (has_index ? 0 : (uint64_t)tree->node_count * 2);
-            return count + (uint32_t)matches.count;
+            return (uint32_t)matches.count;
         }
         uint32_t matched_number;
         while (sxml_arena_named_descendants_next(&cursor, &matched_number)) {
@@ -2985,8 +2989,8 @@ uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t 
     }
     const sxml_descendant_rank *rank = read_descendant_rank(tree, examined);
     if (rank != NULL) {
-        return count + descendant_rank_before(rank, end, request.matches_nodes) -
-                       descendant_rank_before(rank, first, request.matches_nodes);
+        return descendant_rank_before(rank, end, request.matches_nodes) -
+               descendant_rank_before(rank, first, request.matches_nodes);
     }
     for (uint32_t index = first; index < end; ++index) {
         const sxml_arena_node *node = sxml_arena_tree_get_node(arena, index);
@@ -2995,6 +2999,49 @@ uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t 
     *examined += end - first;
     record_descendant_rank_scan(tree, end - first);
     return count;
+}
+
+uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t *examined) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(request.origin.tree->state);
+    const uint32_t number = request.origin.node_index.index;
+    const sxml_arena_node *root = sxml_arena_tree_get_node(arena, number);
+    const uint32_t self = request.includes_self && matches_axis_count(root, request);
+    return self + count_axis_interval(request,
+        (sxml_arena_count_interval){.first = number + 1 + root->attribute_count,
+                                    .end = root->last_descendant + 1}, examined);
+}
+
+static uint32_t following_axis_start(const sxml_arena_tree *arena, const sxml_arena_node *node) {
+    if (node->node_kind == SXML_NODE_KIND_ATTRIBUTE) {
+        return node->parent + 1 + sxml_arena_tree_get_node(arena, node->parent)->attribute_count;
+    }
+    return node->last_descendant + 1;
+}
+
+uint32_t sxml_arena_count_document_order_axis(sxml_axis_count_request request, sxml_axis axis,
+                                             uint64_t *examined) {
+    sxml_tree *tree = request.origin.tree;
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    const uint32_t number = request.origin.node_index.index;
+    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
+    const uint32_t self = request.includes_self && matches_axis_count(node, request);
+    const bool is_attribute = node->node_kind == SXML_NODE_KIND_ATTRIBUTE;
+    const uint32_t reference = is_attribute ? node->parent : number;
+    if (axis == SXML_AXIS_FOLLOWING || axis == SXML_AXIS_FOLLOWING_OR_SELF) {
+        return self + count_axis_interval(request,
+            (sxml_arena_count_interval){.first = following_axis_start(arena, node), .end = tree->node_count},
+            examined);
+    }
+    /* The prefix includes ancestors of the reference node. For an
+       attribute, use its owner as the reference, as the axis walk does. */
+    const uint32_t prefix = count_axis_interval(request,
+        (sxml_arena_count_interval){.first = 0, .end = reference}, examined);
+    request.origin.node_index.index = reference;
+    request.includes_self = false;
+    uint64_t ancestor_work = 0;
+    const uint32_t ancestors = sxml_arena_count_ancestors(request, &ancestor_work);
+    *examined += ancestor_work;
+    return self + prefix - ancestors;
 }
 
 typedef struct sxml_arena_id_index {
@@ -3176,6 +3223,18 @@ static bool last_named_descendant(sxml_named_descendant_cursor cursor, uint32_t 
     return false;
 }
 
+/* A reverse axis's last item is the first preceding match in preorder. */
+static bool first_named_preceding(sxml_named_descendant_cursor cursor, uint32_t *number) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(cursor.tree->state);
+    while (sxml_arena_named_descendants_next(&cursor, number)) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, *number);
+        if (node->last_descendant <= cursor.last) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool sxml_arena_last_named_node(sxml_node_reference origin, sxml_axis axis,
                                sxml_name_identifier name, sxml_node_reference *result) {
     uint32_t number = UINT32_MAX;
@@ -3183,6 +3242,30 @@ bool sxml_arena_last_named_node(sxml_node_reference origin, sxml_axis axis,
         if (!last_named_descendant(sxml_arena_named_descendants_start(
                 origin, name, axis == SXML_AXIS_DESCENDANT_OR_SELF), &number)) {
             return false;
+        }
+    } else if (axis == SXML_AXIS_FOLLOWING || axis == SXML_AXIS_FOLLOWING_OR_SELF ||
+               axis == SXML_AXIS_PRECEDING || axis == SXML_AXIS_PRECEDING_OR_SELF) {
+        sxml_tree *tree = origin.tree;
+        const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+        const uint32_t origin_number = origin.node_index.index;
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, origin_number);
+        const uint32_t reference = node->node_kind == SXML_NODE_KIND_ATTRIBUTE ? node->parent : origin_number;
+        bool has_match;
+        if (axis == SXML_AXIS_FOLLOWING || axis == SXML_AXIS_FOLLOWING_OR_SELF) {
+            has_match = last_named_descendant(
+                (sxml_named_descendant_cursor){.tree = tree, .name = name,
+                    .next = following_axis_start(arena, node), .last = tree->node_count - 1}, &number);
+        } else {
+            has_match = reference != 0 && first_named_preceding(
+                (sxml_named_descendant_cursor){.tree = tree, .name = name, .last = reference - 1}, &number);
+        }
+        if (!has_match) {
+            if ((axis != SXML_AXIS_FOLLOWING_OR_SELF && axis != SXML_AXIS_PRECEDING_OR_SELF) ||
+                node->node_kind != SXML_NODE_KIND_ELEMENT ||
+                (name.index != 0 && name.index != node->node_name.index)) {
+                return false;
+            }
+            number = origin_number;
         }
     } else {
         const sxml_arena_tree *arena = sxml_arena_tree_from_state(origin.tree->state);

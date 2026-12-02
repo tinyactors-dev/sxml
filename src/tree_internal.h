@@ -194,6 +194,10 @@ uint32_t sxml_arena_count_ancestors(sxml_axis_count_request request, uint64_t *e
 /* Counts matching nodes in the preorder interval below an origin. */
 uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t *examined);
 
+/* Counts the preceding/following axes of a stored XML node. */
+uint32_t sxml_arena_count_document_order_axis(sxml_axis_count_request request, sxml_axis axis,
+                                             uint64_t *examined);
+
 typedef struct sxml_arena_id_lookup {
     sxml_byte_view token;
     uint64_t work_budget;

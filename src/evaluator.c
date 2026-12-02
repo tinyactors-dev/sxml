@@ -7579,11 +7579,17 @@ static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forwa
     uint64_t examined;
     const sxml_forward_path_step step = path->steps[0];
     const sxml_axis_count_request request = {.origin = root, .name = step.name,
-        .includes_self = step.axis == SXML_AXIS_ANCESTOR_OR_SELF || step.axis == SXML_AXIS_DESCENDANT_OR_SELF,
+        .includes_self = step.axis == SXML_AXIS_ANCESTOR_OR_SELF || step.axis == SXML_AXIS_DESCENDANT_OR_SELF ||
+                         step.axis == SXML_AXIS_PRECEDING_OR_SELF || step.axis == SXML_AXIS_FOLLOWING_OR_SELF,
         .matches_nodes = path->axis_count_matches_nodes};
-    const bool counts_ancestors = step.axis == SXML_AXIS_ANCESTOR || step.axis == SXML_AXIS_ANCESTOR_OR_SELF;
-    const uint32_t count = counts_ancestors ? sxml_arena_count_ancestors(request, &examined)
-                                            : sxml_arena_count_descendants(request, &examined);
+    uint32_t count;
+    if (step.axis == SXML_AXIS_ANCESTOR || step.axis == SXML_AXIS_ANCESTOR_OR_SELF) {
+        count = sxml_arena_count_ancestors(request, &examined);
+    } else if (step.axis == SXML_AXIS_DESCENDANT || step.axis == SXML_AXIS_DESCENDANT_OR_SELF) {
+        count = sxml_arena_count_descendants(request, &examined);
+    } else {
+        count = sxml_arena_count_document_order_axis(request, step.axis, &examined);
+    }
     *status = sxml_dynamic_context_charge_steps(context, examined + 1);
     if (*status == SXML_STATUS_OK) {
         *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(count));

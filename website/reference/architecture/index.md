@@ -2123,3 +2123,21 @@ instructions, with the same checksum. Before the change the
 scalar compiler accounted for about 11% of the instructions
 on this workload. The workbook and C outputs matched, with
 instruction counts within 0.02% of the preceding checkpoint.
+
+## Counting and selecting across document order
+
+The existing preorder indexes can answer `following` and `preceding`
+as well as descendant queries. A following count reads the interval
+after the origin's subtree. A preceding count reads the prefix and
+subtracts the matching ancestors. For an attribute, both operations
+use its owner's position. A named `[last()]` can start at the relevant
+end of the axis, including the reverse order of `preceding`.
+
+| Preloaded XMark query | Before | After |
+| --- | ---: | ---: |
+| Count four axis selections per row over 300 origins | 45,109,736,060 | 19,576,226 |
+| Read the last preceding and following match over 24 origins | 1,082,960,959 | 2,856,837 |
+
+Both queries produced identical output over the 24,448-person tree.
+The tests also check nested elements, comments, attribute origins,
+and the `-or-self` axes.
