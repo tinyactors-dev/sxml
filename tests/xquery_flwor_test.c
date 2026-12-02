@@ -403,6 +403,13 @@ static const value_case value_cases[] = {
      "try { local:check($catalog/row/@invalid) } catch * { local-name-from-QName($err:code) }, "
      "try { sum($catalog/row/@invalid ! xs:double(.)) } catch * { local-name-from-QName($err:code) })",
      "160 true() true() true() true() 12880 true() 12880 9223372036854775967 \"FORG0001\" \"FORG0001\""},
+    {"declare namespace p = 'urn:keys'; "
+     "let $doc := document {<catalog>"
+     "<row pad='x' p:key='one'/><row key='ignore'/>"
+     "<row p:key='two' pad='y'/><row a='z' b='x' p:key='three'/>"
+     "</catalog>}, $keys := $doc/catalog/row/@p:key "
+     "return (count($keys), $keys ! string(.), $keys[2] is $doc/catalog/row[3]/@p:key)",
+     "3 \"one\" \"two\" \"three\" true()"},
     {"declare namespace s = 'urn:typed-child'; "
      "declare function local:row($i as xs:integer) as element() { "
      "if ($i mod 2 eq 0) then <s:row n='{$i}'/> else <row n='{$i}'/> }; "

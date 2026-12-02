@@ -231,6 +231,10 @@ bool sxml_arena_flat_untyped_text(sxml_node_reference node, sxml_byte_view *text
 bool sxml_arena_flat_untyped_attribute(sxml_node_reference origin, sxml_name_identifier name,
                                        uint32_t *hint, sxml_byte_view *text);
 
+/* Reads the unique attribute with this expanded name at a stored element.
+   Updates the offset hint on a match, or returns UINT32_MAX. */
+uint32_t sxml_arena_find_named_attribute(sxml_node_reference origin, sxml_name_identifier name, uint32_t *hint);
+
 /* Borrows a simple string value directly, or one indexed in preorder. */
 bool sxml_arena_read_string_value(sxml_node_reference node, sxml_byte_view *text);
 bool sxml_arena_read_string_length(sxml_node_reference node, size_t *length);

@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 1,986,774,277 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 570,998,632 |
+| Workbook compiler query | 3,166,099,509 | 1,985,687,859 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 570,916,623 |
 
 Recent execution changes include [sibling counts by rank](#counting-siblings-by-rank),
 [reused integer attribute values](#reusing-parsed-integer-attributes-across-scans),
@@ -2322,3 +2322,18 @@ previous outputs. The fixture is `numeric-attribute-casts.xq`.
 In the typed-argument profile, advancing the named axes and assembling
 their result spans accounted for 25,150,896 of its 50,851,731
 instructions.
+
+## Looking up the last named attribute in a forward path
+
+A forward path that ends in an expanded attribute name can read
+the one matching attribute from each element directly. The next
+element first checks the preceding match's offset, then looks for
+the name if the attribute order differs. The result is still a
+span of the original attribute nodes. Wildcard tests use the
+general axis walk.
+
+The explicit numeric casts workload went from 52,110,367 to
+41,560,393 native instructions. The typed-argument workload went
+from 50,851,731 to 40,301,807. Both results matched. The
+regression checks a missing attribute, a namespaced attribute,
+and attributes at different offsets.

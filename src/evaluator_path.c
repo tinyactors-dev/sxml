@@ -1587,6 +1587,9 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
     sxml_node_number_list list = {0};
     uint64_t examined = 0;
     size_t depth = 0;
+    const bool seeks_attribute = last.axis == SXML_AXIS_ATTRIBUTE && last.name.index != 0 && path->count > 1;
+    const size_t walk_count = path->count - seeks_attribute;
+    uint32_t attribute_hint = 0;
     sxml_status status = SXML_STATUS_OK;
     while (status == SXML_STATUS_OK) {
         sxml_node_reference node;
@@ -1598,8 +1601,17 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
             continue;
         }
         *step_count += path->step_cost[depth + 1];
-        if (depth + 1 == path->count) {
-            status = node_number_list_append(context->allocator, &list, node.node_index.index);
+        if (depth + 1 == walk_count) {
+            uint32_t number = node.node_index.index;
+            if (seeks_attribute) {
+                number = sxml_arena_find_named_attribute(node, last.name, &attribute_hint);
+                examined += 1;
+                if (number == UINT32_MAX) {
+                    continue;
+                }
+                *step_count += path->step_cost[path->count];
+            }
+            status = node_number_list_append(context->allocator, &list, number);
         } else {
             const sxml_forward_path_step next = path->steps[depth + 1];
             if (child_names != NULL && next.axis == SXML_AXIS_CHILD && next.name.index != 0 &&
