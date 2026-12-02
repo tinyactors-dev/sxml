@@ -559,6 +559,9 @@ static const value_case value_cases[] = {
     {"let $d := document { <r>{(1 to 50) ! <a n='{.}'><b/></a>}</r> } "
      "return (string(($d//a)[3]/@n), string(head($d//a[@n > 10])/@n), boolean($d//b))",
      "\"3\" \"11\" true()"},
+    {"let $d := document { <r><a><b flag='yes'/><b flag='bad'/></a></r> } "
+     "return name(head($d/r/a/b[if (@flag eq 'bad') then error() else true()]))",
+     "\"b\""},
     /* The items after the ones read are not evaluated: their errors are
        not raised (XPath 4.0, 2.6.4); a cardinality is still checked. */
     {"exists((1 to 10) ! (if (. = 3) then error() else .))", "true()"},

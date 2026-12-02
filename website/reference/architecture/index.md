@@ -969,3 +969,16 @@ continue through the normal atomization and comparison rules.
 The catalog count, generated workbook XML, and generated LLVM
 IR matched. The C measurement starts after the main query is
 compiled and reads the same preprocessed C input in each run.
+
+## Propagating prefix demand in lexical order
+
+The demand pass visits the body of a LET before the expression
+that supplies the variable. The body contains the variable's
+reads, so that traversal can pass the required prefix to the
+producer on one walk after recording the fixed consumers.
+
+Three cold compiles of an XPath with 1,200 child steps fell
+from 102,725,968 to 95,782,637 native instructions. Compiling
+the book's XQuery compiler fell from 65,888,280 to 65,304,402.
+An ordered path test checks that taking its first result
+leaves a later predicate error unread.

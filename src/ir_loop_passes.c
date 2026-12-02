@@ -2654,18 +2654,11 @@ typedef struct demand_member {
 typedef struct demand_state {
     /* Filled as the members are collected. */
     slot_census *census;
-    /* demand_member, in an order that puts every parent before its
-       children. */
+    /* Parents before their children, and LET bodies before the bounds. */
     pass_array members;
-    /* Per slot of the function: the reads that read a known number of
-       leading items, the largest such number, and the slot's demand. */
+    /* Per slot: the known leading-item reads and their largest demand. */
     uint32_t *known_read_counts;
     uint32_t *read_demands;
-    uint32_t *slot_demands;
-    /* The same counts and largest numbers of the reads that do not depend
-       on a member's demand (all but a DOCUMENT_ORDER's), noted once. */
-    uint32_t *fixed_read_counts;
-    uint32_t *fixed_read_demands;
 } demand_state;
 
 /* The effective boolean value reads two items at most: the first, and
@@ -2938,6 +2931,12 @@ static void note_known_read(demand_state *state, sxml_ir_atom atom, uint32_t dem
     }
 }
 
+static uint32_t demand_of_slot_reads(const demand_state *state, sxml_ir_slot slot) {
+    const uint32_t reads = state->census->uses[slot.value].read_count;
+    return reads > 0 && state->known_read_counts[slot.value] == reads
+        ? state->read_demands[slot.value] : 0;
+}
+
 /* Notes the reads of a member that read a known number of items, but
    not a DOCUMENT_ORDER's (note_ordered_reads). */
 static void note_fixed_reads(const loop_pass *pass, demand_state *state,
@@ -3003,7 +3002,7 @@ static uint32_t member_demand(const loop_pass *pass, const demand_state *state,
                 parent->index.value) {
             return 0;
         }
-        return state->slot_demands[let->variable.value];
+        return demand_of_slot_reads(state, let->variable);
     }
     if (member->role == SXML_DEMAND_ROLE_MAP_BODY) {
         const sxml_ir_map *map = &parent_expression->map;
@@ -3050,6 +3049,8 @@ static sxml_status push_member_children(loop_pass *pass, const demand_state *sta
     demand_child children[2] = {none, none};
     sxml_status status = SXML_STATUS_OK;
     if (kind == SXML_IR_EXPRESSION_KIND_LET) {
+        /* The last pushed child is visited first. The body contains every
+           read of the bound slot, and supplies the bound's demand. */
         children[0].index = expression->let.bound_expression;
         children[0].role = SXML_DEMAND_ROLE_LET_BOUND;
         children[1].index = expression->let.body;
@@ -3132,48 +3133,20 @@ static sxml_status collect_demand_members(loop_pass *pass, demand_state *state,
     return status;
 }
 
-/* Computes the demands of the members until nothing changes: a slot's
-   demand is the largest of its reads' when every read reads a known
-   number of leading items. */
-static void settle_demands(const loop_pass *pass, demand_state *state) {
-    const size_t slot_count = state->census->use_count;
+/* Fixed consumers seed the slot demands. On the second walk, each
+   member's parent already has its demand, and the reads of each LET
+   variable have been visited before its bound expression. */
+static void propagate_demands(const loop_pass *pass, demand_state *state) {
     for (size_t member_number = 0; member_number < state->members.element_count;
          member_number += 1) {
         note_fixed_reads(pass, state, member_at(state, member_number));
     }
-    memcpy(state->fixed_read_counts, state->known_read_counts, slot_count * sizeof(uint32_t));
-    memcpy(state->fixed_read_demands, state->read_demands, slot_count * sizeof(uint32_t));
-    bool is_changed = true;
-    for (size_t round = 0; is_changed && round <= state->members.element_count + 1; round += 1) {
-        is_changed = false;
-        for (size_t member_number = 0; member_number < state->members.element_count;
-             member_number += 1) {
-            demand_member *member = member_at(state, member_number);
-            const uint32_t demand = member_demand(pass, state, member);
-            if (demand != member->demand) {
-                member->demand = demand;
-                is_changed = true;
-            }
-        }
-        memcpy(state->known_read_counts, state->fixed_read_counts, slot_count * sizeof(uint32_t));
-        memcpy(state->read_demands, state->fixed_read_demands, slot_count * sizeof(uint32_t));
-        for (size_t member_number = 0; member_number < state->members.element_count;
-             member_number += 1) {
-            const demand_member *member = member_at(state, member_number);
-            if (member->kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER) {
-                note_ordered_reads(pass, state, member);
-            }
-        }
-        for (size_t slot_number = 1; slot_number < slot_count; slot_number += 1) {
-            const uint32_t read_count = state->census->uses[slot_number].read_count;
-            const uint32_t demand =
-                read_count > 0 && state->known_read_counts[slot_number] == read_count
-                    ? state->read_demands[slot_number]
-                    : 0;
-            if (demand != state->slot_demands[slot_number]) {
-                state->slot_demands[slot_number] = demand;
-                is_changed = true;
-            }
+    for (size_t member_number = 0; member_number < state->members.element_count;
+         member_number += 1) {
+        demand_member *member = member_at(state, member_number);
+        member->demand = member_demand(pass, state, member);
+        if (member->kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER) {
+            note_ordered_reads(pass, state, member);
         }
     }
 }
@@ -3350,7 +3323,7 @@ static sxml_status defer_demand_input(loop_pass *pass, const demand_state *state
     const demand_producer description =
         describe_demand_producer(pass, state->census, producer.let.bound_expression);
     const bool has_cursor = description.can_pull && reader_can_pull(&consumer);
-    const bool has_runtime_demand = description.accepts_demand && state->slot_demands[input.slot.value] == 0 &&
+    const bool has_runtime_demand = description.accepts_demand && demand_of_slot_reads(state, input.slot) == 0 &&
         (consumer.expression_kind == SXML_IR_EXPRESSION_KIND_FILTER ||
          consumer.static_call.target.native_function->input_demand != NULL);
     if (!has_cursor && !has_runtime_demand) {
@@ -3393,16 +3366,13 @@ static sxml_status set_function_demands(loop_pass *pass, uint32_t function_numbe
     demand_state state = {.census = &census,
                           .members = pass->members,
                           .known_read_counts = NULL,
-                          .read_demands = NULL,
-                          .slot_demands = NULL,
-                          .fixed_read_counts = NULL,
-                          .fixed_read_demands = NULL};
+                          .read_demands = NULL};
     state.members.element_count = 0;
     void *memory = NULL;
     if (status == SXML_STATUS_OK) {
         status = sxml_allocator_allocate_array(
             pass->allocator,
-            (sxml_array_allocation_request){.element_count = 5 * census.use_count,
+            (sxml_array_allocation_request){.element_count = 2 * census.use_count,
                                             .element_size = sizeof(uint32_t),
                                             .element_alignment = alignof(uint32_t)},
             &memory);
@@ -3410,9 +3380,6 @@ static sxml_status set_function_demands(loop_pass *pass, uint32_t function_numbe
     if (status == SXML_STATUS_OK) {
         state.known_read_counts = memory;
         state.read_demands = state.known_read_counts + census.use_count;
-        state.slot_demands = state.read_demands + census.use_count;
-        state.fixed_read_counts = state.slot_demands + census.use_count;
-        state.fixed_read_demands = state.fixed_read_counts + census.use_count;
         const sxml_ir_function *function = sxml_ir_unit_get_function(
             pass->unit, (sxml_ir_function_index){.value = function_number});
         status = collect_demand_members(pass, &state, function->body);
@@ -3435,7 +3402,7 @@ static sxml_status set_function_demands(loop_pass *pass, uint32_t function_numbe
             is_boolean.is_true ? SXML_DEMAND_ROLE_BOOLEAN_PREDICATE : SXML_DEMAND_ROLE_OTHER;
     }
     if (status == SXML_STATUS_OK) {
-        settle_demands(pass, &state);
+        propagate_demands(pass, &state);
     }
     for (size_t member_number = 0; status == SXML_STATUS_OK &&
                                    member_number < state.members.element_count;
@@ -3773,10 +3740,7 @@ static sxml_status fuse_one_quantified(loop_pass *pass, uint32_t function_number
         .demand = {.census = NULL,
                    .members = pass->members,
                    .known_read_counts = NULL,
-                   .read_demands = NULL,
-                   .slot_demands = NULL,
-                   .fixed_read_counts = NULL,
-                   .fixed_read_demands = NULL},
+                   .read_demands = NULL},
         .member_numbers = NULL,
         .member_number_count = 0};
     state.demand.census = &state.census;
