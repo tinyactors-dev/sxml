@@ -135,6 +135,8 @@ typedef struct sxml_sort_state {
     size_t key_count;
     sxml_sequence *key_values;
     size_t next_value_index;
+    /* These columns already hold inline integers and own no references. */
+    uint64_t prepared_key_mask;
 } sxml_sort_state;
 
 /* Loops: MAP, FILTER, QUANTIFIED, SORT. */

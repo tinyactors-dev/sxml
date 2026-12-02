@@ -4179,6 +4179,18 @@ static sxml_status sxml_machine_step_map(sxml_dynamic_context *context,
         const bool reads_all = map->flags == 0 && !task->delivers_content &&
             task->input_cursor == NULL && task->output_cursor == NULL &&
             task->details.loop.item_demand == 0;
+        if (reads_all && !task->feeds_parent_map && body->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
+            body->deferred_input.value == 0 && body->atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
+            body->atom.slot.value == map->focus.context_value.value) {
+            uint64_t stored_count;
+            uint64_t budget;
+            const sxml_sequence input = task->details.loop.input;
+            if (sxml_sequence_read_stored_count(input, &stored_count) &&
+                sxml_dynamic_context_plan_budget(context, &budget)) {
+                sxml_sequence_retain(input);
+                return sxml_machine_finish(context, input);
+            }
+        }
         if (reads_all && !task->feeds_parent_map &&
             (body->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
              body->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY ||
@@ -5818,6 +5830,7 @@ static sxml_status sxml_sort_start(sxml_dynamic_context *context, size_t key_cou
     sort_state->key_count = key_count;
     sort_state->key_values = values_place;
     sort_state->next_value_index = 0;
+    sort_state->prepared_key_mask = 0;
     loop->sort_state = sort_state;
     loop->size = item_count;
     for (size_t item_index = 0; status == SXML_STATUS_OK && item_index < item_count;
@@ -5829,6 +5842,56 @@ static sxml_status sxml_sort_start(sxml_dynamic_context *context, size_t key_cou
             &sort_state->items[item_index]);
     }
     return status;
+}
+
+static sxml_status sxml_sort_prepare_integer_keys(sxml_dynamic_context *context,
+                                                  const sxml_ir_sort *sort) {
+    const sxml_evaluator_task *task = sxml_machine_top(context);
+    sxml_sort_state *state = task->details.loop.sort_state;
+    if (state->item_count < 128 || state->key_count == 0 || state->key_count > 64) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_ir_sort_key_view keys = sxml_ir_unit_get_sort_keys(task->function->unit, sort->keys);
+    if (keys.sort_key_count != state->key_count) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    for (size_t key = 0; key < keys.sort_key_count; ++key) {
+        const sxml_scalar_loop_request loop = {.operation = SXML_SCALAR_LOOP_MAP,
+            .input = task->details.loop.input, .focus = sort->focus, .body = keys.sort_keys[key].key};
+        sxml_sequence column = sxml_sequence_empty();
+        bool prepared;
+        sxml_status status = sxml_evaluate_scalar_loop(
+            context, task->function, &loop, sxml_machine_peek_atom, &column, &prepared);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (!prepared) {
+            continue;
+        }
+        sxml_sequence_iterator iterator = sxml_sequence_iterator_start(column);
+        for (size_t row = 0; row < state->item_count; ++row) {
+            sxml_iteration_step step;
+            status = sxml_sequence_iterator_next(&iterator, context->error_record, &step);
+            if (status != SXML_STATUS_OK) {
+                break;
+            }
+            if (!step.has_item) {
+                status = SXML_STATUS_INVALID_ARGUMENT;
+                break;
+            }
+            state->key_values[row * state->key_count + key] = sxml_sequence_from_item(step.item);
+        }
+        sxml_sequence_release(column);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        state->prepared_key_mask |= UINT64_C(1) << key;
+    }
+    const uint64_t all_keys = UINT64_MAX >> (64 - state->key_count);
+    if (state->prepared_key_mask == all_keys) {
+        state->next_value_index = state->item_count * state->key_count;
+    }
+    return SXML_STATUS_OK;
 }
 
 /* SORT: computes every key of every item with the item as focus, then
@@ -5843,6 +5906,9 @@ static sxml_status sxml_machine_step_sort(sxml_dynamic_context *context,
             context, (sxml_loop_input){.input = sort->input, .needs_size = false});
         if (status == SXML_STATUS_OK) {
             status = sxml_sort_start(context, key_count);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_sort_prepare_integer_keys(context, sort);
         }
     } else {
         const sxml_sequence value = sxml_machine_take_value(context);
@@ -5876,9 +5942,15 @@ static sxml_status sxml_machine_step_sort(sxml_dynamic_context *context,
         return status;
     }
     task = sxml_machine_top(context);
-    const sxml_sort_state *sort_state = task->details.loop.sort_state;
-    if (key_count == 0 ||
-        sort_state->next_value_index == sort_state->item_count * key_count) {
+    sxml_sort_state *sort_state = task->details.loop.sort_state;
+    const size_t value_count = sort_state->item_count * key_count;
+    if (sort_state->prepared_key_mask != 0) {
+        while (sort_state->next_value_index < value_count &&
+               (sort_state->prepared_key_mask & (UINT64_C(1) << (sort_state->next_value_index % key_count))) != 0) {
+            sort_state->next_value_index += 1;
+        }
+    }
+    if (sort_state->next_value_index == value_count) {
         return sxml_sort_finish(context, sort);
     }
     const size_t item_index = sort_state->next_value_index / key_count;

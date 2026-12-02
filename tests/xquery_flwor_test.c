@@ -307,6 +307,17 @@ static const value_case value_cases[] = {
     {"let $rows := (for $i in 1 to 129 stable order by $i mod 7 descending, $i mod 3 ascending "
      "return $i) return (subsequence($rows, 1, 8), subsequence($rows, 122))",
      "6 27 48 69 90 111 13 34 91 112 14 35 56 77 98 119"},
+    {"let $tree := <rows>{for $i in 1 to 180 "
+     "return <row n='{$i}' k='{$i mod 2}' s='{if ($i mod 3 eq 0) then \"z\" else \"a\"}'/>}</rows>, "
+     "$sorted := for $row in $tree/row stable order by xs:integer($row/@k) descending, string($row/@s) "
+     "return xs:integer($row/@n) "
+     "return (subsequence($sorted, 1, 6), subsequence($sorted, 175))",
+     "1 5 7 11 13 17 150 156 162 168 174 180"},
+    {"let $tree := <rows>{for $i in 1 to 160 "
+     "return <row n='{$i}' k='{if ($i eq 151) then \"invalid\" else $i}'/>}</rows> "
+     "return try { for $row in $tree/row order by xs:integer($row/@k) return $row/@n } "
+     "catch err:FORG0001 { 'bad key' }",
+     "\"bad key\""},
     {"for $x in ([2], [1]) order by $x(1) return $x(1)", "1 2"},
     {"for $x allowing empty in () order by $x return (exists($x), 'row')", "false() \"row\""},
     {"for $x in (3, 1, 2) let $label := 'row' order by $x count $n return $label || $n || $x",

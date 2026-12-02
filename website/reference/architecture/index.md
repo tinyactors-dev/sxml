@@ -1342,3 +1342,16 @@ the loop.
 The catalog calculation with nested helpers went from 556,108,755
 to 21,144,636 native instructions. A separate check compared every
 projected value and selected row ID in order.
+
+## Computing sort keys by column
+
+A loop that returns each stored item unchanged can pass its whole
+input through. This preserves packed XML node numbers between a
+FLWOR's row stream and its sort. The sort can run a proved integer
+key over the whole column, then use the existing stable radix sort.
+Keys that need ordinary evaluation are still computed in row order.
+
+Sorting the catalog on two numeric attributes went from 253,775,471
+to 116,242,532 native instructions. All 24,448 ordered IDs matched.
+Tests cover a sort with one integer and one string key, plus an
+invalid cast that must still raise an error.
