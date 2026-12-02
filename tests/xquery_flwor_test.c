@@ -700,6 +700,19 @@ static const value_case value_cases[] = {
      "return (count($rows), count($rows/@id), count(subsequence($rows, 2)/@id), "
      "local:rows($doc)[last()] is $rows[last()])",
      "2050 2050 2049 true() 2 0 0 true() 2050 2050 2049 true()"},
+    {"declare function local:members($d as node()) as element()* { $d/root/member }; "
+     "declare function local:keys($d) as attribute()* { $d/root/member/@key }; "
+     "let $d := document { <root><member key='a'/><member/></root> }, "
+     "$blank := document { <root/> } "
+     "return (count(local:members($d)), exists(local:keys($d)), empty(local:members($blank)), "
+     "empty(local:members($d)), exists(local:keys($blank)))",
+     "2 true() true() false() false()"},
+    {"declare function local:strict($d as node()) as element() { $d/root/member }; "
+     "exists(local:strict(document { <root><member/><member/></root> }))",
+     "error:XPTY0004"},
+    {"declare function local:members($d as node()) as element()* { $d/root/member }; "
+     "count(local:members(1))",
+     "error:XPTY0004"},
     {"declare function local:key($row as element()) { $row/@id }; "
      "declare function local:id($row) { local:key($row) }; "
      "declare function local:buyer($row) { $row/buyer/@person }; "

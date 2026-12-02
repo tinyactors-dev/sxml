@@ -1292,6 +1292,13 @@ typedef struct sxml_forward_path_step {
     sxml_name_identifier name;
 } sxml_forward_path_step;
 
+typedef enum sxml_path_reduction {
+    SXML_PATH_REDUCTION_NONE,
+    SXML_PATH_REDUCTION_COUNT,
+    SXML_PATH_REDUCTION_EXISTS,
+    SXML_PATH_REDUCTION_EMPTY,
+} sxml_path_reduction;
+
 typedef struct sxml_forward_path {
     struct sxml_forward_path *next;
     sxml_ir_atom input;
@@ -1302,6 +1309,7 @@ typedef struct sxml_forward_path {
     bool selects_last;
     bool has_axis_count;
     bool axis_count_matches_nodes;
+    sxml_path_reduction reduction;
     sxml_ir_slot result_slot;
     sxml_ir_expression_index continuation;
     sxml_forward_path_step steps[SXML_FORWARD_PATH_MAX_STEPS];

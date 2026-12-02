@@ -1618,7 +1618,18 @@ static void sxml_path_cache_record(sxml_node_reference root, const sxml_forward_
     entry->has_result = true;
 }
 
-/* A fixed-depth stack of forward axes. Materialize only the final nodes. */
+static sxml_sequence sxml_path_reduction_result(sxml_path_reduction reduction, uint32_t matches) {
+    if (reduction == SXML_PATH_REDUCTION_NONE) {
+        return sxml_sequence_empty();
+    }
+    if (reduction == SXML_PATH_REDUCTION_COUNT) {
+        return sxml_sequence_from_item(sxml_atomic_item_from_integer(matches));
+    }
+    const bool answer = (matches == 0) == (reduction == SXML_PATH_REDUCTION_EMPTY);
+    return sxml_sequence_from_item(answer ? sxml_atomic_item_true() : sxml_atomic_item_false());
+}
+
+/* A fixed-depth stack of forward axes with a vector or scalar consumer. */
 sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
                                            const sxml_forward_path *path,
                                            sxml_node_reference root, sxml_sequence *result,
@@ -1634,7 +1645,8 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
     const sxml_forward_path_step last = path->steps[path->count - 1];
     const sxml_node_kind last_kind = last.axis == SXML_AXIS_ATTRIBUTE
                                   ? SXML_NODE_KIND_ATTRIBUTE : SXML_NODE_KIND_ELEMENT;
-    const sxml_large_path *large = root.tree->optimizations[SXML_TREE_OPTIMIZATION_LARGE_PATH];
+    const bool produces_nodes = path->reduction == SXML_PATH_REDUCTION_NONE;
+    const sxml_large_path *large = produces_nodes ? root.tree->optimizations[SXML_TREE_OPTIMIZATION_LARGE_PATH] : NULL;
     if (large != NULL &&
         sxml_cached_path_matches(&large->path, path, root.node_index.index)) {
         *step_count = large->path.step_count;
@@ -1643,7 +1655,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
                                     .numbers = large->numbers, .common_name = last.name,
                                     .common_kind = last_kind, .is_document_ordered = true}, result);
     }
-    const sxml_path_cache *cache = root.tree->optimizations[SXML_TREE_OPTIMIZATION_PATH_CACHE];
+    const sxml_path_cache *cache = produces_nodes ? root.tree->optimizations[SXML_TREE_OPTIMIZATION_PATH_CACHE] : NULL;
     if (cache != NULL) {
         const size_t slot = sxml_path_cache_slot(path, root.node_index.index);
         const sxml_cached_path *entry = &cache->paths[slot];
@@ -1660,7 +1672,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
     const uint32_t *child_names = sxml_arena_tree_child_name_summary(root.tree);
     if (child_names != NULL && path->steps[0].axis == SXML_AXIS_CHILD && path->steps[0].name.index != 0 &&
         (child_names[root.node_index.index] & sxml_arena_name_summary_bit(path->steps[0].name)) == 0) {
-        *result = sxml_sequence_empty();
+        *result = sxml_path_reduction_result(path->reduction, 0);
         return SXML_STATUS_OK;
     }
     sxml_named_axis_cursor walks[SXML_FORWARD_PATH_MAX_STEPS];
@@ -1668,6 +1680,7 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
     sxml_node_number_list list = {0};
     uint64_t examined = 0;
     size_t depth = 0;
+    uint32_t matches = 0;
     const bool seeks_attribute = last.axis == SXML_AXIS_ATTRIBUTE && last.name.index != 0 && path->count > 1;
     const size_t walk_count = path->count - seeks_attribute;
     uint32_t attribute_hint = 0;
@@ -1692,7 +1705,14 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
                 }
                 *step_count += path->step_cost[path->count];
             }
-            status = node_number_list_append(context->allocator, &list, number);
+            if (produces_nodes) {
+                status = node_number_list_append(context->allocator, &list, number);
+            } else {
+                matches += 1;
+                if (path->reduction != SXML_PATH_REDUCTION_COUNT) {
+                    break;
+                }
+            }
         } else {
             const sxml_forward_path_step next = path->steps[depth + 1];
             if (child_names != NULL && next.axis == SXML_AXIS_CHILD && next.name.index != 0 &&
@@ -1703,7 +1723,9 @@ sxml_status sxml_evaluator_run_forward_path(sxml_dynamic_context *context,
             sxml_arena_named_axis_start(node, next.axis, next.name, &walks[depth]);
         }
     }
-    if (status == SXML_STATUS_OK) {
+    if (!produces_nodes) {
+        *result = sxml_path_reduction_result(path->reduction, matches);
+    } else if (status == SXML_STATUS_OK) {
         const uint32_t *numbers = node_number_list_data(&list);
         if (examined >= SXML_PATH_CACHE_MIN_VISITS) {
             sxml_path_cache_record(root, path,

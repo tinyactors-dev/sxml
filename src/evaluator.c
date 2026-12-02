@@ -7863,10 +7863,10 @@ static bool sxml_try_forward_path(sxml_dynamic_context *context,
         return false;
     }
     uint64_t remaining;
-    if (path->selects_last &&
+    if ((path->selects_last || path->reduction != SXML_PATH_REDUCTION_NONE) &&
         (!sxml_dynamic_context_plan_budget(context, &remaining) ||
          context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH ||
-         16 + (uint64_t)root.tree->node_count * 8 > remaining)) {
+         128 + (uint64_t)root.tree->node_count * 8 > remaining)) {
         return false;
     }
     sxml_sequence result;
