@@ -327,6 +327,16 @@ static const value_case value_cases[] = {
      "return $root/n ! (try { xs:integer(.) } catch * { local-name-from-QName($err:code) })",
      "999999999999999999 -999999999999999999 7 -9223372036854775808 "
      "9223372036854775808 \"FORG0001\" \"FORG0001\""},
+    {"let $root := <root>{for $i in 1 to 1200 return "
+     "<row i='{$i}' value=\"{if ($i eq 7) then 'bad' else "
+     "if ($i eq 8) then '-9223372036854775808' else '2'}\"/>}</root>, "
+     "$rows := $root/row "
+     "return for $pass in 1 to 5 return try { "
+     "  sum($rows ! (let $i := xs:integer(@i) "
+     "    return if ($i eq 7 and $pass lt 5) then 0 "
+     "      else if (xs:integer(@value) lt 0) then 1 else $pass)) "
+     "} catch * { local-name-from-QName($err:code) }",
+     "1199 2397 3595 4793 \"FORG0001\""},
     {"declare namespace s = 'urn:typed-child'; "
      "declare function local:row($i as xs:integer) as element() { "
      "if ($i mod 2 eq 0) then <s:row n='{$i}'/> else <row n='{$i}'/> }; "

@@ -787,20 +787,109 @@ typedef struct scalar_batch_output {
     size_t stop_after;
 } scalar_batch_output;
 
-static bool load_attribute_column(const sxml_stored_node_span *nodes, sxml_name_identifier name,
-                                   size_t start, size_t length, uint32_t active,
-                                   uint32_t *hint, int64_t *output) {
-    for (size_t lane = 0; lane < length; ++lane) {
-        if ((active & (UINT32_C(1) << lane)) == 0) {
+enum {
+    SXML_INTEGER_ATTRIBUTE_CACHE_MINIMUM_ROWS = 1024,
+    SXML_INTEGER_ATTRIBUTE_CACHE_MAXIMUM_NODES = 1 << 19,
+};
+
+typedef struct scalar_integer_attribute_cache {
+    sxml_name_identifier name;
+    bool has_values;
+    int64_t values[];
+} scalar_integer_attribute_cache;
+
+/* A large scan records demand first. A second scan can allocate the column.
+   Cache only successful inline casts. INT64_MIN remains an uncached value. */
+static int64_t *prepare_integer_attribute_cache(const sxml_stored_node_span *nodes,
+                                                 size_t count, sxml_name_identifier name) {
+    sxml_tree *tree = nodes->tree;
+    const uint32_t node_count = tree->node_count;
+    if (count < SXML_INTEGER_ATTRIBUTE_CACHE_MINIMUM_ROWS ||
+        node_count > SXML_INTEGER_ATTRIBUTE_CACHE_MAXIMUM_NODES || node_count / 8 > count) {
+        return NULL;
+    }
+    const sxml_tree_optimization_slot slots[] = {
+        SXML_TREE_OPTIMIZATION_INTEGER_ATTRIBUTE_FIRST,
+        SXML_TREE_OPTIMIZATION_INTEGER_ATTRIBUTE_SECOND,
+    };
+    for (size_t index = 0; index < sizeof(slots) / sizeof(*slots); ++index) {
+        void **slot = &tree->optimizations[slots[index]];
+        scalar_integer_attribute_cache *cache = *slot;
+        if (cache != NULL && cache->name.index != name.index) {
             continue;
         }
-        const sxml_node_reference node = {.tree = nodes->tree,
-            .node_index = {.index = nodes->numbers[start + lane]}};
-        sxml_byte_view text;
-        if (!sxml_arena_flat_untyped_attribute(node, name, hint, &text) ||
-            !sxml_lexical_read_inline_integer(text, &output[lane])) {
-            return false;
+        if (cache != NULL && cache->has_values) {
+            return cache->values;
         }
+        const size_t value_count = cache == NULL ? 0 : node_count;
+        void *memory = NULL;
+        if (sxml_allocator_allocate(tree->optimization_allocator,
+                (sxml_allocation_request){.byte_count = sizeof(*cache) + value_count * sizeof(int64_t),
+                    .alignment = alignof(scalar_integer_attribute_cache)}, &memory) != SXML_STATUS_OK) {
+            return NULL;
+        }
+        sxml_allocator_release(tree->optimization_allocator, cache);
+        cache = memory;
+        *cache = (scalar_integer_attribute_cache){.name = name, .has_values = value_count != 0};
+        *slot = cache;
+        if (value_count == 0) {
+            return NULL;
+        }
+        for (size_t row = 0; row < value_count; ++row) {
+            cache->values[row] = INT64_MIN;
+        }
+        return cache->values;
+    }
+    return NULL;
+}
+
+typedef struct scalar_attribute_column {
+    sxml_name_identifier name;
+    uint32_t offset_hint;
+    int64_t *cached_values;
+    bool is_prepared;
+} scalar_attribute_column;
+
+typedef struct scalar_attribute_block {
+    sxml_tree *tree;
+    const uint32_t *numbers;
+    size_t length;
+    uint32_t active;
+} scalar_attribute_block;
+
+static inline bool read_attribute_lane(sxml_node_reference node,
+                                        scalar_attribute_column *column, int64_t *value) {
+    sxml_byte_view text;
+    return sxml_arena_flat_untyped_attribute(node, column->name, &column->offset_hint, &text) &&
+           sxml_lexical_read_inline_integer(text, value);
+}
+
+static bool load_attribute_column(const scalar_attribute_block *block, scalar_attribute_column *column,
+                                   int64_t *output) {
+    int64_t *cached = column->cached_values;
+    if (cached == NULL) {
+        for (size_t lane = 0; lane < block->length; ++lane) {
+            const sxml_node_reference node = {.tree = block->tree,
+                .node_index = {.index = block->numbers[lane]}};
+            if ((block->active & (UINT32_C(1) << lane)) != 0 &&
+                !read_attribute_lane(node, column, &output[lane])) {
+                return false;
+            }
+        }
+        return true;
+    }
+    for (size_t lane = 0; lane < block->length; ++lane) {
+        if ((block->active & (UINT32_C(1) << lane)) == 0) {
+            continue;
+        }
+        const uint32_t number = block->numbers[lane];
+        if (cached[number] == INT64_MIN) {
+            const sxml_node_reference node = {.tree = block->tree, .node_index = {.index = number}};
+            if (!read_attribute_lane(node, column, &cached[number])) {
+                return false;
+            }
+        }
+        output[lane] = cached[number];
     }
     return true;
 }
@@ -842,9 +931,9 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
                                 size_t count, scalar_batch_output *results) {
     const sxml_scalar_plan *plan = action->plan;
     int64_t columns[SXML_SCALAR_MAX_SLOTS][SXML_SCALAR_BATCH_SIZE];
-    uint32_t attribute_offsets[SXML_SCALAR_MAX_INSTRUCTIONS];
+    scalar_attribute_column attributes[SXML_SCALAR_MAX_INSTRUCTIONS];
     if (input.nodes != NULL) {
-        memset(attribute_offsets, 0, plan->instruction_count * sizeof(*attribute_offsets));
+        memset(attributes, 0, plan->instruction_count * sizeof(*attributes));
     }
     scalar_frame constants;
     initialize_registers(plan, &constants);
@@ -942,8 +1031,15 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
                 break;
             }
             if (instruction.opcode == SXML_SCALAR_CAST_ATTRIBUTE) {
-                if (!load_attribute_column(input.nodes, instruction.operand.name, start, length,
-                                           active, &attribute_offsets[pc], output)) {
+                scalar_attribute_column *column = &attributes[pc];
+                if (!column->is_prepared) {
+                    column->name = instruction.operand.name;
+                    column->cached_values = prepare_integer_attribute_cache(input.nodes, count, column->name);
+                    column->is_prepared = true;
+                }
+                if (!load_attribute_column(&(scalar_attribute_block){.tree = input.nodes->tree,
+                        .numbers = input.nodes->numbers + start,
+                        .length = length, .active = active}, column, output)) {
                     return false;
                 }
             } else if (active != all) {

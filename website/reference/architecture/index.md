@@ -2211,3 +2211,20 @@ A weighted reduction over two attributes on each of 100,000 rows went
 from 63,571,548 to 52,288,139 native instructions with the same result.
 The input generator and query are under
 `tests/bench/instructions/basex/numeric-attribute-reduction*.xq`.
+
+## Reusing parsed integer attributes across scans
+
+On a completed XML tree, an integer cast in a register block can
+reuse a value read by an earlier block. The first large scan records
+demand. A repeat scan can allocate a dense column indexed by node
+number. The cache holds up to two attribute names on trees of at most
+524,288 nodes. It fills only the rows a scan actually reads, and
+records only successful inline casts. Skipped branches and invalid
+values retain their original behavior.
+
+Thirty-two weighted reductions across the same 24,000 rows went
+from 321,830,117 to 129,883,180 native instructions. The single-scan
+control went from 52,288,139 to 52,005,915. Both outputs matched.
+The workload is `repeated-numeric-attribute-reduction.xq` in the
+instruction benchmark suite. Generate its XML input with
+`numeric-attribute-reductions-input.xq` and `--param=rows=24000`.
