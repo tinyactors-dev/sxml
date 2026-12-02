@@ -1850,6 +1850,23 @@ and evaluation separately. The plans and outputs matched. Both GCC
 builds treated compiler warnings about shadowing, conversions and
 potentially uninitialized variables as warnings.
 
+### Link-time optimization
+
+The same GCC experiment also tested link-time optimization alone and
+with profile-guided optimization. The cold CLI rows count the full
+`xquery --explain` invocation, including startup and writing the plan.
+The evaluation rows count just the evaluator.
+
+| Operation | GCC Release | Link-time optimization | Link-time and profile-guided |
+| --- | ---: | ---: | ---: |
+| Cold workbook CLI | 26,768,655 | 25,277,870 | 22,682,026 |
+| Cold C experiment CLI | 297,562,857 | 280,992,305 | 248,682,917 |
+| Evaluate the workbook query | 2,101,741,956 | 1,940,490,143 | 1,643,428,126 |
+| Evaluate the C experiment query | 596,353,920 | 557,227,509 | 482,325,031 |
+| Evaluate the XML ID graph | 70,296,950 | 63,322,481 | 64,415,998 |
+
+The plans and outputs matched for all three builds.
+
 ## Reading collection wildcards through stored spans
 
 The `?*` lookup on one array now uses the same member projection as
