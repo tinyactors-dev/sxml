@@ -1079,6 +1079,8 @@ typedef struct sxml_fixpoint_question {
 } sxml_fixpoint_question;
 
 typedef struct sxml_fixpoint_answer {
+    /* The callback shape permits further fixpoint checks. */
+    bool can_have_fixpoint;
     /* True only when it is certain that function_item called with
        accumulator in that position returns accumulator, whatever the
        other argument. */

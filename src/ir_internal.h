@@ -1414,6 +1414,8 @@ typedef struct sxml_ir_function {
        whose visibility is private or hidden is in the static context of
        its package alone (XSLT 4.0, 10.3.5, 3.5.3.1). */
     bool is_private;
+    /* Every formal parameter is item()*. */
+    bool accepts_unconstrained_arguments;
     struct sxml_scalar_plan *scalar_plan;
 } sxml_ir_function;
 

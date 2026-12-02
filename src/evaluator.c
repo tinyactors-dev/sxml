@@ -1682,19 +1682,21 @@ static sxml_sequence_type sxml_collection_parameter_type(sxml_item function_item
 /* Coerces the arguments of the CALL on top to the signature of its
    function item (XPath 4.0, section 4.5.3: the coercion rules apply to
    each argument). */
-static sxml_status sxml_machine_coerce_arguments(sxml_dynamic_context *context) {
+static sxml_status sxml_machine_coerce_arguments(sxml_dynamic_context *context, sxml_call_signature *signature) {
     sxml_evaluator_task *task = sxml_machine_top(context);
     sxml_call_state *call = &task->details.call;
-    sxml_call_signature signature;
     sxml_status status = sxml_evaluator_describe_call_signature(
-        context, call->function_item, &signature);
+        context, call->function_item, signature);
     for (size_t argument_index = 0;
          status == SXML_STATUS_OK && argument_index < call->argument_count;
          argument_index += 1) {
         const sxml_sequence_type type =
-            signature.has_function_type
-                ? signature.parameter_types.sequence_types[argument_index]
+            signature->has_function_type
+                ? signature->parameter_types.sequence_types[argument_index]
                 : sxml_collection_parameter_type(call->function_item);
+        if (type.item_type.index == SXML_TYPE_ITEM && type.occurrence == SXML_OCCURRENCE_ZERO_OR_MORE) {
+            continue;
+        }
         sxml_sequence coerced = sxml_sequence_empty();
         status = sxml_evaluator_coerce(
             context,
@@ -1825,14 +1827,22 @@ static sxml_status sxml_machine_step_call(sxml_dynamic_context *context) {
         return sxml_error_record_report(context->error_record,
                                         &sxml_wrong_arity_error);
     }
-    status = sxml_machine_coerce_arguments(context);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    task = sxml_machine_top(context);
     const sxml_function_body_operations *operations = description.body.operations;
-    if (operations == &sxml_evaluator_function_body_operations) {
-        sxml_ir_call call = {.callee = description.body.state,
+    const sxml_ir_function *callee = operations == &sxml_evaluator_function_body_operations
+        ? description.body.state : NULL;
+    const bool arguments_are_ready = callee != NULL && callee->accepts_unconstrained_arguments &&
+        callee->unit->item_heap == context->item_heap &&
+        sxml_item_get_type_annotation(function_item).index == callee->signature.index;
+    sxml_call_signature signature = {0};
+    if (!arguments_are_ready) {
+        status = sxml_machine_coerce_arguments(context, &signature);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        task = sxml_machine_top(context);
+    }
+    if (callee != NULL) {
+        sxml_ir_call call = {.callee = callee,
                              .arguments = task->details.call.arguments,
                              .argument_count = task->details.call.argument_count,
                              .captured_values = description.captured_values};
@@ -1854,11 +1864,8 @@ static sxml_status sxml_machine_step_call(sxml_dynamic_context *context) {
     if (operations == &sxml_evaluator_coerced_function_body_operations) {
         /* XPath 4.0, section 3.4.4: call the wrapped function with the
            arguments, then coerce its result to the required result type. */
-        sxml_call_signature signature;
-        status = sxml_evaluator_describe_call_signature(context, function_item,
-                                                        &signature);
-        if (status != SXML_STATUS_OK || description.captured_values.sequence_count != 1) {
-            return status != SXML_STATUS_OK ? status : SXML_STATUS_INVALID_ARGUMENT;
+        if (description.captured_values.sequence_count != 1) {
+            return SXML_STATUS_INVALID_ARGUMENT;
         }
         const sxml_item inner = description.captured_values.sequences[0].content;
         sxml_function_item_description inner_description;

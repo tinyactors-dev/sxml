@@ -1109,7 +1109,8 @@ sxml_status sxml_fold_step(const sxml_native_step_request *request,
         }
         return status == SXML_STATUS_OK ? finish_with(result, step) : status;
     }
-    if (operation != SXML_FOLD_OPERATION_SCAN && call->dynamic_context != NULL) {
+    if (operation != SXML_FOLD_OPERATION_SCAN && call->dynamic_context != NULL &&
+        !state->callback_has_no_fixpoint) {
         /* An early exit: every later call would return the accumulator. */
         sxml_fixpoint_answer answer = {.is_fixpoint = false};
         status = sxml_evaluator_test_fixpoint(
@@ -1122,6 +1123,7 @@ sxml_status sxml_fold_step(const sxml_native_step_request *request,
         if (status != SXML_STATUS_OK) {
             return status;
         }
+        state->callback_has_no_fixpoint = !answer.can_have_fixpoint;
         if (answer.is_fixpoint) {
             const sxml_sequence result = state->accumulator;
             state->accumulator = sxml_sequence_empty();

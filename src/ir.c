@@ -643,6 +643,25 @@ static bool filter_evaluates_once_with_size(const sxml_ir_unit *unit, const sxml
     return count == 0;
 }
 
+static bool has_unconstrained_parameters(const sxml_type_registry *registry, const sxml_ir_function *function) {
+    sxml_type_description type;
+    if (sxml_type_registry_describe_type(registry, function->signature, &type) != SXML_STATUS_OK ||
+        type.variety != SXML_TYPE_VARIETY_FUNCTION || type.variety_details.function_type.is_any_function) {
+        return false;
+    }
+    const sxml_sequence_type_view parameters = type.variety_details.function_type.parameter_types;
+    if (parameters.sequence_type_count != function->parameter_count) {
+        return false;
+    }
+    for (size_t i = 0; i < parameters.sequence_type_count; ++i) {
+        const sxml_sequence_type parameter = parameters.sequence_types[i];
+        if (parameter.item_type.index != SXML_TYPE_ITEM || parameter.occurrence != SXML_OCCURRENCE_ZERO_OR_MORE) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void sxml_ir_unit_seal(sxml_ir_unit *unit) {
     if (unit->is_sealed) {
         return;
@@ -687,6 +706,11 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
             unit->forward_paths = stored;
             expression->forward_path = stored;
         }
+    }
+    const sxml_type_registry *registry = sxml_item_heap_get_type_registry(unit->item_heap);
+    for (uint32_t number = 1; number < unit->function_count; ++number) {
+        sxml_ir_function *function = &unit->functions[number];
+        function->accepts_unconstrained_arguments = has_unconstrained_parameters(registry, function);
     }
     unit->is_sealed = true;
 }

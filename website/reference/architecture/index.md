@@ -1816,3 +1816,15 @@ Disjoint spans can answer intersection or difference from their endpoints.
 
 Checking 301 selected nodes against the 24,448-node span went from
 188,985,524 to 4,534,543 native instructions with the same result.
+
+## Reusing call information across a fold
+
+The compiler records when every formal parameter is `item()*`.
+Calling an IR closure with that original signature can use the supplied
+arguments directly. Declared argument types still use the ordinary
+coercion path. A fold also remembers when the callback's structure
+rules out the existing early-exit check.
+
+The 8,000-append fold went from 57,281,053 to 50,849,440 native
+instructions with identical output. Compiling the workbook query
+used 833 additional instructions, from 21,701,750 to 21,702,583.

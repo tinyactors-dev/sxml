@@ -161,6 +161,7 @@ typedef struct sxml_fold_state {
         SXML_FOLD_RESUMES_AFTER_YIELD,
         SXML_FOLD_RESUMES_AFTER_READ,
     } resumes_after;
+    bool callback_has_no_fixpoint;
 } sxml_fold_state;
 
 SXML_NODISCARD sxml_status sxml_fold_step(const sxml_native_step_request *request,

@@ -3857,7 +3857,7 @@ static bool sxml_fixpoint_is_numeric(sxml_sequence value) {
 sxml_status sxml_evaluator_test_fixpoint(sxml_dynamic_context *dynamic_context,
                                          const sxml_fixpoint_question *question,
                                          sxml_fixpoint_answer *answer) {
-    answer->is_fixpoint = false;
+    *answer = (sxml_fixpoint_answer){0};
     sxml_function_item_description description;
     const sxml_ir_function *function =
         sxml_fixpoint_function(dynamic_context,
@@ -3917,8 +3917,11 @@ sxml_status sxml_evaluator_test_fixpoint(sxml_dynamic_context *dynamic_context,
     sxml_sequence operands[2] = {sxml_sequence_empty(), sxml_sequence_empty()};
     if (returning_branch < 0 || !comparison.is_comparison ||
         !sxml_fixpoint_read_operand(&operand, condition->binary.left_operand, &operands[0]) ||
-        !sxml_fixpoint_read_operand(&operand, condition->binary.right_operand, &operands[1]) ||
-        !sxml_fixpoint_is_numeric(operands[0]) || !sxml_fixpoint_is_numeric(operands[1])) {
+        !sxml_fixpoint_read_operand(&operand, condition->binary.right_operand, &operands[1])) {
+        return SXML_STATUS_OK;
+    }
+    answer->can_have_fixpoint = true;
+    if (!sxml_fixpoint_is_numeric(operands[0]) || !sxml_fixpoint_is_numeric(operands[1])) {
         return SXML_STATUS_OK;
     }
     const sxml_comparison_request request = {
