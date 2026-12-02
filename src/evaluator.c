@@ -4128,15 +4128,6 @@ typedef struct sxml_map_at_once {
     bool is_handled;
 } sxml_map_at_once;
 
-static bool sxml_map_is_axis_step(const sxml_ir_map *map, const sxml_ir_expression *body) {
-    return (map->flags & SXML_IR_MAP_REQUIRES_NODES) != 0 &&
-           (map->flags & SXML_IR_MAP_ALLOWING_EMPTY) == 0 &&
-           map->focus.context_position.value == 0 && map->focus.context_size.value == 0 &&
-           body->expression_kind == SXML_IR_EXPRESSION_KIND_STEP &&
-           body->step.origin.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
-           body->step.origin.slot.value == map->focus.context_value.value;
-}
-
 static sxml_status sxml_axis_value(sxml_dynamic_context *context,
                                   const sxml_ir_expression *body, sxml_sequence input,
                                   sxml_sequence *value) {
@@ -4263,7 +4254,7 @@ static sxml_status sxml_machine_step_map(sxml_dynamic_context *context,
         }
         const sxml_ir_expression *body =
             sxml_ir_unit_get_expression(task->function->unit, map->body);
-        if (sxml_map_is_axis_step(map, body)) {
+        if (sxml_ir_map_is_axis_step(map, body)) {
             sxml_map_at_once at_once = {.is_handled = false};
             status = sxml_map_step_at_once(context, body, &at_once);
             if (status != SXML_STATUS_OK || at_once.is_handled) {
@@ -5017,17 +5008,6 @@ static inline sxml_status sxml_static_leaf_value(sxml_dynamic_context *context,
                                                  const sxml_ir_static_call *static_call,
                                                  sxml_sequence *result);
 
-static bool sxml_static_call_is_inline(const sxml_ir_static_call *call) {
-    const sxml_ir_function_target target = call->target;
-    return target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
-           target.native_function->call != NULL &&
-           (target.native_function->properties &
-            (SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT |
-             SXML_NATIVE_FUNCTION_IS_NONDETERMINISTIC |
-             SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS |
-             SXML_NATIVE_FUNCTION_TAKES_CALLER_FOCUS)) == 0;
-}
-
 /* Expression kinds sxml_make_leaf_value computes: their value needs no
    nested evaluation. */
 static bool sxml_expression_kind_is_leaf(sxml_ir_expression_kind kind) {
@@ -5155,7 +5135,7 @@ static sxml_status sxml_machine_push_operand(sxml_dynamic_context *context,
         status = sxml_make_leaf_value(context, expression, &value);
     } else if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
                expression->deferred_input.value == 0 && expression->item_demand == 0 &&
-               operand->item_demand == 0 && sxml_static_call_is_inline(&expression->static_call)) {
+               operand->item_demand == 0 && sxml_ir_call_is_frame_local(&expression->static_call)) {
         if (sxml_dynamic_context_charge_steps(context, 1) != SXML_STATUS_OK) {
             return sxml_machine_push_at(context, operand, index);
         }
@@ -5173,7 +5153,7 @@ static sxml_status sxml_machine_push_operand(sxml_dynamic_context *context,
         const sxml_ir_map *map = &expression->map;
         const sxml_ir_expression *body = sxml_ir_unit_get_expression(operand->function->unit, map->body);
         sxml_sequence origin;
-        if (!sxml_map_is_axis_step(map, body) ||
+        if (!sxml_ir_map_is_axis_step(map, body) ||
             !sxml_machine_peek_atom(context, map->input, &origin) ||
             origin.content.representation != SXML_ITEM_REPRESENTATION_NODE) {
             return sxml_machine_push_at(context, operand, index);
@@ -6867,7 +6847,7 @@ static bool sxml_fused_map_leaf(const sxml_ir_expression *expression) {
         return expression->item_demand == 0 &&
                sxml_expression_kind_is_leaf(expression->expression_kind);
     }
-    return sxml_static_call_is_inline(&expression->static_call);
+    return sxml_ir_call_is_frame_local(&expression->static_call);
 }
 
 /* The bound limits both the temporary plan size and the compiler's C
@@ -7952,6 +7932,82 @@ static bool sxml_machine_charge_inline_step(sxml_dynamic_context *context) {
     return true;
 }
 
+typedef struct sxml_frame_run {
+    sxml_status status;
+    bool advances;
+    bool yields;
+} sxml_frame_run;
+
+/* Finish consecutive predecoded bindings in the current register frame.
+   The untouched continuation can suspend, enter a physical plan, or
+   deliver its result exactly as it would after an ordinary LET. */
+static sxml_frame_run sxml_run_frame_registers(sxml_dynamic_context *context,
+                                              const sxml_ir_expression *expression) {
+    sxml_frame_run run = {0};
+    sxml_evaluator_task *task = sxml_machine_top(context);
+    const sxml_ir_unit *unit = task->function->unit;
+    while (expression->frame_opcode != SXML_FRAME_ORDINARY &&
+           expression->register_plan == NULL && expression->forward_path == NULL &&
+           expression->attribute_lookup == NULL && expression->deferred_input.value == 0) {
+        const sxml_ir_let *binding = &expression->let;
+        const sxml_ir_expression_index index = binding->bound_expression;
+        const sxml_ir_expression *operand = sxml_ir_unit_get_expression(unit, index);
+        const sxml_frame_opcode opcode = (sxml_frame_opcode)expression->frame_opcode;
+        sxml_sequence origin;
+        if (opcode == SXML_FRAME_AXIS) {
+            const uint64_t maximum = context->maximum_evaluation_step_count;
+            if ((maximum != 0 && maximum - context->evaluation_step_count < 3) ||
+                !sxml_machine_peek_atom(context, operand->map.input, &origin) ||
+                origin.content.representation != SXML_ITEM_REPRESENTATION_NODE) {
+                break;
+            }
+            if (maximum != 0) {
+                context->evaluation_step_count += 3;
+            }
+        } else if (!sxml_machine_charge_inline_step(context)) {
+            break;
+        }
+        sxml_sequence value;
+        sxml_status status;
+        if (opcode == SXML_FRAME_NATIVE) {
+            const sxml_ir_expression_index previous = task->expression;
+            task->expression = index;
+            status = sxml_static_leaf_value(context, &operand->static_call, &value);
+            task = sxml_machine_top(context);
+            task->expression = previous;
+        } else if (opcode == SXML_FRAME_AXIS) {
+            status = sxml_axis_value(context, sxml_ir_unit_get_expression(unit, operand->map.body), origin, &value);
+        } else {
+            status = sxml_make_leaf_value(context, operand, &value);
+        }
+        task = sxml_machine_top(context);
+        if (status != SXML_STATUS_OK) {
+            task->phase = 1;
+            const sxml_evaluator_task bound = sxml_expression_task(task->function, task->frame_base, index);
+            const sxml_status pushed = sxml_machine_push(context, &bound);
+            return (sxml_frame_run){.status = pushed == SXML_STATUS_OK ? status : pushed};
+        }
+        if (context->has_task_value) {
+            sxml_sequence_release(sxml_machine_take_value(context));
+        }
+        if (!sxml_machine_charge_inline_step(context)) {
+            task->phase = 1;
+            context->task_value = value;
+            context->has_task_value = true;
+            return (sxml_frame_run){.yields = true};
+        }
+        sxml_machine_bind(context,
+            (sxml_slot_binding){.frame_base = task->frame_base, .slot = binding->variable}, value);
+        task->expression = binding->body;
+        if (!sxml_machine_charge_inline_step(context)) {
+            return (sxml_frame_run){.yields = true};
+        }
+        run.advances = true;
+        expression = sxml_ir_unit_get_expression(unit, task->expression);
+    }
+    return run;
+}
+
 static bool sxml_machine_dispatch_element(sxml_dynamic_context *context,
                                           const sxml_ir_named_dispatch *dispatch,
                                           sxml_ir_expression_index *branch) {
@@ -8017,6 +8073,16 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
         }
         switch (expression->expression_kind) {
         case SXML_IR_EXPRESSION_KIND_LET: {
+            if (expression->frame_opcode != SXML_FRAME_ORDINARY && task->phase == 0 &&
+                !task->delivers_content && task->item_demand == 0) {
+                const sxml_frame_run run = sxml_run_frame_registers(context, expression);
+                if (run.status != SXML_STATUS_OK || run.yields) {
+                    return run.status;
+                }
+                if (run.advances) {
+                    continue;
+                }
+            }
             sxml_sequence value;
             if (task->phase == 0) {
                 if (expression->let.named_dispatch != NULL &&

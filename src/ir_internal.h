@@ -1324,6 +1324,13 @@ typedef struct sxml_ir_attribute_lookup {
     bool selects_descendants;
 } sxml_ir_attribute_lookup;
 
+typedef enum sxml_frame_opcode {
+    SXML_FRAME_ORDINARY,
+    SXML_FRAME_VALUE,
+    SXML_FRAME_NATIVE,
+    SXML_FRAME_AXIS,
+} sxml_frame_opcode;
+
 /* One expression: its kind, where it comes from, and the payload its kind
    names. */
 typedef struct sxml_ir_expression {
@@ -1343,6 +1350,8 @@ typedef struct sxml_ir_expression {
     sxml_ir_slot deferred_input;
     /* A FILTER whose deferred input always returns at least one item. */
     bool has_nonempty_deferred_input;
+    /* A LET operand that can execute against its current frame registers. */
+    uint8_t frame_opcode;
     union {
         sxml_ir_atom atom;
         sxml_ir_let let;
@@ -1378,6 +1387,28 @@ typedef struct sxml_ir_expression {
         sxml_ir_merge merge;
     };
 } sxml_ir_expression;
+
+/* A native row may run without a separate evaluator task only when it
+   neither suspends nor observes its caller's focus or dynamic state. */
+static inline bool sxml_ir_call_is_frame_local(const sxml_ir_static_call *call) {
+    const sxml_ir_function_target target = call->target;
+    return target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_NATIVE &&
+           target.native_function->call != NULL &&
+           (target.native_function->properties &
+            (SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT |
+             SXML_NATIVE_FUNCTION_IS_NONDETERMINISTIC |
+             SXML_NATIVE_FUNCTION_CALLS_FUNCTION_ITEMS |
+             SXML_NATIVE_FUNCTION_TAKES_CALLER_FOCUS)) == 0;
+}
+
+static inline bool sxml_ir_map_is_axis_step(const sxml_ir_map *map, const sxml_ir_expression *body) {
+    return (map->flags & SXML_IR_MAP_REQUIRES_NODES) != 0 &&
+           (map->flags & SXML_IR_MAP_ALLOWING_EMPTY) == 0 &&
+           map->focus.context_position.value == 0 && map->focus.context_size.value == 0 &&
+           body->expression_kind == SXML_IR_EXPRESSION_KIND_STEP &&
+           body->step.origin.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
+           body->step.origin.slot.value == map->focus.context_value.value;
+}
 
 /* ------------------------------------------------------------- Functions */
 
