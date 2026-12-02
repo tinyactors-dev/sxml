@@ -1037,6 +1037,27 @@ static void test_attribute_string_membership(sxml_test_state *state) {
     fixture_destroy(&test_fixture);
 }
 
+static void test_child_scan_reports(sxml_test_state *state) {
+    static fixture test_fixture;
+    static query_outcome outcome;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    evaluate_query(&test_fixture,
+        "let $doc := document { <root>pad<a/><b/><a/><way>"
+        "<tag k='pick' v='x'/><tag k='pick'/><tag v='other'/>"
+        "<tag k='pick' v='x'/><tag k='skip' v='y'/></way></root> }, "
+        "$root := $doc/root "
+        "return (string-join(('a=' || count($root/a), 'b=' || count($root/b), "
+        "'z=' || count($root/z), 'again=' || count($root/a)), '|'), "
+        "string-join(for $tag in $doc/root/way/tag[@k = 'pick'] "
+        "group by $key := string($tag/@v) order by $key "
+        "return $key || '=' || count($tag), '|'))",
+        &outcome);
+    SXML_TEST_EXPECT(state, outcome.status == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strcmp(outcome.text, "\"a=2|b=1|z=0|again=2\" \"=1|x=2\"") == 0);
+    SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
+    fixture_destroy(&test_fixture);
+}
+
 /* -------------------------------------------------- Allocation failure */
 
 /* Each value case again, failing each allocation in turn until one run
@@ -1074,6 +1095,7 @@ static void test_queries_survive_every_allocation_failure(sxml_test_state *state
 static const sxml_test_case xquery_flwor_test_cases[] = {
     {.name = "queries_match_golden_text", .function = test_queries_match_golden_text},
     {.name = "queries_give_values", .function = test_queries_give_values},
+    {.name = "child_scan_reports", .function = test_child_scan_reports},
     {.name = "attribute_string_membership", .function = test_attribute_string_membership},
     {.name = "register_path_cursor", .function = test_register_path_cursor},
     {.name = "register_join_counts", .function = test_register_join_counts},

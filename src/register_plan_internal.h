@@ -42,6 +42,8 @@ typedef enum sxml_register_opcode {
     SXML_REGISTER_TEST_STRING_CONTAINS,
     SXML_REGISTER_SUM_POLYNOMIAL,
     SXML_REGISTER_TALLY_JOIN,
+    SXML_REGISTER_TEXT_EQUALS,
+    SXML_REGISTER_REPORT_CHILD_COUNTS,
 } sxml_register_opcode;
 
 typedef struct sxml_register_instruction {
@@ -81,6 +83,7 @@ typedef enum sxml_register_reduction {
     SXML_REGISTER_APPEND_MAP,
     SXML_REGISTER_STRING_LENGTH,
     SXML_REGISTER_STRING_CONTAINS,
+    SXML_REGISTER_CHILD_COUNT_REPORT,
 } sxml_register_reduction;
 
 typedef enum sxml_register_cardinality_source {
@@ -156,6 +159,10 @@ struct sxml_dynamic_context;
 SXML_NODISCARD sxml_status sxml_register_plan_run(
     struct sxml_dynamic_context *context, const sxml_register_plan *plan,
     sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result);
+
+SXML_NODISCARD sxml_status sxml_register_child_count_report_run(
+    struct sxml_dynamic_context *context, const sxml_register_plan *plan,
+    sxml_node_reference root, bool *handled, sxml_sequence *result);
 
 typedef struct sxml_register_integer_inputs {
     sxml_sequence values;

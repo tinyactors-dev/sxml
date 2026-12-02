@@ -33,6 +33,21 @@ static bool include_edge(register_facts *target, unsigned facts) {
 }
 
 bool sxml_register_plan_verify(const sxml_register_plan *plan) {
+    if (plan->reduction == SXML_REGISTER_CHILD_COUNT_REPORT) {
+        if (plan->continuation.value != 0 || plan->result_slot.value != 0 ||
+            plan->path.input.atom_kind != SXML_IR_ATOM_KIND_SLOT || plan->path.count != 0 ||
+            plan->field_count < 2 || plan->field_count > SXML_REGISTER_MAX_TEXT ||
+            plan->field_count != plan->part_count || plan->instruction_count != 1 ||
+            plan->instructions[0].opcode != SXML_REGISTER_REPORT_CHILD_COUNTS) {
+            return false;
+        }
+        for (uint8_t i = 0; i < plan->field_count; ++i) {
+            if (plan->fields[i].child.index == 0 || plan->parts[i].reads_register) {
+                return false;
+            }
+        }
+        return true;
+    }
     if (plan->scalar_body.value != 0) {
         return plan->reduction == SXML_REGISTER_SUM &&
                (plan->result_slot.value != 0) == (plan->continuation.value != 0) &&
@@ -319,6 +334,13 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
                 reads = 1U << op.a;
                 facts |= PREDICATE;
                 break;
+            case SXML_REGISTER_TEXT_EQUALS:
+                if (op.a >= SXML_REGISTER_MAX_TEXT) {
+                    return false;
+                }
+                reads = 1U << op.a;
+                facts |= PREDICATE;
+                break;
             case SXML_REGISTER_JUMP_FALSE:
                 reads = PREDICATE;
                 branch = op.b;
@@ -342,6 +364,7 @@ bool sxml_register_plan_verify(const sxml_register_plan *plan) {
             case SXML_REGISTER_READ_STRING_LENGTH:
             case SXML_REGISTER_TEST_STRING_CONTAINS:
             case SXML_REGISTER_SUM_POLYNOMIAL:
+            case SXML_REGISTER_REPORT_CHILD_COUNTS:
             default:
                 return false;
             }

@@ -425,6 +425,50 @@ static sxml_byte_view count_text(uint64_t count, uint8_t digits[static COUNT_DIG
     return (sxml_byte_view){.bytes = digits + i, .byte_count = COUNT_DIGITS - i};
 }
 
+sxml_status sxml_register_child_count_report_run(sxml_dynamic_context *context,
+    const sxml_register_plan *plan, sxml_node_reference root, bool *handled, sxml_sequence *result) {
+    *handled = false;
+    uint64_t remaining;
+    if (!sxml_dynamic_context_plan_budget(context, &remaining)) {
+        return SXML_STATUS_OK;
+    }
+    sxml_named_child_count counts[SXML_REGISTER_MAX_TEXT];
+    for (uint8_t index = 0; index < plan->field_count; ++index) {
+        counts[index].name = plan->fields[index].child;
+    }
+    const uint64_t examined = sxml_arena_count_named_children(root, counts, plan->field_count);
+    if (examined > remaining) {
+        return SXML_STATUS_OK;
+    }
+    *handled = true;
+    sxml_status status = sxml_dynamic_context_charge_steps(context, examined);
+    sxml_output_buffer *buffer = NULL;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_buffer_create(context->allocator,
+            &(sxml_output_buffer_configuration){.allocator = context->allocator}, &buffer);
+    }
+    if (status == SXML_STATUS_OK) {
+        const sxml_output_stream stream = sxml_output_buffer_as_output_stream(buffer);
+        for (uint8_t index = 0; status == SXML_STATUS_OK && index < plan->field_count; ++index) {
+            if (index != 0 && plan->separator.byte_count != 0) {
+                status = sxml_output_stream_write(stream, plan->separator);
+            }
+            if (status == SXML_STATUS_OK && plan->parts[index].literal.byte_count != 0) {
+                status = sxml_output_stream_write(stream, plan->parts[index].literal);
+            }
+            if (status == SXML_STATUS_OK) {
+                uint8_t digits[COUNT_DIGITS];
+                status = sxml_output_stream_write(stream, count_text(counts[index].count, digits));
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = finish_text(context->item_heap, sxml_output_buffer_get_bytes(buffer), result);
+        }
+    }
+    sxml_output_buffer_destroy(buffer);
+    return status;
+}
+
 static bool tally_attributes(const sxml_register_plan *plan, sxml_node_reference parent,
                               uint64_t *tally) {
     const sxml_arena_attribute_lookup lookup = {.parent = parent,
@@ -619,16 +663,17 @@ __attribute__((always_inline))
 static inline sxml_status run_register_program(sxml_dynamic_context *context, const sxml_register_plan *plan,
     sxml_node_reference root, sxml_sequence input, bool *handled, sxml_sequence *result,
     bool uses_inner, bool uses_join) {
-    /* Use the ordinary evaluator for custom finite budgets and near exhaustion.
-       This upper bound also covers named-field scans and the IR boundary. */
+    /* Keep custom finite budgets in ordinary IR. A default-budget run
+       can abandon its private result if the dispatch bound is exhausted. */
     const uint32_t node_count = sxml_tree_get_node_count(root.tree);
-    const uint64_t budget_bound = 64 + (uint64_t)node_count * 64;
+    const uint64_t estimated_bound = 64 + (uint64_t)node_count * 64;
     *handled = false;
     uint64_t remaining;
     if (root.node_index.index >= node_count ||
-        !sxml_dynamic_context_plan_budget(context, &remaining) || budget_bound > remaining) {
+        !sxml_dynamic_context_plan_budget(context, &remaining)) {
         return SXML_STATUS_OK;
     }
+    const uint64_t budget_bound = estimated_bound < remaining ? estimated_bound : remaining;
     uint64_t input_count = 0;
     if (plan->input_rows.atom_kind != SXML_IR_ATOM_KIND_NONE) {
         const sxml_sequence_representation representation = sxml_sequence_get_representation(input);
@@ -757,6 +802,10 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
                         general_decimal_ge(context->item_heap, text[instruction.a],
                                            plan->minimum, &predicate);
             break;
+        case SXML_REGISTER_TEXT_EQUALS:
+            predicate = text[instruction.a].bytes != NULL &&
+                sxml_byte_view_equals(text[instruction.a], plan->indexed_value);
+            break;
         case SXML_REGISTER_JUMP_FALSE:
             if (!predicate) {
                 pc = instruction.b;
@@ -788,6 +837,7 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
         case SXML_REGISTER_READ_STRING_LENGTH:
         case SXML_REGISTER_TEST_STRING_CONTAINS:
         case SXML_REGISTER_SUM_POLYNOMIAL:
+        case SXML_REGISTER_REPORT_CHILD_COUNTS:
             status = SXML_STATUS_INVALID_ARGUMENT;
             break;
         }

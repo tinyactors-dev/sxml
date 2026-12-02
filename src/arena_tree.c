@@ -3181,6 +3181,64 @@ static sxml_cached_child_count *child_count_cache_entry(
     return &cache[key & (SXML_CHILD_COUNT_CACHE_CAPACITY - 1)];
 }
 
+uint64_t sxml_arena_count_named_children(sxml_node_reference origin,
+                                         sxml_named_child_count *counts, size_t count) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(origin.tree->state);
+    const uint32_t parent = origin.node_index.index;
+    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, parent);
+    uint32_t missing = 0;
+    for (size_t i = 0; i < count; ++i) {
+        const sxml_axis_count_request request = {.origin = origin, .name = counts[i].name};
+        const sxml_cached_child_count *entry = child_count_cache_entry(request, node);
+        if (entry != NULL && entry->is_present && entry->parent == parent &&
+            entry->name.index == request.name.index && !entry->matches_nodes) {
+            counts[i].count = entry->count;
+        } else {
+            counts[i].count = 0;
+            missing |= UINT32_C(1) << i;
+        }
+    }
+    uint64_t examined = count;
+    if (missing == 0 || !sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_CHILD)) {
+        return examined;
+    }
+    uint32_t previous = 0;
+    uint32_t selected = 0;
+    for (uint32_t sibling = parent + 1 + node->attribute_count; sibling != UINT32_MAX;) {
+        const sxml_arena_node *child = sxml_arena_tree_get_node(arena, sibling);
+        sibling = sibling_number(child, SXML_AXIS_FOLLOWING_SIBLING);
+        ++examined;
+        if (child->node_kind != SXML_NODE_KIND_ELEMENT) {
+            continue;
+        }
+        if (child->node_name.index != previous) {
+            previous = child->node_name.index;
+            selected = 0;
+            for (size_t i = 0; i < count; ++i) {
+                if ((missing & (UINT32_C(1) << i)) != 0 && counts[i].name.index == previous) {
+                    selected |= UINT32_C(1) << i;
+                }
+            }
+        }
+        uint32_t bits = selected;
+        for (size_t i = 0; bits != 0; ++i, bits >>= 1) {
+            counts[i].count += bits & 1U;
+        }
+    }
+    for (size_t i = 0; i < count; ++i) {
+        if ((missing & (UINT32_C(1) << i)) == 0) {
+            continue;
+        }
+        const sxml_axis_count_request request = {.origin = origin, .name = counts[i].name};
+        sxml_cached_child_count *entry = child_count_cache_entry(request, node);
+        if (entry != NULL) {
+            *entry = (sxml_cached_child_count){.parent = parent, .name = request.name,
+                .count = counts[i].count, .is_present = true};
+        }
+    }
+    return examined;
+}
+
 uint32_t sxml_arena_count_children_or_siblings(sxml_axis_count_request request, sxml_axis axis, uint64_t *examined) {
     sxml_tree *tree = request.origin.tree;
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);

@@ -206,6 +206,15 @@ uint32_t sxml_arena_count_document_order_axis(sxml_axis_count_request request, s
                                              uint64_t *examined);
 
 /* Counts matching children or siblings of an XML node. */
+typedef struct sxml_named_child_count {
+    sxml_name_identifier name;
+    uint32_t count;
+} sxml_named_child_count;
+
+/* Counts up to 32 named element tests using one sibling walk for misses. */
+uint64_t sxml_arena_count_named_children(sxml_node_reference parent,
+                                         sxml_named_child_count *counts, size_t count);
+
 uint32_t sxml_arena_count_children_or_siblings(sxml_axis_count_request request, sxml_axis axis, uint64_t *examined);
 
 /* Counts all attributes, or the unique attribute with a nonzero name. */
