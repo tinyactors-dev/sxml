@@ -1495,7 +1495,7 @@ sxml_status sxml_evaluator_match_sequence_type(
         sxml_sequence_read_atomic_vector(request->value, &vector) &&
         (type == SXML_TYPE_XS_ANY_ATOMIC_TYPE || type == vector.common_type.index)) {
         match->is_match = sxml_occurrence_allows(request->sequence_type.occurrence,
-                                                vector.items.item_count);
+                                                vector.count);
         return SXML_STATUS_OK;
     }
     const sxml_range_decision decision = sxml_decide_range_match(

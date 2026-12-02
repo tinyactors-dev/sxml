@@ -719,6 +719,82 @@ static const sxml_cell_class sxml_vector_cell_class = {
     .sequence_operations = &sxml_vector_sequence_operations,
 };
 
+typedef struct sxml_packed_integer_cell {
+    sxml_cell cell;
+    size_t count;
+    int64_t integers[];
+} sxml_packed_integer_cell;
+
+static sxml_status packed_integer_count(sxml_cell *cell, sxml_error_record *error_record,
+                                        uint64_t *count) {
+    (void)error_record;
+    *count = ((const sxml_packed_integer_cell *)cell)->count;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status packed_integer_get_item(sxml_cell *cell, sxml_item_request request,
+                                           sxml_item *item) {
+    const sxml_packed_integer_cell *vector = (const sxml_packed_integer_cell *)cell;
+    if (request.item_index >= vector->count) {
+        return SXML_STATUS_INDEX_OUT_OF_RANGE;
+    }
+    *item = sxml_atomic_item_from_integer(vector->integers[request.item_index]);
+    return SXML_STATUS_OK;
+}
+
+static sxml_status packed_integer_next(sxml_sequence_iterator *iterator,
+                                       sxml_error_record *error_record, sxml_iteration_step *step) {
+    (void)error_record;
+    const sxml_packed_integer_cell *vector =
+        (const sxml_packed_integer_cell *)sxml_item_get_cell(iterator->sequence.content);
+    if (iterator->next_item_index >= vector->count) {
+        *step = (sxml_iteration_step){0};
+    } else {
+        const int64_t value = vector->integers[iterator->next_item_index++];
+        *step = (sxml_iteration_step){.has_item = true, .item = sxml_atomic_item_from_integer(value)};
+    }
+    return SXML_STATUS_OK;
+}
+
+static const sxml_sequence_cell_operations packed_integer_operations = {
+    .sequence_representation = SXML_SEQUENCE_REPRESENTATION_VECTOR,
+    .count = packed_integer_count,
+    .get_item = packed_integer_get_item,
+    .next = packed_integer_next,
+};
+
+static const sxml_cell_class packed_integer_cell_class = {
+    .class_name = SXML_BYTE_VIEW_INITIALIZER("packed integers"),
+    .sequence_operations = &packed_integer_operations,
+};
+
+sxml_status sxml_sequence_allocate_packed_integers(sxml_item_heap *heap, size_t count,
+                                                   sxml_sequence *sequence, int64_t **integers) {
+    if (count < 2) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    size_t size;
+    sxml_status status = sxml_size_multiply(count, sizeof(int64_t), &size);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_size_add(sizeof(sxml_packed_integer_cell), size, &size);
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_cell *cell = NULL;
+    status = sxml_item_heap_allocate_cell(
+        heap, &(sxml_cell_request){.cell_class = &packed_integer_cell_class, .byte_count = size,
+                                   .alignment = alignof(sxml_packed_integer_cell)}, &cell);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_packed_integer_cell *vector = (sxml_packed_integer_cell *)cell;
+    vector->count = count;
+    *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, cell);
+    *integers = vector->integers;
+    return SXML_STATUS_OK;
+}
+
 static sxml_status allocate_vector(sxml_item_heap *item_heap, size_t item_count,
                                    sxml_vector_cell **vector) {
     size_t items_byte_count = 0;
@@ -770,18 +846,27 @@ static void summarize_vector(sxml_vector_cell *vector) {
 }
 
 bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *proof) {
-    if (sequence.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL ||
-        sxml_item_get_cell(sequence.content)->cell_class != &sxml_vector_cell_class) {
+    if (sequence.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL) {
         return false;
     }
-    sxml_vector_cell *vector = sxml_vector_cell_from_cell(sxml_item_get_cell(sequence.content));
+    sxml_cell *cell = sxml_item_get_cell(sequence.content);
+    if (cell->cell_class == &packed_integer_cell_class) {
+        const sxml_packed_integer_cell *vector = (const sxml_packed_integer_cell *)cell;
+        *proof = (sxml_atomic_vector){.packed_integers = vector->integers, .count = vector->count,
+            .common_type = sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER), .all_inline_integers = true};
+        return true;
+    }
+    if (cell->cell_class != &sxml_vector_cell_class) {
+        return false;
+    }
+    sxml_vector_cell *vector = sxml_vector_cell_from_cell(cell);
     if (!vector->has_atomic_summary) {
         summarize_vector(vector);
     }
     if (vector->common_atomic_type.index == SXML_TYPE_NONE) {
         return false;
     }
-    *proof = (sxml_atomic_vector){.items = {.items = vector->items, .item_count = vector->item_count},
+    *proof = (sxml_atomic_vector){.items = vector->items, .count = vector->item_count,
         .common_type = vector->common_atomic_type, .all_inline_integers = vector->has_inline_integers};
     return true;
 }

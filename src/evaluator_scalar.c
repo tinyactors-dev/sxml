@@ -424,7 +424,8 @@ bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequenc
 enum { SXML_SCALAR_BATCH_SIZE = 32 };
 
 typedef struct scalar_batch_input {
-    sxml_item_view items;
+    const sxml_item *items;
+    const int64_t *packed_integers;
     int64_t first;
     bool descending;
 } scalar_batch_input;
@@ -476,7 +477,7 @@ static bool read_batch_input(sxml_sequence input, scalar_batch_input *batch) {
     if (!sxml_sequence_read_atomic_vector(input, &vector) || !vector.all_inline_integers) {
         return false;
     }
-    *batch = (scalar_batch_input){.items = vector.items};
+    *batch = (scalar_batch_input){.items = vector.items, .packed_integers = vector.packed_integers};
     return true;
 }
 
@@ -501,8 +502,8 @@ static bool run_arithmetic_batch(sxml_arithmetic_operator operator, size_t count
 #undef SXML_RUN_ARITHMETIC_BATCH
 }
 
-static sxml_status map_integer_batches(const sxml_scalar_plan *plan, scalar_batch_input input,
-                                       uint64_t count, sxml_sequence_builder *builder, bool *completed) {
+static bool map_integer_batches(const sxml_scalar_plan *plan, scalar_batch_input input,
+                                 uint64_t count, int64_t *results) {
     int64_t columns[SXML_SCALAR_MAX_SLOTS][SXML_SCALAR_BATCH_SIZE];
     scalar_frame constants;
     initialize_registers(plan, &constants);
@@ -517,8 +518,13 @@ static sxml_status map_integer_batches(const sxml_scalar_plan *plan, scalar_batc
             ? (size_t)(count - start) : SXML_SCALAR_BATCH_SIZE;
         for (size_t lane = 0; lane < length; ++lane) {
             const int64_t offset = (int64_t)(start + lane);
-            columns[1][lane] = input.items.items != NULL ? input.items.items[offset].payload.integer
-                : input.descending ? input.first - offset : input.first + offset;
+            if (input.items != NULL) {
+                columns[1][lane] = input.items[offset].payload.integer;
+            } else if (input.packed_integers != NULL) {
+                columns[1][lane] = input.packed_integers[offset];
+            } else {
+                columns[1][lane] = input.descending ? input.first - offset : input.first + offset;
+            }
             columns[2][lane] = offset + 1;
         }
         for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
@@ -526,19 +532,13 @@ static sxml_status map_integer_batches(const sxml_scalar_plan *plan, scalar_batc
             int64_t *output = columns[instruction.output];
             const int64_t *left = columns[instruction.left];
             if (instruction.opcode == SXML_SCALAR_RETURN) {
-                for (size_t lane = 0; lane < length; ++lane) {
-                    const sxml_status status = sxml_sequence_builder_append_item(
-                        builder, sxml_atomic_item_from_integer(output[lane]));
-                    if (status != SXML_STATUS_OK) {
-                        return status;
-                    }
-                }
+                memcpy(results + start, output, length * sizeof(*output));
                 break;
             }
             if (instruction.opcode == SXML_SCALAR_ARITHMETIC) {
                 if (!run_arithmetic_batch((sxml_arithmetic_operator)instruction.operation,
                                            length, left, columns[instruction.right], output)) {
-                    return SXML_STATUS_OK;
+                    return false;
                 }
             } else if (output != left) {
                 memcpy(output, left, length * sizeof(*output));
@@ -546,8 +546,7 @@ static sxml_status map_integer_batches(const sxml_scalar_plan *plan, scalar_batc
         }
         start += length;
     }
-    *completed = true;
-    return SXML_STATUS_OK;
+    return true;
 }
 
 static sxml_status map_scalar_items(sxml_dynamic_context *context, const sxml_ir_function *function,
@@ -608,29 +607,49 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
         count > budget / (16 + (uint64_t)plan->instruction_count * 8)) {
         return SXML_STATUS_OK;
     }
-    sxml_sequence_builder *builder = NULL;
-    sxml_status status = sxml_sequence_builder_create(context->allocator,
-        &(sxml_sequence_builder_configuration){.item_heap = call->item_heap}, &builder);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
     scalar_batch_input batch;
     const bool can_batch = count >= SXML_SCALAR_BATCH_SIZE && count <= INT64_MAX &&
+                           (uint64_t)(size_t)count == count &&
                            is_batch_program(plan, function->parameter_count) &&
                            read_batch_input(input, &batch);
-    bool completed = false;
-    status = can_batch ? map_integer_batches(plan, batch, count, builder, &completed)
-                       : map_scalar_items(context, function, input, count, builder, &completed);
-    if (status == SXML_STATUS_OK && completed) {
-        status = sxml_sequence_builder_finish(builder, result);
-    }
-    sxml_sequence_builder_destroy(builder);
-    if (status == SXML_STATUS_OK && completed) {
-        status = sxml_dynamic_context_charge_steps(context, count * plan->instruction_count);
-        if (status != SXML_STATUS_OK) {
-            sxml_sequence_release(*result);
+    sxml_status status;
+    if (can_batch) {
+        int64_t *integers;
+        sxml_sequence packed;
+        status = sxml_sequence_allocate_packed_integers(call->item_heap, (size_t)count, &packed, &integers);
+        if (status == SXML_STATUS_LIMIT_EXCEEDED || status == SXML_STATUS_ARITHMETIC_OVERFLOW) {
+            /* The ordinary callback might report an earlier error. */
+            return SXML_STATUS_OK;
         }
-        *handled = status == SXML_STATUS_OK;
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (!map_integer_batches(plan, batch, count, integers)) {
+            sxml_sequence_release(packed);
+            return SXML_STATUS_OK;
+        }
+        *result = packed;
+    } else {
+        sxml_sequence_builder *builder = NULL;
+        status = sxml_sequence_builder_create(context->allocator,
+            &(sxml_sequence_builder_configuration){.item_heap = call->item_heap}, &builder);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        bool completed = false;
+        status = map_scalar_items(context, function, input, count, builder, &completed);
+        if (status == SXML_STATUS_OK && completed) {
+            status = sxml_sequence_builder_finish(builder, result);
+        }
+        sxml_sequence_builder_destroy(builder);
+        if (status != SXML_STATUS_OK || !completed) {
+            return status;
+        }
     }
+    status = sxml_dynamic_context_charge_steps(context, count * plan->instruction_count);
+    if (status != SXML_STATUS_OK) {
+        sxml_sequence_release(*result);
+    }
+    *handled = status == SXML_STATUS_OK;
     return status;
 }

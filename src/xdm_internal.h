@@ -359,15 +359,29 @@ bool sxml_sequence_read_stored_node_span(sxml_sequence sequence, sxml_stored_nod
 bool sxml_array_read_flat_members(sxml_item array, sxml_sequence_view *members);
 
 typedef struct sxml_atomic_vector {
-    sxml_item_view items;
+    /* Exactly one of the two storage pointers is set. */
+    const sxml_item *items;
+    const int64_t *packed_integers;
+    size_t count;
     /* xs:anyAtomicType when the annotations differ. */
     sxml_type_identifier common_type;
     bool all_inline_integers;
 } sxml_atomic_vector;
 
+/* Requires all_inline_integers and an index within count. */
+static inline int64_t sxml_atomic_vector_integer_at(sxml_atomic_vector vector, size_t index) {
+    return vector.packed_integers != NULL ? vector.packed_integers[index]
+                                         : vector.items[index].payload.integer;
+}
+
 /* Borrows a materialized atomic vector. The first request computes the
    type facts. No sequence producers are run. */
 bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *vector);
+
+/* Allocates an owned sequence and writable storage for count >= 2 inline
+   xs:integer values. The caller fills every value before publishing it. */
+SXML_NODISCARD sxml_status sxml_sequence_allocate_packed_integers(
+    sxml_item_heap *heap, size_t count, sxml_sequence *sequence, int64_t **integers);
 
 /* Reads the inclusive bounds of a stored range, in ascending order. */
 bool sxml_sequence_read_integer_range(sxml_sequence sequence, sxml_integer_range *range);

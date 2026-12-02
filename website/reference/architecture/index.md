@@ -824,3 +824,16 @@ release skips values that own neither cells nor trees.
 
 The tail query returned the same string and the workbook XML
 matched byte for byte.
+
+## Storing integer results without boxing
+
+The block evaluator writes its result into a packed vector of
+64-bit integers. The vector carries its exact XDM type and
+length, and creates ordinary XDM items on demand for consumers
+that need them. Another integer block and the numeric reducers
+can read the same buffer directly.
+
+One evaluation of the 100,000-item map-and-sum query used
+6,547,954 instructions, down from 16,222,285 with boxed results
+and 452,009,496 before the callback work. All runs returned
+41,428,614,284.

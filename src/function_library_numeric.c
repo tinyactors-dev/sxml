@@ -559,14 +559,15 @@ static bool sum_inline_vector(sxml_sequence values, aggregate_sum *sum) {
         return false;
     }
     int64_t total = 0;
-    for (size_t index = 0; index < vector.items.item_count; ++index) {
-        if (!sxml_integer_add_fits(total, vector.items.items[index].payload.integer, &total)) {
+    for (size_t index = 0; index < vector.count; ++index) {
+        const int64_t value = sxml_atomic_vector_integer_at(vector, index);
+        if (!sxml_integer_add_fits(total, value, &total)) {
             return false;
         }
     }
     *sum = (aggregate_sum){.total = sxml_sequence_from_item(sxml_atomic_item_from_integer(total)),
                            .family = SXML_AGGREGATE_FAMILY_NUMERIC,
-                           .item_count = vector.items.item_count};
+                           .item_count = vector.count};
     return true;
 }
 
@@ -797,9 +798,9 @@ static sxml_status call_extreme(const sxml_function_call *call, extreme_kind kin
     }
     sxml_atomic_vector vector;
     if (sxml_sequence_read_atomic_vector(input, &vector) && vector.all_inline_integers) {
-        int64_t best = vector.items.items[0].payload.integer;
-        for (size_t index = 1; index < vector.items.item_count; ++index) {
-            const int64_t item = vector.items.items[index].payload.integer;
+        int64_t best = sxml_atomic_vector_integer_at(vector, 0);
+        for (size_t index = 1; index < vector.count; ++index) {
+            const int64_t item = sxml_atomic_vector_integer_at(vector, index);
             if (kind == SXML_EXTREME_KIND_MAXIMUM ? item > best : item < best) {
                 best = item;
             }
