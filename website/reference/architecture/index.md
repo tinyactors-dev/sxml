@@ -2190,12 +2190,13 @@ progression, the register evaluator can compute the total from at most
 four successive terms. It follows the scalar instructions to bound
 the degree, proves that every intermediate operation fits across the
 whole input, and sums the resulting forward differences with binomial
-coefficients. Descending progressions and position-dependent formulas
-use the same proof. If the projection or the closed-form calculation
-exceeds the integer bounds, the evaluator uses the ordinary path.
+coefficients. Separate bounds for positive and negative terms also
+prove that every prefix sum fits. Descending progressions and
+position-dependent formulas use the same proof. Cases outside these
+bounds use the ordinary path.
 
 Summing a shifted quadratic across 1,200,001 integers went from
-68,638,333 to 10,925 native instructions. Both builds returned the exact
+68,638,333 to 10,820 native instructions. Both builds returned the exact
 integer `144000360025400021`. The fixture is
 `tests/bench/instructions/basex/polynomial-range-sum.xq`.
 

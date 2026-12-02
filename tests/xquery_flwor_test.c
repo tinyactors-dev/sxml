@@ -325,8 +325,9 @@ static const value_case value_cases[] = {
      "return (sum($ascending ! (let $x := . + 1 return $x * $x * $x - 7 * .)), "
      "sum($descending ! (let $x := position() + . return $x * $x - 3)), "
      "sum((3037000459 to 3037000590) ! (let $n := . return $n * $n + 1)), "
-     "sum((1 to 90000) ! (let $n := . + 1 return $n * $n * $n)))",
-     "169977520 4146880 1217485128527352505018 16403593526325270000"},
+     "sum((1 to 90000) ! (let $n := . + 1 return $n * $n * $n)), "
+     "sum((-90000 to 90000) ! (let $n := . + 0 return $n * $n * $n)))",
+     "169977520 4146880 1217485128527352505018 16403593526325270000 0"},
     {"let $values := for $i in 1 to 70 return "
      "if ($i eq 33) then xs:integer('9223372036854775807') "
      "else if ($i eq 65) then xs:integer('-9223372036854775808') else $i, "

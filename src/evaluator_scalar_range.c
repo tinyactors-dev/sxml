@@ -411,15 +411,22 @@ static bool choose_small(int64_t count, unsigned order, int64_t *coefficient) {
 /* A polynomial is a sum of forward differences times binomial terms.
    Summing binomial(i, k) for i in [0, count) gives binomial(count, k+1). */
 static bool sum_differences(scalar_polynomial_samples samples, int64_t count, int64_t *sum) {
-    int64_t total = 0;
+    int64_t positive = 0;
+    int64_t negative = 0;
     for (unsigned order = 0; order <= samples.degree; ++order) {
-        int64_t coefficient;
-        int64_t term;
-        if (samples.values[0] != 0 &&
-            (!choose_small(count, order + 1, &coefficient) ||
-             !sxml_integer_multiply_fits(coefficient, samples.values[0], &term) ||
-             !sxml_integer_add_fits(total, term, &total))) {
-            return false;
+        if (samples.values[0] != 0) {
+            int64_t coefficient;
+            int64_t term;
+            if (!choose_small(count, order + 1, &coefficient) ||
+                !sxml_integer_multiply_fits(coefficient, samples.values[0], &term)) {
+                return false;
+            }
+            /* Binomial terms grow with the prefix length. Bounds on each
+               sign also prove that every ordinary partial sum fits. */
+            int64_t *bound = term < 0 ? &negative : &positive;
+            if (!sxml_integer_add_fits(*bound, term, bound)) {
+                return false;
+            }
         }
         for (unsigned sample = 0; sample < samples.degree - order; ++sample) {
             if (!sxml_integer_subtract_fits(samples.values[sample + 1], samples.values[sample],
@@ -428,7 +435,7 @@ static bool sum_differences(scalar_polynomial_samples samples, int64_t count, in
             }
         }
     }
-    *sum = total;
+    *sum = positive + negative;
     return true;
 }
 
