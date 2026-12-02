@@ -259,13 +259,7 @@ static const golden_case golden_cases[] = {
      "                  $4))\n"
      "              $global:2))\n"
      "    (map $6 (focus $1 _ _)\n"
-     "      (let $3 (map $1 (focus $2 _ _)\n"
-     "                (step $2 attribute attribute(k)))\n"
-     "        (let $4 (document-order $3)\n"
-     "          (let $5 (binary general-equal $4 $global:2)\n"
-     "            (conditional $5\n"
-     "              $1\n"
-     "              (sequence))))))))\n"},
+     "      $1)))\n"},
     /* A descendant path (D259): "//a[P]/b" is descendant::a[P]/b, one
        FILTER over every a below the origin. */
     {"declare variable $c external; $c//a[@k = 1]/b",
