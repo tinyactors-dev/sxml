@@ -1916,13 +1916,12 @@ typedef struct sxml_packed_set_merge {
     sxml_node_set_operator operation;
 } sxml_packed_set_merge;
 
-static sxml_status merge_packed_node_sets(sxml_dynamic_context *context, const sxml_packed_set_merge *merge,
-                                          sxml_sequence *result) {
+static sxml_status append_packed_set_merge(sxml_allocator allocator, const sxml_packed_set_merge *merge,
+                                           sxml_node_number_list *list) {
     const sxml_stored_node_span left = merge->left;
     const sxml_stored_node_span right = merge->right;
     const bool is_union = merge->operation == SXML_NODE_SET_OPERATOR_UNION;
     const bool is_difference = merge->operation == SXML_NODE_SET_OPERATOR_EXCEPT;
-    sxml_node_number_list list = {0};
     size_t i = 0;
     size_t j = 0;
     sxml_status status = SXML_STATUS_OK;
@@ -1931,28 +1930,86 @@ static sxml_status merge_packed_node_sets(sxml_dynamic_context *context, const s
         const uint32_t b = right.numbers[j];
         if (a == b) {
             if (!is_difference) {
-                status = node_number_list_append(context->allocator, &list, a);
+                status = node_number_list_append(allocator, list, a);
             }
             ++i;
             ++j;
         } else if (a < b) {
             if (is_union || is_difference) {
-                status = node_number_list_append(context->allocator, &list, a);
+                status = node_number_list_append(allocator, list, a);
             }
             ++i;
         } else {
             if (is_union) {
-                status = node_number_list_append(context->allocator, &list, b);
+                status = node_number_list_append(allocator, list, b);
             }
             ++j;
         }
     }
     while (status == SXML_STATUS_OK && (is_union || is_difference) && i < left.count) {
-        status = node_number_list_append(context->allocator, &list, left.numbers[i++]);
+        status = node_number_list_append(allocator, list, left.numbers[i++]);
     }
     while (status == SXML_STATUS_OK && is_union && j < right.count) {
-        status = node_number_list_append(context->allocator, &list, right.numbers[j++]);
+        status = node_number_list_append(allocator, list, right.numbers[j++]);
     }
+    return status;
+}
+
+/* Search forward from the previous probe. Nearby numbers need a small
+   interval; distant ones are found without examining the intervening nodes. */
+static size_t seek_packed_node(const sxml_stored_node_span *nodes, size_t start, uint32_t target) {
+    if (start == nodes->count || nodes->numbers[start] >= target) {
+        return start;
+    }
+    const size_t length = nodes->count - start;
+    size_t lower = start + 1;
+    size_t distance = 1;
+    while (distance < length && nodes->numbers[start + distance] < target) {
+        lower = start + distance + 1;
+        distance = distance >= length - distance ? length : distance * 2;
+    }
+    size_t upper = start + distance;
+    while (lower < upper) {
+        const size_t middle = lower + (upper - lower) / 2;
+        if (nodes->numbers[middle] < target) {
+            lower = middle + 1;
+        } else {
+            upper = middle;
+        }
+    }
+    return lower;
+}
+
+static sxml_status append_packed_set_probes(sxml_allocator allocator, const sxml_packed_set_merge *merge,
+                                            sxml_node_number_list *list) {
+    const bool keep_matches = merge->operation == SXML_NODE_SET_OPERATOR_INTERSECT;
+    const bool probe_left = !keep_matches || merge->left.count <= merge->right.count;
+    const sxml_stored_node_span probes = probe_left ? merge->left : merge->right;
+    const sxml_stored_node_span search = probe_left ? merge->right : merge->left;
+    size_t position = 0;
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t i = 0; status == SXML_STATUS_OK && i < probes.count; ++i) {
+        const uint32_t number = probes.numbers[i];
+        position = seek_packed_node(&search, position, number);
+        const bool found = position < search.count && search.numbers[position] == number;
+        if (found == keep_matches) {
+            status = node_number_list_append(allocator, list, number);
+        }
+    }
+    return status;
+}
+
+static sxml_status merge_packed_node_sets(sxml_dynamic_context *context, const sxml_packed_set_merge *merge,
+                                          sxml_sequence *result) {
+    const sxml_stored_node_span left = merge->left;
+    const sxml_stored_node_span right = merge->right;
+    const bool is_union = merge->operation == SXML_NODE_SET_OPERATOR_UNION;
+    const bool is_intersection = merge->operation == SXML_NODE_SET_OPERATOR_INTERSECT;
+    const bool use_probes = !is_union &&
+        (right.count / left.count >= 8 || (is_intersection && left.count / right.count >= 8));
+    sxml_node_number_list list = {0};
+    sxml_status status = use_probes ? append_packed_set_probes(context->allocator, merge, &list)
+                                    : append_packed_set_merge(context->allocator, merge, &list);
     if (status == SXML_STATUS_OK) {
         const sxml_name_identifier name = !is_union || left.common_name.index == right.common_name.index
             ? left.common_name : (sxml_name_identifier){0};
@@ -1991,6 +2048,15 @@ static sxml_status try_packed_node_set(sxml_dynamic_context *context, const sxml
             outcome->value = request->left_operand;
         }
         sxml_sequence_retain(outcome->value);
+        return SXML_STATUS_OK;
+    }
+    if (operation != SXML_NODE_SET_OPERATOR_UNION &&
+        (left.span.numbers[left.span.count - 1] < right.span.numbers[0] ||
+         right.span.numbers[right.span.count - 1] < left.span.numbers[0])) {
+        if (operation == SXML_NODE_SET_OPERATOR_EXCEPT) {
+            outcome->value = request->left_operand;
+            sxml_sequence_retain(outcome->value);
+        }
         return SXML_STATUS_OK;
     }
     return merge_packed_node_sets(context,

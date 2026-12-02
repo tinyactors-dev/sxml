@@ -1807,3 +1807,12 @@ return an existing sequence when the set operation permits it.
 Union, intersection and difference on overlapping selections from
 24,448 people took 49,618,256 native instructions before and 4,605,675
 after. The results matched in counts, order and node identity.
+
+When operands have very different sizes, intersection can search the
+larger span from the position of its previous match. Exponentially
+spaced probes bound each search before binary search finishes it.
+Difference can use the same approach when its left operand is small.
+Disjoint spans can answer intersection or difference from their endpoints.
+
+Checking 301 selected nodes against the 24,448-node span went from
+188,985,524 to 4,534,543 native instructions with the same result.
