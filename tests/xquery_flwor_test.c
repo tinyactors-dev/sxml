@@ -275,6 +275,16 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $values := (1 to 80) ! (switch (.) "
+     "case 1 return xs:double('NaN') case 2 return 0e0 case 3 return xs:float('-0') "
+     "case 4 return xs:double('-INF') case 5 return xs:double('INF') "
+     "case 6 return xs:float('NaN') default return 1e0) "
+     "let $sorted := sort($values) "
+     "let $positions := for $position in 1 to 80 stable order by $values[$position] descending return $position "
+     "return (is-NaN($sorted[1]), $sorted[1] instance of xs:double, $sorted[2] instance of xs:float, "
+     "1e0 div xs:double($sorted[4]) eq xs:double('INF'), 1e0 div xs:double($sorted[5]) eq xs:double('-INF'), "
+     "head($positions), $positions[2], subsequence($positions, 76))",
+     "true() true() true() true() true() 5 7 2 3 4 1 6"},
     {"declare namespace p = 'urn:case'; "
      "declare function local:kind($value) { typeswitch ($value) "
      "case $match as element(p:b) | element(b) return string($match/@id) "

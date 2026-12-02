@@ -1546,3 +1546,19 @@ keep the first value on ties and return the first NaN.
 
 Both queries produced byte-for-byte identical results. Tests cover
 cancellation, negative zero, and infinities.
+
+## Sorting binary floating-point keys by byte
+
+The stable sort for numeric keys can also encode float and double
+values as signed integer keys. The encoding keeps NaNs first and
+gives both signs of zero the same key so their input order survives.
+XQuery can use a floating-point column and a separate integer column
+in the same sort. Empty, compound, and other keys keep the generic
+comparer.
+
+| One query evaluation over 50,000 values | Before | After |
+| --- | ---: | ---: |
+| Sort floating-point values and sum the result | 423,091,983 | 207,134,672 |
+| Stable FLWOR sort by a floating key and integer position | 1,081,031,797 | 822,401,956 |
+
+The values and the complete row-order output matched byte for byte.

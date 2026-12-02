@@ -21,6 +21,7 @@
 #include "tree_internal.h"
 #include "xdm_internal.h"
 
+#include <math.h>
 #include <stdalign.h>
 #include <string.h>
 
@@ -135,8 +136,59 @@ sxml_status sxml_evaluator_sort_indices(sxml_allocator allocator,
     return status;
 }
 
-sxml_status sxml_evaluator_sort_integer_keys(sxml_dynamic_context *context,
-                                            const sxml_integer_key_sort_request *request,
+static bool is_binary_float_key(sxml_item item) {
+    return item.representation == SXML_ITEM_REPRESENTATION_DOUBLE ||
+           item.representation == SXML_ITEM_REPRESENTATION_FLOAT;
+}
+
+/* The signed integer order of these keys is the numeric order. NaNs
+   come first, and the two zeros share a key so their ties remain stable. */
+static int64_t binary_float_sort_key(sxml_item item) {
+    const double value = item.representation == SXML_ITEM_REPRESENTATION_DOUBLE ? item.payload.double_number
+                                                                               : (double)item.payload.float_number;
+    if (isnan(value)) {
+        return INT64_MIN;
+    }
+    if (value == 0.0) {
+        return 0;
+    }
+    uint64_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return value < 0.0 ? -1 - (int64_t)(bits & (uint64_t)INT64_MAX) : (int64_t)bits;
+}
+
+static bool classify_numeric_sort_keys(const sxml_numeric_key_sort_request *request, uint64_t *float_columns) {
+    const size_t columns = request->key_count;
+    for (size_t column = 0; column < columns; ++column) {
+        const sxml_item first = request->keys[column].content;
+        if (is_binary_float_key(first)) {
+            *float_columns |= UINT64_C(1) << column;
+        } else if (first.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+            return false;
+        }
+    }
+    if (*float_columns == 0) {
+        for (size_t index = columns; index < request->item_count * columns; ++index) {
+            if (request->keys[index].content.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+                return false;
+            }
+        }
+    } else {
+        for (size_t row = 1; row < request->item_count; ++row) {
+            for (size_t column = 0; column < columns; ++column) {
+                const sxml_item item = request->keys[row * columns + column].content;
+                const bool is_float = ((*float_columns >> column) & UINT64_C(1)) != 0;
+                if (is_float ? !is_binary_float_key(item) : item.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
+}
+
+sxml_status sxml_evaluator_sort_numeric_keys(sxml_dynamic_context *context,
+                                            const sxml_numeric_key_sort_request *request,
                                             bool *handled) {
     *handled = false;
     const size_t rows = request->item_count;
@@ -147,10 +199,9 @@ sxml_status sxml_evaluator_sort_integer_keys(sxml_dynamic_context *context,
         rows > SIZE_MAX / (sizeof(size_t) + sizeof(int64_t))) {
         return SXML_STATUS_OK;
     }
-    for (size_t i = 0; i < rows * columns; ++i) {
-        if (request->keys[i].content.representation != SXML_ITEM_REPRESENTATION_INTEGER) {
-            return SXML_STATUS_OK;
-        }
+    uint64_t float_columns = 0;
+    if (!classify_numeric_sort_keys(request, &float_columns)) {
+        return SXML_STATUS_OK;
     }
     void *key_memory = NULL;
     void *scratch = NULL;
@@ -168,10 +219,12 @@ sxml_status sxml_evaluator_sort_integer_keys(sxml_dynamic_context *context,
            lexical order and preserves ties across the entire key. */
         for (size_t remaining = columns; remaining > 0; --remaining) {
             const size_t column = remaining - 1;
-            int64_t minimum = request->keys[column].content.payload.integer;
-            int64_t maximum = minimum;
+            const bool is_float = ((float_columns >> column) & UINT64_C(1)) != 0;
+            int64_t minimum = INT64_MAX;
+            int64_t maximum = INT64_MIN;
             for (size_t row = 0; row < rows; ++row) {
-                const int64_t key = request->keys[row * columns + column].content.payload.integer;
+                const sxml_item item = request->keys[row * columns + column].content;
+                const int64_t key = is_float ? binary_float_sort_key(item) : item.payload.integer;
                 keys[row] = key;
                 minimum = key < minimum ? key : minimum;
                 maximum = key > maximum ? key : maximum;

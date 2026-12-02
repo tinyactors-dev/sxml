@@ -5777,8 +5777,8 @@ static sxml_status sxml_sort_finish(sxml_dynamic_context *context,
                 descending |= UINT64_C(1) << key;
             }
         }
-        status = sxml_evaluator_sort_integer_keys(context,
-            &(sxml_integer_key_sort_request){.indices = indices, .keys = sort_state->key_values,
+        status = sxml_evaluator_sort_numeric_keys(context,
+            &(sxml_numeric_key_sort_request){.indices = indices, .keys = sort_state->key_values,
                 .item_count = item_count, .key_count = sort_keys.sort_key_count,
                 .descending_columns = descending}, &did_sort);
     }
