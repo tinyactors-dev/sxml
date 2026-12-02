@@ -605,12 +605,54 @@ static bool compile_axis_consumer(const sxml_ir_unit *unit, const sxml_ir_expres
     return compile_last_axis_step(unit, expression, axis, path);
 }
 
+/* The size is fixed throughout a filter. Recognize a short scalar
+   expression that can use it without observing the current item or
+   position, calling user code, or creating a new identity. */
+static bool filter_evaluates_once_with_size(const sxml_ir_unit *unit, const sxml_ir_filter *filter) {
+    if (filter->focus.context_size.value == 0 || filter->focus.context_value.value != 0 ||
+        filter->focus.context_position.value != 0 || filter->index.key.value != 0) {
+        return false;
+    }
+    enum { maximum_expressions = 32 };
+    sxml_ir_expression_index work[maximum_expressions] = {filter->predicate};
+    size_t count = 1;
+    for (unsigned visited = 0; count != 0 && visited < maximum_expressions; ++visited) {
+        const sxml_ir_expression *expression = sxml_ir_unit_get_expression(unit, work[--count]);
+        if (expression->deferred_input.value != 0 || expression->item_demand != 0) {
+            return false;
+        }
+        switch ((unsigned)expression->expression_kind) {
+        case SXML_IR_EXPRESSION_KIND_ATOM:
+        case SXML_IR_EXPRESSION_KIND_BINARY:
+        case SXML_IR_EXPRESSION_KIND_UNARY:
+        case SXML_IR_EXPRESSION_KIND_CAST:
+        case SXML_IR_EXPRESSION_KIND_CASTABLE:
+        case SXML_IR_EXPRESSION_KIND_INSTANCE_OF:
+            break;
+        case SXML_IR_EXPRESSION_KIND_LET:
+            if (expression->let.is_content || expression->let.is_deferred || count > maximum_expressions - 2) {
+                return false;
+            }
+            work[count++] = expression->let.body;
+            work[count++] = expression->let.bound_expression;
+            break;
+        default:
+            return false;
+        }
+    }
+    return count == 0;
+}
+
 void sxml_ir_unit_seal(sxml_ir_unit *unit) {
     if (unit->is_sealed) {
         return;
     }
     for (uint32_t number = 1; number < unit->expression_count; number += 1) {
         sxml_ir_expression *expression = &unit->expressions[number];
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_FILTER) {
+            expression->filter.evaluates_once_with_size =
+                filter_evaluates_once_with_size(unit, &expression->filter);
+        }
         if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_MAP &&
             expression->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
             continue;

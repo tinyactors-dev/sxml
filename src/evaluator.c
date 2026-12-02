@@ -5401,6 +5401,22 @@ static sxml_status sxml_machine_step_filter(sxml_dynamic_context *context,
         if (status != SXML_STATUS_OK || position_filter.is_handled) {
             return status;
         }
+        uint64_t remaining;
+        if (filter->evaluates_once_with_size && task->details.loop.size <= INT64_MAX &&
+            sxml_dynamic_context_plan_budget(context, &remaining) &&
+            context->maximum_evaluation_depth == SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH) {
+            const uint64_t size = task->details.loop.size;
+            if (size == 0) {
+                return sxml_loop_finish(context);
+            }
+            sxml_machine_bind(context, (sxml_slot_binding){.frame_base = task->frame_base,
+                .slot = filter->focus.context_size},
+                sxml_sequence_from_item(sxml_atomic_item_from_integer((int64_t)size)));
+            task->phase |= SXML_FILTER_PHASE_ONCE;
+            const sxml_evaluator_task predicate_task =
+                sxml_expression_task(task->function, task->frame_base, filter->predicate);
+            return sxml_machine_push_operand(context, &predicate_task);
+        }
         if (predicate->expression_kind == SXML_IR_EXPRESSION_KIND_INSTANCE_OF &&
             predicate->type_test.value.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
             predicate->type_test.value.slot.value == filter->focus.context_value.value &&

@@ -723,6 +723,8 @@ typedef struct sxml_ir_filter {
     sxml_ir_focus focus;
     sxml_ir_expression_index predicate;
     sxml_ir_filter_index index;
+    /* The predicate is a plain expression over loop-invariant slots. */
+    bool evaluates_once_with_size;
 } sxml_ir_filter;
 
 typedef enum sxml_ir_quantifier {

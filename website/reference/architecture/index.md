@@ -1712,3 +1712,17 @@ reading counts and selected positions from both the joined and nested
 forms went from 908,894,556 to 67,670 native instructions with identical
 output. The large native test also joins two billion-member spans and
 checks positions across the join and inside the flattened result.
+
+## Evaluating a size-dependent predicate once
+
+The context sequence length stays the same as a filter moves through
+its items. The compiler marks short scalar predicates that read this
+length and have no dependency on an individual item or its position.
+After counting the input, the evaluator runs the predicate once and
+uses the existing constant predicate path. An empty input skips the
+predicate; arithmetic errors on nonempty input still propagate.
+
+Changing the previous array fixture to select its final items with
+`[last() + 1 - 1]` took 5,353,683,753 native instructions before this
+change and 71,299 after. The outputs matched. The same mechanism covers
+`[last() - 1]`, `[last() idiv 2]`, and Boolean tests on the length.

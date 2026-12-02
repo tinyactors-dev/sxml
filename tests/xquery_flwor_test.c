@@ -275,6 +275,12 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $stored := 1 to 10, $combined := (21 to 23, 31 to 34) "
+     "return ($stored[last() - 2], $combined[last() + 1 - 1], $combined[last() idiv 2], "
+     "count($combined[last() + 1]), count($combined[last() > 4]), "
+     "count(()[last() idiv 0]), "
+     "try { $stored[last() idiv 0] } catch err:FOAR0001 { 'divide by zero' })",
+     "8 34 23 0 7 0 \"divide by zero\""},
     {"let $array := array { (1 to 100) ! (. * 2 + 1) }, "
      "$suffix := array:subarray($array, 98), "
      "$edited := array:put($array, 50, 'changed'), "
