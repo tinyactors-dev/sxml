@@ -275,6 +275,11 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $map := map{'x': 1 to 200, 'y': 201 to 300}, $array := [1 to 200, (), 9] "
+     "return (count($map?x), count($map?missing), count($map?('y', 'x')), "
+     "sum($array?1), count($array?(xs:untypedAtomic('2'))), $array?3, "
+     "try { $array?0 } catch err:FOAY0001 { 'bounds' })",
+     "200 0 300 20100 0 9 \"bounds\""},
     {"let $saved := fold-left(1 to 64, [], fn($array, $i) { array:append($array, ($i, $i * 2)) }), "
      "$next := array:append($saved, ('end', 65)), "
      "$slice := array:subarray($next, 31, 5), "

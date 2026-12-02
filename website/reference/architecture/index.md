@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 2,140,203,262 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 601,676,754 |
+| Workbook compiler query | 3,166,099,509 | 2,100,444,753 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 592,814,600 |
 
 Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
 [descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
@@ -1640,3 +1640,19 @@ The 16-member tail used the fewest instructions on both fixtures.
 It brought the workbook query from 2,140,447,808 to 2,130,610,852.
 The C experiment query stayed at about 601.7 million. All outputs
 matched byte for byte.
+
+## Returning a stored map or array member directly
+
+When a lookup selects one stored member, the evaluator can retain
+the existing value. A compact range stays a range. Deferred values
+still run before the lookup returns, and multiple keys keep the
+ordinary concatenation order.
+
+| One query evaluation | Before | After |
+| --- | ---: | ---: |
+| Project two numeric fields from 40,000 maps | 275,274,241 | 206,154,085 |
+| Look up and count two 800,000-item ranges | 201,350,963 | 12,743 |
+| Workbook compiler query | 2,130,610,852 | 2,100,444,753 |
+| C experiment query on preprocessed `memory.c` | 601,683,255 | 592,814,600 |
+
+All four results matched byte for byte.

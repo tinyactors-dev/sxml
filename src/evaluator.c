@@ -2863,8 +2863,8 @@ typedef struct sxml_array_key {
 } sxml_array_key;
 
 static sxml_status sxml_lookup_array_member(sxml_dynamic_context *context,
-                                            sxml_array_key array_key,
-                                            sxml_sequence_builder *builder) {
+                                           sxml_array_key array_key,
+                                           sxml_sequence *member) {
     const sxml_item array = array_key.array;
     sxml_item key = array_key.key;
     const sxml_type_registry *registry =
@@ -2922,13 +2922,29 @@ static sxml_status sxml_lookup_array_member(sxml_dynamic_context *context,
         return sxml_error_record_report(context->error_record,
                                         &sxml_array_bounds_error);
     }
-    sxml_sequence member = sxml_sequence_empty();
-    status = sxml_array_get_member(array, (size_t)(key.payload.integer - 1), &member);
-    if (status == SXML_STATUS_OK) {
-        status = sxml_sequence_builder_append_sequence(builder, member,
-                                                       context->error_record);
+    return sxml_array_get_member(array, (size_t)(key.payload.integer - 1), member);
+}
+
+/* Borrows one selected value after the key has been atomized. */
+static sxml_status sxml_lookup_collection_member(sxml_dynamic_context *context, sxml_item_pair pair,
+                                                 sxml_sequence *value) {
+    if (pair.first.representation == SXML_ITEM_REPRESENTATION_ARRAY_CELL) {
+        return sxml_lookup_array_member(context, (sxml_array_key){.array = pair.first, .key = pair.second}, value);
     }
-    return status;
+    sxml_map_lookup lookup;
+    const sxml_status status = sxml_map_find(pair.first, pair.second, &lookup);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (lookup.is_found) {
+        *value = lookup.entry.value;
+    } else if (sxml_item_get_type_annotation(pair.first).index != SXML_TYPE_MAP) {
+        /* A record has an entry for every field (XPath 4.0, 4.15.3.1). */
+        return sxml_error_record_report(context->error_record, &sxml_record_lookup_error);
+    } else {
+        *value = sxml_sequence_empty();
+    }
+    return SXML_STATUS_OK;
 }
 
 /* The values a lookup selects in one map or array (XPath 4.0, section
@@ -2976,24 +2992,40 @@ static sxml_status sxml_lookup_in_item(sxml_dynamic_context *context,
         if (status != SXML_STATUS_OK || !step.has_item) {
             break;
         }
-        if (kind == SXML_ITEM_KIND_ARRAY) {
-            status = sxml_lookup_array_member(
-                context, (sxml_array_key){.array = target.item, .key = step.item},
-                builder);
-            continue;
-        }
-        sxml_map_lookup lookup;
-        status = sxml_map_find(target.item, step.item, &lookup);
-        if (status == SXML_STATUS_OK && lookup.is_found) {
-            status = sxml_sequence_builder_append_sequence(builder, lookup.entry.value,
-                                                           context->error_record);
-        } else if (status == SXML_STATUS_OK &&
-                   sxml_item_get_type_annotation(target.item).index != SXML_TYPE_MAP) {
-            /* A record has an entry for every field: a key that names
-               none is XPTY0004 (4.15.3.1). */
-            status = sxml_error_record_report(context->error_record, &sxml_record_lookup_error);
+        sxml_sequence value;
+        status = sxml_lookup_collection_member(context, (sxml_item_pair){.first = target.item, .second = step.item},
+                                                &value);
+        if (status == SXML_STATUS_OK && value.content.representation != SXML_ITEM_REPRESENTATION_NONE) {
+            status = sxml_sequence_builder_append_sequence(builder, value, context->error_record);
         }
     }
+    return status;
+}
+
+static sxml_status sxml_lookup_single_atomic_key(sxml_dynamic_context *context, sxml_item_pair pair,
+                                                sxml_sequence *result) {
+    sxml_sequence value;
+    sxml_status status = sxml_lookup_collection_member(context, pair, &value);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    const sxml_sequence_representation source = sxml_sequence_get_representation(sxml_sequence_get_slice_base(value));
+    if (source != SXML_SEQUENCE_REPRESENTATION_LAZY && source != SXML_SEQUENCE_REPRESENTATION_CONCATENATION) {
+        sxml_sequence_retain(value);
+        *result = value;
+        return SXML_STATUS_OK;
+    }
+    /* A deferred member is still read here, before returning the lookup. */
+    sxml_sequence_builder *builder = NULL;
+    status = sxml_sequence_builder_create(context->allocator,
+        &(sxml_sequence_builder_configuration){.item_heap = context->item_heap}, &builder);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_builder_append_sequence(builder, value, context->error_record);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_sequence_builder_finish(builder, result);
+    }
+    sxml_sequence_builder_destroy(builder);
     return status;
 }
 
@@ -3009,6 +3041,12 @@ static sxml_status sxml_make_lookup_value(sxml_dynamic_context *context,
         sxml_sequence raw_keys = sxml_sequence_empty();
         status = sxml_machine_read_atom(context, lookup->key, &raw_keys);
         if (status == SXML_STATUS_OK) {
+            if ((value.content.representation == SXML_ITEM_REPRESENTATION_MAP_CELL ||
+                 value.content.representation == SXML_ITEM_REPRESENTATION_ARRAY_CELL) &&
+                sxml_item_is_atomic(raw_keys.content)) {
+                return sxml_lookup_single_atomic_key(context,
+                    (sxml_item_pair){.first = value.content, .second = raw_keys.content}, result);
+            }
             status = sxml_machine_atomize(context, raw_keys, &keys);
         }
     }
