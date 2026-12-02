@@ -9,6 +9,7 @@
  * geometrically, by allocating anew and copying (D22).
  */
 #include "ir_internal.h"
+#include "memory_internal.h"
 #include "ir_pass_internal.h"
 #include "register_plan_internal.h"
 
@@ -508,8 +509,8 @@ static void compile_attribute_lookup(sxml_ir_unit *unit, sxml_ir_expression *exp
     }
 }
 
-static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
-                                    const sxml_ir_expression *step, sxml_forward_path *path) {
+static bool describe_last_path_consumer(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
+                                         sxml_forward_path *path) {
     const sxml_ir_expression *filter = sxml_ir_unit_get_expression(unit, expression->let.body);
     sxml_ir_slot result_slot = {0};
     sxml_ir_expression_index continuation = {0};
@@ -530,6 +531,14 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
         !atom_reads_slot(predicate->atom, filter->filter.focus.context_size)) {
         return false;
     }
+    path->selects_last = true;
+    path->result_slot = result_slot;
+    path->continuation = continuation;
+    return true;
+}
+
+static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
+                                    const sxml_ir_expression *step, sxml_forward_path *path) {
     const sxml_axis axis = step->step.axis;
     sxml_name_identifier name;
     if ((axis != SXML_AXIS_CHILD && axis != SXML_AXIS_ATTRIBUTE &&
@@ -541,9 +550,12 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
         !named_path_step(unit, &step->step, &name, true)) {
         return false;
     }
-    *path = (sxml_forward_path){.input = step->step.origin, .count = 1, .selects_last = true,
-                                .result_slot = result_slot, .continuation = continuation,
-                                .steps = {{.axis = axis, .name = name}}, .step_cost = {2}};
+    sxml_forward_path candidate = {.input = step->step.origin, .count = 1,
+        .steps = {{.axis = axis, .name = name}}, .step_cost = {2}};
+    if (!describe_last_path_consumer(unit, expression, &candidate)) {
+        return false;
+    }
+    *path = candidate;
     return true;
 }
 
@@ -663,62 +675,229 @@ static bool compile_axis_count(const sxml_ir_unit *unit, const sxml_ir_expressio
     return true;
 }
 
-static bool path_result_accepts(sxml_sequence_type type, const sxml_forward_path *path) {
-    const sxml_axis axis = path->steps[path->count - 1].axis;
-    return type.occurrence == SXML_OCCURRENCE_ZERO_OR_MORE &&
-        (type.item_type.index == SXML_TYPE_ITEM || type.item_type.index == SXML_TYPE_GENERIC_NODE ||
-         type.item_type.index == SXML_TYPE_NODE ||
-         type.item_type.index == (axis == SXML_AXIS_ATTRIBUTE ? SXML_TYPE_ATTRIBUTE_NODE : SXML_TYPE_ELEMENT_NODE));
+static bool path_result_accepts(const sxml_ir_unit *unit, sxml_sequence_type type,
+                                 const sxml_forward_path *path) {
+    if (type.occurrence != SXML_OCCURRENCE_ZERO_OR_MORE) {
+        return false;
+    }
+    const sxml_forward_path_step last = path->steps[path->count - 1];
+    const sxml_node_kind kind = last.axis == SXML_AXIS_ATTRIBUTE ? SXML_NODE_KIND_ATTRIBUTE : SXML_NODE_KIND_ELEMENT;
+    if (type.item_type.index == SXML_TYPE_ITEM || type.item_type.index == SXML_TYPE_GENERIC_NODE ||
+        type.item_type.index == SXML_TYPE_NODE ||
+        type.item_type.index == (kind == SXML_NODE_KIND_ATTRIBUTE ? SXML_TYPE_ATTRIBUTE_NODE : SXML_TYPE_ELEMENT_NODE)) {
+        return true;
+    }
+    sxml_type_description description;
+    if (last.name.index == 0 ||
+        sxml_type_registry_describe_type(sxml_item_heap_get_type_registry(unit->item_heap),
+            type.item_type, &description) != SXML_STATUS_OK ||
+        description.variety != SXML_TYPE_VARIETY_NODE_TEST) {
+        return false;
+    }
+    const sxml_node_test *test = &description.variety_details.node_test;
+    return test->node_kind == kind && !test->is_schema_declaration &&
+           test->type_annotation.index == SXML_TYPE_NONE &&
+           test->document_element_test.index == SXML_TYPE_NONE &&
+           test->name_test.name_test_kind == SXML_NAME_TEST_KIND_EXPANDED_NAME &&
+           test->name_test.expanded_name.index == last.name.index;
 }
 
-/* A closed helper can pass its argument unchanged to a forward path.
-   The caller still evaluates and coerces the argument. Its result check
-   can disappear only when it accepts every result the path can produce. */
-static bool compile_helper_path_consumer(const sxml_ir_unit *unit, const sxml_ir_expression *binding,
-                                         const sxml_ir_expression *helper, sxml_forward_path *path) {
-    if (helper->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL || helper->deferred_input.value != 0 ||
-        helper->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) {
-        return false;
+static const sxml_forward_path *store_forward_path(sxml_ir_unit *unit, sxml_forward_path path) {
+    void *memory = NULL;
+    if (sxml_allocator_allocate(unit->allocator,
+            (sxml_allocation_request){.byte_count = sizeof(path),
+                                      .alignment = alignof(sxml_forward_path)}, &memory) != SXML_STATUS_OK) {
+        return NULL;
     }
-    const sxml_ir_static_call *call = &helper->static_call;
-    const sxml_ir_atom_view arguments = sxml_ir_unit_get_atoms(unit, call->arguments);
-    if (arguments.atom_count != 1 || arguments.atoms[0].atom_kind != SXML_IR_ATOM_KIND_SLOT) {
-        return false;
+    for (size_t step = 0; step < path.count; ++step) {
+        path.fingerprint = path.fingerprint * UINT32_C(16777619) ^ path.steps[step].name.index;
+        path.fingerprint = path.fingerprint * UINT32_C(16777619) ^ (uint32_t)path.steps[step].axis;
     }
-    sxml_forward_path candidate = {0};
-    const sxml_path_reduction reduction = describe_path_consumer(unit, binding, &candidate);
-    if (reduction == SXML_PATH_REDUCTION_NONE) {
-        return false;
+    path.next = unit->forward_paths;
+    sxml_forward_path *stored = memory;
+    *stored = path;
+    unit->forward_paths = stored;
+    return stored;
+}
+
+typedef struct sxml_path_dependency {
+    sxml_ir_function_index callee;
+    sxml_sequence_type result_type;
+} sxml_path_dependency;
+
+static bool is_path_binding(const sxml_ir_expression *expression) {
+    return expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET && !expression->let.is_content &&
+           !expression->let.is_deferred && expression->deferred_input.value == 0 &&
+           expression->item_demand == 0;
+}
+
+static const sxml_ir_static_call *static_helper_call(const sxml_ir_expression *expression) {
+    return expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL &&
+           expression->static_call.target.target_kind == SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION &&
+           expression->deferred_input.value == 0
+        ? &expression->static_call : NULL;
+}
+
+static bool accepts_xml_origin(sxml_sequence_type type) {
+    return (type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) != 0 &&
+           (type.item_type.index == SXML_TYPE_ITEM || type.item_type.index == SXML_TYPE_NODE ||
+            type.item_type.index == SXML_TYPE_GENERIC_NODE);
+}
+
+/* Follow an unchanged parameter through a statically resolved wrapper.
+   Its argument check must accept every singleton XML origin of the plan. */
+static sxml_ir_function_index describe_path_dependency(const sxml_ir_unit *unit,
+    const sxml_ir_expression *body, sxml_ir_slot parameter) {
+    if (is_path_binding(body)) {
+        const sxml_ir_expression *check = sxml_ir_unit_get_expression(unit, body->let.bound_expression);
+        if (check->expression_kind != SXML_IR_EXPRESSION_KIND_COERCE ||
+            check->deferred_input.value != 0 || check->item_demand != 0 ||
+            check->coercion.role != SXML_IR_COERCION_ROLE_FUNCTION_ARGUMENT ||
+            !accepts_xml_origin(check->coercion.sequence_type) ||
+            !atom_reads_slot(check->coercion.value, parameter)) {
+            return (sxml_ir_function_index){0};
+        }
+        parameter = body->let.variable;
+        body = sxml_ir_unit_get_expression(unit, body->let.body);
     }
-    const sxml_ir_function *function = sxml_ir_unit_get_function(unit, call->target.function);
-    if (function->parameter_count != 1 || function->defining_function.value != 0 ||
-        function->captured_variables.atom_count != 0 || function->focus.context_value.value != 0 ||
-        function->focus.context_position.value != 0 || function->focus.context_size.value != 0) {
-        return false;
+    const sxml_ir_static_call *call = static_helper_call(body);
+    if (call != NULL && body->item_demand == 0 && call->target.function.value < unit->function_count) {
+        const sxml_ir_atom_view args = sxml_ir_unit_get_atoms(unit, call->arguments);
+        if (args.atom_count == 1 && atom_reads_slot(args.atoms[0], parameter)) {
+            return call->target.function;
+        }
+    }
+    return (sxml_ir_function_index){0};
+}
+
+static void describe_function_path(sxml_ir_unit *unit, sxml_ir_function *function,
+                                    sxml_path_dependency *dependency) {
+    if (function->function_name.index == 0 || function->parameter_count != 1 ||
+        function->defining_function.value != 0 || function->captured_variables.atom_count != 0 ||
+        function->focus.context_value.value != 0 || function->focus.context_position.value != 0 ||
+        function->focus.context_size.value != 0) {
+        return;
     }
     const sxml_ir_expression *body = sxml_ir_unit_get_expression(unit, function->body);
     sxml_ir_expression_index producer = function->body;
     const sxml_ir_coercion *result_check = NULL;
-    if (body->expression_kind == SXML_IR_EXPRESSION_KIND_LET && !body->let.is_content &&
-        !body->let.is_deferred && body->deferred_input.value == 0) {
+    if (is_path_binding(body)) {
         const sxml_ir_expression *tail = sxml_ir_unit_get_expression(unit, body->let.body);
         if (tail->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE && tail->deferred_input.value == 0 &&
-            tail->coercion.role == SXML_IR_COERCION_ROLE_FUNCTION_RESULT &&
+            tail->item_demand == 0 && tail->coercion.role == SXML_IR_COERCION_ROLE_FUNCTION_RESULT &&
             atom_reads_slot(tail->coercion.value, body->let.variable)) {
             producer = body->let.bound_expression;
             result_check = &tail->coercion;
         }
     }
+    const sxml_ir_slot parameter = {.value = 1};
+    sxml_forward_path path = {0};
     unsigned fuel = 32;
-    if (!compile_forward_path(unit, producer, (sxml_ir_slot){.value = 1}, 0, &fuel, &candidate, false) ||
-        (result_check != NULL && !path_result_accepts(result_check->sequence_type, &candidate))) {
+    if (compile_forward_path(unit, producer, parameter, 0, &fuel, &path, false)) {
+        if (result_check == NULL || path_result_accepts(unit, result_check->sequence_type, &path)) {
+            path.helper_depth = 1;
+            path.step_cost[0] += 6;
+            function->path_summary = store_forward_path(unit, path);
+        }
+    } else if (dependency != NULL) {
+        dependency->callee = describe_path_dependency(unit, sxml_ir_unit_get_expression(unit, producer), parameter);
+        if (result_check != NULL) {
+            dependency->result_type = result_check->sequence_type;
+        }
+    }
+}
+
+/* Resolve wrappers after collecting their callees, regardless of declaration
+   order. A bounded walk leaves cycles and overlong chains in ordinary IR. */
+static void resolve_function_path(sxml_ir_unit *unit, sxml_path_dependency *dependencies,
+                                   uint32_t number) {
+    enum { MAXIMUM_HELPER_DEPTH = 8 };
+    uint32_t chain[MAXIMUM_HELPER_DEPTH];
+    size_t count = 0;
+    while (unit->functions[number].path_summary == NULL && dependencies[number].callee.value != 0) {
+        if (count == MAXIMUM_HELPER_DEPTH) {
+            return;
+        }
+        chain[count++] = number;
+        number = dependencies[number].callee.value;
+    }
+    const sxml_forward_path *summary = unit->functions[number].path_summary;
+    while (count != 0 && summary != NULL && summary->helper_depth < MAXIMUM_HELPER_DEPTH) {
+        number = chain[--count];
+        const sxml_sequence_type result_type = dependencies[number].result_type;
+        if (result_type.occurrence != 0 && !path_result_accepts(unit, result_type, summary)) {
+            return;
+        }
+        sxml_forward_path path = *summary;
+        path.helper_depth += 1;
+        path.step_cost[0] += 6;
+        path.fingerprint = 0;
+        summary = store_forward_path(unit, path);
+        unit->functions[number].path_summary = summary;
+    }
+}
+
+static void summarize_function_paths(sxml_ir_unit *unit) {
+    if (unit->function_count <= 2) {
+        return;
+    }
+    void *memory = NULL;
+    if (sxml_allocator_allocate_array(unit->allocator,
+            (sxml_array_allocation_request){.element_count = unit->function_count,
+                .element_size = sizeof(sxml_path_dependency),
+                .element_alignment = alignof(sxml_path_dependency)}, &memory) != SXML_STATUS_OK) {
+        return;
+    }
+    sxml_path_dependency *dependencies = memory;
+    memset(dependencies, 0, unit->function_count * sizeof(*dependencies));
+    for (uint32_t number = 1; number < unit->function_count; ++number) {
+        describe_function_path(unit, &unit->functions[number], &dependencies[number]);
+    }
+    for (uint32_t number = 1; number < unit->function_count; ++number) {
+        resolve_function_path(unit, dependencies, number);
+    }
+    sxml_allocator_release(unit->allocator, memory);
+}
+
+/* The call site's coercions have already run. Specialize the use of the
+   summarized path, keeping full node delivery when the result is shared. */
+static bool compile_helper_path(const sxml_ir_unit *unit, const sxml_ir_expression *binding,
+                                 const sxml_ir_expression *helper, sxml_forward_path *path) {
+    const sxml_ir_static_call *call = static_helper_call(helper);
+    if (call == NULL || (binding == NULL && helper->item_demand != 0)) {
         return false;
     }
-    candidate.input = arguments.atoms[0];
-    candidate.reduction = reduction;
-    candidate.step_cost[0] += 6;
-    *path = candidate;
-    return true;
+    const sxml_ir_function *callee = sxml_ir_unit_get_function(unit, call->target.function);
+    if (callee->path_summary == NULL) {
+        return false;
+    }
+    const sxml_ir_atom_view args = sxml_ir_unit_get_atoms(unit, call->arguments);
+    if (args.atom_count != 1 || args.atoms[0].atom_kind != SXML_IR_ATOM_KIND_SLOT) {
+        return false;
+    }
+    *path = *callee->path_summary;
+    path->fingerprint = 0;
+    path->input = args.atoms[0];
+    if (binding != NULL) {
+        path->reduction = describe_path_consumer(unit, binding, path);
+        if (helper->item_demand != 0 &&
+            (helper->item_demand != 1 ||
+             (path->reduction != SXML_PATH_REDUCTION_EXISTS && path->reduction != SXML_PATH_REDUCTION_EMPTY))) {
+            return false;
+        }
+        if (path->reduction == SXML_PATH_REDUCTION_COUNT && path->count == 1) {
+            path->has_axis_count = true;
+        }
+        if (path->reduction == SXML_PATH_REDUCTION_NONE) {
+            if (path->count == 1 && describe_last_path_consumer(unit, binding, path)) {
+                return true;
+            }
+            path->result_slot = binding->let.variable;
+            path->continuation = binding->let.body;
+        }
+    }
+    /* The existing axis executor already batches full single-step results. */
+    return path->reduction != SXML_PATH_REDUCTION_NONE || path->count > 1;
 }
 
 static bool compile_axis_consumer(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
@@ -729,7 +908,7 @@ static bool compile_axis_consumer(const sxml_ir_unit *unit, const sxml_ir_expres
     }
     const sxml_ir_expression *axis = sxml_ir_unit_get_expression(unit, expression->let.bound_expression);
     if (compile_axis_count(unit, expression, axis, path) ||
-        compile_helper_path_consumer(unit, expression, axis, path)) {
+        compile_helper_path(unit, expression, axis, path)) {
         return true;
     }
     return axis->expression_kind == SXML_IR_EXPRESSION_KIND_STEP && axis->item_demand == 0 &&
@@ -893,6 +1072,7 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
         return;
     }
     const sxml_type_registry *registry = sxml_item_heap_get_type_registry(unit->item_heap);
+    summarize_function_paths(unit);
     for (uint32_t number = 1; number < unit->expression_count; number += 1) {
         sxml_ir_expression *expression = &unit->expressions[number];
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_FILTER) {
@@ -905,6 +1085,13 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_CONDITIONAL &&
             expression->deferred_input.value == 0) {
             expression->frame_opcode = SXML_FRAME_BRANCH;
+        }
+        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL) {
+            sxml_forward_path path;
+            if (compile_helper_path(unit, NULL, expression, &path)) {
+                expression->forward_path = store_forward_path(unit, path);
+            }
+            continue;
         }
         if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_MAP &&
             expression->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
@@ -930,23 +1117,7 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
              path.count < 2)) {
             continue;
         }
-        void *memory = NULL;
-        if (sxml_allocator_allocate(unit->allocator,
-                                    (sxml_allocation_request){.byte_count = sizeof(path),
-                                                              .alignment = alignof(sxml_forward_path)},
-                                    &memory) == SXML_STATUS_OK) {
-            uint32_t fingerprint = 0;
-            for (size_t step = 0; step < path.count; step += 1) {
-                fingerprint = fingerprint * UINT32_C(16777619) ^ path.steps[step].name.index;
-                fingerprint = fingerprint * UINT32_C(16777619) ^ (uint32_t)path.steps[step].axis;
-            }
-            path.fingerprint = fingerprint;
-            path.next = unit->forward_paths;
-            sxml_forward_path *stored = memory;
-            *stored = path;
-            unit->forward_paths = stored;
-            expression->forward_path = stored;
-        }
+        expression->forward_path = store_forward_path(unit, path);
     }
     for (uint32_t number = 1; number < unit->function_count; ++number) {
         sxml_ir_function *function = &unit->functions[number];

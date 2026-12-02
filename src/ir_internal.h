@@ -1325,6 +1325,7 @@ typedef struct sxml_forward_path {
     bool selects_last;
     bool has_axis_count;
     bool axis_count_matches_nodes;
+    uint8_t helper_depth;
     sxml_path_reduction reduction;
     sxml_ir_slot result_slot;
     sxml_ir_expression_index continuation;
@@ -1476,6 +1477,8 @@ typedef struct sxml_ir_function {
     /* Every formal parameter is item()*. */
     bool accepts_unconstrained_arguments;
     struct sxml_scalar_plan *scalar_plan;
+    /* A forward XML result from parameter 1, for a singleton arena node. */
+    const sxml_forward_path *path_summary;
 } sxml_ir_function;
 
 /* --------------------------------------------------------------- Globals */

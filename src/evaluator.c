@@ -7661,10 +7661,17 @@ static bool sxml_read_register_root(sxml_dynamic_context *context, sxml_ir_atom 
            root->tree->name_pool == sxml_item_heap_get_name_pool(context->item_heap);
 }
 
+static bool sxml_fits_helper_frames(const sxml_dynamic_context *context, const sxml_forward_path *path) {
+    return path->helper_depth == 0 ||
+           (context->maximum_frame_slot_count == 0 &&
+            context->evaluation_depth <= context->maximum_evaluation_depth &&
+            path->helper_depth <= context->maximum_evaluation_depth - context->evaluation_depth);
+}
+
 static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forward_path *path,
                                      sxml_sequence *result, sxml_status *status) {
     uint64_t remaining;
-    if (!sxml_dynamic_context_plan_budget(context, &remaining) ||
+    if (!sxml_fits_helper_frames(context, path) || !sxml_dynamic_context_plan_budget(context, &remaining) ||
         context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH) {
         return false;
     }
@@ -7673,7 +7680,7 @@ static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forwa
     if (!sxml_read_register_root(context, path->input, &root)) {
         sxml_sequence input;
         sxml_stored_node_span origins;
-        if ((step.axis != SXML_AXIS_CHILD && step.axis != SXML_AXIS_ATTRIBUTE) ||
+        if (path->helper_depth != 0 || (step.axis != SXML_AXIS_CHILD && step.axis != SXML_AXIS_ATTRIBUTE) ||
             !sxml_machine_peek_atom(context, path->input, &input) ||
             !sxml_sequence_read_stored_node_span(input, &origins) || !origins.is_document_ordered ||
             !origins.tree->is_completed_arena ||
@@ -7687,7 +7694,7 @@ static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forwa
         const uint32_t count = sxml_evaluator_count_axis_span(&(sxml_axis_span_count_request){
             .tree = origins.tree, .origins = {.numbers = origins.numbers, .count = origins.count},
             .axis = step.axis, .name = step.name, .matches_nodes = path->axis_count_matches_nodes}, &examined);
-        *status = sxml_dynamic_context_charge_steps(context, examined + 1);
+        *status = sxml_dynamic_context_charge_steps(context, examined + (path->helper_depth == 0 ? 1 : path->step_cost[0]));
         if (*status == SXML_STATUS_OK) {
             *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(count));
         }
@@ -7717,7 +7724,7 @@ static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forwa
     } else {
         count = sxml_arena_count_document_order_axis(request, step.axis, &examined);
     }
-    *status = sxml_dynamic_context_charge_steps(context, examined + 1);
+    *status = sxml_dynamic_context_charge_steps(context, examined + (path->helper_depth == 0 ? 1 : path->step_cost[0]));
     if (*status == SXML_STATUS_OK) {
         *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(count));
     }
@@ -7920,12 +7927,15 @@ static bool sxml_try_forward_path(sxml_dynamic_context *context,
         }
         return handled;
     }
+    if (!sxml_fits_helper_frames(context, path)) {
+        return false;
+    }
     sxml_node_reference root;
     if (!sxml_read_register_root(context, path->input, &root)) {
         return false;
     }
     uint64_t remaining;
-    if ((path->selects_last || path->reduction != SXML_PATH_REDUCTION_NONE) &&
+    if ((path->selects_last || path->reduction != SXML_PATH_REDUCTION_NONE || path->helper_depth != 0) &&
         (!sxml_dynamic_context_plan_budget(context, &remaining) ||
          context->maximum_evaluation_depth != SXML_EVALUATOR_DEFAULT_MAXIMUM_EVALUATION_DEPTH ||
          128 + (uint64_t)root.tree->node_count * 8 > remaining)) {

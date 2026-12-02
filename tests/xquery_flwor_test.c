@@ -707,6 +707,21 @@ static const value_case value_cases[] = {
      "return (count(local:members($d)), exists(local:keys($d)), empty(local:members($blank)), "
      "empty(local:members($d)), exists(local:keys($blank)))",
      "2 true() true() false() false()"},
+    {"declare function local:front($g as node()) as element(item)* { local:middle($g) }; "
+     "declare function local:middle($g as node()) as element()* { local:items($g) }; "
+     "declare function local:items($g as node()) as element(item)* { $g/item }; "
+     "let $g := <group><item/><other/><item/></group>, $blank := <group/>, $nodes := local:front($g) "
+     "return (count(local:front($g)), exists(local:front($g)), empty(local:front($blank)), "
+     "$nodes[1] is $g/item[1], $nodes[2] is $g/item[2])",
+     "2 true() true() true() true()"},
+    {"declare function local:front($g as node()) as empty-sequence() { local:items($g) }; "
+     "declare function local:items($g as node()) as element()* { $g/item }; "
+     "exists(local:front(<group><item/></group>))",
+     "error:XPTY0004"},
+    {"declare function local:front($g as node()) as element()* { local:items($g) }; "
+     "declare function local:items($g as element(group)) as element()* { $g/item }; "
+     "count(local:front(<wrong><item/></wrong>))",
+     "error:XPTY0004"},
     {"declare function local:strict($d as node()) as element() { $d/root/member }; "
      "exists(local:strict(document { <root><member/><member/></root> }))",
      "error:XPTY0004"},
@@ -882,6 +897,39 @@ static void test_static_errors_have_codes(sxml_test_state *state) {
     }
 }
 
+static void test_path_summaries_and_demands(sxml_test_state *state) {
+    static fixture test_fixture;
+    static query_outcome outcome;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    SXML_TEST_REQUIRE(state, compile_query(&test_fixture,
+        "declare function local:front($g as node()) as element(item)* { local:middle($g) }; "
+        "declare function local:middle($g as node()) as element()* { local:items($g) }; "
+        "declare function local:items($g as node()) as element(item)* { $g/entries/item }; "
+        "let $g := /group return (count(local:front($g)), exists(local:front($g)), local:front($g))",
+        &outcome) == SXML_STATUS_OK);
+    const sxml_ir_unit *unit = outcome.unit;
+    bool summaries[4] = {false};
+    for (uint32_t number = 1; number < unit->function_count; ++number) {
+        const sxml_forward_path *summary = unit->functions[number].path_summary;
+        if (summary != NULL && summary->helper_depth < SXML_TEST_COUNT(summaries)) {
+            summaries[summary->helper_depth] = summary->count == 2;
+        }
+    }
+    bool demands[3] = {false};
+    for (uint32_t number = 1; number < unit->expression_count; ++number) {
+        const sxml_forward_path *plan = unit->expressions[number].forward_path;
+        if (plan != NULL && plan->helper_depth == 3 && plan->reduction < SXML_TEST_COUNT(demands)) {
+            demands[plan->reduction] = true;
+        }
+    }
+    SXML_TEST_EXPECT(state, summaries[1] && summaries[2] && summaries[3]);
+    SXML_TEST_EXPECT(state, demands[SXML_PATH_REDUCTION_NONE] && demands[SXML_PATH_REDUCTION_COUNT] &&
+                            demands[SXML_PATH_REDUCTION_EXISTS]);
+    sxml_ir_unit_release(outcome.unit);
+    SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
+    fixture_destroy(&test_fixture);
+}
+
 /* -------------------------------------------------- Allocation failure */
 
 /* Each value case again, failing each allocation in turn until one run
@@ -919,6 +967,7 @@ static void test_queries_survive_every_allocation_failure(sxml_test_state *state
 static const sxml_test_case xquery_flwor_test_cases[] = {
     {.name = "queries_match_golden_text", .function = test_queries_match_golden_text},
     {.name = "queries_give_values", .function = test_queries_give_values},
+    {.name = "path_summaries_and_demands", .function = test_path_summaries_and_demands},
     {.name = "large_stored_array", .function = test_large_stored_array},
     {.name = "large_stored_concatenation", .function = test_large_stored_concatenation},
     {.name = "static_errors_have_codes", .function = test_static_errors_have_codes},
