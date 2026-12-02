@@ -378,6 +378,21 @@ static inline int64_t sxml_atomic_vector_integer_at(sxml_atomic_vector vector, s
    type facts. No sequence producers are run. */
 bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector *vector);
 
+typedef struct sxml_concatenation_part {
+    /* Never empty or a concatenation. */
+    sxml_sequence sequence;
+    /* Private prefix length, valid only for resolved parts. */
+    uint64_t part_end;
+} sxml_concatenation_part;
+
+typedef struct sxml_concatenation_view {
+    const sxml_concatenation_part *parts;
+    size_t count;
+} sxml_concatenation_view;
+
+/* Borrows the concatenation's flat parts without reading their items. */
+bool sxml_sequence_read_concatenation(sxml_sequence sequence, sxml_concatenation_view *view);
+
 /* Allocates an owned sequence and writable storage for count >= 2 inline
    xs:integer values. The caller fills every value before publishing it. */
 SXML_NODISCARD sxml_status sxml_sequence_allocate_packed_integers(

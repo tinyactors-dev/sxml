@@ -877,3 +877,17 @@ exceeds the integer range falls back to the ordinary evaluator.
 
 The callback workload produced 9,973 distinct keys and the
 same combined values. The default workload also matched.
+
+## Reducing concatenated integer ranges by their parts
+
+A sequence may join ranges, vectors, and individual items.
+The type checker can use each stored part's type instead of
+asking for its items. `min` and `max` read range endpoints.
+`sum` and `avg` group each range when a bound proves that the
+ordinary intermediate sums fit inline. Mixed types, wide sums,
+and lazy producers continue through the ordinary evaluator.
+
+One CLI evaluation computed all four aggregates over 600,002
+integers in four parts. It used 30,488 native instructions,
+down from 2,327,439,373. Both evaluations returned the same sum,
+extrema, and average check.

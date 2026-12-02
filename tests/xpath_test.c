@@ -1788,6 +1788,26 @@ static void test_map_build_projects_keys_and_values_in_input_order(sxml_test_sta
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_aggregates_read_stored_integer_parts(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $readings := ((-80 to -20), reverse(10 to 60), "
+            "for-each(1 to 35, fn($x) { $x * 3 }), -2, 1) "
+            "return ($readings instance of xs:integer+, sum($readings), "
+            "min($readings), max($readings), avg($readings) eq 624 div 149)"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() 624 -80 105 true()")));
+    run.expression_text = TEXT(
+        "(sum((9223372036854775805 to 9223372036854775807, -9223372036854775807)), "
+        "sum((1 to 3, xs:untypedAtomic('4'))) eq 10)");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("18446744073709551611 true()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
@@ -1800,6 +1820,8 @@ static const sxml_test_case xpath_test_cases[] = {
      .function = test_stored_atomic_vectors_keep_annotations},
     {.name = "map_build_projects_keys_and_values_in_input_order",
      .function = test_map_build_projects_keys_and_values_in_input_order},
+    {.name = "aggregates_read_stored_integer_parts",
+     .function = test_aggregates_read_stored_integer_parts},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

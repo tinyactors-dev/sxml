@@ -1461,6 +1461,33 @@ static bool sxml_match_stored_nodes(sxml_dynamic_context *context,
     return test->name_test.name_test_kind == SXML_NAME_TEST_KIND_ANY_NAME;
 }
 
+static bool concatenation_matches_atomic_type(sxml_sequence value, uint32_t type) {
+    sxml_concatenation_view view;
+    if (!sxml_sequence_read_concatenation(value, &view)) {
+        return false;
+    }
+    const bool any_atomic = type == SXML_TYPE_XS_ANY_ATOMIC_TYPE;
+    for (size_t index = 0; index < view.count; ++index) {
+        const sxml_sequence part = view.parts[index].sequence;
+        if (part.content.representation == SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL) {
+            if (!any_atomic && type != SXML_TYPE_XS_INTEGER) {
+                return false;
+            }
+        } else if (sxml_item_is_atomic(part.content)) {
+            if (!any_atomic && part.content.type_or_node_index != type) {
+                return false;
+            }
+        } else {
+            sxml_atomic_vector vector;
+            if (!sxml_sequence_read_atomic_vector(part, &vector) ||
+                (!any_atomic && vector.common_type.index != type)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 sxml_status sxml_evaluator_match_sequence_type(
     sxml_dynamic_context *dynamic_context, const sxml_type_match_request *request,
     sxml_type_match *match) {
@@ -1496,6 +1523,12 @@ sxml_status sxml_evaluator_match_sequence_type(
         (type == SXML_TYPE_XS_ANY_ATOMIC_TYPE || type == vector.common_type.index)) {
         match->is_match = sxml_occurrence_allows(request->sequence_type.occurrence,
                                                 vector.count);
+        return SXML_STATUS_OK;
+    }
+    if (type >= SXML_TYPE_XS_ANY_ATOMIC_TYPE && type <= SXML_TYPE_XS_DATE_TIME_STAMP &&
+        concatenation_matches_atomic_type(request->value, type)) {
+        /* The stored atomic parts are nonempty and there are at least two. */
+        match->is_match = sxml_occurrence_allows(request->sequence_type.occurrence, 2);
         return SXML_STATUS_OK;
     }
     const sxml_range_decision decision = sxml_decide_range_match(

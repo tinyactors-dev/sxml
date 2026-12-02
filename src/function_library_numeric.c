@@ -571,10 +571,83 @@ static bool sum_inline_vector(sxml_sequence values, aggregate_sum *sum) {
     return true;
 }
 
+/* A singleton is also a range with equal endpoints for these reductions. */
+static bool read_integer_bounds(sxml_sequence part, sxml_integer_range *range) {
+    if (part.content.representation == SXML_ITEM_REPRESENTATION_INTEGER &&
+        part.content.type_or_node_index == SXML_TYPE_XS_INTEGER) {
+        const int64_t value = part.content.payload.integer;
+        *range = (sxml_integer_range){.first_integer = value, .last_integer = value};
+        return true;
+    }
+    return sxml_sequence_read_integer_range(part, range);
+}
+
+/* Group the range only when even the sum of the largest magnitudes fits
+   inline. Every prefix then fits as well, regardless of range direction. */
+static bool add_range_inline(sxml_integer_range range, uint64_t count, int64_t *total) {
+    const int64_t first = range.first_integer;
+    const int64_t last = range.last_integer;
+    if (count > INT64_MAX || first == INT64_MIN || *total == INT64_MIN) {
+        return false;
+    }
+    const int64_t negative = first < 0 ? -first : 0;
+    const int64_t bound = negative > last ? negative : last;
+    const int64_t used = *total < 0 ? -*total : *total;
+    if (bound > (INT64_MAX - used) / (int64_t)count) {
+        return false;
+    }
+    if ((count & UINT64_C(1)) != 0) {
+        *total += (first + (int64_t)(count / 2)) * (int64_t)count;
+    } else {
+        *total += (first + last) * (int64_t)(count / 2);
+    }
+    return true;
+}
+
+static bool sum_integer_concatenation(sxml_sequence values, aggregate_sum *sum) {
+    sxml_concatenation_view concatenation;
+    if (!sxml_sequence_read_concatenation(values, &concatenation)) {
+        return false;
+    }
+    int64_t total = 0;
+    uint64_t item_count = 0;
+    for (size_t index = 0; index < concatenation.count; ++index) {
+        const sxml_sequence part = concatenation.parts[index].sequence;
+        uint64_t count;
+        sxml_integer_range range;
+        if (read_integer_bounds(part, &range)) {
+            const uint64_t distance = (uint64_t)range.last_integer - (uint64_t)range.first_integer;
+            if (distance >= INT64_MAX || !add_range_inline(range, distance + 1, &total)) {
+                return false;
+            }
+            count = distance + 1;
+        } else {
+            sxml_atomic_vector vector;
+            if (!sxml_sequence_read_atomic_vector(part, &vector) || !vector.all_inline_integers) {
+                return false;
+            }
+            for (size_t item = 0; item < vector.count; ++item) {
+                if (!sxml_integer_add_fits(total, sxml_atomic_vector_integer_at(vector, item), &total)) {
+                    return false;
+                }
+            }
+            count = vector.count;
+        }
+        if (count > (uint64_t)INT64_MAX - item_count) {
+            return false;
+        }
+        item_count += count;
+    }
+    *sum = (aggregate_sum){.total = sxml_sequence_from_item(sxml_atomic_item_from_integer(total)),
+                           .family = SXML_AGGREGATE_FAMILY_NUMERIC, .item_count = item_count};
+    return true;
+}
+
 /* Adds every item of values to *sum (owned total). */
 static sxml_status add_values(const sxml_function_call *call, sxml_sequence values,
                               aggregate_sum *sum) {
-    if (sum->item_count == 0 && sum_inline_vector(values, sum)) {
+    if (sum->item_count == 0 &&
+        (sum_inline_vector(values, sum) || sum_integer_concatenation(values, sum))) {
         return SXML_STATUS_OK;
     }
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(values);
@@ -775,6 +848,49 @@ static sxml_status consider(const sxml_function_call *call, extreme_search *sear
     return status;
 }
 
+static bool is_better_integer(extreme_kind kind, int64_t item, int64_t best) {
+    return kind == SXML_EXTREME_KIND_MAXIMUM ? item > best : item < best;
+}
+
+static bool integer_extreme(sxml_sequence sequence, extreme_kind kind, int64_t *best) {
+    sxml_integer_range range;
+    if (read_integer_bounds(sequence, &range)) {
+        *best = kind == SXML_EXTREME_KIND_MAXIMUM ? range.last_integer : range.first_integer;
+        return true;
+    }
+    sxml_atomic_vector vector;
+    if (!sxml_sequence_read_atomic_vector(sequence, &vector) || !vector.all_inline_integers) {
+        return false;
+    }
+    *best = sxml_atomic_vector_integer_at(vector, 0);
+    for (size_t index = 1; index < vector.count; ++index) {
+        const int64_t item = sxml_atomic_vector_integer_at(vector, index);
+        if (is_better_integer(kind, item, *best)) {
+            *best = item;
+        }
+    }
+    return true;
+}
+
+static bool integer_concatenation_extreme(sxml_sequence sequence, extreme_kind kind, int64_t *best) {
+    sxml_concatenation_view concatenation;
+    if (!sxml_sequence_read_concatenation(sequence, &concatenation)) {
+        return false;
+    }
+    int64_t candidate = kind == SXML_EXTREME_KIND_MAXIMUM ? INT64_MIN : INT64_MAX;
+    for (size_t index = 0; index < concatenation.count; ++index) {
+        int64_t part;
+        if (!integer_extreme(concatenation.parts[index].sequence, kind, &part)) {
+            return false;
+        }
+        if (is_better_integer(kind, part, candidate)) {
+            candidate = part;
+        }
+    }
+    *best = candidate;
+    return true;
+}
+
 /* fn:max and fn:min (F&O 4.0, sections 14.4.3 and 14.4.4): the item
    itself, without numeric promotion, ordered by fn:compare (so durations
    and QNames order too, PR2256), strings under the collation (D116,
@@ -790,21 +906,8 @@ static sxml_status call_extreme(const sxml_function_call *call, extreme_kind kin
         return status;
     }
     const sxml_sequence input = sxml_function_library_get_argument(call, 0);
-    sxml_integer_range range;
-    if (sxml_sequence_read_integer_range(input, &range)) {
-        *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(
-            kind == SXML_EXTREME_KIND_MAXIMUM ? range.last_integer : range.first_integer));
-        return SXML_STATUS_OK;
-    }
-    sxml_atomic_vector vector;
-    if (sxml_sequence_read_atomic_vector(input, &vector) && vector.all_inline_integers) {
-        int64_t best = sxml_atomic_vector_integer_at(vector, 0);
-        for (size_t index = 1; index < vector.count; ++index) {
-            const int64_t item = sxml_atomic_vector_integer_at(vector, index);
-            if (kind == SXML_EXTREME_KIND_MAXIMUM ? item > best : item < best) {
-                best = item;
-            }
-        }
+    int64_t best;
+    if (integer_extreme(input, kind, &best) || integer_concatenation_extreme(input, kind, &best)) {
         *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(best));
         return SXML_STATUS_OK;
     }

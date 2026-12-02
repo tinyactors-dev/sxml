@@ -239,15 +239,6 @@ sxml_status sxml_sequence_make_descending_integer_range(
 
 /* ------------------------------------------------------- Concatenations */
 
-/* One part of a concatenation and its part end. */
-typedef struct sxml_concatenation_part {
-    /* Holds one reference; never empty, never a concatenation. */
-    sxml_sequence sequence;
-    /* The number of items in this part and the parts before it; known
-       only for the first resolved_part_count parts. */
-    uint64_t part_end;
-} sxml_concatenation_part;
-
 /*
  * Two or more parts (nested concatenations are flattened). The part ends
  * are a cache filled as reads count the parts in order; a lazy part is
@@ -263,6 +254,16 @@ typedef struct sxml_concatenation_cell {
 static sxml_concatenation_cell *sxml_concatenation_cell_from_cell(
     sxml_cell *cell) {
     return (sxml_concatenation_cell *)cell;
+}
+
+bool sxml_sequence_read_concatenation(sxml_sequence sequence, sxml_concatenation_view *view) {
+    if (sequence.content.representation != SXML_ITEM_REPRESENTATION_CONCATENATION_CELL) {
+        return false;
+    }
+    const sxml_concatenation_cell *cell =
+        sxml_concatenation_cell_from_cell(sxml_item_get_cell(sequence.content));
+    *view = (sxml_concatenation_view){.parts = cell->parts, .count = cell->part_count};
+    return true;
 }
 
 static bool sxml_sequence_read_direct_count(sxml_sequence sequence, uint64_t *count) {
