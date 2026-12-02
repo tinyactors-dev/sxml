@@ -3944,10 +3944,26 @@ static const sxml_resumable_native_body filter_body = {
     .produces_items = true,
 };
 
+static sxml_status step_scalar_quantifier(const sxml_native_step_request *request,
+                                          sxml_native_step *step, sxml_traversal_operation operation) {
+    if (request->step_number == 0 && !request->has_input_cursor && !request->yields_items) {
+        bool handled;
+        sxml_sequence result;
+        const bool every = operation == SXML_TRAVERSAL_OPERATION_EVERY;
+        const sxml_status status = sxml_evaluate_scalar_quantifier(request->call, every, &handled, &result);
+        if (status != SXML_STATUS_OK || handled) {
+            return status != SXML_STATUS_OK ? status : finish_with(result, step);
+        }
+    }
+    return sxml_traversal_step(request, step, operation);
+}
+
+SXML_HIGHER_ORDER_ENGINE_BODY(every_body, step_scalar_quantifier, sxml_traversal_state,
+                              sxml_traversal_release_state, SXML_TRAVERSAL_OPERATION_EVERY);
+SXML_HIGHER_ORDER_ENGINE_BODY(some_body, step_scalar_quantifier, sxml_traversal_state,
+                              sxml_traversal_release_state, SXML_TRAVERSAL_OPERATION_SOME);
 SXML_TRAVERSAL_BODY(index_where_body, SXML_TRAVERSAL_OPERATION_INDEX_WHERE);
 SXML_TRAVERSAL_BODY(drop_while_body, SXML_TRAVERSAL_OPERATION_DROP_WHILE);
-SXML_TRAVERSAL_BODY(every_body, SXML_TRAVERSAL_OPERATION_EVERY);
-SXML_TRAVERSAL_BODY(some_body, SXML_TRAVERSAL_OPERATION_SOME);
 SXML_TRAVERSAL_BODY(for_each_pair_body, SXML_TRAVERSAL_OPERATION_FOR_EACH_PAIR);
 SXML_FOLD_BODY(fold_left_body, SXML_FOLD_OPERATION_FOLD_LEFT);
 SXML_FOLD_BODY(fold_right_body, SXML_FOLD_OPERATION_FOLD_RIGHT);

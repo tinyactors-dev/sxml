@@ -914,3 +914,15 @@ continue through the resumable filter.
 Filtering 100,000 integers and checking their count and sum
 fell from 344,078,226 to 9,135,492 native instructions.
 Both runs selected 20,060 items with a sum of 1,002,510,588.
+
+## Short-circuiting Boolean blocks
+
+`some` and `every` can use the same Boolean columns. They
+stop after a block contains a decisive result and allocate
+no output sequence. When a lane fails a checked operation,
+the ordinary evaluator makes the decision in item order.
+That preserves an early answer before a later error.
+
+One evaluation of an `every` that checked 100,000 items and
+a `some` with a late match fell from 671,016,017 to 6,721,162
+native instructions. Both calls still returned `true()`.
