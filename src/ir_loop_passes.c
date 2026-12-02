@@ -1942,9 +1942,9 @@ static sxml_status hoist_loop(loop_pass *pass, sxml_ir_expression_index index) {
 /* What the body of one function does with one of its slots. */
 typedef struct slot_use {
     uint32_t read_count;
-    /* The LETs that bind it, and the last one found. */
+    /* The last expression that binds it. Counts distinguish LET and focus bindings. */
     uint32_t let_count;
-    sxml_ir_expression_index let;
+    sxml_ir_expression_index binding;
     /* The other expressions that bind it (a focus, a variable). */
     uint32_t other_binding_count;
 } slot_use;
@@ -2038,7 +2038,7 @@ static void count_bindings(sxml_ir_expression_index index, const sxml_ir_express
         const uint32_t slot = expression->let.variable.value;
         if (slot < census->use_count) {
             census->uses[slot].let_count += 1;
-            census->uses[slot].let = index;
+            census->uses[slot].binding = index;
         }
         return;
     }
@@ -2052,6 +2052,7 @@ static void count_bindings(sxml_ir_expression_index index, const sxml_ir_express
         const uint32_t slot = bound.slots[slot_index].value;
         if (slot != 0 && slot < census->use_count) {
             census->uses[slot].other_binding_count += 1;
+            census->uses[slot].binding = index;
         }
     }
 }
@@ -2140,6 +2141,19 @@ static sxml_status make_slot_census(const loop_pass *pass, owned_function owned,
     return status;
 }
 
+static bool describe_declared_signature(const sxml_type_registry *registry,
+                                         const sxml_ir_function *function, sxml_function_type *type) {
+    sxml_type_description description;
+    if (function == NULL ||
+        sxml_type_registry_describe_type(registry, function->signature, &description) != SXML_STATUS_OK ||
+        description.variety != SXML_TYPE_VARIETY_FUNCTION ||
+        description.variety_details.function_type.is_any_function) {
+        return false;
+    }
+    *type = description.variety_details.function_type;
+    return true;
+}
+
 /* The LET that binds slot, when one LET binds it and nothing else does;
    0 otherwise. */
 static sxml_ir_expression_index single_let_of(const slot_census *census, sxml_ir_atom atom) {
@@ -2149,7 +2163,184 @@ static sxml_ir_expression_index single_let_of(const slot_census *census, sxml_ir
         return none;
     }
     const slot_use *use = &census->uses[atom.slot.value];
-    return use->let_count == 1 && use->other_binding_count == 0 ? use->let : none;
+    return use->let_count == 1 && use->other_binding_count == 0 ? use->binding : none;
+}
+
+/* A focus slot receives one item of its producer, or () for allowing empty. */
+static bool describe_item_binding(const sxml_ir_expression *binding, sxml_ir_slot slot,
+                                   sxml_ir_atom *input, sxml_occurrence *occurrence) {
+    *occurrence = SXML_OCCURRENCE_EXACTLY_ONE;
+    if (binding->expression_kind == SXML_IR_EXPRESSION_KIND_MAP &&
+        binding->map.focus.context_value.value == slot.value &&
+        (binding->map.flags & ~(uint32_t)SXML_IR_MAP_ALLOWING_EMPTY) == 0) {
+        *input = binding->map.input;
+        if ((binding->map.flags & SXML_IR_MAP_ALLOWING_EMPTY) != 0) {
+            *occurrence = SXML_OCCURRENCE_ZERO_OR_ONE;
+        }
+        return true;
+    }
+    if (binding->expression_kind == SXML_IR_EXPRESSION_KIND_FILTER &&
+        binding->filter.focus.context_value.value == slot.value) {
+        *input = binding->filter.input;
+        return true;
+    }
+    if (binding->expression_kind == SXML_IR_EXPRESSION_KIND_QUANTIFIED &&
+        binding->quantified.variable.value == slot.value) {
+        *input = binding->quantified.input;
+        return true;
+    }
+    return false;
+}
+
+/* A statically bound value can already have passed the same check. Only
+   trust a uniquely bound slot, or a formal parameter that is never rebound. */
+static bool known_value_type(const loop_pass *pass, const sxml_ir_function *function,
+                             const slot_census *census, sxml_ir_atom atom,
+                             unsigned fuel, sxml_sequence_type *type) {
+    const sxml_type_registry *registry = sxml_item_heap_get_type_registry(pass->unit->item_heap);
+    for (; fuel != 0; --fuel) {
+        if (atom.atom_kind == SXML_IR_ATOM_KIND_GLOBAL_VARIABLE) {
+            *type = sxml_ir_unit_get_global_variable(pass->unit, atom.global_variable)->declared_type;
+            return type->occurrence != 0;
+        }
+        if (atom.atom_kind == SXML_IR_ATOM_KIND_CONSTANT) {
+            const sxml_sequence constant = sxml_ir_unit_get_constant(pass->unit, atom.constant);
+            if (sxml_sequence_get_representation(constant) == SXML_SEQUENCE_REPRESENTATION_EMPTY) {
+                *type = (sxml_sequence_type){.occurrence = SXML_OCCURRENCE_ZERO};
+                return true;
+            }
+            if (!sxml_item_is_atomic(constant.content)) {
+                return false;
+            }
+            *type = (sxml_sequence_type){.item_type = sxml_item_get_type_annotation(constant.content),
+                                         .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
+            return true;
+        }
+        if (atom.atom_kind != SXML_IR_ATOM_KIND_SLOT || atom.slot.value == 0 ||
+            atom.slot.value >= census->use_count) {
+            return false;
+        }
+        const slot_use *use = &census->uses[atom.slot.value];
+        if (atom.slot.value <= function->parameter_count && use->let_count == 0 &&
+            use->other_binding_count == 0) {
+            sxml_function_type signature;
+            if (!describe_declared_signature(registry, function, &signature) ||
+                atom.slot.value > signature.parameter_types.sequence_type_count) {
+                return false;
+            }
+            *type = signature.parameter_types.sequence_types[atom.slot.value - 1];
+            return true;
+        }
+        if (use->let_count == 0 && use->other_binding_count == 1) {
+            const sxml_ir_expression *binder = sxml_ir_unit_get_expression(pass->unit, use->binding);
+            sxml_ir_atom input;
+            sxml_occurrence occurrence;
+            if (!describe_item_binding(binder, atom.slot, &input, &occurrence) ||
+                !known_value_type(pass, function, census, input, fuel - 1, type) ||
+                type->occurrence == SXML_OCCURRENCE_ZERO) {
+                return false;
+            }
+            type->occurrence = occurrence;
+            return true;
+        }
+        const sxml_ir_expression_index let = single_let_of(census, atom);
+        if (let.value == 0) {
+            return false;
+        }
+        const sxml_ir_expression *binding = sxml_ir_unit_get_expression(pass->unit, let);
+        if (binding->expression_kind != SXML_IR_EXPRESSION_KIND_LET ||
+            binding->let.variable.value != atom.slot.value ||
+            binding->let.is_content || binding->let.is_deferred) {
+            return false;
+        }
+        const sxml_ir_expression *bound =
+            sxml_ir_unit_get_expression(pass->unit, binding->let.bound_expression);
+        switch ((unsigned)bound->expression_kind) {
+        case SXML_IR_EXPRESSION_KIND_ATOM:
+            atom = bound->atom;
+            continue;
+        case SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER:
+            atom = bound->document_order.input;
+            continue;
+        case SXML_IR_EXPRESSION_KIND_COERCE:
+            *type = bound->coercion.sequence_type;
+            return true;
+        case SXML_IR_EXPRESSION_KIND_TREAT:
+            *type = bound->type_test.sequence_type;
+            return true;
+        case SXML_IR_EXPRESSION_KIND_CAST: {
+            sxml_type_description description;
+            if (sxml_type_registry_describe_type(registry, bound->cast.target_type, &description) != SXML_STATUS_OK ||
+                description.variety != SXML_TYPE_VARIETY_ATOMIC) {
+                return false;
+            }
+            *type = (sxml_sequence_type){.item_type = bound->cast.target_type,
+                .occurrence = bound->cast.allows_empty ? SXML_OCCURRENCE_ZERO_OR_ONE : SXML_OCCURRENCE_EXACTLY_ONE};
+            return true;
+        }
+        case SXML_IR_EXPRESSION_KIND_STEP:
+            if (!bound->step.is_xnode_type_test) {
+                return false;
+            }
+            *type = (sxml_sequence_type){.item_type = bound->step.node_test,
+                                        .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE};
+            return true;
+        case SXML_IR_EXPRESSION_KIND_STATIC_CALL: {
+            if (bound->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) {
+                return false;
+            }
+            const sxml_ir_function *callee =
+                sxml_ir_unit_get_function(pass->unit, bound->static_call.target.function);
+            sxml_function_type signature;
+            if (!describe_declared_signature(registry, callee, &signature)) {
+                return false;
+            }
+            *type = signature.result_type;
+            return true;
+        }
+        case SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_MAP_CONSTRUCTOR:
+            *type = (sxml_sequence_type){
+                .item_type = sxml_builtin_type_identifier(bound->expression_kind == SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR
+                                            ? SXML_TYPE_ARRAY : SXML_TYPE_MAP),
+                .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
+            return true;
+        default:
+            return false;
+        }
+    }
+    return false;
+}
+
+static sxml_status mark_identity_coercion(loop_pass *pass, const sxml_ir_function *function,
+                                          const slot_census *census, sxml_ir_expression_index index) {
+    const sxml_ir_expression *expression = sxml_ir_unit_get_expression(pass->unit, index);
+    const sxml_ir_coercion coercion = expression->coercion;
+    sxml_sequence_type known;
+    if (expression->deferred_input.value != 0 || expression->item_demand != 0 ||
+        !known_value_type(pass, function, census, coercion.value, 12, &known) ||
+        (known.occurrence & coercion.sequence_type.occurrence) != known.occurrence) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_type_registry *registry = sxml_item_heap_get_type_registry(pass->unit->item_heap);
+    const sxml_type_identifier target = coercion.sequence_type.item_type;
+    if (known.occurrence != SXML_OCCURRENCE_ZERO) {
+        sxml_type_description description;
+        if (sxml_type_registry_describe_type(registry, target, &description) != SXML_STATUS_OK ||
+            (description.variety != SXML_TYPE_VARIETY_ATOMIC &&
+             description.variety != SXML_TYPE_VARIETY_NODE_TEST &&
+             target.index != SXML_TYPE_ITEM && target.index != SXML_TYPE_NODE &&
+             target.index != SXML_TYPE_GENERIC_NODE && target.index != SXML_TYPE_MAP &&
+             target.index != SXML_TYPE_ARRAY) ||
+            !sxml_type_registry_is_subtype(registry,
+                (sxml_type_pair){.derived_type = known.item_type, .base_type = target})) {
+            return SXML_STATUS_OK;
+        }
+    }
+    sxml_ir_expression checked = *expression;
+    checked.coercion.is_identity = true;
+    return sxml_ir_unit_replace_expression(pass->unit,
+        &(sxml_ir_expression_replacement){.index = index, .expression = checked});
 }
 
 static uint32_t read_count_of(const slot_census *census, sxml_ir_slot slot) {
@@ -3963,6 +4154,10 @@ sxml_status sxml_ir_shorten_descendant_paths(const sxml_ir_pass_request *request
                 status = shorten_descendant_path(&pass, &census, index);
             } else if (kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER) {
                 status = pull_child_path_links(&pass, &census, index);
+            } else if (kind == SXML_IR_EXPRESSION_KIND_COERCE) {
+                status = mark_identity_coercion(&pass,
+                    sxml_ir_unit_get_function(pass.unit, (sxml_ir_function_index){.value = function_number}),
+                    &census, index);
             }
         }
         slot_census_finalize(&pass, &census);

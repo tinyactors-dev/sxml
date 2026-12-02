@@ -853,6 +853,8 @@ typedef struct sxml_ir_coercion {
     sxml_ir_atom value;
     sxml_sequence_type sequence_type;
     sxml_ir_coercion_role role;
+    /* The producer proves that the value matches and needs no conversion. */
+    bool is_identity;
 } sxml_ir_coercion;
 
 /* One entry of a map constructor. A NONE value means the key atom holds

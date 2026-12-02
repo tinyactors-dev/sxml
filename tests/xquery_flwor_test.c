@@ -334,6 +334,15 @@ static const value_case value_cases[] = {
     {"for $x allowing empty in () order by $x return (exists($x), 'row')", "false() \"row\""},
     {"for $x in (3, 1, 2) let $label := 'row' order by $x count $n return $label || $n || $x",
      "\"row11\" \"row22\" \"row33\""},
+    {"declare function local:pass($row as element(r)) as element(r) { $row }; "
+     "declare function local:labels($rows as element(r)*) as xs:string* { "
+     "for $row in $rows return string(local:pass($row)/@label) }; "
+     "declare function local:optional($rows as element(r)*) { "
+     "for $row allowing empty in $rows return local:pass($row) }; "
+     "(local:labels((<r label='a'/>, <r label='b'/>)), "
+     "try { local:labels(<other/>) } catch err:XPTY0004 { 'wrong element' }, "
+     "try { local:optional(()) } catch err:XPTY0004 { 'empty row' })",
+     "\"a\" \"b\" \"wrong element\" \"empty row\""},
     {"let $catalog := <catalog>{for $i in 1 to 160 return "
      "if ($i mod 2 eq 0) then <row b='{$i mod 5}' a='{$i}'/> else <row a='{$i}' b='{$i mod 5}'/>}</catalog>, "
      "$rows := $catalog/row, "

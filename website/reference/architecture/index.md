@@ -1379,3 +1379,16 @@ The workbook query went from 2,598,574,480 to 2,558,681,870 native
 instructions. Evaluating the C experiment on preprocessed `memory.c`
 went from 686,468,126 to 676,878,331. The generated outputs matched
 byte for byte.
+
+## Reusing type checks across bindings and calls
+
+The compiler can prove that a coercion preserves its input when a
+unique binding, declared parameter or result type, or loop input
+already establishes the required type and cardinality. It leaves
+coercions in place if matching values can still be converted.
+
+The typed catalog query went from 129,223,202 to 122,744,488
+native instructions. The workbook query went from 2,558,681,870
+to 2,520,553,004, and the C experiment query from 676,878,331 to
+669,972,712. Outputs matched. Compiling the workbook query took
+0.16% more native instructions.

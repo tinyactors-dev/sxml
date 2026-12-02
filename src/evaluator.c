@@ -6631,6 +6631,11 @@ static sxml_status sxml_make_leaf_value(sxml_dynamic_context *context,
     }
     case SXML_IR_EXPRESSION_KIND_COERCE:
         status = sxml_machine_read_atom(context, expression->coercion.value, &value);
+        if (status == SXML_STATUS_OK && expression->coercion.is_identity) {
+            sxml_sequence_retain(value);
+            *result = value;
+            return SXML_STATUS_OK;
+        }
         if (status == SXML_STATUS_OK) {
             status = sxml_evaluator_coerce(
                 context,
