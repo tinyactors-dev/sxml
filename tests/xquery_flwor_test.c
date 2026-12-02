@@ -957,6 +957,37 @@ static void test_integer_sum_through_row_helpers(sxml_test_state *state) {
     fixture_destroy(&test_fixture);
 }
 
+static void test_register_join_counts(sxml_test_state *state) {
+    static const value_case cases[] = {
+        {"declare function local:buyer($a as element()) { $a/buyer/@person }; "
+         "declare function local:id($p as element()) { $p/@id }; "
+         "let $site := document { <site><people><person id='p'/><person id=''/><person/></people> "
+         "<closed_auctions>{for $i in 1 to 48 return "
+         "<closed_auction><buyer person='p'/><buyer person='p'/><buyer person=''/><buyer/>"
+         "</closed_auction>}</closed_auctions></site> }, "
+         "$auctions := $site/site/closed_auctions/closed_auction "
+         "return sum(for $p in $site/site/people/person "
+         "return count($auctions[local:buyer(.) = local:id($p)]))", "96"},
+        {"declare function local:buyer($a as element()) { $a/buyer/@person }; "
+         "declare function local:id($p as element()) { $p/@id }; "
+         "let $site := document { <site><people><person/></people> "
+         "<closed_auctions>{for $i in 1 to 48 return "
+         "<closed_auction><buyer person='p'/></closed_auction>}</closed_auctions></site> }, "
+         "$auctions := $site/site/closed_auctions/closed_auction/buyer/@person "
+         "return sum(for $p in $site/site/people/person "
+         "return count($auctions[local:buyer(.) = local:id($p)]))", "error:XPTY0004"},
+    };
+    for (size_t i = 0; i < SXML_TEST_COUNT(cases); ++i) {
+        static fixture test_fixture;
+        static query_outcome outcome;
+        SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+        evaluate_query(&test_fixture, cases[i].query, &outcome);
+        SXML_TEST_EXPECT(state, strcmp(outcome.text, cases[i].expected) == 0);
+        SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
+        fixture_destroy(&test_fixture);
+    }
+}
+
 /* -------------------------------------------------- Allocation failure */
 
 /* Each value case again, failing each allocation in turn until one run
@@ -994,6 +1025,7 @@ static void test_queries_survive_every_allocation_failure(sxml_test_state *state
 static const sxml_test_case xquery_flwor_test_cases[] = {
     {.name = "queries_match_golden_text", .function = test_queries_match_golden_text},
     {.name = "queries_give_values", .function = test_queries_give_values},
+    {.name = "register_join_counts", .function = test_register_join_counts},
     {.name = "integer_sum_through_row_helpers", .function = test_integer_sum_through_row_helpers},
     {.name = "path_summaries_and_demands", .function = test_path_summaries_and_demands},
     {.name = "large_stored_array", .function = test_large_stored_array},
