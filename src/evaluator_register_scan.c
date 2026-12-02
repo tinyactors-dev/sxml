@@ -252,11 +252,12 @@ sxml_status sxml_register_distinct_plan_run(sxml_dynamic_context *context,
 static sxml_status try_append_owned(sxml_item_heap *heap,
     const sxml_register_append_inputs *inputs, uint64_t count, bool *handled, sxml_item *output) {
     sxml_item keys[32];
-    if (inputs->movable_base == NULL || count == 0 || count > sizeof(keys) / sizeof(*keys) ||
+    if (inputs->movable_base == NULL || count == 0 || count > 4096 ||
         !sxml_item_is_atomic(inputs->value.content) ||
         !sxml_map_has_private_assembly(heap, inputs->base)) {
         return SXML_STATUS_OK;
     }
+    const bool replay = count > sizeof(keys) / sizeof(*keys);
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(inputs->keys);
     for (size_t i = 0; i < count; ++i) {
         sxml_iteration_step step;
@@ -264,12 +265,29 @@ static sxml_status try_append_owned(sxml_item_heap *heap,
             !step.has_item || !sxml_item_is_atomic(step.item)) {
             return SXML_STATUS_OK;
         }
-        keys[i] = step.item;
+        if (!replay) {
+            keys[i] = step.item;
+        }
     }
     *inputs->movable_base = sxml_sequence_empty();
     sxml_item map = inputs->base;
+    if (replay) {
+        iterator = sxml_sequence_iterator_start(inputs->keys);
+    }
     for (size_t i = 0; i < count; ++i) {
-        const sxml_status status = sxml_map_assembly_put(heap, &map, keys[i], inputs->value, true);
+        sxml_item key;
+        if (replay) {
+            sxml_iteration_step step;
+            const sxml_status status = sxml_sequence_iterator_next(&iterator, NULL, &step);
+            if (status != SXML_STATUS_OK || !step.has_item) {
+                sxml_item_release(map);
+                return status != SXML_STATUS_OK ? status : SXML_STATUS_INVALID_ARGUMENT;
+            }
+            key = step.item;
+        } else {
+            key = keys[i];
+        }
+        const sxml_status status = sxml_map_assembly_put(heap, &map, key, inputs->value, true);
         if (status != SXML_STATUS_OK) {
             sxml_item_release(map);
             return status;

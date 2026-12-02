@@ -756,3 +756,9 @@ persistent representations.
 
 All outputs matched. The map result had 10,000 entries and a key
 sum of 50,005,000.
+
+Larger stored batches can use the same ownership transfer. The
+plan validates every key before taking the map, then reads the
+stored sequence again so the check uses bounded scratch space.
+That brought the wide graph to 17,041,689 instructions. The chain
+stayed at about 10.66 million, with both checksums unchanged.
