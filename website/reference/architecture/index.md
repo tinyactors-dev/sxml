@@ -2041,3 +2041,16 @@ from 549,090,286 to 517,200,277 native instructions. The workbook used
 2,002,042,088 instructions and the C experiment used 574,336,622.
 The outputs matched, and the regression checks that a constructor
 crossing the buffer boundary preserves both its prefix and suffix.
+
+## Parsing short exact decimals
+
+The decimal parser already identifies and validates the integer and
+fraction digit spans. With at most 18 digits, it now accumulates the
+coefficient in a machine integer and sets the decimal exponent from
+the fraction length. Longer values still use libmpdec's text parser.
+Decimal casts share this lexing pass.
+
+Casting and reducing 100,000 decimal strings went from 977,216,215
+to 907,972,335 native instructions. The results matched. Tests cover
+the digit limit, the boundary between the two paths, signed zero,
+and allocation failures.

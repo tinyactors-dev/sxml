@@ -442,13 +442,31 @@ static void sxml_decimal_append(sxml_memory_view *scratch, size_t *used,
 }
 
 /*
- * Parses form with libmpdec into decimal (an empty number). libmpdec reads
- * a NUL-terminated string, so the significant digits are copied into
- * scratch memory from the configuration's allocator first.
+ * Sets decimal (an empty number) from validated digit spans. Short
+ * coefficients fit in a machine integer. The wide path copies the
+ * digits into the NUL-terminated form required by libmpdec.
  */
 static sxml_status sxml_decimal_parse_form(
     const sxml_decimal_configuration *configuration,
     const sxml_decimal_lexical_form *form, sxml_decimal *decimal) {
+    if (form->integer_digits.byte_count + form->fraction_digits.byte_count <= 18) {
+        uint64_t coefficient = 0;
+        const sxml_byte_view parts[] = {form->integer_digits, form->fraction_digits};
+        for (size_t part_index = 0; part_index < sizeof(parts) / sizeof(*parts); ++part_index) {
+            const sxml_byte_view digits = parts[part_index];
+            for (size_t digit_index = 0; digit_index < digits.byte_count; ++digit_index) {
+                coefficient = coefficient * 10 + (uint64_t)(digits.bytes[digit_index] - '0');
+            }
+        }
+        mpd_context_t context = sxml_decimal_limit_context(configuration);
+        uint32_t flags = 0;
+        mpd_qset_u64(&decimal->number, coefficient, &context, &flags);
+        decimal->number.exp = -(mpd_ssize_t)form->fraction_digits.byte_count;
+        if (form->is_negative) {
+            mpd_set_negative(&decimal->number);
+        }
+        return sxml_decimal_status_from_flags(flags);
+    }
     /* Sign, "0", ".", digits and the terminator. */
     size_t scratch_byte_count = form->integer_digits.byte_count +
                                 form->fraction_digits.byte_count + 4;

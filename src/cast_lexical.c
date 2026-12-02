@@ -234,23 +234,17 @@ bool sxml_lexical_read_inline_integer(sxml_byte_view text, int64_t *value) {
 static sxml_status sxml_parse_decimal(sxml_item_heap *item_heap,
                                       const sxml_lexical_form_request *request,
                                       sxml_item *item) {
-    bool is_integer_type = sxml_target_is_integer(request->target);
-    sxml_text_cursor cursor = {.text = request->lexical_form, .byte_offset = 0};
-    bool is_negative = sxml_cursor_accept(&cursor, '-');
-    if (!is_negative) {
-        (void)sxml_cursor_accept(&cursor, '+');
-    }
-    sxml_byte_view integer_digits = sxml_cursor_read_digits(&cursor);
-    sxml_byte_view fraction_digits = {.bytes = NULL, .byte_count = 0};
-    bool has_point = !is_integer_type && sxml_cursor_accept(&cursor, '.');
-    if (has_point) {
-        fraction_digits = sxml_cursor_read_digits(&cursor);
-    }
-    if (!sxml_cursor_is_at_end(&cursor) ||
-        integer_digits.byte_count + fraction_digits.byte_count == 0) {
-        return sxml_lexical_fail(request, &sxml_cast_lexical_form_error);
-    }
+    const bool is_integer_type = sxml_target_is_integer(request->target);
     if (is_integer_type) {
+        sxml_text_cursor cursor = {.text = request->lexical_form, .byte_offset = 0};
+        const bool is_negative = sxml_cursor_accept(&cursor, '-');
+        if (!is_negative) {
+            (void)sxml_cursor_accept(&cursor, '+');
+        }
+        const sxml_byte_view integer_digits = sxml_cursor_read_digits(&cursor);
+        if (!sxml_cursor_is_at_end(&cursor) || integer_digits.byte_count == 0) {
+            return sxml_lexical_fail(request, &sxml_cast_lexical_form_error);
+        }
         /* The common case without libmpdec: the magnitude fits int64_t
            (INT64_MIN included). */
         int64_t integer;
