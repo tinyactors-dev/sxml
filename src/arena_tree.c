@@ -3147,6 +3147,40 @@ static sxml_sibling_postings *read_sibling_postings(sxml_axis_count_request requ
     return NULL;
 }
 
+typedef struct sxml_cached_child_count {
+    uint32_t parent;
+    sxml_name_identifier name;
+    uint32_t count;
+    bool matches_nodes;
+    bool is_present;
+} sxml_cached_child_count;
+
+enum { SXML_CHILD_COUNT_CACHE_CAPACITY = 16 };
+
+static sxml_cached_child_count *child_count_cache_entry(
+    sxml_axis_count_request request, const sxml_arena_node *parent) {
+    const uint32_t origin = request.origin.node_index.index;
+    if (parent->last_descendant - origin < 128) {
+        return NULL;
+    }
+    sxml_tree *tree = request.origin.tree;
+    sxml_cached_child_count *cache = tree->optimizations[SXML_TREE_OPTIMIZATION_CHILD_COUNTS];
+    if (cache == NULL) {
+        void *block = NULL;
+        const size_t bytes = SXML_CHILD_COUNT_CACHE_CAPACITY * sizeof(*cache);
+        if (sxml_allocator_allocate(tree->optimization_allocator,
+                (sxml_allocation_request){.byte_count = bytes, .alignment = alignof(sxml_cached_child_count)},
+                &block) != SXML_STATUS_OK) {
+            return NULL;
+        }
+        cache = block;
+        memset(cache, 0, bytes);
+        tree->optimizations[SXML_TREE_OPTIMIZATION_CHILD_COUNTS] = cache;
+    }
+    const uint32_t key = origin * 5U + request.name.index * 7U + (request.matches_nodes ? 11U : 0U);
+    return &cache[key & (SXML_CHILD_COUNT_CACHE_CAPACITY - 1)];
+}
+
 uint32_t sxml_arena_count_children_or_siblings(sxml_axis_count_request request, sxml_axis axis, uint64_t *examined) {
     sxml_tree *tree = request.origin.tree;
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
@@ -3167,6 +3201,12 @@ uint32_t sxml_arena_count_children_or_siblings(sxml_axis_count_request request, 
     }
     if (first == UINT32_MAX) {
         return self;
+    }
+    sxml_cached_child_count *cached = reads_children && !request.includes_self
+        ? child_count_cache_entry(request, node) : NULL;
+    if (cached != NULL && cached->is_present && cached->parent == number &&
+        cached->name.index == request.name.index && cached->matches_nodes == request.matches_nodes) {
+        return cached->count;
     }
     sxml_sibling_postings *postings = read_sibling_postings(request, parent, examined);
     if (postings != NULL && postings->is_ready) {
@@ -3189,6 +3229,10 @@ uint32_t sxml_arena_count_children_or_siblings(sxml_axis_count_request request, 
     }
     if (postings != NULL && postings->examined != UINT64_MAX) {
         postings->examined += walked;
+    }
+    if (cached != NULL) {
+        *cached = (sxml_cached_child_count){.parent = number, .name = request.name, .count = count,
+            .matches_nodes = request.matches_nodes, .is_present = true};
     }
     *examined += walked;
     return count;
