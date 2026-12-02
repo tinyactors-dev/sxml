@@ -1160,3 +1160,13 @@ fell from 226,294,335 to 28,073 native instructions. A billion-item
 projection returned its count, one item, sum, and average in 21,839
 instructions. Its sum of `4094999972561` also matched an independent
 calculation over one residue cycle.
+
+For extrema, the same floor-sum recurrence counts how many residues
+meet a candidate bound. A binary search on that count finds the
+minimum or maximum. When the run covers a full residue cycle, its
+extrema follow directly from the greatest common divisor.
+
+Four extrema over a million-item projection and a reversed slice
+fell from 875,053,533 to 57,013 native instructions. A billion-item
+query returned `0 8190` in 13,644 instructions. A differential check
+matched the previous evaluator on 420 seeded inputs.

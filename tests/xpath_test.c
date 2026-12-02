@@ -2080,9 +2080,15 @@ static void test_modular_series_cross_zero_and_keep_cardinality(sxml_test_state 
         TEXT("1630 -13424 2104830 -488117 -16898 33089 2105090 1000000000 0")));
     run.expression_text = TEXT(
         "let $r := (1 to 1000000000) ! ((. * 104729 + 1) mod 8191) "
-        "return (count($r), $r[1733], sum($r), avg($r) eq 4094.999972561)");
+        "return (count($r), $r[1733], sum($r), avg($r) eq 4094.999972561, min($r), max($r))");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
-    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("1000000000 7371 4094999972561 true()")));
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("1000000000 7371 4094999972561 true() 0 8190")));
+    run.expression_text = TEXT(
+        "let $r := (-130 to 129) ! ((. * 104729 + 1) mod 999983), "
+        "$s := reverse(subsequence($r, 17, 81)), $c := (1 to 300) ! ((. * 12 + 7) mod 30) "
+        "return (min($r), max($r), min($s), max($s), min($c), max($c), max(($s, $c)))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("-996714 996716 -996714 -6846 1 25 25")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
