@@ -2012,3 +2012,18 @@ query went from 5,783,548,550 to 1,153,236,491 instructions. The XML
 parser accounts for most of the remaining instructions in that run.
 Both outputs matched, and a regression covers repeated values in
 different subtrees and a matching attribute on the origin.
+
+## Seeking into attribute matches by subtree
+
+The document attribute index now stores sorted attribute numbers in
+a contiguous array for each hash bucket. The executor uses the same
+binary search as the element-name index to limit a bucket to a subtree.
+The index keeps one posting per indexed attribute and checks the name
+and value of candidates to account for hash collisions.
+
+Looking for a common attribute value across 400 late subtrees went
+from 96,243,746 native instructions to 9,707,629, with the same 4,000
+matches. On the scaled XMark workload of mostly unique IDs, building
+the index and running the query went from 82,426,162 to 84,526,388
+instructions. The packed index saves the old link slot for every
+document node that is not an attribute.

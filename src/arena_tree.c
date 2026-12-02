@@ -3731,12 +3731,12 @@ static sxml_status sxml_arena_tree_get_node_content(void *state,
 
 /* The first lookup records demand without building anything. The second
    makes a document-wide hash index and a conservative child-name summary.
-   Entries encode the attribute's preorder number plus one; zero ends a
-   bucket. No XDM values are retained. */
+   The offsets delimit each bucket's sorted attribute numbers. No XDM
+   values are retained. */
 typedef struct sxml_arena_attribute_index {
     uint32_t bucket_count;
     uint32_t typed_names;
-    uint32_t entries[];
+    uint32_t offsets[];
 } sxml_arena_attribute_index;
 
 /* One direct child axis. Each bucket is a list in document order. After
@@ -3865,14 +3865,31 @@ static bool lookup_local_attribute(const sxml_arena_attribute_lookup *request,
     return true;
 }
 
+static size_t attribute_bucket(const sxml_arena_attribute_index *index, sxml_name_identifier name,
+                                sxml_byte_view value) {
+    return sxml_hash_table_bytes(name.index, value) & (index->bucket_count - 1);
+}
+
+static uint32_t arena_attribute_count(const sxml_arena_tree *arena) {
+    uint32_t count = 0;
+    for (uint32_t number = 0; number < arena->node_count;) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
+        count += node->attribute_count;
+        number += 1 + node->attribute_count;
+    }
+    return count;
+}
+
 static sxml_arena_attribute_index *build_attribute_index(sxml_tree *tree) {
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
     const uint32_t node_count = sxml_tree_get_node_count(tree);
+    const uint32_t attribute_count = arena_attribute_count(arena);
     uint32_t bucket_count = 64;
-    while (bucket_count < node_count / 4) {
+    while (bucket_count < attribute_count) {
         bucket_count *= 2;
     }
-    const size_t entry_count = (size_t)bucket_count + (size_t)node_count * 2;
+    const size_t summary_count = (size_t)bucket_count + 1 + node_count;
+    const size_t entry_count = summary_count + attribute_count;
     const size_t byte_count = sizeof(sxml_arena_attribute_index) + entry_count * sizeof(uint32_t);
     void *memory = NULL;
     if (sxml_allocator_allocate(tree->optimization_allocator,
@@ -3882,13 +3899,13 @@ static sxml_arena_attribute_index *build_attribute_index(sxml_tree *tree) {
                                 &memory) != SXML_STATUS_OK) {
         return NULL;
     }
-    memset(memory, 0, byte_count);
     sxml_arena_attribute_index *index = memory;
-    index->bucket_count = bucket_count;
-    uint32_t *links = index->entries + bucket_count;
-    uint32_t *child_names = links + node_count;
-    for (uint32_t number = node_count; number != 0;) {
-        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, --number);
+    *index = (sxml_arena_attribute_index){.bucket_count = bucket_count};
+    memset(index->offsets, 0, summary_count * sizeof(uint32_t));
+    uint32_t *child_names = index->offsets + bucket_count + 1;
+    uint32_t *postings = child_names + node_count;
+    for (uint32_t number = 0; number < node_count; ++number) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
         if (!sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_PARENT)) {
             continue;
         }
@@ -3899,13 +3916,57 @@ static sxml_arena_attribute_index *build_attribute_index(sxml_tree *tree) {
                 index->typed_names |= sxml_arena_name_summary_bit(node->node_name);
                 continue;
             }
-            const size_t bucket =
-                sxml_hash_table_bytes(node->node_name.index, node->content) & (bucket_count - 1);
-            links[number] = index->entries[bucket];
-            index->entries[bucket] = number + 1;
+            const size_t bucket = attribute_bucket(index, node->node_name, node->content);
+            ++index->offsets[bucket];
+            /* Attributes have no children. Their unused summary slots
+               hold the bucket numbers during construction. */
+            child_names[number] = (uint32_t)bucket + 1;
+        }
+    }
+    uint32_t end = 0;
+    for (uint32_t bucket = 0; bucket < bucket_count; ++bucket) {
+        end += index->offsets[bucket];
+        index->offsets[bucket] = end;
+    }
+    index->offsets[bucket_count] = end;
+    for (uint32_t number = node_count; number != 0;) {
+        const uint32_t bucket = child_names[--number];
+        if (bucket != 0 && sxml_arena_tree_get_node(arena, number)->node_kind == SXML_NODE_KIND_ATTRIBUTE) {
+            child_names[number] = 0;
+            postings[--index->offsets[bucket - 1]] = number;
         }
     }
     return index;
+}
+
+/* Seek within the hash bucket before inspecting any attribute values.
+   Both axes exclude the origin and its own attributes. */
+static sxml_node_number_view attribute_postings(const sxml_arena_attribute_index *index,
+                                                const sxml_arena_attribute_lookup *request) {
+    const sxml_tree *tree = request->parent.tree;
+    const uint32_t *child_names = index->offsets + index->bucket_count + 1;
+    const uint32_t origin = request->parent.node_index.index;
+    if (!request->selects_descendants &&
+        (child_names[origin] & sxml_arena_name_summary_bit(request->element_name)) == 0) {
+        return (sxml_node_number_view){0};
+    }
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    const sxml_arena_node *node = sxml_arena_tree_get_node(arena, origin);
+    const uint32_t from = origin + node->attribute_count + 1;
+    const uint32_t through = node->last_descendant;
+    if (from > through) {
+        return (sxml_node_number_view){0};
+    }
+    const size_t bucket = attribute_bucket(index, request->attribute_name, request->value);
+    const uint32_t *numbers = child_names + tree->node_count + index->offsets[bucket];
+    const size_t count = index->offsets[bucket + 1] - index->offsets[bucket];
+    if (count == 0) {
+        return (sxml_node_number_view){0};
+    }
+    const size_t first = numbers[0] >= from ? 0 : lower_node_number(numbers, count, from);
+    const size_t end = first == count || numbers[count - 1] <= through ? count :
+        first + lower_node_number(numbers + first, count - first, through + 1);
+    return (sxml_node_number_view){.numbers = numbers + first, .count = end - first};
 }
 
 bool sxml_arena_tree_lookup_attribute(const sxml_arena_attribute_lookup *request,
@@ -3947,26 +4008,9 @@ bool sxml_arena_tree_lookup_attribute(const sxml_arena_attribute_lookup *request
     if ((index->typed_names & sxml_arena_name_summary_bit(request->attribute_name)) != 0) {
         return false;
     }
-    const uint32_t *links = index->entries + index->bucket_count;
-    const uint32_t *child_names = links + sxml_tree_get_node_count(tree);
-    const uint32_t parent_number = request->parent.node_index.index;
-    uint32_t last_descendant = 0;
-    bool may_match;
-    if (request->selects_descendants) {
-        const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
-        last_descendant = sxml_arena_tree_get_node(arena, parent_number)->last_descendant;
-        may_match = last_descendant > parent_number;
-    } else {
-        may_match = (child_names[parent_number] & sxml_arena_name_summary_bit(request->element_name)) != 0;
-    }
-    uint32_t next_attribute = 0;
-    if (may_match) {
-        const size_t bucket = sxml_hash_table_bytes(request->attribute_name.index, request->value) &
-                              (index->bucket_count - 1);
-        next_attribute = index->entries[bucket];
-    }
-    *matches = (sxml_arena_attribute_matches){
-        .request = *request, .next_attribute = next_attribute, .last_descendant = last_descendant, .links = links};
+    const sxml_node_number_view postings = attribute_postings(index, request);
+    *matches = (sxml_arena_attribute_matches){.request = *request, .current_posting = postings.numbers,
+        .end_posting = postings.count == 0 ? postings.numbers : postings.numbers + postings.count};
     return true;
 }
 
@@ -3995,27 +4039,16 @@ bool sxml_arena_tree_next_attribute_match(sxml_arena_attribute_matches *matches,
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
     const uint32_t parent_number = matches->request.parent.node_index.index;
     const bool selects_descendants = matches->request.selects_descendants;
-    while (matches->next_attribute != 0) {
-        const uint32_t number = matches->next_attribute - 1;
-        matches->next_attribute = matches->links[number];
-        if (selects_descendants) {
-            /* Bucket entries are in preorder, as are attribute numbers. */
-            if (number > matches->last_descendant) {
-                matches->next_attribute = 0;
-                break;
-            }
-            if (number <= parent_number) {
-                continue;
-            }
-        }
+    while (matches->current_posting != matches->end_posting) {
+        const uint32_t number = *matches->current_posting++;
         const sxml_arena_node *attribute = sxml_arena_tree_get_node(arena, number);
         if (attribute->node_name.index != matches->request.attribute_name.index ||
             !sxml_byte_view_equals(attribute->content, matches->request.value)) {
             continue;
         }
         const sxml_arena_node *owner = sxml_arena_tree_get_node(arena, attribute->parent);
-        const bool matches_scope = selects_descendants ? attribute->parent > parent_number :
-            sxml_arena_node_has_flag(owner, SXML_ARENA_NODE_HAS_PARENT) && owner->parent == parent_number;
+        const bool matches_scope = selects_descendants ||
+            (sxml_arena_node_has_flag(owner, SXML_ARENA_NODE_HAS_PARENT) && owner->parent == parent_number);
         if (owner->node_name.index == matches->request.element_name.index && matches_scope) {
             *element = sxml_node_reference_of_stored_node(
                 (sxml_stored_node_request){.tree = tree, .node_number = attribute->parent});
@@ -4030,7 +4063,7 @@ const uint32_t *sxml_arena_tree_child_name_summary(const sxml_tree *tree) {
         tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX];
     return index == NULL || index->bucket_count == 0
                ? NULL
-               : index->entries + index->bucket_count + sxml_tree_get_node_count(tree);
+               : index->offsets + index->bucket_count + 1;
 }
 
 static sxml_status sxml_arena_tree_get_in_scope_namespaces(

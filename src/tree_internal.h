@@ -122,8 +122,8 @@ typedef struct sxml_arena_attribute_lookup {
 typedef struct sxml_arena_attribute_matches {
     sxml_arena_attribute_lookup request;
     uint32_t next_attribute;
-    uint32_t last_descendant;
-    const uint32_t *links;
+    const uint32_t *current_posting;
+    const uint32_t *end_posting;
     const struct sxml_local_attribute_entry *local_entries;
 } sxml_arena_attribute_matches;
 
