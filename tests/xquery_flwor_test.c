@@ -275,6 +275,12 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $prices := (12.33, -9.271, 4.5, 0.00), "
+     "$column := for $i in 1 to 8 return $prices[1 + $i mod 4], "
+     "$wide := for $i in 1 to 3 return (1000000000000000000000000.125, "
+     "-1000000000000000000000000, 0.125)[$i] "
+     "return (sum($column), avg($column), sum($column) instance of xs:decimal, sum($wide))",
+     "15.118 1.88975 true() 0.25"},
     {"let $values := (1 to 100, 200 to 299) "
      "return ($values[position() > last() - 2], count($values[position() != last() idiv 2]), "
      "$values[2 * position() = last()], "

@@ -237,6 +237,13 @@ typedef struct sxml_scaled_integer {
     int64_t power;
 } sxml_scaled_integer;
 
+/* Reads a decimal whose coefficient has at most 15 digits. */
+bool sxml_decimal_read_scaled_integer(const sxml_decimal *decimal, sxml_scaled_integer *scaled);
+
+/* Constructs an exact decimal with a power between -18 and 18. */
+SXML_NODISCARD sxml_status sxml_decimal_from_scaled_integer(const sxml_decimal_configuration *configuration,
+    sxml_scaled_integer scaled, sxml_decimal *decimal);
+
 /* Mantissas below this (10^15 < 2^53) are exact in a double. */
 #define SXML_EXACT_DOUBLE_MANTISSA_LIMIT 1000000000000000ULL
 

@@ -526,8 +526,10 @@ sxml_status sxml_decimal_parse(const sxml_decimal_configuration *configuration,
 /* Which C integer a decimal is made from. */
 typedef struct sxml_decimal_integer_source {
     bool is_unsigned;
+    bool is_negative;
     int64_t integer;
     uint64_t unsigned_integer;
+    int32_t power;
 } sxml_decimal_integer_source;
 
 static sxml_status sxml_decimal_from_integer_source(
@@ -547,9 +549,13 @@ static sxml_status sxml_decimal_from_integer_source(
         if (source->is_unsigned) {
             mpd_qset_u64(&result.number, source->unsigned_integer, &context,
                          &flags);
+            if (source->is_negative) {
+                mpd_set_negative(&result.number);
+            }
         } else {
             mpd_qset_i64(&result.number, source->integer, &context, &flags);
         }
+        result.number.exp = source->power;
         status = sxml_decimal_check_result(configuration, &result.number, flags);
         if (status != SXML_STATUS_OK) {
             sxml_decimal_finalize(&result);
@@ -581,6 +587,16 @@ sxml_status sxml_decimal_from_unsigned_integer(
                                        .integer = 0,
                                        .unsigned_integer = unsigned_integer},
         decimal);
+}
+
+sxml_status sxml_decimal_from_scaled_integer(const sxml_decimal_configuration *configuration,
+    sxml_scaled_integer scaled, sxml_decimal *decimal) {
+    if (scaled.power < -18 || scaled.power > 18) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return sxml_decimal_from_integer_source(configuration,
+        &(sxml_decimal_integer_source){.is_unsigned = true, .is_negative = scaled.is_negative,
+            .unsigned_integer = scaled.mantissa, .power = (int32_t)scaled.power}, decimal);
 }
 
 sxml_status sxml_decimal_to_integer(const sxml_decimal *decimal,
@@ -714,8 +730,8 @@ bool sxml_scaled_integer_to_double(sxml_scaled_integer scaled, double *number) {
 /* The decimal as a scaled integer, when its coefficient is below
    SXML_EXACT_DOUBLE_MANTISSA_LIMIT (15 digits fit one word of 10^19 or
    two of 10^9); false for larger coefficients and special values. */
-static bool sxml_decimal_get_scaled_integer(const mpd_t *number,
-                                            sxml_scaled_integer *scaled) {
+bool sxml_decimal_read_scaled_integer(const sxml_decimal *decimal, sxml_scaled_integer *scaled) {
+    const mpd_t *number = &decimal->number;
     if (mpd_isspecial(number) || number->digits > 15) {
         return false;
     }
@@ -735,7 +751,7 @@ double sxml_decimal_to_double(const sxml_decimal *decimal) {
     }
     sxml_scaled_integer scaled = {.is_negative = false, .mantissa = 0, .power = 0};
     double fast_number = 0.0;
-    if (sxml_decimal_get_scaled_integer(&decimal->number, &scaled) &&
+    if (sxml_decimal_read_scaled_integer(decimal, &scaled) &&
         sxml_scaled_integer_to_double(scaled, &fast_number)) {
         return fast_number;
     }

@@ -627,25 +627,86 @@ static bool sum_floating_vector(const sxml_function_call *call, sxml_atomic_vect
     return true;
 }
 
-static bool sum_inline_vector(const sxml_function_call *call, sxml_sequence values, aggregate_sum *sum) {
+static bool align_decimal_coefficient(int64_t *coefficient, int64_t difference) {
+    static const int64_t powers[] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000,
+        100000000, 1000000000, INT64_C(10000000000), INT64_C(100000000000), INT64_C(1000000000000),
+        INT64_C(10000000000000), INT64_C(100000000000000), INT64_C(1000000000000000),
+        INT64_C(10000000000000000), INT64_C(100000000000000000), INT64_C(1000000000000000000)};
+    return *coefficient == 0 || difference == 0 ||
+        (difference > 0 && (uint64_t)difference < sizeof(powers) / sizeof(*powers) &&
+         sxml_integer_multiply_fits(*coefficient, powers[difference], coefficient));
+}
+
+/* An inline coefficient with a power in [-18,18] has at most 37 digits.
+   Keep the original addition order and fall back when any prefix fails
+   that bound, so configured decimal limits retain their usual meaning. */
+static sxml_status sum_decimal_vector(const sxml_function_call *call, sxml_atomic_vector vector,
+                                       aggregate_sum *sum) {
+    const sxml_decimal_configuration *configuration = sxml_item_heap_get_decimal_configuration(call->item_heap);
+    if (configuration->maximum_digit_count < 38 || vector.count < 2) {
+        return SXML_STATUS_OK;
+    }
+    int64_t total = 0;
+    int64_t power = 18;
+    for (size_t i = 0; i < vector.count; ++i) {
+        const sxml_decimal *decimal = sxml_atomic_item_get_decimal(vector.items[i]);
+        sxml_scaled_integer term;
+        if (decimal == NULL || !sxml_decimal_read_scaled_integer(decimal, &term) ||
+            term.power < -18 || term.power > 18 || (term.is_negative && term.mantissa == 0)) {
+            return SXML_STATUS_OK;
+        }
+        int64_t coefficient = term.is_negative ? -(int64_t)term.mantissa : (int64_t)term.mantissa;
+        const int64_t shared_power = term.power < power ? term.power : power;
+        if (!align_decimal_coefficient(&total, power - shared_power) ||
+            !align_decimal_coefficient(&coefficient, term.power - shared_power) ||
+            !sxml_integer_add_fits(total, coefficient, &total)) {
+            return SXML_STATUS_OK;
+        }
+        power = shared_power;
+    }
+    sxml_decimal result;
+    const uint64_t magnitude = total < 0 ? UINT64_C(0) - (uint64_t)total : (uint64_t)total;
+    sxml_status status = sxml_decimal_from_scaled_integer(configuration,
+        (sxml_scaled_integer){.is_negative = total < 0, .mantissa = magnitude, .power = power}, &result);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_item item;
+    status = sxml_atomic_item_make_taking_decimal(call->item_heap,
+        &(sxml_decimal_item_request){.type = {.index = SXML_TYPE_XS_DECIMAL}, .decimal = &result}, &item);
+    if (status != SXML_STATUS_OK) {
+        sxml_decimal_finalize(&result);
+        return status;
+    }
+    *sum = (aggregate_sum){.total = sxml_sequence_from_item(item), .family = SXML_AGGREGATE_FAMILY_NUMERIC,
+        .item_count = vector.count};
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sum_stored_vector(const sxml_function_call *call, sxml_sequence values, aggregate_sum *sum) {
     sxml_atomic_vector vector;
     if (!sxml_sequence_read_atomic_vector(values, &vector)) {
-        return false;
+        return SXML_STATUS_OK;
+    }
+    if (vector.common_type.index == SXML_TYPE_XS_DECIMAL &&
+        vector.common_representation == SXML_ITEM_REPRESENTATION_ATOMIC_CELL) {
+        return sum_decimal_vector(call, vector, sum);
     }
     if (!vector.all_inline_integers) {
-        return sum_floating_vector(call, vector, sum);
+        (void)sum_floating_vector(call, vector, sum);
+        return SXML_STATUS_OK;
     }
     int64_t total = 0;
     for (size_t index = 0; index < vector.count; ++index) {
         const int64_t value = sxml_atomic_vector_integer_at(vector, index);
         if (!sxml_integer_add_fits(total, value, &total)) {
-            return false;
+            return SXML_STATUS_OK;
         }
     }
     *sum = (aggregate_sum){.total = sxml_sequence_from_item(sxml_atomic_item_from_integer(total)),
                            .family = SXML_AGGREGATE_FAMILY_NUMERIC,
                            .item_count = vector.count};
-    return true;
+    return SXML_STATUS_OK;
 }
 
 /* Group the range only when even the sum of the largest magnitudes fits
@@ -713,9 +774,11 @@ static bool sum_integer_concatenation(sxml_sequence values, aggregate_sum *sum) 
 /* Adds every item of values to *sum (owned total). */
 static sxml_status add_values(const sxml_function_call *call, sxml_sequence values,
                               aggregate_sum *sum) {
-    if (sum->item_count == 0 &&
-        (sum_inline_vector(call, values, sum) || sum_integer_concatenation(values, sum))) {
-        return SXML_STATUS_OK;
+    if (sum->item_count == 0) {
+        const sxml_status status = sum_stored_vector(call, values, sum);
+        if (status != SXML_STATUS_OK || sum->item_count != 0 || sum_integer_concatenation(values, sum)) {
+            return status;
+        }
     }
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(values);
     for (;;) {

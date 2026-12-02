@@ -1945,3 +1945,18 @@ On 300,000 stored values, selecting the tail, excluding one position,
 and selecting the midpoint went from 1,658,884,712 instructions to
 29,013. The results matched. The tests also check that a division by
 zero in the bound still reports its original error.
+
+## Reducing exact decimal columns
+
+On a stored decimal column, `sum` and `avg` can align short
+coefficients and accumulate them in a checked machine integer. The
+evaluator processes values in their original order and uses decimal
+arithmetic when a coefficient, scale, or intermediate total exceeds
+the machine representation. The average still uses the decimal
+division rules.
+
+Summing and averaging a column of 120,000 decimals went from
+1,473,554,291 to 377,737,150 native instructions, a 3.90× reduction
+with identical results. The benchmark includes constructing the column
+from four decimal literals. A regression checks the result type and
+the arbitrary-precision fallback.
