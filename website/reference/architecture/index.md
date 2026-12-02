@@ -1620,3 +1620,23 @@ from 10,568,981,899 to 73,968,711 native instructions. Both runs found
 all 1,500 targets. The measured region includes the cold scans and
 index construction. Generate the input with `generate-xml-id-graph.xq`
 and use it as the context document for `lookup-xml-id-edges.xq`.
+
+## Appending to persistent arrays in bounded chunks
+
+An array can hold a short tail beside its balanced tree. Appending
+copies the tail and retains the tree. A full tail joins the tree as a
+single leaf. Earlier arrays keep their own tails. Edits that split the
+array continue to use the existing tree operations.
+
+| Tail capacity | 50,000 sequence members | 16,000 XML node members |
+| --- | ---: | ---: |
+| Previous implementation | 749,670,973 | 410,492,002 |
+| 8 | 379,809,123 | 294,815,435 |
+| 16 | 365,404,211 | 291,586,301 |
+| 32 | 373,749,558 | 296,361,492 |
+| 64 | 409,584,266 | 311,963,794 |
+
+The 16-member tail used the fewest instructions on both fixtures.
+It brought the workbook query from 2,140,447,808 to 2,130,610,852.
+The C experiment query stayed at about 601.7 million. All outputs
+matched byte for byte.

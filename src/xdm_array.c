@@ -33,6 +33,9 @@
  * Sets", 2016, on a tree whose members are in the leaves, so no middle key
  * is needed). Within the tree, an empty array is a NULL node; an empty array
  * item is a flat node with no members.
+ * Appending keeps a short tail outside the AVL tree, so each append copies
+ * only the tail. A full tail joins the tree as a flat leaf. Edits that split
+ * the array also join its tail before using the ordinary tree algorithms.
  *
  * Ownership inside this file follows D33: functions borrow the nodes they
  * are given and write owned nodes; on failure they release what they made
@@ -51,7 +54,11 @@ typedef enum sxml_array_node_kind {
     SXML_ARRAY_NODE_KIND_FLAT,
     SXML_ARRAY_NODE_KIND_RUN,
     SXML_ARRAY_NODE_KIND_BRANCH,
+    /* At the root only. An AVL prefix plus a bounded inline suffix. */
+    SXML_ARRAY_NODE_KIND_TAIL,
 } sxml_array_node_kind;
+
+enum { SXML_ARRAY_TAIL_CAPACITY = 16 };
 
 typedef struct sxml_array_node sxml_array_node;
 
@@ -76,9 +83,9 @@ struct sxml_array_node {
     union {
         sxml_array_run run;
         sxml_array_branch branch;
+        sxml_array_node *tail_prefix;
     } shape;
-    /* A flat node's members, each holding one reference; absent from other
-       nodes. */
+    /* The members of a flat node or the suffix of a tail node. */
     sxml_sequence members[];
 };
 
@@ -113,11 +120,16 @@ static void sxml_array_node_release_contents(sxml_cell *cell) {
     sxml_array_node *node = sxml_array_node_from_cell(cell);
     switch (node->node_kind) {
     case SXML_ARRAY_NODE_KIND_FLAT:
-        for (size_t member_index = 0; member_index < node->member_count;
+    case SXML_ARRAY_NODE_KIND_TAIL: {
+        sxml_array_node *prefix = node->node_kind == SXML_ARRAY_NODE_KIND_TAIL ? node->shape.tail_prefix : NULL;
+        const size_t count = prefix == NULL ? node->member_count : node->member_count - prefix->member_count;
+        for (size_t member_index = 0; member_index < count;
              member_index += 1) {
             sxml_sequence_release(node->members[member_index]);
         }
+        sxml_array_node_release(prefix);
         break;
+    }
     case SXML_ARRAY_NODE_KIND_RUN:
         sxml_array_node_release(node->shape.run.flat_node);
         break;
@@ -134,7 +146,7 @@ static const sxml_cell_class sxml_array_node_cell_class = {
     .sequence_operations = NULL,
 };
 
-/* A node to allocate: its kind and, for a flat node, its member count. */
+/* A node to allocate and the number of members stored in its own allocation. */
 typedef struct sxml_array_node_request {
     sxml_array_node_kind node_kind;
     size_t flat_member_count;
@@ -663,6 +675,13 @@ sxml_array_node_split(sxml_item_heap *item_heap,
 /* The member at member_index (below the node's member count), borrowed. */
 static sxml_sequence sxml_array_node_get_member(const sxml_array_node *node,
                                                 size_t member_index) {
+    if (node->node_kind == SXML_ARRAY_NODE_KIND_TAIL) {
+        const sxml_array_node *prefix = node->shape.tail_prefix;
+        if (member_index >= prefix->member_count) {
+            return node->members[member_index - prefix->member_count];
+        }
+        node = prefix;
+    }
     while (node->node_kind == SXML_ARRAY_NODE_KIND_BRANCH) {
         const sxml_array_node *left_node = node->shape.branch.left_node;
         if (member_index < left_node->member_count) {
@@ -690,9 +709,23 @@ static sxml_array_node *sxml_array_get_root(sxml_item array) {
     return sxml_array_node_from_cell(sxml_item_get_cell(array));
 }
 
-/* The tree of an array's members: NULL for the empty array. */
-static sxml_array_node *sxml_array_get_tree(sxml_array_node *root_node) {
-    return root_node->member_count == 0 ? NULL : root_node;
+/* Takes a tail outside the AVL tree until an edit needs to cut it. */
+static sxml_status sxml_array_tree_for_edit(sxml_item_heap *heap, sxml_array_node *root,
+                                            sxml_array_node **tree) {
+    if (root->node_kind != SXML_ARRAY_NODE_KIND_TAIL) {
+        *tree = root->member_count == 0 ? NULL : root;
+        sxml_array_node_retain(*tree);
+        return SXML_STATUS_OK;
+    }
+    sxml_array_node *prefix = root->shape.tail_prefix;
+    sxml_array_node *suffix = NULL;
+    sxml_status status = sxml_array_node_make_flat(heap, (sxml_sequence_view){
+        .sequences = root->members, .sequence_count = root->member_count - prefix->member_count}, &suffix);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_array_node_join(heap, (sxml_array_node_pair){.left_node = prefix, .right_node = suffix}, tree);
+        sxml_array_node_release(suffix);
+    }
+    return status;
 }
 
 /*
@@ -755,7 +788,7 @@ sxml_status sxml_array_get_member(sxml_item array, size_t member_index,
 
 bool sxml_array_read_flat_members(sxml_item array, sxml_sequence_view *members) {
     const sxml_array_node *node = sxml_array_get_root(array);
-    if (node == NULL || node->node_kind == SXML_ARRAY_NODE_KIND_BRANCH) {
+    if (node == NULL || node->node_kind == SXML_ARRAY_NODE_KIND_BRANCH || node->node_kind == SXML_ARRAY_NODE_KIND_TAIL) {
         return false;
     }
     const size_t count = node->member_count;
@@ -771,6 +804,7 @@ bool sxml_array_read_flat_members(sxml_item array, sxml_sequence_view *members) 
  */
 typedef struct sxml_array_edit {
     sxml_item_heap *item_heap;
+    sxml_array_node *input_tree;
     /* The members before the edited place, the new member's leaf, and the
        members after it. */
     sxml_array_node_pair outer;
@@ -878,12 +912,12 @@ static sxml_status sxml_array_edit_finish(sxml_array_edit *edit,
     sxml_array_node_release(edit->member_node);
     sxml_array_node_pair_release(edit->scratch);
     sxml_array_node_release(edit->joined_node);
+    sxml_array_node_release(edit->input_tree);
     return status;
 }
 
 /* The kinds of change sxml_array_change makes. */
 typedef enum sxml_array_change_kind {
-    SXML_ARRAY_CHANGE_KIND_APPEND,
     SXML_ARRAY_CHANGE_KIND_PUT,
     SXML_ARRAY_CHANGE_KIND_INSERT,
     SXML_ARRAY_CHANGE_KIND_REMOVE,
@@ -896,8 +930,7 @@ typedef struct sxml_array_change {
 
 /*
  * Every update is a cut, a new member (except for remove) and a join:
- * append cuts at the end, put removes one member and adds one, insert
- * adds one, remove removes one.
+ * Put removes one member and adds one, insert adds one, remove removes one.
  */
 static sxml_status sxml_array_change_apply(sxml_item_heap *item_heap,
                                            const sxml_array_change *change,
@@ -908,14 +941,10 @@ static sxml_status sxml_array_change_apply(sxml_item_heap *item_heap,
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     size_t member_count = root_node->member_count;
-    sxml_array_cut cut = {.tree_node = sxml_array_get_tree(root_node),
-                          .member_index = update->member_index,
+    sxml_array_cut cut = {.member_index = update->member_index,
                           .removed_member_count = 0};
     bool adds_member = true;
     switch (change->change_kind) {
-    case SXML_ARRAY_CHANGE_KIND_APPEND:
-        cut.member_index = member_count;
-        break;
     case SXML_ARRAY_CHANGE_KIND_PUT:
         cut.removed_member_count = 1;
         break;
@@ -934,11 +963,12 @@ static sxml_status sxml_array_change_apply(sxml_item_heap *item_heap,
         return SXML_STATUS_INDEX_OUT_OF_RANGE;
     }
     sxml_array_edit edit = sxml_array_edit_start(item_heap);
-    sxml_status status = SXML_STATUS_OK;
-    if (adds_member) {
+    sxml_status status = sxml_array_tree_for_edit(item_heap, root_node, &edit.input_tree);
+    if (status == SXML_STATUS_OK && adds_member) {
         status = sxml_array_edit_make_member(&edit, update->member);
     }
     if (status == SXML_STATUS_OK) {
+        cut.tree_node = edit.input_tree;
         status = sxml_array_edit_cut(&edit, &cut);
     }
     if (status == SXML_STATUS_OK) {
@@ -951,11 +981,50 @@ static sxml_status sxml_array_change_apply(sxml_item_heap *item_heap,
 sxml_status sxml_array_append(sxml_item_heap *item_heap,
                               const sxml_array_update *update,
                               sxml_item *array) {
-    return sxml_array_change_apply(
-        item_heap,
-        &(sxml_array_change){.change_kind = SXML_ARRAY_CHANGE_KIND_APPEND,
-                             .update = update},
-        array);
+    sxml_array_node *root = sxml_array_get_root(update->array);
+    if (root == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (root->member_count == SIZE_MAX) {
+        return SXML_STATUS_ARITHMETIC_OVERFLOW;
+    }
+    sxml_array_node *prefix = root;
+    size_t tail_count = 0;
+    if (root->node_kind == SXML_ARRAY_NODE_KIND_TAIL) {
+        prefix = root->shape.tail_prefix;
+        tail_count = root->member_count - prefix->member_count;
+    } else if (root->node_kind == SXML_ARRAY_NODE_KIND_FLAT && root->member_count < SXML_ARRAY_TAIL_CAPACITY) {
+        prefix = NULL;
+        tail_count = root->member_count;
+    }
+    sxml_array_node *sealed = NULL;
+    if (tail_count == SXML_ARRAY_TAIL_CAPACITY) {
+        const sxml_status status = sxml_array_tree_for_edit(item_heap, root, &sealed);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        prefix = sealed;
+        tail_count = 0;
+    }
+    sxml_array_node *next = NULL;
+    const sxml_status status = sxml_array_node_allocate(item_heap, (sxml_array_node_request){
+        .node_kind = prefix == NULL ? SXML_ARRAY_NODE_KIND_FLAT : SXML_ARRAY_NODE_KIND_TAIL,
+        .flat_member_count = tail_count + 1}, &next);
+    if (status != SXML_STATUS_OK) {
+        sxml_array_node_release(sealed);
+        return status;
+    }
+    sxml_array_node_retain(prefix);
+    next->shape.tail_prefix = prefix;
+    next->member_count = root->member_count + 1;
+    for (size_t index = 0; index < tail_count; ++index) {
+        next->members[index] = root->members[index];
+        sxml_sequence_retain(next->members[index]);
+    }
+    next->members[tail_count] = update->member;
+    sxml_sequence_retain(update->member);
+    sxml_array_node_release(sealed);
+    return sxml_array_item_from_tree(item_heap, next, array);
 }
 
 sxml_status sxml_array_put(sxml_item_heap *item_heap,
@@ -1009,10 +1078,13 @@ sxml_status sxml_array_slice(sxml_item_heap *item_heap,
     /* Cut away the members before the part, then those after it; the part
        is left in outer.left. */
     sxml_array_edit edit = sxml_array_edit_start(item_heap);
-    sxml_status status = sxml_array_edit_cut(
-        &edit, &(sxml_array_cut){.tree_node = sxml_array_get_tree(root_node),
-                                 .member_index = request->first_member_index,
-                                 .removed_member_count = 0});
+    sxml_status status = sxml_array_tree_for_edit(item_heap, root_node, &edit.input_tree);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_array_edit_cut(
+            &edit, &(sxml_array_cut){.tree_node = edit.input_tree,
+                                     .member_index = request->first_member_index,
+                                     .removed_member_count = 0});
+    }
     if (status == SXML_STATUS_OK) {
         status = sxml_array_node_split(
             item_heap,

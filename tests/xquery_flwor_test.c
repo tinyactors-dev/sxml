@@ -275,6 +275,15 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $saved := fold-left(1 to 64, [], fn($array, $i) { array:append($array, ($i, $i * 2)) }), "
+     "$next := array:append($saved, ('end', 65)), "
+     "$slice := array:subarray($next, 31, 5), "
+     "$updated := array:put($next, 65, 700), "
+     "$inserted := array:insert-before($next, 33, -1), "
+     "$removed := array:remove($next, 32) "
+     "return (array:size($saved), $saved(64), array:size($next), $next(65), "
+     "$slice(3), $updated(65), $inserted(33), $inserted(34), $removed(32))",
+     "64 64 128 65 \"end\" 65 33 66 700 -1 33 66 33 66"},
     {"let $values := (1 to 80) ! (switch (.) "
      "case 1 return xs:double('NaN') case 2 return 0e0 case 3 return xs:float('-0') "
      "case 4 return xs:double('-INF') case 5 return xs:double('INF') "
