@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 2,002,042,088 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 574,336,622 |
+| Workbook compiler query | 3,166,099,509 | 1,988,490,957 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 570,508,113 |
 
 Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
 [descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
@@ -2054,3 +2054,19 @@ Casting and reducing 100,000 decimal strings went from 977,216,215
 to 907,972,335 native instructions. The results matched. Tests cover
 the digit limit, the boundary between the two paths, signed zero,
 and allocation failures.
+
+## Delivering proven element results into their parent
+
+The compiler can prove that a function's result constructs one
+element through a chain of local bindings or conditionals. When
+the declared result type accepts that element, the return conversion
+becomes an identity. The evaluator can run the constructor in tail
+position and let it write into the receiving XML builder. A more
+specific result type, such as a named element, still needs its check
+unless independently proved.
+
+Constructing 20,000 typed function results inside one XML tree went
+from 327,164,595 to 238,037,927 native instructions. The workbook
+and C queries also matched at 1,988,490,957 and 570,508,113 instructions.
+The regression exercises namespace-qualified children and an invalid
+named element result inside a catch.

@@ -2191,6 +2191,37 @@ static bool describe_item_binding(const sxml_ir_expression *binding, sxml_ir_slo
     return false;
 }
 
+/* Follow only value continuations. A successful exit from every branch
+   must construct one element. Bound expressions still run as usual. */
+static bool returns_constructed_element(const sxml_ir_unit *unit, sxml_ir_expression_index entry) {
+    enum { MAXIMUM_EXPRESSIONS = 24 };
+    sxml_ir_expression_index pending[MAXIMUM_EXPRESSIONS] = {entry};
+    size_t count = 1;
+    for (size_t remaining = MAXIMUM_EXPRESSIONS; count != 0 && remaining != 0; --remaining) {
+        const sxml_ir_expression *expression = sxml_ir_unit_get_expression(unit, pending[--count]);
+        if (expression->item_demand != 0 || expression->deferred_input.value != 0) {
+            return false;
+        }
+        switch ((unsigned)expression->expression_kind) {
+        case SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR:
+            break;
+        case SXML_IR_EXPRESSION_KIND_LET:
+            pending[count++] = expression->let.body;
+            break;
+        case SXML_IR_EXPRESSION_KIND_CONDITIONAL:
+            if (count > MAXIMUM_EXPRESSIONS - 2) {
+                return false;
+            }
+            pending[count++] = expression->conditional.then_branch;
+            pending[count++] = expression->conditional.else_branch;
+            break;
+        default:
+            return false;
+        }
+    }
+    return count == 0;
+}
+
 /* A statically bound value can already have passed the same check. Only
    trust a uniquely bound slot, or a formal parameter that is never rebound. */
 static bool known_value_type(const loop_pass *pass, const sxml_ir_function *function,
@@ -2263,6 +2294,15 @@ static bool known_value_type(const loop_pass *pass, const sxml_ir_function *func
             continue;
         case SXML_IR_EXPRESSION_KIND_COERCE:
             *type = bound->coercion.sequence_type;
+            return true;
+        case SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR:
+        case SXML_IR_EXPRESSION_KIND_LET:
+        case SXML_IR_EXPRESSION_KIND_CONDITIONAL:
+            if (!returns_constructed_element(pass->unit, binding->let.bound_expression)) {
+                return false;
+            }
+            *type = (sxml_sequence_type){.item_type = {.index = SXML_TYPE_ELEMENT_NODE},
+                                         .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
             return true;
         case SXML_IR_EXPRESSION_KIND_TREAT:
             *type = bound->type_test.sequence_type;

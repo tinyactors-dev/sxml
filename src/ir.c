@@ -679,6 +679,12 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
             continue;
         }
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
+            const sxml_ir_expression *body = sxml_ir_unit_get_expression(unit, expression->let.body);
+            expression->let.returns_bound_value =
+                (body->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
+                 atom_reads_slot(body->atom, expression->let.variable)) ||
+                (body->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE && body->coercion.is_identity &&
+                 atom_reads_slot(body->coercion.value, expression->let.variable));
             compile_attribute_lookup(unit, expression);
         }
         const sxml_ir_atom input = forward_path_input(unit, expression);

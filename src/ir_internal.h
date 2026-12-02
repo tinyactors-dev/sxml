@@ -563,6 +563,8 @@ typedef struct sxml_ir_let {
     /* The final demand census found this binding and exactly one local
        read of its slot. Physical plans use this to remove intermediates. */
     bool has_single_reader;
+    /* Its continuation only returns this bound value, unchanged. */
+    bool returns_bound_value;
     const sxml_ir_named_dispatch *named_dispatch;
 } sxml_ir_let;
 

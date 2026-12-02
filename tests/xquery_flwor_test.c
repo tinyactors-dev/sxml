@@ -275,6 +275,15 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"declare namespace s = 'urn:typed-child'; "
+     "declare function local:row($i as xs:integer) as element() { "
+     "if ($i mod 2 eq 0) then <s:row n='{$i}'/> else <row n='{$i}'/> }; "
+     "declare function local:wrong() as element(row) { <other/> }; "
+     "let $root := <root>{'before', (for $i in 1 to 4 return local:row($i)), 'after', "
+     "try { local:wrong() } catch * { <caught>{local-name-from-QName($err:code)}</caught> }}</root> "
+     "return (string($root/text()[1]), $root/s:row/@n ! xs:integer(.), "
+     "string($root/text()[2]), string($root/caught))",
+     "\"before\" 2 4 \"after\" \"XPTY0004\""},
     {"let $long := string-join((1 to 90) ! 'x'), "
      "$node := element row {attribute id { ('p', $long, 'q') }, text { ('left', $long, 'right') }} "
      "return (string-length($node/@id), $node/@id = ('p ' || $long || ' q'), "

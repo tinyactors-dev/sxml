@@ -6874,10 +6874,7 @@ static bool sxml_plan_map_body(const sxml_ir_unit *unit, sxml_ir_expression_inde
     if (let->is_content || let->is_deferred) {
         return false;
     }
-    const sxml_ir_expression *body = sxml_ir_unit_get_expression(unit, let->body);
-    if (body->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
-        body->atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
-        body->atom.slot.value == let->variable.value) {
+    if (let->returns_bound_value) {
         return sxml_plan_map_body(unit, let->bound_expression, plan, &step->next);
     }
     const sxml_ir_expression *bound = sxml_ir_unit_get_expression(unit, let->bound_expression);
@@ -7937,13 +7934,9 @@ static sxml_status sxml_machine_step_expression(sxml_dynamic_context *context) {
                     task->expression = expression->let.body;
                     break;
                 }
-                const sxml_ir_expression *body =
-                    sxml_ir_unit_get_expression(task->function->unit, expression->let.body);
-                if (body->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
-                    body->atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
-                    body->atom.slot.value == expression->let.variable.value) {
-                    /* "let $v := E return $v" is E, which replaces the LET
-                       (tail; so a delivering E delivers, D166). */
+                if (expression->let.returns_bound_value) {
+                    /* A binding returned unchanged runs in tail position.
+                       It can deliver directly into a constructor (D166). */
                     task->expression = expression->let.bound_expression;
                     break;
                 }
