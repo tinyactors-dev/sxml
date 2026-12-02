@@ -664,8 +664,35 @@ static bool read_affine_input(const scalar_action *action, scalar_batch_input in
     return true;
 }
 
-static bool run_arithmetic_batch(sxml_arithmetic_operator operator, size_t count,
-                                  const int64_t *left, const int64_t *right, int64_t *output) {
+typedef struct scalar_arithmetic_columns {
+    size_t count;
+    const int64_t *left;
+    const int64_t *right;
+    int64_t *output;
+} scalar_arithmetic_columns;
+
+static bool run_arithmetic_batch(sxml_arithmetic_operator operator,
+                                  const scalar_arithmetic_columns *columns) {
+    const size_t count = columns->count;
+    const int64_t *left = columns->left;
+    const int64_t *right = columns->right;
+    int64_t *output = columns->output;
+/* Add and subtract in unsigned bits. The sign bit of the accumulated
+   mask reports any signed overflow. int64_t has the same width and a
+   two's-complement representation, so copying the bits is portable.
+   The whole private batch falls back if any lane overflowed. */
+#define SXML_RUN_SUM_BATCH(operation, overflow_bits)                   \
+    do {                                                               \
+        uint64_t overflow = 0;                                         \
+        for (size_t index = 0; index < count; ++index) {                 \
+            const uint64_t left_bits = (uint64_t)left[index];           \
+            const uint64_t right_bits = (uint64_t)right[index];         \
+            const uint64_t result = left_bits operation right_bits;    \
+            overflow |= (overflow_bits);                              \
+            memcpy(output + index, &result, sizeof(result));           \
+        }                                                              \
+        return (overflow >> 63) == 0;                                  \
+    } while (0)
 /* Dispatch once per instruction, then work on a contiguous column of values. */
 #define SXML_RUN_ARITHMETIC_BATCH(operation)                          \
     for (size_t index = 0; index < count; ++index) {                 \
@@ -675,14 +702,17 @@ static bool run_arithmetic_batch(sxml_arithmetic_operator operator, size_t count
     }                                                                \
     return true
     switch ((unsigned)operator) {
-    case SXML_ARITHMETIC_OPERATOR_ADD: SXML_RUN_ARITHMETIC_BATCH(sxml_integer_add_fits);
-    case SXML_ARITHMETIC_OPERATOR_SUBTRACT: SXML_RUN_ARITHMETIC_BATCH(sxml_integer_subtract_fits);
+    case SXML_ARITHMETIC_OPERATOR_ADD:
+        SXML_RUN_SUM_BATCH(+, (left_bits ^ result) & (right_bits ^ result));
+    case SXML_ARITHMETIC_OPERATOR_SUBTRACT:
+        SXML_RUN_SUM_BATCH(-, (left_bits ^ right_bits) & (left_bits ^ result));
     case SXML_ARITHMETIC_OPERATOR_MULTIPLY: SXML_RUN_ARITHMETIC_BATCH(sxml_integer_multiply_fits);
     case SXML_ARITHMETIC_OPERATOR_INTEGER_DIVIDE: SXML_RUN_ARITHMETIC_BATCH(sxml_integer_divide_fits);
     case SXML_ARITHMETIC_OPERATOR_MODULO: SXML_RUN_ARITHMETIC_BATCH(sxml_integer_modulo_fits);
     default: return false;
     }
 #undef SXML_RUN_ARITHMETIC_BATCH
+#undef SXML_RUN_SUM_BATCH
 }
 
 static void run_comparison_batch(sxml_ir_binary_operator operator, size_t count,
@@ -899,7 +929,8 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
                 }
             } else if (instruction.opcode == SXML_SCALAR_ARITHMETIC) {
                 if (!run_arithmetic_batch((sxml_arithmetic_operator)instruction.operation,
-                                           length, left, columns[instruction.right], output)) {
+                        &(scalar_arithmetic_columns){.count = length, .left = left,
+                            .right = columns[instruction.right], .output = output})) {
                     return false;
                 }
             } else if (instruction.opcode == SXML_SCALAR_COMPARE) {

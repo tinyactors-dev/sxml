@@ -275,6 +275,12 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $values := for $i in 1 to 70 return "
+     "if ($i eq 33) then xs:integer('9223372036854775807') "
+     "else if ($i eq 65) then xs:integer('-9223372036854775808') else $i, "
+     "$added := $values ! (. + 1), $subtracted := $values ! (. - 1) "
+     "return ($added[(32, 33, 34)], $subtracted[(64, 65, 66)])",
+     "33 9223372036854775808 35 63 -9223372036854775809 65"},
     {"let $root := <root rate='-0E0'><value> +.50 </value>"
      "<multi>-<digit>2</digit>.25</multi><bad>x</bad></root> "
      "return (xs:decimal($root/value), $root/multi cast as xs:decimal, "

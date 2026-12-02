@@ -2082,3 +2082,16 @@ In the 50,000-row fixture, three casts per row followed by numeric
 reductions went from 751,772,839 to 638,142,424 native instructions.
 The outputs matched. The workbook used 1,984,875,296 instructions and
 the C query used 570,529,479, with their outputs unchanged.
+
+## Checking integer overflow once per block
+
+For a full block of additions or subtractions, the executor can
+compute with unsigned bits and collect the signed overflow flags
+without a branch per item. The compiler can vectorize these loops.
+An overflow in any lane discards the private result and reruns the
+ordinary arithmetic, which can return an arbitrary-precision integer.
+
+Projecting 180,000 stored integers with a mixture of additions,
+subtractions, and modulo went from 41,672,228 to 27,711,940 native
+instructions. The results matched. A regression checks both signed
+overflow directions after the first block has completed.
