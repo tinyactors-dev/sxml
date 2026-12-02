@@ -619,22 +619,22 @@ static sxml_status store_scalar_plan(sxml_allocator allocator, const scalar_comp
     return SXML_STATUS_OK;
 }
 
-sxml_status sxml_compile_scalar_map(sxml_allocator allocator, const sxml_ir_function *owner,
-                                    const sxml_ir_map *map, sxml_scalar_plan **plan) {
+sxml_status sxml_compile_scalar_loop(sxml_allocator allocator, const sxml_ir_function *owner,
+                                     const sxml_scalar_loop_request *loop, sxml_scalar_plan **plan) {
     *plan = NULL;
-    const uint32_t input = map->focus.context_value.value;
-    const uint32_t position = map->focus.context_position.value;
+    const uint32_t input = loop->focus.context_value.value;
+    const uint32_t position = loop->focus.context_position.value;
     if (input == 0 || input > owner->slot_count || position > owner->slot_count ||
-        map->focus.context_size.value != 0) {
+        loop->focus.context_size.value != 0) {
         return SXML_STATUS_OK;
     }
     const uint8_t output = 3;
     scalar_compiler compiler = {.function = owner, .first_constant = SXML_SCALAR_MAX_SLOTS,
                                .next_local = output + 1, .maps_region = true};
-    compiler.region_slots[1] = map->focus.context_value;
-    compiler.region_slots[2] = map->focus.context_position;
+    compiler.region_slots[1] = loop->focus.context_value;
+    compiler.region_slots[2] = loop->focus.context_position;
     const uint32_t values = position == 0 ? UINT32_C(2) : UINT32_C(6);
-    const scalar_reader body = {.values = values, .index = map->body};
+    const scalar_reader body = {.values = values, .index = loop->body};
     if (!compile_expression(&compiler, body, output, SXML_SCALAR_MAX_INSTRUCTIONS) ||
         compiler.uses_node || compiler.maximum_inline_depth != 0 ||
         emit(&compiler, SXML_SCALAR_RETURN, output) == NULL) {

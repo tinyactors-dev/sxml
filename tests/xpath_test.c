@@ -1878,6 +1878,25 @@ static void test_scalar_map_regions_keep_demand_and_wide_results(sxml_test_state
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_scalar_predicate_regions_keep_language_rules(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $selected := (1 to 129)[. mod 31 lt 3] return ("
+            "count($selected), sum($selected), count((1 to 129)[. mod 31]), "
+            "head((1 to 129)[1 idiv (2 - .) eq 1]), "
+            "some $x in 1 to 129 satisfies 1 idiv (2 - $x) eq 1, "
+            "every $x in 1 to 129 satisfies 1 idiv (2 - $x) eq 7)"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("14 945 30 1 true() false()")));
+    run.expression_text = TEXT("some $x in 1 to 129 satisfies 1 idiv (129 - $x) eq 7");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_DYNAMIC_ERROR);
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
@@ -1900,6 +1919,8 @@ static const sxml_test_case xpath_test_cases[] = {
      .function = test_scalar_quantifiers_preserve_short_circuit_order},
     {.name = "scalar_map_regions_keep_demand_and_wide_results",
      .function = test_scalar_map_regions_keep_demand_and_wide_results},
+    {.name = "scalar_predicate_regions_keep_language_rules",
+     .function = test_scalar_predicate_regions_keep_language_rules},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

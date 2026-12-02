@@ -940,3 +940,14 @@ One CLI evaluation ran both forms over 100,000 items each.
 It fell from 314,322,027 to 13,227,756 native instructions
 with equal sums. Prefix demand, wider integers, and other
 body shapes keep the existing evaluator.
+
+## Using the same blocks for predicates and quantified expressions
+
+Boolean XPath predicates and the `some` and `every` expressions
+now share the loop compiler and the block evaluator. A
+predicate that returns an integer is still positional, and the
+ordinary evaluator keeps that interpretation.
+
+Filtering 100,000 inputs and evaluating a quantified expression
+with a late match took 13,619,860 native instructions, down
+from 703,770,497. The count, sum, and Boolean answer matched.

@@ -49,10 +49,25 @@ typedef struct sxml_scalar_plan {
 } sxml_scalar_plan;
 
 SXML_NODISCARD sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit);
-SXML_NODISCARD sxml_status sxml_compile_scalar_map(sxml_allocator allocator,
-                                                  const sxml_ir_function *owner,
-                                                  const sxml_ir_map *map,
-                                                  sxml_scalar_plan **plan);
+
+typedef enum sxml_scalar_loop_operation {
+    SXML_SCALAR_LOOP_MAP,
+    SXML_SCALAR_LOOP_FILTER,
+    SXML_SCALAR_LOOP_SOME,
+    SXML_SCALAR_LOOP_EVERY,
+} sxml_scalar_loop_operation;
+
+typedef struct sxml_scalar_loop_request {
+    sxml_scalar_loop_operation operation;
+    sxml_sequence input;
+    sxml_ir_focus focus;
+    sxml_ir_expression_index body;
+} sxml_scalar_loop_request;
+
+SXML_NODISCARD sxml_status sxml_compile_scalar_loop(sxml_allocator allocator,
+                                                    const sxml_ir_function *owner,
+                                                    const sxml_scalar_loop_request *loop,
+                                                    sxml_scalar_plan **plan);
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out);
 
 typedef struct sxml_dynamic_context sxml_dynamic_context;
@@ -72,9 +87,9 @@ SXML_NODISCARD sxml_status sxml_evaluate_scalar_filter(const sxml_function_call 
                                                        bool *handled, sxml_sequence *result);
 SXML_NODISCARD sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool every,
                                                            bool *handled, sxml_sequence *result);
-SXML_NODISCARD sxml_status sxml_evaluate_scalar_map(
-    sxml_dynamic_context *context, const sxml_ir_function *owner, const sxml_ir_map *map,
-    sxml_sequence input, sxml_sequence *result, bool *handled);
+SXML_NODISCARD sxml_status sxml_evaluate_scalar_loop(
+    sxml_dynamic_context *context, const sxml_ir_function *owner, const sxml_scalar_loop_request *loop,
+    sxml_sequence *result, bool *handled);
 
 typedef struct sxml_scalar_projection {
     sxml_sequence value;

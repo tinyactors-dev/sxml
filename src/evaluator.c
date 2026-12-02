@@ -4079,6 +4079,20 @@ static sxml_status sxml_map_step_at_once(sxml_dynamic_context *context,
 static sxml_status sxml_try_fused_map(sxml_dynamic_context *context,
                                      const sxml_ir_map *map, bool *handled);
 
+static sxml_status sxml_try_scalar_loop(sxml_dynamic_context *context,
+                                       const sxml_scalar_loop_request *request, bool *handled) {
+    const sxml_evaluator_task *task = sxml_machine_top(context);
+    *handled = false;
+    if (task->delivers_content || task->input_cursor != NULL || task->output_cursor != NULL ||
+        task->details.loop.item_demand != 0) {
+        return SXML_STATUS_OK;
+    }
+    sxml_sequence result;
+    const sxml_status status =
+        sxml_evaluate_scalar_loop(context, task->function, request, &result, handled);
+    return status == SXML_STATUS_OK && *handled ? sxml_machine_finish(context, result) : status;
+}
+
 static sxml_status sxml_machine_step_map(sxml_dynamic_context *context,
                                          const sxml_ir_map *map) {
     sxml_evaluator_task *task = sxml_machine_top(context);
@@ -4135,11 +4149,12 @@ static sxml_status sxml_machine_step_map(sxml_dynamic_context *context,
             (body->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
              body->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY)) {
             bool handled;
-            sxml_sequence result;
-            status = sxml_evaluate_scalar_map(context, task->function, map,
-                                               task->details.loop.input, &result, &handled);
+            status = sxml_try_scalar_loop(context,
+                &(sxml_scalar_loop_request){.operation = SXML_SCALAR_LOOP_MAP,
+                    .input = task->details.loop.input, .focus = map->focus, .body = map->body},
+                &handled);
             if (status != SXML_STATUS_OK || handled) {
-                return status == SXML_STATUS_OK ? sxml_machine_finish(context, result) : status;
+                return status;
             }
         }
         if (reads_all && (body->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
@@ -5280,6 +5295,17 @@ static sxml_status sxml_machine_step_filter(sxml_dynamic_context *context,
                                                           .input = task->details.loop.input});
             }
         }
+        if (predicate->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
+            predicate->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY) {
+            bool handled;
+            status = sxml_try_scalar_loop(context,
+                &(sxml_scalar_loop_request){.operation = SXML_SCALAR_LOOP_FILTER,
+                    .input = task->details.loop.input, .focus = filter->focus, .body = filter->predicate},
+                &handled);
+            if (status != SXML_STATUS_OK || handled) {
+                return status;
+            }
+        }
         if (is_constant) {
             sxml_constant_filter constant_filter = {.is_handled = false};
             status = sxml_filter_by_constant(
@@ -5336,6 +5362,19 @@ static sxml_status sxml_machine_step_quantified(sxml_dynamic_context *context,
     if (task->phase == 0) {
         status = sxml_loop_start(
             context, (sxml_loop_input){.input = quantified->input, .needs_size = false});
+        if (status == SXML_STATUS_OK) {
+            task = sxml_machine_top(context);
+            bool handled;
+            status = sxml_try_scalar_loop(context,
+                &(sxml_scalar_loop_request){
+                    .operation = is_some ? SXML_SCALAR_LOOP_SOME : SXML_SCALAR_LOOP_EVERY,
+                    .input = task->details.loop.input, .focus = {.context_value = quantified->variable},
+                    .body = quantified->condition},
+                &handled);
+            if (status != SXML_STATUS_OK || handled) {
+                return status;
+            }
+        }
     } else {
         const sxml_sequence value = sxml_machine_take_value(context);
         sxml_effective_boolean_value effective_boolean_value = {.is_true = false};

@@ -851,14 +851,14 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
     return status;
 }
 
-typedef struct scalar_batch_predicate {
+typedef struct scalar_loop_batch {
     scalar_action action;
     scalar_batch_input input;
     size_t count;
-} scalar_batch_predicate;
+} scalar_loop_batch;
 
 static bool prepare_batch_predicate(const sxml_function_call *call,
-                                     scalar_batch_predicate *predicate) {
+                                     scalar_loop_batch *predicate) {
     sxml_dynamic_context *context = call->dynamic_context;
     uint64_t budget;
     uint64_t count;
@@ -882,27 +882,23 @@ static bool prepare_batch_predicate(const sxml_function_call *call,
     return true;
 }
 
-sxml_status sxml_evaluate_scalar_filter(const sxml_function_call *call, bool *handled,
-                                        sxml_sequence *result) {
-    *handled = false;
-    scalar_batch_predicate predicate;
-    if (!prepare_batch_predicate(call, &predicate)) {
-        return SXML_STATUS_OK;
-    }
-    sxml_dynamic_context *context = call->dynamic_context;
+static sxml_status evaluate_filter_batches(sxml_dynamic_context *context,
+                                            const scalar_loop_batch *predicate,
+                                            bool *handled, sxml_sequence *result) {
     sxml_sequence_builder *builder = NULL;
     sxml_status status = sxml_sequence_builder_create(context->allocator,
-        &(sxml_sequence_builder_configuration){.item_heap = call->item_heap}, &builder);
+        &(sxml_sequence_builder_configuration){.item_heap = context->item_heap}, &builder);
     if (status != SXML_STATUS_OK) {
         return status;
     }
     scalar_batch_output output = {.selected = builder};
-    const bool completed = run_scalar_batches(&predicate.action, predicate.input, predicate.count, &output);
+    const bool completed =
+        run_scalar_batches(&predicate->action, predicate->input, predicate->count, &output);
     status = completed ? sxml_sequence_builder_finish(builder, result) : output.status;
     sxml_sequence_builder_destroy(builder);
     if (status == SXML_STATUS_OK && completed) {
-        const uint64_t operations = predicate.action.plan->instruction_count;
-        status = sxml_dynamic_context_charge_steps(context, predicate.count * operations);
+        const uint64_t operations = predicate->action.plan->instruction_count;
+        status = sxml_dynamic_context_charge_steps(context, predicate->count * operations);
         if (status != SXML_STATUS_OK) {
             sxml_sequence_release(*result);
         }
@@ -911,23 +907,26 @@ sxml_status sxml_evaluate_scalar_filter(const sxml_function_call *call, bool *ha
     return status;
 }
 
-sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool every,
-                                            bool *handled, sxml_sequence *result) {
+sxml_status sxml_evaluate_scalar_filter(const sxml_function_call *call, bool *handled,
+                                        sxml_sequence *result) {
     *handled = false;
-    scalar_batch_predicate predicate;
-    if (!prepare_batch_predicate(call, &predicate)) {
-        return SXML_STATUS_OK;
-    }
+    scalar_loop_batch predicate;
+    return prepare_batch_predicate(call, &predicate)
+        ? evaluate_filter_batches(call->dynamic_context, &predicate, handled, result) : SXML_STATUS_OK;
+}
+
+static sxml_status evaluate_quantifier_batches(sxml_dynamic_context *context,
+                                                const scalar_loop_batch *predicate, bool every,
+                                                bool *handled, sxml_sequence *result) {
     scalar_batch_output output = {.stop_for = !every};
     /* Overflow or a failed division in any lane replays the ordinary
        order, where an earlier item may already decide the answer. */
-    if (!run_scalar_batches(&predicate.action, predicate.input, predicate.count, &output)) {
+    if (!run_scalar_batches(&predicate->action, predicate->input, predicate->count, &output)) {
         return SXML_STATUS_OK;
     }
-    const uint64_t read_count = output.stop_after == 0 ? predicate.count : output.stop_after;
-    const uint64_t operations = predicate.action.plan->instruction_count;
-    const sxml_status status =
-        sxml_dynamic_context_charge_steps(call->dynamic_context, read_count * operations);
+    const uint64_t read_count = output.stop_after == 0 ? predicate->count : output.stop_after;
+    const uint64_t operations = predicate->action.plan->instruction_count;
+    const sxml_status status = sxml_dynamic_context_charge_steps(context, read_count * operations);
     if (status == SXML_STATUS_OK) {
         const bool truth = output.stop_after == 0 ? every : !every;
         *result = sxml_sequence_from_item(truth ? sxml_atomic_item_true() : sxml_atomic_item_false());
@@ -936,31 +935,21 @@ sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool
     return status;
 }
 
-sxml_status sxml_evaluate_scalar_map(sxml_dynamic_context *context, const sxml_ir_function *owner,
-                                     const sxml_ir_map *map, sxml_sequence input,
-                                     sxml_sequence *result, bool *handled) {
+sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool every,
+                                            bool *handled, sxml_sequence *result) {
     *handled = false;
-    uint64_t budget;
-    uint64_t count;
-    scalar_batch_input batch;
-    if (!uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget) ||
-        !scalar_input_count(input, &count) || count < 128 ||
-        count > INT64_MAX || (uint64_t)(size_t)count != count || !read_batch_input(input, &batch)) {
-        return SXML_STATUS_OK;
-    }
-    sxml_scalar_plan *plan = NULL;
-    sxml_status status = sxml_compile_scalar_map(context->allocator, owner, map, &plan);
-    if (status != SXML_STATUS_OK || plan == NULL) {
-        return status;
-    }
-    const scalar_action action = {.function = owner, .plan = plan,
-        .passes_position = map->focus.context_position.value != 0};
+    scalar_loop_batch predicate;
+    return prepare_batch_predicate(call, &predicate)
+        ? evaluate_quantifier_batches(call->dynamic_context, &predicate, every, handled, result)
+        : SXML_STATUS_OK;
+}
+
+static sxml_status evaluate_map_batches(sxml_dynamic_context *context,
+                                         const scalar_loop_batch *map,
+                                         sxml_sequence *result, bool *handled) {
     sxml_scalar_projection projection = {0};
-    if (count <= budget / (16 + (uint64_t)plan->instruction_count * 8) &&
-        is_batch_program(&action, false)) {
-        status = make_integer_projection(context->item_heap, &action, batch, (size_t)count, &projection);
-    }
-    sxml_allocator_release(context->allocator, plan);
+    sxml_status status =
+        make_integer_projection(context->item_heap, &map->action, map->input, map->count, &projection);
     if (status != SXML_STATUS_OK ||
         projection.value.content.representation == SXML_ITEM_REPRESENTATION_NONE) {
         return status;
@@ -973,4 +962,45 @@ sxml_status sxml_evaluate_scalar_map(sxml_dynamic_context *context, const sxml_i
     *handled = true;
     *result = projection.value;
     return SXML_STATUS_OK;
+}
+
+sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_ir_function *owner,
+                                      const sxml_scalar_loop_request *loop, sxml_sequence *result,
+                                      bool *handled) {
+    *handled = false;
+    uint64_t budget;
+    uint64_t count;
+    scalar_batch_input batch;
+    if (!uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget) ||
+        !scalar_input_count(loop->input, &count) || count < 128 ||
+        count > INT64_MAX || (uint64_t)(size_t)count != count || !read_batch_input(loop->input, &batch)) {
+        return SXML_STATUS_OK;
+    }
+    sxml_scalar_plan *plan = NULL;
+    sxml_status status = sxml_compile_scalar_loop(context->allocator, owner, loop, &plan);
+    if (status != SXML_STATUS_OK || plan == NULL) {
+        return status;
+    }
+    const scalar_loop_batch batches = {
+        .action = {.function = owner, .plan = plan,
+                   .passes_position = loop->focus.context_position.value != 0},
+        .input = batch, .count = (size_t)count};
+    if (count <= budget / (16 + (uint64_t)plan->instruction_count * 8) &&
+        is_batch_program(&batches.action, loop->operation != SXML_SCALAR_LOOP_MAP)) {
+        switch (loop->operation) {
+        case SXML_SCALAR_LOOP_MAP:
+            status = evaluate_map_batches(context, &batches, result, handled);
+            break;
+        case SXML_SCALAR_LOOP_FILTER:
+            status = evaluate_filter_batches(context, &batches, handled, result);
+            break;
+        case SXML_SCALAR_LOOP_SOME:
+        case SXML_SCALAR_LOOP_EVERY:
+            status = evaluate_quantifier_batches(
+                context, &batches, loop->operation == SXML_SCALAR_LOOP_EVERY, handled, result);
+            break;
+        }
+    }
+    sxml_allocator_release(context->allocator, plan);
+    return status;
 }
