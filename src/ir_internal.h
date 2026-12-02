@@ -1311,6 +1311,7 @@ typedef struct sxml_ir_attribute_lookup {
     sxml_ir_atom probe;
     sxml_name_identifier element_name;
     sxml_name_identifier attribute_name;
+    bool selects_descendants;
 } sxml_ir_attribute_lookup;
 
 /* One expression: its kind, where it comes from, and the payload its kind

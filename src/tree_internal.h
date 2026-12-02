@@ -108,12 +108,13 @@ static inline sxml_node_reference sxml_node_reference_of_stored_node(
     };
 }
 
-/* A directly indexed predicate parent/child[@attribute = value]. */
+/* A child or descendant selected by an indexed attribute comparison. */
 typedef struct sxml_arena_attribute_lookup {
     sxml_node_reference parent;
     sxml_name_identifier element_name;
     sxml_name_identifier attribute_name;
     sxml_byte_view value;
+    bool selects_descendants;
     /* A witness search can scan until its first result on a cold tree. */
     bool only_if_built;
 } sxml_arena_attribute_lookup;
@@ -121,6 +122,7 @@ typedef struct sxml_arena_attribute_lookup {
 typedef struct sxml_arena_attribute_matches {
     sxml_arena_attribute_lookup request;
     uint32_t next_attribute;
+    uint32_t last_descendant;
     const uint32_t *links;
     const struct sxml_local_attribute_entry *local_entries;
 } sxml_arena_attribute_matches;

@@ -275,6 +275,16 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $document := <root>"
+     "<person id='same' n='self'><person id='same' n='1'/>"
+     "<group><person id='same' n='2'/></group><other id='same' n='3'/>"
+     "{for $i in 1 to 68 return <person id='unsought'/>}</person>"
+     "<person id='same' n='self'><person id='same' n='4'/></person></root>, "
+     "$probe := 'same' "
+     "return for $i in 1 to 3 for $scope in $document/person "
+     "return (string-join($scope/descendant::person[@id = $probe]/@n ! string(), ','), "
+     "string-join($scope/child::person[@id = $probe]/@n ! string(), ','))",
+     "\"1,2\" \"1\" \"4\" \"4\" \"1,2\" \"1\" \"4\" \"4\" \"1,2\" \"1\" \"4\" \"4\""},
     {"let $keys := (10.0, -1.2, 1.2, 0.0, -1.20, 0.001), "
      "$ascending := for $i in 1 to 72 stable order by $keys[($i - 1) mod 6 + 1] "
      "return $i, "

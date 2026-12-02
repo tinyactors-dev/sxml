@@ -3915,7 +3915,7 @@ bool sxml_arena_tree_lookup_attribute(const sxml_arena_attribute_lookup *request
         sxml_tree_get_node_count(tree) < 64 || sxml_tree_get_node_count(tree) > 500000) {
         return false;
     }
-    if (lookup_local_attribute(request, matches)) {
+    if (!request->selects_descendants && lookup_local_attribute(request, matches)) {
         return true;
     }
     sxml_arena_attribute_index *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX];
@@ -3949,15 +3949,24 @@ bool sxml_arena_tree_lookup_attribute(const sxml_arena_attribute_lookup *request
     }
     const uint32_t *links = index->entries + index->bucket_count;
     const uint32_t *child_names = links + sxml_tree_get_node_count(tree);
+    const uint32_t parent_number = request->parent.node_index.index;
+    uint32_t last_descendant = 0;
+    bool may_match;
+    if (request->selects_descendants) {
+        const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+        last_descendant = sxml_arena_tree_get_node(arena, parent_number)->last_descendant;
+        may_match = last_descendant > parent_number;
+    } else {
+        may_match = (child_names[parent_number] & sxml_arena_name_summary_bit(request->element_name)) != 0;
+    }
     uint32_t next_attribute = 0;
-    if ((child_names[request->parent.node_index.index] &
-         sxml_arena_name_summary_bit(request->element_name)) != 0) {
+    if (may_match) {
         const size_t bucket = sxml_hash_table_bytes(request->attribute_name.index, request->value) &
                               (index->bucket_count - 1);
         next_attribute = index->entries[bucket];
     }
     *matches = (sxml_arena_attribute_matches){
-        .request = *request, .next_attribute = next_attribute, .links = links};
+        .request = *request, .next_attribute = next_attribute, .last_descendant = last_descendant, .links = links};
     return true;
 }
 
@@ -3984,18 +3993,30 @@ bool sxml_arena_tree_next_attribute_match(sxml_arena_attribute_matches *matches,
     }
     sxml_tree *tree = matches->request.parent.tree;
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    const uint32_t parent_number = matches->request.parent.node_index.index;
+    const bool selects_descendants = matches->request.selects_descendants;
     while (matches->next_attribute != 0) {
         const uint32_t number = matches->next_attribute - 1;
         matches->next_attribute = matches->links[number];
+        if (selects_descendants) {
+            /* Bucket entries are in preorder, as are attribute numbers. */
+            if (number > matches->last_descendant) {
+                matches->next_attribute = 0;
+                break;
+            }
+            if (number <= parent_number) {
+                continue;
+            }
+        }
         const sxml_arena_node *attribute = sxml_arena_tree_get_node(arena, number);
         if (attribute->node_name.index != matches->request.attribute_name.index ||
             !sxml_byte_view_equals(attribute->content, matches->request.value)) {
             continue;
         }
         const sxml_arena_node *owner = sxml_arena_tree_get_node(arena, attribute->parent);
-        if (owner->node_name.index == matches->request.element_name.index &&
-            sxml_arena_node_has_flag(owner, SXML_ARENA_NODE_HAS_PARENT) &&
-            owner->parent == matches->request.parent.node_index.index) {
+        const bool matches_scope = selects_descendants ? attribute->parent > parent_number :
+            sxml_arena_node_has_flag(owner, SXML_ARENA_NODE_HAS_PARENT) && owner->parent == parent_number;
+        if (owner->node_name.index == matches->request.element_name.index && matches_scope) {
             *element = sxml_node_reference_of_stored_node(
                 (sxml_stored_node_request){.tree = tree, .node_number = attribute->parent});
             return true;

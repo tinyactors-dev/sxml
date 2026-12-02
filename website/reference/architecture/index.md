@@ -1996,3 +1996,19 @@ and stays disabled for custom or explicitly bounded heaps.
 All three outputs matched. Recycling allocations reduced the workbook
 and C query counts by 2.08% and 1.31%. The changes use the item heap's
 injected allocator for every backing allocation and release.
+
+## Looking up XML descendants by attribute
+
+An equality predicate on a named descendant can use the document's
+existing attribute index. The executor limits matches to the origin's
+preorder interval and excludes the origin itself. It preserves
+document order and still uses ordinary evaluation for schema-typed
+attributes and other collations.
+
+For 1,500 probes over a 24,448-person XMark document, evaluation
+over a preloaded tree went from 4,712,729,597 to 82,426,162 native
+instructions, a 57× reduction. Including `doc()` inside the measured
+query went from 5,783,548,550 to 1,153,236,491 instructions. The XML
+parser accounts for most of the remaining instructions in that run.
+Both outputs matched, and a regression covers repeated values in
+different subtrees and a matching attribute on the origin.

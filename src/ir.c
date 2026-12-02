@@ -458,10 +458,12 @@ static void compile_attribute_lookup(sxml_ir_unit *unit, sxml_ir_expression *exp
     } else {
         return;
     }
-    if (child->item_demand != 0 || child->step.axis != SXML_AXIS_CHILD ||
+    if (child->item_demand != 0 ||
+        (child->step.axis != SXML_AXIS_CHILD && child->step.axis != SXML_AXIS_DESCENDANT) ||
         !named_path_step(unit, &child->step, &lookup.element_name, false)) {
         return;
     }
+    lookup.selects_descendants = child->step.axis == SXML_AXIS_DESCENDANT;
     const sxml_ir_filter *filter = &selection->filter;
     const sxml_ir_expression *predicate = sxml_ir_unit_get_expression(unit, filter->predicate);
     if (filter->focus.context_position.value != 0 || filter->focus.context_size.value != 0 ||

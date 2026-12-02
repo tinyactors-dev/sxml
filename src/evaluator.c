@@ -7835,7 +7835,8 @@ static bool sxml_try_attribute_lookup(sxml_dynamic_context *context,
     sxml_arena_attribute_matches matches;
     if (!sxml_arena_tree_lookup_attribute(
             &(sxml_arena_attribute_lookup){.parent = parent, .element_name = plan->element_name,
-                .attribute_name = plan->attribute_name, .value = datum.datum_details.string.utf8}, &matches)) {
+                .attribute_name = plan->attribute_name, .value = datum.datum_details.string.utf8,
+                .selects_descendants = plan->selects_descendants}, &matches)) {
         return false;
     }
     sxml_sequence result;

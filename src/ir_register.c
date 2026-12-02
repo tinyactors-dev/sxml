@@ -816,7 +816,7 @@ static bool compile_attribute_reduction(reader row, sxml_register_plan *plan) {
         if (value->attribute_lookup != NULL) {
             const sxml_ir_attribute_lookup *lookup = value->attribute_lookup;
             sxml_ir_slot matched;
-            if (plan->path.count == 0 || !reads(lookup->input, source) ||
+            if (lookup->selects_descendants || plan->path.count == 0 || !reads(lookup->input, source) ||
                 !string_constant(row.unit, lookup->probe, &plan->indexed_value) ||
                 take_let(&tail, &matched) == NULL ||
                 current(tail)->expression_kind != SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER ||
