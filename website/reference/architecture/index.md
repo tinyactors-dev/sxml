@@ -1741,3 +1741,22 @@ charges and error locations.
 | C experiment on preprocessed `memory.c` | 592,914,215 | 585,359,074 |
 
 Both generated outputs matched byte for byte.
+
+## XMark comparison with BaseX 13.1
+
+Each row counts three evaluations of a compiled query against the same
+loaded document. SXML creates a new dynamic context for each evaluation.
+BaseX uses three prepared query processors with fresh path caches.
+Parsing, compilation and output serialization are outside the counts.
+All four reports matched byte for byte.
+
+| XMark query | SXML | BaseX |
+| --- | ---: | ---: |
+| Person ID lookup | 4,271,493 | 2,792,978 |
+| Auction extraction by price | 1,275,997 | 7,329,200 |
+| Group items by location | 2,450,463 | 16,474,951 |
+| Join people to purchases | 3,025,427 | 24,445,502 |
+
+SXML builds its attribute index during the measured lookups. With an
+already built index, the SXML lookup used 60,880 instructions. With
+BaseX reusing a query processor and its path cache, it used 68,480.
