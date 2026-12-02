@@ -951,3 +951,21 @@ ordinary evaluator keeps that interpretation.
 Filtering 100,000 inputs and evaluating a quantified expression
 with a late match took 13,619,860 native instructions, down
 from 703,770,497. The count, sum, and Boolean answer matched.
+
+## Comparing scalar and XML text values in place
+
+Under the codepoint collation, singleton integers and Booleans
+can compare their stored values. Comparisons of strings and
+flat untyped XML nodes can borrow the node's text for the
+duration of the comparison. Other collations and typed nodes
+continue through the normal atomization and comparison rules.
+
+| One native CLI evaluation | Before | After |
+| --- | ---: | ---: |
+| Compare attributes in a 24,448-person catalog | 135,939,987 | 79,172,380 |
+| Evaluate the book's workbook compiler | 2,937,464,282 | 2,908,347,500 |
+| Evaluate the C compiler pipeline on preprocessed `memory.c` | 738,851,515 | 733,920,839 |
+
+The catalog count, generated workbook XML, and generated LLVM
+IR matched. The C measurement starts after the main query is
+compiled and reads the same preprocessed C input in each run.

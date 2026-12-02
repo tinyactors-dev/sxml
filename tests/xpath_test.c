@@ -1897,6 +1897,27 @@ static void test_scalar_predicate_regions_keep_language_rules(sxml_test_state *s
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_singleton_comparisons_keep_types_and_collations(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $root := parse-xml('<root a=\"\xC3\xA9\"><empty/><flat>\xC3\xA9lan</flat>"
+            "<nested>\xC3\xA9<x/>lan</nested></root>')/root return ("
+            "$root/@a eq '\xC3\xA9', 'a' lt $root/@a, $root/flat = '\xC3\xA9lan', "
+            "$root/nested eq '\xC3\xA9lan', $root/empty eq '', "
+            "9007199254740993 > 9007199254740992, xs:int(2) eq 2, false() lt true())"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() true() true() true() true() true() true() true()")));
+    run.static_context.default_collation_uri =
+        TEXT("http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive");
+    run.expression_text = TEXT("parse-xml('<root a=\"FOO\"/>')/root/@a eq 'foo'");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
@@ -1921,6 +1942,8 @@ static const sxml_test_case xpath_test_cases[] = {
      .function = test_scalar_map_regions_keep_demand_and_wide_results},
     {.name = "scalar_predicate_regions_keep_language_rules",
      .function = test_scalar_predicate_regions_keep_language_rules},
+    {.name = "singleton_comparisons_keep_types_and_collations",
+     .function = test_singleton_comparisons_keep_types_and_collations},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

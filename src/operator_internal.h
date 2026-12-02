@@ -197,6 +197,25 @@ typedef enum sxml_comparison_operator {
     SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL,
 } sxml_comparison_operator;
 
+/* XPath 4.0, 4.11.1, result of a value comparison. */
+static inline bool sxml_ordering_satisfies(sxml_comparison_operator operator, sxml_ordering ordering) {
+    switch (operator) {
+    case SXML_COMPARISON_OPERATOR_EQUAL:
+        return ordering == SXML_ORDERING_EQUAL;
+    case SXML_COMPARISON_OPERATOR_NOT_EQUAL:
+        return ordering != SXML_ORDERING_EQUAL;
+    case SXML_COMPARISON_OPERATOR_LESS:
+        return ordering == SXML_ORDERING_LESS;
+    case SXML_COMPARISON_OPERATOR_LESS_OR_EQUAL:
+        return ordering != SXML_ORDERING_GREATER;
+    case SXML_COMPARISON_OPERATOR_GREATER:
+        return ordering == SXML_ORDERING_GREATER;
+    case SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL:
+        return ordering != SXML_ORDERING_LESS;
+    }
+    return false;
+}
+
 /* A value or general comparison to compute. */
 typedef struct sxml_comparison_request {
     sxml_comparison_operator comparison_operator;

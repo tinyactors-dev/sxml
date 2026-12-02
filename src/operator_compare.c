@@ -51,28 +51,6 @@ static bool sxml_item_is_not_a_number(sxml_item item) {
     return false;
 }
 
-/* Whether an ordering from fn:compare satisfies the operator (the table
-   "Result of a Value Comparison", XPath 4.0, section 4.11.1). */
-static bool
-sxml_ordering_satisfies(sxml_comparison_operator comparison_operator,
-                        sxml_ordering ordering) {
-    switch (comparison_operator) {
-    case SXML_COMPARISON_OPERATOR_EQUAL:
-        return ordering == SXML_ORDERING_EQUAL;
-    case SXML_COMPARISON_OPERATOR_NOT_EQUAL:
-        return ordering != SXML_ORDERING_EQUAL;
-    case SXML_COMPARISON_OPERATOR_LESS:
-        return ordering == SXML_ORDERING_LESS;
-    case SXML_COMPARISON_OPERATOR_LESS_OR_EQUAL:
-        return ordering != SXML_ORDERING_GREATER;
-    case SXML_COMPARISON_OPERATOR_GREATER:
-        return ordering == SXML_ORDERING_GREATER;
-    case SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL:
-        return ordering != SXML_ORDERING_LESS;
-    }
-    return false;
-}
-
 /* Two atomic items to compare as a value comparison does. */
 typedef struct sxml_item_comparison {
     sxml_comparison_operator comparison_operator;

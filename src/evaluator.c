@@ -2610,6 +2610,64 @@ static const sxml_ir_static_context *sxml_module_static_context(const sxml_ir_un
     return &unit->modules[module_number].static_context;
 }
 
+static bool sxml_read_comparable_text(sxml_item item, sxml_string *text) {
+    if (item.representation == SXML_ITEM_REPRESENTATION_NODE) {
+        sxml_node_reference node;
+        sxml_byte_view bytes;
+        return sxml_item_get_node(item, &node) == SXML_STATUS_OK &&
+               node.tree != NULL && node.tree->is_completed_arena && node.namespace_number == 0 &&
+               sxml_arena_flat_untyped_text(node, &bytes) &&
+               sxml_string_from_utf8(bytes, text) == SXML_STATUS_OK;
+    }
+    if (item.representation != SXML_ITEM_REPRESENTATION_ATOMIC_CELL ||
+        (item.flags != SXML_TYPE_XS_STRING && item.flags != SXML_TYPE_XS_UNTYPED_ATOMIC)) {
+        return false;
+    }
+    sxml_atomic_datum datum;
+    if (sxml_atomic_item_get_datum(item, &datum) != SXML_STATUS_OK ||
+        datum.datum_kind != SXML_DATUM_KIND_STRING) {
+        return false;
+    }
+    *text = datum.datum_details.string;
+    return true;
+}
+
+/* Fast singleton comparisons need neither an atomized copy nor a clock. */
+static bool sxml_try_singleton_comparison(sxml_dynamic_context *context,
+                                          const sxml_binary_operands *binary,
+                                          sxml_sequence *result, sxml_status *status) {
+    const sxml_item left = binary->raw_operands[0].content;
+    const sxml_item right = binary->raw_operands[1].content;
+    sxml_ordering ordering;
+    if (left.representation == right.representation &&
+        (left.representation == SXML_ITEM_REPRESENTATION_INTEGER ||
+         left.representation == SXML_ITEM_REPRESENTATION_BOOLEAN)) {
+        const int64_t l = left.payload.integer;
+        const int64_t r = right.payload.integer;
+        ordering = (sxml_ordering)((l > r) - (l < r));
+    } else {
+        sxml_string left_text, right_text;
+        if (!sxml_read_comparable_text(left, &left_text) ||
+            !sxml_read_comparable_text(right, &right_text)) {
+            return false;
+        }
+        ordering = sxml_string_compare(left_text, right_text);
+    }
+    const sxml_ir_static_context *static_context = binary->static_context != NULL
+        ? binary->static_context : sxml_dynamic_context_get_static_context(context);
+    if (static_context != NULL && static_context->default_collation_uri.byte_count != 0) {
+        return false;
+    }
+    const sxml_ir_binary_operator operator = binary->binary_operator;
+    *status = operator >= SXML_IR_BINARY_OPERATOR_GENERAL_EQUAL
+        ? sxml_dynamic_context_charge_steps(context, 1) : SXML_STATUS_OK;
+    if (*status == SXML_STATUS_OK) {
+        const bool matches = sxml_ordering_satisfies(sxml_comparison_operator_of(operator), ordering);
+        *result = sxml_sequence_from_item(matches ? sxml_atomic_item_true() : sxml_atomic_item_false());
+    }
+    return true;
+}
+
 static sxml_status sxml_make_binary_value(sxml_dynamic_context *context,
                                           const sxml_binary_operands *binary,
                                           sxml_sequence *result) {
@@ -2663,7 +2721,6 @@ static sxml_status sxml_make_binary_value(sxml_dynamic_context *context,
             return SXML_STATUS_OK;
         }
         break;
-    case SXML_IR_BINARY_OPERATOR_DIVIDE:
     case SXML_IR_BINARY_OPERATOR_VALUE_EQUAL:
     case SXML_IR_BINARY_OPERATOR_VALUE_NOT_EQUAL:
     case SXML_IR_BINARY_OPERATOR_VALUE_LESS:
@@ -2675,7 +2732,14 @@ static sxml_status sxml_make_binary_value(sxml_dynamic_context *context,
     case SXML_IR_BINARY_OPERATOR_GENERAL_LESS:
     case SXML_IR_BINARY_OPERATOR_GENERAL_LESS_OR_EQUAL:
     case SXML_IR_BINARY_OPERATOR_GENERAL_GREATER:
-    case SXML_IR_BINARY_OPERATOR_GENERAL_GREATER_OR_EQUAL:
+    case SXML_IR_BINARY_OPERATOR_GENERAL_GREATER_OR_EQUAL: {
+        sxml_status status;
+        if (sxml_try_singleton_comparison(context, binary, result, &status)) {
+            return status;
+        }
+        break;
+    }
+    case SXML_IR_BINARY_OPERATOR_DIVIDE:
     case SXML_IR_BINARY_OPERATOR_RANGE:
     case SXML_IR_BINARY_OPERATOR_CONCATENATE:
         break;
