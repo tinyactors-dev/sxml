@@ -6840,6 +6840,7 @@ typedef struct sxml_fused_map_step {
     sxml_fused_expression bound;
     uint8_t next;
     uint8_t alternative;
+    uint8_t axis_continuation;
 } sxml_fused_map_step;
 
 typedef struct sxml_fused_map_plan {
@@ -6892,7 +6893,19 @@ static bool sxml_plan_map_body(const sxml_ir_unit *unit, sxml_ir_expression_inde
         return false;
     }
     step->bound = (sxml_fused_expression){.expression = bound, .index = let->bound_expression};
-    return sxml_plan_map_body(unit, let->body, plan, &step->next);
+    if (!sxml_plan_map_body(unit, let->body, plan, &step->next)) {
+        return false;
+    }
+    const sxml_forward_path *path = expression->forward_path;
+    if (path != NULL && path->has_axis_count && path->continuation.value != 0) {
+        for (uint8_t next = step->next; next != 0; next = plan->steps[next].next) {
+            if (plan->steps[next].current.index.value == path->continuation.value) {
+                step->axis_continuation = next;
+                break;
+            }
+        }
+    }
+    return true;
 }
 
 static void sxml_machine_locate_error(sxml_dynamic_context *context, sxml_status status);
@@ -6951,8 +6964,17 @@ static sxml_status sxml_run_fused_body(sxml_dynamic_context *context,
             return SXML_STATUS_OK;
         }
         const sxml_forward_path *path = expression->forward_path;
-        if (path != NULL && path->has_axis_count && sxml_read_axis_count(context, path, result, &status)) {
-            return status;
+        if (path != NULL && path->has_axis_count &&
+            (path->continuation.value == 0 || step->axis_continuation != 0) &&
+            sxml_read_axis_count(context, path, result, &status)) {
+            if (status != SXML_STATUS_OK || path->continuation.value == 0) {
+                return status;
+            }
+            sxml_machine_bind(context,
+                (sxml_slot_binding){.frame_base = sxml_machine_top(context)->frame_base, .slot = path->result_slot},
+                *result);
+            index = step->axis_continuation;
+            continue;
         }
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
             if (step->bound.expression != NULL) {
@@ -7580,13 +7602,18 @@ static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forwa
     const sxml_forward_path_step step = path->steps[0];
     const sxml_axis_count_request request = {.origin = root, .name = step.name,
         .includes_self = step.axis == SXML_AXIS_ANCESTOR_OR_SELF || step.axis == SXML_AXIS_DESCENDANT_OR_SELF ||
-                         step.axis == SXML_AXIS_PRECEDING_OR_SELF || step.axis == SXML_AXIS_FOLLOWING_OR_SELF,
+                         step.axis == SXML_AXIS_PRECEDING_OR_SELF || step.axis == SXML_AXIS_FOLLOWING_OR_SELF ||
+                         step.axis == SXML_AXIS_PRECEDING_SIBLING_OR_SELF ||
+                         step.axis == SXML_AXIS_FOLLOWING_SIBLING_OR_SELF,
         .matches_nodes = path->axis_count_matches_nodes};
     uint32_t count;
     if (step.axis == SXML_AXIS_ANCESTOR || step.axis == SXML_AXIS_ANCESTOR_OR_SELF) {
         count = sxml_arena_count_ancestors(request, &examined);
     } else if (step.axis == SXML_AXIS_DESCENDANT || step.axis == SXML_AXIS_DESCENDANT_OR_SELF) {
         count = sxml_arena_count_descendants(request, &examined);
+    } else if (step.axis == SXML_AXIS_PRECEDING_SIBLING || step.axis == SXML_AXIS_PRECEDING_SIBLING_OR_SELF ||
+               step.axis == SXML_AXIS_FOLLOWING_SIBLING || step.axis == SXML_AXIS_FOLLOWING_SIBLING_OR_SELF) {
+        count = sxml_arena_count_siblings(request, step.axis, &examined);
     } else {
         count = sxml_arena_count_document_order_axis(request, step.axis, &examined);
     }
@@ -7762,6 +7789,18 @@ static bool sxml_try_register_plan(sxml_dynamic_context *context,
     return handled || *status != SXML_STATUS_OK;
 }
 
+static sxml_status sxml_deliver_path_result(sxml_dynamic_context *context, const sxml_forward_path *path,
+                                            sxml_sequence result) {
+    if (path->continuation.value == 0) {
+        return sxml_machine_finish(context, result);
+    }
+    sxml_evaluator_task *task = sxml_machine_top(context);
+    sxml_machine_bind(context,
+        (sxml_slot_binding){.frame_base = task->frame_base, .slot = path->result_slot}, result);
+    task->expression = path->continuation;
+    return SXML_STATUS_OK;
+}
+
 /* Only singleton completed XML trees qualify. If the original work does
    not fit the step budget, let ordinary IR identify the failing instruction. */
 static bool sxml_try_forward_path(sxml_dynamic_context *context,
@@ -7777,7 +7816,7 @@ static bool sxml_try_forward_path(sxml_dynamic_context *context,
         sxml_sequence count;
         const bool handled = sxml_read_axis_count(context, path, &count, status);
         if (handled && *status == SXML_STATUS_OK) {
-            *status = sxml_machine_finish(context, count);
+            *status = sxml_deliver_path_result(context, path, count);
         }
         return handled;
     }
@@ -7806,13 +7845,7 @@ static bool sxml_try_forward_path(sxml_dynamic_context *context,
     }
     *status = sxml_dynamic_context_charge_steps(context, step_count);
     if (*status == SXML_STATUS_OK) {
-        if (path->continuation.value == 0) {
-            *status = sxml_machine_finish(context, result);
-        } else {
-            sxml_machine_bind(context,
-                (sxml_slot_binding){.frame_base = task->frame_base, .slot = path->result_slot}, result);
-            sxml_machine_top(context)->expression = path->continuation;
-        }
+        *status = sxml_deliver_path_result(context, path, result);
     } else {
         sxml_sequence_release(result);
     }

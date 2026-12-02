@@ -20,9 +20,9 @@ outputs.
 | Workbook compiler query | 3,166,099,509 | 1,984,875,296 |
 | C experiment query on preprocessed `memory.c` | 779,220,819 | 570,529,479 |
 
-Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
-[descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
-and [repeated XML ID lookup](#indexing-xml-id-attributes).
+Recent execution changes include [sibling counts by rank](#counting-siblings-by-rank),
+[reused integer attribute values](#reusing-parsed-integer-attributes-across-scans),
+and [closed-form integer sums](#summing-an-integer-polynomial-without-iterating-the-range).
 
 ## Register VM development
 
@@ -2228,3 +2228,19 @@ control went from 52,288,139 to 52,005,915. Both outputs matched.
 The workload is `repeated-numeric-attribute-reduction.xq` in the
 instruction benchmark suite. Generate its XML input with
 `numeric-attribute-reductions-input.xq` and `--param=rows=24000`.
+
+## Counting siblings by rank
+
+When `count()` consumes a sibling axis, the evaluator can count matches
+without constructing a node sequence. Repeated scans of a wide sibling
+list can build an ordered array of matches for the parent and node test.
+A binary search splits that array at the context node. The evaluator
+can pass the count into the next expression, so the optimization also
+applies to counts used in tuples and comparisons.
+
+Three sibling counts at each of 300 positions in the 24,448-person
+XMark input went from 9,333,075,392 to 18,038,805 native instructions
+with the same output. The fixture is `sibling-axis-ranks.xq`.
+The counts cover an expanded name, an element wildcard, and `node()`.
+The regression also covers mixed XML content, nested elements, and
+the sibling-or-self variants.

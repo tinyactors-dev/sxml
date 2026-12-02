@@ -45,6 +45,9 @@ typedef enum sxml_tree_optimization_slot {
     SXML_TREE_OPTIMIZATION_TEXT_MATCHES,
     SXML_TREE_OPTIMIZATION_INTEGER_ATTRIBUTE_FIRST,
     SXML_TREE_OPTIMIZATION_INTEGER_ATTRIBUTE_SECOND,
+    SXML_TREE_OPTIMIZATION_SIBLING_POSTINGS_FIRST,
+    SXML_TREE_OPTIMIZATION_SIBLING_POSTINGS_SECOND,
+    SXML_TREE_OPTIMIZATION_SIBLING_POSTINGS_THIRD,
     SXML_TREE_OPTIMIZATION_SLOT_COUNT,
 } sxml_tree_optimization_slot;
 
@@ -199,6 +202,9 @@ uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t 
 /* Counts the preceding/following axes of a stored XML node. */
 uint32_t sxml_arena_count_document_order_axis(sxml_axis_count_request request, sxml_axis axis,
                                              uint64_t *examined);
+
+/* Counts matching children on either side of an XML node. */
+uint32_t sxml_arena_count_siblings(sxml_axis_count_request request, sxml_axis axis, uint64_t *examined);
 
 typedef struct sxml_arena_id_lookup {
     sxml_byte_view token;

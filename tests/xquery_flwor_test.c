@@ -300,6 +300,24 @@ static const value_case value_cases[] = {
      "$middle/@id ! (following::row[last()]/@id ! string()), "
      "$doc/top/row[1] ! (preceding-or-self::row[last()]/@id ! string()))",
      "1 2 3 3 3 0 \"first\" \"last\" \"first\""},
+    {"declare namespace t = 'urn:sibling'; "
+     "let $root := document {<top><t:row/><!-- break -->text"
+     "<row id='target'><t:row/></row><t:row/></top>}, $row := $root/top/row "
+     "return ($row ! count(preceding-sibling::node()), "
+     "$row ! count(preceding-sibling::t:row), $row ! count(following-sibling::t:row), "
+     "$row ! count(preceding-sibling-or-self::*), $row ! count(following-sibling-or-self::*), "
+     "$row/@id ! count(preceding-sibling::node()), "
+     "$row/@id ! count(following-sibling-or-self::node()), "
+     "$root ! count(preceding-sibling-or-self::node()))",
+     "3 1 1 2 2 0 1 1"},
+    {"declare namespace t = 'urn:sibling'; "
+     "let $root := <top>{for $i in 1 to 300 return "
+     "if ($i mod 2 eq 1) then <t:row/> else <row><t:row/></row>}</top>, $rows := $root/* "
+     "return every $i in 1 to 32 satisfies let $position := $i * 9 "
+     "return $rows[$position] ! (count(preceding-sibling::t:row) eq $position idiv 2 "
+     "and count(following-sibling::*) eq 300 - $position "
+     "and count(preceding-sibling::node()) eq $position - 1)",
+     "true()"},
     {"let $output := (3037000490 to 3037000620) ! (. * . - 7) "
      "return ($output[1], $output[11], $output[12], $output[last()])",
      "9223371976260240093 9223372037000249993 9223372043074250994 9223372765880384393"},

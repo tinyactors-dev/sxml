@@ -548,14 +548,24 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
 static bool compile_axis_count(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
                                    const sxml_ir_expression *axis, sxml_forward_path *path) {
     sxml_ir_slot input = expression->let.variable;
+    sxml_ir_slot result_slot = {0};
+    sxml_ir_expression_index continuation = {0};
+    bool has_single_reader = expression->let.has_single_reader;
     const sxml_ir_expression *call = sxml_ir_unit_get_expression(unit, expression->let.body);
     if (call->expression_kind == SXML_IR_EXPRESSION_KIND_LET && !call->let.is_content && !call->let.is_deferred) {
         const sxml_ir_expression *order = sxml_ir_unit_get_expression(unit, call->let.bound_expression);
         if (order->expression_kind == SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER &&
             atom_reads_slot(order->document_order.input, input)) {
+            has_single_reader = has_single_reader && call->let.has_single_reader;
             input = call->let.variable;
             call = sxml_ir_unit_get_expression(unit, call->let.body);
         }
+    }
+    if (call->expression_kind == SXML_IR_EXPRESSION_KIND_LET && !call->let.is_content &&
+        !call->let.is_deferred && call->item_demand == 0 && has_single_reader) {
+        result_slot = call->let.variable;
+        continuation = call->let.body;
+        call = sxml_ir_unit_get_expression(unit, call->let.bound_expression);
     }
     if (call->expression_kind != SXML_IR_EXPRESSION_KIND_STATIC_CALL || call->deferred_input.value != 0 ||
         call->static_call.target.target_kind != SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
@@ -585,6 +595,7 @@ static bool compile_axis_count(const sxml_ir_unit *unit, const sxml_ir_expressio
         return false;
     }
     *path = (sxml_forward_path){.input = axis->step.origin, .count = 1, .has_axis_count = true,
+        .result_slot = result_slot, .continuation = continuation,
         .axis_count_matches_nodes = matches_nodes,
         .steps = {{.axis = axis->step.axis, .name = name}}};
     return true;
@@ -603,7 +614,9 @@ static bool compile_axis_consumer(const sxml_ir_unit *unit, const sxml_ir_expres
     if (axis->step.axis == SXML_AXIS_ANCESTOR || axis->step.axis == SXML_AXIS_ANCESTOR_OR_SELF ||
         axis->step.axis == SXML_AXIS_DESCENDANT || axis->step.axis == SXML_AXIS_DESCENDANT_OR_SELF ||
         axis->step.axis == SXML_AXIS_PRECEDING || axis->step.axis == SXML_AXIS_PRECEDING_OR_SELF ||
-        axis->step.axis == SXML_AXIS_FOLLOWING || axis->step.axis == SXML_AXIS_FOLLOWING_OR_SELF) {
+        axis->step.axis == SXML_AXIS_FOLLOWING || axis->step.axis == SXML_AXIS_FOLLOWING_OR_SELF ||
+        axis->step.axis == SXML_AXIS_PRECEDING_SIBLING || axis->step.axis == SXML_AXIS_PRECEDING_SIBLING_OR_SELF ||
+        axis->step.axis == SXML_AXIS_FOLLOWING_SIBLING || axis->step.axis == SXML_AXIS_FOLLOWING_SIBLING_OR_SELF) {
         if (compile_axis_count(unit, expression, axis, path)) {
             return true;
         }
