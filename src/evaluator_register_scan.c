@@ -368,7 +368,8 @@ sxml_status sxml_register_cardinality_plan_run(sxml_dynamic_context *context,
         return SXML_STATUS_OK;
     }
     uint64_t total = 0;
-    if (reads_count) {
+    sxml_array_item_span span;
+    if (reads_count || (scans_array && sxml_array_read_item_span(collection, &span))) {
         total = entry_count;
     } else if (scans_array) {
         for (size_t i = 0; i < entry_count; ++i) {

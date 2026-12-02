@@ -335,9 +335,21 @@ static sxml_status call_insert_before(const sxml_function_call *call,
     return status;
 }
 
+static sxml_status make_stored_array_item_span(const sxml_function_call *call,
+                                              const sxml_array_item_span *span, sxml_sequence *result) {
+    return sxml_sequence_make_slice(call->item_heap,
+        &(sxml_item_span){.input = span->input, .first_index = span->first_index, .has_end = true,
+            .end_index = (uint64_t)span->first_index + span->member_count, .error_record = call->error_record},
+        result);
+}
+
 /* array:items($array) (15.2.16): the members' concatenation. */
 static sxml_status call_items(const sxml_function_call *call, sxml_sequence *result) {
     const sxml_item array = array_argument(call, 0).content;
+    sxml_array_item_span span;
+    if (sxml_array_read_item_span(array, &span)) {
+        return make_stored_array_item_span(call, &span, result);
+    }
     size_t member_count = 0;
     sxml_status status = read_size(call, &member_count);
     sxml_sequence_builder *builder = NULL;
@@ -743,6 +755,10 @@ static sxml_status flatten_step(flatten_stack *stack, const sxml_function_call *
 }
 
 static sxml_status call_flatten(const sxml_function_call *call, sxml_sequence *result) {
+    sxml_array_item_span span;
+    if (sxml_array_read_item_span(array_argument(call, 0).content, &span)) {
+        return make_stored_array_item_span(call, &span, result);
+    }
     flatten_stack stack = {.allocator = array_call_allocator(call)};
     sxml_sequence_builder *builder = NULL;
     sxml_status status = create_array_builder(call, &builder);

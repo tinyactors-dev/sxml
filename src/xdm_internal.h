@@ -362,6 +362,20 @@ bool sxml_array_read_flat_members(sxml_item array, sxml_sequence_view *members);
 /* Returns an owned concatenation of two borrowed arrays, sharing members. */
 SXML_NODISCARD sxml_status sxml_array_join_pair(sxml_item_heap *heap, sxml_item_pair arrays, sxml_item *result);
 
+/* Makes an array with each stored item as a member. A zero item means the
+   input requires enumeration through the ordinary constructor. */
+SXML_NODISCARD sxml_status sxml_array_make_stored_items(sxml_item_heap *heap, sxml_sequence values,
+                                                       sxml_item *result);
+
+typedef struct sxml_array_item_span {
+    sxml_sequence input;
+    size_t first_index;
+    size_t member_count;
+} sxml_array_item_span;
+
+/* Borrows a single run of stored singleton members, with no nested arrays. */
+bool sxml_array_read_item_span(sxml_item array, sxml_array_item_span *span);
+
 typedef struct sxml_atomic_vector {
     /* Exactly one of the two storage pointers is set. */
     const sxml_item *items;

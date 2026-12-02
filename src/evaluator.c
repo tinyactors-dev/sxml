@@ -3273,6 +3273,46 @@ static sxml_status sxml_make_map_value(sxml_dynamic_context *context,
     return status;
 }
 
+static sxml_status sxml_materialize_array_items(sxml_dynamic_context *context, sxml_sequence content,
+                                                sxml_item *array) {
+    uint64_t item_count = 0;
+    sxml_status status = sxml_sequence_count(content, context->error_record, &item_count);
+    void *memory = NULL;
+    if (status == SXML_STATUS_OK && item_count > SIZE_MAX / sizeof(sxml_sequence)) {
+        status = SXML_STATUS_ARITHMETIC_OVERFLOW;
+    }
+    if (status == SXML_STATUS_OK && item_count > 0) {
+        status = sxml_allocator_allocate(
+            context->allocator,
+            (sxml_allocation_request){
+                .byte_count = (size_t)item_count * sizeof(sxml_sequence),
+                .alignment = alignof(sxml_sequence)},
+            &memory);
+    }
+    sxml_sequence *item_members = memory;
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(content);
+    size_t member_index = 0;
+    while (status == SXML_STATUS_OK && member_index < item_count) {
+        sxml_iteration_step step;
+        status = sxml_sequence_iterator_next(&iterator, context->error_record, &step);
+        if (status == SXML_STATUS_OK && step.has_item) {
+            item_members[member_index] = sxml_sequence_from_item(step.item);
+            member_index += 1;
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_array_make(
+            context->item_heap,
+            (sxml_sequence_view){.sequences = item_members,
+                                 .sequence_count = member_index},
+            array);
+    }
+    if (memory != NULL) {
+        sxml_allocator_release(context->allocator, memory);
+    }
+    return status;
+}
+
 /* ARRAY_CONSTRUCTOR (XPath 4.0, section 4.7.2). */
 static sxml_status sxml_make_array_value(sxml_dynamic_context *context,
     const sxml_ir_array_constructor *constructor,
@@ -3293,40 +3333,9 @@ static sxml_status sxml_make_array_value(sxml_dynamic_context *context,
     } else {
         /* "array { E }": each item of E is one member. */
         const sxml_sequence content = atom_count == 1 ? members[0] : sxml_sequence_empty();
-        uint64_t item_count = 0;
-        status = sxml_sequence_count(content, context->error_record, &item_count);
-        void *memory = NULL;
-        if (status == SXML_STATUS_OK && item_count > SIZE_MAX / sizeof(sxml_sequence)) {
-            status = SXML_STATUS_ARITHMETIC_OVERFLOW;
-        }
-        if (status == SXML_STATUS_OK && item_count > 0) {
-            status = sxml_allocator_allocate(
-                context->allocator,
-                (sxml_allocation_request){
-                    .byte_count = (size_t)item_count * sizeof(sxml_sequence),
-                    .alignment = alignof(sxml_sequence)},
-                &memory);
-        }
-        sxml_sequence *item_members = memory;
-        sxml_sequence_iterator iterator = sxml_sequence_iterator_start(content);
-        size_t member_index = 0;
-        while (status == SXML_STATUS_OK && member_index < item_count) {
-            sxml_iteration_step step;
-            status = sxml_sequence_iterator_next(&iterator, context->error_record, &step);
-            if (status == SXML_STATUS_OK && step.has_item) {
-                item_members[member_index] = sxml_sequence_from_item(step.item);
-                member_index += 1;
-            }
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_array_make(
-                context->item_heap,
-                (sxml_sequence_view){.sequences = item_members,
-                                     .sequence_count = member_index},
-                &array);
-        }
-        if (memory != NULL) {
-            sxml_allocator_release(context->allocator, memory);
+        status = sxml_array_make_stored_items(context->item_heap, content, &array);
+        if (status == SXML_STATUS_OK && array.representation == SXML_ITEM_REPRESENTATION_NONE) {
+            status = sxml_materialize_array_items(context, content, &array);
         }
     }
     for (size_t member_index = 0; member_index < atom_count; member_index += 1) {

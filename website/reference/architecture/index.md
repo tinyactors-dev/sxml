@@ -1666,3 +1666,19 @@ single-member arrays reads each member directly.
 Creating a 120,000-member array and joining three copies with small
 arrays between them went from 70,514,599 to 15,028,692 native
 instructions. The result kept all 360,002 members and the same order.
+
+## Keeping singleton array members in their original storage
+
+`array { E }` makes one singleton member per item of `E`. When an
+integer range or progression, an atomic vector, or an arena node span
+already stores those items, an array leaf can hold that sequence directly.
+Slicing and editing the array share the unaffected portions. Reading
+`array:items` or `array:flatten` from a single stored leaf or slice
+returns the corresponding sequence, and a cardinality plan can read its
+length without visiting the members.
+
+Building an 800,000-member array from an integer progression, slicing and
+joining it, then reading individual members, a count, and a sum took
+337,977,495 native instructions before and 32,007 after. Both runs
+produced the same output. A native regression also checks a billion-member
+range through `array:flatten` and reads its last two members through a slice.

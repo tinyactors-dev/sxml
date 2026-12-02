@@ -275,6 +275,14 @@ typedef struct value_case {
 } value_case;
 
 static const value_case value_cases[] = {
+    {"let $array := array { (1 to 100) ! (. * 2 + 1) }, "
+     "$suffix := array:subarray($array, 98), "
+     "$edited := array:put($array, 50, 'changed'), "
+     "$joined := array:join(($array, [()], $array)) "
+     "return (array:size($array), $array(100), array:items($suffix), "
+     "count(array:flatten($array)), $edited(50), $edited(51), "
+     "array:size($joined), count($joined(101)), $joined(102))",
+     "100 201 197 199 201 100 \"changed\" 103 201 0 3"},
     {"let $first := array { 1 to 80 }, "
      "$second := fold-left(200 to 264, [], fn($array,$i) {array:append($array, ($i, $i + 1))}), "
      "$joined := array:join(([0], $first, [], [()], $second, [99])) "
@@ -535,6 +543,20 @@ static void test_queries_give_values(sxml_test_state *state) {
     }
 }
 
+static void test_large_stored_array(sxml_test_state *state) {
+    static fixture test_fixture;
+    static query_outcome outcome;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+    evaluate_query(&test_fixture,
+        "let $array := array { 1 to 1000000000 } "
+        "return (count(array:flatten($array)), array:items(array:subarray($array, 999999999)))",
+        &outcome);
+    SXML_TEST_EXPECT(state, outcome.status == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, strcmp(outcome.text, "1000000000 999999999 1000000000") == 0);
+    SXML_TEST_EXPECT(state, fixture_released_everything(&test_fixture));
+    fixture_destroy(&test_fixture);
+}
+
 /* ------------------------------------------------------ Static errors */
 
 typedef struct error_case {
@@ -611,6 +633,7 @@ static void test_queries_survive_every_allocation_failure(sxml_test_state *state
 static const sxml_test_case xquery_flwor_test_cases[] = {
     {.name = "queries_match_golden_text", .function = test_queries_match_golden_text},
     {.name = "queries_give_values", .function = test_queries_give_values},
+    {.name = "large_stored_array", .function = test_large_stored_array},
     {.name = "static_errors_have_codes", .function = test_static_errors_have_codes},
     {.name = "queries_survive_every_allocation_failure",
      .function = test_queries_survive_every_allocation_failure},
