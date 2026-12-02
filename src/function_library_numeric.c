@@ -515,18 +515,46 @@ static sxml_status range_arithmetic(const sxml_function_call *call, sxml_arithme
                                    .error_record = call->error_record}, result);
 }
 
-/* A whole signed 64-bit range needs at most 39 decimal digits even for
-   the largest partial sum. Keep ordinary limit behavior in smaller heaps. */
-static bool range_can_reduce(const sxml_function_call *call, sxml_integer_range *range) {
-    return sxml_sequence_read_integer_range(sxml_function_library_get_argument(call, 0), range) &&
+/* Read ordered endpoints and the last logical index. Using the last
+   index also represents a range of all 2^64 signed integers. */
+static bool read_integer_series(sxml_sequence part, sxml_integer_range *range, uint64_t *last_offset) {
+    if (part.content.representation == SXML_ITEM_REPRESENTATION_INTEGER &&
+        part.content.type_or_node_index == SXML_TYPE_XS_INTEGER) {
+        const int64_t value = part.content.payload.integer;
+        *range = (sxml_integer_range){.first_integer = value, .last_integer = value};
+        *last_offset = 0;
+        return true;
+    }
+    if (sxml_sequence_read_integer_range(part, range)) {
+        *last_offset = (uint64_t)range->last_integer - (uint64_t)range->first_integer;
+        return true;
+    }
+    sxml_integer_progression progression;
+    if (!sxml_sequence_read_integer_progression(part, &progression)) {
+        return false;
+    }
+    *last_offset = progression.count - 1;
+    const int64_t last = sxml_integer_progression_at(progression, *last_offset);
+    *range = progression.step < 0
+        ? (sxml_integer_range){.first_integer = last, .last_integer = progression.first}
+        : (sxml_integer_range){.first_integer = progression.first, .last_integer = last};
+    return true;
+}
+
+/* A whole signed 64-bit progression needs at most 39 decimal digits
+   even for the largest partial sum. Smaller heaps keep ordinary limits. */
+static bool series_can_reduce(const sxml_function_call *call, sxml_integer_range *range,
+                               uint64_t *last_offset) {
+    return read_integer_series(sxml_function_library_get_argument(call, 0), range, last_offset) &&
+           *last_offset != 0 &&
            sxml_item_heap_get_decimal_configuration(call->item_heap)->maximum_digit_count >= 39;
 }
 
-static sxml_status reduce_sum_range(const sxml_function_call *call, sxml_integer_range range,
-                                    bool averages, sxml_sequence *result) {
+static sxml_status reduce_integer_series(const sxml_function_call *call, sxml_integer_range range,
+                                         uint64_t last_offset, bool averages, sxml_sequence *result) {
     const uint64_t distance = (uint64_t)range.last_integer - (uint64_t)range.first_integer;
-    const bool odd_count = distance % 2 == 0;
-    const uint64_t count_factor = odd_count ? distance + 1 : distance / 2 + 1;
+    const bool odd_count = last_offset % 2 == 0;
+    const uint64_t count_factor = odd_count ? last_offset + 1 : last_offset / 2 + 1;
     sxml_sequence term = sxml_sequence_from_item(sxml_atomic_item_from_integer(range.first_integer));
     if (!averages && odd_count) {
         /* Odd number of terms: multiply the middle value by the count. */
@@ -571,17 +599,6 @@ static bool sum_inline_vector(sxml_sequence values, aggregate_sum *sum) {
     return true;
 }
 
-/* A singleton is also a range with equal endpoints for these reductions. */
-static bool read_integer_bounds(sxml_sequence part, sxml_integer_range *range) {
-    if (part.content.representation == SXML_ITEM_REPRESENTATION_INTEGER &&
-        part.content.type_or_node_index == SXML_TYPE_XS_INTEGER) {
-        const int64_t value = part.content.payload.integer;
-        *range = (sxml_integer_range){.first_integer = value, .last_integer = value};
-        return true;
-    }
-    return sxml_sequence_read_integer_range(part, range);
-}
-
 /* Group the range only when even the sum of the largest magnitudes fits
    inline. Every prefix then fits as well, regardless of range direction. */
 static bool add_range_inline(sxml_integer_range range, uint64_t count, int64_t *total) {
@@ -597,7 +614,8 @@ static bool add_range_inline(sxml_integer_range range, uint64_t count, int64_t *
         return false;
     }
     if ((count & UINT64_C(1)) != 0) {
-        *total += (first + (int64_t)(count / 2)) * (int64_t)count;
+        const uint64_t distance = (uint64_t)last - (uint64_t)first;
+        *total += (first + (int64_t)(distance / 2)) * (int64_t)count;
     } else {
         *total += (first + last) * (int64_t)(count / 2);
     }
@@ -615,12 +633,12 @@ static bool sum_integer_concatenation(sxml_sequence values, aggregate_sum *sum) 
         const sxml_sequence part = concatenation.parts[index].sequence;
         uint64_t count;
         sxml_integer_range range;
-        if (read_integer_bounds(part, &range)) {
-            const uint64_t distance = (uint64_t)range.last_integer - (uint64_t)range.first_integer;
-            if (distance >= INT64_MAX || !add_range_inline(range, distance + 1, &total)) {
+        uint64_t last_offset;
+        if (read_integer_series(part, &range, &last_offset)) {
+            if (last_offset >= INT64_MAX || !add_range_inline(range, last_offset + 1, &total)) {
                 return false;
             }
-            count = distance + 1;
+            count = last_offset + 1;
         } else {
             sxml_atomic_vector vector;
             if (!sxml_sequence_read_atomic_vector(part, &vector) || !vector.all_inline_integers) {
@@ -699,8 +717,9 @@ static sxml_status add_values(const sxml_function_call *call, sxml_sequence valu
 /* fn:sum($values, $zero := 0) (F&O 4.0, section 14.4.5). */
 static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *result) {
     sxml_integer_range range;
-    if (range_can_reduce(call, &range)) {
-        return reduce_sum_range(call, range, false, result);
+    uint64_t last_offset;
+    if (series_can_reduce(call, &range, &last_offset)) {
+        return reduce_integer_series(call, range, last_offset, false, result);
     }
     aggregate_sum sum = {.total = sxml_sequence_empty(),
                          .family = SXML_AGGREGATE_FAMILY_NONE,
@@ -729,8 +748,9 @@ static sxml_status call_sum(const sxml_function_call *call, sxml_sequence *resul
    count. */
 static sxml_status call_avg(const sxml_function_call *call, sxml_sequence *result) {
     sxml_integer_range range;
-    if (range_can_reduce(call, &range)) {
-        return reduce_sum_range(call, range, true, result);
+    uint64_t last_offset;
+    if (series_can_reduce(call, &range, &last_offset)) {
+        return reduce_integer_series(call, range, last_offset, true, result);
     }
     aggregate_sum sum = {.total = sxml_sequence_empty(),
                          .family = SXML_AGGREGATE_FAMILY_NONE,
@@ -854,7 +874,8 @@ static bool is_better_integer(extreme_kind kind, int64_t item, int64_t best) {
 
 static bool integer_extreme(sxml_sequence sequence, extreme_kind kind, int64_t *best) {
     sxml_integer_range range;
-    if (read_integer_bounds(sequence, &range)) {
+    uint64_t last_offset;
+    if (read_integer_series(sequence, &range, &last_offset)) {
         *best = kind == SXML_EXTREME_KIND_MAXIMUM ? range.last_integer : range.first_integer;
         return true;
     }

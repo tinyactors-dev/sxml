@@ -237,8 +237,8 @@ static sxml_status head_input_positions(const sxml_function_call *call,
     return SXML_STATUS_OK;
 }
 
-/* fn:reverse($input) (F&O 4.0, section 14.1.12): a range in either order
-   reverses in O(1) (D143), anything else into a new sequence. */
+/* fn:reverse($input) (F&O 4.0, section 14.1.12): integer ranges and
+   progressions reverse in O(1). */
 static sxml_status call_reverse(const sxml_function_call *call, sxml_sequence *result) {
     const sxml_sequence input = sxml_function_library_get_argument(call, 0);
     sxml_integer_range bounds;
@@ -248,6 +248,12 @@ static sxml_status call_reverse(const sxml_function_call *call, sxml_sequence *r
         return is_ascending
                    ? sxml_sequence_make_descending_integer_range(call->item_heap, bounds, result)
                    : sxml_sequence_make_integer_range(call->item_heap, bounds, result);
+    }
+    sxml_integer_progression progression;
+    if (sxml_sequence_read_integer_progression(input, &progression) && progression.step != INT64_MIN) {
+        progression.first = sxml_integer_progression_at(progression, progression.count - 1);
+        progression.step = -progression.step;
+        return sxml_sequence_make_integer_progression(call->item_heap, progression, result);
     }
     uint64_t item_count = 0;
     sxml_status status = sxml_sequence_count(input, call->error_record, &item_count);

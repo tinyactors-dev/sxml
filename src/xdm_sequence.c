@@ -237,6 +237,102 @@ sxml_status sxml_sequence_make_descending_integer_range(
         sequence);
 }
 
+/* A fixed-length vector whose consecutive values have a constant step. */
+typedef struct sxml_integer_progression_cell {
+    sxml_cell cell;
+    sxml_integer_progression values;
+} sxml_integer_progression_cell;
+
+static sxml_status progression_count(sxml_cell *cell, sxml_error_record *error_record, uint64_t *count) {
+    (void)error_record;
+    *count = ((const sxml_integer_progression_cell *)cell)->values.count;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status progression_get_item(sxml_cell *cell, sxml_item_request request, sxml_item *item) {
+    const sxml_integer_progression values = ((const sxml_integer_progression_cell *)cell)->values;
+    if (request.item_index >= values.count) {
+        return SXML_STATUS_INDEX_OUT_OF_RANGE;
+    }
+    *item = sxml_atomic_item_from_integer(sxml_integer_progression_at(values, request.item_index));
+    return SXML_STATUS_OK;
+}
+
+static sxml_status progression_next(sxml_sequence_iterator *iterator, sxml_error_record *error_record,
+                                    sxml_iteration_step *step) {
+    (void)error_record;
+    const sxml_integer_progression_cell *cell =
+        (const sxml_integer_progression_cell *)sxml_item_get_cell(iterator->sequence.content);
+    if (iterator->next_item_index >= cell->values.count) {
+        *step = (sxml_iteration_step){0};
+    } else {
+        *step = (sxml_iteration_step){.has_item = true,
+            .item = sxml_atomic_item_from_integer(
+                sxml_integer_progression_at(cell->values, iterator->next_item_index++))};
+    }
+    return SXML_STATUS_OK;
+}
+
+static const sxml_sequence_cell_operations progression_operations = {
+    .sequence_representation = SXML_SEQUENCE_REPRESENTATION_VECTOR,
+    .count = progression_count,
+    .get_item = progression_get_item,
+    .next = progression_next,
+};
+
+static const sxml_cell_class progression_cell_class = {
+    .class_name = SXML_BYTE_VIEW_INITIALIZER("integer progression"),
+    .sequence_operations = &progression_operations,
+};
+
+bool sxml_sequence_read_integer_progression(sxml_sequence sequence, sxml_integer_progression *values) {
+    if (sequence.content.representation != SXML_ITEM_REPRESENTATION_VECTOR_CELL) {
+        return false;
+    }
+    const sxml_cell *cell = sxml_item_get_cell(sequence.content);
+    if (cell->cell_class != &progression_cell_class) {
+        return false;
+    }
+    *values = ((const sxml_integer_progression_cell *)cell)->values;
+    return true;
+}
+
+sxml_status sxml_sequence_make_integer_progression(sxml_item_heap *heap, sxml_integer_progression values,
+                                                    sxml_sequence *sequence) {
+    if (values.count == 0) {
+        *sequence = sxml_sequence_empty();
+        return SXML_STATUS_OK;
+    }
+    if (values.count == 1) {
+        *sequence = sxml_sequence_from_item(sxml_atomic_item_from_integer(values.first));
+        return SXML_STATUS_OK;
+    }
+    const bool descending = values.step < 0;
+    const uint64_t magnitude = descending ? 0 - (uint64_t)values.step : (uint64_t)values.step;
+    const uint64_t room = descending ? (uint64_t)values.first - (uint64_t)INT64_MIN
+                                    : (uint64_t)INT64_MAX - (uint64_t)values.first;
+    if (magnitude != 0 && values.count - 1 > room / magnitude) {
+        return SXML_STATUS_ARITHMETIC_OVERFLOW;
+    }
+    if (magnitude == 1) {
+        const int64_t last = sxml_integer_progression_at(values, values.count - 1);
+        const sxml_integer_range range = {.first_integer = descending ? last : values.first,
+                                         .last_integer = descending ? values.first : last};
+        return descending ? sxml_sequence_make_descending_integer_range(heap, range, sequence)
+                          : sxml_sequence_make_integer_range(heap, range, sequence);
+    }
+    sxml_cell *cell = NULL;
+    const sxml_status status = sxml_item_heap_allocate_cell(
+        heap, &(sxml_cell_request){.cell_class = &progression_cell_class,
+            .byte_count = sizeof(sxml_integer_progression_cell),
+            .alignment = alignof(sxml_integer_progression_cell)}, &cell);
+    if (status == SXML_STATUS_OK) {
+        ((sxml_integer_progression_cell *)cell)->values = values;
+        *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, cell);
+    }
+    return status;
+}
+
 /* ------------------------------------------------------- Concatenations */
 
 /*
@@ -776,6 +872,12 @@ sxml_status sxml_sequence_make_slice(sxml_item_heap *item_heap,
         return SXML_STATUS_OK;
     }
     const uint64_t item_count = end_index - span->first_index;
+    sxml_integer_progression progression;
+    if (sxml_sequence_read_integer_progression(input, &progression)) {
+        progression.first = sxml_integer_progression_at(progression, span->first_index);
+        progression.count = item_count;
+        return sxml_sequence_make_integer_progression(item_heap, progression, sequence);
+    }
     sxml_sequence slice_base = input;
     uint64_t base_first_index = span->first_index;
     uint64_t base_count = input_count;

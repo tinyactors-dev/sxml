@@ -1002,3 +1002,16 @@ plan handles general comparisons such as `<=` and `=` when
 both sides are singleton integers. A billion-item query
 with two filters and two quantifiers returned
 `300000000 true true 1` in 28,063 native instructions.
+
+## Keeping linear transformations as integer sequences
+
+A projection with a proved linear result can store the first value,
+the stride, and the number of items. Each intermediate register must
+fit in a signed 64-bit integer over the entire input. Slicing, indexing,
+reversing, and numeric aggregates can then use the compact sequence
+directly. A later projection or predicate can build on the same proof.
+
+The benchmark projects 100,000 integers twice, then reads the count,
+a value by position, both extrema, and the sum. It took 25,210 native
+instructions, down from 12,411,326 with packed integer blocks. All five
+results matched.

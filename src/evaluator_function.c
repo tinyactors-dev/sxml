@@ -1469,7 +1469,9 @@ static bool concatenation_matches_atomic_type(sxml_sequence value, uint32_t type
     const bool any_atomic = type == SXML_TYPE_XS_ANY_ATOMIC_TYPE;
     for (size_t index = 0; index < view.count; ++index) {
         const sxml_sequence part = view.parts[index].sequence;
-        if (part.content.representation == SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL) {
+        sxml_integer_progression progression;
+        if (part.content.representation == SXML_ITEM_REPRESENTATION_INTEGER_RANGE_CELL ||
+            sxml_sequence_read_integer_progression(part, &progression)) {
             if (!any_atomic && type != SXML_TYPE_XS_INTEGER) {
                 return false;
             }
@@ -1523,6 +1525,12 @@ sxml_status sxml_evaluator_match_sequence_type(
         (type == SXML_TYPE_XS_ANY_ATOMIC_TYPE || type == vector.common_type.index)) {
         match->is_match = sxml_occurrence_allows(request->sequence_type.occurrence,
                                                 vector.count);
+        return SXML_STATUS_OK;
+    }
+    sxml_integer_progression progression;
+    if ((type == SXML_TYPE_XS_INTEGER || type == SXML_TYPE_XS_ANY_ATOMIC_TYPE) &&
+        sxml_sequence_read_integer_progression(request->value, &progression)) {
+        match->is_match = sxml_occurrence_allows(request->sequence_type.occurrence, progression.count);
         return SXML_STATUS_OK;
     }
     if (type >= SXML_TYPE_XS_ANY_ATOMIC_TYPE && type <= SXML_TYPE_XS_DATE_TIME_STAMP &&

@@ -1947,7 +1947,28 @@ static void test_affine_predicates_select_integer_ranges(sxml_test_state *state)
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_linear_projections_keep_sequence_semantics(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "let $p := for-each(reverse(1 to 65), fn($x) { $x * 3 + 1 }), "
+            "$q := reverse(subsequence($p, 2, 32)), "
+            "$constant := for-each(1 to 65, fn($unused) { 7 }), "
+            "$subset := filter($p, fn($x) { $x gt 100 }) "
+            "return (count($p), $p[3], head($q), $q[last()], min($q), max($q), "
+            "sum($q), avg($q) eq 146.5, sum($constant), sum(($p, $constant)), "
+            "count($subset), $subset[last()])"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture,
+        TEXT("65 190 100 193 100 193 4688 true() 455 6955 32 103")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "linear_projections_keep_sequence_semantics",
+     .function = test_linear_projections_keep_sequence_semantics},
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
     {.name = "aggregates_read_integer_range_bounds", .function = test_aggregates_read_integer_range_bounds},

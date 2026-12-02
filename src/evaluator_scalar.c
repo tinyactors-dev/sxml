@@ -468,7 +468,7 @@ typedef struct scalar_batch_input {
     const sxml_item *items;
     const int64_t *packed_integers;
     int64_t first;
-    bool descending;
+    int64_t step;
 } scalar_batch_input;
 
 /* A linear scalar program has no cross-item state. The compiler can reuse
@@ -547,7 +547,12 @@ static bool read_batch_input(sxml_sequence input, scalar_batch_input *batch) {
         const bool descending = sxml_sequence_get_representation(input) ==
                                 SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE;
         *batch = (scalar_batch_input){.first = descending ? range.last_integer : range.first_integer,
-                                      .descending = descending};
+                                      .step = descending ? -1 : 1};
+        return true;
+    }
+    sxml_integer_progression progression;
+    if (sxml_sequence_read_integer_progression(input, &progression)) {
+        *batch = (scalar_batch_input){.first = progression.first, .step = progression.step};
         return true;
     }
     sxml_atomic_vector vector;
@@ -555,6 +560,31 @@ static bool read_batch_input(sxml_sequence input, scalar_batch_input *batch) {
         return false;
     }
     *batch = (scalar_batch_input){.items = vector.items, .packed_integers = vector.packed_integers};
+    return true;
+}
+
+static int64_t range_item(scalar_batch_input input, uint64_t index) {
+    return sxml_integer_progression_at(
+        (sxml_integer_progression){.first = input.first, .step = input.step}, index);
+}
+
+static bool read_affine_input(const scalar_action *action, scalar_batch_input input, uint64_t count,
+                              scalar_frame *constants, sxml_scalar_range_request *request) {
+    if (input.items != NULL || input.packed_integers != NULL) {
+        return false;
+    }
+    initialize_action(action, constants);
+    uint32_t fixed = 0;
+    for (uint8_t slot = action->plan->first_constant; slot < SXML_SCALAR_MAX_SLOTS; ++slot) {
+        fixed |= bit(slot);
+    }
+    for (uint8_t index = 0; index < action->capture_count; ++index) {
+        fixed |= bit((uint8_t)(action->function->parameter_count + 1 + index));
+    }
+    *request = (sxml_scalar_range_request){.first = input.first,
+        .last = range_item(input, count - 1), .count = count,
+        .fixed_values = constants->values, .fixed_slots = fixed,
+        .passes_position = action->passes_position};
     return true;
 }
 
@@ -604,15 +634,19 @@ static void load_input_column(scalar_batch_input input, size_t start, size_t len
         }
     } else if (input.packed_integers != NULL) {
         memcpy(values, input.packed_integers + start, length * sizeof(*values));
-    } else if (input.descending) {
+    } else if (input.step == -1) {
         const int64_t first = input.first - (int64_t)start;
         for (size_t lane = 0; lane < length; ++lane) {
             values[lane] = first - (int64_t)lane;
         }
-    } else {
+    } else if (input.step == 1) {
         const int64_t first = input.first + (int64_t)start;
         for (size_t lane = 0; lane < length; ++lane) {
             values[lane] = first + (int64_t)lane;
+        }
+    } else {
+        for (size_t lane = 0; lane < length; ++lane) {
+            values[lane] = range_item(input, start + lane);
         }
     }
 }
@@ -700,6 +734,23 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
 static sxml_status make_integer_projection(sxml_item_heap *heap, const scalar_action *action,
                                            scalar_batch_input input, size_t count,
                                            sxml_scalar_projection *projection) {
+    scalar_frame constants;
+    sxml_scalar_range_request request;
+    sxml_integer_progression progression = {.count = count};
+    if (read_affine_input(action, input, count, &constants, &request) &&
+        sxml_scalar_project_range(action->plan, &request, &progression.first, &progression.step)) {
+        const sxml_status status = sxml_sequence_make_integer_progression(heap, progression, &projection->value);
+        if (status == SXML_STATUS_OK) {
+            projection->steps = action->plan->instruction_count;
+            return SXML_STATUS_OK;
+        }
+        if (status == SXML_STATUS_LIMIT_EXCEEDED) {
+            return SXML_STATUS_OK;
+        }
+        if (status != SXML_STATUS_ARITHMETIC_OVERFLOW) {
+            return status;
+        }
+    }
     int64_t *integers;
     sxml_sequence packed;
     const sxml_status status = sxml_sequence_allocate_packed_integers(heap, count, &packed, &integers);
@@ -818,6 +869,7 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
                            is_batch_program(&action, false) &&
                            read_batch_input(input, &batch);
     sxml_status status;
+    uint64_t steps = count * plan->instruction_count;
     if (can_batch) {
         sxml_scalar_projection projection = {0};
         status = make_integer_projection(call->item_heap, &action, batch, (size_t)count, &projection);
@@ -826,6 +878,7 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
             return status;
         }
         *result = projection.value;
+        steps = projection.steps;
     } else {
         sxml_sequence_builder *builder = NULL;
         status = sxml_sequence_builder_create(context->allocator,
@@ -843,7 +896,7 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
             return status;
         }
     }
-    status = sxml_dynamic_context_charge_steps(context, count * plan->instruction_count);
+    status = sxml_dynamic_context_charge_steps(context, steps);
     if (status != SXML_STATUS_OK) {
         sxml_sequence_release(*result);
     }
@@ -888,43 +941,23 @@ static bool prepare_batch_predicate(const sxml_function_call *call,
     return true;
 }
 
-static int64_t range_item(scalar_batch_input input, uint64_t index) {
-    return input.descending ? input.first - (int64_t)index : input.first + (int64_t)index;
-}
-
 static bool select_integer_range(const scalar_loop_batch *predicate,
                                   sxml_scalar_range_selection *selection) {
-    if (predicate->input.items != NULL || predicate->input.packed_integers != NULL ||
-        predicate->budget < UINT64_C(128) + predicate->action.plan->instruction_count) {
+    if (predicate->budget < UINT64_C(128) + predicate->action.plan->instruction_count) {
         return false;
     }
     const scalar_action *action = &predicate->action;
     scalar_frame constants;
-    initialize_action(action, &constants);
-    uint32_t fixed = 0;
-    for (uint8_t slot = action->plan->first_constant; slot < SXML_SCALAR_MAX_SLOTS; ++slot) {
-        fixed |= bit(slot);
-    }
-    for (uint8_t index = 0; index < action->capture_count; ++index) {
-        fixed |= bit((uint8_t)(action->function->parameter_count + 1 + index));
-    }
-    return sxml_scalar_select_range(action->plan,
-        &(sxml_scalar_range_request){.first = predicate->input.first,
-            .last = range_item(predicate->input, predicate->count - 1),
-            .count = predicate->count, .fixed_values = constants.values, .fixed_slots = fixed,
-            .passes_position = action->passes_position}, selection);
+    sxml_scalar_range_request request;
+    return read_affine_input(action, predicate->input, predicate->count, &constants, &request) &&
+           sxml_scalar_select_range(action->plan, &request, selection);
 }
 
 static sxml_status make_selected_range(sxml_item_heap *heap, scalar_batch_input input,
                                        sxml_scalar_range_span span, sxml_sequence *result) {
-    const int64_t first = range_item(input, span.start);
-    const int64_t last = range_item(input, span.end - 1);
-    if (input.descending) {
-        return sxml_sequence_make_descending_integer_range(
-            heap, (sxml_integer_range){.first_integer = last, .last_integer = first}, result);
-    }
-    return sxml_sequence_make_integer_range(
-        heap, (sxml_integer_range){.first_integer = first, .last_integer = last}, result);
+    return sxml_sequence_make_integer_progression(heap,
+        (sxml_integer_progression){.first = range_item(input, span.start),
+                                  .step = input.step, .count = span.end - span.start}, result);
 }
 
 static sxml_status finish_range_filter(sxml_dynamic_context *context, scalar_batch_input input,

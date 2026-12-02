@@ -401,6 +401,23 @@ SXML_NODISCARD sxml_status sxml_sequence_allocate_packed_integers(
 /* Reads the inclusive bounds of a stored range, in ascending order. */
 bool sxml_sequence_read_integer_range(sxml_sequence sequence, sxml_integer_range *range);
 
+typedef struct sxml_integer_progression {
+    int64_t first;
+    int64_t step;
+    uint64_t count;
+} sxml_integer_progression;
+
+/* Requires a validated progression and an index within its count. */
+static inline int64_t sxml_integer_progression_at(sxml_integer_progression values, uint64_t index) {
+    const uint64_t bits = (uint64_t)values.first + index * (uint64_t)values.step;
+    return bits <= (uint64_t)INT64_MAX ? (int64_t)bits : -(int64_t)(UINT64_MAX - bits) - 1;
+}
+
+/* Reads an integer vector stored as a progression with a non-unit step. */
+bool sxml_sequence_read_integer_progression(sxml_sequence sequence, sxml_integer_progression *values);
+SXML_NODISCARD sxml_status sxml_sequence_make_integer_progression(
+    sxml_item_heap *heap, sxml_integer_progression values, sxml_sequence *sequence);
+
 /*
  * Makes the sequence of items (the empty sequence, the item itself or a
  * vector), taking over the caller's reference to each item on success

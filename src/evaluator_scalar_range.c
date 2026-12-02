@@ -117,9 +117,14 @@ static bool select_comparison(affine_comparison comparison, uint64_t count,
     return true;
 }
 
-bool sxml_scalar_select_range(const sxml_scalar_plan *plan, const sxml_scalar_range_request *request,
-                              sxml_scalar_range_selection *selection) {
-    *selection = (sxml_scalar_range_selection){0};
+typedef struct affine_result {
+    affine_value value;
+    affine_comparison comparison;
+    bool is_comparison;
+} affine_result;
+
+static bool analyze_range(const sxml_scalar_plan *plan, const sxml_scalar_range_request *request,
+                           affine_result *result) {
     if (request->count < 2 || request->count > INT64_MAX) {
         return false;
     }
@@ -165,17 +170,42 @@ bool sxml_scalar_select_range(const sxml_scalar_plan *plan, const sxml_scalar_ra
             comparison_slots |= output;
             break;
         case SXML_SCALAR_RETURN:
-            if ((comparison_slots & output) != 0) {
-                return select_comparison(comparison, request->count, selection);
-            }
-            if (values[instruction.output].first != 0) {
-                selection->spans[0] = (sxml_scalar_range_span){0, request->count};
-                selection->count = 1;
-            }
+            *result = (affine_result){.value = values[instruction.output], .comparison = comparison,
+                                      .is_comparison = (comparison_slots & output) != 0};
             return true;
         default:
             return false;
         }
     }
     return false;
+}
+
+bool sxml_scalar_select_range(const sxml_scalar_plan *plan, const sxml_scalar_range_request *request,
+                              sxml_scalar_range_selection *selection) {
+    *selection = (sxml_scalar_range_selection){0};
+    affine_result proof;
+    if (!analyze_range(plan, request, &proof)) {
+        return false;
+    }
+    if (proof.is_comparison) {
+        return select_comparison(proof.comparison, request->count, selection);
+    }
+    if (proof.value.first != 0) {
+        selection->spans[0] = (sxml_scalar_range_span){0, request->count};
+        selection->count = 1;
+    }
+    return true;
+}
+
+bool sxml_scalar_project_range(const sxml_scalar_plan *plan, const sxml_scalar_range_request *request,
+                               int64_t *first, int64_t *step) {
+    affine_result proof;
+    int64_t difference;
+    if (!analyze_range(plan, request, &proof) || proof.is_comparison ||
+        !sxml_integer_subtract_fits(proof.value.last, proof.value.first, &difference)) {
+        return false;
+    }
+    *first = proof.value.first;
+    *step = difference / (int64_t)(request->count - 1);
+    return true;
 }
