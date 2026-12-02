@@ -2114,6 +2114,10 @@ static sxml_status sxml_value_has_temporal_item(sxml_sequence value,
     if (sxml_is_integer_range(value) || sxml_sequence_read_integer_formula(value, &formula)) {
         return SXML_STATUS_OK;
     }
+    sxml_atomic_vector column;
+    if (sxml_sequence_read_atomic_vector(value, &column) && column.all_inline_integers) {
+        return SXML_STATUS_OK;
+    }
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(value);
     for (;;) {
         sxml_iteration_step step;
@@ -2528,20 +2532,6 @@ static sxml_status sxml_charge_item_pairs(sxml_dynamic_context *context,
     return sxml_dynamic_context_charge_steps(context, pair_count);
 }
 
-/* A general comparison of a compact integer sequence with one integer. */
-typedef struct sxml_range_comparison_request {
-    sxml_comparison_operator comparison_operator;
-    /* The two atomized operands, borrowed. */
-    const sxml_sequence *operands;
-} sxml_range_comparison_request;
-
-typedef struct sxml_range_comparison {
-    /* False when the representation cannot decide the comparison. */
-    bool is_decided;
-    bool is_true;
-} sxml_range_comparison;
-
-
 /* Whether binary_operator is a value or general comparison. */
 static bool sxml_binary_operator_compares(sxml_ir_binary_operator binary_operator) {
     switch (binary_operator) {
@@ -2578,118 +2568,6 @@ static bool sxml_binary_operator_compares(sxml_ir_binary_operator binary_operato
         break;
     }
     return false;
-}
-
-static bool sxml_compare_integer_formula(sxml_integer_formula formula,
-                                         sxml_comparison_operator op,
-                                         bool formula_is_left, int64_t value,
-                                         bool *result) {
-    if (op == SXML_COMPARISON_OPERATOR_EQUAL || op == SXML_COMPARISON_OPERATOR_NOT_EQUAL) {
-        sxml_index_progression matches;
-        if (!sxml_integer_formula_find(formula, value, &matches)) {
-            return false;
-        }
-        *result = op == SXML_COMPARISON_OPERATOR_EQUAL
-            ? matches.count > 0 : matches.count < formula.numerator.count;
-        return true;
-    }
-    const bool less = op == SXML_COMPARISON_OPERATOR_LESS ||
-                      op == SXML_COMPARISON_OPERATOR_LESS_OR_EQUAL;
-    int64_t extreme;
-    if (!sxml_integer_formula_extreme(formula, less != formula_is_left, &extreme)) {
-        return false;
-    }
-    const int64_t left = formula_is_left ? extreme : value;
-    const int64_t right = formula_is_left ? value : extreme;
-    const bool inclusive = op == SXML_COMPARISON_OPERATOR_LESS_OR_EQUAL ||
-                           op == SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL;
-    *result = (less ? left < right : left > right) || (inclusive && left == right);
-    return true;
-}
-
-/*
- * XPath 4.0, section 4.11.2: a general comparison is true when some pair
- * of items compares true. For the items first to last of a range R (in
- * either order: first is its smallest, last its largest) and an
- * integer V, R = V is first <= V <= last, R != V needs an item other than
- * V, R < V is first < V, R > V is last > V, and so on; with the range on
- * the right the order comparisons look at the other bound.
- */
-static sxml_status sxml_compare_with_range(sxml_dynamic_context *context,
-                                           sxml_range_comparison_request request,
-                                           sxml_range_comparison *comparison) {
-    comparison->is_decided = false;
-    const sxml_sequence *operands = request.operands;
-    sxml_integer_formula formula;
-    const bool formula_is_left = sxml_sequence_read_integer_formula(operands[0], &formula);
-    if (formula_is_left || sxml_sequence_read_integer_formula(operands[1], &formula)) {
-        const sxml_sequence other = operands[formula_is_left ? 1 : 0];
-        if (sxml_sequence_get_representation(other) == SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM &&
-            sxml_item_get_representation(other.content) == SXML_ITEM_REPRESENTATION_INTEGER) {
-            comparison->is_decided = sxml_compare_integer_formula(
-                formula, request.comparison_operator, formula_is_left,
-                other.content.payload.integer, &comparison->is_true);
-        }
-        return SXML_STATUS_OK;
-    }
-    const bool range_is_left = sxml_is_integer_range(operands[0]);
-    const sxml_sequence range = operands[range_is_left ? 0 : 1];
-    const sxml_sequence other = operands[range_is_left ? 1 : 0];
-    if (!sxml_is_integer_range(range) ||
-        sxml_sequence_get_representation(other) != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
-        sxml_item_get_representation(other.content) != SXML_ITEM_REPRESENTATION_INTEGER) {
-        return SXML_STATUS_OK;
-    }
-    sxml_item head_item = {.representation = 0};
-    sxml_item foot_item = {.representation = 0};
-    uint64_t item_count = 0;
-    sxml_status status = sxml_sequence_count(range, context->error_record, &item_count);
-    if (status != SXML_STATUS_OK || item_count == 0) {
-        return status;
-    }
-    status = sxml_sequence_get_item(
-        range, (sxml_item_request){.item_index = 0, .error_record = context->error_record},
-        &head_item);
-    if (status == SXML_STATUS_OK) {
-        status = sxml_sequence_get_item(
-            range,
-            (sxml_item_request){.item_index = item_count - 1,
-                                .error_record = context->error_record},
-            &foot_item);
-    }
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    const bool is_ascending = head_item.payload.integer <= foot_item.payload.integer;
-    const int64_t first = is_ascending ? head_item.payload.integer : foot_item.payload.integer;
-    const int64_t last = is_ascending ? foot_item.payload.integer : head_item.payload.integer;
-    const int64_t value = other.content.payload.integer;
-    /* The bound that decides an order comparison: with the range on the
-       left, "R < V" asks for its smallest item, "R > V" for its largest. */
-    bool is_true = false;
-    switch (request.comparison_operator) {
-    case SXML_COMPARISON_OPERATOR_EQUAL:
-        is_true = first <= value && value <= last;
-        break;
-    case SXML_COMPARISON_OPERATOR_NOT_EQUAL:
-        is_true = item_count > 1 || first != value;
-        break;
-    case SXML_COMPARISON_OPERATOR_LESS:
-        is_true = range_is_left ? first < value : value < last;
-        break;
-    case SXML_COMPARISON_OPERATOR_LESS_OR_EQUAL:
-        is_true = range_is_left ? first <= value : value <= last;
-        break;
-    case SXML_COMPARISON_OPERATOR_GREATER:
-        is_true = range_is_left ? last > value : value > first;
-        break;
-    case SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL:
-        is_true = range_is_left ? last >= value : value >= first;
-        break;
-    }
-    comparison->is_decided = true;
-    comparison->is_true = is_true;
-    return SXML_STATUS_OK;
 }
 
 /* The static context of module module_number of unit (glossary
@@ -2915,20 +2793,15 @@ static sxml_status sxml_make_binary_value(sxml_dynamic_context *context,
         case SXML_IR_BINARY_OPERATOR_GENERAL_GREATER:
         case SXML_IR_BINARY_OPERATOR_GENERAL_GREATER_OR_EQUAL: {
             sxml_item item = {.representation = 0};
-            sxml_range_comparison range_comparison = {.is_decided = false};
-            status = sxml_compare_with_range(
-                context,
-                (sxml_range_comparison_request){
-                    .comparison_operator = sxml_comparison_operator_of(binary_operator),
-                    .operands = operands},
-                &range_comparison);
+            bool handled;
+            bool matches;
+            status = sxml_evaluator_compare_integer_sequences(
+                context, sxml_comparison_operator_of(binary_operator), operands, &handled, &matches);
             if (status != SXML_STATUS_OK) {
                 break;
             }
-            if (range_comparison.is_decided) {
-                *result = sxml_sequence_from_item(range_comparison.is_true
-                                                      ? sxml_atomic_item_true()
-                                                      : sxml_atomic_item_false());
+            if (handled) {
+                *result = sxml_sequence_from_item(matches ? sxml_atomic_item_true() : sxml_atomic_item_false());
                 break;
             }
             /* A general comparison compares every pair (XPath 4.0, section

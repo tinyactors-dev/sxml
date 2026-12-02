@@ -2154,7 +2154,26 @@ static void test_general_comparison_uses_compact_integer_bounds(sxml_test_state 
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_compare_integer_columns_without_pairwise_conversion(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $even := (1 to 180) ! (. * . * 2), "
+        "$odd := (1 to 180) ! (. * . * 2 + 1), "
+        "$mixed := for $i in 1 to 180 return if ($i = 150) then 45000 else $i * $i * 2 + 1 "
+        "return ($even = $odd, $odd = $mixed, $even = $mixed, $odd < $even, "
+        "$even >= $odd, $odd != $mixed, $odd = 45000, 45000 = $even, "
+        "(9007199254740992, 9007199254740994) = (9007199254740993, 9007199254740995), "
+        "$even = xs:double(45000))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT(
+        "false() true() true() true() true() true() false() true() false() true()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "compare_integer_columns_without_pairwise_conversion",
+     .function = test_compare_integer_columns_without_pairwise_conversion},
     {.name = "general_comparison_uses_compact_integer_bounds",
      .function = test_general_comparison_uses_compact_integer_bounds},
     {.name = "distinct_integer_formulas_keep_first_occurrences",

@@ -197,6 +197,12 @@ typedef enum sxml_comparison_operator {
     SXML_COMPARISON_OPERATOR_GREATER_OR_EQUAL,
 } sxml_comparison_operator;
 
+/* Attempts a general comparison on compact or materialized integers.
+   Materialized columns require the default evaluation budget. */
+SXML_NODISCARD sxml_status sxml_evaluator_compare_integer_sequences(
+    sxml_dynamic_context *context, sxml_comparison_operator op,
+    const sxml_sequence operands[2], bool *handled, bool *matches);
+
 /* XPath 4.0, 4.11.1, result of a value comparison. */
 static inline bool sxml_ordering_satisfies(sxml_comparison_operator operator, sxml_ordering ordering) {
     switch (operator) {

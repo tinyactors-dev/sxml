@@ -1262,3 +1262,17 @@ A nested XMark join that returns each buyer and item reference went
 from 17,455,637 to 16,332,176 native instructions. All 288 records
 matched. A closure that captures a binding from the condition still
 gets that binding.
+
+## Comparing materialized integer columns
+
+Order comparisons between two integer columns need only their extrema.
+Equality can index the smaller column and look up each value from the
+larger one. Closely spaced integers use a bitmap. A wider span uses a
+radix-sorted copy and binary search. Both paths compare signed 64-bit
+integers exactly.
+
+Seven comparisons between two 1,800-item projections and single
+integers took 1,076,725 native instructions, down from 1,700,446,147.
+On two 150,000-item columns with a dense domain, adding the bitmap
+brought three comparisons from 97,104,062 to 29,283,815 instructions.
+The results matched in both comparisons.
