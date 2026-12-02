@@ -8032,22 +8032,40 @@ static bool sxml_try_attribute_lookup(sxml_dynamic_context *context,
         input.content.representation != SXML_ITEM_REPRESENTATION_NODE ||
         sxml_item_get_node(input.content, &parent) != SXML_STATUS_OK ||
         !parent.tree->is_completed_arena ||
-        !sxml_machine_peek_atom(context, plan->probe, &probe) ||
-        sxml_sequence_get_representation(probe) != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM ||
-        !sxml_item_is_atomic(probe.content) ||
-        sxml_atomic_item_get_primitive_type(probe.content).index != SXML_TYPE_XS_STRING) {
+        !sxml_machine_peek_atom(context, plan->probe, &probe)) {
         return false;
+    }
+    const sxml_ir_static_context *comparison =
+        sxml_module_static_context(task->function->unit, plan->comparison_module);
+    const sxml_byte_view collation_uri = comparison == NULL
+        ? (sxml_byte_view){0} : comparison->default_collation_uri;
+    if (comparison == NULL || collation_uri.byte_count != 0) {
+        sxml_collation collation;
+        const sxml_function_call call = {
+            .dynamic_context = context, .item_heap = context->item_heap, .error_record = NULL};
+        if (sxml_function_library_find_collation(&call, collation_uri, &collation) != SXML_STATUS_OK ||
+            !sxml_collation_is_codepoint_order(&collation)) {
+            return false;
+        }
+    }
+    sxml_sequence result;
+    if (sxml_sequence_get_representation(probe) != SXML_SEQUENCE_REPRESENTATION_SINGLE_ITEM) {
+        if (plan->selects_descendants || parent.namespace_number != 0) {
+            return false;
+        }
+        bool handled;
+        *status = sxml_evaluator_match_attribute_strings(context,
+            &(sxml_arena_attribute_lookup){.parent = parent, .element_name = plan->element_name,
+                .attribute_name = plan->attribute_name}, probe, &handled, &result);
+        if (handled && *status == SXML_STATUS_OK) {
+            *status = sxml_machine_finish(context, result);
+        }
+        return handled || *status != SXML_STATUS_OK;
     }
     sxml_atomic_datum datum;
-    if (sxml_atomic_item_get_datum(probe.content, &datum) != SXML_STATUS_OK) {
-        return false;
-    }
-    sxml_collation collation = sxml_collation_codepoint();
-    const sxml_function_call call = {
-        .dynamic_context = context, .item_heap = context->item_heap, .error_record = NULL};
-    if (sxml_function_library_find_collation(
-            &call, (sxml_byte_view){0}, &collation) != SXML_STATUS_OK ||
-        !sxml_collation_is_codepoint_order(&collation)) {
+    if (!sxml_item_is_atomic(probe.content) ||
+        sxml_atomic_item_get_primitive_type(probe.content).index != SXML_TYPE_XS_STRING ||
+        sxml_atomic_item_get_datum(probe.content, &datum) != SXML_STATUS_OK) {
         return false;
     }
     sxml_arena_attribute_matches matches;
@@ -8057,7 +8075,6 @@ static bool sxml_try_attribute_lookup(sxml_dynamic_context *context,
                 .selects_descendants = plan->selects_descendants}, &matches)) {
         return false;
     }
-    sxml_sequence result;
     *status = sxml_evaluator_read_index_matches(context, &matches, &result);
     if (*status == SXML_STATUS_OK) {
         *status = sxml_machine_finish(context, result);

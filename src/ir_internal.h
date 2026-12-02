@@ -1336,6 +1336,7 @@ typedef struct sxml_ir_attribute_lookup {
     struct sxml_ir_attribute_lookup *next;
     sxml_ir_atom input;
     sxml_ir_atom probe;
+    uint32_t comparison_module;
     sxml_name_identifier element_name;
     sxml_name_identifier attribute_name;
     bool selects_descendants;

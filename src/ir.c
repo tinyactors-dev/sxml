@@ -493,6 +493,7 @@ static void compile_attribute_lookup(sxml_ir_unit *unit, sxml_ir_expression *exp
         comparison->binary.operator != SXML_IR_BINARY_OPERATOR_GENERAL_EQUAL) {
         return;
     }
+    lookup.comparison_module = comparison->binary.module_number;
     const sxml_ir_atom left = comparison->binary.left_operand;
     const sxml_ir_atom right = comparison->binary.right_operand;
     if (atom_reads_slot(left, predicate->let.variable)) {

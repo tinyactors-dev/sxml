@@ -16,6 +16,8 @@
  * Nothing here recurses (D71): descendants of a JNode are walked with an
  * explicit stack, sorting is bottom-up.
  */
+#include "hash_internal.h"
+#include "memory_internal.h"
 #include "evaluator_internal.h"
 #include "sort_internal.h"
 #include "tree_internal.h"
@@ -1431,6 +1433,93 @@ static sxml_status sxml_step_json_node(const sxml_step_output *output,
         return status;
     }
     return SXML_STATUS_INVALID_ARGUMENT;
+}
+
+static sxml_byte_view *attribute_probe_slot(sxml_byte_view *table, size_t mask, sxml_byte_view value) {
+    size_t index = sxml_hash_table_bytes(0, value) & mask;
+    while (table[index].bytes != NULL && !sxml_byte_view_equals(table[index], value)) {
+        index = (index + 1) & mask;
+    }
+    return &table[index];
+}
+
+static bool index_string_probes(sxml_sequence probes, sxml_byte_view *table, size_t mask) {
+    sxml_sequence_iterator input = sxml_sequence_iterator_start(probes);
+    for (;;) {
+        sxml_iteration_step value;
+        if (sxml_sequence_iterator_next(&input, NULL, &value) != SXML_STATUS_OK) {
+            return false;
+        }
+        if (!value.has_item) {
+            return true;
+        }
+        sxml_atomic_datum datum;
+        if (!sxml_item_is_atomic(value.item) ||
+            sxml_atomic_item_get_primitive_type(value.item).index != SXML_TYPE_XS_STRING ||
+            sxml_atomic_item_get_datum(value.item, &datum) != SXML_STATUS_OK) {
+            return false;
+        }
+        const sxml_byte_view text = datum.datum_details.string.utf8;
+        *attribute_probe_slot(table, mask, text) = text.byte_count == 0 ? SXML_BYTE_VIEW_FROM_LITERAL("") : text;
+    }
+}
+
+sxml_status sxml_evaluator_match_attribute_strings(
+    sxml_dynamic_context *context, const sxml_arena_attribute_lookup *scan,
+    sxml_sequence probes, bool *handled, sxml_sequence *result) {
+    *handled = false;
+    uint64_t count;
+    uint64_t budget;
+    if (!sxml_sequence_read_stored_count(probes, &count) || count < 2 || count > 4096 ||
+        !sxml_dynamic_context_plan_budget(context, &budget) || budget <= count) {
+        return SXML_STATUS_OK;
+    }
+    size_t capacity = 8;
+    while (capacity < count * 2) {
+        capacity *= 2;
+    }
+    void *memory = NULL;
+    if (sxml_allocator_allocate_array(context->allocator,
+            (sxml_array_allocation_request){.element_count = capacity, .element_size = sizeof(sxml_byte_view),
+                .element_alignment = alignof(sxml_byte_view)}, &memory) != SXML_STATUS_OK) {
+        return SXML_STATUS_OK;
+    }
+    sxml_byte_view *table = memory;
+    memset(table, 0, capacity * sizeof(*table));
+    bool supported = index_string_probes(probes, table, capacity - 1);
+    sxml_node_number_list matches = {0};
+    uint64_t examined = count;
+    sxml_status status = SXML_STATUS_OK;
+    sxml_named_axis_cursor cursor;
+    sxml_arena_named_axis_start(scan->parent, SXML_AXIS_CHILD, scan->element_name, &cursor);
+    sxml_node_reference row;
+    uint32_t hint = 0;
+    while (supported && status == SXML_STATUS_OK && examined <= budget &&
+           sxml_arena_named_axis_next_counted(&cursor, &row, &examined)) {
+        const uint32_t attribute = sxml_arena_find_named_attribute(row, scan->attribute_name, &hint);
+        if (attribute == UINT32_MAX) {
+            continue;
+        }
+        sxml_byte_view key;
+        supported = sxml_arena_flat_untyped_text(
+            (sxml_node_reference){.tree = row.tree, .node_index = {.index = attribute}}, &key);
+        if (supported && attribute_probe_slot(table, capacity - 1, key)->bytes != NULL) {
+            status = node_number_list_append(context->allocator, &matches, row.node_index.index);
+        }
+    }
+    sxml_allocator_release(context->allocator, table);
+    if (supported && status == SXML_STATUS_OK && examined <= budget) {
+        status = sxml_sequence_make_stored_node_vector(context->item_heap,
+            (sxml_stored_node_span){.tree = scan->parent.tree, .numbers = node_number_list_data(&matches),
+                .count = matches.count, .common_name = scan->element_name, .common_kind = SXML_NODE_KIND_ELEMENT,
+                .is_document_ordered = true}, result);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_dynamic_context_charge_steps(context, examined);
+            *handled = true;
+        }
+    }
+    node_number_list_finalize(context->allocator, &matches);
+    return status;
 }
 
 sxml_status sxml_evaluator_read_index_matches(sxml_dynamic_context *context,

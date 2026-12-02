@@ -926,6 +926,11 @@ SXML_NODISCARD sxml_status sxml_evaluator_sort_numeric_keys(
 
 /* One axis step (src/evaluator_path.c). */
 struct sxml_arena_attribute_matches;
+struct sxml_arena_attribute_lookup;
+
+SXML_NODISCARD sxml_status sxml_evaluator_match_attribute_strings(
+    sxml_dynamic_context *context, const struct sxml_arena_attribute_lookup *scan,
+    sxml_sequence probes, bool *handled, sxml_sequence *result);
 
 SXML_NODISCARD sxml_status sxml_evaluator_read_index_matches(
     sxml_dynamic_context *context, struct sxml_arena_attribute_matches *matches,
