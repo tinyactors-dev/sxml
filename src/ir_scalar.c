@@ -573,9 +573,10 @@ sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit) {
         sxml_ir_function *function = &unit->functions[i];
         const bool may_be_callback = function->function_name.index == 0 &&
                                      function->parameter_count <= 2;
+        const uint32_t captures = function->captured_variables.atom_count;
         if (function->parameter_count == 0 || function->parameter_count > SXML_SCALAR_MAX_PARAMETERS ||
             function->slot_count >= SXML_SCALAR_MAX_SLOTS - 1 ||
-            function->captured_variables.atom_count != 0 ||
+            (captures != 0 && (!may_be_callback || captures > SXML_SCALAR_MAX_CAPTURES)) ||
             (!may_be_callback && (function->defining_function.value != 0 ||
                                   function->function_name.index == 0))) {
             continue;
@@ -583,11 +584,12 @@ sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit) {
         const uint8_t output = (uint8_t)(function->slot_count + 1);
         scalar_compiler compiler = {.function = function, .index = {.value = i},
                                    .first_constant = SXML_SCALAR_MAX_SLOTS, .next_local = output + 1};
-        const uint32_t values = (UINT32_C(1) << (function->parameter_count + 1)) - 2;
+        const uint32_t values = (UINT32_C(1) << (function->parameter_count + captures + 1)) - 2;
         scalar_reader body = {.values = values, .index = function->body, .in_tail_position = true};
         const sxml_scalar_opcode result_check = take_result_coercion(&compiler, &body);
         if (!compile_expression(&compiler, body, output, SXML_SCALAR_MAX_INSTRUCTIONS) ||
             !(compiler.folds_children || compiler.restarts || may_be_callback) ||
+            (captures != 0 && (compiler.uses_node || compiler.restarts)) ||
             (compiler.uses_node && (compiler.reads_first_parameter || compiler.restarts)) ||
             !emit_result_check(&compiler, result_check, output) ||
             emit(&compiler, SXML_SCALAR_RETURN, output) == NULL) {

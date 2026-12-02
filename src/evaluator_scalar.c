@@ -29,6 +29,12 @@ typedef struct scalar_value {
     bool is_boolean;
 } scalar_value;
 
+typedef struct scalar_action {
+    const sxml_ir_function *function;
+    scalar_value captures[SXML_SCALAR_MAX_CAPTURES];
+    uint8_t capture_count;
+} scalar_action;
+
 static bool read_value(sxml_item item, scalar_value *value) {
     if (item.representation == SXML_ITEM_REPRESENTATION_BOOLEAN &&
         item.type_or_node_index == SXML_TYPE_XS_BOOLEAN) {
@@ -70,6 +76,15 @@ static void initialize_registers(const sxml_scalar_plan *plan, scalar_frame *fra
     if (plan->constant_count != 0) {
         memcpy(frame->values + plan->first_constant, plan->instructions + plan->instruction_count,
                plan->constant_count * sizeof(*frame->values));
+    }
+}
+
+static void initialize_action(const scalar_action *action, scalar_frame *frame) {
+    initialize_registers(action->function->scalar_plan, frame);
+    const uint8_t first = (uint8_t)(action->function->parameter_count + 1);
+    for (uint8_t index = 0; index < action->capture_count; ++index) {
+        const scalar_value value = action->captures[index];
+        set_value(frame, (uint8_t)(first + index), value.value, value.is_boolean);
     }
 }
 
@@ -325,8 +340,8 @@ static bool can_return_scalar(sxml_sequence_type type) {
             (type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) != 0);
 }
 
-static const sxml_ir_function *find_scalar_action(sxml_dynamic_context *context,
-                                                   sxml_item item, bool passes_position) {
+static bool find_scalar_action(sxml_dynamic_context *context, sxml_item item,
+                               bool passes_position, scalar_action *action) {
     for (;;) {
         sxml_function_item_description description;
         sxml_call_signature signature;
@@ -338,21 +353,34 @@ static const sxml_ir_function *find_scalar_action(sxml_dynamic_context *context,
             signature.parameter_types.sequence_type_count != description.arity ||
             !accepts_any_scalar(signature.parameter_types.sequence_types[0]) ||
             !can_return_scalar(signature.result_type)) {
-            return NULL;
+            return false;
         }
         if (description.arity == 2) {
             const sxml_sequence_type other = signature.parameter_types.sequence_types[1];
             if (!(passes_position ? can_read_position(other) : accepts_any_scalar(other))) {
-                return NULL;
+                return false;
             }
         }
-        if (description.body.operations == &sxml_evaluator_function_body_operations &&
-            description.captured_values.sequence_count == 0) {
-            return description.body.state;
+        if (description.body.operations == &sxml_evaluator_function_body_operations) {
+            const sxml_ir_function *function = description.body.state;
+            const size_t count = description.captured_values.sequence_count;
+            if (function->scalar_plan == NULL || count > SXML_SCALAR_MAX_CAPTURES ||
+                count != function->captured_variables.atom_count) {
+                return false;
+            }
+            for (size_t index = 0; index < count; ++index) {
+                if (!read_value(description.captured_values.sequences[index].content,
+                                &action->captures[index])) {
+                    return false;
+                }
+            }
+            action->function = function;
+            action->capture_count = (uint8_t)count;
+            return true;
         }
         if (description.body.operations != &sxml_evaluator_coerced_function_body_operations ||
             description.captured_values.sequence_count != 1) {
-            return NULL;
+            return false;
         }
         item = description.captured_values.sequences[0].content;
     }
@@ -386,10 +414,11 @@ bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequenc
     if (!read_value(arguments[1].content, &accumulator)) {
         return false;
     }
-    const sxml_ir_function *function = find_scalar_action(context, arguments[2].content, false);
-    if (function == NULL || function->scalar_plan == NULL) {
+    scalar_action action;
+    if (!find_scalar_action(context, arguments[2].content, false, &action)) {
         return false;
     }
+    const sxml_ir_function *function = action.function;
     const sxml_scalar_plan *plan = function->scalar_plan;
     if (plan->scans_tree || plan->maximum_inline_depth != 0) {
         return false;
@@ -400,7 +429,8 @@ bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequenc
     }
 
     scalar_frame frame;
-    initialize_registers(plan, &frame);
+    initialize_action(&action, &frame);
+    const uint32_t invariant_booleans = frame.booleans;
     scalar_stack stack = {.frames = &frame, .capacity = 1, .depth = 1};
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input);
     for (uint64_t index = 0; index < count; ++index) {
@@ -411,7 +441,7 @@ bool sxml_evaluate_scalar_fold_left(const sxml_function_call *call, sxml_sequenc
             return false;
         }
         frame.pc = 0;
-        frame.booleans = plan->constant_booleans;
+        frame.booleans = invariant_booleans;
         set_value(&frame, 1, accumulator.value, accumulator.is_boolean);
         set_value(&frame, 2, input_value.value, input_value.is_boolean);
         stack.depth = 1;
@@ -438,8 +468,15 @@ typedef struct scalar_batch_input {
 
 /* A linear integer program has no cross-item state. The compiler can reuse
    slot numbers, so check the current type before each instruction. */
-static bool is_batch_program(const sxml_scalar_plan *plan, uint32_t parameter_count) {
+static bool is_batch_program(const scalar_action *action) {
+    const sxml_scalar_plan *plan = action->function->scalar_plan;
+    const uint32_t parameter_count = action->function->parameter_count;
     uint32_t integers = parameter_count == 2 ? bit(1) | bit(2) : bit(1);
+    for (uint8_t index = 0; index < action->capture_count; ++index) {
+        if (!action->captures[index].is_boolean) {
+            integers |= bit((uint8_t)(parameter_count + 1 + index));
+        }
+    }
     for (uint8_t index = 0; index < plan->constant_count; ++index) {
         integers |= bit((uint8_t)(plan->first_constant + index));
     }
@@ -508,8 +545,30 @@ static bool run_arithmetic_batch(sxml_arithmetic_operator operator, size_t count
 #undef SXML_RUN_ARITHMETIC_BATCH
 }
 
-static bool map_integer_batches(const sxml_scalar_plan *plan, scalar_batch_input input,
-                                 uint64_t count, int64_t *results) {
+static void load_input_column(scalar_batch_input input, size_t start, size_t length, int64_t *values) {
+    if (input.items != NULL) {
+        for (size_t lane = 0; lane < length; ++lane) {
+            values[lane] = input.items[start + lane].payload.integer;
+        }
+    } else if (input.packed_integers != NULL) {
+        memcpy(values, input.packed_integers + start, length * sizeof(*values));
+    } else if (input.descending) {
+        const int64_t first = input.first - (int64_t)start;
+        for (size_t lane = 0; lane < length; ++lane) {
+            values[lane] = first - (int64_t)lane;
+        }
+    } else {
+        const int64_t first = input.first + (int64_t)start;
+        for (size_t lane = 0; lane < length; ++lane) {
+            values[lane] = first + (int64_t)lane;
+        }
+    }
+}
+
+static bool map_integer_batches(const scalar_action *action, scalar_batch_input input,
+                                 size_t count, int64_t *results) {
+    const sxml_scalar_plan *plan = action->function->scalar_plan;
+    const uint32_t arity = action->function->parameter_count;
     int64_t columns[SXML_SCALAR_MAX_SLOTS][SXML_SCALAR_BATCH_SIZE];
     scalar_frame constants;
     initialize_registers(plan, &constants);
@@ -519,19 +578,19 @@ static bool map_integer_batches(const sxml_scalar_plan *plan, scalar_batch_input
             columns[slot][lane] = constants.values[slot];
         }
     }
-    for (uint64_t start = 0; start < count;) {
+    for (uint8_t index = 0; index < action->capture_count; ++index) {
+        for (size_t lane = 0; lane < SXML_SCALAR_BATCH_SIZE; ++lane) {
+            columns[arity + index + 1][lane] = action->captures[index].value;
+        }
+    }
+    for (size_t start = 0; start < count;) {
         const size_t length = count - start < SXML_SCALAR_BATCH_SIZE
-            ? (size_t)(count - start) : SXML_SCALAR_BATCH_SIZE;
-        for (size_t lane = 0; lane < length; ++lane) {
-            const int64_t offset = (int64_t)(start + lane);
-            if (input.items != NULL) {
-                columns[1][lane] = input.items[offset].payload.integer;
-            } else if (input.packed_integers != NULL) {
-                columns[1][lane] = input.packed_integers[offset];
-            } else {
-                columns[1][lane] = input.descending ? input.first - offset : input.first + offset;
+            ? count - start : SXML_SCALAR_BATCH_SIZE;
+        load_input_column(input, start, length, columns[1]);
+        if (arity == 2) {
+            for (size_t lane = 0; lane < length; ++lane) {
+                columns[2][lane] = (int64_t)(start + lane) + 1;
             }
-            columns[2][lane] = offset + 1;
         }
         for (uint8_t pc = 0; pc < plan->instruction_count; ++pc) {
             const sxml_scalar_instruction instruction = plan->instructions[pc];
@@ -555,7 +614,7 @@ static bool map_integer_batches(const sxml_scalar_plan *plan, scalar_batch_input
     return true;
 }
 
-static sxml_status make_integer_projection(sxml_item_heap *heap, const sxml_scalar_plan *plan,
+static sxml_status make_integer_projection(sxml_item_heap *heap, const scalar_action *action,
                                            scalar_batch_input input, size_t count,
                                            sxml_scalar_projection *projection) {
     int64_t *integers;
@@ -568,11 +627,12 @@ static sxml_status make_integer_projection(sxml_item_heap *heap, const sxml_scal
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (!map_integer_batches(plan, input, count, integers)) {
+    if (!map_integer_batches(action, input, count, integers)) {
         sxml_sequence_release(packed);
         return SXML_STATUS_OK;
     }
-    *projection = (sxml_scalar_projection){.value = packed, .steps = count * (uint64_t)plan->instruction_count};
+    *projection = (sxml_scalar_projection){.value = packed,
+        .steps = count * (uint64_t)action->function->scalar_plan->instruction_count};
     return SXML_STATUS_OK;
 }
 
@@ -594,25 +654,26 @@ sxml_status sxml_try_scalar_integer_projection(
         projection->value = input;
         return SXML_STATUS_OK;
     }
-    const sxml_ir_function *function = find_scalar_action(context, action.content, true);
-    if (function == NULL || function->scalar_plan == NULL) {
+    scalar_action callback;
+    if (!find_scalar_action(context, action.content, true, &callback)) {
         return SXML_STATUS_OK;
     }
-    const sxml_scalar_plan *plan = function->scalar_plan;
+    const sxml_scalar_plan *plan = callback.function->scalar_plan;
     if (plan->scans_tree || plan->maximum_inline_depth != 0 ||
         count > budget / (16 + (uint64_t)plan->instruction_count * 8) ||
-        !is_batch_program(plan, function->parameter_count)) {
+        !is_batch_program(&callback)) {
         return SXML_STATUS_OK;
     }
-    return make_integer_projection(context->item_heap, plan, batch, (size_t)count, projection);
+    return make_integer_projection(context->item_heap, &callback, batch, (size_t)count, projection);
 }
 
-static sxml_status map_scalar_items(sxml_dynamic_context *context, const sxml_ir_function *function,
+static sxml_status map_scalar_items(sxml_dynamic_context *context, const scalar_action *action,
                                     sxml_sequence input, uint64_t count,
                                     sxml_sequence_builder *builder, bool *completed) {
-    const sxml_scalar_plan *plan = function->scalar_plan;
+    const sxml_ir_function *function = action->function;
     scalar_frame frame;
-    initialize_registers(plan, &frame);
+    initialize_action(action, &frame);
+    const uint32_t invariant_booleans = frame.booleans;
     scalar_stack stack = {.frames = &frame, .capacity = 1, .depth = 1};
     sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input);
     for (uint64_t index = 0; index < count; ++index) {
@@ -623,9 +684,11 @@ static sxml_status map_scalar_items(sxml_dynamic_context *context, const sxml_ir
             return SXML_STATUS_OK;
         }
         frame.pc = 0;
-        frame.booleans = plan->constant_booleans;
+        frame.booleans = invariant_booleans;
         set_value(&frame, 1, input_value.value, input_value.is_boolean);
-        set_value(&frame, 2, (int64_t)(index + 1), false);
+        if (function->parameter_count == 2) {
+            set_value(&frame, 2, (int64_t)(index + 1), false);
+        }
         stack.depth = 1;
         uint64_t visited = 1;
         scalar_value value;
@@ -656,11 +719,11 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
     if (!scalar_input_count(input, &count)) {
         return SXML_STATUS_OK;
     }
-    const sxml_ir_function *function = find_scalar_action(context, arguments[1].content, true);
-    if (function == NULL || function->scalar_plan == NULL) {
+    scalar_action action;
+    if (!find_scalar_action(context, arguments[1].content, true, &action)) {
         return SXML_STATUS_OK;
     }
-    const sxml_scalar_plan *plan = function->scalar_plan;
+    const sxml_scalar_plan *plan = action.function->scalar_plan;
     if (plan->scans_tree || plan->maximum_inline_depth != 0 ||
         count > budget / (16 + (uint64_t)plan->instruction_count * 8)) {
         return SXML_STATUS_OK;
@@ -668,12 +731,12 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
     scalar_batch_input batch;
     const bool can_batch = count >= SXML_SCALAR_BATCH_SIZE && count <= INT64_MAX &&
                            (uint64_t)(size_t)count == count &&
-                           is_batch_program(plan, function->parameter_count) &&
+                           is_batch_program(&action) &&
                            read_batch_input(input, &batch);
     sxml_status status;
     if (can_batch) {
         sxml_scalar_projection projection = {0};
-        status = make_integer_projection(call->item_heap, plan, batch, (size_t)count, &projection);
+        status = make_integer_projection(call->item_heap, &action, batch, (size_t)count, &projection);
         if (status != SXML_STATUS_OK ||
             projection.value.content.representation == SXML_ITEM_REPRESENTATION_NONE) {
             return status;
@@ -687,7 +750,7 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
             return status;
         }
         bool completed = false;
-        status = map_scalar_items(context, function, input, count, builder, &completed);
+        status = map_scalar_items(context, &action, input, count, builder, &completed);
         if (status == SXML_STATUS_OK && completed) {
             status = sxml_sequence_builder_finish(builder, result);
         }

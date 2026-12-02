@@ -891,3 +891,15 @@ One CLI evaluation computed all four aggregates over 600,002
 integers in four parts. It used 30,488 native instructions,
 down from 2,327,439,373. Both evaluations returned the same sum,
 extrema, and average check.
+
+## Keeping closure captures in registers
+
+An inline callback can carry a small set of captured integers
+and Booleans. The evaluator checks them once when it enters the
+callback loop. Integer blocks load captures into constant
+columns, and the scalar interpreter keeps their original
+values and types across items.
+
+A `for-each` callback using an offset passed to its enclosing
+function fell from 433,011,602 to 5,593,259 native instructions
+over 100,000 items. Both runs returned 49,950,000.
