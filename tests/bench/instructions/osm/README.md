@@ -54,6 +54,8 @@ OSM_BENCH_PHASE=prepare \
   "$suite/run.sh" luxembourg.osm osm-prepare "$driver" "$basex_jar"
 OSM_BENCH_PHASE=load \
   "$suite/run.sh" luxembourg.osm osm-load "$driver" "$basex_jar"
+OSM_BENCH_PHASE=batch-costs \
+  "$suite/run.sh" luxembourg.osm osm-costs "$driver" "$basex_jar"
 ```
 
 Each run creates a new results directory with a TSV summary, input and
@@ -89,6 +91,10 @@ the document can retain its indexes and caches between workloads. Use
 - **Load.** Each engine reads the bytes before measurement. The measured
   region parses those bytes and builds the in-memory document. This
   phase includes no XQuery or file reads.
+- **Batch costs.** Measure one load and then prepare each query on
+  that document without evaluating it. Each region gets its own
+  count and file. Later preparation regions share the process warmed
+  by the load and earlier preparations.
 - **Verify.** Execute the queries with Callgrind disabled and compare
   the resulting bytes. This is a practical first check on a new large
   extract.
@@ -142,3 +148,22 @@ warm-up per engine.
 
 Every result matched byte for byte. The Monaco XML SHA-256 is
 `8086dff777e35a1272d31a5641db4aece265336a8a54642f8386a6e0c2865532`.
+
+## Bounded scan and join-key projection
+
+SXML at `8bff85e48` stops the way scan at the requested prefix and
+reads candidate node IDs directly from the arena cursor. The batch
+profiles used one evaluation after one warm-up per workload. BaseX
+13.1 and SXML returned identical text in all three workloads.
+
+| Monaco evaluation | SXML instructions | BaseX instructions |
+| --- | ---: | ---: |
+| Inventory | 11,406 | 23,726 |
+| Highway classes | 16,561,030 | 79,460,413 |
+| Resolve way nodes | 17,923,442 | 147,038,580 |
+
+With zero warm-up evaluations, inventory used 2,680,505 instructions
+in SXML and 239,808 in BaseX. SXML populated its child counts during
+that first evaluation. The BaseX plan showed that it folded the
+inventory result to a string during preparation, outside the
+evaluation region.

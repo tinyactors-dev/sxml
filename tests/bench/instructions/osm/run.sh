@@ -30,8 +30,8 @@ sxml_warmup=${SXML_BENCH_SXML_WARMUP:-$SXML_BENCH_BASEX_WARMUP}
 basex_heap=${BASEX_HEAP:-6g}
 phase=${OSM_BENCH_PHASE:-evaluate}
 case "$phase" in
-    load|prepare|evaluate|batch|all|verify) ;;
-    *) echo "OSM_BENCH_PHASE must be load, prepare, evaluate, batch, all, or verify" >&2; exit 2 ;;
+    load|prepare|evaluate|batch|batch-costs|all|verify) ;;
+    *) echo "OSM_BENCH_PHASE must be load, prepare, evaluate, batch, batch-costs, all, or verify" >&2; exit 2 ;;
 esac
 workloads=(inventory highway-classes resolve-way-nodes)
 if [[ -n ${OSM_BENCH_WORKLOAD:-} ]]; then
@@ -98,24 +98,32 @@ compare() {
     printf '%s\t%s\t%s\t%s\n' "$phase" "$name" "$sxml_count" "$basex_count" | tee -a "$results/results.tsv"
 }
 
-if [[ $phase == batch ]]; then
+if [[ $phase == batch || $phase == batch-costs ]]; then
     for workload in "${workloads[@]}"; do
         printf '%s\t%s\n' "$suite/$workload.xq" "$results/$workload-sxml.out" >> "$results/sxml.queries"
         printf '%s\t%s\n' "$suite/$workload.xq" "$results/$workload-basex.out" >> "$results/basex.queries"
     done
     callgrind=("$valgrind" --tool=callgrind --collect-atstart=no --instr-atstart=no)
-    printf 'Measuring batch in SXML\n' >&2
-    SXML_BENCH_PHASE=batch "${callgrind[@]}" --callgrind-out-file="$results/batch-sxml.cg" \
+    printf 'Measuring %s in SXML\n' "$phase" >&2
+    SXML_BENCH_PHASE="$phase" "${callgrind[@]}" --callgrind-out-file="$results/batch-sxml.cg" \
         "$driver" "$results/sxml.queries" "$input" "$sxml_warmup" 2> "$results/batch-sxml.log"
-    printf 'Measuring batch in BaseX\n' >&2
-    SXML_BENCH_PHASE=batch "${callgrind[@]}" --callgrind-out-file="$results/batch-basex.cg" \
+    printf 'Measuring %s in BaseX\n' "$phase" >&2
+    SXML_BENCH_PHASE="$phase" "${callgrind[@]}" --callgrind-out-file="$results/batch-basex.cg" \
         "${basex_command[@]}" "$results/basex.queries" "$input" "$results/libmarkers.so" 2> "$results/batch-basex.log"
     part=1
+    workload_phase=$phase
+    if [[ $phase == batch-costs ]]; then
+        sxml_count=$(count_instructions "$results/batch-sxml.cg.$part")
+        basex_count=$(count_instructions "$results/batch-basex.cg.$part")
+        printf 'load\tdocument\t%s\t%s\n' "$sxml_count" "$basex_count" | tee -a "$results/results.tsv"
+        part=2
+        workload_phase=prepare
+    fi
     for workload in "${workloads[@]}"; do
         cmp "$results/$workload-sxml.out" "$results/$workload-basex.out"
         sxml_count=$(count_instructions "$results/batch-sxml.cg.$part")
         basex_count=$(count_instructions "$results/batch-basex.cg.$part")
-        printf 'batch\t%s\t%s\t%s\n' "$workload" "$sxml_count" "$basex_count" | tee -a "$results/results.tsv"
+        printf '%s\t%s\t%s\t%s\n' "$workload_phase" "$workload" "$sxml_count" "$basex_count" | tee -a "$results/results.tsv"
         part=$((part + 1))
     done
     exit 0

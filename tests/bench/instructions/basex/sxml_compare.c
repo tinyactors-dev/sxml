@@ -55,6 +55,9 @@ static void run_query(sxml_host_processor *host, sxml_host_value *document, cons
         host, &(sxml_host_query_compile_request){.query_text = query_text});
     if (settings.prepares_only) {
         CALLGRIND_TOGGLE_COLLECT;
+        if (settings.dump_stats) {
+            CALLGRIND_DUMP_STATS;
+        }
         CALLGRIND_STOP_INSTRUMENTATION;
     }
     if (query == NULL) {
@@ -157,12 +160,14 @@ int main(int argc, char **argv) {
         }
     }
     const char *phase = getenv("SXML_BENCH_PHASE");
-    const bool batch = phase != NULL && strcmp(phase, "batch") == 0;
+    const bool batch_costs = phase != NULL && strcmp(phase, "batch-costs") == 0;
+    const bool batch = batch_costs || (phase != NULL && strcmp(phase, "batch") == 0);
     const bool loads_only = phase != NULL && strcmp(phase, "load") == 0;
-    const bool prepares_only = phase != NULL && strcmp(phase, "prepare") == 0;
+    const bool measures_load = loads_only || batch_costs;
+    const bool prepares_only = batch_costs || (phase != NULL && strcmp(phase, "prepare") == 0);
     if ((phase != NULL && !loads_only && !prepares_only && !batch && strcmp(phase, "evaluate") != 0) ||
         ((loads_only || prepares_only || batch) && argc == 5)) {
-        fail(NULL, "SXML_BENCH_PHASE must be evaluate, batch, prepare, or load (XML input only)");
+        fail(NULL, "SXML_BENCH_PHASE must be evaluate, batch, batch-costs, prepare, or load (XML input only)");
     }
     unsigned long evaluations = 3;
     const char *requested = getenv("SXML_BENCH_EVALUATIONS");
@@ -227,13 +232,16 @@ int main(int argc, char **argv) {
         document = sxml_host_query_evaluate(setup, &(sxml_host_query_evaluate_request){0});
         sxml_host_query_destroy(setup);
     } else {
-        if (loads_only) {
+        if (measures_load) {
             CALLGRIND_START_INSTRUMENTATION;
             CALLGRIND_TOGGLE_COLLECT;
         }
         document = sxml_host_parse(host, &(sxml_host_parse_request){.input = input});
-        if (loads_only) {
+        if (measures_load) {
             CALLGRIND_TOGGLE_COLLECT;
+            if (batch_costs) {
+                CALLGRIND_DUMP_STATS;
+            }
             CALLGRIND_STOP_INSTRUMENTATION;
         }
     }

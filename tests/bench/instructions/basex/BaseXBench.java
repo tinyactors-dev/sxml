@@ -92,7 +92,20 @@ public final class BaseXBench {
         }
     }
 
-    private static void evaluateBatch(Path manifest, Context context, DBNode document)
+    private static void measurePreparation(String source, Context context, DBNode document,
+            OutputStream output, boolean batch) throws Exception {
+        QueryProcessor query;
+        begin();
+        try {
+            query = prepare(source, context, document);
+        } finally {
+            end(batch);
+        }
+        query.close();
+        output.write("prepared".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static void runBatch(Path manifest, Context context, DBNode document, boolean preparesOnly)
             throws Exception {
         for (String line : Files.readAllLines(manifest)) {
             String[] paths = line.split("\t", -1);
@@ -101,7 +114,11 @@ public final class BaseXBench {
             }
             String source = Files.readString(Path.of(paths[0]));
             try (OutputStream output = Files.newOutputStream(Path.of(paths[1]))) {
-                evaluate(source, context, document, output, true);
+                if (preparesOnly) {
+                    measurePreparation(source, context, document, output, true);
+                } else {
+                    evaluate(source, context, document, output, true);
+                }
             }
         }
     }
@@ -113,12 +130,14 @@ public final class BaseXBench {
         }
         System.load(Path.of(args[2]).toAbsolutePath().toString());
         String phase = System.getenv("SXML_BENCH_PHASE");
-        boolean batch = "batch".equals(phase);
+        boolean batchCosts = "batch-costs".equals(phase);
+        boolean batch = batchCosts || "batch".equals(phase);
         boolean loadsOnly = "load".equals(phase);
-        boolean preparesOnly = "prepare".equals(phase);
+        boolean preparesOnly = batchCosts || "prepare".equals(phase);
         if ((phase != null && !loadsOnly && !preparesOnly && !batch && !"evaluate".equals(phase)) ||
                 (indexed && (loadsOnly || preparesOnly || batch))) {
-            throw new IllegalArgumentException("SXML_BENCH_PHASE must be evaluate, batch, prepare, or load (in-memory XML only)");
+            throw new IllegalArgumentException(
+                    "SXML_BENCH_PHASE must be evaluate, batch, batch-costs, prepare, or load (in-memory XML only)");
         }
         Context context = new Context(false);
         Path database = indexed ? Files.createTempDirectory("sxml-basex-index") : null;
@@ -130,13 +149,13 @@ public final class BaseXBench {
                 context.options.set(MainOptions.ATTRINDEX, true);
                 new CreateDB("xmark", args[1]).execute(context);
                 document = new DBNode(context.data());
-            } else if (loadsOnly) {
+            } else if (loadsOnly || batchCosts) {
                 IOContent xml = new IOContent(Files.readAllBytes(Path.of(args[1])), args[1]);
                 begin();
                 try {
                     document = new DBNode(new XMLParser(xml, context.options));
                 } finally {
-                    end(false);
+                    end(batchCosts);
                 }
             } else {
                 document = new DBNode(new XMLParser(new IOFile(args[1]), context.options));
@@ -145,19 +164,11 @@ public final class BaseXBench {
                 if (loadsOnly) {
                     System.out.print("loaded");
                 } else if (batch) {
-                    evaluateBatch(Path.of(args[0]), context, document);
+                    runBatch(Path.of(args[0]), context, document, preparesOnly);
                 } else {
                     String source = Files.readString(Path.of(args[0]));
                     if (preparesOnly) {
-                        QueryProcessor query;
-                        begin();
-                        try {
-                            query = prepare(source, context, document);
-                        } finally {
-                            end(false);
-                        }
-                        query.close();
-                        System.out.print("prepared");
+                        measurePreparation(source, context, document, System.out, false);
                     } else {
                         evaluate(source, context, document, System.out, false);
                     }
