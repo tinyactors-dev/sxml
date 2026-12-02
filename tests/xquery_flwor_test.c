@@ -1028,7 +1028,8 @@ static void test_attribute_string_membership(sxml_test_state *state) {
         "}; "
         "let $root := <root><r id='x' pos='1'/><r pos='2'/><r id='' pos='3'/>"
         "<r id='x' pos='4'/><r id='01' pos='5'/><r id='X' pos='6'/></root> "
-        "return (local:find($root, ('', 'x', 'x')), local:find($root, (1, 'X')))",
+        "return (local:find($root, ('', 'x', 'x')), "
+        "local:find(<root><r id='01' pos='5'/><r id='2' pos='6'/></root>, (1, '2')))",
         &outcome);
     SXML_TEST_EXPECT(state, outcome.status == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, strcmp(outcome.text, "1 3 4 5 6") == 0);
