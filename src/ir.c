@@ -542,7 +542,7 @@ static bool compile_last_axis_step(const sxml_ir_unit *unit, const sxml_ir_expre
     return true;
 }
 
-static bool compile_ancestor_count(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
+static bool compile_axis_count(const sxml_ir_unit *unit, const sxml_ir_expression *expression,
                                    const sxml_ir_expression *axis, sxml_forward_path *path) {
     sxml_ir_slot input = expression->let.variable;
     const sxml_ir_expression *call = sxml_ir_unit_get_expression(unit, expression->let.body);
@@ -581,8 +581,8 @@ static bool compile_ancestor_count(const sxml_ir_unit *unit, const sxml_ir_expre
     } else if (test->name_test.name_test_kind != SXML_NAME_TEST_KIND_ANY_NAME) {
         return false;
     }
-    *path = (sxml_forward_path){.input = axis->step.origin, .count = 1, .counts_ancestors = true,
-        .ancestor_matches_nodes = matches_nodes,
+    *path = (sxml_forward_path){.input = axis->step.origin, .count = 1, .has_axis_count = true,
+        .axis_count_matches_nodes = matches_nodes,
         .steps = {{.axis = axis->step.axis, .name = name}}};
     return true;
 }
@@ -597,8 +597,11 @@ static bool compile_axis_consumer(const sxml_ir_unit *unit, const sxml_ir_expres
     if (axis->expression_kind != SXML_IR_EXPRESSION_KIND_STEP || axis->item_demand != 0) {
         return false;
     }
-    if (axis->step.axis == SXML_AXIS_ANCESTOR || axis->step.axis == SXML_AXIS_ANCESTOR_OR_SELF) {
-        return compile_ancestor_count(unit, expression, axis, path);
+    if (axis->step.axis == SXML_AXIS_ANCESTOR || axis->step.axis == SXML_AXIS_ANCESTOR_OR_SELF ||
+        axis->step.axis == SXML_AXIS_DESCENDANT || axis->step.axis == SXML_AXIS_DESCENDANT_OR_SELF) {
+        if (compile_axis_count(unit, expression, axis, path)) {
+            return true;
+        }
     }
     return compile_last_axis_step(unit, expression, axis, path);
 }

@@ -38,6 +38,7 @@ typedef enum sxml_tree_optimization_slot {
     SXML_TREE_OPTIMIZATION_ELEMENT_NAMES,
     SXML_TREE_OPTIMIZATION_ANCESTOR_NAMES,
     SXML_TREE_OPTIMIZATION_ANCESTOR_DEPTHS,
+    SXML_TREE_OPTIMIZATION_DESCENDANT_RANK,
     SXML_TREE_OPTIMIZATION_STRING_VALUES,
     SXML_TREE_OPTIMIZATION_TEXT_MATCHES,
     SXML_TREE_OPTIMIZATION_SLOT_COUNT,
@@ -174,16 +175,19 @@ bool sxml_arena_find_named_descendants(sxml_named_descendant_cursor cursor,
                                       sxml_node_number_view *matches);
 void sxml_arena_record_descendant_scan(sxml_tree *tree, uint32_t examined);
 
-typedef struct sxml_ancestor_count_request {
+typedef struct sxml_axis_count_request {
     sxml_node_reference origin;
     /* Zero matches every element. */
     sxml_name_identifier name;
     bool includes_self;
     bool matches_nodes;
-} sxml_ancestor_count_request;
+} sxml_axis_count_request;
 
 /* Count matching nodes along the parent chain of a stored XML node. */
-uint32_t sxml_arena_count_ancestors(sxml_ancestor_count_request request, uint64_t *examined);
+uint32_t sxml_arena_count_ancestors(sxml_axis_count_request request, uint64_t *examined);
+
+/* Counts matching nodes in the preorder interval below an origin. */
+uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t *examined);
 
 /* Borrows the string value of an untyped attribute or flat element.
    Returns false if the ordinary XDM string-value rules are needed. */

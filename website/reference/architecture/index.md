@@ -1574,3 +1574,19 @@ schema-aware tests, and JSON nodes keep their ordinary semantics.
 Counting child, attribute, and descendant selections with type checks
 over the XMark auction document went from 35,457,726 to 18,543,159
 native instructions. Both versions returned `3834 389 16932`.
+
+## Counting descendants from preorder intervals
+
+A descendant count can consume the tree's preorder interval directly.
+Named counts use the element-name index when available. After repeated
+wildcard scans, the arena builds a compact index with two bit masks
+and prefix counts for each 64 nodes. The difference between the two
+endpoint counts gives the answer. The same index distinguishes
+elements from all descendant content and excludes attributes.
+
+Summing three descendant counts over a 4,500-element chain went from
+3,875,146,605 to 13,381,854 native instructions. Both versions returned
+the same counts. The measurement includes building the indexes.
+Generate the fixture with `generate-descendant-chain.xq` and the text
+serialization method, then use it as the context document for
+`count-descendant-intervals.xq`.

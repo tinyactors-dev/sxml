@@ -6790,7 +6790,7 @@ static sxml_status sxml_run_fused_leaf(sxml_dynamic_context *context,
 
 static bool sxml_read_register_text(sxml_dynamic_context *context,
                                     const sxml_register_plan *plan, sxml_sequence *result);
-static bool sxml_read_ancestor_count(sxml_dynamic_context *context, const sxml_forward_path *path,
+static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forward_path *path,
                                      sxml_sequence *result, sxml_status *status);
 
 static sxml_status sxml_run_fused_body(sxml_dynamic_context *context,
@@ -6810,7 +6810,7 @@ static sxml_status sxml_run_fused_body(sxml_dynamic_context *context,
             return SXML_STATUS_OK;
         }
         const sxml_forward_path *path = expression->forward_path;
-        if (path != NULL && path->counts_ancestors && sxml_read_ancestor_count(context, path, result, &status)) {
+        if (path != NULL && path->has_axis_count && sxml_read_axis_count(context, path, result, &status)) {
             return status;
         }
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_LET) {
@@ -7425,7 +7425,7 @@ static bool sxml_read_register_root(sxml_dynamic_context *context, sxml_ir_atom 
            root->tree->name_pool == sxml_item_heap_get_name_pool(context->item_heap);
 }
 
-static bool sxml_read_ancestor_count(sxml_dynamic_context *context, const sxml_forward_path *path,
+static bool sxml_read_axis_count(sxml_dynamic_context *context, const sxml_forward_path *path,
                                      sxml_sequence *result, sxml_status *status) {
     sxml_node_reference root;
     uint64_t remaining;
@@ -7437,10 +7437,12 @@ static bool sxml_read_ancestor_count(sxml_dynamic_context *context, const sxml_f
     }
     uint64_t examined;
     const sxml_forward_path_step step = path->steps[0];
-    const uint32_t count = sxml_arena_count_ancestors(
-        (sxml_ancestor_count_request){.origin = root, .name = step.name,
-            .includes_self = step.axis == SXML_AXIS_ANCESTOR_OR_SELF,
-            .matches_nodes = path->ancestor_matches_nodes}, &examined);
+    const sxml_axis_count_request request = {.origin = root, .name = step.name,
+        .includes_self = step.axis == SXML_AXIS_ANCESTOR_OR_SELF || step.axis == SXML_AXIS_DESCENDANT_OR_SELF,
+        .matches_nodes = path->axis_count_matches_nodes};
+    const bool counts_ancestors = step.axis == SXML_AXIS_ANCESTOR || step.axis == SXML_AXIS_ANCESTOR_OR_SELF;
+    const uint32_t count = counts_ancestors ? sxml_arena_count_ancestors(request, &examined)
+                                            : sxml_arena_count_descendants(request, &examined);
     *status = sxml_dynamic_context_charge_steps(context, examined + 1);
     if (*status == SXML_STATUS_OK) {
         *result = sxml_sequence_from_item(sxml_atomic_item_from_integer(count));
@@ -7614,9 +7616,9 @@ static bool sxml_try_forward_path(sxml_dynamic_context *context,
         task->item_demand != 0) {
         return false;
     }
-    if (path->counts_ancestors) {
+    if (path->has_axis_count) {
         sxml_sequence count;
-        const bool handled = sxml_read_ancestor_count(context, path, &count, status);
+        const bool handled = sxml_read_axis_count(context, path, &count, status);
         if (handled && *status == SXML_STATUS_OK) {
             *status = sxml_machine_finish(context, count);
         }

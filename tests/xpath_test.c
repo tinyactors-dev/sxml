@@ -2301,7 +2301,24 @@ static void test_wildcard_axes_preserve_node_types_and_order(sxml_test_state *st
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_descendant_counts_use_preorder_intervals(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $doc := parse-xml(string-join(((1 to 193) ! '<n a=\"1\">', "
+        "'<!--tail--><?check ok?>x', (1 to 193) ! '</n>'))), "
+        "$nodes := $doc/descendant::n, $attr := $doc/n/@a "
+        "return (count($doc/descendant::node()), sum($nodes ! count(descendant::*)), "
+        "sum($nodes ! count(descendant::node())), sum($nodes ! count(descendant::n)), "
+        "count($attr/descendant-or-self::node()), count($attr/descendant-or-self::*), "
+        "count($doc/descendant-or-self::node()))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("196 18528 19107 18528 1 0 197")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "descendant_counts_use_preorder_intervals", .function = test_descendant_counts_use_preorder_intervals},
     {.name = "wildcard_axes_preserve_node_types_and_order",
      .function = test_wildcard_axes_preserve_node_types_and_order},
     {.name = "binary_floating_point_reductions_preserve_order",

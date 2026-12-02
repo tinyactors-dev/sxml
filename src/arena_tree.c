@@ -2681,7 +2681,7 @@ bool sxml_arena_find_named_descendants(sxml_named_descendant_cursor cursor,
     return true;
 }
 
-static bool read_named_ancestor_count(sxml_ancestor_count_request request,
+static bool read_named_ancestor_count(sxml_axis_count_request request,
                                        uint32_t *count, uint64_t *examined) {
     sxml_tree *tree = request.origin.tree;
     const uint32_t number = request.origin.node_index.index;
@@ -2756,7 +2756,7 @@ static sxml_arena_ancestor_depths *build_ancestor_depths(sxml_tree *tree) {
     return index;
 }
 
-static bool read_ancestor_depth(sxml_ancestor_count_request request,
+static bool read_ancestor_depth(sxml_axis_count_request request,
                                  uint32_t *count, uint64_t *examined) {
     sxml_tree *tree = request.origin.tree;
     sxml_arena_ancestor_depths *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ANCESTOR_DEPTHS];
@@ -2813,12 +2813,12 @@ static void record_ancestor_walk(sxml_tree *tree, bool wildcard, uint32_t parent
     }
 }
 
-static bool matches_ancestor(const sxml_arena_node *node, sxml_ancestor_count_request request) {
+static bool matches_axis_count(const sxml_arena_node *node, sxml_axis_count_request request) {
     return request.matches_nodes || (node->node_kind == SXML_NODE_KIND_ELEMENT &&
         (request.name.index == 0 || request.name.index == node->node_name.index));
 }
 
-uint32_t sxml_arena_count_ancestors(sxml_ancestor_count_request request, uint64_t *examined) {
+uint32_t sxml_arena_count_ancestors(sxml_axis_count_request request, uint64_t *examined) {
     sxml_tree *tree = request.origin.tree;
     const uint32_t number = request.origin.node_index.index;
     const bool wildcard = request.name.index == 0;
@@ -2830,17 +2830,168 @@ uint32_t sxml_arena_count_ancestors(sxml_ancestor_count_request request, uint64_
     }
     const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
     const sxml_arena_node *node = sxml_arena_tree_get_node(arena, number);
-    count = request.includes_self && matches_ancestor(node, request);
+    count = request.includes_self && matches_axis_count(node, request);
     uint32_t parents = 0;
     while (sxml_arena_node_has_flag(node, SXML_ARENA_NODE_HAS_PARENT)) {
         node = sxml_arena_tree_get_node(arena, node->parent);
-        count += matches_ancestor(node, request);
+        count += matches_axis_count(node, request);
         parents += 1;
     }
     if (parents >= 16 && tree->node_count >= 128 && tree->node_count <= 1000000) {
         record_ancestor_walk(tree, wildcard, parents);
     }
     *examined += parents;
+    return count;
+}
+
+/* Per 64 preorder numbers, keep two bit masks and their prefix counts.
+   A rank is one prefix count plus a population count in its last word. */
+typedef struct sxml_descendant_rank_word {
+    uint64_t element_bits;
+    uint64_t content_bits;
+    uint32_t preceding_elements;
+    uint32_t preceding_content;
+} sxml_descendant_rank_word;
+
+typedef struct sxml_descendant_rank {
+    uint64_t examined;
+    bool is_ready;
+    sxml_descendant_rank_word words[];
+} sxml_descendant_rank;
+
+static uint32_t population_count(uint64_t bits) {
+#if defined(__GNUC__) || defined(__clang__)
+    return (uint32_t)__builtin_popcountll(bits);
+#else
+    uint32_t count = 0;
+    while (bits != 0) {
+        bits &= bits - 1;
+        ++count;
+    }
+    return count;
+#endif
+}
+
+static bool is_descendant_content(const sxml_arena_node *node) {
+    return node->node_kind != SXML_NODE_KIND_ATTRIBUTE && node->node_kind != SXML_NODE_KIND_NAMESPACE;
+}
+
+static sxml_descendant_rank *build_descendant_rank(sxml_tree *tree) {
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    const size_t word_count = (size_t)tree->node_count / 64 + 1;
+    void *memory = NULL;
+    const sxml_status status = sxml_allocator_allocate(tree->optimization_allocator,
+        (sxml_allocation_request){.byte_count = sizeof(sxml_descendant_rank) + word_count * sizeof(sxml_descendant_rank_word),
+            .alignment = alignof(sxml_descendant_rank)}, &memory);
+    if (status != SXML_STATUS_OK) {
+        return NULL;
+    }
+    sxml_descendant_rank *rank = memory;
+    *rank = (sxml_descendant_rank){.is_ready = true};
+    uint32_t elements = 0;
+    uint32_t content = 0;
+    for (size_t word_index = 0; word_index < word_count; ++word_index) {
+        sxml_descendant_rank_word word = {.preceding_elements = elements, .preceding_content = content};
+        const uint32_t start = (uint32_t)word_index * 64;
+        for (uint32_t bit = 0; bit < 64 && start + bit < tree->node_count; ++bit) {
+            const sxml_arena_node *node = sxml_arena_tree_get_node(arena, start + bit);
+            const bool is_element = node->node_kind == SXML_NODE_KIND_ELEMENT;
+            const bool is_content = is_descendant_content(node);
+            word.element_bits |= (uint64_t)is_element << bit;
+            word.content_bits |= (uint64_t)is_content << bit;
+            elements += is_element;
+            content += is_content;
+        }
+        rank->words[word_index] = word;
+    }
+    return rank;
+}
+
+static uint32_t descendant_rank_before(const sxml_descendant_rank *rank, uint32_t end, bool matches_nodes) {
+    const sxml_descendant_rank_word *word = &rank->words[end / 64];
+    const uint64_t mask = (UINT64_C(1) << (end % 64)) - 1;
+    return matches_nodes ? word->preceding_content + population_count(word->content_bits & mask)
+                         : word->preceding_elements + population_count(word->element_bits & mask);
+}
+
+static const sxml_descendant_rank *read_descendant_rank(sxml_tree *tree, uint64_t *examined) {
+    sxml_descendant_rank *rank = tree->optimizations[SXML_TREE_OPTIMIZATION_DESCENDANT_RANK];
+    if (rank != NULL && !rank->is_ready && rank->examined != UINT64_MAX &&
+        rank->examined >= (uint64_t)tree->node_count * 2) {
+        sxml_descendant_rank *built = build_descendant_rank(tree);
+        if (built == NULL) {
+            rank->examined = UINT64_MAX;
+        } else {
+            *examined += tree->node_count;
+            sxml_allocator_release(tree->optimization_allocator, rank);
+            tree->optimizations[SXML_TREE_OPTIMIZATION_DESCENDANT_RANK] = built;
+            rank = built;
+        }
+    }
+    return rank != NULL && rank->is_ready ? rank : NULL;
+}
+
+static void record_descendant_rank_scan(sxml_tree *tree, uint32_t examined) {
+    if (examined < 16 || tree->node_count < 128 || tree->node_count > 1000000) {
+        return;
+    }
+    sxml_descendant_rank *rank = tree->optimizations[SXML_TREE_OPTIMIZATION_DESCENDANT_RANK];
+    if (rank == NULL) {
+        void *memory = NULL;
+        if (sxml_allocator_allocate(tree->optimization_allocator,
+            (sxml_allocation_request){.byte_count = sizeof(*rank), .alignment = alignof(sxml_descendant_rank)},
+            &memory) != SXML_STATUS_OK) {
+            return;
+        }
+        rank = memory;
+        *rank = (sxml_descendant_rank){0};
+        tree->optimizations[SXML_TREE_OPTIMIZATION_DESCENDANT_RANK] = rank;
+    }
+    if (!rank->is_ready && rank->examined != UINT64_MAX) {
+        rank->examined += examined;
+    }
+}
+
+uint32_t sxml_arena_count_descendants(sxml_axis_count_request request, uint64_t *examined) {
+    sxml_tree *tree = request.origin.tree;
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    const uint32_t number = request.origin.node_index.index;
+    const sxml_arena_node *root = sxml_arena_tree_get_node(arena, number);
+    const uint32_t first = number + 1 + root->attribute_count;
+    const uint32_t end = root->last_descendant + 1;
+    uint32_t count = request.includes_self && matches_axis_count(root, request);
+    *examined = 0;
+    if (first >= end) {
+        return count;
+    }
+    if (request.name.index != 0) {
+        sxml_named_descendant_cursor cursor = {.tree = tree, .name = request.name, .next = first, .last = end - 1};
+        const sxml_arena_element_names *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ELEMENT_NAMES];
+        const bool has_index = index != NULL && index->name_count != 0;
+        sxml_node_number_view matches;
+        if (sxml_arena_find_named_descendants(cursor, &matches)) {
+            *examined = 64 + (has_index ? 0 : (uint64_t)tree->node_count * 2);
+            return count + (uint32_t)matches.count;
+        }
+        uint32_t matched_number;
+        while (sxml_arena_named_descendants_next(&cursor, &matched_number)) {
+            count += 1;
+        }
+        *examined = end - first;
+        sxml_arena_record_descendant_scan(tree, end - first);
+        return count;
+    }
+    const sxml_descendant_rank *rank = read_descendant_rank(tree, examined);
+    if (rank != NULL) {
+        return count + descendant_rank_before(rank, end, request.matches_nodes) -
+                       descendant_rank_before(rank, first, request.matches_nodes);
+    }
+    for (uint32_t index = first; index < end; ++index) {
+        const sxml_arena_node *node = sxml_arena_tree_get_node(arena, index);
+        count += request.matches_nodes ? is_descendant_content(node) : node->node_kind == SXML_NODE_KIND_ELEMENT;
+    }
+    *examined += end - first;
+    record_descendant_rank_scan(tree, end - first);
     return count;
 }
 
