@@ -326,6 +326,18 @@ static bool compile_binary(scalar_compiler *compiler, scalar_reader reader, cons
         opcode = SXML_SCALAR_COMPARE;
         operation = (uint8_t)binary->operator;
         break;
+    case SXML_IR_BINARY_OPERATOR_GENERAL_EQUAL:
+    case SXML_IR_BINARY_OPERATOR_GENERAL_NOT_EQUAL:
+    case SXML_IR_BINARY_OPERATOR_GENERAL_LESS:
+    case SXML_IR_BINARY_OPERATOR_GENERAL_LESS_OR_EQUAL:
+    case SXML_IR_BINARY_OPERATOR_GENERAL_GREATER:
+    case SXML_IR_BINARY_OPERATOR_GENERAL_GREATER_OR_EQUAL:
+        /* For singleton operands of the same scalar type both operator
+           families compare that one pair. The families have the same order. */
+        opcode = SXML_SCALAR_COMPARE;
+        operation = (uint8_t)(SXML_IR_BINARY_OPERATOR_VALUE_EQUAL +
+                             (binary->operator - SXML_IR_BINARY_OPERATOR_GENERAL_EQUAL));
+        break;
     default:
         return false;
     }

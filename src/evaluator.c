@@ -5345,6 +5345,19 @@ static sxml_status sxml_machine_step_filter(sxml_dynamic_context *context,
             filter->focus.context_position.value == 0 && filter->focus.context_size.value == 0) {
             return sxml_filter_by_type(context, filter, predicate->type_test.sequence_type);
         }
+        const bool prefers_index = filter->index.key.value != 0 &&
+                                   !sxml_is_integer_range(task->details.loop.input);
+        if (!prefers_index && (predicate->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
+                               predicate->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY)) {
+            bool handled;
+            status = sxml_try_scalar_loop(context,
+                &(sxml_scalar_loop_request){.operation = SXML_SCALAR_LOOP_FILTER,
+                    .input = task->details.loop.input, .focus = filter->focus, .body = filter->predicate},
+                &handled);
+            if (status != SXML_STATUS_OK || handled) {
+                return status;
+            }
+        }
         if (filter->index.key.value != 0) {
             uint64_t item_count = 0;
             status = sxml_sequence_count(task->details.loop.input, context->error_record,
@@ -5357,17 +5370,6 @@ static sxml_status sxml_machine_step_filter(sxml_dynamic_context *context,
                 return sxml_evaluator_start_filter_index(
                     context, &(sxml_filter_index_request){.filter = filter,
                                                           .input = task->details.loop.input});
-            }
-        }
-        if (predicate->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
-            predicate->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY) {
-            bool handled;
-            status = sxml_try_scalar_loop(context,
-                &(sxml_scalar_loop_request){.operation = SXML_SCALAR_LOOP_FILTER,
-                    .input = task->details.loop.input, .focus = filter->focus, .body = filter->predicate},
-                &handled);
-            if (status != SXML_STATUS_OK || handled) {
-                return status;
             }
         }
         if (is_constant) {

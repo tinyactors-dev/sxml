@@ -996,3 +996,9 @@ One evaluation applied three predicates to a million integers
 each. Instruction count fell from 223,166,733 with blocks to
 33,837 with the boundary calculation. The filtered sum,
 `every` result, and descending filter count matched.
+
+Boundary checks use their own work allowance, and the same
+plan handles general comparisons such as `<=` and `=` when
+both sides are singleton integers. A billion-item query
+with two filters and two quantifiers returned
+`300000000 true true 1` in 28,063 native instructions.

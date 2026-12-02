@@ -1937,6 +1937,13 @@ static void test_affine_predicates_select_integer_ranges(sxml_test_state *state)
         "fn($x) { 2 * $x gt 9223372036854775807 }))");
     SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("9223372036854775807")));
+    run.expression_text = TEXT(
+        "let $r := 1 to 1000000000 return (count($r[. * 3 + 1 <= 900000001]), "
+        "every($r, fn($x) { $x * 3 + 1 >= 4 }), "
+        "some $x in reverse($r) satisfies 2 * $x = 1000000000, "
+        "count($r[. * 2 + 1 = 999999999]))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("300000000 true() true() 1")));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
