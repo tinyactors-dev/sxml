@@ -2,6 +2,7 @@
 
 #include "cast_internal.h"
 #include "evaluator_internal.h"
+#include "memory_internal.h"
 #include "operator_internal.h"
 #include "tree_internal.h"
 #include "xdm_internal.h"
@@ -467,6 +468,7 @@ enum { SXML_SCALAR_BATCH_SIZE = 32 };
 typedef struct scalar_batch_input {
     const sxml_item *items;
     const int64_t *packed_integers;
+    const sxml_stored_node_span *nodes;
     int64_t first;
     int64_t step;
     int64_t modulus;
@@ -477,7 +479,7 @@ typedef struct scalar_batch_input {
 static bool is_batch_program(const scalar_action *action, bool predicate) {
     const sxml_scalar_plan *plan = action->plan;
     const uint32_t parameter_count = action->function->parameter_count;
-    uint32_t integers = action->passes_position ? bit(1) | bit(2) : bit(1);
+    uint32_t integers = (plan->scans_tree ? 0 : bit(1)) | (action->passes_position ? bit(2) : 0);
     uint32_t booleans = plan->constant_booleans;
     for (uint8_t index = 0; index < action->capture_count; ++index) {
         const uint32_t capture = bit((uint8_t)(parameter_count + 1 + index));
@@ -513,6 +515,11 @@ static bool is_batch_program(const scalar_action *action, bool predicate) {
                 return false;
             }
             output_is_boolean = true;
+            break;
+        case SXML_SCALAR_CAST_ATTRIBUTE:
+            if (!plan->scans_tree) {
+                return false;
+            }
             break;
         case SXML_SCALAR_ARITHMETIC:
             if ((integers & operands) != operands) {
@@ -576,7 +583,7 @@ static int64_t range_item(scalar_batch_input input, uint64_t index) {
 
 static bool read_affine_input(const scalar_action *action, scalar_batch_input input, uint64_t count,
                               scalar_frame *constants, sxml_scalar_range_request *request) {
-    if (input.items != NULL || input.packed_integers != NULL) {
+    if (input.items != NULL || input.packed_integers != NULL || input.nodes != NULL) {
         return false;
     }
     initialize_action(action, constants);
@@ -660,6 +667,8 @@ static void load_input_column(scalar_batch_input input, size_t start, size_t len
 typedef struct scalar_batch_output {
     int64_t *projected;
     sxml_sequence_builder *selected;
+    uint32_t *selected_nodes;
+    size_t selection_count;
     sxml_status status;
     /* With neither output buffer, stop on this Boolean value. */
     bool stop_for;
@@ -687,7 +696,9 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
     for (size_t start = 0; start < count;) {
         const size_t length = count - start < SXML_SCALAR_BATCH_SIZE
             ? count - start : SXML_SCALAR_BATCH_SIZE;
-        load_input_column(input, start, length, columns[1]);
+        if (input.nodes == NULL) {
+            load_input_column(input, start, length, columns[1]);
+        }
         if (action->passes_position) {
             for (size_t lane = 0; lane < length; ++lane) {
                 columns[2][lane] = (int64_t)(start + lane) + 1;
@@ -700,6 +711,12 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
             if (instruction.opcode == SXML_SCALAR_RETURN) {
                 if (results->projected != NULL) {
                     memcpy(results->projected + start, output, length * sizeof(*output));
+                } else if (results->selected_nodes != NULL) {
+                    for (size_t lane = 0; lane < length; ++lane) {
+                        if (output[lane] != 0) {
+                            results->selected_nodes[results->selection_count++] = input.nodes->numbers[start + lane];
+                        }
+                    }
                 } else if (results->selected != NULL) {
                     for (size_t lane = 0; lane < length; ++lane) {
                         if (output[lane] != 0) {
@@ -720,7 +737,15 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
                 }
                 break;
             }
-            if (instruction.opcode == SXML_SCALAR_ARITHMETIC) {
+            if (instruction.opcode == SXML_SCALAR_CAST_ATTRIBUTE) {
+                for (size_t lane = 0; lane < length; ++lane) {
+                    const sxml_node_reference node = {.tree = input.nodes->tree,
+                        .node_index = {.index = input.nodes->numbers[start + lane]}};
+                    if (!read_attribute(node, instruction.operand.name, &output[lane])) {
+                        return false;
+                    }
+                }
+            } else if (instruction.opcode == SXML_SCALAR_ARITHMETIC) {
                 if (!run_arithmetic_batch((sxml_arithmetic_operator)instruction.operation,
                                            length, left, columns[instruction.right], output)) {
                     return false;
@@ -1039,15 +1064,31 @@ static sxml_status evaluate_filter_batches(sxml_dynamic_context *context,
         return SXML_STATUS_OK;
     }
     sxml_sequence_builder *builder = NULL;
-    sxml_status status = sxml_sequence_builder_create(context->allocator,
-        &(sxml_sequence_builder_configuration){.item_heap = context->item_heap}, &builder);
+    void *selected_numbers = NULL;
+    const sxml_stored_node_span *nodes = predicate->input.nodes;
+    sxml_status status = nodes != NULL
+        ? sxml_allocator_allocate_array(context->allocator,
+            (sxml_array_allocation_request){.element_count = nodes->count, .element_size = sizeof(uint32_t),
+                                            .element_alignment = alignof(uint32_t)}, &selected_numbers)
+        : sxml_sequence_builder_create(context->allocator,
+            &(sxml_sequence_builder_configuration){.item_heap = context->item_heap}, &builder);
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    scalar_batch_output output = {.selected = builder};
+    scalar_batch_output output = {.selected = builder, .selected_nodes = selected_numbers};
     const bool completed =
         run_scalar_batches(&predicate->action, predicate->input, (size_t)predicate->count, &output);
-    status = completed ? sxml_sequence_builder_finish(builder, result) : output.status;
+    if (completed && nodes != NULL) {
+        sxml_stored_node_span selected = *nodes;
+        selected.numbers = selected_numbers;
+        selected.count = output.selection_count;
+        status = sxml_sequence_make_stored_node_vector(context->item_heap, selected, result);
+    } else {
+        status = completed ? sxml_sequence_builder_finish(builder, result) : output.status;
+    }
+    if (selected_numbers != NULL) {
+        sxml_allocator_release(context->allocator, selected_numbers);
+    }
     sxml_sequence_builder_destroy(builder);
     if (status == SXML_STATUS_OK && completed) {
         const uint64_t operations = predicate->action.plan->instruction_count;
@@ -1120,10 +1161,16 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
     *handled = false;
     uint64_t budget;
     uint64_t count;
-    scalar_batch_input batch;
+    sxml_stored_node_span nodes;
+    scalar_batch_input batch = {0};
     if (!uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget) ||
         !scalar_input_count(loop->input, &count) || count < 128 ||
-        count > INT64_MAX || !read_batch_input(loop->input, &batch)) {
+        count > INT64_MAX) {
+        return SXML_STATUS_OK;
+    }
+    if (sxml_sequence_read_stored_node_span(loop->input, &nodes)) {
+        batch.nodes = &nodes;
+    } else if (!read_batch_input(loop->input, &batch)) {
         return SXML_STATUS_OK;
     }
     sxml_scalar_plan *plan = NULL;
@@ -1135,7 +1182,8 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
         .action = {.function = owner, .plan = plan,
                    .passes_position = loop->focus.context_position.value != 0},
         .input = batch, .count = count, .budget = budget};
-    if (is_batch_program(&batches.action, loop->operation != SXML_SCALAR_LOOP_MAP)) {
+    if (plan->scans_tree == (batch.nodes != NULL) &&
+        is_batch_program(&batches.action, loop->operation != SXML_SCALAR_LOOP_MAP)) {
         switch (loop->operation) {
         case SXML_SCALAR_LOOP_MAP:
             status = evaluate_map_batches(context, &batches, result, handled);

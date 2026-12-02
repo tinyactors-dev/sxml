@@ -311,6 +311,19 @@ static const value_case value_cases[] = {
     {"for $x allowing empty in () order by $x return (exists($x), 'row')", "false() \"row\""},
     {"for $x in (3, 1, 2) let $label := 'row' order by $x count $n return $label || $n || $x",
      "\"row11\" \"row22\" \"row33\""},
+    {"let $catalog := <catalog>{for $i in 1 to 160 return <row a='{$i}' b='{$i mod 5}'/>}</catalog>, "
+     "$rows := $catalog/row, "
+     "$values := for $row in $rows return xs:integer($row/@a) + 2 * xs:integer($row/@b), "
+     "$selected := $rows[xs:integer(@a) + 2 * xs:integer(@b) gt 159] "
+     "return (count($values), sum($values), count($selected), "
+     "$selected[1] is $rows[154], $selected[last()] is $rows[160], "
+     "every $row in $rows satisfies xs:integer($row/@a) + 2 * xs:integer($row/@b) lt 180)",
+     "160 13520 5 true() true() true()"},
+    {"let $catalog := <catalog>{for $i in 1 to 160 "
+     "return <row n='{if ($i eq 2) then \"bad\" else $i}'/>}</catalog>, $rows := $catalog/row "
+     "return (some $row in $rows satisfies xs:integer($row/@n) eq 1, "
+     "try { sum(for $row in $rows return xs:integer($row/@n)) } catch err:FORG0001 { 'invalid' })",
+     "true() \"invalid\""},
     {"let $rows := for $i in 1 to 24 return <row k='{$i mod 4}' n='{$i}'/> "
      "return for $probe in ('2', '1', '9') "
      "for $row in $rows where $row/@k = $probe return xs:integer($row/@n)",

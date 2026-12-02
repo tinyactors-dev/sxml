@@ -1276,3 +1276,17 @@ integers took 1,076,725 native instructions, down from 1,700,446,147.
 On two 150,000-item columns with a dense domain, adding the bitmap
 brought three comparisons from 97,104,062 to 29,283,815 instructions.
 The results matched in both comparisons.
+
+## Reading XML attributes into integer columns
+
+A compiled loop can read named integer attributes directly from a
+stored span of XML nodes. Each block holds the cast values and
+intermediate results in integer registers. A projection returns a
+packed integer column. A filter keeps the original node numbers,
+so following paths and identity tests still refer to the same XML.
+
+On the 24,448-row catalog, a two-attribute projection, a filter,
+and a quantified comparison went from 451,069,042 to 51,387,064
+native instructions. Counts, sums, selected IDs, and the Boolean
+result matched. Schema-typed or invalid values use the ordinary
+cast, and a failed block replays the original evaluation order.
