@@ -2099,7 +2099,24 @@ static void test_modular_series_cross_zero_and_keep_cardinality(sxml_test_state 
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_index_of_uses_integer_formula_positions(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $r := (1 to 1000000000) ! ((. * 14 + 1) mod 35), $matches := index-of($r, 22) "
+        "return (count($matches), head($matches), $matches[last()], "
+        "index-of((1 to 1000000000) ! (. * 3 + 1), 160), "
+        "count(index-of((1 to 1000000000) ! (. mod 1), 0)), "
+        "index-of(reverse(-9223372036854775808 to -9223372036854775680), -9223372036854775808), "
+        "index-of((1 to 200) ! (. * 3 + 1), xs:decimal(4)))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("200000000 4 999999999 53 1000000000 129 1")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "index_of_uses_integer_formula_positions",
+     .function = test_index_of_uses_integer_formula_positions},
     {.name = "modular_series_cross_zero_and_keep_cardinality",
      .function = test_modular_series_cross_zero_and_keep_cardinality},
     {.name = "count_ancestors_after_indexing_multiple_names",

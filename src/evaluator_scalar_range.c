@@ -1,5 +1,6 @@
 #include "scalar_plan_internal.h"
 #include "operator_internal.h"
+#include "xdm_internal.h"
 
 /* A register denotes an affine integer, optionally reduced by a final
    modulo. Both endpoints are checked before any reduction. */
@@ -82,37 +83,6 @@ static void append_span(sxml_scalar_range_selection *selection, const affine_sea
     }
 }
 
-static int64_t positive_residue(int64_t value, int64_t modulus) {
-    const int64_t remainder = value % modulus;
-    return remainder < 0 ? remainder + modulus : remainder;
-}
-
-/* Solve multiplier * position == target modulo modulus. Extended Euclid
-   finds gcd(multiplier, modulus) and the coefficient of multiplier. */
-static bool solve_congruence(int64_t multiplier, int64_t modulus, int64_t target,
-                              uint64_t *first, uint64_t *period) {
-    int64_t remaining = modulus;
-    int64_t candidate = multiplier;
-    int64_t coefficient = 0;
-    int64_t next_coefficient = 1;
-    while (candidate != 0) {
-        const int64_t quotient = remaining / candidate;
-        const int64_t next = remaining % candidate;
-        const int64_t updated = coefficient - quotient * next_coefficient;
-        remaining = candidate;
-        candidate = next;
-        coefficient = next_coefficient;
-        next_coefficient = updated;
-    }
-    if (target % remaining != 0) {
-        return false;
-    }
-    const int64_t reduced_modulus = modulus / remaining;
-    *first = (uint64_t)positive_residue(coefficient * (target / remaining), reduced_modulus);
-    *period = (uint64_t)reduced_modulus;
-    return true;
-}
-
 static bool select_residue(affine_value numerator, affine_value target, uint64_t count,
                             sxml_scalar_range_selection *selection) {
     int64_t difference;
@@ -120,36 +90,15 @@ static bool select_residue(affine_value numerator, affine_value target, uint64_t
         !sxml_integer_subtract_fits(numerator.last, numerator.first, &difference)) {
         return false;
     }
-    const int64_t modulus = numerator.modulus;
-    if (target.first <= -modulus || target.first >= modulus) {
-        return true;
+    const sxml_integer_formula formula = {.numerator = {.first = numerator.first,
+        .step = difference / (int64_t)(count - 1), .count = count}, .modulus = numerator.modulus};
+    sxml_index_progression matches;
+    if (!sxml_integer_formula_find(formula, target.first, &matches)) {
+        return false;
     }
-    const int64_t step = difference / (int64_t)(count - 1);
-    const int64_t remaining = positive_residue(target.first - positive_residue(numerator.first, modulus), modulus);
-    uint64_t phase;
-    uint64_t period;
-    if (!solve_congruence(positive_residue(step, modulus), modulus, remaining, &phase, &period)) {
-        return true;
-    }
-    uint64_t start = 0;
-    uint64_t end = count;
-    if (target.first != 0) {
-        /* XPath's remainder has the dividend's sign. The congruence
-           already handles zero. Other targets must also match its sign. */
-        const affine_search search = {.left_start = numerator.first, .left_step = step,
-                                      .count = count, .reversed = step < 0};
-        const bool positive = target.first > 0;
-        const uint64_t boundary = comparison_boundary(&search, positive);
-        if (positive == search.reversed) {
-            end = search.reversed ? count - boundary : boundary;
-        } else {
-            start = search.reversed ? count - boundary : boundary;
-        }
-    }
-    const uint64_t first = start + (phase + period - start % period) % period;
-    if (first < end) {
+    if (matches.count != 0) {
         selection->spans[0] = (sxml_scalar_range_span){
-            .start = first, .count = (end - 1 - first) / period + 1, .stride = period};
+            .start = matches.start, .count = matches.count, .stride = matches.stride};
         selection->count = 1;
     }
     return true;

@@ -1202,3 +1202,15 @@ An XMark join that reads both keys through helpers went from
 17,278,770 to 1,096,567 native instructions. The 764 output rows
 matched byte for byte. Tests also exercise typed arguments and
 a row with multiple buyers, which uses the ordinary comparison.
+
+## Finding positions in stored integer sequences
+
+For an exact integer target, `fn:index-of` can solve for matching
+positions in an arithmetic progression or a modular projection.
+It shares the congruence solver used by modular predicates and
+returns a compact progression of the matching positions.
+
+Looking for a negative and a positive remainder across a million
+items fell from 300,031,998 to 23,614 native instructions. Both sets
+of positions matched. A billion-item query found 200 million
+matching positions and read the first and last in 29,912 instructions.

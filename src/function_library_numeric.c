@@ -576,12 +576,7 @@ static bool read_modular_runs(sxml_sequence input, modular_runs *runs) {
         return false;
     }
     const sxml_integer_progression values = formula.numerator;
-    const int64_t last = sxml_integer_progression_at(values, values.count - 1);
-    uint64_t prefix = values.count;
-    if ((values.first < 0) != (last < 0)) {
-        prefix = values.first < 0 ? (0 - (uint64_t)values.first - 1) / (uint64_t)values.step + 1
-                                  : (uint64_t)values.first / (0 - (uint64_t)values.step) + 1;
-    }
+    const uint64_t prefix = sxml_integer_progression_sign_prefix(values);
     runs->runs[0] = modular_run_from((sxml_integer_progression){.first = values.first,
         .step = values.step, .count = prefix}, formula.modulus);
     runs->count = 1;

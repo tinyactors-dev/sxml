@@ -424,6 +424,19 @@ static inline int64_t sxml_integer_formula_at(sxml_integer_formula formula, uint
     return formula.modulus == 0 ? value : value % formula.modulus;
 }
 
+/* Length of the first run on one side of zero. Zero is nonnegative. */
+uint64_t sxml_integer_progression_sign_prefix(sxml_integer_progression values);
+
+typedef struct sxml_index_progression {
+    uint64_t start;
+    uint64_t count;
+    uint64_t stride;
+} sxml_index_progression;
+
+/* Positions equal to target in a validated integer formula, from zero.
+   False means the modulus or cardinality is outside the exact solver. */
+bool sxml_integer_formula_find(sxml_integer_formula formula, int64_t target, sxml_index_progression *matches);
+
 /* Reads an integer vector stored as a progression with a non-unit step. */
 bool sxml_sequence_read_integer_progression(sxml_sequence sequence, sxml_integer_progression *values);
 SXML_NODISCARD sxml_status sxml_sequence_make_integer_progression(

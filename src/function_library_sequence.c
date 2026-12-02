@@ -453,6 +453,38 @@ static sxml_status call_exactly_one(const sxml_function_call *call, sxml_sequenc
 
 /* -------------------------------------------------- Positions and edits */
 
+static bool read_counted_integer_formula(sxml_sequence input, sxml_integer_formula *formula) {
+    if (sxml_sequence_read_integer_formula(input, formula)) {
+        return true;
+    }
+    sxml_integer_range bounds;
+    uint64_t count;
+    if (!sxml_sequence_read_integer_range(input, &bounds) || !sxml_sequence_read_stored_count(input, &count)) {
+        return false;
+    }
+    const bool reversed = sxml_sequence_get_representation(input) == SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE;
+    *formula = (sxml_integer_formula){.numerator = {
+        .first = reversed ? bounds.last_integer : bounds.first_integer,
+        .step = reversed ? -1 : 1, .count = count}};
+    return true;
+}
+
+static sxml_status try_integer_positions(const sxml_function_call *call, sxml_optional_item target,
+                                         sxml_sequence *result, bool *handled) {
+    *handled = false;
+    sxml_integer_formula formula;
+    sxml_index_progression matches;
+    if (!target.has_item || target.item.representation != SXML_ITEM_REPRESENTATION_INTEGER ||
+        !read_counted_integer_formula(sxml_function_library_get_argument(call, 0), &formula) ||
+        !sxml_integer_formula_find(formula, target.item.payload.integer, &matches)) {
+        return SXML_STATUS_OK;
+    }
+    *handled = true;
+    return sxml_sequence_make_integer_progression(call->item_heap,
+        (sxml_integer_progression){.first = (int64_t)(matches.start + 1),
+                                  .step = (int64_t)matches.stride, .count = matches.count}, result);
+}
+
 /* fn:index-of($input, $target, $collation := default) (F&O 4.0, section
    14.1.7): the positions of the items equal to $target under fn:compare
    (items that do not compare are not equal; NaN equals NaN in 4.0, QT4
@@ -468,6 +500,13 @@ static sxml_status call_index_of(const sxml_function_call *call, sxml_sequence *
     if (status == SXML_STATUS_OK && call->dynamic_context != NULL) {
         status = sxml_dynamic_context_read_implicit_timezone(call->dynamic_context,
                                                              &implicit_timezone);
+    }
+    if (status == SXML_STATUS_OK) {
+        bool handled;
+        status = try_integer_positions(call, target, result, &handled);
+        if (status != SXML_STATUS_OK || handled) {
+            return status;
+        }
     }
     sxml_sequence_builder *builder = NULL;
     if (status == SXML_STATUS_OK) {
