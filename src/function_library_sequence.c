@@ -25,6 +25,7 @@
  */
 #include "evaluator_internal.h"
 #include "function_library_core_internal.h"
+#include "memory_internal.h"
 #include "operator_internal.h"
 #include "sort_internal.h"
 
@@ -1541,6 +1542,179 @@ static sxml_status finish_subsequence_question(comparison_outcome outcome, sxml_
     return SXML_STATUS_OK;
 }
 
+typedef struct integer_search_input {
+    sxml_integer_formula formula;
+    sxml_atomic_vector column;
+    int64_t inline_items[8];
+    bool uses_formula;
+} integer_search_input;
+
+static bool read_integer_search_input(sxml_sequence input, integer_search_input *view) {
+    if (input.content.representation == SXML_ITEM_REPRESENTATION_INTEGER &&
+        input.content.type_or_node_index == SXML_TYPE_XS_INTEGER) {
+        *view = (integer_search_input){.formula.numerator = {
+            .first = input.content.payload.integer, .count = 1}, .uses_formula = true};
+        return true;
+    }
+    if (read_counted_integer_formula(input, &view->formula)) {
+        view->uses_formula = true;
+        return true;
+    }
+    view->uses_formula = false;
+    if (sxml_sequence_read_atomic_vector(input, &view->column)) {
+        return view->column.all_inline_integers;
+    }
+    /* A small literal can be stored as a concatenation of singletons. */
+    uint64_t count;
+    if (!sxml_sequence_read_stored_count(input, &count) ||
+        count > sizeof(view->inline_items) / sizeof(*view->inline_items)) {
+        return false;
+    }
+    for (uint64_t i = 0; i < count; ++i) {
+        sxml_item item;
+        if (sxml_sequence_get_item(input, (sxml_item_request){.item_index = i}, &item) != SXML_STATUS_OK ||
+            item.representation != SXML_ITEM_REPRESENTATION_INTEGER || item.type_or_node_index != SXML_TYPE_XS_INTEGER) {
+            return false;
+        }
+        view->inline_items[i] = item.payload.integer;
+    }
+    view->column = (sxml_atomic_vector){.packed_integers = view->inline_items, .count = (size_t)count,
+                                      .all_inline_integers = true};
+    return true;
+}
+
+static int64_t search_integer_at(const integer_search_input *input, uint64_t index) {
+    return input->uses_formula ? sxml_integer_formula_at(input->formula, index)
+                               : sxml_atomic_vector_integer_at(input->column, (size_t)index);
+}
+
+static bool search_linear_integers(const integer_search_input *input, const integer_search_input *needle,
+                                    const subsequence_state *range, subsequence_question question,
+                                    bool *matches) {
+    if (!input->uses_formula ||
+        (range->subsequence_count > 1 &&
+         (input->formula.modulus != 0 || !needle->uses_formula || needle->formula.modulus != 0))) {
+        return false;
+    }
+    if (range->subsequence_count > 1 &&
+        input->formula.numerator.step != needle->formula.numerator.step) {
+        *matches = false;
+        return true;
+    }
+    const int64_t first = search_integer_at(needle, 0);
+    if (question != SXML_SUBSEQUENCE_QUESTION_CONTAINS) {
+        *matches = search_integer_at(input, range->offset) == first;
+        return true;
+    }
+    sxml_index_progression positions;
+    if (!sxml_integer_formula_find(input->formula, first, &positions)) {
+        return false;
+    }
+    *matches = positions.count > 0 && positions.start <= range->last_offset;
+    return true;
+}
+
+/* KMP keeps the longest pattern prefix that could still match at each
+   position. Every failure reuses the information in the matched prefix. */
+static size_t advance_integer_prefix(const integer_search_input *needle,
+                                      const size_t *prefix, size_t matched, int64_t value) {
+    while (matched != 0 && search_integer_at(needle, matched) != value) {
+        matched = prefix[matched - 1];
+    }
+    return matched + (size_t)(search_integer_at(needle, matched) == value);
+}
+
+static sxml_status search_integer_columns(sxml_allocator allocator, const integer_search_input *input,
+                                          const integer_search_input *needle, const subsequence_state *range,
+                                          comparison_outcome *outcome) {
+    const size_t count = (size_t)range->subsequence_count;
+    void *memory = NULL;
+    const sxml_status status = sxml_allocator_allocate_array(allocator,
+        (sxml_array_allocation_request){.element_count = count, .element_size = sizeof(size_t),
+                                        .element_alignment = alignof(size_t)}, &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    size_t *prefix = memory;
+    prefix[0] = 0;
+    for (size_t i = 1; i < count; ++i) {
+        prefix[i] = advance_integer_prefix(needle, prefix, prefix[i - 1], search_integer_at(needle, i));
+    }
+    size_t matched = 0;
+    for (uint64_t i = 0; i < range->input_count && matched < count; ++i) {
+        matched = advance_integer_prefix(needle, prefix, matched, search_integer_at(input, i));
+    }
+    sxml_allocator_release(allocator, memory);
+    outcome->is_match = matched == count;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status try_integer_subsequence(const sxml_function_call *call, const subsequence_state *range,
+                                           subsequence_question question, sxml_native_step *step,
+                                           bool *handled) {
+    *handled = false;
+    uint64_t budget;
+    const uint64_t work = question == SXML_SUBSEQUENCE_QUESTION_CONTAINS
+        ? range->input_count : range->subsequence_count;
+    if (work < 32 || call->dynamic_context == NULL ||
+        !sxml_dynamic_context_plan_budget(call->dynamic_context, &budget)) {
+        return SXML_STATUS_OK;
+    }
+    integer_search_input input;
+    integer_search_input needle;
+    if (!read_integer_search_input(sxml_function_library_get_argument(call, 0), &input) ||
+        !read_integer_search_input(sxml_function_library_get_argument(call, 1), &needle)) {
+        return SXML_STATUS_OK;
+    }
+    comparison_outcome outcome;
+    bool analytic = search_linear_integers(&input, &needle, range, question, &outcome.is_match);
+    bool scans_all = question == SXML_SUBSEQUENCE_QUESTION_CONTAINS && !analytic;
+    uint64_t window = range->offset;
+    if (scans_all && input.uses_formula && input.formula.modulus == 0) {
+        /* The needle's first value fixes the only candidate in a
+           nonconstant progression. Constant progressions have identical windows. */
+        sxml_index_progression positions;
+        if (sxml_integer_formula_find(input.formula, search_integer_at(&needle, 0), &positions)) {
+            scans_all = false;
+            if (positions.count == 0 || positions.start > range->last_offset) {
+                analytic = true;
+                outcome.is_match = false;
+            } else {
+                window = positions.start;
+            }
+        }
+    }
+    const uint64_t scan = scans_all ? range->input_count : 0;
+    const uint64_t maximum = budget / 4;
+    if (analytic ? budget < 128 : scan > maximum || range->subsequence_count > maximum - scan) {
+        return SXML_STATUS_OK;
+    }
+    *handled = true;
+    sxml_status status = sxml_function_library_charge_steps(call,
+        analytic ? 128 : (scan + range->subsequence_count) * 4);
+    sxml_item_pair pair;
+    comparison_outcome first;
+    if (status == SXML_STATUS_OK) {
+        status = read_compared_pair(call, range, &pair);
+    }
+    if (status == SXML_STATUS_OK) {
+        /* Run the first ordinary comparison to resolve its dynamic options. */
+        status = compare_deeply(call, pair, &first);
+    }
+    if (status == SXML_STATUS_OK && !analytic) {
+        if (scans_all) {
+            status = search_integer_columns(call->dynamic_context->allocator, &input, &needle, range, &outcome);
+        } else {
+            const bool checked_first = window == range->offset;
+            outcome.is_match = !checked_first || first.is_match;
+            for (uint64_t i = checked_first ? 1 : 0; outcome.is_match && i < range->subsequence_count; ++i) {
+                outcome.is_match = search_integer_at(&input, window + i) == search_integer_at(&needle, i);
+            }
+        }
+    }
+    return status == SXML_STATUS_OK ? finish_subsequence_question(outcome, step) : status;
+}
+
 /* F&O 4.0, fn:starts-with-subsequence. Compare each pair before asking for
    the next input, so a mismatch closes the cursor without another call. */
 static sxml_status step_starts_with_cursor(const sxml_native_step_request *request,
@@ -1619,6 +1793,13 @@ static sxml_status step_subsequence(const sxml_native_step_request *request,
             /* No candidate offset at all. */
             subsequence->offset = 1;
             subsequence->last_offset = 0;
+        }
+        if (status == SXML_STATUS_OK && fits && subsequence->subsequence_count != 0 && !compare.has_item) {
+            bool handled;
+            status = try_integer_subsequence(call, subsequence, question, step, &handled);
+            if (status != SXML_STATUS_OK || handled) {
+                return status;
+            }
         }
     } else {
         comparison_outcome outcome = {.is_match = false};

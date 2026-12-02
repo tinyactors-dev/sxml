@@ -2188,7 +2188,32 @@ static void test_loop_reads_an_invariant_scalar_register(sxml_test_state *state)
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_integer_subsequence_search_reuses_matched_prefixes(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $zeros := (1 to 160) ! (. mod 1), "
+        "$input := (1 to 160) ! (if (. eq 160) then 2 else 0), "
+        "$pattern := (1 to 32) ! (if (. eq 32) then 2 else 0) "
+        "return (contains-subsequence($input, $pattern), starts-with-subsequence($input, $pattern), "
+        "ends-with-subsequence($input, $pattern), contains-subsequence($zeros, $pattern), "
+        "contains-subsequence($zeros, $pattern, fn($a, $b) { ($a mod 2) eq ($b mod 2) }))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() false() true() false() true()")));
+    run.expression_text = TEXT(
+        "let $input := (1 to 1000000000) ! (. * 3 + 5), "
+        "$suffix := (999999800 to 1000000000) ! (. * 3 + 5) "
+        "return (contains-subsequence($input, $suffix), starts-with-subsequence($input, $suffix), "
+        "ends-with-subsequence($input, $suffix), contains-subsequence($input, (1 to 200) ! (. * 2)), "
+        "contains-subsequence($input, (302, 305, 308)), contains-subsequence($input, (302, 306, 308)))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() false() true() false() true() false()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "integer_subsequence_search_reuses_matched_prefixes",
+     .function = test_integer_subsequence_search_reuses_matched_prefixes},
     {.name = "loop_reads_an_invariant_scalar_register",
      .function = test_loop_reads_an_invariant_scalar_register},
     {.name = "compare_integer_columns_without_pairwise_conversion",

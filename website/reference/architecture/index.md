@@ -1404,3 +1404,19 @@ diagnostic, the ordinary function body evaluates it.
 Constructing an XML report of 24,448 catalog rows with a scalar scoring
 function went from 452,438,763 to 315,958,582 native instructions. The
 reports matched byte for byte.
+
+## Searching integer subsequences
+
+The default subsequence functions can compare exact integers directly
+when their inputs are stored as integer columns or progressions.
+For a plain progression, the first value determines the possible
+starting position. When both sequences have constant strides, comparing
+those strides can settle the entire match. For a general integer column,
+`contains-subsequence` reuses already matched portions of the pattern
+with the Knuth–Morris–Pratt algorithm.
+
+Searching an 8,000-item column for a 513-item pattern with a repeated
+prefix went from 6,896,983,260 to 713,416 native instructions. Both
+versions returned the same three Boolean results. The tests also include
+a billion-item progression whose starting, ending, and contained
+subsequences can be checked without materializing the progression.
