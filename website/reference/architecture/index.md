@@ -17,8 +17,8 @@ outputs.
 
 | Query | Older checkpoint | Current |
 | --- | ---: | ---: |
-| Workbook compiler query | 3,166,099,509 | 2,054,731,745 |
-| C experiment query on preprocessed `memory.c` | 779,220,819 | 585,575,988 |
+| Workbook compiler query | 3,166,099,509 | 2,049,152,066 |
+| C experiment query on preprocessed `memory.c` | 779,220,819 | 584,302,175 |
 
 Recent execution changes include [dispatch by expanded name](#dispatching-named-element-cases),
 [descendant counts from preorder intervals](#counting-descendants-from-preorder-intervals),
@@ -1889,3 +1889,17 @@ ordinary evaluation with the original captured values.
 Calling a captured two-coefficient function 50,000 times went from
 197,255,573 to 133,255,573 native instructions. The checksum and the last
 value matched. A regression test checks the arbitrary-precision fallback.
+
+## Packing materialized node selections
+
+When a builder finishes a large selection from one arena, its vector
+can keep four-byte node numbers and one reference to the tree. It
+preserves the supplied order and duplicates and records whether the
+numbers are already in document order. Later operators can use the
+same packed storage they receive from a physical path.
+
+The XML `subsequence` pipeline that materialized 16,000 nodes went from
+19,016,279 to 13,441,353 native instructions. Type checks, the array
+size and original node identities matched. The workbook and C queries
+produced identical bytes with increases of about 0.004% and 0.14% at
+this checkpoint.

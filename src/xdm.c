@@ -10,6 +10,8 @@
  */
 #include "xdm_internal.h"
 
+#include "tree_internal.h"
+
 #include <stdalign.h>
 #include <string.h>
 
@@ -895,9 +897,8 @@ bool sxml_sequence_read_atomic_vector(sxml_sequence sequence, sxml_atomic_vector
     return true;
 }
 
-sxml_status sxml_sequence_make_vector_taking(sxml_item_heap *item_heap,
-                                             sxml_item_view items,
-                                             sxml_sequence *sequence) {
+static sxml_status make_raw_vector_taking(sxml_item_heap *item_heap, sxml_item_view items,
+                                          sxml_sequence *sequence) {
     if (items.item_count == 0) {
         *sequence = sxml_sequence_empty();
         return SXML_STATUS_OK;
@@ -979,6 +980,26 @@ static const sxml_cell_class sxml_stored_node_view_class = {
     .sequence_operations = &sxml_stored_node_view_operations,
 };
 
+static sxml_status allocate_stored_node_view(sxml_item_heap *heap, size_t copied_count,
+                                             sxml_stored_node_view_cell **view) {
+    size_t bytes;
+    sxml_status status = sxml_size_multiply(copied_count, sizeof(uint32_t), &bytes);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_size_add(sizeof(sxml_stored_node_view_cell), bytes, &bytes);
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_cell *cell;
+    status = sxml_item_heap_allocate_cell(heap,
+        &(sxml_cell_request){.cell_class = &sxml_stored_node_view_class, .byte_count = bytes,
+                             .alignment = alignof(sxml_stored_node_view_cell)}, &cell);
+    if (status == SXML_STATUS_OK) {
+        *view = (sxml_stored_node_view_cell *)cell;
+    }
+    return status;
+}
+
 static sxml_status make_stored_node_view(sxml_item_heap *heap, sxml_stored_node_span nodes,
                                          bool copies_numbers, sxml_sequence *sequence) {
     if (nodes.count == 0) {
@@ -990,34 +1011,18 @@ static sxml_status make_stored_node_view(sxml_item_heap *heap, sxml_stored_node_
             (sxml_node_reference){.tree = nodes.tree, .node_index = {.index = nodes.numbers[0]}}));
         return SXML_STATUS_OK;
     }
-    size_t number_bytes = 0;
-    size_t cell_bytes = sizeof(sxml_stored_node_view_cell);
-    if (copies_numbers) {
-        sxml_status status = sxml_size_multiply(nodes.count, sizeof(uint32_t), &number_bytes);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_size_add(cell_bytes, number_bytes, &cell_bytes);
-        }
-        if (status != SXML_STATUS_OK) {
-            return status;
-        }
-    }
-    sxml_cell *cell = NULL;
-    const sxml_status status = sxml_item_heap_allocate_cell(heap,
-        &(sxml_cell_request){.cell_class = &sxml_stored_node_view_class,
-                             .byte_count = cell_bytes,
-                             .alignment = alignof(sxml_stored_node_view_cell)},
-        &cell);
+    sxml_stored_node_view_cell *view;
+    const sxml_status status = allocate_stored_node_view(heap, copies_numbers ? nodes.count : 0, &view);
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    sxml_stored_node_view_cell *view = (sxml_stored_node_view_cell *)cell;
     view->nodes = nodes;
     if (copies_numbers) {
-        memcpy(view->copied_numbers, nodes.numbers, number_bytes);
+        memcpy(view->copied_numbers, nodes.numbers, nodes.count * sizeof(uint32_t));
         view->nodes.numbers = view->copied_numbers;
     }
     sxml_tree_retain(nodes.tree);
-    *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, cell);
+    *sequence = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, &view->cell);
     return SXML_STATUS_OK;
 }
 
@@ -1059,6 +1064,71 @@ bool sxml_sequence_is_ordered_stored_node_view(sxml_sequence sequence) {
     return sxml_sequence_read_stored_node_span(sequence, &nodes) && nodes.is_document_ordered;
 }
 
+typedef struct sxml_node_vector_pack {
+    sxml_item_view items;
+    bool takes_references;
+} sxml_node_vector_pack;
+
+/* Large materialized selections from one XML tree can keep just the
+   preorder numbers. Their order and duplicates remain as supplied. */
+static sxml_status try_pack_node_vector(sxml_item_heap *heap, const sxml_node_vector_pack *pack,
+                                        sxml_sequence *result) {
+    *result = sxml_sequence_empty();
+    const sxml_item_view items = pack->items;
+    if (items.item_count < 64 || items.items[0].representation != SXML_ITEM_REPRESENTATION_NODE) {
+        return SXML_STATUS_OK;
+    }
+    sxml_tree *tree = items.items[0].payload.tree;
+    if (tree == NULL || !tree->is_completed_arena) {
+        return SXML_STATUS_OK;
+    }
+    bool ordered = true;
+    uint32_t previous = items.items[0].type_or_node_index;
+    for (size_t i = 0; i < items.item_count; ++i) {
+        const sxml_item item = items.items[i];
+        if (item.representation != SXML_ITEM_REPRESENTATION_NODE || item.payload.tree != tree ||
+            item.namespace_number != 0) {
+            return SXML_STATUS_OK;
+        }
+        ordered = ordered && (i == 0 || item.type_or_node_index > previous);
+        previous = item.type_or_node_index;
+    }
+    sxml_stored_node_view_cell *view;
+    const sxml_status status = allocate_stored_node_view(heap, items.item_count, &view);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    view->nodes = (sxml_stored_node_span){.tree = tree, .numbers = view->copied_numbers,
+        .count = items.item_count, .common_kind = SXML_NODE_KIND_ANY, .is_document_ordered = ordered};
+    for (size_t i = 0; i < items.item_count; ++i) {
+        view->copied_numbers[i] = items.items[i].type_or_node_index;
+    }
+    if (pack->takes_references) {
+        /* Transfer the first reference to the vector. */
+        for (size_t i = 1; i < items.item_count; ++i) {
+            sxml_tree_release(tree);
+        }
+    } else {
+        sxml_tree_retain(tree);
+    }
+    *result = sxml_sequence_from_cell(SXML_ITEM_REPRESENTATION_VECTOR_CELL, &view->cell);
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_sequence_make_vector_taking(sxml_item_heap *heap, sxml_item_view items, sxml_sequence *sequence) {
+    sxml_sequence packed;
+    const sxml_status status = try_pack_node_vector(heap,
+        &(sxml_node_vector_pack){.items = items, .takes_references = true}, &packed);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (packed.content.representation != SXML_ITEM_REPRESENTATION_NONE) {
+        *sequence = packed;
+        return SXML_STATUS_OK;
+    }
+    return make_raw_vector_taking(heap, items, sequence);
+}
+
 sxml_status sxml_sequence_make_vector(sxml_item_heap *item_heap,
                                       sxml_item_view items,
                                       sxml_sequence *sequence) {
@@ -1071,9 +1141,16 @@ sxml_status sxml_sequence_make_vector(sxml_item_heap *item_heap,
         *sequence = sxml_sequence_from_item(items.items[0]);
         return SXML_STATUS_OK;
     }
-    sxml_sequence vector_sequence = sxml_sequence_empty();
-    sxml_status status =
-        sxml_sequence_make_vector_taking(item_heap, items, &vector_sequence);
+    sxml_sequence vector_sequence;
+    sxml_status status = try_pack_node_vector(item_heap, &(sxml_node_vector_pack){.items = items}, &vector_sequence);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (vector_sequence.content.representation != SXML_ITEM_REPRESENTATION_NONE) {
+        *sequence = vector_sequence;
+        return SXML_STATUS_OK;
+    }
+    status = make_raw_vector_taking(item_heap, items, &vector_sequence);
     if (status != SXML_STATUS_OK) {
         return status;
     }

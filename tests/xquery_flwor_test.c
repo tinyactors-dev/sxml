@@ -284,12 +284,14 @@ static const value_case value_cases[] = {
      "empty([]?*), exists($map?*), try { count((1)?*) } catch err:XPTY0004 { 'invalid' })",
      "82 1 81 90 true() true() \"invalid\""},
     {"let $tree := <rows>{for $i in 1 to 80 return <row i='{$i}'/>}</rows>, "
-     "$rows := $tree/row, $left := $rows[position() le 64], $right := $rows[position() ge 32] "
+     "$rows := $tree/row, $left := $rows[position() le 64], $right := $rows[position() ge 32], "
+     "$duplicates := for $i in 1 to 80 return $rows[2] "
      "return (count($left union $right), count($left intersect $right), count($left except $right), "
      "($left intersect $right)[1] is $rows[32], count($left except $left), count($left union ()), "
      "count($left intersect $rows[80]), count($left union <separate/>), "
-     "($left intersect $rows[37]) is $rows[37], count($rows[37] except $left))",
-     "80 33 31 true() 0 64 0 65 true() 0"},
+     "($left intersect $rows[37]) is $rows[37], count($rows[37] except $left), "
+     "count($duplicates), ($duplicates union ()) is $rows[2])",
+     "80 33 31 true() 0 64 0 65 true() 0 80 true()"},
     {"let $items := fold-left(1 to 96, (), fn($out, $i) { ($out, [$i, $i + 1]) }), "
      "$joined := ([-1], $items), $slice := subsequence($joined, 32, 40) "
      "return (count($items), $items[32]?2, $items[33]?2, $items[last()]?2, "
