@@ -2753,5 +2753,20 @@ query from 8,948,906,772 instructions to 1,166,484,103 on Luxembourg.
 The query resolved all 210 distinct node IDs in the first 32
 primary ways and matched BaseX's exact coordinate sums.
 
-These results cover prepared evaluation. A separate Luxembourg
-profile is measuring loading and preparation.
+The separate Luxembourg cost profiles measured the initial load and
+each query preparation in their own Callgrind regions. File reads
+preceded the load region, and each engine prepared the queries in
+the same order over its retained document.
+
+| Luxembourg phase | SXML | BaseX 13.1 |
+| --- | ---: | ---: |
+| Load XML | 649,265,937,497 | 250,050,857,628 |
+| Prepare inventory | 787,168 | 1,082,731,237 |
+| Prepare highway classes | 824,535 | 36,315,104 |
+| Prepare way-node resolution | 1,732,712 | 35,958,895 |
+
+SXML used 2.60 times as many instructions to load Luxembourg.
+Loading dominates a fresh run on either engine. The gains in the
+evaluation table apply once the document is in memory. As in
+Monaco, the BaseX preparation counts include JVM work triggered
+during compilation and optimization.

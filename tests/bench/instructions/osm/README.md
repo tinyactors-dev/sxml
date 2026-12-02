@@ -181,3 +181,17 @@ the corresponding BaseX result byte for byte.
 The earlier SXML build without the bounded scan and join-key
 projection used 8,948,906,772 instructions for way-node resolution
 on the same extract.
+
+The `batch-costs` profiles measured loading and preparation on the
+same Luxembourg snapshot. Each engine read the XML bytes before
+the measured load and used one loaded document for all preparations.
+
+| Luxembourg phase | SXML instructions | BaseX instructions |
+| --- | ---: | ---: |
+| Load XML | 649,265,937,497 | 250,050,857,628 |
+| Prepare inventory | 787,168 | 1,082,731,237 |
+| Prepare highway classes | 824,535 | 36,315,104 |
+| Prepare way-node resolution | 1,732,712 | 35,958,895 |
+
+BaseX binds the document during preparation. Its first preparation
+also includes JVM initialization triggered by the compiler.
