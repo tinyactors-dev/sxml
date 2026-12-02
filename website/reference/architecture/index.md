@@ -739,3 +739,20 @@ Three chain-graph evaluations fell from 25,505,693 to 16,192,751
 instructions. The wide graph moved from 22,048,744 to 21,952,137.
 The graph checksums and a test that retains the caller's original
 map agreed with the previous evaluator.
+
+## Growing private hash blocks in place
+
+Map assembly can keep spare capacity in a private, ordered hash
+block. It appends into that capacity and grows the block
+geometrically when it fills. The hash index still keeps the first
+key and the insertion order. Changes to a shared map still use the
+persistent representations.
+
+| Three native evaluations | Before | After |
+| --- | ---: | ---: |
+| Build and read a 10,000-entry map | 243,040,577 | 67,828,812 |
+| Chain dependency graph | 16,192,751 | 10,652,939 |
+| Wide dependency graph | 21,952,137 | 21,553,748 |
+
+All outputs matched. The map result had 10,000 entries and a key
+sum of 50,005,000.

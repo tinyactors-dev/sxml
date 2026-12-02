@@ -2252,16 +2252,74 @@ sxml_status sxml_map_put_if_absent(sxml_item_heap *item_heap,
 }
 
 bool sxml_map_has_private_assembly(sxml_item_heap *heap, sxml_item map) {
-    if (sxml_map_get_variety(map) != SXML_MAP_VARIETY_PERSISTENT_MAP) {
+    const sxml_map_variety variety = sxml_map_get_variety(map);
+    if (variety != SXML_MAP_VARIETY_PERSISTENT_MAP && variety != SXML_MAP_VARIETY_ENTRY_BLOCK) {
         return false;
     }
-    const sxml_persistent_map *assembly = sxml_persistent_map_of(map);
-    return assembly->cell.state.reference_count == 1 && assembly->cell.item_heap == heap;
+    const sxml_cell *cell = sxml_item_get_cell(map);
+    return cell->state.reference_count == 1 && cell->item_heap == heap;
+}
+
+/* Grow private insertion-order blocks geometrically. Published blocks
+   remain immutable when their reference count is greater than one. */
+static sxml_status grow_private_entry_block(sxml_item_heap *heap, sxml_item *map, size_t capacity) {
+    const sxml_entry_block *old = sxml_entry_block_of(*map);
+    sxml_entry_block *block = NULL;
+    const sxml_status status = sxml_entry_block_allocate(heap, capacity, &block);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    for (size_t index = 0; index < old->entry_count; ++index) {
+        const sxml_map_entry entry = old->entries[index];
+        sxml_map_entry_retain(entry);
+        block->entries[index] = entry;
+        if (block->hash_slots != NULL) {
+            const sxml_key_search search = {.key = entry.key, .key_hash = sxml_atomic_item_hash(entry.key)};
+            sxml_entry_block_index_entry(block, &search, index);
+        }
+    }
+    block->entry_count = old->entry_count;
+    sxml_item_release(*map);
+    *map = sxml_map_item_from_cell(&block->cell, sxml_builtin_type_identifier(SXML_TYPE_MAP));
+    return SXML_STATUS_OK;
 }
 
 sxml_status sxml_map_assembly_put(sxml_item_heap *item_heap, sxml_item *map,
                                   sxml_item key, sxml_sequence value, bool keeps_existing) {
-    if (sxml_map_get_variety(*map) == SXML_MAP_VARIETY_PERSISTENT_MAP && sxml_item_is_atomic(key)) {
+    const sxml_map_variety variety = sxml_map_get_variety(*map);
+    if (variety == SXML_MAP_VARIETY_ENTRY_BLOCK && sxml_item_is_atomic(key) &&
+        sxml_map_has_private_assembly(item_heap, *map)) {
+        sxml_entry_block *block = sxml_entry_block_of(*map);
+        const size_t capacity = (block->cell.byte_count - sizeof(*block)) / sizeof(*block->entries);
+        const sxml_map_request request = {.duplicate_key_policy = keeps_existing
+            ? SXML_DUPLICATE_KEY_POLICY_USE_FIRST : SXML_DUPLICATE_KEY_POLICY_USE_LAST};
+        const sxml_map_entry entry = {.key = key, .value = value};
+        if (block->entry_count < capacity) {
+            return sxml_entry_block_add(block, &request, entry);
+        }
+        const sxml_key_search search = {.key = key,
+            .key_hash = block->hash_slots == NULL ? 0 : sxml_atomic_item_hash(key)};
+        size_t index;
+        if (sxml_entry_block_find(block, &search, &index)) {
+            if (!keeps_existing) {
+                sxml_sequence_retain(value);
+                sxml_sequence_release(block->entries[index].value);
+                block->entries[index].value = value;
+            }
+            return SXML_STATUS_OK;
+        }
+        if (capacity < 32768) {
+            const size_t next = capacity < SXML_MAP_SMALL_ENTRY_COUNT ? SXML_MAP_SMALL_ENTRY_COUNT : capacity * 2;
+            const sxml_status status = grow_private_entry_block(item_heap, map, next);
+            if (status == SXML_STATUS_OK) {
+                return sxml_entry_block_add(sxml_entry_block_of(*map), &request, entry);
+            }
+            if (status != SXML_STATUS_LIMIT_EXCEEDED) {
+                return status;
+            }
+        }
+    }
+    if (variety == SXML_MAP_VARIETY_PERSISTENT_MAP && sxml_item_is_atomic(key)) {
         sxml_persistent_map *accumulator = sxml_persistent_map_of(*map);
         if (accumulator->cell.state.reference_count == 1 && accumulator->cell.item_heap == item_heap) {
             const sxml_key_search search = {.key = key, .key_hash = sxml_atomic_item_hash(key)};
