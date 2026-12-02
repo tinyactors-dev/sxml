@@ -49,6 +49,10 @@ typedef struct sxml_scalar_plan {
 } sxml_scalar_plan;
 
 SXML_NODISCARD sxml_status sxml_compile_scalar_functions(sxml_ir_unit *unit);
+SXML_NODISCARD sxml_status sxml_compile_scalar_map(sxml_allocator allocator,
+                                                  const sxml_ir_function *owner,
+                                                  const sxml_ir_map *map,
+                                                  sxml_scalar_plan **plan);
 bool sxml_write_scalar_functions(const sxml_ir_unit *unit, sxml_text_form_writer *out);
 
 typedef struct sxml_dynamic_context sxml_dynamic_context;
@@ -68,6 +72,9 @@ SXML_NODISCARD sxml_status sxml_evaluate_scalar_filter(const sxml_function_call 
                                                        bool *handled, sxml_sequence *result);
 SXML_NODISCARD sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool every,
                                                            bool *handled, sxml_sequence *result);
+SXML_NODISCARD sxml_status sxml_evaluate_scalar_map(
+    sxml_dynamic_context *context, const sxml_ir_function *owner, const sxml_ir_map *map,
+    sxml_sequence input, sxml_sequence *result, bool *handled);
 
 typedef struct sxml_scalar_projection {
     sxml_sequence value;

@@ -1861,6 +1861,23 @@ static void test_scalar_quantifiers_preserve_short_circuit_order(sxml_test_state
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_scalar_map_regions_keep_demand_and_wide_results(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {
+        .expression_text = TEXT(
+            "(sum((1 to 129) ! (. mod 17)), max(reverse(1 to 129) ! ((. mod 31) + 2)), "
+            "head((1 to 129) ! (1 idiv (2 - .))), "
+            "max((9223372036854775680 to 9223372036854775807) ! (. + 129)))"),
+    };
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("1007 32 1 9223372036854775936")));
+    run.expression_text = TEXT("max((1 to 129) ! (100 idiv (129 - .)))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_DYNAMIC_ERROR);
+    SXML_TEST_EXPECT(state, error_code_is(&run, TEXT("FOAR0001")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
     {.name = "slice_queries_round_trip", .function = test_slice_queries_round_trip},
     {.name = "positional_filters_read_the_known_size", .function = test_positional_filters_read_the_known_size},
@@ -1881,6 +1898,8 @@ static const sxml_test_case xpath_test_cases[] = {
      .function = test_scalar_filter_preserves_order_and_prefix_demand},
     {.name = "scalar_quantifiers_preserve_short_circuit_order",
      .function = test_scalar_quantifiers_preserve_short_circuit_order},
+    {.name = "scalar_map_regions_keep_demand_and_wide_results",
+     .function = test_scalar_map_regions_keep_demand_and_wide_results},
     {.name = "static_context_binds_namespaces_and_variables",
      .function = test_static_context_binds_namespaces_and_variables},
     {.name = "static_base_uri_reaches_functions",

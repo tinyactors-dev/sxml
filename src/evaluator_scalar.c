@@ -31,8 +31,10 @@ typedef struct scalar_value {
 
 typedef struct scalar_action {
     const sxml_ir_function *function;
+    const sxml_scalar_plan *plan;
     scalar_value captures[SXML_SCALAR_MAX_CAPTURES];
     uint8_t capture_count;
+    bool passes_position;
 } scalar_action;
 
 static bool read_value(sxml_item item, scalar_value *value) {
@@ -80,7 +82,7 @@ static void initialize_registers(const sxml_scalar_plan *plan, scalar_frame *fra
 }
 
 static void initialize_action(const scalar_action *action, scalar_frame *frame) {
-    initialize_registers(action->function->scalar_plan, frame);
+    initialize_registers(action->plan, frame);
     const uint8_t first = (uint8_t)(action->function->parameter_count + 1);
     for (uint8_t index = 0; index < action->capture_count; ++index) {
         const scalar_value value = action->captures[index];
@@ -376,7 +378,9 @@ static bool find_scalar_action(sxml_dynamic_context *context, sxml_item item,
                 }
             }
             action->function = function;
+            action->plan = function->scalar_plan;
             action->capture_count = (uint8_t)count;
+            action->passes_position = description.arity == 2;
             return true;
         }
         if (description.body.operations != &sxml_evaluator_coerced_function_body_operations ||
@@ -470,9 +474,9 @@ typedef struct scalar_batch_input {
 /* A linear scalar program has no cross-item state. The compiler can reuse
    slot numbers, so check the current type before each instruction. */
 static bool is_batch_program(const scalar_action *action, bool predicate) {
-    const sxml_scalar_plan *plan = action->function->scalar_plan;
+    const sxml_scalar_plan *plan = action->plan;
     const uint32_t parameter_count = action->function->parameter_count;
-    uint32_t integers = parameter_count == 2 ? bit(1) | bit(2) : bit(1);
+    uint32_t integers = action->passes_position ? bit(1) | bit(2) : bit(1);
     uint32_t booleans = plan->constant_booleans;
     for (uint8_t index = 0; index < action->capture_count; ++index) {
         const uint32_t capture = bit((uint8_t)(parameter_count + 1 + index));
@@ -624,7 +628,7 @@ typedef struct scalar_batch_output {
 
 static bool run_scalar_batches(const scalar_action *action, scalar_batch_input input,
                                 size_t count, scalar_batch_output *results) {
-    const sxml_scalar_plan *plan = action->function->scalar_plan;
+    const sxml_scalar_plan *plan = action->plan;
     const uint32_t arity = action->function->parameter_count;
     int64_t columns[SXML_SCALAR_MAX_SLOTS][SXML_SCALAR_BATCH_SIZE];
     scalar_frame constants;
@@ -644,7 +648,7 @@ static bool run_scalar_batches(const scalar_action *action, scalar_batch_input i
         const size_t length = count - start < SXML_SCALAR_BATCH_SIZE
             ? count - start : SXML_SCALAR_BATCH_SIZE;
         load_input_column(input, start, length, columns[1]);
-        if (arity == 2) {
+        if (action->passes_position) {
             for (size_t lane = 0; lane < length; ++lane) {
                 columns[2][lane] = (int64_t)(start + lane) + 1;
             }
@@ -712,7 +716,7 @@ static sxml_status make_integer_projection(sxml_item_heap *heap, const scalar_ac
         return SXML_STATUS_OK;
     }
     *projection = (sxml_scalar_projection){.value = packed,
-        .steps = count * (uint64_t)action->function->scalar_plan->instruction_count};
+        .steps = count * (uint64_t)action->plan->instruction_count};
     return SXML_STATUS_OK;
 }
 
@@ -738,7 +742,7 @@ sxml_status sxml_try_scalar_integer_projection(
     if (!find_scalar_action(context, action.content, true, &callback)) {
         return SXML_STATUS_OK;
     }
-    const sxml_scalar_plan *plan = callback.function->scalar_plan;
+    const sxml_scalar_plan *plan = callback.plan;
     if (plan->scans_tree || plan->maximum_inline_depth != 0 ||
         count > budget / (16 + (uint64_t)plan->instruction_count * 8) ||
         !is_batch_program(&callback, false)) {
@@ -803,7 +807,7 @@ sxml_status sxml_evaluate_scalar_for_each(const sxml_function_call *call, bool *
     if (!find_scalar_action(context, arguments[1].content, true, &action)) {
         return SXML_STATUS_OK;
     }
-    const sxml_scalar_plan *plan = action.function->scalar_plan;
+    const sxml_scalar_plan *plan = action.plan;
     if (plan->scans_tree || plan->maximum_inline_depth != 0 ||
         count > budget / (16 + (uint64_t)plan->instruction_count * 8)) {
         return SXML_STATUS_OK;
@@ -867,7 +871,7 @@ static bool prepare_batch_predicate(const sxml_function_call *call,
         !find_scalar_action(context, arguments[1].content, true, &predicate->action)) {
         return false;
     }
-    const sxml_scalar_plan *plan = predicate->action.function->scalar_plan;
+    const sxml_scalar_plan *plan = predicate->action.plan;
     if (plan->scans_tree || plan->maximum_inline_depth != 0 ||
         count > budget / (16 + (uint64_t)plan->instruction_count * 8) ||
         !is_batch_program(&predicate->action, true) ||
@@ -897,7 +901,7 @@ sxml_status sxml_evaluate_scalar_filter(const sxml_function_call *call, bool *ha
     status = completed ? sxml_sequence_builder_finish(builder, result) : output.status;
     sxml_sequence_builder_destroy(builder);
     if (status == SXML_STATUS_OK && completed) {
-        const uint64_t operations = predicate.action.function->scalar_plan->instruction_count;
+        const uint64_t operations = predicate.action.plan->instruction_count;
         status = sxml_dynamic_context_charge_steps(context, predicate.count * operations);
         if (status != SXML_STATUS_OK) {
             sxml_sequence_release(*result);
@@ -921,7 +925,7 @@ sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool
         return SXML_STATUS_OK;
     }
     const uint64_t read_count = output.stop_after == 0 ? predicate.count : output.stop_after;
-    const uint64_t operations = predicate.action.function->scalar_plan->instruction_count;
+    const uint64_t operations = predicate.action.plan->instruction_count;
     const sxml_status status =
         sxml_dynamic_context_charge_steps(call->dynamic_context, read_count * operations);
     if (status == SXML_STATUS_OK) {
@@ -930,4 +934,43 @@ sxml_status sxml_evaluate_scalar_quantifier(const sxml_function_call *call, bool
         *handled = true;
     }
     return status;
+}
+
+sxml_status sxml_evaluate_scalar_map(sxml_dynamic_context *context, const sxml_ir_function *owner,
+                                     const sxml_ir_map *map, sxml_sequence input,
+                                     sxml_sequence *result, bool *handled) {
+    *handled = false;
+    uint64_t budget;
+    uint64_t count;
+    scalar_batch_input batch;
+    if (!uses_default_frame_limits(context) || !sxml_dynamic_context_plan_budget(context, &budget) ||
+        !scalar_input_count(input, &count) || count < 128 ||
+        count > INT64_MAX || (uint64_t)(size_t)count != count || !read_batch_input(input, &batch)) {
+        return SXML_STATUS_OK;
+    }
+    sxml_scalar_plan *plan = NULL;
+    sxml_status status = sxml_compile_scalar_map(context->allocator, owner, map, &plan);
+    if (status != SXML_STATUS_OK || plan == NULL) {
+        return status;
+    }
+    const scalar_action action = {.function = owner, .plan = plan,
+        .passes_position = map->focus.context_position.value != 0};
+    sxml_scalar_projection projection = {0};
+    if (count <= budget / (16 + (uint64_t)plan->instruction_count * 8) &&
+        is_batch_program(&action, false)) {
+        status = make_integer_projection(context->item_heap, &action, batch, (size_t)count, &projection);
+    }
+    sxml_allocator_release(context->allocator, plan);
+    if (status != SXML_STATUS_OK ||
+        projection.value.content.representation == SXML_ITEM_REPRESENTATION_NONE) {
+        return status;
+    }
+    status = sxml_dynamic_context_charge_steps(context, projection.steps);
+    if (status != SXML_STATUS_OK) {
+        sxml_sequence_release(projection.value);
+        return status;
+    }
+    *handled = true;
+    *result = projection.value;
+    return SXML_STATUS_OK;
 }

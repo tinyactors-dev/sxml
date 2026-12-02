@@ -4128,11 +4128,22 @@ static sxml_status sxml_machine_step_map(sxml_dynamic_context *context,
             }
             task = sxml_machine_top(context);
         }
-        if ((body->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
-             body->expression_kind == SXML_IR_EXPRESSION_KIND_CONDITIONAL) &&
-            map->flags == 0 && !task->delivers_content &&
+        const bool reads_all = map->flags == 0 && !task->delivers_content &&
             task->input_cursor == NULL && task->output_cursor == NULL &&
-            task->details.loop.item_demand == 0) {
+            task->details.loop.item_demand == 0;
+        if (reads_all && !task->feeds_parent_map &&
+            (body->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
+             body->expression_kind == SXML_IR_EXPRESSION_KIND_BINARY)) {
+            bool handled;
+            sxml_sequence result;
+            status = sxml_evaluate_scalar_map(context, task->function, map,
+                                               task->details.loop.input, &result, &handled);
+            if (status != SXML_STATUS_OK || handled) {
+                return status == SXML_STATUS_OK ? sxml_machine_finish(context, result) : status;
+            }
+        }
+        if (reads_all && (body->expression_kind == SXML_IR_EXPRESSION_KIND_LET ||
+                          body->expression_kind == SXML_IR_EXPRESSION_KIND_CONDITIONAL)) {
             bool handled;
             status = sxml_try_fused_map(context, map, &handled);
             if (handled || status != SXML_STATUS_OK) {

@@ -926,3 +926,17 @@ That preserves an early answer before a later error.
 One evaluation of an `every` that checked 100,000 items and
 a `some` with a late match fell from 671,016,017 to 6,721,162
 native instructions. Both calls still returned `true()`.
+
+## Compiling XPath maps and XQuery loops into blocks
+
+The evaluator can compile a small arithmetic body of `!` or
+`for` once when it sees a long stored integer input. The
+compiler assigns registers to the values used in the loop,
+independent of the size of the surrounding function. The
+engine uses the same blocks as `for-each`, with the input
+value and optional position available in each lane.
+
+One CLI evaluation ran both forms over 100,000 items each.
+It fell from 314,322,027 to 13,227,756 native instructions
+with equal sums. Prefix demand, wider integers, and other
+body shapes keep the existing evaluator.
