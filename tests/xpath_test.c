@@ -2211,7 +2211,35 @@ static void test_integer_subsequence_search_reuses_matched_prefixes(sxml_test_st
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
 }
 
+static void test_deep_equal_compares_stored_integer_sequences(sxml_test_state *state) {
+    fixture test_fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&(fixture_options){0}, &test_fixture) == SXML_STATUS_OK);
+    query_run run = {.expression_text = TEXT(
+        "let $a := (1 to 1000000000) ! (. * 7 mod 29), "
+        "$b := (1 to 1000000000) ! ((. * 36 + 29) mod 29), "
+        "$range := 1 to 1000000000 "
+        "return (deep-equal($a, $b), deep-equal($a, (1 to 1000000000) ! (. * 7 mod 31)), "
+        "deep-equal($range, reverse($range)), deep-equal($range, reverse($range), map{'ordered': false()}), "
+        "deep-equal(map{'key': $a}, map{'key': $b}), "
+        "deep-equal($a, (1 to 900000000) ! (. * 7 mod 29), map{'ordered': false()}))")};
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() false() false() true() true() false()")));
+    run.expression_text = TEXT(
+        "let $a := (-30 to 130) ! (. * 7 mod 29), "
+        "$b := (-30 to 130) ! ((. * 36) mod 29), "
+        "$c := (-30 to 130) ! ((. * 36 + 58) mod 29), "
+        "$column := (1 to 200) ! (. * . mod 29) "
+        "return (deep-equal($a, $b), deep-equal($a, $c), "
+        "deep-equal($column, (1 to 200) ! ((. * . + 29) mod 29)), "
+        "deep-equal($column, $column, map{'items-equal': fn($a, $b) { false() }}))");
+    SXML_TEST_EXPECT(state, run_query(&test_fixture, &run) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(&test_fixture, TEXT("true() false() true() false()")));
+    SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
 static const sxml_test_case xpath_test_cases[] = {
+    {.name = "deep_equal_compares_stored_integer_sequences",
+     .function = test_deep_equal_compares_stored_integer_sequences},
     {.name = "integer_subsequence_search_reuses_matched_prefixes",
      .function = test_integer_subsequence_search_reuses_matched_prefixes},
     {.name = "loop_reads_an_invariant_scalar_register",

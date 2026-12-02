@@ -454,6 +454,8 @@ bool sxml_sequence_read_integer_progression(sxml_sequence sequence, sxml_integer
 SXML_NODISCARD sxml_status sxml_sequence_make_integer_progression(
     sxml_item_heap *heap, sxml_integer_progression values, sxml_sequence *sequence);
 bool sxml_sequence_read_integer_formula(sxml_sequence sequence, sxml_integer_formula *formula);
+/* Also recognizes ascending and descending unit ranges. */
+bool sxml_sequence_read_counted_integer_formula(sxml_sequence sequence, sxml_integer_formula *formula);
 SXML_NODISCARD sxml_status sxml_sequence_make_integer_formula(
     sxml_item_heap *heap, sxml_integer_formula formula, sxml_sequence *sequence);
 

@@ -801,6 +801,100 @@ static sxml_status push_pair(deep_comparison *comparison, const comparison_pair 
     return SXML_STATUS_OK;
 }
 
+/* Equal affine residues describe the same integer values where the two
+   numerators have the same sign. XPath mod keeps the dividend's sign. */
+static int64_t nonnegative_residue(int64_t value, int64_t modulus) {
+    const int64_t remainder = value % modulus;
+    return remainder < 0 ? remainder + modulus : remainder;
+}
+
+static bool compare_integer_formulas(sxml_integer_formula first, sxml_integer_formula second,
+                                     bool ordered, bool *equal) {
+    const uint64_t count = first.numerator.count;
+    if (count != second.numerator.count) {
+        *equal = false;
+        return true;
+    }
+    if (first.modulus == 0 && second.modulus == 0) {
+        const int64_t first_end = sxml_integer_formula_at(first, count - 1);
+        const int64_t second_end = sxml_integer_formula_at(second, count - 1);
+        *equal = (first.numerator.first == second.numerator.first && first_end == second_end) ||
+                 (!ordered && first.numerator.first == second_end && first_end == second.numerator.first);
+        return true;
+    }
+    const int64_t first_value = sxml_integer_formula_at(first, 0);
+    const int64_t second_value = sxml_integer_formula_at(second, 0);
+    if (ordered && (first_value != second_value ||
+                    sxml_integer_formula_at(first, 1) != sxml_integer_formula_at(second, 1))) {
+        *equal = false;
+        return true;
+    }
+    if (first.modulus != second.modulus || first_value != second_value) {
+        return false;
+    }
+    const int64_t modulus = first.modulus;
+    const int64_t stride = nonnegative_residue(first.numerator.step, modulus);
+    if (stride != nonnegative_residue(second.numerator.step, modulus)) {
+        return false;
+    }
+    if ((stride == 0 && first_value == 0) ||
+        ((first.numerator.first < 0) == (second.numerator.first < 0) &&
+         sxml_integer_progression_sign_prefix(first.numerator) ==
+             sxml_integer_progression_sign_prefix(second.numerator))) {
+        *equal = true;
+        return true;
+    }
+    return false;
+}
+
+/* Stored exact integers have no collation, callback, or conversion work. */
+static sxml_status try_integer_sequence_equality(deep_comparison *comparison, sxml_sequence first,
+                                                 sxml_sequence second, bool ordered, bool *handled) {
+    *handled = false;
+    const sxml_function_call *call = comparison->call;
+    uint64_t first_count;
+    uint64_t second_count;
+    uint64_t budget;
+    if (comparison->options.has_items_equal || call->dynamic_context == NULL ||
+        !sxml_sequence_read_stored_count(first, &first_count) || first_count < 32 ||
+        !sxml_sequence_read_stored_count(second, &second_count) || second_count < 32 ||
+        !sxml_dynamic_context_plan_budget(call->dynamic_context, &budget) || budget < 32) {
+        return SXML_STATUS_OK;
+    }
+    sxml_integer_formula left;
+    sxml_integer_formula right;
+    bool equal;
+    if (sxml_sequence_read_counted_integer_formula(first, &left) &&
+        sxml_sequence_read_counted_integer_formula(second, &right) &&
+        compare_integer_formulas(left, right, ordered, &equal)) {
+        *handled = true;
+        comparison->is_equal = equal;
+        return sxml_function_library_charge_steps(call, 32);
+    }
+    if (!ordered || first_count != second_count || first_count > budget / 4) {
+        return SXML_STATUS_OK;
+    }
+    sxml_atomic_vector a;
+    sxml_atomic_vector b;
+    if (!sxml_sequence_read_atomic_vector(first, &a) || !a.all_inline_integers ||
+        !sxml_sequence_read_atomic_vector(second, &b) || !b.all_inline_integers) {
+        return SXML_STATUS_OK;
+    }
+    *handled = true;
+    size_t i = 0;
+    if (a.packed_integers != NULL && b.packed_integers != NULL) {
+        while (i < a.count && a.packed_integers[i] == b.packed_integers[i]) {
+            ++i;
+        }
+    } else {
+        while (i < a.count && sxml_atomic_vector_integer_at(a, i) == sxml_atomic_vector_integer_at(b, i)) {
+            ++i;
+        }
+    }
+    comparison->is_equal = i == a.count;
+    return sxml_function_library_charge_steps(call, (uint64_t)i + 1);
+}
+
 /* Pushes two sequences when they have the same length. */
 static sxml_status push_sequences(deep_comparison *comparison, sxml_sequence first,
                                   sxml_sequence second) {
@@ -817,6 +911,13 @@ static sxml_status push_sequences(deep_comparison *comparison, sxml_sequence fir
     }
     if (first_count == 0) {
         return SXML_STATUS_OK;
+    }
+    if (first_count >= 32) {
+        bool handled;
+        status = try_integer_sequence_equality(comparison, first, second, true, &handled);
+        if (status != SXML_STATUS_OK || handled) {
+            return status;
+        }
     }
     return push_pair(comparison,
                      &(comparison_pair){.kind = SXML_PAIR_KIND_SEQUENCES,
@@ -2278,6 +2379,11 @@ static sxml_status start_comparison(deep_comparison *comparison) {
     }
     if (comparison->options.is_ordered) {
         return push_sequences(comparison, first, second);
+    }
+    bool handled;
+    status = try_integer_sequence_equality(comparison, first, second, false, &handled);
+    if (status != SXML_STATUS_OK || handled) {
+        return status;
     }
     /* "ordered": false: the items of both sequences in any order. */
     unit_list lists[2] = {{.units = NULL}, {.units = NULL}};

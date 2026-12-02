@@ -297,6 +297,22 @@ bool sxml_sequence_read_integer_formula(sxml_sequence sequence, sxml_integer_for
     return true;
 }
 
+bool sxml_sequence_read_counted_integer_formula(sxml_sequence input, sxml_integer_formula *formula) {
+    if (sxml_sequence_read_integer_formula(input, formula)) {
+        return true;
+    }
+    sxml_integer_range bounds;
+    uint64_t count;
+    if (!sxml_sequence_read_integer_range(input, &bounds) || !sxml_sequence_read_stored_count(input, &count)) {
+        return false;
+    }
+    const bool reversed = sxml_sequence_get_representation(input) == SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE;
+    *formula = (sxml_integer_formula){.numerator = {
+        .first = reversed ? bounds.last_integer : bounds.first_integer,
+        .step = reversed ? -1 : 1, .count = count}};
+    return true;
+}
+
 bool sxml_sequence_read_integer_progression(sxml_sequence sequence, sxml_integer_progression *values) {
     sxml_integer_formula formula;
     if (!sxml_sequence_read_integer_formula(sequence, &formula) || formula.modulus != 0) {

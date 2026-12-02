@@ -1420,3 +1420,23 @@ prefix went from 6,896,983,260 to 713,416 native instructions. Both
 versions returned the same three Boolean results. The tests also include
 a billion-item progression whose starting, ending, and contained
 subsequences can be checked without materializing the progression.
+
+## Comparing stored integer sequences
+
+Deep equality can compare progressions by their endpoints. For modular
+progressions it checks the residue and stride, then verifies that the
+numerators stay on the same side of zero at the same positions.
+Ordered comparisons of exact integer columns can compare the stored
+values directly. A user-supplied equality function keeps its ordinary
+per-item calls.
+
+| One evaluation, 200,000 items per input | Before | After |
+| --- | ---: | ---: |
+| Equal modular progressions with different formulas | 82,417,791 | 17,497 |
+| Equal materialized integer columns | 95,930,504 | 19,930,161 |
+
+Both results matched the previous evaluator. A pair of billion-item
+progressions also passed directly and as values in nested maps. The
+earlier scalar call change left the workbook evaluation at 2,520,553,004
+instructions and brought the C experiment query to 665,757,402, with
+identical outputs in both cases.

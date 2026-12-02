@@ -454,29 +454,13 @@ static sxml_status call_exactly_one(const sxml_function_call *call, sxml_sequenc
 
 /* -------------------------------------------------- Positions and edits */
 
-static bool read_counted_integer_formula(sxml_sequence input, sxml_integer_formula *formula) {
-    if (sxml_sequence_read_integer_formula(input, formula)) {
-        return true;
-    }
-    sxml_integer_range bounds;
-    uint64_t count;
-    if (!sxml_sequence_read_integer_range(input, &bounds) || !sxml_sequence_read_stored_count(input, &count)) {
-        return false;
-    }
-    const bool reversed = sxml_sequence_get_representation(input) == SXML_SEQUENCE_REPRESENTATION_DESCENDING_INTEGER_RANGE;
-    *formula = (sxml_integer_formula){.numerator = {
-        .first = reversed ? bounds.last_integer : bounds.first_integer,
-        .step = reversed ? -1 : 1, .count = count}};
-    return true;
-}
-
 static sxml_status try_integer_positions(const sxml_function_call *call, sxml_optional_item target,
                                          sxml_sequence *result, bool *handled) {
     *handled = false;
     sxml_integer_formula formula;
     sxml_index_progression matches;
     if (!target.has_item || target.item.representation != SXML_ITEM_REPRESENTATION_INTEGER ||
-        !read_counted_integer_formula(sxml_function_library_get_argument(call, 0), &formula) ||
+        !sxml_sequence_read_counted_integer_formula(sxml_function_library_get_argument(call, 0), &formula) ||
         !sxml_integer_formula_find(formula, target.item.payload.integer, &matches)) {
         return SXML_STATUS_OK;
     }
@@ -962,7 +946,7 @@ static sxml_status call_distinct_values(const sxml_function_call *call,
     sxml_integer_formula formula;
     uint64_t budget;
     if (call->dynamic_context != NULL && sxml_dynamic_context_plan_budget(call->dynamic_context, &budget) &&
-        budget >= 128 && read_counted_integer_formula(input, &formula) && formula.modulus <= INT32_MAX) {
+        budget >= 128 && sxml_sequence_read_counted_integer_formula(input, &formula) && formula.modulus <= INT32_MAX) {
         status = sxml_function_library_charge_steps(call, 128);
         if (status != SXML_STATUS_OK) {
             return status;
@@ -1556,7 +1540,7 @@ static bool read_integer_search_input(sxml_sequence input, integer_search_input 
             .first = input.content.payload.integer, .count = 1}, .uses_formula = true};
         return true;
     }
-    if (read_counted_integer_formula(input, &view->formula)) {
+    if (sxml_sequence_read_counted_integer_formula(input, &view->formula)) {
         view->uses_formula = true;
         return true;
     }
