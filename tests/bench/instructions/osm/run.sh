@@ -60,6 +60,8 @@ fi
 printf 'phase\tworkload\tsxml_instructions\tbasex_instructions\n' > "$results/results.tsv"
 
 count_instructions() {
+    # Each measured region resets instrumentation. The footer sums the
+    # region's records, even when the header's summary uses an earlier dump.
     awk '/^totals:/ {count=$2} END {if (count > 0) print count; else exit 1}' "$1"
 }
 
