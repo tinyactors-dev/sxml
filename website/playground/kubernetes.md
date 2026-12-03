@@ -23,6 +23,8 @@ A Kubernetes end-to-end job failed a ResourceQuota test. Did the failure persist
 
 ## Ask a different question
 
+Start with **Discover the data** to see which elements and attributes are available across the sample. Copy a path into the editor and select **Run query**. For example, `/ci/run/case[@status = "failed"]` selects the failed cases across all twelve reports. The `@` selects an attribute, and the brackets filter the cases by its value.
+
 Pick a baseline and a run from the history, then edit the query. The two selected IDs are available as `$baseline` and `$run`. In the input XML, `/ci/run` contains the sampled runs, and each `case` points to a test in `/ci/tests/test`.
 
 Try changing `25` in **Largest slowdowns** to include more tests, or edit the timing query to sort by duration before the change. To see the report data the query works with, start from **Inspect the XML**. **Summarize for an agent** produces a copyable Markdown handoff.

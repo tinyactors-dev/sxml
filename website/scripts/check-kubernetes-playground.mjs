@@ -45,7 +45,18 @@ try {
   assert.match(handoff, /2115311265822806016\/artifacts\/junit_01.xml/)
   const passing = { ...variables, run: '2115322341104816128' }
   assert.deepEqual(JSON.parse(evaluate(ciQueries[0].query, passing, 'json')), [])
-  console.log('Verified Kubernetes report metadata, new failures, recurrence, timing, skips, XML evidence, and Markdown handoff.')
+  const discovery = ciQueries.find(preset => preset.label === 'Discover the data')
+  const paths = JSON.parse(evaluate(discovery.query, variables, 'json'))
+  const byPath = new Map(paths.map(row => [row.Path, row]))
+  assert.equal(byPath.size, paths.length)
+  assert.equal(byPath.get('/ci/run').Count, 12)
+  assert.equal(byPath.get('/ci/run/case/failure').Count, 2)
+  assert.ok(byPath.get('/ci/run/case/@seconds').Count < byPath.get('/ci/run/case').Count)
+  assert.match(byPath.get('/ci/tests/test/@name')['Example value'], /^\[It\]/)
+  for (const { Path, Count } of paths) {
+    assert.equal(Number(evaluate(`count(${Path})`, undefined, 'adaptive')), Count, Path)
+  }
+  console.log('Verified Kubernetes report metadata, new failures, recurrence, timing, skips, XML evidence, Markdown handoff, and data paths.')
 } finally {
   context.dispose()
   processor.dispose()

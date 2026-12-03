@@ -115,4 +115,32 @@ return string-join((
   "[Original JUnit report](" || $link || ")"
 ), codepoints-to-string(10))`,
   },
+  {
+    label: 'Discover the data',
+    description: 'List the XML paths you can start a query with. Counts and examples come from all twelve reports.',
+    query: `declare function local:paths($nodes as element()*, $parent as xs:string) as map(*)* {
+  for $node in $nodes
+  group by $name := name($node)
+  order by $name
+  let $path := $parent || "/" || $name
+  return (
+    map {
+      "Path": $path,
+      "Count": count($node),
+      "Example value": substring(normalize-space($node[1]/text()[1]), 1, 72)
+    },
+    for $attribute in $node/@*
+    group by $name := name($attribute)
+    order by $name
+    return map {
+      "Path": $path || "/@" || $name,
+      "Count": count($attribute),
+      "Example value": substring(string($attribute[1]), 1, 72)
+    },
+    local:paths($node/*, $path)
+  )
+};
+
+array { local:paths(/*, "") }`,
+  },
 ]
