@@ -1,0 +1,5 @@
+<!ENTITY % attributes "xmlns:p CDATA 'urn:demo'">
+<!ELEMENT r (p:item)>
+<!ELEMENT p:item EMPTY>
+<!ATTLIST r %attributes;>
+<!ENTITY item "<p:item/>">

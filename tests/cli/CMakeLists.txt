@@ -132,6 +132,7 @@ sxml_add_cli_test(check_validate_dtd EXIT_CODE 1 ARGUMENTS check --validate-dtd 
 sxml_add_cli_test(check_validate_dtd_json EXIT_CODE 1 ARGUMENTS check --validate-dtd --external-entities --format=json dtd/article.xml dtd/invalid.xml well-formed.xml)
 sxml_add_cli_test(check_validate_dtd_internal_only EXIT_CODE 1 ARGUMENTS check --validate-dtd dtd/article.xml)
 sxml_add_cli_test(check_direct_xml_external EXIT_CODE 0 ARGUMENTS check --direct-xml --validate-dtd --external-entities dtd/article.xml)
+sxml_add_cli_test(check_direct_xml_parameter_entity EXIT_CODE 0 ARGUMENTS check --direct-xml --validate-dtd --external-entities dtd/direct-parameter.xml)
 sxml_add_cli_test(check_direct_xml_bad_external EXIT_CODE 1 ARGUMENTS check --direct-xml --external-entities dtd/broken-entity.xml)
 
 # sxml xpath (apps/sxml/README.md): files in tests/cli/input/.
