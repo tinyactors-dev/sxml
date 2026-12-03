@@ -312,3 +312,7 @@ At revision `2423a07cb`, standalone JS passed 589 of 742 cases across the six co
 Direct `static-base-uri()` calls and escaping function items retain the base URI of the module that defines the call or reference. Across all targets, 17 of 18 cases in the static base URI suite passed and one was skipped. [Cross-module test](tests/static_base.py) · [Catalog results](tests/reports/static-base-all.xml)
 
 The updated subtree copy passed 68 of 165 cases in the standalone JS `insn/copy` suite. There were 24 failures and 73 skips. Twelve previous failures passed, including checked cases that distinguish used and unused namespace bindings. [XSLT copy results](tests/reports/namespace-copy-js.xml)
+
+The compiler also links XQuery definitions of `fn:parts-of-dateTime` and `fn:build-dateTime`. Calendar components cross the module boundary as a standard `fn:dateTime-record`. The linker follows dependencies through private functions, constants and referenced type declarations. Thirteen runtime inputs exercise partial dates, timezones and invalid component combinations on C, JS and Wasm. [Calendar record tests](tests/calendar_records.py)
+
+All 134 vendored composite cast and castability cases passed on all three targets at `c0f9065d4`. [Composite cast results](tests/reports/composite-casts-all.xml)
