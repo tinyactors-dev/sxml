@@ -1,0 +1,57 @@
+<conformance revision="9be00dc07bad26e5b0808bf99dc512b17837451f" targets="all" passed="348" failed="10" skipped="39" optimization="0" timeout="240.0">
+  <suite name="fn/codepoints-to-string" passed="97" failed="0" skipped="13">
+    <skipped case="K-CodepointToStringFunc-1">dependency</skipped>
+    <skipped case="K-CodepointToStringFunc-11">dependency</skipped>
+    <skipped case="K-CodepointToStringFunc-11b">dependency</skipped>
+    <skipped case="K-CodepointToStringFunc-12">dependency</skipped>
+    <skipped case="K-CodepointToStringFunc-12b">dependency</skipped>
+    <skipped case="K-CodepointToStringFunc-8">dependency</skipped>
+    <skipped case="K-CodepointToStringFunc-8a">dependency</skipped>
+    <skipped case="cbcl-codepoints-to-string-002">dependency</skipped>
+    <skipped case="cbcl-codepoints-to-string-003">dependency</skipped>
+    <skipped case="cbcl-codepoints-to-string-004">dependency</skipped>
+    <skipped case="cbcl-codepoints-to-string-023">dependency</skipped>
+    <skipped case="cbcl-codepoints-to-string-024">dependency</skipped>
+    <skipped case="fn-codepoints-to-string1args-4">dependency</skipped>
+  </suite>
+  <suite name="fn/collation" passed="65" failed="8" skipped="16">
+    <failed case="fn-collation-UCA-001">Error: portable query error 100</failed>
+    <failed case="fn-collation-UCA-003">Error: portable query error 100</failed>
+    <failed case="fn-collation-UCA-004">Error: portable query error 100</failed>
+    <failed case="fn-collation-UCA-005">Error: portable query error 100</failed>
+    <failed case="fn-collation-UCA-006">Error: portable query error 100</failed>
+    <failed case="fn-collation-UCA-007">Error: portable query error 100</failed>
+    <failed case="fn-collation-UCA-008">Error: portable query error 100</failed>
+    <failed case="fn-collation-UCA-010">Error: portable query error 100</failed>
+    <skipped case="fn-collation-UCA-011">dependency</skipped>
+    <skipped case="fn-collation-UCA-012">dependency</skipped>
+    <skipped case="fn-collation-UCA-013">dependency</skipped>
+    <skipped case="fn-collation-UCA-014">dependency</skipped>
+    <skipped case="fn-collation-UCA-015">dependency</skipped>
+    <skipped case="fn-collation-UCA-016">dependency</skipped>
+    <skipped case="fn-collation-UCA-017">dependency</skipped>
+    <skipped case="fn-collation-UCA-018">dependency</skipped>
+    <skipped case="fn-collation-UCA-019">dependency</skipped>
+    <skipped case="fn-collation-UCA-020">dependency</skipped>
+    <skipped case="fn-collation-UCA-021">dependency</skipped>
+    <skipped case="fn-collation-UCA-022">dependency</skipped>
+    <skipped case="fn-collation-UCA-022a">dependency</skipped>
+    <skipped case="fn-collation-UCA-023">dependency</skipped>
+    <skipped case="fn-collation-UCA-reorder-codes-002">dependency</skipped>
+    <skipped case="fn-collation-UCA-reorder-codes-003">dependency</skipped>
+  </suite>
+  <suite name="fn/replace" passed="186" failed="2" skipped="10">
+    <skipped case="K-ReplaceFunc-3">dependency</skipped>
+    <skipped case="K-ReplaceFunc-5">dependency</skipped>
+    <skipped case="cbcl-fn-replace-002">dependency</skipped>
+    <skipped case="cbcl-fn-replace-003">dependency</skipped>
+    <skipped case="cbcl-fn-replace-004">dependency</skipped>
+    <skipped case="cbcl-fn-replace-005">dependency</skipped>
+    <failed case="fn-replace-110">line 26, column 119, static_call: unsupported function replace#3</failed>
+    <failed case="fn-replace-113">line 28, column 26, static_call: unsupported function function-lookup#5</failed>
+    <skipped case="fn-replace-306">dependency</skipped>
+    <skipped case="fn-replace-307">dependency</skipped>
+    <skipped case="fn-replace-308">dependency</skipped>
+    <skipped case="fn-replace-6">dependency</skipped>
+  </suite>
+</conformance>

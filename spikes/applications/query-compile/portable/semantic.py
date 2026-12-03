@@ -733,6 +733,14 @@ class Compiler:
                     default=self.default_collation(n)
                     return self.operation(b,('deep-equal-collation',default),args,
                                           lambda bb,*ss:compare(self,ns,ss,bb,default))
+            if ns=='xslt-private' and name in ('key-name','key-index','key-normalize'):
+                from . import stylesheet_keys
+                if name=='key-name':
+                    return stylesheet_keys.key_name(self,b,args[0],scope(self,n))
+                if name=='key-index':
+                    return self.operation(b,(ns,name),[*args,reg('active')],
+                                          lambda bb,*ss:stylesheet_keys.index(self,bb,*ss))
+                return self.operation(b,(ns,name),args,lambda bb,*ss:stylesheet_keys.normalize(self,bb,*ss))
             if (ns,name)==('fn','regex') and len(args) in (1,2):
                 from .regex_records import compile_record
                 record=compile_record(self,b,args)
@@ -2033,7 +2041,9 @@ class Compiler:
         catches=[n for n in nodes if n.tag=='catch']
         details=any(observed(self,c) for c in catches)
         wild=any(len(test.attrib)==1 for c in catches for test in c.findall('test'))
-        self.error_slot=len(self.gs)+int(self.uses_document_pool)+1 if details or wild else 0
+        reserved=len(self.gs)+int(self.uses_document_pool)
+        self.key_slot=reserved+1 if any(n.get('builtin') in ('key-index','key-normalize') for n in nodes) else 0
+        self.error_slot=reserved+bool(self.key_slot)+1 if details or wild else 0
         self.location_slot=self.error_slot+1 if details else 0
         self.observes_base=any(n.get('builtin',n.get('name'))=='base-uri' and n.get('namespace')=='fn' for n in nodes)
         self.observes_namespaces=any(n.tag=='namespace_constructor' or n.get('axis')=='namespace' or n.get('builtin') in
@@ -2090,7 +2100,7 @@ class Compiler:
         register(self);rounding(self)
         b=self.helper(symbol,['input'])
         # Use register "state" in the wrapper as well as in every callee.
-        state=b.record([self.empty]+[lit(0) for _ in range(len(self.gs)+int(self.uses_document_pool)+bool(self.error_slot)+bool(self.location_slot))])
+        state=b.record([self.empty]+[lit(0) for _ in range(len(self.gs)+int(self.uses_document_pool)+bool(self.key_slot)+bool(self.error_slot)+bool(self.location_slot))])
         b.body.append(node('let',state,name='state'))
         for id,(typ,v) in self.folded_ids.items():
             b.write(self.state,lit(int(id)),self.frozen(typ,v))
