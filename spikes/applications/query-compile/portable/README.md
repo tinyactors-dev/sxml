@@ -227,7 +227,7 @@ For untyped source documents the compiler takes the expanded name tests, declara
 
 ## Collection conformance
 
-XPath 4.0 map constructors can combine explicit entries, sequences of maps and JNodes. A keyed JNode contributes its key and entire value sequence. A root JNode can contribute maps. Computed keys are atomized and duplicate keys use XDM same-key equality, including across numeric types. The same lowering handles `xsl:map`. [Map construction tests](tests/map_constructor.py)
+XPath 4.0 map constructors can combine explicit entries, sequences of maps and JNodes. A keyed JNode contributes its key and entire value sequence. A root JNode can contribute maps. Computed keys are atomized and duplicate keys use XDM same-key equality, including across numeric types. The same lowering handles `xsl:map`. Across the three QT4 constructor suites, 66 of 98 cases passed on all three targets at `9309ac392`, with 11 failures and 21 skips. [Constructor catalog results](tests/reports/constructors-all.xml) · [Map construction tests](tests/map_constructor.py)
 
 The two reports cover all 898 cases in the 46 vendored QT4 map and array suites. Each report identifies the tested revision, gives per-suite totals and lists every failure and skip with its diagnostic. A pass in the three-target report requires the C, standalone JavaScript and core Wasm results to satisfy the catalog assertion. The runner preserves derived string and integer types. For results such as nodes that share a parent, it evaluates the published assertion against the live values in the compiled application and independently in SXML. [C, JS and Wasm](tests/reports/collections-all.xml) · [Standalone JS](tests/reports/collections-js.xml)
 

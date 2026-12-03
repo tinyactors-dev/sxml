@@ -1,0 +1,40 @@
+<conformance revision="9309ac392cbca51e0bff2cb8c0c116ce69f46375" targets="all" passed="66" failed="11" skipped="21" timeout="90.0">
+  <suite name="prod/CurlyArrayConstructor" passed="2" failed="0" skipped="3">
+    <skipped case="CurlyArray-006">standalone prolog</skipped>
+    <skipped case="CurlyArray-008">standalone prolog</skipped>
+    <skipped case="CurlyArray-010">standalone prolog</skipped>
+  </suite>
+  <suite name="prod/MapConstructor" passed="61" failed="11" skipped="14">
+    <skipped case="MapConstructor-010">dependency</skipped>
+    <skipped case="MapConstructor-011">dependency</skipped>
+    <skipped case="MapConstructor-016">dependency</skipped>
+    <skipped case="MapConstructor-016a">standalone prolog</skipped>
+    <skipped case="MapConstructor-018">dependency</skipped>
+    <skipped case="MapConstructor-018a">standalone prolog</skipped>
+    <failed case="MapConstructor-023">line 22, column 85, static_call: unsupported function current-date#0</failed>
+    <failed case="MapConstructor-024">line 22, column 85, static_call: unsupported function current-date#0</failed>
+    <skipped case="MapConstructor-025">dependency</skipped>
+    <skipped case="MapConstructor-026">standalone prolog</skipped>
+    <skipped case="MapConstructor-027">standalone prolog</skipped>
+    <skipped case="MapConstructor-028">standalone prolog</skipped>
+    <skipped case="MapConstructor-029">standalone prolog</skipped>
+    <skipped case="MapConstructor-030">standalone prolog</skipped>
+    <skipped case="MapConstructor-031">standalone prolog</skipped>
+    <skipped case="MapConstructor-032">standalone prolog</skipped>
+    <failed case="MapConstructor-041">line 22, column 47, cast: cast to registered-13</failed>
+    <failed case="MapConstructor-042">line 22, column 47, cast: cast to registered-13</failed>
+    <failed case="MapConstructor-420">line 22, column 59, cast: cast to registered-14</failed>
+    <failed case="MapConstructor-421">line 22, column 59, cast: cast to registered-14</failed>
+    <failed case="MapConstructor-422">line 22, column 59, cast: cast to registered-14</failed>
+    <failed case="MapConstructor-424">line 22, column 43, static_call: unsupported function current-date#0</failed>
+    <failed case="MapConstructor-426">line 22, column 42, static_call: unsupported function current-date#0</failed>
+    <failed case="MapConstructor-450">line 22, column 51, static_call: unsupported function current-date#0</failed>
+    <failed case="MapConstructor-451">line 22, column 51, static_call: unsupported function current-date#0</failed>
+  </suite>
+  <suite name="prod/SquareArrayConstructor" passed="3" failed="0" skipped="4">
+    <skipped case="SquareArray-005">standalone prolog</skipped>
+    <skipped case="SquareArray-007">standalone prolog</skipped>
+    <skipped case="SquareArray-009">standalone prolog</skipped>
+    <skipped case="SquareArray-011">standalone prolog</skipped>
+  </suite>
+</conformance>
