@@ -92,16 +92,15 @@ def builtin(c,ns,name,args,b,default):
         code=b.bind(lit(c.errors['FOER0000']));given=b.branch(read(args[0]))
         q=typed(given,single(given,args[0]),QNAME);c.uses_error_qname=True
         given.set(code,call('errorQName',q));return b.bind(op('fail',code))
+    if ns=='fn' and ((name in ('expanded-QName','in-scope-prefixes','in-scope-namespaces') and arity==1)
+                     or (name in ('resolve-QName','namespace-uri-for-prefix') and arity==2)):
+        from .namespaces import builtin as namespace_builtin
+        return namespace_builtin(c,b,name,args)
     if ns=='fn' and name=='QName' and arity==2:
-        from .leaf_nodes import ncname
+        from .namespaces import split_name
         uri=c.string_of(b,args[0]);lex=typed(b,single(b,args[1]),STR)
-        prefix=b.bind(c.empty_string);local=b.bind(lex)
-        def colon(bb,ch,i):
-            found=bb.branch(eq(ch,lit(58)));found.set(prefix,call('slice',lex,Z,i))
-            ncname(found,prefix,'FOCA0002');require(found,read(uri),'FOCA0002')
-            start=found.bind(add1(i));found.set(local,call('slice',lex,start,op('sub',read(lex),start)))
-            found.body.append(node('break'))
-        each(b,lex,colon);ncname(b,local,'FOCA0002')
+        prefix,local=split_name(c,b,lex)
+        require(b,either(op('not',read(prefix)),read(uri)),'FOCA0002')
         return value(b,QNAME,b.record([local,uri,prefix]))
     if ns=='fn' and name=='number' and arity==1:
         nan=c.struct([DOUBLE,int(c.struct([0,0x7ff80000]).get('value'))])

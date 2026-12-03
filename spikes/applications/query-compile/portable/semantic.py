@@ -26,7 +26,7 @@ KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':CO
 ERRORS = {name:i+100 for i,name in enumerate((
     'XPTY0004','XPDY0002','FORG0006','FOAY0001','XQDY0137','FOAR0001',
     'FOCH0002','XTDE1030','XTDE1035','XPDY0050','XQDY0054','FOER0000',
-    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001','XTTE3180','XTTE3375','XPTY0117','FOCH0005'))}
+    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001','XTTE3180','XTTE3375','XPTY0117','FOCH0005','FONS0004'))}
 
 def field(p,i): return read(p,lit(i))
 def data(p): return field(p,1)
@@ -1625,6 +1625,8 @@ class Compiler:
             t=pending.pop().split(':')[-1]
             if t not in boundary:
                 boundary.add(t);pending.extend(self.lower.records.get(t,{}).values())
+        self.observes_namespaces=any(n.get('axis')=='namespace' or n.get('builtin') in
+                                     ('in-scope-prefixes','in-scope-namespaces','namespace-uri-for-prefix','resolve-QName') for n in nodes)
         self.jnodes=any(n.get('builtin') in ('jtree','members','of-members','jvalue','jkey') or
                         (n.tag=='map' and int(n.get('flags',0)) & 2) or n.tag=='step' for n in nodes)
         self.untyped=sheet or any(n.get('builtin') in ('parse-xml','parse-xml-fragment') or n.tag in ('step','element_constructor','attribute_constructor','text_constructor',
@@ -1741,31 +1743,35 @@ class Compiler:
         # Build a fresh tree. Content nodes are copied, including their
         # attributes. A node handle and its parent never change after return.
         flags=int(n.get('flags'));xslt=bool(flags&8)
-        need(not (flags & ~(4|8|128|256)) and n.get('namespaces')=='0','namespace or serialization construction flags')
+        bindings=tuple((a.get('prefix'),a.get('uri')) for a in n.findall('binding'))
+        need(not (flags & ~(4|8|128|256)) and len(bindings)==int(n.get('namespaces')),
+             'unsupported construction flags or missing namespace bindings')
         kind={'element_constructor':ELEM,'attribute_constructor':ATTR,'text_constructor':TEXT,'document_constructor':DOC}[n.tag]
         name=uri=prefix=self.empty_string
         if n[0].tag!='absent':
             q=typed(b,single(b,self.atom(n[0],env,b)),QNAME)
             name,uri,prefix=read(q),data(q),field(q,2)
         text=self.string_of(b,self.atom(n[1],env,b)) if n[1].tag!='absent' else self.empty_string
-        content=self.expr(n[2],env,b) if len(n)>2 else self.empty
-        return self.operation(b,('construct',kind,xslt),[name,uri,text,content,prefix],
-                              lambda bb,k,u,t,c,p:self.assemble(bb,kind,xslt,k,u,t,c,p))
+        content=self.expr(n[2],env,b) if len(n)>2 and n[2].tag!='binding' else self.empty
+        if not self.observes_namespaces:bindings=()
+        return self.operation(b,('construct',kind,xslt,bindings),[name,uri,text,content,prefix],
+                              lambda bb,k,u,t,c,p:self.assemble(bb,kind,xslt,k,u,t,c,p,bindings=bindings))
 
-    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None):
+    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=()):
         tree=b.record([self.empty]);buf=builder(b)
         desc=b.record([lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree,self.empty_string if prefix is None else prefix])
         root=box(b,NODE,desc);push(b,buf,root)
-        if namespace_source is not None:
-            # Namespace rows in the input tape describe the in-scope bindings of
-            # their owner, including inherited bindings. They precede attributes.
-            namespaces=self.step(node('step',axis='namespace',type='namespace'),b,namespace_source)
-            def binding(bb,item,_):
-                old=data(item);rank=bb.bind(read(buf))
-                copied=bb.record([lit(NAMESPACE),rank,root,add1(rank),field(old,4),
-                                  field(old,5),field(old,6),tree,field(old,8)])
-                push(bb,buf,box(bb,NODE,copied))
-            each(b,namespaces,binding)
+        if kind==ELEM and self.observes_namespaces:
+            from .namespaces import register
+            register(self)
+            def declare(bb,p,u):
+                bb.bind(call('declareNamespace',buf,root,tree,p,u))
+            if namespace_source is not None:
+                namespaces=self.step(node('step',axis='namespace',type='namespace'),b,namespace_source)
+                each(b,namespaces,lambda bb,it,i:declare(bb,field(data(it),4),field(data(it),6)))
+            declare(b,self.string('xml'),self.string('http://www.w3.org/XML/1998/namespace'))
+            for p,u in bindings:declare(b,self.string(p),self.string(u))
+            declare(b,self.empty_string if prefix is None else prefix,uri)
         if kind in (DOC,ELEM):
             chars=builder(b);pending=builder(b);child_seen=b.bind(lit(0))
             atomic=b.bind(lit(0));flat=builder(b);b.bind(call('contentItems',flat,content))
@@ -1787,7 +1793,9 @@ class Compiler:
                 skip=bb.bind(lit(0));attr=bb.branch(eq(typ,lit(ATTR)))
                 require(attr,op('not',child_seen),'XTDE0410' if xslt else 'XQTY0024')
                 require(attr,lit(int(kind==ELEM)))
-                link=attr.bind(data(read(buf)))
+                if kind==ELEM and self.observes_namespaces:
+                    named=attr.branch(read(field(d,8)));declare(named,field(d,8),field(d,5))
+                link=attr.bind(data(buf))
                 loop=attr.child(node('while',link))
                 prev=loop.bind(data(read(link)))
                 same=both(eq(read(prev),lit(ATTR)),both(call('string_eq',field(prev,4),field(d,4)),call('string_eq',field(prev,5),field(d,5))))

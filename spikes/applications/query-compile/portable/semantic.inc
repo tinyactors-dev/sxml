@@ -196,7 +196,16 @@ static void sem_expr(sxml_ir_expression_index id) {
         sxml_ir_node_construction c=e->node_construction;
         printf(" flags=\"%u\" namespaces=\"%u\" nameNamespaces=\"%u\"",c.construction_flags,
                c.namespace_bindings.namespace_binding_count,c.name_namespaces.namespace_binding_count);
-        OPEN();sem_atom(c.name);sem_atom(c.value);if(c.content.value)sem_expr(c.content);break;
+        OPEN();sem_atom(c.name);sem_atom(c.value);if(c.content.value)sem_expr(c.content);
+        const sxml_namespace_binding_view bindings=sxml_ir_unit_get_namespace_bindings(unit,c.namespace_bindings);
+        for (size_t j=0;j<bindings.namespace_binding_count;++j) {
+            const sxml_namespace_binding binding=bindings.namespace_bindings[j];
+            sxml_byte_view prefix,uri;
+            check(sxml_name_pool_get_namespace_prefix(sxml_processor_get_name_pool(processor),binding.namespace_prefix,&prefix));
+            check(sxml_name_pool_get_namespace_uri(sxml_processor_get_name_pool(processor),binding.namespace_uri,&uri));
+            fputs("<binding",stdout);sem_string("prefix",prefix);sem_string("uri",uri);fputs("/>",stdout);
+        }
+        break;
     }
     K(TRY_CATCH): {
         OPEN();sem_expr(e->try_catch.body);
