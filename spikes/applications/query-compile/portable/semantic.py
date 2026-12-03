@@ -567,7 +567,7 @@ class Compiler:
                 # Focus-dependent zero-argument functions need their own capture rule.
                 return args[0]
             from .traversal import NAMES
-            if (ns=='fn' and name=='apply') or name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
+            if (ns=='fn' and (name=='apply' or name=='parse-json' and len(args)==2)) or name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
                 return self.builtin(ns,name,args,b,self.default_collation(n))
             default=self.default_collation(n)
             return self.operation(b,('builtin',ns,name,len(args),default),args,lambda bb,*ss:self.builtin(ns,name,ss,bb,default))
@@ -1042,10 +1042,12 @@ class Compiler:
         if ns=='fn' and name=='apply' and arity==2:
             self.uses_apply=True
             return b.bind(call('applyArguments',self.state,reg('active'),single(b,s),typed(b,single(b,args[1]),ARRAY)))
-        if ns=='fn' and name=='parse-json' and arity==1:
-            from .json_values import register
-            register(self);out=b.bind(self.empty);given=b.branch(read(s))
-            given.set(out,call('jsonRead',typed(given,single(given,s),STR)));return out
+        if ns=='fn' and name=='parse-json' and arity in (1,2):
+            from .json_values import options, register
+            reader=register(self,arity==2);out=b.bind(self.empty);given=b.branch(read(s))
+            text=typed(given,single(given,s),STR)
+            params=[options(self,given,args[1]),self.state,reg('active')] if arity==2 else []
+            given.set(out,call(reader,text,*params));return out
         if ns=='xs' and arity==1:
             return self.cast(node('cast',type=name,optional='1'),b,s)
         if ns=='fn' and name=='function-name' and arity==1:
