@@ -3,20 +3,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "../tools/build-book-listings.sh",
+    "predev": "../tools/build-site-docs.sh && ../tools/build-book-listings.sh",
     "dev": "vitepress dev",
     "check:xsd": "node scripts/check-xsd-examples.mjs",
     "check:languages": "node scripts/check-language-examples.mjs",
     "check:playground": "node scripts/check-estonia-playground.mjs",
-    "prebuild": "../tools/build-book-listings.sh",
+    "prebuild": "../tools/build-site-docs.sh && ../tools/build-book-listings.sh",
     "build": "vitepress build",
     "preview": "vitepress preview"
   },
   "devDependencies": {
+    "@types/node": "22.20.5",
     "shiki": "2.5.0",
+    "typescript": "5.9.3",
     "vitepress": "1.6.4"
   },
   "dependencies": {
-    "@tinyactors/sxml": "0.4.0"
+    "@tinyactors/sxml": "0.5.0"
   }
 }

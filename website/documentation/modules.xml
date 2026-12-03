@@ -1,0 +1,22 @@
+<documentation>
+  <module id="memory" title="Allocation and buffers" guide="hosts">Use host allocators for ownership and bounded allocation. Use arenas for shared lifetimes, or caller-provided aligned memory for objects that support initialization in place.</module>
+  <module id="name" title="Names and namespaces" guide="execution">Intern expanded names in one name pool before passing them to a compiler, builder, or resolver. Names belong to that pool.</module>
+  <module id="processor" title="Processor and host services" guide="c">A processor owns the name pool, type registry, and item heap. Its configuration provides the host’s limits, resolution policy, optional language features, and allocation.</module>
+  <module id="schema" title="XSD and DTD validation" guide="validation">Build a schema from documents, validate a tree or events, and send diagnostics or typed events to an application-defined destination.</module>
+  <module id="schematron" title="Schematron" guide="validation">Compile rule and phase declarations and run them against a document. Inspect typed reports or retain SVRL for tooling that understands it.</module>
+  <module id="serialize" title="Serialization and sinks" guide="formats">Choose a serialization method for an XDM sequence, then send bytes to a stream or capture them in an owned buffer.</module>
+  <module id="status" title="Status and diagnostics" guide="hosts">Use status codes for control flow and diagnostic records for errors a person can act on. Keep source locations if diagnostics need to point into input.</module>
+  <module id="storage" title="Snapshot storage" guide="storage">Use positioned reads from one immutable generation and conditional publication from private staging. The host chooses how to lay out bytes and navigate them.</module>
+  <module id="string" title="Strings and encoding" guide="formats">Use UTF-8 views for text crossing the C interface and explicit byte counts for inputs that might contain NULs or use an external encoding.</module>
+  <module id="tree" title="Trees and builder events" guide="streaming">Access persistent nodes through tree operations or consume callback events. Own the tree or retain an item referring to it when node identities must survive a call.</module>
+  <module id="types" title="XDM types" guide="execution">Names, type handles, facets and node tests express XDM typing constraints. The registry owns interned definitions.</module>
+  <module id="view" title="Borrowed byte and memory views" guide="hosts">Pass a pointer and a count together to delimit borrowed memory. The owner controls the lifetime and mutable views require writable storage.</module>
+  <module id="xdm" title="XDM values" guide="execution">Use sequences, atomic values, nodes, maps, arrays, and function items to cross the boundary between the evaluator and the application.</module>
+  <module id="xml" title="XML parsing" guide="streaming">Drive a builder from a byte buffer or a sequential reader. Parser limits and entity resolution are explicit at this boundary.</module>
+  <module id="exi" title="EXI encoding and decoding" guide="formats">Turn XML events into EXI or EXI back into events. Agree on the stream options and schema identity before consuming a schema-informed stream.</module>
+  <module id="xpath" title="XPath compiler and evaluator" guide="execution">Compile against a static context, bind a dynamic context for each run, and release the owned result sequence after use.</module>
+  <module id="xquery" title="XQuery modules and evaluation" guide="execution">Compile a main module and its dependencies, then supply context, variable values, and any update or output destinations required by the request.</module>
+  <module id="xslt" title="XSLT and result documents" guide="execution">Compile stylesheets, invoke templates or functions, then route the principal result and any secondary result documents through host-provided destinations.</module>
+  <module id="version" title="Version and build identity" guide="c">Compare the public version macros and runtime version when checking the library an application was built against.</module>
+  <module id="export" title="Public ABI declarations" guide="c">The public headers apply compiler annotations and shared-library visibility through these definitions.</module>
+</documentation>

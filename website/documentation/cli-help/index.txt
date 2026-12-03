@@ -1,0 +1,42 @@
+sxml - check, validate, query, transform and encode XML documents
+
+Usage: sxml [--version] COMMAND [ARGUMENT...]
+
+sxml checks XML 1.0 and 1.1 documents, validates them against DTDs
+and XSD 1.1 schemas, evaluates XPath 4.0 expressions and XQuery 4.0
+queries, runs XSLT 4.0 stylesheets, and writes and reads EXI 1.0
+streams. Results go to standard output, errors to standard error.
+Documents, schemas and modules are read from local files; sxml never
+uses the network. A FILE operand of - reads standard input.
+
+Exit status: 0 on success; 1 when the operation fails (a document
+is not well-formed or not valid, a query or stylesheet raises an
+error); 2 for a usage error; 3 when a file cannot be read or
+written; 4 for an internal error or an exceeded limit.
+
+Commands:
+  help       Show help for the program or for one command
+  check      Check that XML documents are well-formed
+  decode     Write an EXI stream as an XML document
+  encode     Write an XML document as an EXI stream
+  serialize  Parse an XML document and write it out again
+  transform  Transform a document with an XSLT 4.0 stylesheet
+  validate   Validate XML documents against an XSD 1.1 schema or Schematron rules
+  version    Print the sxml version
+  xpath      Evaluate an XPath 4.0 expression
+  xquery     Run an XQuery 4.0 query
+
+Options:
+  -h, --help     Show this help and exit
+      --version  Print the version and exit
+
+Examples:
+  sxml check draft.xml
+  sxml validate --schema=draft.xsd draft.xml
+  sxml xpath --context-item=draft.xml '//section/name/string()'
+  sxml xquery --context-item=draft.xml requirements.xq
+  sxml transform outline.xsl draft.xml
+  sxml encode --output=draft.exi draft.xml
+
+Run 'sxml help COMMAND' for help on one command.
+Report bugs at https://github.com/tinyactors-dev/sxml/issues

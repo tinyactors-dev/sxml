@@ -174,9 +174,10 @@ memory: `xsl:source-document streamable="yes"`, or the principal source
 that `transform({ streamedSource: uri })` names, when the initial mode is
 streamable. `fn:doc` and other uses read the chunks whole into the
 module, but not into JavaScript. For the other kinds, the package joins
-the chunks first. `Processor.parse` takes the whole text: the C API has
-no public incremental parse (D233), so for a large document, evaluate
-`doc($uri)` with a chunk source.
+the chunks first. `Processor.parse` takes the whole text. For a large document,
+resolve it as a chunk source. A streamable stylesheet can then use it
+through its source document or streamed principal source. Native embedders
+can call `sxml_xml_parser_parse_reader` directly to deliver parser events.
 
 Measured with Node.js 22, for output of 108.7 MB (1.8 million elements;
 module memory, peak JavaScript heap):

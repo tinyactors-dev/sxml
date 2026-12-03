@@ -21,7 +21,8 @@ const languageSections: DefaultTheme.SidebarItem[] = [
 ]
 // Put the generated language topics after the index and other guides.
 const [referenceIndex, languageGuides, ...functionSections] = referenceSidebar
-const architecture = { text: 'Architecture', link: '/reference/architecture/' }
+const architecture = { text: "Architecture", link: "/reference/architecture/" }
+const docsSidebars = JSON.parse(readFileSync(new URL("../guide/sidebar.json", import.meta.url), "utf8")) as Record<string, DefaultTheme.SidebarItem[]>
 const bookSidebar = JSON.parse(
   readFileSync(new URL('../book/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
@@ -67,11 +68,13 @@ export default defineConfig({
   markdown: { languages: customGrammars },
   // The reference's data files are static files in public/, not pages.
   ignoreDeadLinks: [
+    /^\/api\//,
+    /^\/llms\.txt$/,
     /^\/reference\/functions\.(xml|xsd)$/,
     /^\/book\/assets\/loan(?:-one-off)?\.xlsx$/,
   ],
   // The pipeline example's files (pipeline/AGENTS.md among them) are data, not pages.
-  srcExclude: ['pipeline/**'],
+  srcExclude: ['pipeline/**', 'public/api/**'],
   outDir: '../build/site',
   cacheDir: '../build/site-cache',
   head: [
@@ -86,13 +89,18 @@ export default defineConfig({
     logo: undefined,
     siteTitle: 'sxml',
     nav: [
+      { text: "Guide", link: "/guide/", activeMatch: "^/guide/" },
       { text: 'Playground', link: '/playground/', activeMatch: '^/playground/' },
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
       { text: 'Book', link: '/book/', activeMatch: '^/book/' },
     ],
     sidebar: {
+      "/guide/": docsSidebars.guide,
+      "/reference/c/": docsSidebars.c,
+      "/reference/javascript/": docsSidebars.javascript,
+      "/reference/cli/": docsSidebars.cli,
       '/reference/xsd-reference/': readLanguageSidebar('xsd'),
-      '/reference/': [referenceIndex, architecture, languageGuides, ...languageSections, ...functionSections],
+      '/reference/': [referenceIndex, architecture, { text: "CLI", link: "/reference/cli/" }, { text: "C API", link: "/reference/c/" }, { text: "JavaScript API", link: "/reference/javascript/" }, languageGuides, ...languageSections, ...functionSections],
       '/book/': bookSidebar,
     },
     search: { provider: 'local' },

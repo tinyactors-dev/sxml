@@ -1,0 +1,384 @@
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { load } from '@tinyactors/sxml'
+import { readC } from './c-api.mjs'
+import { readJavaScript } from './js-api.mjs'
+
+const root = fileURLToPath(new URL('../../../', import.meta.url))
+const site = join(root, 'website')
+const authoring = join(site, 'documentation')
+const commit = process.env.SXML_SITE_COMMIT
+if (!/^[a-f0-9]{40}$/.test(commit ?? '')) throw new Error('Provide the documentation source commit')
+const repository = 'https://github.com/tinyactors-dev/sxml'
+const domain = 'https://sxml.tinyactors.dev'
+const read = file => readFileSync(file, 'utf8')
+function write(file, content) {
+  const output = join(site, file)
+  mkdirSync(dirname(output), { recursive: true })
+  writeFileSync(output, content)
+}
+const tick = String.fromCharCode(96)
+const fence = tick.repeat(3)
+const code = value => tick + value + tick
+const block = (language, value) => fence + language + '\n' + value.trimEnd() + '\n' + fence
+const markdownLink = (title, href) => '[' + title + '](' + href + ')'
+const sort = entries => [...entries].sort((a, b) => a.name.localeCompare(b.name, 'en'))
+const words = text => [...new Set(text.match(/\b[A-Za-z_]\w*\b/g) ?? [])]
+const unique = values => [...new Set(values)]
+const source = entry => repository + '/blob/' + commit + '/' + entry.file +
+  '#L' + entry.line + (entry.lastLine > entry.line ? '-L' + entry.lastLine : '')
+const slug = name => name.toLowerCase().replace(/[^a-z0-9_]+/g, '-').replace(/^-|-$/g, '')
+const clean = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const body = (...parts) => parts.filter(Boolean).join('\n\n') + '\n'
+const heading = (level, title) => '#'.repeat(level) + ' ' + title
+const related = (label, entries) => entries.length ? label + ' ' + entries.join(' · ') : ''
+
+const binding = await load()
+const processor = binding.createProcessor()
+const catalogQuery = processor.compileQuery(read(join(authoring, 'catalog.xq')))
+function catalog(file) {
+  const document = processor.parse(read(join(authoring, file)))
+  const result = catalogQuery.evaluate({ context: document })
+  try {
+    return JSON.parse(result.serialize({ method: 'json' }))
+  } finally {
+    result.dispose()
+    document.dispose()
+  }
+}
+const { pages } = catalog('guides.xml')
+const { modules } = catalog('modules.xml')
+const { notes } = catalog('notes.xml')
+const { notes: javascriptNotes } = catalog("javascript-notes.xml")
+catalogQuery.dispose()
+processor.dispose()
+const pageIds = new Set(pages.map(page => page.id))
+if (pageIds.size !== pages.length) throw new Error('Duplicate guide route')
+const c = sort(readC(root, resolve(process.argv[2]))).map(entry => ({
+  ...entry,
+  module: basename(entry.file, '.h'),
+  prose: notes[entry.name] || entry.prose,
+  source: source(entry),
+  url: '/reference/c/' + basename(entry.file, '.h') + '#' + entry.name,
+}))
+const cByName = new Map(c.map(entry => [entry.name, entry]))
+for (const name of Object.keys(notes)) {
+  if (!cByName.has(name)) throw new Error('C annotation for missing symbol ' + name)
+}
+for (const entry of c) {
+  if (!modules[entry.module] || !pageIds.has(modules[entry.module].guide)) {
+    throw new Error('Missing C module or module guide for ' + entry.name)
+  }
+  if (['type', 'function'].includes(entry.kind) && !entry.prose) {
+    throw new Error('Missing C contract for ' + entry.name)
+  }
+}
+
+const js = sort(readJavaScript(root, join(site, 'public/api/javascript/types')))
+const classes = new Set(js.filter(entry => entry.kind === 'class').map(entry => entry.name))
+for (const entry of js) {
+  const family = entry.owner ?? entry.name
+  entry.module = classes.has(family) ? slug(family) : entry.file.endsWith('/stream.ts') ? 'streams' : 'exports'
+  entry.url = '/reference/javascript/' + entry.module + '#api-' + slug(entry.name)
+  entry.source = source(entry)
+}
+const jsByName = new Map(js.map(entry => [entry.name, entry]))
+for (const name of Object.keys(javascriptNotes)) {
+  if (!jsByName.has(name)) throw new Error("JavaScript annotation for missing symbol " + name)
+}
+for (const entry of js) {
+  entry.prose = javascriptNotes[entry.name] || entry.prose
+  if (!entry.prose) throw new Error("Missing JavaScript contract for " + entry.name)
+}
+const cliHelp = join(authoring, 'cli-help')
+const commands = readdirSync(cliHelp).map(file => basename(file, '.txt')).filter(name => name !== 'index')
+const references = new Map([...c, ...js].map(entry => [entry.name, entry.url]))
+for (const entry of c) {
+  for (const field of entry.fields) references.set(entry.name + '.' + field.name, entry.url + '-' + field.name)
+}
+for (const namespace of ['array', 'bin', 'data', 'exi', 'exsl', 'file', 'fn', 'map', 'math', 'tree-sitter']) {
+  for (const file of readdirSync(join(site, 'reference', namespace))) {
+    if (file.endsWith('.md') && file !== 'index.md') {
+      const name = basename(file, '.md')
+      references.set(namespace + ':' + name, '/reference/' + namespace + '/' + name)
+    }
+  }
+}
+
+function reference(value) {
+  const target = references.get(value)
+  if (!target) throw new Error('Unknown reference symbol ' + value)
+  return markdownLink(code(value), target)
+}
+const jsReceivers = {
+  sxml: 'Sxml', processor: 'Processor', value: 'Value', book: 'Value',
+  query: 'XQuery', expression: 'XPathExpression', stylesheet: 'Stylesheet',
+  schema: 'Schema', result: 'Value', putDocument: 'PutDocument',
+}
+function targetFor(label) {
+  const command = label.match(/^sxml\s+([a-z]+)(?:\s+--([\w-]+))?/)
+  if (command && commands.includes(command[1])) {
+    return '/reference/cli/' + command[1] + (command[2] ? '#option-' + command[2] : '')
+  }
+  const token = label.split(/[\s(#]/)[0]
+  if (references.has(token)) return references.get(token)
+  const [receiver, member] = token.split('.')
+  if (member && jsReceivers[receiver]) return references.get(jsReceivers[receiver] + '.' + member)
+  return undefined
+}
+
+function crosslink(markdown, { bare = false, strict = false } = {}) {
+  let openFence
+  return markdown.split('\n').map(line => {
+    const marker = line.trimStart().match(/^(?:```+|~~~+)/)?.[0]
+    if (marker) {
+      openFence = openFence === marker ? undefined : openFence ?? marker
+      return line
+    }
+    if (openFence) return line
+    return line.split(/(\[[^\]]*\]\([^)]*\)|`[^`]+`)/g).map((part, index) => {
+      if (index % 2 && part.startsWith('[')) return part
+      if (index % 2 && part.startsWith(tick)) {
+        const label = part.slice(1, -1)
+        const target = targetFor(label)
+        if (!target && strict && /^(?:sxml_|[A-Z]\w+\.[a-z]+|(?:fn|tree-sitter):)/.test(label)) {
+          throw new Error('Unresolved authoring reference ' + label)
+        }
+        return target ? markdownLink(part, target) : part
+      }
+      if (!bare) return part
+      return part.replace(/\b(?:sxml_\w+|(?:fn|tree-sitter|array|map|math|bin|file):[\w-]+|SXML_[A-Z0-9_]+)\b/g,
+        value => references.has(value) ? reference(value) : value)
+    }).join('')
+  }).join('\n')
+}
+
+const tocLine = entry => markdownLink(code(entry.name), entry.url)
+function signatureLinks(entry, lookup) {
+  return words(entry.signature).filter(name => name !== entry.name && lookup.has(name)).slice(0, 7).map(reference)
+}
+function cEntry(entry) {
+  const guide = modules[entry.module].guide
+  const forward = words(entry.signature).filter(name => name !== entry.name && cByName.has(name))
+  const family = entry.name.replace(/_(?:memory_requirements|create|initialize|finalize|destroy|retain|release|poll|begin|clear|evaluate|parse)$/, '')
+  const operations = c.filter(other => other.name !== entry.name && other.kind === 'function' &&
+    (entry.kind === 'type' ? words(other.signature).includes(entry.name) : other.name.startsWith(family + '_')))
+    .slice(0, 5).map(other => other.name)
+  const fields = entry.fields.map(field => body(
+    '#### ' + code(field.name) + ' {#' + entry.name + '-' + field.name + '}',
+    code(field.type),
+    field.prose && crosslink(clean(field.prose), { bare: true }),
+    related('Field types', words(field.type).filter(name => name !== entry.name && cByName.has(name)).map(reference)),
+  ).trim())
+  const constants = entry.constants.map(constant => reference(constant.name))
+  return body(
+    '### ' + code(entry.name) + ' {#' + entry.name + '}',
+    entry.prose && crosslink(clean(entry.prose), { bare: true }),
+    block('c', entry.signature),
+    markdownLink('View on GitHub', entry.source),
+    related('See also', [markdownLink(pages.find(page => page.id === guide).title, '/guide/' + guide),
+      ...unique([...forward, ...operations]).slice(0, 9).map(reference)]),
+    related('Values', constants),
+    ...fields,
+  ).trim()
+}
+const cGroups = new Map(Object.entries(modules).map(([id, module]) => [id, {
+  ...module, entries: c.filter(entry => entry.module === id),
+}]))
+const cSidebar = [{ text: 'Public C API', link: '/reference/c/' }]
+for (const [id, group] of cGroups) {
+  if (!group.entries.length) continue
+  cSidebar.push({ text: group.title, link: '/reference/c/' + id })
+  const sections = [['Functions', ['function']], ['Types', ['type']], ['Constants and macros', ['macro', 'constant']]]
+  write('reference/c/' + id + '.md', body(
+    heading(1, group.title),
+    group.body,
+    markdownLink('Guide', '/guide/' + group.guide) + ' · ' + markdownLink('All public C headers', '/reference/c/'),
+    ...sections.flatMap(([label, kinds]) => {
+      const entries = group.entries.filter(entry => kinds.includes(entry.kind))
+      if (!entries.length) return []
+      return [heading(2, label), entries.map(tocLine).join(' · '), ...entries.map(cEntry)]
+    }),
+  ))
+}
+write('reference/c/index.md', body(
+  heading(1, 'Public C API'),
+  'Find the contract for a function or type by public header. Each entry includes its declaration and links to the source used for this site build.',
+  '[Start with the C embedder guide](/guide/c) · [Machine-readable API inventory](/api/c.json)',
+  '## Public headers',
+  ...[...cGroups].filter(([, group]) => group.entries.length).map(([id, group]) =>
+    '- ' + markdownLink(group.title, '/reference/c/' + id) + ' · ' + code('sxml/' + id + '.h') + '\n  ' + group.body),
+))
+
+const jsGroups = new Map([['exports', 'Functions and option types'], ['streams', 'Streams and adapters'],
+  ...js.filter(entry => entry.kind === 'class').map(entry => [entry.module, entry.name])])
+const jsSidebar = [{ text: 'JavaScript API', link: '/reference/javascript/' }]
+const jsGuide = entry => entry.module === 'streams' || /(?:Stream|Sink|Source|Chunk|Reader)/.test(entry.name)
+  ? '/guide/streaming' : /(?:Resolver|Resource|Host|Error|Limit)/.test(entry.name)
+    ? '/guide/hosts' : /(?:Schema|Validation|Schematron)/.test(entry.name) ? '/guide/validation'
+      : /(?:EXI|Exi|Serial)/.test(entry.name) ? '/guide/formats' : '/guide/javascript'
+function jsEntry(entry, level) {
+  const members = js.filter(other => other.owner === entry.name)
+  const uses = js.filter(other => other !== entry && !other.owner && words(other.signature).includes(entry.name))
+  const seeAlso = unique([
+    ...(entry.owner ? [reference(entry.owner)] : []),
+    ...signatureLinks(entry, jsByName),
+    ...uses.slice(0, 3).map(other => reference(other.name)),
+  ])
+  return body(
+    heading(level, code(entry.name)) + ' {#api-' + slug(entry.name) + '}',
+    entry.prose && crosslink(clean(entry.prose), { bare: true }),
+    block('ts', entry.signature),
+    markdownLink('View on GitHub', entry.source),
+    related('See also', [markdownLink('Usage guide', jsGuide(entry)), ...seeAlso]),
+    members.length && related('Members', members.map(tocLine)),
+    ...members.map(member => jsEntry(member, level + 1)),
+  ).trim()
+}
+for (const [id, title] of jsGroups) {
+  const entries = js.filter(entry => entry.module === id && !entry.owner)
+  if (!entries.length) continue
+  jsSidebar.push({ text: title, link: '/reference/javascript/' + id })
+  write('reference/javascript/' + id + '.md', body(
+    heading(1, title),
+    '[JavaScript guide](/guide/javascript) · [All exports](/reference/javascript/)',
+    entries.length > 1 && entries.map(tocLine).join(' · '),
+    ...entries.map(entry => jsEntry(entry, 2)),
+  ))
+}
+const typePath = 'public/api/javascript/types'
+const definitions = readdirSync(join(site, typePath)).filter(file => file.endsWith('.d.ts')).sort()
+const typeDownloads = definitions.map(name => markdownLink(name, '/api/javascript/types/' + name)).join(' · ')
+write('reference/javascript/index.md', body(
+  heading(1, 'JavaScript and TypeScript API'),
+  'The package exports the WebAssembly loader, processors, compiled programs, values, stream adapters, and types for requests and results.',
+  '[Start with the JavaScript guide](/guide/javascript) · [Machine-readable API inventory](/api/javascript.json)',
+  '## API reference',
+  ...jsSidebar.slice(1).map(item => '- ' + markdownLink(item.text, item.link)),
+  '## TypeScript definitions',
+  'TypeScript resolves the package definitions automatically for a normal npm installation. These standalone declarations were generated from the source commit linked throughout this reference. When downloading them, keep the files together.',
+  typeDownloads,
+))
+
+function sections(markdown) {
+  const headings = [...markdown.matchAll(/^## (.+)$/gm)]
+  return new Map(headings.map((match, index) => [
+    match[1], markdown.slice(match.index + match[0].length, headings[index + 1]?.index).trim(),
+  ]))
+}
+
+const cliReadme = sections(read(join(root, 'apps/sxml/README.md')))
+const cliSidebar = [{ text: 'CLI reference', link: '/reference/cli/' }]
+const cliInventory = {}
+function helpOptions(help) {
+  return help.split('\nOptions:\n')[1]?.split(/\n\n/)[0].split('\n').map(line => {
+    const fields = line.trim().match(/^(.*?)\s{2,}(\S.*)$/)
+    const name = fields?.[1].match(/--([\w-]+)/)?.[1]
+    if (!name) throw new Error('Unrecognized CLI option ' + line)
+    return { name, syntax: fields[1], description: fields[2] }
+  }) ?? []
+}
+function optionsSection(options) {
+  return body('## Options', ...options.map(option => body(
+    '### ' + code(option.syntax) + ' {#option-' + option.name + '}',
+    crosslink(option.description, { bare: true }),
+  ).trim())).trim()
+}
+for (const command of commands) {
+  const help = read(join(cliHelp, command + '.txt')).trimEnd()
+  const [summary, , usage] = help.split('\n')
+  const description = summary.split(' - ')[1]
+  const helpBody = help.split('\n\n').slice(2).join('\n\n').split('\nOptions:\n')[0]
+  const options = helpOptions(help)
+  const examples = help.split('\nExamples:\n')[1]
+  const chapter = cliReadme.get('sxml ' + command)
+    ?.replace(/\]\(#sxml-([a-z]+)\)/g, '](/reference/cli/$1)')
+    .replaceAll('](#exi-options)', '](/reference/cli/decode#exi-options)')
+    .replaceAll('](../../docs/book/src/source-code.md#supplying-your-own-language)', '](/guide/source-code#query-a-syntax-tree)')
+  cliSidebar.push({ text: command, link: '/reference/cli/' + command })
+  cliInventory[command] = { description, usage, options, url: '/reference/cli/' + command, help }
+  write('reference/cli/' + command + '.md', body(
+    heading(1, 'sxml ' + command),
+    description + '.',
+    block('text', usage),
+    crosslink(helpBody, { bare: true }),
+    optionsSection(options),
+    examples && body('## Quick examples', block('sh', examples)),
+    chapter && body('## Usage and examples', crosslink(chapter, { bare: true })),
+    body('::: details Help output', block('text', help), ':::'),
+  ))
+}
+const globalHelp = read(join(cliHelp, 'index.txt'))
+cliInventory.global = { options: helpOptions(globalHelp), help: globalHelp, url: '/reference/cli/' }
+write('reference/cli/index.md', body(
+  '# SXML CLI',
+  'Work with XML and EXI files, query data, run stylesheets, and validate documents. Results go to stdout and diagnostics to stderr. A file operand of ' + code('-') + ' reads stdin where documented.',
+  '## Install',
+  crosslink(cliReadme.get('Install') ?? ''),
+  '## Commands',
+  ...commands.map(command => '- ' + markdownLink(code('sxml ' + command), '/reference/cli/' + command) +
+    ' · ' + cliInventory[command].description),
+  optionsSection(cliInventory.global.options),
+  '## Exit codes',
+  crosslink(cliReadme.get('Exit codes') ?? ''),
+  '## Sample inputs',
+  crosslink(cliReadme.get('Sample files') ?? ''),
+  body('::: details Global help output', block('text', globalHelp), ':::'),
+))
+
+const exampleFile = /\{\{example:([a-z0-9.-]+)\}\}/g
+const guideSidebar = [{ text: 'Documentation', link: '/guide/' }]
+const agentTopics = []
+for (const page of pages) {
+  const path = page.id === 'index' ? '/guide/' : '/guide/' + page.id
+  if (page.id !== 'index') guideSidebar.push({ text: page.title, link: path })
+  const guide = [heading(1, page.title), page.summary]
+  const agent = [...guide]
+  for (const section of page.sections) {
+    let details = crosslink(section.body, { strict: true })
+    details = details.replace(exampleFile, (_, file) =>
+      block(file.endsWith('.c') ? 'c' : 'js', read(join(authoring, 'examples', file))))
+    if (section.audience === 'agent') {
+      guide.push(body('::: details ' + section.title, details, ':::').trim())
+    } else {
+      if (section.audience) throw new Error('Unknown audience on ' + page.id)
+      guide.push(body(heading(2, section.title), details).trim())
+    }
+    agent.push(body(heading(2, section.title), details).trim())
+  }
+  write('guide/' + page.id + '.md', body(...guide))
+  write('public/api/guides/' + page.id + '.md', body(...agent))
+  agentTopics.push('- ' + markdownLink(page.title, domain + '/api/guides/' + page.id + '.md') + ' · ' + page.summary)
+}
+const recipes = sections(read(join(root, 'bindings/javascript/README.md')))
+const recipeNames = ['Optional features', 'Output', 'Streaming', 'XQuery', 'XSLT', 'XSD validation',
+  'Schematron validation', 'EXI', 'Code languages', 'Resources', 'Errors', 'The step limit', 'Source locations', 'Memory']
+const recipeParts = ['# JavaScript binding recipes', '[JavaScript guide](/guide/javascript) · [JavaScript API](/reference/javascript/)']
+for (const title of recipeNames) {
+  if (!recipes.has(title)) throw new Error('Missing binding README section ' + title)
+  recipeParts.push(heading(2, title), crosslink(recipes.get(title), { bare: true }))
+}
+write('guide/javascript-recipes.md', body(...recipeParts))
+guideSidebar.push({ text: 'JavaScript binding recipes', link: '/guide/javascript-recipes' })
+
+write('guide/sidebar.json', JSON.stringify({ guide: guideSidebar, c: cSidebar, javascript: jsSidebar, cli: cliSidebar }, null, 2))
+write('public/api/c.json', JSON.stringify({ commit, modules, symbols: c }, null, 2))
+write('public/api/javascript.json', JSON.stringify({ commit, symbols: js }, null, 2))
+write('public/api/cli.json', JSON.stringify({ commit, commands: cliInventory }, null, 2))
+write('public/llms.txt', body('# SXML',
+  '> Portable XML, XPath, XQuery, XSLT, XSD and EXI toolchain for native and WebAssembly hosts.',
+  '## Guides',
+  agentTopics.join('\n'),
+  '## References',
+  '- [Public C API inventory](' + domain + '/api/c.json)\n' +
+    '- [JavaScript API inventory](' + domain + '/api/javascript.json)\n' +
+    '- [Complete CLI help](' + domain + '/api/cli.json)\n' +
+    '- [Language and function references](' + domain + '/reference/)\n' +
+    '- [Architecture map](' + domain + '/reference/architecture/)\n' +
+    '- [Compiler book](' + domain + '/book/)'))
+console.log('Public C API:', c.filter(entry => entry.kind === 'function').length, 'functions,',
+  c.filter(entry => entry.kind === 'type').length, 'types')
+console.log('JavaScript API:', js.length, 'top-level and member declarations')
+console.log('CLI:', commands.length, 'subcommands,',
+  Object.values(cliInventory).reduce((count, item) => count + item.options.length, 0), 'option entries')

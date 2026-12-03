@@ -42,6 +42,8 @@ jobs:
         run: cmake --preset release
       - name: Build
         run: cmake --build --preset release
+      - name: Check CLI documentation coverage
+        run: tools/document-cli.sh build/release/apps/sxml --check
       - name: Test
         # The Swift and Kotlin bindings are paused (D255): the runner has both
         # toolchains, so their tests are registered, and they are left out.

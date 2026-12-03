@@ -77,6 +77,7 @@ const targets = [
         </p>
         <div class="sx-actions">
           <a class="sx-btn sx-btn--primary" href="/book/" target="_self">Read the book <span aria-hidden="true">→</span></a>
+          <a class="sx-btn" href="/guide/">Browse the docs</a>
           <a class="sx-btn" href="/playground/">Explore Estonia with XQuery</a>
           <a class="sx-btn" href="https://github.com/tinyactors-dev/sxml">Source on GitHub</a>
         </div>
@@ -195,7 +196,7 @@ const targets = [
         </p>
         <div class="sx-actions">
           <a class="sx-btn sx-btn--primary" href="/book/" target="_self">Read the book <span aria-hidden="true">→</span></a>
-          <a class="sx-btn" href="https://github.com/tinyactors-dev/sxml/blob/main/apps/sxml/README.md">Command reference</a>
+          <a class="sx-btn" href="/reference/cli/">Command reference</a>
         </div>
       </div>
     </section>

@@ -14,3 +14,11 @@ __pycache__/
 # The website's npm packages (website/, mise run site).
 /website/node_modules/
 /website/public/book/listing-data/
+
+# Generated API references, guide pages and downloadable inventories.
+/website/guide/
+/website/reference/c/
+/website/reference/javascript/
+/website/reference/cli/
+/website/public/api/
+/website/public/llms.txt
