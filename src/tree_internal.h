@@ -49,6 +49,8 @@ typedef enum sxml_tree_optimization_slot {
     SXML_TREE_OPTIMIZATION_INTEGER_ATTRIBUTE_FIRST,
     SXML_TREE_OPTIMIZATION_INTEGER_ATTRIBUTE_SECOND,
     SXML_TREE_OPTIMIZATION_CHILD_COUNTS,
+    SXML_TREE_OPTIMIZATION_NAMED_CHILDREN_FIRST,
+    SXML_TREE_OPTIMIZATION_NAMED_CHILDREN_SECOND,
     SXML_TREE_OPTIMIZATION_FILTERED_PATH,
     SXML_TREE_OPTIMIZATION_SIBLING_POSTINGS_FIRST,
     SXML_TREE_OPTIMIZATION_SIBLING_POSTINGS_SECOND,
@@ -185,6 +187,11 @@ typedef struct sxml_node_number_view {
     const uint32_t *numbers;
     size_t count;
 } sxml_node_number_view;
+
+/* Returns a tree-owned exact-name child posting list on repeated demand.
+   Only completed arenas and broad element scopes use this index. */
+bool sxml_arena_find_named_children(sxml_node_reference parent, sxml_name_identifier name,
+                                    sxml_node_number_view *matches);
 
 /* Returns a tree-owned range of element numbers when an index is available.
    The caller may report examined work from an unindexed scan. */

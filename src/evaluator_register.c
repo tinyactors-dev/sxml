@@ -470,10 +470,24 @@ sxml_status sxml_register_filtered_prefix_run(sxml_dynamic_context *context,
     bool supported = true;
     const sxml_name_identifier name = plan->path.steps[0].name;
     sxml_named_axis_cursor rows;
-    sxml_arena_named_axis_start(root, SXML_AXIS_CHILD, name, &rows);
-    sxml_node_reference row;
-    while (supported && examined < budget && count < plan->minimum &&
-           sxml_arena_named_axis_next_counted(&rows, &row, &examined)) {
+    sxml_node_number_view postings;
+    const bool indexed = (context->maximum_evaluation_step_count == UINT64_MAX ||
+        (uint64_t)root.tree->node_count * 2 <= budget) && sxml_arena_find_named_children(root, name, &postings);
+    size_t position = 0;
+    if (!indexed) {
+        sxml_arena_named_axis_start(root, SXML_AXIS_CHILD, name, &rows);
+    }
+    while (supported && examined < budget && count < plan->minimum) {
+        sxml_node_reference row;
+        if (indexed) {
+            if (position == postings.count) {
+                break;
+            }
+            row = (sxml_node_reference){.tree = root.tree, .node_index = {.index = postings.numbers[position++]}};
+            examined += 1;
+        } else if (!sxml_arena_named_axis_next_counted(&rows, &row, &examined)) {
+            break;
+        }
         if (has_matching_child(row, plan, &examined, &supported)) {
             numbers[count++] = row.node_index.index;
         }

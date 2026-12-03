@@ -3076,6 +3076,9 @@ static sxml_sibling_postings *build_sibling_postings(sxml_axis_count_request req
         count += matches_axis_count(node, request);
         number = sibling_number(node, SXML_AXIS_FOLLOWING_SIBLING);
     }
+    if (count > (UINT32_C(1) << 23)) {
+        return NULL;
+    }
     void *memory = NULL;
     if (sxml_allocator_allocate(tree->optimization_allocator,
             (sxml_allocation_request){.byte_count = sizeof(*demand) + (size_t)count * sizeof(uint32_t),
@@ -3145,6 +3148,60 @@ static sxml_sibling_postings *read_sibling_postings(sxml_axis_count_request requ
         return postings;
     }
     return NULL;
+}
+
+bool sxml_arena_find_named_children(sxml_node_reference origin, sxml_name_identifier name,
+                                    sxml_node_number_view *matches) {
+    sxml_tree *tree = origin.tree;
+    if (!tree->is_completed_arena || origin.namespace_number != 0 || name.index == 0) {
+        return false;
+    }
+    const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+    const uint32_t number = origin.node_index.index;
+    const sxml_arena_node *parent = sxml_arena_tree_get_node(arena, number);
+    if (parent->node_kind != SXML_NODE_KIND_ELEMENT || parent->last_descendant - number < 65536 ||
+        !sxml_arena_node_has_flag(parent, SXML_ARENA_NODE_HAS_CHILD) ||
+        parent->last_child == number + 1 + parent->attribute_count) {
+        return false;
+    }
+    const sxml_tree_optimization_slot slots[] = {
+        SXML_TREE_OPTIMIZATION_NAMED_CHILDREN_FIRST, SXML_TREE_OPTIMIZATION_NAMED_CHILDREN_SECOND,
+    };
+    for (size_t i = 0; i < sizeof(slots) / sizeof(*slots); ++i) {
+        void **slot = &tree->optimizations[slots[i]];
+        sxml_sibling_postings *entry = *slot;
+        if (entry == NULL) {
+            void *memory = NULL;
+            if (sxml_allocator_allocate(tree->optimization_allocator,
+                    (sxml_allocation_request){.byte_count = sizeof(*entry),
+                        .alignment = alignof(sxml_sibling_postings)}, &memory) == SXML_STATUS_OK) {
+                entry = memory;
+                *entry = (sxml_sibling_postings){.parent = number, .name = name};
+                *slot = entry;
+            }
+            return false;
+        }
+        if (entry->parent != number || entry->name.index != name.index) {
+            continue;
+        }
+        if (!entry->is_ready) {
+            if (entry->examined == UINT64_MAX) {
+                return false;
+            }
+            sxml_sibling_postings *built = build_sibling_postings(
+                (sxml_axis_count_request){.origin = origin, .name = name}, parent, entry);
+            if (built == NULL) {
+                entry->examined = UINT64_MAX;
+                return false;
+            }
+            *slot = built;
+            sxml_allocator_release(tree->optimization_allocator, entry);
+            entry = built;
+        }
+        *matches = (sxml_node_number_view){.numbers = entry->numbers, .count = entry->count};
+        return true;
+    }
+    return false;
 }
 
 typedef struct sxml_cached_child_count {

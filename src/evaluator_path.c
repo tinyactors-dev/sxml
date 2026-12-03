@@ -948,6 +948,23 @@ static sxml_status try_stored_axis_step(sxml_dynamic_context *context, const sxm
         *handled = true;
         return collect_descendant_intervals(context, request, name, origins, result);
     }
+    if (axis == SXML_AXIS_CHILD && origins.count == 1) {
+        const sxml_node_reference origin = {.tree = origins.tree, .node_index = {.index = origins.numbers[0]}};
+        sxml_node_number_view postings;
+        uint64_t budget;
+        if (sxml_dynamic_context_plan_budget(context, &budget) &&
+            (context->maximum_evaluation_step_count == UINT64_MAX ||
+             (uint64_t)origins.tree->node_count * 2 <= budget) &&
+            sxml_arena_find_named_children(origin, name, &postings)) {
+            const uint64_t limit = request->maximum_node_count;
+            *handled = true;
+            return sxml_sequence_view_stored_nodes(context->item_heap,
+                (sxml_stored_node_span){.tree = origins.tree, .numbers = postings.numbers,
+                    .count = limit != 0 && limit < postings.count ? (size_t)limit : postings.count,
+                    .common_name = name, .common_kind = SXML_NODE_KIND_ELEMENT, .is_document_ordered = true},
+                result);
+        }
+    }
     *handled = true;
     sxml_node_number_list list = {0};
     bool ordered = true;

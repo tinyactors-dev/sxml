@@ -195,3 +195,37 @@ the measured load and used one loaded document for all preparations.
 
 BaseX binds the document during preparation. Its first preparation
 also includes JVM initialization triggered by the compiler.
+
+## Repeated queries against SQLite
+
+The Luxembourg comparison uses the direct XML reader and the library's
+public XQuery API. Three warm-up calls precede seven timed calls with the
+same document and prepared query. The SQLite program uses prepared
+statements, an integer primary key for nodes, and a covering
+`(k, v, way)` index over tags. It retains the imported database. The node
+lookup binds a different ID on each call and includes misses. The
+arithmetic scan counts IDs divisible by 97. All answers match.
+
+| Query | SXML | SQLite 3.46.1 |
+| --- | ---: | ---: |
+| Inventory | 1.2 µs | 3.10 ms |
+| Arithmetic scan | 24.2 ms | 115 ms |
+| Highway classes | 35.7 ms | 9.98 ms |
+| Resolve way nodes | 0.86 ms | 4.20 ms |
+| Node ID lookup | 4.3 µs | 6.6 µs |
+
+The XSD run declares node IDs as required `xs:long` attributes and attaches
+their validated types while parsing. Its repeated scan takes 25.1 ms.
+Validation and loading take 28.4 s, including file read. The untyped run
+loads in 22.4 s. SQLite's relational import and index construction take
+24.1 s. The first two calls can pay for building the reusable SXML
+projections and postings. For example, the first two way-resolution calls
+take 0.83 s and 2.36 s before the warm calls reach their sub-millisecond
+median. The timed grouping still reads group keys and counts matches
+from the filtered postings.
+
+The index blocks use offsets, node numbers, inline text, and packed
+values. Their ownership stays with the immutable arena tree and memory
+comes from its optimization allocator. These structures can be made
+relocatable without changing query semantics. A host that needs mmap
+storage would still need a format and a storage lifetime contract.
