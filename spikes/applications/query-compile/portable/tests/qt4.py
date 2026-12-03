@@ -117,6 +117,8 @@ def assertion(n,directory=None):
     if k=='assert-type':return '$result instance of '+v
     if k=='assert-eq':return '$result eq ('+v+')'
     if k=='assert-deep-eq':return 'deep-equal($result,('+v+'))'
+    if k=='assert-permutation':
+        return '($result instance of xs:anyAtomicType*) and deep-equal($result,('+v+'),map{"ordered":false()})'
     if k=='assert-count':return 'count($result) eq '+v
     if k=='assert-string-value':
         text='string-join($result ! string(.)," ")'

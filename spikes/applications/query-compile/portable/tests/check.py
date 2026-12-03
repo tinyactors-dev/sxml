@@ -72,8 +72,8 @@ def javascript_command(out):
             (out/'app.mjs').as_uri()]
 
 
-def targets(out,cases,*,stderr=None):
-    return json.loads(execute(['node',TEST/'targets.mjs',out],input=json.dumps(cases).encode(),stderr=stderr))
+def targets(out,cases,*,stderr=None,timeout=None):
+    return json.loads(execute(['node',TEST/'targets.mjs',out],input=json.dumps(cases).encode(),stderr=stderr,timeout=timeout))
 
 
 def cases():
