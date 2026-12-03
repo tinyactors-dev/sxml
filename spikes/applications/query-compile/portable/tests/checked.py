@@ -7,10 +7,10 @@ from check import APPS, COMPILER, TEST, cases, execute, reference, targets
 from documents import tape
 
 
-def compile_all(source, out):
-    execute([COMPILER/'compile',source,'--frontend','checked','--target','all','--out',out,'--emit-ir'])
+def compile_all(source, out, *, stderr=None):
+    execute([COMPILER/'compile',source,'--frontend','checked','--target','all','--out',out,'--emit-ir'],stderr=stderr)
     assert (out/'semantic.xml').is_file()
-    execute(['cc','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'])
+    execute(['cc','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'],stderr=stderr)
     assert not any(line.strip().startswith('U ') for line in execute(['nm','-u',out/'libapp.a'],text=True).splitlines())
 
 

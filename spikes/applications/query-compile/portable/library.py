@@ -84,6 +84,7 @@ def builtin(c,ns,name,args,b,default):
     collection = collection_builtin(c,ns,name,args,b)
     if collection is not None:return collection
     arity=len(args)
+    if ns=='fn' and name=='void' and arity<=1:return c.empty
     if ns=='fn' and name=='function-arity' and arity==1:
         return value(b,INT,call('functionArity',single(b,args[0])))
     if ns=='fn' and name=='error' and arity<=3:

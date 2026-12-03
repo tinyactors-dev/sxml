@@ -1,12 +1,12 @@
 """Generate loops for standard higher-order functions over sequences, maps and arrays."""
 from .ir import call, element, lit, node, op, read, reg
-from .semantic import (ARRAY, BOOL, INT, MAP, add1, append, box, builder, data,
+from .semantic import (ARRAY, BOOL, INT, MAP, add1, append, box, builder, data, each,
                        eq, finish, push, require, single, typed, value)
 
 NAMES = {
     'array': {'build','filter','fold-left','fold-right','for-each','for-each-pair','index-where'},
     'map': {'filter','for-each'},
-    'fn': {'filter','fold-left','fold-right','for-each','for-each-pair','index-where',
+    'fn': {'partition','scan','filter','fold-left','fold-right','for-each','for-each-pair','index-where',
            'take-while','drop-while','every','some'},
 }
 
@@ -20,6 +20,38 @@ def callback(c, b, target, args):
 
 def traverse(c, ns, name, args, b):
     source = args[0]
+    if name=='partition':
+        action=single(b,args[1])
+        require(b,op('le',call('functionArity',action),lit(3)))
+        out=builder(b);start=b.bind(lit(0))
+        def close(bb,end):
+            count=op('sub',end,start)
+            members=bb.bind(op('alloc',add1(count)))
+            bb.write(members,lit(0),count)
+            def member(cc,j):
+                cc.write(members,add1(j),cc.vector([element(source,op('add',start,j))]))
+            bb.loop(count,member)
+            push(bb,out,box(bb,ARRAY,members))
+            bb.set(start,end)
+        def consider(bb,item,i):
+            rest=bb.branch(i)
+            prior=rest.bind(call('slice',source,start,op('sub',i,start)))
+            split=callback(c,rest,action,[prior,rest.vector([item]),value(rest,INT,add1(i))])
+            close(rest.branch(c.truth(rest,split)),i)
+        each(b,source,consider)
+        close(b.branch(read(source)),read(source))
+        return finish(b,out)
+    if name=='scan':
+        accumulator=b.bind(args[1]);action=single(b,args[2])
+        require(b,op('le',call('functionArity',action),lit(3)))
+        out=builder(b)
+        push(b,out,box(b,ARRAY,b.vector([accumulator])))
+        def step(bb,item,i):
+            updated=callback(c,bb,action,[accumulator,bb.vector([item]),value(bb,INT,add1(i))])
+            bb.set(accumulator,updated)
+            push(bb,out,box(bb,ARRAY,bb.vector([accumulator])))
+        each(b,source,step)
+        return finish(b,out)
     building = ns=='array' and name=='build'
     sequence = ns=='fn' or building
     items = source if sequence else typed(b,single(b,source),ARRAY if ns=='array' else MAP)

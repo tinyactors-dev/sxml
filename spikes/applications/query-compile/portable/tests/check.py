@@ -64,8 +64,8 @@ def reference(app,cases,work):
     return json.loads(execute([SXML,'xquery','--method=text',query],cwd=app))
 
 
-def targets(out,cases):
-    return json.loads(execute(['node',TEST/'targets.mjs',out],input=json.dumps(cases).encode()))
+def targets(out,cases,*,stderr=None):
+    return json.loads(execute(['node',TEST/'targets.mjs',out],input=json.dumps(cases).encode(),stderr=stderr))
 
 
 def cases():
