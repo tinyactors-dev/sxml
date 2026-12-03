@@ -35,21 +35,34 @@ DURATIONS = [('duration-parse',2),('duration-value',3),('duration-part',3),
              ('duration-scale',5),('duration-seconds',1),('seconds-nanos',1)]
 
 
+def providers(n):
+    namespace = n.get('namespace')
+    name = n.get('builtin', n.get('name', ''))
+    arity = int(n.get('arity',len(n)))
+    key = (namespace,name,arity)
+    if provider := PROVIDERS.get(key[:2]):
+        yield provider, key
+    if namespace != 'fn':
+        return
+    from .resources import TEXT_READS
+    if name in TEXT_READS:
+        yield 'uris', ('uri-internal','text-resource-uri',2)
+        if name == 'csv-doc':
+            yield 'csv', ('fn','parse-csv',arity)
+    elif name == 'resolve-uri':
+        yield 'uris', ('uri-internal','resolve-reference',3)
+    elif name == 'json-to-xml':
+        yield 'json-xml', ('json-internal','json-document',2)
+
+
 def dependencies(root, wanted):
     from .durations import needed as duration_needed
     from .calendar_values import needed as calendar_needed
     uses_calendar = uses_duration = arithmetic = False
     for n in root.iter():
-        namespace = n.get('namespace')
-        name = n.get('builtin', n.get('name', ''))
-        provider = PROVIDERS.get((namespace, name))
-        if provider is not None:
-            arity = int(n.get('arity', len(n)))
-            wanted.setdefault(provider, {})[name, arity] = namespace
-        if namespace == 'fn' and name == 'resolve-uri':
-            wanted.setdefault('uris', {})['resolve-reference',3] = 'uri-internal'
-        if namespace == 'fn' and name == 'json-to-xml':
-            wanted.setdefault('json-xml', {})['json-document',2] = 'json-internal'
+        name = n.get('builtin', n.get('name',''))
+        for provider, (namespace,local,arity) in providers(n):
+            wanted.setdefault(provider,{})[local,arity] = namespace
         uses_calendar |= calendar_needed(n)
         uses_duration |= duration_needed(n) or name.startswith('timezone-from-')
         arithmetic |= n.get('op') in ('subtract','add')

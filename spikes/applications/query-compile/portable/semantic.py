@@ -613,6 +613,7 @@ class Compiler:
             if keys is None:return self.operation(b,(tag,'wildcard'),[seq],lambda bb,s:self.gather(bb,s,None))
             return self.operation(b,(tag,'keys'),[seq,keys],self.gather)
         if tag=='static_call':
+            from .resources import TEXT_READS
             if 'function' in n.attrib:return self.invoke(b,n.get('function'),[a(i) for i in range(len(n))])
             if self.range_values:
                 from .integer_ranges import consume
@@ -655,7 +656,7 @@ class Compiler:
                 constant=self.cs[n[0].get('id')]
                 if len(constant)==1 and constant[0].tag=='named-function':
                     ref=constant[0];pair=(ref.get('namespace'),ref.get('builtin',ref.get('name')))
-                    if pair in SENSITIVE or pair in (('fn','static-base-uri'),('fn','resolve-uri')):
+                    if pair in SENSITIVE or pair[0]=='fn' and pair[1] in ('static-base-uri','resolve-uri',*TEXT_READS):
                         key=self.reference_key(*pair,int(ref.get('arity')),n)
                         self.native_types[key]=ref.get('type')
                         target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
@@ -663,10 +664,12 @@ class Compiler:
             args=[a(i) for i in range(len(n))]
             if (ns,name,len(args)) in self.standard:
                 return self.builtin(ns,name,args,b,self.default_collation(n))
-            if ns=='fn' and name in ('unparsed-text','unparsed-text-lines','unparsed-text-available','unparsed-binary','json-doc','doc','doc-available'):
+            if ns=='fn' and name in (*TEXT_READS,'json-doc','doc','doc-available'):
                 from .resources import specialize
                 embedded=specialize(self,b,n,name,args)
                 if embedded is not None:return embedded
+                if name in TEXT_READS:
+                    return self.builtin(ns,name,args,b,self.static_base(n))
             if ns=='fn' and name in ('parse-xml','parse-xml-fragment') and len(args)==1:
                 from .static_documents import specialize
                 doc=specialize(self,b,name,args[0])
@@ -1190,7 +1193,8 @@ class Compiler:
     def reference_key(self,ns,name,arity,n=None):
         from .lexical_qnames import SENSITIVE,scope
         context=scope(self,n) if (ns,name) in SENSITIVE else self.default_collation(n)
-        if ns=='fn' and name in ('static-base-uri','resolve-uri'):context=self.static_base(n)
+        from .resources import TEXT_READS
+        if ns=='fn' and name in ('static-base-uri','resolve-uri',*TEXT_READS):context=self.static_base(n)
         return (ns,name,arity,context)
 
     def static_base(self,n=None):
@@ -1216,6 +1220,9 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
+        from .resources import TEXT_READS,packaged_text
+        if ns=='fn' and name in TEXT_READS and (arity==1 or name=='csv-doc' and arity==2):
+            return packaged_text(self,b,name,args,default)
         if (ns,name)==('fn','resolve-uri') and arity in (1,2):
             base=value(b,STR,self.string(default)) if default else self.empty
             text=self.invoke(b,self.standard['uri-internal','resolve-reference',3],
@@ -1608,16 +1615,62 @@ class Compiler:
         active=b.record([lit(int(id)),lit(len(m))])
         result(b,self.invoke(b,m.get('builtin'),args,active))
 
+    def apply_arities(self):
+        if not (getattr(self,'uses_apply',False) or any(key[:2]==('fn','apply') for key in self.native_refs)):
+            return set()
+        # Argument conversions may introduce adapters whose public arities
+        # are already present in the checked signatures.
+        return {1, *(int(self.fns[id].get('arity')) for id in self.closures),
+                *(key[2] for key in self.native_refs), *(count for _,count in self.adapters.values()),
+                *(len(sig.findall('parameter')) for sig in self.unit.findall('signature'))}
+
+    def prepare_callbacks(self, ready):
+        # Lower a callable body before sealing invokeN. Calling a builtin
+        # through a function item can reach another module, whose body may
+        # introduce more callbacks, conversions and invocation arities.
+        arities=self.invocations | self.apply_arities()
+        for length in self.flexible_calls:
+            arities.update(range(length+1))
+        def wrapper(target,arity):
+            ready.add(target)
+            params=['a'+str(i) for i in range(arity)]
+            return self.helper('callable'+str(target),['state','active','closure',*params]),list(map(reg,params))
+        before=len(ready)
+        for id in sorted(self.closures):
+            target=int(id)
+            f=self.fns[id];arity=int(f.get('arity'))
+            if arity not in arities or target in ready:continue
+            body,args=wrapper(target,arity)
+            params=f.find('parameters')
+            need(len(params)==arity,'unavailable higher-order signature')
+            converted=[self.type_test(node('coerce',**p.attrib),body,arg) for p,arg in zip(params,args)]
+            captured=[field(reg('closure'),i+1) for i in range(len(f[0]))]
+            result(body,self.invoke(body,id,[*converted,*captured]))
+        for key,target in list(self.native_refs.items()):
+            ns,name,arity,default=key
+            if arity not in arities or target in ready:continue
+            body,args=wrapper(target,arity)
+            signature=self.unit.find(f"signature[@id='{self.native_types.get(key)}']")
+            if signature is not None:
+                params=signature.findall('parameter')
+                need(len(params)==arity,'registered function arity mismatch')
+                args=[self.type_test(node('coerce',**p.attrib),body,arg) for p,arg in zip(params,args)]
+            elif ns=='math':
+                converted=[]
+                for i,arg in enumerate(args):
+                    typ='numeric' if name=='pow' and i==1 else 'double'
+                    optional=i==0 and name!='atan2'
+                    converted.append(self.type_test(node('coerce',type=typ,occurrence='3' if optional else '2'),body,arg))
+                args=converted
+            result(body,self.builtin(ns,name,args,body,default))
+        return len(ready)!=before
+
     def dispatch_calls(self):
-        if getattr(self,'uses_apply',False) or any(key[:2]==('fn','apply') for key in self.native_refs):
+        counts=self.apply_arities()
+        if counts:
             b=self.helper('applyArguments',['state','active','item','args'])
             item,args=reg('item'),reg('args');arity=b.bind(call('functionArity',item))
             require(b,op('le',arity,read(args)),'FOAP0001')
-            counts={1,*(int(self.fns[id].get('arity')) for id in self.closures),
-                    *(key[2] for key in self.native_refs),*(count for _,count in self.adapters.values())}
-            # Argument coercions inside invokeN may introduce further function
-            # adapters. Their public arities are already in the sealed signatures.
-            counts.update(len(signature.findall('parameter')) for signature in self.unit.findall('signature'))
             for count in sorted(counts):
                 self.invocations.add(count);hit=b.branch(eq(arity,lit(count)))
                 members=[element(args,lit(i)) for i in range(count)]
@@ -1644,30 +1697,11 @@ class Compiler:
                 yes=b.branch(either(eq(read(it),lit(ARRAY)),eq(read(it),lit(MAP))))
                 result(yes,call('lookupOne',it,single(yes,args[0]),lit(1)))
             clo=typed(b,it,CLOSURE)
-            for id in sorted(self.closures):
-                f=self.fns[id]
-                if int(f.get('arity'))!=arity:continue
-                hit=b.branch(eq(read(clo),lit(int(id))))
-                params=f.find('parameters')
-                need(len(params)==arity,'unavailable higher-order signature')
-                converted=[self.type_test(node('coerce',**p.attrib),hit,arg) for p,arg in zip(params,args)]
-                result(hit,self.invoke(hit,id,[*converted,*[field(clo,i+1) for i in range(len(f[0]))]]))
-            for (ns,name,count,default),target in self.native_refs.items():
-                if count==arity:
-                    hit=b.branch(eq(read(clo),lit(target)))
-                    converted=args
-                    signature=self.unit.find(f"signature[@id='{self.native_types.get((ns,name,count,default))}']")
-                    if signature is not None:
-                        parameters=signature.findall('parameter')
-                        need(len(parameters)==count,'registered function arity mismatch')
-                        converted=[self.type_test(node('coerce',**p.attrib),hit,a) for p,a in zip(parameters,args)]
-                    elif ns=='math':
-                        converted=[]
-                        for i,arg in enumerate(args):
-                            typ='numeric' if name=='pow' and i==1 else 'double'
-                            optional=i==0 and name!='atan2'
-                            converted.append(self.type_test(node('coerce',type=typ,occurrence='3' if optional else '2'),hit,arg))
-                    result(hit,self.builtin(ns,name,converted,hit,default))
+            targets=[int(id) for id in sorted(self.closures) if int(self.fns[id].get('arity'))==arity]
+            targets.extend(target for key,target in self.native_refs.items() if key[2]==arity)
+            for target in targets:
+                hit=b.branch(eq(read(clo),lit(target)))
+                result(hit,call('callable'+str(target),self.state,reg('active'),clo,*args))
             result(b,fail('XPTY0004'))
 
         for target,arity in self.adapters.values():
@@ -1880,6 +1914,7 @@ class Compiler:
     def numeric_features(self,inputs,types,ret,sheet):
         # Folded global initializers frequently parse XML at build time. Their
         # operations must not force a numeric runtime into the residual app.
+        from .standard_modules import providers
         modes={m.get('id'):m for m in self.unit.findall('mode')}
         pending=[self.fns['1'],*inputs,*self.unit.findall('choice'),*self.unit.findall('signature'),*self.unit.findall('entry-type'),*self.unit.findall('member-type')]
         seen=set();nodes=[]
@@ -1892,8 +1927,8 @@ class Compiler:
                 nodes.append(n)
                 if n.get('type') in type_definitions:pending.append(type_definitions[n.get('type')])
                 if 'namespace' in n.attrib:
-                    key=(n.get('namespace'),n.get('builtin',n.get('name')),int(n.get('arity',len(n))))
-                    if key in self.standard:pending.append(self.fns[self.standard[key]])
+                    for _,key in providers(n):
+                        if key in self.standard:pending.append(self.fns[self.standard[key]])
                 if n.get('function') in self.fns:pending.append(self.fns[n.get('function')])
                 if n.tag=='const':pending.append(self.cs[n.get('id')])
                 if n.tag=='global-ref':pending.append(self.gs[n.get('id')])
@@ -2009,11 +2044,11 @@ class Compiler:
                                for key in ('item','position','size') if f.get(key)!='0']
         out=b.bind(call('proc1',self.state,b.record([lit(1),lit(0)]),*focus));result(b,self.unpack(b,ret,out))
         done_modes=set()
-        def linked_references():
-            for ns,name,arity,_ in self.native_refs:
-                if (ns,name,arity) in self.standard:self.fn(self.standard[ns,name,arity])
-            return self.todo
-        while self.todo or self.modes-done_modes or linked_references():
+        ready=set()
+        while True:
+            if not self.todo and not self.modes-done_modes:
+                if self.prepare_callbacks(ready):continue
+                break
             if not self.todo:
                 id=sorted(self.modes-done_modes)[0];done_modes.add(id);self.dispatch_mode(id);continue
             id=self.todo.pop();f=self.fns[id];self.module=int(f.get('module','0'))

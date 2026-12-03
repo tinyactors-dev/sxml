@@ -9,7 +9,10 @@ from urllib.parse import unquote, urljoin, urlsplit
 
 from .frontend import need
 from .ir import call, element, lit, node, op, read, reg
-from .semantic import BOOL, URI, data, eq, field, result, single, value
+from .semantic import BOOL, STR, URI, data, eq, field, result, single, value
+
+
+TEXT_READS = ('unparsed-text','unparsed-text-lines','unparsed-text-available','unparsed-binary','csv-doc')
 
 
 class EmbeddedResources:
@@ -108,20 +111,53 @@ def specialize(c,b,n,name,args):
     module=int(n.get('module','0')) or c.module
     base=c.modules[module].get('base') or c.assets.base
     path=c.assets.locate(base,href)
+    if path is None and name in TEXT_READS:
+        return unavailable(c,b,name)
     need(path is not None,'resource '+repr(href)+' requires a packaged local file or a resource binding')
     if name in ('doc','doc-available') and len(args)==1:
         return document(c,b,name,urljoin(base,href),path)
     encoding=None
-    if len(args)==2 and name!='json-doc':
+    if len(args)==2 and name not in ('json-doc','csv-doc'):
         encoding=constant(args[1])
         if encoding is None:return None
-    read_as='unparsed-text' if name=='json-doc' else name
-    raw=c.assets.read(read_as,path,encoding)
+    seq=embedded_text(c,b,name,path,encoding)
+    if name in ('json-doc','csv-doc'):
+        parser='parse-csv' if name=='csv-doc' else 'parse-json'
+        return c.builtin('fn',parser,[seq,*args[1:]],b)
+    return seq
+
+
+def unavailable(c,b,name):
+    if name=='unparsed-text-available':return value(b,BOOL,lit(0))
+    return b.bind(op('fail',c.error_number('FOUT1170')))
+
+
+def embedded_text(c,b,name,path,encoding):
+    reader='unparsed-text' if name in ('csv-doc','json-doc') else name
+    raw=c.assets.read(reader,path,encoding)
     if 'error' in raw:return b.bind(op('fail',c.error_number(raw['error'])))
     if name=='unparsed-text-available':return value(b,BOOL,lit(int(raw['values'][0])))
     if name=='unparsed-binary':
         atoms=[node('base64Binary',hex=base64.b64decode(v,validate=True).hex()) for v in raw['values']]
     else:atoms=[node('string',hex=v.encode().hex()) for v in raw['values']]
-    seq=c.const_seq(node('constant',*atoms))
-    if name=='json-doc':return c.builtin('fn','parse-json',[seq,*args[1:]],b)
-    return seq
+    return c.const_seq(node('constant',*atoms))
+
+
+def packaged_text(c,b,name,args,base):
+    reader='unparsed-text' if name=='csv-doc' else name
+    def select(block,href):
+        absent=block.branch(op('not',read(href)))
+        result(absent,value(absent,BOOL,lit(0)) if reader=='unparsed-text-available' else c.empty)
+        if c.assets.aliases:
+            absolute=c.invoke(block,c.standard['uri-internal','text-resource-uri',2],
+                              [href,value(block,STR,c.string(base))],active=lit(0))
+            valid=block.branch(read(absolute))
+            uri=valid.bind(data(element(absolute,lit(0))))
+            for key,path in c.assets.aliases.items():
+                match=valid.branch(call('string_eq',uri,c.string(key)))
+                result(match,embedded_text(c,match,reader,path,None))
+        return unavailable(c,block,reader)
+    text=c.operation(b,('packaged-text',reader,base),args[:1],select)
+    if name=='csv-doc':
+        return c.builtin('fn','parse-csv',[text,*args[1:]],b)
+    return text

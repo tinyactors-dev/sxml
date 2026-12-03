@@ -177,3 +177,7 @@ declare function std:resolve-reference($href as xs:string?,$base as xs:string?,$
                      else $b?scheme||':'||(if (exists($authority)) then '//'||$authority else '')||
                           $path||$query||$r?fragment
 };
+
+declare function std:text-resource-uri($href as xs:string, $base as xs:string) as xs:string? {
+    try { std:resolve-reference($href, $base, ()) } catch err:FORG0002 | err:FONS0005 { () }
+};

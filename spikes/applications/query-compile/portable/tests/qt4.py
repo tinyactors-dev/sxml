@@ -247,7 +247,7 @@ def run_set(path,work,report,target,timeout=None):
         expect=res[0];expr=test.text.strip()
         # The catalog shares fixtures between suites. Preserve the suite's
         # logical URI for both the target's resource manifest and live oracle.
-        for match in re.finditer(r"""(?<![\w:.-])(?:fn:)?(?:doc|doc-available|unparsed-text(?:-lines|-available)?|unparsed-binary|json-doc)\s*\(\s*(["'])([^"']+)\1""",expr):
+        for match in re.finditer(r"""(?<![\w:.-])(?:fn:)?(?:doc|doc-available|unparsed-text(?:-lines|-available)?|unparsed-binary|json-doc|csv-doc)\s*\(\s*(["'])([^"']+)\1""",expr):
             try:ref=urlsplit(match[2])
             except ValueError:continue
             if ref.scheme or ref.netloc or ref.query or ref.fragment:continue
@@ -271,7 +271,8 @@ def run_set(path,work,report,target,timeout=None):
         expr=environment(expr,bindings,context)
         if check:check=environment(check,bindings,context)
         prolog=''.join('declare namespace '+k+'='+xq(v)+';\n' for k,v in sorted(namespaces.items()))
-        if has_source and not declares_base:
+        reads_resource=re.search(r'(?<![\w:.-])(?:fn:)?(?:doc|doc-available|unparsed-text(?:-lines|-available)?|unparsed-binary|json-doc|csv-doc)\s*\(',test.text)
+        if (has_source or reads_resource) and not declares_base:
             prolog='declare base-uri '+xq(path.as_uri())+';\n'+prolog
         prolog=version+'\n'+prolog+declarations+'\n' if version or declarations else prolog
         if check:identity_assertions[name]=(prolog,'let $result := ('+expr+') return boolean('+check+')')
