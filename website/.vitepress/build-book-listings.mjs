@@ -6,7 +6,7 @@ import { createCssVariablesTheme, createHighlighter } from 'shiki'
 const source = process.argv[2]
 const destination = fileURLToPath(new URL('../public/book/listing-data/', import.meta.url))
 const languages = {
-  '.css': 'css', '.html': 'html', '.ixml': 'ixml', '.js': 'javascript',
+  '.c': 'c', '.css': 'css', '.html': 'html', '.ixml': 'ixml', '.js': 'javascript', '.ll': 'asm',
   '.json': 'json', '.mjs': 'javascript', '.ndjson': 'jsonl', '.rels': 'xml',
   '.sh': 'shellscript', '.ts': 'typescript', '.xml': 'xml', '.xq': 'xquery', '.xsd': 'xml', '.xsl': 'xsl',
 }

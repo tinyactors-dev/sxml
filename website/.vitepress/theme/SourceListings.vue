@@ -9,6 +9,7 @@ interface Listing {
 }
 
 const groups = [
+  { label: 'C compiler lab', prefix: 'c-lab/' },
   { label: 'Workbook XML', prefix: 'xl/' },
   { label: 'Compiler and examples', prefix: '' },
   { label: 'Base build', prefix: 'base/' },

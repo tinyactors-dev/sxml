@@ -83,6 +83,31 @@
     ]
   },
   {
+    "text": "From C to native code",
+    "items": [
+      {
+        "text": "Compile one C function",
+        "link": "\/book\/c-compiler"
+      },
+      {
+        "text": "Parse C into a tree",
+        "link": "\/book\/c-parse"
+      },
+      {
+        "text": "Resolve types and lower to XML IR",
+        "link": "\/book\/c-lower"
+      },
+      {
+        "text": "Emit LLVM IR and test the object",
+        "link": "\/book\/c-emit"
+      },
+      {
+        "text": "Rebuild the compiler’s host",
+        "link": "\/book\/c-bootstrap"
+      }
+    ]
+  },
+  {
     "text": "Source listings",
     "link": "\/book\/listings"
   }

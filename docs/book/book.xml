@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<book title="Let’s Build a Compiler">
+<?xml version="1.0" encoding="UTF-8"?><book title="Let’s Build a Compiler">
   <chapter id="index" title="Let’s Build a Compiler">
     <p>Turn an Excel spreadsheet into a web app and a tool an agent can call. Along the way, build a compiler with XML.</p>
     <p><link href="/book/open-the-workbook#how-spreadsheetml-works">Explore SpreadsheetML</link> · <link href="/book/assets/calculator.html">Try the calculator</link> · <link href="/book/listings">Browse the compiler source</link></p>
@@ -827,6 +826,127 @@ node verify.mjs . expected
       </section>
     </chapter>
   </part>
+  <part title="From C to native code">
+  <chapter id="c-compiler" title="Compile one C function">
+    <p>The spreadsheet compiler turned its formula tree into TypeScript. Here the source is C and the target is LLVM IR. Start with one translation unit small enough to trace from the input to the machine code. Then use the same pipeline to rebuild SXML itself.</p>
+    <example language="c" file="c-lab/example.c"/>
+    <section title="Decide what each pass owns">
+      <table>
+        <thead><tr><th>Pass</th><th>Output</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>Clang preprocesses</td><td>C with headers and macros expanded</td><td>The compiler sees the same tokens as the reference compiler.</td></tr>
+          <tr><td>iXML parses</td><td>A syntax tree</td><td>The multiplication sits inside the addition.</td></tr>
+          <tr><td>XQuery resolves and lowers</td><td>A typed XML IR</td><td>The alias resolves to a 32-bit integer and each operation has typed operands.</td></tr>
+          <tr><td>XSLT emits</td><td>Textual LLVM IR</td><td>Clang can assemble the IR and an independent caller gets the expected result.</td></tr>
+          <tr><td>LLVM generates code</td><td>A native object</td><td>The object links with an ordinary C caller.</td></tr>
+        </tbody>
+      </table>
+      <p>The experiment targets x86-64 Linux and its System V ABI. Clang handles preprocessing and the native backend. Between those two stages the grammar, lowering rules, and emitter are SXML programs. Keep the intermediate files while you are learning. A wrong result is easier to diagnose when you can identify the first pass that changes its meaning.</p>
+    </section>
+    <section title="Start with a test">
+      <p>For <code>twice_plus_one(20)</code>, expect 41. Also check a negative input and zero. These cases are small, but they cross the native call boundary and catch a swapped operand or an incorrect return. The <link href="/book/c-parse">parsing chapter</link> starts with the same file.</p>
+      <p><link href="https://github.com/tinyactors-dev/sxml/tree/main/spikes/c-bootstrap">Browse the experiment’s source and bootstrap commands</link>.</p>
+    </section>
+  </chapter>
+  <chapter id="c-parse" title="Parse C into a tree">
+    <p>Find the return expression before you think about native code. iXML names the grammar rules that should appear in the tree. The multiplicative rule is nested in the additive rule, so each pass after parsing sees the intended precedence.</p>
+    <section title="Make precedence visible"><p>Start with this small arithmetic grammar. The first rule, <code>sum</code>, is the entry point. A minus before quoted punctuation keeps the character out of the resulting tree. The element nesting still tells you which operation binds first.</p><exercise engine="xquery" method="xml"><program>
+let $grammar := "
+sum: product, (-'+', product)*.
+product: integer, (-'*', integer)*.
+integer: ['0'-'9']+.
+"
+return invisible-xml($grammar)("3+4*5")
+</program></exercise><p>The sum contains two products. The second product contains 4 and 5. Try swapping the operators and predict how the nesting changes. The full C grammar also recognizes unary operators, casts, parentheses, and the rest of the expression hierarchy.</p></section><section title="Inspect the parser’s output">
+      <exercise engine="xpath" source="c-lab/syntax.xml" method="xml">
+        <program>/translation-unit/function/block/return</program>
+        <terminal>
+# Run from the repository root on x86-64 Linux.
+root=$PWD
+clang -E -P "$root/docs/book/c-lab/example.c" -o /tmp/sxml-c-example.i
+cd "$root/spikes/c-bootstrap"
+sxml xquery --method=xml --param=source=/tmp/sxml-c-example.i \
+  --output=/tmp/sxml-c-syntax.xml parse.xq
+</terminal>
+      </exercise>
+      <p>Try <code>/translation-unit/typedef</code> in the query. The tree distinguishes the spelling <code>score</code> from its built-in type <code>int</code>. Later, the lowering pass will connect those two nodes.</p>
+    </section>
+    <section title="Know when punctuation is ambiguous">
+      <p><code>T * p;</code> can declare a pointer when <code>T</code> names a type, or multiply two values when it names an object. The prototype marks keywords before parsing and can retry an ambiguous parse with unshadowed typedef names marked as types. It rejects a remaining ambiguity. A more general front end must track the ordinary identifier namespace, scope entry, and shadowing as declarations become visible.</p>
+      <p>Use a pair of fixtures when extending a grammar. Declare <code>T</code> as a typedef in one fixture and shadow it with an object in a nested scope in the other. Compare the intended trees and diagnostics. See <link href="https://github.com/tinyactors-dev/sxml/blob/main/spikes/c-bootstrap/parse.xqm">the parser driver</link> and <link href="https://github.com/tinyactors-dev/sxml/blob/main/spikes/c-bootstrap/c.ixml">the grammar</link>. Next, <link href="/book/c-lower">give the syntax a type and an evaluation order</link>.</p>
+    </section>
+  </chapter>
+  <chapter id="c-lower" title="Resolve types and lower to XML IR">
+    <p>A syntax tree says what the programmer wrote. A compiler IR should make decisions that the backend can use directly. Resolve <code>score</code> through the typedef, assign the parameter a type, and make the multiplication and addition explicit instructions.</p>
+    <section title="Read the typed instructions">
+      <exercise engine="xpath" source="c-lab/ir.xml" method="xml">
+        <program>/module/function/*</program>
+        <terminal>
+# From spikes/c-bootstrap, after creating the syntax tree.
+sxml xquery --method=xml --context-item=/tmp/sxml-c-syntax.xml \
+  --output=/tmp/sxml-c-ir.xml lower.xq
+</terminal>
+      </exercise>
+      <p>Follow the result of the multiply into the add, then the result of the add into the return. The compiler models the parameter with a local slot and a load. An LLVM optimization can later remove that traffic. Inspecting the unoptimized tree lets you check the frontend without depending on an optimization.</p>
+    </section>
+    <section title="Model what an operand refers to"><p>A lowerer typically gives each computed value an identifier. Use XQuery to check that each instruction’s local operands refer to a definition. This exercise inspects the three arithmetic values and the final return in the sample IR.</p><exercise engine="xquery" source="c-lab/ir.xml" method="xml"><program>
+let $body := /module/function
+let $definitions := $body/*/@id ! ('%' || string(.))
+return &lt;check&gt;{
+  for $op in $body/(binary | return)
+  let $reads := ($op/@left, $op/@right, $op/@value) ! string(.)
+  return &lt;instruction name="{($op/@op, name($op))[1]}"
+    local-operands="{string-join($reads[starts-with(., '%')], ', ')}"
+    all-defined="{every $read in $reads[starts-with(., '%')]
+                  satisfies $read = $definitions}"/&gt;
+}&lt;/check&gt;
+</program></exercise><p>Change the query to require definitions to precede their uses. That check suffices for this straight-line body. For branches and loops, the general rule is dominance. A value must be available along every control-flow path that reads it.</p></section><section title="Keep lowering decisions testable">
+      <p>Try adding a second argument, then compare the resolved parameters and the value returned. For control flow, add a conditional and test both paths. Lowering a C short-circuit expression to two always-evaluated operands would be wrong, even if it happens to agree on pure arithmetic. Use fixtures with observable side effects once the compiler supports them.</p>
+      <p>Types eventually affect the calling convention too. An integer can use one register. A struct’s size and field types can change whether it travels in registers or through memory. Keep those rules in the <link href="https://github.com/tinyactors-dev/sxml/blob/main/spikes/c-bootstrap/types.xqm">type and layout layer</link>. The <link href="/book/c-emit">emitter</link> should consume those decisions.</p>
+    </section>
+  </chapter>
+  <chapter id="c-emit" title="Emit LLVM IR and test the object">
+    <p>The XSLT stylesheet matches operations in the typed XML. Each template prints the representation LLVM expects for that operation. For example, the return template emits the return type and operand already present in the XML.</p>
+    <section title="Run the real emitter">
+      <exercise engine="xslt" source="c-lab/ir.xml" file="c-lab/emit.xsl">
+        <terminal>
+# From spikes/c-bootstrap, after lowering.
+sxml transform --output=/tmp/sxml-c-example.ll emit.xsl /tmp/sxml-c-ir.xml
+clang -Wno-override-module -O0 -x ir -c /tmp/sxml-c-example.ll -o /tmp/sxml-c-example.o
+</terminal>
+      </exercise>
+      <example language="text" file="c-lab/example.ll"/>
+    </section>
+    <section title="Check from an independently compiled caller">
+      <listing language="c">
+extern int twice_plus_one(int);
+
+int main(void) {
+    return twice_plus_one(20) != 41 ||
+           twice_plus_one(-3) != -5 ||
+           twice_plus_one(0) != 1;
+}
+</listing>
+      <p>Save the caller as <code>/tmp/sxml-c-check.c</code>. Compile and link it with <code>clang /tmp/sxml-c-check.c /tmp/sxml-c-example.o -o /tmp/sxml-c-check</code>. The executable should exit zero. The test checks the actual calling convention and result across separate compilation. It also gives you a compact target when changing a grammar rule or IR instruction.</p>
+      <p>Next, <link href="/book/c-bootstrap">replace part of the compiler’s own host build</link> and repeat the same check at a larger scale.</p>
+    </section>
+  </chapter>
+  <chapter id="c-bootstrap" title="Rebuild the compiler’s host">
+    <p>Start with the normally built SXML executable. Use it to compile <code>src/version.c</code>, then replace that object in the library. Run the resulting CLI and compile the same unit again. You now have a small bootstrap experiment with a useful checkpoint at each step.</p>
+    <section title="Expand the build one boundary at a time">
+      <list>
+        <item><code>status.c</code> exercises enum constants, switches, and a small struct returned through registers.</item>
+        <item><code>calendar.c</code> adds loops, arrays, and a struct passed through memory. Compare results with an independently compiled caller.</item>
+        <item>Generated grammar objects exercise large initializer tables, sparse designators, and external scanner calls. Keep the XML IR and LLVM IR from a failing unit so you can find the first incorrect layout.</item>
+      </list>
+      <p>The experiment eventually rebuilt all 273 first-party production translation units in its measured revision. A second strict build used the first rebuilt CLI as the compiler host. The rebuilt objects matched and each clean build passed 511 tests with two binding tests skipped. Clang and LLVM still provide preprocessing and native code generation. Use <link href="https://github.com/tinyactors-dev/sxml/tree/main/spikes/c-bootstrap#c-bootstrap-experiment">the strict launcher and reproduction commands</link> to repeat that experiment.</p>
+    </section>
+    <section title="Measure the work your change can remove">
+      <p>Keep cold source-to-object compilation separate from a resident edit-and-run loop. In the cold experiment, parsing and XQuery lowering still ran for every input. In the warm experiment the compiler reused frontend state and emitted an object for just one edited function, after checking that the surrounding preprocessed unit was unchanged. Declarations or layout changes invalidate that shortcut.</p>
+      <p>To investigate an optimization, measure preprocessing, parsing, lowering, native code generation, linking, and execution separately. If a single function spends most of its time constructing a large LLVM aggregate, compare that IR with a zeroed allocation followed by stores for the explicit fields. Check object behavior before comparing instructions or elapsed time. The work you skip should show up in the stage you intended to improve.</p>
+    </section>
+  </chapter>
+</part>
   <chapter id="listings" title="Source listings" appendix="true">
     <p>Browse the workbook XML, compiler source, and generated files from the downloadable examples.</p>
     <listings/>

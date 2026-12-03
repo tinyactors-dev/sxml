@@ -22,7 +22,6 @@ const languageSections: DefaultTheme.SidebarItem[] = [
 // Put the generated language topics after the index and other guides.
 const [referenceIndex, languageGuides, ...functionSections] = referenceSidebar
 const architecture = { text: 'Architecture', link: '/reference/architecture/' }
-const cBootstrap = { text: 'C bootstrap experiment', link: '/reference/architecture/c-bootstrap' }
 const bookSidebar = JSON.parse(
   readFileSync(new URL('../book/sidebar.json', import.meta.url), 'utf8'),
 ) as DefaultTheme.SidebarItem[]
@@ -87,12 +86,13 @@ export default defineConfig({
     logo: undefined,
     siteTitle: 'sxml',
     nav: [
+      { text: 'Playground', link: '/playground/', activeMatch: '^/playground/' },
       { text: 'Reference', link: '/reference/', activeMatch: '^/reference/' },
       { text: 'Book', link: '/book/', activeMatch: '^/book/' },
     ],
     sidebar: {
       '/reference/xsd-reference/': readLanguageSidebar('xsd'),
-      '/reference/': [referenceIndex, architecture, cBootstrap, languageGuides, ...languageSections, ...functionSections],
+      '/reference/': [referenceIndex, architecture, languageGuides, ...languageSections, ...functionSections],
       '/book/': bookSidebar,
     },
     search: { provider: 'local' },

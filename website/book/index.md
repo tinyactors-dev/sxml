@@ -34,3 +34,11 @@ See how the pieces fit together in [the compilation strategy](/book/introduction
 - [Toward a full Excel compiler](/book/compile-more-of-excel)
 - [How the XML tools fit together](/book/xml-technology-map)
 
+## From C to native code
+
+- [Compile one C function](/book/c-compiler)
+- [Parse C into a tree](/book/c-parse)
+- [Resolve types and lower to XML IR](/book/c-lower)
+- [Emit LLVM IR and test the object](/book/c-emit)
+- [Rebuild the compiler’s host](/book/c-bootstrap)
+
