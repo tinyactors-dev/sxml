@@ -37,6 +37,10 @@ static const char schema_text[] =
     "<xs:attribute name='size' type='s:size'/></xs:complexType></xs:element>"
     "<xs:element name='cap' substitutionGroup='s:hat'/>"
     "<xs:element name='hood' substitutionGroup='s:hat' abstract='true'/>"
+    "<xs:element name='measurements'><xs:complexType><xs:sequence>"
+    "<xs:element name='item' minOccurs='0' maxOccurs='unbounded'><xs:complexType>"
+    "<xs:attribute name='id' type='xs:long' use='required'/>"
+    "</xs:complexType></xs:element></xs:sequence></xs:complexType></xs:element>"
     "<xs:attribute name='colour' type='xs:string'/>"
     "</xs:schema>";
 
@@ -240,6 +244,14 @@ static const query_case xquery_cases[] = {
      "return (data($d//e/@xml:id) instance of xs:ID, name(id('i1', $d)), name(idref('i1', $d)))",
      "true e f", NULL},
     {IMPORT "validate { attribute s:colour { 'red' } }", NULL, "XQTY0030"},
+    /* The batched cast preserves xs:long's value and the attribute's
+       lexical spelling, including the minimum signed integer and padding. */
+    {IMPORT "let $d := validate { <s:measurements>{"
+            "for $i in (0 to 1020, '-9223372036854775808', '+0002', '-3')"
+            "return <s:item id='{$i}'/>}</s:measurements> } "
+            "return (for $r in -1 to 1 return count($d/s:item[xs:integer(@id) mod 2 = $r]),"
+            "string($d/s:item[1023]/@id))",
+     "1 513 510 +0002", NULL},
     /* schema-element and schema-attribute (3.2.7.3, 3.2.7.5). */
     {IMPORT "() instance of schema-element(s:shoe)", NULL, "XPST0008"},
     {IMPORT "() instance of schema-attribute(s:colour)", "false", NULL},

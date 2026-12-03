@@ -35,6 +35,8 @@ static inline bool sxml_type_annotation_is_untyped(sxml_type_identifier annotati
 typedef enum sxml_tree_optimization_slot {
     SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX,
     SXML_TREE_OPTIMIZATION_LOCAL_ATTRIBUTE_INDEX,
+    SXML_TREE_OPTIMIZATION_LARGE_ATTRIBUTE_FIRST,
+    SXML_TREE_OPTIMIZATION_LARGE_ATTRIBUTE_SECOND,
     SXML_TREE_OPTIMIZATION_PATH_CACHE,
     SXML_TREE_OPTIMIZATION_LARGE_PATH,
     SXML_TREE_OPTIMIZATION_ELEMENT_NAMES,
@@ -47,6 +49,7 @@ typedef enum sxml_tree_optimization_slot {
     SXML_TREE_OPTIMIZATION_INTEGER_ATTRIBUTE_FIRST,
     SXML_TREE_OPTIMIZATION_INTEGER_ATTRIBUTE_SECOND,
     SXML_TREE_OPTIMIZATION_CHILD_COUNTS,
+    SXML_TREE_OPTIMIZATION_FILTERED_PATH,
     SXML_TREE_OPTIMIZATION_SIBLING_POSTINGS_FIRST,
     SXML_TREE_OPTIMIZATION_SIBLING_POSTINGS_SECOND,
     SXML_TREE_OPTIMIZATION_SIBLING_POSTINGS_THIRD,
@@ -261,6 +264,11 @@ bool sxml_arena_flat_untyped_attribute(sxml_node_reference origin, sxml_name_ide
 /* Reads the unique attribute with this expanded name at a stored element.
    Updates the offset hint on a match, or returns UINT32_MAX. */
 uint32_t sxml_arena_find_named_attribute(sxml_node_reference origin, sxml_name_identifier name, uint32_t *hint);
+
+/* Borrows lexical text for casting an untyped attribute or validated
+   built-in integer attribute to xs:integer. */
+bool sxml_arena_integer_attribute_text(sxml_node_reference origin, sxml_name_identifier name,
+                                        uint32_t *hint, sxml_byte_view *text);
 
 typedef struct sxml_stored_child_attribute {
     uint32_t row;

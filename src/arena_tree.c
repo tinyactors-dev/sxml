@@ -4104,6 +4104,21 @@ bool sxml_arena_flat_untyped_attribute(sxml_node_reference origin, sxml_name_ide
     return true;
 }
 
+bool sxml_arena_integer_attribute_text(sxml_node_reference origin, sxml_name_identifier name,
+                                        uint32_t *hint, sxml_byte_view *text) {
+    const sxml_arena_node *attribute = find_named_attribute(origin, name, hint);
+    if (attribute == NULL) {
+        return false;
+    }
+    const uint32_t type = attribute->type_annotation.index;
+    if (type != SXML_TYPE_XS_UNTYPED_ATOMIC &&
+        (type < SXML_TYPE_XS_INTEGER || type > SXML_TYPE_XS_POSITIVE_INTEGER)) {
+        return false;
+    }
+    *text = attribute->content;
+    return true;
+}
+
 bool sxml_arena_test_simple_node(sxml_node_reference reference, const sxml_node_test *test,
                                 bool *matches) {
     if (reference.tree == NULL || !reference.tree->is_completed_arena ||
@@ -4263,9 +4278,14 @@ static void index_local_attributes(sxml_local_attribute_index *index, const sxml
     }
 }
 
+enum {
+    SXML_GLOBAL_ATTRIBUTE_INDEX_MAX_NODES = 500000,
+    SXML_LOCAL_ATTRIBUTE_INDEX_MAX_ENTRIES = 1 << 23,
+};
+
 static sxml_local_attribute_index *build_local_attribute_index(const sxml_arena_attribute_lookup *request) {
     uint32_t count;
-    if (!count_local_attributes(request, &count)) {
+    if (!count_local_attributes(request, &count) || count > SXML_LOCAL_ATTRIBUTE_INDEX_MAX_ENTRIES) {
         return NULL;
     }
     uint32_t bucket_count = 8;
@@ -4289,11 +4309,71 @@ static sxml_local_attribute_index *build_local_attribute_index(const sxml_arena_
     return index;
 }
 
+/* Large trees can afford to index one column under a particular parent,
+   without building a summary or hashing attributes for the whole tree.
+   Observe one probe before constructing the index. */
+static sxml_local_attribute_index *find_large_local_attribute(const sxml_arena_attribute_lookup *request) {
+    sxml_tree *tree = request->parent.tree;
+    const sxml_tree_optimization_slot slots[] = {
+        SXML_TREE_OPTIMIZATION_LARGE_ATTRIBUTE_FIRST, SXML_TREE_OPTIMIZATION_LARGE_ATTRIBUTE_SECOND,
+    };
+    for (size_t i = 0; i < sizeof(slots) / sizeof(*slots); ++i) {
+        void **slot = &tree->optimizations[slots[i]];
+        sxml_local_attribute_index *index = *slot;
+        if (index == NULL) {
+            if (request->only_if_built) {
+                continue;
+            }
+            const sxml_arena_tree *arena = sxml_arena_tree_from_state(tree->state);
+            const uint32_t origin = request->parent.node_index.index;
+            const sxml_arena_node *parent = sxml_arena_tree_get_node(arena, origin);
+            if (parent->last_descendant - origin < 1024) {
+                return NULL;
+            }
+            void *memory = NULL;
+            if (sxml_allocator_allocate(tree->optimization_allocator,
+                    (sxml_allocation_request){.byte_count = sizeof(*index),
+                        .alignment = alignof(sxml_local_attribute_index)}, &memory) == SXML_STATUS_OK) {
+                index = memory;
+                *index = (sxml_local_attribute_index){.parent = request->parent.node_index,
+                    .element_name = request->element_name, .attribute_name = request->attribute_name};
+                *slot = index;
+            }
+            return NULL;
+        }
+        if (index->parent.index != request->parent.node_index.index ||
+            index->element_name.index != request->element_name.index ||
+            index->attribute_name.index != request->attribute_name.index) {
+            continue;
+        }
+        if (index->bucket_mask == UINT32_MAX) {
+            return NULL;
+        }
+        if (index->bucket_mask != 0) {
+            return index;
+        }
+        if (request->only_if_built) {
+            return NULL;
+        }
+        sxml_local_attribute_index *built = build_local_attribute_index(request);
+        if (built == NULL) {
+            index->bucket_mask = UINT32_MAX;
+            return NULL;
+        }
+        *slot = built;
+        sxml_allocator_release(tree->optimization_allocator, index);
+        return built;
+    }
+    return NULL;
+}
+
 static bool lookup_local_attribute(const sxml_arena_attribute_lookup *request,
                                    sxml_arena_attribute_matches *matches) {
     sxml_tree *tree = request->parent.tree;
-    sxml_local_attribute_index *index = tree->optimizations[SXML_TREE_OPTIMIZATION_LOCAL_ATTRIBUTE_INDEX];
-    if (index == NULL && !request->only_if_built) {
+    const bool is_large = tree->node_count > SXML_GLOBAL_ATTRIBUTE_INDEX_MAX_NODES;
+    sxml_local_attribute_index *index = is_large ? find_large_local_attribute(request) :
+        tree->optimizations[SXML_TREE_OPTIMIZATION_LOCAL_ATTRIBUTE_INDEX];
+    if (index == NULL && !is_large && !request->only_if_built) {
         const sxml_arena_attribute_index *global = tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX];
         if (global != NULL && global->bucket_count != 0) {
             return false;
@@ -4420,11 +4500,14 @@ bool sxml_arena_tree_lookup_attribute(const sxml_arena_attribute_lookup *request
                                       sxml_arena_attribute_matches *matches) {
     sxml_tree *tree = request->parent.tree;
     if (!tree->is_completed_arena || request->parent.namespace_number != 0 ||
-        sxml_tree_get_node_count(tree) < 64 || sxml_tree_get_node_count(tree) > 500000) {
+        sxml_tree_get_node_count(tree) < 64) {
         return false;
     }
     if (!request->selects_descendants && lookup_local_attribute(request, matches)) {
         return true;
+    }
+    if (tree->node_count > SXML_GLOBAL_ATTRIBUTE_INDEX_MAX_NODES) {
+        return false;
     }
     sxml_arena_attribute_index *index = tree->optimizations[SXML_TREE_OPTIMIZATION_ATTRIBUTE_INDEX];
     if (request->only_if_built && (index == NULL || index->bucket_count == 0)) {

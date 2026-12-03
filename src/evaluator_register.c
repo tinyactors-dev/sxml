@@ -724,6 +724,119 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
     return SXML_STATUS_OK;
 }
 
+enum { FILTERED_PATH_MAX_ROWS = 1 << 20 };
+
+/* The path and literal describe selection only. Consumers still group,
+   project or otherwise evaluate the matching nodes on every call. The
+   retained block has no pointers into either the query or the tree. */
+typedef struct filtered_path_postings {
+    sxml_forward_path_step steps[SXML_FORWARD_PATH_MAX_STEPS];
+    sxml_node_index origin;
+    sxml_name_identifier attribute;
+    size_t step_count;
+    size_t literal_size;
+    size_t row_count;
+    bool is_ready;
+    uint32_t rows[];
+} filtered_path_postings;
+
+typedef struct filtered_path_execution {
+    filtered_path_postings *entry;
+    uint32_t *collected;
+    size_t count;
+    size_t capacity;
+    size_t position;
+    bool records;
+} filtered_path_execution;
+
+static filtered_path_postings *make_filtered_path(sxml_tree *tree, const filtered_path_postings *key,
+                                                  sxml_byte_view literal, const uint32_t *rows) {
+    const size_t row_bytes = key->row_count * sizeof(uint32_t);
+    void *memory = NULL;
+    if (sxml_allocator_allocate(tree->optimization_allocator,
+            (sxml_allocation_request){.byte_count = sizeof(*key) + row_bytes + literal.byte_count,
+                .alignment = alignof(filtered_path_postings)}, &memory) != SXML_STATUS_OK) {
+        return NULL;
+    }
+    filtered_path_postings *entry = memory;
+    *entry = *key;
+    if (row_bytes != 0) {
+        memcpy(entry->rows, rows, row_bytes);
+    }
+    if (literal.byte_count != 0) {
+        memcpy(entry->rows + key->row_count, literal.bytes, literal.byte_count);
+    }
+    return entry;
+}
+
+static filtered_path_execution open_filtered_path(sxml_node_reference root, const sxml_register_plan *plan) {
+    filtered_path_execution execution = {0};
+    if (plan->indexed_attribute.index == 0 || plan->instructions[0].opcode != SXML_REGISTER_OPEN_PATH ||
+        plan->instructions[2].opcode != SXML_REGISTER_OPEN_HASH || root.tree->node_count < 4096 ||
+        plan->indexed_value.byte_count > 4096) {
+        return execution;
+    }
+    void **slot = &root.tree->optimizations[SXML_TREE_OPTIMIZATION_FILTERED_PATH];
+    filtered_path_postings *entry = *slot;
+    if (entry == NULL) {
+        filtered_path_postings key = {.origin = root.node_index, .attribute = plan->indexed_attribute,
+            .step_count = plan->path.count, .literal_size = plan->indexed_value.byte_count};
+        memcpy(key.steps, plan->path.steps, plan->path.count * sizeof(*key.steps));
+        *slot = make_filtered_path(root.tree, &key, plan->indexed_value, NULL);
+        return execution;
+    }
+    if (entry->origin.index != root.node_index.index || entry->attribute.index != plan->indexed_attribute.index ||
+        entry->step_count != plan->path.count || !sxml_byte_view_equals(plan->indexed_value,
+            (sxml_byte_view){.bytes = (const uint8_t *)(entry->rows + entry->row_count),
+                .byte_count = entry->literal_size})) {
+        return execution;
+    }
+    for (size_t i = 0; i < entry->step_count; ++i) {
+        if (entry->steps[i].axis != plan->path.steps[i].axis ||
+            entry->steps[i].name.index != plan->path.steps[i].name.index) {
+            return execution;
+        }
+    }
+    execution.entry = entry;
+    execution.records = !entry->is_ready;
+    return execution;
+}
+
+static void record_filtered_row(sxml_allocator allocator, filtered_path_execution *execution,
+                                uint32_t number) {
+    if (execution->count == FILTERED_PATH_MAX_ROWS) {
+        execution->records = false;
+        return;
+    }
+    if (execution->count == execution->capacity) {
+        void *block = execution->collected;
+        if (sxml_evaluator_grow(allocator, &(sxml_evaluator_growth){.elements = &block,
+                .element_capacity = &execution->capacity, .element_count = execution->count,
+                .required_count = execution->count + 1, .element_byte_count = sizeof(uint32_t),
+                .alignment = alignof(uint32_t)}) != SXML_STATUS_OK) {
+            execution->records = false;
+            return;
+        }
+        execution->collected = block;
+    }
+    execution->collected[execution->count++] = number;
+}
+
+static void close_filtered_path(sxml_allocator allocator, sxml_tree *tree, const sxml_register_plan *plan,
+                                const filtered_path_execution *execution, bool completed) {
+    if (execution->records && completed) {
+        filtered_path_postings key = *execution->entry;
+        key.is_ready = true;
+        key.row_count = execution->count;
+        filtered_path_postings *entry = make_filtered_path(tree, &key, plan->indexed_value, execution->collected);
+        if (entry != NULL) {
+            tree->optimizations[SXML_TREE_OPTIMIZATION_FILTERED_PATH] = entry;
+            sxml_allocator_release(tree->optimization_allocator, execution->entry);
+        }
+    }
+    sxml_allocator_release(allocator, execution->collected);
+}
+
 /* Specialize the dispatch loop for the common plan without a second cursor. */
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((always_inline))
@@ -754,6 +867,9 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
     }
     sxml_register_path_producer cursors[SXML_REGISTER_CURSOR_COUNT] = {0};
     join_probe probe = {0};
+    filtered_path_execution filtered = !uses_join && !uses_inner ? open_filtered_path(root, plan)
+                                                                 : (filtered_path_execution){0};
+    const bool uses_postings = filtered.entry != NULL && filtered.entry->is_ready;
     key_count inline_keys[INLINE_KEYS];
     count_table table = {0};
     uint64_t ordinal = 0;
@@ -826,6 +942,13 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
         case SXML_REGISTER_NEXT:
             if (uses_join && probe.position < probe.count) {
                 *row = probe.prefix[probe.position++];
+            } else if (uses_postings) {
+                if (filtered.position == filtered.entry->row_count) {
+                    pc = instruction.b;
+                } else {
+                    *row = (sxml_node_reference){.tree = root.tree,
+                        .node_index = {.index = filtered.entry->rows[filtered.position++]}};
+                }
             } else if (!resume_path(uses_join ? &probe.path : &cursors[cursor_index],
                                     cursor_index == 0 ? &plan->path : &plan->inner_path, row, NULL)) {
                 pc = instruction.b;
@@ -837,6 +960,9 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             table = (count_table){.slots = inline_keys, .capacity = INLINE_KEYS};
             break;
         case SXML_REGISTER_HASH_COUNT: {
+            if (filtered.records) {
+                record_filtered_row(context->allocator, &filtered, row->node_index.index);
+            }
             sxml_byte_view key;
             supported = read_field(*row, plan->group_key, &key);
             if (supported) {
@@ -871,8 +997,8 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
                                            plan->minimum, &predicate);
             break;
         case SXML_REGISTER_TEXT_EQUALS:
-            predicate = text[instruction.a].bytes != NULL &&
-                sxml_byte_view_equals(text[instruction.a], plan->indexed_value);
+            predicate = uses_postings || (text[instruction.a].bytes != NULL &&
+                sxml_byte_view_equals(text[instruction.a], plan->indexed_value));
             break;
         case SXML_REGISTER_JUMP_FALSE:
             if (!predicate) {
@@ -925,6 +1051,7 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             }
         }
     }
+    close_filtered_path(context->allocator, root.tree, plan, &filtered, finished && status == SXML_STATUS_OK);
     sxml_allocator_release(context->allocator, table.ordered);
     if (table.owns_slots) {
         sxml_allocator_release(context->allocator, table.slots);

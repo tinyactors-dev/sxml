@@ -1464,6 +1464,47 @@ static bool index_string_probes(sxml_sequence probes, sxml_byte_view *table, siz
     }
 }
 
+static bool node_number_is_before(const void *state, sxml_sort_pair pair) {
+    (void)state;
+    return *(const uint32_t *)pair.first < *(const uint32_t *)pair.second;
+}
+
+static bool index_string_matches(sxml_dynamic_context *context, sxml_arena_attribute_lookup lookup,
+                                 const sxml_byte_view *probes, size_t capacity,
+                                 sxml_node_number_list *matches, uint64_t budget,
+                                 uint64_t *examined, sxml_status *status) {
+    bool found_index = false;
+    for (size_t i = 0; i < capacity; ++i) {
+        if (probes[i].bytes == NULL) {
+            continue;
+        }
+        lookup.value = probes[i];
+        lookup.only_if_built = found_index;
+        sxml_arena_attribute_matches candidates;
+        if (!sxml_arena_tree_lookup_attribute(&lookup, &candidates)) {
+            return false;
+        }
+        found_index = true;
+        sxml_node_reference candidate;
+        while (*examined < budget && sxml_arena_tree_next_attribute_match(&candidates, &candidate)) {
+            *examined += 1;
+            *status = node_number_list_append(context->allocator, matches, candidate.node_index.index);
+            if (*status != SXML_STATUS_OK) {
+                return true;
+            }
+        }
+        if (*examined >= budget) {
+            return true;
+        }
+    }
+    /* Each element has at most one attribute of the indexed name and
+       the probe table contains distinct strings. Restore document order. */
+    sxml_sort_in_place(&(sxml_sort_request){
+        .elements = matches->allocated == NULL ? matches->inline_numbers : matches->allocated,
+        .element_count = matches->count, .element_size = sizeof(uint32_t), .is_before = node_number_is_before});
+    return found_index;
+}
+
 sxml_status sxml_evaluator_match_attribute_strings(
     sxml_dynamic_context *context, const sxml_arena_attribute_lookup *scan,
     sxml_sequence probes, bool *handled, sxml_sequence *result) {
@@ -1490,19 +1531,25 @@ sxml_status sxml_evaluator_match_attribute_strings(
     sxml_node_number_list matches = {0};
     uint64_t examined = count;
     sxml_status status = SXML_STATUS_OK;
-    sxml_named_axis_cursor cursor;
-    sxml_arena_named_axis_start(scan->parent, SXML_AXIS_CHILD, scan->element_name, &cursor);
-    uint32_t hint = 0;
-    sxml_stored_child_attribute key;
-    while (supported && status == SXML_STATUS_OK && examined <= budget &&
-           sxml_arena_next_child_attribute(&cursor, scan->attribute_name, &hint, budget, &examined, &key)) {
-        supported = key.is_untyped;
-        if (supported && attribute_probe_slot(table, capacity - 1, key.text)->bytes != NULL) {
-            status = node_number_list_append(context->allocator, &matches, key.row);
+    const bool indexed = supported && index_string_matches(context, *scan, table, capacity,
+        &matches, budget, &examined, &status);
+    if (!indexed && supported) {
+        matches.count = 0;
+        examined = count;
+        sxml_named_axis_cursor cursor;
+        sxml_arena_named_axis_start(scan->parent, SXML_AXIS_CHILD, scan->element_name, &cursor);
+        uint32_t hint = 0;
+        sxml_stored_child_attribute key;
+        while (supported && status == SXML_STATUS_OK && examined <= budget &&
+               sxml_arena_next_child_attribute(&cursor, scan->attribute_name, &hint, budget, &examined, &key)) {
+            supported = key.is_untyped;
+            if (supported && attribute_probe_slot(table, capacity - 1, key.text)->bytes != NULL) {
+                status = node_number_list_append(context->allocator, &matches, key.row);
+            }
         }
     }
     sxml_allocator_release(context->allocator, table);
-    if (supported && status == SXML_STATUS_OK && examined <= budget) {
+    if (supported && status == SXML_STATUS_OK && examined <= budget && (!indexed || examined < budget)) {
         status = sxml_sequence_make_stored_node_vector(context->item_heap,
             (sxml_stored_node_span){.tree = scan->parent.tree, .numbers = node_number_list_data(&matches),
                 .count = matches.count, .common_name = scan->element_name, .common_kind = SXML_NODE_KIND_ELEMENT,
