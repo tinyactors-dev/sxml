@@ -1,0 +1,62 @@
+#include "query.h"
+#include "storage.h"
+
+struct query_state {
+    bc_set known;
+    bool index_root, probe_root;
+    query_text *probes;
+    size_t used, capacity;
+};
+
+static const query_name index_root_name = @INDEX_ROOT@, index_row = @INDEX_ROW@, index_key = @INDEX_KEY@;
+static const query_name probe_root_name = @PROBE_ROOT@, probe_row = @PROBE_ROW@, probe_key = @PROBE_KEY@;
+
+static bool same_text(query_text a, query_text b) {
+    if (a.len != b.len) return false;
+    for (size_t i=0; i<a.len; ++i) if (a.ptr[i] != b.ptr[i]) return false;
+    return true;
+}
+static bool named(query_name a, query_name b) {
+    return same_text(a.local,b.local) && same_text(a.uri,b.uri);
+}
+static const query_text *field(const query_field *fields,size_t count,query_name key) {
+    for (size_t i=0; i<count; ++i) if (named(fields[i].name,key)) return &fields[i].value;
+    return NULL;
+}
+query_status query_begin(query_binding binding,query_state **out) {
+    *out = NULL;
+    if (binding == QUERY_UNBOUND) return QUERY_XPDY0002;
+    if (binding != QUERY_DOCUMENT) return QUERY_XPTY0004;
+    *out = bc_array(1,sizeof(**out));
+    **out = (query_state){0};
+    return QUERY_OK;
+}
+void query_visit(query_state *s,size_t depth,query_name name,const query_field *fields,size_t count) {
+    if (depth == 1) {
+        s->index_root = named(name,index_root_name);
+        s->probe_root = named(name,probe_root_name);
+        return;
+    }
+    if (s->index_root && @INDEX_DEPTH@ && named(name,index_row)) {
+        const query_text *v = field(fields,count,index_key);
+        if (v) bc_insert(&s->known,v->ptr,v->len);
+    }
+    if (s->probe_root && @PROBE_DEPTH@ && named(name,probe_row)) {
+        const query_text *v = field(fields,count,probe_key);
+        if (s->used == s->capacity) s->probes = bc_grow(s->probes,&s->capacity,sizeof(*s->probes));
+        s->probes[s->used++] = v ? (query_text){bc_bytes(v->ptr,v->len),v->len} : (query_text){0};
+    }
+}
+void query_result(const query_state *s,void (*emit)(void *,query_text),void *context) {
+    for (size_t i=0; i<s->used; ++i) {
+        query_text v = s->probes[i];
+        if (@MEMBERSHIP@bc_contains(&s->known,v.ptr,v.len)) emit(context,v);
+    }
+}
+void query_drop(query_state *s) {
+    if (!s) return;
+    bc_drop_set(&s->known);
+    for (size_t i=0; i<s->used; ++i) boundary_free((void*)s->probes[i].ptr);
+    boundary_free(s->probes);
+    boundary_free(s);
+}

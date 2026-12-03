@@ -1,0 +1,57 @@
+<application>
+  <interface entry="source">
+    <memory initial-pages="32" maximum-pages="128"/>
+    <include source="../evaluator/app.xml" />
+    <record name="Range">
+      <field name="low" type="u32" />
+      <field name="high" type="u32" />
+    </record>
+    <record name="Production">
+      <field name="tag" type="string" />
+      <field name="name" type="string" />
+      <field name="visible" type="bool" />
+      <field name="children" type="array:u32" />
+      <field name="text" type="array:u32" />
+      <field name="ranges" type="array:Range" />
+    </record>
+    <record name="Node">
+      <field name="name" type="string" />
+      <field name="start" type="u32" />
+      <field name="end" type="u32" />
+      <field name="children" type="array:Node" />
+    </record>
+    <record name="Parse">
+      <field name="ok" type="bool" />
+      <field name="pos" type="u32" />
+      <field name="fuel" type="u32" />
+      <field name="nodes" type="array:Node" />
+    </record>
+    <record name="Session">
+      <field name="program" type="array:Instruction" />
+      <field name="state" type="State" />
+    </record>
+    <record name="SourceRequest">
+      <field name="source" type="string" />
+      <field name="session" type="Session" />
+      <field name="signal" type="string" />
+      <field name="ticket" type="u32" />
+      <field name="value" type="Value" />
+    </record>
+    <static name="grammar" type="array:Production" />
+    <function name="source" params="SourceRequest" result="Session" />
+    <function name="match" params="array:u32 u32 u32 u32" result="Parse" />
+    <function name="seq" params="array:u32 array:u32 u32 Parse" result="Parse" />
+    <function name="alts" params="array:u32 array:u32 u32 u32 u32" result="Parse" />
+    <function name="repeat" params="array:u32 u32 Parse" result="Parse" />
+    <function name="result" params="bool u32 u32" result="Parse" />
+    <function name="join" params="Parse Parse" result="Parse" />
+    <function name="literal" params="array:u32 array:u32 u32 u32" result="bool" />
+    <function name="ranges" params="u32 array:Range u32" result="bool" />
+    <function name="tree" params="string Node" result="array:Instruction" />
+    <function name="capture" params="string Node string u32" result="string" />
+    <function name="literalInt" params="string u32 u32" result="Instruction" />
+    <function name="instruction" params="string string u32" result="Instruction" />
+    <function name="group" params="string string array:Instruction" result="array:Instruction" />
+  </interface>
+  <query generator="generate.xq" />
+</application>

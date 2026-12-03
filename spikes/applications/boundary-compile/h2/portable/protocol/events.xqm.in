@@ -1,0 +1,70 @@
+declare function h:event($kind as xs:integer,$stream as xs:integer,$flags as xs:integer) as map(*) {
+  map{"kind":$kind,"stream":$stream,"flags":$flags,"bytes":[],"fields":[],"settings":[],"hasPriority":false(),
+    "exclusive":false(),"dependency":0,"weight":0,"promised":0,"last":0,"error":0,"increment":0,"flow":0}
+};
+declare function h:problem($s as map(*),$why as xs:integer) as map(*) { map:put($s,"status",$why) };
+declare function h:publish($s as map(*),$e as map(*)) as map(*) { map:put($s,"events",array:append($s?events,$e)) };
+declare function h:word($b as array(*),$p as xs:integer) as xs:integer {
+  (($b($p)*256+$b($p+1))*256+$b($p+2))*256+$b($p+3)
+};
+declare function h:priority($e as map(*),$b as array(*),$p as xs:integer) as map(*) {
+  map:put(map:put(map:put(map:put($e,"hasPriority",true()),"exclusive",$b($p) ge 128),"dependency",h:word($b,$p) mod 2147483648),"weight",$b($p+4)+1)
+};
+declare function h:settings($s as map(*),$e as map(*),$b as array(*),$p as xs:integer) as map(*) {
+  if ($p gt array:size($b)) then h:publish($s,$e) else let $id:=$b($p)*256+$b($p+1),$v:=h:word($b,$p+2)
+  return if ($id eq 2 and ($v gt 1 or ($s?peer eq "server" and $v eq 1))) then h:problem($s,1)
+  else if ($id eq 4 and $v gt 2147483647) then h:problem($s,3)
+  else if ($id eq 5 and ($v lt 16384 or $v gt 16777215)) then h:problem($s,1)
+  else h:settings($s,map:put($e,"settings",array:append($e?settings,map{"id":$id,"value":$v})),$b,$p+6)
+};
+declare function h:fragment($s as map(*),$b as array(*),$flags as xs:integer) as map(*) {
+  if (array:size($b) gt $s?maxBlock - array:size($s?block)) then h:problem($s,513)
+  else let $all:=if (array:size($s?block) eq 0) then $b else array{($s?block?*,$b?*)}
+       return if (($flags idiv 4) mod 2 eq 0) then map:put($s,"block",$all)
+       else let $r:=h:decode($all,1,map{"decoder":$s?decoder,"fields":[],"error":0,"at":1,"listBytes":0},0,0,0)
+         return if ($r?error gt 0) then h:problem($s,$r?error)
+         else h:publish(map:put(map:put($s,"block",[]),"decoder",$r?decoder),map:put($s?initial,"fields",$r?fields))
+};
+declare function h:message($s as map(*),$f as map(*)) as map(*) {
+  let $k:=$f?kind,$b:=$f?payload,$flags:=$f?flags,$n:=array:size($b),$e:=h:event($k,$f?stream,$flags),
+      $padded:=($k eq 0 or $k eq 1 or $k eq 5) and ($flags idiv 8) mod 2 gt 0
+  return if ($padded and ($n eq 0 or $b(1) ge $n)) then h:problem($s,1)
+  else let $p:=if ($padded) then 2 else 1, $size:=if ($padded) then $n - 1 - $b(1) else $n
+  return if ($k eq 0) then h:publish($s,map:put(map:put($e,"bytes",array:subarray($b,$p,$size)),"flow",$n))
+  else if ($k eq 1 or $k eq 5) then let $prefix:=if ($k eq 5) then 4 else if (($flags idiv 32) mod 2 gt 0) then 5 else 0
+    return if ($k eq 5 and ($s?peer ne "server" or not($s?enabled))) then h:problem($s,1)
+    else if ($size lt $prefix) then h:problem($s,6)
+    else let $event:=if ($k eq 5) then map:put($e,"promised",h:word($b,$p) mod 2147483648)
+                     else if ($prefix eq 5) then h:priority($e,$b,$p) else $e
+      return if ($k eq 5 and ($event?promised eq 0 or $event?promised mod 2 gt 0)) then h:problem($s,1)
+      else h:fragment(map:put(map:put($s,"initial",$event),"block",[]),array:subarray($b,$p+$prefix,$size - $prefix),$flags)
+  else if ($k eq 2) then h:publish($s,if ($f?status eq 262) then map:put(h:event(10,$f?stream,0),"error",6) else h:priority($e,$b,1))
+  else if ($k eq 3) then h:publish($s,map:put($e,"error",h:word($b,1)))
+  else if ($k eq 4) then h:settings($s,$e,$b,1)
+  else if ($k eq 6) then h:publish($s,map:put($e,"bytes",$b))
+  else if ($k eq 7) then h:publish($s,map:put(map:put(map:put($e,"last",h:word($b,1) mod 2147483648),"error",h:word($b,5)),"bytes",array:subarray($b,9,$n - 8)))
+  else if ($k eq 8) then let $inc:=h:word($b,1) mod 2147483648
+    return if ($inc ne 0) then h:publish($s,map:put($e,"increment",$inc))
+    else if ($f?stream gt 0) then h:publish($s,map:put(h:event(10,$f?stream,0),"error",1)) else h:problem($s,1)
+  else h:fragment($s,$b,$flags)
+};
+declare function h:events($s as map(*),$frames as array(*),$i as xs:integer) as map(*) {
+  if ($i gt array:size($frames) or $s?status gt 0) then $s
+  else let $f:=$frames($i) return h:events(h:message(map:put($s,"offset",$f?offset),$f),$frames,$i+1)
+};
+declare function h:protocol($m as map(*)) as map(*) {
+  let $cmd:=$m?command, $s:=map:put($m?session,"events",[]),$d:=$s?decoder
+  return if ($cmd eq "client" or $cmd eq "server") then map{"wire":h:init($cmd eq "client"),
+    "decoder":map{"table":[],"used":0,"capacity":4096,"allowed":4096,"required":0,"must":false(),"maxList":1048576},
+    "peer":$cmd,"enabled":true(),"maxBlock":1048576,"block":[],"initial":h:event(0,0,0),"events":[],"status":0,"offset":0}
+  else if ($s?status gt 0 or $s?wire?phase eq "closed") then h:problem($s,512)
+  else if ($cmd eq "table") then let $n:=$m?limit,$required:=if ($d?must and $d?required lt $n) then $d?required else $n
+    return map:put($s,"decoder",if ($n lt $d?capacity) then map:put(map:put(map:put($d,"required",$required),"must",true()),"allowed",$n)
+                             else map:put($d,"allowed",$n))
+  else if ($cmd eq "push") then map:put($s,"enabled",$m?limit ne 0)
+  else if ($cmd eq "max-block") then if ($m?limit lt array:size($s?block)) then h:problem($s,513) else map:put($s,"maxBlock",$m?limit)
+  else if ($cmd eq "max-list") then map:put($s,"decoder",map:put($d,"maxList",$m?limit))
+  else let $w:=h:run(map{"state":$s?wire,"bytes":$m?bytes,"command":$cmd,"limit":$m?limit}),
+           $next:=h:events(map:put($s,"wire",map:put($w,"frames",[])),$w?frames,1)
+       return if ($next?status gt 0) then $next else map:put(map:put($next,"status",$w?status),"offset",if ($cmd eq "finish") then $w?total else $w?offset)
+};

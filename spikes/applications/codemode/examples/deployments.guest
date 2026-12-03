@@ -1,0 +1,11 @@
+const deployments = await tools.listDeployments({environment: "prod"});
+const affected = deployments.filter(d => d.release === input.withdrawnRelease);
+if (affected.length === 0) return [];
+
+const ids = [...new Set(affected.map(d => d.service))];
+const owners = await tools.getOwners({services: ids});
+
+return ids.map(service => ({
+  service,
+  owner: owners[service] ?? "unassigned"
+}));

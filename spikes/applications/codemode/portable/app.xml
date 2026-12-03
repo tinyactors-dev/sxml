@@ -1,0 +1,5 @@
+<application><interface entry="step" input="Signal">
+  <record name="Signal"><field name="phase" type="string"/><field name="signal" type="string"/></record>
+  <record name="Move" element="move"><field name="phase" type="string"/><field name="action" type="string"/></record>
+  <function name="step" params="string string" result="Move"/>
+</interface><query source="../control.xqm"/></application>

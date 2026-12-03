@@ -1,0 +1,34 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="WordIndex">
+    <xs:restriction base="xs:unsignedInt"><xs:minInclusive value="1"/></xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="JobCount">
+    <xs:restriction base="xs:unsignedByte">
+      <xs:minInclusive value="1"/><xs:maxInclusive value="64"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="ErrorCode">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="unknown-option"/><xs:enumeration value="missing-jobs"/>
+      <xs:enumeration value="jobs-syntax"/><xs:enumeration value="jobs-range"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="options">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="file" minOccurs="0" maxOccurs="unbounded">
+          <xs:complexType><xs:attribute name="word" type="WordIndex" use="required"/></xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="verbose" type="xs:boolean" use="required"/>
+      <xs:attribute name="jobs" type="JobCount" use="required"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="diagnostic">
+    <xs:complexType>
+      <xs:attribute name="code" type="ErrorCode" use="required"/>
+      <xs:attribute name="word" type="WordIndex" use="required"/>
+      <xs:attribute name="offset" type="xs:unsignedInt" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

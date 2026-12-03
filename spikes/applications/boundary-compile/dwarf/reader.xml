@@ -1,0 +1,102 @@
+<reader>
+  <state name="unit">
+    <limit part="info" to="size(info)" />
+    <if test="pos(info) == size(info)">
+      <done />
+    </if>
+    <set name="unit_start" to="pos(info)" />
+    <read part="info" width="4" into="length" />
+    <set name="off_width" to="4" />
+    <if test="length &gt;= 0xfffffff0">
+      <require test="length == 0xffffffff" part="info" at="unit_start" why="bad_length" />
+      <read part="info" width="8" into="length" />
+      <set name="off_width" to="8" />
+    </if>
+    <require test="length &lt;= size(info) - pos(info)" part="info" at="unit_start" why="bad_length" />
+    <set name="unit_end" to="pos(info) + length" />
+    <limit part="info" to="unit_end" />
+    <read part="info" width="2" into="version" />
+    <read part="info" width="1" into="unit_type" />
+    <require test="version == 5 and unit_type == 1" part="info" at="unit_start" why="unsupported_unit" />
+    <read part="info" width="1" into="addr_width" />
+    <require test="addr_width in (1, 2, 4, 8)" part="info" at="unit_start" why="unsupported_unit" />
+    <read part="info" width="off_width" into="table_offset" />
+    <set name="depth" to="0" />
+    <set name="has_root" to="0" />
+    <yield event="start_unit" next="table" />
+  </state>
+  <state name="table">
+    <if test="lookup(table_offset, 0)">
+      <goto state="entry" />
+    </if>
+    <seek part="abbrev" to="table_offset" />
+    <goto state="declaration" />
+  </state>
+  <state name="declaration">
+    <set name="start" to="pos(abbrev)" />
+    <read part="abbrev" kind="uleb" into="code" />
+    <if test="code == 0">
+      <index scope="table_offset" key="0" value="1" />
+      <goto state="entry" />
+    </if>
+    <require test="lookup(table_offset, code) == 0" part="abbrev" at="start" why="bad_abbrev" />
+    <read part="abbrev" kind="uleb" into="tag" />
+    <read part="abbrev" width="1" into="children" />
+    <require test="tag != 0 and children &lt;= 1" part="abbrev" at="start" why="bad_abbrev" />
+    <set name="first" to="rows()" />
+    <goto state="spec" />
+  </state>
+  <state name="spec">
+    <set name="start" to="pos(abbrev)" />
+    <read part="abbrev" kind="uleb" into="name" />
+    <read part="abbrev" kind="uleb" into="form" />
+    <if test="name == 0 and form == 0">
+      <set name="last" to="rows()" />
+      <append a="tag" b="children" c="first" d="last" />
+      <index scope="table_offset" key="code" value="last + 1" />
+      <goto state="declaration" />
+    </if>
+    <require test="name != 0 and form != 0" part="abbrev" at="start" why="bad_abbrev" />
+    <set name="imm" to="0" />
+    <if test="form == 0x21">
+      <read part="abbrev" kind="sleb" into="imm" />
+    </if>
+    <append a="name" b="form" c="imm" d="0" />
+    <goto state="spec" />
+  </state>
+  <state name="entry">
+    <set name="start" to="pos(info)" />
+    <if test="start == unit_end">
+      <require test="has_root and depth == 0" part="info" at="start" why="bad_tree" />
+      <yield event="end_unit" next="unit" />
+    </if>
+    <read part="info" kind="uleb" into="code" />
+    <if test="code == 0">
+      <require test="depth != 0" part="info" at="start" why="bad_tree" />
+      <set name="depth" to="depth - 1" />
+      <yield event="end_children" next="entry" />
+    </if>
+    <require test="depth != 0 or has_root == 0" part="info" at="start" why="bad_tree" />
+    <set name="has_root" to="1" />
+    <set name="row_id" to="lookup(table_offset, code)" />
+    <require test="row_id != 0" part="info" at="start" why="unknown_code" />
+    <set name="tag" to="cell(row_id - 1, 0)" />
+    <set name="children" to="cell(row_id - 1, 1)" />
+    <set name="first" to="cell(row_id - 1, 2)" />
+    <set name="last" to="cell(row_id - 1, 3)" />
+    <set name="depth" to="depth + children" />
+    <yield event="start_entry" next="attribute" />
+  </state>
+  <state name="attribute">
+    <if test="first == last">
+      <goto state="entry" />
+    </if>
+    <set name="name" to="cell(first, 0)" />
+    <set name="form" to="cell(first, 1)" />
+    <set name="imm" to="cell(first, 2)" />
+    <set name="first" to="first + 1" />
+    <set name="start" to="pos(info)" />
+    <goto state="decode" />
+  </state>
+  <form-dispatch />
+</reader>

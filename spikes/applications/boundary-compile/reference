@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Evaluate one WIT-shaped JSON fixture against its package's XQuery specification."""
+from pathlib import Path
+import os, sys
+import xml.etree.ElementTree as ET
+package, case = map(Path, sys.argv[1:])
+package, case = package.resolve(), case.resolve()
+manifest = ET.parse(package/"package.xml").getroot()
+ref = manifest.find("reference")
+if ref is None:
+    query = Path(__file__).resolve().parent / "tests" / manifest.attrib["world"] / "reference.xq"
+    cwd = package
+else:
+    query = package / ref.attrib["query"]
+    cwd = package / ref.get("cwd",".")
+if not query.is_file():
+    sys.exit("No reference query found for " + str(package))
+os.chdir(cwd)
+exe = os.getenv("SXML","sxml")
+os.execvp(exe,[exe,"xquery","--method=text","--param=case="+str(case),str(query)])

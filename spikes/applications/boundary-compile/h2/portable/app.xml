@@ -1,0 +1,4 @@
+<application><interface entry="header">
+  <record name="Header"><field name="needed" type="u32"/><field name="length" type="u32"/><field name="kind" type="u32"/><field name="flags" type="u32"/><field name="stream" type="u32"/></record>
+  <function name="header" params="array:u32" result="Header"/>
+</interface><stylesheet source="header.xsl"/></application>

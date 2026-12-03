@@ -1,0 +1,301 @@
+<library>
+  <!-- All indexed values have a length word followed by consecutive cells.
+       This helper compares a slice without allocating a substring. -->
+  <function name="slice_eq" params="s offset t">
+    <if><gt><register name="offset"/><read><register name="s"/></read></gt><return><literal value="0"/></return></if>
+    <if><gt><read><register name="t"/></read><sub><read><register name="s"/></read><register name="offset"/></sub></gt><return><literal value="0"/></return></if>
+    <if><not><read><register name="t"/></read></not><return><literal value="1"/></return></if>
+    <return><eq><compare-words>
+      <add><register name="s"/><register name="offset"/></add><register name="t"/><read><register name="t"/></read>
+    </compare-words><literal value="1"/></eq></return>
+  </function>
+  <function name="string_eq" params="s t">
+    <if><ne><read><register name="s"/></read><read><register name="t"/></read></ne><return><literal value="0"/></return></if>
+    <return><call name="slice_eq"><register name="s"/><literal value="0"/><register name="t"/></call></return>
+  </function>
+  <function name="slice" params="s offset n">
+    <let name="p"><alloc><add><literal value="1"/><register name="n"/></add></alloc></let>
+    <write><register name="p"/><register name="n"/></write>
+    <if><register name="n"/>
+      <copy-words><register name="p"/><add><register name="s"/><register name="offset"/></add><register name="n"/></copy-words>
+    </if>
+    <return><register name="p"/></return>
+  </function>
+  <function name="push" params="builder item">
+    <let name="n"><alloc><literal value="2"/></alloc></let>
+    <write><register name="n"/><register name="item"/></write>
+    <write><add><register name="n"/><literal value="1"/></add><literal value="0"/></write>
+    <if><eq><read><register name="builder"/></read><literal value="0"/></eq>
+      <write><add><register name="builder"/><literal value="1"/></add><register name="n"/></write>
+    <else>
+      <write><add><read><add><register name="builder"/><literal value="2"/></add></read><literal value="1"/></add><register name="n"/></write>
+    </else></if>
+    <write><add><register name="builder"/><literal value="2"/></add><register name="n"/></write>
+    <write><register name="builder"/><add><read><register name="builder"/></read><literal value="1"/></add></write>
+    <return><register name="builder"/></return>
+  </function>
+  <function name="finish" params="builder">
+    <let name="n"><read><register name="builder"/></read></let>
+    <let name="p"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <write><register name="p"/><register name="n"/></write>
+    <let name="link"><read><add><register name="builder"/><literal value="1"/></add></read></let>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <write><add><register name="p"/><register name="i"/></add><read><register name="link"/></read></write>
+      <set name="link"><read><add><register name="link"/><literal value="1"/></add></read></set>
+    </while>
+    <return><register name="p"/></return>
+  </function>
+  <function name="subarray" params="s start n">
+    <let name="offset"><sub><register name="start"/><literal value="1"/></sub></let>
+    <let name="left"><sub><read><register name="s"/></read><register name="offset"/></sub></let>
+    <if><gt><register name="n"/><register name="left"/></gt>
+      <return><index><register name="s"/><literal value="0"/></index></return>
+    </if>
+    <return><call name="slice"><register name="s"/><register name="offset"/><register name="n"/></call></return>
+  </function>
+  <function name="contains_string" params="list key">
+    <let name="v1">
+      <literal value="0" />
+    </let>
+    <while>
+      <lt>
+        <register name="v1" />
+          <read>
+          <register name="list" />
+              </read>
+      </lt>
+      <if>
+        <call name="string_eq">
+          <read>
+            <add>
+              <register name="list" />
+              <add>
+                <literal value="1" />
+                <register name="v1" />
+          </add>
+            </add>
+          </read>
+          <register name="key" />
+        </call>
+        <return>
+          <literal value="1" />
+        </return>
+      </if>
+      <set name="v1">
+        <add>
+          <register name="v1" />
+          <literal value="1" />
+        </add>
+      </set>
+    </while>
+    <return>
+      <literal value="0" />
+    </return>
+  </function>
+  <function name="slot" params="table key">
+    <let name="v1">
+      <literal value="0" />
+    </let>
+    <let name="v2">
+      <literal value="0" />
+    </let>
+    <while>
+      <lt>
+        <register name="v2" />
+          <read>
+          <register name="key" />
+        </read>
+      </lt>
+      <set name="v1">
+        <mod>
+          <add>
+            <mul>
+              <register name="v1" />
+        <literal value="257" />
+            </mul>
+            <read>
+              <add>
+                <register name="key" />
+        <add>
+                  <literal value="1" />
+                  <register name="v2" />
+          </add>
+              </add>
+            </read>
+          </add>
+          <literal value="65521" />
+        </mod>
+      </set>
+      <set name="v2">
+        <add>
+          <register name="v2" />
+          <literal value="1" />
+        </add>
+      </set>
+    </while>
+    <let name="v3">
+      <read>
+        <register name="table" />
+          </read>
+    </let>
+    <let name="v4">
+      <mod>
+        <register name="v1" />
+        <register name="v3" />
+        </mod>
+    </let>
+    <while>
+      <literal value="1" />
+      <let name="v5">
+        <add>
+          <register name="table" />
+          <add>
+            <literal value="1" />
+            <register name="v4" />
+            </add>
+        </add>
+      </let>
+      <let name="v6">
+        <read>
+          <register name="v5" />
+        </read>
+      </let>
+      <if>
+        <eq>
+          <register name="v6" />
+          <literal value="0" />
+        </eq>
+        <return>
+          <register name="v5" />
+        </return>
+      </if>
+      <if>
+        <call name="string_eq">
+          <register name="v6" />
+          <register name="key" />
+        </call>
+        <return>
+          <register name="v5" />
+        </return>
+      </if>
+      <set name="v4">
+        <mod>
+          <add>
+            <register name="v4" />
+            <literal value="1" />
+          </add>
+          <register name="v3" />
+        </mod>
+      </set>
+    </while>
+    <return>
+      <literal value="0" />
+    </return>
+  </function>
+  <function name="make_index" params="list">
+    <let name="v1">
+      <add>
+        <mul>
+          <read>
+            <register name="list" />
+            </read>
+          <literal value="2" />
+        </mul>
+        <literal value="1" />
+      </add>
+    </let>
+    <let name="v2">
+      <alloc>
+        <add>
+          <register name="v1" />
+      <literal value="1" />
+        </add>
+      </alloc>
+    </let>
+    <write>
+      <add>
+        <register name="v2" />
+    <literal value="0" />
+      </add>
+      <register name="v1" />
+      </write>
+    <let name="v3">
+      <literal value="0" />
+    </let>
+    <while>
+      <lt>
+        <register name="v3" />
+          <register name="v1" />
+      </lt>
+      <write>
+        <add>
+          <register name="v2" />
+    <add>
+            <register name="v3" />
+          <literal value="1" />
+          </add>
+        </add>
+        <literal value="0" />
+      </write>
+      <set name="v3">
+        <add>
+          <register name="v3" />
+          <literal value="1" />
+        </add>
+      </set>
+    </while>
+    <let name="v4">
+      <literal value="0" />
+    </let>
+    <while>
+      <lt>
+        <register name="v4" />
+          <read>
+          <register name="list" />
+            </read>
+      </lt>
+      <let name="v5">
+        <read>
+          <add>
+            <register name="list" />
+            <add>
+              <literal value="1" />
+              <register name="v4" />
+          </add>
+          </add>
+        </read>
+      </let>
+      <write>
+        <call name="slot">
+          <register name="v2" />
+    <register name="v5" />
+      </call>
+        <register name="v5" />
+      </write>
+      <set name="v4">
+        <add>
+          <register name="v4" />
+          <literal value="1" />
+        </add>
+      </set>
+    </while>
+    <return>
+      <register name="v2" />
+    </return>
+  </function>
+  <function name="indexed_string" params="table key">
+    <return>
+      <ne>
+        <read>
+          <call name="slot">
+            <register name="table" />
+            <register name="key" />
+          </call>
+        </read>
+        <literal value="0" />
+      </ne>
+    </return>
+  </function>
+</library>

@@ -1,0 +1,8 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="table"><xs:complexType><xs:sequence>
+    <xs:element name="move" minOccurs="25" maxOccurs="25"><xs:complexType>
+      <xs:attribute name="phase" use="required" type="xs:NCName"/>
+      <xs:attribute name="action" use="required" type="xs:NCName"/>
+    </xs:complexType></xs:element>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>

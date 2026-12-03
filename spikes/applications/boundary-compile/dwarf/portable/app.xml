@@ -1,0 +1,7 @@
+<application><interface entry="read">
+  <record name="Input"><field name="bytes" type="array:u32"/><field name="offset" type="u32"/><field name="signed" type="bool"/></record>
+  <record name="Number"><field name="status" type="string"/><field name="next" type="u32"/><field name="lo" type="u32"/><field name="hi" type="u32"/></record>
+  <function name="read" params="Input" result="Number"/>
+  <function name="scan" params="Input u32" result="Number"/>
+  <function name="fold" params="Input u32 u32 u32 u32" result="Number"/>
+</interface><query source="leb.xqm"/></application>

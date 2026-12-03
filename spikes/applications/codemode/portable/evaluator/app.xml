@@ -1,0 +1,71 @@
+<application>
+  <interface entry="run">
+    <record name="Move"><field name="from" type="string"/><field name="signal" type="string"/><field name="phase" type="string"/><field name="action" type="string"/></record>
+    <static name="moves" type="array:Move"/>
+    <function name="move" params="string string u32" result="Move"/>
+    <record name="Value">
+      <field name="kind" type="string" />
+      <field name="text" type="string" />
+      <field name="num" type="u32" />
+      <field name="items" type="array:Value" />
+      <field name="keys" type="array:string" />
+    </record>
+    <record name="Instruction">
+      <field name="op" type="string" />
+      <field name="name" type="string" />
+      <field name="amount" type="u32" />
+    </record>
+    <record name="Binding">
+      <field name="name" type="string" />
+      <field name="value" type="Value" />
+      <field name="mutable" type="bool" />
+    </record>
+    <record name="Iterator">
+      <field name="items" type="array:Value" />
+      <field name="at" type="u32" />
+      <field name="values" type="array:Value" />
+      <field name="base" type="u32" />
+    </record>
+    <record name="State">
+      <field name="pc" type="u32" />
+      <field name="fuel" type="u32" />
+      <field name="quota" type="u32" />
+      <field name="ticket" type="u32" />
+      <field name="phase" type="string" />
+      <field name="reason" type="string" />
+      <field name="name" type="string" />
+      <field name="value" type="Value" />
+      <field name="stack" type="array:Value" />
+      <field name="locals" type="array:Binding" />
+      <field name="scopes" type="array:u32" />
+      <field name="loops" type="array:Iterator" />
+    </record>
+    <record name="Message">
+      <field name="program" type="array:Instruction" />
+      <field name="state" type="State" />
+      <field name="signal" type="string" />
+      <field name="ticket" type="u32" />
+      <field name="value" type="Value" />
+    </record>
+    <function name="run" params="Message" result="State" />
+    <function name="walk" params="array:Instruction State" result="State" />
+    <function name="step" params="Instruction State" result="State" />
+    <function name="fault" params="State string" result="State" />
+    <function name="value" params="string string u32" result="Value" />
+    <function name="push" params="State Value" result="State" />
+    <function name="drop" params="State u32" result="State" />
+    <function name="find" params="array:Binding string u32" result="u32" />
+    <function name="key" params="array:string string u32" result="u32" />
+    <function name="equal" params="Value Value" result="bool" />
+    <function name="has" params="array:Value Value u32" result="bool" />
+    <function name="unique" params="array:Value u32 array:Value" result="array:Value" />
+    <function name="get" params="Value Value" result="Value" />
+    <function name="truth" params="Value" result="bool" />
+    <function name="write" params="Value string Value" result="Value" />
+    <function name="bind" params="State string Value bool" result="State" />
+    <function name="iter" params="Instruction State Value" result="State" />
+    <function name="next" params="Instruction State" result="State" />
+    <function name="binary" params="Instruction State Value Value" result="State" />
+  </interface>
+  <query source="evaluator.xqm" />
+</application>

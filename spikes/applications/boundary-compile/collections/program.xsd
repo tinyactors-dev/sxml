@@ -1,0 +1,31 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:group name="operations"><xs:choice>
+    <xs:element name="for"><xs:complexType><xs:group ref="operations" maxOccurs="unbounded"/>
+      <xs:attribute name="each" type="xs:string" use="required"/><xs:attribute name="as" type="xs:NCName" use="required"/>
+    </xs:complexType></xs:element>
+    <xs:element name="add"><xs:complexType><xs:attributeGroup ref="lookup"/></xs:complexType></xs:element>
+    <xs:element name="if"><xs:complexType><xs:group ref="operations" maxOccurs="unbounded"/>
+      <xs:attributeGroup ref="lookup"/>
+      <xs:attribute name="test" use="required"><xs:simpleType><xs:restriction base="xs:string">
+        <xs:enumeration value="contains"/><xs:enumeration value="absent"/>
+      </xs:restriction></xs:simpleType></xs:attribute>
+    </xs:complexType></xs:element>
+    <xs:element name="emit"><xs:complexType><xs:sequence>
+      <xs:element name="field" maxOccurs="unbounded"><xs:complexType>
+        <xs:attribute name="name" type="xs:NCName" use="required"/>
+        <xs:attribute name="from" type="xs:string"/><xs:attribute name="literal" type="xs:string"/>
+        <xs:assert test="exists(@from) ne exists(@literal)"/>
+      </xs:complexType></xs:element>
+    </xs:sequence></xs:complexType></xs:element>
+  </xs:choice></xs:group>
+  <xs:attributeGroup name="lookup"><xs:attribute name="set" type="xs:NCName" use="required"/><xs:attribute name="key" type="xs:string" use="required"/></xs:attributeGroup>
+  <xs:element name="resource"><xs:complexType><xs:sequence>
+    <xs:element name="set" maxOccurs="unbounded"><xs:complexType><xs:attribute name="name" type="xs:NCName" use="required"/><xs:attribute name="type" use="required" fixed="string"/></xs:complexType></xs:element>
+    <xs:element name="constructor"><xs:complexType><xs:group ref="operations" minOccurs="0" maxOccurs="unbounded"/></xs:complexType></xs:element>
+    <xs:element name="method" maxOccurs="unbounded"><xs:complexType><xs:group ref="operations" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:attribute name="name" type="xs:NCName" use="required"/>
+    </xs:complexType></xs:element>
+  </xs:sequence>
+    <xs:attribute name="interface" type="xs:NCName" use="required"/><xs:attribute name="name" type="xs:NCName" use="required"/>
+  </xs:complexType></xs:element>
+</xs:schema>

@@ -1,0 +1,136 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" version="1.1">
+  <xs:group name="operations">
+    <xs:choice>
+      <xs:element name="set">
+        <xs:complexType>
+          <xs:attribute name="name" type="xs:string" use="required" />
+          <xs:attribute name="to" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="limit">
+        <xs:complexType>
+          <xs:attribute name="part" type="xs:string" use="required" />
+          <xs:attribute name="to" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="seek">
+        <xs:complexType>
+          <xs:attribute name="part" type="xs:string" use="required" />
+          <xs:attribute name="to" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="skip">
+        <xs:complexType>
+          <xs:attribute name="part" type="xs:string" use="required" />
+          <xs:attribute name="count" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="require">
+        <xs:complexType>
+          <xs:attribute name="test" type="xs:string" use="required" />
+          <xs:attribute name="part" type="xs:string" use="required" />
+          <xs:attribute name="at" type="xs:string" use="required" />
+          <xs:attribute name="why" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="fail">
+        <xs:complexType>
+          <xs:attribute name="part" type="xs:string" use="required" />
+          <xs:attribute name="at" type="xs:string" use="required" />
+          <xs:attribute name="why" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="goto">
+        <xs:complexType>
+          <xs:attribute name="state" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="done">
+        <xs:complexType />
+      </xs:element>
+      <xs:element name="yield">
+        <xs:complexType>
+          <xs:attribute name="event" type="xs:string" use="required" />
+          <xs:attribute name="next" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="append">
+        <xs:complexType>
+          <xs:attribute name="a" type="xs:string" use="required" />
+          <xs:attribute name="b" type="xs:string" use="required" />
+          <xs:attribute name="c" type="xs:string" use="required" />
+          <xs:attribute name="d" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="index">
+        <xs:complexType>
+          <xs:attribute name="scope" type="xs:string" use="required" />
+          <xs:attribute name="key" type="xs:string" use="required" />
+          <xs:attribute name="value" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="read">
+        <xs:complexType>
+          <xs:attribute name="part" type="xs:string" use="required" />
+          <xs:attribute name="into" type="xs:string" use="required" />
+          <xs:attribute name="kind" type="xs:string" use="optional" />
+          <xs:attribute name="width" type="xs:string" use="optional" />
+          <xs:assert test="exists(@width) ne exists(@kind)" />
+          <xs:assert test="empty(@kind) or @kind = ('cstring','uleb','sleb')" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="if">
+        <xs:complexType>
+          <xs:group ref="operations" minOccurs="1" maxOccurs="unbounded" />
+          <xs:attribute name="test" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="switch">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="case" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:group ref="operations" minOccurs="1" maxOccurs="unbounded" />
+                <xs:attribute name="value" type="xs:string" use="required" />
+              </xs:complexType>
+            </xs:element>
+            <xs:element name="default">
+              <xs:complexType>
+                <xs:group ref="operations" minOccurs="1" maxOccurs="unbounded" />
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+          <xs:attribute name="on" type="xs:string" use="required" />
+        </xs:complexType>
+      </xs:element>
+    </xs:choice>
+  </xs:group>
+  <xs:element name="machine">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="state" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:group ref="operations" minOccurs="1" maxOccurs="unbounded" />
+            <xs:attribute name="name" type="xs:NCName" use="required" />
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="parts" type="xs:NMTOKENS" use="required" />
+      <xs:attribute name="events" type="xs:NMTOKENS" use="required" />
+      <xs:attribute name="kinds" type="xs:NMTOKENS" use="required" />
+      <xs:attribute name="reasons" type="xs:NMTOKENS" use="required" />
+    </xs:complexType>
+    <xs:key name="stateName">
+      <xs:selector xpath="state" />
+      <xs:field xpath="@name" />
+    </xs:key>
+    <xs:keyref name="gotoTarget" refer="stateName">
+      <xs:selector xpath=".//goto" />
+      <xs:field xpath="@state" />
+    </xs:keyref>
+    <xs:keyref name="yieldTarget" refer="stateName">
+      <xs:selector xpath=".//yield" />
+      <xs:field xpath="@next" />
+    </xs:keyref>
+  </xs:element>
+</xs:schema>

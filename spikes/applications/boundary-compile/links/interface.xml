@@ -1,0 +1,60 @@
+<package namespace="examples" name="links">
+  <interface name="api">
+    <record name="link">
+      <field name="ordinal">
+        <type name="u32" />
+      </field>
+      <field name="href">
+        <type name="string" />
+      </field>
+      <field name="target">
+        <type name="string" />
+      </field>
+    </record>
+    <record name="missing">
+      <field name="source">
+        <type name="string" />
+      </field>
+      <field name="ordinal">
+        <type name="u32" />
+      </field>
+      <field name="href">
+        <type name="string" />
+      </field>
+      <field name="target">
+        <type name="string" />
+      </field>
+    </record>
+    <resource name="checker">
+      <constructor>
+        <params>
+          <field name="page-keys">
+            <type name="list">
+              <type name="string" />
+            </type>
+          </field>
+        </params>
+      </constructor>
+      <function name="check-page">
+        <params>
+          <field name="source">
+            <type name="string" />
+          </field>
+          <field name="links">
+            <type name="list">
+              <type name="link" />
+            </type>
+          </field>
+        </params>
+        <returns>
+          <type name="list">
+            <type name="missing" />
+          </type>
+        </returns>
+      </function>
+    </resource>
+  </interface>
+  <world name="links">
+    <export name="api" />
+  </world>
+</package>

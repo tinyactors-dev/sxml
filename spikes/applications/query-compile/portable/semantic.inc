@@ -1,0 +1,335 @@
+/* Build-time interchange for the sealed ANF shared by XQuery and XSLT.
+   Keep unused functions inspectable even when they contain an operation
+   the target cannot lower. A reachable unknown operation is a compile error. */
+#include "xslt_lower_internal.h"
+#include "xslt_read_internal.h"
+#include "ir_names.h"
+#include "cast_internal.h"
+#include <inttypes.h>
+
+static void sem_string(const char *key, sxml_byte_view value) {
+    printf(" %s=\"",key); escaped(value); putchar('"');
+}
+static sxml_type_identifier *choice_types;
+static size_t choice_count;
+
+static void sem_type(sxml_type_identifier type) {
+    switch (type.index) {
+#define TYPE(id, name) case SXML_TYPE_##id: fputs(" type=\"" name "\"",stdout); return
+    TYPE(NONE,"none"); TYPE(ITEM,"item"); TYPE(JSON_NODE,"jnode"); TYPE(FUNCTION,"function"); TYPE(XS_QNAME,"qname"); TYPE(NODE,"node"); TYPE(DOCUMENT_NODE,"document");
+    TYPE(ELEMENT_NODE,"element"); TYPE(ATTRIBUTE_NODE,"attribute");
+    TYPE(XS_NUMERIC,"numeric"); TYPE(XS_FLOAT,"float"); TYPE(XS_DOUBLE,"double"); TYPE(XS_INTEGER,"integer"); TYPE(XS_DECIMAL,"decimal"); TYPE(XS_STRING,"string"); TYPE(XS_UNTYPED_ATOMIC,"untypedAtomic"); TYPE(XS_ANY_URI,"anyURI"); TYPE(XS_BOOLEAN,"boolean");
+    TYPE(XS_NON_POSITIVE_INTEGER,"nonPositiveInteger");
+    TYPE(XS_NEGATIVE_INTEGER,"negativeInteger");
+    TYPE(XS_LONG,"long");
+    TYPE(XS_INT,"int");
+    TYPE(XS_SHORT,"short");
+    TYPE(XS_BYTE,"byte");
+    TYPE(XS_NON_NEGATIVE_INTEGER,"nonNegativeInteger");
+    TYPE(XS_UNSIGNED_LONG,"unsignedLong");
+    TYPE(XS_UNSIGNED_INT,"unsignedInt");
+    TYPE(XS_UNSIGNED_SHORT,"unsignedShort");
+    TYPE(XS_UNSIGNED_BYTE,"unsignedByte");
+    TYPE(XS_POSITIVE_INTEGER,"positiveInteger");
+    TYPE(XS_ANY_ATOMIC_TYPE,"atomic"); TYPE(ARRAY,"array"); TYPE(MAP,"map");
+#undef TYPE
+    default: break;
+    }
+    sxml_type_description d;
+    check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),type,&d));
+    if (d.variety==SXML_TYPE_VARIETY_CHOICE || d.variety==SXML_TYPE_VARIETY_UNION || d.variety==SXML_TYPE_VARIETY_ENUMERATION) {
+        size_t i=0;
+        while (i<choice_count && choice_types[i].index!=type.index) ++i;
+        if (i==choice_count) {
+            void *next=realloc(choice_types,(choice_count+1)*sizeof(*choice_types));
+            if (!next) exit(1);
+            choice_types=next;choice_types[choice_count++]=type;
+        }
+        printf(" type=\"%s-%u\"",d.variety==SXML_TYPE_VARIETY_ENUMERATION?"enum":"choice",type.index);return;
+    }
+    if (d.variety==SXML_TYPE_VARIETY_JSON_NODE_TEST) {fputs(" type=\"jnode\"",stdout);return;}
+    if (d.variety!=SXML_TYPE_VARIETY_NODE_TEST) {printf(" type=\"registered-%u\" variety=\"%u\"",type.index,d.variety);return;}
+    sxml_node_test test=d.variety_details.node_test;
+    printf(" type=\"%s\"",sem_node_kind[test.node_kind]);
+    if (test.type_annotation.index || test.is_schema_declaration || test.document_element_test.index)
+        fputs(" schema=\"yes\"",stdout);
+    sxml_name_test n=test.name_test;
+    if (n.name_test_kind==SXML_NAME_TEST_KIND_EXPANDED_NAME) qname(n.expanded_name);
+    if (n.name_test_kind==SXML_NAME_TEST_KIND_LOCAL_NAME_WILDCARD) sem_string("name",n.local_name);
+    if (n.name_test_kind==SXML_NAME_TEST_KIND_NAMESPACE_WILDCARD) {
+        sxml_byte_view uri;
+        check(sxml_name_pool_get_namespace_uri(sxml_processor_get_name_pool(processor),n.namespace_uri,&uri));
+        sem_string("uri",uri);
+    }
+}
+static void sem_seq_type(sxml_sequence_type t) {
+    sem_type(t.item_type);
+    printf(" occurrence=\"%u\"",t.occurrence);
+}
+static void sem_atom(sxml_ir_atom a) {
+    if (a.atom_kind==SXML_IR_ATOM_KIND_SLOT) printf("<slot id=\"%u\"/>",a.slot.value);
+    else if (a.atom_kind==SXML_IR_ATOM_KIND_GLOBAL_VARIABLE) printf("<global-ref id=\"%u\"/>",a.global_variable.value);
+    else if (a.atom_kind==SXML_IR_ATOM_KIND_CONSTANT) printf("<const id=\"%u\"/>",a.constant.value);
+    else fputs("<absent/>",stdout);
+}
+static void sem_atoms(sxml_ir_atom_list list) {
+    sxml_ir_atom_view v=sxml_ir_unit_get_atoms(unit,list);
+    for (size_t j=0;j<v.atom_count;++j) sem_atom(v.atoms[j]);
+}
+static void sem_focus(sxml_ir_focus f) {
+    printf(" item=\"%u\" position=\"%u\" size=\"%u\"",f.context_value.value,f.context_position.value,f.context_size.value);
+}
+static void sem_target(sxml_ir_function_target t) {
+    if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) printf(" function=\"%u\"",t.function.value);
+    else if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+        sem_string("builtin",t.native_function->local_name);
+        printf(" namespace=\"%s\"",t.native_function==&sxml_xslt_merge_text_nodes_function?"xslt-private":
+               t.native_function==&sxml_evaluator_run_time_closure_function?"closure-private":
+               t.native_function->function_namespace==SXML_NAMESPACE_FUNCTIONS?"fn":
+               t.native_function->function_namespace==SXML_NAMESPACE_ARRAY_FUNCTIONS?"array":
+               t.native_function->function_namespace==SXML_NAMESPACE_MATH_FUNCTIONS?"math":
+               t.native_function->function_namespace==SXML_NAMESPACE_MAP_FUNCTIONS?"map":"other");
+    }
+}
+static void sem_values(sxml_sequence value);
+static sxml_namespace_binding_view sem_namespaces;
+
+static void sem_expr(sxml_ir_expression_index id) {
+    const sxml_ir_expression *e=sxml_ir_unit_get_expression(unit,id);
+    const char *tag=sem_instruction[e->expression_kind];
+    printf("<%s line=\"%u\" column=\"%u\"",tag,e->source_span.line_number,e->source_span.column_number);
+#define K(x) case SXML_IR_EXPRESSION_KIND_##x
+#define OPEN() putchar('>')
+    switch (e->expression_kind) {
+    K(ATOM): OPEN();sem_atom(e->atom);break;
+    K(SEQUENCE): OPEN();sem_atoms(e->sequence);break;
+    K(LET): printf(" slot=\"%u\"",e->let.variable.value);OPEN();
+        sem_expr(e->let.bound_expression);sem_expr(e->let.body);break;
+    K(CONDITIONAL): OPEN();sem_atom(e->conditional.condition);sem_expr(e->conditional.then_branch);sem_expr(e->conditional.else_branch);break;
+    K(MAP): sem_focus(e->map.focus);printf(" flags=\"%u\"",e->map.flags);OPEN();sem_atom(e->map.input);sem_expr(e->map.body);break;
+    K(FILTER): sem_focus(e->filter.focus);OPEN();sem_atom(e->filter.input);sem_expr(e->filter.predicate);break;
+    K(QUANTIFIED): printf(" slot=\"%u\" every=\"%u\"",e->quantified.variable.value,e->quantified.quantifier==SXML_IR_QUANTIFIER_EVERY);
+        OPEN();sem_atom(e->quantified.input);sem_expr(e->quantified.condition);break;
+    K(STEP): printf(" axis=\"%s\"",sem_axis[e->step.axis]);sem_type(e->step.node_test);OPEN();sem_atom(e->step.origin);break;
+    K(DOCUMENT_ORDER): OPEN();sem_atom(e->document_order.input);break;
+    K(COERCE): sem_seq_type(e->coercion.sequence_type);OPEN();sem_atom(e->coercion.value);break;
+    K(INSTANCE_OF): K(TREAT): sem_seq_type(e->type_test.sequence_type);OPEN();sem_atom(e->type_test.value);break;
+    K(CAST): K(CASTABLE): sem_type(e->cast.target_type);printf(" optional=\"%u\"",e->cast.allows_empty);
+        OPEN();sem_atom(e->cast.value);
+        if (e->expression_kind==SXML_IR_EXPRESSION_KIND_CAST &&
+            e->cast.target_type.index==SXML_TYPE_XS_QNAME &&
+            e->cast.value.atom_kind==SXML_IR_ATOM_KIND_CONSTANT) {
+            sxml_sequence folded=sxml_sequence_empty();
+            sxml_cast_request request={
+                .value=sxml_ir_unit_get_constant(unit,e->cast.value.constant),
+                .target_type=e->cast.target_type,.allows_empty=e->cast.allows_empty,
+                .namespace_bindings=e->cast.namespace_bindings.namespace_binding_count ?
+                    sxml_ir_unit_get_namespace_bindings(unit,e->cast.namespace_bindings):sem_namespaces,
+            };
+            if (sxml_cast_make_value(sxml_processor_get_item_heap(processor),&request,&folded)==SXML_STATUS_OK) {
+                fputs("<precomputed>",stdout);sem_values(folded);fputs("</precomputed>",stdout);
+                sxml_sequence_release(folded);
+            }
+        }
+        break;
+    K(UNARY): printf(" op=\"%s\"",e->unary.operator==SXML_IR_UNARY_OPERATOR_PLUS?"plus":"minus");
+        OPEN();sem_atom(e->unary.operand);break;
+    K(BINARY): printf(" op=\"%s\" module=\"%u\"",sem_binary_op[e->binary.operator],e->binary.module_number);OPEN();
+        sem_atom(e->binary.left_operand);sem_atom(e->binary.right_operand);break;
+    K(STATIC_CALL): sem_target(e->static_call.target);printf(" module=\"%u\"",e->static_call.module_number);OPEN();sem_atoms(e->static_call.arguments);break;
+    K(DYNAMIC_CALL): OPEN();sem_atom(e->dynamic_call.function_item);sem_atoms(e->dynamic_call.arguments);break;
+    K(FUNCTION_DEFINITION): printf(" function=\"%u\"",e->function_definition.function.value);OPEN();break;
+    K(FUNCTION_REFERENCE): sem_target(e->function_reference.target);printf(" arity=\"%u\"",e->function_reference.arity);OPEN();break;
+    K(LOOKUP): OPEN();sem_atom(e->lookup.value);sem_atom(e->lookup.key);break;
+    K(ARRAY_CONSTRUCTOR): printf(" form=\"%s\"",e->array_constructor.array_form==SXML_IR_ARRAY_FORM_SQUARE?"square":"curly");OPEN();
+        sem_atoms(e->array_constructor.members);break;
+    K(MAP_CONSTRUCTOR): {
+        sxml_ir_map_entry_view v=sxml_ir_unit_get_map_entries(unit,e->map_constructor.entries);
+        OPEN();for (size_t i=0;i<v.map_entry_count;++i){sem_atom(v.map_entries[i].key);sem_atom(v.map_entries[i].value);}break;
+    }
+    K(SORT): {
+        sem_focus(e->sort.focus);OPEN();sem_atom(e->sort.input);
+        sxml_ir_sort_key_view v=sxml_ir_unit_get_sort_keys(unit,e->sort.keys);
+        for (size_t j=0;j<v.sort_key_count;++j) {
+            sxml_ir_sort_key k=v.sort_keys[j];
+            printf("<key descending=\"%u\" greatest=\"%u\" composite=\"%u\">",k.direction==SXML_IR_SORT_DIRECTION_DESCENDING,k.empty_order==SXML_IR_EMPTY_ORDER_GREATEST,k.is_composite);
+            sem_atom(k.collation);sem_atom(k.order);sem_expr(k.key);fputs("</key>",stdout);
+        }break;
+    }
+    K(GLOBAL_READ): printf(" global=\"%u\"",e->global_read.global.value);OPEN();sem_expr(e->global_read.body);break;
+    K(ELEMENT_CONSTRUCTOR): K(ATTRIBUTE_CONSTRUCTOR): K(TEXT_CONSTRUCTOR):
+    K(COMMENT_CONSTRUCTOR): K(PROCESSING_INSTRUCTION_CONSTRUCTOR): K(DOCUMENT_CONSTRUCTOR):
+    K(NAMESPACE_CONSTRUCTOR): K(SHALLOW_COPY): {
+        sxml_ir_node_construction c=e->node_construction;
+        printf(" flags=\"%u\" namespaces=\"%u\" nameNamespaces=\"%u\"",c.construction_flags,
+               c.namespace_bindings.namespace_binding_count,c.name_namespaces.namespace_binding_count);
+        OPEN();sem_atom(c.name);sem_atom(c.value);if(c.content.value)sem_expr(c.content);break;
+    }
+    K(TRY_CATCH): {
+        OPEN();sem_expr(e->try_catch.body);
+        sxml_ir_catch_clause_view v=sxml_ir_unit_get_catch_clauses(unit,e->try_catch.catch_clauses);
+        for (size_t j=0;j<v.catch_clause_count;++j) {
+            sxml_ir_catch_clause c=v.catch_clauses[j]; printf("<catch slot=\"%u\">",c.error_details.value);
+            sxml_ir_name_test_view tests=sxml_ir_unit_get_name_tests(unit,c.error_tests);
+            for (size_t k=0;k<tests.name_test_count;++k) {
+                sxml_name_test t=tests.name_tests[k];fputs("<test",stdout);
+                if (t.name_test_kind==SXML_NAME_TEST_KIND_EXPANDED_NAME) qname(t.expanded_name);
+                else if (t.name_test_kind!=SXML_NAME_TEST_KIND_ANY_NAME) fputs(" unavailable=\"yes\"",stdout);
+                fputs("/>",stdout);
+            }
+            sem_expr(c.handler);fputs("</catch>",stdout);
+        }
+        if (e->try_catch.finally_body.value) {fputs("<finally>",stdout);sem_expr(e->try_catch.finally_body);fputs("</finally>",stdout);}
+        break;
+    }
+    K(APPLY_TEMPLATES): {
+        sxml_ir_apply_templates a=e->apply_templates;
+        printf(" mode=\"%u\" search=\"%u\"",a.mode.value,a.rule_search);sem_focus(a.focus);
+        OPEN();sem_atom(a.select);sem_atom(a.parameters);sem_atom(a.tunnel_parameters);sem_atom(a.separator);break;
+    }
+    K(RAISE): sem_string("code",e->raise.error_code.local_name);sem_string("uri",e->raise.error_code.namespace_uri);OPEN();break;
+    default: fputs(" unavailable=\"yes\">",stdout);
+    }
+#undef OPEN
+#undef K
+    printf("</%s>",tag);
+}
+static void sem_values(sxml_sequence s) {
+    uint64_t count=0; check(sxml_sequence_count(s,&error,&count));
+
+    for (uint64_t j=0;j<count;++j) {
+        sxml_item item;sxml_atomic_datum d;
+        check(sxml_sequence_get_item(s,(sxml_item_request){.item_index=j},&item));
+        if (sxml_item_get_kind(item)==SXML_ITEM_KIND_ARRAY) {
+            size_t n;check(sxml_array_get_size(item,&n));fputs("<array>",stdout);
+            for (size_t k=0;k<n;++k){sxml_sequence seq;check(sxml_array_get_member(item,k,&seq));
+                fputs("<member>",stdout);sem_values(seq);fputs("</member>",stdout);}
+            fputs("</array>",stdout);
+        } else if (sxml_item_get_kind(item)==SXML_ITEM_KIND_MAP) {
+            size_t n;check(sxml_map_get_size(item,&n));fputs("<map>",stdout);
+            for(size_t k=0;k<n;++k){sxml_map_entry kv;check(sxml_map_get_entry(item,k,&kv));
+                fputs("<entry><key>",stdout);sem_values(sxml_sequence_from_item(kv.key));fputs("</key><value>",stdout);
+                sem_values(kv.value);fputs("</value></entry>",stdout);}
+            fputs("</map>",stdout);
+        } else if (sxml_item_is_function_item(item)) {
+            sxml_function_item_description f;check(sxml_function_item_describe(item,&f));
+            if (f.body.operations==&sxml_native_function_body_operations && !f.captured_values.sequence_count) {
+                printf("<named-function arity=\"%zu\"",f.arity);
+                sem_target((sxml_ir_function_target){.target_kind=SXML_IR_FUNCTION_TARGET_KIND_NATIVE,.native_function=f.body.state});
+                fputs("/>",stdout);
+            } else fputs("<opaque/>",stdout);
+        } else if (sxml_atomic_item_get_datum(item,&d)!=SXML_STATUS_OK) fputs("<opaque/>",stdout);
+        else if (d.datum_kind==SXML_DATUM_KIND_QNAME) {
+            fputs("<qname",stdout);qname(d.datum_details.qname.expanded_name);
+            sxml_byte_view prefix;check(sxml_name_pool_get_namespace_prefix(sxml_processor_get_name_pool(processor),d.datum_details.qname.namespace_prefix,&prefix));
+            sem_string("prefix",prefix);fputs("/>",stdout);
+        } else if (d.datum_kind==SXML_DATUM_KIND_DOUBLE || d.datum_kind==SXML_DATUM_KIND_FLOAT) {
+            int single=d.datum_kind==SXML_DATUM_KIND_FLOAT;
+            double v=single?(double)d.datum_details.float_number:d.datum_details.double_number;
+            uint64_t bits;
+            memcpy(&bits,&v,sizeof(bits));
+            printf("<%s lo=\"%" PRIu32 "\" hi=\"%" PRIu32 "\"/>", single?"float":"double",
+                   (uint32_t)bits,(uint32_t)(bits>>32));
+        } else if (d.datum_kind==SXML_DATUM_KIND_DECIMAL && sxml_type_registry_is_subtype(
+                 sxml_processor_get_type_registry(processor),(sxml_type_pair){sxml_item_get_type_annotation(item),
+                 sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER)})) {
+            fputs("<integer",stdout);sem_type(sxml_item_get_type_annotation(item));sem_string("value",d.datum_details.decimal_text);fputs("/>",stdout);
+        } else if (d.datum_kind==SXML_DATUM_KIND_DECIMAL) {
+            fputs("<decimal",stdout);sem_string("value",d.datum_details.decimal_text);fputs("/>",stdout);
+        } else if (d.datum_kind==SXML_DATUM_KIND_INTEGER) {
+            fputs("<integer",stdout);sem_type(sxml_item_get_type_annotation(item));
+            printf(" value=\"%" PRId64 "\"/>",d.datum_details.integer);
+        }
+        else if (d.datum_kind==SXML_DATUM_KIND_BOOLEAN) printf("<boolean value=\"%u\"/>",d.datum_details.boolean);
+        else if (d.datum_kind==SXML_DATUM_KIND_STRING) {
+            uint32_t t=sxml_item_get_type_annotation(item).index;
+            printf("<%s hex=\"",t==SXML_TYPE_XS_UNTYPED_ATOMIC?"untypedAtomic":t==SXML_TYPE_XS_ANY_URI?"anyURI":"string");
+            for(size_t k=0;k<d.datum_details.string.utf8.byte_count;++k)printf("%02x",d.datum_details.string.utf8.bytes[k]);
+            fputs("\"/>",stdout);
+        } else fputs("<opaque/>",stdout);
+    }
+
+}
+static void checked_unit(sxml_byte_view text,bool sheet) {
+    sxml_ast *ast=NULL;sxml_xslt_ast *style=NULL;
+    if (sheet) {
+        check(sxml_xslt_read_stylesheet(&(sxml_xslt_read_request){.processor=processor,.principal_module_text=text,
+            .principal_module_uri=semantic_uri.byte_count ? semantic_uri : sxml_byte_view_from_c_string(source),
+            .resource_resolver=semantic_resources,.error_record=&error},&style));
+        check(sxml_xslt_lower_initial_template(&(sxml_xslt_lowering_request){.ast=style,.processor=processor,.error_record=&error},&unit));
+    } else {
+        sxml_xpath_static_context context=sxml_processor_static_context(processor,&(sxml_static_context_configuration){.static_base_uri=semantic_uri});
+        check(sxml_xquery_build_ast(&(sxml_ast_build_request){.expression_text=text,.source_name=sxml_byte_view_from_c_string(source),
+            .allocator=sxml_default_allocator(),.maximum_expression_depth=256,.error_record=&error},&ast));
+        check(sxml_xquery_compile_module(&(sxml_xquery_lowering_request){.ast=ast,.static_context=&context,.resource_resolver=semantic_resources,
+            .processor=processor,.maximum_expression_depth=256,.error_record=&error},&unit));
+    }
+    fputs("<unit",stdout);sem_string("collation",unit->static_context.default_collation_uri);
+    putchar('>');
+    for (unsigned i=1;i<unit->module_count;++i) {
+        fputs("<module",stdout);sem_string("collation",unit->modules[i].static_context.default_collation_uri);fputs("/>",stdout);
+    }
+    for (unsigned i=1;i<unit->constant_count;++i) {
+        printf("<constant id=\"%u\">",i);sem_values(sxml_ir_unit_get_constant(unit,(sxml_ir_constant_index){i}));fputs("</constant>",stdout);
+    }
+    for (unsigned i=1;i<unit->global_variable_count;++i) {
+        const sxml_ir_global_variable *g=&unit->global_variables[i];
+        printf("<global id=\"%u\" initializer=\"%u\" external=\"%u\"",i,g->initializer.value,g->is_external);
+        if (g->variable_name.index) {
+            sxml_name_pool *pool=sxml_processor_get_name_pool(processor);sxml_name_parts parts;sxml_byte_view uri;
+            check(sxml_name_pool_get_name_parts(pool,g->variable_name,&parts));
+            check(sxml_name_pool_get_namespace_uri(pool,parts.namespace_uri,&uri));
+            sem_string("variable",parts.local_name);sem_string("variableUri",uri);
+        }
+        printf(" parameter=\"%u\"",g->is_stylesheet_parameter);sem_seq_type(g->declared_type);fputs("/>",stdout);
+    }
+    for (unsigned i=1;i<unit->mode_count;++i) {
+        sxml_ir_mode m=unit->modes[i];
+        printf("<mode id=\"%u\" builtin=\"%u\" multipleFail=\"%u\">",i,m.built_in_template.value,m.fails_on_multiple_match);
+        sxml_ir_template_rule_view v=sxml_ir_unit_get_template_rules(unit,m.template_rules);
+        for(size_t j=0;j<v.template_rule_count;++j){
+            sxml_ir_template_rule r=v.template_rules[j];
+            printf("<rule match=\"%u\" template=\"%u\" precedence=\"%d\" lowest=\"%d\" priority=\"%.17g\"/>",
+                   r.match_function.value,r.template_function.value,r.import_precedence,r.lowest_imported_precedence,r.priority);
+        }
+        fputs("</mode>",stdout);
+    }
+    for (unsigned i=1;i<unit->function_count;++i) {
+        const sxml_ir_function *f=&unit->functions[i];
+        sem_namespaces=sxml_ir_unit_get_static_namespaces(unit);
+        if (f->module_number && unit->modules[f->module_number].has_static_namespaces)
+            sem_namespaces=unit->modules[f->module_number].static_namespaces;
+        printf("<function id=\"%u\" arity=\"%u\" module=\"%u\"",i,f->parameter_count,f->module_number);sem_focus(f->focus);putchar('>');
+        fputs("<captures>",stdout);sem_atoms(f->captured_variables);fputs("</captures>",stdout);sem_expr(f->body);
+        sxml_type_description d;
+        check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),f->signature,&d));
+        fputs("<parameters>",stdout);
+        if(d.variety==SXML_TYPE_VARIETY_FUNCTION) {
+            sxml_sequence_type_view types=d.variety_details.function_type.parameter_types;
+            for(size_t j=0;j<types.sequence_type_count;++j){
+                fputs("<parameter",stdout);sem_seq_type(types.sequence_types[j]);fputs("/>",stdout);
+            }
+        }
+        fputs("</parameters></function>",stdout);
+    }
+    for (size_t i=0;i<choice_count;++i) {
+        sxml_type_description d;
+        check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),choice_types[i],&d));
+        if (d.variety==SXML_TYPE_VARIETY_ENUMERATION) {
+            printf("<enum id=\"enum-%u\">",choice_types[i].index);
+            sxml_byte_view_list list=d.variety_details.enumeration_values;
+            for (size_t j=0;j<list.byte_view_count;++j) {
+                fputs("<value",stdout);sem_string("text",list.byte_views[j]);fputs("/>",stdout);
+            }
+            fputs("</enum>",stdout);continue;
+        }
+        printf("<choice id=\"choice-%u\">",choice_types[i].index);
+        sxml_type_identifier_view v=d.variety_details.member_types;
+        for(size_t j=0;j<v.type_identifier_count;++j) {fputs("<member",stdout);sem_type(v.type_identifiers[j]);fputs("/>",stdout);}
+        fputs("</choice>",stdout);
+    }
+    free(choice_types);
+    puts("</unit>");sxml_ir_unit_release(unit);
+    if (ast)sxml_ast_destroy(ast);
+    if (style)sxml_xslt_ast_destroy(style);
+}

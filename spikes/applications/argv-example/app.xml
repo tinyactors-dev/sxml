@@ -1,0 +1,19 @@
+<application name="pack">
+  <interface export="parse_args">
+    <input name="words" unit="word" type="sequence(utf8-span)" max-items="4294967295"
+           repertoire="XML-1.0-characters" includes-program-name="false"/>
+    <output schema="result.xsd" variants="options diagnostic"/>
+    <bind source="options/file/@word" as="input-word-index" base="1"/>
+    <location word-base="1" offset-base="0" offset-unit="utf8-byte"/>
+  </interface>
+  <syntax>
+    <flag><spelling>-v</spelling><spelling>--verbose</spelling></flag>
+    <jobs word="--jobs" separator="=" grammar="count.ixml"
+          min="1" max="64" default="1"/>
+    <end word="--"/>
+  </syntax>
+  <pipeline>
+    <parse module="args.xqm" entry="Q{urn:example:pack}parse"/>
+    <project stylesheet="result.xsl"/>
+  </pipeline>
+</application>

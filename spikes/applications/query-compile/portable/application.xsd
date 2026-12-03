@@ -1,0 +1,20 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="application"><xs:complexType><xs:sequence>
+    <xs:element name="interface"><xs:complexType><xs:choice minOccurs="1" maxOccurs="unbounded">
+      <xs:element name="include"><xs:complexType><xs:attribute name="source" type="xs:string" use="required"/></xs:complexType></xs:element>
+      <xs:element name="record"><xs:complexType><xs:sequence>
+        <xs:element name="field" maxOccurs="unbounded" type="typedName"/>
+      </xs:sequence><xs:attribute name="name" use="required" type="xs:NCName"/><xs:attribute name="element" type="xs:NCName"/></xs:complexType></xs:element>
+      <xs:element name="static" type="typedName"/>
+      <xs:element name="function"><xs:complexType><xs:attribute name="name" use="required" type="xs:NCName"/>
+        <xs:attribute name="params" use="required" type="xs:string"/><xs:attribute name="result" type="xs:string" use="required"/></xs:complexType></xs:element>
+      <xs:element name="memory"><xs:complexType><xs:attribute name="initial-pages" type="xs:positiveInteger" use="required"/>
+        <xs:attribute name="maximum-pages" type="xs:positiveInteger" use="required"/></xs:complexType></xs:element>
+    </xs:choice><xs:attribute name="entry" use="required" type="xs:NCName"/><xs:attribute name="input" type="xs:NCName"/></xs:complexType></xs:element>
+    <xs:choice><xs:element name="query"><xs:complexType><xs:sequence><xs:element name="transform" minOccurs="0"><xs:complexType>
+      <xs:attribute name="source" type="xs:string" use="required"/><xs:attribute name="stylesheet" type="xs:string" use="required"/>
+    </xs:complexType></xs:element></xs:sequence><xs:attribute name="source" type="xs:string"/><xs:attribute name="generator" type="xs:string"/></xs:complexType></xs:element>
+    <xs:element name="stylesheet"><xs:complexType><xs:attribute name="source" type="xs:string" use="required"/></xs:complexType></xs:element></xs:choice>
+  </xs:sequence></xs:complexType></xs:element>
+  <xs:complexType name="typedName"><xs:attribute name="name" use="required" type="xs:NCName"/><xs:attribute name="type" use="required" type="xs:string"/></xs:complexType>
+</xs:schema>

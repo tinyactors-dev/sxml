@@ -1,0 +1,20 @@
+<package world="htwo" interface="interface.wit">
+  <query source="../../h2-parser/lower.xq" context="../../h2-parser/wire.xml" output="plan.xml"/>
+  <query source="kernels.xq" context="$build/plan.xml" output="kernels.xml"/>
+  <xpath source="$build/kernels.xml" output="values.h"/>
+  <query source="records.xq" context="$build/plan.xml" output="wire.h" method="text"/>
+  <query source="guards.xq" context="$build/plan.xml" output="guard-plan.xml"/>
+  <query source="../../h2-parser/emit.xq" context="$build/guard-plan.xml" output="guards.h" method="text">
+    <param name="target" value="c"/>
+  </query>
+  <include source="../../h2-parser/h2.h"/>
+  <c source="../../h2-parser/h2.c"/>
+  <c source="connection.c"/>
+  <js-asset source="messages.mjs" dest="messages.mjs"/>
+  <js-asset source="../../h2-parser/parser.mjs" dest="protocol/parser.mjs"/>
+  <js-asset source="../../h2-parser/wire.mjs" dest="protocol/wire.mjs"/>
+  <js-asset source="../../h2-parser/hpack.mjs" dest="protocol/hpack.mjs"/>
+  <js-asset source="../../h2-parser/hpack-tables.mjs" dest="protocol/hpack-tables.mjs"/>
+  <js-asset source="../../h2-parser/HPACK-TABLES-LICENSE" dest="protocol/HPACK-TABLES-LICENSE"/>
+  <reference query="reference.xq"/>
+</package>

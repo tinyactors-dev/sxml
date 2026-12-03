@@ -1,0 +1,27 @@
+<projection>
+  <event name="start_unit">
+    <field name="offset" from="unit_start"/><field name="end" from="unit_end"/>
+    <field name="abbrev_offset" from="table_offset"/>
+    <field name="address_size" from="addr_width"/><field name="offset_size" from="off_width"/>
+  </event>
+  <event name="start_entry">
+    <field name="offset" from="start"/><field name="code" from="code"/>
+    <field name="tag" from="tag"/><field name="children" from="children"/>
+  </event>
+  <event name="attr">
+    <field name="name" from="name"/><field name="form" from="form"/>
+    <variant name="data" tag="kind" type="value">
+      <case name="unsigned" from="value"/><case name="signed" from="value"/>
+      <case name="address" from="value"/><case name="unit_ref" from="value"/>
+      <case name="section_offset" from="value"/><case name="flag" from="value"/>
+      <case name="text">
+        <field name="part" from="part_id"/><field name="offset" from="value"/><field name="length" from="length"/>
+      </case>
+      <case name="block">
+        <field name="part" from="part_id"/><field name="offset" from="value"/><field name="length" from="length"/>
+      </case>
+    </variant>
+  </event>
+  <event name="end_children"/>
+  <event name="end_unit"/>
+</projection>

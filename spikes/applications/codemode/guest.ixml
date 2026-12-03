@@ -1,0 +1,41 @@
+program: ws, stmt*.
+-stmt: constant; binding; branch; loop; each; finish; assign.
+constant: -"const", gap, name, ws, -"=", ws, expr, -";", ws.
+binding: -"let", gap, name, ws, -"=", ws, expr, -";", ws.
+assign: name, ws, -"=", ws, expr, -";", ws.
+branch: -"if", ws, -"(", ws, expr, -")", ws, consequent.
+consequent: block; stmt.
+loop: -"while", ws, -"(", ws, expr, -")", ws, block.
+each: -"for", ws, -"(", ws, -"let", gap, name, gap, -"of", gap, expr, -")", ws, block.
+finish: -"return", gap, expr, -";", ws.
+block: -"{", ws, stmt*, -"}", ws.
+expr: chain, equal?, fallback?.
+fallback: -"??", ws, chain.
+equal: -"===", ws, chain.
+chain: atom, suffix*.
+-atom: negate; request; contains; append; length; string; integer; record; unique; array; variable; group.
+group: -"(", ws, expr, -")", ws.
+request: -"await", gap, -"tools.", name, ws, -"(", ws, expr, -")", ws.
+negate: -"not(", ws, expr, -")", ws.
+contains: -"includes(", ws, expr, -",", ws, expr, -")", ws.
+append: -"append(", ws, expr, -",", ws, expr, -")", ws.
+length: -"size(", ws, expr, -")", ws.
+variable: name, ws.
+-suffix: projection; selection; field; index.
+projection: -".map(", ws, name, ws, -"=>", ws, expr, -")", ws.
+selection: -".filter(", ws, name, ws, -"=>", ws, expr, -")", ws.
+unique: -"[...", ws, -"new", gap, -"Set(", ws, expr, -")", ws, -"]", ws.
+field: -".", name, ws.
+index: -"[", ws, expr, -"]", ws.
+record: -"{", ws, (entry, (-",", ws, entry)*)?, -"}", ws.
+-entry: pair; shorthand.
+shorthand: name, ws.
+pair: name, ws, -":", ws, expr.
+array: -"[", ws, (expr, (-",", ws, expr)*)?, -"]", ws.
+string: -'"', text, -'"', ws.
+text: [#20-#21; #23-#5b; #5d-#7e]*.
+integer: digits, ws.
+digits: ["0"-"9"]+.
+name: ["a"-"z"; "A"-"Z"; "_"], ["a"-"z"; "A"-"Z"; "_"; "0"-"9"]*.
+-ws: -[#20; #9; #a; #d]*.
+-gap: -[#20; #9; #a; #d]+.

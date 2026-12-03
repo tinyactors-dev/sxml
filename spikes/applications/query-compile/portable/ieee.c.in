@@ -1,0 +1,278 @@
+/* Each payload stores a binary64 encoding as low then high 32-bit words.
+   Binary32 values widen exactly. No alignment assumption on arena offsets. */
+#include <float.h>
+_Static_assert(FLT_RADIX==2 && FLT_MANT_DIG==24 && DBL_MANT_DIG==53 &&
+               sizeof(float)==4 && sizeof(double)==8 && DBL_MAX_EXP==1024 &&
+               FLT_MAX_EXP==128, "IEEE binary32 and binary64 required");
+typedef union { double d; uint64_t u; } FP64;
+typedef union { float f; uint32_t u; } FP32;
+static double fp_load(Ctx *c,uint32_t p) {
+    uint64_t lo=rd(c,p), hi=rd(c,add(c,p,1));
+    return (FP64){.u=(hi<<32)|lo}.d;
+}
+static uint32_t fp_store(Ctx *c,uint32_t single,double x) {
+    uint64_t u=(FP64){.d=single?(double)(float)x:x}.u;
+    uint32_t p=alloc(c,2); wr(c,p,(uint32_t)u); wr(c,p+1,(uint32_t)(u>>32)); return p;
+}
+static uint64_t fp_bits(int single,double x) {
+    return single?(FP32){.f=(float)x}.u:(FP64){.d=x}.u;
+}
+static double fp_value(int single,uint64_t u) {
+    return single?(double)(FP32){.u=(uint32_t)u}.f:(FP64){.u=u}.d;
+}
+static uint64_t fp_infinity(int single) {
+    return single?UINT64_C(0x7f800000):UINT64_C(0x7ff0000000000000);
+}
+/* Significant decimal digits, with point positions relative to the first
+   digit. Every finite binary64 and every adjacent midpoint fits in 780
+   digits (the longest arise close to the normal/subnormal transition). */
+typedef struct { uint8_t d[784]; int n; int64_t point; } FPDigits;
+static void fp_dyadic(FPDigits *r,uint64_t mant,int binary_exp) {
+    uint32_t limb[90]; int n=0, places=binary_exp<0?-binary_exp:0;
+    do {limb[n++]=(uint32_t)(mant%1000000000);mant/=1000000000;} while(mant);
+    while(binary_exp) {
+        uint32_t factor;
+        if(binary_exp>0) {
+            int k=binary_exp>30?30:binary_exp;
+            factor=1u<<k; binary_exp-=k;
+        } else {
+            int k=binary_exp < -12?12:-binary_exp;
+            factor=1;
+            for(int j=0;j<k;j++) factor*=5;
+            binary_exp+=k;
+        }
+        uint64_t carry=0;
+        for(int i=0;i<n;i++) {
+            uint64_t v=(uint64_t)limb[i]*factor+carry;
+            limb[i]=(uint32_t)(v%1000000000);carry=v/1000000000;
+        }
+        while(carry) {limb[n++]=(uint32_t)(carry%1000000000);carry/=1000000000;}
+    }
+    int start=9;
+    uint32_t top=limb[n-1];
+    do {r->d[--start]=(uint8_t)(top%10);top/=10;} while(top);
+    r->n=9-start;
+    for(int j=0;j<r->n;j++) r->d[j]=r->d[start+j];
+    for(int i=n-2;i>=0;i--) {
+        uint32_t v=limb[i];
+        for(int j=8;j>=0;j--) {r->d[r->n+j]=(uint8_t)(v%10);v/=10;}
+        r->n+=9;
+    }
+    r->point=r->n-places;
+    while(r->n>1 && !r->d[r->n-1]) r->n--;
+}
+/* midpoint=1 describes the upper midpoint, including the overflow threshold
+   of the largest finite value. Zero shares the subnormal spacing. */
+static void fp_digits(FPDigits *r,int single,uint64_t bits,int midpoint) {
+    int frac=single?23:52, bias=single?127:1023;
+    int e=(int)(bits>>frac);
+    uint64_t m=bits&((UINT64_C(1)<<frac)-1);
+    if(e) m|=UINT64_C(1)<<frac;
+    int power=(e?e:1)-bias-frac;
+    if(midpoint) {m=m*2+1;power--;}
+    fp_dyadic(r,m,power);
+}
+static int fp_order(const FPDigits *a,const FPDigits *b) {
+    if(a->point!=b->point) return a->point<b->point?-1:1;
+    int n=a->n>b->n?a->n:b->n;
+    for(int i=0;i<n;i++) {
+        int x=i<a->n?a->d[i]:0,y=i<b->n?b->d[i]:0;
+        if(x!=y) return x<y?-1:1;
+    }
+    return 0;
+}
+/* Is the exact input on the high side of the midpoint? Even mantissas
+   own ties. This works unchanged at zero, powers of two and overflow. */
+static int fp_above(const FPDigits *x,int single,uint64_t bits) {
+    FPDigits mid;fp_digits(&mid,single,bits,1);
+    int order=fp_order(x,&mid);return order>0 || (!order && (bits&1));
+}
+static uint64_t fp_nearest(const FPDigits *x,int single) {
+    uint64_t inf=fp_infinity(single);
+    if(x->point>309) return inf;
+    if(x->point < -323) return 0;
+    int n=x->n>16?16:x->n;
+    double v=0;
+    for(int i=0;i<n;i++) v=v*10+x->d[i];
+    int e=(int)x->point-n;
+    while(e>0) {if(e>=16) {v*=1e16;e-=16;} else {v*=10;e--;}}
+    while(e<0) {if(e<=-16) {v/=1e16;e+=16;} else {v/=10;e++;}}
+    uint64_t guess=fp_bits(single,v),low=0,high=inf;
+    for(int i=0;i<4;i++) {
+        if(guess && !fp_above(x,single,guess-1)) {high=guess-1;guess--;}
+        else if(guess<inf && fp_above(x,single,guess)) {low=guess+1;guess++;}
+        else return guess;
+    }
+    while(low<high) {
+        uint64_t mid=low+(high-low)/2;
+        if(fp_above(x,single,mid)) low=mid+1;else high=mid;
+    }
+    return low;
+}
+static int fp_space(uint32_t ch) {return ch==32||ch==9||ch==10||ch==13;}
+static uint32_t fp_parse(Ctx *c,uint32_t single,uint32_t text) {
+    uint32_t n=rd(c,text);
+    if(c->error || n>=c->p[0]-text) return bad(c,1);
+    const uint32_t *p=c->p+text+1;
+    uint32_t i=0;
+    while(i<n && fp_space(p[i])) i++;
+    while(i<n && fp_space(p[n-1])) n--;
+    if(n-i==3 && p[i]=='N' && p[i+1]=='a' && p[i+2]=='N')
+        return fp_store(c,single,(FP64){.u=UINT64_C(0x7ff8000000000000)}.d);
+    int neg=i<n && p[i]=='-';
+    if(neg || (i<n && p[i]=='+')) i++;
+    uint64_t bits;
+    if(n-i==3 && p[i]=='I' && p[i+1]=='N' && p[i+2]=='F') bits=fp_infinity(single);
+    else {
+        FPDigits x; x.n=0;x.point=0;
+        int dot=0,any=0,started=0,sticky=0;
+        while(i<n) {
+            uint32_t ch=p[i];
+            if(ch=='.' && !dot) {dot=1;i++;continue;}
+            if(ch<'0'||ch>'9') break;
+            any=1;i++;
+            if(!started && ch=='0') {if(dot)x.point--;continue;}
+            started=1;
+            if(!dot)x.point++;
+            if(x.n<780)x.d[x.n++]=(uint8_t)(ch-'0');else sticky|=(ch!='0');
+        }
+        if(!any) return 0;
+        if(sticky)x.d[x.n++]=1;
+        if(i<n && (p[i]=='E'||p[i]=='e')) {
+            i++; int minus=i<n && p[i]=='-';
+            if(minus || (i<n && p[i]=='+'))i++;
+            if(i==n || p[i]<'0' || p[i]>'9')return 0;
+            int64_t magnitude=0;
+            for(;i<n && p[i]>='0' && p[i]<='9';i++)
+                if(magnitude<INT64_C(10000000000))magnitude=magnitude*10+p[i]-'0';
+            x.point+=minus?-magnitude:magnitude;
+        }
+        if(i!=n)return 0;
+        bits=started?fp_nearest(&x,single):0;
+    }
+    double v=fp_value(single,bits);return fp_store(c,single,neg?-v:v);
+}
+static uint32_t fp_chars(Ctx *c,const char *s,int n) {
+    uint32_t p=alloc(c,(uint32_t)n+1);wr(c,p,(uint32_t)n);
+    for(int i=0;i<n;i++) wr(c,p+1+(uint32_t)i,(uint8_t)s[i]);
+    return p;
+}
+static void fp_candidate(FPDigits *r,uint64_t coeff,int64_t power) {
+    int n=0;uint64_t v=coeff;
+    do {n++;v/=10;} while(v);
+    r->n=n;r->point=n+power;
+    for(int i=n-1;i>=0;i--) {r->d[i]=(uint8_t)(coeff%10);coeff/=10;}
+    while(r->n>1 && !r->d[r->n-1])r->n--;
+}
+static void fp_shortest(FPDigits *r,int single,uint64_t bits) {
+    FPDigits low,high,candidate;
+    fp_digits(&low,single,bits-1,1);fp_digits(&high,single,bits,1);
+    uint64_t prefix=0;
+    for(int i=0;i<r->n;i++) {
+        prefix=prefix*10+r->d[i];
+        if(i+1==r->n)return;
+        int next=r->d[i+1];
+        int up=next>5 || (next==5 && (i+2<r->n || (prefix&1)));
+        for(int j=0;j<2;j++) {
+            fp_candidate(&candidate,prefix+(j?!up:up),r->point-i-1);
+            int l=fp_order(&candidate,&low),h=fp_order(&candidate,&high);
+            if((l>0 || (!l && !(bits&1))) && (h<0 || (!h && !(bits&1)))) {
+                r->n=candidate.n;r->point=candidate.point;
+                for(int k=0;k<r->n;k++)r->d[k]=candidate.d[k];
+                return;
+            }
+        }
+    }
+}
+/* XPath string (0), shortest fixed decimal (1), exact fixed decimal (2). */
+static uint32_t fp_text(Ctx *c,uint32_t single,uint32_t p,uint32_t mode) {
+    double v=fp_load(c,p);uint64_t bits=fp_bits(single,v);
+    int neg=(int)(bits>>(single?31:63));bits&=single?UINT32_C(0x7fffffff):UINT64_C(0x7fffffffffffffff);
+    uint64_t inf=fp_infinity(single);
+    if(bits>inf)return fp_chars(c,"NaN",3);
+    if(bits==inf)return neg?fp_chars(c,"-INF",4):fp_chars(c,"INF",3);
+    if(!bits)return neg?fp_chars(c,"-0",2):fp_chars(c,"0",1);
+    FPDigits r;fp_digits(&r,single,bits,0);
+    if(mode!=2)fp_shortest(&r,single,bits);
+    char out[1100];int n=0;
+    if(neg)out[n++]='-';
+    int point=(int)r.point;
+    if(!mode && (point<=-6 || point>6)) {
+        out[n++]='0'+r.d[0];out[n++]='.';
+        if(r.n==1)out[n++]='0';
+        for(int j=1;j<r.n;j++)out[n++]='0'+r.d[j];
+        out[n++]='E';int e=point-1;
+        if(e<0) {out[n++]='-';e=-e;}
+        if(e>=100)out[n++]='0'+e/100;
+        if(e>=10)out[n++]='0'+(e/10)%10;
+        out[n++]='0'+e%10;
+    } else {
+        if(point<=0)out[n++]='0';
+        for(int j=0;j<point;j++)out[n++]='0'+(j<r.n?r.d[j]:0);
+        if(point<r.n) {
+            out[n++]='.';
+            for(int j=point;j<r.n;j++)out[n++]='0'+(j<0?0:r.d[j]);
+        }
+    }
+    return fp_chars(c,out,n);
+}
+static double fp_remainder(double a,double b) {
+    double nan=(FP64){.u=UINT64_C(0x7ff8000000000000)}.d;
+    if(a!=a || b!=b || !b)return nan;
+    double x=a<0?-a:a, y=b<0?-b:b;
+    if(fp_bits(0,x)==fp_infinity(0))return nan;
+    if(x<y || !x)return a;
+    double step=y;
+    while(step<=x-step)step*=2;
+    for(;;) {
+        if(x>=step)x-=step;
+        if(!x || step==y)break;
+        step*=0.5;
+    }
+    return a<0?-x:x;
+}
+/* Precision zero has a native path for every F&O rounding mode. Work on
+   the absolute value so the subtraction is exact on either side of a tie. */
+static double fp_round_integral(double x,uint32_t mode) {
+    if(mode==0)return __builtin_floor(x);
+    if(mode==1)return __builtin_ceil(x);
+    double mag=x<0?-x:x;
+    if(!(mag<0x1p52) || !mag)return x;
+    double whole=__builtin_trunc(mag),frac=mag-whole;
+    int up=0;
+    if(frac!=0) {
+        if(mode==3)up=1;
+        if(mode>=4)up=frac>0.5 || (frac==0.5 &&
+            ((mode==4 && x<0) || (mode==5 && x>0) || mode==7 ||
+             (mode==8 && ((uint64_t)whole&1))));
+    }
+    double v=whole+up;return x<0?-v:v;
+}
+static uint32_t fp_calc(Ctx *c,uint32_t single,uint32_t op,uint32_t left,uint32_t right) {
+    if(op==13)return fp_store(c,1,fp_value(1,left));
+    if(op==12)return fp_store(c,single,left);
+    double a=fp_load(c,left);
+    if(op==15)return fp_store(c,single,fp_round_integral(a,right));
+    if(op==14)return (uint32_t)fp_bits(1,a);
+    if(op==7)return fp_store(c,single,-a);
+    if(op==8)return fp_store(c,single,a);
+    if(op==9)return a!=a?3:(!a?1:(fp_bits(0,a)&UINT64_C(0x7fffffffffffffff))==fp_infinity(0)?2:0);
+    if(op==10)return fp_store(c,single,(FP64){.u=fp_bits(0,a)&UINT64_C(0x7fffffffffffffff)}.d);
+    if(op==11)return (uint32_t)(fp_bits(0,a)>>63);
+    double b=fp_load(c,right);
+    if(op==6)return a<b?0:a==b?1:a>b?2:3;
+    if(op==4)return fp_store(c,single,fp_remainder(a,b));
+    if(single) {
+        float x=(float)a,y=(float)b;
+        switch(op) {
+        case 0:return fp_store(c,1,x+y); case 1:return fp_store(c,1,x-y);
+        case 2:return fp_store(c,1,x*y); case 5:return fp_store(c,1,x/y);
+        }
+    } else {
+        switch(op) {
+        case 0:return fp_store(c,0,a+b); case 1:return fp_store(c,0,a-b);
+        case 2:return fp_store(c,0,a*b); case 5:return fp_store(c,0,a/b);
+        }
+    }
+    return bad(c,3);
+}

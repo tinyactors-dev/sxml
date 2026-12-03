@@ -1,0 +1,38 @@
+import {readFileSync} from "node:fs";
+import {spawnSync} from "node:child_process";
+import {resolve,join} from "node:path";
+import {pathToFileURL} from "node:url";
+import assert from "node:assert/strict";
+const out=resolve(process.argv[2]), cases=JSON.parse(readFileSync(0,'utf8'));
+const W=globalThis.WebAssembly;
+globalThis.WebAssembly=undefined;
+const js=await import(pathToFileURL(join(out,'app.mjs')));
+const capacity=1048576;
+const separate=process.argv.includes("--independent");
+const cpu=[],wasm=[];
+const actual=cases.map(x=>js.run(x,capacity));
+globalThis.WebAssembly=W;
+const module=new W.Module(readFileSync(join(out,'app.wasm')));
+assert.deepEqual(W.Module.imports(module),[]);
+const e=new W.Instance(module,{}).exports;
+const base=Math.ceil(e.__heap_base.value/4)*4;
+const pages=Math.ceil((base+4*capacity)/65536);
+e.memory.grow(pages-e.memory.buffer.byteLength/65536);
+for (let i=0;i<cases.length;i++){
+  const p=new Uint32Array(e.memory.buffer,base,capacity);
+  const c=js.codec(js.contract,p);
+  const first=e.app_init(base,capacity);
+  const input=c.put(js.contract.input,cases[i]);
+  const frame=new Uint32Array(3+p[0]-first);
+  frame.set([capacity,input,p[0]]);
+  frame.set(p.subarray(first,p[0]),3);
+  const host=spawnSync(join(out,'native'),[],{input:Buffer.from(frame.buffer),maxBuffer:capacity*4+4});
+  assert.equal(host.status,0,host.stderr?.toString());
+  const mem=new Uint32Array(host.stdout.buffer.slice(host.stdout.byteOffset,host.stdout.byteOffset+host.stdout.byteLength));
+  assert.equal(mem[2],0,'native error');cpu.push(js.codec(js.contract,mem.subarray(1)).get(js.contract.output,mem[0]));
+  if(!separate)assert.deepEqual(cpu[i],actual[i]);
+  const result=e.app_run(base,capacity,input);
+  assert.equal(p[1],0,'wasm error');wasm.push(c.get(js.contract.output,result));
+  if(!separate)assert.deepEqual(wasm[i],actual[i]);
+}
+console.log(JSON.stringify(separate?actual.map((js,i)=>({js,native:cpu[i],wasm:wasm[i]})):actual));

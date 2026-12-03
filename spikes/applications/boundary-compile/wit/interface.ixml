@@ -1,0 +1,32 @@
+{ WIT profile used by the cursor ABI. Comments and layout are discarded. }
+package: s, -"package", ws, @namespace, s, -":", s, @name, s, -";", s,
+         (interface; world)++s, s, tail-comment?.
+@namespace: ident.
+@name: ident.
+-ident: word++"-".
+-word: ["a"-"z"], ["a"-"z"; "0"-"9"]*.
+interface: -"interface", ws, @name, s, -"{", s, (definition, s)*, -"}".
+-definition: enumeration; record; variant; use; resource; function.
+enumeration: -"enum", ws, @name, s, -"{", s, item++comma, s, -"}".
+item: @name.
+record: -"record", ws, @name, s, -"{", s, field++comma, s, -"}".
+field: @name, s, -":", s, type.
+variant: -"variant", ws, @name, s, -"{", s, arm++comma, s, -"}".
+arm: @name, (s, -"(", s, type, s, -")")?.
+use: -"use", ws, @source, s, -".", s, -"{", s, item++comma, s, -"}", s, -";".
+@source: ident.
+function: @name, s, -":", s, -"func", s, params, (s, returns)?, s, -";".
+params: -"(", s, (field++comma, s)?, -")".
+returns: -"->", s, type.
+type: @name, (s, -"<", s, type++comma, s, -">")?.
+resource: -"resource", ws, @name, s, -"{", s, ((constructor; function), s)*, -"}".
+constructor: -"constructor", s, params, s, -";".
+world: -"world", ws, @name, s, -"{", s, ((import; export), s)*, -"}".
+import: -"import", ws, @name, s, -";".
+export: -"export", ws, @name, s, -";".
+-comma: s, -",", s.
+-s: gap*.
+-ws: gap+.
+-gap: -[" "; #9; #a; #d]; comment.
+-tail-comment: -"//", -~[#a; #d]*.
+-comment: -"//", -~[#a; #d]*, -#a.

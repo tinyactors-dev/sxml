@@ -1,0 +1,9 @@
+package examples:argv;
+interface api {
+  record options { verbose: bool, jobs: u8, files: list<u32> }
+  enum error-code { unknown-option, missing-jobs, jobs-syntax, jobs-range }
+  record diagnostic { code: error-code, word: u32, offset: u32 }
+  /// Input excludes the program name. Word indexes are one-based; offsets are UTF-8 bytes.
+  parse: func(words: list<string>) -> result<options, diagnostic>;
+}
+world argv { export api; }

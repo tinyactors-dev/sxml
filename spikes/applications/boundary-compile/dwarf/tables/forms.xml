@@ -1,0 +1,26 @@
+<forms>
+  <form code="0x01" name="addr" read="address-width" value="address"/>
+  <form code="0x03" name="block2" read="block" length="2" value="block"/>
+  <form code="0x04" name="block4" read="block" length="4" value="block"/>
+  <form code="0x05" name="data2" read="2" value="unsigned"/>
+  <form code="0x06" name="data4" read="4" value="unsigned"/>
+  <form code="0x07" name="data8" read="8" value="unsigned"/>
+  <form code="0x08" name="string" read="cstring" value="text"/>
+  <form code="0x09" name="block" read="block" length="uleb" value="block"/>
+  <form code="0x0a" name="block1" read="block" length="1" value="block"/>
+  <form code="0x0b" name="data1" read="1" value="unsigned"/>
+  <form code="0x0c" name="flag" read="1" value="flag"/>
+  <form code="0x0d" name="sdata" read="sleb" value="signed"/>
+  <form code="0x0e" name="strp" read="string-ref" section="strings" value="text"/>
+  <form code="0x0f" name="udata" read="uleb" value="unsigned"/>
+  <form code="0x10" name="ref_addr" read="offset-width" value="section-offset"/>
+  <form code="0x11" name="ref1" read="1" value="unit-ref"/>
+  <form code="0x12" name="ref2" read="2" value="unit-ref"/>
+  <form code="0x13" name="ref4" read="4" value="unit-ref"/>
+  <form code="0x14" name="ref8" read="8" value="unit-ref"/>
+  <form code="0x17" name="sec_offset" read="offset-width" value="section-offset"/>
+  <form code="0x18" name="exprloc" read="block" length="uleb" value="block"/>
+  <form code="0x19" name="flag_present" read="one" value="flag"/>
+  <form code="0x1f" name="line_strp" read="string-ref" section="line_strings" value="text"/>
+  <form code="0x21" name="implicit_const" read="declaration" value="signed"/>
+</forms>

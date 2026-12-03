@@ -1,0 +1,41 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="identifier"><xs:restriction base="xs:string">
+    <xs:pattern value="[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*"/>
+  </xs:restriction></xs:simpleType>
+  <xs:attributeGroup name="named"><xs:attribute name="name" type="identifier" use="required"/></xs:attributeGroup>
+  <xs:complexType name="nameOnly"><xs:attributeGroup ref="named"/></xs:complexType>
+  <xs:element name="type"><xs:complexType>
+    <xs:sequence><xs:element ref="type" minOccurs="0" maxOccurs="2"/></xs:sequence>
+    <xs:attributeGroup ref="named"/>
+    <xs:assert test="if (@name = ('list','option')) then count(type) = 1 else if (@name = 'result') then count(type) = 2 else empty(type)"/>
+  </xs:complexType></xs:element>
+  <xs:element name="field"><xs:complexType><xs:sequence><xs:element ref="type"/></xs:sequence><xs:attributeGroup ref="named"/></xs:complexType></xs:element>
+  <xs:element name="params"><xs:complexType><xs:sequence><xs:element ref="field" minOccurs="0" maxOccurs="unbounded"/></xs:sequence></xs:complexType></xs:element>
+  <xs:element name="function"><xs:complexType>
+    <xs:sequence><xs:element ref="params"/><xs:element name="returns" minOccurs="0"><xs:complexType><xs:sequence><xs:element ref="type"/></xs:sequence></xs:complexType></xs:element></xs:sequence>
+    <xs:attributeGroup ref="named"/>
+  </xs:complexType></xs:element>
+  <xs:element name="interface"><xs:complexType>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="enumeration"><xs:complexType><xs:sequence><xs:element name="item" type="nameOnly" maxOccurs="unbounded"/></xs:sequence><xs:attributeGroup ref="named"/></xs:complexType></xs:element>
+      <xs:element name="record"><xs:complexType><xs:sequence><xs:element ref="field" maxOccurs="unbounded"/></xs:sequence><xs:attributeGroup ref="named"/></xs:complexType></xs:element>
+      <xs:element name="variant"><xs:complexType>
+        <xs:sequence><xs:element name="arm" maxOccurs="unbounded"><xs:complexType><xs:sequence><xs:element ref="type" minOccurs="0"/></xs:sequence><xs:attributeGroup ref="named"/></xs:complexType></xs:element></xs:sequence><xs:attributeGroup ref="named"/>
+      </xs:complexType></xs:element>
+      <xs:element name="use"><xs:complexType><xs:sequence><xs:element name="item" type="nameOnly" maxOccurs="unbounded"/></xs:sequence><xs:attribute name="source" type="identifier" use="required"/></xs:complexType></xs:element>
+      <xs:element ref="function"/>
+      <xs:element name="resource"><xs:complexType>
+        <xs:choice minOccurs="0" maxOccurs="unbounded"><xs:element ref="function"/>
+          <xs:element name="constructor"><xs:complexType><xs:sequence><xs:element ref="params"/></xs:sequence></xs:complexType></xs:element>
+        </xs:choice><xs:attributeGroup ref="named"/>
+      </xs:complexType></xs:element>
+    </xs:choice><xs:attributeGroup ref="named"/>
+  </xs:complexType></xs:element>
+  <xs:element name="package"><xs:complexType>
+    <xs:choice maxOccurs="unbounded"><xs:element ref="interface"/>
+      <xs:element name="world"><xs:complexType>
+        <xs:choice minOccurs="0" maxOccurs="unbounded"><xs:element name="import" type="nameOnly"/><xs:element name="export" type="nameOnly"/></xs:choice><xs:attributeGroup ref="named"/>
+      </xs:complexType></xs:element>
+    </xs:choice><xs:attribute name="namespace" type="identifier" use="required"/><xs:attributeGroup ref="named"/>
+  </xs:complexType></xs:element>
+</xs:schema>

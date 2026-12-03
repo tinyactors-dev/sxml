@@ -1,0 +1,32 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" version="1.1">
+  <xs:element name="forms">
+    <xs:complexType><xs:sequence>
+      <xs:element name="form" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="code" use="required"><xs:simpleType><xs:restriction base="xs:string">
+            <xs:pattern value="0x[0-9a-f]{2}"/>
+          </xs:restriction></xs:simpleType></xs:attribute>
+          <xs:attribute name="name" type="xs:NCName" use="required"/>
+          <xs:attribute name="read" use="required"><xs:simpleType><xs:restriction base="xs:string">
+            <xs:pattern value="1|2|4|8|address-width|offset-width|uleb|sleb|block|cstring|string-ref|one|declaration"/>
+          </xs:restriction></xs:simpleType></xs:attribute>
+          <xs:attribute name="value" use="required"><xs:simpleType><xs:restriction base="xs:string">
+            <xs:pattern value="unsigned|signed|address|unit-ref|section-offset|flag|text|block"/>
+          </xs:restriction></xs:simpleType></xs:attribute>
+          <xs:attribute name="section"><xs:simpleType><xs:restriction base="xs:string">
+            <xs:pattern value="strings|line_strings"/>
+          </xs:restriction></xs:simpleType></xs:attribute>
+          <xs:attribute name="length"><xs:simpleType><xs:restriction base="xs:string">
+            <xs:pattern value="1|2|4|uleb"/>
+          </xs:restriction></xs:simpleType></xs:attribute>
+          <xs:assert test="(@read = 'string-ref') eq exists(@section)"/>
+          <xs:assert test="(@read = 'block') eq exists(@length)"/>
+          <xs:assert test="(@read = 'block') eq (@value = 'block')"/>
+          <xs:assert test="(@read = ('cstring','string-ref')) eq (@value = 'text')"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence></xs:complexType>
+    <xs:key name="uniqueCode"><xs:selector xpath="form"/><xs:field xpath="@code"/></xs:key>
+    <xs:key name="uniqueName"><xs:selector xpath="form"/><xs:field xpath="@name"/></xs:key>
+  </xs:element>
+</xs:schema>

@@ -1,0 +1,4 @@
+<application>
+  <interface entry="run"><function name="run" params="string" result="seq:string"/></interface>
+  <query source="main.xq"/>
+</application>

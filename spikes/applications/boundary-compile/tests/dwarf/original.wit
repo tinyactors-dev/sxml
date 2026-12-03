@@ -1,0 +1,30 @@
+package examples:debuginfo;
+
+interface sections {
+  enum section { info, abbrev, strings, line-strings }
+  /// Two u32 words keep scalar i64 imports portable through wasm2js.
+  record position { low: u32, high: u32 }
+  size: func(object: u32, part: section) -> position;
+  /// The host returns exactly count bytes from the logical (relocated) section.
+  read-at: func(object: u32, part: section, offset: position, count: u32) -> list<u8>;
+}
+
+interface api {
+  use sections.{section};
+  enum endian { little, big }
+  record unit { offset: u64, end: u64, abbrev-offset: u64, offset-size: u8, address-size: u8 }
+  record entry { offset: u64, code: u64, tag: u64, children: bool }
+  record span { part: section, offset: u64, length: u64 }
+  variant value { unsigned(u64), signed(s64), address(u64), unit-ref(u64),
+                  section-offset(u64), flag(bool), text(span), block(span) }
+  record attribute { name: u64, form: u64, data: value }
+  variant event { start-unit(unit), start-entry(entry), attr(attribute), end-children, end-unit }
+  enum reason { truncated, bad-length, unsupported-unit, bad-abbrev, unknown-code, unsupported-form,
+                bad-tree, overflow, unterminated, host-read, bad-value }
+  record diagnostic { part: section, offset: u64, why: reason }
+  resource reader {
+    constructor(object: u32, order: endian);
+    next: func() -> result<option<event>, diagnostic>;
+  }
+}
+world dwarf { import sections; export api; }

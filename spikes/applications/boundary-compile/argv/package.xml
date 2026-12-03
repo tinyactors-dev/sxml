@@ -1,0 +1,8 @@
+<package world="argv" interface="interface.wit">
+  <query source="prepare.xq" context="../../argv-example/app.xml" output="plan.xml"/>
+  <query source="specialize.xq" context="$build/plan.xml" output="grammar.h" method="text"/>
+  <query source="kernels.xq" context="$build/plan.xml" output="kernels.xml"/>
+  <xpath source="$build/kernels.xml" output="matches.h"/>
+  <c source="parse.c"/>
+  <reference query="reference.xq" cwd="../../argv-example"/>
+</package>

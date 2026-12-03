@@ -1,0 +1,13 @@
+<package world="dwarf" interface="$build/interface.wit">
+  <validate source="interface.xml" schema="$toolkit/wit/interface.xsd"/>
+  <transform source="interface.xml" stylesheet="$toolkit/wit/serialize.xsl" output="interface.wit"/>
+  <validate source="tables/forms.xml" schema="tables/forms.xsd"/>
+  <validate source="binding.xml" schema="$toolkit/schemas/projection.xsd" schematron="$toolkit/schemas/projection.sch">
+    <param name="interface-uri" source="interface.xml"/>
+  </validate>
+  <transform source="reader.xml" stylesheet="lower.xsl" output="plan.xml">
+    <param name="interface-uri" source="interface.xml"/>
+  </transform>
+  <validate source="$build/plan.xml" schema="$toolkit/schemas/cursor.xsd"/>
+  <cursor-machine source="$build/plan.xml" output="machine.h" projection="binding.xml"/>
+</package>

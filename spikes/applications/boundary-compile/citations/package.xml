@@ -1,0 +1,5 @@
+<package world="citations" interface="$build/interface.wit">
+  <validate source="interface.xml" schema="$toolkit/wit/interface.xsd"/>
+  <transform source="interface.xml" stylesheet="$toolkit/wit/serialize.xsl" output="interface.wit"/>
+  <collections source="check.xml" interface="interface.xml"/>
+</package>

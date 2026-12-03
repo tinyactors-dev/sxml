@@ -1,0 +1,11 @@
+<application>
+  <interface entry="run">
+    <record name="Node">
+      <field name="kind" type="u32"/><field name="parent" type="u32"/>
+      <field name="last" type="u32"/><field name="name" type="string"/>
+      <field name="uri" type="string"/><field name="value" type="string"/>
+    </record>
+    <function name="run" params="array:Node" result="seq:string"/>
+  </interface>
+  <query source=""/>
+</application>

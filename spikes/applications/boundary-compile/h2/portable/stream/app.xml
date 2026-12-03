@@ -1,0 +1,53 @@
+<application>
+  <interface entry="run">
+    <record name="Opening"><field name="type" type="u32"/><field name="reject" type="u32"/><field name="next" type="u32"/><field name="end" type="u32"/><field name="begin" type="array:u32"/></record>
+    <static name="opening" type="Opening"/>
+    <record name="Rule">
+      <field name="stream" type="string" />
+      <field name="size" type="u32" />
+      <field name="minimum" type="u32" />
+      <field name="multiple" type="u32" />
+      <field name="ack" type="u32" />
+      <field name="err" type="u32" />
+    </record>
+    <record name="Frame">
+      <field name="offset" type="u32" />
+      <field name="kind" type="u32" />
+      <field name="flags" type="u32" />
+      <field name="stream" type="u32" />
+      <field name="payload" type="array:u32" />
+      <field name="status" type="u32" />
+    </record>
+    <record name="State">
+      <field name="phase" type="string" />
+      <field name="preface" type="u32" />
+      <field name="first" type="bool" />
+      <field name="pending" type="u32" />
+      <field name="total" type="u32" />
+      <field name="start" type="u32" />
+      <field name="maximum" type="u32" />
+      <field name="length" type="u32" />
+      <field name="partial" type="array:u32" />
+      <field name="frame" type="Frame" />
+      <field name="frames" type="array:Frame" />
+      <field name="status" type="u32" />
+      <field name="offset" type="u32" />
+    </record>
+    <record name="Message">
+      <field name="state" type="State" />
+      <field name="command" type="string" />
+      <field name="bytes" type="array:u32" />
+      <field name="limit" type="u32" />
+    </record>
+    <static name="rules" type="array:Rule" />
+    <static name="magic" type="array:u32" />
+    <function name="run" params="Message" result="State" />
+    <function name="consume" params="State array:u32 u32" result="State" />
+    <function name="header" params="State array:u32" result="State" />
+    <function name="guard" params="State u32 u32 u32 u32" result="u32" />
+    <function name="stop" params="State u32" result="State" />
+    <function name="frame" params="u32 u32 u32 u32 u32" result="Frame" />
+    <function name="init" params="bool" result="State" />
+  </interface>
+  <query source="stream.xqm" />
+</application>

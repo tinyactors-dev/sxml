@@ -1,0 +1,7 @@
+<article>
+  <p>See <cite ref="knuth"/> and <cite ref="missing"/>.</p>
+  <bibliography>
+    <definition id="knuth"/>
+    <definition id="knuth"/>
+  </bibliography>
+</article>

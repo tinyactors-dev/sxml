@@ -1,0 +1,6 @@
+<application><interface entry="check">
+  <record name="Item"><field name="key" type="string"/><field name="ordinal" type="u32"/></record>
+  <record name="Article"><field name="definitions" type="array:Item"/><field name="citations" type="array:Item"/></record>
+  <record name="Finding"><field name="key" type="string"/><field name="ordinal" type="u32"/><field name="kind" type="string"/></record>
+  <function name="check" params="Article" result="array:Finding"/>
+</interface><query source="check.xqm"/></application>

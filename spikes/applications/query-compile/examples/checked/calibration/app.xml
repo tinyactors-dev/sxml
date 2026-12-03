@@ -1,0 +1,11 @@
+<application>
+  <interface entry="calibrate" input="Reading">
+    <record name="Reading">
+      <field name="raw" type="f32"/>
+      <field name="offset" type="f32"/>
+      <field name="scale" type="f64"/>
+    </record>
+    <function name="calibrate" params="f32 f32 f64" result="f64"/>
+  </interface>
+  <query source="calibrate.xqm"/>
+</application>

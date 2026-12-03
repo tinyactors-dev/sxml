@@ -1,0 +1,18 @@
+package examples:wire;
+interface api {
+  enum peer { client, server }
+  enum status { ok, protocol-error, frame-size-error, truncated, stream-frame-size-error, bad-call }
+  record frame { offset: u64, kind: u8, %flags: u8, %stream: u32, payload: list<u8>, status: status }
+  /// Completed frames are returned even when a later frame in the same chunk fails.
+  record batch { frames: list<frame>, status: status, offset: u64 }
+  record header { length: u32, kind: u8, %flags: u8, %stream: u32 }
+  variant header-result { need-more(u32), ready(header) }
+  read-header: func(input: list<u8>) -> header-result;
+  resource parser {
+    constructor(sender: peer);
+    feed: func(chunk: list<u8>) -> batch;
+    set-frame-limit: func(limit: u32) -> status;
+    finish: func() -> status;
+  }
+}
+world htwo { export api; }

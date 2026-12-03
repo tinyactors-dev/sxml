@@ -1,0 +1,150 @@
+# Compile an XML-authored application
+
+The application supplies its boundary layouts and an ordinary XQuery module or XSLT stylesheet. A domain language can also supply an iXML grammar, schemas and a query that generates the module. The compiler specializes the resulting source to the declared layouts, lowers it to word operations, and emits freestanding C and standalone JavaScript. Zig can compile the same C to core WebAssembly.
+
+## Run it
+
+From the scratch compiler directory on the shared machine, use Node 24, a C compiler, SXML and Zig.
+
+```sh
+cd /workspace/scratch/query-compile
+. /tmp/sxml-boundary-env
+export SXML=/tmp/sxml-qspec-build/apps/sxml
+make frontend SXML_BUILD=/tmp/sxml-qspec-build
+
+./sxml compile ../argv-example --target all --out build/portable/argv --emit-ir --explain
+node --input-type=module -e 'import {run} from "./build/portable/argv/app.mjs"; console.log(run(["-v","--jobs=04","a b"]))'
+```
+
+This returns an empty diagnostic code, verbose mode, four jobs and file ordinal 3. The last argument is one word. A package directory selects its application.xml or app.xml. The scratch launcher handles the compile subcommand and forwards other commands to the SXML engine selected by the environment. The production SXML executable has its own CLI.
+
+| Artifact | Use |
+|---|---|
+| `app.c`, `app.h`, `libapp.a` | Link a native caller with `cc -Ibuild/portable/argv main.c -Lbuild/portable/argv -lapp -o app`. |
+| `app.mjs` | Call `run(value)` for a decoded result, or `runWords(arena, input)` for the packed ABI. This module runs with the WebAssembly global disabled. |
+| `app.wasm` | Instantiate an import-free core Wasm module. Its exports include memory, the heap base, initialization and the query entry. |
+| `interface.json` | Inspect the reachable public record layouts and entry argument/result types. |
+| `semantic.xml` | Inspect the SXML functions, slots, operands, source locations and template rules selected by the checked frontend with `--emit-ir`. |
+| `lowered.xml` | Inspect the structured word IR produced by `--emit-ir`. Generated-source packages also write their ordinary module to `source.xqm`. |
+
+For a native stdin/stdout host, the tests include a complete example that reads a binary argument frame and writes the result arena. The host owns transport and allocation. The archive has no libc or SXML imports. [Native example](tests/native.c)
+
+## From source to machine code
+
+1. SXML parses the original module or checks the stylesheet. The manifest declares a concrete shape for each helper and the public entry. For instance, an `array(*)` parameter can bind to an array of fixed records containing strings and integers. The unboxed specialization uses these helper declarations. The checked frontend needs the public layouts and derives internal calls from the loaded unit. [Application schema](application.xsd)
+2. Values declared static are evaluated using SXML during the build. They can come from real queries over schemas, XML tables, grammars or stylesheets. A package can also run an XSLT preparation step and an XQuery source generator. The generated module passes through the same frontend as a handwritten query. [DWARF generator](../../boundary-compile/dwarf/portable/reader/generate.xq)
+3. The frontend lowers expressions compositionally. A map lookup becomes a fixed field load, a conditional becomes a branch, a FLWOR becomes nested loops, and a tail self-call becomes a loop with simultaneous argument replacement. One shared optimization recognizes repeated general equality against a loop-invariant string sequence. It builds a hash table on the first probe and compares code points to resolve collisions. This applies to the site checker and document queries. [Frontend](frontend.py) · [Membership pass](membership.py)
+4. Both emitters consume the same verified IR. To run an additional trusted XSLT pass, give the launcher `--pass portable/fold-add-zero.xsl`. Passes compose in command-line order. The verifier checks operands, register scope, function arity, branch and loop structure, and return paths after each pass. A pass author is responsible for preserving source semantics and the ABI. [Example rewrite](fold-add-zero.xsl) · [Verifier](verify.py)
+
+This uses the first Futamura projection as an engineering model. The grammar, stylesheet, function bodies and static tables are known when the application is built. Input bytes, words and guest programs stay dynamic. The Code Mode artifact can therefore contain an evaluator specialized to a guest **language** and still run a new guest **program** without a compiler on the host. The separately inspectable stages serve the purpose of nanopasses. Each backend receives the same control and storage decisions.
+
+## What was exercised
+
+| Application | Inputs and result on the portable path |
+|---|---|
+| [Argument parser](../../argv-example/portable/app.xml) | Words to options or an indexed diagnostic. A portable XQuery scanner uses configuration derived from the existing argument package, including its numeric grammar. Compared with SXML and the earlier generated scanner, including a 20,000-flag input. |
+| [Sitemap checker](../../sitemap-link-checker/portable/app.xml) | Canonical sitemap keys and page links to ordered findings. The offline site adapter parses HTML and normalizes URLs; the compiled query makes the membership decision. The 655-page audit reproduced the saved report exactly, including all nine missing links. |
+| [Citation checker](../examples/portable/citations/app.xml) | Definitions and references to duplicate-definition and unresolved-citation diagnostics. Compared with the previous bibliography resource. |
+| [External-document queries](../examples/unresolved.xq) | The existing unresolved-citation and namespaced catalog main modules compile unchanged for a preorder document boundary. The host parses XML once. The library implements named child, descendant and attribute paths, order and deduplication for the supported axes. A nested matching-ancestor test checks that a descendant appears once. |
+| [HTTP/2 protocol](../../boundary-compile/h2/portable/protocol/app.xml) | Chunks and explicit connection state to frames, protocol events or an error. Frame policies come from wire.xml. Ordinary XQuery implements HPACK integer/string and Huffman decoding, the dynamic table, table updates, fragmentation, padding and message validation. The original protocol suite exercises 1,031 chunk splits and bytewise delivery. A second test compares framing at 1,146 splits. |
+| [DWARF reader](../../boundary-compile/dwarf/portable/reader/app.xml) | The existing reader.xml, form table and expansion stylesheet generate a module through an iXML grammar for cursor expressions. The compiled reader consumes section spans with 64-bit bases, and returns ordered events followed by the terminal status. The suite compares full traces, including exact values beyond JavaScript's safe integer range, a sparse address above 4 GiB, malformed objects and an added form. The earlier WIT reader exposes paged callbacks and pull iteration. |
+| [Code Mode](../../codemode/portable/source/app.xml) | Guest source, a value and a trusted continuation to a result, tool request or failure. The original iXML grammar and lowering stylesheet specialize the in-artifact parser and instruction lowering. The original control module supplies the transition table. XQuery implements dispatch, values, lexical bindings and iteration. Both deployment programs run from source with the old VM as an independent behavioral oracle. |
+| [Held-out meter](tests/variation.py) | A new two-octet vocabulary changes field order using a static XML layout. All targets agree after both layouts and after a user-supplied IR stylesheet. |
+
+The old applications retain their original WIT, callback and CLI contracts. The portable builds use a common arena ABI. The crosschecks compare their observable data through adapters.
+
+## Execution and memory contract
+
+The native ABI has two calls. `app_init(words, capacity)` installs constants and returns the first free word. Pack the typed input above that point, update word zero to the first free offset, then call `app_run(words, capacity, input)`. Both capacity and offsets are in 32-bit words. Result zero can be a valid scalar. Check arena word one for the status before reading the result.
+
+The public types `u32`, `bool` and `f32` occupy one immediate word. An `f32` contains its IEEE binary32 bits. An `f64` is an offset to two words containing the IEEE binary64 bits, low word first. The same rules apply inside sequences and records. A string is a length followed by Unicode code points. A homogeneous sequence or array is a length followed by element words. A record contains one word per field in manifest order. The JS codec performs the same packing used by the C and Wasm tests. Native callers supply well-formed typed inputs and valid pointers. For the main-module document profile, each element carries its 1-based parent index, inclusive last descendant index, expanded name and attributes in document order. Zero names the virtual document parent.
+
+Allocation uses a bump arena per evaluation and immutable values. Reusing the arena reclaims the whole evaluation. Appending to an array copies its existing elements. Make large outputs through sequence builders where possible. Deep non-tail calls are checked and the numeric profile reports overflow, underflow, invalid array bounds and divide-by-zero.
+
+Code Mode declares a 2 MiB initial memory and an 8 MiB Wasm maximum. For standalone JS, use `const runner = app.createRunner({initialMemoryMiB:2,maxMemoryMiB:8})`. For Wasm, pass a fresh instance as the second argument. `runner.run(message)` retries a pure invocation in a larger arena when permitted. A host that needs a fixed 3 MiB session sets both parameters to 3. The tests exercise separate caps, demand growth, and the engine-enforced Wasm ceiling. JS host objects, decoded snapshots and caller inputs live outside that arena.
+
+The host owns tool authorization and continuation custody. The portable evaluator returns requests as data and meters guest dispatch and grammar attempts. Exact fuel accounting, replay-resistant host handles, static guest diagnostics and validation of arbitrary raw ABI buffers differ from the earlier sandbox. The tests establish deployment-program behavior and bounded evaluation memory. A hostile-code deployment needs separate security validation.
+
+## Scope of the compiler
+
+The unboxed specialization covers fixed records, homogeneous collections, bounded word arithmetic and a small set of XSLT sequence constructors. The checked frontend takes SXML's optimized, name-resolved IR and emits ordinary functions, loops and calls. Its private representations include heterogeneous sequences, immutable maps, arrays of sequences, captured values, node handles and signed integers. Only code reachable from the entry and its possible call targets enters the generated artifact. Both routes use the same public arena ABI.
+
+### Compile the checked IR
+
+```sh
+./sxml compile examples/checked/integers --frontend checked --target all --emit-ir --explain --out build/checked/integers
+node --input-type=module -e 'import {run} from "./build/checked/integers/app.mjs"; console.log(run(["4294967296","2"]))'
+```
+
+The example returns strings for the sum, difference, product, integer quotient, remainder, unary negation and comparison. The first is `4294967298`. The inputs enter at run time. Wide integer arithmetic uses decimal digits in the caller's arena. [Integer query](../examples/checked/integers/query.xq)
+
+An application can supply a main module, an imported library entry or a stylesheet. Multiple external parameters bind by local name to fields of one boundary record. An application can supply a complete untyped document as preorder rows through [the Node interface](tree.xml). Kinds 0 through 6 denote document, element, attribute, text, comment, processing instruction and namespace. Parent and inclusive subtree end are one-based; the document has parent zero. Each row supplies the local name, URI and XDM string value. The smaller [element/attribute interface](document.xml) remains available for projected documents. The host supplies well-formed XDM input. A parameter-only stylesheet invoked by initial matching gets an empty host document unless the boundary supplies a document.
+
+`--frontend checked` forces the common semantic route during comparisons. Automatic selection keeps the unboxed route for eligible programs and can retry unsupported expressions through checked IR. Standalone JS tests disable the WebAssembly global, native tests link the archive and Wasm tests verify its import table. [Language comparisons](tests/checked.py) · [Stateful application comparisons](tests/checked_stateful.py)
+
+### Coverage and limits
+
+Dynamic XPath source evaluation (`xsl:evaluate`) is excluded from compiled applications. This is a compilation-profile decision. Statically compiled closures and indirect calls execute through generated dispatch. The Code Mode application's own compiled guest parser also executes normally.
+
+The checked backend executes path predicates with focus, node order and identity, stable multi-key sorts, quantified expressions, closures, dynamic lookups, typed boundaries, error catches and stylesheet modes. Computed comments and processing instructions can be constructed and queried. Stream, merge, shallow copy and namespace construction still need executable rules.
+
+Finite decimals use a signed integer coefficient and a scale stored in the evaluation arena. Arithmetic, comparisons, casts, aggregation, decimal positions, and all nine rounding modes share these operations. Decimal division uses half-even rounding to the default SXML precision of at least 34 significant digits, increasing precision with the sizes of the operands up to the configured default of 10,000. Exhausting the caller's arena is a resource error. Extreme digit limits and all combinations of XDM types have yet to be qualified.
+
+The checked frontend preserves binary32 and binary64 constants, signed zero, subnormals, infinities and NaN. Arithmetic promotes to the common numeric type. XPath 4.0 comparisons use exact magnitude across numeric types. A decimal 0.1 and a binary64 0.1 therefore compare unequal. The integer quotient of two finite binary operands uses their exact values. Lexical conversion rounds to the destination width, including decimal inputs that fall just to one side of a binary32 midpoint. Signed integers also preserve the annotations and value bounds of the twelve built-in XSD integer restrictions when the query observes those types.
+
+The unboxed frontend combines arithmetic on typed float operands into native expressions. The following example subtracts two binary32 readings and then applies a binary64 scale. The subtraction rounds before the multiplication. Running the application with raw 16777216, offset −1 and scale 0.5 yields 8388608. [Query](../examples/checked/calibration/calibrate.xqm) · [Interface](../examples/checked/calibration/app.xml)
+
+```sh
+./sxml compile examples/checked/calibration --target all --explain --out build/calibration
+node --input-type=module -e 'import {run} from "./build/calibration/app.mjs"; console.log(run({raw:16777216,offset:-1,scale:0.5}))'
+```
+
+The JavaScript emitter uses `Number`, `Math.fround` and the ECMAScript math functions. The C emitter uses IEEE `float` and `double` arithmetic and compiler intrinsics for square root and integral rounding. For transcendental functions it emits the reachable binary64 routines and coefficient tables from musl into the generated C file. Core Wasm uses that same file. Each generated archive can link without libm or libc. Recompiling the file uses the IEEE default rounding mode and the build flags `-ffp-contract=off -fno-math-errno -ffreestanding -fno-builtin`. The prototype has been exercised on native x86-64 and wasm32. Transcendental results can differ in their last bit across math libraries. The compiler's tests check catalog assertions separately for each target. [Math lowering](math_functions.py) · [Upstream notices](musl-math/COPYRIGHT) · [Runtime numeric tests](tests/floats.py)
+
+The compiler reads Unicode tables from its linked SXML frontend at build time. Case conversion supports multi-scalar mappings. Normalization supports NFC, NFD, NFKC, NFKD and FULLY-NORMALIZED, including Hangul, canonical reordering and blocked composition. Codepoint, HTML ASCII case-insensitive and Unicode case-insensitive collations can be selected by URI. String search respects original character boundaries when case conversion expands a character. A module's default collation applies to comparisons and sorting. Map keys retain the XDM same-key rules.
+
+The selected QT4 suites exercise expressions from the vendored W3C catalog on all three targets. The runner records each case by name, including unsupported expressions and cases outside its environment, assertion or result adapters. Catalog cases can contain constants. Separate differential tests supply runtime inputs for XQuery and XSLT, compare results with SXML, and exercise errors and boundary values. [QT4 runner](tests/qt4.py) · [Runtime differential tests](tests/coverage.py)
+
+Temporal values, user-defined schema types, regex functions, Unicode Collation Algorithm tailoring, namespace fixup, full error detail maps, general resource access and serialization remain open. The public ABI describes concrete shapes. The generic internal representation adds allocations when the program cannot use the unboxed route.
+
+Performance depends on the residual program. Document tape scans, copying immutable arrays and materializing result batches can dominate their examples. The tests establish semantic agreement for the exercised inputs. Production throughput and latency need workload-specific benchmarks.
+
+### Target selection
+
+The checked frontend recognizes a literal power-of-two divisor in `idiv` and `mod`. A singleton unsigned word takes the shift or mask path. Other operands use the existing exact arithmetic and error rules. Both frontends also specialize division and remainder by a literal power of two in the verified word IR.
+
+The string representation holds one Unicode scalar per word. Codepoint ordering and prefix matching compare contiguous words after checking their extents. A substring or an array slice copies words into the evaluation arena. JavaScript uses `Uint32Array.copyWithin` when forward copying agrees with the built-in's overlap behavior. Freestanding C emits a word loop, which also feeds the wasm32 build. The checked frontend resolves the collation for comparison and search. Unsupported collation URIs raise `FOCH0002` on those calls.
+
+`--explain` lists the selected operations in reachable functions after IR transforms. Counts are static instruction sites. A shared helper can serve many calls. The compiler derives these choices without application annotations.
+
+### Proposed lowering coverage
+
+The [lowering design](lowering-design.xml) assigns a proposed compiler route to the query syntax-tree kinds, the vendored XSLT 4.0 element catalog plus stylesheet AST forms, and the shared SXML IR expression kinds. Names within a rule share a lowering mechanism. Run `python3 portable/tests/lowering_design.py` from the scratch compiler directory to check for missing or duplicate entries against the current checkout. These counts measure design coverage. Executable coverage is measured by compiling programs and comparing their results and errors. IR suboperators, flags, standard function signatures and interactions between constructs require separate semantic tests.
+
+On the checked route, the HTTP/2 streaming test was run with 131,072 arena words and the protocol test with 1,048,576. The earlier unboxed fixtures use 16,384 and 131,072 respectively. These are passing test capacities. The smaller budgets exhausted the general representation during testing. The Code Mode memory limits were identical on both routes.
+
+The vendored XPath Functions and Operators catalog has 334 function entries, and the XSLT catalog has 26 more. Each shared `STATIC_CALL` can name a different one of those functions. Counting a call instruction as implemented says little about library coverage. Regex matching is one example of a standard function the checked backend still cannot compile.
+
+### One measured specialization
+
+A warm synthetic page used 653 sitemap keys, 450 links and 30 missing targets. Every timed call rebuilt the index and returned the findings. With the inputs already packed, the median time per call on this workspace was **4.04 ms in standalone JS**, **2.06 ms in Wasm** and **1.64 ms in native C**. The earlier JS emitter with the sequential membership scan took **110 ms** on the same input. The JS change includes both loop-invariant indexing and module-scope functions. JS and Wasm used elapsed time over five batches of ten calls after warm-up. Native used process CPU time over five batches of 1,000 calls. These figures exclude input packing, result decoding and HTML parsing.
+
+A separate direct comparison on Node 24 used the same two public layouts, 653 keys and 450 links per call, with five warm-up calls and nine timed calls. Median elapsed time was 1.32 ms for the unboxed build and 9.74 ms for checked IR. The calls allocated 6,088 and 96,708 arena bytes respectively, excluding the already packed input and constants. Both produced the same 30 findings. This workload exercises the unboxed build's membership index. It does not measure overall language speed or parsing. [Benchmark](tests/membership_bench.mjs)
+
+## Reproduce the comparisons
+
+```sh
+cd /workspace/scratch/query-compile
+. /tmp/sxml-boundary-env
+export SXML=/tmp/sxml-qspec-build/apps/sxml
+python3 portable/tests/all.py
+python3 portable/tests/checked.py
+python3 portable/tests/checked_stateful.py
+python3 portable/tests/target_selection.py
+python3 portable/tests/floats.py
+python3 portable/tests/qt4.py 'math/math-*' op/numeric-integer-divide op/numeric-mod --report build/qt4-math.json
+python3 portable/tests/coverage.py
+python3 portable/tests/qt4.py fn/characters fn/items-at fn/substring-before-last fn/substring-after-last fn/translate fn/lower-case fn/upper-case fn/parse-integer --report build/qt4-coverage.json
+```
+
+For the exact offline website replay on this machine, append `--site /tmp/sxml-link-build.7u5T6l/build/site --baseline /tmp/sxml-boundary-site-report.json`. The external inputs for the comparison suites include the prior scratch artifacts, WIT bindgen 0.46, jco, Node, GCC, objcopy, readelf and Zig. The portable artifacts themselves require only their target environment.

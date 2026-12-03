@@ -1,0 +1,5 @@
+<machine-application grammar="guest.ixml" stylesheet="lower.xsl" input="input" control="control.xqm">
+  <constant name="true" value="true"/>
+  <constant name="false" value="false"/>
+  <constant name="null" value="null"/>
+</machine-application>

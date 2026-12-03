@@ -1,0 +1,12 @@
+-expr: disjunction.
+disjunction: conjunction, (-" or ", conjunction)*.
+conjunction: comparison, (-" and ", comparison)*.
+comparison: addition, (-" ", relation, -" ", addition)?.
+relation: "=="; "!="; ">="; "<="; "in".
+addition: atom, (-" ", arithmetic, -" ", atom)*.
+arithmetic: "+"; "-".
+-atom: call; name; number; choices.
+call: name, -"(", (expr, (-", ", expr)*)?, -")".
+choices: -"(", number, (-", ", number)+, -")".
+name: ["a"-"z";"_"], ["a"-"z";"_";"0"-"9"]*.
+number: ["0"-"9"]+; "0x", ["a"-"f";"0"-"9"]+.

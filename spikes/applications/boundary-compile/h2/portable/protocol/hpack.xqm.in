@@ -1,0 +1,62 @@
+(: HPACK consumes octets. Strings remain octet arrays, including non-UTF-8 values. :)
+declare function h:integer($a as array(*),$p as xs:integer,$base as xs:integer) as map(*) {
+  if ($p gt array:size($a)) then map{"ok":false(),"pos":$p,"num":0}
+  else let $n:=$a($p) mod $base return if ($n lt $base - 1) then map{"ok":true(),"pos":$p+1,"num":$n}
+  else h:more($a,$p+1,$n,1,1)
+};
+declare function h:more($a as array(*),$p as xs:integer,$n as xs:integer,$scale as xs:integer,$count as xs:integer) as map(*) {
+  if ($p gt array:size($a) or $count gt 8) then map{"ok":false(),"pos":$p,"num":0}
+  else let $b:=$a($p),$d:=$b mod 128
+  return if (($scale eq 0 and $d gt 0) or ($scale gt 0 and $d gt (4294967295 - $n) idiv $scale)) then map{"ok":false(),"pos":$p,"num":0}
+  else if ($b lt 128) then map{"ok":true(),"pos":$p+1,"num":$n+$d*$scale}
+  else h:more($a,$p+1,$n+$d*$scale,if ($scale gt 33554431) then 0 else $scale*128,$count+1)
+};
+declare function h:bits($a as array(*),$i as xs:integer,$mask as xs:integer,$node as xs:integer,$tail as xs:integer,$ones as xs:boolean,$acc as array(*)) as map(*) {
+  if ($i gt array:size($a)) then map{"ok":$ones and $tail le 7,"pos":0,"data":$acc}
+  else let $bit:=($a($i) idiv $mask) mod 2,$j:=if ($bit eq 1) then $h:trie($node)?one else $h:trie($node)?zero
+  return if ($j eq 0 or $h:trie($j)?symbol eq 256) then map{"ok":false(),"pos":0,"data":[]}
+    else let $sym:=$h:trie($j)?symbol, $next:=if ($mask eq 1) then $i+1 else $i, $m:=if ($mask eq 1) then 128 else $mask idiv 2
+    return h:bits($a,$next,$m,if ($sym lt 256) then 1 else $j,if ($sym lt 256) then 0 else $tail+1,
+      if ($sym lt 256) then true() else $ones and $bit eq 1,if ($sym lt 256) then array:append($acc,$sym) else $acc)
+};
+declare function h:string($a as array(*),$p as xs:integer) as map(*) {
+  let $n:=h:integer($a,$p,128)
+  return if (not($n?ok) or $n?num gt array:size($a)+1 - $n?pos) then map{"ok":false(),"pos":$p,"data":[]}
+  else let $bytes:=array:subarray($a,$n?pos,$n?num),$end:=$n?pos+$n?num
+       return if ($a($p) lt 128) then map{"ok":true(),"pos":$end,"data":$bytes}
+       else map:put(h:bits($bytes,1,128,1,0,true(),[]),"pos",$end)
+};
+declare function h:trim($d as map(*),$limit as xs:integer) as map(*) {
+  if ($d?used le $limit) then $d else let $n:=array:size($d?table),$f:=$d?table($n),
+       $size:=32+array:size($f?name)+array:size($f?value)
+       return h:trim(map:put(map:put($d,"table",array:subarray($d?table,1,$n - 1)),"used",$d?used - $size),$limit)
+};
+declare function h:indexed($d as map(*),$i as xs:integer) as map(*) {
+  if ($i le array:size($h:static)) then $h:static($i) else $d?table($i - array:size($h:static))
+};
+declare function h:addField($a as array(*),$p as xs:integer,$tag as xs:integer,$b as map(*),$used as xs:integer,$field as map(*)) as map(*) {
+  let $d:=$b?decoder, $size:=32+array:size($field?name)+array:size($field?value)
+  return if ($size gt $d?maxList - $used) then map:put($b,"error",513)
+    else let $insert:=$tag idiv 64 eq 1,$trim:=if ($insert) then h:trim($d,if ($size gt $d?capacity) then 0 else $d?capacity - $size) else $d,
+             $updated:=if ($insert and $size le $d?capacity) then map:put(map:put($trim,"table",array{($field,$trim?table?*)}),"used",$trim?used+$size) else $trim
+    return map:put(map:put(map:put(map:put($b,"decoder",$updated),"fields",array:append($b?fields,$field)),"at",$p),"listBytes",$used+$size)
+};
+declare function h:field($a as array(*),$p as xs:integer,$tag as xs:integer,$b as map(*),$used as xs:integer) as map(*) {
+  let $d:=$b?decoder,$x:=h:integer($a,$p,if ($tag ge 128) then 128 else if ($tag ge 64) then 64 else 16)
+  return if (not($x?ok) or ($tag ge 128 and $x?num eq 0) or $x?num gt array:size($h:static)+array:size($d?table)) then map:put($b,"error",9)
+  else if ($tag ge 128) then h:addField($a,$x?pos,$tag,$b,$used,map:put(h:indexed($d,$x?num),"sensitive",false()))
+  else let $name:=if ($x?num eq 0) then h:string($a,$x?pos) else map{"ok":true(),"pos":$x?pos,"data":h:indexed($d,$x?num)?name}
+       return if (not($name?ok)) then map:put($b,"error",9)
+       else let $v:=h:string($a,$name?pos)
+       return if (not($v?ok)) then map:put($b,"error",9)
+       else h:addField($a,$v?pos,$tag,$b,$used,map{"name":$name?data,"value":$v?data,"sensitive":$tag idiv 16 eq 1})
+};
+declare function h:decode($a as array(*),$p as xs:integer,$b as map(*),$used as xs:integer,$updates as xs:integer,$first as xs:integer) as map(*) {
+  let $d:=$b?decoder
+  return if ($p gt array:size($a)) then (if ($d?must) then map:put($b,"error",9) else $b)
+  else let $tag:=$a($p) return if ($tag idiv 32 eq 1) then
+    let $x:=h:integer($a,$p,32),$n:=$x?num
+    return if (not($x?ok) or array:size($b?fields) gt 0 or $n gt $d?allowed or ($d?must and $n gt $d?required) or $updates ge 2 or ($updates eq 1 and $n lt $first)) then map:put($b,"error",9)
+    else h:decode($a,$x?pos,map:put($b,"decoder",h:trim(map:put(map:put($d,"capacity",$n),"must",false()),$n)),$used,$updates+1,$n)
+  else if ($d?must) then map:put($b,"error",9) else let $next:=h:field($a,$p,$tag,$b,$used) return if ($next?error gt 0) then $next else h:decode($a,$next?at,$next,$next?listBytes,0,0)
+};

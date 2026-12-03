@@ -1,0 +1,163 @@
+const fpView=new DataView(new ArrayBuffer(8));
+function fp_load(c,p) {
+    fpView.setUint32(0,rd(c,p),true);
+    fpView.setUint32(4,rd(c,add(c,p,1)),true);
+    return fpView.getFloat64(0,true);
+}
+function fp_store(c,single,v) {
+    const p=alloc(c,2);
+    fpView.setFloat64(0,single?Math.fround(v):v,true);
+    c.p[p]=fpView.getUint32(0,true);
+    c.p[p+1]=fpView.getUint32(4,true);
+    return p;
+}
+function fp_single_bits(v) {
+    fpView.setFloat32(0,v,true);
+    return fpView.getUint32(0,true);
+}
+function fp_single_value(bits) {
+    fpView.setUint32(0,bits,true);
+    return fpView.getFloat32(0,true);
+}
+// Exact decimal digits of a nonnegative binary64. Used only at exact
+// binary32 midpoints and for operations that demand an exact decimal.
+function fp_exact(v) {
+    fpView.setFloat64(0,v,true);
+    const bits=fpView.getBigUint64(0,true);
+    const e=Number(bits>>52n);
+    let m=bits&0xfffffffffffffn;
+    if(e)m+=1n<<52n;
+    const power=(e||1)-1075;
+    const s=(power>=0?m<<BigInt(power):m*5n**BigInt(-power)).toString();
+    return [s.replace(/0+$/,''),s.length+Math.min(power,0)];
+}
+function fp_single(digits,point,v) {
+    const w=Math.fround(v);
+    if(w===v || !Number.isFinite(v))return w;
+    const bits=fp_single_bits(w);
+    const lower=w>v?bits-1:bits;
+    const a=fp_single_value(lower), b=fp_single_value(lower+1);
+    const mid=Number.isFinite(b)?(a+b)*0.5:a+2**103;
+    if(v!==mid)return w;
+    const [m,mp]=fp_exact(mid);
+    if(point!==mp)return point<mp?a:b;
+    // Both strings omit trailing zeroes. A longer equal prefix has a
+    // nonzero digit after the shorter operand's implicit trailing zeroes.
+    return digits===m?w:digits<m?a:b;
+}
+function fp_parse(c,single,text) {
+    const p=c.p,n=rd(c,text);
+    if(n>=p[0]-text)bad(c,1);
+    let i=text+1,end=i+n;
+    function space(x){return x===32 || x===9 || x===10 || x===13;}
+    while(i<end && space(p[i]))i++;
+    while(i<end && space(p[end-1]))end--;
+    if(end-i===3 && p[i]===78 && p[i+1]===97 && p[i+2]===78)return fp_store(c,single,NaN);
+    const neg=i<end && p[i]===45;
+    if(neg || (i<end && p[i]===43))i++;
+    if(end-i===3 && p[i]===73 && p[i+1]===78 && p[i+2]===70)
+        return fp_store(c,single,neg?-Infinity:Infinity);
+    let digits='',point=0,any=false,dot=false,sticky=false;
+    for(;i<end;i++) {
+        const ch=p[i];
+        if(ch===46 && !dot){dot=true;continue;}
+        if(ch<48 || ch>57)break;
+        any=true;
+        if(!digits && ch===48){if(dot)point--;continue;}
+        if(!dot)point++;
+        if(digits.length<780)digits+=String.fromCharCode(ch);
+        else if(ch!==48)sticky=true;
+    }
+    if(!any)return 0;
+    if(i<end && (p[i]===69 || p[i]===101)){
+        i++;const minus=p[i]===45;
+        if(minus || p[i]===43)i++;
+        if(i>=end || p[i]<48 || p[i]>57)return 0;
+        let mag=0;
+        for(;i<end && p[i]>=48 && p[i]<=57;i++)if(mag<1e10)mag=mag*10+p[i]-48;
+        point+=minus?-mag:mag;
+    }
+    if(i!==end)return 0;
+    if(sticky)digits+='1';
+    digits=digits.replace(/0+$/,'');
+    let v=digits?Number(digits+'e'+(point-digits.length)):0;
+    if(single && digits)v=fp_single(digits,point,v);
+    return fp_store(c,single,neg?-v:v);
+}
+function fp_text(c,single,p,mode) {
+    const v=fp_load(c,p),x=Math.abs(v);
+    let s;
+    if(Number.isNaN(v))s='NaN';
+    else if(!Number.isFinite(v))s='INF';
+    else if(!x)s='0';
+    else {
+        let digits,point;
+        if(mode===2)[digits,point]=fp_exact(x);
+        else {
+            if(single) {
+                const [exact,dp]=fp_exact(x);
+                for(let n=1;n<=9;n++) {
+                    const prefix=Number(exact.slice(0,n)),power=dp-Math.min(exact.length,n);
+                    const next=Number(exact[n]||0);
+                    const up=next>5 || (next===5 && (n+1<exact.length || prefix%2===1));
+                    let found=false;
+                    for(const coeff of [prefix+Number(up),prefix+Number(!up)]) {
+                        const d=String(coeff), candidate=d+'e'+power;
+                        if(fp_single(d.replace(/0+$/,''),d.length+power,Number(candidate))===x){
+                            digits=d.replace(/0+$/,'');point=d.length+power;found=true;break;
+                        }
+                    }
+                    if(found)break;
+                }
+            }
+            if(digits===undefined) {
+                const [m,e]=x.toExponential().split('e');
+                digits=m.replace('.','');point=Number(e)+1;
+            }
+        }
+        if(!mode && (point<=-6 || point>6))s=digits[0]+'.'+(digits.slice(1)||'0')+'E'+(point-1);
+        else if(point<=0)s='0.'+'0'.repeat(-point)+digits;
+        else if(point>=digits.length)s=digits+'0'.repeat(point-digits.length);
+        else s=digits.slice(0,point)+'.'+digits.slice(point);
+    }
+    if(v<0 || Object.is(v,-0))s='-'+s;
+    const out=alloc(c,s.length+1);c.p[out]=s.length;
+    for(let i=0;i<s.length;i++)c.p[out+i+1]=s.charCodeAt(i);
+    return out;
+}
+function fp_round_integral(x,mode) {
+    if(mode===0)return Math.floor(x);
+    if(mode===1)return Math.ceil(x);
+    if(mode===2)return Math.trunc(x);
+    if(mode===5)return Math.round(x);
+    const mag=Math.abs(x);
+    if(!(mag<2**52) || !mag)return x;
+    const whole=Math.trunc(mag),frac=mag-whole;
+    const up=frac!==0 && (mode===3 || (mode>=4 && (frac>0.5 ||
+        (frac===0.5 && ((mode===4 && x<0) || mode===7 || (mode===8 && whole%2===1))))));
+    return x<0?-(whole+Number(up)):whole+Number(up);
+}
+function fp_calc(c,single,op,left,right) {
+    if(op===13)return fp_store(c,1,fp_single_value(left));
+    if(op===12)return fp_store(c,single,left);
+    const a=fp_load(c,left);
+    switch(op) {
+    case 15:return fp_store(c,single,fp_round_integral(a,right));
+    case 14:return fp_single_bits(a);
+    case 7:return fp_store(c,single,-a);
+    case 8:return fp_store(c,single,a);
+    case 9:return Number.isNaN(a)?3:a===0?1:Number.isFinite(a)?0:2;
+    case 10:return fp_store(c,single,Math.abs(a));
+    case 11:return +(a<0 || Object.is(a,-0));
+    }
+    const b=fp_load(c,right);
+    switch(op) {
+    case 0:return fp_store(c,single,a+b);
+    case 1:return fp_store(c,single,a-b);
+    case 2:return fp_store(c,single,a*b);
+    case 4:return fp_store(c,single,a%b);
+    case 5:return fp_store(c,single,a/b);
+    case 6:return a<b?0:a===b?1:a>b?2:3;
+    default:return bad(c,3);
+    }
+}

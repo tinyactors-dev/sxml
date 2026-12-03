@@ -1,0 +1,25 @@
+<package namespace="examples" name="citations">
+  <interface name="catalog">
+    <record name="occurrence">
+      <field name="key"><type name="string"/></field>
+      <field name="ordinal"><type name="u32"/></field>
+    </record>
+    <record name="finding">
+      <field name="kind"><type name="string"/></field>
+      <field name="ordinal"><type name="u32"/></field>
+      <field name="key"><type name="string"/></field>
+    </record>
+    <resource name="bibliography">
+      <constructor><params/></constructor>
+      <function name="define">
+        <params><field name="definitions"><type name="list"><type name="occurrence"/></type></field></params>
+        <returns><type name="list"><type name="finding"/></type></returns>
+      </function>
+      <function name="resolve">
+        <params><field name="citations"><type name="list"><type name="occurrence"/></type></field></params>
+        <returns><type name="list"><type name="finding"/></type></returns>
+      </function>
+    </resource>
+  </interface>
+  <world name="citations"><export name="catalog"/></world>
+</package>

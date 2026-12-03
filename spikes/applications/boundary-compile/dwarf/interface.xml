@@ -1,0 +1,204 @@
+<package namespace="examples" name="debuginfo">
+  <interface name="sections">
+    <enumeration name="section">
+      <item name="info" />
+      <item name="abbrev" />
+      <item name="strings" />
+      <item name="line-strings" />
+    </enumeration>
+    <record name="position">
+      <field name="low">
+        <type name="u32" />
+      </field>
+      <field name="high">
+        <type name="u32" />
+      </field>
+    </record>
+    <function name="size">
+      <params>
+        <field name="object">
+          <type name="u32" />
+        </field>
+        <field name="part">
+          <type name="section" />
+        </field>
+      </params>
+      <returns>
+        <type name="position" />
+      </returns>
+    </function>
+    <function name="read-at">
+      <params>
+        <field name="object">
+          <type name="u32" />
+        </field>
+        <field name="part">
+          <type name="section" />
+        </field>
+        <field name="offset">
+          <type name="position" />
+        </field>
+        <field name="count">
+          <type name="u32" />
+        </field>
+      </params>
+      <returns>
+        <type name="list">
+          <type name="u8" />
+        </type>
+      </returns>
+    </function>
+  </interface>
+  <interface name="api">
+    <use source="sections">
+      <item name="section" />
+    </use>
+    <enumeration name="endian">
+      <item name="little" />
+      <item name="big" />
+    </enumeration>
+    <record name="unit">
+      <field name="offset">
+        <type name="u64" />
+      </field>
+      <field name="end">
+        <type name="u64" />
+      </field>
+      <field name="abbrev-offset">
+        <type name="u64" />
+      </field>
+      <field name="offset-size">
+        <type name="u8" />
+      </field>
+      <field name="address-size">
+        <type name="u8" />
+      </field>
+    </record>
+    <record name="entry">
+      <field name="offset">
+        <type name="u64" />
+      </field>
+      <field name="code">
+        <type name="u64" />
+      </field>
+      <field name="tag">
+        <type name="u64" />
+      </field>
+      <field name="children">
+        <type name="bool" />
+      </field>
+    </record>
+    <record name="span">
+      <field name="part">
+        <type name="section" />
+      </field>
+      <field name="offset">
+        <type name="u64" />
+      </field>
+      <field name="length">
+        <type name="u64" />
+      </field>
+    </record>
+    <variant name="value">
+      <arm name="unsigned">
+        <type name="u64" />
+      </arm>
+      <arm name="signed">
+        <type name="s64" />
+      </arm>
+      <arm name="address">
+        <type name="u64" />
+      </arm>
+      <arm name="unit-ref">
+        <type name="u64" />
+      </arm>
+      <arm name="section-offset">
+        <type name="u64" />
+      </arm>
+      <arm name="flag">
+        <type name="bool" />
+      </arm>
+      <arm name="text">
+        <type name="span" />
+      </arm>
+      <arm name="block">
+        <type name="span" />
+      </arm>
+    </variant>
+    <record name="attribute">
+      <field name="name">
+        <type name="u64" />
+      </field>
+      <field name="form">
+        <type name="u64" />
+      </field>
+      <field name="data">
+        <type name="value" />
+      </field>
+    </record>
+    <variant name="event">
+      <arm name="start-unit">
+        <type name="unit" />
+      </arm>
+      <arm name="start-entry">
+        <type name="entry" />
+      </arm>
+      <arm name="attr">
+        <type name="attribute" />
+      </arm>
+      <arm name="end-children" />
+      <arm name="end-unit" />
+    </variant>
+    <enumeration name="reason">
+      <item name="truncated" />
+      <item name="bad-length" />
+      <item name="unsupported-unit" />
+      <item name="bad-abbrev" />
+      <item name="unknown-code" />
+      <item name="unsupported-form" />
+      <item name="bad-tree" />
+      <item name="overflow" />
+      <item name="unterminated" />
+      <item name="host-read" />
+      <item name="bad-value" />
+    </enumeration>
+    <record name="diagnostic">
+      <field name="part">
+        <type name="section" />
+      </field>
+      <field name="offset">
+        <type name="u64" />
+      </field>
+      <field name="why">
+        <type name="reason" />
+      </field>
+    </record>
+    <resource name="reader">
+      <constructor>
+        <params>
+          <field name="object">
+            <type name="u32" />
+          </field>
+          <field name="order">
+            <type name="endian" />
+          </field>
+        </params>
+      </constructor>
+      <function name="next">
+        <params />
+        <returns>
+          <type name="result">
+            <type name="option">
+              <type name="event" />
+            </type>
+            <type name="diagnostic" />
+          </type>
+        </returns>
+      </function>
+    </resource>
+  </interface>
+  <world name="dwarf">
+    <import name="sections" />
+    <export name="api" />
+  </world>
+</package>

@@ -1,0 +1,59 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:simpleType name="Code"><xs:restriction base="xs:string">
+    <xs:enumeration value="unknown-option"/><xs:enumeration value="missing-jobs"/>
+    <xs:enumeration value="jobs-syntax"/><xs:enumeration value="jobs-range"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="Jobs"><xs:restriction base="xs:unsignedByte">
+    <xs:minInclusive value="1"/><xs:maxInclusive value="64"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="Width"><xs:restriction base="xs:unsignedByte">
+    <xs:minInclusive value="1"/><xs:maxInclusive value="9"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="Stride"><xs:restriction base="xs:unsignedInt"><xs:minInclusive value="1"/></xs:restriction></xs:simpleType>
+  <xs:simpleType name="Event"><xs:restriction base="xs:string">
+    <xs:enumeration value="file"/><xs:enumeration value="verbose"/>
+  </xs:restriction></xs:simpleType>
+  <xs:simpleType name="Policy"><xs:restriction base="xs:string">
+    <xs:enumeration value="first"/><xs:enumeration value="last"/>
+  </xs:restriction></xs:simpleType>
+  <xs:complexType name="Empty"/>
+  <xs:group name="Span"><xs:choice>
+    <xs:element name="word" type="Empty"/>
+    <xs:element name="bytes"><xs:complexType><xs:attribute name="hex" type="xs:hexBinary" use="required"/></xs:complexType></xs:element>
+  </xs:choice></xs:group>
+  <xs:complexType name="Compare"><xs:sequence><xs:group ref="Span" minOccurs="2" maxOccurs="2"/></xs:sequence></xs:complexType>
+  <xs:group name="Guard"><xs:choice>
+    <xs:element name="equal" type="Compare"/><xs:element name="different" type="Compare"/><xs:element name="starts" type="Compare"/>
+    <xs:element name="and" type="Binary"/><xs:element name="or" type="Binary"/>
+    <xs:element name="any"><xs:complexType><xs:sequence>
+      <xs:element name="equal" type="Compare" maxOccurs="unbounded"/>
+    </xs:sequence></xs:complexType></xs:element>
+  </xs:choice></xs:group>
+  <xs:complexType name="Binary"><xs:sequence><xs:group ref="Guard" minOccurs="2" maxOccurs="2"/></xs:sequence></xs:complexType>
+  <xs:group name="Action"><xs:choice>
+    <xs:element name="choose"><xs:complexType><xs:sequence>
+      <xs:group ref="Guard"/><xs:group ref="Action" minOccurs="2" maxOccurs="2"/>
+    </xs:sequence></xs:complexType></xs:element>
+    <xs:element name="advance"><xs:complexType>
+      <xs:attribute name="event" type="Event" use="required"/><xs:attribute name="stride" type="Stride" use="required"/>
+    </xs:complexType></xs:element>
+    <xs:element name="read"><xs:complexType><xs:attribute name="missing" type="Code" use="required"/></xs:complexType></xs:element>
+    <xs:element name="reject"><xs:complexType>
+      <xs:attribute name="code" type="Code" use="required"/><xs:attribute name="offset" type="xs:unsignedInt" use="required"/>
+    </xs:complexType></xs:element>
+    <xs:element name="rest" type="Empty"/>
+  </xs:choice></xs:group>
+  <xs:element name="scanner"><xs:complexType>
+    <xs:sequence><xs:group ref="Action"/>
+      <xs:element name="numbers"><xs:complexType><xs:sequence>
+        <xs:element name="interval" minOccurs="0" maxOccurs="unbounded"><xs:complexType>
+          <xs:attribute name="low" type="Jobs" use="required"/><xs:attribute name="high" type="Jobs" use="required"/>
+        </xs:complexType></xs:element>
+      </xs:sequence></xs:complexType></xs:element>
+    </xs:sequence>
+    <xs:attribute name="width" type="Width" use="required"/><xs:attribute name="default" type="Jobs" use="required"/>
+    <xs:attribute name="option" type="xs:hexBinary" use="required"/><xs:attribute name="prefix" type="xs:hexBinary" use="required"/>
+    <xs:attribute name="update" type="Policy" use="required"/><xs:attribute name="syntax" type="Code" use="required"/>
+    <xs:attribute name="range" type="Code" use="required"/>
+  </xs:complexType></xs:element>
+</xs:schema>

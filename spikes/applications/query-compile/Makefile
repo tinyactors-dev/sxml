@@ -1,0 +1,25 @@
+SXML_SRC ?= ../../..
+SXML_BUILD ?= $(CURDIR)/build/sxml
+CMAKE ?= cmake
+JOBS ?= 4
+
+.PHONY: setup frontend demo check
+setup:
+	$(CMAKE) -S $(SXML_SRC) -B $(SXML_BUILD) -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSXML_BUILD_TESTS=OFF -DCMAKE_C_STANDARD_LIBRARIES=-lm
+	$(CMAKE) --build $(SXML_BUILD) --target sxml_cli -j $(JOBS)
+	$(MAKE) frontend
+frontend:
+	mkdir -p build
+	python3 argv/ast-names.py $(SXML_SRC)/src/xpath_ast_internal.h > build/argv_names.h
+	python3 portable/ir_names.py $(SXML_SRC) > build/ir_names.h
+	@set -e; bridge=$$(mktemp build/frontend.XXXXXX); trap 'rm -f "$$bridge"' EXIT; \
+	$(CC) -Ibuild -std=c17 -O2 -Wall -Wextra -Werror -I$(SXML_SRC)/src -I$(SXML_SRC)/include \
+	  -I$(SXML_BUILD)/generated -I$(SXML_SRC)/third_party/tree-sitter/lib/include \
+	  -I$(SXML_SRC)/third_party/mpdecimal/libmpdec frontend.c $(SXML_BUILD)/libsxml.a \
+	  $(SXML_BUILD)/grammars/*.a $(SXML_BUILD)/third_party/mpdecimal/*.a \
+	  $(SXML_BUILD)/third_party/libsxml_tree_sitter.a -lm -o "$$bridge"; mv "$$bridge" build/frontend
+demo:
+	./compile examples/unresolved.xq --out build/citations
+	$(CC) -std=c17 -O2 -Ibuild/citations host.c build/citations/libquery.a -lexpat -o build/citations/run
+check:
+	python3 test.py

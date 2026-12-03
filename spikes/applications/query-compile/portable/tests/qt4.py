@@ -1,0 +1,180 @@
+"""Check compiled QT4 expressions on all three targets or standalone JS. SXML runs the assertions.
+
+The carrier preserves the lexical values of strings, URIs, untyped atomics, booleans,
+integers, decimals, floats and doubles. It reconstructs the base integer and string types. A case that
+returns another kind is reported as unassessed. Test environments and external
+resources need separate drivers. Empty contexts, predefined namespaces and simple parameter
+environments are supported. Supply one or more suite paths, e.g. fn/translate.
+"""
+import argparse
+from collections import Counter
+import json
+import re
+from pathlib import Path
+import subprocess as sp
+import tempfile
+from xml.etree import ElementTree as E
+
+from check import COMPILER, SXML, TEST, execute, xq
+
+ROOT=COMPILER.parents[2]/'third_party/qt4tests'
+NS='{http://www.w3.org/2010/09/qt-fots-catalog}'
+CARRIER='''declare variable $case as xs:integer external;
+declare function local:encode($items as item()*) as xs:string* {
+  for $v in $items return
+    if ($v instance of xs:string) then concat("s",string($v))
+    else if ($v instance of xs:anyURI) then concat("u",string($v))
+    else if ($v instance of xs:untypedAtomic) then concat("t",string($v))
+    else if ($v instance of xs:boolean) then concat("b",string($v))
+    else if ($v instance of xs:integer) then concat("i",string($v))
+    else if ($v instance of xs:decimal) then concat("d",string($v))
+    else if ($v instance of xs:float) then concat("f",string($v))
+    else if ($v instance of xs:double) then concat("g",string($v))
+    else "?"
+};
+'''
+def assertion(n):
+    k=n.tag.removeprefix(NS);v=n.text or ''
+    if k=='assert':return '('+v+')'
+    if k=='assert-empty':return 'empty($result)'
+    if k=='assert-true':return 'deep-equal($result,true())'
+    if k=='assert-false':return 'deep-equal($result,false())'
+    if k=='assert-type':
+        if not re.fullmatch(r'(?:xs:(?:string|boolean|decimal|integer|float|double|anyURI|untypedAtomic)|empty-sequence\(\))[?*+]?',v.strip()):
+            raise ValueError('type assertion outside atomic carrier')
+        return '$result instance of '+v
+    if k=='assert-eq':return '$result eq ('+v+')'
+    if k=='assert-deep-eq':return 'deep-equal($result,('+v+'))'
+    if k=='assert-count':return 'count($result) eq '+v
+    if k=='assert-string-value':
+        text='string-join($result ! string(.)," ")'
+        if n.get('normalize-space')=='true':text='normalize-space('+text+')'
+        return text+' eq '+xq(v)
+    if k in ('all-of','any-of'):return '('+(' and ' if k=='all-of' else ' or ').join(assertion(c) for c in n)+')'
+    raise ValueError('assertion '+k)
+
+def run_set(path,work,report,target):
+    root=E.parse(path).getroot()
+    specs={'XQ40','XQ40+','XP40','XP40+','XQ31+','XP31+','XP30+','XQ30+','XP20+','XQ10+'}
+    envs={n.get('name'):n for doc in (E.parse(ROOT/'catalog.xml').getroot(),root)
+          for n in doc.findall(NS+'environment')}
+    predefined={'math':'http://www.w3.org/2005/xpath-functions/math',
+                'array':'http://www.w3.org/2005/xpath-functions/array',
+                'map':'http://www.w3.org/2005/xpath-functions/map'}
+    cases=[];errors={}
+    for case in root.findall(NS+'test-case'):
+        name=case.get('name');test=case.find(NS+'test');res=case.find(NS+'result')
+        dependencies=[*root.findall(NS+'dependency'),*case.findall(NS+'dependency')]
+        reason=None
+        def available(d):
+            if d.get('satisfied')=='false':return False
+            if d.get('type')=='feature':return d.get('value')=='higherOrderFunctions'
+            return d.get('type')=='spec' and bool(specs.intersection(d.get('value','').split()))
+        if not all(available(d) for d in dependencies):
+            reason='dependency'
+        env=case.find(NS+'environment');bindings=[]
+        if env is not None:
+            if env.get('ref'):
+                env=envs.get(env.get('ref')) if len(env)==0 else None
+            if env is None:reason='unknown or extended environment'
+            else:
+                for part in env:
+                    if part.tag==NS+'namespace' and predefined.get(part.get('prefix'))==part.get('uri'):continue
+                    if (part.tag==NS+'param' and part.get('select') and
+                        set(part.attrib)<={'name','select','declared'} and
+                        re.fullmatch(r'[A-Za-z_][A-Za-z0-9._-]*',part.get('name',''))):
+                        bindings.append('let $'+part.get('name')+' := ('+part.get('select')+') ')
+                    else:reason='environment requires a resource or unsupported context'
+        if test is None or test.get('file') or not test.text:reason='external test'
+        if res is None or len(res)!=1:reason='result shape'
+        if reason:report[name]=('skipped',reason);continue
+        expect=res[0];expr=test.text.strip()
+        if expr.startswith(('xquery version','declare ','import ')):report[name]=('skipped','standalone prolog');continue
+        alternatives=list(expect) if expect.tag==NS+'any-of' else [expect]
+        codes=[x.get('code') for x in alternatives if x.tag==NS+'error']
+        try:checks=[assertion(x) for x in alternatives if x.tag!=NS+'error']
+        except ValueError as err:report[name]=('skipped',str(err));continue
+        check=' or '.join('('+part+')' for part in checks) if checks else None
+        if bindings:expr=''.join(bindings)+'return ('+expr+')'
+        expr='local:encode(('+expr+'))'
+        if codes:
+            errors[name]=codes
+            handler='*' if '*' in codes else ' | '.join('err:'+code for code in codes)
+            expr='try { '+expr+' } catch '+handler+' { "expected-error" }'
+        cases.append((name,expr,check))
+    def batch(rows):
+        if not rows:return
+        branch='()'
+        for i,(_,expr,_) in reversed(list(enumerate(rows))):
+            branch=f'if ($case eq {i}) then ({expr}) else '+branch
+        (work/'test.xq').write_text(CARRIER+branch)
+        out=work/'build'
+        try:
+            sp.run([COMPILER/'compile',work/'app.xml','--target',target,'--frontend','checked','--out',out],
+                   check=True,capture_output=True,text=True)
+            if target=='all':
+                execute(['cc','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'])
+                command=['node',TEST/'targets.mjs',out,'--independent']
+            else:
+                command=['node','--input-type=module','-e',
+                         'import {readFileSync} from "node:fs";globalThis.WebAssembly=undefined;'
+                         'const app=await import(process.argv[1]);'
+                         'console.log(JSON.stringify(JSON.parse(readFileSync(0)).map(x=>app.run(x,1048576))));',
+                         (out/'app.mjs').as_uri()]
+            run=sp.run(command,input=json.dumps(list(range(len(rows)))),
+                       capture_output=True,text=True,check=True)
+            values=json.loads(run.stdout)
+        except sp.CalledProcessError as err:
+            if len(rows)>1:
+                mid=len(rows)//2;batch(rows[:mid]);batch(rows[mid:]);return
+            name=rows[0][0];detail=(err.stderr or str(err)).replace(str(work),'$WORK')
+            codes=re.findall(r'(?<![A-Z0-9])(?:XPST|XQST|XPTY)\d{4}(?![A-Z0-9])',detail)
+            # A static error cannot enter an XQuery catch clause. Accept it
+            # only if the isolated compiler actually diagnosed the expected code.
+            if codes and (set(errors.get(name,())) & set(codes) or '*' in errors.get(name,())):
+                report[name]=('passed','static '+codes[0]);return
+            issue=re.search(r'(Error: portable query error \d+|AssertionError[^\n]*|^.*?line \d+, column[^\n]*)',detail,re.M)
+            report[name]=('failed',issue.group().strip() if issue else detail.strip().splitlines()[-1]);return
+        def check_items(name,check,items):
+            if items==['expected-error'] and name in errors:ok=True
+            elif check is None:ok=False
+            elif '?' in items:return ('skipped','result outside atomic carrier')
+            else:
+                constructors={'f':'xs:float','g':'xs:double','s':'xs:string','i':'xs:integer','d':'xs:decimal','b':'xs:boolean','u':'xs:anyURI','t':'xs:untypedAtomic'}
+                seq=','.join(constructors[item[0]]+'('+xq(item[1:])+')' for item in items)
+                oracle=work/'assert.xq';oracle.write_text('let $result := ('+seq+') return boolean('+check+')')
+                result=sp.run([SXML,'xquery','--method=text',oracle],capture_output=True,text=True)
+                if result.returncode:return ('skipped','assertion unavailable in reference evaluator')
+                ok=result.stdout.strip()=='true'
+            return ('passed','') if ok else ('failed','catalog assertion')
+        for (name,_,check),outputs in zip(rows,values,strict=True):
+            if target=='js':outputs={'js':outputs}
+            checked={}
+            for backend,items in outputs.items():
+                key=tuple(items)
+                if key not in checked:checked[key]=check_items(name,check,items)
+                status,reason=checked[key]
+                if status=='failed':report[name]=(status,backend+' '+reason);break
+            else:
+                report[name]=next((answer for answer in checked.values() if answer[0]=='skipped'),('passed',''))
+
+    for start in range(0,len(cases),16):batch(cases[start:start+16])
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--target',choices=('all','js'),default='all');parser.add_argument('suites',nargs='+');parser.add_argument('--report',type=Path);args=parser.parse_args()
+    reports={}
+    with tempfile.TemporaryDirectory() as tmp:
+        work=Path(tmp)
+        (work/'app.xml').write_text('<application><interface entry="run"><function name="run" params="u32" result="seq:string"/></interface><query source="test.xq"/></application>')
+        suites=[]
+        for pattern in args.suites:
+            paths=sorted(ROOT.glob(pattern+'.xml'))
+            if not paths:parser.error('no QT4 suites matched '+pattern)
+            suites.extend(str(p.relative_to(ROOT).with_suffix('')) for p in paths)
+        for suite in dict.fromkeys(suites):
+            reports[suite]={};run_set(ROOT/(suite+'.xml'),work,reports[suite],args.target)
+            print(suite,dict(Counter(result[0] for result in reports[suite].values())),flush=True)
+            if args.report:args.report.write_text(json.dumps(reports,indent=2)+'\n')
+    return int(any(status=='failed' for cases in reports.values() for status,_ in cases.values()))
+if __name__=='__main__':raise SystemExit(main())

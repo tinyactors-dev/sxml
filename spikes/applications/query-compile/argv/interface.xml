@@ -1,0 +1,7 @@
+<interface export="parse_args">
+    <input name="words" unit="word" type="sequence(utf8-span)" max-items="4294967295" repertoire="XML-1.0-characters" includes-program-name="false" />
+    <output schema="result.xsd" variants="options diagnostic" />
+    <bind source="options/file/@word" as="input-word-index" base="1" />
+    <location word-base="1" offset-base="0" offset-unit="utf8-byte" />
+  </interface>
+  

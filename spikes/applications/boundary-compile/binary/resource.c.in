@@ -1,0 +1,50 @@
+#include "@world@.h"
+#include "@machine@"
+
+@checks@
+
+#define API_(name) @api@_##name
+#define API(name) API_(name)
+struct @api@_reader_t { machine m; };
+
+static bool cursor_host(uint32_t object, uint8_t part, uint64_t offset, uint32_t count, uint8_t *out) {
+    @world@_list_u8_t bytes;
+    @sections@_position_t pos = {(uint32_t)offset,(uint32_t)(offset >> 32)};
+    @sections@_read_at(object, part, &pos, count, &bytes);
+    bool valid = bytes.len == count && bytes.ptr != NULL;
+    if (valid) bc_copy(out, bytes.ptr, count);
+    @world@_list_u8_free(&bytes);
+    return valid;
+}
+API(own_reader_t) API(constructor_reader)(uint32_t object, API(endian_t) order) {
+    API(reader_t) *r = bc_array(1,sizeof(*r));
+    /* Explicit zeroing keeps even large native reader instances freestanding. */
+    unsigned char *p = (unsigned char *)r;
+    for (size_t i = 0; i < sizeof(*r); i++) p[i] = 0;
+    r->m.core.object = object;
+    r->m.core.big = order == @API@_ENDIAN_BIG;
+    for (size_t i = 0; i < sizeof(r->m.parts)/sizeof(cursor); i++) {
+        @sections@_position_t pos;
+        @sections@_size(object,i,&pos);
+        r->m.parts[i].limit = r->m.parts[i].size = ((uint64_t)pos.high << 32) | pos.low;
+    }
+    return API(reader_new)(r);
+}
+void API(reader_destructor)(API(reader_t) *r) {
+    boundary_free(r->m.core.store.rows);
+    boundary_free(r->m.core.store.index);
+    boundary_free(r);
+}
+bool API(method_reader_next)(API(borrow_reader_t) r, API(option_event_t) *out, API(diagnostic_t) *err) {
+    machine *m = &r->m;
+    int event = machine_next(m);
+    if (event == MACHINE_ERROR) {
+        *err = (API(diagnostic_t)){m->core.part,m->core.offset,m->core.reason};
+        return false;
+    }
+    out->is_some = event != MACHINE_DONE;
+    if (!out->is_some) return true;
+    out->val.tag = event;
+    @projection@
+    return true;
+}

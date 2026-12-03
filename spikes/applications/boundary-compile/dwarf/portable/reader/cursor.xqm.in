@@ -1,0 +1,80 @@
+module namespace d="urn:dwarf:reader";
+declare function d:w($x as xs:integer) as map(*) {map{"lo":$x,"hi":0}};
+declare function d:eq($a as map(*),$b as map(*)) as xs:boolean {$a?lo eq $b?lo and $a?hi eq $b?hi};
+declare function d:le($a as map(*),$b as map(*)) as xs:boolean {$a?hi lt $b?hi or ($a?hi eq $b?hi and $a?lo le $b?lo)};
+declare function d:plus($a as map(*),$b as map(*)) as map(*) {
+  let $room:=4294967295 - $a?lo
+  return if ($b?lo gt $room) then map{"lo":$b?lo - $room - 1,"hi":$a?hi+$b?hi+1}
+  else map{"lo":$a?lo+$b?lo,"hi":$a?hi+$b?hi}
+};
+declare function d:minus($a as map(*),$b as map(*)) as map(*) {
+  if ($a?lo lt $b?lo) then map{"lo":4294967295 - $b?lo+$a?lo+1,"hi":$a?hi - $b?hi - 1}
+  else map{"lo":$a?lo - $b?lo,"hi":$a?hi - $b?hi}
+};
+declare function d:size($s as map(*),$p as xs:integer) as map(*) {
+  let $part:=$s?obj?parts($p) return d:plus($part?base,d:w(array:size($part?bytes)))
+};
+declare function d:lookup($s as map(*),$scope as map(*),$key as map(*),$i as xs:integer) as map(*) {
+  if ($i eq 0) then d:w(0)
+  else let $b:=$s?table($i) return if (d:eq($scope,$b?scope) and d:eq($key,$b?key)) then $b?value
+       else d:lookup($s,$scope,$key,$i - 1)
+};
+declare function d:reg($s as map(*),$r as xs:integer,$v as map(*)) as map(*) {
+  map:put($s,"regs",array:put($s?regs,$r,$v))
+};
+declare function d:position($s as map(*),$p as xs:integer,$v as map(*)) as map(*) {
+  map:put($s,"pos",array:put($s?pos,$p,$v))
+};
+declare function d:fail($s as map(*),$p as xs:integer,$at as map(*),$why as xs:string) as map(*) {
+  map:put($s,"out",map{"events":$s?out?events,"reason":$why,"part":$p - 1,"offset":$at})
+};
+declare function d:emit($s as map(*),$tag as xs:string,$fields as array(*)) as map(*) {
+  map:put($s,"out",map:put($s?out,"events",array:append($s?out?events,map{"tag":$tag,"fields":$fields})))
+};
+declare function d:seek($s as map(*),$p as xs:integer,$v as map(*)) as map(*) {
+  if (d:le($v,$s?limit($p))) then d:position($s,$p,$v) else d:fail($s,$p,$v,"truncated")
+};
+declare function d:skip($s as map(*),$p as xs:integer,$n as map(*)) as map(*) {
+  let $pos:=$s?pos($p) return if (d:le($n,d:minus($s?limit($p),$pos))) then d:position($s,$p,d:plus($pos,$n))
+  else d:fail($s,$p,$pos,"truncated")
+};
+declare function d:limit($s as map(*),$p as xs:integer,$v as map(*)) as map(*) {
+  if (d:le($v,d:size($s,$p)) and d:le($s?pos($p),$v)) then map:put($s,"limit",array:put($s?limit,$p,$v))
+  else d:fail($s,$p,$s?pos($p),"truncated")
+};
+declare function d:number($a as array(*),$i as xs:integer,$n as xs:integer,$big as xs:boolean,$v as map(*)) as map(*) {
+  if ($n eq 0) then $v else
+    let $b:=if ($big) then $a($i+1) else $a($i+$n)
+    return d:number($a,if ($big) then $i+1 else $i,$n - 1,$big,
+      map{"lo":($v?lo mod 16777216)*256+$b,"hi":($v?hi mod 16777216)*256+($v?lo idiv 16777216)})
+};
+declare function d:fold($a as array(*),$start as xs:integer,$i as xs:integer,$v as map(*)) as map(*) {
+  if ($i eq $start) then $v else d:fold($a,$start,$i - 1,
+    map{"lo":($v?lo mod 33554432)*128+($a($i) mod 128),"hi":($v?hi mod 33554432)*128+($v?lo idiv 33554432)})
+};
+declare function d:leb($a as array(*),$start as xs:integer,$i as xs:integer,$end as xs:integer,$signed as xs:boolean) as map(*) {
+  if ($i eq $end) then map{"value":d:w(0),"width":$i - $start,"reason":"truncated"}
+  else let $b:=$a($i+1),$d:=$b mod 128
+  return if ($i - $start eq 9 and ($b ge 128 or (if ($signed) then ($d ne 0 and $d ne 127) else $d gt 1)))
+     then map{"value":d:w(0),"width":0,"reason":"overflow"}
+     else if ($b ge 128) then d:leb($a,$start,$i+1,$end,$signed)
+     else let $fill:=if ($signed and $d ge 64) then 4294967295 else 0
+       return map{"value":d:fold($a,$start,$i+1,map{"lo":$fill,"hi":$fill}),"width":$i+1 - $start,"reason":""}
+};
+declare function d:cstring($a as array(*),$start as xs:integer,$i as xs:integer,$end as xs:integer) as map(*) {
+  if ($i eq $end) then map{"value":d:w(0),"width":0,"reason":"unterminated"}
+  else if ($a($i+1) eq 0) then map{"value":d:w($i - $start),"width":$i+1 - $start,"reason":""}
+  else d:cstring($a,$start,$i+1,$end)
+};
+declare function d:read($s as map(*),$p as xs:integer,$op as xs:string,$width as xs:integer,$r as xs:integer) as map(*) {
+  let $pos:=$s?pos($p), $end:=$s?limit($p), $part:=$s?obj?parts($p)
+  return if (d:eq($pos,$end)) then d:fail($s,$p,$pos,if ($op eq "cstring") then "unterminated" else "truncated")
+  else if ($s?obj?short or not(d:le($part?base,$pos))) then d:fail($s,$p,$pos,"host_read")
+  else let $i:=d:minus($pos,$part?base)?lo, $n:=d:minus($end,$part?base)?lo,
+           $v:=if ($op eq "cstring") then d:cstring($part?bytes,$i,$i,$n)
+               else if ($op eq "uleb" or $op eq "sleb") then d:leb($part?bytes,$i,$i,$n,$op eq "sleb")
+               else if ($width gt $n - $i) then map{"value":d:w(0),"width":$n - $i,"reason":"truncated"}
+               else map{"value":d:number($part?bytes,$i,$width,$s?obj?big,d:w(0)),"width":$width,"reason":""},
+           $next:=d:plus($pos,d:w($v?width))
+       return if ($v?reason ne "") then d:fail($s,$p,$next,$v?reason) else d:reg(d:position($s,$p,$next),$r,$v?value)
+};

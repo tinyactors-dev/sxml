@@ -1,0 +1,23 @@
+<wire byte-order="big">
+  <record name="frame"><field name="length" bits="24"/><field name="type" bits="8"/><field name="flags" bits="8"/><skip bits="1"/><field name="stream" bits="31"/></record>
+  <record name="priority"><field name="exclusive" bits="1"/><field name="dependency" bits="31"/><field name="weightMinusOne" bits="8"/></record>
+  <record name="setting"><field name="id" bits="16"/><field name="value" bits="32"/></record>
+  <record name="goaway"><skip bits="1"/><field name="lastStream" bits="31"/><field name="errorCode" bits="32"/></record>
+  <record name="code"><field name="errorCode" bits="32"/></record>
+  <record name="window"><skip bits="1"/><field name="increment" bits="31"/></record>
+  <record name="promise"><skip bits="1"/><field name="promisedStream" bits="31"/></record>
+  <opening type="4" reject-flag="1"/>
+  <fragments begin="1 5" next="9" end-flag="4"/>
+  <frames>
+    <frame type="0" name="DATA" stream="nonzero"/>
+    <frame type="1" name="HEADERS" stream="nonzero"/>
+    <frame type="2" name="PRIORITY" stream="nonzero" size="5" size-error="stream"/>
+    <frame type="3" name="RST_STREAM" stream="nonzero" size="4"/>
+    <frame type="4" name="SETTINGS" stream="zero" multiple="6" empty-flag="1"/>
+    <frame type="5" name="PUSH_PROMISE" stream="nonzero" min="4"/>
+    <frame type="6" name="PING" stream="zero" size="8"/>
+    <frame type="7" name="GOAWAY" stream="zero" min="8"/>
+    <frame type="8" name="WINDOW_UPDATE" stream="any" size="4"/>
+    <frame type="9" name="CONTINUATION" stream="nonzero"/>
+  </frames>
+</wire>

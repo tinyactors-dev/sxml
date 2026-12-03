@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Build a package from a WIT interface, XQuery build stages and portable C sources."""
+import argparse
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+
+from cursor_binding import emit as bind_cursor
+from cursor_machine import emit as compile_cursor
+from record_binding import emit_bindings
+from xpath_kernel import emit as compile_xpath
+
+ROOT = Path(__file__).resolve().parent
+
+def run(args, cwd=None, out=None):
+    subprocess.run([str(a) for a in args], cwd=cwd, stdout=out, check=True)
+
+def native_helpers(header, generated, world):
+    # wit-bindgen 0.46 C headers use wasm32 resource handles. Native callers
+    # directly own the representation pointer. Keep the public functions/layouts in sync.
+    header = header.replace("int32_t __handle;", "uintptr_t __handle;")
+    helpers = generated.split("// Helper Functions\n", 1)[1].split("// Component Adapters", 1)[0]
+    bodies = []
+    # Enumerate ordinary function definitions, omitting canonical-ABI intrinsics.
+    for match in re.finditer(r"^([A-Za-z_][\w *]*?\s+|[A-Za-z_]\w*\*\s*)(\w+)\(([^\n()]*)\) \{\n(.*?)^\}", helpers, re.M | re.S):
+        decl, name, params, body = match.groups()
+        if "__wasm_" in name or "__wasm_" in body:
+            continue
+        bodies.append(match.group().replace("cabi_realloc(NULL, 0, 1, ret->len * 1)", "bc_array(ret->len, 1)")
+                       .replace("strlen(", "bc_strlen(").replace("memcpy(", "bc_copy(")
+                       .replace("    free(", "    boundary_free("))
+    for base in re.findall(r'extern (\w+)_t\* \1_rep\(', header):
+        namespace, resource = base.rsplit("_", 1)
+        own = f"{namespace}_own_{resource}_t"
+        bodies.extend([f"{own} {base}_new({base}_t *p) {{ return ({own}){{(uintptr_t)p}}; }}",
+                       f"{base}_t *{base}_rep({own} h) {{ return ({base}_t *)h.__handle; }}",
+                       f"void {base}_drop_own({own} h) {{ {base}_destructor({base}_rep(h)); }}"])
+    return header, f'#include "{world}.h"\n#include "memory.h"\n' + '\n'.join(bodies) + '\n'
+
+def build(pkg, dest, target):
+    pkg = pkg.resolve()
+    root = ET.parse(pkg / "package.xml").getroot()
+    world = root.attrib["world"]
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", world):
+        raise ValueError("invalid C world name")
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        stage = work / "stages"
+        stage.mkdir()
+        sources = []
+        assets = []
+        units = []
+        machines = []
+        def path(s):
+            if s.startswith("$toolkit/"): return ROOT / s[9:]
+            return stage / s[7:] if s.startswith("$build/") else (pkg / s).resolve()
+        for step in root:
+            a = step.attrib
+            if step.tag in ("ixml", "transform", "validate"):
+                sxml = os.getenv("SXML", "sxml")
+                src = path(a["source"])
+                if step.tag == "validate":
+                    args = [sxml, "validate", "--schema=" + str(path(a["schema"]))]
+                    if "schematron" in a:
+                        args.append("--schematron=" + str(path(a["schematron"])))
+                        for param in step.findall("param"):
+                            # SXML accepts these parameter values as XPath expressions.
+                            uri = path(param.attrib["source"]).as_uri()
+                            args.append("--schematron-param=" + param.attrib["name"] + "='" + uri + "'")
+                    run([*args, src], cwd=pkg)
+                    continue
+                output = a["output"]
+                if Path(output).name != output: raise ValueError("stage output must be a filename")
+                if step.tag == "transform":
+                    args = [sxml, "transform"]
+                    for param in step.findall("param"):
+                        args.append("--param=" + param.attrib["name"] + "=" + path(param.attrib["source"]).as_uri())
+                    args.extend([path(a["stylesheet"]), src])
+                else:
+                    args = [sxml, "xquery", "--param=grammar=" + str(path(a["grammar"])),
+                            "--param=source=" + str(src), ROOT / "parse-ixml.xq"]
+                with (stage / output).open("wb") as stream:
+                    run(args, cwd=pkg, out=stream)
+            elif step.tag == "query":
+                output = a["output"]
+                if Path(output).name != output: raise ValueError("stage output must be a filename")
+                args = [os.getenv("SXML", "sxml"), "xquery", "--method=" + a.get("method","xml")]
+                if "context" in a: args.append("--context-item=" + str(path(a["context"])))
+                args += ["--param=" + p.attrib["name"] + "=" + p.attrib["value"] for p in step.findall("param")]
+                with (stage / output).open("wb") as stream:
+                    run([*args, path(a["source"])], cwd=pkg / a.get("cwd","."), out=stream)
+            elif step.tag == "collections":
+                from collection_codegen import emit as compile_collections
+                program = path(a["source"])
+                schema = ROOT / "collections/program.xsd"
+                run([os.getenv("SXML", "sxml"), "validate", "--schema=" + str(schema), program])
+                try:
+                    sources.append(compile_collections(stage, world, path(a["interface"]), program))
+                except ValueError as exc:
+                    raise SystemExit(f"{pkg}/package.xml ({a['source']}): {exc}") from exc
+            elif step.tag == "cursor-machine":
+                compile_cursor(path(a["source"]), stage / a["output"])
+                machines.append((path(a["source"]), a["output"], path(a["projection"])))
+            elif step.tag == "xpath":
+                compile_xpath(path(a["source"]),stage / a["output"])
+                units.append((path(a["source"]), a["output"]))
+            elif step.tag in ("c", "include"):
+                src = path(a["source"])
+                shutil.copyfile(src, stage / src.name)
+                if step.tag == "c": sources.append(stage / src.name)
+            elif step.tag == "js-asset":
+                relative = Path(a["dest"])
+                if relative.is_absolute() or ".." in relative.parts: raise ValueError("invalid asset path")
+                assets.append((path(a["source"]), relative))
+            elif step.tag == "reference":
+                if not path(a["query"]).is_file(): raise ValueError("missing reference query")
+            else: raise ValueError("unknown package step " + step.tag)
+        shutil.copyfile(ROOT / "memory.h", stage / "memory.h")
+        wit = os.getenv("WIT_BINDGEN", "wit-bindgen")
+        version = subprocess.check_output([wit, "--version"], text=True).strip()
+        if not version.endswith(" 0.46.0"): raise ValueError("native adapter expects wit-bindgen 0.46.0")
+        run([wit,"c","--out-dir",stage,"--world",world,path(root.attrib["interface"])])
+        sources.extend(bind_cursor(stage, world, machines))
+        sources.extend(emit_bindings(stage, world, units))
+        result = work / "result"
+        result.mkdir()
+        if target in ("native","all"):
+            n = work / "native"
+            n.mkdir()
+            h, c = native_helpers((stage / (world+".h")).read_text(), (stage / (world+".c")).read_text(), world)
+            (n / (world+".h")).write_text(h)
+            (n / "helpers.c").write_text(c)
+            for src in stage.iterdir():
+                if src.suffix == ".h" and src.name != world+".h": shutil.copy(src,n)
+            objects = []
+            for src in [*sources, n/"helpers.c"]:
+                if src.parent != n: shutil.copy(src,n)
+                obj = n / (src.stem+".o")
+                run([os.getenv("CC","cc"),"-std=c11","-O2","-ffreestanding","-fno-builtin",
+                     "-Wall","-Wextra","-Werror","-c",n/src.name,"-o",obj])
+                objects.append(obj)
+            run([os.getenv("AR","ar"),"rcs",result/("lib"+world+".a"),*objects])
+            shutil.copy(n/(world+".h"),result)
+        if target in ("js","all"):
+            zig = os.getenv("ZIG","zig")
+            core = work / "core.wasm"
+            run([zig,"cc","-target","wasm32-wasi","-mcpu=mvp","-O2","-mexec-model=reactor","-Wl,--no-entry",
+                 "-Wl,--strip-debug",*sources,stage/(world+".c"),stage/(world+"_component_type.o"),"-o",core])
+            jco = os.getenv("JCO","jco")
+            run([jco,"new",core,"-o",result/(world+".wasm")])
+            run([jco,"transpile",result/(world+".wasm"),"--js","--instantiation","async","--no-wasi-shim","--name",world,
+                 "-q","-o",result/"js"])
+            for src, relative in assets:
+                to = result / "adapters" / relative
+                to.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, to)
+            jsdir = result / "js"
+            decl = jsdir / (world + ".d.ts")
+            types = decl.read_text().split("export function instantiate(", 1)[0].split("/**\n* Instantiates", 1)[0]
+            decl.write_text(types + "export function instantiate(imports: ImportObject): Promise<Root>;\n")
+            (result/"js/package.json").write_text('{"type":"module"}\n')
+            run([os.getenv("NODE","node"),"--check",jsdir/(world+".js")])
+        dest.mkdir(parents=True,exist_ok=True)
+        for f in result.iterdir():
+            if f.is_dir(): shutil.copytree(f,dest/f.name,dirs_exist_ok=True)
+            else: shutil.copy(f,dest)
+        print(dest)
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("package",type=Path)
+parser.add_argument("--out",required=True,type=Path)
+parser.add_argument("--target",choices=["native","js","all"],default="all")
+args = parser.parse_args()
+build(args.package,args.out.resolve(),args.target)

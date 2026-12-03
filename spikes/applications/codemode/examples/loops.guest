@@ -1,0 +1,16 @@
+let rows = await tools.listDeployments({environment: "prod"});
+let ids = [];
+for (let row of rows) {
+  if (row.release === input.withdrawnRelease) {
+    if (not(includes(ids, row.service))) {
+      ids = append(ids, row.service);
+    }
+  }
+}
+if (size(ids) === 0) { return []; }
+let owners = await tools.getOwners({services: ids});
+let result = [];
+for (let id of ids) {
+  result = append(result, {service: id, owner: owners[id]});
+}
+return result;

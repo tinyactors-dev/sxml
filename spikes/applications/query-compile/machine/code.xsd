@@ -1,0 +1,23 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:complexType name="empty"/>
+  <xs:complexType name="named"><xs:attribute name="name" use="required" type="xs:NCName"/></xs:complexType>
+  <xs:complexType name="text"><xs:attribute name="value" use="required" type="xs:string"/></xs:complexType>
+  <xs:complexType name="block"><xs:sequence><xs:group ref="instructions" minOccurs="0" maxOccurs="unbounded"/></xs:sequence></xs:complexType>
+  <xs:complexType name="bound"><xs:complexContent><xs:extension base="block"><xs:attribute name="name" use="required" type="xs:NCName"/></xs:extension></xs:complexContent></xs:complexType>
+  <xs:group name="instructions"><xs:choice>
+    <xs:element name="str" type="text"/><xs:element name="int" type="text"/>
+    <xs:element name="load" type="named"/><xs:element name="store" type="named"/>
+    <xs:element name="bind" type="named"/><xs:element name="const" type="named"/>
+    <xs:element name="request" type="named"/>
+    <xs:element name="array" type="empty"/><xs:element name="record" type="empty"/>
+    <xs:element name="eq" type="empty"/><xs:element name="not" type="empty"/>
+    <xs:element name="get" type="empty"/><xs:element name="put" type="empty"/>
+    <xs:element name="append" type="empty"/><xs:element name="includes" type="empty"/>
+    <xs:element name="size" type="empty"/><xs:element name="unique" type="empty"/>
+    <xs:element name="guard" type="empty"/><xs:element name="done" type="empty"/>
+    <xs:element name="scope" type="block"/><xs:element name="when" type="block"/>
+    <xs:element name="repeat" type="block"/><xs:element name="if-null" type="block"/>
+    <xs:element name="foreach" type="bound"/><xs:element name="collect" type="bound"/><xs:element name="select" type="bound"/>
+  </xs:choice></xs:group>
+  <xs:element name="code" type="block"/>
+</xs:schema>

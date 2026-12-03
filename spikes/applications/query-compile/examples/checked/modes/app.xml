@@ -1,0 +1,4 @@
+<application>
+  <interface entry="run"><include source="../../../portable/document.xml"/></interface>
+  <stylesheet source="rules.xsl"/>
+</application>

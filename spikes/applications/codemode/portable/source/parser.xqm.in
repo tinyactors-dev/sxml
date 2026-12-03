@@ -1,0 +1,85 @@
+(: A consuming, ordered-choice iXML profile. Failures restore the input
+   position; attempted alternatives still spend fuel. All trees are immutable. :)
+declare function vm:result($ok as xs:boolean,$pos as xs:integer,$fuel as xs:integer) as map(*) {
+  map{"ok":$ok,"pos":$pos,"fuel":$fuel,"nodes":[]}
+};
+declare function vm:join($a as map(*),$b as map(*)) as map(*) {
+  if (array:size($a?nodes) eq 0) then $b else if (array:size($b?nodes) eq 0) then map:put($b,"nodes",$a?nodes)
+  else map:put($b,"nodes",array{($a?nodes?*,$b?nodes?*)})
+};
+declare function vm:literal($data as array(*),$text as array(*),$p as xs:integer,$i as xs:integer) as xs:boolean {
+  if ($i gt array:size($text)) then true() else if ($p+$i gt array:size($data) or $data($p+$i) ne $text($i)) then false()
+  else vm:literal($data,$text,$p,$i+1)
+};
+declare function vm:ranges($b as xs:integer,$ranges as array(*),$i as xs:integer) as xs:boolean {
+  if ($i gt array:size($ranges)) then false() else
+  if ($b ge $ranges($i)?low and $b le $ranges($i)?high) then true() else vm:ranges($b,$ranges,$i+1)
+};
+declare function vm:seq($data as array(*),$kids as array(*),$i as xs:integer,$acc as map(*)) as map(*) {
+  if ($i gt array:size($kids) or not($acc?ok)) then $acc
+  else let $b:=vm:match($data,$kids($i),$acc?pos,$acc?fuel)
+  return vm:seq($data,$kids,$i+1,if ($b?ok) then vm:join($acc,$b) else $b)
+};
+declare function vm:alts($data as array(*),$kids as array(*),$i as xs:integer,$p as xs:integer,$fuel as xs:integer) as map(*) {
+  if ($i gt array:size($kids) or $fuel eq 0) then vm:result(false(),$p,$fuel)
+  else let $b:=vm:match($data,$kids($i),$p,$fuel)
+       return if ($b?ok) then $b else vm:alts($data,$kids,$i+1,$p,$b?fuel)
+};
+declare function vm:repeat($data as array(*),$kid as xs:integer,$acc as map(*)) as map(*) {
+  let $b:=vm:match($data,$kid,$acc?pos,$acc?fuel)
+  return if (not($b?ok)) then map:put($acc,"fuel",$b?fuel)
+  else if ($b?pos eq $acc?pos) then vm:result(false(),$acc?pos,0)
+  else vm:repeat($data,$kid,vm:join($acc,$b))
+};
+declare function vm:match($data as array(*),$id as xs:integer,$pos as xs:integer,$left as xs:integer) as map(*) {
+  if ($left eq 0) then vm:result(false(),$pos,0)
+  else let $g:=$vm:grammar($id),$tag:=$g?tag,$fuel:=$left - 1
+  return if ($tag eq "rule" or $tag eq "alts") then
+    let $b:=vm:alts($data,$g?children,1,$pos,$fuel)
+    return if ($b?ok and $g?visible) then map:put($b,"nodes",[map{"name":$g?name,"start":$pos,"end":$b?pos,"children":$b?nodes}]) else $b
+  else if ($tag eq "alt") then vm:seq($data,$g?children,1,vm:result(true(),$pos,$fuel))
+  else if ($tag eq "nonterminal") then vm:match($data,$g?children(1),$pos,$fuel)
+  else if ($tag eq "option") then let $b:=vm:match($data,$g?children(1),$pos,$fuel)
+      return if ($b?ok) then $b else vm:result(true(),$pos,$b?fuel)
+  else if ($tag eq "repeat0" or $tag eq "repeat1") then
+    let $b:=vm:repeat($data,$g?children(1),vm:result(true(),$pos,$fuel))
+    return if ($tag eq "repeat1" and $b?pos eq $pos) then vm:result(false(),$pos,$b?fuel) else $b
+  else if ($tag eq "literal") then
+    if (vm:literal($data,$g?text,$pos,1)) then vm:result(true(),$pos+array:size($g?text),$fuel) else vm:result(false(),$pos,$fuel)
+  else if ($tag eq "inclusion" and $pos lt array:size($data) and vm:ranges($data($pos+1),$g?ranges,1)) then vm:result(true(),$pos+1,$fuel)
+  else vm:result(false(),$pos,$fuel)
+};
+declare function vm:capture($source as xs:string,$n as map(*),$name as xs:string,$i as xs:integer) as xs:string {
+  if ($i gt array:size($n?children)) then "" else let $c:=$n?children($i) return
+    if ($c?name eq $name) then substring($source,$c?start+1,$c?end - $c?start) else vm:capture($source,$n,$name,$i+1)
+};
+declare function vm:literalInt($s as xs:string,$i as xs:integer,$v as xs:integer) as map(*) {
+  if ($i gt string-length($s)) then vm:instruction("int",$s,$v) else
+  let $digits:=array{string-to-codepoints($s)},$digit:=$digits($i) - 48
+  return if ($v gt (4294967295 - $digit) idiv 10) then vm:instruction("invalid-int",$s,0)
+         else vm:literalInt($s,$i+1,$v*10+$digit)
+};
+declare function vm:instruction($op as xs:string,$name as xs:string,$n as xs:integer) as map(*) {
+  map{"op":$op,"name":$name,"amount":$n}
+};
+declare function vm:group($op as xs:string,$name as xs:string,$a as array(*)) as array(*) {
+  let $n:=array:size($a)
+  return if ($op eq "code") then $a
+  else if ($op eq "scope") then array{(vm:instruction("enter","",0),$a?*,vm:instruction("exit","",0))}
+  else if ($op eq "collect" or $op eq "select" or $op eq "foreach") then
+    array{(vm:instruction($op,$name,$n+1),$a?*,vm:instruction("next",$op,$n+1))}
+  else if ($op eq "repeat") then array:append(array{for $i at $p in $a?* return if ($i?op eq "guard") then vm:instruction("when","",$n - $p+1) else $i},vm:instruction("back","",$n+1))
+  else array{(vm:instruction($op,"",$n),$a?*)}
+};
+declare function vm:source($m as map(*)) as map(*) {
+  let $session:=$m?session,$s:=$session?state,$source:=$m?source
+  return if ($m?signal eq "start" and $s?phase eq "new") then
+    if (string-length($source) gt 8192) then map:put($session,"state",vm:fault($s,"limit"))
+    else let $chars:=array{string-to-codepoints($source)},$p:=vm:match($chars,1,0,$s?fuel),
+             $parsed:=map:put($s,"fuel",$p?fuel)
+      return if ($p?fuel eq 0 or not($p?ok) or $p?pos ne array:size($chars)) then
+          map:put($session,"state",vm:fault($parsed,if ($p?fuel eq 0) then "budget" else "syntax"))
+        else let $code:=vm:tree($source,$p?nodes(1))
+          return map{"program":$code,"state":vm:run(map{"program":$code,"state":$parsed,"signal":"start","ticket":0,"value":$m?value})}
+  else map:put($session,"state",vm:run(map{"program":$session?program,"state":$s,"signal":$m?signal,"ticket":$m?ticket,"value":$m?value}))
+};

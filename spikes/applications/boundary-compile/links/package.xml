@@ -1,0 +1,10 @@
+<package world="links" interface="$build/interface.wit">
+  <validate source="interface.xml" schema="$toolkit/wit/interface.xsd"/>
+  <transform source="interface.xml" stylesheet="$toolkit/wit/serialize.xsl" output="interface.wit"/>
+  <transform source="interface.xml" stylesheet="check.xsl" output="program.xml"/>
+  <collections source="$build/program.xml" interface="interface.xml"/>
+  <!-- Ship the existing offline website host alongside the generated JS library. -->
+  <js-asset source="$toolkit/examples/links/site.mjs" dest="site.mjs"/>
+  <js-asset source="$toolkit/../sitemap-link-checker/sitemap.xq" dest="sitemap.xq"/>
+  <js-asset source="$toolkit/../sitemap-link-checker/links.xq" dest="links.xq"/>
+</package>

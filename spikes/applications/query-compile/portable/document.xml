@@ -1,0 +1,5 @@
+<application><interface entry="run">
+  <record name="Attribute"><field name="uri" type="string"/><field name="name" type="string"/><field name="value" type="string"/></record>
+  <record name="Element"><field name="parent" type="u32"/><field name="last" type="u32"/><field name="uri" type="string"/><field name="name" type="string"/><field name="attrs" type="array:Attribute"/></record>
+  <function name="run" params="array:Element" result="seq:string"/>
+</interface><query source=""/></application>

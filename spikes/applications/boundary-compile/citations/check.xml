@@ -1,0 +1,27 @@
+<resource interface="catalog" name="bibliography">
+  <set name="defined" type="string"/>
+  <constructor/>
+  <method name="define">
+    <for each="definitions" as="definition">
+      <if test="contains" set="defined" key="definition.key">
+        <emit>
+          <field name="kind" literal="duplicate-definition"/>
+          <field name="ordinal" from="definition.ordinal"/>
+          <field name="key" from="definition.key"/>
+        </emit>
+      </if>
+      <add set="defined" key="definition.key"/>
+    </for>
+  </method>
+  <method name="resolve">
+    <for each="citations" as="citation">
+      <if test="absent" set="defined" key="citation.key">
+        <emit>
+          <field name="kind" literal="unresolved-citation"/>
+          <field name="ordinal" from="citation.ordinal"/>
+          <field name="key" from="citation.key"/>
+        </emit>
+      </if>
+    </for>
+  </method>
+</resource>
