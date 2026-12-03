@@ -77,6 +77,22 @@ def builtin(c,ns,name,args,b,default):
         ns=='array' and name=='index-of' and len(args) in (2,3)):
         from .deep_equal import compare
         return compare(c,ns,args,b,default)
+    if ns=='fn' and name=='replicate' and len(args)==2:
+        sequence, count = args
+        amount = single(b, count)
+        require(b, integer_kind(read(amount)))
+        require(b, op('ne', read(amount), lit(NEG)))
+        out = b.bind(c.empty)
+        present = b.branch(read(sequence))
+        # A positive multiple wider than an address cannot fit the word arena.
+        present.branch(eq(read(amount), lit(WIDE))).bind(op('fail', lit(2)))
+        copies = data(amount)
+        present.set(out, vector_space(present, op('mul', read(sequence), copies)))
+        def copy(block, index):
+            offset = block.bind(op('mul', index, read(sequence)))
+            each(block, sequence, lambda inner, item, i: inner.write(out, add1(op('add', offset, i)), item))
+        present.loop(copies, copy)
+        return out
     if ns in ('array','fn') and name=='slice' and 1<=len(args)<=4:
         from .slicing import slice_items
         return slice_items(c,b,ns=='array',args)

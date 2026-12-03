@@ -599,7 +599,8 @@ class Compiler:
                 # Focus-dependent zero-argument functions need their own capture rule.
                 return args[0]
             from .traversal import NAMES
-            if (ns=='fn' and (name=='apply' or name=='parse-json' and len(args)==2)) or name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
+            from .subsequence_search import NAMES as subsequences
+            if (ns=='fn' and (name in subsequences or name=='apply' or name=='parse-json' and len(args)==2)) or name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
                 return self.builtin(ns,name,args,b,self.default_collation(n))
             default=self.default_collation(n)
             return self.operation(b,('builtin',ns,name,len(args),default),args,lambda bb,*ss:self.builtin(ns,name,ss,bb,default))
@@ -1095,6 +1096,8 @@ class Compiler:
         if ns=='map' and name in ('build','merge'):
             from .map_assembly import assemble
             return assemble(self,name,args,b)
+        from .subsequence_search import NAMES as subsequences,search
+        if ns=='fn' and name in subsequences:return search(self,b,name,args,default)
         from .traversal import NAMES,traverse
         if name in NAMES.get(ns,()):return traverse(self,ns,name,args,b)
         from .library import builtin
