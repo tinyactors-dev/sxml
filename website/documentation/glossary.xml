@@ -1,0 +1,133 @@
+<documentation>
+  <term id="xml" name="XML" expansion="Extensible Markup Language" guide="/guide/formats">
+    <definition>A text format for structured data. Tags enclose named elements, which can contain text, attributes, and other elements. In &lt;job status="queued"&gt;Build&lt;/job&gt;, job is the element name and status is an attribute.</definition>
+  </term>
+  <term id="xdm" name="XDM" expansion="XQuery and XPath Data Model" guide="/guide/execution#understand-what-travels-through-a-query" inline="yes">
+    <alias>XDM</alias>
+    <definition>The shared model for values in XPath, XQuery, and XSLT. It can hold parts of an XML document as well as ordinary values such as numbers, strings, maps, and arrays. A query can return the matching elements themselves or just their names as strings.</definition>
+  </term>
+  <term id="flwor" name="FLWOR" expansion="for, let, where, order by, return" guide="/reference/xquery" inline="yes">
+    <alias>FLWOR</alias>
+    <definition>A way to write a query in stages. For example, loop over jobs with for, keep only the queued ones with where, and use return to emit their names. The letters come from five common clauses. A query can use a subset and can include other clauses such as group by.</definition>
+  </term>
+  <term id="xpath" name="XPath" guide="/reference/xpath" inline="yes">
+    <alias>XPath</alias>
+    <definition>A language for selecting and computing with structured data. The expression /jobs/job selects every job element directly inside the jobs element.</definition>
+  </term>
+  <term id="xquery" name="XQuery" guide="/reference/xquery" inline="yes">
+    <alias>XQuery</alias>
+    <definition>A language for querying and reshaping data. It shares XPath expressions and adds tools for larger programs, including named functions, modules, and queries written in stages.</definition>
+  </term>
+  <term id="xslt" name="XSLT" expansion="Extensible Stylesheet Language Transformations" guide="/reference/xslt" inline="yes">
+    <alias>XSLT</alias>
+    <definition>A language for transforming trees. You can write a rule that matches each job element and turns it into an HTML list item. A program written in XSLT is called a stylesheet.</definition>
+  </term>
+  <term id="xsd" name="XSD" expansion="XML Schema Definition" guide="/reference/xsd" inline="yes">
+    <alias>XSD</alias>
+    <definition>A language for describing which elements and attributes a document can have and what values they accept. A schema can require a date attribute and reject a value such as tomorrow.</definition>
+  </term>
+  <term id="dtd" name="DTD" expansion="Document Type Definition" guide="/guide/validation" inline="yes">
+    <alias>DTD</alias>
+    <alias>DTDs</alias>
+    <definition>A set of declarations that can describe the allowed elements and attributes of an XML document and define entities such as named text substitutions.</definition>
+  </term>
+  <term id="schematron" name="Schematron" guide="/guide/validation" inline="yes">
+    <alias>Schematron</alias>
+    <definition>A language for checking rules about a document using XPath. An invoice rule could check that the sum of its line items matches the total and explain the mismatch in a report.</definition>
+  </term>
+  <term id="exi" name="EXI" expansion="Efficient XML Interchange" guide="/guide/formats#use-exi-for-xml-interchange" inline="yes">
+    <alias>EXI</alias>
+    <definition>A compact binary encoding for XML. An application can decode it to recover the XML data described by the chosen encoding options.</definition>
+  </term>
+  <term id="ixml" name="iXML" expansion="Invisible XML" guide="/guide/source-code" inline="yes">
+    <alias>iXML</alias>
+    <alias>Invisible XML</alias>
+    <definition>A language for describing the structure of text and how to represent it as XML. An iXML grammar can turn a spreadsheet formula into elements for its operators and operands.</definition>
+  </term>
+  <term id="tree-sitter" name="Tree-sitter" guide="/guide/source-code" inline="yes">
+    <alias>tree-sitter</alias>
+    <alias>Tree-sitter</alias>
+    <definition>A parser toolkit with grammars for languages such as JavaScript and C. SXML exposes the result as an XML tree, so an XPath expression can find things like variable declarations in source code.</definition>
+  </term>
+  <term id="namespace" name="XML namespace" guide="/reference/xpath">
+    <definition>A way to distinguish names that happen to be spelled the same. A prefix such as svg stands for a namespace URI, so svg:title and an unqualified title can name different elements.</definition>
+  </term>
+  <term id="qname" name="QName" expansion="qualified name" guide="/reference/xpath" inline="yes">
+    <alias>QName</alias>
+    <alias>QNames</alias>
+    <definition>A name that can be qualified by a namespace. In svg:title, the prefix svg is resolved to the namespace URI, and title is the local name. Different prefixes can stand for the same URI.</definition>
+  </term>
+  <term id="node" name="Node" guide="/guide/execution">
+    <definition>A distinct object in a document tree. A document, element, attribute, or piece of text can be a node. Two elements with the same spelling and content still have separate identities.</definition>
+  </term>
+  <term id="sequence" name="Sequence" guide="/guide/execution">
+    <definition>An ordered list of zero or more query items. In XPath, (1, 2, 3) is a sequence of three integers, while [1, 2, 3] is one array item that contains three integers.</definition>
+  </term>
+  <term id="atomic-value" name="Atomic value" guide="/guide/execution">
+    <definition>A single value with a type, such as a string, integer, date, or boolean. A query can extract the text from an XML element and cast it to an integer before doing arithmetic.</definition>
+  </term>
+  <term id="context" name="Context item" guide="/guide/execution" inline="yes">
+    <alias>context item</alias>
+    <definition>The item an expression is currently looking at, written as a dot in XPath. If you evaluate a relative path from a job element, its attribute @status comes from that job.</definition>
+  </term>
+  <term id="focus" name="Focus" guide="/guide/execution">
+    <definition>The current item, its position, and the number of items being processed. Inside an XPath filter, focus changes as the filter considers each candidate item.</definition>
+  </term>
+  <term id="serialization" name="Serialization" guide="/guide/formats" inline="yes">
+    <alias>serialization</alias>
+    <alias>serialize</alias>
+    <definition>Turning in-memory values into bytes someone else can read. A result containing job names could be serialized as JSON or as plain text, depending on what the next program expects.</definition>
+  </term>
+  <term id="streaming" name="Streaming" guide="/guide/streaming" inline="yes">
+    <alias>streaming</alias>
+    <alias>Streaming</alias>
+    <definition>Processing input or output in pieces as those pieces become available. A report that counts jobs can process one job at a time. Sorting every job may still need to retain all the sort keys.</definition>
+  </term>
+  <term id="retained-tree" name="Retained tree" guide="/guide/streaming" inline="yes">
+    <alias>retained tree</alias>
+    <alias>retained trees</alias>
+    <definition>A parsed document kept available for repeated access. Use one when you need to revisit nodes, inspect surrounding context, or run several different queries over the same document.</definition>
+  </term>
+  <term id="snapshot" name="Storage snapshot" guide="/guide/storage" inline="yes">
+    <alias>immutable generation</alias>
+    <alias>storage snapshot</alias>
+    <alias>snapshot storage</alias>
+    <definition>One fixed version of stored data. A reader can continue reading ranges from that version while a writer publishes a newer version separately.</definition>
+  </term>
+  <term id="ir" name="IR" expansion="intermediate representation" guide="/guide/execution#follow-the-execution-path" inline="yes">
+    <alias>IR</alias>
+    <alias>intermediate representation</alias>
+    <alias>intermediate representations</alias>
+    <definition>The compiler’s internal description of a program after reading its source. SXML can inspect it to choose how to run a query, for example by arranging a search to stop at the first match.</definition>
+  </term>
+  <term id="wasm" name="Wasm" expansion="WebAssembly" guide="/guide/javascript" inline="yes">
+    <alias>Wasm</alias>
+    <alias>WebAssembly</alias>
+    <definition>A portable instruction format that browsers and Node.js can run. SXML’s JavaScript package loads the C engine compiled to WebAssembly, then exposes it through JavaScript methods.</definition>
+  </term>
+  <term id="cli" name="CLI" expansion="command-line interface" guide="/reference/cli/" inline="yes">
+    <alias>CLI</alias>
+    <definition>The sxml terminal command and its subcommands, such as sxml xpath or sxml validate.</definition>
+  </term>
+  <term id="schema" name="Schema" guide="/guide/validation" inline="yes">
+    <alias>schema</alias>
+    <definition>A description of what a document may contain. For example, a jobs schema could require each job to have a name and allow only queued, running, or done as its status.</definition>
+  </term>
+  <term id="stylesheet" name="Stylesheet" guide="/reference/xslt" inline="yes">
+    <alias>stylesheet</alias>
+    <alias>stylesheets</alias>
+    <definition>A program written in XSLT. It can turn an XML tree into another tree, such as an HTML page, or produce text. A stylesheet can be run with different inputs.</definition>
+  </term>
+  <term id="static-context" name="Static context" guide="/guide/execution" inline="yes">
+    <alias>static context</alias>
+    <definition>Information the compiler needs before running an expression, such as what namespace prefixes mean and which variables are declared.</definition>
+  </term>
+  <term id="dynamic-context" name="Dynamic context" guide="/guide/execution" inline="yes">
+    <alias>dynamic context</alias>
+    <definition>Information supplied for a particular run, such as the document to search, the current item, or the value of an external variable.</definition>
+  </term>
+  <term id="register-vm" name="Register VM" expansion="register-based virtual machine" guide="/guide/execution#follow-the-execution-path" inline="yes">
+    <alias>register VM</alias>
+    <definition>The part of SXML that runs compiled instructions using numbered slots for temporary values. For example, one instruction can put a comparison result in a slot that another instruction uses to decide whether to keep an item.</definition>
+  </term>
+</documentation>

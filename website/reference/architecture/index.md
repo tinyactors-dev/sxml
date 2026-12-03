@@ -4,7 +4,7 @@ import ArchitectureMap from '../../.vitepress/theme/ArchitectureMap.vue'
 
 # SXML architecture
 
-SXML runs the same C engine in the command line, native applications, and JavaScript through WebAssembly. Readers turn bytes into events or retained nodes. Language front ends compile programs that consume XDM values and produce new values or results for a serializer.
+SXML reads structured data, runs a query or transformation, and writes the result. The CLI, native applications, and JavaScript through WebAssembly all use the same engine. The steps share a data model called XDM, which lets a program work with both document trees and ordinary values such as strings and numbers.
 
 <ArchitectureMap />
 

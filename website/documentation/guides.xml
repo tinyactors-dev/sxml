@@ -23,6 +23,8 @@
 - [Workload recipes](/guide/workloads) brings the choices together.
 ]]></section>
     <section title="Find an API or language construct"><![CDATA[
+Terms with a dotted underline open a short definition. You can also browse the [full glossary](/guide/glossary).
+
 [Public C API](/reference/c/) · [JavaScript and TypeScript API](/reference/javascript/) · [CLI](/reference/cli/) · [Language and function references](/reference/)
 
 The [documentation index for agents](/llms.txt) links to the API inventories, downloads, and implementation contracts. The View on GitHub links in the API references open the declaration in the commit that built the site.
@@ -116,7 +118,7 @@ Use `Processor.value` for structured JavaScript data. Plain objects become XDM m
 | Need | Entry point |
 | --- | --- |
 | Inspect a context tree and bind a few values | `Processor.compile` or `Processor.evaluate` |
-| Compile modules, use FLWOR, or change a tree | `Processor.compileQuery` |
+| Filter, group, and sort records with FLWOR, or update a document | `Processor.compileQuery` |
 | Run reusable tree-to-tree or document-to-text templates | `Processor.compileStylesheet` |
 | Work through input or output in chunks | [Streaming guide](/guide/streaming) |
 | Load documents and language modules under application policy | [Host services](/guide/hosts) and `Resolver` |
@@ -131,12 +133,24 @@ Initialize Wasm once per worker. Send operations as plain serializable messages 
   <page id="execution" title="Queries, transformations, and XDM">
     <summary>Choose an expression or program, supply the data it runs against, and decide how to consume its result.</summary>
     <section title="Choose the language boundary"><![CDATA[
-[XPath](/reference/xpath) is an expression language for selection, computation, and transformation of XDM values. [XQuery](/reference/xquery) adds modules, user-defined functions, FLWOR expressions, and update expressions. [XSLT](/reference/xslt) gives you rule dispatch, modes, templates, and result documents. Pick XPath for a reusable expression inside a host, XQuery for an analysis pipeline with queries and modules or [tree updates](/guide/updates), and XSLT when matching rules and output structures guide the transformation.
+[XPath](/reference/xpath) finds or computes values. Use it to select every queued job in a document.
+
+[XQuery](/reference/xquery) can turn that selection into a report. A FLWOR expression lets you write the work in stages. This one loops over jobs, filters by status, sorts by name, and returns each name.
+
+```xquery
+for $job in /jobs/job
+where $job/@status = 'queued'
+order by $job/@name
+return string($job/@name)
+```
+
+[XSLT](/reference/xslt) lets you write rules for reshaping a document. For the same jobs input, you could write a rule that turns every job element into an item in an HTML list.
+
 ]]></section>
     <section title="Understand what travels through a query"><![CDATA[
-An XML input becomes document and element nodes with identity and document order. An XDM sequence can contain nodes, atomic values, arrays, maps, or functions. A sequence of three integers is different from one array item that happens to contain three integers. Use `fn:parse-xml` or `fn:parse-json` when turning text into values inside an expression. Use [serialization](/guide/formats) to make output for a person or another process.
+An XML document becomes a tree of nodes. In `<jobs><job status="queued"/></jobs>`, the `jobs` element is the parent, `job` is its child, and `status` is an attribute on `job`. XDM is the shared data model that lets a query work with this tree alongside values like strings and numbers. An XDM sequence can contain nodes, atomic values, arrays, maps, or functions. A sequence of three integers is different from one array item that happens to contain three integers. Use `fn:parse-xml` or `fn:parse-json` when turning text into values inside an expression. Use [serialization](/guide/formats) to make output for a person or another process.
 
-Compilation fixes namespace bindings, variable declarations, function resolution, and static types. Evaluation supplies focus, external values, and runtime services. The same compiled program can be evaluated against different trees with the same static context. Use [prepared values](/guide/storage) for an application-specific reusable projection.
+When you compile a query, its static context tells the compiler what prefixes and variable names mean. When you run it, its dynamic context supplies the document to search and the values for that run. The same compiled program can be evaluated against different trees with the same static context. Use [prepared values](/guide/storage) for an application-specific reusable projection.
 ]]></section>
     <section title="Follow the execution path"><![CDATA[
 Front ends lower language constructs to shared expression and execution representations. Planning uses facts such as types, cardinality, order and the demand of consumers. For example, `fn:exists` can stop after its first result, and a repeated lookup of a typed attribute may use a retained index. Supported regions can run on the register VM. Other constructs use the general evaluator. Inspect `sxml xquery --explain` when benchmarking a particular shape, and compare answer equality before interpreting its performance.

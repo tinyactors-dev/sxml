@@ -50,6 +50,7 @@ function catalog(file) {
 const { pages } = catalog('guides.xml')
 const { modules } = catalog('modules.xml')
 const { notes } = catalog('notes.xml')
+const { glossary } = catalog('glossary.xml')
 const { notes: javascriptNotes } = catalog("javascript-notes.xml")
 catalogQuery.dispose()
 processor.dispose()
@@ -356,6 +357,34 @@ for (const name of readdirSync(exampleDirectory)) {
 }
 const exampleLanguages = { '.c': 'c', '.xq': 'xquery', '.mjs': 'js', '.html': 'html', '.txt': 'cmake' }
 const guideSidebar = [{ text: 'Documentation', link: '/guide/' }]
+const glossaryIds = new Set()
+const glossaryAliases = new Set()
+for (const term of glossary) {
+  if (!/^[a-z][a-z0-9-]*$/.test(term.id) || !term.name || !term.definition ||
+      !/^\/(?:guide|reference)\//.test(term.guide) || glossaryIds.has(term.id)) {
+    throw new Error('Invalid or duplicate glossary entry: ' + term.id)
+  }
+  glossaryIds.add(term.id)
+  for (const alias of term.aliases) {
+    if (!alias || glossaryAliases.has(alias)) throw new Error('Invalid or duplicate glossary alias: ' + alias)
+    glossaryAliases.add(alias)
+  }
+}
+glossary.sort((left, right) => left.name.localeCompare(right.name, 'en'))
+const glossaryPage = body(
+  '# Glossary',
+  'Plain-language definitions of terms used in the SXML guides.',
+  ...glossary.map(term => body(
+    '## ' + term.name + ' {#' + term.id + '}',
+    term.expansion && '**' + term.expansion + '**',
+    clean(term.definition),
+    markdownLink('Related guide', term.guide),
+  ).trim()),
+)
+write('guide/glossary.md', glossaryPage)
+write('guide/glossary-data.json', JSON.stringify(glossary))
+write('public/api/guides/glossary.md', glossaryPage)
+write('public/api/glossary.json', JSON.stringify(glossary, null, 2))
 const agentTopics = []
 for (const page of pages) {
   const path = page.id === 'index' ? '/guide/' : '/guide/' + page.id
@@ -390,6 +419,8 @@ for (const title of recipeNames) {
 }
 write('guide/javascript-recipes.md', body(...recipeParts))
 guideSidebar.push({ text: 'JavaScript binding recipes', link: '/guide/javascript-recipes' })
+guideSidebar.push({ text: 'Glossary', link: '/guide/glossary' })
+agentTopics.unshift('- [Glossary](' + domain + '/api/guides/glossary.md) · Plain-language definitions of terms used in the guides.')
 
 write('guide/sidebar.json', JSON.stringify({ guide: guideSidebar, c: cSidebar, javascript: jsSidebar, cli: cliSidebar }, null, 2))
 write('public/api/c.json', JSON.stringify({ commit, modules, symbols: c }, null, 2))

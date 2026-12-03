@@ -24,6 +24,19 @@ function linkExists(url) {
   return [route, route + '.html', route.replace(/\/$/, '') + '/index.html']
     .some(file => existsSync(join(site, file)) && !file.endsWith('/'))
 }
+for (const term of api('glossary')) checkAnchor('/guide/glossary#' + term.id)
+for (const [route, terms] of [
+  ['/guide/execution', ['xdm', 'flwor', 'static-context']],
+  ['/guide/javascript', ['xdm', 'flwor']],
+  ['/reference/architecture/', ['xdm']],
+]) {
+  const html = page(route)
+  for (const term of terms) {
+    const link = 'class="glossary-trigger" href="/guide/glossary#' + term + '"'
+    const occurrences = html.split(link).length - 1
+    if (occurrences !== 1) throw new Error('Expected one glossary trigger for ' + term + ' on ' + route)
+  }
+}
 for (const name of ['c', 'javascript']) {
   const { commit, symbols } = api(name)
   for (const entry of symbols) {

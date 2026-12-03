@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig, type DefaultTheme } from 'vitepress'
+import { glossaryPlugin } from './glossary.mjs'
 
 // Share the listing grammars with code blocks in the book and reference.
 const customGrammars = ['ixml', 'xquery'].map(name =>
@@ -65,7 +66,12 @@ export default defineConfig({
       rollupOptions: { output: { assetFileNames: 'assets/[name].[hash][extname]' } },
     },
   },
-  markdown: { languages: customGrammars },
+  markdown: {
+    languages: customGrammars,
+    config: markdown => glossaryPlugin(markdown, JSON.parse(
+      readFileSync(new URL("../guide/glossary-data.json", import.meta.url), "utf8"),
+    )),
+  },
   // The reference's data files are static files in public/, not pages.
   ignoreDeadLinks: [
     /^\/api\//,

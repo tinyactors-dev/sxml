@@ -10,6 +10,11 @@ map {
     "id": string(@id), "title": string(@title), "summary": normalize-space(summary),
     "sections": array { section ! local:section(.) }
   } },
+  "glossary": array { /documentation/term ! map {
+    "id": string(@id), "name": string(@name), "expansion": string(@expansion),
+    "guide": string(@guide), "definition": normalize-space(definition),
+    "aliases": array { if (@inline = "yes") then alias ! normalize-space(.) else () }
+  } },
   "modules": map:merge(/documentation/module ! map:entry(string(@id), map {
     "title": string(@title), "guide": string(@guide), "body": normalize-space(.)
   })),

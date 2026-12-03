@@ -9,6 +9,7 @@ build. The generated Markdown and downloads are ignored by Git.
 | Task-based guides and contracts for implementers | [guides.xml](../website/documentation/guides.xml) |
 | Module introductions and context for C entries | [modules.xml](../website/documentation/modules.xml) and [notes.xml](../website/documentation/notes.xml) |
 | JavaScript context beyond the declaration comments | [javascript-notes.xml](../website/documentation/javascript-notes.xml) |
+| Glossary and inline definitions | [glossary.xml](../website/documentation/glossary.xml) |
 | Runnable quickstarts | [examples](../website/documentation/examples/) |
 | CLI syntax and options | [command descriptors](../apps/sxml/program.c) and the [help snapshots](../website/documentation/cli-help/) |
 | CLI recipes and examples | [CLI README](../apps/sxml/README.md) |
@@ -20,6 +21,13 @@ to their references, such as a C identifier, a JavaScript member in
 Code blocks retain executable source. A section with `audience="agent"`
 appears as an expandable implementation contract on the website and
 as a regular section in the raw Markdown linked from `/llms.txt`.
+
+The glossary is generated as a page and an agent-readable download from
+the same entries. Give each term a stable ID, a short definition, and a
+guide URL. Add `inline="yes"` and one or more exact `alias` strings to
+show a popover on the first plain-text occurrence in a guide. Headings,
+links, and code examples keep their original text. For an explicit
+glossary link, use `/guide/glossary#TERM-ID`.
 
 The C reference uses Clang's C17 declarations, public macros and
 documentation comments. The JavaScript reference and TypeScript
