@@ -119,7 +119,10 @@ static void sem_target(sxml_ir_function_target t) {
         if (t.native_function->function_namespace==SXML_NAMESPACE_FUNCTIONS &&
             sxml_byte_view_equals(name,sxml_byte_view_from_c_string("op"))) sem_uses_operator=true;
         sem_string("builtin",t.native_function->local_name);
-        printf(" namespace=\"%s\"",t.native_function==&sxml_xslt_merge_text_nodes_function?"xslt-private":
+        printf(" namespace=\"%s\"",(t.native_function==&sxml_xslt_merge_text_nodes_function ||
+               (t.native_function->function_namespace==SXML_NAMESPACE_NONE &&
+                (sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("vacuous")) ||
+                 sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("remove-deemed-empty")))))?"xslt-private":
                t.native_function==&sxml_evaluator_run_time_closure_function?"closure-private":
                t.native_function->function_namespace==SXML_NAMESPACE_FUNCTIONS?"fn":
                t.native_function->function_namespace==SXML_NAMESPACE_ARRAY_FUNCTIONS?"array":

@@ -5,24 +5,31 @@ from .modules import checked_query
 
 # The executable definitions and their supporting functions live in these
 # XQuery modules. Function arities come from SXML's checked module.
-PROVIDERS = {'pad-string': 'strings', 'trim-space': 'strings', 'transitive-closure': 'graph'}
+PROVIDERS = {
+    ('fn', 'pad-string'): 'strings',
+    ('fn', 'trim-space'): 'strings',
+    ('fn', 'transitive-closure'): 'graph',
+    ('xslt-private', 'vacuous'): 'conditional-content',
+    ('xslt-private', 'remove-deemed-empty'): 'conditional-content',
+}
 
 
 def link(unit, frontend, work):
-    wanted = set()
+    wanted = {}
     for n in unit.iter():
-        if n.get('namespace') == 'fn':
-            name = n.get('builtin', n.get('name'))
-            if name in PROVIDERS:
-                arity = int(n.get('arity')) if 'arity' in n.attrib else len(n)
-                wanted.add((name,arity))
-    for provider in sorted({PROVIDERS[name] for name,_ in wanted}):
+        namespace = n.get('namespace')
+        name = n.get('builtin', n.get('name'))
+        provider = PROVIDERS.get((namespace, name))
+        if provider is not None:
+            arity = int(n.get('arity', len(n)))
+            wanted.setdefault(provider, {})[name, arity] = namespace
+    for provider, overloads in wanted.items():
         uri = 'urn:sxml:compiler:standard:' + provider
         file = Path(__file__).parent/'standard'/(provider+'.xqm')
         driver = work/('standard-'+provider+'.xq')
         driver.write_text(f'import module namespace std="{uri}" at "{file.as_uri()}"; ()')
         library = checked_query(frontend, driver, {file.as_uri(): file})
-        attach(unit, library, uri, wanted)
+        attach(unit, library, uri, overloads)
 
 
 def attach(unit, library, uri, wanted):
@@ -61,7 +68,8 @@ def attach(unit, library, uri, wanted):
         # Private implementation function signatures are never observable as
         # XDM values. SXML has already checked the body and all its direct calls.
         f.set('type','function')
-        if (f.get('name'), int(f.get('arity'))) in wanted: f.set('standard',f.get('name'))
+        overload=(f.get('name'), int(f.get('arity')))
+        if overload in wanted: f.set('standard',wanted[overload])
         for n in f.iter():
             need(n.tag not in ('function_definition','function_reference','global-ref','global_read') and
                  '-' not in n.get('type',''), 'compiler library body needs a cross-unit type or closure')

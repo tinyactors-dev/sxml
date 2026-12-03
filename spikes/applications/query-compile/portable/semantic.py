@@ -74,7 +74,7 @@ class Compiler:
         from .integer_ranges import candidates
         self.range_producers=candidates(self.fns.values())
         self.range_values=set()
-        self.standard={(f.get('standard'),int(f.get('arity'))):idx for idx,f in self.fns.items() if f.get('standard')}
+        self.standard={(f.get('standard'),f.get('name'),int(f.get('arity'))):idx for idx,f in self.fns.items() if f.get('standard')}
         self.gs={n.get('id'):n for n in unit.findall('global')}
         self.modules=[unit,*unit.findall('module')]
         self.module=0
@@ -609,8 +609,8 @@ class Compiler:
                         target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                         return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
-            if ns=='fn' and (name,len(args)) in self.standard:
-                return self.invoke(b,self.standard[name,len(args)],args)
+            if (ns,name,len(args)) in self.standard:
+                return self.invoke(b,self.standard[ns,name,len(args)],args)
             if ns=='fn' and name in ('unparsed-text','unparsed-text-lines','unparsed-text-available','unparsed-binary','json-doc','doc','doc-available'):
                 from .resources import specialize
                 embedded=specialize(self,b,n,name,args)
@@ -1096,7 +1096,7 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
-        if ns=='fn' and (name,arity) in self.standard:return self.invoke(b,self.standard[name,arity],args)
+        if (ns,name,arity) in self.standard:return self.invoke(b,self.standard[ns,name,arity],args)
         if arity==1 and ((ns=='fn' and name in ('jtree','jkey','jvalue')) or (ns=='array' and name in ('members','of-members'))):
             from .jnodes import builtin
             return builtin(self,b,ns,name,args)
@@ -1716,8 +1716,8 @@ class Compiler:
             seen.add(root)
             for n in root.iter():
                 nodes.append(n)
-                if n.get('namespace')=='fn':
-                    key=(n.get('builtin',n.get('name')),int(n.get('arity',len(n))))
+                if 'namespace' in n.attrib:
+                    key=(n.get('namespace'),n.get('builtin',n.get('name')),int(n.get('arity',len(n))))
                     if key in self.standard:pending.append(self.fns[self.standard[key]])
                 if n.get('function') in self.fns:pending.append(self.fns[n.get('function')])
                 if n.tag=='const':pending.append(self.cs[n.get('id')])
@@ -1821,7 +1821,7 @@ class Compiler:
         done_modes=set()
         def linked_references():
             for ns,name,arity,_ in self.native_refs:
-                if ns=='fn' and (name,arity) in self.standard:self.fn(self.standard[name,arity])
+                if (ns,name,arity) in self.standard:self.fn(self.standard[ns,name,arity])
             return self.todo
         while self.todo or self.modes-done_modes or linked_references():
             if not self.todo:
