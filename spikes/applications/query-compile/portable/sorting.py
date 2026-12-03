@@ -1,6 +1,6 @@
 """Stable merge sort shared by stylesheet, sequence and array lowering."""
 from .ir import call, element, lit, node, op, read
-from .semantic import (ARRAY, INT, MAP, STR, add1, both, data, each, eq, field,
+from .semantic import (ARRAY, DOUBLE, INT, MAP, STR, UNTYPED, add1, both, builder, data, each, eq, field, finish, push,
                        require, single, typed, value, vector_space)
 from .traversal import callback
 
@@ -21,6 +21,54 @@ def merge_rows(b,rows,scratch,count,before):
     no=yes.child(node('else'));no.write(scratch,add1(dst),element(rows,right));no.set(right,add1(right))
     merge.set(dst,add1(dst));runs.set(start,end)
     tmp=rounds.bind(rows);rounds.set(rows,scratch);rounds.set(scratch,tmp);rounds.set(width,op('mul',width,lit(2)))
+
+
+def key_order(c,b,left,right,mode):
+    def compare(block,x,y,collation):
+        order=block.bind(ONE)
+        def part(inner,item,i):
+            inner.branch(op('ge',i,read(y))).body.append(node('break'))
+            inner.set(order,call('compareAtomic',item,element(y,i),collation))
+            inner.branch(op('ne',order,ONE)).body.append(node('break'))
+        each(block,x,part)
+        tie=block.branch(eq(order,ONE))
+        tie.set(order,op('add',op('ge',read(x),read(y)),op('gt',read(x),read(y))))
+        return order
+    return c.operation(b,('key-order',),[left,right,mode],compare)
+
+
+def extreme(c,b,name,args,default):
+    items=args[0]
+    mode=c.collation(b,args[1] if len(args)>1 else None,default)
+    target=b.bind(ZERO)
+    if len(args)>2:
+        given=b.branch(read(args[2]));given.set(target,single(given,args[2]))
+        require(given,op('le',call('functionArity',target),ONE))
+    keys=vector_space(b,read(items))
+    def decorate(bb,it,i):
+        part=bb.vector([it]);key=bb.bind(part)
+        if len(args)>2:
+            given=bb.branch(target);given.set(key,callback(c,given,target,[part]))
+        atoms=bb.bind(call('atomizeSeq',key));converted=bb.bind(atoms)
+        def cast(inner,atom,j):
+            untyped=inner.branch(eq(read(atom),lit(UNTYPED)))
+            copy=untyped.branch(eq(converted,atoms));copy.set(converted,call('slice',atoms,ZERO,read(atoms)))
+            number=untyped.bind(call('toFloating',lit(DOUBLE),atom))
+            require(untyped,number,'FORG0001');untyped.write(converted,add1(j),number)
+        each(bb,atoms,cast);bb.write(keys,add1(i),converted)
+    each(b,items,decorate)
+    best=b.bind(c.empty)
+    def select(bb,key,i):
+        first=bb.branch(op('not',i));first.set(best,key)
+        rest=first.child(node('else'))
+        rest.branch(eq(key_order(c,rest,key,best,mode),lit(2 if name=='highest' else 0))).set(best,key)
+    each(b,keys,select)
+    out=builder(b)
+    def retain(bb,it,i):
+        hit=bb.branch(eq(key_order(c,bb,element(keys,i),best,mode),ONE))
+        push(hit,out,it)
+    each(b,items,retain)
+    return finish(b,out)
 
 
 def sort(c,b,array,name,args,default):
@@ -82,13 +130,7 @@ def sort(c,b,array,name,args,default):
             order=bb.bind(ONE)
             def by_key(inner,d,j):
                 left=inner.bind(element(data(x),j));right=inner.bind(element(data(y),j))
-                def compare(block,item,i):
-                    block.branch(op('ge',i,read(right))).body.append(node('break'))
-                    block.set(order,call('compareAtomic',item,element(right,i),data(d)))
-                    block.branch(op('ne',order,ONE)).body.append(node('break'))
-                each(inner,left,compare)
-                tie=inner.branch(eq(order,ONE))
-                tie.set(order,op('add',op('ge',read(left),read(right)),op('gt',read(left),read(right))))
+                inner.set(order,key_order(c,inner,left,right,data(d)))
                 inner.branch(field(d,2)).set(order,op('sub',lit(2),order))
                 inner.branch(op('ne',order,ONE)).body.append(node('break'))
             each(bb,defs,by_key)

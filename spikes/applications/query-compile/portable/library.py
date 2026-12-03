@@ -110,6 +110,20 @@ def builtin(c,ns,name,args,b,default):
     arity=len(args)
     from .node_functions import NAMES as node_names,builtin as node_builtin
     if ns=='fn' and name in node_names:return node_builtin(c,b,name,args)
+    if ns=='fn' and name=='unordered' and arity==1:return args[0]
+    if ns=='fn' and name=='insert-separator' and arity==2:
+        out=builder(b)
+        def separate(bb,it,i):
+            append(bb.branch(i),out,args[1]);push(bb,out,it)
+        each(b,args[0],separate)
+        return finish(b,out)
+    if ns=='fn' and name=='index-of-substring' and arity==2:
+        text=c.string_of(b,args[0]);needle=c.string_of(b,args[1]);out=builder(b)
+        fits=b.branch(op('ge',read(text),read(needle)))
+        def position(bb,i):
+            hit=bb.branch(call('slice_eq',text,i,needle));push(hit,out,box(hit,INT,add1(i)))
+        fits.loop(add1(op('sub',read(text),read(needle))),position)
+        return finish(b,out)
     if ns=='fn' and name=='void' and arity<=1:return c.empty
     if ns=='fn' and name=='function-arity' and arity==1:
         return value(b,INT,call('functionArity',single(b,args[0])))

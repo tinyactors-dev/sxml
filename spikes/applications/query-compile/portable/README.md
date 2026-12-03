@@ -328,3 +328,5 @@ Sliding and tumbling FLWOR windows use ordinary XQuery functions over the input 
 `fn:resolve-uri` applies RFC 3986 path merging and dot-segment removal to runtime strings. It preserves raw percent escapes, empty query and fragment delimiters, and the static base URI of a captured function item. The result has XDM type `xs:anyURI`. [URI resolution tests](tests/resolve_uri.py)
 
 At `fff936ddb`, all 49 applicable QT4 URI resolution cases passed across C, JS and Wasm. The remaining case requires the earlier rule for fragment identifiers in base URIs, which changed in 4.0. [URI resolution catalog](tests/reports/resolve-uri-all.xml)
+
+`fn:highest` and `fn:lowest` compute each key once, scan for the extreme key and return the original items tied with it in input order. They share lexicographic key comparison with sorting. Substring positions count Unicode scalars and include overlapping matches. Sequence separators preserve item identity and member boundaries. [Differential tests](tests/extreme_items.py)

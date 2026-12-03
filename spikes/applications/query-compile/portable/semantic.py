@@ -698,7 +698,7 @@ class Compiler:
                 return args[0]
             from .traversal import NAMES
             from .subsequence_search import NAMES as subsequences
-            if (ns=='fn' and (name in subsequences or name=='apply' or name=='json-to-xml' or name=='parse-json' and len(args)==2)) or name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
+            if (ns=='fn' and (name in subsequences or name in ('highest','lowest') or name=='apply' or name=='json-to-xml' or name=='parse-json' and len(args)==2)) or name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
                 return self.builtin(ns,name,args,b,self.default_collation(n))
             default=self.default_collation(n)
             return self.operation(b,('builtin',ns,name,len(args),default),args,lambda bb,*ss:self.builtin(ns,name,ss,bb,default))
@@ -1300,6 +1300,9 @@ class Compiler:
         if ns=='operator':
             from .operators import invoke
             return invoke(self,b,name,args,default)
+        if ns=='fn' and name in ('highest','lowest'):
+            from .sorting import extreme
+            return extreme(self,b,name,args,default)
         if ns in ('array','fn') and name in ('sort','sort-with','sort-by'):
             from .sorting import sort
             return sort(self,b,ns=='array',name,args,default)
@@ -1923,7 +1926,7 @@ class Compiler:
                                   n.get('type') in ('document','untypedAtomic') for n in nodes)
         self.floats=(self.untyped or bool(boundary & {'f32','f64'}) or
                      any(n.tag in ('float','double') or n.get('type') in ('float','double','numeric') or
-                         n.get('builtin') in ('number','parse-json','json-doc') or n.get('namespace')=='xs' and n.get('name') in ('float','double','numeric') or n.get('namespace')=='math' or
+                         n.get('builtin',n.get('name')) in ('number','parse-json','json-doc','highest','lowest') or n.get('namespace')=='xs' and n.get('name') in ('float','double','numeric') or n.get('namespace')=='math' or
                          n.tag=='qname' and n.get('uri')=='http://www.w3.org/2005/xpath-functions/math'
                          for n in nodes))
         self.calendars=('calendar-internal','calendar-value',6) in self.standard
