@@ -77,6 +77,9 @@ def builtin(c,ns,name,args,b,default):
         ns=='array' and name=='index-of' and len(args) in (2,3)):
         from .deep_equal import compare
         return compare(c,ns,args,b,default)
+    if ns=='fn' and name in ('contains-token','collation-key','collation-available'):
+        from .collation_functions import builtin as collation_builtin
+        return collation_builtin(c,name,args,b,default)
     if ns=='fn' and name=='replicate' and len(args)==2:
         sequence, count = args
         amount = single(b, count)

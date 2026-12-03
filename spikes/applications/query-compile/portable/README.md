@@ -111,6 +111,8 @@ The selected QT4 suites exercise expressions from the vendored W3C catalog on al
 
 For a constant pattern in `fn:matches`, the build uses SXML’s regex parser and Unicode tables and can specialize alternation, repetition, character classes, anchors, word boundaries and matching flags into a deterministic automaton. Its generated loop reads Unicode scalars from the input, with one state transition per scalar. Static backreferences, lookaround and large counted loops are outside this lowering. The compiler limits transition-table expansion. [Regex lowering](regex_automata.py) · [Cross-target runtime tests](tests/regex_automata.py)
 
+Compiled collation keys use the same three-byte primary weights as SXML for the codepoint, HTML ASCII case-insensitive and Unicode case-insensitive collations. Whole-token matching splits on XML whitespace. Relative collation URIs and UCA tailoring remain open. [Collation key tests](tests/collation_keys.py)
+
 Temporal values, user-defined schema types, general regex functions, Unicode Collation Algorithm tailoring, namespace fixup, general resource access and serialization remain open. The public ABI describes concrete shapes. The generic internal representation adds allocations when the program cannot use the unboxed route.
 
 Performance depends on the residual program. Document tape scans, copying immutable arrays and materializing result batches can dominate their examples. The tests establish semantic agreement for the exercised inputs. Production throughput and latency need workload-specific benchmarks.
