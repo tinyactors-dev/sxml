@@ -171,6 +171,11 @@ def emit(program,js,selections=None,map_config=None):
                 immediate=d.bit_length()-1 if k=='div' else d-1
                 suffix='' if js else 'u'
                 return f'({es[0]} {operator} {immediate}{suffix})'
+        if k in ('wrap-add','wrap-mul'):
+            if js:
+                return f'(({es[0]} + {es[1]}) >>> 0)' if k=='wrap-add' else f'(Math.imul({es[0]},{es[1]}) >>> 0)'
+            operator='+' if k=='wrap-add' else '*'
+            return f'((uint32_t)({es[0]} {operator} {es[1]}))'
         if k in OPS:
             x=f'({es[0]} {OPS[k]} {es[1]})'
             if js and k=='and': return '+Boolean('+x+')'

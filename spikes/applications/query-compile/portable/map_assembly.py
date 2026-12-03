@@ -35,15 +35,13 @@ def assemble(c, name, args, b):
 
     # Each entry owns a private value builder in combine mode. Appending a
     # repeated key does not copy an ever-growing prefix or mutate the input.
-    entries=builder(b)
+    from .map_index import register
+    register(c)
+    entries=builder(b);index=b.record([ZERO,ZERO,ZERO])
     def insert(bb,key,seq):
-        link=bb.bind(data(entries))
-        scan=bb.child(node('while',link))
-        match=scan.branch(call('sameAtomic',read(read(link)),key,ZERO))
-        match.body.append(node('break'));scan.set(link,data(link))
-        found=bb.branch(link)
+        slot=bb.bind(call('mapAssemblySlot',index,entries,key));entry=bb.bind(read(slot))
+        found=bb.branch(entry)
         require(found,op('ne',policy,lit(REJECT)),'FOJS0003')
-        entry=found.bind(read(link))
         last=found.branch(eq(policy,lit(LAST)))
         last.write(entry,ZERO,key);last.write(entry,lit(1),seq)
         combined=found.branch(eq(policy,lit(COMBINE)))
@@ -56,7 +54,7 @@ def assemble(c, name, args, b):
         payload=missing.bind(seq)
         joining=missing.branch(eq(policy,lit(COMBINE)))
         joining.set(payload,builder(joining));append(joining,payload,seq)
-        push(missing,entries,missing.record([key,payload]))
+        pair=missing.record([key,payload]);push(missing,entries,pair);missing.write(slot,ZERO,pair)
 
     def consume(bb,it,i):
         if merge:
