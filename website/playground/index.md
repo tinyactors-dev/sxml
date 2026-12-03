@@ -2,7 +2,7 @@
 title: SXML playground
 aside: false
 sidebar: false
-description: Explore Estonia with XQuery or review a TypeScript migration using XML syntax trees.
+description: Explore Estonia and investigate real Kubernetes CI reports with editable XQuery.
 ---
 
 <script setup>
@@ -18,9 +18,9 @@ import OsmPlayground from '../.vitepress/theme/OsmPlayground.vue'
     <strong>Explore Estonia</strong>
     <span>Query towns, railways, and lighthouses on a map.</span>
   </a>
-  <a href="/playground/migration">
-    <strong>Review a TypeScript migration</strong>
-    <span>Trace a proposed edit from the diff back to its source.</span>
+  <a href="/playground/kubernetes">
+    <strong>Investigate Kubernetes CI</strong>
+    <span>Compare real test runs and trace a failure back to its report.</span>
   </a>
 </nav>
 

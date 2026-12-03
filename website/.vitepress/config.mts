@@ -75,6 +75,7 @@ export default defineConfig({
   // The reference's data files are static files in public/, not pages.
   ignoreDeadLinks: [
     /^\/api\//,
+    /^\/playground\/kubernetes-ci\.xml$/,
     /^\/llms\.txt$/,
     /^\/reference\/functions\.(xml|xsd)$/,
     /^\/book\/assets\/loan(?:-one-off)?\.xlsx$/,

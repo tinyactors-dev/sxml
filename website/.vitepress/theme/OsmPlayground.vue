@@ -42,7 +42,7 @@ function stopWorker() {
 
 function getWorker() {
   if (worker) return worker
-  const next = new Worker(new URL('./osm-playground.worker.ts', import.meta.url), { type: 'module' })
+  const next = new Worker(new URL('./query-playground.worker.ts', import.meta.url), { type: 'module' })
   worker = next
   next.onmessage = ({ data }: MessageEvent<{ result?: ViewerResult; error?: string; ready: boolean }>) => {
     if (worker !== next) return

@@ -9,18 +9,28 @@ let processor: ReturnType<Awaited<ReturnType<typeof load>>['createProcessor']> |
 let context: ReturnType<NonNullable<typeof processor>['parse']> | undefined
 
 self.onmessage = async ({ data }: MessageEvent<{
-  program: string; runtime?: ExerciseRuntime; xml?: string
+  program: string; runtime?: ExerciseRuntime; xml?: string; variables?: Record<string, string>; textOutput?: boolean
 }>) => {
   try {
     if (data.runtime) engine ??= load(data.runtime)
     if (!engine) throw new Error('The XQuery engine did not start.')
     processor ??= (await engine).createProcessor()
     if (data.xml !== undefined) context = processor.parse(data.xml)
-    if (!context) throw new Error('The Estonia dataset did not load.')
+    if (!context) throw new Error('The dataset did not load.')
     const query = processor.compileQuery(data.program)
     try {
-      const value = query.evaluate({ context })
+      const value = query.evaluate({ context, variables: data.variables })
       try {
+        if (data.textOutput) {
+          const text = value.serialize({ method: 'text' })
+          const raw = text.slice(0, resultLimit)
+          const result: ViewerResult = {
+            raw, truncated: text.length > resultLimit,
+            documents: [{ name: 'handoff.md', text: raw, language: 'text' }],
+          }
+          self.postMessage({ ready: true, result })
+          return
+        }
         let json: string | undefined
         try {
           json = value.serialize({ method: 'json' })
@@ -36,7 +46,12 @@ self.onmessage = async ({ data }: MessageEvent<{
         }
         const raw = json !== undefined && json.length > resultLimit ? json
           : value.serialize({ method: 'adaptive', indent: true })
-        self.postMessage({ ready: true, result: { raw: raw.slice(0, resultLimit), truncated: raw.length > resultLimit } satisfies ViewerResult })
+        const truncated = raw.length > resultLimit
+        const result: ViewerResult = { raw: raw.slice(0, resultLimit), truncated }
+        if (!truncated && /^\s*<[A-Za-z_]/.test(raw)) {
+          result.documents = [{ name: 'result.xml', text: raw, language: 'xml' }]
+        }
+        self.postMessage({ ready: true, result })
       } finally {
         value.dispose()
       }
