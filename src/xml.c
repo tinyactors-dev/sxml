@@ -1688,19 +1688,6 @@ static bool sxml_xml_has_builder(const sxml_xml_document *document) {
 }
 
 /* An empty location, for events of check mode, which are not sent. */
-static sxml_source_location sxml_xml_event_location(sxml_xml_document *document,
-                                                    const sxml_xml_frame *frame,
-                                                    TSNode node) {
-    if (!sxml_xml_has_builder(document)) {
-        return (sxml_source_location){
-            .source_name = {.bytes = NULL, .byte_count = 0},
-            .line_number = 0,
-            .column_number = 0,
-            .byte_offset = 0};
-    }
-    return sxml_xml_node_location(document, frame, node);
-}
-
 static sxml_status sxml_xml_send_text(sxml_xml_document *document,
                                       const sxml_text_event *event) {
     if (!sxml_xml_has_builder(document) || event->text.byte_count == 0) {
@@ -3877,8 +3864,7 @@ static sxml_status sxml_xml_has_duplicate(sxml_xml_document *document,
    standalone="yes", a declaration from external markup must not change an
    attribute: by supplying its default or by normalizing it further. */
 static sxml_status sxml_xml_report_standalone(const sxml_xml_document *document,
-                                              const sxml_xml_frame *frame,
-                                              TSNode node) {
+                                              sxml_source_location location) {
     return sxml_xml_report_validity(
         document,
         (sxml_xml_validity_failure){
@@ -3886,13 +3872,12 @@ static sxml_status sxml_xml_report_standalone(const sxml_xml_document *document,
                 "VC: Standalone Document Declaration: a declaration outside the "
                 "document entity changes an attribute of a standalone document "
                 "(XML 1.0, section 2.9)"),
-            .location = sxml_xml_node_location((sxml_xml_document *)document, frame,
-                                               node)});
+            .location = location});
 }
 
 /* A specified attribute and its definition, which may be NULL. */
 typedef struct sxml_xml_attribute_check {
-    sxml_xml_frame_node tag;
+    sxml_source_location location;
     sxml_byte_view attribute_name;
     sxml_byte_view value;
     const sxml_xml_attribute_definition *definition;
@@ -3943,9 +3928,7 @@ static sxml_status sxml_xml_check_attribute(const sxml_xml_document *document,
     return sxml_xml_report_validity(
         document, (sxml_xml_validity_failure){
                       .description = description,
-                      .location = sxml_xml_node_location((sxml_xml_document *)document,
-                                                         check->tag.frame,
-                                                         check->tag.node)});
+                      .location = check->location});
 }
 
 /* A tag to collect the attributes of. */
@@ -3953,6 +3936,149 @@ typedef struct sxml_xml_tag {
     TSNode node;
     sxml_byte_view element_name;
 } sxml_xml_tag;
+
+/* A specified attribute after XML whitespace and reference normalization. */
+typedef struct sxml_xml_specified_attribute {
+    sxml_byte_view name;
+    size_t value_start;
+    uint32_t first_definition;
+    sxml_source_location location;
+} sxml_xml_specified_attribute;
+
+static sxml_status sxml_xml_append_attribute(sxml_xml_document *document,
+                                            const sxml_xml_specified_attribute *attribute) {
+    sxml_xml_parser *parser = document->parser;
+    sxml_status status;
+    const sxml_xml_attribute_definition *definition =
+        sxml_xml_find_definition(&parser->dtd,
+                                 (sxml_xml_definition_lookup){
+                                     .first_definition = attribute->first_definition,
+                                     .attribute_name = attribute->name});
+    sxml_byte_range value = {
+        .byte_offset = attribute->value_start,
+        .byte_count = parser->attribute_values.byte_count - attribute->value_start};
+    const sxml_xml_attribute_type attribute_type =
+        definition == NULL ? SXML_XML_ATTRIBUTE_TYPE_CDATA
+                           : definition->attribute_type;
+    /* An empty value may have no buffer yet: nothing to collapse, and
+       no offset to apply to a null pointer. */
+    if (attribute_type != SXML_XML_ATTRIBUTE_TYPE_CDATA &&
+        value.byte_count != 0) {
+        const size_t written_byte_count = value.byte_count;
+        value.byte_count = sxml_xml_collapse_spaces((sxml_memory_view){
+            .bytes = parser->attribute_values.bytes + attribute->value_start,
+            .byte_count = value.byte_count});
+        parser->attribute_values.byte_count =
+            attribute->value_start + value.byte_count;
+        if (document->is_standalone &&
+            definition->is_declared_in_external_markup &&
+            value.byte_count != written_byte_count) {
+            status = sxml_xml_report_standalone(document, attribute->location);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+        }
+    }
+    if (document->validates) {
+        status = sxml_xml_check_attribute(
+            document, &(sxml_xml_attribute_check){
+                          .location = attribute->location,
+                          .attribute_name = attribute->name,
+                          .value = sxml_xml_buffer_view(
+                              &parser->attribute_values, value),
+                          .definition = definition});
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    void *element = NULL;
+    status = sxml_xml_array_push(&parser->attributes, &element);
+    if (status != SXML_STATUS_OK) {
+        return sxml_xml_fail_resource(document, status);
+    }
+    *(sxml_xml_attribute *)element = (sxml_xml_attribute){
+        .qualified_name = attribute->name,
+        .value = value,
+        .is_defaulted = false,
+        .attribute_type = attribute_type,
+        .location = attribute->location,
+        .is_namespace_declaration = false,
+        .attribute_name = {.index = 0},
+        .namespace_prefix = {.index = 0},
+    };
+    return SXML_STATUS_OK;
+}
+
+typedef struct sxml_xml_attribute_header {
+    uint32_t first_definition;
+    sxml_source_location location;
+} sxml_xml_attribute_header;
+
+static sxml_status sxml_xml_finish_attributes(sxml_xml_document *document,
+                                             const sxml_xml_attribute_header *header) {
+    sxml_xml_parser *parser = document->parser;
+    sxml_xml_duplicate_result duplicate = {.has_duplicate = false};
+    sxml_status status = sxml_xml_has_duplicate(
+        document, (sxml_xml_duplicate_search){.compares_expanded_names = false},
+        &duplicate);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (duplicate.has_duplicate) {
+        return sxml_xml_fail(
+            document, (sxml_xml_failure){
+                          .status = SXML_STATUS_MALFORMED_INPUT,
+                          .location = header->location,
+                          .description = SXML_XML_TEXT(
+                              "WFC: Unique Att Spec: an attribute name appears "
+                              "twice in one tag (XML 1.0, section 3.1)")});
+    }
+    const size_t specified_count = parser->attributes.element_count;
+    for (uint32_t number = header->first_definition; number != 0;) {
+        const sxml_xml_attribute_definition *definition =
+            sxml_xml_dtd_get_definition(&parser->dtd, number);
+        number = definition->next_definition;
+        if (!definition->has_default_value) {
+            continue;
+        }
+        const sxml_byte_view name =
+            sxml_xml_dtd_text(&parser->dtd, definition->attribute_name);
+        bool is_specified = false;
+        for (size_t attribute_index = 0;
+             attribute_index < specified_count && !is_specified;
+             attribute_index++) {
+            is_specified = sxml_byte_view_equals(
+                sxml_xml_attribute_at(document, attribute_index)
+                    ->qualified_name,
+                name);
+        }
+        if (is_specified) {
+            continue;
+        }
+        if (document->is_standalone && definition->is_declared_in_external_markup) {
+            status = sxml_xml_report_standalone(document, header->location);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+        }
+        void *element = NULL;
+        status = sxml_xml_array_push(&parser->attributes, &element);
+        if (status != SXML_STATUS_OK) {
+            return sxml_xml_fail_resource(document, status);
+        }
+        *(sxml_xml_attribute *)element = (sxml_xml_attribute){
+            .qualified_name = name,
+            .value = definition->default_value,
+            .is_defaulted = true,
+            .attribute_type = definition->attribute_type,
+            .location = header->location,
+            .is_namespace_declaration = false,
+            .attribute_name = {.index = 0},
+            .namespace_prefix = {.index = 0},
+        };
+    }
+    return SXML_STATUS_OK;
+}
 
 /*
  * Collects the attributes of a start tag with normalized values, checks
@@ -4012,126 +4138,20 @@ static sxml_status sxml_xml_collect_attributes(sxml_xml_document *document,
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        const sxml_xml_attribute_definition *definition =
-            sxml_xml_find_definition(&parser->dtd,
-                                     (sxml_xml_definition_lookup){
-                                         .first_definition = first_definition,
-                                         .attribute_name = name});
-        sxml_byte_range value = {
-            .byte_offset = value_start,
-            .byte_count = parser->attribute_values.byte_count - value_start};
-        const sxml_xml_attribute_type attribute_type =
-            definition == NULL ? SXML_XML_ATTRIBUTE_TYPE_CDATA
-                               : definition->attribute_type;
-        /* An empty value may have no buffer yet: nothing to collapse, and
-           no offset to apply to a null pointer. */
-        if (attribute_type != SXML_XML_ATTRIBUTE_TYPE_CDATA &&
-            value.byte_count != 0) {
-            const size_t written_byte_count = value.byte_count;
-            value.byte_count = sxml_xml_collapse_spaces((sxml_memory_view){
-                .bytes = parser->attribute_values.bytes + value_start,
-                .byte_count = value.byte_count});
-            parser->attribute_values.byte_count =
-                value_start + value.byte_count;
-            if (document->is_standalone &&
-                definition->is_declared_in_external_markup &&
-                value.byte_count != written_byte_count) {
-                status = sxml_xml_report_standalone(document, frame, child);
-                if (status != SXML_STATUS_OK) {
-                    return status;
-                }
-            }
-        }
-        if (document->validates) {
-            status = sxml_xml_check_attribute(
-                document, &(sxml_xml_attribute_check){
-                              .tag = {.frame = frame, .node = child},
-                              .attribute_name = name,
-                              .value = sxml_xml_buffer_view(
-                                  &parser->attribute_values, value),
-                              .definition = definition});
-            if (status != SXML_STATUS_OK) {
-                return status;
-            }
-        }
-        void *element = NULL;
-        status = sxml_xml_array_push(&parser->attributes, &element);
+        status = sxml_xml_append_attribute(
+            document, &(sxml_xml_specified_attribute){
+                          .name = name, .value_start = value_start,
+                          .first_definition = first_definition,
+                          .location = sxml_xml_node_location(document, frame, child)});
         if (status != SXML_STATUS_OK) {
-            return sxml_xml_fail_resource(document, status);
+            return status;
         }
-        *(sxml_xml_attribute *)element = (sxml_xml_attribute){
-            .qualified_name = name,
-            .value = value,
-            .is_defaulted = false,
-            .attribute_type = attribute_type,
-            .location = sxml_xml_event_location(document, frame, child),
-            .is_namespace_declaration = false,
-            .attribute_name = {.index = 0},
-            .namespace_prefix = {.index = 0},
-        };
     }
     sxml_xml_release_children(document, children);
-    sxml_xml_duplicate_result duplicate = {.has_duplicate = false};
-    sxml_status status = sxml_xml_has_duplicate(
-        document, (sxml_xml_duplicate_search){.compares_expanded_names = false},
-        &duplicate);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    if (duplicate.has_duplicate) {
-        return sxml_xml_fail_at(
-            document, (sxml_xml_node_failure){
-                          .frame = frame,
-                          .node = tag->node,
-                          .description = SXML_XML_TEXT(
-                              "WFC: Unique Att Spec: an attribute name appears "
-                              "twice in one tag (XML 1.0, section 3.1)")});
-    }
-    const size_t specified_count = parser->attributes.element_count;
-    for (uint32_t number = first_definition; number != 0;) {
-        const sxml_xml_attribute_definition *definition =
-            sxml_xml_dtd_get_definition(&parser->dtd, number);
-        number = definition->next_definition;
-        if (!definition->has_default_value) {
-            continue;
-        }
-        const sxml_byte_view name =
-            sxml_xml_dtd_text(&parser->dtd, definition->attribute_name);
-        bool is_specified = false;
-        for (size_t attribute_index = 0;
-             attribute_index < specified_count && !is_specified;
-             attribute_index++) {
-            is_specified = sxml_byte_view_equals(
-                sxml_xml_attribute_at(document, attribute_index)
-                    ->qualified_name,
-                name);
-        }
-        if (is_specified) {
-            continue;
-        }
-        if (document->is_standalone && definition->is_declared_in_external_markup) {
-            status = sxml_xml_report_standalone(document, frame, tag->node);
-            if (status != SXML_STATUS_OK) {
-                return status;
-            }
-        }
-        void *element = NULL;
-        status = sxml_xml_array_push(&parser->attributes, &element);
-        if (status != SXML_STATUS_OK) {
-            return sxml_xml_fail_resource(document, status);
-        }
-        *(sxml_xml_attribute *)element = (sxml_xml_attribute){
-            .qualified_name = name,
-            .value = definition->default_value,
-            .is_defaulted = true,
-            .attribute_type = definition->attribute_type,
-            .location = sxml_xml_event_location(document, frame, tag->node),
-            .is_namespace_declaration = false,
-            .attribute_name = {.index = 0},
-            .namespace_prefix = {.index = 0},
-        };
-    }
-    return SXML_STATUS_OK;
+    return sxml_xml_finish_attributes(
+        document, &(sxml_xml_attribute_header){
+                      .first_definition = first_definition,
+                      .location = sxml_xml_node_location(document, frame, tag->node)});
 }
 
 /* Finds the namespace a prefix is bound to in scope. */
@@ -4171,7 +4191,7 @@ static const sxml_byte_view sxml_xml_reserved_namespace_description =
 
 /* Records the namespace declaration in attribute (NS 1.0, section 3). */
 static sxml_status sxml_xml_declare_namespace(sxml_xml_document *document,
-                                              const sxml_xml_frame *frame,
+                                              sxml_source_location tag_location,
                                               sxml_xml_attribute *attribute) {
     sxml_name_pool *name_pool = document->parser->configuration.name_pool;
     const sxml_byte_view value = sxml_xml_attribute_value(document, attribute);
@@ -4186,8 +4206,7 @@ static sxml_status sxml_xml_declare_namespace(sxml_xml_document *document,
                                     sxml_xml_reserved_namespace_description,
                                 .location = attribute->location};
     if (failure.location.line_number == 0) {
-        failure.location = sxml_xml_node_location(
-            document, frame, ts_tree_cursor_current_node(&frame->cursor));
+        failure.location = tag_location;
     }
     const bool is_xml_prefix =
         sxml_byte_view_equals(declared_prefix, SXML_XML_TEXT("xml"));
@@ -4329,7 +4348,7 @@ static bool sxml_xml_is_namespace_declaration_name(sxml_byte_view name) {
 
 /* Sends start_element, the namespace bindings and the attributes. */
 typedef struct sxml_xml_element_header {
-    TSNode tag_node;
+    sxml_source_location location;
     const sxml_xml_resolved_name *element;
     size_t scope_start;
 } sxml_xml_element_header;
@@ -4355,7 +4374,6 @@ static sxml_byte_view sxml_xml_entity_base_uri(const sxml_xml_document *document
 }
 
 static sxml_status sxml_xml_send_header(sxml_xml_document *document,
-                                        const sxml_xml_frame *frame,
                                         const sxml_xml_element_header *header) {
     if (!sxml_xml_has_builder(document)) {
         return SXML_STATUS_OK;
@@ -4371,8 +4389,7 @@ static sxml_status sxml_xml_send_header(sxml_xml_document *document,
             .is_idrefs = false,
             .is_nilled = false,
             .ignores_parent_namespaces = false,
-            .location =
-                sxml_xml_node_location(document, frame, header->tag_node),
+            .location = header->location,
             .entity_base_uri = sxml_xml_entity_base_uri(document)});
     const sxml_xml_array *bindings = &document->parser->namespace_bindings;
     for (size_t binding_index = header->scope_start;
@@ -4418,8 +4435,7 @@ static sxml_status sxml_xml_send_header(sxml_xml_document *document,
  * section 6.3). xml:id makes an ID (xml:id 1.0, section 4).
  */
 static sxml_status sxml_xml_resolve_attributes(sxml_xml_document *document,
-                                               const sxml_xml_frame *frame,
-                                               TSNode tag_node) {
+                                               sxml_source_location location) {
     sxml_xml_parser *parser = document->parser;
     const size_t attribute_count = parser->attributes.element_count;
     for (size_t attribute_index = 0; attribute_index < attribute_count;
@@ -4441,7 +4457,7 @@ static sxml_status sxml_xml_resolve_attributes(sxml_xml_document *document,
         if (status != SXML_STATUS_OK) {
             return sxml_xml_report_name(
                 document, status,
-                sxml_xml_node_location(document, frame, tag_node));
+                location);
         }
         attribute->attribute_name = resolved.name;
         attribute->namespace_prefix = resolved.namespace_prefix;
@@ -4479,10 +4495,10 @@ static sxml_status sxml_xml_resolve_attributes(sxml_xml_document *document,
         document, (sxml_xml_duplicate_search){.compares_expanded_names = true},
         &duplicate);
     if (status == SXML_STATUS_OK && duplicate.has_duplicate) {
-        return sxml_xml_fail_at(
-            document, (sxml_xml_node_failure){
-                          .frame = frame,
-                          .node = tag_node,
+        return sxml_xml_fail(
+            document, (sxml_xml_failure){
+                          .status = SXML_STATUS_MALFORMED_INPUT,
+                          .location = location,
                           .description = SXML_XML_TEXT(
                               "NSC: Attributes Unique: two attributes have the "
                               "same expanded name (Namespaces in XML 1.0, "
@@ -4521,12 +4537,14 @@ static sxml_status sxml_xml_end_element(sxml_xml_document *document) {
     return document->builder.operations->end_element(document->builder.state);
 }
 
-/* [40] STag and [44] EmptyElemTag. */
-static sxml_status sxml_xml_start_element(sxml_xml_document *document,
-                                          const sxml_xml_frame *frame,
-                                          TSNode tag_node) {
-    sxml_xml_parser *parser = document->parser;
-    const uint32_t maximum_depth = parser->configuration.limits.maximum_depth;
+typedef struct sxml_xml_start_tag {
+    sxml_byte_view name;
+    sxml_source_location location;
+} sxml_xml_start_tag;
+
+static sxml_status sxml_xml_check_start_tag(sxml_xml_document *document,
+                                          const sxml_xml_start_tag *tag) {
+    const uint32_t maximum_depth = document->parser->configuration.limits.maximum_depth;
     if (maximum_depth != 0 && document->element_depth >= maximum_depth) {
         return sxml_xml_fail(
             document,
@@ -4534,12 +4552,10 @@ static sxml_status sxml_xml_start_element(sxml_xml_document *document,
                 .status = SXML_STATUS_LIMIT_EXCEEDED,
                 .description = SXML_XML_TEXT(
                     "elements are nested deeper than the configured maximum"),
-                .location = sxml_xml_node_location(document, frame, tag_node)});
+                .location = tag->location});
     }
-    const sxml_byte_view element_name =
-        sxml_xml_tag_name_text(frame, tag_node);
     if (document->element_depth == 0 && document->has_doctype &&
-        !sxml_byte_view_equals(element_name, document->doctype_name)) {
+        !sxml_byte_view_equals(tag->name, document->doctype_name)) {
         const sxml_status status = sxml_xml_report_validity(
             document,
             (sxml_xml_validity_failure){
@@ -4547,20 +4563,23 @@ static sxml_status sxml_xml_start_element(sxml_xml_document *document,
                     "VC: Root Element Type: the document element's name must be "
                     "the name of the document type declaration (XML 1.0, "
                     "section 2.8)"),
-                .location = sxml_xml_node_location(document, frame, tag_node)});
+                .location = tag->location});
         if (status != SXML_STATUS_OK) {
             return status;
         }
     }
-    sxml_status status = sxml_xml_collect_attributes(
-        document, frame,
-        &(sxml_xml_tag){.node = tag_node, .element_name = element_name});
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
+    return SXML_STATUS_OK;
+}
+
+/* Attributes have been normalized and defaulted before namespace resolution. */
+static sxml_status sxml_xml_open_tag(sxml_xml_document *document,
+                                   const sxml_xml_start_tag *tag) {
+    sxml_xml_parser *parser = document->parser;
+    const sxml_byte_view element_name = tag->name;
+    const sxml_source_location location = tag->location;
     const size_t scope_start = parser->namespace_bindings.element_count;
     void *element = NULL;
-    status = sxml_xml_array_push(&parser->element_scopes, &element);
+    sxml_status status = sxml_xml_array_push(&parser->element_scopes, &element);
     if (status != SXML_STATUS_OK) {
         return sxml_xml_fail_resource(document, status);
     }
@@ -4606,14 +4625,14 @@ static sxml_status sxml_xml_start_element(sxml_xml_document *document,
             continue;
         }
         if (!sxml_xml_split_name(attribute->qualified_name).is_qualified_name) {
-            return sxml_xml_fail_at(
+            return sxml_xml_fail(
                 document,
-                (sxml_xml_node_failure){
-                    .frame = frame,
-                    .node = tag_node,
+                (sxml_xml_failure){
+                    .status = SXML_STATUS_MALFORMED_INPUT,
+                    .location = location,
                     .description = sxml_xml_qualified_name_description});
         }
-        status = sxml_xml_declare_namespace(document, frame, attribute);
+        status = sxml_xml_declare_namespace(document, location, attribute);
         if (status != SXML_STATUS_OK) {
             return status;
         }
@@ -4629,17 +4648,31 @@ static sxml_status sxml_xml_start_element(sxml_xml_document *document,
     if (status != SXML_STATUS_OK) {
         return sxml_xml_report_name(
             document, status,
-            sxml_xml_node_location(document, frame, tag_node));
+            location);
     }
-    status = sxml_xml_resolve_attributes(document, frame, tag_node);
+    status = sxml_xml_resolve_attributes(document, location);
     if (status != SXML_STATUS_OK) {
         return status;
     }
     return sxml_xml_send_header(
-        document, frame,
-        &(sxml_xml_element_header){.tag_node = tag_node,
+        document,
+        &(sxml_xml_element_header){.location = location,
                                    .element = &resolved,
                                    .scope_start = scope_start});
+}
+
+/* [40] STag and [44] EmptyElemTag. */
+static sxml_status sxml_xml_start_element(sxml_xml_document *document,
+                                         const sxml_xml_frame *frame, TSNode tag_node) {
+    const sxml_xml_start_tag tag = {
+        .name = sxml_xml_tag_name_text(frame, tag_node),
+        .location = sxml_xml_node_location(document, frame, tag_node)};
+    sxml_status status = sxml_xml_check_start_tag(document, &tag);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xml_collect_attributes(
+            document, frame, &(sxml_xml_tag){.node = tag_node, .element_name = tag.name});
+    }
+    return status == SXML_STATUS_OK ? sxml_xml_open_tag(document, &tag) : status;
 }
 
 /* ---------------------------------------------------- Content walk */
