@@ -1323,6 +1323,10 @@ class Compiler:
                               [s,value(present,STR,origin)],active=lit(0))
             present.set(out,found)
             return out
+        from .identifiers import NAMES as identifying
+        if ns=='fn' and name in identifying and arity==2:
+            from .identifiers import selection
+            return selection(self,b,name,args)
         if ns=='fn' and name in ('trace','message') and arity in (1,2):
             # No diagnostic sink is installed in the freestanding interface.
             if arity==2:self.type_test(node('coerce',type='string',occurrence='3'),b,args[1])
@@ -1846,6 +1850,12 @@ class Compiler:
             from .function_names import register
             register(self)
 
+    def node_description(self,b,parts,source=None,flags=None):
+        if self.id_marks:
+            if len(parts)==9:parts.append(lit(0))  # namespace bindings
+            parts.append(field(source,10) if source is not None else (flags if flags is not None else lit(0)))
+        return b.record(parts)
+
     def new_tree(self,b,own=False,base=None):
         fields=[self.empty]
         if self.observes_namespaces or self.observes_base:
@@ -1861,7 +1871,7 @@ class Compiler:
         tree=self.new_tree(b);nodes=builder(b);mapped=vector_space(b,read(src))
         def create(bb,kind,parent,name,uri,text):
             rank=bb.bind(read(nodes))
-            d=bb.record([lit(kind),rank,parent,add1(rank),name,uri,text,tree,self.empty_string])
+            d=self.node_description(bb,[lit(kind),rank,parent,add1(rank),name,uri,text,tree,self.empty_string])
             it=box(bb,NODE,d);push(bb,nodes,it);return it
         root=create(b,DOC,lit(0),self.empty_string,self.empty_string,self.empty_string)
         def entry(bb,row,i):
@@ -1916,15 +1926,16 @@ class Compiler:
         base=[('kind','u32'),('parent','u32'),('last','u32'),('name','string'),('uri','string'),('value','string')]
         has_prefix=('prefix','string') in fields
         has_base=('baseUri','string') in fields
-        expected=base+([('prefix','string')] if has_prefix else [])+([('baseUri','string')] if has_base else [])
+        has_ids=('idFlags','u32') in fields
+        expected=base+([('prefix','string')] if has_prefix else [])+([('baseUri','string')] if has_base else [])+([('idFlags','u32')] if has_ids else [])
         need(fields==expected,'invalid Node boundary')
         origin=None
         if has_base and self.observes_base:
             require(b,read(src))
-            origin=field(element(src,lit(0)),len(fields)-1)
-        return self.read_node_tape(b,src,has_prefix,True,True,origin)
+            origin=field(element(src,lit(0)),fields.index(('baseUri','string')))
+        return self.read_node_tape(b,src,has_prefix,True,True,origin,len(fields)-1 if has_ids else None)
 
-    def read_node_tape(self,b,src,has_prefix,set_context,prepare_source=False,base=None):
+    def read_node_tape(self,b,src,has_prefix,set_context,prepare_source=False,base=None,id_field=None):
         require(b,read(src));tree=self.new_tree(b,base=base);items=vector_space(b,read(src))
         def row(bb,r,i):
             kind=bb.bind(read(r));parent=bb.bind(field(r,1));end=bb.bind(field(r,2))
@@ -1933,7 +1944,11 @@ class Compiler:
             require(root,both(eq(kind,lit(DOC)),both(eq(parent,lit(0)),eq(end,read(src)))))
             other=root.child(node('else'));require(other,both(nonzero(parent),op('le',parent,i)))
             other.set(parent,read(items,parent));require(other,op('le',end,field(data(parent),3)))
-            bb.write(items,add1(i),box(bb,NODE,bb.record([kind,i,parent,end,field(r,3),field(r,4),field(r,5),tree,field(r,6) if has_prefix else self.empty_string])))
+            flags=field(r,id_field) if id_field is not None else lit(0)
+            if id_field is not None:require(bb,op('le',flags,lit(3)))
+            d=self.node_description(bb,[kind,i,parent,end,field(r,3),field(r,4),field(r,5),tree,
+                                        field(r,6) if has_prefix else self.empty_string],flags=flags)
+            bb.write(items,add1(i),box(bb,NODE,d))
         each(b,src,row)
         if prepare_source:
             from .source_whitespace import prepare
@@ -2096,6 +2111,8 @@ class Compiler:
                          for n in nodes))
         self.calendars=('calendar-internal','calendar-value',6) in self.standard
         self.durations=('duration-internal','duration-value',3) in self.standard
+        from .identifiers import NAMES as identifying
+        self.id_marks=any(n.get('builtin') in identifying for n in nodes)
         self.binary_atoms=any(n.get('builtin',n.get('name')) in ('unparsed-binary','collation-key') or n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
         self.record_annotations=any(n.get('type','').startswith('record-type-') for n in nodes)
         self.integer_annotations=any(n.get('type') in INTEGER_TYPES or n.get('namespace')=='xs' and n.get('name') in INTEGER_TYPES for n in nodes)
@@ -2273,11 +2290,11 @@ class Compiler:
                                  preserve=(flags & 1)==0,inherit=(flags & 2)==0,own=bool(flags & 128),base=self.string(base))
         return self.operation(b,('construct',kind,flags,bindings,base),[name,uri,raw,content,prefix],build)
 
-    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True,inherit=True,own=False,base=None):
+    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True,inherit=True,own=False,base=None,property_source=None):
         tree=self.new_tree(b,own,base);buf=builder(b)
         parts=[lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree,self.empty_string if prefix is None else prefix]
         if self.observes_namespaces:parts.append(lit(0))
-        desc=b.record(parts)
+        desc=self.node_description(b,parts,source=property_source)
         root=box(b,NODE,desc);push(b,buf,root)
         if kind==ELEM and self.observes_namespaces:
             from .namespaces import register
@@ -2296,7 +2313,7 @@ class Compiler:
             def flush(bb):
                 present=bb.branch(read(pending));joined=finish(present,pending)
                 rank=present.bind(read(buf))
-                d=present.record([lit(TEXT),rank,root,add1(rank),self.empty_string,self.empty_string,joined,tree,self.empty_string])
+                d=self.node_description(present,[lit(TEXT),rank,root,add1(rank),self.empty_string,self.empty_string,joined,tree,self.empty_string])
                 push(present,buf,box(present,NODE,d));append(present,chars,joined)
                 present.write(pending,lit(0),lit(0));present.write(pending,lit(1),lit(0));present.write(pending,lit(2),lit(0))
                 present.set(child_seen,lit(1))
@@ -2348,7 +2365,7 @@ class Compiler:
                     offset=op('sub',field(data(field(old,2)),1),original)
                     inner.set(parent,element(copy,offset))
                     end=op('add',base,op('sub',field(old,3),original))
-                    cloned=box(cc,NODE,cc.record([read(old),op('add',base,j),parent,end,field(old,4),field(old,5),field(old,6),tree,field(old,8)]))
+                    cloned=box(cc,NODE,self.node_description(cc,[read(old),op('add',base,j),parent,end,field(old,4),field(old,5),field(old,6),tree,field(old,8)],source=old))
                     cc.write(copy,add1(j),cloned);push(cc,buf,cloned)
                 bb.loop(span,clone)
             each(b,finish(b,flat),add);flush(b)

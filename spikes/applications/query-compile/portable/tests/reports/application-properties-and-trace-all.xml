@@ -1,0 +1,21 @@
+<conformance revision="d90a8941a6dd71875a5c347417ff11c2ee37e941" targets="all" passed="68" failed="1" skipped="13" optimization="0" timeout="180.0">
+  <suite name="fn/message" passed="15" failed="0" skipped="0" />
+  <suite name="fn/system-properties" passed="22" failed="1" skipped="12">
+    <skipped case="fn-system-properties-0021">dependency xsd-version 1.0</skipped>
+    <skipped case="fn-system-properties-accepts-typed-data">dependency feature typedData</skipped>
+    <skipped case="fn-system-properties-schema-aware">dependency feature schemaImport</skipped>
+    <skipped case="fn-system-properties-supports-binary-library">dependency feature binary</skipped>
+    <skipped case="fn-system-properties-supports-dtd-attribute-typing">dependency feature dtd-validation-option</skipped>
+    <skipped case="fn-system-properties-supports-dtd-validation">dependency feature dtd-validation-option</skipped>
+    <skipped case="fn-system-properties-supports-dynamic-xquery">dependency feature fn-load-xquery-module</skipped>
+    <skipped case="fn-system-properties-supports-dynamic-xslt">dependency feature fn-transform-XSLT</skipped>
+    <skipped case="fn-system-properties-supports-file-library">dependency feature expath-file</skipped>
+    <skipped case="fn-system-properties-supports-invisible-xml">dependency feature fn-invisible-xml</skipped>
+    <skipped case="fn-system-properties-supports-xinclude">dependency feature xinclude-option</skipped>
+    <skipped case="system-properties-002">dependency xsd-version 1.0</skipped>
+    <failed case="system-properties-010">js catalog assertion</failed>
+  </suite>
+  <suite name="fn/trace" passed="31" failed="0" skipped="1">
+    <skipped case="K-TraceFunc-2">dependency spec XP20 XP30 XQ10 XQ30</skipped>
+  </suite>
+</conformance>

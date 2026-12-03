@@ -16,7 +16,7 @@ def register(c):
     result(loop.branch(call('string_eq',field(old,4),prefix)),lit(0))
     loop.set(link,data(link))
     rank=b.bind(read(nodes))
-    desc=b.record([lit(NAMESPACE),rank,owner,add1(rank),prefix,c.empty_string,uri,tree,c.empty_string])
+    desc=c.node_description(b,[lit(NAMESPACE),rank,owner,add1(rank),prefix,c.empty_string,uri,tree,c.empty_string])
     item=box(b,NODE,desc)
     push(b,nodes,item)
     b.write(data(owner),lit(9),b.record([item,field(data(owner),9)]))
@@ -151,7 +151,7 @@ def register_copy(c):
         # children. Their parent, identity and bounds describe the new tree.
         sub=bb.branch(op('ne',kind,lit(NAMESPACE)))
         at=sub.bind(read(nodes))
-        desc=sub.record([kind,at,owner,add1(at),field(old,4),field(old,5),field(old,6),tree,field(old,8),lit(0)])
+        desc=c.node_description(sub,[kind,at,owner,add1(at),field(old,4),field(old,5),field(old,6),tree,field(old,8),lit(0)],source=old)
         copied=box(sub,NODE,desc);push(sub,nodes,copied)
         elem=sub.branch(eq(kind,lit(ELEM)))
         def declare(block,p,u):

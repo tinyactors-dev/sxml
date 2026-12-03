@@ -68,10 +68,10 @@ def register(c,preserve,inherit):
     for kind in (DOC,ELEM):
         root=x.branch(eq(read(desc),lit(kind)))
         result(root,c.assemble(root,kind,True,field(desc,4),field(desc,5),
-                              c.empty_string,content,field(desc,8),item if kind==ELEM and preserve else None,preserve=preserve,inherit=inherit,base=reg('base')))
+                              c.empty_string,content,field(desc,8),item if kind==ELEM and preserve else None,preserve=preserve,inherit=inherit,base=reg('base'),property_source=desc))
     tree=c.new_tree(x)
-    copied=box(x,NODE,x.record([read(desc),ZERO,ZERO,ONE,field(desc,4),field(desc,5),
-                                 field(desc,6),tree,field(desc,8)]))
+    copied=box(x,NODE,c.node_description(x,[read(desc),ZERO,ZERO,ONE,field(desc,4),field(desc,5),
+                                 field(desc,6),tree,field(desc,8)],source=desc))
     nodes=x.vector([copied])
     x.write(tree,ZERO,nodes)
     result(x,nodes)

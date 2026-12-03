@@ -183,7 +183,7 @@ def split_main_module(query, work, timeout, bindings=()):
 FEATURES = {
     'higherOrderFunctions':True, 'moduleImport':True, 'namespace-axis':True, 'serialization':True,
     'non_unicode_codepoint_collation':True, 'schemaImport':False, 'schemaValidation':False,
-    'typedData':False, 'xinclude-option':False, 'infoset-dtd':False, 'dtd-validation-option':False,
+    'typedData':False, 'xinclude-option':False, 'infoset-dtd':True, 'dtd-validation-option':False,
     'fn-load-xquery-module':False, 'fn-transform-XSLT':False, 'fn-transform-XSLT30':False,
     'fn-invisible-xml':False, 'binary':False, 'expath-file':False,
 }

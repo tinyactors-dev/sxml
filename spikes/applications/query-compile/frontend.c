@@ -255,6 +255,25 @@ static sxml_sequence read_static_parameters(const char *path, sxml_variable_bind
     free((void*)source_text.bytes);
     return sequence;
 }
+/* Evaluate the compiler's document projection with an explicit resource
+   table. External entities have access to exactly the packaged bindings. */
+static void write_projection(sxml_byte_view text) {
+    sxml_xquery_query *query=NULL;
+    check(sxml_xquery_query_create(sxml_default_allocator(),&(sxml_xquery_query_configuration){
+        .processor=processor,.expression_text=text,.source_name=sxml_byte_view_from_c_string(source),
+        .error_record=&error},&query));
+    sxml_sequence result;
+    check(sxml_xquery_query_evaluate(query,&(sxml_xquery_evaluation_request){.error_record=&error},&result));
+    sxml_item item;
+    sxml_atomic_datum datum;
+    check(sxml_sequence_get_item(result,(sxml_item_request){.item_index=0,.error_record=&error},&item));
+    check(sxml_atomic_item_get_datum(item,&datum));
+    if (datum.datum_kind!=SXML_DATUM_KIND_STRING) unsupported(1,1,"document projection must return a string");
+    const sxml_byte_view bytes=datum.datum_details.string.utf8;
+    if (fwrite(bytes.bytes,1,bytes.byte_count,stdout)!=bytes.byte_count) exit(1);
+    sxml_sequence_release(result);
+    sxml_xquery_query_destroy(query);
+}
 static void unicode_words(const char *name,const uint32_t *words,size_t count) {
     printf("%s",name);
     for (size_t i=0;i<count;++i) printf(" %u",words[i]);
@@ -323,9 +342,10 @@ int main(int argc,char **argv) {
     int first_library=last_file+(has_settings ? 2 : 0);
     bool bundle=first_library<argc;
     bool semantic_mode = argc >= 3 && argc % 2 == 1 && (template_entry || mode_entry || !strcmp(argv[2], "--semantic-query") || !strcmp(argv[2], "--semantic-sheet"));
+    bool projection=argc>=3 && argc%2==1 && !strcmp(argv[2],"--project-document");
     bool sheet_mode = argc == 3 && !strcmp(argv[2], "--check-sheet");
     bool main_mode = argc == 3 && !strcmp(argv[2], "--check-main");
-    if (argc!=2 && argc!=5 && !argv_mode && !sheet_mode && !main_mode && !semantic_mode) return 2;
+    if (argc!=2 && argc!=5 && !argv_mode && !sheet_mode && !main_mode && !semantic_mode && !projection) return 2;
     source=argv[1];
     sxml_byte_view text=load(source);
     sxml_allocator a=sxml_default_allocator();
@@ -337,8 +357,8 @@ int main(int argc,char **argv) {
         config.optional_features = sxml_all_optional_features();
     }
     sxml_resource_entry *files=NULL;
-    if (semantic_mode) config.optional_features=sxml_all_optional_features();
-    if (semantic_mode && last_file>first_file) {
+    if (semantic_mode || projection) config.optional_features=sxml_all_optional_features();
+    if ((semantic_mode || projection) && last_file>first_file) {
         size_t count=(size_t)(last_file-first_file)/2;
         files=calloc(count,sizeof(*files));
         if (!files) return 1;
@@ -376,6 +396,8 @@ int main(int argc,char **argv) {
             puts("</types></bundle>");
         }
         free(choice_types);
+    } else if (projection) {
+        write_projection(text);
     } else if (main_mode) {
         sxml_xquery_query *q=NULL;
         check(sxml_xquery_query_create(a,&(sxml_xquery_query_configuration){

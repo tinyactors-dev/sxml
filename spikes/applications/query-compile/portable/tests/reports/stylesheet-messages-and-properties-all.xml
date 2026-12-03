@@ -1,0 +1,49 @@
+<conformance revision="d90a8941a6dd71875a5c347417ff11c2ee37e941" targets="all" passed="32" failed="6" skipped="37" optimization="0" timeout="200.0">
+  <suite name="fn/system-property" passed="17" failed="5" skipped="7">
+    <skipped case="system-property-001">dependency spec XSLT20 XSLT30</skipped>
+    <skipped case="system-property-012">dependency feature streaming</skipped>
+    <failed case="system-property-013">original stylesheet failed its published assertion in SXML</failed>
+    <skipped case="system-property-014a">dependency feature dynamic_evaluation</skipped>
+    <failed case="system-property-014b">original stylesheet failed its published assertion in SXML</failed>
+    <skipped case="system-property-015">dependency spec XSLT30</skipped>
+    <failed case="system-property-018">line 10, column 93, static_call: unsupported function function-available#2</failed>
+    <skipped case="system-property-019">dependency feature backwards_compatibility</skipped>
+    <skipped case="system-property-019a">dependency feature backwards_compatibility absent</skipped>
+    <skipped case="system-property-020">dependency feature backwards_compatibility absent</skipped>
+    <failed case="system-property-022">line 12, column 10, static_call: xsl:evaluate: dynamic evaluation is unsupported for compiled applications</failed>
+    <failed case="system-property-024">original stylesheet failed its published assertion in SXML</failed>
+  </suite>
+  <suite name="insn/message" passed="15" failed="1" skipped="30">
+    <skipped case="message-0001">assertion error</skipped>
+    <skipped case="message-0011">multiple or missing result assertions</skipped>
+    <skipped case="message-0101">assertion assert-message</skipped>
+    <skipped case="message-0102">assertion assert-message</skipped>
+    <skipped case="message-0103">assertion assert-message</skipped>
+    <skipped case="message-0201">assertion assert-message</skipped>
+    <skipped case="message-0202">assertion assert-message</skipped>
+    <skipped case="message-0301">requires additional environment settings</skipped>
+    <skipped case="message-0302">requires additional environment settings</skipped>
+    <skipped case="message-0303">requires additional environment settings</skipped>
+    <skipped case="message-0304">requires additional environment settings</skipped>
+    <skipped case="message-0305">requires additional environment settings</skipped>
+    <skipped case="message-0306">requires additional environment settings</skipped>
+    <skipped case="message-0307">requires additional environment settings</skipped>
+    <skipped case="message-0308">requires additional environment settings</skipped>
+    <skipped case="message-0309">requires additional environment settings</skipped>
+    <skipped case="message-0310">requires additional environment settings</skipped>
+    <skipped case="message-0311">requires additional environment settings</skipped>
+    <skipped case="message-0312">requires additional environment settings</skipped>
+    <skipped case="message-0313">requires additional environment settings</skipped>
+    <skipped case="message-0314">requires additional environment settings</skipped>
+    <skipped case="message-0315">requires additional environment settings</skipped>
+    <skipped case="message-0316">requires additional environment settings</skipped>
+    <skipped case="message-0317">requires additional environment settings</skipped>
+    <skipped case="message-0401">assertion assert-message</skipped>
+    <skipped case="message-0402">assertion assert-message</skipped>
+    <skipped case="message-0403">assertion assert-message</skipped>
+    <failed case="message-0404">fn:transform:11:29: err:FOAR0001: division by zero (F&amp;O 4.0, op:numeric-divide, op:numeric-integer-divide, op:numeric-mod)</failed>
+    <skipped case="message-0405">assertion error</skipped>
+    <skipped case="message-0410">assertion assert-message</skipped>
+    <skipped case="message-0502">assertion error</skipped>
+  </suite>
+</conformance>

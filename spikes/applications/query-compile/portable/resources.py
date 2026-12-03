@@ -37,15 +37,17 @@ class EmbeddedResources:
             if path.is_relative_to(self.root):return path
         return None
 
-    def document(self,path):
-        if path not in self.documents:
-            if path.exists():
-                need(b'<!DOCTYPE' not in path.read_bytes().replace(b'\0',b''),'XML resources with a DTD require an explicit DTD resolver')
-            literal='"'+path.as_uri().replace('&','&amp;').replace('"','""')+'"'
-            query=Path(__file__).with_name('static-document.xq').read_text()
-            query+='serialize(try {map{"tree":local:row(doc('+literal+'))}} catch * {map{"error":local-name-from-QName($err:code)}},{"method":"json"})'
-            self.documents[path]=self.evaluate(query)
-        return self.documents[path]
+    def document(self,uri,path):
+        if uri not in self.documents:
+            if not path.is_file():
+                self.documents[uri]={'error':'FODC0002'}
+            else:
+                literal='"'+uri.replace('&','&amp;').replace('"','""')+'"'
+                query=Path(__file__).with_name('static-document.xq').read_text()
+                query+='serialize(try {map{"tree":local:row(doc('+literal+'),true())}} catch * {map{"error":local-name-from-QName($err:code)}},{"method":"json"})'
+                from .static_documents import project_document
+                self.documents[uri]=project_document(query,{uri:path,**self.aliases})
+        return self.documents[uri]
 
     @staticmethod
     def evaluate(query):
@@ -71,7 +73,7 @@ class EmbeddedResources:
 
 def document(c,b,name,uri,asset):
     from .static_documents import materialize
-    parsed=c.assets.document(asset)
+    parsed=c.assets.document(uri,asset)
     if name=='doc-available':return value(b,BOOL,lit(int('tree' in parsed)))
     if 'error' in parsed:return b.bind(op('fail',c.error_number(parsed['error'])))
     if uri not in c.document_loaders:

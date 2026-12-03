@@ -118,14 +118,22 @@ def static_error(message):
     return 'Q{'+ERROR_NS+'}'+match[1] if match else None
 
 
-def source_tape(source,oracle,timeout):
+def source_document(source,marks):
+    # The catalog owns the principal source and any companion DTD. Use the
+    # same loading options for the oracle and the host-supplied document tape.
+    options=",map{'trust-external':true()}" if marks else ''
+    return 'doc('+xq(source.as_uri())+options+')'
+
+
+def source_tape(source,oracle,timeout,marks):
     oracle.write_text((COMPILER/'portable/static-document.xq').read_text()+
-        'serialize(local:row(doc('+xq(source.as_uri())+')),{"method":"json"})')
+        'serialize(local:row('+source_document(source,marks)+','+('true()' if marks else 'false()')+'),{"method":"json"})')
     document=json.loads(execute([SXML,'xquery','--method=text',oracle],stderr=sp.PIPE,timeout=timeout))
     tape=[]
     def visit(row,parent):
-        kind,name,uri,text,prefix,children=row;index=len(tape)
+        kind,name,uri,text,prefix,children,*flags=row;index=len(tape)
         entry=dict(kind=kind,name=name,uri=uri,value=text,prefix=prefix,parent=parent,baseUri='' if parent else source.as_uri())
+        if marks:entry['idFlags']=flags[0] if flags else 0
         tape.append(entry)
         for child in children:visit(child,index+1)
         entry['last']=len(tape)
@@ -137,7 +145,7 @@ def source_tape(source,oracle,timeout):
 # unclassified catalog prerequisite is recorded with its original polarity.
 FEATURES = {'higher_order_functions':True, 'namespace_axis':True, 'XPath_3.1':True,
             'built_in_derived_types':True, 'schema_aware':False, 'dynamic_evaluation':False,
-            'streaming':False}
+            'streaming':False, 'dtd':True}
 
 
 def comparison(suite,case,directory,work,target,timeout=None):
@@ -256,6 +264,8 @@ def comparison(suite,case,directory,work,target,timeout=None):
     contract=E.parse(str(COMPILER/'portable/tree.xml'))
     record=contract.find('.//record');E.SubElement(record,'field',name='prefix',type='string')
     E.SubElement(record,'field',name='baseUri',type='string')
+    marks=source is not None and b'<!DOCTYPE' in source.read_bytes().replace(b'\x00',b'')
+    if marks:E.SubElement(record,'field',name='idFlags',type='u32')
     contract.find('.//function').set('result','bool')
     entry=contract.find('query');entry.tag='stylesheet';entry.set('source','test.xsl')
     entry_name='Q{'+DRIVER+'}observe'
@@ -271,7 +281,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
         if not settings:
             return [SXML,'transform',*(['--initial-template='+initial] if initial else []),'--method='+method,sheet,*inputs]
         original_options=["'stylesheet-location':"+xq(sheet.as_uri()),static_options,"'delivery-format':'raw'"]
-        if source is not None:original_options.append("'source-node':doc("+xq(source.as_uri())+")")
+        if source is not None:original_options.append("'source-node':"+source_document(source,marks))
         if initial:original_options.append("'initial-template':parse-QName("+xq(initial)+")")
         probe=work/'original.xq'
         probe.write_text('transform(map{'+','.join(original_options)+'})?output')
@@ -292,7 +302,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
     parameters=["'stylesheet-location':"+xq((work/'test.xsl').as_uri()),
                 "'initial-template':QName("+xq(DRIVER)+",'observe')", "'delivery-format':'raw'"]
     if static_options:parameters.append(static_options)
-    if source is not None:parameters.append("'source-node':doc("+xq(source.as_uri())+")")
+    if source is not None:parameters.append("'source-node':"+source_document(source,marks))
     oracle.write_text('transform(map{'+','.join(parameters)+'})?output')
     oracle_run=run_tool([SXML,'xquery','--method=text',oracle],
                       text=True,errors='replace',capture_output=True,timeout=timeout)
@@ -318,7 +328,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
         return 'failed','compiler did not diagnose the expected static error'
     if oracle_run.stdout.strip()!='true':
         return 'failed','original stylesheet failed its published assertion in SXML'
-    tape=source_tape(source,oracle,timeout) if source is not None else 0
+    tape=source_tape(source,oracle,timeout,marks) if source is not None else 0
     out=work/'out'
     if target=='js':
         execute([COMPILER/'compile',work/'app.xml','--frontend','checked','--target','js','--out',out],stderr=sp.PIPE,timeout=timeout)

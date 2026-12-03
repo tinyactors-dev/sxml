@@ -23,6 +23,8 @@ sxml_status sxml_system_property_read_value(const sxml_function_call *call,
     if (property->value_kind==SXML_SYSTEM_PROPERTY_VALUE_PRODUCT_VERSION) {
         const sxml_byte_view version=sxml_byte_view_from_c_string(sxml_version_text());
         datum->datum_details.string=(sxml_string){.utf8=version,.codepoint_count=version.byte_count,.is_ascii=true};
+    } else if (sxml_byte_view_equals(property->function_name,SXML_BYTE_VIEW_FROM_LITERAL("supports-dtd-attribute-typing"))) {
+        datum->datum_details.boolean=true;
     } else if (property->value_type==SXML_TYPE_XS_BOOLEAN) {
         datum->datum_details.boolean=property->value_kind==SXML_SYSTEM_PROPERTY_VALUE_GIVEN &&
             datum->datum_details.boolean && !absent(property->function_name) && !absent(property->xslt_name);
