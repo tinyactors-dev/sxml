@@ -3,6 +3,7 @@
    the target cannot lower. A reachable unknown operation is a compile error. */
 #include "xslt_lower_internal.h"
 #include "xslt_read_internal.h"
+#include "xslt_package_internal.h"
 #include "ir_names.h"
 #include "cast_internal.h"
 #include <inttypes.h>
@@ -325,6 +326,44 @@ static void sem_values(sxml_sequence s) {
     }
 
 }
+/* Keep declarations in their sealed order, with prefixes already expanded.
+   Included modules and their import precedences come from the XSLT frontend. */
+static void sem_space_rules(const sxml_xslt_ast *style) {
+    sxml_name_pool *pool=sxml_processor_get_name_pool(processor);
+    for (uint32_t order=1;;++order) {
+        sxml_xslt_ast_node_index index=sxml_xslt_ast_get_declaration(style,order);
+        if (!index.value) break;
+        const sxml_xslt_ast_node *decl=sxml_xslt_ast_get_node(style,index);
+        bool strip=decl->kind==SXML_XSLT_AST_KIND_STRIP_SPACE;
+        if (!strip && decl->kind!=SXML_XSLT_AST_KIND_PRESERVE_SPACE) continue;
+        if (sxml_xslt_package_top_module(style,index).value!=1) continue;
+        const sxml_xslt_ast_attribute *elements=sxml_xslt_ast_get_attribute(style,
+            sxml_xslt_ast_find_attribute(style,(sxml_xslt_ast_attribute_query){
+                .node=index,.kind=SXML_XSLT_AST_ATTRIBUTE_ELEMENTS}));
+        if (elements->value.kind!=SXML_XSLT_AST_VALUE_KIND_NAME_LIST) continue;
+        sxml_xslt_ast_name_token_view tests=sxml_xslt_ast_get_name_tokens(style,elements->value.payload.name_tokens);
+        for (size_t i=0;i<tests.name_token_count;++i) {
+            sxml_xslt_ast_name_token test=tests.name_tokens[i];
+            printf("<space-rule precedence=\"%u\" strip=\"%u\"",sxml_xslt_ast_get_module(style,decl->module)->import_precedence,(unsigned)strip);
+            switch (test.kind) {
+                case SXML_XSLT_AST_NAME_TOKEN_KIND_ANY_NAME: break;
+                case SXML_XSLT_AST_NAME_TOKEN_KIND_NAME: qname(test.name); break;
+                case SXML_XSLT_AST_NAME_TOKEN_KIND_LOCAL_NAME_WILDCARD: {
+                    sxml_name_parts parts;
+                    check(sxml_name_pool_get_name_parts(pool,test.name,&parts));
+                    sem_string("name",parts.local_name);break;
+                }
+                case SXML_XSLT_AST_NAME_TOKEN_KIND_NAMESPACE_WILDCARD: {
+                    sxml_byte_view uri;
+                    check(sxml_name_pool_get_namespace_uri(pool,test.namespace_uri,&uri));
+                    sem_string("uri",uri);break;
+                }
+                default: fputs("invalid compiled whitespace name test\n",stderr);exit(1);
+            }
+            fputs("/>",stdout);
+        }
+    }
+}
 static void checked_unit(sxml_byte_view text,bool sheet) {
     sxml_ast *ast=NULL;sxml_xslt_ast *style=NULL;
     if (sheet) {
@@ -341,6 +380,7 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
     }
     fputs("<unit",stdout);sem_string("collation",unit->static_context.default_collation_uri);sem_string("base",unit->static_base_uri);sem_string("source",sxml_byte_view_from_c_string(source));
     putchar('>');
+    if (style) sem_space_rules(style);
     sem_bindings(sxml_ir_unit_get_static_namespaces(unit));
     fputs("<lexical-scopes>",stdout);
     sem_bindings((sxml_namespace_binding_view){.namespace_bindings=unit->namespace_bindings,.namespace_binding_count=unit->namespace_binding_count});

@@ -1591,9 +1591,9 @@ class Compiler:
         fields=list(self.lower.records.get('Node',{}).items())
         base=[('kind','u32'),('parent','u32'),('last','u32'),('name','string'),('uri','string'),('value','string')]
         need(fields in (base,[*base,('prefix','string')]),'invalid Node boundary')
-        return self.read_node_tape(b,src,len(fields)>len(base),True)
+        return self.read_node_tape(b,src,len(fields)>len(base),True,True)
 
-    def read_node_tape(self,b,src,has_prefix,set_context):
+    def read_node_tape(self,b,src,has_prefix,set_context,prepare_source=False):
         require(b,read(src));tree=b.record([self.empty]);items=vector_space(b,read(src))
         def row(bb,r,i):
             kind=bb.bind(read(r));parent=bb.bind(field(r,1));end=bb.bind(field(r,2))
@@ -1603,7 +1603,11 @@ class Compiler:
             other=root.child(node('else'));require(other,both(nonzero(parent),op('le',parent,i)))
             other.set(parent,read(items,parent));require(other,op('le',end,field(data(parent),3)))
             bb.write(items,add1(i),box(bb,NODE,bb.record([kind,i,parent,end,field(r,3),field(r,4),field(r,5),tree,field(r,6) if has_prefix else self.empty_string])))
-        each(b,src,row);b.write(tree,lit(0),items)
+        each(b,src,row)
+        if prepare_source:
+            from .source_whitespace import prepare
+            items=prepare(self,b,items,self.unit.findall('space-rule'))
+        b.write(tree,lit(0),items)
         if set_context:b.write(self.state,lit(0),items)
         return b.vector([element(items,lit(0))])
 

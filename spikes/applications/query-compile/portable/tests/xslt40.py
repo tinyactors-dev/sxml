@@ -51,6 +51,21 @@ def xml_assertion(a,directory):
     return 'deep-equal(.,parse-xml('+xq(E.tostring(tree,encoding='unicode',with_tail=False))+'))'
 
 
+def source_tape(source,oracle):
+    oracle.write_text((COMPILER/'portable/static-document.xq').read_text()+
+        'serialize(local:row(doc('+xq(source.as_uri())+')),{"method":"json"})')
+    document=json.loads(execute([SXML,'xquery','--method=text',oracle],stderr=sp.PIPE))
+    tape=[]
+    def visit(row,parent):
+        kind,name,uri,text,prefix,children=row;index=len(tape)
+        entry=dict(kind=kind,name=name,uri=uri,value=text,prefix=prefix,parent=parent)
+        tape.append(entry)
+        for child in children:visit(child,index+1)
+        entry['last']=len(tape)
+    visit(document,0)
+    return tape
+
+
 def comparison(suite,case,directory,work,target):
     for parent in (suite,case):
         for d in parent.findall(CAT+'dependencies/*'):
@@ -92,21 +107,9 @@ def comparison(suite,case,directory,work,target):
     contract.write(str(work/'app.xml'))
 
     oracle=work/'oracle.xq'
-    oracle.write_text('transform({"source-node":doc('+xq(source.as_uri())+'),"stylesheet-location":'+
-        xq((work/'test.xsl').as_uri())+',"delivery-format":"raw"})?output')
-    if execute([SXML,'xquery','--method=text',oracle],text=True,stderr=sp.PIPE).strip()!='true':
+    if execute([SXML,'transform','--method=text',work/'test.xsl',source],text=True,stderr=sp.PIPE).strip()!='true':
         return 'failed','original stylesheet failed its published assertion in SXML'
-    oracle.write_text((COMPILER/'portable/static-document.xq').read_text()+
-        'serialize(local:row(doc('+xq(source.as_uri())+')),{"method":"json"})')
-    document=json.loads(execute([SXML,'xquery','--method=text',oracle],stderr=sp.PIPE))
-    tape=[]
-    def visit(row,parent):
-        kind,name,uri,text,prefix,children=row;index=len(tape)
-        entry=dict(kind=kind,name=name,uri=uri,value=text,prefix=prefix,parent=parent)
-        tape.append(entry)
-        for child in children:visit(child,index+1)
-        entry['last']=len(tape)
-    visit(document,0)
+    tape=source_tape(source,oracle)
     out=work/'out'
     if target=='js':
         execute([COMPILER/'compile',work/'app.xml','--frontend','checked','--target','js','--out',out],stderr=sp.PIPE)

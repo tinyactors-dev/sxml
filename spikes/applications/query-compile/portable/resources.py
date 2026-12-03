@@ -19,7 +19,6 @@ class EmbeddedResources:
         self.aliases={}
         self.results={}
         self.documents={}
-        self.requires_space_stripping=False
         for binding in interface.findall('resource'):
             need(set(binding.attrib)=={'uri','source'} and not len(binding),'invalid resource declaration')
             uri=urljoin(self.base,binding.get('uri'))
@@ -69,7 +68,6 @@ class EmbeddedResources:
 
 def document(c,b,name,uri,asset):
     from .static_documents import materialize
-    need(not c.assets.requires_space_stripping,'packaged doc() requires stylesheet whitespace preparation')
     parsed=c.assets.document(asset)
     if name=='doc-available':return value(b,BOOL,lit(int('tree' in parsed)))
     if 'error' in parsed:return b.bind(op('fail',c.error_number(parsed['error'])))
@@ -79,7 +77,7 @@ def document(c,b,name,uri,asset):
         key=c.string(uri);entry=fn.bind(pool)
         loop=fn.child(node('while',entry))
         result(loop.branch(eq(data(entry),key)),field(entry,2));loop.set(entry,read(entry))
-        seq=materialize(c,fn,parsed['tree'])
+        seq=materialize(c,fn,parsed['tree'],prepare_source=True)
         fn.write(c.state,lit(len(c.gs)+1),fn.record([pool,key,seq]))
         result(fn,seq)
     return b.bind(call(c.document_loaders[uri],c.state))

@@ -38,7 +38,7 @@ def specialize(c,b,form,arg):
     return materialize(c,b,tree)
 
 
-def materialize(c,b,tree):
+def materialize(c,b,tree,prepare_source=False):
     rows=[]
     def visit(row,parent):
         kind,name,uri,text,prefix,children=row
@@ -49,5 +49,5 @@ def materialize(c,b,tree):
     visit(tree,0)
     tape=c.constant_words(rows)
     # Only the node descriptions are static. Every evaluation gets fresh node identities.
-    return c.operation(b,('literal-document',),[tape],
-                       lambda bb,s:c.read_node_tape(bb,s,True,False))
+    return c.operation(b,('literal-document',prepare_source),[tape],
+                       lambda bb,s:c.read_node_tape(bb,s,True,False,prepare_source))
