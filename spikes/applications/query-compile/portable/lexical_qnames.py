@@ -9,7 +9,7 @@ PREDEFINED={**NAMESPACES,'err':ERROR_URI,'xml':'http://www.w3.org/XML/1998/names
 SENSITIVE={('fn','parse-QName'),('xs','QName')}
 
 
-def scope(c,n=None):
+def scope(c,n=None,stylesheet=False):
     if n is not None and 'scopeStart' in n.attrib:
         first=int(n.get('scopeStart'));size=int(n.get('scopeSize'))
         rows=c.unit.find('lexical-scopes')[first:first+size]
@@ -17,7 +17,7 @@ def scope(c,n=None):
         module=(int(n.get('module',0)) if n is not None else 0) or c.module
         rows=c.modules[module].findall('binding')
     # SXML resolves the first binding of a prefix before the predeclared names.
-    bindings=dict(PREDEFINED)
+    bindings={'xml':PREDEFINED['xml']} if stylesheet else dict(PREDEFINED)
     for row in reversed(rows):bindings[row.get('prefix')]=row.get('uri')
     if n is None or 'scopeStart' not in n.attrib:bindings.update(c.enclosing_namespaces)
     return tuple(sorted(bindings.items()))
@@ -36,7 +36,7 @@ def trim(c,b,text):
     return b.bind(call('trimQNameSpace',text))
 
 
-def lexical(c,b,raw,bindings,parse,constructor=None):
+def lexical(c,b,raw,bindings,parse,constructor=None,strict_eqname=False):
     invalid='XQDY0074' if constructor else ('FOCA0002' if parse else 'FORG0001')
     text=trim(c,b,raw);name=b.bind(text);uri=b.bind(c.empty_string)
     explicit=b.bind(lit(0))
@@ -51,6 +51,8 @@ def lexical(c,b,raw,bindings,parse,constructor=None):
         if constructor:opened.set(uri,call('normalize',uri))
         start=add1(close);opened.set(name,call('slice',text,start,op('sub',read(text),start)))
     prefix,local=split_name(c,b,name,invalid)
+    if strict_eqname:
+        require(b.branch(explicit),op('not',read(prefix)),invalid)
     implicit=b.branch(op('not',explicit))
     for p,u in bindings:
         if p or not parse or constructor=='element':

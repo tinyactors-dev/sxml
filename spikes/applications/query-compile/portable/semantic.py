@@ -687,6 +687,9 @@ class Compiler:
                     target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                     return value(b,CLOSURE,self.struct([target]))
             from .lexical_qnames import SENSITIVE,scope,lower
+            if ns=='fn' and name in ('system-property','system-properties','available-system-properties'):
+                context=self.reference_key(ns,name,len(n),n)[3]
+                return self.builtin(ns,name,[a(i) for i in range(len(n))],b,context)
             if (ns,name) in SENSITIVE and len(n)==1:
                 return lower(self,b,a(0),scope(self,n),parse=ns=='fn')
             if (ns,name)==('fn','static-base-uri') and len(n)==0:
@@ -737,7 +740,7 @@ class Compiler:
                 from . import stylesheet_accumulators as accum
                 if name=='accumulator-name':
                     from .stylesheet_keys import key_name
-                    return key_name(self,b,args[0],scope(self,n),'XTDE3340')
+                    return key_name(self,b,args[0],scope(self,n,stylesheet=True),'XTDE3340')
                 if name=='accumulator-values':
                     return self.operation(b,(ns,name),[*args,reg('active')],lambda bb,*ss:accum.values(self,bb,*ss))
                 if name=='accumulator-streamed':
@@ -747,7 +750,7 @@ class Compiler:
             if ns=='xslt-private' and name in ('key-name','key-index','key-normalize'):
                 from . import stylesheet_keys
                 if name=='key-name':
-                    return stylesheet_keys.key_name(self,b,args[0],scope(self,n))
+                    return stylesheet_keys.key_name(self,b,args[0],scope(self,n,stylesheet=True))
                 if name=='key-index':
                     return self.operation(b,(ns,name),[*args,reg('active')],
                                           lambda bb,*ss:stylesheet_keys.index(self,bb,*ss))
@@ -1263,6 +1266,10 @@ class Compiler:
         context=scope(self,n) if (ns,name) in SENSITIVE else self.default_collation(n)
         from .resources import TEXT_READS
         if ns=='fn' and name in ('static-base-uri','resolve-uri',*DOCUMENT_FUNCTIONS,*TEXT_READS):context=self.static_base(n)
+        if ns=='fn' and name=='system-property':context=scope(self,n,stylesheet=True)
+        if ns=='fn' and name=='system-properties':
+            module=(int(n.get('module',0)) if n is not None else 0) or self.module
+            context=self.modules[module].get('stylesheet')=='1'
         return (ns,name,arity,context)
 
     def static_base(self,n=None):
@@ -1310,6 +1317,9 @@ class Compiler:
                               [s,value(present,STR,origin)],active=lit(0))
             present.set(out,found)
             return out
+        if ns=='fn' and name in ('system-property','system-properties','available-system-properties'):
+            from .system_properties import lower
+            return lower(self,b,name,args,default)
         if (ns,name,arity)==('fn','static-base-uri',0):return self.static_base_value(b,default)
         if (ns,name) in (('xslt-private','for-each-group'),('xquery-private','group-by')):
             # A grouping specification uses an empty URI for its lexical default.

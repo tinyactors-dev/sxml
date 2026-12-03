@@ -17,8 +17,10 @@ def key_name(c, b, seq, bindings, error='XTDE1260'):
         code = fn.bind(ZERO)
         out = fn.bind(c.empty)
         guard = fn.child(node('protect', error=code.get('name')))
-        guard.set(out, lexical(c, guard, data(it), bindings, True))
+        guard.set(out, lexical(c, guard, data(it), bindings, True, strict_eqname=True))
         caught = guard.child(node('handler'))
+        # Preserve the arena exhaustion signal used by bounded host retries.
+        caught.branch(eq(code, lit(2))).bind(op('fail', code))
         caught.bind(op('fail', invalid))
         return out
     return c.operation(b, ('stylesheet-name', bindings, error), [seq], resolve)

@@ -10,6 +10,8 @@
 #include "xslt_read_internal.h"
 #include "xslt_package_internal.h"
 #include "xml_internal.h"
+#include "system_property_internal.h"
+#include "sxml/version.h"
 #include "ir_names.h"
 #include "cast_internal.h"
 #include <inttypes.h>
@@ -112,6 +114,25 @@ static void sem_atoms(sxml_ir_atom_list list) {
 }
 static void sem_focus(sxml_ir_focus f) {
     printf(" item=\"%u\" position=\"%u\" size=\"%u\"",f.context_value.value,f.context_position.value,f.context_size.value);
+}
+/* Share the processor's property vocabulary and product version with the
+   residual backend. Optional features are selected by the compiled profile. */
+static void sem_system_properties(void) {
+    const sxml_system_property_view view=sxml_system_properties();
+    fputs("<system-properties>",stdout);
+    for (size_t i=0;i<view.property_count;++i) {
+        const sxml_system_property *p=&view.properties[i];
+        fputs("<property",stdout);
+        sem_string("fn",p->function_name);sem_string("xslt",p->xslt_name);
+        if (p->value_type==SXML_TYPE_XS_DECIMAL)
+            sem_string("decimal",p->value.datum_details.decimal_text);
+        else if (p->value_type==SXML_TYPE_XS_STRING)
+            sem_string("string",p->value_kind==SXML_SYSTEM_PROPERTY_VALUE_PRODUCT_VERSION?
+                       sxml_byte_view_from_c_string(sxml_version_text()):p->value.datum_details.string.utf8);
+        else printf(" boolean=\"%d\"",p->value_kind==SXML_SYSTEM_PROPERTY_VALUE_GIVEN && p->value.datum_details.boolean);
+        fputs("/>",stdout);
+    }
+    fputs("</system-properties>",stdout);
 }
 static bool sem_compares_functions;
 static bool sem_uses_operator;
@@ -534,15 +555,16 @@ static void checked_unit(sxml_byte_view text,bool sheet,const char *entry_uri,co
         check(sxml_xquery_compile_module(&(sxml_xquery_lowering_request){.ast=ast,.static_context=&context,.resource_resolver=semantic_resources,
             .processor=processor,.maximum_expression_depth=256,.error_record=&error},&unit));
     }
-    fputs("<unit",stdout);sem_string("collation",unit->static_context.default_collation_uri);sem_string("base",unit->static_base_uri);sem_string("source",sxml_byte_view_from_c_string(source));
+    printf("<unit stylesheet=\"%d\"",unit->static_context.package_number!=0);sem_string("collation",unit->static_context.default_collation_uri);sem_string("base",unit->static_base_uri);sem_string("source",sxml_byte_view_from_c_string(source));
     putchar('>');
+    sem_system_properties();
     if (style) sem_space_rules(style);
     sem_bindings(sxml_ir_unit_get_static_namespaces(unit));
     fputs("<lexical-scopes>",stdout);
     sem_bindings((sxml_namespace_binding_view){.namespace_bindings=unit->namespace_bindings,.namespace_binding_count=unit->namespace_binding_count});
     fputs("</lexical-scopes>",stdout);
     for (unsigned i=1;i<unit->module_count;++i) {
-        fputs("<module",stdout);sem_string("collation",unit->modules[i].static_context.default_collation_uri);sem_string("base",unit->modules[i].static_base_uri);sem_string("source",unit->modules[i].source_name);putchar('>');
+        printf("<module stylesheet=\"%d\"",unit->modules[i].static_context.package_number!=0);sem_string("collation",unit->modules[i].static_context.default_collation_uri);sem_string("base",unit->modules[i].static_base_uri);sem_string("source",unit->modules[i].source_name);putchar('>');
         sem_bindings(unit->modules[i].has_static_namespaces ? unit->modules[i].static_namespaces : sxml_ir_unit_get_static_namespaces(unit));
         fputs("</module>",stdout);
     }
