@@ -1323,6 +1323,12 @@ class Compiler:
                               [s,value(present,STR,origin)],active=lit(0))
             present.set(out,found)
             return out
+        if ns=='fn' and name in ('trace','message') and arity in (1,2):
+            # No diagnostic sink is installed in the freestanding interface.
+            if arity==2:self.type_test(node('coerce',type='string',occurrence='3'),b,args[1])
+            return s if name=='trace' else self.empty
+        if (ns,name,arity)==('xslt-private','xslt-message',3):return self.empty
+        if (ns,name,arity)==('xslt-private','xslt-assertions-enabled',0):return value(b,BOOL,lit(1))
         if ns=='fn' and name in ('system-property','system-properties','available-system-properties'):
             from .system_properties import lower
             return lower(self,b,name,args,default)

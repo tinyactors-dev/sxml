@@ -167,7 +167,10 @@ static void sem_target(sxml_ir_function_target t) {
                sem_in_library(t.native_function,sxml_xslt_accumulator_functions) ||
                sem_in_library(t.native_function,sxml_xslt_key_functions) ||
                (t.native_function->function_namespace==SXML_NAMESPACE_NONE &&
-                (sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("vacuous")) ||
+                (sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("xslt-message")) ||
+                 sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("xslt-assertions-enabled")) ||
+                 sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("error-code")) ||
+                 sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("vacuous")) ||
                  sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("remove-deemed-empty")))))?"xslt-private":
                (t.native_function==&sxml_xquery_group_by_function || t.native_function==&sxml_xquery_window_function)?"xquery-private":
                t.native_function==&sxml_evaluator_run_time_closure_function?"closure-private":
