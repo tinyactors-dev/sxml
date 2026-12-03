@@ -82,12 +82,21 @@ declare %private function std:write($e as element(),$place as xs:string,$level a
                          default return if ($token eq '') then 'null' else std:invalid()
                 return $prefix||$body
 };
+declare %private function std:boolean-option($value as xs:boolean) as xs:boolean { $value };
+declare %private function std:known-option($key as xs:anyAtomicType) as xs:boolean {
+    typeswitch ($key)
+    case xs:QName return string(namespace-uri-from-QName($key)) ne ''
+    case xs:string | xs:untypedAtomic | xs:anyURI return string($key) = ('indent','escape-solidus')
+    default return false()
+};
 declare function std:xml-to-json($node as node()?) as xs:string? { std:xml-to-json($node,()) };
 declare function std:xml-to-json($node as node()?,$options as map(*)?) as xs:string? {
-    if (empty($node)) then () else
+    if (empty($node)) then ()
+    else if (some $key in (if (exists($options)) then map:keys($options) else ())
+             satisfies not(std:known-option($key))) then error(xs:QName('err:XPTY0004')) else
     let $root := if ($node instance of document-node() and empty($node/text()) and count($node/*) eq 1) then $node/*
                  else if ($node instance of element()) then $node else std:invalid(),
-        $solidus := if (exists($options) and map:contains($options,'escape-solidus')) then $options?escape-solidus treat as xs:boolean else true(),
-        $pretty := if (exists($options) and map:contains($options,'indent')) then $options?indent treat as xs:boolean else false()
+        $solidus := if (exists($options) and map:contains($options,'escape-solidus')) then std:boolean-option($options?escape-solidus) else true(),
+        $pretty := if (exists($options) and map:contains($options,'indent')) then std:boolean-option($options?indent) else false()
     return std:write($root,'root',0,$solidus,$pretty)
 };

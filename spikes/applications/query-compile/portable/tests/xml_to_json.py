@@ -25,3 +25,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 try {xml-to-json($d/*)} catch * {local-name-from-QName($err:code)},
                 count(xml-to-json(()))) ! string(.)''',
         [[str(i),'yes' if i%2==0 else 'no','no' if i%3==0 else 'yes','"a/猫"\n'] for i in range(len(cases))])
+
+    compare(Path(tmp),'xml-to-json-options',BIND+'''let $node:=<string xmlns="http://www.w3.org/2005/xpath-functions">/</string>,
+        $key:=switch($s?1) case 'extension' return QName('urn:ext','x')
+               case 'qname' return QName('','indent') case 'int' return 1 default return $s?1,
+        $v:=switch($s?2) case 'empty' return () case 'two' return (true(),false())
+               case 'untyped' return xs:untypedAtomic('false') default return true()
+        return try { xml-to-json($node,map{$key : $v}) } catch * {local-name-from-QName($err:code)}''',
+        [['indent','empty'],['indent','two'],['escape-solidus','untyped'],['outdent','yes'],
+         ['extension','yes'],['qname','yes'],['int','yes']])
