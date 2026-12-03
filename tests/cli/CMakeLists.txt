@@ -346,6 +346,14 @@ sxml_add_cli_test(transform_streamed_copy EXIT_CODE 0 ARGUMENTS transform xslt/s
 sxml_add_cli_test(transform_streamed_global EXIT_CODE 1 ARGUMENTS transform xslt/streamed-global.xsl books.xml)
 sxml_add_cli_test(transform_streamed_not_well_formed EXIT_CODE 1 ARGUMENTS transform xslt/streamed.xsl mismatched-tag.xml)
 sxml_add_cli_test(transform_streamed_missing_input EXIT_CODE 3 ARGUMENTS transform xslt/streamed.xsl missing.xml)
+sxml_add_cli_test(transform_streamed_direct EXIT_CODE 0 GOLDEN transform_streamed ARGUMENTS transform --direct-xml xslt/streamed.xsl books.xml)
+sxml_add_cli_test(transform_streamed_copy_direct EXIT_CODE 0 GOLDEN transform_streamed_copy ARGUMENTS transform --direct-xml xslt/streamed-copy.xsl books.xml)
+sxml_add_cli_test(transform_streamed_global_direct EXIT_CODE 1 GOLDEN transform_streamed_global ARGUMENTS transform --direct-xml xslt/streamed-global.xsl books.xml)
+sxml_add_cli_test(transform_streamed_malformed_direct EXIT_CODE 1 GOLDEN transform_streamed_not_well_formed ARGUMENTS transform --direct-xml xslt/streamed.xsl mismatched-tag.xml)
+sxml_add_cli_test(transform_streamed_entity EXIT_CODE 0 ARGUMENTS transform xslt/streamed-copy.xsl direct-xml.xml)
+sxml_add_cli_test(transform_streamed_entity_direct EXIT_CODE 0 GOLDEN transform_streamed_entity ARGUMENTS transform --direct-xml xslt/streamed-copy.xsl direct-xml.xml)
+sxml_add_cli_test(transform_streamed_secondary EXIT_CODE 0 ARGUMENTS transform xslt/streamed-secondary.xsl)
+sxml_add_cli_test(transform_streamed_secondary_direct EXIT_CODE 0 GOLDEN transform_streamed_secondary ARGUMENTS transform --direct-xml xslt/streamed-secondary.xsl)
 
 # sxml validate (apps/sxml/README.md): schemas and documents in tests/cli/input/xsd/.
 sxml_add_cli_test(validate_valid EXIT_CODE 0 ARGUMENTS validate --schema=xsd/books.xsd xsd/books.xml)

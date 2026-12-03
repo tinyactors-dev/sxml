@@ -508,7 +508,7 @@ expression: err:FOUP0002: fn:put has no location to store at: the host's update 
 Transform a document with an XSLT 4.0 stylesheet.
 
 ```
-sxml transform [--initial-mode=NAME] [--initial-template=NAME] [--method=METHOD] [--param=NAME=VALUE]... [--result-directory=DIR] [--collection=DIR] [--code-language=LIBRARY]... [--locations=WHEN] [--input-format=FORMAT] [EXI OPTIONS] [--output=FILE] [--force] STYLESHEET [INPUT]
+sxml transform [--initial-mode=NAME] [--initial-template=NAME] [--method=METHOD] [--param=NAME=VALUE]... [--result-directory=DIR] [--collection=DIR] [--code-language=LIBRARY]... [--locations=WHEN] [--input-format=FORMAT] [EXI OPTIONS] [--direct-xml] [--output=FILE] [--force] STYLESHEET [INPUT]
 ```
 
 `sxml transform` compiles the XSLT 4.0 stylesheet STYLESHEET and runs one
@@ -571,6 +571,7 @@ XTDE1425 only when called.
 | `--code-language=LIBRARY` | Load a tree-sitter grammar for `tree-sitter:parse`, as for [sxml xpath](#sxml-xpath). Repeatable. |
 | `--locations=WHEN` | Source locations of INPUT and the documents read, as for [sxml xpath](#sxml-xpath); `automatic` also keeps them for a stylesheet that uses `xsl:evaluate` or imports a schema |
 | `--input-format=FORMAT` | Format of INPUT: `xml` (default) or `exi`, an EXI stream read with the [EXI options](#exi-options) |
+| `--direct-xml` | Use the experimental direct XML content reader for INPUT, including streamed XML sources |
 | `--output=FILE`, `-o FILE` | Write the principal result to FILE instead of standard output |
 | `--force` | Let `--output` and `--result-directory` replace files that exist |
 
