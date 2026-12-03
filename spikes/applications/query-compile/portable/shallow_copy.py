@@ -1,0 +1,100 @@
+"""Generate XSLT shallow copies using the checked XNode and JNode representations."""
+from .frontend import need
+from .ir import call, element, lit, node, op, read, reg
+from .semantic import (ARRAY, DOC, ELEM, JNODE, MAP, NODE, box, builder, data, each,
+                       either, eq, field, finish, push, require, result)
+
+ZERO, ONE = lit(0), lit(1)
+
+
+def register(c):
+    if c.program.find("function[@name='shallowCopy']") is not None:
+        return
+    from .jnodes import register as jnodes
+    from .map_index import register as map_index
+    jnodes(c)
+    map_index(c)
+
+    b=c.helper('copyContainerKind',['item'])
+    item=reg('item')
+    # A JNode with multiple values is a leaf for xsl:copy.
+    seq=field(data(item),5)
+    result(b.branch(op('ne',read(seq),ONE)),ZERO)
+    kind=b.bind(read(element(seq,ZERO)))
+    result(b.branch(either(eq(kind,lit(ARRAY)),eq(kind,lit(MAP)))),kind)
+    result(b,ZERO)
+
+    b=c.helper('shallowCopy',['state','item','content','container'])
+    content,container=reg('content'),reg('container')
+    j=b.branch(eq(read(item),lit(JNODE)))
+    new_value=j.bind(field(data(item),5))
+    build=j.branch(container)
+    members=builder(build)
+    index=build.record([ZERO,ZERO,ZERO])
+
+    def add(bb,member,_):
+        part=bb.bind(bb.vector([member]))
+        bb.branch(eq(read(member),lit(JNODE))).set(part,field(data(member),5))
+        arr=bb.branch(eq(container,lit(ARRAY)))
+        push(arr,members,part)
+        obj=arr.child(node('else'))
+        require(obj,eq(read(part),ONE),'XTTE3375')
+        pairmap=obj.bind(element(part,ZERO))
+        require(obj,eq(read(pairmap),lit(MAP)),'XTTE3375')
+
+        def put(cc,pair,_):
+            slot=cc.bind(call('mapAssemblySlot',index,members,read(pair)))
+            entry=cc.bind(read(slot))
+            existing=cc.branch(entry)
+            existing.write(entry,ZERO,read(pair))
+            existing.write(entry,ONE,data(pair))
+            fresh=existing.child(node('else'))
+            stored=fresh.record([read(pair),data(pair)])
+            push(fresh,members,stored)
+            fresh.write(slot,ZERO,stored)
+        each(obj,data(pairmap),put)
+
+    each(build,content,add)
+    build.set(new_value,build.vector([build.record([container,finish(build,members)])]))
+    copied=j.bind(call('jRoot',new_value))
+    j.write(data(copied),lit(4),field(data(item),4))
+    result(j,j.vector([copied]))
+
+    x=b.branch(eq(read(item),lit(NODE)))
+    desc=data(item)
+    for kind in (DOC,ELEM):
+        root=x.branch(eq(read(desc),lit(kind)))
+        result(root,c.assemble(root,kind,True,field(desc,4),field(desc,5),
+                              c.empty_string,content,field(desc,8),item if kind==ELEM else None))
+    tree=x.record([c.empty])
+    copied=box(x,NODE,x.record([read(desc),ZERO,ZERO,ONE,field(desc,4),field(desc,5),
+                                 field(desc,6),tree,field(desc,8)]))
+    nodes=x.vector([copied])
+    x.write(tree,ZERO,nodes)
+    result(x,nodes)
+    result(b,b.vector([item]))
+
+
+def lower(c,n,env,b):
+    # Namespace bindings and schema-aware validation have their own construction paths.
+    need(int(n.get('flags')) in (8,12) and n.get('namespaces')=='0','unsupported xsl:copy namespace or validation flags')
+    register(c)
+    seq=c.atom(n[1],env,b)
+    require(b,op('le',read(seq),ONE),'XTTE3180')
+    out=b.bind(c.empty)
+    yes=b.branch(read(seq))
+    item=yes.bind(element(seq,ZERO))
+    container=yes.bind(ZERO)
+    j=yes.branch(eq(read(item),lit(JNODE)))
+    j.set(container,call('copyContainerKind',item))
+    content=c.empty
+    if len(n)>2:
+        needed=yes.bind(container)
+        x=yes.branch(eq(read(item),lit(NODE)))
+        kind=read(data(item))
+        x.set(needed,either(eq(kind,lit(ELEM)),eq(kind,lit(DOC))))
+        content=yes.bind(c.empty)
+        evaluate=yes.branch(needed)
+        evaluate.set(content,c.expr(n[2],env,evaluate))
+    yes.set(out,call('shallowCopy',c.state,item,content,container))
+    return out

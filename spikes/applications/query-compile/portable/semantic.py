@@ -26,7 +26,7 @@ KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':CO
 ERRORS = {name:i+100 for i,name in enumerate((
     'XPTY0004','XPDY0002','FORG0006','FOAY0001','XQDY0137','FOAR0001',
     'FOCH0002','XTDE1030','XTDE1035','XPDY0050','XQDY0054','FOER0000',
-    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001'))}
+    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001','XTTE3180','XTTE3375'))}
 
 def field(p,i): return read(p,lit(i))
 def data(p): return field(p,1)
@@ -592,6 +592,9 @@ class Compiler:
                 from .jnodes import unwrap
                 function=unwrap(self,b,function,'function')
             return b.bind(call('invoke'+str(arity),self.state,reg('active'),single(b,function),*args))
+        if tag=='shallow_copy':
+            from .shallow_copy import lower
+            return lower(self,n,env,b)
         if tag in ('comment_constructor','processing_instruction_constructor'):
             from .leaf_nodes import construct
             return construct(self,n,env,b)
@@ -1278,8 +1281,19 @@ class Compiler:
                 if not test.attrib:cond=lit(1);break
                 cond=either(cond,eq(code,self.error_number(test.get('name'),test.get('uri'))))
             hit=handler.branch(both(op('not',handled),cond))
-            need(not any(x.get('id')==c.get('slot') for x in c[-1].iter('slot')),'catch error details map')
-            hit.set(handled,lit(1));hit.set(out,self.expr(c[-1],env,hit))
+            body=c[-1]
+            # XSLT binds all standard error variables at the start of every catch.
+            # Reading an absent key from this map is pure and returns ().
+            while body.tag=='let' and body[0].tag=='lookup':
+                lookup=body[0]
+                if (len(lookup)!=2 or lookup[0].tag!='slot' or lookup[0].get('id')!=c.get('slot')
+                        or lookup[1].tag!='const' or any(x.get('id')==body.get('slot') for x in body[1].iter('slot'))):
+                    break
+                key=self.cs[lookup[1].get('id')]
+                if len(key)!=1 or key[0].tag!='string':break
+                body=body[1]
+            need(not any(x.get('id')==c.get('slot') for x in body.iter('slot')),'catch error details map')
+            hit.set(handled,lit(1));hit.set(out,self.expr(body,env,hit))
         handler.branch(op('not',handled)).bind(op('fail',code))
         if final is not None:
             b.child(node('handler'))
@@ -1765,10 +1779,20 @@ class Compiler:
         return self.operation(b,('construct',kind,xslt),[name,uri,text,content,prefix],
                               lambda bb,k,u,t,c,p:self.assemble(bb,kind,xslt,k,u,t,c,p))
 
-    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None):
+    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None):
         tree=b.record([self.empty]);buf=builder(b)
         desc=b.record([lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree,self.empty_string if prefix is None else prefix])
         root=box(b,NODE,desc);push(b,buf,root)
+        if namespace_source is not None:
+            # Namespace rows in the input tape describe the in-scope bindings of
+            # their owner, including inherited bindings. They precede attributes.
+            namespaces=self.step(node('step',axis='namespace',type='namespace'),b,namespace_source)
+            def binding(bb,item,_):
+                old=data(item);rank=bb.bind(read(buf))
+                copied=bb.record([lit(NAMESPACE),rank,root,add1(rank),field(old,4),
+                                  field(old,5),field(old,6),tree,field(old,8)])
+                push(bb,buf,box(bb,NODE,copied))
+            each(b,namespaces,binding)
         if kind in (DOC,ELEM):
             chars=builder(b);pending=builder(b);child_seen=b.bind(lit(0))
             atomic=b.bind(lit(0));flat=builder(b);b.bind(call('contentItems',flat,content))
@@ -1793,7 +1817,7 @@ class Compiler:
                 link=attr.bind(data(read(buf)))
                 loop=attr.child(node('while',link))
                 prev=loop.bind(data(read(link)))
-                same=both(call('string_eq',field(prev,4),field(d,4)),call('string_eq',field(prev,5),field(d,5)))
+                same=both(eq(read(prev),lit(ATTR)),both(call('string_eq',field(prev,4),field(d,4)),call('string_eq',field(prev,5),field(d,5))))
                 if xslt:
                     duplicate=loop.branch(same);duplicate.write(prev,lit(6),field(d,6));duplicate.set(skip,lit(1))
                     duplicate.body.append(node('break'))
