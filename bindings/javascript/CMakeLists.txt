@@ -162,6 +162,8 @@ if(SXML_BUILD_TESTS AND SXML_NODE_EXECUTABLE)
     # stripped and the CLI 2,885,548 gzipped; for the rest of EXI (header
     # options, Canonical EXI, self-contained elements) the CLI's budget is
     # 16,500,000 / 3,000,000 and the module's 14,500,000 / 2,800,000 (D333).
+    # SXML 0.5.0 measured 16,139,710 / 3,048,182 for the CLI and
+    # 14,511,251 / 2,752,729 for the module with WASI SDK 34.
     # test/size-baseline/sxml.txt is the module's code and data per object
     # at the last audit or budget raise (D225, D272): the test prints the
     # largest growths since then, and names twenty when the module is over
@@ -169,7 +171,7 @@ if(SXML_BUILD_TESTS AND SXML_NODE_EXECUTABLE)
     if(TARGET sxml_cli)
         add_test(NAME javascript/size_budget
             COMMAND "${SXML_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test/size-budget.mjs"
-                "$<TARGET_FILE:sxml_cli>" 16500000 3000000
-                "$<TARGET_FILE:sxml_javascript_module>" 14500000 2800000)
+                "$<TARGET_FILE:sxml_cli>" 16500000 3100000
+                "$<TARGET_FILE:sxml_javascript_module>" 14600000 2800000)
     endif()
 endif()

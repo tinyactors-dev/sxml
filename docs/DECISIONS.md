@@ -19241,6 +19241,28 @@ default XML files.
 Use the evaluator's existing native calls and error unwinding to skip member
 errors when requested. Resource limits and allocator failures still propagate.
 
+### D337. Storage and evaluator release WebAssembly size budgets
+
+**Summary**: The storage and register evaluator release updates the compressed
+CLI ceiling and the stripped JavaScript module ceiling.
+
+The pinned WASI SDK 34 build measured 16,139,710 bytes stripped and 3,048,182
+bytes gzipped for the CLI. The JavaScript module measured 14,511,251 bytes
+stripped and 2,752,729 bytes gzipped. The linker map shows growth in the XQuery
+grammar and evaluator among other changes since the previous audit. The
+compressed CLI ceiling is 3,100,000 bytes and the stripped JavaScript module
+ceiling is 14,600,000 bytes. The adjusted ceilings keep the existing checks and
+the object-size baseline records the measured JavaScript module.
+
+This release also adds the optional document arena allocator to the processor
+configuration, the XML parser entry point for host byte readers, and bounded
+snapshot reads and staged publication through a new C storage header. Hosts
+continue to choose the storage layout and supply the I/O callbacks.
+
+**Sources**: WASI SDK 34 measured stripped and gzipped build sizes and release
+ceilings (`bindings/javascript/test/size-budget.mjs`, wasm build, at
+47ff1fa6c).
+
 ## Proposed
 
 - **Cheaper atomic string cells** (D322, perf-11; for a later perf packet

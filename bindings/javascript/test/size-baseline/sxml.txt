@@ -1,15 +1,19 @@
 3 <internal>
-181316 <internal> [data]
-5345 __/host/sxml_host
-8 __/host/sxml_host [data]
-2456 __/host/sxml_host_full
+194303 <internal> [data]
+7068 __/host/sxml_host
+16 __/host/sxml_host [data]
+2344 __/host/sxml_host_exi
+2448 __/host/sxml_host_full
 4 __/host/sxml_host_full [data]
 11 __/host/sxml_host_full_features
-3392 __/host/sxml_host_schema
+3494 __/host/sxml_host_schema
 4 __/host/sxml_host_schema [data]
-2602 __/host/sxml_host_xquery
+4608 __/host/sxml_host_schematron
+37 __/host/sxml_host_schematron [data]
+2558 __/host/sxml_host_xquery
 16 __/host/sxml_host_xquery [data]
-2806 __/host/sxml_host_xslt
+3604 __/host/sxml_host_xslt
+8 __/host/sxml_host_xslt [data]
 50 crt1-reactor.o
 4 crt1-reactor.o [data]
 4 libc.a(CLOCK_REALTIME) [data]
@@ -68,11 +72,19 @@
 602 libc.a(fwrite)
 1622 libc.a(intscan)
 266 libc.a(intscan) [data]
+14 libc.a(isblank)
 37 libc.a(iswalnum)
 63 libc.a(iswalpha)
 3904 libc.a(iswalpha) [data]
+11 libc.a(iswblank)
+11 libc.a(iswdigit)
+14 libc.a(iswlower)
+65 libc.a(iswpunct)
+4000 libc.a(iswpunct) [data]
 30 libc.a(iswspace)
 88 libc.a(iswspace) [data]
+14 libc.a(iswupper)
+24 libc.a(iswxdigit)
 13 libc.a(ldexp)
 36 libc.a(libc) [data]
 600 libc.a(log)
@@ -83,6 +95,11 @@
 101 libc.a(lseek)
 376 libc.a(memchr)
 74 libc.a(memcmp)
+1031 libc.a(memcpy)
+1325 libc.a(memmove)
+408 libc.a(memset)
+143 libc.a(nextafter)
+124 libc.a(nextafterf)
 1460 libc.a(pow)
 4168 libc.a(pow_data) [data]
 104 libc.a(pthread_self) [data]
@@ -100,6 +117,7 @@
 83 libc.a(strerror)
 1706 libc.a(strerror) [data]
 209 libc.a(strlen)
+78 libc.a(strncat)
 137 libc.a(strncmp)
 18 libc.a(strncpy)
 27 libc.a(strnlen)
@@ -121,19 +139,19 @@
 118 libclang_rt.builtins.a(multi3)
 956 libsxml.a(allocator)
 16 libsxml.a(allocator) [data]
-13552 libsxml.a(arena_tree)
-204 libsxml.a(arena_tree) [data]
+41169 libsxml.a(arena_tree)
+232 libsxml.a(arena_tree) [data]
 958 libsxml.a(calendar)
 96 libsxml.a(calendar) [data]
-11788 libsxml.a(cast)
+12507 libsxml.a(cast)
 100 libsxml.a(cast) [data]
 5512 libsxml.a(cast_facet)
 324 libsxml.a(cast_facet) [data]
-16339 libsxml.a(cast_lexical)
+17102 libsxml.a(cast_lexical)
 308 libsxml.a(cast_lexical) [data]
 7744 libsxml.a(cldr)
 52 libsxml.a(cldr) [data]
-9035 libsxml.a(collation)
+9901 libsxml.a(collation)
 304 libsxml.a(collation) [data]
 2044 libsxml.a(collation_tables) [data]
 15824 libsxml.a(collation_tailoring)
@@ -141,40 +159,65 @@
 12945 libsxml.a(collation_uca)
 300 libsxml.a(collation_uca) [data]
 2385 libsxml.a(csv)
-10009 libsxml.a(decimal)
+11963 libsxml.a(decimal)
 344 libsxml.a(decimal) [data]
+7187 libsxml.a(deflate)
+215 libsxml.a(deflate) [data]
 9486 libsxml.a(dtd)
 40 libsxml.a(dtd) [data]
-60832 libsxml.a(evaluator)
-487 libsxml.a(evaluator) [data]
-22576 libsxml.a(evaluator_construct)
+92463 libsxml.a(evaluator)
+659 libsxml.a(evaluator) [data]
+22742 libsxml.a(evaluator_construct)
 512 libsxml.a(evaluator_construct) [data]
-31498 libsxml.a(evaluator_function)
-316 libsxml.a(evaluator_function) [data]
-1904 libsxml.a(evaluator_global)
+35573 libsxml.a(evaluator_function)
+325 libsxml.a(evaluator_function) [data]
+1897 libsxml.a(evaluator_global)
 28 libsxml.a(evaluator_global) [data]
-13158 libsxml.a(evaluator_index)
+14606 libsxml.a(evaluator_index)
+3342 libsxml.a(evaluator_integer_compare)
 16 libsxml.a(evaluator_parts_xpath)
 72 libsxml.a(evaluator_parts_xpath) [data]
 16 libsxml.a(evaluator_parts_xquery)
 72 libsxml.a(evaluator_parts_xquery) [data]
 16 libsxml.a(evaluator_parts_xslt)
 104 libsxml.a(evaluator_parts_xslt) [data]
-13669 libsxml.a(evaluator_path)
+27877 libsxml.a(evaluator_path)
 80 libsxml.a(evaluator_path) [data]
-37887 libsxml.a(evaluator_stream)
+21423 libsxml.a(evaluator_register)
+36 libsxml.a(evaluator_register) [data]
+4735 libsxml.a(evaluator_register_scan)
+25124 libsxml.a(evaluator_scalar)
+5071 libsxml.a(evaluator_scalar_range)
+32 libsxml.a(evaluator_scalar_range) [data]
+38670 libsxml.a(evaluator_stream)
 196 libsxml.a(evaluator_stream) [data]
-4849 libsxml.a(evaluator_template)
+5922 libsxml.a(evaluator_template)
 56 libsxml.a(evaluator_template) [data]
-5298 libsxml.a(evaluator_try)
+5314 libsxml.a(evaluator_try)
 36 libsxml.a(evaluator_try) [data]
-16768 libsxml.a(format)
+8508 libsxml.a(exi)
+520 libsxml.a(exi) [data]
+22382 libsxml.a(exi_datatype)
+930 libsxml.a(exi_datatype) [data]
+25388 libsxml.a(exi_decoder)
+107 libsxml.a(exi_decoder) [data]
+27515 libsxml.a(exi_encoder)
+2981 libsxml.a(exi_grammar)
+580 libsxml.a(exi_grammar) [data]
+3875 libsxml.a(exi_header)
+1288 libsxml.a(exi_header) [data]
+34858 libsxml.a(exi_schema_grammar)
+2940 libsxml.a(exi_schema_grammar) [data]
+2086 libsxml.a(exi_stream)
+6809 libsxml.a(exi_string_table)
+528 libsxml.a(exi_string_table) [data]
+16778 libsxml.a(format)
 1606 libsxml.a(format) [data]
 13466 libsxml.a(format_date)
 660 libsxml.a(format_date) [data]
 3062 libsxml.a(full_text)
 156 libsxml.a(full_text) [data]
-16606 libsxml.a(full_text_lower)
+16582 libsxml.a(full_text_lower)
 72 libsxml.a(full_text_lower) [data]
 20573 libsxml.a(full_text_match)
 80 libsxml.a(full_text_match) [data]
@@ -187,94 +230,98 @@
 29442 libsxml.a(full_text_stem_table) [data]
 4613 libsxml.a(full_text_tokenize)
 104 libsxml.a(full_text_tokenize) [data]
-9111 libsxml.a(function_library)
-64 libsxml.a(function_library) [data]
-10842 libsxml.a(function_library_array)
-3064 libsxml.a(function_library_array) [data]
+9951 libsxml.a(function_library)
+160 libsxml.a(function_library) [data]
+13216 libsxml.a(function_library_array)
+3352 libsxml.a(function_library_array) [data]
 19569 libsxml.a(function_library_binary)
-3297 libsxml.a(function_library_binary) [data]
+3561 libsxml.a(function_library_binary) [data]
 357 libsxml.a(function_library_case)
 8220 libsxml.a(function_library_case) [data]
 4506 libsxml.a(function_library_context)
-1384 libsxml.a(function_library_context) [data]
+1608 libsxml.a(function_library_context) [data]
 11991 libsxml.a(function_library_csv)
-604 libsxml.a(function_library_csv) [data]
-22127 libsxml.a(function_library_deep_equal)
-380 libsxml.a(function_library_deep_equal) [data]
-48695 libsxml.a(function_library_element_map)
-771 libsxml.a(function_library_element_map) [data]
-896 libsxml.a(function_library_error)
-332 libsxml.a(function_library_error) [data]
+636 libsxml.a(function_library_csv) [data]
+25803 libsxml.a(function_library_deep_equal)
+384 libsxml.a(function_library_deep_equal) [data]
+48696 libsxml.a(function_library_element_map)
+795 libsxml.a(function_library_element_map) [data]
+930 libsxml.a(function_library_error)
+356 libsxml.a(function_library_error) [data]
+5739 libsxml.a(function_library_exi)
+420 libsxml.a(function_library_exi) [data]
 960 libsxml.a(function_library_exslt)
-136 libsxml.a(function_library_exslt) [data]
-8846 libsxml.a(function_library_format)
-868 libsxml.a(function_library_format) [data]
+152 libsxml.a(function_library_exslt) [data]
+8948 libsxml.a(function_library_format)
+892 libsxml.a(function_library_format) [data]
 2237 libsxml.a(function_library_format_date)
-708 libsxml.a(function_library_format_date) [data]
+732 libsxml.a(function_library_format_date) [data]
 1105 libsxml.a(function_library_hash)
-176 libsxml.a(function_library_hash) [data]
-38271 libsxml.a(function_library_higher_order)
-3956 libsxml.a(function_library_higher_order) [data]
-1323 libsxml.a(function_library_html)
-324 libsxml.a(function_library_html) [data]
-5155 libsxml.a(function_library_ixml)
-492 libsxml.a(function_library_ixml) [data]
-687 libsxml.a(function_library_jnode)
-200 libsxml.a(function_library_jnode) [data]
-13826 libsxml.a(function_library_json)
-1264 libsxml.a(function_library_json) [data]
-12725 libsxml.a(function_library_map)
-1752 libsxml.a(function_library_map) [data]
+184 libsxml.a(function_library_hash) [data]
+41933 libsxml.a(function_library_higher_order)
+4432 libsxml.a(function_library_higher_order) [data]
+1333 libsxml.a(function_library_html)
+340 libsxml.a(function_library_html) [data]
+5164 libsxml.a(function_library_ixml)
+500 libsxml.a(function_library_ixml) [data]
+839 libsxml.a(function_library_jnode)
+260 libsxml.a(function_library_jnode) [data]
+13646 libsxml.a(function_library_json)
+1340 libsxml.a(function_library_json) [data]
+14793 libsxml.a(function_library_map)
+1896 libsxml.a(function_library_map) [data]
 2206 libsxml.a(function_library_math)
-944 libsxml.a(function_library_math) [data]
-22401 libsxml.a(function_library_node)
-1620 libsxml.a(function_library_node) [data]
-9994 libsxml.a(function_library_numeric)
-1596 libsxml.a(function_library_numeric) [data]
+1088 libsxml.a(function_library_math) [data]
+25651 libsxml.a(function_library_node)
+1846 libsxml.a(function_library_node) [data]
+15332 libsxml.a(function_library_numeric)
+1876 libsxml.a(function_library_numeric) [data]
 1570 libsxml.a(function_library_options)
 20 libsxml.a(function_library_options) [data]
 1586 libsxml.a(function_library_output)
-128 libsxml.a(function_library_output) [data]
+144 libsxml.a(function_library_output) [data]
 28 libsxml.a(function_library_parts)
-600 libsxml.a(function_library_parts) [data]
+620 libsxml.a(function_library_parts) [data]
 16 libsxml.a(function_library_parts_xpath)
-120 libsxml.a(function_library_parts_xpath) [data]
+124 libsxml.a(function_library_parts_xpath) [data]
 16 libsxml.a(function_library_parts_xslt)
-132 libsxml.a(function_library_parts_xslt) [data]
+136 libsxml.a(function_library_parts_xslt) [data]
 5555 libsxml.a(function_library_qname)
-660 libsxml.a(function_library_qname) [data]
+732 libsxml.a(function_library_qname) [data]
 852 libsxml.a(function_library_records)
 256 libsxml.a(function_library_records) [data]
-19053 libsxml.a(function_library_regex)
-1152 libsxml.a(function_library_regex) [data]
-4880 libsxml.a(function_library_resource)
-676 libsxml.a(function_library_resource) [data]
-17309 libsxml.a(function_library_schema)
-896 libsxml.a(function_library_schema) [data]
-19064 libsxml.a(function_library_sequence)
-3224 libsxml.a(function_library_sequence) [data]
-1279 libsxml.a(function_library_serialize)
-136 libsxml.a(function_library_serialize) [data]
-2318 libsxml.a(function_library_source_code)
-272 libsxml.a(function_library_source_code) [data]
-13688 libsxml.a(function_library_string)
-2610 libsxml.a(function_library_string) [data]
-15090 libsxml.a(function_library_temporal)
-1548 libsxml.a(function_library_temporal) [data]
-5972 libsxml.a(function_library_type)
-648 libsxml.a(function_library_type) [data]
+23215 libsxml.a(function_library_regex)
+1269 libsxml.a(function_library_regex) [data]
+11640 libsxml.a(function_library_resource)
+1209 libsxml.a(function_library_resource) [data]
+17785 libsxml.a(function_library_schema)
+928 libsxml.a(function_library_schema) [data]
+28663 libsxml.a(function_library_sequence)
+3620 libsxml.a(function_library_sequence) [data]
+1300 libsxml.a(function_library_serialize)
+164 libsxml.a(function_library_serialize) [data]
+2322 libsxml.a(function_library_source_code)
+288 libsxml.a(function_library_source_code) [data]
+14496 libsxml.a(function_library_string)
+3554 libsxml.a(function_library_string) [data]
+15123 libsxml.a(function_library_temporal)
+1636 libsxml.a(function_library_temporal) [data]
+6099 libsxml.a(function_library_type)
+720 libsxml.a(function_library_type) [data]
 2228 libsxml.a(function_library_unicode)
-422 libsxml.a(function_library_unicode) [data]
+454 libsxml.a(function_library_unicode) [data]
+1804 libsxml.a(function_library_update)
+12244 libsxml.a(function_library_update) [data]
 18146 libsxml.a(function_library_uri)
-945 libsxml.a(function_library_uri) [data]
-8864 libsxml.a(function_library_xinclude)
+1009 libsxml.a(function_library_uri) [data]
+8865 libsxml.a(function_library_xinclude)
 160 libsxml.a(function_library_xinclude) [data]
-120 libsxml.a(function_library_xquery_module) [data]
-20073 libsxml.a(function_library_xslt)
-2728 libsxml.a(function_library_xslt) [data]
+128 libsxml.a(function_library_xquery_module) [data]
+20608 libsxml.a(function_library_xslt)
+3168 libsxml.a(function_library_xslt) [data]
 4696 libsxml.a(hash)
 792 libsxml.a(hash) [data]
-5672 libsxml.a(html)
+5680 libsxml.a(html)
 92 libsxml.a(html) [data]
 9711 libsxml.a(html_encoding)
 184680 libsxml.a(html_encoding_tables) [data]
@@ -282,17 +329,23 @@
 1148 libsxml.a(html_tokenizer) [data]
 32036 libsxml.a(html_tree_construction)
 4127 libsxml.a(html_tree_construction) [data]
-25795 libsxml.a(ir)
-676 libsxml.a(ir) [data]
-2514 libsxml.a(ir_global_read)
-29794 libsxml.a(ir_loop_passes)
-36 libsxml.a(ir_loop_passes) [data]
-13609 libsxml.a(ir_verify)
-20175 libsxml.a(ixml)
-478 libsxml.a(ixml) [data]
-11021 libsxml.a(ixml_earley)
+4109 libsxml.a(inflate)
+196 libsxml.a(inflate) [data]
+35272 libsxml.a(ir)
+684 libsxml.a(ir) [data]
+3014 libsxml.a(ir_global_read)
+42302 libsxml.a(ir_loop_passes)
+100 libsxml.a(ir_loop_passes) [data]
+26893 libsxml.a(ir_register)
+64 libsxml.a(ir_register) [data]
+12456 libsxml.a(ir_scalar)
+14819 libsxml.a(ir_verify)
+20351 libsxml.a(ixml)
+482 libsxml.a(ixml) [data]
+15015 libsxml.a(ixml_earley)
 12404 libsxml.a(ixml_grammar_table) [data]
-10035 libsxml.a(ixml_tables)
+10671 libsxml.a(ixml_tables)
+8934 libsxml.a(ixml_tokens)
 22087 libsxml.a(json)
 297 libsxml.a(json) [data]
 7597 libsxml.a(language_table)
@@ -305,25 +358,26 @@
 40 libsxml.a(lowering_parts_xslt) [data]
 2683 libsxml.a(memory)
 4795 libsxml.a(name)
-156 libsxml.a(name) [data]
-6937 libsxml.a(operator)
+180 libsxml.a(name) [data]
+7398 libsxml.a(operator)
 132 libsxml.a(operator) [data]
 4107 libsxml.a(operator_compare)
 40 libsxml.a(operator_compare) [data]
 7868 libsxml.a(operator_temporal)
 120 libsxml.a(operator_temporal) [data]
-1390 libsxml.a(optional_feature)
-84 libsxml.a(optional_feature) [data]
-15432 libsxml.a(processor)
+1398 libsxml.a(optional_feature)
+88 libsxml.a(optional_feature) [data]
+15452 libsxml.a(processor)
 164 libsxml.a(processor) [data]
 40 libsxml.a(processor_builtin_schemas) [data]
-27572 libsxml.a(regex)
-564 libsxml.a(regex) [data]
-1610 libsxml.a(regex_unicode)
-22676 libsxml.a(regex_unicode) [data]
-1646 libsxml.a(schema)
+34765 libsxml.a(regex)
+588 libsxml.a(regex) [data]
+1550 libsxml.a(regex_unicode)
+22804 libsxml.a(regex_unicode) [data]
+2813 libsxml.a(register_verify)
+1659 libsxml.a(schema)
 392 libsxml.a(schema) [data]
-11154 libsxml.a(schema_assemble)
+11162 libsxml.a(schema_assemble)
 112 libsxml.a(schema_assemble) [data]
 10748 libsxml.a(schema_assertion)
 516 libsxml.a(schema_assertion) [data]
@@ -335,7 +389,7 @@
 528 libsxml.a(schema_content_model) [data]
 1707 libsxml.a(schema_from_dtd)
 60 libsxml.a(schema_from_dtd) [data]
-9977 libsxml.a(schema_identity)
+9983 libsxml.a(schema_identity)
 232 libsxml.a(schema_identity) [data]
 41741 libsxml.a(schema_read)
 11962 libsxml.a(schema_read) [data]
@@ -345,27 +399,36 @@
 444 libsxml.a(schema_scope) [data]
 18169 libsxml.a(schema_simple_type)
 1070 libsxml.a(schema_simple_type) [data]
-25853 libsxml.a(schema_validate)
+25939 libsxml.a(schema_validate)
 624 libsxml.a(schema_validate) [data]
-3290 libsxml.a(schema_validate_record)
+3286 libsxml.a(schema_validate_record)
 156 libsxml.a(schema_validate_record) [data]
 11227 libsxml.a(schema_validate_value)
 584 libsxml.a(schema_validate_value) [data]
-21644 libsxml.a(serialize)
+9562 libsxml.a(schematron)
+16 libsxml.a(schematron) [data]
+57028 libsxml.a(schematron_build)
+363 libsxml.a(schematron_build) [data]
+2030 libsxml.a(schematron_expand)
+33107 libsxml.a(schematron_read)
+860 libsxml.a(schematron_read) [data]
+6705 libsxml.a(schematron_svrl)
+21699 libsxml.a(serialize)
 254 libsxml.a(serialize) [data]
+2215 libsxml.a(serialize_exi)
 1793 libsxml.a(serialize_html)
 472 libsxml.a(serialize_html) [data]
 7864 libsxml.a(serialize_json)
-17312 libsxml.a(serialize_parameters)
-812 libsxml.a(serialize_parameters) [data]
+20981 libsxml.a(serialize_parameters)
+868 libsxml.a(serialize_parameters) [data]
 4938 libsxml.a(serialize_text)
 24 libsxml.a(serialize_text) [data]
-25993 libsxml.a(serialize_xml)
-2269 libsxml.a(serialize_xml) [data]
-772 libsxml.a(sort)
-19631 libsxml.a(source_code)
+27445 libsxml.a(serialize_xml)
+2313 libsxml.a(serialize_xml) [data]
+1576 libsxml.a(sort)
+20107 libsxml.a(source_code)
 48 libsxml.a(source_code) [data]
-373 libsxml.a(source_code_check)
+765 libsxml.a(source_code_check)
 20952 libsxml.a(source_code_languages) [data]
 11147 libsxml.a(spell_out)
 4 libsxml.a(spell_out) [data]
@@ -373,13 +436,13 @@
 85 libsxml.a(status) [data]
 1039 libsxml.a(string)
 12 libsxml.a(string) [data]
-28 libsxml.a(system_property)
-1920 libsxml.a(system_property) [data]
+560 libsxml.a(system_property)
+2000 libsxml.a(system_property) [data]
 1249 libsxml.a(text_decoding)
 349 libsxml.a(text_form)
 8809 libsxml.a(timezone)
 64 libsxml.a(timezone) [data]
-5372 libsxml.a(tree)
+6075 libsxml.a(tree)
 5338 libsxml.a(tree_axis)
 19126 libsxml.a(types)
 140 libsxml.a(types) [data]
@@ -389,23 +452,24 @@
 4 libsxml.a(unicode) [data]
 127244 libsxml.a(unicode_tables) [data]
 16 libsxml.a(version)
-5948 libsxml.a(xdm)
-40 libsxml.a(xdm) [data]
-4979 libsxml.a(xdm_array)
-16 libsxml.a(xdm_array) [data]
+10250 libsxml.a(xdm)
+136 libsxml.a(xdm) [data]
+9413 libsxml.a(xdm_array)
+32 libsxml.a(xdm_array) [data]
 14147 libsxml.a(xdm_atomic)
 56 libsxml.a(xdm_atomic) [data]
 2236 libsxml.a(xdm_function)
 140 libsxml.a(xdm_function) [data]
+2144 libsxml.a(xdm_integer_formula)
 3591 libsxml.a(xdm_json_node)
 16 libsxml.a(xdm_json_node) [data]
-13793 libsxml.a(xdm_map)
-84 libsxml.a(xdm_map) [data]
-8438 libsxml.a(xdm_node)
+22763 libsxml.a(xdm_map)
+116 libsxml.a(xdm_map) [data]
+9040 libsxml.a(xdm_node)
 28 libsxml.a(xdm_node) [data]
-3140 libsxml.a(xdm_sequence)
-116 libsxml.a(xdm_sequence) [data]
-70815 libsxml.a(xml)
+9100 libsxml.a(xdm_sequence)
+180 libsxml.a(xdm_sequence) [data]
+79724 libsxml.a(xml)
 601 libsxml.a(xml) [data]
 7451 libsxml.a(xml_encoding)
 400 libsxml.a(xml_encoding) [data]
@@ -413,98 +477,98 @@
 3613 libsxml.a(xml_input)
 1845 libsxml.a(xml_segment)
 24 libsxml.a(xml_segment) [data]
-4962 libsxml.a(xpath)
-2251 libsxml.a(xpath_ast)
+5032 libsxml.a(xpath)
+4251 libsxml.a(xpath_ast)
 16 libsxml.a(xpath_ast) [data]
 6035 libsxml.a(xpath_compatibility)
-516 libsxml.a(xpath_compatibility) [data]
-102173 libsxml.a(xpath_lower)
-611 libsxml.a(xpath_lower) [data]
-13012 libsxml.a(xpath_parse)
+572 libsxml.a(xpath_compatibility) [data]
+106338 libsxml.a(xpath_lower)
+655 libsxml.a(xpath_lower) [data]
+13583 libsxml.a(xpath_parse)
 2148 libsxml.a(xpath_parse) [data]
 18696 libsxml.a(xpath_static)
 568 libsxml.a(xpath_static) [data]
-5818 libsxml.a(xquery)
+5887 libsxml.a(xquery)
 20 libsxml.a(xquery) [data]
 8436 libsxml.a(xquery_flwor)
-348 libsxml.a(xquery_flwor) [data]
+368 libsxml.a(xquery_flwor) [data]
 10447 libsxml.a(xquery_load_module)
-288 libsxml.a(xquery_load_module) [data]
-30904 libsxml.a(xquery_lower)
+292 libsxml.a(xquery_load_module) [data]
+31916 libsxml.a(xquery_lower)
 352 libsxml.a(xquery_lower) [data]
-10722 libsxml.a(xquery_lower_construct)
+10681 libsxml.a(xquery_lower_construct)
 192 libsxml.a(xquery_lower_construct) [data]
-3255 libsxml.a(xquery_lower_full_text)
-340 libsxml.a(xquery_lower_full_text) [data]
-7690 libsxml.a(xquery_lower_update)
+3244 libsxml.a(xquery_lower_full_text)
+364 libsxml.a(xquery_lower_full_text) [data]
+7676 libsxml.a(xquery_lower_update)
 165 libsxml.a(xquery_lower_update) [data]
-10731 libsxml.a(xquery_lower_window)
+10751 libsxml.a(xquery_lower_window)
 44 libsxml.a(xquery_lower_window) [data]
-7540 libsxml.a(xquery_module)
+7537 libsxml.a(xquery_module)
 12046 libsxml.a(xquery_parse)
 2156 libsxml.a(xquery_parse) [data]
-23643 libsxml.a(xquery_prolog)
-37070 libsxml.a(xquery_static)
+23808 libsxml.a(xquery_prolog)
+37312 libsxml.a(xquery_static)
 468 libsxml.a(xquery_static) [data]
-18205 libsxml.a(xquery_update)
-1096 libsxml.a(xquery_update) [data]
+18260 libsxml.a(xquery_update)
+1136 libsxml.a(xquery_update) [data]
 16939 libsxml.a(xquery_update_apply)
-512 libsxml.a(xquery_update_apply) [data]
-9413 libsxml.a(xslt)
+528 libsxml.a(xquery_update_apply) [data]
+10346 libsxml.a(xslt)
 16 libsxml.a(xslt) [data]
-22692 libsxml.a(xslt_accumulator)
+23489 libsxml.a(xslt_accumulator)
 588 libsxml.a(xslt_accumulator) [data]
-7337 libsxml.a(xslt_ast)
+7824 libsxml.a(xslt_ast)
 12 libsxml.a(xslt_ast) [data]
-6064 libsxml.a(xslt_evaluate)
-612 libsxml.a(xslt_evaluate) [data]
+6034 libsxml.a(xslt_evaluate)
+624 libsxml.a(xslt_evaluate) [data]
 7049 libsxml.a(xslt_group)
-168 libsxml.a(xslt_group) [data]
-16572 libsxml.a(xslt_key)
-1779 libsxml.a(xslt_key) [data]
-25235 libsxml.a(xslt_lower)
+176 libsxml.a(xslt_group) [data]
+16792 libsxml.a(xslt_key)
+1835 libsxml.a(xslt_key) [data]
+25331 libsxml.a(xslt_lower)
 268 libsxml.a(xslt_lower) [data]
-28857 libsxml.a(xslt_lower_construct)
+28785 libsxml.a(xslt_lower_construct)
 684 libsxml.a(xslt_lower_construct) [data]
-54537 libsxml.a(xslt_lower_control)
-916 libsxml.a(xslt_lower_control) [data]
-26822 libsxml.a(xslt_lower_declaration)
+57162 libsxml.a(xslt_lower_control)
+956 libsxml.a(xslt_lower_control) [data]
+26879 libsxml.a(xslt_lower_declaration)
 192 libsxml.a(xslt_lower_declaration) [data]
-27682 libsxml.a(xslt_lower_group)
-5254 libsxml.a(xslt_lower_group) [data]
-12716 libsxml.a(xslt_lower_number)
-4869 libsxml.a(xslt_lower_number) [data]
-24202 libsxml.a(xslt_lower_stream)
-236 libsxml.a(xslt_lower_stream) [data]
-47648 libsxml.a(xslt_lower_template)
-351 libsxml.a(xslt_lower_template) [data]
-4129 libsxml.a(xslt_named_type)
-36828 libsxml.a(xslt_output)
-1248 libsxml.a(xslt_output) [data]
-21024 libsxml.a(xslt_package)
+30681 libsxml.a(xslt_lower_group)
+6794 libsxml.a(xslt_lower_group) [data]
+13224 libsxml.a(xslt_lower_number)
+5302 libsxml.a(xslt_lower_number) [data]
+25972 libsxml.a(xslt_lower_stream)
+260 libsxml.a(xslt_lower_stream) [data]
+50966 libsxml.a(xslt_lower_template)
+379 libsxml.a(xslt_lower_template) [data]
+4126 libsxml.a(xslt_named_type)
+37045 libsxml.a(xslt_output)
+1264 libsxml.a(xslt_output) [data]
+22486 libsxml.a(xslt_package)
 12 libsxml.a(xslt_package) [data]
-49892 libsxml.a(xslt_pattern)
-806 libsxml.a(xslt_pattern) [data]
-58111 libsxml.a(xslt_read)
+51564 libsxml.a(xslt_pattern)
+815 libsxml.a(xslt_pattern) [data]
+59872 libsxml.a(xslt_read)
 17700 libsxml.a(xslt_read) [data]
 5474 libsxml.a(xslt_schema)
 1895 libsxml.a(xslt_simple_content)
-76 libsxml.a(xslt_simple_content) [data]
+84 libsxml.a(xslt_simple_content) [data]
 1292 libsxml.a(xslt_snippet_text)
-3891 libsxml.a(xslt_static)
+3930 libsxml.a(xslt_static)
 8 libsxml.a(xslt_static) [data]
-69337 libsxml.a(xslt_streamability)
-8524 libsxml.a(xslt_streamability) [data]
-13846 libsxml.a(xslt_transform_function)
-1460 libsxml.a(xslt_transform_function) [data]
-1498 libsxml.a(xslt_value_template)
+69866 libsxml.a(xslt_streamability)
+8548 libsxml.a(xslt_streamability) [data]
+13882 libsxml.a(xslt_transform_function)
+1472 libsxml.a(xslt_transform_function) [data]
+2381 libsxml.a(xslt_value_template)
 104 libsxml.a(xslt_value_template) [data]
-4929 libsxml.a(xslt_whitespace)
+5203 libsxml.a(xslt_whitespace)
 51 libsxml.a(xslt_whitespace) [data]
 2043 libsxml_grammar_json.a(parser)
 2291 libsxml_grammar_json.a(parser) [data]
 18892 libsxml_grammar_value_template.a(parser)
-278040 libsxml_grammar_value_template.a(parser) [data]
+327104 libsxml_grammar_value_template.a(parser) [data]
 5844 libsxml_grammar_value_template.a(scanner)
 20 libsxml_grammar_value_template.a(scanner) [data]
 47457 libsxml_grammar_xml.a(parser)
@@ -512,19 +576,19 @@
 5830 libsxml_grammar_xml.a(scanner)
 168 libsxml_grammar_xml.a(scanner) [data]
 18713 libsxml_grammar_xpath.a(parser)
-283814 libsxml_grammar_xpath.a(parser) [data]
+332858 libsxml_grammar_xpath.a(parser) [data]
 5577 libsxml_grammar_xpath.a(scanner)
 20 libsxml_grammar_xpath.a(scanner) [data]
 24664 libsxml_grammar_xpath_full_text.a(parser)
-470672 libsxml_grammar_xpath_full_text.a(parser) [data]
+534426 libsxml_grammar_xpath_full_text.a(parser) [data]
 5577 libsxml_grammar_xpath_full_text.a(scanner)
 20 libsxml_grammar_xpath_full_text.a(scanner) [data]
 39022 libsxml_grammar_xquery.a(parser)
-2738397 libsxml_grammar_xquery.a(parser) [data]
+2939458 libsxml_grammar_xquery.a(parser) [data]
 5585 libsxml_grammar_xquery.a(scanner)
 20 libsxml_grammar_xquery.a(scanner) [data]
 18788 libsxml_grammar_xslt_pattern.a(parser)
-313098 libsxml_grammar_xslt_pattern.a(parser) [data]
+361128 libsxml_grammar_xslt_pattern.a(parser) [data]
 5577 libsxml_grammar_xslt_pattern.a(scanner)
 20 libsxml_grammar_xslt_pattern.a(scanner) [data]
 4374 libsxml_mpdecimal.a(basearith)
@@ -575,8 +639,9 @@
 25343 libsxml_source_grammar_typescript.a(parser)
 1377333 libsxml_source_grammar_typescript.a(parser) [data]
 1932 libsxml_source_grammar_typescript.a(scanner)
-114135 libsxml_tree_sitter.a(lib)
+114059 libsxml_tree_sitter.a(lib)
 125 libsxml_tree_sitter.a(lib) [data]
-267 sxml_javascript_exports
-146 sxml_javascript_full_exports
+341 sxml_javascript_exports
+244 sxml_javascript_full_exports
 39 sxml_javascript_host
+198 sxml_javascript_stream

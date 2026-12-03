@@ -1,0 +1,11 @@
+<decision id="D337" status="accepted">
+  <title>Storage and evaluator release WebAssembly size budgets</title>
+  <summary>The storage and register evaluator release updates the compressed CLI ceiling and the stripped JavaScript module ceiling.</summary>
+  <body>
+    <p>The pinned WASI SDK 34 build measured 16,139,710 bytes stripped and 3,048,182 bytes gzipped for the CLI. The JavaScript module measured 14,511,251 bytes stripped and 2,752,729 bytes gzipped. The linker map shows growth in the XQuery grammar and evaluator among other changes since the previous audit. The compressed CLI ceiling is 3,100,000 bytes and the stripped JavaScript module ceiling is 14,600,000 bytes. The adjusted ceilings keep the existing checks and the object-size baseline records the measured JavaScript module.</p>
+    <p>This release also adds the optional document arena allocator to the processor configuration, the XML parser entry point for host byte readers, and bounded snapshot reads and staged publication through a new C storage header. Hosts continue to choose the storage layout and supply the I/O callbacks.</p>
+  </body>
+  <sources>
+    <source tool="bindings/javascript/test/size-budget.mjs" build="wasm" at="47ff1fa6c">WASI SDK 34 measured stripped and gzipped build sizes and release ceilings</source>
+  </sources>
+</decision>
