@@ -74,6 +74,7 @@ class Compiler:
         self.gs={n.get('id'):n for n in unit.findall('global')}
         self.modules=[unit,*unit.findall('module')]
         self.module=0
+        self.enclosing_namespaces=()
         self.unicode_collation=any(m.get('collation')==UNICODE_CASE for m in self.modules)
         self.cs={n.get('id'):n for n in unit.findall('constant')}
         self.todo=[]
@@ -152,7 +153,7 @@ class Compiler:
             elif x.tag=='named-function':
                 ns=x.get('namespace');name=x.get('builtin',x.get('name'))
                 need(ns in ('fn','array','map','math','xs') and name!='load-xquery-module','unavailable constant function reference')
-                key=(ns,name,int(x.get('arity')),self.default_collation())
+                key=self.reference_key(ns,name,int(x.get('arity')))
                 self.native_types[key]=x.get('type')
                 target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                 k,v=CLOSURE,integer(self.struct([target]))
@@ -357,7 +358,7 @@ class Compiler:
             s=env[id];require(b,nonzero(s),'XPDY0002');return s
         if n.tag=='global-ref':return self.global_value(b,id)
         if n.tag=='const':
-            key=(id,self.default_collation())
+            key=(id,self.default_collation(),self.module,self.enclosing_namespaces)
             if key not in self.const_cache:self.const_cache[key]=self.const_seq(self.cs[id])
             return self.const_cache[key]
         raise ValueError('expected resolved operand, got '+n.tag)
@@ -489,6 +490,9 @@ class Compiler:
                 return value(b,BOOL,lit(1)) if tag=='instance_of' else self.empty
             return self.operation(b,(tag,attributes),[seq],lambda bb,s:self.type_test(n,bb,s))
         if tag=='cast' and n.find('precomputed') is not None:return self.const_seq(n.find('precomputed'))
+        if tag in ('cast','castable') and n.get('type')=='qname':
+            from .lexical_qnames import scope,lower
+            return lower(self,b,a(0),scope(self,n),test=tag=='castable',optional=n.get('optional')=='1')
         if tag in ('cast','castable'):
             return self.operation(b,(tag,attributes),[a(0)],lambda bb,s:self.cast(n,bb,s))
         if tag=='unary':
@@ -545,7 +549,7 @@ class Compiler:
             return self.operation(b,(tag,'keys'),[seq,keys],self.gather)
         if tag=='static_call':
             if 'function' in n.attrib:return self.invoke(b,n.get('function'),[a(i) for i in range(len(n))])
-            ns,name=n.get('namespace'),n.get('builtin')
+            ns,name=n.get('namespace'),n.get('builtin',n.get('name'))
             if ns=='fn' and name=='function-lookup' and len(n)>=2:
                 q=self.known_sequences.get(a(0).get('value'));ar=self.known_sequences.get(a(1).get('value'))
                 if (q is not None and len(q)==1 and q[0].tag=='qname' and
@@ -557,6 +561,18 @@ class Compiler:
                     key=('math',local,count,self.default_collation(n))
                     target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                     return value(b,CLOSURE,self.struct([target]))
+            from .lexical_qnames import SENSITIVE,scope,lower
+            if (ns,name) in SENSITIVE and len(n)==1:
+                return lower(self,b,a(0),scope(self,n),parse=ns=='fn')
+            if ns=='closure-private' and name=='run-time-closure' and len(n)==1 and n[0].tag=='const':
+                constant=self.cs[n[0].get('id')]
+                if len(constant)==1 and constant[0].tag=='named-function':
+                    ref=constant[0];pair=(ref.get('namespace'),ref.get('builtin',ref.get('name')))
+                    if pair in SENSITIVE:
+                        key=self.reference_key(*pair,int(ref.get('arity')),n)
+                        self.native_types[key]=ref.get('type')
+                        target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
+                        return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
             if ns=='fn' and name in ('unparsed-text','unparsed-text-lines','unparsed-text-available','unparsed-binary','json-doc','doc','doc-available'):
                 from .resources import specialize
@@ -590,7 +606,7 @@ class Compiler:
         if tag in ('function_definition','function_reference'):
             id=n.get('function')
             if id is None:
-                key=(n.get('namespace'),n.get('builtin',n.get('name')),int(n.get('arity')),self.default_collation(n))
+                key=self.reference_key(n.get('namespace'),n.get('builtin',n.get('name')),int(n.get('arity')),n)
                 self.native_types[key]=n.get('type')
                 need(key[1] and key[1]!='load-xquery-module','unavailable function reference or dynamic evaluation')
                 target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
@@ -1019,6 +1035,11 @@ class Compiler:
         require(b,op('le',read(s),lit(1)))
         text=b.bind(self.empty_string);yes=b.branch(read(s));yes.set(text,call('itemText',element(s,lit(0))));return text
 
+    def reference_key(self,ns,name,arity,n=None):
+        from .lexical_qnames import SENSITIVE,scope
+        context=scope(self,n) if (ns,name) in SENSITIVE else self.default_collation(n)
+        return (ns,name,arity,context)
+
     def default_collation(self,n=None):
         module=int(n.get('module','0')) if n is not None else 0
         return self.modules[module or self.module].get('collation') or CODEPOINT
@@ -1050,6 +1071,9 @@ class Compiler:
             text=typed(given,single(given,s),STR)
             params=[options(self,given,args[1]),self.state,reg('active')] if arity==2 else []
             given.set(out,call(reader,text,*params));return out
+        if (ns,name) in (('xs','QName'),('fn','parse-QName')) and arity==1:
+            from .lexical_qnames import lower
+            return lower(self,b,s,default,parse=ns=='fn')
         if ns=='xs' and arity==1:
             return self.cast(node('cast',type=name,optional='1'),b,s)
         if ns=='fn' and name=='function-name' and arity==1:
@@ -1800,7 +1824,10 @@ class Compiler:
             q=typed(b,single(b,self.atom(n[0],env,b)),QNAME)
             name,uri,prefix=read(q),data(q),field(q,2)
         text=self.string_of(b,self.atom(n[1],env,b)) if n[1].tag!='absent' else self.empty_string
-        content=self.expr(n[2],env,b) if len(n)>2 and n[2].tag!='binding' else self.empty
+        enclosing=self.enclosing_namespaces
+        if kind==ELEM and not xslt:self.enclosing_namespaces=(*enclosing,*bindings)
+        try:content=self.expr(n[2],env,b) if len(n)>2 and n[2].tag!='binding' else self.empty
+        finally:self.enclosing_namespaces=enclosing
         if not self.observes_namespaces:bindings=()
         return self.operation(b,('construct',kind,xslt,bindings),[name,uri,text,content,prefix],
                               lambda bb,k,u,t,c,p:self.assemble(bb,kind,xslt,k,u,t,c,p,bindings=bindings))

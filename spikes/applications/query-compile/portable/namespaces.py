@@ -20,15 +20,15 @@ def register(c):
     desc=b.record([lit(NAMESPACE),rank,owner,add1(rank),prefix,c.empty_string,uri,tree,c.empty_string])
     push(b,nodes,box(b,NODE,desc));result(b,lit(0))
 
-def split_name(c,b,lex):
+def split_name(c,b,lex,error='FOCA0002'):
     from .leaf_nodes import ncname
     prefix=b.bind(c.empty_string);local=b.bind(lex)
     def colon(bb,ch,i):
         hit=bb.branch(eq(ch,lit(58)));hit.set(prefix,call('slice',lex,lit(0),i))
-        ncname(hit,prefix,'FOCA0002')
+        ncname(hit,prefix,error)
         start=hit.bind(add1(i));hit.set(local,call('slice',lex,start,op('sub',read(lex),start)))
         hit.body.append(node('break'))
-    each(b,lex,colon);ncname(b,local,'FOCA0002')
+    each(b,lex,colon);ncname(b,local,error)
     return prefix,local
 
 

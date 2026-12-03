@@ -127,6 +127,18 @@ static void sem_target(sxml_ir_function_target t) {
     }
 }
 static void sem_values(sxml_sequence value);
+static void sem_bindings(sxml_namespace_binding_view bindings) {
+    for (size_t j=0;j<bindings.namespace_binding_count;++j) {
+        sxml_namespace_binding binding=bindings.namespace_bindings[j];
+        sxml_byte_view prefix,uri;
+        check(sxml_name_pool_get_namespace_prefix(sxml_processor_get_name_pool(processor),binding.namespace_prefix,&prefix));
+        check(sxml_name_pool_get_namespace_uri(sxml_processor_get_name_pool(processor),binding.namespace_uri,&uri));
+        fputs("<binding",stdout);sem_string("prefix",prefix);sem_string("uri",uri);fputs("/>",stdout);
+    }
+}
+static void sem_lexical_scope(sxml_ir_namespace_binding_list list) {
+    if (list.namespace_binding_count) printf(" scopeStart=\"%u\" scopeSize=\"%u\"",list.first_namespace_binding_index,list.namespace_binding_count);
+}
 static sxml_namespace_binding_view sem_namespaces;
 
 static void sem_expr(sxml_ir_expression_index id) {
@@ -150,7 +162,7 @@ static void sem_expr(sxml_ir_expression_index id) {
     K(COERCE): sem_seq_type(e->coercion.sequence_type);OPEN();sem_atom(e->coercion.value);break;
     K(INSTANCE_OF): K(TREAT): sem_seq_type(e->type_test.sequence_type);OPEN();sem_atom(e->type_test.value);break;
     K(CAST): K(CASTABLE): sem_type(e->cast.target_type);printf(" optional=\"%u\"",e->cast.allows_empty);
-        OPEN();sem_atom(e->cast.value);
+        sem_lexical_scope(e->cast.namespace_bindings);OPEN();sem_atom(e->cast.value);
         if (e->expression_kind==SXML_IR_EXPRESSION_KIND_CAST &&
             e->cast.target_type.index==SXML_TYPE_XS_QNAME &&
             e->cast.value.atom_kind==SXML_IR_ATOM_KIND_CONSTANT) {
@@ -171,7 +183,7 @@ static void sem_expr(sxml_ir_expression_index id) {
         OPEN();sem_atom(e->unary.operand);break;
     K(BINARY): printf(" op=\"%s\" module=\"%u\"",sem_binary_op[e->binary.operator],e->binary.module_number);OPEN();
         sem_atom(e->binary.left_operand);sem_atom(e->binary.right_operand);break;
-    K(STATIC_CALL): sem_target(e->static_call.target);printf(" module=\"%u\"",e->static_call.module_number);OPEN();sem_atoms(e->static_call.arguments);break;
+    K(STATIC_CALL): sem_target(e->static_call.target);printf(" module=\"%u\"",e->static_call.module_number);sem_lexical_scope(e->static_call.namespace_bindings);OPEN();sem_atoms(e->static_call.arguments);break;
     K(DYNAMIC_CALL): OPEN();sem_atom(e->dynamic_call.function_item);sem_atoms(e->dynamic_call.arguments);break;
     K(FUNCTION_DEFINITION): printf(" function=\"%u\"",e->function_definition.function.value);OPEN();break;
     K(FUNCTION_REFERENCE): sem_type(e->function_reference.signature);sem_target(e->function_reference.target);printf(" arity=\"%u\"",e->function_reference.arity);OPEN();break;
@@ -200,13 +212,7 @@ static void sem_expr(sxml_ir_expression_index id) {
                c.namespace_bindings.namespace_binding_count,c.name_namespaces.namespace_binding_count);
         OPEN();sem_atom(c.name);sem_atom(c.value);if(c.content.value)sem_expr(c.content);
         const sxml_namespace_binding_view bindings=sxml_ir_unit_get_namespace_bindings(unit,c.namespace_bindings);
-        for (size_t j=0;j<bindings.namespace_binding_count;++j) {
-            const sxml_namespace_binding binding=bindings.namespace_bindings[j];
-            sxml_byte_view prefix,uri;
-            check(sxml_name_pool_get_namespace_prefix(sxml_processor_get_name_pool(processor),binding.namespace_prefix,&prefix));
-            check(sxml_name_pool_get_namespace_uri(sxml_processor_get_name_pool(processor),binding.namespace_uri,&uri));
-            fputs("<binding",stdout);sem_string("prefix",prefix);sem_string("uri",uri);fputs("/>",stdout);
-        }
+        sem_bindings(bindings);
         break;
     }
     K(TRY_CATCH): {
@@ -330,8 +336,14 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
     }
     fputs("<unit",stdout);sem_string("collation",unit->static_context.default_collation_uri);sem_string("base",unit->static_base_uri);sem_string("source",sxml_byte_view_from_c_string(source));
     putchar('>');
+    sem_bindings(sxml_ir_unit_get_static_namespaces(unit));
+    fputs("<lexical-scopes>",stdout);
+    sem_bindings((sxml_namespace_binding_view){.namespace_bindings=unit->namespace_bindings,.namespace_binding_count=unit->namespace_binding_count});
+    fputs("</lexical-scopes>",stdout);
     for (unsigned i=1;i<unit->module_count;++i) {
-        fputs("<module",stdout);sem_string("collation",unit->modules[i].static_context.default_collation_uri);sem_string("base",unit->modules[i].static_base_uri);sem_string("source",unit->modules[i].source_name);fputs("/>",stdout);
+        fputs("<module",stdout);sem_string("collation",unit->modules[i].static_context.default_collation_uri);sem_string("base",unit->modules[i].static_base_uri);sem_string("source",unit->modules[i].source_name);putchar('>');
+        sem_bindings(unit->modules[i].has_static_namespaces ? unit->modules[i].static_namespaces : sxml_ir_unit_get_static_namespaces(unit));
+        fputs("</module>",stdout);
     }
     for (unsigned i=1;i<unit->constant_count;++i) {
         printf("<constant id=\"%u\">",i);sem_values(sxml_ir_unit_get_constant(unit,(sxml_ir_constant_index){i}));fputs("</constant>",stdout);
