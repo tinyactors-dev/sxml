@@ -1,6 +1,6 @@
 """Bridge duration values to the compiler's ordinary XQuery duration module."""
 from .ir import call, element, lit, node, op, read
-from .semantic import STR, UNTYPED, both, box, data, either, eq, field, require, single, value, xs_string
+from .semantic import BOOL, INT, STR, UNTYPED, both, box, data, either, eq, field, require, single, value, xs_string
 
 TAGS = {'duration':28, 'yearMonthDuration':29, 'dayTimeDuration':30}
 PARTS = {'years', 'months', 'days', 'hours', 'minutes', 'seconds'}
@@ -28,7 +28,8 @@ def pack(c, b, kind, parts, castable):
         overflow.bind(op('fail', c.error_number('FODT0002')))
     ok = b.branch(eq(read(parts), lit(3)))
     payload = ok.record([element(parts, lit(0)), element(parts, lit(1)), data(element(parts, lit(2)))])
-    ok.set(out, box(ok, TAGS[kind], payload))
+    tag = lit(TAGS[kind]) if isinstance(kind,str) else kind
+    ok.set(out, ok.record([tag, payload]))
     return out
 
 
@@ -64,3 +65,64 @@ def component(c, b, name, argument):
 def equal(a, b):
     return both(eq(call('integerOrder', read(data(a)), read(data(b))), lit(1)),
                 eq(call('integerOrder', data(data(a)), data(data(b))), lit(1)))
+
+def arithmetic(c, b, name, a, other):
+    """Dispatch the temporal entries of the XPath binary operator table."""
+    from .decimals import number_kind
+    from .semantic import floating, result
+    kind, right = read(a), read(other)
+    if name in ('add','subtract','divide'):
+        pair = b.branch(both(duration_kind(kind), duration_kind(right)))
+        require(pair, both(eq(kind,right),op('ne',kind,lit(TAGS['duration']))))
+        am, an, bm, bn = read(data(a)), data(data(a)), read(data(other)), data(data(other))
+        if name == 'divide':
+            left = pair.bind(an)
+            divisor = pair.bind(bn)
+            months = pair.branch(eq(kind,lit(TAGS['yearMonthDuration'])))
+            months.set(left,am)
+            months.set(divisor,bm)
+            result(pair,call('numberOp',lit(5),left,divisor))
+        else:
+            opcode = lit(0 if name == 'add' else 1)
+            m = pair.bind(call('integerOp',opcode,am,bm))
+            n = pair.bind(call('integerOp',opcode,an,bn))
+            family = family_name(c,pair,kind)
+            normalized = library(c,pair,'duration-value',[family,pair.vector([m]),pair.vector([n])])
+            result(pair,pack(c,pair,kind,normalized,False))
+    if name in ('multiply','divide'):
+        temporal, factor = b.bind(a), b.bind(other)
+        if name == 'multiply':
+            swap = b.branch(duration_kind(right))
+            swap.set(temporal,other)
+            swap.set(factor,a)
+        tag = b.bind(read(temporal))
+        require(b,both(duration_kind(tag),number_kind(read(factor))))
+        family = family_name(c,b,tag)
+        if c.floats:
+            fp = b.branch(floating(read(factor)))
+            classification = fp.bind(op('fp-calc',lit(0),lit(9),data(factor),lit(0)))
+            fp.branch(eq(classification,lit(3))).bind(op('fail',c.error_number('FOCA0005')))
+            infinite = fp.branch(eq(classification,lit(2)))
+            if name == 'multiply':
+                infinite.bind(op('fail',c.error_number('FODT0002')))
+            else:
+                zero = value(infinite,INT,lit(0))
+                parts = library(c,infinite,'duration-value',[family,zero,zero])
+                result(infinite,pack(c,infinite,tag,parts,False))
+        numeric = c.cast(node('cast',type='decimal'),b,b.vector([factor]))
+        args = [family,b.vector([read(data(temporal))]),b.vector([data(data(temporal))]),
+                numeric,value(b,BOOL,lit(int(name=='divide')))]
+        normalized = library(c,b,'duration-scale',args)
+        return pack(c,b,tag,normalized,False)
+    return op('fail',c.error_number('XPTY0004'))
+
+
+def family_name(c,b,kind):
+    name=b.bind(c.string('duration'))
+    for subtype in ('yearMonthDuration','dayTimeDuration'):
+        b.branch(eq(kind,lit(TAGS[subtype]))).set(name,c.string(subtype))
+    return value(b,STR,name)
+
+def arithmetic_operation(c,b,name,left,right):
+    return c.operation(b,('duration-arithmetic',name),[left,right],
+                       lambda block,x,y:arithmetic(c,block,name,x,y))

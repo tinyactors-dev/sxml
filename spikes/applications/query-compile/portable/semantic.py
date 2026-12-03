@@ -1096,6 +1096,12 @@ class Compiler:
             bb.set(out,finish(bb,p))
         else:
             code={'add':0,'subtract':1,'multiply':2,'integer_divide':3,'modulo':4,'divide':5}[name]
+            if self.durations:
+                from .durations import arithmetic_operation, duration_kind
+                temporal=bb.branch(either(duration_kind(read(x)),duration_kind(read(y))))
+                atom=arithmetic_operation(self,temporal,name,x,y)
+                temporal.set(out,temporal.vector([atom]))
+                bb=temporal.child(node('else'))
             bb.set(out,bb.vector([bb.bind(call('numberOp',lit(code),x,y))]))
         return out
 

@@ -26,7 +26,7 @@ def link(unit, frontend, work):
     from .durations import needed
     if any(needed(n) for n in unit.iter()):
         wanted['durations']={(name,arity):'duration-internal' for name,arity in
-                             [('duration-parse',2),('duration-value',3),('duration-part',3)]}
+                             [('duration-parse',2),('duration-value',3),('duration-part',3),('duration-scale',5)]}
     for provider, overloads in wanted.items():
         uri = 'urn:sxml:compiler:standard:' + provider
         file = Path(__file__).parent/'standard'/(provider+'.xqm')

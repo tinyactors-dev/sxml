@@ -253,7 +253,7 @@ At revision `f1e7464bc`, 1,158 of 1,475 cases passed on all three targets across
 
 ## Durations
 
-The checked frontend represents `xs:duration`, `xs:yearMonthDuration` and `xs:dayTimeDuration` with signed month and nanosecond totals. Their lexical parser and canonical formatter are XQuery functions linked at build time. Constructors, subtype casts, all six component accessors, comparisons and map key equality use these values on C, JS and Wasm. The lexical parser uses SXML's nanosecond precision and supported range. [Duration definitions](standard/durations.xqm) · [Runtime differential tests](tests/durations.py)
+The checked frontend represents `xs:duration`, `xs:yearMonthDuration` and `xs:dayTimeDuration` with signed month and nanosecond totals. Their lexical parser and canonical formatter are XQuery functions linked at build time. Constructors, subtype casts, all six component accessors, comparisons and map key equality use these values on C, JS and Wasm. Day-time and year-month durations support addition, subtraction, ratios and aggregation. Multiplication and division by a numeric factor retain the duration subtype. Months round ties toward positive infinity and nanoseconds round ties to even. The lexical parser uses SXML's nanosecond precision and supported range. [Duration definitions](standard/durations.xqm) · [Runtime differential tests](tests/durations.py)
 
 ## Implementing library functions in XQuery
 

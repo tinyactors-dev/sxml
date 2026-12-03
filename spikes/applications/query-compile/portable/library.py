@@ -379,26 +379,45 @@ def builtin(c,ns,name,args,b,default):
         yes.set(out,yes.vector([v]));return out
     if ns=='fn' and (name in ('sum','min','max') and arity in (1,2) or name=='avg' and arity==1):
         s=b.bind(call('atomizeSeq',s));total=b.bind(c.atomic_constant(INT,0))
+        from .durations import arithmetic_operation, duration_kind
         if name in ('avg','sum'):
             def item(bb,it,i):
                 if c.untyped:c.promote_untyped(bb,it)
-                require(bb,number_kind(read(it)),'FORG0006')
+                numeric=number_kind(read(it))
+                valid=numeric
+                if c.durations:valid=either(numeric,both(duration_kind(read(it)),op('ne',read(it),lit(28))))
+                require(bb,valid,'FORG0006')
                 first=bb.branch(op('not',i));first.set(total,it)
-                more=first.child(node('else'));more.set(total,call('numberOp',Z,total,it))
+                more=first.child(node('else'))
+                if c.durations:
+                    require(more,either(both(numeric,number_kind(read(total))),eq(read(total),read(it))),'FORG0006')
+                    duration=more.branch(duration_kind(read(it)))
+                    duration.set(total,arithmetic_operation(c,duration,'add',total,it))
+                    more=duration.child(node('else'))
+                more.set(total,call('numberOp',Z,total,it))
             each(b,s,item)
             out=b.bind(args[1] if arity==2 else b.vector([total]) if name=='sum' else c.empty)
             yes=b.branch(read(s))
-            if name=='avg':yes.set(total,call('numberOp',lit(5),total,box(yes,INT,read(s))))
+            if name=='avg':
+                count=box(yes,INT,read(s))
+                numeric=yes
+                if c.durations:
+                    duration=yes.branch(duration_kind(read(total)))
+                    duration.set(total,arithmetic_operation(c,duration,'divide',total,count))
+                    numeric=duration.child(node('else'))
+                numeric.set(total,call('numberOp',lit(5),total,count))
             yes.set(out,yes.vector([total]));return out
         mode=c.collation(b,args[1] if arity==2 else None,default)
         def item(bb,it,i):
             if c.untyped:c.promote_untyped(bb,it)
-            k=read(it);require(bb,either(either(binary_kind(k),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL))))),'FORG0006')
+            k=read(it);valid=either(either(binary_kind(k),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL)))))
+            require(bb,either(valid,duration_kind(k)) if c.durations else valid,'FORG0006')
             if c.floats:
                 from .floats import nan
                 stop=bb.branch(nan(it));stop.set(total,it);stop.body.append(node('break'))
             first=bb.branch(op('not',i));first.set(total,it);next_=first.child(node('else'))
             compatible=either(eq(k,read(total)),either(both(string_kind(k),string_kind(read(total))),both(number_kind(k),number_kind(read(total)))))
+            if c.durations:compatible=either(compatible,both(duration_kind(k),duration_kind(read(total))))
             require(next_,either(compatible,both(binary_kind(k),binary_kind(read(total)))),'FORG0006')
             next_.branch(eq(call('compareAtomic',it,total,mode),lit(0 if name=='min' else 2))).set(total,it)
         each(b,s,item);out=b.bind(c.empty);yes=b.branch(read(s))

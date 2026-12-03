@@ -60,3 +60,24 @@ declare function std:duration-part($unit as xs:string, $months as xs:integer,
         case 'minutes' return ($seconds idiv 60) mod 60
         default return ($ticks mod 60000000000) * 0.000000001
 };
+
+(: Compare integer remainders before rounding so a very small difference
+   from a half cannot vanish in a decimal division result. :)
+declare %private function std:nearest($num as xs:decimal, $den as xs:decimal,
+                                     $even as xs:boolean) as xs:integer {
+    let $a := abs($num), $b := abs($den), $q := $a idiv $b, $twice := 2 * ($a - $q * $b),
+        $negative := ($num lt 0) ne ($den lt 0),
+        $up := $twice gt $b or ($twice eq $b and (if ($even) then ($q mod 2) eq 1 else not($negative))),
+        $magnitude := $q + (if ($up) then 1 else 0)
+    return if ($negative) then -$magnitude else $magnitude
+};
+
+declare function std:duration-scale($kind as xs:string, $months as xs:integer, $ticks as xs:integer,
+                                    $factor as xs:decimal, $division as xs:boolean) as item()* {
+    if ($division and $factor eq 0) then 'overflow'
+    else let $m := if ($division) then std:nearest($months,$factor,false())
+                   else std:nearest($months*$factor,1,false()),
+             $n := if ($division) then std:nearest($ticks,$factor,true())
+                   else std:nearest($ticks*$factor,1,true())
+         return std:duration-value($kind,$m,$n)
+};
