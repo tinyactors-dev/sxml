@@ -110,16 +110,7 @@ def assertion(n):
     if k=='assert-empty':return 'empty($result)'
     if k=='assert-true':return 'deep-equal($result,true())'
     if k=='assert-false':return 'deep-equal($result,false())'
-    if k=='assert-type':
-        # Check only types that survive the result transport.
-        types = re.findall(r'[A-Za-z_][A-Za-z0-9_.:-]*', v)
-        preserved = {'xs:string','xs:boolean','xs:decimal','xs:integer','xs:float','xs:double',
-                     'xs:anyURI','xs:QName','xs:untypedAtomic','xs:hexBinary','xs:base64Binary','xs:anyAtomicType','xs:numeric','item',
-                     'as','empty-sequence','array','map','function'}
-        preserved.update('xs:'+name for name in DERIVED)
-        if set(types) - preserved:
-            raise ValueError('type assertion outside result carrier')
-        return '$result instance of '+v
+    if k=='assert-type':return '$result instance of '+v
     if k=='assert-eq':return '$result eq ('+v+')'
     if k=='assert-deep-eq':return 'deep-equal($result,('+v+'))'
     if k=='assert-count':return 'count($result) eq '+v
@@ -138,7 +129,7 @@ def run_set(path,work,report,target):
     predefined={'math':'http://www.w3.org/2005/xpath-functions/math',
                 'array':'http://www.w3.org/2005/xpath-functions/array',
                 'map':'http://www.w3.org/2005/xpath-functions/map'}
-    cases=[];errors={}
+    cases=[];errors={};identity_assertions={}
     for case in root.findall(NS+'test-case'):
         name=case.get('name');test=case.find(NS+'test');res=case.find(NS+'result')
         dependencies=[*root.findall(NS+'dependency'),*case.findall(NS+'dependency')]
@@ -173,13 +164,14 @@ def run_set(path,work,report,target):
         except ValueError as err:report[name]=('skipped',str(err));continue
         check=' or '.join('('+part+')' for part in checks) if checks else None
         if bindings:expr=''.join(bindings)+'return ('+expr+')'
+        if check:identity_assertions[name]='let $result := ('+expr+') return boolean('+check+')'
         expr='local:encode(('+expr+'))'
         if codes:
             errors[name]=codes
             handler='*' if '*' in codes else ' | '.join('err:'+code for code in codes)
             expr='try { '+expr+' } catch '+handler+' { "expected-error" }'
         cases.append((name,expr,check))
-    def batch(rows):
+    def batch(rows,direct=False):
         if not rows:return
         branch='()'
         for i,(_,expr,_) in reversed(list(enumerate(rows))):
@@ -203,16 +195,17 @@ def run_set(path,work,report,target):
             values=json.loads(run.stdout)
         except sp.CalledProcessError as err:
             if len(rows)>1:
-                mid=len(rows)//2;batch(rows[:mid]);batch(rows[mid:]);return
+                mid=len(rows)//2;batch(rows[:mid],direct);batch(rows[mid:],direct);return
             name=rows[0][0];detail=(err.stderr or str(err)).replace(str(work),'$WORK')
             codes=re.findall(r'(?<![A-Z0-9])(?:XPST|XQST|XPTY)\d{4}(?![A-Z0-9])',detail)
             # A static error cannot enter an XQuery catch clause. Accept it
             # only if the isolated compiler actually diagnosed the expected code.
-            if codes and (set(errors.get(name,())) & set(codes) or '*' in errors.get(name,())):
+            if not direct and codes and (set(errors.get(name,())) & set(codes) or '*' in errors.get(name,())):
                 report[name]=('passed','static '+codes[0]);return
             issue=re.search(r'(Error: portable query error \d+|AssertionError[^\n]*|^.*?line \d+, column[^\n]*)',detail,re.M)
             report[name]=('failed',issue.group().strip() if issue else detail.strip().splitlines()[-1]);return
         def check_items(name,check,items):
+            if direct:return ('passed','assertion on live XDM result') if items==['btrue'] else ('failed','assertion on live XDM result')
             if items==['expected-error'] and name in errors:ok=True
             elif check is None:ok=False
             elif '?' in items:return ('skipped','unrepresented result item')
@@ -232,9 +225,22 @@ def run_set(path,work,report,target):
                 status,reason=checked[key]
                 if status=='failed':report[name]=(status,backend+' '+reason);break
             else:
-                report[name]=next((answer for answer in checked.values() if answer[0]=='skipped'),('passed',''))
+                report[name]=next((answer for answer in checked.values() if answer[0]=='skipped'),next(iter(checked.values())))
 
     for start in range(0,len(cases),16):batch(cases[start:start+16])
+    # A value-only transport cannot preserve shared node identity or closures.
+    # Run the published assertion on the live value in each compiled target and
+    # independently evaluate the same expression and assertion in SXML.
+    direct=[]
+    for name,query in identity_assertions.items():
+        if report.get(name)!=('skipped','unrepresented result item'):continue
+        oracle=work/'assert-live.xq';oracle.write_text(query)
+        reference=sp.run([SXML,'xquery','--method=text',oracle],capture_output=True,text=True)
+        if reference.returncode or reference.stdout.strip()!='true':
+            report[name]=('skipped','live assertion unavailable or unsuccessful in reference evaluator');continue
+        direct.append((name,'local:encode(('+query+'))',None))
+    for start in range(0,len(direct),16):batch(direct[start:start+16],True)
+
 
 def xml_report(reports,target,revision):
     def counts(values):
