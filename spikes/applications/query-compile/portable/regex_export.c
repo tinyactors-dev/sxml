@@ -69,6 +69,14 @@ int export_regex(sxml_byte_view pattern, sxml_byte_view options) {
     }
     fputs("],\"word\":", stdout);
     if (word) ranges(regex, 0, true); else fputs("[]", stdout);
-    puts("}"); sxml_regex_destroy(regex);
+    printf(",\"slots\":%u,\"steps\":%u,\"names\":[",regex->slot_count,(unsigned)SXML_REGEX_DEFAULT_MAXIMUM_STEP_COUNT);
+    for (uint32_t i=1;i<=regex->group_count;++i) {
+        sxml_byte_view name=sxml_regex_group_name(regex,i);
+        if (i>1) putchar(',');
+        putchar('"');
+        for (size_t j=0;j<name.byte_count;++j) printf("%02x",name.bytes[j]);
+        putchar('"');
+    }
+    puts("]}"); sxml_regex_destroy(regex);
     return 0;
 }

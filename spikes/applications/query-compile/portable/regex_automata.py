@@ -14,12 +14,18 @@ CHARACTERS={'CLASS','CODEPOINT','ANY','ANY_BUT_NEWLINE'}
 
 
 @lru_cache(maxsize=128)
-def compiled(pattern,flags):
+def graph_for(pattern,flags):
     with tempfile.TemporaryDirectory() as tmp:
         file=Path(tmp)/'pattern';file.write_bytes(pattern.encode())
         options=Path(tmp)/'flags';options.write_bytes(flags.encode())
         frontend=Path(__file__).resolve().parents[1]/'build/frontend'
         graph=json.loads(subprocess.check_output([frontend,file,'--regex-data',options]))
+    return graph
+
+
+@lru_cache(maxsize=128)
+def compiled(pattern,flags):
+    graph=graph_for(pattern,flags)
     if graph is None:return None
     if 'error' in graph:return graph['error']
     return determinize(graph)

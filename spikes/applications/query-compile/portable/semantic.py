@@ -690,7 +690,7 @@ class Compiler:
                     default=self.default_collation(n)
                     return self.operation(b,('deep-equal-collation',default),args,
                                           lambda bb,*ss:compare(self,ns,ss,bb,default))
-            if ns=='fn' and name in ('matches','tokenize') and len(args) in (2,3):
+            if ns=='fn' and (name in ('matches','tokenize','matching-segments') and len(args) in (2,3) or name=='replace' and len(args) in (3,4)):
                 from .regex_ops import specialize
                 specialized=specialize(self,b,name,args)
                 if specialized is not None:return specialized

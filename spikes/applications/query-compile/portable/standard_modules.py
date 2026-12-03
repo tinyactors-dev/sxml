@@ -49,6 +49,10 @@ def providers(n):
         yield 'uris', ('uri-internal','text-resource-uri',2)
         if name == 'csv-doc':
             yield 'csv', ('fn','parse-csv',arity)
+    elif name in ('matching-segments','replace'):
+        if name == 'replace':
+            yield 'regex', ('regex-internal','replacement',3)
+        yield 'regex', ('regex-internal','segment',3)
     elif name == 'base-uri':
         yield 'uris', ('uri-internal','node-base',2)
     elif name == 'resolve-uri':

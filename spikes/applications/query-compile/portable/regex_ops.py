@@ -70,6 +70,7 @@ def whitespace_tokens(c,b,arg):
 
 def specialize(c,b,name,args):
     def known(arg):
+        if arg.tag=='literal' and arg.get('value')==c.empty.get('value'):return ()
         seq=c.known_sequences.get(arg.get('value'))
         if seq is None:return None
         if not len(seq):return ()
@@ -77,16 +78,30 @@ def specialize(c,b,name,args):
             return bytes.fromhex(seq[0].get('hex')).decode()
         return None
 
-    flags=known(args[2]) if len(args)==3 else ''
+    required=3 if name=='replace' else 2
+    flags=known(args[required]) if len(args)>required else ''
     pattern=known(args[1])
     if name=='tokenize' and pattern==():
         return c.operation(b,('tokenize','whitespace'),args[:1],lambda bb,s:whitespace_tokens(c,bb,s))
     if flags==():flags=''
+    if name=='replace':
+        if not isinstance(pattern,str) or not isinstance(flags,str):return None
+        from .regex_search import replacement
+        return replacement(c,b,pattern,flags,args,known(args[2]))
+    if name=='matching-segments':
+        if not isinstance(pattern,str) or not isinstance(flags,str):return None
+        from .regex_search import scan as ordered_scan, segments
+        return ordered_scan(c,b,name,pattern,flags,args[:1],segments)
     if name=='matches' and isinstance(pattern,str) and isinstance(flags,str):
         fast=all(ch in 'qms' for ch in flags) and ('q' in flags or fixed_text(pattern) is not None or pattern==r'\s+')
         if not fast:
             from .regex_automata import lower
             return lower(c,b,pattern,flags,args[0])
+    if name=='tokenize' and isinstance(pattern,str) and isinstance(flags,str):
+        fast=all(ch in 'qms' for ch in flags) and ('q' in flags or fixed_text(pattern) is not None or pattern==r'\s+')
+        if not fast:
+            from .regex_search import scan as ordered_scan, tokenize
+            return ordered_scan(c,b,name,pattern,flags,args[:1],tokenize)
     if flags is None or any(ch not in 'qms' for ch in flags):return None
     if 'q' in flags and pattern is None:
         def quoted(bb,s,p):
