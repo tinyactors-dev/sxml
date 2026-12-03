@@ -1,0 +1,5 @@
+<conformance revision="fff936ddb94f397ec7a97212776edffcfec48b00" targets="all" passed="49" failed="0" skipped="1" timeout="300.0">
+  <suite name="fn/resolve-uri" passed="49" failed="0" skipped="1">
+    <skipped case="fn-resolve-uri-26">dependency</skipped>
+  </suite>
+</conformance>

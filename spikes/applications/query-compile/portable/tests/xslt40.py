@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from fnmatch import fnmatchcase
 import json
 from pathlib import Path
+from urllib.parse import urljoin
 import re
 import subprocess as sp
 import tempfile
@@ -193,13 +194,15 @@ def comparison(suite,case,directory,work,target,timeout=None):
     # by the catalog, even if the transformation itself has a principal input.
     wrapper=E.Element(f'{{{X}}}stylesheet',nsmap=ns,attrib={'version':'4.0'})
     def ins(parent,tag,**attrs):return E.SubElement(parent,f'{{{X}}}'+tag,attrs)
-    ins(wrapper,'import',href=sheet.as_uri())
+    package=tree.getroot().tag==f'{{{X}}}package'
+    if not package:ins(wrapper,'import',href=sheet.as_uri())
     if binding and not codes:
         check=ins(wrapper,'function',name='driver:check')
         ins(check,'param',name='result',**{'as':'item()*'})
         if binding!='result':ins(check,'variable',name=binding,select='$result')
         ins(check,'sequence',select=expression)
     root=ins(wrapper,'template',name='driver:observe')
+    if package:root.set('visibility','public')
     observation=root
     if codes:
         ticket=ins(root,'variable',name='ticket',**{'as':'array(*)'})
@@ -215,6 +218,16 @@ def comparison(suite,case,directory,work,target,timeout=None):
         ins(root,'sequence',select='$ticket?1')
     elif binding:ins(root,'sequence',select='driver:check($result)')
     else:ins(ins(root,'for-each',select='$result'),'sequence',select=expression)
+    if package:
+        # A package cannot be imported as a stylesheet module. Include the
+        # observer as its own module so its namespace bindings and defaults do
+        # not leak into the original templates, literal elements or assertions.
+        probe=work/'observer.xsl'
+        probe.write_bytes(E.tostring(wrapper))
+        wrapper=tree.getroot()
+        base='{http://www.w3.org/XML/1998/namespace}base'
+        wrapper.set(base,urljoin(sheet.as_uri(),wrapper.get(base,'')))
+        ins(wrapper,'include',href=probe.as_uri())
     (work/'test.xsl').write_bytes(E.tostring(wrapper))
     contract=E.parse(str(COMPILER/'portable/tree.xml'))
     record=contract.find('.//record');E.SubElement(record,'field',name='prefix',type='string')
@@ -228,8 +241,25 @@ def comparison(suite,case,directory,work,target,timeout=None):
 
     oracle=work/'oracle.xq'
     inputs=[source] if source is not None else []
-    oracle_run=sp.run([SXML,'transform','--initial-template='+entry_name,'--method=text',work/'test.xsl',*inputs],
-                      text=True,capture_output=True,timeout=timeout)
+    if package:
+        # A package-local call could reach a private template or mode. Check
+        # the catalog's external invocation against the uninstrumented package.
+        original=[SXML,'transform',*(['--initial-template='+initial] if initial else []),'--method=adaptive',sheet,*inputs]
+        check=sp.run(original,capture_output=True,text=True,errors='replace',timeout=timeout)
+        if check.returncode:
+            diagnostic=re.search(r'(?m)^.+?:[0-9]+:[0-9]+:\s+err:([A-Z]{4}[0-9]{4}):',check.stderr)
+            if not diagnostic or not ('*' in codes or 'Q{'+ERROR_NS+'}'+diagnostic[1] in codes):
+                return 'failed','original package invocation: '+check.stderr.strip()[:300]
+        elif codes:
+            return 'failed','original package invocation did not raise the expected error'
+    # The assertion returns an XDM boolean. Read it before the principal
+    # stylesheet's output encoding, BOM or character maps can rewrite it.
+    parameters=["'stylesheet-location':"+xq((work/'test.xsl').as_uri()),
+                "'initial-template':QName("+xq(DRIVER)+",'observe')", "'delivery-format':'raw'"]
+    if source is not None:parameters.append("'source-node':doc("+xq(source.as_uri())+")")
+    oracle.write_text('transform(map{'+','.join(parameters)+'})?output')
+    oracle_run=sp.run([SXML,'xquery','--method=text',oracle],
+                      text=True,errors='replace',capture_output=True,timeout=timeout)
     if oracle_run.returncode:
         code=static_error(oracle_run.stderr)
         if not code or not (code in codes or '*' in codes):
@@ -237,7 +267,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
         # Recheck the original sheet without any assertion code. A valid
         # shared-frontend rejection must occur before any artifact is emitted.
         original=[SXML,'transform',*(['--initial-template='+initial] if initial else []),'--method=text',sheet,*inputs]
-        native=sp.run(original,capture_output=True,text=True,timeout=timeout)
+        native=sp.run(original,capture_output=True,text=True,errors='replace',timeout=timeout)
         if not native.returncode or static_error(native.stderr)!=code:
             return 'failed','expected error did not originate in the original stylesheet'
         entry.set('source',str(sheet))
@@ -274,6 +304,8 @@ def evaluate(file, names, target, timeout, verbose):
         with tempfile.TemporaryDirectory() as tmp:
             try:outcome=comparison(suite,cases[name],directory,Path(tmp),target,timeout)
             except Unassessed as e:outcome=('skipped',str(e))
+            except (UnicodeError,json.JSONDecodeError) as e:
+                outcome=('failed','catalog driver could not decode the observed value: '+str(e))
             except sp.TimeoutExpired as e:outcome=('skipped',f'{Path(e.cmd[0]).name} exceeded the {timeout}s case budget')
             except sp.CalledProcessError as e:
                 detail=e.stderr.decode(errors='replace') if isinstance(e.stderr,bytes) else (e.stderr or '')
