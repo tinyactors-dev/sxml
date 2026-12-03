@@ -423,10 +423,11 @@ static sxml_status sxml_transform_open_result(void *state,
 
 static sxml_status sxml_transform_close_result(void *state,
                                                const sxml_xslt_result_document *result_document) {
-    /* The file is committed or abandoned with the run's other files. */
-    (void)state;
-    (void)result_document;
-    return SXML_STATUS_OK;
+    sxml_transform_results *results = state;
+    if (results->directory.byte_count == 0 || result_document->is_abandoned) {
+        return SXML_STATUS_OK;
+    }
+    return sxml_query_run_seal_last_file(results->run);
 }
 
 static const sxml_xslt_result_document_handler_operations sxml_transform_result_operations = {

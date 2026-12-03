@@ -123,7 +123,7 @@ static sxml_status sxml_platform_create_directory(void *state, sxml_byte_view pa
 
 static sxml_status sxml_platform_write_bytes(void *state, sxml_byte_view bytes) {
     sxml_platform_file_handle *handle = state;
-    if (handle->has_failed ||
+    if (handle->file == NULL || handle->has_failed ||
         fwrite(bytes.bytes, 1, bytes.byte_count, handle->file) != bytes.byte_count) {
         handle->has_failed = true;
         return SXML_STATUS_INPUT_OUTPUT_FAILED;
@@ -324,11 +324,14 @@ static sxml_platform_move_outcome sxml_platform_move_into_place(
 #endif
 }
 
-static sxml_status sxml_platform_commit(void *state, sxml_cli_file_write *write) {
+static sxml_status sxml_platform_seal(void *state, sxml_cli_file_write *write) {
     (void)state;
     sxml_platform_file_handle *handle = write->handle;
     if (handle == NULL) {
         return SXML_STATUS_INPUT_OUTPUT_FAILED;
+    }
+    if (handle->file == NULL) {
+        return handle->has_failed ? SXML_STATUS_INPUT_OUTPUT_FAILED : SXML_STATUS_OK;
     }
     bool is_written = !handle->has_failed && fflush(handle->file) == 0;
 #if !defined(_WIN32)
@@ -338,8 +341,18 @@ static sxml_status sxml_platform_commit(void *state, sxml_cli_file_write *write)
 #endif
     is_written = fclose(handle->file) == 0 && is_written;
     handle->file = NULL;
+    handle->has_failed = !is_written;
+    return is_written ? SXML_STATUS_OK : SXML_STATUS_INPUT_OUTPUT_FAILED;
+}
+
+static sxml_status sxml_platform_commit(void *state, sxml_cli_file_write *write) {
+    const sxml_status status = sxml_platform_seal(state, write);
+    sxml_platform_file_handle *handle = write->handle;
+    if (handle == NULL) {
+        return status;
+    }
     sxml_platform_move_outcome outcome = SXML_PLATFORM_MOVE_OUTCOME_FAILED;
-    if (is_written) {
+    if (status == SXML_STATUS_OK) {
         outcome = sxml_platform_move_into_place(handle);
     }
     write->refused_existing = outcome == SXML_PLATFORM_MOVE_OUTCOME_EXISTS;
@@ -370,6 +383,7 @@ static const sxml_cli_file_writer_operations sxml_platform_file_writer_operation
     .begin = sxml_platform_begin,
     .commit = sxml_platform_commit,
     .abandon = sxml_platform_abandon,
+    .seal = sxml_platform_seal,
 };
 
 sxml_cli_file_writer sxml_platform_file_writer(sxml_platform_file_writer_state *state) {

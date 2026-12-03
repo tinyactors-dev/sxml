@@ -392,6 +392,9 @@ sxml_cli_exit_code sxml_query_run_read_context_item(sxml_query_run *run);
 sxml_cli_exit_code sxml_query_run_begin_file(sxml_query_run *run, sxml_byte_view path,
                                              sxml_cli_output_stream *stream);
 
+/* Finish the most recently opened result file while keeping it staged. */
+sxml_status sxml_query_run_seal_last_file(sxml_query_run *run);
+
 /* Writes "PROGRAM COMMAND: " to standard error, the start of a
    diagnostic of the run's own. */
 void sxml_query_run_write_prefix(const sxml_query_run *run);

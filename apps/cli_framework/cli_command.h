@@ -301,6 +301,9 @@ typedef struct sxml_cli_file_writer_operations {
     /* Ends the write and removes the temporary file; the file at path is
        untouched. */
     void (*abandon)(void *state, sxml_cli_file_write *write);
+    /* Optional. Finishes the stream without publishing the staged file.
+       Commit or abandon still ends the write. */
+    sxml_status (*seal)(void *state, sxml_cli_file_write *write);
 } sxml_cli_file_writer_operations;
 
 /* Passed by value; operations NULL means no file can be written. */

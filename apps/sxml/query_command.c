@@ -989,6 +989,15 @@ sxml_cli_exit_code sxml_query_run_begin_file(sxml_query_run *run, sxml_byte_view
     return SXML_CLI_EXIT_SUCCESS;
 }
 
+sxml_status sxml_query_run_seal_last_file(sxml_query_run *run) {
+    const sxml_cli_file_writer writer = run->invocation->file_writer;
+    if (run->file_count == 0 || writer.operations == NULL || writer.operations->seal == NULL) {
+        return SXML_STATUS_OK;
+    }
+    sxml_query_file *file = &run->files[run->file_count - 1];
+    return writer.operations->seal(writer.state, &file->write);
+}
+
 /* Commits (on success) or abandons the run's files and releases them. */
 static sxml_cli_exit_code sxml_query_run_end_files(sxml_query_run *run,
                                                    sxml_cli_exit_code exit_code) {
