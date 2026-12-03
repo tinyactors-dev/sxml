@@ -649,11 +649,13 @@ class Compiler:
                 return lower(self,b,a(0),scope(self,n),parse=ns=='fn')
             if (ns,name)==('fn','static-base-uri') and len(n)==0:
                 return self.static_base_value(b,self.static_base(n))
+            if (ns,name)==('fn','resolve-uri'):
+                return self.builtin(ns,name,[a(i) for i in range(len(n))],b,self.static_base(n))
             if ns=='closure-private' and name=='run-time-closure' and len(n)==1 and n[0].tag=='const':
                 constant=self.cs[n[0].get('id')]
                 if len(constant)==1 and constant[0].tag=='named-function':
                     ref=constant[0];pair=(ref.get('namespace'),ref.get('builtin',ref.get('name')))
-                    if pair in SENSITIVE or pair==('fn','static-base-uri'):
+                    if pair in SENSITIVE or pair in (('fn','static-base-uri'),('fn','resolve-uri')):
                         key=self.reference_key(*pair,int(ref.get('arity')),n)
                         self.native_types[key]=ref.get('type')
                         target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
@@ -1188,7 +1190,7 @@ class Compiler:
     def reference_key(self,ns,name,arity,n=None):
         from .lexical_qnames import SENSITIVE,scope
         context=scope(self,n) if (ns,name) in SENSITIVE else self.default_collation(n)
-        if (ns,name)==('fn','static-base-uri'):context=self.static_base(n)
+        if ns=='fn' and name in ('static-base-uri','resolve-uri'):context=self.static_base(n)
         return (ns,name,arity,context)
 
     def static_base(self,n=None):
@@ -1214,6 +1216,13 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
+        if (ns,name)==('fn','resolve-uri') and arity in (1,2):
+            base=value(b,STR,self.string(default)) if default else self.empty
+            text=self.invoke(b,self.standard['uri-internal','resolve-reference',3],
+                             [s,args[1] if arity==2 else self.empty,base])
+            out=b.bind(self.empty);present=b.branch(read(text))
+            present.set(out,value(present,URI,data(element(text,lit(0)))))
+            return out
         if (ns,name,arity)==('fn','static-base-uri',0):return self.static_base_value(b,default)
         if (ns,name) in (('xslt-private','for-each-group'),('xquery-private','group-by')):
             # A grouping specification uses an empty URI for its lexical default.

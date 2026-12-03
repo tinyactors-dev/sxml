@@ -127,3 +127,53 @@ declare function std:parse-uri($value as xs:string?,$options as map(*)?) as fn:u
             'path-segments':tokenize($path,'/') ! decode-from-uri(.), 'query-parameters':std:query-parameters($query),
             'filepath':(if ($file) then $filepath else if (empty($scheme)) then $path else ()) ! decode-from-uri(.)}
 };
+
+(: RFC 3986 resolution preserves raw components, including an explicitly
+   empty query or fragment and the original spelling of percent escapes. :)
+declare %private function std:reference($text as xs:string) as map(*) {
+    let $main := std:before($text,'#'), $path := std:before($main,'?'),
+        $head := std:before($path,'/'), $scheme := if (contains($head,':')) then substring-before($head,':') else (),
+        $rest := if (exists($scheme)) then substring-after($path,':') else $path,
+        $authority := if (starts-with($rest,'//')) then std:before(substring($rest,3),'/') else (),
+        $letters := 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
+        $invalid-percent := some $i in 1 to string-length($text) satisfies
+            substring($text,$i,1) eq '%' and (string-length($text) - $i lt 2 or
+              translate(substring($text,$i + 1,2),'0123456789abcdefABCDEF','') ne '')
+    return if ($invalid-percent or contains(substring-after($text,'#'),'#') or
+               (exists($scheme) and ($scheme eq '' or not(contains($letters,substring($scheme,1,1))) or
+                 translate($scheme,$letters||'0123456789+-.','') ne ''))) then error(xs:QName('err:FORG0002'))
+        else {'scheme':$scheme,'authority':$authority,
+              'path':if (exists($authority)) then substring($rest,string-length($authority)+3) else $rest,
+              'query':if (contains($main,'?')) then '?'||substring-after($main,'?') else (),
+              'fragment':if (contains($text,'#')) then '#'||substring-after($text,'#') else ()}
+};
+
+declare %private function std:dot-segments($path as xs:string,$out as xs:string) as xs:string {
+    if ($path = ('','.','..')) then $out
+    else if (starts-with($path,'../')) then std:dot-segments(substring($path,4),$out)
+    else if (starts-with($path,'./') or starts-with($path,'/./')) then std:dot-segments(substring($path,3),$out)
+    else if ($path eq '/.') then $out||'/'
+    else if ($path eq '/..' or starts-with($path,'/../')) then
+        std:dot-segments(if ($path eq '/..') then '/' else substring($path,4),substring-before-last($out,'/'))
+    else let $leading := if (starts-with($path,'/')) then '/' else '',
+             $part := $leading||std:before(substring($path,string-length($leading)+1),'/')
+         return std:dot-segments(substring($path,string-length($part)+1),$out||$part)
+};
+
+declare function std:resolve-reference($href as xs:string?,$base as xs:string?,$static as xs:string?) as xs:string? {
+    if (empty($href)) then ()
+    else let $r := std:reference($href)
+         return if (exists($r?scheme)) then $href
+         else if (empty(($base,$static))) then error(xs:QName('err:FONS0005'))
+         else let $b := std:reference(($base,$static)[1]), $authority := ($r?authority,$b?authority)[1],
+                  $inherit := empty($r?authority) and $r?path eq '',
+                  $path := if ($inherit) then $b?path
+                           else if (exists($r?authority) or starts-with($r?path,'/')) then std:dot-segments($r?path,'')
+                           else let $directory := if (contains($b?path,'/')) then substring-before-last($b?path,'/')||'/'
+                                                  else if (exists($b?authority) and $b?path eq '') then '/' else ''
+                                return std:dot-segments($directory||$r?path,''),
+                  $query := if ($inherit) then ($r?query,$b?query)[1] else $r?query
+              return if (empty($b?scheme)) then error(xs:QName('err:FORG0002'))
+                     else $b?scheme||':'||(if (exists($authority)) then '//'||$authority else '')||
+                          $path||$query||$r?fragment
+};

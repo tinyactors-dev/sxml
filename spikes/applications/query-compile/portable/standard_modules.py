@@ -45,6 +45,8 @@ def dependencies(root, wanted):
         if provider is not None:
             arity = int(n.get('arity', len(n)))
             wanted.setdefault(provider, {})[name, arity] = namespace
+        if namespace == 'fn' and name == 'resolve-uri':
+            wanted.setdefault('uris', {})['resolve-reference',3] = 'uri-internal'
         if namespace == 'fn' and name == 'json-to-xml':
             wanted.setdefault('json-xml', {})['json-document',2] = 'json-internal'
         uses_calendar |= calendar_needed(n)
