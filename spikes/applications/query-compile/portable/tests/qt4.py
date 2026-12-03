@@ -353,6 +353,32 @@ def xml_report(reports,target,revision,timeout=None):
     return E.tostring(root,encoding='unicode')+'\n'
 
 
+def read_completed(path,revision,target,timeout,suites,case_names):
+    if not path or path.suffix!='.xml' or not revision or revision.endswith('-modified'):
+        raise ValueError('--resume requires an XML report and a clean compiler checkout')
+    if not path.exists():return {}
+    previous=E.parse(path).getroot()
+    budget=None if timeout is None else str(timeout)
+    if (previous.tag!='conformance' or previous.get('revision')!=revision or
+        previous.get('targets')!=target or previous.get('timeout')!=budget):
+        raise ValueError('existing report uses a different revision, target or case budget')
+    reports={}
+    for old in previous.findall('suite'):
+        name=old.get('name')
+        if name not in suites or name in reports:raise ValueError('unexpected or duplicate suite in existing report')
+        cases=dict.fromkeys(case_names(name),('passed',''))
+        for entry in old:
+            key=entry.get('case')
+            if entry.tag not in ('failed','skipped') or key not in cases or cases[key][0]!='passed':
+                raise ValueError('invalid case in existing report')
+            cases[key]=(entry.tag,entry.text or '')
+        counts=Counter(status for status,_ in cases.values())
+        if any(str(counts[k])!=old.get(k) for k in ('passed','failed','skipped')):
+            raise ValueError('existing report has incomplete suite totals')
+        reports[name]=cases
+    return reports
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--resume',action='store_true',help='reuse completed suites in a matching revision-labelled XML report')
@@ -393,27 +419,12 @@ def main():
         dirty=sp.check_output(['git','status','--porcelain','--','.'],cwd=COMPILER,text=True)
         if dirty:revision+='-modified'
     if args.resume:
-        if not revision or revision.endswith('-modified'):parser.error('--resume requires an XML report and a clean compiler checkout')
-        if args.report.exists():
-            previous=E.parse(args.report).getroot()
-            budget=None if args.timeout is None else str(args.timeout)
-            if (previous.tag!='conformance' or previous.get('revision')!=revision or
-                previous.get('targets')!=args.target or previous.get('timeout')!=budget):
-                parser.error('existing report uses a different revision, target or case budget')
-            for old in previous.findall('suite'):
-                name=old.get('name')
-                if name not in suites:parser.error('existing report includes a suite outside this run')
-                cases={c.get('name'):('passed','') for c in E.parse(ROOT/(name+'.xml')).getroot().findall(NS+'test-case')}
-                for entry in old:
-                    if entry.tag not in ('failed','skipped') or entry.get('case') not in cases:
-                        parser.error('invalid case in existing report')
-                    cases[entry.get('case')]=(entry.tag,entry.text or '')
-                counts=Counter(status for status,_ in cases.values())
-                if any(str(counts[k])!=old.get(k) for k in ('passed','failed','skipped')):
-                    parser.error('existing report has incomplete suite totals')
-                reports[name]=cases
+        def case_names(name):
+            return (c.get('name') for c in E.parse(ROOT/(name+'.xml')).getroot().findall(NS+'test-case'))
+        try:reports=read_completed(args.report,revision,args.target,args.timeout,suites,case_names)
+        except ValueError as exc:parser.error(str(exc))
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
-        futures=[executor.submit(evaluate,suite) for suite in dict.fromkeys(suites)]
+        futures=[executor.submit(evaluate,suite) for suite in dict.fromkeys(suites) if suite not in reports]
         for future in as_completed(futures):
             suite,report=future.result()
             reports[suite]=report

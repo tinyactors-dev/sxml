@@ -11,7 +11,7 @@ import tempfile
 from lxml import etree as E
 from check import COMPILER, SXML, execute, javascript_command, targets, xq
 from checked import compile_all
-from qt4 import xml_report
+from qt4 import read_completed, xml_report
 from catalog_xml import assertion as xml_fragment_assertion
 
 ROOT=COMPILER.parents[2]/'third_party/xslt40-test/tests'
@@ -281,6 +281,7 @@ def main():
     parser.add_argument('--jobs',type=int,default=1)
     parser.add_argument('--timeout',type=float,help='seconds per tool invocation')
     parser.add_argument('--report',type=Path)
+    parser.add_argument('--resume',action='store_true',help='reuse complete suites in a matching XML report')
     args=parser.parse_args()
     if args.jobs<1 or args.timeout is not None and args.timeout<=0:parser.error('jobs and timeout must be positive')
     suites={}
@@ -292,9 +293,17 @@ def main():
     revision=sp.check_output(['git','rev-parse','HEAD'],cwd=COMPILER,text=True).strip()
     if sp.check_output(['git','status','--porcelain','--','.'],cwd=COMPILER,text=True):revision+='-modified'
     reports={}
+    if args.resume:
+        if args.cases:parser.error('--resume expects complete suites')
+        def case_names(name):
+            directory=suites[name]
+            root=E.parse(str(directory/('_'+directory.name+'-test-set.xml')))
+            return (c.get('name') for c in root.findall(CAT+'test-case'))
+        try:reports=read_completed(args.report,revision,args.target,args.timeout,suites,case_names)
+        except ValueError as exc:parser.error(str(exc))
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         pending={pool.submit(evaluate,path,args.cases,args.target,args.timeout,len(suites)==1):name
-                 for name,path in suites.items()}
+                 for name,path in suites.items() if name not in reports}
         for future in as_completed(pending):
             name=pending[future]
             try:report=future.result()
