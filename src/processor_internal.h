@@ -76,6 +76,7 @@ struct sxml_processor {
     /* The configuration's allocator: every object and value of the
        processor is made through it. */
     sxml_allocator allocator;
+    sxml_allocator document_allocator;
     /* The allocator of sxml_processor_create, which destroy frees the
        processor with; the null allocator after initialize. */
     sxml_allocator creating_allocator;

@@ -498,6 +498,8 @@ sxml_status sxml_processor_initialize(sxml_memory_view memory,
     sxml_processor *new_processor = placement;
     *new_processor = (sxml_processor){
         .allocator = configuration->allocator,
+        .document_allocator = sxml_allocator_is_null(configuration->document_allocator)
+            ? configuration->allocator : configuration->document_allocator,
         .creating_allocator = {.state = NULL, .operations = NULL},
         .limits = configuration->limits,
         .uses_direct_stream_reader = configuration->uses_direct_stream_reader,
@@ -809,9 +811,9 @@ sxml_status sxml_processor_parse_document(sxml_processor *processor,
         /* The tree destroys itself with its last reference (D39), as every
            tree an evaluation reads does. */
         status = sxml_arena_tree_create(
-            allocator,
+            processor->document_allocator,
             &(sxml_arena_tree_configuration){
-                .allocator = allocator,
+                .allocator = processor->document_allocator,
                 .initial_memory = {.bytes = NULL, .byte_count = 0},
                 .item_heap = processor->item_heap,
                 .maximum_node_count = processor->limits.maximum_tree_node_count,

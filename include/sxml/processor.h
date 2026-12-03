@@ -1054,6 +1054,14 @@ typedef struct sxml_processor_configuration {
     sxml_source_location_policy source_location_policy;
     /* Selects the experimental direct XML reader for streamed documents. */
     bool uses_direct_stream_reader;
+    /* Optional allocator for retained arenas created by parse_document,
+       including their document-owned query indexes. The null allocator
+       inherits allocator. Storage returned here is writable during
+       construction and address-stable until the tree's final release.
+       An allocator for private mapped scratch can implement this policy.
+       This does not change the tree's format or publisher. Its state must
+       outlive the processor and every tree it allocated. */
+    sxml_allocator document_allocator;
 } sxml_processor_configuration;
 
 /*
