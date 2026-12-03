@@ -834,7 +834,9 @@ sxml_cli_exit_code sxml_query_run_parse_document(sxml_query_run *run, sxml_byte_
                                   .document_uri = uri,
                                   .base_uri = uri,
                                   .encoding_name = {.bytes = NULL, .byte_count = 0},
-                                  .diagnostic = &diagnostic},
+                                  .diagnostic = &diagnostic,
+                                  .uses_direct_reader = sxml_query_has_option(
+                                      invocation, SXML_TEXT("direct-xml"))},
         document);
     sxml_allocator_release(invocation->allocator, (void *)contents.bytes);
     sxml_allocator_release(invocation->allocator, (void *)uri.bytes);

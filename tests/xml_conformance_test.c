@@ -194,6 +194,7 @@ typedef struct validation_counts {
 
 /* What the suite run shares: the objects and the counts. */
 typedef struct conformance_run {
+    bool uses_direct_reader;
     /* Validation compiles schemas with a processor; its parser interns
        into the processor's name pool. */
     sxml_processor *processor;
@@ -353,7 +354,8 @@ static sxml_status build_document(const conformance_run *run,
             .encoding_name = {.bytes = NULL, .byte_count = 0},
             .diagnostic = &diagnostic,
             .entity_resolver = {.state = NULL,
-                                .operations = &suite_entity_resolver}},
+                                .operations = &suite_entity_resolver},
+            .uses_direct_reader = run->uses_direct_reader},
         sxml_arena_tree_as_tree_builder(arena_tree));
     if (status == SXML_STATUS_OK) {
         sxml_tree *tree = NULL;
@@ -399,7 +401,8 @@ static bool document_is_valid(const conformance_run *run,
             .encoding_name = {.bytes = NULL, .byte_count = 0},
             .diagnostic = diagnostic,
             .entity_resolver = {.state = NULL, .operations = &suite_entity_resolver},
-            .validator = sxml_dtd_validator_as_xml_validator(validator)});
+            .validator = sxml_dtd_validator_as_xml_validator(validator),
+            .uses_direct_reader = run->uses_direct_reader});
     sxml_validation_outcome outcome = {.validity = SXML_VALIDITY_INVALID,
                                        .error_count = 0};
     bool is_valid = false;
@@ -766,7 +769,7 @@ static sxml_status run_suite(conformance_run *run,
 
 /* ------------------------------------------------------------- Case */
 
-static void test_conformance_suite(sxml_test_state *state) {
+static void run_conformance_suite(sxml_test_state *state, const bool *uses_direct_reader) {
     char suite_directory[SXML_TEST_PATH_BYTE_COUNT];
     directory_of(__FILE__, suite_directory);
     join_path(suite_directory,
@@ -781,6 +784,7 @@ static void test_conformance_suite(sxml_test_state *state) {
     (void)fclose(file);
     conformance_run run;
     memset(&run, 0, sizeof run);
+    run.uses_direct_reader = *uses_direct_reader;
     const sxml_allocator allocator = sxml_default_allocator();
     SXML_TEST_REQUIRE(
         state, sxml_name_pool_create(
@@ -882,8 +886,19 @@ static void test_conformance_suite(sxml_test_state *state) {
     sxml_name_pool_destroy(run.name_pool);
 }
 
+static void test_conformance_suite(sxml_test_state *state) {
+    const bool uses_direct_reader = false;
+    run_conformance_suite(state, &uses_direct_reader);
+}
+
+static void test_direct_conformance_suite(sxml_test_state *state) {
+    const bool uses_direct_reader = true;
+    run_conformance_suite(state, &uses_direct_reader);
+}
+
 static const sxml_test_case xml_conformance_test_cases[] = {
     {.name = "conformance_suite", .function = test_conformance_suite},
+    {.name = "direct_conformance_suite", .function = test_direct_conformance_suite},
 };
 
 int main(int argument_count, char **arguments) {

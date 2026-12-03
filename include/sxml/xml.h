@@ -255,6 +255,8 @@ typedef struct sxml_xml_parse_request {
        not. A document without a document type declaration is then not
        valid. A zeroed request has the null validator. */
     sxml_xml_validator validator;
+    /* Opt in to scanning document content directly into builder events. */
+    bool uses_direct_reader;
 } sxml_xml_parse_request;
 
 /*
