@@ -16,7 +16,7 @@ import subprocess as sp
 import tempfile
 from xml.etree import ElementTree as E
 
-from check import COMPILER, SXML, TEST, execute, xq
+from check import COMPILER, SXML, TEST, execute, xq, javascript_command
 
 import sys
 sys.path.insert(0,str(COMPILER))
@@ -223,11 +223,7 @@ def run_set(path,work,report,target,timeout=None):
                 execute(['cc','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'],timeout=timeout)
                 command=['node',TEST/'targets.mjs',out,'--independent']
             else:
-                command=['node','--input-type=module','-e',
-                         'import {readFileSync} from "node:fs";globalThis.WebAssembly=undefined;'
-                         'const app=await import(process.argv[1]);'
-                         'console.log(JSON.stringify(JSON.parse(readFileSync(0)).map(x=>app.run(x,1048576))));',
-                         (out/'app.mjs').as_uri()]
+                command=javascript_command(out)
             run=sp.run(command,input=json.dumps(list(range(len(rows)))),
                        capture_output=True,text=True,check=True,timeout=timeout)
             values=json.loads(run.stdout)

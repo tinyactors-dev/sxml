@@ -64,6 +64,14 @@ def reference(app,cases,work):
     return json.loads(execute([SXML,'xquery','--method=text',query],cwd=app))
 
 
+def javascript_command(out):
+    return ['node','--input-type=module','-e',
+            'import {readFileSync} from "node:fs";globalThis.WebAssembly=undefined;'
+            'const app=await import(process.argv[1]);'
+            'console.log(JSON.stringify(JSON.parse(readFileSync(0)).map(x=>app.run(x,1048576))));',
+            (out/'app.mjs').as_uri()]
+
+
 def targets(out,cases,*,stderr=None):
     return json.loads(execute(['node',TEST/'targets.mjs',out],input=json.dumps(cases).encode(),stderr=stderr))
 

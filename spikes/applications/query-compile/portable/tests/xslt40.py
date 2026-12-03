@@ -7,7 +7,7 @@ import subprocess as sp
 import tempfile
 
 from lxml import etree as E
-from check import COMPILER, SXML, execute, targets, xq
+from check import COMPILER, SXML, execute, javascript_command, targets, xq
 from checked import compile_all
 from qt4 import xml_report
 
@@ -51,7 +51,7 @@ def xml_assertion(a,directory):
     return 'deep-equal(.,parse-xml('+xq(raw)+'))'
 
 
-def comparison(suite,case,directory,work):
+def comparison(suite,case,directory,work,target):
     for parent in (suite,case):
         for d in parent.findall(CAT+'dependencies/*'):
             if d.tag!=CAT+'spec' or d.get('value') not in ('XSLT10+','XSLT20+','XSLT30+','XSLT40','XSLT40+'):
@@ -107,8 +107,14 @@ def comparison(suite,case,directory,work):
         for child in children:visit(child,index+1)
         entry['last']=len(tape)
     visit(document,0)
-    compile_all(work,work/'out',stderr=sp.PIPE)
-    if targets(work/'out',[tape],stderr=sp.PIPE)!=[True]:return 'failed','compiled stylesheet failed its published assertion'
+    out=work/'out'
+    if target=='js':
+        execute([COMPILER/'compile',work/'app.xml','--frontend','checked','--target','js','--out',out],stderr=sp.PIPE)
+        actual=json.loads(execute(javascript_command(out),input=json.dumps([tape]).encode(),stderr=sp.PIPE))
+    else:
+        compile_all(work,out,stderr=sp.PIPE)
+        actual=targets(out,[tape],stderr=sp.PIPE)
+    if actual!=[True]:return 'failed','compiled stylesheet failed its published assertion'
     return 'passed',''
 
 
@@ -116,6 +122,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('suite',help='suite directory, e.g. insn/copy')
     parser.add_argument('cases',nargs='*',help='exact catalog case names, default all')
+    parser.add_argument('--target',choices=('js','all'),default='all')
     parser.add_argument('--report',type=Path)
     args=parser.parse_args()
     directory=ROOT/args.suite
@@ -127,7 +134,7 @@ def main():
     report={}
     for name in args.cases or cases:
         with tempfile.TemporaryDirectory() as tmp:
-            try:outcome=comparison(doc,cases[name],directory,Path(tmp))
+            try:outcome=comparison(doc,cases[name],directory,Path(tmp),args.target)
             except Unassessed as e:outcome=('skipped',str(e))
             except sp.CalledProcessError as e:
                 detail=e.stderr.decode(errors='replace') if isinstance(e.stderr,bytes) else (e.stderr or '')
@@ -137,7 +144,7 @@ def main():
                 outcome=('failed',reason[:400])
         report[name]=outcome
         print(name,*outcome,flush=True)
-        if args.report:args.report.write_text(xml_report({args.suite:report},'all',revision))
+        if args.report:args.report.write_text(xml_report({args.suite:report},args.target,revision))
     print(dict(Counter(s for s,_ in report.values())))
     return int(any(s=='failed' for s,_ in report.values()))
 
