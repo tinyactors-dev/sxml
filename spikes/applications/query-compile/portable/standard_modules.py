@@ -6,6 +6,7 @@ from .modules import checked_query
 # The executable definitions and their supporting functions live in these
 # XQuery modules. Function arities come from SXML's checked module.
 PROVIDERS = {
+    ('fn', 'build-uri'): 'uris',
     ('fn', 'serialize'): 'serialization',
     ('serialization-internal', 'serialize-profile'): 'serialization',
     ('serialization-internal', 'serialize-json'): 'serialization',
