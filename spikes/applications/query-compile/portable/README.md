@@ -239,7 +239,9 @@ The runner writes the report after each completed suite. For a longer inventory,
 
 ## Expressions, operators and constructors
 
-At revision `838b4cf28`, standalone JS passed 15,170 cases across all 251 vendored QT4 suites in `prod`, `op`, `xs` and `math`. 917 failed and 4,080 were skipped. On the 250 suites shared with the previous run, 4,005 earlier failures and 1,287 earlier skips now pass. Five earlier passes are now recorded as skips by the standalone prolog adapter. This run includes the ternary-conditional suite and uses a 90-second budget per tool invocation. [Expression inventory](tests/reports/expressions-js.xml)
+At revision `838b4cf28`, standalone JS passed 15,170 cases across all 251 vendored QT4 suites in `prod`, `op`, `xs` and `math`. The remaining cases include 917 failures and 4,080 skips. On the 250 suites shared with the previous run, 4,005 earlier failures and 1,287 earlier skips now pass. Five earlier passes are now recorded as skips by the standalone prolog adapter. This run includes the ternary-conditional suite and uses a 90-second budget per tool invocation. [Expression inventory](tests/reports/expressions-js.xml)
+
+The QT4 XML assertion adapter compares an expected fragment with the live computed result. It checks element and attribute names, prefixes unless the fixture permits alternatives, text, comments, processing instructions, and tree depth. An independent XML parser reads the expected fragment. [Adapter](tests/catalog_xml.py) · [Cross-target checks](tests/catalog_xml_cases.py)
 
 ## Standard function inventory
 

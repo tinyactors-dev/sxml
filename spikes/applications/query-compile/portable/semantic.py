@@ -657,6 +657,15 @@ class Compiler:
                 if known is not None and len(known)==1 and known[0].tag=='string':
                     from .operators import reference
                     return reference(self,b,bytes.fromhex(known[0].get('hex')).decode(),self.default_collation(n))
+            if ns=='fn' and name=='deep-equal' and len(args)==3:
+                # XPath 4 also accepts a map of comparison options here.
+                # A known collation can use the existing scalar comparison mode.
+                literal=self.known_sequences.get(args[2].get('value'))
+                if literal is not None and (len(literal)==0 or len(literal)==1 and literal[0].tag=='string'):
+                    from .deep_equal import compare
+                    default=self.default_collation(n)
+                    return self.operation(b,('deep-equal-collation',default),args,
+                                          lambda bb,*ss:compare(self,ns,ss,bb,default))
             if ns=='fn' and name in ('matches','tokenize') and len(args) in (2,3):
                 from .regex_ops import specialize
                 specialized=specialize(self,b,name,args)

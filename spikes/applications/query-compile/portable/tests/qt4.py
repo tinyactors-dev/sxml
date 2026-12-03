@@ -104,8 +104,11 @@ def reconstruct(tokens):
         items.append(item())
     return ','.join(items)
 
-def assertion(n):
+def assertion(n,directory=None):
     k=n.tag.removeprefix(NS);v=n.text or ''
+    if k=='assert-xml':
+        from catalog_xml import assertion as xml_assertion
+        return xml_assertion(n,directory)
     if k=='assert':return '('+v+')'
     if k=='assert-empty':return 'empty($result)'
     if k=='assert-true':return 'deep-equal($result,true())'
@@ -118,7 +121,7 @@ def assertion(n):
         text='string-join($result ! string(.)," ")'
         if n.get('normalize-space')=='true':text='normalize-space('+text+')'
         return text+' eq '+xq(v)
-    if k in ('all-of','any-of'):return '('+(' and ' if k=='all-of' else ' or ').join(assertion(c) for c in n)+')'
+    if k in ('all-of','any-of'):return '('+(' and ' if k=='all-of' else ' or ').join(assertion(c,directory) for c in n)+')'
     raise ValueError('assertion '+k)
 
 def split_main_module(query, work, timeout):
@@ -222,7 +225,7 @@ def run_set(path,work,report,target,timeout=None):
             continue
         alternatives=list(expect) if expect.tag==NS+'any-of' else [expect]
         codes=[x.get('code') for x in alternatives if x.tag==NS+'error']
-        try:checks=[assertion(x) for x in alternatives if x.tag!=NS+'error']
+        try:checks=[assertion(x,path.parent) for x in alternatives if x.tag!=NS+'error']
         except ValueError as err:report[name]=('skipped',str(err));continue
         check=' or '.join('('+part+')' for part in checks) if checks else None
         expr=environment(expr,bindings,context)
