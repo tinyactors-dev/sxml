@@ -46,3 +46,15 @@ with tempfile.TemporaryDirectory() as tmp:
                   for $p in sort(in-scope-prefixes($n))
                   return $p||'='||namespace-uri-for-prefix($p,$n)) ! string(.)''',
       [['urn:a','urn:b'],['urn:b','urn:a'],['urn:same','urn:same']])
+
+    for preserve in ('preserve','no-preserve'):
+        for inherit in ('inherit','no-inherit'):
+            compare(Path(tmp),preserve+'-'+inherit,
+                'declare copy-namespaces '+preserve+', '+inherit+'; '+BIND+'''
+                let $nested:=element outer {namespace outside {$s?1},
+                      element inner {namespace inside {$s?2},attribute {QName($s?2,'a:id')} {'1'}}},
+                    $copy:=element top {namespace added {'urn:added'},$nested}
+                return for $n in $copy/descendant-or-self::*
+                       return (local-name($n),for $p in sort(in-scope-prefixes($n))
+                            return $p||'='||namespace-uri-for-prefix($p,$n))''',
+                [['urn:one','urn:two'],['urn:two','urn:one']])

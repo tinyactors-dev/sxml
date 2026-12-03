@@ -7,8 +7,9 @@ from .semantic import (ARRAY, DOC, ELEM, JNODE, MAP, NODE, box, builder, data, e
 ZERO, ONE = lit(0), lit(1)
 
 
-def register(c,preserve):
+def register(c,preserve,inherit):
     symbol="shallowCopy" if preserve else "shallowCopyWithoutNamespaces"
+    if not inherit:symbol+="WithoutInheritance"
     if c.program.find(f"function[@name='{symbol}']") is not None:
         return symbol
     from .jnodes import register as jnodes
@@ -67,8 +68,8 @@ def register(c,preserve):
     for kind in (DOC,ELEM):
         root=x.branch(eq(read(desc),lit(kind)))
         result(root,c.assemble(root,kind,True,field(desc,4),field(desc,5),
-                              c.empty_string,content,field(desc,8),item if kind==ELEM and preserve else None,preserve=preserve))
-    tree=x.record([c.empty])
+                              c.empty_string,content,field(desc,8),item if kind==ELEM and preserve else None,preserve=preserve,inherit=inherit))
+    tree=x.record([c.empty,lit(0)] if c.observes_namespaces else [c.empty])
     copied=box(x,NODE,x.record([read(desc),ZERO,ZERO,ONE,field(desc,4),field(desc,5),
                                  field(desc,6),tree,field(desc,8)]))
     nodes=x.vector([copied])
@@ -79,10 +80,10 @@ def register(c,preserve):
 
 
 def lower(c,n,env,b):
-    # Namespace bindings and schema-aware validation have their own construction paths.
+    # Only the namespace-copy flags and the untyped copy modes are implemented.
     flags=int(n.get('flags'))
-    need((flags & ~1) in (8,12) and n.get('namespaces')=='0','unsupported xsl:copy namespace or validation flags')
-    symbol=register(c,not flags & 1)
+    need((flags & ~3) in (8,12) and n.get('namespaces')=='0','unsupported xsl:copy namespace or validation flags')
+    symbol=register(c,(flags & 1)==0,(flags & 2)==0)
     seq=c.atom(n[1],env,b)
     require(b,op('le',read(seq),ONE),'XTTE3180')
     out=b.bind(c.empty)

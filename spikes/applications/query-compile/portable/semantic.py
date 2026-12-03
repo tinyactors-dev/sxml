@@ -1652,7 +1652,7 @@ class Compiler:
         # Reconstruct identity, parent and document order once from the public
         # element/attribute tape. Node fields: kind, rank, parent, past-end,
         # local name, URI and string value. This boundary has no text events.
-        tree=b.record([self.empty]);nodes=builder(b);mapped=vector_space(b,read(src))
+        tree=b.record([self.empty,lit(0)] if self.observes_namespaces else [self.empty]);nodes=builder(b);mapped=vector_space(b,read(src))
         def create(bb,kind,parent,name,uri,text):
             rank=bb.bind(read(nodes))
             d=bb.record([lit(kind),rank,parent,add1(rank),name,uri,text,tree,self.empty_string])
@@ -1712,7 +1712,7 @@ class Compiler:
         return self.read_node_tape(b,src,len(fields)>len(base),True,True)
 
     def read_node_tape(self,b,src,has_prefix,set_context,prepare_source=False):
-        require(b,read(src));tree=b.record([self.empty]);items=vector_space(b,read(src))
+        require(b,read(src));tree=b.record([self.empty,lit(0)] if self.observes_namespaces else [self.empty]);items=vector_space(b,read(src))
         def row(bb,r,i):
             kind=bb.bind(read(r));parent=bb.bind(field(r,1));end=bb.bind(field(r,2))
             require(bb,both(op('le',kind,lit(NAMESPACE)),both(op('gt',end,i),op('le',end,read(src)))))
@@ -2001,7 +2001,7 @@ class Compiler:
         # attributes. A node handle and its parent never change after return.
         flags=int(n.get('flags'));xslt=bool(flags&8)
         bindings=tuple((a.get('prefix'),a.get('uri')) for a in n.findall('binding'))
-        need(not (flags & ~(4|8|128|256)) and len(bindings)==int(n.get('namespaces')),
+        need(not (flags & ~(1|2|4|8|128|256)) and len(bindings)==int(n.get('namespaces')),
              'unsupported construction flags or missing namespace bindings')
         kind={'element_constructor':ELEM,'attribute_constructor':ATTR,'text_constructor':TEXT,'document_constructor':DOC}[n.tag]
         name=uri=prefix=self.empty_string
@@ -2021,11 +2021,13 @@ class Compiler:
         try:content=self.expr(n[2],env,b) if len(n)>2 and n[2].tag!='binding' else self.empty
         finally:self.enclosing_namespaces=enclosing
         if not self.observes_namespaces:bindings=()
-        return self.operation(b,('construct',kind,xslt,bindings),[name,uri,text,content,prefix],
-                              lambda bb,k,u,t,c,p:self.assemble(bb,kind,xslt,k,u,t,c,p,bindings=bindings))
+        def build(block,local,namespace,text,items,prefix):
+            return self.assemble(block,kind,xslt,local,namespace,text,items,prefix,bindings=bindings,
+                                 preserve=(flags & 1)==0,inherit=(flags & 2)==0,own=bool(flags & 128))
+        return self.operation(b,('construct',kind,flags,bindings),[name,uri,text,content,prefix],build)
 
-    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True):
-        tree=b.record([self.empty]);buf=builder(b)
+    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True,inherit=True,own=False):
+        tree=b.record([self.empty,lit(int(own))] if self.observes_namespaces else [self.empty]);buf=builder(b)
         parts=[lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree,self.empty_string if prefix is None else prefix]
         if self.observes_namespaces:parts.append(lit(0))
         desc=b.record(parts)
@@ -2089,7 +2091,7 @@ class Compiler:
                 if self.observes_namespaces:
                     from .namespaces import register_copy
                     register_copy(self)
-                    bb.bind(call('appendNamespaceCopy',buf,tree,root,it,lit(int(preserve))))
+                    bb.bind(call('appendNamespaceCopy',buf,tree,root,it,lit(int(preserve)),lit(int(inherit))))
                     return
                 original=bb.bind(field(d,1));span=bb.bind(op('sub',field(d,3),original))
                 src=bb.bind(read(field(d,7)));copy=vector_space(bb,span);base=bb.bind(read(buf))
