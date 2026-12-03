@@ -73,10 +73,13 @@ def unicode_search(c,b,name,text,needle):
     return value(b,BOOL if boolean else STR,out)
 
 def builtin(c,ns,name,args,b,default):
-    from .collections import builtin as collection_builtin
+    from .collection_ops import builtin as collection_builtin
     collection = collection_builtin(c,ns,name,args,b)
     if collection is not None:return collection
     arity=len(args)
+    if ns=='fn' and name=='function-arity' and arity==1:
+        return value(b,INT,call('functionArity',single(b,args[0])))
+    if ns=='fn' and name=='identity' and arity==1:return args[0]
     if ns=='fn' and name=='error' and arity<=3:
         if not arity:return b.bind(op('fail',lit(c.errors['FOER0000'])))
         code=b.bind(lit(c.errors['FOER0000']));given=b.branch(read(args[0]))

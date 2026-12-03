@@ -23,7 +23,7 @@ KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':CO
 ERRORS = {name:i+100 for i,name in enumerate((
     'XPTY0004','XPDY0002','FORG0006','FOAY0001','XQDY0137','FOAR0001',
     'FOCH0002','XTDE1030','XTDE1035','XPDY0050','XQDY0054','FOER0000',
-    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002'))}
+    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005'))}
 
 def field(p,i): return read(p,lit(i))
 def data(p): return field(p,1)
@@ -71,7 +71,10 @@ class Compiler:
         self.used=set()
         self.closures=set()
         self.native_refs={}
+        self.native_types={}
         self.invocations=set()
+        self.flexible_calls=set()
+        self.adapters={}
         self.modes=set()
         self.codecs={}
         self.operations={}
@@ -136,6 +139,7 @@ class Compiler:
                 ns=x.get('namespace');name=x.get('builtin')
                 need(ns in ('fn','array','map','math') and name!='load-xquery-module','unavailable constant function reference')
                 key=(ns,name,int(x.get('arity')),self.default_collation())
+                self.native_types[key]=x.get('type')
                 target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                 k,v=CLOSURE,integer(self.struct([target]))
             elif x.tag=='array': k,v=ARRAY,integer(self.constant_words([integer(self.const_seq(m)) for m in x]))
@@ -280,6 +284,7 @@ class Compiler:
         result(q,call('strCompare',read(data(a)),read(data(c))))
         result(b,call('collatedCmp',a,c,reg('mode')))
         b=self.helper('sameAtomic',['a','b','ascii']);a,c=reg('a'),reg('b')
+        result(b.branch(both(eq(read(a),lit(INT)),eq(read(c),lit(INT)))),eq(data(a),data(c)))
         q=b.branch(both(eq(read(a),lit(QNAME)),eq(read(c),lit(QNAME))))
         result(q,both(call('string_eq',read(data(a)),read(data(c))),call('string_eq',data(data(a)),data(data(c)))))
         compatible=either(eq(read(a),read(c)),either(both(string_kind(read(a)),string_kind(read(c))),both(number_kind(read(a)),number_kind(read(c)))))
@@ -292,7 +297,7 @@ class Compiler:
         each(b,pairs,check);result(b,lit(0))
 
         b=self.helper('lookupOne',['it','key']);it,key=reg('it'),reg('key')
-        from .collections import index_word
+        from .collection_ops import index_word
         arr=b.branch(eq(read(it),lit(ARRAY)));index=index_word(arr,key);entries=data(it)
         require(arr,both(nonzero(index),op('le',index,read(entries))),'FOAY0001');result(arr,read(entries,index))
         typed(b,it,MAP);slot=b.bind(call('mapSlot',entries,key))
@@ -495,7 +500,8 @@ class Compiler:
                 # The checked function item already includes its lexical collation.
                 # Focus-dependent zero-argument functions need their own capture rule.
                 return args[0]
-            if ns=='fn' and name in ('for-each','filter','fold-left','fold-right'):
+            from .traversal import NAMES
+            if name in NAMES.get(ns,()) or (ns=='map' and name in ('merge','build')):
                 return self.builtin(ns,name,args,b)
             default=self.default_collation(n)
             return self.operation(b,('builtin',ns,name,len(args),default),args,lambda bb,*ss:self.builtin(ns,name,ss,bb,default))
@@ -503,6 +509,7 @@ class Compiler:
             id=n.get('function')
             if id is None:
                 key=(n.get('namespace'),n.get('builtin'),int(n.get('arity')),self.default_collation(n))
+                self.native_types[key]=n.get('type')
                 need(key[1] and key[1]!='load-xquery-module','unavailable function reference or dynamic evaluation')
                 target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                 closure=b.record([lit(target)])
@@ -609,6 +616,23 @@ class Compiler:
             return numeric(read(it))
         if typ=='function':return either(eq(read(it),lit(ARRAY)),either(eq(read(it),lit(MAP)),eq(read(it),lit(CLOSURE))))
         if typ in TAGS:return eq(read(it),lit(TAGS[typ]))
+        if typ.startswith(('member-type-','entry-type-')):
+            array=typ.startswith('member-type-')
+            schema=self.unit.find(f"*[@id='{typ}']")
+            ok=b.bind(eq(read(it),lit(ARRAY if array else MAP)))
+            matching=b.branch(ok)
+            def entry(bb,member,i):
+                if not array:
+                    bb.set(ok,self.matches_type(bb,read(member),schema[0]))
+                    bb.branch(op('not',ok)).body.append(node('break'))
+                seq=member if array else data(member)
+                test=self.type_test(node('instance_of',**schema[-1].attrib),bb,seq)
+                bb.set(ok,data(element(test,lit(0))))
+                bb.branch(op('not',ok)).body.append(node('break'))
+            each(matching,data(it),entry)
+            return ok
+        if typ.startswith('signature-'):
+            raise ValueError('typed function subtype test requires signature variance')
         if typ.startswith('enum-'):
             test=b.bind(lit(0))
             string=b.branch(eq(read(it),lit(STR)))
@@ -621,6 +645,20 @@ class Compiler:
                 test=either(test,self.matches_type(b,it,choice))
             return test
         return self.node_match(b,it,n)
+
+    def adapter(self, typ):
+        if typ not in self.adapters:
+            from .traversal import callback
+            signature=self.unit.find(f"signature[@id='{typ}']")
+            params=signature.findall('parameter')
+            arity=len(params);target=0x80000000+len(self.adapters)
+            self.adapters[typ]=(target,arity)
+            names=['a'+str(i) for i in range(arity)]
+            b=self.helper('adapt'+str(target),['state','active','original',*names])
+            args=[self.type_test(node('coerce',**p.attrib),b,reg(a)) for p,a in zip(params,names)]
+            actual=callback(self,b,reg('original'),args)
+            result(b,self.type_test(node('coerce',**signature.find('result').attrib),b,actual))
+        return self.adapters[typ]
 
     def type_test(self,n,b,s):
         typ=n.get('type');occ=int(n.get('occurrence'))
@@ -660,6 +698,15 @@ class Compiler:
         if not occ&1:b.set(test,nonzero(read(s)))
         if not occ&2:b.set(test,op('not',read(s)))
         elif not occ&4:b.set(test,both(test,op('le',read(s),lit(1))))
+        if typ.startswith('signature-') and n.tag=='coerce':
+            require(b,test)
+            target,arity=self.adapter(typ)
+            converted=vector_space(b,read(s))
+            def wrap(bb,it,i):
+                require(bb,op('le',call('functionArity',it),lit(arity)))
+                bb.write(converted,add1(i),box(bb,CLOSURE,bb.record([lit(target),it])))
+            each(b,s,wrap)
+            return converted
         if typ!='item':
             each(b,s,lambda bb,it,i:bb.set(test,both(test,self.matches_type(bb,it,n))))
         if n.tag=='instance_of':return value(b,BOOL,test)
@@ -863,11 +910,16 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
+        if ns=='map' and name in ('build','merge'):
+            from .map_assembly import assemble
+            return assemble(self,name,args,b)
+        from .traversal import NAMES,traverse
+        if name in NAMES.get(ns,()):return traverse(self,ns,name,args,b)
         from .library import builtin
         lowered=builtin(self,ns,name,args,b,default)
         if lowered is not None:return lowered
         if ns=='array' and name in ('put','subarray') and arity in (2,3):
-            from .collections import index_word
+            from .collection_ops import index_word
             arr=typed(b,single(b,s),ARRAY);index=index_word(b,single(b,args[1]))
             if name=='put':
                 need(arity==3,'array:put arity')
@@ -909,21 +961,6 @@ class Compiler:
                     append(bb.branch(i),p,sep);append(bb,p,bb.bind(call('itemText',it)))
                 each(b,s,part)
             return value(b,STR,finish(b,p))
-        if name in ('for-each','filter','fold-left','fold-right') and arity in (2,3):
-            fold=name.startswith('fold')
-            need(arity==(3 if fold else 2),'incorrect higher-order function arity')
-            target=single(b,args[-1]);count=2 if fold else 1;self.invocations.add(count)
-            out=b.bind(args[1]) if fold else builder(b)
-            def apply_item(bb,i):
-                offset=op('sub',op('sub',read(s),lit(1)),i) if name=='fold-right' else i
-                it=bb.bind(element(s,offset));item=bb.vector([it])
-                vals=[out,item] if name=='fold-left' else [item,out] if fold else [item]
-                v=bb.bind(call('invoke'+str(count),self.state,reg('active'),target,*vals))
-                if fold:bb.set(out,v)
-                elif name=='filter':push(bb.branch(self.truth(bb,v)),out,it)
-                else:append(bb,out,v)
-            b.loop(read(s),apply_item)
-            return out if fold else finish(b,out)
         if name=='default-collation' and arity==0:return value(b,STR,self.string(default))
         if name=='distinct-values' and arity in (1,2):
             mode=self.collation(b,args[1] if arity==2 else None,default)
@@ -1136,7 +1173,21 @@ class Compiler:
         result(b,self.invoke(b,m.get('builtin'),args,active))
 
     def dispatch_calls(self):
-        for arity in sorted(self.invocations):
+        seen=set()
+        flexible=set()
+        while self.invocations-seen or self.flexible_calls-flexible:
+            if self.flexible_calls-flexible:
+                length=min(self.flexible_calls-flexible);flexible.add(length)
+                params=['a'+str(i) for i in range(length)]
+                b=self.helper('callback'+str(length),['state','active','item',*params])
+                item=reg('item');arity=b.bind(call('functionArity',item))
+                for count in range(length+1):
+                    self.invocations.add(count)
+                    hit=b.branch(eq(arity,lit(count)))
+                    result(hit,call('invoke'+str(count),self.state,reg('active'),item,*map(reg,params[:count])))
+                result(b,fail('XPTY0004'))
+                continue
+            arity=min(self.invocations-seen);seen.add(arity)
             params=['a'+str(i) for i in range(arity)];args=list(map(reg,params))
             b=self.helper('invoke'+str(arity),['state','active','item',*params]);it=reg('item')
             if arity==1:
@@ -1155,7 +1206,12 @@ class Compiler:
                 if count==arity:
                     hit=b.branch(eq(read(clo),lit(target)))
                     converted=args
-                    if ns=='math':
+                    signature=self.unit.find(f"signature[@id='{self.native_types.get((ns,name,count,default))}']")
+                    if signature is not None:
+                        parameters=signature.findall('parameter')
+                        need(len(parameters)==count,'registered function arity mismatch')
+                        converted=[self.type_test(node('coerce',**p.attrib),hit,a) for p,a in zip(parameters,args)]
+                    elif ns=='math':
                         converted=[]
                         for i,arg in enumerate(args):
                             typ='numeric' if name=='pow' and i==1 else 'double'
@@ -1163,6 +1219,27 @@ class Compiler:
                             converted.append(self.type_test(node('coerce',type=typ,occurrence='3' if optional else '2'),hit,arg))
                     result(hit,self.builtin(ns,name,converted,hit,default))
             result(b,fail('XPTY0004'))
+
+        for target,arity in self.adapters.values():
+            if arity not in seen:continue
+            f=self.program.find(f"function[@name='invoke{arity}']")
+            terminal=f[-1];f.remove(terminal)
+            block=Block(f,integer_annotations=self.integer_annotations)
+            original=data(reg('item'))
+            hit=block.branch(eq(read(original),lit(target)))
+            result(hit,call('adapt'+str(target),self.state,reg('active'),data(original),
+                            *[reg('a'+str(i)) for i in range(arity)]))
+            f.append(terminal)
+        b=self.helper('functionArity',['item']);it=reg('item')
+        result(b.branch(either(eq(read(it),lit(ARRAY)),eq(read(it),lit(MAP)))),lit(1))
+        closure=typed(b,it,CLOSURE)
+        for id in sorted(self.closures):
+            result(b.branch(eq(read(closure),lit(int(id)))),lit(int(self.fns[id].get('arity'))))
+        for target,count in self.adapters.values():
+            result(b.branch(eq(read(closure),lit(target))),lit(count))
+        for (_,_,count,_),target in self.native_refs.items():
+            result(b.branch(eq(read(closure),lit(target))),lit(count))
+        result(b,fail('XPTY0004'))
 
     def document(self,b,src):
         # Reconstruct identity, parent and document order once from the public
@@ -1335,7 +1412,7 @@ class Compiler:
         # Folded global initializers frequently parse XML at build time. Their
         # operations must not force a numeric runtime into the residual app.
         modes={m.get('id'):m for m in self.unit.findall('mode')}
-        pending=[self.fns['1'],*inputs,*self.unit.findall('choice')]
+        pending=[self.fns['1'],*inputs,*self.unit.findall('choice'),*self.unit.findall('signature'),*self.unit.findall('entry-type'),*self.unit.findall('member-type')]
         seen=set();nodes=[]
         while pending:
             root=pending.pop()

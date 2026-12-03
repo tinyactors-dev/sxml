@@ -37,7 +37,16 @@ static void sem_type(sxml_type_identifier type) {
     }
     sxml_type_description d;
     check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),type,&d));
-    if (d.variety==SXML_TYPE_VARIETY_CHOICE || d.variety==SXML_TYPE_VARIETY_UNION || d.variety==SXML_TYPE_VARIETY_ENUMERATION) {
+    const char *group = NULL;
+    switch (d.variety) {
+    case SXML_TYPE_VARIETY_FUNCTION: group="signature"; break;
+    case SXML_TYPE_VARIETY_ARRAY: group="member-type"; break;
+    case SXML_TYPE_VARIETY_MAP: group="entry-type"; break;
+    case SXML_TYPE_VARIETY_CHOICE: case SXML_TYPE_VARIETY_UNION: group="choice"; break;
+    case SXML_TYPE_VARIETY_ENUMERATION: group="enum"; break;
+    default: break;
+    }
+    if (group) {
         size_t i=0;
         while (i<choice_count && choice_types[i].index!=type.index) ++i;
         if (i==choice_count) {
@@ -45,7 +54,7 @@ static void sem_type(sxml_type_identifier type) {
             if (!next) exit(1);
             choice_types=next;choice_types[choice_count++]=type;
         }
-        printf(" type=\"%s-%u\"",d.variety==SXML_TYPE_VARIETY_ENUMERATION?"enum":"choice",type.index);return;
+        printf(" type=\"%s-%u\"",group,type.index);return;
     }
     if (d.variety==SXML_TYPE_VARIETY_JSON_NODE_TEST) {fputs(" type=\"jnode\"",stdout);return;}
     if (d.variety!=SXML_TYPE_VARIETY_NODE_TEST) {printf(" type=\"registered-%u\" variety=\"%u\"",type.index,d.variety);return;}
@@ -139,7 +148,7 @@ static void sem_expr(sxml_ir_expression_index id) {
     K(STATIC_CALL): sem_target(e->static_call.target);printf(" module=\"%u\"",e->static_call.module_number);OPEN();sem_atoms(e->static_call.arguments);break;
     K(DYNAMIC_CALL): OPEN();sem_atom(e->dynamic_call.function_item);sem_atoms(e->dynamic_call.arguments);break;
     K(FUNCTION_DEFINITION): printf(" function=\"%u\"",e->function_definition.function.value);OPEN();break;
-    K(FUNCTION_REFERENCE): sem_target(e->function_reference.target);printf(" arity=\"%u\"",e->function_reference.arity);OPEN();break;
+    K(FUNCTION_REFERENCE): sem_type(e->function_reference.signature);sem_target(e->function_reference.target);printf(" arity=\"%u\"",e->function_reference.arity);OPEN();break;
     K(LOOKUP): OPEN();sem_atom(e->lookup.value);sem_atom(e->lookup.key);break;
     K(ARRAY_CONSTRUCTOR): printf(" form=\"%s\"",e->array_constructor.array_form==SXML_IR_ARRAY_FORM_SQUARE?"square":"curly");OPEN();
         sem_atoms(e->array_constructor.members);break;
@@ -215,7 +224,7 @@ static void sem_values(sxml_sequence s) {
             sxml_function_item_description f;check(sxml_function_item_describe(item,&f));
             if (f.body.operations==&sxml_native_function_body_operations && !f.captured_values.sequence_count) {
                 printf("<named-function arity=\"%zu\"",f.arity);
-                sem_target((sxml_ir_function_target){.target_kind=SXML_IR_FUNCTION_TARGET_KIND_NATIVE,.native_function=f.body.state});
+                sem_type(f.signature);sem_target((sxml_ir_function_target){.target_kind=SXML_IR_FUNCTION_TARGET_KIND_NATIVE,.native_function=f.body.state});
                 fputs("/>",stdout);
             } else fputs("<opaque/>",stdout);
         } else if (sxml_atomic_item_get_datum(item,&d)!=SXML_STATUS_OK) fputs("<opaque/>",stdout);
@@ -315,6 +324,26 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
     for (size_t i=0;i<choice_count;++i) {
         sxml_type_description d;
         check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),choice_types[i],&d));
+        if (d.variety==SXML_TYPE_VARIETY_FUNCTION) {
+            sxml_function_type signature=d.variety_details.function_type;
+            printf("<signature id=\"signature-%u\">",choice_types[i].index);
+            for (size_t j=0;j<signature.parameter_types.sequence_type_count;++j) {
+                fputs("<parameter",stdout);sem_seq_type(signature.parameter_types.sequence_types[j]);fputs("/>",stdout);
+            }
+            fputs("<result",stdout);sem_seq_type(signature.result_type);fputs("/></signature>",stdout);
+            continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_MAP) {
+            sxml_map_type type=d.variety_details.map_type;
+            printf("<entry-type id=\"entry-type-%u\"><key",choice_types[i].index);
+            sem_type(type.key_type);fputs("/><value",stdout);sem_seq_type(type.value_type);fputs("/></entry-type>",stdout);
+            continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_ARRAY) {
+            printf("<member-type id=\"member-type-%u\"><member",choice_types[i].index);
+            sem_seq_type(d.variety_details.array_type.member_type);fputs("/></member-type>",stdout);
+            continue;
+        }
         if (d.variety==SXML_TYPE_VARIETY_ENUMERATION) {
             printf("<enum id=\"enum-%u\">",choice_types[i].index);
             sxml_byte_view_list list=d.variety_details.enumeration_values;

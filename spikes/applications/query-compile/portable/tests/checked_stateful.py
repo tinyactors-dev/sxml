@@ -6,6 +6,8 @@ from check import COMPILER, REF, SCRATCH, TEST, make
 import reader
 
 def suite(work):
+    from check import build_stateful_references
+    build_stateful_references()
     out=COMPILER/'build/checked'
     for name in ('stream','protocol','evaluator','source'):
         app=(REF/'h2' if name in ('stream','protocol') else SCRATCH/'codemode')/'portable'/name

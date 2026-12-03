@@ -21,6 +21,12 @@ def execute(cmd,**kwargs):
     return sp.check_output(list(map(str,cmd)),**kwargs)
 
 
+def build_stateful_references():
+    execute([REF/'compile', REF/'h2', '--target','js','--out',REF/'build/h2'])
+    execute([COMPILER/'compile', SCRATCH/'codemode/app.xml', '--target','wasm',
+             '--out',SCRATCH/'codemode/build'])
+
+
 def make(app,out,frontend="auto"):
     execute([COMPILER/'compile',app/'app.xml','--frontend',frontend,'--target','all','--out',out,'--emit-ir','--explain'])
     execute([os.environ.get('CC','cc'),'-std=c17','-O2','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'])

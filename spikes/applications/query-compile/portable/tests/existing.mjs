@@ -13,7 +13,7 @@ for(const words of [...cases.argv,Array(20000).fill("-v")]){
   else assert.deepEqual([r.code,r.verbose,r.jobs,r.files],["",expected.verbose,expected.jobs,[...expected.files]]);
 }
 const citations=await import(pathToFileURL(join(build,"citations/app.mjs")));
-const {instantiate}=await import("../../../boundary-compile/build/citations/js/citations.js");
+const {instantiate}=await import(pathToFileURL(process.argv[3]));
 const {catalog}=await instantiate({});
 for(const article of cases.citations){
   const bib=new catalog.Bibliography();
