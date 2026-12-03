@@ -53,6 +53,9 @@ def providers(n):
         yield 'uris', ('uri-internal','text-resource-uri',2)
         if name == 'csv-doc':
             yield 'csv', ('fn','parse-csv',arity)
+    elif name == 'regex':
+        for local, count in [('compiled',1),('segment',3),('replacement',3),('analyze',4)]:
+            yield 'regex', ('regex-internal',local,count)
     elif name in ('matching-segments','replace','analyze-string'):
         if name == 'analyze-string':
             yield 'regex', ('regex-internal','analyze',4)

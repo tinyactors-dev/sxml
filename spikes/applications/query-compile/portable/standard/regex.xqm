@@ -128,3 +128,5 @@ declare function std:analyze($text as xs:string, $segments as item()*, $ancestor
                else <non-match>{$segment}</non-match>
     }</analyze-string-result>
 };
+
+declare function std:compiled($fields as map(*)) as fn:compiled-regex-record { $fields };

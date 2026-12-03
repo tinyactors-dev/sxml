@@ -711,6 +711,10 @@ class Compiler:
                     default=self.default_collation(n)
                     return self.operation(b,('deep-equal-collation',default),args,
                                           lambda bb,*ss:compare(self,ns,ss,bb,default))
+            if (ns,name)==('fn','regex') and len(args) in (1,2):
+                from .regex_records import compile_record
+                record=compile_record(self,b,args)
+                if record is not None:return record
             if (ns,name)==('xslt-private','analyze-segments') or ns=='fn' and (name in ('matches','tokenize','matching-segments','analyze-string') and len(args) in (2,3) or name=='replace' and len(args) in (3,4)):
                 from .regex_ops import specialize
                 specialized=specialize(self,b,name,args)
@@ -905,7 +909,7 @@ class Compiler:
         if typ.startswith('signature-'):
             symbol='matchSignature'+typ.split('-')[1]
             if self.program.find(f"function[@name='{symbol}']") is None:
-                fn=self.helper(symbol,['value']);item=reg('value');kind=read(item)
+                fn=self.helper(symbol,['state','value']);item=reg('value');kind=read(item)
                 signature=self.unit.find(f"signature[@id='{typ}']")
                 closure=fn.branch(eq(kind,lit(CLOSURE)))
                 annotation=closure.bind(call('closureSignature',data(item)))
@@ -923,7 +927,7 @@ class Compiler:
                         each(collection,data(item),check)
                     result(collection,lit(1))
                 result(fn,lit(0))
-            return call(symbol,it)
+            return call(symbol,self.state,it)
         if typ.startswith('enum-'):
             test=b.bind(lit(0))
             string=b.branch(xs_string(read(it)))
@@ -1243,6 +1247,9 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
+        if ns=='regex-method':
+            from .regex_records import method
+            return method(self,b,name,args,default)
         from .resources import TEXT_READS,packaged_text
         if ns=='fn' and name in TEXT_READS and (arity==1 or name=='csv-doc' and arity==2):
             return packaged_text(self,b,name,args,default)
