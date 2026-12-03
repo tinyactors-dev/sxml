@@ -502,6 +502,10 @@ class Compiler:
                     target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                     return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
+            if ns=='fn' and name in ('matches','tokenize') and len(args) in (2,3):
+                from .regex_ops import specialize
+                specialized=specialize(self,b,name,args)
+                if specialized is not None:return specialized
             if ns=='closure-private' and name=='run-time-closure':
                 source=self.cs.get(n[0].get('id')) if n[0].tag=='const' else None
                 need(source is not None and len(source)==1 and source[0].tag=='named-function',
@@ -986,6 +990,9 @@ class Compiler:
         if ns=='array' and name=='size' and arity==1:return value(b,INT,read(typed(b,single(b,s),ARRAY)))
         if ns=='map' and name=='size' and arity==1:return value(b,INT,read(typed(b,single(b,s),MAP)))
         need(ns=='fn','unsupported function '+str(ns)+':'+str(name))
+        if name=='tokenize' and arity==1:
+            from .regex_ops import whitespace_tokens
+            return whitespace_tokens(self,b,s)
         if name=='load-xquery-module':raise ValueError('dynamic evaluation is unsupported for compiled applications')
         if arity==0 and name in ('true','false'):return value(b,BOOL,lit(int(name=='true')))
         if name in ('concat','string-join'):
