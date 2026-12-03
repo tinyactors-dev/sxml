@@ -1,33 +1,23 @@
-<conformance revision="c379116134d53bf39bfbf86a33fb3244540a1cb4" targets="all" passed="832" failed="32" skipped="34">
+<conformance revision="988d3cbffdfa08c49a5a405856f4850cdff0a3df" targets="all" passed="858" failed="16" skipped="24" timeout="180.0">
   <suite name="array/append" passed="8" failed="0" skipped="0" />
   <suite name="array/build" passed="6" failed="0" skipped="0" />
   <suite name="array/empty" passed="6" failed="0" skipped="0" />
   <suite name="array/filter" passed="18" failed="0" skipped="1">
     <skipped case="array-filter-013">dependency</skipped>
   </suite>
-  <suite name="array/flatten" passed="7" failed="0" skipped="3">
-    <skipped case="array-flatten-008">assertion assert-xml</skipped>
-    <skipped case="array-flatten-009">assertion assert-xml</skipped>
-    <skipped case="array-flatten-010">assertion assert-xml</skipped>
-  </suite>
+  <suite name="array/flatten" passed="10" failed="0" skipped="0" />
   <suite name="array/fold-left" passed="11" failed="0" skipped="0" />
   <suite name="array/fold-right" passed="12" failed="0" skipped="0" />
-  <suite name="array/foot" passed="8" failed="1" skipped="0">
-    <failed case="array-foot-609">line 22, column 94, static_call: unsupported function current-date#0</failed>
-  </suite>
-  <suite name="array/for-each" passed="11" failed="0" skipped="2">
+  <suite name="array/foot" passed="9" failed="0" skipped="0" />
+  <suite name="array/for-each" passed="12" failed="0" skipped="1">
     <skipped case="array-for-each-006">dependency</skipped>
-    <skipped case="array-for-each-404">standalone prolog</skipped>
   </suite>
-  <suite name="array/for-each-pair" passed="12" failed="1" skipped="2">
+  <suite name="array/for-each-pair" passed="13" failed="0" skipped="2">
     <skipped case="array-for-each-pair-308">dependency</skipped>
-    <failed case="array-for-each-pair-401">line 22, column 101, static_call: unsupported function format-integer#2</failed>
-    <skipped case="array-for-each-pair-420">standalone prolog</skipped>
+    <skipped case="array-for-each-pair-420">standalone default_collation_declaration</skipped>
   </suite>
   <suite name="array/get" passed="25" failed="0" skipped="0" />
-  <suite name="array/head" passed="8" failed="1" skipped="0">
-    <failed case="array-head-609">line 22, column 94, static_call: unsupported function current-date#0</failed>
-  </suite>
+  <suite name="array/head" passed="9" failed="0" skipped="0" />
   <suite name="array/index-of" passed="13" failed="0" skipped="0" />
   <suite name="array/index-where" passed="22" failed="0" skipped="0" />
   <suite name="array/insert-before" passed="13" failed="0" skipped="0" />
@@ -37,17 +27,14 @@
   <suite name="array/of-members" passed="6" failed="0" skipped="0" />
   <suite name="array/put" passed="15" failed="0" skipped="0" />
   <suite name="array/remove" passed="17" failed="0" skipped="0" />
-  <suite name="array/reverse" passed="16" failed="3" skipped="0">
+  <suite name="array/reverse" passed="18" failed="1" skipped="0">
     <failed case="array-reverse-808">Error: portable query error 2</failed>
-    <failed case="array-reverse-816">line 22, column 55, static_call: unsupported function current-date#0</failed>
-    <failed case="array-reverse-819">line 22, column 61, static_call: unsupported function current-date#0</failed>
   </suite>
   <suite name="array/size" passed="7" failed="0" skipped="0" />
   <suite name="array/slice" passed="91" failed="0" skipped="0" />
-  <suite name="array/sort" passed="26" failed="1" skipped="10">
+  <suite name="array/sort" passed="27" failed="1" skipped="9">
     <skipped case="array-sort-020">dependency</skipped>
-    <failed case="array-sort-025">line 22, column 93, static_call: unsupported function current-date#0</failed>
-    <skipped case="array-sort-026">standalone prolog</skipped>
+    <failed case="array-sort-026">line 13, column 60, static_call: unsupported function random-number-generator#0</failed>
     <skipped case="array-sort-collation-1">environment requires a resource or unsupported context</skipped>
     <skipped case="array-sort-collation-2">environment requires a resource or unsupported context</skipped>
     <skipped case="array-sort-collation-3">environment requires a resource or unsupported context</skipped>
@@ -57,23 +44,20 @@
     <skipped case="array-sort-collation-7">environment requires a resource or unsupported context</skipped>
     <skipped case="array-sort-collation-8">environment requires a resource or unsupported context</skipped>
   </suite>
-  <suite name="array/sort-by" passed="45" failed="5" skipped="6">
+  <suite name="array/sort-by" passed="48" failed="3" skipped="5">
     <skipped case="array-sort-by-020">dependency</skipped>
-    <failed case="array-sort-by-025">line 22, column 96, static_call: unsupported function current-date#0</failed>
-    <skipped case="array-sort-by-026">standalone prolog</skipped>
-    <failed case="array-sort-by-109">line 22, column 41, coerce: node kind registered-512 is unavailable on this document boundary</failed>
-    <failed case="array-sort-by-110">line 22, column 41, coerce: node kind registered-512 is unavailable on this document boundary</failed>
-    <failed case="array-sort-by-900">line 22, column 66, static_call: unsupported function current-date#0</failed>
-    <failed case="array-sort-by-907">line 22, column 85, static_call: unsupported function current-date#0</failed>
-    <skipped case="array-sort-by-collation-1">standalone prolog</skipped>
-    <skipped case="array-sort-by-collation-2">standalone prolog</skipped>
-    <skipped case="array-sort-by-collation-3">standalone prolog</skipped>
-    <skipped case="array-sort-by-collation-8">standalone prolog</skipped>
+    <failed case="array-sort-by-026">line 11, column 60, static_call: unsupported function random-number-generator#0</failed>
+    <failed case="array-sort-by-109">line 22, column 81, coerce: node kind registered-512 is unavailable on this document boundary</failed>
+    <failed case="array-sort-by-110">line 22, column 81, coerce: node kind registered-512 is unavailable on this document boundary</failed>
+    <skipped case="array-sort-by-collation-1">standalone default_collation_declaration</skipped>
+    <skipped case="array-sort-by-collation-2">standalone default_collation_declaration</skipped>
+    <skipped case="array-sort-by-collation-3">standalone default_collation_declaration</skipped>
+    <skipped case="array-sort-by-collation-8">standalone default_collation_declaration</skipped>
   </suite>
-  <suite name="array/sort-with" passed="22" failed="3" skipped="0">
-    <failed case="array-sort-with-010">line 23, column 10, cast: cast to registered-14</failed>
-    <failed case="array-sort-with-017">line 22, column 63, static_call: unsupported function fn:char#1</failed>
-    <failed case="array-sort-with-024">line 22, column 71, cast: cast to registered-14</failed>
+  <suite name="array/sort-with" passed="22" failed="2" skipped="1">
+    <skipped case="array-sort-with-010">compile exceeded the 180.0s case budget</skipped>
+    <failed case="array-sort-with-017">line 23, column 28, static_call: unsupported function fn:parse-csv#1</failed>
+    <failed case="array-sort-with-024">line 25, column 38, static_call: unsupported function fn:atomic-type-annotation#1</failed>
   </suite>
   <suite name="array/split" passed="11" failed="0" skipped="0" />
   <suite name="array/subarray" passed="24" failed="0" skipped="0" />
@@ -83,13 +67,10 @@
     <failed case="map-build-123">line 35, column 33, static_call: unsupported function serialize#2</failed>
     <failed case="map-build-224">Error: portable query error 2</failed>
   </suite>
-  <suite name="map/contains" passed="27" failed="1" skipped="0">
-    <failed case="map-contains-017">line 22, column 88, cast: cast to registered-11</failed>
-  </suite>
+  <suite name="map/contains" passed="28" failed="0" skipped="0" />
   <suite name="map/empty" passed="6" failed="0" skipped="0" />
-  <suite name="map/entries" passed="15" failed="1" skipped="1">
+  <suite name="map/entries" passed="16" failed="1" skipped="0">
     <failed case="map-entries-014">Error: portable query error 2</failed>
-    <skipped case="map-entries-017">assertion assert-xml</skipped>
   </suite>
   <suite name="map/entry" passed="9" failed="0" skipped="0" />
   <suite name="map/filter" passed="18" failed="0" skipped="0" />
@@ -97,16 +78,10 @@
     <skipped case="map-find-101">environment requires a resource or unsupported context</skipped>
     <skipped case="map-find-102">environment requires a resource or unsupported context</skipped>
   </suite>
-  <suite name="map/for-each" passed="23" failed="2" skipped="2">
+  <suite name="map/for-each" passed="26" failed="1" skipped="0">
     <failed case="map-for-each-014">Error: portable query error 2</failed>
-    <skipped case="map-for-each-017">assertion assert-xml</skipped>
-    <skipped case="map-for-each-401">assertion assert-xml</skipped>
-    <failed case="map-for-each-413">line 22, column 68, static_call: unsupported function format-integer#2</failed>
   </suite>
-  <suite name="map/get" passed="39" failed="3" skipped="1">
-    <failed case="map-get-017">line 22, column 83, cast: cast to registered-11</failed>
-    <failed case="map-get-023">line 22, column 49, static_call: unsupported function current-dateTime#0</failed>
-    <failed case="map-get-024">line 22, column 49, static_call: unsupported function current-date#0</failed>
+  <suite name="map/get" passed="42" failed="0" skipped="1">
     <skipped case="map-get-406a">dependency</skipped>
   </suite>
   <suite name="map/items" passed="14" failed="1" skipped="0">
@@ -114,23 +89,17 @@
   </suite>
   <suite name="map/keys" passed="14" failed="2" skipped="0">
     <failed case="map-keys-014">Error: portable query error 2</failed>
-    <failed case="map-keys-402">line 22, column 41, coerce: node kind registered-586 is unavailable on this document boundary</failed>
+    <failed case="map-keys-402">line 22, column 81, coerce: node kind registered-586 is unavailable on this document boundary</failed>
   </suite>
-  <suite name="map/merge" passed="43" failed="2" skipped="2">
-    <skipped case="map-merge-012">environment requires a resource or unsupported context</skipped>
+  <suite name="map/merge" passed="45" failed="1" skipped="1">
     <skipped case="map-merge-026">dependency</skipped>
-    <failed case="map-merge-026a">line 23, column 29, static_call: unsupported function current-date#0</failed>
     <failed case="map-merge-408">Error: portable query error 2</failed>
   </suite>
-  <suite name="map/put" passed="23" failed="0" skipped="2">
-    <skipped case="map-put-012">environment requires a resource or unsupported context</skipped>
+  <suite name="map/put" passed="24" failed="0" skipped="1">
     <skipped case="map-put-028a">dependency</skipped>
   </suite>
-  <suite name="map/remove" passed="18" failed="2" skipped="0">
+  <suite name="map/remove" passed="19" failed="1" skipped="0">
     <failed case="map-remove-012">Error: portable query error 2</failed>
-    <failed case="map-remove-014">line 22, column 41, static_call: unsupported function current-dateTime#0</failed>
   </suite>
-  <suite name="map/size" passed="17" failed="1" skipped="0">
-    <failed case="map-size-014">line 22, column 41, static_call: unsupported function current-dateTime#0</failed>
-  </suite>
+  <suite name="map/size" passed="18" failed="0" skipped="0" />
 </conformance>
