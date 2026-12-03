@@ -267,6 +267,8 @@ The compiler preserves timezone presence, signed years and nanosecond precision 
 
 A date, time or dateTime can be shifted by the durations permitted for its type, and subtracting two points produces a day-time duration. Month shifts clamp to the last day of a shorter month. The three timezone adjustment functions use the same Gregorian conversion as `fn:unix-dateTime`. The 4.0 dateTime component functions also accept partial dates and return the empty sequence for missing components. [Arithmetic and timezone differential tests](tests/calendar_arithmetic.py)
 
+The 4.0 function conversion rules relabel a duration when its value fits the requested subtype. For example, a function taking `xs:dayTimeDuration` accepts `xs:duration("PT1S")` and rejects `xs:duration("P1M")`. A dateTime with a timezone can also be relabelled as a dateTimeStamp. The recorded standalone JS temporal run at `9eafbfc78` had 1,176 passes, four failures and 31 skips. Two failures involved duration relabelling, two invoked integer picture formatting. [Pinned catalog run](tests/reports/temporal-js.xml) · [Relabelling tests](tests/temporal_coercion.py)
+
 ### Evaluation clock
 
 A query using `current-dateTime()`, `current-date()` or `current-time()` sees one UTC instant throughout an evaluation. The generated JS runner samples the platform clock once, including when an evaluation retries with a larger arena. Pass `{now: 0n}` to replay the Unix epoch or `{now: () => milliseconds}` to supply a clock. A clock-aware contract exposes `clock: "unix-milliseconds"` in `interface.json`.

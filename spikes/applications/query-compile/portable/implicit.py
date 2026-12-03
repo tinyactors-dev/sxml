@@ -68,6 +68,19 @@ def converter(c,typ):
     elif typ=='string' or typ.startswith('enum-'):
         uri=b.branch(eq(k,lit(URI)));converted=box(uri,STR,v)
         require(uri,c.matches_type(uri,converted,node('type',type=typ)));result(uri,converted)
+    elif typ in ('dayTimeDuration','yearMonthDuration'):
+        from .durations import TAGS as durations, duration_kind
+        temporal=b.branch(duration_kind(k))
+        absent=read(v) if typ=='dayTimeDuration' else data(v)
+        require(temporal,eq(call('integerOrder',absent,c.integer_literal(0)),lit(1)))
+        # The value is unchanged. Zero has a subtype-specific canonical lexical form.
+        converted=c.cast(node('cast',type=typ),temporal,temporal.vector([item]))
+        result(temporal,element(converted,Z))
+    elif typ=='dateTimeStamp':
+        from .calendar_values import TAGS as calendars, has_zone
+        date=b.branch(eq(k,lit(calendars['dateTime'])))
+        require(date,has_zone(c,item))
+        result(date,box(date,calendars['dateTimeStamp'],v))
     elif typ in ('hexBinary','base64Binary'):
         from .semantic import TAGS
         binary=b.branch(binary_kind(k));result(binary,box(binary,TAGS[typ],v))

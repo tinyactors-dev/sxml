@@ -1,0 +1,90 @@
+<conformance revision="9eafbfc78859866020bd306164002f3fd376945d" targets="js" passed="1176" failed="4" skipped="31" timeout="120.0">
+  <suite name="fn/adjust-date-to-timezone" passed="41" failed="0" skipped="0" />
+  <suite name="fn/adjust-dateTime-to-timezone" passed="50" failed="0" skipped="0" />
+  <suite name="fn/adjust-time-to-timezone" passed="42" failed="0" skipped="0" />
+  <suite name="fn/current-date" passed="26" failed="0" skipped="0" />
+  <suite name="fn/current-dateTime" passed="27" failed="0" skipped="0" />
+  <suite name="fn/current-time" passed="24" failed="0" skipped="0" />
+  <suite name="fn/dateTime" passed="52" failed="0" skipped="0" />
+  <suite name="fn/day-from-date" passed="27" failed="0" skipped="0" />
+  <suite name="fn/day-from-dateTime" passed="34" failed="0" skipped="0" />
+  <suite name="fn/days-in-month" passed="16" failed="2" skipped="0">
+    <failed case="days-in-month-006">line 22, column 91, static_call: unsupported function format-integer#2</failed>
+    <failed case="days-in-month-007">line 22, column 91, static_call: unsupported function format-integer#2</failed>
+  </suite>
+  <suite name="fn/duration-to-seconds" passed="16" failed="2" skipped="0">
+    <failed case="duration-to-seconds-014">Error: portable query error 100</failed>
+    <failed case="duration-to-seconds-016">Error: portable query error 100</failed>
+  </suite>
+  <suite name="fn/hours-from-dateTime" passed="34" failed="0" skipped="0" />
+  <suite name="fn/hours-from-time" passed="27" failed="0" skipped="0" />
+  <suite name="fn/implicit-timezone" passed="27" failed="0" skipped="0" />
+  <suite name="fn/minutes-from-dateTime" passed="34" failed="0" skipped="0" />
+  <suite name="fn/minutes-from-time" passed="27" failed="0" skipped="0" />
+  <suite name="fn/month-from-date" passed="27" failed="0" skipped="0" />
+  <suite name="fn/month-from-dateTime" passed="34" failed="0" skipped="0" />
+  <suite name="fn/seconds" passed="24" failed="0" skipped="0" />
+  <suite name="fn/seconds-from-dateTime" passed="35" failed="0" skipped="0" />
+  <suite name="fn/seconds-from-time" passed="28" failed="0" skipped="0" />
+  <suite name="fn/timezone-from-date" passed="28" failed="0" skipped="6">
+    <skipped case="cbcl-timezone-from-date-002">standalone prolog</skipped>
+    <skipped case="cbcl-timezone-from-date-003">standalone prolog</skipped>
+    <skipped case="cbcl-timezone-from-date-004">standalone prolog</skipped>
+    <skipped case="cbcl-timezone-from-date-005">standalone prolog</skipped>
+    <skipped case="cbcl-timezone-from-date-006">standalone prolog</skipped>
+    <skipped case="cbcl-timezone-from-date-007">standalone prolog</skipped>
+  </suite>
+  <suite name="fn/timezone-from-dateTime" passed="41" failed="0" skipped="0" />
+  <suite name="fn/timezone-from-time" passed="27" failed="0" skipped="0" />
+  <suite name="fn/unix-dateTime" passed="22" failed="0" skipped="0" />
+  <suite name="fn/year-from-date" passed="29" failed="0" skipped="0" />
+  <suite name="fn/year-from-dateTime" passed="35" failed="0" skipped="0" />
+  <suite name="op/add-dayTimeDuration-to-date" passed="24" failed="0" skipped="5">
+    <skipped case="Add-UnionType-36">environment requires a resource or unsupported context</skipped>
+    <skipped case="Add-UnionType-37">environment requires a resource or unsupported context</skipped>
+    <skipped case="cbcl-add-dayTimeDuration-to-date-001">standalone prolog</skipped>
+    <skipped case="cbcl-add-dayTimeDuration-to-date-002">standalone prolog</skipped>
+    <skipped case="cbcl-add-dayTimeDuration-to-date-003">standalone prolog</skipped>
+  </suite>
+  <suite name="op/add-dayTimeDuration-to-dateTime" passed="29" failed="0" skipped="3">
+    <skipped case="cbcl-add-dayTimeDuration-to-dateTime-001">standalone prolog</skipped>
+    <skipped case="cbcl-add-dayTimeDuration-to-dateTime-002">standalone prolog</skipped>
+    <skipped case="cbcl-add-dayTimeDuration-to-dateTime-003">standalone prolog</skipped>
+  </suite>
+  <suite name="op/add-dayTimeDuration-to-time" passed="25" failed="0" skipped="2">
+    <skipped case="cbcl-add-dayTimeDuration-to-time-001">standalone prolog</skipped>
+    <skipped case="cbcl-add-dayTimeDuration-to-time-002">standalone prolog</skipped>
+  </suite>
+  <suite name="op/add-yearMonthDuration-to-date" passed="25" failed="0" skipped="3">
+    <skipped case="cbcl-add-yearMonthDuration-to-date-001">standalone prolog</skipped>
+    <skipped case="cbcl-add-yearMonthDuration-to-date-002">standalone prolog</skipped>
+    <skipped case="cbcl-add-yearMonthDuration-to-date-003">standalone prolog</skipped>
+  </suite>
+  <suite name="op/add-yearMonthDuration-to-dateTime" passed="26" failed="0" skipped="3">
+    <skipped case="cbcl-add-yearMonthDuration-to-dateTime-001">standalone prolog</skipped>
+    <skipped case="cbcl-add-yearMonthDuration-to-dateTime-002">standalone prolog</skipped>
+    <skipped case="cbcl-add-yearMonthDuration-to-dateTime-003">standalone prolog</skipped>
+  </suite>
+  <suite name="op/subtract-dateTimes" passed="33" failed="0" skipped="0" />
+  <suite name="op/subtract-dates" passed="31" failed="0" skipped="0" />
+  <suite name="op/subtract-dayTimeDuration-from-date" passed="22" failed="0" skipped="2">
+    <skipped case="cbcl-subtract-dayTimeDuration-from-date-001">standalone prolog</skipped>
+    <skipped case="cbcl-subtract-dayTimeDuration-from-date-002">standalone prolog</skipped>
+  </suite>
+  <suite name="op/subtract-dayTimeDuration-from-dateTime" passed="22" failed="0" skipped="2">
+    <skipped case="cbcl-subtract-dayTimeDuration-from-dateTime-001">standalone prolog</skipped>
+    <skipped case="cbcl-subtract-dayTimeDuration-from-dateTime-002">standalone prolog</skipped>
+  </suite>
+  <suite name="op/subtract-dayTimeDuration-from-time" passed="27" failed="0" skipped="1">
+    <skipped case="cbcl-subtract-dayTimeDuration-from-time-001">standalone prolog</skipped>
+  </suite>
+  <suite name="op/subtract-times" passed="33" failed="0" skipped="0" />
+  <suite name="op/subtract-yearMonthDuration-from-date" passed="24" failed="0" skipped="2">
+    <skipped case="cbcl-subtract-yearMonthDuration-from-date-001">standalone prolog</skipped>
+    <skipped case="cbcl-subtract-yearMonthDuration-from-date-002">standalone prolog</skipped>
+  </suite>
+  <suite name="op/subtract-yearMonthDuration-from-dateTime" passed="21" failed="0" skipped="2">
+    <skipped case="cbcl-subtract-yearMonthDuration-from-dateTime-001">standalone prolog</skipped>
+    <skipped case="cbcl-subtract-yearMonthDuration-from-dateTime-002">standalone prolog</skipped>
+  </suite>
+</conformance>
