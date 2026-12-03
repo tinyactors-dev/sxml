@@ -2024,9 +2024,11 @@ class Compiler:
         return self.operation(b,('construct',kind,xslt,bindings),[name,uri,text,content,prefix],
                               lambda bb,k,u,t,c,p:self.assemble(bb,kind,xslt,k,u,t,c,p,bindings=bindings))
 
-    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=()):
+    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True):
         tree=b.record([self.empty]);buf=builder(b)
-        desc=b.record([lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree,self.empty_string if prefix is None else prefix])
+        parts=[lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree,self.empty_string if prefix is None else prefix]
+        if self.observes_namespaces:parts.append(lit(0))
+        desc=b.record(parts)
         root=box(b,NODE,desc);push(b,buf,root)
         if kind==ELEM and self.observes_namespaces:
             from .namespaces import register
@@ -2084,6 +2086,11 @@ class Compiler:
                 other.set(child_seen,lit(1))
                 contributes=other.branch(eq(typ,lit(ELEM)));append(contributes,chars,field(d,6))
                 bb=bb.branch(op('not',skip))
+                if self.observes_namespaces:
+                    from .namespaces import register_copy
+                    register_copy(self)
+                    bb.bind(call('appendNamespaceCopy',buf,tree,root,it,lit(int(preserve))))
+                    return
                 original=bb.bind(field(d,1));span=bb.bind(op('sub',field(d,3),original))
                 src=bb.bind(read(field(d,7)));copy=vector_space(bb,span);base=bb.bind(read(buf))
                 def clone(cc,j):

@@ -7,24 +7,26 @@ from .semantic import (ARRAY, DOC, ELEM, JNODE, MAP, NODE, box, builder, data, e
 ZERO, ONE = lit(0), lit(1)
 
 
-def register(c):
-    if c.program.find("function[@name='shallowCopy']") is not None:
-        return
+def register(c,preserve):
+    symbol="shallowCopy" if preserve else "shallowCopyWithoutNamespaces"
+    if c.program.find(f"function[@name='{symbol}']") is not None:
+        return symbol
     from .jnodes import register as jnodes
     from .map_index import register as map_index
     jnodes(c)
     map_index(c)
 
-    b=c.helper('copyContainerKind',['item'])
     item=reg('item')
-    # A JNode with multiple values is a leaf for xsl:copy.
-    seq=field(data(item),5)
-    result(b.branch(op('ne',read(seq),ONE)),ZERO)
-    kind=b.bind(read(element(seq,ZERO)))
-    result(b.branch(either(eq(kind,lit(ARRAY)),eq(kind,lit(MAP)))),kind)
-    result(b,ZERO)
+    if c.program.find("function[@name='copyContainerKind']") is None:
+        b=c.helper('copyContainerKind',['item'])
+        # A JNode with multiple values is a leaf for xsl:copy.
+        seq=field(data(item),5)
+        result(b.branch(op('ne',read(seq),ONE)),ZERO)
+        kind=b.bind(read(element(seq,ZERO)))
+        result(b.branch(either(eq(kind,lit(ARRAY)),eq(kind,lit(MAP)))),kind)
+        result(b,ZERO)
 
-    b=c.helper('shallowCopy',['state','item','content','container'])
+    b=c.helper(symbol,['state','item','content','container'])
     content,container=reg('content'),reg('container')
     j=b.branch(eq(read(item),lit(JNODE)))
     new_value=j.bind(field(data(item),5))
@@ -65,7 +67,7 @@ def register(c):
     for kind in (DOC,ELEM):
         root=x.branch(eq(read(desc),lit(kind)))
         result(root,c.assemble(root,kind,True,field(desc,4),field(desc,5),
-                              c.empty_string,content,field(desc,8),item if kind==ELEM else None))
+                              c.empty_string,content,field(desc,8),item if kind==ELEM and preserve else None,preserve=preserve))
     tree=x.record([c.empty])
     copied=box(x,NODE,x.record([read(desc),ZERO,ZERO,ONE,field(desc,4),field(desc,5),
                                  field(desc,6),tree,field(desc,8)]))
@@ -73,12 +75,14 @@ def register(c):
     x.write(tree,ZERO,nodes)
     result(x,nodes)
     result(b,b.vector([item]))
+    return symbol
 
 
 def lower(c,n,env,b):
     # Namespace bindings and schema-aware validation have their own construction paths.
-    need(int(n.get('flags')) in (8,12) and n.get('namespaces')=='0','unsupported xsl:copy namespace or validation flags')
-    register(c)
+    flags=int(n.get('flags'))
+    need((flags & ~1) in (8,12) and n.get('namespaces')=='0','unsupported xsl:copy namespace or validation flags')
+    symbol=register(c,not flags & 1)
     seq=c.atom(n[1],env,b)
     require(b,op('le',read(seq),ONE),'XTTE3180')
     out=b.bind(c.empty)
@@ -96,5 +100,5 @@ def lower(c,n,env,b):
         content=yes.bind(c.empty)
         evaluate=yes.branch(needed)
         evaluate.set(content,c.expr(n[2],env,evaluate))
-    yes.set(out,call('shallowCopy',c.state,item,content,container))
+    yes.set(out,call(symbol,c.state,item,content,container))
     return out

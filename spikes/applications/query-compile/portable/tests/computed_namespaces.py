@@ -35,3 +35,14 @@ with tempfile.TemporaryDirectory() as tmp:
       [[s,'text',''] for s in ('p:x','name','  猫  ','unknown:x','bad name','p:','Q{ urn:a  b }p:x','Q{}x',
                            'Q{u{r}x','Q{urn:ns}x','Q{http://www.w3.org/XML/1998/namespace}lang','xml:lang','xmlns')]
       + [['p:x','node',''],['p:x','uri',''],['x','int',''],['x','qname','urn:ns'],['p:z','qname','urn:other']])
+
+    compare(Path(tmp),'namespace-inheritance',BIND+'''
+      let $deep:=<child xmlns:p="urn:shadow"><leaf/></child>,
+          $root:=element root {namespace q {$s?1},namespace p {$s?2},
+                              element {QName('urn:outer','o:nested')} {$deep}},
+          $copy:=document {$root}
+      return for $n in $copy/descendant::*
+          return (local-name($n),count($n/ancestor::*),count($n/descendant::*),
+                  for $p in sort(in-scope-prefixes($n))
+                  return $p||'='||namespace-uri-for-prefix($p,$n)) ! string(.)''',
+      [['urn:a','urn:b'],['urn:b','urn:a'],['urn:same','urn:same']])

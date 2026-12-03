@@ -1,6 +1,6 @@
 """Generate namespace rows retained by observable element construction."""
 from .ir import call, element, lit, node, op, read, reg
-from .semantic import (ELEM, MAP, NODE, NAMESPACE, QNAME, STR, URI, add1, append, both, box,
+from .semantic import (ATTR, ELEM, MAP, NODE, NAMESPACE, QNAME, STR, URI, add1, append, both, box,
                        builder, data, each, either, eq, field, finish, push, require, result, single, typed, value)
 from .string_types import TYPES
 
@@ -10,15 +10,17 @@ def register(c):
     b=c.helper('declareNamespace',['nodes','owner','tree','prefix','uri'])
     nodes,owner,tree,prefix,uri=map(reg,['nodes','owner','tree','prefix','uri'])
     result(b.branch(op('not',read(uri))),lit(0))
-    link=b.bind(data(nodes))
+    link=b.bind(field(data(owner),9))
     loop=b.child(node('while',link))
     old=loop.bind(data(read(link)))
-    result(loop.branch(both(eq(read(old),lit(NAMESPACE)),
-                            call('string_eq',field(old,4),prefix))),lit(0))
+    result(loop.branch(call('string_eq',field(old,4),prefix)),lit(0))
     loop.set(link,data(link))
     rank=b.bind(read(nodes))
     desc=b.record([lit(NAMESPACE),rank,owner,add1(rank),prefix,c.empty_string,uri,tree,c.empty_string])
-    push(b,nodes,box(b,NODE,desc));result(b,lit(0))
+    item=box(b,NODE,desc)
+    push(b,nodes,item)
+    b.write(data(owner),lit(9),b.record([item,field(data(owner),9)]))
+    result(b,lit(0))
 
 def split_name(c,b,lex,error='FOCA0002'):
     from .leaf_nodes import ncname
@@ -113,3 +115,54 @@ def content(c,b,nodes,owner,tree,desc):
     loop.branch(both(same,op('not',call('string_eq',uri,field(old,6))))).bind(op('fail',conflict))
     loop.set(cursor,data(cursor))
     b.bind(call('declareNamespace',nodes,owner,tree,prefix,uri))
+
+
+def register_copy(c):
+    """Append a subtree in preorder and materialize namespace nodes with their new parent."""
+    if c.program.find("function[@name='appendNamespaceCopy']") is not None:return
+    register(c)
+    b=c.helper('appendNamespaceCopy',['nodes','tree','parent','source','preserve'])
+    nodes,tree,parent,source,preserve=map(reg,('nodes','tree','parent','source','preserve'))
+    src=data(source);rows=b.bind(read(field(src,7)))
+    start=b.bind(field(src,1));end=b.bind(field(src,3))
+    stack=b.bind(lit(0));owner=b.bind(parent)
+    def close(bb):
+        bb.write(data(owner),lit(3),read(nodes))
+        bb.set(owner,field(stack,2));bb.set(stack,read(stack))
+
+    def visit(bb,i):
+        rank=bb.bind(op('add',start,i))
+        done=bb.child(node('while',stack))
+        done.branch(op('lt',rank,data(stack))).body.append(node('break'))
+        close(done)
+        old_item=bb.bind(element(rows,rank));old=bb.bind(data(old_item));kind=bb.bind(read(old))
+        # Namespace nodes of an element are emitted before its attributes and
+        # children. Their parent, identity and bounds describe the new tree.
+        sub=bb.branch(op('ne',kind,lit(NAMESPACE)))
+        at=sub.bind(read(nodes))
+        desc=sub.record([kind,at,owner,add1(at),field(old,4),field(old,5),field(old,6),tree,field(old,8),lit(0)])
+        copied=box(sub,NODE,desc);push(sub,nodes,copied)
+        elem=sub.branch(eq(kind,lit(ELEM)))
+        def declare(block,p,u):
+            block.bind(call('declareNamespace',nodes,copied,tree,p,u))
+        declare(elem,field(old,8),field(old,5))
+        declare(elem,c.string('xml'),c.string('http://www.w3.org/XML/1998/namespace'))
+        # Names and attributes keep the bindings needed to interpret them.
+        # Source namespace rows supply other local bindings in preserve mode.
+        pos=elem.bind(add1(rank));scan=elem.child(node('while',op('lt',pos,field(old,3))))
+        row=scan.bind(data(element(rows,pos)));tag=scan.bind(read(row))
+        scan.branch(op('not',either(eq(tag,lit(ATTR)),eq(tag,lit(NAMESPACE))))).body.append(node('break'))
+        declare(scan.branch(both(eq(tag,lit(ATTR)),read(field(row,8)))),field(row,8),field(row,5))
+        declare(scan.branch(both(preserve,eq(tag,lit(NAMESPACE)))),field(row,4),field(row,6))
+        scan.set(pos,add1(pos))
+        # An unprefixed element in no namespace excludes the parent's default.
+        bindings=elem.bind(field(data(owner),9))
+        inherited=elem.child(node('while',bindings))
+        ns=inherited.bind(data(read(bindings)))
+        allowed=either(read(field(ns,4)),either(read(field(old,8)),read(field(old,5))))
+        declare(inherited.branch(allowed),field(ns,4),field(ns,6))
+        inherited.set(bindings,data(bindings))
+        elem.set(stack,elem.record([stack,field(old,3),owner]));elem.set(owner,copied)
+    b.loop(op('sub',end,start),visit)
+    close(b.child(node('while',stack)))
+    result(b,lit(0))
