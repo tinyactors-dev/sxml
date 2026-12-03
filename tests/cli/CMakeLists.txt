@@ -136,6 +136,8 @@ sxml_add_cli_test(check_validate_dtd_internal_only EXIT_CODE 1 ARGUMENTS check -
 sxml_add_cli_test(xpath_sequence EXIT_CODE 0 ARGUMENTS xpath "1 to 3, 'four', 5.0, 6e0, [7], {'k': 8}")
 sxml_add_cli_test(xpath_empty EXIT_CODE 0 ARGUMENTS xpath "()")
 sxml_add_cli_test(xpath_context_item EXIT_CODE 0 ARGUMENTS xpath --context-item=books.xml "//title/string(), count(//book)")
+sxml_add_cli_test(xpath_direct_xml EXIT_CODE 0 ARGUMENTS xpath --direct-xml --context-item=direct-xml.xml --method=text "string-join((namespace-uri(/r/*[1]), /r/a/@value), ' ')")
+sxml_add_cli_test(xpath_direct_xml_mismatched EXIT_CODE 1 ARGUMENTS xpath --direct-xml --context-item=mismatched-tag.xml "count(//*)")
 sxml_add_cli_test(xpath_nodes EXIT_CODE 0 ARGUMENTS xpath --context-item books.xml "/catalog/book[1]")
 sxml_add_cli_test(xpath_param EXIT_CODE 0 ARGUMENTS xpath --param=n=5 --param=name=sxml "xs:integer($n) * 2, $name, $n instance of xs:untypedAtomic")
 sxml_add_cli_test(xpath_doc EXIT_CODE 0 ARGUMENTS xpath "doc('books.xml')//book[2]/title/string(), doc('books.xml') is doc('books.xml')")

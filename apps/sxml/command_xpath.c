@@ -73,6 +73,7 @@ static const sxml_cli_option sxml_xpath_options[] = {
     },
     SXML_QUERY_LOCATIONS_OPTION,
     SXML_QUERY_INPUT_FORMAT_OPTION,
+    SXML_QUERY_FLAG_OPTION("direct-xml", "Use the experimental direct XML context reader"),
     SXML_QUERY_FILE_ACCESS_OPTION,
     SXML_QUERY_COLLECTION_OPTION,
     SXML_CODE_LANGUAGE_OPTION,

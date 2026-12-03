@@ -1,0 +1,6 @@
+<!DOCTYPE r [
+  <!ATTLIST r xmlns:p CDATA "urn:demo">
+  <!ENTITY item "<p:item/>">
+  <!ENTITY word "hello">
+]>
+<r>&item;<a value="&word; &#x41;&amp;"/></r>
