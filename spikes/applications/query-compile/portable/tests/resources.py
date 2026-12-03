@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as tmp:
          string(doc-available('urn:books')),string(doc-available('missing.xml')),
          string(doc-available('broken.xml')), string(doc('books.xml') is doc('./books.xml')),
          string(doc('urn:books') is doc('books.xml')),
-         try {string(doc('missing.xml'))} catch err:FODC0002 {'FODC0002'},
+         try {string(doc('missing.xml'))} catch err:FODC0002 {local-name-from-QName($err:code)},
          string(json-doc('https://example.test/records',{'number-format':'adaptive'})($k)))''')
     (sub/'read.xqm').write_text('''module namespace r="urn:r";
         declare function r:lines(){unparsed-text-lines('lines.txt')};''')

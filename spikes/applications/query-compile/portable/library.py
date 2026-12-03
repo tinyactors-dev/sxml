@@ -88,10 +88,8 @@ def builtin(c,ns,name,args,b,default):
     if ns=='fn' and name=='function-arity' and arity==1:
         return value(b,INT,call('functionArity',single(b,args[0])))
     if ns=='fn' and name=='error' and arity<=3:
-        if not arity:return b.bind(op('fail',lit(c.errors['FOER0000'])))
-        code=b.bind(lit(c.errors['FOER0000']));given=b.branch(read(args[0]))
-        q=typed(given,single(given,args[0]),QNAME);c.uses_error_qname=True
-        given.set(code,call('errorQName',q));return b.bind(op('fail',code))
+        from .error_details import raise_error
+        return raise_error(c,b,args)
     if ns=='fn' and ((name in ('expanded-QName','in-scope-prefixes','in-scope-namespaces') and arity==1)
                      or (name in ('resolve-QName','namespace-uri-for-prefix') and arity==2)):
         from .namespaces import builtin as namespace_builtin

@@ -84,7 +84,7 @@ An application can supply a main module, an imported library entry or a styleshe
 
 Dynamic XPath source evaluation (`xsl:evaluate`) is excluded from compiled applications. This is a compilation-profile decision. Statically compiled closures and indirect calls execute through generated dispatch. The Code Mode application's own compiled guest parser also executes normally.
 
-The checked backend executes path predicates with focus, node order and identity, stable multi-key sorts, quantified expressions, closures, dynamic lookups, typed boundaries, error catches and stylesheet modes. Computed comments and processing instructions can be constructed and queried. Stream, merge, shallow copy and namespace construction still need executable rules.
+The checked backend executes path predicates with focus, node order and identity, stable multi-key sorts, quantified expressions, closures, dynamic lookups, typed boundaries, error catches and stylesheet modes. Computed comments and processing instructions can be constructed and queried. Shallow copies support XML and JSON nodes. Stream, merge and general namespace construction still need executable rules.
 
 Finite decimals use a signed integer coefficient and a scale stored in the evaluation arena. Arithmetic, comparisons, casts, aggregation, decimal positions, and all nine rounding modes share these operations. Decimal division uses half-even rounding to the default SXML precision of at least 34 significant digits, increasing precision with the sizes of the operands up to the configured default of 10,000. Exhausting the caller's arena is a resource error. Extreme digit limits and all combinations of XDM types have yet to be qualified.
 
@@ -103,9 +103,11 @@ The compiler reads Unicode tables from its linked SXML frontend at build time. C
 
 Both arities of `fn:parse-json` compile to a scalar reader with an explicit container stack. Runtime options select duplicate handling, escaping, a fallback function, a null value and the numeric representation. Decimal and adaptive formats preserve non-exponent decimal input exactly. The liberal option uses the same RFC 8259 grammar as the linked SXML reader. [JSON lowering](json_values.py) · [Runtime option comparisons](tests/json_options.py)
 
+A compiled catch can match a QName, a namespace or a local name. Its error map carries the original QName, caller-supplied description and value, and available source locations. Values retain node identity as they cross a catch or finally clause. Diagnostic wording for built-in operations is implementation-specific. [Runtime catch tests](tests/error_details.py)
+
 The selected QT4 suites exercise expressions from the vendored W3C catalog on all three targets. The runner records each case by name, including unsupported expressions and cases outside its environment, assertion or result adapters. Catalog cases can contain constants. Separate differential tests supply runtime inputs for XQuery and XSLT, compare results with SXML, and exercise errors and boundary values. [QT4 runner](tests/qt4.py) · [Runtime differential tests](tests/coverage.py)
 
-Temporal values, user-defined schema types, regex functions, Unicode Collation Algorithm tailoring, namespace fixup, full error detail maps, general resource access and serialization remain open. The public ABI describes concrete shapes. The generic internal representation adds allocations when the program cannot use the unboxed route.
+Temporal values, user-defined schema types, regex functions, Unicode Collation Algorithm tailoring, namespace fixup, general resource access and serialization remain open. The public ABI describes concrete shapes. The generic internal representation adds allocations when the program cannot use the unboxed route.
 
 Performance depends on the residual program. Document tape scans, copying immutable arrays and materializing result batches can dominate their examples. The tests establish semantic agreement for the exercised inputs. Production throughput and latency need workload-specific benchmarks.
 

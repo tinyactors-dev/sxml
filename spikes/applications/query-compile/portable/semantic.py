@@ -403,7 +403,17 @@ class Compiler:
         return finish(b,p)
 
     def expr(self,n,env,b):
-        try:return self.instruction(n,env,b)
+        try:
+            if not self.location_slot or not int(n.get('line',0)) or n.tag in ('atom','let','sequence'):
+                return self.instruction(n,env,b)
+            module=self.modules[int(n.get('module',0)) or self.module]
+            where=self.struct([int(self.string(module.get('source','')).get('value')),int(n.get('line')),int(n.get('column',0))])
+            saved=b.bind(field(self.state,self.location_slot))
+            b.write(self.state,lit(self.location_slot),where)
+            answer=self.instruction(n,env,b)
+            if answer.tag not in ('literal','register'):answer=b.bind(answer)
+            b.write(self.state,lit(self.location_slot),saved)
+            return answer
         except ValueError as exc:
             if str(exc).startswith('line '):raise
             raise ValueError(f'line {n.get("line")}, column {n.get("column")}, {n.tag}: {exc}') from exc
@@ -606,7 +616,14 @@ class Compiler:
             return construct(self,n,env,b)
         if tag in ('element_constructor','attribute_constructor','text_constructor','document_constructor'):
             return self.construct(n,env,b)
-        if tag=='raise':return b.bind(op('fail',self.error_number(n.get('code'),n.get('uri',ERROR_URI))))
+        if tag=='raise':
+            if self.error_slot:
+                name=node('qname',name=n.get('code'),uri=n.get('uri',ERROR_URI),prefix=n.get('prefix',''))
+                desc=n.get('description','').encode()
+                message=self.const_seq(node('constant',node('string',hex=desc.hex()))) if desc else self.empty
+                record=b.record([self.const_seq(node('constant',name)),message,self.empty])
+                b.write(self.state,lit(self.error_slot),record)
+            return b.bind(op('fail',self.error_number(n.get('code'),n.get('uri',ERROR_URI))))
         if tag=='try_catch':return self.try_catch(n,env,b)
         if tag=='apply_templates':return self.apply(n,env,b)
         raise ValueError('no target rule for '+tag)
@@ -1256,32 +1273,43 @@ class Compiler:
         guard=node('protect',error=code.get('name'));body=b.child(guard)
         body.set(out,self.expr(n[0],env,body))
         handler=body.child(node('handler'));handled=handler.bind(lit(0))
+        from .error_details import catch_body,observed
+        if self.error_slot:
+            payload=handler.bind(field(self.state,self.error_slot))
+            handler.write(self.state,lit(self.error_slot),lit(0))
+            q=handler.bind(call('caughtQName',code,payload))
+            location=handler.bind(field(self.state,self.location_slot)) if self.location_slot else lit(0)
         for c in n.findall('catch'):
             cond=lit(0)
             for test in c[:-1]:
                 need(test.tag=='test' and 'unavailable' not in test.attrib,'unsupported error name test')
                 if not test.attrib:cond=lit(1);break
-                cond=either(cond,eq(code,self.error_number(test.get('name'),test.get('uri'))))
+                if len(test.attrib)==2:
+                    matched=eq(code,self.error_number(test.get('name'),test.get('uri')))
+                elif 'uri' in test.attrib:matched=call('string_eq',data(data(q)),self.string(test.get('uri')))
+                else:matched=call('string_eq',read(data(q)),self.string(test.get('name')))
+                cond=either(cond,matched)
             hit=handler.branch(both(op('not',handled),cond))
-            body=c[-1]
-            # XSLT binds all standard error variables at the start of every catch.
-            # Reading an absent key from this map is pure and returns ().
-            while body.tag=='let' and body[0].tag=='lookup':
-                lookup=body[0]
-                if (len(lookup)!=2 or lookup[0].tag!='slot' or lookup[0].get('id')!=c.get('slot')
-                        or lookup[1].tag!='const' or any(x.get('id')==body.get('slot') for x in body[1].iter('slot'))):
-                    break
-                key=self.cs[lookup[1].get('id')]
-                if len(key)!=1 or key[0].tag!='string':break
-                body=body[1]
-            need(not any(x.get('id')==c.get('slot') for x in body.iter('slot')),'catch error details map')
-            hit.set(handled,lit(1));hit.set(out,self.expr(body,env,hit))
-        handler.branch(op('not',handled)).bind(op('fail',code))
+            local=env
+            if observed(self,c):
+                local=dict(env)
+                local[c.get('slot')]=hit.bind(call('caughtDetails',q,payload,location))
+            hit.set(handled,lit(1));hit.set(out,self.expr(catch_body(self,c),local,hit))
+        missed=handler.branch(op('not',handled))
+        if self.error_slot:missed.write(self.state,lit(self.error_slot),payload)
+        missed.bind(op('fail',code))
         if final is not None:
             b.child(node('handler'))
+            if self.error_slot:
+                saved_payload=outer.bind(field(self.state,self.error_slot))
+                outer.write(self.state,lit(self.error_slot),lit(0))
+            if self.location_slot:saved_location=outer.bind(field(self.state,self.location_slot))
             last=self.expr(final[0],env,outer)
             outer.branch(nonzero(read(last))).bind(op('fail',self.error_number('XQTY0153')))
-            outer.branch(pending).bind(op('fail',pending))
+            rethrow=outer.branch(pending)
+            if self.error_slot:rethrow.write(self.state,lit(self.error_slot),saved_payload)
+            if self.location_slot:rethrow.write(self.state,lit(self.location_slot),saved_location)
+            rethrow.bind(op('fail',pending))
         return out
 
     def apply(self,n,env,b):
@@ -1634,7 +1662,13 @@ class Compiler:
             t=pending.pop().split(':')[-1]
             if t not in boundary:
                 boundary.add(t);pending.extend(self.lower.records.get(t,{}).values())
+        from .error_details import observed
         self.uses_document_pool=any(n.get('builtin') in ('doc','document-uri') for n in nodes)
+        catches=[n for n in nodes if n.tag=='catch']
+        details=any(observed(self,c) for c in catches)
+        wild=any(len(test.attrib)==1 for c in catches for test in c.findall('test'))
+        self.error_slot=len(self.gs)+int(self.uses_document_pool)+1 if details or wild else 0
+        self.location_slot=self.error_slot+1 if details else 0
         self.observes_namespaces=any(n.get('axis')=='namespace' or n.get('builtin') in
                                      ('in-scope-prefixes','in-scope-namespaces','namespace-uri-for-prefix','resolve-QName') for n in nodes)
         self.jnodes=any(n.get('builtin') in ('jtree','members','of-members','jvalue','jkey') or
@@ -1675,7 +1709,7 @@ class Compiler:
         register(self);rounding(self)
         b=self.helper(symbol,['input'])
         # Use register "state" in the wrapper as well as in every callee.
-        state=b.record([self.empty]+[lit(0) for _ in range(len(self.gs)+int(self.uses_document_pool))])
+        state=b.record([self.empty]+[lit(0) for _ in range(len(self.gs)+int(self.uses_document_pool)+bool(self.error_slot)+bool(self.location_slot))])
         b.body.append(node('let',state,name='state'))
         for id,(typ,v) in self.folded_ids.items():
             b.write(self.state,lit(int(id)),self.frozen(typ,v))
@@ -1739,6 +1773,10 @@ class Compiler:
             from .library import case_text
             unicode=b.branch(eq(reg('mode'),lit(2)));result(unicode,case_text(self,unicode,reg('text'),'lower-case'))
         result(b,call('asciiFold',reg('text')))
+
+        if self.error_slot:
+            from .error_details import register as register_errors
+            register_errors(self)
 
         if getattr(self,'uses_error_qname',False):
             b=self.helper('errorQName',['q']);q=reg('q')

@@ -13,6 +13,15 @@ static void sem_string(const char *key, sxml_byte_view value) {
 static sxml_type_identifier *choice_types;
 static size_t choice_count;
 
+static void sem_name_test(sxml_name_test n) {
+    if (n.name_test_kind==SXML_NAME_TEST_KIND_EXPANDED_NAME) qname(n.expanded_name);
+    if (n.name_test_kind==SXML_NAME_TEST_KIND_LOCAL_NAME_WILDCARD) sem_string("name",n.local_name);
+    if (n.name_test_kind==SXML_NAME_TEST_KIND_NAMESPACE_WILDCARD) {
+        sxml_byte_view uri;
+        check(sxml_name_pool_get_namespace_uri(sxml_processor_get_name_pool(processor),n.namespace_uri,&uri));
+        sem_string("uri",uri);
+    }
+}
 static void sem_type(sxml_type_identifier type) {
     switch (type.index) {
 #define TYPE(id, name) case SXML_TYPE_##id: fputs(" type=\"" name "\"",stdout); return
@@ -71,14 +80,7 @@ static void sem_type(sxml_type_identifier type) {
     printf(" type=\"%s\"",sem_node_kind[test.node_kind]);
     if (test.type_annotation.index || test.is_schema_declaration || test.document_element_test.index)
         fputs(" schema=\"yes\"",stdout);
-    sxml_name_test n=test.name_test;
-    if (n.name_test_kind==SXML_NAME_TEST_KIND_EXPANDED_NAME) qname(n.expanded_name);
-    if (n.name_test_kind==SXML_NAME_TEST_KIND_LOCAL_NAME_WILDCARD) sem_string("name",n.local_name);
-    if (n.name_test_kind==SXML_NAME_TEST_KIND_NAMESPACE_WILDCARD) {
-        sxml_byte_view uri;
-        check(sxml_name_pool_get_namespace_uri(sxml_processor_get_name_pool(processor),n.namespace_uri,&uri));
-        sem_string("uri",uri);
-    }
+    sem_name_test(test.name_test);
 }
 static void sem_seq_type(sxml_sequence_type t) {
     sem_type(t.item_type);
@@ -215,8 +217,7 @@ static void sem_expr(sxml_ir_expression_index id) {
             sxml_ir_name_test_view tests=sxml_ir_unit_get_name_tests(unit,c.error_tests);
             for (size_t k=0;k<tests.name_test_count;++k) {
                 sxml_name_test t=tests.name_tests[k];fputs("<test",stdout);
-                if (t.name_test_kind==SXML_NAME_TEST_KIND_EXPANDED_NAME) qname(t.expanded_name);
-                else if (t.name_test_kind!=SXML_NAME_TEST_KIND_ANY_NAME) fputs(" unavailable=\"yes\"",stdout);
+                sem_name_test(t);
                 fputs("/>",stdout);
             }
             sem_expr(c.handler);fputs("</catch>",stdout);
@@ -229,7 +230,7 @@ static void sem_expr(sxml_ir_expression_index id) {
         printf(" mode=\"%u\" search=\"%u\"",a.mode.value,a.rule_search);sem_focus(a.focus);
         OPEN();sem_atom(a.select);sem_atom(a.parameters);sem_atom(a.tunnel_parameters);sem_atom(a.separator);break;
     }
-    K(RAISE): sem_string("code",e->raise.error_code.local_name);sem_string("uri",e->raise.error_code.namespace_uri);OPEN();break;
+    K(RAISE): sem_string("code",e->raise.error_code.local_name);sem_string("uri",e->raise.error_code.namespace_uri);sem_string("description",e->raise.description);sem_string("prefix",e->raise.error_code.namespace_prefix);OPEN();break;
     default: fputs(" unavailable=\"yes\">",stdout);
     }
 #undef OPEN
@@ -327,10 +328,10 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
         check(sxml_xquery_compile_module(&(sxml_xquery_lowering_request){.ast=ast,.static_context=&context,.resource_resolver=semantic_resources,
             .processor=processor,.maximum_expression_depth=256,.error_record=&error},&unit));
     }
-    fputs("<unit",stdout);sem_string("collation",unit->static_context.default_collation_uri);sem_string("base",unit->static_base_uri);
+    fputs("<unit",stdout);sem_string("collation",unit->static_context.default_collation_uri);sem_string("base",unit->static_base_uri);sem_string("source",sxml_byte_view_from_c_string(source));
     putchar('>');
     for (unsigned i=1;i<unit->module_count;++i) {
-        fputs("<module",stdout);sem_string("collation",unit->modules[i].static_context.default_collation_uri);sem_string("base",unit->modules[i].static_base_uri);fputs("/>",stdout);
+        fputs("<module",stdout);sem_string("collation",unit->modules[i].static_context.default_collation_uri);sem_string("base",unit->modules[i].static_base_uri);sem_string("source",unit->modules[i].source_name);fputs("/>",stdout);
     }
     for (unsigned i=1;i<unit->constant_count;++i) {
         printf("<constant id=\"%u\">",i);sem_values(sxml_ir_unit_get_constant(unit,(sxml_ir_constant_index){i}));fputs("</constant>",stdout);
