@@ -243,7 +243,7 @@ A standalone JS run at `9309ac392` covered all 250 vendored QT4 suites in `prod`
 
 ## Standard function inventory
 
-At revision `a1080564d`, standalone JS passed 9,389 of the 17,250 cases across all 240 vendored `fn/*` suites. There were 4,773 failures and 3,088 skips. No individual case exceeded the 45-second budget. Skips include environment and assertion forms the driver cannot run. Compared case by case with `1d4d32a0b`, another 194 failures became passes. In total, 1,780 failures from the first inventory at `2936b0687` now pass. All 7,609 original passes still pass and the set of skips is unchanged. [Full JS report](tests/reports/functions-js.xml)
+At revision `9eafbfc78`, standalone JS passed 10,799 of the 17,250 cases across all 240 vendored `fn/*` suites. There were 3,363 failures and 3,088 skips. Compared case by case with `a1080564d`, another 1,410 failures became passes, with no regressions or changed skips. Of the failures in the first inventory at `2936b0687`, 3,190 now pass. The run used a 60-second budget per tool invocation. Skips include environment and assertion forms the driver could not execute. [Full JS report](tests/reports/functions-js.xml)
 
 A separate run at `822b18df3` exercised exceptions, node operations and regular expression matching across C, JS and Wasm. All targets passed the same 456 cases, 60 failed, and the earlier environment adapter skipped 258. [Three-target report](tests/reports/functions-selected-all.xml)
 
