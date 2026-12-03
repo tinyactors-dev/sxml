@@ -60,7 +60,7 @@ def register(c):
 def general_operand(c):
     from .semantic import single
     from .ir import node
-    b=c.helper('generalOperand',['item','other']);it,other=reg('item'),reg('other')
+    b=c.helper('generalOperand',['state','item','other']);it,other=reg('item'),reg('other')
     result(b.branch(op('ne',read(it),lit(UNTYPED))),it)
     k=b.bind(read(other))
     result(b.branch(floating(k)),call('requireFloating',k,it))
@@ -73,6 +73,10 @@ def general_operand(c):
         for kind,name in [(HEX,'parseHex'),(BASE64,'parseBase64')]:
             binary=b.branch(eq(k,lit(kind)))
             parsed=binary.bind(call(name,data(it)));require(binary,parsed,'FORG0001');result(binary,parsed)
+    if c.durations:
+        from .durations import duration_kind
+        duration=b.branch(duration_kind(k))
+        result(duration,single(duration,c.cast(node('cast',type='duration'),duration,duration.vector([it]))))
     boolean=b.branch(eq(k,lit(BOOL)))
     result(boolean,single(boolean,c.cast(node('cast',type='boolean',optional='0'),boolean,boolean.vector([it]))))
     result(b,it)

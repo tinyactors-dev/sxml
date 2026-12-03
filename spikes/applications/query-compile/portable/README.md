@@ -251,6 +251,10 @@ The largest failing suite in the first inventory was `fn:graphemes`. The compile
 
 At revision `f1e7464bc`, 1,158 of 1,475 cases passed on all three targets across 11 function suites covering graphemes, subsequences, iteration, QName parsing, token matching and collation keys. There were 16 failures and 301 skips. [Three-target portability report](tests/reports/functions-portability.xml)
 
+## Durations
+
+The checked frontend represents `xs:duration`, `xs:yearMonthDuration` and `xs:dayTimeDuration` with signed month and nanosecond totals. Their lexical parser and canonical formatter are XQuery functions linked at build time. Constructors, subtype casts, all six component accessors, comparisons and map key equality use these values on C, JS and Wasm. The lexical parser uses SXML's nanosecond precision and supported range. [Duration definitions](standard/durations.xqm) · [Runtime differential tests](tests/durations.py)
+
 ## Implementing library functions in XQuery
 
 Installed XQuery modules can supply standard functions for both application languages. SXML checks the module. The compiler links the requested overloads and the private functions and constants they call into the application's checked representation before generating C, JS or Wasm. This uses the same optimizer and target emitters as an application query. A stylesheet calls the standard function by its usual name. The application manifest requires no additional entries.

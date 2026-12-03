@@ -29,6 +29,7 @@ static void sem_type(sxml_type_identifier type) {
 #define TYPE(id, name) case SXML_TYPE_##id: fputs(" type=\"" name "\"",stdout); return
     TYPE(NONE,"none"); TYPE(ITEM,"item"); TYPE(JSON_NODE,"jnode"); TYPE(FUNCTION,"function"); TYPE(XS_QNAME,"qname"); TYPE(NODE,"node"); TYPE(DOCUMENT_NODE,"document");
     TYPE(ELEMENT_NODE,"element"); TYPE(ATTRIBUTE_NODE,"attribute");
+    TYPE(XS_DURATION,"duration"); TYPE(XS_DAY_TIME_DURATION,"dayTimeDuration"); TYPE(XS_YEAR_MONTH_DURATION,"yearMonthDuration");
     TYPE(XS_NUMERIC,"numeric"); TYPE(XS_FLOAT,"float"); TYPE(XS_DOUBLE,"double"); TYPE(XS_INTEGER,"integer"); TYPE(XS_DECIMAL,"decimal"); TYPE(XS_STRING,"string"); TYPE(XS_UNTYPED_ATOMIC,"untypedAtomic"); TYPE(XS_ANY_URI,"anyURI"); TYPE(XS_BOOLEAN,"boolean");
     TYPE(XS_NORMALIZED_STRING,"normalizedString");
     TYPE(XS_TOKEN,"token");
@@ -284,6 +285,15 @@ static void sem_values(sxml_sequence s) {
                 sem_type(f.signature);qname(f.function_name);fputs("/>",stdout);
             } else fputs("<opaque/>",stdout);
         } else if (sxml_atomic_item_get_datum(item,&d)!=SXML_STATUS_OK) fputs("<opaque/>",stdout);
+        else if (d.datum_kind==SXML_DATUM_KIND_DURATION) {
+            uint8_t buffer[SXML_CAST_CANONICAL_TEXT_CAPACITY];
+            sxml_canonical_text lexical;
+            check(sxml_cast_write_canonical_text(sxml_processor_get_item_heap(processor),
+                &(sxml_canonical_text_request){.item=item,.output={buffer,sizeof(buffer)}},&lexical));
+            sxml_duration v=d.datum_details.duration;
+            fputs("<duration",stdout);sem_type(sxml_item_get_type_annotation(item));sem_string("text",lexical.text);
+            printf(" months=\"%" PRId64 "\" seconds=\"%" PRId64 "\" nanos=\"%" PRId32 "\"/>",v.months,v.seconds,v.nanoseconds);
+        }
         else if (d.datum_kind==SXML_DATUM_KIND_QNAME) {
             fputs("<qname",stdout);qname(d.datum_details.qname.expanded_name);
             sxml_byte_view prefix;check(sxml_name_pool_get_namespace_prefix(sxml_processor_get_name_pool(processor),d.datum_details.qname.namespace_prefix,&prefix));

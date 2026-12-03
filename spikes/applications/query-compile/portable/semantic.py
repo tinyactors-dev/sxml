@@ -134,6 +134,12 @@ class Compiler:
                     k=NEG if lexical.startswith('-') else WIDE
                     v=integer(self.string(lexical.lstrip('-')))
                 else:k,v=INT,int(lexical)
+            elif x.tag=='duration':
+                from .durations import TAGS as duration_tags
+                k=duration_tags[x.get('type')]
+                months=self.integer_literal(int(x.get('months')))
+                nanos=self.integer_literal(int(x.get('seconds'))*1000000000+int(x.get('nanos')))
+                v=integer(self.struct([integer(months),integer(nanos),integer(self.string(x.get('text')))]))
             elif x.tag in ('hexBinary','base64Binary'):
                 k,v=TAGS[x.tag],integer(self.constant_words(list(bytes.fromhex(x.get('hex')))))
             elif x.tag in ('float','double'):
@@ -253,6 +259,9 @@ class Compiler:
         result(b,call('slice',p,op('sub',lit(10),length),length))
 
         b=self.helper('itemText',['it']);it=reg('it');k=b.bind(read(it));v=b.bind(data(it))
+        if self.durations:
+            from .durations import duration_kind
+            result(b.branch(duration_kind(k)),field(v,2))
         if self.binary_atoms:
             result(b.branch(eq(k,lit(HEX))),call('formatHex',v))
             result(b.branch(eq(k,lit(BASE64))),call('formatBase64',v))
@@ -284,6 +293,11 @@ class Compiler:
         from .integers import numeric
         from .decimals import number_kind
         result(b.branch(both(number_kind(ka),number_kind(kc))),call('numberOp',lit(6),a,c))
+        if self.durations:
+            pair=b.branch(both(duration_kind(ka),duration_kind(kc)))
+            months=pair.bind(call('integerOrder',read(va),read(vc)))
+            result(pair.branch(op('ne',months,lit(1))),months)
+            result(pair,call('integerOrder',data(va),data(vc)))
         if self.binary_atoms:result(b.branch(both(binary_kind(ka),binary_kind(kc))),call('strCompare',va,vc))
         result(b.branch(both(string_kind(ka),string_kind(kc))),call('strCompare',va,vc))
         require(b,eq(ka,kc))
@@ -316,6 +330,9 @@ class Compiler:
         q=b.branch(both(eq(read(a),lit(QNAME)),eq(read(c),lit(QNAME))))
         result(q,both(call('string_eq',read(data(a)),read(data(c))),call('string_eq',data(data(a)),data(data(c)))))
         if self.binary_atoms:result(b.branch(both(binary_kind(read(a)),binary_kind(read(c)))),call('string_eq',data(a),data(c)))
+        if self.durations:
+            from .durations import equal
+            result(b.branch(both(duration_kind(read(a)),duration_kind(read(c)))),equal(a,c))
         compatible=either(eq(read(a),read(c)),either(both(string_kind(read(a)),string_kind(read(c))),both(number_kind(read(a)),number_kind(read(c)))))
         result(b.branch(compatible),eq(call('compareAtomic',a,c,reg('ascii')),lit(1)));result(b,lit(0))
 
@@ -765,9 +782,11 @@ class Compiler:
         if typ=='jnode' or typ.startswith('jnode-test-'):
             from .jnodes import type_matches
             return type_matches(self,b,it,n)
+        from .durations import TAGS as duration_tags, duration_kind
+        if typ in duration_tags:return duration_kind(read(it)) if typ=='duration' else eq(read(it),lit(duration_tags[typ]))
         if typ=='atomic':
             from .decimals import number_kind
-            k=read(it);return either(either(binary_kind(k),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL)))))
+            k=read(it);return either(either(either(binary_kind(k),duration_kind(k)),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL)))))
         if typ=='decimal':
             from .integers import numeric
             return either(numeric(read(it)),eq(read(it),lit(DEC)))
@@ -887,7 +906,8 @@ class Compiler:
         from .decimals import number_kind
         typ=n.get('type');subtype=typ if typ in INTEGER_TYPES else None
         if subtype:typ='integer'
-        need(typ in STRING_TYPES or typ in ('hexBinary','base64Binary','boolean','string','integer','decimal','anyURI','untypedAtomic','float','double'),'cast to '+typ)
+        from .durations import TAGS as duration_tags, duration_kind
+        need(typ in STRING_TYPES or typ in duration_tags or typ in ('hexBinary','base64Binary','boolean','string','integer','decimal','anyURI','untypedAtomic','float','double'),'cast to '+typ)
         test=n.tag=='castable';optional=n.get('optional')=='1';out=b.bind(self.empty)
         if test:
             out=b.bind(value(b,BOOL,lit(0)))
@@ -910,6 +930,9 @@ class Compiler:
             from .string_types import convert
             one.set(converted,convert(one,typ,one.bind(call('itemText',it))))
             if not test:require(one,converted,'FORG0001')
+        elif typ in duration_tags:
+            from .durations import convert
+            one.set(converted,convert(self,one,typ,it,test))
         elif typ in ('hexBinary','base64Binary'):
             binary=one.branch(binary_kind(k));binary.set(converted,box(binary,TAGS[typ],v))
             text=one.branch(either(xs_string(k),eq(k,lit(UNTYPED))))
@@ -937,7 +960,7 @@ class Compiler:
         elif typ=='anyURI':
             text=one.branch(string_kind(k));text.set(converted,box(text,URI,call('normalize',v)))
         else:
-            atom=one.branch(either(either(binary_kind(k),number_kind(k)),either(string_kind(k),either(eq(k,lit(BOOL)),eq(k,lit(QNAME))))))
+            atom=one.branch(either(either(either(binary_kind(k),duration_kind(k)),number_kind(k)),either(string_kind(k),either(eq(k,lit(BOOL)),eq(k,lit(QNAME))))))
             atom.set(converted,box(atom,STR if typ=='string' else UNTYPED,atom.bind(call('itemText',it))))
         if self.floats and typ in ('integer','decimal','boolean'):
             fp=one.branch(floating(k));cl=fp.bind(op('fp-calc',lit(0),lit(9),v,lit(0)))
@@ -1007,10 +1030,14 @@ class Compiler:
             def left(bb,a,i):
                 def right(cc,c,j,a=a):
                     if general and self.untyped:
-                        a1=cc.bind(call('generalOperand',a,c));c=cc.bind(call('generalOperand',c,a));a=a1
+                        a1=cc.bind(call('generalOperand',self.state,a,c));c=cc.bind(call('generalOperand',self.state,c,a));a=a1
                     cmp=call('collatedCmp',a,c,lit(COLLATIONS.index(default))) if default!=CODEPOINT else call('atomicCmp',a,c)
                     if relation in ('equal','not_equal'):
-                        names=cc.branch(both(eq(read(a),lit(QNAME)),eq(read(c),lit(QNAME))))
+                        special=both(eq(read(a),lit(QNAME)),eq(read(c),lit(QNAME)))
+                        if self.durations:
+                            from .durations import duration_kind
+                            special=either(special,both(duration_kind(read(a)),duration_kind(read(c))))
+                        names=cc.branch(special)
                         equal=call('sameAtomic',a,c,lit(0))
                         named_hit=names.branch(equal if relation=='equal' else op('not',equal))
                         named_hit.set(found,lit(1));named_hit.body.append(node('break'))
@@ -1098,6 +1125,10 @@ class Compiler:
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
         if (ns,name,arity) in self.standard:return self.invoke(b,self.standard[ns,name,arity],args)
+        if ns=='fn' and name.endswith('-from-duration') and arity==1:
+            from .durations import PARTS, component
+            part=name.removesuffix('-from-duration')
+            if part in PARTS:return component(self,b,part,s)
         if ns=='fn' and name=='current' and arity in (0,1):
             # The XSLT frontend passes the item from the outermost expression.
             # A dynamically invoked current#0 has no such item.
@@ -1759,6 +1790,7 @@ class Compiler:
                          n.get('builtin') in ('number','parse-json','json-doc') or n.get('namespace')=='xs' and n.get('name') in ('float','double') or n.get('namespace')=='math' or
                          n.tag=='qname' and n.get('uri')=='http://www.w3.org/2005/xpath-functions/math'
                          for n in nodes))
+        self.durations=('duration-internal','duration-value',3) in self.standard
         self.binary_atoms=any(n.get('builtin',n.get('name')) in ('unparsed-binary','collation-key') or n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
         self.integer_annotations=any(n.get('type') in INTEGER_TYPES or n.get('namespace')=='xs' and n.get('name') in INTEGER_TYPES for n in nodes)
 

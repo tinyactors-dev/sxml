@@ -8,7 +8,7 @@ from .string_types import TYPES as STRINGS, convert as convert_string
 from .integers import numeric as integer_kind
 
 ATOMIC={'atomic','numeric','string','integer','decimal','boolean','anyURI','untypedAtomic',
-        'qname','float','double','hexBinary','base64Binary',*INTEGERS,*STRINGS}
+        'duration','yearMonthDuration','dayTimeDuration','qname','float','double','hexBinary','base64Binary',*INTEGERS,*STRINGS}
 Z=lit(0)
 
 
@@ -20,7 +20,7 @@ def atomic(c,typ):
 def converter(c,typ):
     name='coerceAtomic'+typ.replace('-','_')
     if c.program.find(f"function[@name='{name}']") is not None:return name
-    b=c.helper(name,['item'])
+    b=c.helper(name,['state','item'])
     item=reg('item');k=read(item);v=data(item)
     result(b.branch(c.matches_type(b,item,node('type',type=typ))),item)
     if typ.startswith('choice-'):
@@ -28,7 +28,7 @@ def converter(c,typ):
         for i,member in enumerate(c.unit.find(f"choice[@id='{typ}']")):
             error=b.bind(lit(0));converted=b.bind(lit(0))
             guard=b.child(node('protect',error=error.get('name')))
-            guard.set(converted,call(converter(c,member.get('type')),item))
+            guard.set(converted,call(converter(c,member.get('type')),c.state,item))
             caught=guard.child(node('handler'));caught.set(converted,Z)
             if i==0:caught.set(first,error)
             result(b.branch(converted),converted)
@@ -88,7 +88,7 @@ def sequence(c,b,s,typ):
     # Most function arguments already match. Preserve the vector in that case.
     out=b.bind(seq);changed=b.bind(Z)
     def visit(bb,item,i):
-        converted=bb.bind(call(converter(c,typ),item))
+        converted=bb.bind(call(converter(c,typ),c.state,item))
         first=bb.branch(both(op('not',changed),op('ne',converted,item)))
         first.set(out,vector_space(first,read(seq)))
         first.loop(i,lambda cc,j:cc.write(out,add1(j),element(seq,j)))
