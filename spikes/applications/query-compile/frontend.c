@@ -15,6 +15,7 @@ static sxml_processor *processor;
 static sxml_ir_unit *unit;
 static sxml_resource_resolver semantic_resources;
 static sxml_byte_view semantic_uri;
+static sxml_variable_binding_view stylesheet_static_parameters;
 static sxml_error_record error;
 
 static void unsupported(unsigned line, unsigned column, const char *reason) {
@@ -225,6 +226,35 @@ static void evaluate(sxml_byte_view text,const char *xml,const char *var,const c
 }
 #include "argv/ast.inc"
 #include "portable/semantic.inc"
+/* The manifest frontend generates a closed map of QName to typed atomic
+   value. The caller keeps its result alive while the sheet is being read. */
+static sxml_sequence read_static_parameters(const char *path, sxml_variable_binding **bindings) {
+    sxml_byte_view source_text=load(path);
+    sxml_xquery_query *query=NULL;
+    check(sxml_xquery_query_create(sxml_default_allocator(),&(sxml_xquery_query_configuration){
+        .processor=processor,.expression_text=source_text,.source_name=sxml_byte_view_from_c_string(path),
+        .error_record=&error},&query));
+    sxml_sequence sequence={0};
+    check(sxml_xquery_query_evaluate(query,&(sxml_xquery_evaluation_request){.error_record=&error},&sequence));
+    sxml_item map;
+    check(sxml_sequence_get_item(sequence,(sxml_item_request){.item_index=0,.error_record=&error},&map));
+    size_t count=0;
+    check(sxml_map_get_size(map,&count));
+    *bindings=calloc(count,sizeof(**bindings));
+    if (count && !*bindings) exit(1);
+    for (size_t i=0;i<count;++i) {
+        sxml_map_entry entry;
+        sxml_atomic_datum name;
+        check(sxml_map_get_entry(map,i,&entry));
+        check(sxml_atomic_item_get_datum(entry.key,&name));
+        if (name.datum_kind!=SXML_DATUM_KIND_QNAME) unsupported(1,1,"static parameters require QName keys");
+        (*bindings)[i]=(sxml_variable_binding){.variable_name=name.datum_details.qname.expanded_name,.value=entry.value};
+    }
+    stylesheet_static_parameters=(sxml_variable_binding_view){.variable_bindings=*bindings,.variable_binding_count=count};
+    sxml_xquery_query_destroy(query);
+    free((void*)source_text.bytes);
+    return sequence;
+}
 static void unicode_words(const char *name,const uint32_t *words,size_t count) {
     printf("%s",name);
     for (size_t i=0;i<count;++i) printf(" %u",words[i]);
@@ -288,8 +318,10 @@ int main(int argc,char **argv) {
     bool mode_entry=argc>=5 && !strcmp(argv[2],"--semantic-sheet-mode");
     int first_file=template_entry || mode_entry ? 5 : 3;
     int last_file=first_file;
-    while (last_file<argc && strcmp(argv[last_file],"--link-library")) last_file+=2;
-    bool bundle=last_file<argc;
+    while (last_file<argc && strcmp(argv[last_file],"--link-library") && strcmp(argv[last_file],"--static-parameters")) last_file+=2;
+    bool has_settings=last_file+1<argc && !strcmp(argv[last_file],"--static-parameters");
+    int first_library=last_file+(has_settings ? 2 : 0);
+    bool bundle=first_library<argc;
     bool semantic_mode = argc >= 3 && argc % 2 == 1 && (template_entry || mode_entry || !strcmp(argv[2], "--semantic-query") || !strcmp(argv[2], "--semantic-sheet"));
     bool sheet_mode = argc == 3 && !strcmp(argv[2], "--check-sheet");
     bool main_mode = argc == 3 && !strcmp(argv[2], "--check-main");
@@ -321,11 +353,17 @@ int main(int argc,char **argv) {
     }
     check(sxml_processor_create(a,&config,&processor));
     if (semantic_mode) {
+        sxml_variable_binding *bindings=NULL;
+        sxml_sequence settings=sxml_sequence_empty();
+        if (has_settings) settings=read_static_parameters(argv[last_file+1],&bindings);
         if (bundle) puts("<bundle>");
         checked_unit(text,strcmp(argv[2],"--semantic-query")!=0,template_entry || mode_entry ? argv[3] : NULL,
                      template_entry || mode_entry ? argv[4] : NULL,mode_entry,bundle);
+        sxml_sequence_release(settings);
+        free(bindings);
+        stylesheet_static_parameters=(sxml_variable_binding_view){0};
         if (bundle) {
-            for (int i=last_file;i<argc;i+=2) {
+            for (int i=first_library;i<argc;i+=2) {
                 if (strcmp(argv[i],"--link-library") || i+1>=argc) return 2;
                 source=argv[i+1];
                 semantic_uri=sxml_byte_view_from_c_string(source);

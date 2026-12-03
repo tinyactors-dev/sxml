@@ -148,9 +148,9 @@ def link(unit, frontend, work, request):
     # Recheck the final link in one SXML type registry. Callback signatures,
     # function variance, and record identities then cross unit boundaries with
     # exactly the same type relationships as ordinary application functions.
-    path, files, kind, entry = request
+    path, files, *options = request
     drivers = [work/('standard-'+provider+'.xq') for provider in wanted]
-    bundle = checked_query(frontend, path, {**sources, **files}, kind, entry, drivers)
+    bundle = checked_query(frontend, path, {**sources, **files}, *options, libraries=drivers)
     unit, *libraries, types = list(bundle)
     select(unit)
     for (provider, overloads), library in zip(wanted.items(), libraries, strict=True):

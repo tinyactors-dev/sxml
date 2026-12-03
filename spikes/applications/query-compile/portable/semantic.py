@@ -411,7 +411,11 @@ class Compiler:
     def global_value(self,b,id):
         g=self.gs[id];cell=b.bind(op('add',self.state,lit(int(id))))
         unset=b.branch(eq(read(cell),lit(0)))
-        if g.get('initializer')!='0' and id not in self.input_ids and id not in self.folded_ids:
+        if id in self.static_values:
+            raw=self.const_seq(self.static_values[id])
+            coerce=node('coerce',type=g.get('type'),occurrence=g.get('occurrence'))
+            unset.write(cell,lit(0),self.type_test(coerce,unset,raw))
+        elif g.get('initializer')!='0' and id not in self.input_ids and id not in self.folded_ids:
             unset.write(cell,lit(0),lit(1))
             out=self.invoke(unset,g.get('initializer'),[])
             unset.write(cell,lit(0),out)
@@ -661,6 +665,8 @@ class Compiler:
                 compact=consume(self,n,env,b)
                 if compact is not None:return compact
             ns,name=n.get('namespace'),n.get('builtin',n.get('name'))
+            if (ns,name)==('xslt-private','evaluate'):
+                raise ValueError('xsl:evaluate: dynamic evaluation is unsupported for compiled applications')
             if ns=='fn' and name=='function-lookup' and n.find('lookup') is not None:
                 resolved=n.find('lookup')
                 if resolved.get('missing'):return self.empty
@@ -2043,9 +2049,10 @@ class Compiler:
                         if key in self.standard:pending.append(self.fns[self.standard[key]])
                 if n.get('function') in self.fns:pending.append(self.fns[n.get('function')])
                 if n.tag=='const':pending.append(self.cs[n.get('id')])
+                if n.tag=='global' and n.get('id') in self.static_values:pending.append(self.static_values[n.get('id')])
                 if n.tag=='global-ref':pending.append(self.gs[n.get('id')])
                 if n.tag=='global_read':pending.append(self.gs[n.get('global')])
-                if (n.tag=='global' and n.get('id') not in self.folded_ids and
+                if (n.tag=='global' and n.get('id') not in self.static_values and n.get('id') not in self.folded_ids and
                     n.get('id') not in self.input_ids and n.get('initializer') in self.fns):
                     pending.append(self.fns[n.get('initializer')])
                 if n.tag=='apply_templates':
@@ -2091,7 +2098,11 @@ class Compiler:
         for m in [self.unit,*self.unit.findall('module')]:
             need(m.get('collation','') in ('',*COLLATIONS),'unsupported default collation')
         symbol,types,ret=signature;need(len(types)==1,'checked unit expects one input boundary')
-        inputs=[g for g in self.gs.values() if g.get('external')=='1' or g.get('parameter')=='1']
+        settings={(p.get('uri',''),p.get('name')):p.find('supplied') for p in self.unit.findall('static-param')}
+        names={idx:(g.get('variableUri',''),g.get('variable')) for idx,g in self.gs.items()}
+        self.static_values={idx:settings[key] for idx,key in names.items() if settings.get(key) is not None}
+        inputs=[g for idx,g in self.gs.items() if names[idx] not in settings and
+                (g.get('external')=='1' or g.get('parameter')=='1')]
         if argument is not None:
             def expanded(g):
                 return 'Q{'+g.get('variableUri','')+'}'+g.get('variable','')

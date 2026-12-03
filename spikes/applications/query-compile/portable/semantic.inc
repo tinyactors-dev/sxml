@@ -3,6 +3,7 @@
    the target cannot lower. A reachable unknown operation is a compile error. */
 #include "xslt_lower_internal.h"
 #include "xslt_group_internal.h"
+#include "xslt_evaluate_internal.h"
 #include "xslt_accumulator_internal.h"
 #include "xslt_key_internal.h"
 #include "xslt_number_internal.h"
@@ -161,6 +162,7 @@ static void sem_target(sxml_ir_function_target t) {
         printf(" namespace=\"%s\"",(t.native_function==&sxml_xslt_merge_text_nodes_function ||
                t.native_function==&sxml_xslt_for_each_group_function ||
                t.native_function==&sxml_xslt_analyze_segments_function ||
+               t.native_function==&sxml_xslt_evaluate_function ||
                t.native_function==&sxml_xslt_format_place_marker_function ||
                sem_in_library(t.native_function,sxml_xslt_accumulator_functions) ||
                sem_in_library(t.native_function,sxml_xslt_key_functions) ||
@@ -398,12 +400,28 @@ static void sem_values(sxml_sequence s) {
 }
 /* Keep declarations in their sealed order, with prefixes already expanded.
    Included modules and their import precedences come from the XSLT frontend. */
-static void sem_space_rules(const sxml_xslt_ast *style) {
+static void sem_sheet_declarations(const sxml_xslt_ast *style) {
     sxml_name_pool *pool=sxml_processor_get_name_pool(processor);
     for (uint32_t order=1;;++order) {
         sxml_xslt_ast_node_index index=sxml_xslt_ast_get_declaration(style,order);
         if (!index.value) break;
         const sxml_xslt_ast_node *decl=sxml_xslt_ast_get_node(style,index);
+        if (decl->kind==SXML_XSLT_AST_KIND_PARAM && sxml_xslt_package_top_module(style,index).value==1) {
+            const sxml_xslt_ast_attribute *flag=sxml_xslt_ast_get_attribute(style,sxml_xslt_ast_find_attribute(
+                style,(sxml_xslt_ast_attribute_query){.node=index,.kind=SXML_XSLT_AST_ATTRIBUTE_STATIC}));
+            if (flag->value.kind!=SXML_XSLT_AST_VALUE_KIND_BOOLEAN || !flag->value.payload.is_true) continue;
+            const sxml_xslt_ast_attribute *name=sxml_xslt_ast_get_attribute(style,sxml_xslt_ast_find_attribute(
+                style,(sxml_xslt_ast_attribute_query){.node=index,.kind=SXML_XSLT_AST_ATTRIBUTE_NAME}));
+            fputs("<static-param",stdout);qname(name->value.payload.name);putchar('>');
+            for (size_t i=0;i<stylesheet_static_parameters.variable_binding_count;++i) {
+                const sxml_variable_binding *binding=&stylesheet_static_parameters.variable_bindings[i];
+                if (binding->variable_name.index==name->value.payload.name.index) {
+                    fputs("<supplied>",stdout);sem_values(binding->value);fputs("</supplied>",stdout);
+                    break;
+                }
+            }
+            fputs("</static-param>",stdout);continue;
+        }
         bool strip=decl->kind==SXML_XSLT_AST_KIND_STRIP_SPACE;
         if (!strip && decl->kind!=SXML_XSLT_AST_KIND_PRESERVE_SPACE) continue;
         if (sxml_xslt_package_top_module(style,index).value!=1) continue;
@@ -534,7 +552,7 @@ static void checked_unit(sxml_byte_view text,bool sheet,const char *entry_uri,co
     if (sheet) {
         check(sxml_xslt_read_stylesheet(&(sxml_xslt_read_request){.processor=processor,.principal_module_text=text,
             .principal_module_uri=semantic_uri.byte_count ? semantic_uri : sxml_byte_view_from_c_string(source),
-            .resource_resolver=semantic_resources,.error_record=&error},&style));
+            .resource_resolver=semantic_resources,.static_parameters=stylesheet_static_parameters,.error_record=&error},&style));
         sxml_xslt_lowering_request invocation={.ast=style,.processor=processor,.error_record=&error};
         if (entry_name) {
             sxml_name_pool *pool=sxml_processor_get_name_pool(processor);
@@ -558,7 +576,7 @@ static void checked_unit(sxml_byte_view text,bool sheet,const char *entry_uri,co
     printf("<unit stylesheet=\"%d\"",unit->static_context.package_number!=0);sem_string("collation",unit->static_context.default_collation_uri);sem_string("base",unit->static_base_uri);sem_string("source",sxml_byte_view_from_c_string(source));
     putchar('>');
     sem_system_properties();
-    if (style) sem_space_rules(style);
+    if (style) sem_sheet_declarations(style);
     sem_bindings(sxml_ir_unit_get_static_namespaces(unit));
     fputs("<lexical-scopes>",stdout);
     sem_bindings((sxml_namespace_binding_view){.namespace_bindings=unit->namespace_bindings,.namespace_binding_count=unit->namespace_binding_count});

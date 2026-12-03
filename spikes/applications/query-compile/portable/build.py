@@ -127,7 +127,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
         if selectors:sheet_entry=selectors[0]
     else:need(source_key in specification.attrib and set(specification.attrib)<={source_key,'argument'},'invalid source declaration')
     transform=specification.find('transform')
-    if len(specification):
+    if len(specification) and specification.tag!='stylesheet':
         need(generated and len(specification)==1 and transform is not None and
              not len(transform) and set(transform.attrib)=={'source','stylesheet'},'invalid source preparation')
     maps = interface.findall('maps')
@@ -200,11 +200,16 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             # specialization for its narrowly defined root-template ABI.
             from .modules import sheet_resources
             files=sheet_resources(source)
+            settings=None
+            if len(specification):
+                from .stylesheet_parameters import literal_map
+                settings=stage/'static-parameters.xq'
+                settings.write_text(literal_map(specification))
             try:
-                if frontend_mode=='checked' or sheet_entry or source_binding!='auto':raise ValueError('checked stylesheet invocation')
+                if frontend_mode=='checked' or settings or sheet_entry or source_binding!='auto':raise ValueError('checked stylesheet invocation')
                 translated=translate_sheet(source,entry)
             except ValueError:
-                request=(source,files,'sheet',sheet_entry)
+                request=(source,files,'sheet',sheet_entry,settings)
             else:
                 sp.run([frontend,source,'--check-sheet'],check=True)
                 module=stage/'sheet.xqm'; module.write_text(translated)

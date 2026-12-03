@@ -20,7 +20,7 @@ def resources(frontend,source,ast):
     return files
 
 
-def checked_query(frontend,path,files,kind='query',entry=None,libraries=()):
+def checked_query(frontend,path,files,kind='query',entry=None,settings=None,libraries=()):
     args=[frontend,path,'--semantic-'+kind]
     if entry is not None:
         which, name = entry
@@ -33,6 +33,7 @@ def checked_query(frontend,path,files,kind='query',entry=None,libraries=()):
         args.extend([uri,local])
     args.extend([path.as_uri(),path])
     for uri,file in files.items():args.extend([uri,file])
+    if settings is not None:args.extend(['--static-parameters',settings])
     for driver in libraries: args.extend(["--link-library",driver])
     return E.fromstring(sp.check_output(args))
 
@@ -42,7 +43,6 @@ def sheet_resources(source):
     files={}
     def walk(el,base):
         base=urljoin(base,el.get(xmlbase,''))
-        need(el.tag!=x+'evaluate','xsl:evaluate: dynamic evaluation is unsupported for compiled applications')
         if el.tag in (x+'include',x+'import'):
             uri=urljoin(base,el.get('href'));parts=urlsplit(uri)
             need(parts.scheme=='file' and not parts.netloc,'compiled app requires local stylesheet '+uri)

@@ -86,6 +86,16 @@ An application can supply a main module, an imported library entry or a styleshe
 <stylesheet source="site.xsl" initial-template="Q{urn:site}index" input="source"/>
 ```
 
+Supply an atomic static stylesheet parameter in the manifest when its value is known at build time.
+
+```xml
+<stylesheet source="site.xsl" initial-template="Q{urn:site}index" input="source">
+  <static-param name="Q{urn:site}include-archives" as="xs:boolean" value="true"/>
+</stylesheet>
+```
+
+SXML binds this value before it reads `use-when` and shadow attributes in the stylesheet and its includes. Parameter names use a local name or `Q{uri}local`. The optional `as` attribute defaults to `xs:string`. For a QName value, use the same expanded-name syntax. The application can still receive its document or other parameters at runtime.
+
 With `input="source"`, the entry receives the boundary document as its principal source and global parameters take their defaults. With `input="none"`, the entry has absent initial focus and uses its declared parameter defaults. The public evaluator still takes one ABI argument, which it ignores in this mode. Omitting `input` keeps the original parameter and document binding conventions. [Invocation tests](tests/sheet_entry.py)
 
 ## Coverage and limits

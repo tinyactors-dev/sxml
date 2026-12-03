@@ -152,7 +152,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
             raise Unassessed('dependency '+E.QName(d).localname+' '+str(d.get('value'))+('' if required else ' absent'))
     test=case.find(CAT+'test')
     env=environment(suite,case)
-    if test is None or any(e.tag not in (CAT+'stylesheet',CAT+'initial-template',CAT+'output') for e in test):
+    if test is None or any(e.tag not in (CAT+'stylesheet',CAT+'initial-template',CAT+'output',CAT+'param') for e in test):
         raise Unassessed('requires additional test invocation settings')
     if any(e.tag not in (CAT+'source',CAT+'stylesheet') for e in env):
         raise Unassessed('requires additional environment settings')
@@ -174,6 +174,29 @@ def comparison(suite,case,directory,work,target,timeout=None):
         prefix,local=name.split(':',1)
         if prefix not in el.nsmap:raise Unassessed('undeclared entry prefix '+prefix)
         return 'Q{'+el.nsmap[prefix]+'}'+local
+    settings=[]
+    oracle_values=[]
+    for param in test.findall(CAT+'param'):
+        if (param.get('static') not in ('yes','true','1') or 'select' not in param.attrib or
+            'name' not in param.attrib or set(param.attrib)-{'name','select','static','as'} or len(param)):
+            raise Unassessed('requires additional parameter configuration')
+        expr=param.get('select').strip()
+        if expr in ('true()','false()'):
+            typ,val='xs:boolean',expr[:-2]
+        elif re.fullmatch(r'[+-]?[0-9]+',expr):
+            typ,val='xs:integer',expr
+        elif (len(expr)>=2 and expr[0] in ("'",'"') and expr[-1]==expr[0] and '&' not in expr and
+              expr[0] not in expr[1:-1].replace(expr[0]*2,'')):
+            typ,val='xs:string',expr[1:-1].replace(expr[0]*2,expr[0])
+        else:
+            raise Unassessed('static parameter requires a nonliteral expression')
+        if param.get('as',typ)!=typ:
+            raise Unassessed('requires an additional parameter type conversion')
+        name=expanded(param,param.get('name'))
+        uri,_,local=name[2:].partition('}') if name.startswith('Q{') else ('','',name)
+        settings.append({'name':name,'as':typ,'value':val})
+        oracle_values.append('QName('+xq(uri)+','+xq(local)+'):('+expr+')')
+    static_options=("'static-params':map{"+','.join(oracle_values)+'}') if settings else None
     named=test.findall(CAT+'initial-template')
     if len(named)>1 or any(len(e) or set(e.attrib)-{'name'} for e in named):
         raise Unassessed('initial template has invocation parameters')
@@ -236,6 +259,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
     contract.find('.//function').set('result','bool')
     entry=contract.find('query');entry.tag='stylesheet';entry.set('source','test.xsl')
     entry_name='Q{'+DRIVER+'}observe'
+    for setting in settings:E.SubElement(entry,'static-param',setting)
     entry.set('initial-template',entry_name)
     entry.set('input','source' if source is not None else 'none')
     if source is None:contract.find('.//function').set('params','u32')
@@ -243,10 +267,19 @@ def comparison(suite,case,directory,work,target,timeout=None):
 
     oracle=work/'oracle.xq'
     inputs=[source] if source is not None else []
+    def original_command(method):
+        if not settings:
+            return [SXML,'transform',*(['--initial-template='+initial] if initial else []),'--method='+method,sheet,*inputs]
+        original_options=["'stylesheet-location':"+xq(sheet.as_uri()),static_options,"'delivery-format':'raw'"]
+        if source is not None:original_options.append("'source-node':doc("+xq(source.as_uri())+")")
+        if initial:original_options.append("'initial-template':parse-QName("+xq(initial)+")")
+        probe=work/'original.xq'
+        probe.write_text('transform(map{'+','.join(original_options)+'})?output')
+        return [SXML,'xquery','--method='+method,probe]
     if package:
         # A package-local call could reach a private template or mode. Check
         # the catalog's external invocation against the uninstrumented package.
-        original=[SXML,'transform',*(['--initial-template='+initial] if initial else []),'--method=adaptive',sheet,*inputs]
+        original=original_command('adaptive')
         check=run_tool(original,capture_output=True,text=True,errors='replace',timeout=timeout)
         if check.returncode:
             diagnostic=re.search(r'(?m)^.+?:[0-9]+:[0-9]+:\s+err:([A-Z]{4}[0-9]{4}):',check.stderr)
@@ -258,6 +291,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
     # stylesheet's output encoding, BOM or character maps can rewrite it.
     parameters=["'stylesheet-location':"+xq((work/'test.xsl').as_uri()),
                 "'initial-template':QName("+xq(DRIVER)+",'observe')", "'delivery-format':'raw'"]
+    if static_options:parameters.append(static_options)
     if source is not None:parameters.append("'source-node':doc("+xq(source.as_uri())+")")
     oracle.write_text('transform(map{'+','.join(parameters)+'})?output')
     oracle_run=run_tool([SXML,'xquery','--method=text',oracle],
@@ -268,7 +302,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
             raise sp.CalledProcessError(oracle_run.returncode,oracle_run.args,stderr=oracle_run.stderr)
         # Recheck the original sheet without any assertion code. A valid
         # shared-frontend rejection must occur before any artifact is emitted.
-        original=[SXML,'transform',*(['--initial-template='+initial] if initial else []),'--method=text',sheet,*inputs]
+        original=original_command('text')
         native=run_tool(original,capture_output=True,text=True,errors='replace',timeout=timeout)
         if not native.returncode or static_error(native.stderr)!=code:
             return 'failed','expected error did not originate in the original stylesheet'
