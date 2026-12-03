@@ -116,6 +116,8 @@ def emit(program,js,selections=None,map_config=None):
             i=int(n.attrib['value']); assert 0<=i<=0xffffffff
             return str(i)+('' if js else 'u')
         if k=='register': return ident(n.attrib['name'])
+        if k=='evaluation-clock':
+            return ('c.' if js else 'c->')+'clock_'+n.attrib['word']
         if k=='fp-kernel':
             def real(x):
                 if x.tag in ('fp-input','fp-uint'):
@@ -242,7 +244,14 @@ def emit(program,js,selections=None,map_config=None):
         for c in table[name].iter('call'): mark(c.get('name'))
     mark(program.get('entry'))
     functions=[f for name,f in table.items() if name in used]
-    add(JS_HEADER if js else C_HEADER)
+    clock=any(f.find('.//evaluation-clock') is not None for f in functions)
+    if clock:selections['evaluation-clock']=1
+    header=JS_HEADER if js else C_HEADER
+    if clock and not js:header=header.replace('error, depth;', 'error, depth, clock_present, clock_low, clock_high;')
+    add(header)
+    if clock and js:
+        from .evaluation_clock import JS
+        add(JS)
     if map_operations:
         for operation in sorted(map_operations):
             if any(f.find('.//'+operation) is not None for f in functions):
@@ -313,17 +322,26 @@ def emit(program,js,selections=None,map_config=None):
     entry=func(program.get('entry'))
     if js:
         imports_store='app_map_store' in selections
-        add('export function runWords(p,input'+(',storeMap' if imports_store else '')+'){')
+        extra=',storeMap,clock=sampleClock()' if clock else (',storeMap' if imports_store else '')
+        add('export function runWords(p,input'+extra+'){')
         if imports_store:add('  if(typeof storeMap!=="function")throw TypeError("internal map storage requires maps.store");')
         add('  if(!(p instanceof Uint32Array)||p.length<2||p[0]<2||p[0]>p.length)throw Error("invalid arena");')
-        context='{p,depth:0,storeMap}' if imports_store else '{p,depth:0}'
+        fields=['p','depth:0']
+        if imports_store:fields.append('storeMap')
+        if clock:fields.extend(['clock_present:clock===null?0:1','clock_low:clock?.[0]??0','clock_high:clock?.[1]??0'])
+        context='{'+','.join(fields)+'}'
         add(f'  p[1]=0; return {entry}({context},input);\n}}')
     else:
-        add('uint32_t app_run(uint32_t *words, uint32_t capacity, uint32_t input) {')
+        if clock:
+            add('static uint32_t evaluate(uint32_t *words,uint32_t capacity,uint32_t input,uint32_t present,uint32_t low,uint32_t high) {')
+        else:add('uint32_t app_run(uint32_t *words, uint32_t capacity, uint32_t input) {')
         add('    if (!words || capacity<2) return 0;')
         add('    if (words[0]<2 || words[0]>capacity) {words[1]=1;return 0;}')
-        add('    Ctx ctx={words,capacity,0,0};')
+        add('    Ctx ctx={words,capacity,0,0'+(',present,low,high' if clock else '')+'};')
         add(f'    uint32_t result={entry}(&ctx,input); words[1]=ctx.error; return result;\n}}')
+        if clock:
+            add('uint32_t app_run(uint32_t *p,uint32_t capacity,uint32_t input) {return evaluate(p,capacity,input,0,0,0);}')
+            add('uint32_t app_run_at(uint32_t *p,uint32_t capacity,uint32_t input,uint32_t low,uint32_t high) {return evaluate(p,capacity,input,1,low,high);}')
     pool=program.find('constants').get('words','').split()
     if js:
         add('const constants=new Uint32Array(['+','.join(pool)+']);')

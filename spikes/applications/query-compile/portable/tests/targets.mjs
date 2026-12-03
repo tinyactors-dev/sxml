@@ -10,7 +10,9 @@ const js=await import(pathToFileURL(join(out,'app.mjs')));
 const capacity=1048576;
 const separate=process.argv.includes("--independent");
 const cpu=[],wasm=[];
-const actual=cases.map(x=>js.run(x,capacity));
+const instant=js.contract.clock ? BigInt(process.env.PARITY_TEST_UNIX_MS ?? Date.now()) : undefined;
+const options={now:instant};
+const actual=cases.map(x=>js.run(x,capacity,options));
 globalThis.WebAssembly=W;
 const module=new W.Module(readFileSync(join(out,'app.wasm')));
 assert.deepEqual(W.Module.imports(module),[]);
@@ -26,12 +28,12 @@ for (let i=0;i<cases.length;i++){
   const frame=new Uint32Array(3+p[0]-first);
   frame.set([capacity,input,p[0]]);
   frame.set(p.subarray(first,p[0]),3);
-  const host=spawnSync(join(out,'native'),[],{input:Buffer.from(frame.buffer),maxBuffer:capacity*4+4});
+  const host=spawnSync(join(out,'native'),[],{input:Buffer.from(frame.buffer),maxBuffer:capacity*4+4,env:instant===undefined?process.env:{...process.env,PARITY_TEST_UNIX_MS:String(instant)}});
   assert.equal(host.status,0,host.stderr?.toString());
   const mem=new Uint32Array(host.stdout.buffer.slice(host.stdout.byteOffset,host.stdout.byteOffset+host.stdout.byteLength));
   assert.equal(mem[2],0,'native error');cpu.push(js.codec(js.contract,mem.subarray(1)).get(js.contract.output,mem[0]));
   if(!separate)assert.deepEqual(cpu[i],actual[i]);
-  const result=e.app_run(base,capacity,input);
+  const result=instant===undefined?e.app_run(base,capacity,input):e.app_run_at(base,capacity,input,Number(BigInt.asUintN(32,instant)),Number(BigInt.asUintN(32,instant>>32n)));
   assert.equal(p[1],0,'wasm error');wasm.push(c.get(js.contract.output,result));
   if(!separate)assert.deepEqual(wasm[i],actual[i]);
 }

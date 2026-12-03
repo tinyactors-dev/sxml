@@ -1164,6 +1164,9 @@ class Compiler:
         if (ns,name,arity) in self.standard:return self.invoke(b,self.standard[ns,name,arity],args)
         if self.calendars and ns=='fn':
             from .calendar_values import ADJUST, COMPONENTS, adjust, combine, component, library, month_length, pack
+            from .evaluation_clock import CURRENT, current
+            if name in CURRENT and arity==0:
+                return self.operation(b,('evaluation-clock',name),[],lambda block: current(self,block,CURRENT[name]))
             if name in ADJUST and arity in (1,2):return adjust(self,b,ADJUST[name],args)
             if name=='unix-dateTime' and arity in (0,1):return b.vector([pack(self,b,'dateTimeStamp',library(self,b,'unix-time',[s if arity else self.empty]))])
             if name in COMPONENTS and arity==1:return component(self,b,name,s)

@@ -15,9 +15,10 @@ NO_ZONE = 1000
 
 
 def needed(n):
+    from .evaluation_clock import CURRENT
     name = n.get('builtin', n.get('name'))
     return (n.tag == 'calendar' or n.get('type') in TAGS or n.get('namespace') == 'xs' and name in TAGS
-            or n.get('namespace') == 'fn' and (name in COMPONENTS or name in ADJUST or name in ('dateTime','days-in-month','unix-dateTime')))
+            or n.get('namespace') == 'fn' and (name in COMPONENTS or name in ADJUST or name in CURRENT or name in ('dateTime','days-in-month','unix-dateTime')))
 
 
 def calendar_kind(k):

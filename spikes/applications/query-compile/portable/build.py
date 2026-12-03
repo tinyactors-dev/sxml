@@ -343,7 +343,9 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             (stage/'app.c').write_text(emit(program,False,c_choices,map_config))
             if 'maps' in public:
                 public['maps']['imports']=[name for name in MAP_IMPORTS if name in c_choices]
-            (stage/'app.h').write_text('#pragma once\n#include <stdint.h>\nuint32_t app_init(uint32_t *words,uint32_t capacity);\nuint32_t app_run(uint32_t *words,uint32_t capacity,uint32_t input);\n'+map_header(c_choices))
+            from .evaluation_clock import HEADER as clock_header
+            if 'evaluation-clock' in c_choices:public['clock']='unix-milliseconds'
+            (stage/'app.h').write_text('#pragma once\n#include <stdint.h>\nuint32_t app_init(uint32_t *words,uint32_t capacity);\nuint32_t app_run(uint32_t *words,uint32_t capacity,uint32_t input);\n'+map_header(c_choices)+(clock_header if 'clock' in public else ''))
         if target in ('native','all'):
             sp.run([os.environ.get('CC','cc'),'-std=c17','-O2','-ffp-contract=off','-fno-math-errno','-ffreestanding','-fno-builtin','-c','app.c','-o','app.o'],cwd=stage,check=True)
             sp.run([os.environ.get('AR','ar'),'rcs','libapp.a','app.o'],cwd=stage,check=True)
@@ -351,13 +353,17 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             memory_flags=[] if limits is None else [
                 '-Wl,-z,stack-size=262144',f'-Wl,--initial-memory={initial*65536}',f'-Wl,--max-memory={maximum*65536}']
             sp.run([os.environ.get('ZIG','zig'),'cc','-target','wasm32-freestanding','-O2','-ffp-contract=off','-fno-math-errno','-nostdlib','-fno-builtin','app.c',
-                    *memory_flags,'-Wl,--no-entry','-Wl,--export=app_run','-Wl,--export=app_init','-Wl,--export-memory','-Wl,--export=__heap_base','-Wl,--strip-all','-o','app.wasm'],cwd=stage,check=True)
+                    *memory_flags,*(['-Wl,--export=app_run_at'] if 'clock' in public else []),'-Wl,--no-entry','-Wl,--export=app_run','-Wl,--export=app_init','-Wl,--export-memory','-Wl,--export=__heap_base','-Wl,--strip-all','-o','app.wasm'],cwd=stage,check=True)
         if target in ('js','all'):
             javascript=emit(program,True,js_choices,map_config)
+            clock_argument=''
+            if 'evaluation-clock' in js_choices:
+                public['clock']='unix-milliseconds'
+                clock_argument=',sampleClock(options.now)'
             if map_config.get('internal-javascript')=='host-table':
                 public['maps']['javascriptImports']=['store'] if 'app_map_store' in js_choices else []
             (stage/'app.mjs').write_text(javascript+'\n'+(HERE/'host.mjs').read_text()+
-                '\nexport const contract='+json.dumps(public)+';\nexport function run(input,capacity=262144,options={}){const p=new Uint32Array(capacity);initWords(p);const c=codec(contract,p);return c.get(contract.output,runWords(p,c.put(contract.input,input),options.maps?.store));}\n')
+                '\nexport const contract='+json.dumps(public)+';\nexport function run(input,capacity=262144,options={}){const p=new Uint32Array(capacity);initWords(p);const c=codec(contract,p);return c.get(contract.output,runWords(p,c.put(contract.input,input),options.maps?.store'+clock_argument+'));}\n')
         (stage/'interface.json').write_text(json.dumps(public,indent=2)+'\n')
         if explain:
             print('frontend: '+('SXML checked semantic IR' if checked is not None else 'unboxed typed specialization'))

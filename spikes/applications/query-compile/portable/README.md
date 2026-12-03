@@ -267,6 +267,12 @@ The compiler preserves timezone presence, signed years and nanosecond precision 
 
 A date, time or dateTime can be shifted by the durations permitted for its type, and subtracting two points produces a day-time duration. Month shifts clamp to the last day of a shorter month. The three timezone adjustment functions use the same Gregorian conversion as `fn:unix-dateTime`. The 4.0 dateTime component functions also accept partial dates and return the empty sequence for missing components. [Arithmetic and timezone differential tests](tests/calendar_arithmetic.py)
 
+### Evaluation clock
+
+A query using `current-dateTime()`, `current-date()` or `current-time()` sees one UTC instant throughout an evaluation. The generated JS runner samples the platform clock once, including when an evaluation retries with a larger arena. Pass `{now: 0n}` to replay the Unix epoch or `{now: () => milliseconds}` to supply a clock. A clock-aware contract exposes `clock: "unix-milliseconds"` in `interface.json`.
+
+Freestanding C and Wasm callers pass a signed 64-bit Unix-millisecond value as two words to `app_run_at(words, capacity, input, low, high)`. Hosted C11 callers can use the generated header's `app_run_now` convenience function. The library and Wasm module have no clock imports. Calling the raw `app_run` entry without an instant raises `XPDY0002` if the query reads the clock. JS callers can test this path with `{now: null}`. Queries without a reachable clock operation keep their original ABI. [Clock replay tests](tests/evaluation_clock.py)
+
 ## Implementing library functions in XQuery
 
 Installed XQuery modules can supply standard functions for both application languages. SXML checks the module. The compiler links the requested overloads and the private functions and constants they call into the application's checked representation before generating C, JS or Wasm. This uses the same optimizer and target emitters as an application query. A stylesheet calls the standard function by its usual name. The application manifest requires no additional entries.

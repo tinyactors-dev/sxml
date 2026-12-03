@@ -29,6 +29,9 @@ def verify(p):
     need(functions.get(p.get('entry'))==1,'entry needs one word argument')
     def expr(n,scope):
         k=n.tag
+        if k=='evaluation-clock':
+            attrs(n,{'word'});need(not len(n) and n.get('word') in ('present','low','high'),'invalid evaluation clock field')
+            return
         if k=='fp-math':
             from .math_functions import ARITY
             attrs(n,{'name'});need(ARITY.get(n.get('name'))==len(n),'unknown math intrinsic or arity')
