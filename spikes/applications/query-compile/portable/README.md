@@ -123,6 +123,8 @@ For a constant pattern in `fn:matches`, the build uses SXML’s regex parser and
 
 Compiled collation keys use the same three-byte primary weights as SXML for the codepoint, HTML ASCII case-insensitive and Unicode case-insensitive collations. Whole-token matching splits on XML whitespace. Relative collation URIs and UCA tailoring remain open. [Collation key tests](tests/collation_keys.py)
 
+The checked compiler links the XQuery implementation of `fn:serialize` for default XML output and for calls with a known XML or text method and an optional runtime item separator. It traverses nodes, normalizes sequences and nested arrays, and escapes text and attributes in the generated artifact. Other serialization option combinations still require coverage. [Serialization tests](tests/serialization.py)
+
 User-defined schema types, general regex functions, Unicode Collation Algorithm tailoring, namespace fixup, general resource access and full serialization remain open. The public ABI describes concrete shapes. The generic internal representation adds allocations when the program cannot use the unboxed route.
 
 Performance depends on the residual program. Document tape scans, copying immutable arrays and materializing result batches can dominate their examples. The tests establish semantic agreement for the exercised inputs. Production throughput and latency need workload-specific benchmarks.

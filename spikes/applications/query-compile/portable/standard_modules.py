@@ -6,6 +6,8 @@ from .modules import checked_query
 # The executable definitions and their supporting functions live in these
 # XQuery modules. Function arities come from SXML's checked module.
 PROVIDERS = {
+    ('fn', 'serialize'): 'serialization',
+    ('serialization-internal', 'serialize-profile'): 'serialization',
     ('fn', 'xml-to-json'): 'json-xml',
     ('fn', 'path'): 'paths',
     ('fn', 'format-integer'): 'integer-pictures',
@@ -18,6 +20,8 @@ PROVIDERS = {
 
 
 def link(unit, frontend, work):
+    from .serialization import select
+    select(unit)
     wanted = {}
     for n in unit.iter():
         namespace = n.get('namespace')
