@@ -25,13 +25,14 @@ def checked_query(frontend,path,files,kind='query'):
     for uri,file in files.items():args.extend([uri,file])
     return E.fromstring(sp.check_output(args))
 
-def sheet_resources(source):
+def sheet_resources(source,assets=None):
     x='{http://www.w3.org/1999/XSL/Transform}'
     xmlbase='{http://www.w3.org/XML/1998/namespace}base'
     files={}
     def walk(el,base):
         base=urljoin(base,el.get(xmlbase,''))
         need(el.tag!=x+'evaluate','xsl:evaluate: dynamic evaluation is unsupported for compiled applications')
+        if assets is not None and el.tag==x+'strip-space':assets.requires_space_stripping=True
         if el.tag in (x+'include',x+'import'):
             uri=urljoin(base,el.get('href'));parts=urlsplit(uri)
             need(parts.scheme=='file' and not parts.netloc,'compiled app requires local stylesheet '+uri)

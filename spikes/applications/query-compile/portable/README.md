@@ -171,13 +171,13 @@ For a JS caller driving a host-configured Wasm instance, `createRunner({maps:{cr
 
 ## Bundled resources
 
-A literal URI supplied to `unparsed-text`, `unparsed-text-lines`, `unparsed-text-available`, `unparsed-binary` or `json-doc` can resolve to a file packaged with the app. Relative references use the calling module's static base URI. For another logical URI, add a binding in the application's interface.
+A literal URI supplied to `doc`, `doc-available`, `unparsed-text`, `unparsed-text-lines`, `unparsed-text-available`, `unparsed-binary` or `json-doc` can resolve to a file packaged with the app. Relative references use the calling module's static base URI. For another logical URI, add a binding in the application's interface.
 
 ```xml
 <resource uri="https://example.test/records" source="data/records.json"/>
 ```
 
-SXML reads the file at build time. The compiled library contains the data and runs offline. JSON parser options can still depend on input at evaluation time. Content changes take effect after recompilation. Dynamic resource discovery and runtime I/O require a separately defined host interface. [Offline bundle test](tests/resources.py)
+SXML reads the file at build time. The compiled library contains the data and runs offline. Each evaluation loads each XML document on first use. Repeated calls with the same resolved URI return the same document node. `document-uri()` returns its logical URI. XML bundles currently support untyped documents without DTDs or stylesheet whitespace-stripping rules. JSON parser options can still depend on input at evaluation time. Content changes take effect after recompilation. Dynamic resource discovery and runtime I/O require a separately defined host interface. [Offline bundle test](tests/resources.py)
 
 ## XSLT catalog checks
 

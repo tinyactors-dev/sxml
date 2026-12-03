@@ -184,7 +184,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             # match patterns and ordinary XPath. Preserve the existing unboxed
             # specialization for its narrowly defined root-template ABI.
             from .modules import checked_query,sheet_resources
-            files=sheet_resources(source)
+            files=sheet_resources(source,assets)
             try:
                 if frontend_mode=='checked':raise ValueError('checked frontend selected')
                 translated=translate_sheet(source,entry)

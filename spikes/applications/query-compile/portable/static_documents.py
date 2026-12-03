@@ -35,6 +35,10 @@ def specialize(c,b,form,arg):
     tree=parsed(os.environ.get('SXML','sxml'),form,text)
     if tree=='FODC0006':return b.bind(fail('FODC0006'))
 
+    return materialize(c,b,tree)
+
+
+def materialize(c,b,tree):
     rows=[]
     def visit(row,parent):
         kind,name,uri,text,prefix,children=row

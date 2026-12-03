@@ -69,6 +69,7 @@ class Compiler:
     def __init__(self,unit,program,lower,assets=None):
         self.unit,self.program,self.lower=unit,program,lower
         self.assets=assets
+        self.document_loaders={}
         self.fns={n.get('id'):n for n in unit.findall('function')}
         self.gs={n.get('id'):n for n in unit.findall('global')}
         self.modules=[unit,*unit.findall('module')]
@@ -547,7 +548,7 @@ class Compiler:
                     target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                     return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
-            if ns=='fn' and name in ('unparsed-text','unparsed-text-lines','unparsed-text-available','unparsed-binary','json-doc'):
+            if ns=='fn' and name in ('unparsed-text','unparsed-text-lines','unparsed-text-available','unparsed-binary','json-doc','doc','doc-available'):
                 from .resources import specialize
                 embedded=specialize(self,b,n,name,args)
                 if embedded is not None:return embedded
@@ -1020,6 +1021,9 @@ class Compiler:
         if arity==1 and ((ns=='fn' and name in ('jtree','jkey','jvalue')) or (ns=='array' and name in ('members','of-members'))):
             from .jnodes import builtin
             return builtin(self,b,ns,name,args)
+        if ns=='fn' and name=='document-uri' and arity==1:
+            from .resources import document_uri
+            return document_uri(self,b,s)
         if ns=='fn' and name=='apply' and arity==2:
             self.uses_apply=True
             return b.bind(call('applyArguments',self.state,reg('active'),single(b,s),typed(b,single(b,args[1]),ARRAY)))
@@ -1630,11 +1634,12 @@ class Compiler:
             t=pending.pop().split(':')[-1]
             if t not in boundary:
                 boundary.add(t);pending.extend(self.lower.records.get(t,{}).values())
+        self.uses_document_pool=any(n.get('builtin') in ('doc','document-uri') for n in nodes)
         self.observes_namespaces=any(n.get('axis')=='namespace' or n.get('builtin') in
                                      ('in-scope-prefixes','in-scope-namespaces','namespace-uri-for-prefix','resolve-QName') for n in nodes)
         self.jnodes=any(n.get('builtin') in ('jtree','members','of-members','jvalue','jkey') or
                         (n.tag=='map' and int(n.get('flags',0)) & 2) or n.tag=='step' for n in nodes)
-        self.untyped=sheet or any(n.get('builtin') in ('parse-xml','parse-xml-fragment') or n.tag in ('step','element_constructor','attribute_constructor','text_constructor',
+        self.untyped=sheet or any(n.get('builtin') in ('doc','parse-xml','parse-xml-fragment') or n.tag in ('step','element_constructor','attribute_constructor','text_constructor',
                                             'document_constructor','untypedAtomic') or
                                   n.get('type') in ('document','untypedAtomic') for n in nodes)
         self.floats=(self.untyped or bool(boundary & {'f32','f64'}) or
@@ -1670,7 +1675,7 @@ class Compiler:
         register(self);rounding(self)
         b=self.helper(symbol,['input'])
         # Use register "state" in the wrapper as well as in every callee.
-        state=b.record([self.empty]+[lit(0) for _ in self.gs])
+        state=b.record([self.empty]+[lit(0) for _ in range(len(self.gs)+int(self.uses_document_pool))])
         b.body.append(node('let',state,name='state'))
         for id,(typ,v) in self.folded_ids.items():
             b.write(self.state,lit(int(id)),self.frozen(typ,v))
