@@ -10,6 +10,7 @@ PROVIDERS = {
     ('fn', 'build-dateTime'): 'calendar-records',
     ('fn', 'build-uri'): 'uris',
     ('fn', 'parse-uri'): 'uris',
+    ('fn', 'collation'): 'collations',
     ('fn', 'regex-groups'): 'regex',
     ('fn', 'regex-group'): 'regex',
     ('fn', 'parse-csv'): 'csv',

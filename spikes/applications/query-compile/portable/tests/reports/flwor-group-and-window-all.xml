@@ -1,0 +1,30 @@
+<conformance revision="d5d277d5d3680f04919d2aa54207253c684cb0b8" targets="all" passed="174" failed="1" skipped="23" optimization="0" timeout="240.0">
+  <suite name="prod/GroupByClause" passed="36" failed="1" skipped="3">
+    <skipped case="group-017">environment requires a resource or unsupported context</skipped>
+    <skipped case="group-018">environment requires a resource or unsupported context</skipped>
+    <skipped case="group-022">dependency</skipped>
+    <failed case="group-025">Error: portable query error 106</failed>
+  </suite>
+  <suite name="prod/WindowClause" passed="138" failed="0" skipped="20">
+    <skipped case="TumblingWindowExpr560">standalone option_declaration</skipped>
+    <skipped case="WindowingUseCase01S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase02S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase03S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase04S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase05S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase06S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase07S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase08S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase09S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase10S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase11S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase12S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase13S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase14S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase15S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase16S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase17S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase18S">environment requires a resource or unsupported context</skipped>
+    <skipped case="WindowingUseCase19S">environment requires a resource or unsupported context</skipped>
+  </suite>
+</conformance>
