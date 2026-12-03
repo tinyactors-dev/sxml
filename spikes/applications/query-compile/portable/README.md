@@ -166,3 +166,13 @@ Omit `maps` for the defaults. JS accepts a native Map or a plain object with str
 With `native="host"`, each boundary map is an opaque 32-bit handle. The compiler declares the reachable operations in `app.h` and lists their names under `maps.imports` in `interface.json`. Core Wasm imports them from `env`. Both callbacks take the arena base, capacity in words and one argument. `app_map_entries` takes a handle and returns an arena table. `app_map_create` takes a table and returns a host handle. Offsets count words from the supplied base. The Wasm base itself is a byte address. Nested maps are handles in their enclosing tables. A provider can append words within capacity by advancing word zero. It can report an error through word one. A host that retains a map beyond evaluation must copy its data before the arena is reused. Keep host state scoped to each evaluation attempt when using retryable arenas.
 
 For a JS caller driving a host-configured Wasm instance, `createRunner({maps:{create,entries}}, instance)` uses those adapters to translate arguments and results. The runner requires `create` for map inputs and `entries` for map outputs. A scalar-only interface can omit both. Each adapter takes a Uint32Array view and a table offset or handle. Native execution and standalone JS examples are in `tests/map_boundary.*`. Internal temporary XDM maps continue to use checked arena storage.
+
+## Collection conformance
+
+The two reports cover all 898 cases in the 46 vendored QT4 map and array suites. Each report identifies the tested revision, gives per-suite totals and lists every failure and skip with its diagnostic. A pass in the three-target report requires the C, standalone JavaScript and core Wasm results to satisfy the catalog assertion. The standalone JS run at a later revision also preserves derived string and integer types through the test transport. [C, JS and Wasm](tests/reports/collections-all.xml) · [Standalone JS](tests/reports/collections-js.xml)
+
+```sh
+python3 portable/tests/qt4.py --jobs 3 --target all 'map/*' 'array/*' --report build/collections.xml
+```
+
+The runner writes the report after each completed suite. A nonzero exit indicates at least one failed case. The compact XML lists failures and skips. Use a JSON report to record the status of each passing case as well.

@@ -236,6 +236,20 @@ def run_set(path,work,report,target):
 
     for start in range(0,len(cases),16):batch(cases[start:start+16])
 
+def xml_report(reports,target,revision):
+    def counts(values):
+        tally=Counter(values)
+        return {key:str(tally[key]) for key in ('passed','failed','skipped')}
+    overall=counts(status for suite in reports.values() for status,_ in suite.values())
+    root=E.Element('conformance',revision=revision,targets=target,**overall)
+    for name,cases in sorted(reports.items()):
+        suite=E.SubElement(root,'suite',name=name,**counts(status for status,_ in cases.values()))
+        for case,(status,reason) in sorted(cases.items()):
+            if status!='passed':E.SubElement(suite,status,case=case).text=reason
+    E.indent(root)
+    return E.tostring(root,encoding='unicode')+'\n'
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs',type=int,default=1,help='number of suites to run concurrently')
@@ -257,6 +271,11 @@ def main():
         return suite,report
 
     reports={}
+    revision=None
+    if args.report and args.report.suffix=='.xml':
+        revision=sp.check_output(['git','rev-parse','HEAD'],cwd=COMPILER,text=True).strip()
+        dirty=sp.check_output(['git','status','--porcelain','--','.'],cwd=COMPILER,text=True)
+        if dirty:revision+='-modified'
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         futures=[executor.submit(evaluate,suite) for suite in dict.fromkeys(suites)]
         for future in as_completed(futures):
@@ -265,7 +284,8 @@ def main():
             print(suite,dict(Counter(result[0] for result in report.values())),flush=True)
             if args.report:
                 tmp=args.report.with_suffix(args.report.suffix+'.tmp')
-                tmp.write_text(json.dumps(reports,indent=2,sort_keys=True)+'\n')
+                contents=xml_report(reports,args.target,revision) if revision else json.dumps(reports,indent=2,sort_keys=True)+'\n'
+                tmp.write_text(contents)
                 tmp.replace(args.report)
     return int(any(status=='failed' for cases in reports.values() for status,_ in cases.values()))
 if __name__=='__main__':raise SystemExit(main())
