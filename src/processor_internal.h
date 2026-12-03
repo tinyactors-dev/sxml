@@ -80,6 +80,7 @@ struct sxml_processor {
        processor with; the null allocator after initialize. */
     sxml_allocator creating_allocator;
     sxml_processor_limits limits;
+    bool uses_direct_stream_reader;
     sxml_resource_resolver resource_resolver;
     /* Never the null clock: a null configuration clock becomes
        sxml_system_clock(). */

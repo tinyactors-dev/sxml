@@ -1,6 +1,6 @@
 sxml transform - Transform a document with an XSLT 4.0 stylesheet
 
-Usage: sxml transform [--initial-mode=NAME] [--initial-template=NAME] [--method=METHOD] [--param=NAME=VALUE]... [--result-directory=DIR] [--collection=DIR] [--code-language=LIBRARY]... [--locations=WHEN] [--input-format=FORMAT] [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--output=FILE] [--force] STYLESHEET [INPUT]
+Usage: sxml transform [--initial-mode=NAME] [--initial-template=NAME] [--method=METHOD] [--param=NAME=VALUE]... [--result-directory=DIR] [--collection=DIR] [--code-language=LIBRARY]... [--locations=WHEN] [--input-format=FORMAT] [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--direct-xml] [--output=FILE] [--force] STYLESHEET [INPUT]
 
 Compiles the XSLT 4.0 stylesheet STYLESHEET and runs it.
 
@@ -71,6 +71,7 @@ Options:
       --value-max-length=N          Longest EXI value kept in the string table
       --value-partition-capacity=N  Most EXI values in the string table
       --schema=FILE                 XSD of the stream's schema-informed grammars
+      --direct-xml                  Use the experimental direct XML reader for INPUT
   -o, --output=FILE                 Write the result to FILE instead of standard output
       --force                       Replace files that exist instead of refusing
 

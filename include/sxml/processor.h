@@ -1052,6 +1052,8 @@ typedef struct sxml_processor_configuration {
        value is AUTOMATIC. A value outside the enumeration makes the
        configuration invalid. Added after the freeze (D99, D318). */
     sxml_source_location_policy source_location_policy;
+    /* Selects the experimental direct XML reader for streamed documents. */
+    bool uses_direct_stream_reader;
 } sxml_processor_configuration;
 
 /*

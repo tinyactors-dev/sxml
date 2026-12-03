@@ -1307,6 +1307,7 @@ sxml_cli_exit_code sxml_query_run_start(sxml_query_run *run) {
         invocation->allocator,
         &(sxml_processor_configuration){
             .allocator = invocation->allocator,
+            .uses_direct_stream_reader = sxml_query_has_option(invocation, SXML_TEXT("direct-xml")),
             .limits = {.xml_limits = {.maximum_depth = 0,
                                       .maximum_entity_expansion_byte_count =
                                           SXML_QUERY_MAXIMUM_EXPANSION_BYTE_COUNT},

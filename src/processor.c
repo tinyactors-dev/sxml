@@ -500,6 +500,7 @@ sxml_status sxml_processor_initialize(sxml_memory_view memory,
         .allocator = configuration->allocator,
         .creating_allocator = {.state = NULL, .operations = NULL},
         .limits = configuration->limits,
+        .uses_direct_stream_reader = configuration->uses_direct_stream_reader,
         .resource_resolver = configuration->resource_resolver,
         .clock = configuration->clock.operations == NULL ? sxml_system_clock()
                                                          : configuration->clock,
@@ -1703,7 +1704,9 @@ sxml_status sxml_processor_document_loader_open_streamed(
         .encoding_name = document->resource.encoding_name,
         .diagnostic = NULL,
         .entity_resolver = sxml_entity_resolution_as_resolver(&document->entity_resolution),
-        .validator = {.state = NULL, .operations = NULL}};
+        .validator = {.state = NULL, .operations = NULL},
+        .uses_direct_reader =
+            loader->configuration.evaluation_environment.processor->uses_direct_stream_reader};
     document->preparation = loader->configuration.document_preparation;
     return SXML_STATUS_OK;
 }
