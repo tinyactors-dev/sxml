@@ -236,14 +236,16 @@ def builtin(c,ns,name,args,b,default):
         return value(b,STR,call('unicodeNormalize',text,form))
     if ns=='fn' and name in ('upper-case','lower-case') and arity==1:
         return value(b,STR,case_text(c,b,c.string_of(b,s),name))
+    if ns=='fn' and name=='char' and arity==1:
+        from .character_refs import character
+        return character(c,b,s)
     if ns=='fn' and name=='codepoints-to-string' and arity==1:
         text=vector_space(b,read(s))
         def char(bb,it,i):
             require(bb,integer_kind(read(it)));require(bb,eq(read(it),lit(INT)),'FOCH0001')
             ch=data(it)
-            def between(a,z):return both(op('ge',ch,lit(a)),op('le',ch,lit(z)))
-            valid=either(between(1,0xd7ff),either(between(0xe000,0xfffd),between(0x10000,0x10ffff)))
-            require(bb,valid,'FOCH0001');bb.write(text,add1(i),ch)
+            from .character_refs import permitted
+            require(bb,permitted(ch),'FOCH0001');bb.write(text,add1(i),ch)
         each(b,s,char);return value(b,STR,text)
     if ns=='fn' and name=='translate' and arity==3:
         text=c.string_of(b,s);old=c.string_of(b,args[1]);new=c.string_of(b,args[2]);out=builder(b)

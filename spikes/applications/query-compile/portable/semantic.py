@@ -26,7 +26,7 @@ KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':CO
 ERRORS = {name:i+100 for i,name in enumerate((
     'XPTY0004','XPDY0002','FORG0006','FOAY0001','XQDY0137','FOAR0001',
     'FOCH0002','XTDE1030','XTDE1035','XPDY0050','XQDY0054','FOER0000',
-    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001','XTTE3180','XTTE3375'))}
+    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001','XTTE3180','XTTE3375','XPTY0117','FOCH0005'))}
 
 def field(p,i): return read(p,lit(i))
 def data(p): return field(p,1)
@@ -776,40 +776,13 @@ class Compiler:
     def type_test(self,n,b,s):
         typ=n.get('type');occ=int(n.get('occurrence'))
         need(occ in (1,2,3,6,7),'unknown occurrence')
-        atomic_types=('hexBinary','base64Binary','atomic','numeric','string','integer','decimal','boolean','anyURI','untypedAtomic','float','double')
-        if n.tag=='coerce' and self.jnodes and typ not in ('item','any','jnode',*atomic_types) and typ not in INTEGER_TYPES and typ not in STRING_TYPES:
-            from .jnodes import unwrap
-            s=unwrap(self,b,s,typ)
-        if n.tag=='coerce' and (typ in INTEGER_TYPES or typ in STRING_TYPES or typ in atomic_types):
-            s=b.bind(call('atomizeSeq',s))
-            if typ not in ('atomic','untypedAtomic'):
-                original=s;s=b.bind(original);needed=b.bind(lit(0))
-                def needs_conversion(it):
-                    k=read(it);convert=eq(k,lit(UNTYPED))
-                    if typ=='string':return either(convert,eq(k,lit(URI)))
-                    if typ in ('float','double'):
-                        from .decimals import number_kind
-                        promotable=both(number_kind(k),op('ne',k,lit(TAGS[typ])))
-                        if typ=='float':promotable=both(promotable,op('ne',k,lit(DOUBLE)))
-                        return either(convert,promotable)
-                    return convert
-                def probe(bb,it,i):
-                    hit=bb.branch(needs_conversion(it));hit.set(needed,lit(1));hit.body.append(node('break'))
-                each(b,original,probe);convert=b.branch(needed)
-                p=vector_space(convert,read(original))
-                def coerce(bb,it,i):
-                    selected=bb.branch(needs_conversion(it))
-                    if typ=='string':selected.set(it,box(selected,STR,data(it)))
-                    elif typ in ('numeric','float','double'):
-                        if self.floats:
-                            selected.set(it,call('toFloating',lit(FLOAT if typ=='float' else DOUBLE),it))
-                            require(selected,it,'FORG0001')
-                        else:selected.bind(fail('XPTY0004'))
-                    else:
-                        seq=self.cast(node('cast',type=typ,optional='0'),selected,selected.vector([it]))
-                        selected.set(it,element(seq,lit(0)))
-                    bb.write(p,add1(i),it)
-                each(convert,original,coerce);convert.set(s,p)
+        from .implicit import atomic, sequence as coerce_atomic
+        if n.tag=='coerce':
+            if atomic(self,typ):
+                s=coerce_atomic(self,b,s,typ)
+            elif self.jnodes and typ not in ('item','any','jnode'):
+                from .jnodes import unwrap
+                s=unwrap(self,b,s,typ)
         test=b.bind(lit(1))
         if not occ&1:b.set(test,nonzero(read(s)))
         if not occ&2:b.set(test,op('not',read(s)))

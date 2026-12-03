@@ -249,6 +249,17 @@ static void normalization_data(void) {
     putchar('\n');
 }
 int main(int argc,char **argv) {
+    if (argc==2 && !strcmp(argv[1],"--character-reference-data")) {
+        for (size_t i=0; i<sxml_unicode_character_reference_count; ++i) {
+            const sxml_unicode_character_reference ref=sxml_unicode_character_references[i];
+            printf("%.*s %u", (int)ref.name_byte_count,
+                   sxml_unicode_reference_name_text+ref.name_offset, ref.first_codepoint);
+            if (ref.second_codepoint_number)
+                printf(" %u", sxml_unicode_reference_second_codepoints[ref.second_codepoint_number-1]);
+            putchar('\n');
+        }
+        return 0;
+    }
     if (argc==2 && !strcmp(argv[1],"--normalization-data")) { normalization_data();return 0; }
     if (argc==2 && (!strcmp(argv[1],"--upper-case-data") || !strcmp(argv[1],"--lower-case-data"))) {
         sxml_case_mapping_kind kind=argv[1][2]=='u' ? SXML_CASE_MAPPING_KIND_UPPER : SXML_CASE_MAPPING_KIND_LOWER;

@@ -295,7 +295,7 @@ def emit(program,js,selections=None,map_config=None):
             add('    if (c->error || c->depth>=256) return bad(c,5);')
             add('    ++c->depth;')
             add('    uint32_t result = body_'+ident(f.get('name'))[2:]+'('+args([ident(k) for k in f.get('params','').split()])+');')
-            add('    --c->depth; return result;\n}')
+            add('    --c->depth; return c->error ? 0u : result;\n}')
     entry=func(program.get('entry'))
     if js:
         add('export function runWords(p,input){')

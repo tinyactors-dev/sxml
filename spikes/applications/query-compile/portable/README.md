@@ -169,6 +169,17 @@ With `native="host"`, each boundary map is an opaque 32-bit handle. The compiler
 
 For a JS caller driving a host-configured Wasm instance, `createRunner({maps:{create,entries}}, instance)` uses those adapters to translate arguments and results. The runner requires `create` for map inputs and `entries` for map outputs. A scalar-only interface can omit both. Each adapter takes a Uint32Array view and a table offset or handle. Native execution and standalone JS examples are in `tests/map_boundary.*`. Internal temporary XDM maps continue to use checked arena storage.
 
+## XSLT catalog checks
+
+Run a vendored stylesheet with its published document and assertion. The driver requires Python with lxml. It imports the original stylesheet into a private initial mode, evaluates the assertion against the result, and checks the same assertion independently with SXML running the original stylesheet. The C and Wasm runs use their generated libraries, and the standalone JS run disables WebAssembly.
+
+```sh
+python3 portable/tests/xslt40.py insn/copy copy-0101 copy-0102 copy-0103
+python3 portable/tests/xslt40.py insn/iterate iterate-001 iterate-002 iterate-003 iterate-015
+```
+
+The driver accepts simple context-document environments, XPath assertions and single-document XML expectations comparable by untyped deep equality. Other invocations, dependencies and assertions are recorded as skipped. `--report` writes revision-labelled XML. The generic `fn:scan` lowering supplies the accumulator, current item and position used by the XSLT frontend for `xsl:iterate`. Untyped `xsl:copy` evaluates its content when copying an element, document or container JNode. The copy has fresh identity, and a copied JNode retains its key. Namespace and validation flags beyond the default untyped profile remain open. [XSLT catalog driver](tests/xslt40.py) · [Copy tests](tests/shallow_copy.py)
+
 ## Collection conformance
 
 The two reports cover all 898 cases in the 46 vendored QT4 map and array suites. Each report identifies the tested revision, gives per-suite totals and lists every failure and skip with its diagnostic. A pass in the three-target report requires the C, standalone JavaScript and core Wasm results to satisfy the catalog assertion. The runner preserves derived string and integer types. For results such as nodes that share a parent, it evaluates the published assertion against the live values in the compiled application and independently in SXML. [C, JS and Wasm](tests/reports/collections-all.xml) · [Standalone JS](tests/reports/collections-js.xml)
