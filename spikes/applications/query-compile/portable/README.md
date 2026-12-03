@@ -193,7 +193,7 @@ A literal URI supplied to `doc`, `doc-available`, `unparsed-text`, `unparsed-tex
 <resource uri="https://example.test/records" source="data/records.json"/>
 ```
 
-SXML reads the file at build time. The compiled library contains the data and runs offline. Each evaluation loads each XML document on first use. Repeated calls with the same resolved URI return the same document node. `document-uri()` returns its logical URI. XML bundles currently support untyped documents without DTDs or stylesheet whitespace-stripping rules. JSON parser options can still depend on input at evaluation time. Content changes take effect after recompilation. Dynamic resource discovery and runtime I/O require a separately defined host interface. [Offline bundle test](tests/resources.py)
+SXML reads the file at build time. The compiled library contains the data and runs offline. Each evaluation loads each XML document on first use. Repeated calls with the same resolved URI return the same document node. `document-uri()` returns its logical URI. XML bundles support untyped documents without DTDs, including stylesheet whitespace preparation. JSON parser options can still depend on input at evaluation time. Content changes take effect after recompilation. Dynamic resource discovery and runtime I/O require a separately defined host interface. [Offline bundle test](tests/resources.py)
 
 ## XSLT catalog checks
 
@@ -205,6 +205,13 @@ python3 portable/tests/xslt40.py insn/iterate iterate-001 iterate-002 iterate-00
 ```
 
 The driver accepts simple context-document environments, XPath assertions and single-document XML expectations comparable by untyped deep equality. Other invocations, dependencies and assertions are recorded as skipped. `--report` writes revision-labelled XML. The generic `fn:scan` lowering supplies the accumulator, current item and position used by the XSLT frontend for `xsl:iterate`. Untyped `xsl:copy` evaluates its content when copying an element, document or container JNode. The copy has fresh identity, and a copied JNode retains its key. Namespace and validation flags beyond the default untyped profile remain open. [XSLT catalog driver](tests/xslt40.py) · [Copy tests](tests/shallow_copy.py)
+
+A stylesheet with a principal source tree can read that tree from a global initializer. Its optional global parameters take their declared defaults. The frontend binds `current()` in a pattern to the candidate node, including when evaluation enters another predicate. These original catalog cases exercise the bindings on all three backends:
+
+```sh
+python3 portable/tests/xslt40.py insn/choose choose-1601 choose-1706
+python3 portable/tests/xslt40.py insn/apply-templates conflict-resolution-0501 conflict-resolution-0503 conflict-resolution-0601
+```
 
 At revision `9db15e4b8`, the standalone JS driver assessed six complete XSLT catalog suites covering copying, choosing, iteration, template application and whitespace declarations. It recorded 120 passes, 20 failures and 230 skips across 370 cases. All ten runnable cases in `decl/strip-space` passed. Skips include named entry points, environment dependencies and assertion forms outside the driver's scope. [XSLT results by case](tests/reports/stylesheets-selected-js.xml)
 

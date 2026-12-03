@@ -1097,6 +1097,10 @@ class Compiler:
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
         if (ns,name,arity) in self.standard:return self.invoke(b,self.standard[ns,name,arity],args)
+        if ns=='fn' and name=='current' and arity in (0,1):
+            # The XSLT frontend passes the item from the outermost expression.
+            # A dynamically invoked current#0 has no such item.
+            return s if arity else b.bind(op('fail',self.error_number('XTDE1360')))
         if arity==1 and ((ns=='fn' and name in ('jtree','jkey','jvalue')) or (ns=='array' and name in ('members','of-members'))):
             from .jnodes import builtin
             return builtin(self,b,ns,name,args)
@@ -1762,6 +1766,11 @@ class Compiler:
             need(m.get('collation','') in ('',*COLLATIONS),'unsupported default collation')
         symbol,types,ret=signature;need(len(types)==1,'checked unit expects one input boundary')
         inputs=[g for g in self.gs.values() if g.get('external')=='1' or g.get('parameter')=='1']
+        document_input=sheet and types[0] in ('array:Node','array:Element')
+        if document_input and not (len(inputs)==1 and inputs[0].get('type')=='document'):
+            # A source tree is the principal input. Unbound stylesheet
+            # parameters read their declared defaults through global_value().
+            inputs=[]
         self.input_ids={g.get('id') for g in inputs}
         self.folded_ids={g.get('id'):folded[(g.get('variableUri'),g.get('variable'))] for g in self.gs.values()
                          if folded and (g.get('variableUri'),g.get('variable')) in folded}
@@ -1810,10 +1819,17 @@ class Compiler:
             seq=self.type_test(node('treat',**{k:v for k,v in g.attrib.items()
                                                if k in ('type','occurrence')}),b,seq)
             b.write(self.state,lit(int(g.get('id'))),seq)
-        if sheet and not inputs and types[0] in ('array:Node','array:Element'):
+        if document_input and not inputs:
             context=document(types[0],reg('input'))
         if sheet and context.tag=='literal' and any(n.tag=='apply_templates' for n in self.fns['1'].iter()):
             context=self.document(b,self.empty)
+        if context.tag!='literal' and self.fns['1'].get('item')!='0':
+            # SXML's evaluator binds the first unnamed global to the initial
+            # focus. Global initializers may run later, inside another template.
+            g=next((g for g in self.gs.values() if 'variable' not in g.attrib),None)
+            if g is not None:
+                constraint=node('treat',type=g.get('type'),occurrence=g.get('occurrence'))
+                b.write(self.state,lit(int(g.get('id'))),self.type_test(constraint,b,context))
         self.fn('1')
         f=self.fns['1'];focus=[context if key=='item' else value(b,INT,lit(1)) if context.tag!='literal' else lit(0)
                                for key in ('item','position','size') if f.get(key)!='0']
