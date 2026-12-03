@@ -1,6 +1,6 @@
 // The boundary packs record fields at compile-time offsets. Text uses Unicode
 // scalar values. The same arena and result decoder serve JS, C and core Wasm.
-export function codec(contract, words) {
+export function codec(contract, words, mapHandles) {
   const records = contract.records;
   let floats;
   function floatView(){return floats??=new DataView(new ArrayBuffer(8));}
@@ -28,6 +28,22 @@ export function codec(contract, words) {
       const chars=Array.from(v),p=reserve(1+chars.length);
       words[p]=chars.length; chars.forEach((s,i)=>words[p+1+i]=s.codePointAt(0)); return p;
     }
+    if(t.startsWith("map:")){
+      const map = v instanceof Map;
+      if(!map && (!v || typeof v!=="object" ||
+         ![Object.prototype,null].includes(Object.getPrototypeOf(v))))throw TypeError("expected string-keyed map");
+      const entries=map?v.entries():Object.entries(v);
+      const n=map?v.size:entries.length, p=reserve(1+n);
+      words[p]=n;
+      let i=0;
+      for(const [key,item] of entries){
+        const pair=reserve(2);
+        words[p+1+i++]=pair;
+        words[pair]=put("string",key);
+        words[pair+1]=put(t.slice(4),item);
+      }
+      return mapHandles ? mapHandles.create(words,p) : p;
+    }
     if(t.startsWith("array:")||t.startsWith("seq:")){
       if(!Array.isArray(v)) throw TypeError("expected array");
       const p=reserve(1+v.length); words[p]=v.length;
@@ -47,6 +63,17 @@ export function codec(contract, words) {
     }
     if(t==="bool") return !!v;
     if(t==="string") return Array.from(words.subarray(v+1,v+1+words[v]),c=>String.fromCodePoint(c)).join("");
+    if(t.startsWith("map:")){
+      if(mapHandles)v=mapHandles.entries(words,v);
+      const object=contract.maps?.javascript==="object";
+      const result=object?Object.create(null):new Map();
+      for(let i=0;i<words[v];i++){
+        const pair=words[v+1+i],key=get("string",words[pair]),item=get(t.slice(4),words[pair+1]);
+        if(object)result[key]=item;
+        else result.set(key,item);
+      }
+      return result;
+    }
     if(t.startsWith("array:")||t.startsWith("seq:"))
       return Array.from(words.subarray(v+1,v+1+words[v]),x=>get(t.slice(t.indexOf(":")+1),x));
     return Object.fromEntries(Object.entries(records[t]).map(([k,kind],i)=>[k,get(kind,words[v+i])]));
@@ -64,6 +91,10 @@ export function createRunner(options={},instance) {
   if(!Number.isInteger(initial)||!Number.isInteger(maximum)||initial<limits.initialPages||
      maximum>limits.maximumPages||initial>maximum) throw RangeError("invalid memory range");
   const e=instance?.exports;
+  const mapHandles=e && contract.maps?.native==="host" ? options.maps : undefined;
+  if(e && contract.maps?.native==="host" &&
+     (typeof mapHandles?.create!=="function" || typeof mapHandles?.entries!=="function"))
+    throw TypeError("host map runner requires maps.create and maps.entries");
   const base=e ? e.__heap_base.value : 0;
   let pages=e ? e.memory.buffer.byteLength/65536 : initial;
   if(pages>maximum)throw RangeError("instance exceeds configured cap");
@@ -81,7 +112,7 @@ export function createRunner(options={},instance) {
         try {
           if(e) {if(!e.app_init(base,words.length)) throw Object.assign(RangeError("arena too small"),{code:2});}
           else initWords(words);
-          const data=codec(contract,words), argument=data.put(contract.input,input);
+          const data=codec(contract,words,mapHandles), argument=data.put(contract.input,input);
           const result=e?e.app_run(base,words.length,argument):runWords(words,argument);
           if(words[1])throw Object.assign(Error("portable query error "+words[1]),{code:words[1]});
           return data.get(contract.output,result);

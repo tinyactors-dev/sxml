@@ -60,6 +60,13 @@ def translate_sheet(path,entry):
             ' as '+param.get('as')+') {\n'+body+'\n};\n')
 
 
+def map_header(config, selections):
+    if config['native'] != 'host':
+        return ''
+    return ''.join(f'uint32_t {name}(uint32_t *words,uint32_t capacity,uint32_t value);\n'
+                   for name in ('app_map_entries','app_map_create') if name in selections)
+
+
 def shape(t):
     if t in ('f32','f64'): return 'xs:float' if t=='f32' else 'xs:double'
     if t=='u32': return 'xs:integer'
@@ -96,7 +103,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
         need(imported is not None and imported.find('include') is None,'expected a self-contained interface')
         interface.remove(inclusion)
         interface.extend(imported)
-    need(all(c.tag in ('record','function','static','memory') for c in interface),'invalid interface declaration')
+    need(all(c.tag in ('record','function','static','memory','maps') for c in interface),'invalid interface declaration')
     generated=specification.tag=='query' and 'generator' in specification.attrib
     source_key='generator' if generated else 'source'
     need(set(specification.attrib)=={source_key},'invalid source declaration')
@@ -104,6 +111,14 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
     if len(specification):
         need(generated and len(specification)==1 and transform is not None and
              not len(transform) and set(transform.attrib)=={'source','stylesheet'},'invalid source preparation')
+    maps = interface.findall('maps')
+    map_config = {'javascript': 'map', 'native': 'arena'}
+    if maps:
+        need(len(maps)==1 and not len(maps[0]) and set(maps[0].attrib)<=set(map_config),
+             'invalid map representation')
+        map_config.update(maps[0].attrib)
+        need(map_config['javascript'] in ('map','object') and map_config['native'] in ('arena','host'),
+             'unknown map representation')
     limits=None
     memories=interface.findall('memory')
     if memories:
@@ -125,9 +140,13 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
         name=f.attrib['name']
         need(name not in signatures and re.fullmatch(NAME,name),'duplicate or invalid function')
         signatures[name]=('fn'+str(len(signatures)), f.get('params','').split(), f.attrib['result'])
-    def valid(t):return t in ('u32','string','bool','f32','f64') or t in records or (t.startswith(('array:','seq:')) and valid(t.split(':',1)[1]))
+    def valid(t):return t in ('u32','string','bool','f32','f64') or t in records or (t.startswith(('array:','seq:','map:')) and valid(t.split(':',1)[1]))
     for fs in records.values(): need(all(valid(t) for t in fs.values()),'unknown field type')
     for _,ts,tr in signatures.values(): need(all(valid(t) for t in ts+[tr]),'unknown signature type')
+    boundary_types = [t for fields in records.values() for t in fields.values()]
+    boundary_types.extend(t for _,params,result in signatures.values() for t in [*params,result])
+    if any('map' in t.split(':')[:-1] for t in boundary_types):
+        frontend_mode='checked'
     entry=interface.attrib['entry']
     need(entry in signatures,'missing public function')
     input_t=interface.get('input')
@@ -193,6 +212,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
         static_values={}
         static_types={el.get('name'):el.get('type') for el in interface.findall('static')}
         def has_float(t,seen):
+            if t.startswith('map:'):return True
             if t.startswith(('array:','seq:')):return has_float(t.split(':',1)[1],seen)
             if t in records and t not in seen:return any(has_float(v,seen|{t}) for v in records[t].values())
             return t in ('f32','f64')
@@ -203,7 +223,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
                 continue
             # JSON folding loses signed zero and cannot carry infinities/NaN.
             # Keep float-bearing constants in the checked unit, including records.
-            if has_float(static_types[local],set()):
+            if 'map' in static_types[local].split(':')[:-1] or has_float(static_types[local],set()):
                 if frontend_mode=='auto':return build(app,dest,target,emit_ir,explain,passes,'checked')
                 if frontend_mode=='checked':continue
                 raise ValueError('floating static values require checked lowering')
@@ -284,7 +304,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             verify(program)
         exposed=set()
         def expose(t):
-            if t.startswith(('array:','seq:')):
+            if t.startswith(('array:','seq:','map:')):
                 expose(t.split(':',1)[1])
             elif t in records and t not in exposed:
                 exposed.add(t)
@@ -294,11 +314,15 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
         public['records']={k:v for k,v in records.items() if k in exposed}
         if checked is not None:
             public['errors']={str(code):name for name,code in compiler.errors.items()}
+        if maps or any('map' in t.split(':')[:-1] for t in boundary_types):
+            public['maps']=map_config
         if limits: public['memory']=limits
         c_choices,js_choices={},{}
         if target in ('native','all','wasm'):
-            (stage/'app.c').write_text(emit(program,False,c_choices))
-            (stage/'app.h').write_text('#pragma once\n#include <stdint.h>\nuint32_t app_init(uint32_t *words,uint32_t capacity);\nuint32_t app_run(uint32_t *words,uint32_t capacity,uint32_t input);\n')
+            (stage/'app.c').write_text(emit(program,False,c_choices,map_config))
+            if 'maps' in public:
+                public['maps']['imports']=[name for name in ('app_map_entries','app_map_create') if name in c_choices]
+            (stage/'app.h').write_text('#pragma once\n#include <stdint.h>\nuint32_t app_init(uint32_t *words,uint32_t capacity);\nuint32_t app_run(uint32_t *words,uint32_t capacity,uint32_t input);\n'+map_header(map_config,c_choices))
         if target in ('native','all'):
             sp.run([os.environ.get('CC','cc'),'-std=c17','-O2','-ffp-contract=off','-fno-math-errno','-ffreestanding','-fno-builtin','-c','app.c','-o','app.o'],cwd=stage,check=True)
             sp.run([os.environ.get('AR','ar'),'rcs','libapp.a','app.o'],cwd=stage,check=True)

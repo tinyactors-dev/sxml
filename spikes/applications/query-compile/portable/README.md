@@ -148,3 +148,23 @@ python3 portable/tests/qt4.py fn/characters fn/items-at fn/substring-before-last
 ```
 
 For the exact offline website replay on this machine, append `--site /tmp/sxml-link-build.7u5T6l/build/site --baseline /tmp/sxml-boundary-site-report.json`. The external inputs for the comparison suites include the prior scratch artifacts, WIT bindgen 0.46, jco, Node, GCC, objcopy, readelf and Zig. The portable artifacts themselves require only their target environment.
+
+### String-keyed map interfaces
+
+A layout such as `map:seq:u32` carries a map with string keys and sequences of unsigned integers as values. It preserves empty values, missing keys and member boundaries. The checked compiler also supports other atomic keys inside a query. Use `map:T` inside arrays, records or other maps to describe nested boundaries.
+
+```xml
+<application>
+  <interface entry="run">
+    <function name="run" params="map:seq:u32" result="map:seq:u32"/>
+    <maps javascript="object" native="host"/>
+  </interface>
+  <query source="main.xq"/>
+</application>
+```
+
+Omit `maps` for the defaults. JS accepts a native Map or a plain object with string keys and returns a Map. The `object` setting returns a null-prototype object, including for keys such as `__proto__`. Native and Wasm use caller-owned arena tables by default. A table starts with an entry count followed by one word offset per entry. Each entry holds a string offset and a value encoded according to its declared layout.
+
+With `native="host"`, each boundary map is an opaque 32-bit handle. The compiler declares the reachable operations in `app.h` and lists their names under `maps.imports` in `interface.json`. Core Wasm imports them from `env`. Both callbacks take the arena base, capacity in words and one argument. `app_map_entries` takes a handle and returns an arena table. `app_map_create` takes a table and returns a host handle. Offsets count words from the supplied base. The Wasm base itself is a byte address. Nested maps are handles in their enclosing tables. A provider can append words within capacity by advancing word zero. It can report an error through word one. A host that retains a map beyond evaluation must copy its data before the arena is reused. Keep host state scoped to each evaluation attempt when using retryable arenas.
+
+For a JS caller driving a host-configured Wasm instance, `createRunner({maps:{create,entries}}, instance)` uses those adapters to translate arguments and results. The adapters take a Uint32Array view and a table offset or handle. Native execution and standalone JS examples are in `tests/map_boundary.*`. Internal temporary XDM maps continue to use checked arena storage.

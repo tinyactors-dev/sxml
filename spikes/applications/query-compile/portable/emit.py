@@ -97,7 +97,8 @@ from pathlib import Path
 import re
 
 
-def emit(program,js,selections=None):
+def emit(program,js,selections=None,map_config=None):
+    host_maps = not js and map_config is not None and map_config["native"]=="host"
     if selections is None: selections={}
     lines=[]
     add=lines.append
@@ -133,6 +134,12 @@ def emit(program,js,selections=None):
             if fmt=='f64':return f'fp_store(c,0,{value})'
             return f'fp_single_bits({value})' if js else f'(FP32){{.f={value}}}.u'
         es=[expression(c) for c in n]
+        if k in ('map-entries','map-create'):
+            if not host_maps:
+                return es[0]
+            symbol = 'app_' + k.replace('-','_')
+            selections[symbol] = selections.get(symbol,0)+1
+            return f'host_{symbol}(c,{es[0]})'
         if k=='fp-math':
             name=n.get('name')
             primitive=('Math.' if js else 'fm_')+('pow' if name=='exp10' else name)
@@ -226,6 +233,21 @@ def emit(program,js,selections=None):
     mark(program.get('entry'))
     functions=[f for name,f in table.items() if name in used]
     add(JS_HEADER if js else C_HEADER)
+    if host_maps:
+        for operation in ('map-entries','map-create'):
+            if any(f.find('.//'+operation) is not None for f in functions):
+                symbol = 'app_' + operation.replace('-','_')
+                add('#if defined(__wasm__)')
+                add(f'__attribute__((import_module("env"),import_name("{symbol}")))')
+                add('#endif')
+                add(f'extern uint32_t {symbol}(uint32_t *,uint32_t,uint32_t);')
+                add(f'static uint32_t host_{symbol}(Ctx *c,uint32_t v) {{')
+                add('    if(c->error)return 0;')
+                add('    uint32_t before=c->p[0];')
+                add(f'    uint32_t r={symbol}(c->p,c->cap,v);')
+                add('    if(c->p[1])return bad(c,c->p[1]);')
+                add('    if(c->p[0]<before || c->p[0]>c->cap)return bad(c,1);')
+                add('    return r;\n}')
     if any(n.tag.startswith('fp-') for f in functions for n in f.iter()):
         helpers=Path(__file__).with_name('ieee.js.in' if js else 'ieee.c.in').read_text()
         if not any(n.tag in ('fp-parse','fp-calc','fp-text') for f in functions for n in f.iter()):

@@ -1238,6 +1238,14 @@ class Compiler:
         return b.vector([element(items,lit(0))])
 
     def pack_body(self,b,t,v):
+        if t.startswith('map:'):
+            raw=b.bind(op('map-entries',v))
+            pairs=builder(b)
+            def import_entry(bb,entry,i):
+                key=box(bb,STR,read(entry))
+                self.add_pair(bb,pairs,key,self.pack(bb,t[4:],data(entry)))
+            each(b,raw,import_entry)
+            return value(b,MAP,finish(b,pairs))
         if t=='f32':return value(b,FLOAT,op('fp-calc',lit(1),lit(13),v,lit(0)))
         if t=='f64':return value(b,DOUBLE,op('fp-calc',lit(0),lit(8),v,lit(0)))
         if t in ('u32','string','bool'):return value(b,{'u32':INT,'string':STR,'bool':BOOL}[t],v)
@@ -1259,6 +1267,14 @@ class Compiler:
             each(b,s,lambda bb,it,i:push(bb,p,self.unpack(bb,t[4:],bb.vector([it]))))
             return finish(b,p)
         it=single(b,s)
+        if t.startswith('map:'):
+            pairs=typed(b,it,MAP);entries=vector_space(b,read(pairs))
+            def export_entry(bb,entry,i):
+                key=typed(bb,read(entry),STR)
+                payload=self.unpack(bb,t[4:],data(entry))
+                bb.write(entries,add1(i),bb.record([key,payload]))
+            each(b,pairs,export_entry)
+            return b.bind(op('map-create',entries))
         if t.startswith('array:'):
             arr=typed(b,it,ARRAY);p=vector_space(b,read(arr))
             each(b,arr,lambda bb,member,i:bb.write(p,add1(i),self.unpack(bb,t[6:],member)))

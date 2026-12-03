@@ -4,7 +4,7 @@ from .frontend import need
 
 IDENT=re.compile(r'[A-Za-z][A-Za-z0-9_]*\Z')
 BINARY=set('add sub mul div mod eq ne lt le gt ge index and fp-parse'.split())
-UNARY={'read','alloc','not','fail','fp-sqrt'}
+UNARY={'read','alloc','not','fail','fp-sqrt','map-entries','map-create'}
 
 def word(s):
     return s is not None and re.fullmatch(r'0|[1-9][0-9]{0,9}',s) and int(s)<=0xffffffff
