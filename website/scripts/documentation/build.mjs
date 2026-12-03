@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join, relative, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { load } from '@tinyactors/sxml'
 import { readC } from './c-api.mjs'
@@ -93,6 +93,7 @@ for (const entry of js) {
 }
 const cliHelp = join(authoring, 'cli-help')
 const commands = readdirSync(cliHelp).map(file => basename(file, '.txt')).filter(name => name !== 'index')
+const commandHelp = new Map(commands.map(name => [name, read(join(cliHelp, name + '.txt')).trimEnd()]))
 const references = new Map([...c, ...js].map(entry => [entry.name, entry.url]))
 for (const entry of c) {
   for (const field of entry.fields) references.set(entry.name + '.' + field.name, entry.url + '-' + field.name)
@@ -106,11 +107,18 @@ for (const namespace of ['array', 'bin', 'data', 'exi', 'exsl', 'file', 'fn', 'm
   }
 }
 
+for (const file of readdirSync(join(site, "reference", "xslt-reference"))) {
+  if (file.endsWith(".md") && file !== "index.md") {
+    const name = basename(file, ".md")
+    references.set("xsl:" + name, "/reference/xslt-reference/" + name)
+  }
+}
 function reference(value) {
   const target = references.get(value)
   if (!target) throw new Error('Unknown reference symbol ' + value)
   return markdownLink(code(value), target)
 }
+references.set('fn:put', '/guide/updates#fn-put')
 const jsReceivers = {
   sxml: 'Sxml', processor: 'Processor', value: 'Value', book: 'Value',
   query: 'XQuery', expression: 'XPathExpression', stylesheet: 'Stylesheet',
@@ -118,7 +126,10 @@ const jsReceivers = {
 }
 function targetFor(label) {
   const command = label.match(/^sxml\s+([a-z]+)(?:\s+--([\w-]+))?/)
-  if (command && commands.includes(command[1])) {
+  if (command && commandHelp.has(command[1])) {
+    if (command[2] && !helpOptions(commandHelp.get(command[1])).some(option => option.name === command[2])) {
+      throw new Error('Unrecognized option in command reference ' + label)
+    }
     return '/reference/cli/' + command[1] + (command[2] ? '#option-' + command[2] : '')
   }
   const token = label.split(/[\s(#]/)[0]
@@ -148,12 +159,16 @@ function crosslink(markdown, { bare = false, strict = false } = {}) {
         return target ? markdownLink(part, target) : part
       }
       if (!bare) return part
-      return part.replace(/\b(?:sxml_\w+|(?:fn|tree-sitter|array|map|math|bin|file):[\w-]+|SXML_[A-Z0-9_]+)\b/g,
+      return part.replace(/\b(?:sxml_\w+|(?:fn|tree-sitter|array|map|math|bin|file|xsl):[\w-]+|SXML_[A-Z0-9_]+)\b/g,
         value => references.has(value) ? reference(value) : value)
     }).join('')
   }).join('\n')
 }
 
+const apiLookup = language => body(
+  '<script setup>\nimport ApiLookup from "../../.vitepress/theme/ApiLookup.vue"\n</script>',
+  '<ApiLookup language="' + language + '" />',
+).trim()
 const tocLine = entry => markdownLink(code(entry.name), entry.url)
 function signatureLinks(entry, lookup) {
   return words(entry.signature).filter(name => name !== entry.name && lookup.has(name)).slice(0, 7).map(reference)
@@ -206,6 +221,7 @@ write('reference/c/index.md', body(
   heading(1, 'Public C API'),
   'Find the contract for a function or type by public header. Each entry includes its declaration and links to the source used for this site build.',
   '[Start with the C embedder guide](/guide/c) · [Machine-readable API inventory](/api/c.json)',
+  apiLookup('c'),
   '## Public headers',
   ...[...cGroups].filter(([, group]) => group.entries.length).map(([id, group]) =>
     '- ' + markdownLink(group.title, '/reference/c/' + id) + ' · ' + code('sxml/' + id + '.h') + '\n  ' + group.body),
@@ -254,6 +270,7 @@ write('reference/javascript/index.md', body(
   heading(1, 'JavaScript and TypeScript API'),
   'The package exports the WebAssembly loader, processors, compiled programs, values, stream adapters, and types for requests and results.',
   '[Start with the JavaScript guide](/guide/javascript) · [Machine-readable API inventory](/api/javascript.json)',
+  apiLookup('javascript'),
   '## API reference',
   ...jsSidebar.slice(1).map(item => '- ' + markdownLink(item.text, item.link)),
   '## TypeScript definitions',
@@ -286,7 +303,7 @@ function optionsSection(options) {
   ).trim())).trim()
 }
 for (const command of commands) {
-  const help = read(join(cliHelp, command + '.txt')).trimEnd()
+  const help = commandHelp.get(command)
   const [summary, , usage] = help.split('\n')
   const description = summary.split(' - ')[1]
   const helpBody = help.split('\n\n').slice(2).join('\n\n').split('\nOptions:\n')[0]
@@ -315,7 +332,12 @@ write('reference/cli/index.md', body(
   '# SXML CLI',
   'Work with XML and EXI files, query data, run stylesheets, and validate documents. Results go to stdout and diagnostics to stderr. A file operand of ' + code('-') + ' reads stdin where documented.',
   '## Install',
-  crosslink(cliReadme.get('Install') ?? ''),
+  crosslink(cliReadme.get('Install') ?? '').replace('README.md says', '[README.md](' + repository + '/blob/' + commit + '/README.md#install) says'),
+  '[Download prebuilt CLI releases](' + repository + '/releases/latest)',
+  '## First query',
+  'Pipe a small XML document from a POSIX shell and select the name of the queued job.',
+  block('sh', read(join(authoring, 'examples', 'cli-quickstart.sh'))),
+  'The result is the string ' + code('"build"') + '. Save a longer XPath expression in a file and use [the XQuery command](/reference/cli/xquery) to run it without shell quoting.',
   '## Commands',
   ...commands.map(command => '- ' + markdownLink(code('sxml ' + command), '/reference/cli/' + command) +
     ' · ' + cliInventory[command].description),
@@ -327,7 +349,12 @@ write('reference/cli/index.md', body(
   body('::: details Global help output', block('text', globalHelp), ':::'),
 ))
 
-const exampleFile = /\{\{example:([a-z0-9.-]+)\}\}/g
+const exampleFile = /\{\{example:([A-Za-z0-9.-]+)\}\}/g
+const exampleDirectory = join(authoring, 'examples')
+for (const name of readdirSync(exampleDirectory)) {
+  write('public/api/examples/' + name, read(join(exampleDirectory, name)))
+}
+const exampleLanguages = { '.c': 'c', '.xq': 'xquery', '.mjs': 'js', '.html': 'html', '.txt': 'cmake' }
 const guideSidebar = [{ text: 'Documentation', link: '/guide/' }]
 const agentTopics = []
 for (const page of pages) {
@@ -338,7 +365,7 @@ for (const page of pages) {
   for (const section of page.sections) {
     let details = crosslink(section.body, { strict: true })
     details = details.replace(exampleFile, (_, file) =>
-      block(file.endsWith('.c') ? 'c' : 'js', read(join(authoring, 'examples', file))))
+      block(exampleLanguages[extname(file)], read(join(exampleDirectory, file))))
     if (section.audience === 'agent') {
       guide.push(body('::: details ' + section.title, details, ':::').trim())
     } else {
@@ -365,6 +392,10 @@ guideSidebar.push({ text: 'JavaScript binding recipes', link: '/guide/javascript
 write('guide/sidebar.json', JSON.stringify({ guide: guideSidebar, c: cSidebar, javascript: jsSidebar, cli: cliSidebar }, null, 2))
 write('public/api/c.json', JSON.stringify({ commit, modules, symbols: c }, null, 2))
 write('public/api/javascript.json', JSON.stringify({ commit, symbols: js }, null, 2))
+for (const [language, entries] of [['c', c], ['javascript', js]]) {
+  write('public/api/lookup-' + language + '.json',
+    JSON.stringify(entries.map(({ name, kind, url }) => ({ name, kind, url }))))
+}
 write('public/api/cli.json', JSON.stringify({ commit, commands: cliInventory }, null, 2))
 write('public/llms.txt', body('# SXML',
   '> Portable XML, XPath, XQuery, XSLT, XSD and EXI toolchain for native and WebAssembly hosts.',

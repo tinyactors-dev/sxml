@@ -10,7 +10,9 @@
     "check:playground": "node scripts/check-estonia-playground.mjs",
     "prebuild": "../tools/build-site-docs.sh && ../tools/build-book-listings.sh",
     "build": "vitepress build",
-    "preview": "vitepress preview"
+    "preview": "vitepress preview",
+    "check:docs": "node scripts/documentation/check.mjs",
+    "postbuild": "npm run check:docs"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

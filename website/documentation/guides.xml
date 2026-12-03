@@ -31,12 +31,27 @@ The [documentation index for agents](/llms.txt) links to the API inventories, do
   <page id="c" title="Embed SXML in C">
     <summary>Use the C library when your application needs direct access to XDM values, control over resources, or a custom reader, storage source, or output sink.</summary>
     <section title="Link the library"><![CDATA[
-Add the repository as a CMake subdirectory and link the public target:
+For a minimal native project, create a directory and vendor the source:
 
-```cmake
-add_subdirectory(sxml)
-target_link_libraries(my_app PRIVATE sxml)
+```sh
+mkdir sxml-demo
+cd sxml-demo
+git clone --depth 1 --branch v0.5.0 --recurse-submodules https://github.com/tinyactors-dev/sxml.git
 ```
+
+Save the [CMakeLists.txt](/api/examples/CMakeLists.txt) and [c-quickstart.c](/api/examples/c-quickstart.c) files next to that checkout. The CMake file links the public target:
+
+{{example:CMakeLists.txt}}
+
+Configure and build with CMake 3.24 or newer, a C17 compiler and Ninja. From a POSIX shell:
+
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build --target queued_jobs
+./build/queued_jobs
+```
+
+The example prints `Queued jobs: 1`. On Windows, run the generated `queued_jobs.exe`. To build against another release or the development branch, change the checkout and use the matching API declarations.
 
 Include the headers for the parts you use. Start with [processor and host services](/reference/c/processor), then add [XPath](/reference/c/xpath), [XQuery](/reference/c/xquery), or [XSLT](/reference/c/xslt). Use the [public API index](/reference/c/) to look up an identifier you encounter in an example.
 
@@ -74,8 +89,24 @@ npm install @tinyactors/sxml
 
 Use `Value.serialize` with the method requested by the caller. An adaptive string representation is useful for inspecting mixed XDM values, while `json` produces JSON from suitable XDM values. Keep values within the processor that made them. Dispose of values and compiled objects explicitly when their lifetime ends and dispose of the processor last.
 ]]></section>
-    <section title="Node, a browser, or a worker"><![CDATA[
-In Node, the default loader uses the package asset. In a bundled application, let your bundler expose the Wasm asset as a URL and call `load` with it. When serving it yourself, return `application/wasm` and keep optional data assets available for the features you enable.
+    <section title="Node, a browser, or a worker"><![CDATA[In Node.js 22.18 or newer, the default loader uses the package asset. In a browser, serve the Wasm asset with the `application/wasm` type.
+
+
+For a minimal Vite project, create a directory and install the dependencies. Save the <a href="/api/examples/browser-quickstart.html" download>browser starter</a> as `index.html` in that directory.
+
+```sh
+npm init -y
+npm install @tinyactors/sxml
+npm install --save-dev vite
+npx vite
+```
+
+Open the URL Vite prints. The page displays `build`.
+
+{{example:browser-quickstart.html}}
+
+The `?url` suffix asks Vite to emit the package asset and pass its served URL to `load`. With another bundler, expose the packaged `@tinyactors/sxml/sxml.wasm` asset using the bundler’s URL mechanism or provide its served URL explicitly.
+
 
 The normal evaluate and compile methods are synchronous once the module is loaded. Put costly jobs in a worker and post input, settings, and serialized output across the message boundary. Create the processor inside that worker. Keep the module warm across jobs when startup would dominate small evaluations.
 
@@ -100,7 +131,7 @@ Initialize Wasm once per worker. Send operations as plain serializable messages 
   <page id="execution" title="Queries, transformations, and XDM">
     <summary>Choose an expression or program, supply the data it runs against, and decide how to consume its result.</summary>
     <section title="Choose the language boundary"><![CDATA[
-[XPath](/reference/xpath) is an expression language for selection, computation, and transformation of XDM values. [XQuery](/reference/xquery) adds modules, user-defined functions, FLWOR expressions, and update expressions. [XSLT](/reference/xslt) gives you rule dispatch, modes, templates, and result documents. Pick XPath for a reusable expression inside a host, XQuery for an analysis pipeline with queries and modules, and XSLT when matching rules and output structures guide the transformation.
+[XPath](/reference/xpath) is an expression language for selection, computation, and transformation of XDM values. [XQuery](/reference/xquery) adds modules, user-defined functions, FLWOR expressions, and update expressions. [XSLT](/reference/xslt) gives you rule dispatch, modes, templates, and result documents. Pick XPath for a reusable expression inside a host, XQuery for an analysis pipeline with queries and modules or [tree updates](/guide/updates), and XSLT when matching rules and output structures guide the transformation.
 ]]></section>
     <section title="Understand what travels through a query"><![CDATA[
 An XML input becomes document and element nodes with identity and document order. An XDM sequence can contain nodes, atomic values, arrays, maps, or functions. A sequence of three integers is different from one array item that happens to contain three integers. Use `fn:parse-xml` or `fn:parse-json` when turning text into values inside an expression. Use [serialization](/guide/formats) to make output for a person or another process.
@@ -127,7 +158,7 @@ Streaming input alone does not bound total memory. A query that sorts all matche
 ]]></section>
     <section title="Connect a reader, a builder, and a sink"><![CDATA[
 - In C, `sxml_xml_parser_parse_reader` takes an `sxml_byte_reader` and an `sxml_tree_builder`. Set `sxml_xml_parse_request.uses_direct_reader` for the direct reader and use the parse profile that its header supports. Null entity and validator hooks leave external entities unread and DTD validation disabled.
-- In the CLI, `sxml transform --stream` selects stylesheet streaming. `sxml xquery --direct-xml` selects a reader and can still build a tree. The [transform command reference](/reference/cli/transform) covers its input modes.
+- In the CLI, `sxml transform` streams the principal input when the selected stylesheet mode declares `streamable="yes"` and its rules are guaranteed streamable. Use `--initial-mode` to select a named mode. `sxml xquery --direct-xml` selects a reader and can still build a tree. The [transform command reference](/reference/cli/transform) covers its input modes.
 - In JavaScript, the [binding recipes](/guide/javascript-recipes#streaming) show the input and output contracts, including the distinction between synchronously available input and async browser I/O.
 ]]></section>
     <section title="Incremental processing contract" audience="agent"><![CDATA[
@@ -145,6 +176,8 @@ The [snapshot storage API](/reference/c/storage) contracts stop at the storage b
 Expose generation, extent, and operations through `sxml_storage_source`. Create a bounded `sxml_storage_reader`, select a range with `sxml_storage_reader_begin`, and use `sxml_storage_reader_poll` until ready. The ready bytes are borrowed through `sxml_storage_reader_clear` or `sxml_storage_reader_destroy`. Optional loans let a mapped host return a view when bytes are address-stable. For pending reads, preserve the ticket, wait for the host to report progress and poll again.
 
 For a suitable native signed 64-bit little-endian column, `sxml_storage_integer_import_create` and `sxml_storage_integer_import_poll` return an owned XDM sequence when ready. The read window limits the batch in flight. The complete result still needs room in the item heap.
+
+For native integrations, the [C storage examples](https://github.com/tinyactors-dev/sxml/blob/main/docs/STORAGE_INTERFACE.md#read-from-an-immutable-snapshot) show a complete read callback flow and a staging writer. The [indexed OSM runner](https://github.com/tinyactors-dev/sxml/tree/main/examples/indexed-pages) shows how the host selects values before it binds them into XQuery.
 ]]></section>
     <section title="Publish from staging"><![CDATA[
 Use `sxml_storage_writer_create` to take ownership of private staging and `sxml_storage_writer_output` to supply a sink for output. Publish with `sxml_storage_writer_publish` against the generation you read, then close through `sxml_storage_writer_destroy`. Use a separate new generation identifier. If another writer wins, restart against the new snapshot as appropriate. If the publication outcome is unknown, resolve the authoritative pointer before retrying or cleaning up staging.
@@ -165,7 +198,16 @@ Pin the source generation and immutable extent on retain. Validate length, offse
 Tree-sitter is useful for source-aware reporting, extracting declarations, and finding embedded languages. Its syntax tree reflects grammar decisions, while binding, type checking and semantic normalization remain passes you define. The [book](/book/) shows how to move from this kind of parse result to a compiler.
 ]]></section>
     <section title="Query a syntax tree"><![CDATA[
-Run `tree-sitter:languages` to see the registered language IDs. Then evaluate `tree-sitter:parse` with source text and that language. Inspect the returned XML first so your selectors reflect its actual node names and capture data. A grammar that recognizes syntax can produce trees for input with errors, which is useful in an editor. A build step should define what counts as an acceptable parse.
+Use `tree-sitter:languages` to see the registered language IDs. The packaged CLI includes common grammars such as C, JavaScript, JSON, Markdown, Python, and TypeScript.
+
+```sh
+sxml xpath 'tree-sitter:languages()'
+```
+ Then evaluate `tree-sitter:parse` with source text and that language. Inspect the returned XML first so your selectors reflect its actual node names and capture data. A grammar that recognizes syntax can produce trees for input with errors, which is useful in an editor. A build step should define what counts as an acceptable parse.
+
+This XQuery gets the name from a JavaScript variable declaration. Save it as `source-code.xq` and run `sxml xquery source-code.xq` to print `x`.
+
+{{example:source-code.xq}}
 
 The CLI supports `--code-language` for [XPath](/reference/cli/xpath#option-code-language), [XQuery](/reference/cli/xquery#option-code-language), and [transform](/reference/cli/transform#option-code-language). Native embedders use `sxml_source_code_language` registrations. JavaScript hosts can load supported Wasm grammars through the source-code feature. The [binding recipes](/guide/javascript-recipes#code-languages) include loading that asset.
 ]]></section>
@@ -237,4 +279,21 @@ A relational database is useful when stable relational keys and managed persiste
 Report exact commits, data checksums, capability settings, query outputs, and cold or warm conditions. Include representative scans, selective lookups and empty results. Measure allocator and process memory at import and evaluation. Use instruction counts when isolating a change in evaluator work and wall time when testing an end-to-end cold or warm workload.
 ]]></section>
   </page>
+  <page id="updates" title="Update a document with XQuery">
+  <summary>Use updating expressions to describe changes to a tree, then choose how the application receives and publishes the updated document.</summary>
+  <section title="Apply updates before publishing"><![CDATA[
+Query an XML tree to locate a target, then use an updating expression such as `insert node`, `delete node`, or `replace value of node`. During evaluation the engine collects changes in a pending update list and applies them to produce a new tree. An ordinary query can return XDM results, while an updating query uses an update delivery path.
+
+```xquery
+replace value of node /jobs/job[@name = "build"]/@status with "done"
+```
+
+Use [CLI XQuery](/reference/cli/xquery) to write the resulting context document to stdout or a separate output file. In JavaScript, check `XQuery.isUpdating` and supply `UpdateSink.updatedTree` to receive the new value and its original. C callers use the [XQuery C API](/reference/c/xquery) and a configured update sink.
+]]></section>
+  <section title="fn:put {#fn-put}"><![CDATA[
+The function schedules the storage of a document or element at a URI. The native application handles delivery through its put callback. The CLI exposes the explicit [allow-put option](/reference/cli/xquery#option-allow-put) and the JavaScript binding calls `UpdateSink.putDocument`. The update fails with `FOUP0002` when no destination is available. If an application needs multiple outputs to become visible as a unit, stage and coordinate publication in the host.
+
+See the [XQuery Update specification](https://www.w3.org/TR/xquery-update-30/#id-func-put) for argument constraints and the pending update list semantics.
+]]></section>
+</page>
 </documentation>

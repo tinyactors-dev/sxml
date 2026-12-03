@@ -49,14 +49,17 @@ export function readJavaScript(root, typeDirectory) {
   const checker = program.getTypeChecker()
   const exports = checker.getExportsOfModule(checker.getSymbolAtLocation(program.getSourceFile(entry)))
   const symbols = []
-  function add(name, node, kind, owner, symbol) {
+  function add(name, node, kind, owner, symbol, overloads = []) {
     const source = node.getSourceFile()
     const file = relative(root, source.fileName)
     symbols.push({
       name, owner, kind, file,
       line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-      lastLine: source.getLineAndCharacterOfPosition(node.body?.getStart(source) ?? node.end).line + 1,
-      signature: signature(node, source), prose: documentation(checker, node, symbol),
+      lastLine: source.getLineAndCharacterOfPosition(
+        overloads.at(-1)?.end ?? node.body?.getStart(source) ?? node.end,
+      ).line + 1,
+      signature: (overloads.length ? overloads : [node]).map(declaration => signature(declaration, source)).join('\n'),
+      prose: documentation(checker, node, symbol),
     })
   }
   for (const exported of exports) {
@@ -73,8 +76,12 @@ export function readJavaScript(root, typeDirectory) {
         const short = member.name?.getText() ?? (ts.isConstructorDeclaration(member) ? 'constructor' : undefined)
         if (!short || seen.has(short)) continue
         seen.add(short)
+        const overloads = ts.isMethodDeclaration(member) && !member.body
+          ? node.members.filter(candidate => ts.isMethodDeclaration(candidate) && !candidate.body &&
+            candidate.name.getText() === short && !excluded(candidate))
+          : []
         add(exported.name + '.' + short, member, ts.isMethodDeclaration(member) || ts.isConstructorDeclaration(member)
-          ? 'method' : 'property', exported.name, member.name && checker.getSymbolAtLocation(member.name))
+          ? 'method' : 'property', exported.name, member.name && checker.getSymbolAtLocation(member.name), overloads)
       }
     }
   }

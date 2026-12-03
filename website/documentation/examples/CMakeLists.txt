@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.24)
+project(queued_jobs LANGUAGES C)
+
+add_subdirectory(sxml EXCLUDE_FROM_ALL)
+add_executable(queued_jobs c-quickstart.c)
+target_compile_features(queued_jobs PRIVATE c_std_17)
+target_link_libraries(queued_jobs PRIVATE sxml)
+if(UNIX)
+    target_link_libraries(queued_jobs PRIVATE m)
+endif()
