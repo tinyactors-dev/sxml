@@ -58,68 +58,101 @@ reader mapped the image read-only and got the same answer in 10.31 ms
 median, with 33.0 MiB peak RSS. The reader exercises a sealed image and
 one integer scan. It has no XML tree, XQuery execution, or Wasm runtime.
 
-## Library design
+## What SQLite's VFS teaches us
 
-Keep the sequential byte-reader interface for parsing and streaming.
-A second, optional host interface should let reusable query data acquire
-bounded byte ranges of an immutable image. SQLite's VFS is a useful
-reference for the boundary between the engine and the host. The SXML
-interface can start with immutable reads and explicit view lifetimes.
-The EXPath File interface already covers operations invoked from a query.
-It remains a separate capability.
+SQLite separates physical layout, page management, and host I/O. The
+B-tree defines the format. The pager fetches and manages pages and owns
+transaction and recovery semantics. The VFS supplies host operations.
+Different connections can use different implementations, and SQLite can
+wrap an implementation to trace or inject failures. It also exposes a
+separate page-cache interface. For SXML, the corresponding separation is
+the image format, the component that manages cached and borrowed ranges,
+and the host that supplies bytes. Cache and format decisions belong
+above the host interface. [Architecture](https://www.sqlite.org/arch.html) · [VFS](https://www.sqlite.org/vfs.html) · [Page cache interface](https://www.sqlite.org/c3ref/pcache_methods2.html)
 
-Begin with data that is already mostly relocatable. Typed columns,
-attribute postings and node IDs can use fixed-width values and relative
-offsets. Each image section needs its encoding, bounds and version
-checked when it opens. A stored name or schema type must have a stable
-image identifier that can be resolved into the current processor's
-registry. A resolved tree node remains valid for the lifetime promised
-by the tree API. A page cache or mapped region must pin borrowed bytes
-for as long as that contract allows the caller to read them.
-
-The in-memory arena and a future compact full-tree image need separate
-measurements from workload-specific projections. A general image must
-preserve document order, node identity, lexical values, namespace
-bindings, and schema annotations. A projected image can omit fields
-when the compiler proves the workload cannot observe them. The generic
-evaluator and register operators should use the same validated views so
-a storage change does not lose the fast path.
-
-| Host | Initial implementation |
+| What the implementation exposed | Consequence for SXML |
 | --- | --- |
-| Native library | Caller-owned memory and borrowed byte ranges through host operations |
-| CLI | Native file mapping for a sealed image, with an ordinary buffered reader as fallback |
-| Browser Wasm | Buffers in linear memory and an optional bounded host-backed cache, with storage access through the application or worker |
-| WASI | Buffered host file ranges when permitted by the runtime, with the same in-memory option |
+| SQLite made `xFetch` and `xUnfetch` optional and falls back to copying reads. Its mmap documentation describes workload-dependent speed, signals on mapped I/O failure, and platform-specific truncation behavior. [Memory-mapped I/O](https://www.sqlite.org/mmap.html) | Make a checked copying read the portable path. A mapping is an optional borrowed view with an explicit lifetime. Restrict mappings to stable sources the host can guarantee will stay intact. A read-only mapping alone cannot guarantee that. |
+| SQLite's corruption notes describe lost POSIX locks, incompatible locking protocols, and unreliable sync. WAL improves concurrent reads and writes but ordinarily relies on same-host shared memory. The `immutable=1` option drops locking and change detection by trusting a promise about the file. [Corruption cases](https://www.sqlite.org/howtocorrupt.html) · [WAL](https://www.sqlite.org/wal.html) · [Immutable URI option](https://www.sqlite.org/uri.html#uriimmutable) | Pin a specific immutable generation for every read session. A URL, pathname or read-only handle can refer to changing content. Model writing, publishing, and reclaiming generations explicitly before selecting an API. |
+| SQLite's browser team documents different OPFS adapters for concurrency and performance. The `opfs` proxy requires cross-origin isolation headers for its shared-memory bridge. The faster `opfs-sahpool` has tighter concurrency limits. Roy Hashimoto's `wa-sqlite` experiments show how worker support, browser APIs, and locking strategies change those trade-offs. [SQLite Wasm persistence](https://sqlite.org/wasm/doc/trunk/persistence.md) · [Hashimoto's implementation notes](https://github.com/rhashimoto/wa-sqlite/discussions/315) | Treat immediate completion and suspended I/O as different outcomes of a read. Account for worker cancellation, quota, and cross-tab access from the start. Keep ordinary browser reads possible without a synchronous bridge or deployment headers. |
+| Phiresky's read-only HTTP VFS shows that indexed queries can fetch a tiny part of a static database. The author also reports the trade-off between request overhead and transferred bytes. Enberg and coauthors studied moving the async boundary into a SQLite-style executor to let a runtime schedule useful work while reads are pending. [HTTP VFS author report](https://phiresky.github.io/blog/2021/hosting-sqlite-databases-on-github-pages/) · [Asynchronous I/O paper](https://penberg.org/papers/penberg-edgesys24.pdf) | Give the range manager room to coalesce and prefetch. Put suspension at a point where the executor owns its state. Measure cold request counts, bytes, cancellation latency and time to first result, along with warm throughput. |
 
-A browser host can use OPFS or another storage system for a backing
-store. Its asynchronous reads and ownership should be handled outside
-the synchronous evaluator or through an explicit suspension boundary.
-Native pointers and file descriptors stay out of an image.
+## Storage model for review
 
-## Execution strategy
+### Images and publication
 
-- Use the existing streaming path for a single forward pass. Report the
-  chosen execution mode so CLI callers can tell whether a query retained
-  a tree.
-- Use small projected structures for repeated relational work when the
-  compiler knows the observed fields. For example, a join over a
-  reopenable source can collect selected way references and resolve them
-  in a second pass, or reuse a compact node index. A non-rewindable input
-  needs an explicit spool policy for plans that require replay.
-- Retain the full tree when the program needs general navigation, node
-  identity or a complete result tree. Separate the hot structural fields
-  from optional source locations and large values before attributing
-  gains to file-backed storage.
-- Apply the same rule to schema validation. Type annotations and selected
-  typed values can stream, while document-scoped keys, references, or
-  assertions can require additional state.
+An image can contain a complete compact tree, a derived projection, or
+an index tied to a specific tree generation. A reusable image needs an
+explicit format version, stable document and section identities, and
+validation of lengths, offsets, encoding and schema identifiers.
+Projections declare the data they cover. The planner must prove the
+consumer only needs that data. Full images preserve document order,
+identity within an open snapshot, lexical values, namespace bindings
+and observable schema information. Updates and new schema annotations
+must not reuse stale projections.
 
-The next implementation slice would expose a sealed, bounded typed
-column to an existing register operator with both memory-backed and
-native mapped hosts. Compare build time, stored bytes, first query,
-repeated queries, anonymous versus file-backed RSS, and output parity.
-Then add one ordered posting-list operator and verify it through the
-library, CLI, and Wasm before choosing a public storage interface.
+Build in private storage or spill to a bounded temporary store. Seal
+and validate the result before publishing a new generation. Readers
+hold their generation for the duration of a query, including suspended
+queries and live node handles. Publication switches which generation
+new readers open. Reclaim old storage after its last reader releases
+it. A failed build leaves the last published generation accessible.
 
-[SQLite VFS](https://www.sqlite.org/vfs.html) · [SQLite memory-mapped I/O](https://www.sqlite.org/mmap.html)
+The host must distinguish successful publication from durability
+across a crash or power loss. Temporary images can be rebuildable.
+Durable publication depends on the host's data and metadata commit
+guarantees. A future requirement for independent writers to modify a
+shared tree in place would need a separate transaction and recovery
+design. Snapshot replacement covers complete rebuilds and leaves room
+for later copy-on-write sections.
+
+### Range management and host I/O
+
+The core owns logical ranges, the cache budget, pin accounting, and
+fallbacks. A host opens a specific generation with a known extent and
+provides positional reads into caller-owned storage. It can optionally
+lend stable ranges. A view carries a lifetime or release token. It
+cannot survive eviction, remapping, or Wasm memory growth unless the
+backend guarantees it. Existing XDM values that outlive a page access
+need owned data or a longer-lived pin that counts toward the budget.
+Track memory needed to build an image too, including temporary copies.
+
+The executor needs to distinguish completion, a pending read, EOF or a
+short read, and a terminal error. Cancellation must release any
+outstanding I/O and pins. Eviction must stop at live pins, and the
+executor needs a defined response when its budget cannot accommodate
+them. Check offsets and lengths before issuing I/O. On HTTP, bind all
+reads to the same immutable URL or strong version validator and reject
+a version change. Treat truncation of mapped content as a backend
+failure case when selecting a mapping policy.
+
+| Host | Expected path |
+| --- | --- |
+| Native library | Caller-owned buffers and a host-provided positional reader. A mapping-capable host may lend stable views. |
+| CLI | Select the execution mode according to the compiled query and the source. Files may support rereads, while stdin remains sequential. Use bounded temporary storage only when the caller's policy allows spooling. |
+| Browser Wasm | Read through buffers in linear memory, with a bounded cache and a resumable request path. OPFS and HTTP are host choices. Multi-tab readers keep separate snapshot lifetimes. |
+| WASI | Use permitted file ranges or caller buffers. Mapping and durable publication are host capabilities. |
+
+## How to exercise the design
+
+Test the same reader and writer contract before freezing it. Run a
+streamed arithmetic scan on stdin, a two-pass join on a replayable
+source, and the repeated join and grouping against a published image.
+Use native buffered files, native mapped files, and a browser Worker
+with delayed reads. Also exercise a complete tree containing namespaces,
+source locations, and schema annotations. Streaming validation can
+carry types as events arrive. Document-wide keys and assertions may
+need retained state.
+
+Use a fault-injection host early, as SQLite does. Exercise short reads,
+disk or quota exhaustion, cancellation during a pending read, eviction
+while nodes are live, and a source version changing mid-query. Interrupt
+publication between stages and reopen with a second reader. Confirm
+that each reader sees one complete generation. Compare peak anonymous
+and file-backed memory, temporary and published bytes, cold and warm
+latency, and answer parity. [SQLite I/O and crash testing](https://sqlite.org/testing.html#anomaly_testing)
+
+The typed column remains a useful first test fixture. It exercises only
+one layout and one operator. Pin lifetimes, publication, bounded
+memory, and resumability need coverage alongside it before we choose
+public C signatures or promise a stable image format.
