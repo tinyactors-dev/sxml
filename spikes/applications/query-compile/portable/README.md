@@ -231,7 +231,7 @@ For untyped source documents the compiler takes the expanded name tests, declara
 
 XPath 4.0 map constructors can combine explicit entries, sequences of maps and JNodes. A keyed JNode contributes its key and entire value sequence. A root JNode can contribute maps. Computed keys are atomized and duplicate keys use XDM same-key equality, including across numeric types. The same lowering handles `xsl:map`. Across the three QT4 constructor suites, 66 of 98 cases passed on all three targets at `9309ac392`, with 11 failures and 21 skips. [Constructor catalog results](tests/reports/constructors-all.xml) · [Map construction tests](tests/map_constructor.py)
 
-The compiler links an XQuery implementation of `fn:build-uri` that consumes the standard `fn:uri-structure-record`. It supports structured path segments, query parameters with repeated values, UNC paths and the standard port and userinfo options. [URI record tests](tests/uri_records.py)
+The compiler links XQuery implementations of `fn:parse-uri` and `fn:build-uri` using the standard `fn:uri-structure-record`. Their inputs can arrive at runtime. The compiler reconciles the named record across the application and its linked library. URI handling includes structured path segments, query parameters with repeated values, UNC paths and the standard port and userinfo options. [URI record tests](tests/uri_records.py)
 
 Named and structural XDM records retain their type annotation in the compiled application. The checked frontend exports field names, sequence types and declaration order. Record coercion validates surplus fields, fills optional fields and recursively converts values. Predicates distinguish ordinary maps, structural records and named records. [Record tests](tests/record_types.py)
 

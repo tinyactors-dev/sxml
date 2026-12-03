@@ -32,9 +32,9 @@ declare %private function std:escape($s as xs:string,$extra as xs:string) as xs:
         return if ($c le 32 or contains('%#[]'||$extra,$ch)) then encode-for-uri($ch) else $ch)
 };
 
-declare function std:build-uri($parts as map(*)) as xs:string { std:build-uri($parts,()) };
+declare function std:build-uri($parts as fn:uri-structure-record) as xs:string { std:build-uri($parts,()) };
 
-declare function std:build-uri($parts as map(*),$options as map(*)?) as xs:string {
+declare function std:build-uri($parts as fn:uri-structure-record,$options as map(*)?) as xs:string {
     let $opts := std:options($options),
         $scheme := $parts?scheme, $lower := std:scheme($scheme),
         $opaque := $parts?hierarchical = false() or std:opaque($lower),
@@ -57,4 +57,73 @@ declare function std:build-uri($parts as map(*),$options as map(*)?) as xs:strin
     return $prefix||(if (empty($scheme) and exists($authority)) then '//' else '')||$authority||$path||
            (if (exists($queries)) then '?'||string-join($queries,'&amp;') else '')||
            (if (exists($parts?fragment)) then '#'||std:escape($parts?fragment,'') else '')
+};
+
+declare %private function std:before($text as xs:string,$delimiter as xs:string) as xs:string {
+    if (contains($text,$delimiter)) then substring-before($text,$delimiter) else $text
+};
+
+declare %private function std:strip-slashes($s as xs:string) as xs:string {
+    let $first := (for $cp at $i in string-to-codepoints($s) where $cp ne 47 return $i)[1]
+    return if (exists($first)) then substring($s,$first) else ''
+};
+
+declare %private function std:host-port($authority as xs:string,$scheme as xs:string,$options as map(*)) as map(*) {
+    let $user := if (contains($authority,'@')) then substring-before($authority,'@') else (),
+        $candidates := (if (exists($user)) then substring-after($authority,'@') else (),$authority),
+        $bracket := $candidates[matches(.,'^\[[^\]]*\](:[^:]*)?$')][1],
+        $plain := $candidates[matches(.,'^[^:]+(:[^:]*)?$')][1],
+        $host := if (exists($bracket)) then substring-before($bracket,']')||']'
+                 else if (some $c in $candidates satisfies starts-with($c,'[')) then error(xs:QName('err:FOUR0001'))
+                 else if (exists($plain)) then std:before($plain,':') else (),
+        $digits := if (exists($bracket)) then substring-after(substring-after($bracket,']'),':') else substring-after($plain,':'),
+        $port := if (matches($digits,'^[0-9]{1,18}$')) then xs:integer($digits) else ()
+    return {'host':$host, 'port':$port[not($options?omit-default-ports and std:default-port($scheme,.))],
+            'userinfo':$user[$options?allow-deprecated-features or substring-after(.,':') eq '']}
+};
+
+declare %private function std:query-parameters($query as xs:string?) as map(*)? {
+    if (empty($query)) then () else
+    map:merge(for $token in tokenize($query,'&amp;')
+        let $key := if (contains($token,'=')) then substring-before($token,'=') else '',
+            $value := if (contains($token,'=')) then substring-after($token,'=') else $token
+        return map:entry(decode-from-uri(translate($key,'+',' ')),decode-from-uri(translate($value,'+',' '))),
+        {'duplicates':'combine'})
+};
+
+declare function std:parse-uri($value as xs:string?) as fn:uri-structure-record? {
+    std:parse-uri($value,())
+};
+
+declare function std:parse-uri($value as xs:string?,$options as map(*)?) as fn:uri-structure-record? {
+    if (empty($value)) then () else
+    let $opts := std:options($options), $text := translate($value,'\','/'),
+        $fragment := substring-after($text,'#')[. ne ''], $before := std:before($text,'#'),
+        $query := substring-after($before,'?')[. ne ''], $main := std:before($before,'?'),
+        $given := substring-before($main,':')[matches(.,'^[a-zA-Z][a-zA-Z0-9+\.\-]+$')],
+        $rest := if (exists($given)) then substring-after($main,':') else $main,
+        $stripped := std:strip-slashes($rest),
+        $drive := (empty($given) or std:scheme($given) eq 'file') and matches($stripped,'^[a-zA-Z][:|]'),
+        $scheme := ($given, if ($drive or $opts?unc-path) then 'file' else ())[1],
+        $lower := std:scheme($scheme), $file := $lower eq 'file',
+        $path0 := if ($drive) then '/'||substring($stripped,1,1)||':'||substring($stripped,3) else $rest,
+        $hier := if (std:opaque($lower)) then false() else if ($lower = ('file','ftp','http','https')) then true()
+                 else if ($path0 ne '') then starts-with($path0,'/') else (),
+        $unc := $file and $opts?unc-path and starts-with($path0,'//') and $stripped ne '',
+        $filebody := if ($file) then std:strip-slashes($path0) else '',
+        $filepath := if (not($file)) then () else if ($unc) then '//'||$filebody
+                     else if (starts-with($path0,'/') and matches($filebody,'^[a-zA-Z]:/')) then $filebody
+                     else if (starts-with($path0,'/')) then '/'||$filebody else $path0,
+        $split := not($file) and $hier and starts-with($path0,'//') and string-length($path0) gt 2,
+        $tail := substring($path0,3),
+        $authority := if ($split) then std:before($tail,'/')[. ne ''] else (),
+        $path := (if ($file and $unc) then $filepath else if ($file and starts-with($path0,'/')) then '/'||$filebody
+                  else if ($split) then substring($tail,string-length($authority)+1) else $path0)[. ne ''],
+        $host := if (exists($authority)) then std:host-port($authority,$lower,$opts) else {}
+    return {'uri':$value, 'scheme':$scheme,
+            'absolute':if (exists($given) and empty($fragment) and not($hier = false())) then true() else (),
+            'hierarchical':$hier, 'authority':$authority, 'userinfo':$host?userinfo, 'host':$host?host, 'port':$host?port,
+            'path':$path, 'query':$query, 'fragment':$fragment ! decode-from-uri(.),
+            'path-segments':tokenize($path,'/') ! decode-from-uri(.), 'query-parameters':std:query-parameters($query),
+            'filepath':(if ($file) then $filepath else if (empty($scheme)) then $path else ()) ! decode-from-uri(.)}
 };

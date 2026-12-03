@@ -2,11 +2,13 @@
 from pathlib import Path
 from .frontend import need
 from .modules import checked_query
+from .standard_types import link_types
 
 # The executable definitions and their supporting functions live in these
 # XQuery modules. Function arities come from SXML's checked module.
 PROVIDERS = {
     ('fn', 'build-uri'): 'uris',
+    ('fn', 'parse-uri'): 'uris',
     ('fn', 'serialize'): 'serialization',
     ('serialization-internal', 'serialize-profile'): 'serialization',
     ('serialization-internal', 'serialize-json'): 'serialization',
@@ -77,10 +79,7 @@ def attach(unit, library, uri, wanted):
     scopes.extend(library.find('lexical-scopes'))
     unit.extend(library.findall('module'))
     for k in values:
-        # Internal providers call their helpers statically. A captured function
-        # or anonymous structural type requires cross-unit type interning.
-        need(not any(n.tag=='named-function' or '-' in n.get('type','') for n in k.iter()),
-             'compiler library constant needs a linked type')
+        need(not any(n.tag=='named-function' for n in k.iter()), 'compiler library constant needs a closure')
         k.set('id', constants[k.get('id')])
         unit.append(k)
     for f in functions:
@@ -92,8 +91,8 @@ def attach(unit, library, uri, wanted):
         overload=(f.get('name'), int(f.get('arity')))
         if f.get('uri') == uri and overload in wanted: f.set('standard',wanted[overload])
         for n in f.iter():
-            need(n.tag not in ('function_definition','function_reference','global-ref','global_read') and
-                 '-' not in n.get('type',''), 'compiler library body needs a cross-unit type or closure')
+            need(n.tag not in ('function_definition','function_reference','global-ref','global_read'),
+                 'compiler library body needs a cross-unit closure or global')
             if n.tag=='const': n.set('id', constants[n.get('id')])
             if 'function' in n.attrib:
                 need(n.get('function') in ids,'compiler library call is outside the linked module')
@@ -101,3 +100,4 @@ def attach(unit, library, uri, wanted):
             if int(n.get('module', 0)): n.set('module', str(modules+int(n.get('module'))))
             if 'scopeStart' in n.attrib: n.set('scopeStart',str(start+int(n.get('scopeStart'))))
         unit.append(f)
+    link_types(unit, library, [*values, *functions])
