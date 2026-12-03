@@ -1,0 +1,142 @@
+<conformance revision="d1777fdf43bbc91f146c6b15ad2af985381e7706" targets="all" passed="455" failed="0" skipped="124" timeout="90.0">
+  <suite name="fn/days-from-duration" passed="33" failed="0" skipped="0" />
+  <suite name="fn/hours-from-duration" passed="33" failed="0" skipped="0" />
+  <suite name="fn/minutes-from-duration" passed="33" failed="0" skipped="0" />
+  <suite name="fn/months-from-duration" passed="33" failed="0" skipped="0" />
+  <suite name="fn/seconds-from-duration" passed="33" failed="0" skipped="0" />
+  <suite name="fn/years-from-duration" passed="33" failed="0" skipped="0" />
+  <suite name="op/dayTimeDuration-greater-than" passed="29" failed="0" skipped="42">
+    <skipped case="cbcl-dayTimeDuration-greater-than-001">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-greater-than-002">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-greater-than-003">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-greater-than-004">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-greater-than-005">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-greater-than-006">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-001">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-002">dependency</skipped>
+    <skipped case="cbcl-value-greater-equal-002a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-003">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-004">dependency</skipped>
+    <skipped case="cbcl-value-greater-equal-004a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-005">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-006">dependency</skipped>
+    <skipped case="cbcl-value-greater-equal-006a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-007">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-008">dependency</skipped>
+    <skipped case="cbcl-value-greater-equal-008a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-009">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-010">dependency</skipped>
+    <skipped case="cbcl-value-greater-equal-010a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-011">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-equal-012">dependency</skipped>
+    <skipped case="cbcl-value-greater-equal-012a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-001">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-002">dependency</skipped>
+    <skipped case="cbcl-value-greater-than-002a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-003">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-004">dependency</skipped>
+    <skipped case="cbcl-value-greater-than-004a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-005">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-006">dependency</skipped>
+    <skipped case="cbcl-value-greater-than-006a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-007">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-008">dependency</skipped>
+    <skipped case="cbcl-value-greater-than-008a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-009">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-010">dependency</skipped>
+    <skipped case="cbcl-value-greater-than-010a">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-011">standalone prolog</skipped>
+    <skipped case="cbcl-value-greater-than-012">dependency</skipped>
+    <skipped case="cbcl-value-greater-than-012a">standalone prolog</skipped>
+  </suite>
+  <suite name="op/dayTimeDuration-less-than" passed="28" failed="0" skipped="24">
+    <skipped case="cbcl-dayTimeDuration-less-than-001">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-less-than-002">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-less-than-003">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-less-than-004">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-less-than-005">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-less-than-006">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-001">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-002">dependency</skipped>
+    <skipped case="cbcl-value-less-equal-002a">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-003">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-004">dependency</skipped>
+    <skipped case="cbcl-value-less-equal-004a">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-005">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-006">dependency</skipped>
+    <skipped case="cbcl-value-less-equal-006a">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-007">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-008">dependency</skipped>
+    <skipped case="cbcl-value-less-equal-008a">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-009">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-010">dependency</skipped>
+    <skipped case="cbcl-value-less-equal-010a">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-011">standalone prolog</skipped>
+    <skipped case="cbcl-value-less-equal-012">dependency</skipped>
+    <skipped case="cbcl-value-less-equal-012a">standalone prolog</skipped>
+  </suite>
+  <suite name="op/duration-equal" passed="144" failed="0" skipped="46">
+    <skipped case="K-DurationEQ-11">dependency</skipped>
+    <skipped case="K-DurationEQ-12">dependency</skipped>
+    <skipped case="K-DurationEQ-13">dependency</skipped>
+    <skipped case="K-DurationEQ-14">dependency</skipped>
+    <skipped case="K-DurationEQ-33">dependency</skipped>
+    <skipped case="K-DurationEQ-34">dependency</skipped>
+    <skipped case="K-DurationEQ-35">dependency</skipped>
+    <skipped case="K-DurationEQ-36">dependency</skipped>
+    <skipped case="K-DurationEQ-37">dependency</skipped>
+    <skipped case="K-DurationEQ-38">dependency</skipped>
+    <skipped case="K-DurationEQ-39">dependency</skipped>
+    <skipped case="K-DurationEQ-40">dependency</skipped>
+    <skipped case="K-DurationEQ-41">dependency</skipped>
+    <skipped case="K-DurationEQ-42">dependency</skipped>
+    <skipped case="K-DurationEQ-43">dependency</skipped>
+    <skipped case="K-DurationEQ-44">dependency</skipped>
+    <skipped case="K-DurationEQ-45">dependency</skipped>
+    <skipped case="K-DurationEQ-46">dependency</skipped>
+    <skipped case="K-DurationEQ-47">dependency</skipped>
+    <skipped case="K-DurationEQ-48">dependency</skipped>
+    <skipped case="K-DurationEQ-49">dependency</skipped>
+    <skipped case="K-DurationEQ-50">dependency</skipped>
+    <skipped case="K-DurationEQ-51">dependency</skipped>
+    <skipped case="K-DurationEQ-52">dependency</skipped>
+    <skipped case="K-DurationEQ-53">dependency</skipped>
+    <skipped case="K-DurationEQ-54">dependency</skipped>
+    <skipped case="K-DurationEQ-55">dependency</skipped>
+    <skipped case="K-DurationEQ-56">dependency</skipped>
+    <skipped case="K-DurationEQ-57">dependency</skipped>
+    <skipped case="K-DurationEQ-58">dependency</skipped>
+    <skipped case="K-DurationEQ-59">dependency</skipped>
+    <skipped case="K-DurationEQ-60">dependency</skipped>
+    <skipped case="cbcl-dayTimeDuration-equal-001">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-equal-002">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-equal-003">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-equal-004">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-equal-005">standalone prolog</skipped>
+    <skipped case="cbcl-dayTimeDuration-equal-006">standalone prolog</skipped>
+    <skipped case="cbcl-duration-equal-001">standalone prolog</skipped>
+    <skipped case="cbcl-duration-equal-002">standalone prolog</skipped>
+    <skipped case="cbcl-duration-equal-003">standalone prolog</skipped>
+    <skipped case="cbcl-duration-equal-004">standalone prolog</skipped>
+    <skipped case="cbcl-duration-equal-005">standalone prolog</skipped>
+    <skipped case="cbcl-duration-equal-006">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-equal-001">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-equal-002">standalone prolog</skipped>
+  </suite>
+  <suite name="op/yearMonthDuration-greater-than" passed="28" failed="0" skipped="6">
+    <skipped case="cbcl-yearMonthDuration-greater-than-001">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-greater-than-002">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-greater-than-003">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-greater-than-004">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-greater-than-005">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-greater-than-006">standalone prolog</skipped>
+  </suite>
+  <suite name="op/yearMonthDuration-less-than" passed="28" failed="0" skipped="6">
+    <skipped case="cbcl-yearMonthDuration-less-than-001">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-less-than-002">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-less-than-003">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-less-than-004">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-less-than-005">standalone prolog</skipped>
+    <skipped case="cbcl-yearMonthDuration-less-than-006">standalone prolog</skipped>
+  </suite>
+</conformance>

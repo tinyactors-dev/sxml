@@ -259,6 +259,8 @@ At revision `f1e7464bc`, 1,158 of 1,475 cases passed on all three targets across
 
 The checked frontend represents `xs:duration`, `xs:yearMonthDuration` and `xs:dayTimeDuration` with signed month and nanosecond totals. Their lexical parser and canonical formatter are XQuery functions linked at build time. Constructors, subtype casts, all six component accessors, comparisons and map key equality use these values on C, JS and Wasm. Day-time and year-month durations support addition, subtraction, ratios and aggregation. Multiplication and division by a numeric factor retain the duration subtype. Months round ties toward positive infinity and nanoseconds round ties to even. The lexical parser uses SXML's nanosecond precision and supported range. [Duration definitions](standard/durations.xqm) · [Runtime differential tests](tests/durations.py)
 
+The six component suites pass all 198 cases on each target. Five comparison suites add 257 passes and 124 skips across the same targets. A separate JavaScript run of the arithmetic suites recorded 319 passes, two failures involving the evaluation clock and 126 skips. [Components and comparisons](tests/reports/durations-all.xml) · [Arithmetic](tests/reports/duration-arithmetic-js.xml)
+
 ## Implementing library functions in XQuery
 
 Installed XQuery modules can supply standard functions for both application languages. SXML checks the module. The compiler links the requested overloads and the private functions and constants they call into the application's checked representation before generating C, JS or Wasm. This uses the same optimizer and target emitters as an application query. A stylesheet calls the standard function by its usual name. The application manifest requires no additional entries.
