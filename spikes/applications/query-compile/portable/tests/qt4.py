@@ -124,6 +124,12 @@ def assertion(n,directory=None):
     if k in ('all-of','any-of'):return '('+(' and ' if k=='all-of' else ' or ').join(assertion(c,directory) for c in n)+')'
     raise ValueError('assertion '+k)
 
+class StaticSyntaxError(ValueError):
+    def __init__(self,code):
+        self.code=code
+        super().__init__('standalone syntax '+code)
+
+
 def split_main_module(query, work, timeout):
     """Use SXML's syntax spans to preserve complete declarations and expression text."""
     if not re.search(r'\b(?:declare|import|xquery\s+version)\b',query):
@@ -132,13 +138,18 @@ def split_main_module(query, work, timeout):
     path=work/'standalone-source.xq'
     path.write_bytes(raw)
     run=sp.run([COMPILER/'build/frontend',path,'--query-prolog'],capture_output=True,timeout=timeout)
-    if run.returncode:raise ValueError('standalone query syntax unavailable')
+    if run.returncode:
+        diagnostic=re.search(rb'(?<![A-Z0-9])(XPST[0-9]{4}|XQST[0-9]{4})(?![A-Z0-9])',run.stderr)
+        if diagnostic:raise StaticSyntaxError(diagnostic.group(1).decode())
+        raise ValueError('standalone query syntax unavailable')
     root=E.fromstring(run.stdout)
     body=root.find('body')
     if body is None:raise ValueError('standalone library module')
     if root.find('version') is None and root.find('declaration') is None:return '', '', query
     for decl in root.findall('declaration'):
-        if decl.get('kind') not in ('variable_declaration','function_declaration','namespace_declaration'):
+        if decl.get('kind') not in ('variable_declaration','function_declaration','namespace_declaration',
+                'boundary_space_declaration','ordering_mode_declaration','empty_order_declaration',
+                'decimal_format_declaration','construction_declaration','copy_namespaces_declaration'):
             raise ValueError('standalone '+decl.get('kind'))
         if decl.get('external')=='1':raise ValueError('standalone external declaration')
     version=root.find('version')
@@ -219,12 +230,16 @@ def run_set(path,work,report,target,timeout=None):
         if res is None or len(res)!=1:reason='result shape'
         if reason:report[name]=('skipped',reason);continue
         expect=res[0];expr=test.text.strip()
+        alternatives=list(expect) if expect.tag==NS+'any-of' else [expect]
+        codes=[x.get('code') for x in alternatives if x.tag==NS+'error']
         try: version,declarations,expr=split_main_module(expr,work,timeout)
+        except StaticSyntaxError as problem:
+            matched=problem.code in codes or '*' in codes
+            report[name]=('passed' if matched else 'failed',str(problem))
+            continue
         except (ValueError,sp.TimeoutExpired) as problem:
             report[name]=('skipped',str(problem) if isinstance(problem,ValueError) else 'standalone syntax timed out')
             continue
-        alternatives=list(expect) if expect.tag==NS+'any-of' else [expect]
-        codes=[x.get('code') for x in alternatives if x.tag==NS+'error']
         try:checks=[assertion(x,path.parent) for x in alternatives if x.tag!=NS+'error']
         except ValueError as err:report[name]=('skipped',str(err));continue
         check=' or '.join('('+part+')' for part in checks) if checks else None

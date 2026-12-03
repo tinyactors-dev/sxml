@@ -8,6 +8,8 @@ queries={
     'function': ('declare function local:encode($x) {$x || ";猫"}; local:encode("v")','"v;猫"'),
     'variable': ('declare variable $case := <q>π;猫</q>; string($case)','"π;猫"'),
     'version': ('xquery version "4.0"; declare namespace d="urn:case"; declare function d:f(){(: ; :) 7}; d:f()','7'),
+    'boundary': ('declare boundary-space preserve; string(<e>   <a/>   </e>)', '"      "'),
+    'empty-order': ('declare default order empty greatest; (for $i in (1,2) order by (if ($i eq 1) then () else $i) return $i)[1]', '2'),
     'literal': ('"declare variable $case"', '"declare variable $case"'),
 }
 with tempfile.TemporaryDirectory() as tmp:
@@ -18,9 +20,14 @@ with tempfile.TemporaryDirectory() as tmp:
         case=E.SubElement(cases,NS+'test-case',name=name)
         E.SubElement(case,NS+'test').text=code
         E.SubElement(E.SubElement(case,NS+'result'),NS+'assert-eq').text=expected
+    for name,expected in (('malformed-expected','XPST0003'),('malformed-other','XPST0008')):
+        case=E.SubElement(cases,NS+'test-case',name=name)
+        E.SubElement(case,NS+'test').text='declare(::)construction(::)Preserve; 1'
+        E.SubElement(E.SubElement(case,NS+'result'),NS+'error',code=expected)
     catalog=work/'catalog-test.xml'
     E.ElementTree(cases).write(catalog)
     report={}
     run_set(catalog,work,report,'js',90)
     assert all(report[name][0]=='passed' for name in queries),report
-    print(f'{len(report)} independent catalog queries passed with their original prologs')
+    assert report['malformed-expected'][0]=='passed' and report['malformed-other'][0]=='failed',report
+    print(f'{len(report)} catalog prolog outcomes matched their expectations')
