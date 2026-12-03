@@ -189,3 +189,68 @@ The example image starts with a 16-byte envelope that holds a magic value
 and a row count. The published file contains the raw little-endian integer
 section. The host chooses how to find and identify a section before
 passing it to the library.
+
+## Indexed pages from a fresh process
+
+The [indexed-pages example](../../../../../examples/indexed-pages/README.md)
+builds application-owned XML or EXI pages from the same raw OSM input.
+The benchmark uses 512 keyed records per page in both formats. Page
+ranges hold bounds per element name. The join uses a per-page count of
+primary ways and resolves the selected references in batches by page.
+
+For each query, an untimed invocation primes the filesystem cache.
+The runner then starts five fresh processes. Three more launches follow
+per-file cache-eviction advice. It checks residency with Linux
+`mincore` before each of those launches and reports remaining resident
+pages. The operating system, executables, and Java runtime are outside
+that eviction. Treat rows with residual resident pages as eviction
+attempts. Each engine prints the complete response, including the
+process startup, query compilation, and output. BaseX runs as a fresh
+JVM with an existing on-disk database. SQLite uses the native driver
+with an existing on-disk database.
+
+The lookup timing uses the ID and the two exact coordinates as the
+common result. The application can also return the full record, including
+its children. The join timing compares the five fields in the original
+OSM query. The read ledger lists the payload files selected by the
+XQuery application. Their lengths exclude the manifest itself. Optional
+`--trace` records successful read syscall bytes on hosts that allow
+`strace`. Those counts omit memory-mapped data accesses and are collected
+in separate, untimed invocations.
+
+### Reproduce a build and comparison
+
+Set `dataset` to `monaco` or `luxembourg`. In addition to the tools
+above, the comparison needs Java, the BaseX 13.1 jar, and an existing
+BaseX database named `osm` with an attribute index covering `id,k,v`.
+Use the unpacked XML file and run the store builds on a local filesystem.
+
+```sh
+pages="$PWD/examples/indexed-pages"
+dataset=luxembourg
+osm="$inputs/$dataset.osm"
+
+for codec in xml exi; do
+  store="$results/$dataset-$codec"
+  mkdir -p "$store"
+  (
+    ulimit -n 64
+    python3 "$suite/measure-memory.py" --plain-output "$results/$dataset-$codec-build" -- taskset -c "$cpu" \
+      "$build/apps/sxml" transform --direct-xml --result-directory="$store" --output="$store/index.xml" \
+      --param=page-size=512 "--param=codec=$codec" --param=profile=osm "$pages/build.xsl" "$osm"
+  )
+  (cd "$pages" && "$build/apps/sxml" xquery --allow-file-access \
+    "--param=manifest=file://$store/index.xml" validate.xq)
+done
+
+id=$(head -1 "$results/sqlite/$dataset/ids.txt")
+python3 "$suite/compare-fresh.py" --sxml "$build/apps/sxml" \
+  --sqlite "$results/sqlite-bench" --sqlite-db "$results/sqlite/$dataset/osm.sqlite" \
+  --basex-jar "$basex_jar" --basex-dbpath "$basex_dbpath" \
+  --xml "$results/$dataset-xml" --exi "$results/$dataset-exi" \
+  --hit "$id" --output "$results/$dataset-fresh" --cpu "$cpu"
+```
+
+The example's normal wrapper runs this transform and validation, then
+publishes the generation. The benchmark times the transform on its own
+and can keep both output directories for repeated tests.

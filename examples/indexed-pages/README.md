@@ -82,5 +82,5 @@ records.
 For large inputs, measure index and payload size, build and query memory,
 and the pages each query actually opens. Page size trades off directory
 overhead, compression, and the cost of decoding extra records. The
-[OpenStreetMap benchmark](../../tests/bench/instructions/osm/storage/README.md)
+[OpenStreetMap benchmark](https://github.com/tinyactors-dev/sxml/tree/main/tests/bench/instructions/osm/storage)
 contains the Monaco and Luxembourg comparison and reproduction steps.

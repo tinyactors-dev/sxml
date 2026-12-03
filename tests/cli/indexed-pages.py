@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 if sys.platform != "win32":
     import resource
@@ -27,6 +28,26 @@ def query(store, *args):
 
 def current(store):
     return (store / "CURRENT").read_text().strip()
+
+
+def interrupt_build(directory, store, generation):
+    source = directory / "interrupt.xml"
+    run([str(CLI)], "transform", "--param=count=10000", f"--output={source}",
+        TESTS / "input/xslt/indexed-pages-many.xsl")
+    command = [*WRAPPER, "build", str(source), str(store), "--key", "sku", "--page-size", "1"]
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as child:
+        deadline = time.monotonic() + 20
+        while child.poll() is None and not list(store.glob(".build-*/pages/.page-*.tmp")):
+            if time.monotonic() >= deadline:
+                child.kill()
+                raise AssertionError("Builder did not stage a result page")
+            time.sleep(0.01)
+        if child.poll() is not None:
+            raise AssertionError(("Build ended before interruption", child.communicate()))
+        child.terminate()
+        child.communicate(timeout=10)
+        assert child.returncode == 130
+    assert current(store) == generation and not list(store.glob(".build-*"))
 
 
 def main(directory):
@@ -78,6 +99,8 @@ def main(directory):
     run(WRAPPER, "build", many, many_store, "--key", "sku", "--page-size", 1)
     assert len(list((many_store / current(many_store)).glob("page-*.xml"))) == 140
     assert query(many_store, "lookup", "--name", "part", "--id", 140)["pages"] == ["page-139.xml"]
+    if sys.platform != "win32":
+        interrupt_build(directory, many_store, current(many_store))
 
 
 with tempfile.TemporaryDirectory() as work:
