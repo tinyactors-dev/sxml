@@ -189,7 +189,7 @@ onUnmounted(stop)
         <p v-else-if="dirty" class="ci-state" role="status">Run your edited query to see its results.</p>
         <p v-else-if="empty" class="ci-state" role="status">No rows matched for these runs.</p>
         <ResultViewer v-else-if="result" :result="result"
-          :preferred="result.documents?.length ? 'source' : 'table'" :title="ciQueries[preset].label">
+          :preferred="ciQueries[preset].view ?? (result.documents?.length ? 'source' : 'table')" :title="ciQueries[preset].label">
           <template #details="{ row }">
             <div v-if="evidence(row)">
               <dt>Evidence</dt>

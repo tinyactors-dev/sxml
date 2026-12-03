@@ -2,7 +2,7 @@
 title: SXML playground
 aside: false
 sidebar: false
-description: Explore Estonia and investigate real Kubernetes CI reports with editable XQuery.
+description: Explore Estonia, investigate real Kubernetes CI reports, and turn data into SVG in your browser.
 ---
 
 <script setup>
@@ -21,6 +21,10 @@ import OsmPlayground from '../.vitepress/theme/OsmPlayground.vue'
   <a href="/playground/kubernetes">
     <strong>Investigate Kubernetes CI</strong>
     <span>Compare real test runs and trace a failure back to its report.</span>
+  </a>
+  <a href="/playground/visualize">
+    <strong>Draw with XML</strong>
+    <span>Turn real CI data into SVG with XQuery or XSLT.</span>
   </a>
 </nav>
 
@@ -69,6 +73,8 @@ array {
 ### Put the result on a map
 
 Add numeric `longitude` and `latitude` fields to each row and choose **Map**. Convert the untyped coordinate attributes with `xs:decimal()`. For lines or polygons, return a GeoJSON feature or collection. GeoJSON coordinate arrays put longitude first, as the **Main railways** query shows. **Raw** shows the serialized answer for any query.
+
+For a chart, try **Count by kind**, which returns a `label` and numeric `value` for each bar. To see the other shapes the viewer understands, open [Turn data into SVG](/playground/visualize).
 
 ### Look up a construct
 

@@ -211,7 +211,8 @@ onUnmounted(() => {
       </div>
       <p v-if="error" class="exercise-error" role="alert">{{ error }}</p>
       <slot name="preview" :source="output === undefined ? input : runSource ?? ''" :output="output" />
-      <div v-if="output !== undefined" role="status">
+      <slot v-if="output !== undefined && $slots.result" name="result" :output="output" />
+      <div v-else-if="output !== undefined" role="status">
         <component :is="resultLabel ? 'details' : 'div'">
           <summary v-if="resultLabel">{{ resultLabel }}</summary>
           <strong v-else>Result</strong>

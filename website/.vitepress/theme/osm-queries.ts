@@ -94,13 +94,13 @@ map {
   {
     id: 'counts',
     label: 'Count by kind',
-    description: 'Group points by their OSM category and return one row per group.',
-    view: 'table',
+    description: 'Group points by their OSM category. Return a label and a count for each bar.',
+    view: 'chart',
     query: `array {
   for $place in /estonia/place
   group by $kind := string($place/@kind)
   order by count($place) descending, $kind
-  return map { "kind": $kind, "count": count($place) }
+  return map { "label": $kind, "value": count($place) }
 }`,
   },
 ] as const

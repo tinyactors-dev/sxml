@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { load } from '@tinyactors/sxml'
 import { ciQueries } from '../.vitepress/theme/kubernetes-queries.ts'
+import { graphFor, plotFor, resultRows } from '../.vitepress/theme/result-data.ts'
 
 const raw = await readFile(new URL('../public/playground/kubernetes-ci.xml', import.meta.url), 'utf8')
 const metadata = JSON.parse(await readFile(new URL('../playground/kubernetes-ci-runs.json', import.meta.url), 'utf8'))
@@ -56,7 +57,17 @@ try {
   for (const { Path, Count } of paths) {
     assert.equal(Number(evaluate(`count(${Path})`, undefined, 'adaptive')), Count, Path)
   }
-  console.log('Verified Kubernetes report metadata, new failures, recurrence, timing, skips, XML evidence, Markdown handoff, and data paths.')
+  const graphPreset = ciQueries.find(preset => preset.view === 'graph')
+  const graph = graphFor(JSON.parse(evaluate(graphPreset.query, variables, 'json')))
+  assert.equal(graph.nodes.length, 14)
+  assert.equal(graph.edges.length, 24)
+  assert.equal(graph.edges.filter(edge => edge.alert && edge.label === 'failed').length, 2)
+  assert.ok(graph.nodes.some(node => !node.label.startsWith('[It]') && node.label.includes('ResourceQuota')))
+  const chartPreset = ciQueries.find(preset => preset.view === 'chart')
+  const chart = plotFor(resultRows(JSON.parse(evaluate(chartPreset.query, variables, 'json'))))
+  assert.equal(chart.kind, 'points')
+  assert.deepEqual(chart.points.map(point => point.y), metadata.map(run => run.passed))
+  console.log('Verified Kubernetes CI queries, source output, reusable data paths, graph and chart.')
 } finally {
   context.dispose()
   processor.dispose()

@@ -1,7 +1,7 @@
 import { load } from '@tinyactors/sxml'
 import type { ExerciseRuntime } from './book-exercise-runtime'
 
-import type { ViewerResult } from './result-data'
+import { xmlResult, type ViewerResult } from './result-data'
 
 const resultLimit = 1_500_000
 let engine: ReturnType<typeof load> | undefined
@@ -48,10 +48,7 @@ self.onmessage = async ({ data }: MessageEvent<{
           : value.serialize({ method: 'adaptive', indent: true })
         const truncated = raw.length > resultLimit
         const result: ViewerResult = { raw: raw.slice(0, resultLimit), truncated }
-        if (!truncated && /^\s*<[A-Za-z_]/.test(raw)) {
-          result.documents = [{ name: 'result.xml', text: raw, language: 'xml' }]
-        }
-        self.postMessage({ ready: true, result })
+        self.postMessage({ ready: true, result: !truncated && /^\s*<[A-Za-z_?]/.test(raw) ? xmlResult(raw) : result })
       } finally {
         value.dispose()
       }

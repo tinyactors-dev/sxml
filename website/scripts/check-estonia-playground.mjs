@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { load } from '@tinyactors/sxml'
 import { presets } from '../.vitepress/theme/osm-queries.ts'
-import { resultRows } from '../.vitepress/theme/result-data.ts'
+import { plotFor, resultRows } from '../.vitepress/theme/result-data.ts'
 
 const xml = await readFile(new URL('../public/playground/estonia.xml', import.meta.url), 'utf8')
 const sxml = await load()
@@ -27,7 +27,11 @@ try {
         assert.equal(rows.every(row => row.shapes.length > 0), shape.mapped, preset.id)
         if (shape.count !== undefined) assert.equal(rows.length, shape.count, preset.id)
         if (shape.name) assert.ok(rows.some(entry => entry.row.name === shape.name), preset.id)
-        if (preset.id === 'counts') assert.equal(rows.reduce((sum, entry) => sum + entry.row.count, 0), 512)
+        if (preset.id === 'counts') {
+          const plot = plotFor(rows)
+          assert.equal(plot.kind, 'bars')
+          assert.equal(plot.points.reduce((sum, point) => sum + point.y, 0), 512)
+        }
         console.log(preset.id + ': ' + rows.length + ' records')
       } finally {
         result.dispose()

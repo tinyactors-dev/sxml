@@ -1,9 +1,11 @@
+import type { ResultView } from './result-data'
+
 const comparison = `declare variable $baseline as xs:string external;
 declare variable $run as xs:string external;
 
 `
 
-export const ciQueries = [
+export const ciQueries: { label: string; description: string; query: string; view?: ResultView; textOutput?: boolean }[] = [
   {
     label: 'New failures',
     description: 'Find failures in the selected run and look up what happened to those tests in the baseline.',
@@ -142,5 +144,55 @@ return string-join((
 };
 
 array { local:paths(/*, "") }`,
+  },
+  {
+    label: 'Run–test graph',
+    view: 'graph',
+    description: 'Connect each run to the tests that failed at least once. Red edges mark failures. Select a test to compare its outcomes, or select a run to open its report.',
+    query: `let $tests := /ci/tests/test[@id = /ci/run/case[@status = "failed"]/@test]
+return map {
+  "type": "Graph",
+  "nodes": array {
+    for $run in /ci/run
+    return map {
+      "id": "run-" || $run/@id,
+      "label": replace(substring($run/@finished, 6, 11), "T", " "),
+      "group": "CI runs",
+      "Run": string($run/@id)
+    },
+    for $test in $tests
+    let $name := substring-after($test/@name, "[It] ")
+    return map {
+      "id": "test-" || $test/@id,
+      "label": $name,
+      "caption": tokenize(substring-after($name, "] "), " ")[1],
+      "group": "Tests with failures"
+    }
+  },
+  "edges": array {
+    for $run in /ci/run
+    for $case in $run/case[@test = $tests/@id]
+    return map {
+      "source": "run-" || $run/@id,
+      "target": "test-" || $case/@test,
+      "label": string($case/@status),
+      "alert": $case/@status = "failed"
+    }
+  }
+}`,
+  },
+  {
+    label: 'Pass counts by run',
+    view: 'chart',
+    description: 'Plot the number of passing tests in each sampled run. The x-axis is the sample order. Select a point to see its run ID and report.',
+    query: `array {
+  for $run at $index in /ci/run
+  return map {
+    "x": $index,
+    "y": count($run/case[@status = "passed"]),
+    "label": string($run/@finished),
+    "Run": string($run/@id)
+  }
+}`,
   },
 ]

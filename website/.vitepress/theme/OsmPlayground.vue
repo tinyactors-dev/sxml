@@ -2,7 +2,6 @@
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { withBase } from 'vitepress'
 import CodeEditor from './CodeEditor.vue'
-import ResultMap from './ResultMap.vue'
 import ResultViewer from './ResultViewer.vue'
 import type { ResultView, Row, ViewerResult } from './result-data'
 import { exerciseRuntime } from './book-exercise-runtime'
@@ -137,10 +136,7 @@ onUnmounted(() => {
         </div>
         <p v-if="error" class="query-error" role="alert">{{ error }}</p>
       </div>
-      <ResultViewer :result="result" :preferred="preferred">
-        <template #map="{ features, selected, select }">
-          <ResultMap :features="features" :selected="selected" @select="select" />
-        </template>
+      <ResultViewer :result="result" :preferred="preferred" map-context="estonia">
         <template #details="{ row }">
           <a v-if="osmLink(row)" :href="osmLink(row)" target="_blank" rel="noopener noreferrer">Open in OpenStreetMap ↗</a>
         </template>

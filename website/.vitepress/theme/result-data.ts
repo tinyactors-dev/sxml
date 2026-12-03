@@ -4,7 +4,7 @@ export type Shape =
   | { kind: 'line'; points: Coordinate[] }
   | { kind: 'polygon'; rings: Coordinate[][] }
 export type Row = Record<string, unknown>
-export type ResultView = 'map' | 'table' | 'source' | 'raw'
+export type ResultView = 'map' | 'chart' | 'graph' | 'svg' | 'table' | 'source' | 'raw'
 export type SourceLanguage = 'typescript' | 'xml' | 'xquery' | 'diff' | 'text'
 export type SourceSpan = { start: number; end: number }
 export type SourceAnnotation = { id: string; offset: number; label: string }
@@ -16,6 +16,10 @@ export type ResultDocument = {
   annotations?: SourceAnnotation[]
 }
 export type ViewerResult = { raw: string; structured?: unknown; truncated?: boolean; documents?: ResultDocument[] }
+export type PlotPoint = { index: number; label: string; x: number; y: number }
+export type Plot = { kind: 'bars' | 'points'; points: PlotPoint[] }
+export type GraphNode = { id: string; label: string; caption: string; group: string; index: number }
+export type GraphEdge = { source: string; target: string; label: string; alert: boolean }
 
 export function isRow(value: unknown): value is Row {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -33,7 +37,9 @@ function line(value: unknown): Coordinate[] {
 }
 
 export function shapesFor(geometry: unknown): Shape[] {
-  if (!isRow(geometry) || !Array.isArray(geometry.coordinates)) return []
+  if (!isRow(geometry)) return []
+  if (geometry.type === 'GeometryCollection' && Array.isArray(geometry.geometries)) return geometry.geometries.flatMap(shapesFor)
+  if (!Array.isArray(geometry.coordinates)) return []
   const coords = geometry.coordinates
   const toPoints = (points: unknown[]): Shape[] => line(points).map(point => ({ kind: 'point', point }))
   const toLines = (lines: unknown[]): Shape[] => lines.map(line).filter(points => points.length >= 2)
@@ -55,15 +61,59 @@ export function shapesFor(geometry: unknown): Shape[] {
 export function resultRows(result: unknown): { row: Row; shapes: Shape[] }[] {
   if (result === undefined) return []
   const values = isRow(result) && result.type === 'FeatureCollection' && Array.isArray(result.features)
-    ? result.features : Array.isArray(result) ? result : [result]
+    ? result.features : isRow(result) && result.type === 'Graph' && Array.isArray(result.nodes)
+      ? result.nodes : Array.isArray(result) ? result : [result]
   return values.map(value => {
     if (isRow(value) && value.type === 'Feature') {
       return { row: isRow(value.properties) ? value.properties : { type: 'Feature' }, shapes: shapesFor(value.geometry) }
     }
     const row: Row = isRow(value) ? value : { value }
     const point = coordinate([row.longitude ?? row.lon, row.latitude ?? row.lat])
-    return { row, shapes: point ? [{ kind: 'point', point }] : shapesFor(value) }
+    return { row, shapes: point ? [{ kind: 'point', point }] : shapesFor(row.geometry ?? value) }
   })
+}
+
+function finite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+export function plotFor(entries: { row: Row }[]): Plot | undefined {
+  if (!entries.length || entries.length > 200) return
+  if (entries.every(({ row }) => typeof row.label === 'string' && finite(row.value))) {
+    return { kind: 'bars', points: entries.map(({ row }, index) => ({ index, label: row.label as string, x: index, y: row.value as number })) }
+  }
+  if (entries.every(({ row }) => finite(row.x) && finite(row.y))) {
+    return { kind: 'points', points: entries.map(({ row }, index) => ({ index, label: String(row.label ?? row.x), x: row.x as number, y: row.y as number })) }
+  }
+}
+
+export function graphFor(result: unknown) {
+  if (!isRow(result) || result.type !== 'Graph' || !Array.isArray(result.nodes) || !Array.isArray(result.edges) ||
+      !result.nodes.length || result.nodes.length > 80 || result.edges.length > 300) return
+  const nodes: GraphNode[] = []
+  const ids = new Set<string>()
+  for (const [index, node] of result.nodes.entries()) {
+    if (!isRow(node) || typeof node.id !== 'string' || !node.id || ids.has(node.id)) return
+    ids.add(node.id)
+    const label = String(node.label ?? node.id)
+    nodes.push({ id: node.id, label, caption: String(node.caption ?? label), group: String(node.group ?? ''), index })
+  }
+  const edges: GraphEdge[] = []
+  for (const edge of result.edges) {
+    if (!isRow(edge) || typeof edge.source !== 'string' || typeof edge.target !== 'string' ||
+        !ids.has(edge.source) || !ids.has(edge.target)) return
+    edges.push({ source: edge.source, target: edge.target, label: String(edge.label ?? ''), alert: edge.alert === true })
+  }
+  return { nodes, edges }
+}
+
+export function xmlResult(raw: string): ViewerResult {
+  const svgRoot = /^\s*(?:<\?[\s\S]*?\?>\s*|<!--[\s\S]*?-->\s*)*<(?:[\w.-]+:)?svg(?=[\s/>])/.test(raw.slice(0, 2048))
+  return {
+    raw,
+    truncated: raw.endsWith('\n… (output truncated)'),
+    documents: [{ name: svgRoot ? 'result.svg' : 'result.xml', text: raw, language: 'xml' }],
+  }
 }
 
 export function displayValue(value: unknown): string {

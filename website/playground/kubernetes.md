@@ -17,6 +17,8 @@ import KubernetesPlayground from '../.vitepress/theme/KubernetesPlayground.vue'
 
 A Kubernetes end-to-end job failed a ResourceQuota test. Did the failure persist? Start with **New failures**, then choose **Did it recur?** to see how that test behaved in the other reports. Each run links to its original JUnit XML and the full CI record.
 
+Choose **Run–test graph** to see which runs connect to the two tests that failed at least once. Red connections mark the failures. **Pass counts by run** plots the number of passing tests in each report.
+
 </div>
 
 <KubernetesPlayground />
@@ -31,7 +33,7 @@ Try changing `25` in **Largest slowdowns** to include more tests, or edit the ti
 
 The sample uses twelve selected reports from the same public Kubernetes job. It retains the outcomes and durations of named tests, including their skip status. It groups test names in a shared catalog and leaves out suite setup and teardown entries. The excerpts are shortened and cluster addresses are masked. The raw report links let you inspect the original records. An absent case and a run without a report are separate from a test that recorded a failure.
 
-[Dataset and reproduction steps](/playground/kubernetes-data) · [Kubernetes CI job history](https://prow.k8s.io/view/gs/kubernetes-ci-logs/logs/ci-kubernetes-e2e-gci-gce) · [Query guide](/reference/xquery)
+[Dataset and reproduction steps](/playground/kubernetes-data) · [Kubernetes CI job history](https://prow.k8s.io/view/gs/kubernetes-ci-logs/logs/ci-kubernetes-e2e-gci-gce) · [Query guide](/reference/xquery) · [Draw this data with SVG](/playground/visualize)
 
 <style>
 .VPDoc:has(.ci-page) > .container { max-width: 1220px !important; }
