@@ -4,7 +4,7 @@ The carrier preserves supported atomic types, including derived string and integ
 QNames and binary values, as well as nested maps and array members. A case that
 returns another kind is reported as unassessed. Test environments and external
 resources need separate drivers. Empty contexts, predefined namespaces and simple parameter
-environments are supported. Supply one or more suite paths, e.g. fn/translate.
+environments and untyped XML source documents are supported. Supply one or more suite paths, e.g. fn/translate.
 """
 import argparse
 from collections import Counter, defaultdict
@@ -124,8 +124,19 @@ def assertion(n):
 def run_set(path,work,report,target):
     root=E.parse(path).getroot()
     specs={'XQ40','XQ40+','XP40','XP40+','XQ31+','XP31+','XP30+','XQ30+','XP20+','XQ10+'}
-    envs={n.get('name'):n for doc in (E.parse(ROOT/'catalog.xml').getroot(),root)
+    envs={n.get('name'):(n,base) for doc,base in ((E.parse(ROOT/'catalog.xml').getroot(),ROOT),(root,path.parent))
           for n in doc.findall(NS+'environment')}
+    manifest=E.parse(work/'app.xml')
+    packaged={n.get('uri') for n in manifest.findall('./interface/resource')}
+    def expose(file):
+        uri=file.as_uri()
+        if uri not in packaged:
+            E.SubElement(manifest.find('interface'),'resource',uri=uri,source=str(file))
+            packaged.add(uri)
+        return 'doc('+xq(uri)+')'
+    def environment(expr,bindings,context):
+        if bindings:expr=''.join(bindings)+'return ('+expr+')'
+        return context+' ! ('+expr+')' if context else expr
     predefined={'xml':'http://www.w3.org/XML/1998/namespace',
                 'fn':'http://www.w3.org/2005/xpath-functions',
                 'xs':'http://www.w3.org/2001/XMLSchema',
@@ -145,10 +156,10 @@ def run_set(path,work,report,target):
             return d.get('type')=='spec' and bool(specs.intersection(d.get('value','').split()))
         if not all(available(d) for d in dependencies):
             reason='dependency'
-        env=case.find(NS+'environment');bindings=[];namespaces={}
+        env=case.find(NS+'environment');bindings=[];namespaces={};context=None;base=path.parent;has_source=False
         if env is not None:
             if env.get('ref'):
-                env=envs.get(env.get('ref')) if len(env)==0 else None
+                env,base=envs.get(env.get('ref'),(None,None)) if len(env)==0 else (None,None)
             if env is None:reason='unknown or extended environment'
             else:
                 for part in env:
@@ -157,6 +168,18 @@ def run_set(path,work,report,target):
                         if predefined.get(prefix)==uri:continue
                         if prefix not in predefined and re.fullmatch(r'[A-Za-z_][A-Za-z0-9._-]*',prefix):
                             namespaces[prefix]=uri
+                            continue
+                    if (part.tag==NS+'source' and part.get('file') and
+                            set(part.attrib)<={'file','role','validation'} and part.get('validation','skip')=='skip' and
+                            all(child.tag in {NS+'description',NS+'created',NS+'modified'} for child in part)):
+                        file=(base/part.get('file')).resolve()
+                        role=part.get('role','')
+                        if file.is_file():
+                            if role=='.' and context is None:context=expose(file)
+                            elif re.fullmatch(r'\$[A-Za-z_][A-Za-z0-9._-]*',role):bindings.append('let '+role+' := '+expose(file)+' ')
+                            elif not role:expose(file)
+                            else:reason='unsupported document role'
+                            has_source=True
                             continue
                     if (part.tag==NS+'param' and part.get('select') and
                         set(part.attrib)<={'name','select','declared'} and
@@ -173,8 +196,11 @@ def run_set(path,work,report,target):
         try:checks=[assertion(x) for x in alternatives if x.tag!=NS+'error']
         except ValueError as err:report[name]=('skipped',str(err));continue
         check=' or '.join('('+part+')' for part in checks) if checks else None
-        if bindings:expr=''.join(bindings)+'return ('+expr+')'
+        expr=environment(expr,bindings,context)
+        if check:check=environment(check,bindings,context)
         prolog=''.join('declare namespace '+k+'='+xq(v)+';\n' for k,v in sorted(namespaces.items()))
+        if has_source:
+            prolog='declare base-uri '+xq(path.as_uri())+';\n'+prolog
         if check:identity_assertions[name]=(prolog,'let $result := ('+expr+') return boolean('+check+')')
         expr='local:encode(('+expr+'))'
         if codes:
@@ -182,6 +208,7 @@ def run_set(path,work,report,target):
             handler='*' if '*' in codes else ' | '.join('err:'+code for code in codes)
             expr='try { '+expr+' } catch '+handler+' { "expected-error" }'
         cases[prolog].append((name,expr,check))
+    manifest.write(work/'app.xml',encoding='utf-8')
     def batch(rows,prolog,direct=False):
         if not rows:return
         branch='()'
