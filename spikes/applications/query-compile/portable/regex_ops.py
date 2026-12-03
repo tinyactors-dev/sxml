@@ -82,6 +82,11 @@ def specialize(c,b,name,args):
     if name=='tokenize' and pattern==():
         return c.operation(b,('tokenize','whitespace'),args[:1],lambda bb,s:whitespace_tokens(c,bb,s))
     if flags==():flags=''
+    if name=='matches' and isinstance(pattern,str) and isinstance(flags,str):
+        fast=all(ch in 'qms' for ch in flags) and ('q' in flags or fixed_text(pattern) is not None or pattern==r'\s+')
+        if not fast:
+            from .regex_automata import lower
+            return lower(c,b,pattern,flags,args[0])
     if flags is None or any(ch not in 'qms' for ch in flags):return None
     if 'q' in flags and pattern is None:
         def quoted(bb,s,p):

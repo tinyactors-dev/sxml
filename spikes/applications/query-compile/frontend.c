@@ -248,7 +248,15 @@ static void normalization_data(void) {
     }
     putchar('\n');
 }
+int export_regex(sxml_byte_view pattern, sxml_byte_view options);
+
 int main(int argc,char **argv) {
+    if (argc==4 && !strcmp(argv[2],"--regex-data")) {
+        sxml_byte_view pattern=load(argv[1]),options=load(argv[3]);
+        int status=export_regex(pattern,options);
+        free((void*)pattern.bytes);free((void*)options.bytes);
+        return status;
+    }
     if (argc==2 && !strcmp(argv[1],"--character-reference-data")) {
         for (size_t i=0; i<sxml_unicode_character_reference_count; ++i) {
             const sxml_unicode_character_reference ref=sxml_unicode_character_references[i];

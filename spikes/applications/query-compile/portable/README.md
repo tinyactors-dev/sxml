@@ -107,7 +107,9 @@ A compiled catch can match a QName, a namespace or a local name. Its error map c
 
 The selected QT4 suites exercise expressions from the vendored W3C catalog on all three targets. The runner records each case by name, including unsupported expressions and cases outside its environment, assertion or result adapters. Catalog cases can contain constants. Separate differential tests supply runtime inputs for XQuery and XSLT, compare results with SXML, and exercise errors and boundary values. [QT4 runner](tests/qt4.py) · [Runtime differential tests](tests/coverage.py)
 
-Temporal values, user-defined schema types, regex functions, Unicode Collation Algorithm tailoring, namespace fixup, general resource access and serialization remain open. The public ABI describes concrete shapes. The generic internal representation adds allocations when the program cannot use the unboxed route.
+For a constant pattern in `fn:matches`, the build uses SXML’s regex parser and Unicode tables and can specialize alternation, repetition, character classes, anchors, word boundaries and matching flags into a deterministic automaton. Its generated loop reads Unicode scalars from the input, with one state transition per scalar. Static backreferences, lookaround and large counted loops are outside this lowering. The compiler limits transition-table expansion. [Regex lowering](regex_automata.py) · [Cross-target runtime tests](tests/regex_automata.py)
+
+Temporal values, user-defined schema types, general regex functions, Unicode Collation Algorithm tailoring, namespace fixup, general resource access and serialization remain open. The public ABI describes concrete shapes. The generic internal representation adds allocations when the program cannot use the unboxed route.
 
 Performance depends on the residual program. Document tape scans, copying immutable arrays and materializing result batches can dominate their examples. The tests establish semantic agreement for the exercised inputs. Production throughput and latency need workload-specific benchmarks.
 
