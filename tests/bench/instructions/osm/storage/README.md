@@ -9,6 +9,11 @@ projection with Expat, builds a covering tag index, and uses a 256 MiB SQLite
 page cache. The drivers consume the complete result inside the timed
 region and write it afterward. The verifier compares the output bytes.
 
+The [design constraints and benchmark contract](DESIGN.md) describe what
+the application can prepare and what the comparison measures. The
+[benchmark skill](../../../../../.agents/skills/sxml-osm-benchmark/SKILL.md)
+provides a repeatable workflow for future runs.
+
 ## Results
 
 Median wall time per retained query on one Intel Xeon Platinum 8370C

@@ -709,4 +709,5 @@ builds both from `website/` and `docs/book` into `build/site`;
   JavaScript package.
 - [docs/CONFORMANCE.md](docs/CONFORMANCE.md): conformance results.
 - [Performance work](docs/PERFORMANCE.md) describes the native instruction-count workflow.
+- [The OSM benchmark skill](.agents/skills/sxml-osm-benchmark/SKILL.md) reproduces the SQLite and BaseX comparisons and links to the storage design constraints.
 - [CHANGELOG.md](CHANGELOG.md): changes by release.
