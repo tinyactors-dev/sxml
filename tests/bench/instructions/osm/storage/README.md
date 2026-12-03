@@ -1,0 +1,120 @@
+# OpenStreetMap snapshot and retained-query benchmark
+
+The native SXML driver parses the full XML document with the direct reader,
+disables source locations, and releases the input bytes after parsing. It
+runs the same XQueries with the default heap or with the public document
+allocator backed by private mapped scratch files. The scratch allocator
+uses files for allocations of at least 1 MiB. SQLite imports a relational
+projection with Expat, builds a covering tag index, and uses a 256 MiB SQLite
+page cache. The drivers consume the complete result inside the timed
+region and write it afterward. The verifier compares the output bytes.
+
+## Results
+
+Median wall time per retained query on one Intel Xeon Platinum 8370C
+logical CPU. Values are in milliseconds. Each engine ran three warmups
+and seven measured evaluations per shape. The last row is a separate
+point-lookup run with 128 distinct requests, including misses, repeated
+once after warmup. SQLite was version 3.46.1.
+
+| Query | Monaco mapped SXML | Monaco SQLite | Luxembourg mapped SXML | Luxembourg SQLite |
+| --- | ---: | ---: | ---: | ---: |
+| Inventory | 0.00135 | 0.0112 | 0.00137 | 1.286 |
+| Highway classes | 0.00645 | 0.248 | 0.140 | 9.646 |
+| Way-to-node join | 0.486 | 0.199 | 0.487 | 4.089 |
+| Integer ID scan | 0.166 | 0.964 | 22.988 | 127.454 |
+| Node ID lookup | 0.00357 | 0.00432 | 0.00468 | 0.00693 |
+| Node ID lookup, 128 requests | 0.00214 | 0.00417 | 0.00318 | 0.00460 |
+
+In the 128-request run, Luxembourg's 95th-percentile lookup took
+5.50 µs in mapped SXML and 5.17 µs in SQLite.
+
+The grouping and limited-join paths cache reusable input columns and
+witness prefixes in the owning document. Inventory can reuse counts.
+The integer scan evaluates its arithmetic predicate on every call. SXML's
+cold timings below cover XML loading. Some query indexes are built during
+warmup. SQLite setup covers XML import and index creation. Operating
+system caches were not explicitly flushed between runs.
+
+| Setup and memory | Monaco | Luxembourg |
+| --- | ---: | ---: |
+| SXML heap load | 0.443 s | 24.63 s |
+| SXML mapped load | 0.242 s | 37.12 s |
+| SQLite import and index creation | 0.273 s | 24.15 s |
+| SXML heap sampled peak anonymous RSS | 57.3 MiB | 4.55 GiB |
+| SXML mapped sampled peak anonymous RSS | 13.1 MiB | 757 MiB |
+| SXML mapped peak total RSS | 65.7 MiB | 4.57 GiB |
+| SQLite retained query peak total RSS | 8.9 MiB | 103 MiB |
+
+The mapped Luxembourg tree occupied up to 4.01 GiB of private scratch
+files. File-backed pages still count toward total RSS when resident.
+The CLI streaming ID scan returned 43,897 matches with a peak RSS of
+8.9 MiB. In the separate snapshot experiment, the portable ID column
+also returned 43,897 through ordinary XQuery. Reopening and importing
+that mapped column took 27 ms and a retained scan took 24.6 ms median.
+The buffered run imported its input in 94 ms, published a new column
+in 72 ms, and scanned in 26.8 ms median. These are sample native-host
+timings. Publication includes no power-loss durability guarantee.
+
+## Reproduce the retained-query comparison on Linux
+
+This needs a static SXML Release build, Python 3, SQLite and Expat, and
+the two uncompressed OSM extracts. Keep several GiB free for scratch
+and SQLite. Supply an available CPU in `cpu` and absolute paths for
+`inputs` and `results`. The dataset provenance and Luxembourg hash are
+in the parent benchmark. The Monaco extract was 10,302,980 bytes with
+SHA-256 `8086dff777e35a1272d31a5641db4aece265336a8a54642f8386a6e0c2865532`.
+[Dataset notes](../README.md)
+
+```sh
+suite=tests/bench/instructions/osm/storage
+cpu=2
+mkdir -p "$results" "$results/scratch"
+"$suite/build-sxml.sh" "$PWD" "$build" "$results/sxml-bench" direct
+cc -O3 -Wall -Wextra -Werror "$suite/sqlite-bench.c" -lsqlite3 -lexpat -o "$results/sqlite-bench"
+
+for dataset in monaco luxembourg; do
+  baseline="$results/sqlite/$dataset"
+  extra="$results/lookup-sqlite/$dataset"
+  mkdir -p "$baseline" "$extra"
+  db="$baseline/osm.sqlite"
+  taskset -c "$cpu" "$results/sqlite-bench" import "$db" "$inputs/$dataset.osm" > "$baseline/setup.tsv"
+  python3 "$suite/make-ids.py" "$db" "$baseline/ids.txt" 32
+  taskset -c "$cpu" "$results/sqlite-bench" run "$db" "$baseline" 3 7 > "$baseline/sqlite.tsv"
+  python3 "$suite/make-ids.py" "$db" "$extra/ids.txt" 128
+  cp "$extra/ids.txt" "$extra/repeat.txt"
+  cat "$extra/repeat.txt" >> "$extra/ids.txt"
+  taskset -c "$cpu" "$results/sqlite-bench" lookup "$db" "$extra" 128 128 > "$extra/sqlite.tsv"
+done
+
+python3 "$suite/verify.py" "$results/sxml-bench" "$inputs" "$results/sqlite" "$results/heap" --cpu "$cpu"
+python3 "$suite/verify.py" "$results/sxml-bench" "$inputs" "$results/sqlite" "$results/mapped" --cpu "$cpu" --scratch "$results/scratch"
+python3 "$suite/verify.py" "$results/sxml-bench" "$inputs" "$results/lookup-sqlite" "$results/lookup-mapped" \
+  --cpu "$cpu" --scratch "$results/scratch" --lookup-only --warmup 128 --count 128
+```
+
+On hosts with only the SQLite runtime library, the driver can use
+`-l:libsqlite3.so.0` in place of `-lsqlite3`.
+The generated lookup schedule is shared by the two engines in each run.
+Use the recorded `ids.txt` files to reproduce the exact measured lookups.
+
+## Reproduce the snapshot and streaming paths
+
+```sh
+"$build/apps/sxml" transform --direct-xml "$suite/streaming-id-scan.xsl" "$inputs/luxembourg.osm"
+"$build/apps/sxml" transform --direct-xml "$suite/streaming-id-export.xsl" "$inputs/luxembourg.osm" |
+  python3 "$suite/pack-ids.py" "$results/luxembourg.image"
+node "$suite/probe.mjs" "$results/luxembourg.image"
+
+cc -O3 -Wall -Wextra -Werror -Iinclude "$suite/column-query.c" \
+  -Wl,--start-group "$build/libsxml.a" "$build"/grammars/*.a \
+  "$build/third_party/libsxml_tree_sitter.a" "$build/third_party/mpdecimal/libsxml_mpdecimal.a" \
+  -Wl,--end-group -lm -o "$results/column-query"
+"$results/column-query" "$results/luxembourg.image" 16 buffered "$results/luxembourg.sxml-i64"
+"$results/column-query" "$results/luxembourg.sxml-i64" 0 mapped
+```
+
+The example image starts with a 16-byte envelope that holds a magic value
+and a row count. The published file contains the raw little-endian integer
+section. The host chooses how to find and identify a section before
+passing it to the library.

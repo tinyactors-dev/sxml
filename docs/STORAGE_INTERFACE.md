@@ -71,13 +71,24 @@ operations. The streaming producer can be driven by a worker. A future
 asynchronous write path can keep a bounded pending chunk outside the
 serializer and acknowledge it before resuming the producer.
 
-## First integration
+## Implemented integrations
 
-The first consumer is an immutable typed projection. Give the evaluator
-a bounded sequence of ranges and keep the generic XDM entry point
-available when a projection does not cover the query. A native CLI
-may offer zero-copy views and a buffered Wasm host can supply the same
-sections by copying. Compare full query results, then track cold
-build and load, warm latency, peak anonymous memory, and retained
-storage independently. The public source interface deliberately
-does not make the prototype ID-column encoding an interchange format.
+The public storage module can read and write a contiguous section of
+little-endian signed 64-bit integers. Import takes a bounded window
+and produces an ordinary XDM integer sequence. A query can bind and
+evaluate the sequence after the source has been released. The format
+holds column values. The host supplies section metadata, opens the
+generation, and defines the format of any surrounding manifest.
+
+The processor also accepts an optional allocator for the address-stable
+arena used by parsed XML documents. The benchmark host uses it to give
+large arena allocations private native scratch mappings. The tree and
+its indexes remain queryable through the normal XDM interface. Their
+internal layout contains process-local addresses, so those scratch
+files have the lifetime of the owning document.
+
+All five retained-query answers matched SQLite on Monaco and Luxembourg.
+The portable column gave the same Luxembourg count with both mapped and
+buffered input. The public storage tests also passed when built for
+WASI and executed under Node. [Public header](../include/sxml/storage.h) ·
+[Benchmarks and reproduction steps](../tests/bench/instructions/osm/storage/README.md)

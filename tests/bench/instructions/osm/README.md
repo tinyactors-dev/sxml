@@ -229,3 +229,6 @@ values. Their ownership stays with the immutable arena tree and memory
 comes from its optimization allocator. These structures can be made
 relocatable without changing query semantics. A host that needs mmap
 storage would still need a format and a storage lifetime contract.
+
+For retained-query wall times against SQLite and the native heap, mapped
+scratch, and portable snapshot examples, see the [storage benchmark](storage/README.md).

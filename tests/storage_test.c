@@ -1,5 +1,6 @@
 #include "sxml/storage.h"
 #include "sxml/processor.h"
+#include "sxml/xquery.h"
 #include "test_runner.h"
 
 #include <string.h>
@@ -255,6 +256,27 @@ static void integer_section_round_trip(sxml_test_state *test) {
         SXML_TEST_EXPECT(test, sxml_atomic_item_get_datum(item, &datum) == SXML_STATUS_OK &&
             datum.datum_kind == SXML_DATUM_KIND_INTEGER && datum.datum_details.integer == values[i]);
     }
+    /* The imported value is an ordinary XDM sequence. Exercise the
+       register evaluator with it after the storage handle is gone. */
+    sxml_xquery_query *query = NULL;
+    SXML_TEST_REQUIRE(test, sxml_xquery_query_create(allocator, &(sxml_xquery_query_configuration){
+        .processor = processor, .expression_text = SXML_BYTE_VIEW_FROM_LITERAL(
+            "declare variable $v as xs:integer* external; count($v[. mod 97 = 0])")}, &query) == SXML_STATUS_OK);
+    sxml_name_identifier name;
+    SXML_TEST_REQUIRE(test, sxml_name_pool_intern_name(sxml_processor_get_name_pool(processor),
+        &(sxml_name_request){.local_name = SXML_BYTE_VIEW_FROM_LITERAL("v")}, &name) == SXML_STATUS_OK);
+    const sxml_variable_binding binding = {.variable_name = name, .value = result.sequence};
+    sxml_sequence evaluated;
+    SXML_TEST_REQUIRE(test, sxml_xquery_query_evaluate(query, &(sxml_xquery_evaluation_request){
+        .dynamic_context.variable_bindings = {.variable_bindings = &binding, .variable_binding_count = 1}},
+        &evaluated) == SXML_STATUS_OK);
+    sxml_item item;
+    sxml_atomic_datum datum;
+    SXML_TEST_EXPECT(test, sxml_sequence_get_item(evaluated, (sxml_item_request){0}, &item) == SXML_STATUS_OK &&
+        sxml_atomic_item_get_datum(item, &datum) == SXML_STATUS_OK &&
+        datum.datum_kind == SXML_DATUM_KIND_INTEGER && datum.datum_details.integer == 2);
+    sxml_sequence_release(evaluated);
+    sxml_xquery_query_destroy(query);
     sxml_sequence_release(result.sequence);
     sxml_processor_destroy(processor);
 }
