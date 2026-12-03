@@ -8,6 +8,7 @@ environments are supported. Supply one or more suite paths, e.g. fn/translate.
 """
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import re
 from pathlib import Path
@@ -217,19 +218,34 @@ def run_set(path,work,report,target):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--jobs',type=int,default=1,help='number of suites to run concurrently')
     parser.add_argument('--target',choices=('all','js'),default='all');parser.add_argument('suites',nargs='+');parser.add_argument('--report',type=Path);args=parser.parse_args()
+    if args.jobs < 1:
+        parser.error('--jobs must be positive')
+    suites=[]
+    for pattern in args.suites:
+        paths=sorted(ROOT.glob(pattern+'.xml'))
+        if not paths:parser.error('no QT4 suites matched '+pattern)
+        suites.extend(str(p.relative_to(ROOT).with_suffix('')) for p in paths)
+
+    def evaluate(suite):
+        report={}
+        with tempfile.TemporaryDirectory() as tmp:
+            work=Path(tmp)
+            (work/'app.xml').write_text('<application><interface entry="run"><function name="run" params="u32" result="seq:string"/></interface><query source="test.xq"/></application>')
+            run_set(ROOT/(suite+'.xml'),work,report,args.target)
+        return suite,report
+
     reports={}
-    with tempfile.TemporaryDirectory() as tmp:
-        work=Path(tmp)
-        (work/'app.xml').write_text('<application><interface entry="run"><function name="run" params="u32" result="seq:string"/></interface><query source="test.xq"/></application>')
-        suites=[]
-        for pattern in args.suites:
-            paths=sorted(ROOT.glob(pattern+'.xml'))
-            if not paths:parser.error('no QT4 suites matched '+pattern)
-            suites.extend(str(p.relative_to(ROOT).with_suffix('')) for p in paths)
-        for suite in dict.fromkeys(suites):
-            reports[suite]={};run_set(ROOT/(suite+'.xml'),work,reports[suite],args.target)
-            print(suite,dict(Counter(result[0] for result in reports[suite].values())),flush=True)
-            if args.report:args.report.write_text(json.dumps(reports,indent=2)+'\n')
+    with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+        futures=[executor.submit(evaluate,suite) for suite in dict.fromkeys(suites)]
+        for future in as_completed(futures):
+            suite,report=future.result()
+            reports[suite]=report
+            print(suite,dict(Counter(result[0] for result in report.values())),flush=True)
+            if args.report:
+                tmp=args.report.with_suffix(args.report.suffix+'.tmp')
+                tmp.write_text(json.dumps(reports,indent=2,sort_keys=True)+'\n')
+                tmp.replace(args.report)
     return int(any(status=='failed' for cases in reports.values() for status,_ in cases.values()))
 if __name__=='__main__':raise SystemExit(main())
