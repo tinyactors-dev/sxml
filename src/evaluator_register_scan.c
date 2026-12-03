@@ -387,10 +387,14 @@ sxml_status sxml_register_cardinality_plan_run(sxml_dynamic_context *context,
     size_t entry_count;
     const sxml_status size_status = scans_array ? sxml_array_get_size(collection, &entry_count)
                                                : sxml_map_get_size(collection, &entry_count);
-    if (size_status != SXML_STATUS_OK ||
-        (reads_count ? entry_count > INT64_MAX : entry_count > remaining / 8)) {
+    if (size_status != SXML_STATUS_OK || (!reads_count && entry_count > remaining / 8)) {
         return SXML_STATUS_OK;
     }
+#if SIZE_MAX > INT64_MAX
+    if (reads_count && entry_count > INT64_MAX) {
+        return SXML_STATUS_OK;
+    }
+#endif
     uint64_t total = 0;
     if (reads_count) {
         total = entry_count;
