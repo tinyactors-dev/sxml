@@ -3,12 +3,13 @@ from .ir import call, element, lit, node, op, read, reg
 from .semantic import (BOOL, DEC, DOUBLE, FLOAT, INT, QNAME, STR, UNTYPED, URI, add1,
                        binary_kind, both, box, data, each, either, eq, fail, floating,
                        nonzero, require, result, vector_space, xs_string)
+from .calendar_values import TAGS as CALENDAR
 from .integer_types import TYPES as INTEGERS
 from .string_types import TYPES as STRINGS, convert as convert_string
 from .integers import numeric as integer_kind
 
 ATOMIC={'atomic','numeric','string','integer','decimal','boolean','anyURI','untypedAtomic',
-        'duration','yearMonthDuration','dayTimeDuration','qname','float','double','hexBinary','base64Binary',*INTEGERS,*STRINGS}
+        'duration','yearMonthDuration','dayTimeDuration','qname','float','double','hexBinary','base64Binary',*INTEGERS,*STRINGS,*CALENDAR}
 Z=lit(0)
 
 

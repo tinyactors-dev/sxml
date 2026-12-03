@@ -138,7 +138,7 @@ def builtin(c,ns,name,args,b,default):
         return value(b,DOUBLE,c.struct(bits))
     if ns=='fn' and name=='data' and arity==1:return b.bind(call('atomizeSeq',args[0]))
     if ns=='fn' and name=='atomic-equal' and arity==2:
-        return value(b,BOOL,call('sameAtomic',single(b,args[0]),single(b,args[1]),Z))
+        return value(b,BOOL,call('sameMapKey',single(b,args[0]),single(b,args[1]),Z))
     if ns=='math' and name=='sqrt' and arity==1:
         out=b.bind(c.empty);yes=b.branch(read(args[0]));it=single(yes,args[0])
         converted=yes.bind(call('toFloating',lit(DOUBLE),it));require(yes,converted)
@@ -309,7 +309,7 @@ def builtin(c,ns,name,args,b,default):
             if name=='keys':push(bb,out,read(p));return
             keep=bb.bind(ONE)
             def probe(cc,key,j):
-                hit=cc.branch(call('sameAtomic',key,read(p),Z));hit.set(keep,Z);hit.body.append(node('break'))
+                hit=cc.branch(call('sameMapKey',key,read(p),Z));hit.set(keep,Z);hit.body.append(node('break'))
             each(bb,args[1],probe);push(bb.branch(keep),out,p)
         each(b,pairs,pair);seq=finish(b,out);return seq if name=='keys' else value(b,MAP,seq)
     if ns=='array' and name=='get' and arity==2:
@@ -411,12 +411,18 @@ def builtin(c,ns,name,args,b,default):
         def item(bb,it,i):
             if c.untyped:c.promote_untyped(bb,it)
             k=read(it);valid=either(either(binary_kind(k),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL)))))
+            if c.calendars:
+                from .calendar_values import calendar_kind
+                valid=either(valid,calendar_kind(k))
             require(bb,either(valid,duration_kind(k)) if c.durations else valid,'FORG0006')
             if c.floats:
                 from .floats import nan
                 stop=bb.branch(nan(it));stop.set(total,it);stop.body.append(node('break'))
             first=bb.branch(op('not',i));first.set(total,it);next_=first.child(node('else'))
             compatible=either(eq(k,read(total)),either(both(string_kind(k),string_kind(read(total))),both(number_kind(k),number_kind(read(total)))))
+            if c.calendars:
+                from .calendar_values import compatible as calendar_compatible
+                compatible=either(compatible,calendar_compatible(k,read(total)))
             if c.durations:compatible=either(compatible,both(duration_kind(k),duration_kind(read(total))))
             require(next_,either(compatible,both(binary_kind(k),binary_kind(read(total)))),'FORG0006')
             next_.branch(eq(call('compareAtomic',it,total,mode),lit(0 if name=='min' else 2))).set(total,it)

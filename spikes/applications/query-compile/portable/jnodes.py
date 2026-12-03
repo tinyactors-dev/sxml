@@ -85,7 +85,7 @@ def type_matches(c,b,it,n):
                 uri,local=lex[2:].split('}',1);atom=node('qname',uri=uri,name=local)
             else:raise ValueError('unsupported JNode key constraint '+k)
             constant=element(c.const_seq(node('constant',atom)),ZERO)
-        yes.set(valid,both(read(key),call('sameAtomic',element(key,ZERO),constant,ZERO)))
+        yes.set(valid,both(read(key),call('sameMapKey',element(key,ZERO),constant,ZERO)))
     constraint=spec.find('value')
     if constraint is not None:
         check=yes.branch(valid)
@@ -135,7 +135,7 @@ def select(c,b,item,keys):
         def child(bb,it,i):
             key=element(field(data(it),4),ZERO)
             def match(cc,probe,j):
-                hit=cc.branch(call('sameAtomic',key,probe,ZERO))
+                hit=cc.branch(call('sameMapKey',key,probe,ZERO))
                 push(hit,out,it);hit.body.append(node('break'))
             each(bb,raw,match)
         each(fn,children,child);result(fn,finish(fn,out))

@@ -261,6 +261,10 @@ The checked frontend represents `xs:duration`, `xs:yearMonthDuration` and `xs:da
 
 The six component suites pass all 198 cases on each target. Five comparison suites add 257 passes and 124 skips across the same targets. A separate JavaScript run of the arithmetic suites recorded 319 passes, two failures involving the evaluation clock and 126 skips. [Components and comparisons](tests/reports/durations-all.xml) · [Arithmetic](tests/reports/duration-arithmetic-js.xml)
 
+## Dates and times
+
+The compiler preserves timezone presence, signed years and nanosecond precision for all nine XSD Gregorian types, including `xs:dateTimeStamp` and the five partial dates. The lexical parser, Gregorian day number and canonical formatter are ordinary XQuery. Date and time component accessors, `fn:days-in-month`, `fn:dateTime`, type tests, casts and comparisons share that representation. The portable implicit timezone is UTC. Map keys distinguish timezone absence from an explicit zero offset. [Calendar definitions](standard/calendar.xqm) · [Runtime differential tests](tests/calendar_values.py)
+
 ## Implementing library functions in XQuery
 
 Installed XQuery modules can supply standard functions for both application languages. SXML checks the module. The compiler links the requested overloads and the private functions and constants they call into the application's checked representation before generating C, JS or Wasm. This uses the same optimizer and target emitters as an application query. A stylesheet calls the standard function by its usual name. The application manifest requires no additional entries.

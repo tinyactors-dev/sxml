@@ -34,7 +34,7 @@ def descend(c, b, name, sequence, key=None):
             if find:
                 mapping = other.branch(eq(read(item), lit(MAP)))
                 def entry(inner, pair, j):
-                    matches = inner.branch(call('sameAtomic', read(pair), reg('key'), ZERO))
+                    matches = inner.branch(call('sameMapKey', read(pair), reg('key'), ZERO))
                     push(matches, output, data(pair))
                     member(inner, data(pair), j)
                 each(mapping, data(item), entry)

@@ -24,7 +24,11 @@ def link(unit, frontend, work):
             arity = int(n.get('arity', len(n)))
             wanted.setdefault(provider, {})[name, arity] = namespace
     from .durations import needed
-    if any(needed(n) for n in unit.iter()):
+    from .calendar_values import needed as calendar_needed
+    if any(calendar_needed(n) for n in unit.iter()):
+        wanted['calendar']={(name,arity):'calendar-internal' for name,arity in
+                            [('calendar-parse',2),('calendar-value',6),('clock-part',2),('days',2)]}
+    if any(needed(n) or n.get('builtin', n.get('name','')).startswith('timezone-from-') for n in unit.iter()):
         wanted['durations']={(name,arity):'duration-internal' for name,arity in
                              [('duration-parse',2),('duration-value',3),('duration-part',3),('duration-scale',5)]}
     for provider, overloads in wanted.items():

@@ -73,6 +73,10 @@ def general_operand(c):
         for kind,name in [(HEX,'parseHex'),(BASE64,'parseBase64')]:
             binary=b.branch(eq(k,lit(kind)))
             parsed=binary.bind(call(name,data(it)));require(binary,parsed,'FORG0001');result(binary,parsed)
+    if c.calendars:
+        from .calendar_values import calendar_kind, general_operand as calendar_operand
+        target=b.branch(calendar_kind(k))
+        result(target,calendar_operand(c,target,it,k))
     if c.durations:
         from .durations import duration_kind
         duration=b.branch(duration_kind(k))

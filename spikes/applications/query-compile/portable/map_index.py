@@ -19,7 +19,7 @@ def register(c):
     probe=b.child(node('while',ONE))
     slot=probe.bind(op('add',table,add1(index)));entry=probe.bind(read(slot))
     result(probe.branch(op('not',entry)),slot)
-    result(probe.branch(call('sameAtomic',read(entry),key,ZERO)),slot)
+    result(probe.branch(call('sameMapKey',read(entry),key,ZERO)),slot)
     probe.set(index,op('mod',add1(index),read(table)))
     result(b,ZERO)
 
@@ -45,5 +45,5 @@ def register(c):
     # Mixed numeric kinds (including NaN and decimal) need XDM same-key.
     # The insertion-order list is authoritative both before and after indexing.
     cursor=b.bind(data(entries));scan=b.child(node('while',cursor))
-    result(scan.branch(call('sameAtomic',read(read(cursor)),key,ZERO)),cursor)
+    result(scan.branch(call('sameMapKey',read(read(cursor)),key,ZERO)),cursor)
     scan.set(cursor,data(cursor));b.write(state,ZERO,ZERO);result(b,state)

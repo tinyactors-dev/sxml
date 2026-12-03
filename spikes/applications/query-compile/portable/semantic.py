@@ -134,6 +134,9 @@ class Compiler:
                     k=NEG if lexical.startswith('-') else WIDE
                     v=integer(self.string(lexical.lstrip('-')))
                 else:k,v=INT,int(lexical)
+            elif x.tag=='calendar':
+                from .calendar_values import constant
+                k,v=constant(self,x)
             elif x.tag=='duration':
                 from .durations import TAGS as duration_tags
                 k=duration_tags[x.get('type')]
@@ -259,6 +262,9 @@ class Compiler:
         result(b,call('slice',p,op('sub',lit(10),length),length))
 
         b=self.helper('itemText',['it']);it=reg('it');k=b.bind(read(it));v=b.bind(data(it))
+        if self.calendars:
+            from .calendar_values import calendar_kind, compatible as calendar_compatible, has_zone
+            result(b.branch(calendar_kind(k)),field(v,6))
         if self.durations:
             from .durations import duration_kind
             result(b.branch(duration_kind(k)),field(v,2))
@@ -293,6 +299,10 @@ class Compiler:
         from .integers import numeric
         from .decimals import number_kind
         result(b.branch(both(number_kind(ka),number_kind(kc))),call('numberOp',lit(6),a,c))
+        if self.calendars:
+            pair=b.branch(both(calendar_kind(ka),calendar_kind(kc)))
+            require(pair,calendar_compatible(ka,kc))
+            result(pair,call('integerOrder',field(va,5),field(vc,5)))
         if self.durations:
             pair=b.branch(both(duration_kind(ka),duration_kind(kc)))
             months=pair.bind(call('integerOrder',read(va),read(vc)))
@@ -333,13 +343,22 @@ class Compiler:
         if self.durations:
             from .durations import equal
             result(b.branch(both(duration_kind(read(a)),duration_kind(read(c)))),equal(a,c))
+        if self.calendars:
+            pair=b.branch(both(calendar_kind(read(a)),calendar_kind(read(c))))
+            result(pair,both(calendar_compatible(read(a),read(c)),eq(call('integerOrder',field(data(a),5),field(data(c),5)),lit(1))))
         compatible=either(eq(read(a),read(c)),either(both(string_kind(read(a)),string_kind(read(c))),both(number_kind(read(a)),number_kind(read(c)))))
         result(b.branch(compatible),eq(call('compareAtomic',a,c,reg('ascii')),lit(1)));result(b,lit(0))
+
+        b=self.helper('sameMapKey',['a','b','mode']);a,c=reg('a'),reg('b')
+        if self.calendars:
+            pair=b.branch(both(calendar_kind(read(a)),calendar_kind(read(c))))
+            result(pair.branch(op('ne',has_zone(self,a),has_zone(self,c))),lit(0))
+        result(b,call('sameAtomic',a,c,reg('mode')))
 
         b=self.helper('mapSlot',['pairs','key']);pairs,key=reg('pairs'),reg('key')
         def check(bb,entry,i):
             old=bb.bind(read(entry))
-            result(bb.branch(call('sameAtomic',old,key,lit(0))),add1(i))
+            result(bb.branch(call('sameMapKey',old,key,lit(0))),add1(i))
         each(b,pairs,check);result(b,lit(0))
 
         b=self.helper('lookupOne',['it','key']);it,key=reg('it'),reg('key')
@@ -700,7 +719,7 @@ class Compiler:
         # Compare as same-key across the supported atomic types.
         link=b.bind(field(pairs,1));loop=b.child(node('while',link))
         old=loop.bind(field(read(link),0))
-        require(loop,op('not',call('sameAtomic',old,key,lit(0))),'XQDY0137')
+        require(loop,op('not',call('sameMapKey',old,key,lit(0))),'XQDY0137')
         loop.set(link,data(link))
         push(b,pairs,b.record([key,v]))
 
@@ -782,11 +801,13 @@ class Compiler:
         if typ=='jnode' or typ.startswith('jnode-test-'):
             from .jnodes import type_matches
             return type_matches(self,b,it,n)
+        from .calendar_values import TAGS as calendar_tags, calendar_kind, compatible as calendar_compatible
         from .durations import TAGS as duration_tags, duration_kind
+        if typ in calendar_tags:return calendar_compatible(read(it),lit(calendar_tags[typ])) if typ=='dateTime' else eq(read(it),lit(calendar_tags[typ]))
         if typ in duration_tags:return duration_kind(read(it)) if typ=='duration' else eq(read(it),lit(duration_tags[typ]))
         if typ=='atomic':
             from .decimals import number_kind
-            k=read(it);return either(either(either(binary_kind(k),duration_kind(k)),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL)))))
+            k=read(it);return either(either(either(calendar_kind(k),either(binary_kind(k),duration_kind(k))),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL)))))
         if typ=='decimal':
             from .integers import numeric
             return either(numeric(read(it)),eq(read(it),lit(DEC)))
@@ -906,8 +927,9 @@ class Compiler:
         from .decimals import number_kind
         typ=n.get('type');subtype=typ if typ in INTEGER_TYPES else None
         if subtype:typ='integer'
+        from .calendar_values import TAGS as calendar_tags, calendar_kind, compatible as calendar_compatible
         from .durations import TAGS as duration_tags, duration_kind
-        need(typ in STRING_TYPES or typ in duration_tags or typ in ('hexBinary','base64Binary','boolean','string','integer','decimal','anyURI','untypedAtomic','float','double'),'cast to '+typ)
+        need(typ in STRING_TYPES or typ in calendar_tags or typ in duration_tags or typ in ('hexBinary','base64Binary','boolean','string','integer','decimal','anyURI','untypedAtomic','float','double'),'cast to '+typ)
         test=n.tag=='castable';optional=n.get('optional')=='1';out=b.bind(self.empty)
         if test:
             out=b.bind(value(b,BOOL,lit(0)))
@@ -930,6 +952,9 @@ class Compiler:
             from .string_types import convert
             one.set(converted,convert(one,typ,one.bind(call('itemText',it))))
             if not test:require(one,converted,'FORG0001')
+        elif typ in calendar_tags:
+            from .calendar_values import convert
+            one.set(converted,self.operation(one,('cast-calendar',typ,test),[it],lambda bb,item:convert(self,bb,typ,item,test)))
         elif typ in duration_tags:
             from .durations import convert
             one.set(converted,convert(self,one,typ,it,test))
@@ -960,7 +985,7 @@ class Compiler:
         elif typ=='anyURI':
             text=one.branch(string_kind(k));text.set(converted,box(text,URI,call('normalize',v)))
         else:
-            atom=one.branch(either(either(either(binary_kind(k),duration_kind(k)),number_kind(k)),either(string_kind(k),either(eq(k,lit(BOOL)),eq(k,lit(QNAME))))))
+            atom=one.branch(either(either(either(calendar_kind(k),either(binary_kind(k),duration_kind(k))),number_kind(k)),either(string_kind(k),either(eq(k,lit(BOOL)),eq(k,lit(QNAME))))))
             atom.set(converted,box(atom,STR if typ=='string' else UNTYPED,atom.bind(call('itemText',it))))
         if self.floats and typ in ('integer','decimal','boolean'):
             fp=one.branch(floating(k));cl=fp.bind(op('fp-calc',lit(0),lit(9),v,lit(0)))
@@ -1131,6 +1156,11 @@ class Compiler:
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
         if (ns,name,arity) in self.standard:return self.invoke(b,self.standard[ns,name,arity],args)
+        if self.calendars and ns=='fn':
+            from .calendar_values import COMPONENTS, combine, component, month_length
+            if name in COMPONENTS and arity==1:return component(self,b,name,s)
+            if name=='days-in-month' and arity==1:return month_length(self,b,s)
+            if name=='dateTime' and arity==2:return combine(self,b,*args)
         if ns=='fn' and name.endswith('-from-duration') and arity==1:
             from .durations import PARTS, component
             part=name.removesuffix('-from-duration')
@@ -1796,6 +1826,7 @@ class Compiler:
                          n.get('builtin') in ('number','parse-json','json-doc') or n.get('namespace')=='xs' and n.get('name') in ('float','double') or n.get('namespace')=='math' or
                          n.tag=='qname' and n.get('uri')=='http://www.w3.org/2005/xpath-functions/math'
                          for n in nodes))
+        self.calendars=('calendar-internal','calendar-value',6) in self.standard
         self.durations=('duration-internal','duration-value',3) in self.standard
         self.binary_atoms=any(n.get('builtin',n.get('name')) in ('unparsed-binary','collation-key') or n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
         self.integer_annotations=any(n.get('type') in INTEGER_TYPES or n.get('namespace')=='xs' and n.get('name') in INTEGER_TYPES for n in nodes)
