@@ -73,6 +73,9 @@ def unicode_search(c,b,name,text,needle):
     return value(b,BOOL if boolean else STR,out)
 
 def builtin(c,ns,name,args,b,default):
+    from .collections import builtin as collection_builtin
+    collection = collection_builtin(c,ns,name,args,b)
+    if collection is not None:return collection
     arity=len(args)
     if ns=='fn' and name=='error' and arity<=3:
         if not arity:return b.bind(op('fail',lit(c.errors['FOER0000'])))

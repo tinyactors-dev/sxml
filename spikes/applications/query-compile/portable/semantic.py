@@ -292,7 +292,8 @@ class Compiler:
         each(b,pairs,check);result(b,lit(0))
 
         b=self.helper('lookupOne',['it','key']);it,key=reg('it'),reg('key')
-        arr=b.branch(eq(read(it),lit(ARRAY)));index=typed(arr,key,INT);entries=data(it)
+        from .collections import index_word
+        arr=b.branch(eq(read(it),lit(ARRAY)));index=index_word(arr,key);entries=data(it)
         require(arr,both(nonzero(index),op('le',index,read(entries))),'FOAY0001');result(arr,read(entries,index))
         typed(b,it,MAP);slot=b.bind(call('mapSlot',entries,key))
         result(b.branch(slot),data(read(entries,slot)));result(b,self.empty)
@@ -866,7 +867,8 @@ class Compiler:
         lowered=builtin(self,ns,name,args,b,default)
         if lowered is not None:return lowered
         if ns=='array' and name in ('put','subarray') and arity in (2,3):
-            arr=typed(b,single(b,s),ARRAY);index=typed(b,single(b,args[1]),INT)
+            from .collections import index_word
+            arr=typed(b,single(b,s),ARRAY);index=index_word(b,single(b,args[1]))
             if name=='put':
                 need(arity==3,'array:put arity')
                 require(b,both(nonzero(index),op('le',index,read(arr))),'FOAY0001')
@@ -874,7 +876,9 @@ class Compiler:
             else:
                 require(b,both(nonzero(index),op('le',index,add1(read(arr)))),'FOAY0001')
                 offset=b.bind(op('sub',index,lit(1)));available=b.bind(op('sub',read(arr),offset))
-                length=typed(b,single(b,args[2]),INT) if arity==3 else available
+                length=b.bind(available)
+                if arity==3:
+                    supplied=b.branch(read(args[2]));supplied.set(length,index_word(supplied,single(supplied,args[2]),'FOAY0002'))
                 require(b,op('le',length,available),'FOAY0001')
                 copied=b.bind(call('slice',arr,offset,length))
             return value(b,ARRAY,copied)

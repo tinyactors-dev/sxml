@@ -1,7 +1,7 @@
 """Check compiled QT4 expressions on all three targets or standalone JS. SXML runs the assertions.
 
 The carrier preserves the lexical values of strings, URIs, untyped atomics, booleans,
-integers, decimals, floats and doubles. It reconstructs the base integer and string types. A case that
+integers, decimals, floats and doubles, including nested map values and array members. It reconstructs the base integer and string types. A case that
 returns another kind is reported as unassessed. Test environments and external
 resources need separate drivers. Empty contexts, predefined namespaces and simple parameter
 environments are supported. Supply one or more suite paths, e.g. fn/translate.
@@ -30,9 +30,57 @@ declare function local:encode($items as item()*) as xs:string* {
     else if ($v instance of xs:decimal) then concat("d",string($v))
     else if ($v instance of xs:float) then concat("f",string($v))
     else if ($v instance of xs:double) then concat("g",string($v))
+    else if ($v instance of array(*)) then
+      ("[", for $i in 1 to array:size($v) return ("(",local:encode($v($i)),")"), "]")
+    else if ($v instance of map(*)) then
+      ("{", for $key in map:keys($v) return (local:encode($key),"(",local:encode($v($key)),")"), "}")
     else "?"
 };
 '''
+def reconstruct(tokens):
+    """Decode self-delimiting carrier words into XQuery for the reference evaluator."""
+    constructors = dict(s='string', u='anyURI', t='untypedAtomic', b='boolean',
+                        i='integer', d='decimal', f='float', g='double')
+    position = 0
+
+    def take():
+        nonlocal position
+        if position == len(tokens):
+            raise ValueError('truncated collection carrier')
+        token = tokens[position]
+        position += 1
+        return token
+
+    def sequence():
+        if take() != '(':
+            raise ValueError('expected member sequence')
+        members = []
+        while position < len(tokens) and tokens[position] != ')':
+            members.append(item())
+        if take() != ')':
+            raise ValueError('unterminated member sequence')
+        return '(' + ','.join(members) + ')'
+
+    def item():
+        token = take()
+        if token in ('[', '{'):
+            array = token == '['
+            end = ']' if array else '}'
+            entries = []
+            while position < len(tokens) and tokens[position] != end:
+                entries.append(sequence() if array else item() + ' : ' + sequence())
+            if take() != end:
+                raise ValueError('unterminated collection')
+            return ('[' if array else 'map{') + ','.join(entries) + end
+        if token[:1] not in constructors:
+            raise ValueError('unknown result carrier token')
+        return 'xs:' + constructors[token[0]] + '(' + xq(token[1:]) + ')'
+
+    items = []
+    while position < len(tokens):
+        items.append(item())
+    return ','.join(items)
+
 def assertion(n):
     k=n.tag.removeprefix(NS);v=n.text or ''
     if k=='assert':return '('+v+')'
@@ -40,8 +88,14 @@ def assertion(n):
     if k=='assert-true':return 'deep-equal($result,true())'
     if k=='assert-false':return 'deep-equal($result,false())'
     if k=='assert-type':
-        if not re.fullmatch(r'(?:xs:(?:string|boolean|decimal|integer|float|double|anyURI|untypedAtomic)|empty-sequence\(\))[?*+]?',v.strip()):
-            raise ValueError('type assertion outside atomic carrier')
+        # Subtype annotations are lost on the atomic wire. Compound types built
+        # only from preserved types can still be checked by the reference engine.
+        types = re.findall(r'[A-Za-z_][A-Za-z0-9_.:-]*', v)
+        preserved = {'xs:string','xs:boolean','xs:decimal','xs:integer','xs:float','xs:double',
+                     'xs:anyURI','xs:untypedAtomic','xs:anyAtomicType','xs:numeric','item',
+                     'as','empty-sequence','array','map','function'}
+        if set(types) - preserved:
+            raise ValueError('type assertion outside result carrier')
         return '$result instance of '+v
     if k=='assert-eq':return '$result eq ('+v+')'
     if k=='assert-deep-eq':return 'deep-equal($result,('+v+'))'
@@ -138,10 +192,9 @@ def run_set(path,work,report,target):
         def check_items(name,check,items):
             if items==['expected-error'] and name in errors:ok=True
             elif check is None:ok=False
-            elif '?' in items:return ('skipped','result outside atomic carrier')
+            elif '?' in items:return ('skipped','unrepresented result item')
             else:
-                constructors={'f':'xs:float','g':'xs:double','s':'xs:string','i':'xs:integer','d':'xs:decimal','b':'xs:boolean','u':'xs:anyURI','t':'xs:untypedAtomic'}
-                seq=','.join(constructors[item[0]]+'('+xq(item[1:])+')' for item in items)
+                seq=reconstruct(items)
                 oracle=work/'assert.xq';oracle.write_text('let $result := ('+seq+') return boolean('+check+')')
                 result=sp.run([SXML,'xquery','--method=text',oracle],capture_output=True,text=True)
                 if result.returncode:return ('skipped','assertion unavailable in reference evaluator')
