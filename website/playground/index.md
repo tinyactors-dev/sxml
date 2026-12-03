@@ -23,8 +23,8 @@ import OsmPlayground from '../.vitepress/theme/OsmPlayground.vue'
     <span>Compare real test runs and trace a failure back to its report.</span>
   </a>
   <a href="/playground/visualize">
-    <strong>Draw with XML</strong>
-    <span>Turn real CI data into SVG with XQuery or XSLT.</span>
+    <strong>Make art with SVG</strong>
+    <span>Print patterns, remix palettes, and light up a firefly garden.</span>
   </a>
 </nav>
 
@@ -74,7 +74,7 @@ array {
 
 Add numeric `longitude` and `latitude` fields to each row and choose **Map**. Convert the untyped coordinate attributes with `xs:decimal()`. For lines or polygons, return a GeoJSON feature or collection. GeoJSON coordinate arrays put longitude first, as the **Main railways** query shows. **Raw** shows the serialized answer for any query.
 
-For a chart, try **Count by kind**, which returns a `label` and numeric `value` for each bar. To see the other shapes the viewer understands, open [Turn data into SVG](/playground/visualize).
+For a chart, try **Count by kind**, which returns a `label` and numeric `value` for each bar. To see the other shapes the viewer understands, open the [SVG art studio](/playground/visualize).
 
 ### Look up a construct
 

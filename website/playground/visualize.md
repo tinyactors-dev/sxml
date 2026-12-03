@@ -1,8 +1,8 @@
 ---
-title: Turn data into SVG
+title: SVG art studio
 aside: false
 sidebar: false
-description: Turn real Kubernetes CI counts into SVG with editable XQuery and XSLT, then use the same result viewer for charts, maps, and graphs.
+description: Make generative SVG art with XQuery and XSLT. Change palettes, reshape patterns, and light up an interactive firefly garden.
 ---
 
 <script setup>
@@ -13,17 +13,22 @@ import SvgPlayground from '../.vitepress/theme/SvgPlayground.vue'
 
 [← Playground](/playground/)
 
-# Turn data into SVG
+# SVG art studio
 
-Six Kubernetes CI runs produced one failure between them. The input XML gives you each run’s time and its failure count. Use **XQuery** to construct an SVG or **XSLT** to transform the same XML into one. Both programs place a dot and a line for each run.
-
-1. Run either program to draw the chart.
-2. Change a `failures` value in **Input XML** and run it again. The chart recalculates its vertical scale.
-3. Switch from **SVG** to **Source** to see and copy the generated markup. Try changing the dot’s radius or color in the program.
+Print a rosette from a single petal, draw a tide from waves, or make a quilt from a single tile. Change the palette, repeat a motif, and shift the phase to see what the program does. In **Firefly garden**, enable SVG scripts and tap the lights to wake them up.
 
 </div>
 
 <SvgPlayground />
+
+## Open up an artwork
+
+- **Petal press** uses the XQuery helper `local:petal()` to turn an angle and a color into a new `<use>` element. Every petal points to the same path in `<defs>`. Try doubling the rotation in the call to `local:petal()`.
+- **Signal tide** uses `local:wave()` to sample two waves and join the points into SVG path commands. Change a multiplier inside the sine or cosine call and watch the contours move. [math:sin](/reference/math/sin) · [math:cos](/reference/math/cos)
+- **Patchwork** passes each tile’s position and rotation to an XSLT named template. Change the arc or replace it with a different SVG path and draw the quilt again. [xsl:call-template](/reference/xslt-reference/call-template)
+- **Firefly garden** generates focusable SVG groups with XQuery. The finished SVG contains JavaScript that listens for clicks and key presses, toggles a CSS class, and updates `aria-pressed`. Choose **Edit XQuery** to change the script, redraw the artwork, and enable SVG scripts again. The script runs inside an isolated frame after you enable it.
+
+**Edit XML** changes the input, **Edit XQuery** or **Edit XSLT** changes the program, and **Generated SVG** shows the finished document you can copy.
 
 ## Choose what your query returns
 
@@ -58,7 +63,7 @@ map {
 
 <style>
 .VPDoc:has(.visualize-page) > .container { max-width: 1220px !important; }
-.VPDoc:has(.visualize-page) > .container > .content { width: 100%; max-width: 1030px !important; }
+.VPDoc:has(.visualize-page) > .container > .content { width: 100%; max-width: 1130px !important; }
 .visualize-page { max-width: 46rem; }
 .visualize-page h1 { font-family: Newsreader, Georgia, serif; font-size: clamp(2.6rem, 6vw, 4.7rem); font-weight: 450; line-height: .96; letter-spacing: -.042em; }
 </style>

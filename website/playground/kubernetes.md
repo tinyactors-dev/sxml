@@ -33,7 +33,7 @@ Try changing `25` in **Largest slowdowns** to include more tests, or edit the ti
 
 The sample uses twelve selected reports from the same public Kubernetes job. It retains the outcomes and durations of named tests, including their skip status. It groups test names in a shared catalog and leaves out suite setup and teardown entries. The excerpts are shortened and cluster addresses are masked. The raw report links let you inspect the original records. An absent case and a run without a report are separate from a test that recorded a failure.
 
-[Dataset and reproduction steps](/playground/kubernetes-data) · [Kubernetes CI job history](https://prow.k8s.io/view/gs/kubernetes-ci-logs/logs/ci-kubernetes-e2e-gci-gce) · [Query guide](/reference/xquery) · [Draw this data with SVG](/playground/visualize)
+[Dataset and reproduction steps](/playground/kubernetes-data) · [Kubernetes CI job history](https://prow.k8s.io/view/gs/kubernetes-ci-logs/logs/ci-kubernetes-e2e-gci-gce) · [Query guide](/reference/xquery) · [SVG art studio](/playground/visualize)
 
 <style>
 .VPDoc:has(.ci-page) > .container { max-width: 1220px !important; }
