@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from fnmatch import fnmatchcase
 import json
 from pathlib import Path
 import re
@@ -130,11 +131,23 @@ def source_tape(source,oracle,timeout):
     return tape
 
 
+# Capabilities exercised by the checked application profile. An unmet or
+# unclassified catalog prerequisite is recorded with its original polarity.
+FEATURES = {'higher_order_functions':True, 'namespace_axis':True, 'XPath_3.1':True,
+            'built_in_derived_types':True, 'schema_aware':False, 'dynamic_evaluation':False,
+            'streaming':False}
+
+
 def comparison(suite,case,directory,work,target,timeout=None):
     for parent in (suite,case):
         for d in parent.findall(CAT+'dependencies/*'):
-            if d.tag!=CAT+'spec' or d.get('value') not in ('XSLT10+','XSLT20+','XSLT30+','XSLT40','XSLT40+'):
-                raise Unassessed('dependency '+E.QName(d).localname+' '+str(d.get('value')))
+            required=d.get('satisfied','true') in ('true','1')
+            options=d.get('value','').split()
+            if d.tag==CAT+'spec':
+                supported=bool(set(options)&{'XSLT10+','XSLT20+','XSLT30+','XSLT40','XSLT40+'})
+                if supported==required:continue
+            if d.tag==CAT+'feature' and len(options)==1 and FEATURES.get(options[0])==required:continue
+            raise Unassessed('dependency '+E.QName(d).localname+' '+str(d.get('value'))+('' if required else ' absent'))
     test=case.find(CAT+'test')
     env=environment(suite,case)
     if test is None or any(e.tag not in (CAT+'stylesheet',CAT+'initial-template',CAT+'output') for e in test):
@@ -251,8 +264,9 @@ def comparison(suite,case,directory,work,target,timeout=None):
     return 'passed',''
 
 
-def evaluate(directory, names, target, timeout, verbose):
-    suite=E.parse(str(directory/('_'+directory.name+'-test-set.xml'))).getroot()
+def evaluate(file, names, target, timeout, verbose):
+    directory=file.parent
+    suite=E.parse(str(file)).getroot()
     cases={el.get('name'):el for el in suite.findall(CAT+'test-case')}
     if set(names)-cases.keys():raise ValueError('unknown case names: '+', '.join(sorted(set(names)-cases.keys())))
     report={}
@@ -284,11 +298,21 @@ def main():
     parser.add_argument('--resume',action='store_true',help='reuse complete suites in a matching XML report')
     args=parser.parse_args()
     if args.jobs<1 or args.timeout is not None and args.timeout<=0:parser.error('jobs and timeout must be positive')
+    catalog=E.parse(str(ROOT.parent/'catalog.xml'))
+    listed={}
+    for entry in catalog.findall('.//'+CAT+'test-set'):
+        file=ROOT.parent/entry.get('file')
+        listed[file.parent.relative_to(ROOT).as_posix()]=file
     suites={}
     for pattern in [args.suite,*args.extra]:
-        matches=[p for p in sorted(ROOT.glob(pattern)) if (p/('_'+p.name+'-test-set.xml')).is_file()]
+        matches={name:file for name,file in listed.items() if fnmatchcase(name,pattern)}
+        if not matches:
+            # Retain direct invocation of an unlisted test-set directory.
+            directory=ROOT/pattern
+            file=directory/('_'+directory.name+'-test-set.xml')
+            if file.is_file():matches[pattern]=file
         if not matches:parser.error('no XSLT suites matched '+pattern)
-        suites.update((p.relative_to(ROOT).as_posix(),p) for p in matches)
+        suites.update(matches)
     if args.cases and len(suites)!=1:parser.error('select exact cases from one suite at a time')
     revision=sp.check_output(['git','rev-parse','HEAD'],cwd=COMPILER,text=True).strip()
     if sp.check_output(['git','status','--porcelain','--','.'],cwd=COMPILER,text=True):revision+='-modified'
@@ -296,8 +320,7 @@ def main():
     if args.resume:
         if args.cases:parser.error('--resume expects complete suites')
         def case_names(name):
-            directory=suites[name]
-            root=E.parse(str(directory/('_'+directory.name+'-test-set.xml')))
+            root=E.parse(str(suites[name]))
             return (c.get('name') for c in root.findall(CAT+'test-case'))
         try:reports=read_completed(args.report,revision,args.target,args.timeout,suites,case_names)
         except ValueError as exc:parser.error(str(exc))
