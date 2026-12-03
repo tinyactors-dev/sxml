@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import re
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 import subprocess as sp
 import tempfile
 from xml.etree import ElementTree as E
@@ -25,6 +26,10 @@ from portable.string_types import TYPES as STRING_TYPES
 
 # Within each hierarchy tag order is preorder. Descendants must match first.
 DERIVED=[*reversed(STRING_TYPES),*reversed(INTEGER_TYPES)]
+from portable.calendar_values import TAGS as CALENDAR_TYPES
+from portable.durations import TAGS as DURATION_TYPES
+TEMPORAL = set(CALENDAR_TYPES) | set(DURATION_TYPES)
+LEXICAL_TYPES = set(DERIVED) | TEMPORAL
 DERIVED_ENCODER=''.join(f'if ($v instance of xs:{t}) then ("v{t}",fn:concat("s",fn:string($v))) else ' for t in DERIVED)
 
 ROOT=COMPILER.parents[2]/'third_party/qt4tests'
@@ -44,6 +49,9 @@ declare function Q{urn:sxml:qt4:carrier}encode($items as item()*) as xs:string* 
     else if ($v instance of xs:base64Binary) then fn:concat("x",fn:string($v))
     else if ($v instance of xs:QName) then
       ("Q",fn:concat("u",fn:namespace-uri-from-QName($v)),fn:concat("s",fn:string($v)))
+    else if ($v instance of xs:anyAtomicType) then
+      let $type := fn:type-of($v)
+      return if ($type = (@temporal@)) then (fn:concat("v",fn:substring-after($type,":")),fn:concat("s",fn:string($v))) else "?"
     else if ($v instance of array(*)) then
       ("[", for $i in 1 to array:size($v) return ("(",Q{urn:sxml:qt4:carrier}encode($v($i)),")"), "]")
     else if ($v instance of record(*)) then "?"
@@ -51,7 +59,7 @@ declare function Q{urn:sxml:qt4:carrier}encode($items as item()*) as xs:string* 
       ("{", for $key in map:keys($v) return (Q{urn:sxml:qt4:carrier}encode($key),"(",Q{urn:sxml:qt4:carrier}encode($v($key)),")"), "}")
     else "?"
 };
-'''.replace('@derived@',DERIVED_ENCODER)
+'''.replace('@derived@',DERIVED_ENCODER).replace('@temporal@',','.join(xq('xs:'+t) for t in sorted(TEMPORAL)))
 def reconstruct(tokens):
     """Decode self-delimiting carrier words into XQuery for the reference evaluator."""
     constructors = dict(s='string', u='anyURI', t='untypedAtomic', b='boolean',
@@ -78,7 +86,7 @@ def reconstruct(tokens):
 
     def item():
         token = take()
-        if token.startswith('v') and token[1:] in DERIVED:
+        if token.startswith('v') and token[1:] in LEXICAL_TYPES:
             lexical=take()
             if not lexical.startswith('s'):raise ValueError('invalid derived atomic carrier')
             return 'xs:'+token[1:]+'('+xq(lexical[1:])+')'
@@ -153,7 +161,7 @@ def split_main_module(query, work, timeout):
         if decl.get('kind') not in ('variable_declaration','function_declaration','namespace_declaration',
                 'item_type_declaration','nominative_record_type_declaration',
                 'base_uri_declaration','boundary_space_declaration','ordering_mode_declaration','empty_order_declaration',
-                'decimal_format_declaration','construction_declaration','copy_namespaces_declaration'):
+                'decimal_format_declaration','default_collation_declaration','construction_declaration','copy_namespaces_declaration'):
             raise ValueError('standalone '+decl.get('kind'))
         if decl.get('external')=='1':raise ValueError('standalone external declaration')
     version=root.find('version')
@@ -234,6 +242,16 @@ def run_set(path,work,report,target,timeout=None):
         if res is None or len(res)!=1:reason='result shape'
         if reason:report[name]=('skipped',reason);continue
         expect=res[0];expr=test.text.strip()
+        # The catalog shares fixtures between suites. Preserve the suite's
+        # logical URI for both the target's resource manifest and live oracle.
+        for match in re.finditer(r"""(?<![\w:.-])(?:fn:)?(?:doc|doc-available|unparsed-text(?:-lines|-available)?|unparsed-binary|json-doc)\s*\(\s*(["'])([^"']+)\1""",expr):
+            try:ref=urlsplit(match[2])
+            except ValueError:continue
+            if ref.scheme or ref.netloc or ref.query or ref.fragment:continue
+            asset=(path.parent/unquote(ref.path)).resolve()
+            if asset.is_relative_to(ROOT.resolve()) and asset.is_file():
+                expose(asset);has_source=True
+
         alternatives=list(expect) if expect.tag==NS+'any-of' else [expect]
         codes=[x.get('code') for x in alternatives if x.tag==NS+'error']
         try: version,declarations,expr,declares_base=split_main_module(expr,work,timeout)
