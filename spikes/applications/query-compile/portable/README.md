@@ -207,3 +207,13 @@ python3 portable/tests/qt4.py --jobs 3 --target all 'map/*' 'array/*' --report b
 ```
 
 The runner writes the report after each completed suite. For a longer inventory, add `--resume --timeout 60` to the initial run and its retries. A retry checks the Git revision, target, time budget and per-suite case totals. An isolated timeout is recorded as skipped with its diagnostic. A nonzero exit indicates at least one failed case. The compact XML lists failures and skips. Use a JSON report to record the status of each passing case as well.
+
+## Standard function inventory
+
+At revision `2936b0687`, standalone JS passed 7,609 of the 17,250 cases across all 240 vendored `fn/*` suites. There were 6,553 failures and 3,088 skips. No individual case exceeded the 45-second budget. Skips include environment and assertion forms the driver cannot run. The counts measure these suites only. Subsequent changes to QName parsing, sequence operations and collations postdate this baseline. [Full JS report](tests/reports/functions-js.xml)
+
+A separate run at `822b18df3` exercised exceptions, node operations and regular expression matching across C, JS and Wasm. All targets passed the same 456 cases, 60 failed, and the earlier environment adapter skipped 258. [Three-target report](tests/reports/functions-selected-all.xml)
+
+```sh
+python3 portable/tests/qt4.py --target js --jobs 2 --timeout 45 --resume 'fn/*' --report build/functions-js.xml
+```
