@@ -92,3 +92,12 @@ The portable column gave the same Luxembourg count with both mapped and
 buffered input. The public storage tests also passed when built for
 WASI and executed under Node. [Public header](../include/sxml/storage.h) ·
 [Benchmarks and reproduction steps](../tests/bench/instructions/osm/storage/README.md)
+
+## Application-owned indexed pages
+
+The indexed-pages example keeps its page layout and directory in XSLT
+and its access plan in XQuery. It works with XML and EXI pages through
+the command line. The publication wrapper stages the generation and
+switches a local pointer after validation. The example can evolve its
+layout independently of the public storage callbacks.
+[Example and tutorial](../examples/indexed-pages/README.md)

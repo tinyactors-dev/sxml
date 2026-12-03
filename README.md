@@ -262,6 +262,13 @@ teaches the languages step by step, on small projects.
 
 ## Examples
 
+### Build indexed XML or EXI pages
+
+Use the [indexed-pages example](examples/indexed-pages/README.md) to
+build a page directory with XSLT and query selected pages in a fresh
+process. It includes a generic integer-key lookup and an OpenStreetMap
+way-to-node join. The example owns the page layout and the index.
+
 ### Stream large documents
 
 In an XSLT mode declared `streamable="yes"`, `sxml transform` reads its

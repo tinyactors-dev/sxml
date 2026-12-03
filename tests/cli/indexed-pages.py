@@ -1,0 +1,84 @@
+"""Exercise the packaged example through its normal CLI entry points."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+if sys.platform != "win32":
+    import resource
+
+CLI = Path(sys.argv[1]).resolve()
+TESTS = Path(__file__).resolve().parent
+SAMPLE = TESTS.parents[1] / "examples" / "indexed-pages"
+WRAPPER = [sys.executable, str(SAMPLE / "indexed-pages.py"), "--sxml", str(CLI)]
+
+
+def run(command, *args, succeeds=True):
+    result = subprocess.run([*command, *map(str, args)], capture_output=True, text=True)
+    if (result.returncode == 0) != succeeds:
+        raise AssertionError((result.args, result.returncode, result.stdout, result.stderr))
+    return result.stdout.strip()
+
+
+def query(store, *args):
+    return json.loads(run(WRAPPER, "query", store, *args, "--metrics"))
+
+
+def current(store):
+    return (store / "CURRENT").read_text().strip()
+
+
+def main(directory):
+    if sys.platform != "win32":
+        _, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        soft = 64 if hard == resource.RLIM_INFINITY else min(64, hard)
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+
+    osm = SAMPLE / "osm.xml"
+    store = directory / "osm"
+    run(WRAPPER, "build", osm, store, "--profile", "osm", "--page-size", 3)
+    xml = current(store)
+    hit = query(store, "lookup", "--id", 102)
+    assert hit["pages"] == ["page-0.xml"] and "Example" in hit["answer"]
+    assert query(store, "lookup", "--id", -3)["pages"] == []
+    answer = query(store, "join")
+    assert answer["pages"] == ["page-0.xml"]
+    assert answer["answer"] == "ways=1\ndistinct-refs=3\nresolved=2\nlatitude-total=99.5\nlongitude-total=13.2"
+
+    run(WRAPPER, "build", osm, store, "--codec", "exi", "--profile", "osm", "--page-size", 3)
+    exi = current(store)
+    assert exi != xml
+    assert query(store, "lookup", "--id", 102)["answer"] == hit["answer"]
+    assert query(store, "join")["answer"] == answer["answer"]
+    assert query(store, "lookup", "--id", 102, "--generation", xml) == hit
+
+    # A source that fails after a page was written must not replace CURRENT.
+    broken = directory / "broken.xml"
+    broken.write_bytes(b'<osm><node id="1"/><node id="2"/><broken>')
+    run(WRAPPER, "build", broken, store, "--page-size", 1, succeeds=False)
+    assert current(store) == exi and not list(store.glob(".build-*"))
+    assert query(store, "lookup", "--id", 102)["answer"] == hit["answer"]
+
+    page = store / exi / "page-0.exi"
+    page.rename(page.with_suffix(".missing"))
+    run(WRAPPER, "query", store, "lookup", "--id", 102, succeeds=False)
+    page.write_bytes(b"\x00")
+    run(WRAPPER, "query", store, "lookup", "--id", 102, succeeds=False)
+    assert query(store, "lookup", "--id", 102, "--generation", xml) == hit
+
+    inventory = directory / "inventory"
+    run(WRAPPER, "build", SAMPLE / "inventory.xml", inventory, "--key", "sku", "--page-size", 1)
+    result = query(inventory, "lookup", "--name", "part", "--id", 700)
+    assert result["pages"] == ["page-0.xml", "page-2.xml"] and result["answer"].count('sku="700"') == 2
+
+    many = directory / "many.xml"
+    run([str(CLI)], "transform", f"--output={many}", TESTS / "input/xslt/indexed-pages-many.xsl")
+    many_store = directory / "many"
+    run(WRAPPER, "build", many, many_store, "--key", "sku", "--page-size", 1)
+    assert len(list((many_store / current(many_store)).glob("page-*.xml"))) == 140
+    assert query(many_store, "lookup", "--name", "part", "--id", 140)["pages"] == ["page-139.xml"]
+
+
+with tempfile.TemporaryDirectory() as work:
+    main(Path(work))

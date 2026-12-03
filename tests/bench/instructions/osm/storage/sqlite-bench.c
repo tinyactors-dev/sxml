@@ -213,11 +213,38 @@ static void run(sqlite3 *db, const char *dir, int warmup, int count, int only_lo
     }
 }
 
+static void query_once(sqlite3 *db, const char *operation, const char *id) {
+    const int is_lookup = strcmp(operation, "lookup") == 0;
+    const char *sql = "SELECT coalesce((SELECT id||'|'||lat||'|'||lon FROM node WHERE id=?1),'')";
+    if (!is_lookup) {
+        sql = NULL;
+        if (strcmp(operation, "join") != 0) fail("Expected lookup or join");
+        for (size_t i = 0; i < sizeof queries / sizeof queries[0]; ++i) {
+            if (strcmp(queries[i].name, "resolve-way-nodes") == 0) sql = queries[i].sql;
+        }
+        if (sql == NULL) fail("Missing join query");
+    }
+    sqlite3_stmt *stmt = prepare(db, sql);
+    if (is_lookup) check(db, sqlite3_bind_int64(stmt, 1, integer(id)), SQLITE_OK);
+    check(db, sqlite3_step(stmt), SQLITE_ROW);
+    const unsigned char *answer = sqlite3_column_text(stmt, 0);
+    if (answer == NULL || puts((const char *)answer) == EOF) fail("Could not write result");
+    check(db, sqlite3_step(stmt), SQLITE_DONE);
+    check(db, sqlite3_finalize(stmt), SQLITE_OK);
+}
+
 int main(int argc, char **argv) {
-    if (argc != 4 && argc != 6) fail("Usage: sqlite-bench import DB OSM | run|lookup DB RESULTS WARMUP RUNS");
+    if (argc != 4 && argc != 5 && argc != 6) {
+        fail("Usage: sqlite-bench import DB OSM | run|lookup DB RESULTS WARMUP RUNS | once DB join|lookup [ID]");
+    }
     sqlite3 *db = NULL;
     check(db, sqlite3_open(argv[2], &db), SQLITE_OK);
     if (argc == 4 && strcmp(argv[1], "import") == 0) load(db, argv[3]);
+    else if (strcmp(argv[1], "once") == 0 &&
+             ((argc == 4 && strcmp(argv[3], "join") == 0) ||
+              (argc == 5 && strcmp(argv[3], "lookup") == 0))) {
+        query_once(db, argv[3], argc == 5 ? argv[4] : NULL);
+    }
     else if (argc == 6 && (strcmp(argv[1], "run") == 0 || strcmp(argv[1], "lookup") == 0)) {
         run(db, argv[3], atoi(argv[4]), atoi(argv[5]), strcmp(argv[1], "lookup") == 0);
     }

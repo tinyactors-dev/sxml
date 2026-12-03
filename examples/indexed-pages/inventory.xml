@@ -1,0 +1,5 @@
+<inventory>
+  <part sku="700"><name>Washer</name></part>
+  <part sku="400"><name>Bolt</name></part>
+  <part sku="700"><name>Spare washer</name></part>
+</inventory>

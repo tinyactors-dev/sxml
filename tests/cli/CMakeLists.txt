@@ -10,6 +10,14 @@ foreach(cli_module cli_output cli_suggestion cli_arguments cli_run)
     add_test(NAME ${cli_module} COMMAND ${cli_module}_test)
 endforeach()
 
+if(NOT CMAKE_CROSSCOMPILING)
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME cli/indexed_pages
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/indexed-pages.py" $<TARGET_FILE:sxml_cli>)
+    endif()
+endif()
+
 # End-to-end tests of the sxml executable. Each test runs
 # `sxml ARGUMENT...` and compares standard output, standard error and the exit
 # code with tests/cli/expected/<golden>.stdout and .stderr (a missing file

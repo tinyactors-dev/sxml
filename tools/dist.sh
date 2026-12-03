@@ -122,6 +122,10 @@ build_target() {
     cp "$built_program" "$stage/$(program_name_of "$target")"
     cp "$repository_root/LICENSE" "$repository_root/README.md" "$stage/"
     cp "$repository_root/apps/sxml/README.md" "$stage/USAGE.md"
+    mkdir -p "$stage/examples/indexed-pages"
+    for example_file in README.md indexed-pages.py build.xsl pages.xqm query.xq validate.xq inventory.xml osm.xml; do
+        cp "$repository_root/examples/indexed-pages/$example_file" "$stage/examples/indexed-pages/"
+    done
     # Owner, times and order fixed, so the archive depends only on its
     # files. The times are set on the staged files and the names listed
     # sorted, which both GNU tar and bsdtar (macOS) and zip accept; 1980

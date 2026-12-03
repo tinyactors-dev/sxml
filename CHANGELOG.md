@@ -9,6 +9,21 @@ release are in `docs/RELEASE.md`.
 
 ## [Unreleased]
 
+### Added
+
+- The public C storage API supports bounded range reads from immutable
+  snapshots and staged publication through host callbacks. The processor
+  can use a separate allocator for its document arena.
+- An indexed-pages example builds application-owned XML or EXI pages
+  with XSLT, then uses XQuery to open the pages needed for a lookup or
+  join. The example is included in release archives.
+
+### Fixed
+
+- The CLI closes each completed XSLT secondary result stream while its
+  output remains staged. Large transforms can write more result documents
+  than the host allows open files.
+
 ### Changed
 
 - The website's XML-authored book builds a workbook compiler with sxml.

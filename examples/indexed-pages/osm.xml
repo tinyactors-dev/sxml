@@ -1,0 +1,6 @@
+<osm>
+  <node id="103" lat="50" lon="7"/>
+  <way id="101"><nd ref="102"/><nd ref="103"/><nd ref="999"/><tag k="highway" v="primary"/></way>
+  <node id="102" lat="49.5" lon="6.2"><tag k="name" v="Example"/></node>
+  <way id="201"><nd ref="102"/><tag k="highway" v="service"/></way>
+</osm>
