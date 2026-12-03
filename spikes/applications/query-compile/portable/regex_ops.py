@@ -89,10 +89,15 @@ def specialize(c,b,name,args):
         if not isinstance(pattern,str) or not isinstance(flags,str):return None
         from .regex_search import replacement
         return replacement(c,b,pattern,flags,args,known(args[2]))
-    if name=='matching-segments':
+    if name=='analyze-string':
+        if not isinstance(pattern,str) or not isinstance(flags,str):return None
+        from .regex_search import scan as ordered_scan, analyze
+        return ordered_scan(c,b,name,pattern,flags,args[:1],analyze)
+    if name in ('matching-segments','analyze-segments'):
         if not isinstance(pattern,str) or not isinstance(flags,str):return None
         from .regex_search import scan as ordered_scan, segments
-        return ordered_scan(c,b,name,pattern,flags,args[:1],segments)
+        return ordered_scan(c,b,name,pattern,flags,args[:1],
+                            lambda *inputs:segments(*inputs,gaps=name=='analyze-segments'))
     if name=='matches' and isinstance(pattern,str) and isinstance(flags,str):
         fast=all(ch in 'qms' for ch in flags) and ('q' in flags or fixed_text(pattern) is not None or pattern==r'\s+')
         if not fast:

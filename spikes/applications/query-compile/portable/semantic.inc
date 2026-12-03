@@ -3,6 +3,7 @@
    the target cannot lower. A reachable unknown operation is a compile error. */
 #include "xslt_lower_internal.h"
 #include "xslt_group_internal.h"
+#include "xslt_number_internal.h"
 #include "xquery_flwor_internal.h"
 #include "xslt_read_internal.h"
 #include "xslt_package_internal.h"
@@ -131,6 +132,7 @@ static void sem_target(sxml_ir_function_target t) {
         sem_string("builtin",t.native_function->local_name);
         printf(" namespace=\"%s\"",(t.native_function==&sxml_xslt_merge_text_nodes_function ||
                t.native_function==&sxml_xslt_for_each_group_function ||
+               t.native_function==&sxml_xslt_analyze_segments_function ||
                (t.native_function->function_namespace==SXML_NAMESPACE_NONE &&
                 (sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("vacuous")) ||
                  sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("remove-deemed-empty")))))?"xslt-private":

@@ -102,6 +102,12 @@ int export_regex(sxml_byte_view pattern, sxml_byte_view options) {
         for (size_t j=0;j<name.byte_count;++j) printf("%02x",name.bytes[j]);
         putchar('"');
     }
+    fputs("],\"parents\":[", stdout);
+    for (uint32_t i = 1; i <= regex->group_count; ++i)
+        printf("%s%u", i > 1 ? "," : "", sxml_regex_group_parent(regex, i));
+    fputs("],\"lookahead\":[", stdout);
+    for (uint32_t i = 1; i <= regex->group_count; ++i)
+        printf("%s%u", i > 1 ? "," : "", (unsigned)sxml_regex_group_is_in_lookahead(regex, i));
     puts("]}"); sxml_regex_destroy(regex);
     return 0;
 }

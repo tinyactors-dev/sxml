@@ -1,4 +1,5 @@
 module namespace std = "urn:sxml:compiler:standard:regex";
+declare default element namespace "http://www.w3.org/2005/xpath-functions";
 
 declare %private function std:group($text as xs:string, $bounds as xs:integer+,
                                     $nr as xs:integer, $name as xs:string) as fn:captured-group-record {
@@ -64,4 +65,66 @@ declare function std:replacement($replacement as item()?, $names as array(*), $q
                                  $m?groups(($names($p)[. ne ''],$p)[1])?value
                              else ())
                      }
+};
+
+declare function std:regex-groups($groups as map(*)?) as map(*) { ($groups,map{})[1] };
+declare function std:regex-groups() as map(*) { map{} };
+declare function std:regex-group($key as xs:anyAtomicType, $groups as map(*)?) as xs:string {
+    string($groups?($key)?value)
+};
+declare function std:regex-group($key as xs:anyAtomicType) as xs:string { '' };
+
+declare %private function std:end($group as map(*)) as xs:integer {
+    $group?position + string-length($group?value)
+};
+
+(: Captures in repeated groups can finish outside their syntactic parent.
+   Choose the open ancestor by interval and parentheses. An empty capture
+   on a shared boundary nests only when the parentheses enclose it. :)
+declare %private function std:place($layout as map(*), $g as map(*), $ancestors as array(*)) as map(*) {
+    let $stack := $layout?stack[std:end(.) gt $g?position or
+                                (std:end(.) eq $g?position and ?nr = $ancestors($g?nr))],
+        $top := foot($stack)
+    return if (exists($top) and not($top?nr = $ancestors($g?nr) and std:end($g) le std:end($top)))
+           then $layout
+           else { 'stack':($stack,$g), 'parents':map:put($layout?parents,$g?nr,($top?nr,0)[1]) }
+};
+
+declare %private function std:content($text as xs:string, $start as xs:integer, $end as xs:integer,
+                                      $ordered as map(*)*, $parents as map(*), $parent as xs:integer) as node()* {
+    let $children := $ordered[$parents(?nr) eq $parent]
+    return (for $g at $i in $children
+            let $previous := if ($i eq 1) then $start else std:end($children[$i - 1])
+            return (text {substring($text,$previous,$g?position - $previous)},
+                    <group nr="{$g?nr}">{
+                        if (exists($g?name)) then attribute name {$g?name} else (),
+                        std:content($text,$g?position,std:end($g),$ordered,$parents,$g?nr)
+                    }</group>),
+            let $last := if (exists($children)) then std:end(foot($children)) else $start
+            return text {substring($text,$last,$end - $last)})
+};
+
+declare %private function std:match($text as xs:string, $m as map(*), $ancestors as array(*),
+                                    $lookahead as xs:integer*) as element(match) {
+    let $groups := $m?groups?*,
+        $ordered := for $g in $groups where not($g?nr = $lookahead)
+                    order by $g?position, string-length($g?value) descending, $g?nr return $g,
+        $layout := fold-left($ordered,{'stack':(),'parents':map{}},
+                             function($layout,$g){std:place($layout,$g,$ancestors)})
+    return <match>{
+        std:content($text,$m?position,$m?position + string-length($m?substring),$ordered,$layout?parents,0),
+        for $g in $groups where $g?nr = $lookahead order by $g?nr
+        return <lookahead-group nr="{$g?nr}" position="{$g?position}" value="{$g?value}">{
+            if (exists($g?name)) then attribute name {$g?name} else ()
+        }</lookahead-group>
+    }</match>
+};
+
+declare function std:analyze($text as xs:string, $segments as item()*, $ancestors as array(*),
+                             $lookahead as xs:integer*) as element(analyze-string-result) {
+    <analyze-string-result>{
+        for $segment in $segments
+        return if ($segment instance of map(*)) then std:match($text,$segment,$ancestors,$lookahead)
+               else <non-match>{$segment}</non-match>
+    }</analyze-string-result>
 };

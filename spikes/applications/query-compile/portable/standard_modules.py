@@ -10,6 +10,8 @@ PROVIDERS = {
     ('fn', 'build-dateTime'): 'calendar-records',
     ('fn', 'build-uri'): 'uris',
     ('fn', 'parse-uri'): 'uris',
+    ('fn', 'regex-groups'): 'regex',
+    ('fn', 'regex-group'): 'regex',
     ('fn', 'parse-csv'): 'csv',
     ('fn', 'csv-to-xml'): 'csv',
     ('fn', 'serialize'): 'serialization',
@@ -42,6 +44,8 @@ def providers(n):
     key = (namespace,name,arity)
     if provider := PROVIDERS.get(key[:2]):
         yield provider, key
+    if namespace == 'xslt-private' and name == 'analyze-segments':
+        yield 'regex', ('regex-internal','segment',3)
     if namespace != 'fn':
         return
     from .resources import TEXT_READS
@@ -49,7 +53,9 @@ def providers(n):
         yield 'uris', ('uri-internal','text-resource-uri',2)
         if name == 'csv-doc':
             yield 'csv', ('fn','parse-csv',arity)
-    elif name in ('matching-segments','replace'):
+    elif name in ('matching-segments','replace','analyze-string'):
+        if name == 'analyze-string':
+            yield 'regex', ('regex-internal','analyze',4)
         if name == 'replace':
             yield 'regex', ('regex-internal','replacement',3)
         yield 'regex', ('regex-internal','segment',3)

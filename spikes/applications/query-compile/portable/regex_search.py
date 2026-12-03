@@ -286,15 +286,23 @@ def group_names(c, graph):
     return c.constant_words([ptr(c.atomic_constant(ARRAY, ptr(c.constant_words(names))))])
 
 
-def segments(c, b, text, slots, next_match, graph):
+def segments(c, b, text, slots, next_match, graph, gaps=False):
     text_seq = value(b, STR, text)
     names = group_names(c, graph)
     out = builder(b)
+    def gap(block, first, last):
+        present = block.branch(op('lt', first, last))
+        slice_ = present.bind(call('slice', text, first, op('sub', last, first)))
+        push(present, out, box(present, STR, slice_))
     def emit(bb, start, left, end):
+        if gaps:
+            gap(bb, start, left)
         segment = c.invoke(bb, c.standard['regex-internal', 'segment', 3],
                            [text_seq, captures(c, bb, slots, graph), names], active=lit(0))
         push(bb, out, element(segment, lit(0)))
-    matches(b, text, slots, next_match, emit)
+    start, _ = matches(b, text, slots, next_match, emit)
+    if gaps:
+        gap(b, start, read(text))
     return finish(b, out)
 
 
@@ -331,3 +339,21 @@ def replacement(c, b, pattern, flags, args, known):
     tag = ('replace', known) if simple else 'replace'
     operands = [args[0]] if simple else [args[0], args[2], reg('active')]
     return scan(c, b, tag, pattern, flags, operands, generate)
+
+
+def analyze(c, b, text, slots, next_match, graph):
+    rows = segments(c, b, text, slots, next_match, graph, gaps=True)
+    parents = graph['parents']
+    ancestry = []
+    for first_parent in parents:
+        ancestors = []
+        parent = first_parent
+        while parent:
+            ancestors.append(c.integer_literal(parent))
+            parent = parents[parent - 1]
+        ancestry.append(c.constant_words([int(v.get('value')) for v in ancestors]))
+    lookahead = [int(c.integer_literal(i).get('value'))
+                 for i, is_look in enumerate(graph['lookahead'], 1) if is_look]
+    return c.invoke(b, c.standard['regex-internal', 'analyze', 4],
+                    [value(b, STR, text), rows, value(b, ARRAY, b.vector(ancestry)),
+                     c.constant_words(lookahead)], active=lit(0))
