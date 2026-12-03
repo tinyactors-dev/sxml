@@ -1,7 +1,7 @@
 """Checked computed comment and processing-instruction constructors."""
 from .ir import call, element, lit, node, op, read
-from .semantic import (COMMENT, PI, STR, UNTYPED, add1, append, both, builder, data,
-                       each, either, eq, xs_string, finish, push, require, single)
+from .semantic import (COMMENT, PI, add1, append, both, builder, data,
+                       each, either, eq, string_kind, finish, push, require, single)
 
 def ncname(b,name,error):
     require(b,read(name),error)
@@ -12,7 +12,7 @@ def construct(c,n,env,b):
     kind=COMMENT if n.tag=='comment_constructor' else PI
     name=c.empty_string
     if kind==PI:
-        it=single(b,c.atom(n[0],env,b));require(b,either(xs_string(read(it)),eq(read(it),lit(UNTYPED))))
+        it=single(b,b.bind(call('atomizeSeq',c.atom(n[0],env,b))));require(b,string_kind(read(it)))
         name=b.bind(call('normalize',data(it)))
         ncname(b,name,'XQDY0041');require(b,op('not',call('string_eq',call('asciiFold',name),c.string('xml'))),'XQDY0064')
     seq=c.atom(n[1],env,b);buf=builder(b)

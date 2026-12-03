@@ -9,6 +9,8 @@ with tempfile.TemporaryDirectory() as tmp:
          let $n:=namespace {$prefix} {$uri}, $x:=<e>{$n}</e>
          return (type-of($n),name($n),string($n),count($n/..),namespace-uri-for-prefix($prefix,$x),
                  count(in-scope-prefixes(<e>{$n,$n}</e>)),
+                 try {count(document {'x',$n})} catch * {local-name-from-QName($err:code)},
+                 try {count(document {<e/>,attribute a {$uri}})} catch * {local-name-from-QName($err:code)},
                  try {in-scope-prefixes(<e>{'x',$n}</e>)} catch * {local-name-from-QName($err:code)},
                  try {in-scope-prefixes(<e>{namespace #p {'urn:fixed'},$n}</e>)} catch * {local-name-from-QName($err:code)})
        } catch * {local-name-from-QName($err:code)}) ! string(.)''',
@@ -25,6 +27,7 @@ with tempfile.TemporaryDirectory() as tmp:
                      case 'int' return 17
                      default return $s?1
       return (
+        try {name(processing-instruction {[$key]} {'v'})} catch * {local-name-from-QName($err:code)},
         try {let $n:=element {$key} {} return (name($n),namespace-uri($n))} catch * {local-name-from-QName($err:code)},
         try {let $n:=attribute {$key} {'v'} return (name($n),namespace-uri($n))} catch * {local-name-from-QName($err:code)},
         <inside xmlns:p="urn:inner">{try {namespace-uri(element {$key} {})} catch * {local-name-from-QName($err:code)}}</inside>/string()

@@ -26,7 +26,7 @@ KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':CO
 ERRORS = {name:i+100 for i,name in enumerate((
     'XPTY0004','XPDY0002','FORG0006','FOAY0001','XQDY0137','FOAR0001',
     'FOCH0002','XTDE1030','XTDE1035','XPDY0050','XQDY0054','FOER0000',
-    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001','XTTE3180','XTTE3375','XPTY0117','FOCH0005','FONS0004','XQDY0074','XQDY0096','XQDY0044'))}
+    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001','XTTE3180','XTTE3375','XPTY0117','FOCH0005','FONS0004','XQDY0074','XQDY0096','XQDY0044','XTDE0420'))}
 
 def field(p,i): return read(p,lit(i))
 def data(p): return field(p,1)
@@ -2047,8 +2047,8 @@ class Compiler:
                 txt=nd.branch(eq(typ,lit(TEXT)));append(txt,pending,field(d,6))
                 bb=txt.child(node('else'));flush(bb)
                 skip=bb.bind(lit(0));attr=bb.branch(eq(typ,lit(ATTR)))
+                require(attr,lit(int(kind==ELEM)),'XTDE0420' if xslt else 'XPTY0004')
                 require(attr,op('not',child_seen),'XTDE0410' if xslt else 'XQTY0024')
-                require(attr,lit(int(kind==ELEM)))
                 if kind==ELEM and self.observes_namespaces:
                     named=attr.branch(read(field(d,8)));declare(named,field(d,8),field(d,5))
                 link=attr.bind(data(buf))
@@ -2063,8 +2063,8 @@ class Compiler:
                 other=attr.child(node('else'))
                 if self.observes_namespaces:
                     ns=other.branch(eq(typ,lit(NAMESPACE)))
+                    require(ns,lit(int(kind==ELEM)),'XTDE0420' if xslt else 'XPTY0004')
                     require(ns,op('not',child_seen),'XTDE0410' if xslt else 'XQTY0024')
-                    require(ns,lit(int(kind==ELEM)))
                     if kind==ELEM:
                         from .namespaces import content as add_namespace
                         add_namespace(self,ns,buf,root,tree,d)
