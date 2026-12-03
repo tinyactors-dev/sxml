@@ -1,0 +1,171 @@
+<conformance revision="7992815544732fb87e69d9dc1963fba8691b1129" targets="js" passed="589" failed="31" skipped="122" timeout="90.0">
+  <suite name="fn/json-to-xml" passed="30" failed="1" skipped="73">
+    <skipped case="fn-json-to-xml-739">dependency</skipped>
+    <skipped case="json-to-xml-001">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-002">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-003">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-004">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-005">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-006">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-007">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-008">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-009">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-010">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-011">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-012">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-013">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-014">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-015">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-016">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-017">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-017b">dependency</skipped>
+    <skipped case="json-to-xml-018">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-019">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-020">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-021">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-022">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-022a">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-023">dependency</skipped>
+    <skipped case="json-to-xml-024">dependency</skipped>
+    <skipped case="json-to-xml-025">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-025a">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-026">dependency</skipped>
+    <skipped case="json-to-xml-027">dependency</skipped>
+    <skipped case="json-to-xml-036">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-037">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-037b">dependency</skipped>
+    <skipped case="json-to-xml-038">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-038b">dependency</skipped>
+    <skipped case="json-to-xml-039">live assertion unavailable or unsuccessful in reference evaluator</skipped>
+    <skipped case="json-to-xml-040">environment requires a resource or unsupported context</skipped>
+    <failed case="json-to-xml-041">line 22, column 77, static_call: unsupported function static-base-uri#0</failed>
+    <skipped case="json-to-xml-042">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-043">live assertion unavailable or unsuccessful in reference evaluator</skipped>
+    <skipped case="json-to-xml-044">dependency</skipped>
+    <skipped case="json-to-xml-045">dependency</skipped>
+    <skipped case="json-to-xml-046">dependency</skipped>
+    <skipped case="json-to-xml-047">dependency</skipped>
+    <skipped case="json-to-xml-error-002">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-003">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-004">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-005">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-006">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-007">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-008">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-009">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-010">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-011">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-012">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-013">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-014">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-015">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-016">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-017">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-018">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-019">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-020">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-021">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-022">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-023">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-024">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-025">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-026">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-027">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-028">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-042">environment requires a resource or unsupported context</skipped>
+    <skipped case="json-to-xml-error-043">environment requires a resource or unsupported context</skipped>
+  </suite>
+  <suite name="fn/xml-to-json" passed="156" failed="1" skipped="13">
+    <skipped case="xml-to-json-046">dependency</skipped>
+    <skipped case="xml-to-json-047">dependency</skipped>
+    <skipped case="xml-to-json-048">dependency</skipped>
+    <skipped case="xml-to-json-050">dependency</skipped>
+    <skipped case="xml-to-json-060">dependency</skipped>
+    <skipped case="xml-to-json-061">dependency</skipped>
+    <failed case="xml-to-json-065">Error: portable query error 153</failed>
+    <skipped case="xml-to-json-072">dependency</skipped>
+    <skipped case="xml-to-json-073">dependency</skipped>
+    <skipped case="xml-to-json-D-202">dependency</skipped>
+    <skipped case="xml-to-json-D-203">dependency</skipped>
+    <skipped case="xml-to-json-D-204">dependency</skipped>
+    <skipped case="xml-to-json-D-205">dependency</skipped>
+    <skipped case="xml-to-json-D-206">dependency</skipped>
+  </suite>
+  <suite name="prod/CompAttrConstructor" passed="129" failed="13" skipped="6">
+    <skipped case="Constr-compattr-compname-24">dependency</skipped>
+    <skipped case="Constr-compattr-compname-8">environment requires a resource or unsupported context</skipped>
+    <failed case="Constr-compattr-data-1">Error: portable query error 100</failed>
+    <failed case="Constr-compattr-doc-1">Error: portable query error 100</failed>
+    <failed case="Constr-compattr-enclexpr-1">Error: portable query error 100</failed>
+    <failed case="Constr-compattr-enclexpr-2">Error: portable query error 100</failed>
+    <failed case="Constr-compattr-enclexpr-3">Error: portable query error 100</failed>
+    <failed case="Constr-compattr-enclexpr-4">Error: portable query error 100</failed>
+    <failed case="Constr-compattr-id-2">js assertion on live XDM result</failed>
+    <failed case="Constr-compattr-string-1">Error: portable query error 100</failed>
+    <failed case="K2-ComputeConAttr-35">xml.etree.ElementTree.ParseError: not well-formed (invalid token): line 1, column 54201</failed>
+    <failed case="K2-ComputeConAttr-36">xml.etree.ElementTree.ParseError: not well-formed (invalid token): line 1, column 54476</failed>
+    <skipped case="K2-ComputeConAttr-46">standalone default_namespace_declaration</skipped>
+    <failed case="K2-ComputeConAttr-48">js catalog assertion</failed>
+    <failed case="K2-ComputeConAttr-5">xml.etree.ElementTree.ParseError: not well-formed (invalid token): line 1, column 54429</failed>
+    <failed case="K2-ComputeConAttr-6">xml.etree.ElementTree.ParseError: not well-formed (invalid token): line 1, column 54436</failed>
+    <skipped case="K2-ComputeConAttr-62">dependency</skipped>
+    <skipped case="K2-ComputeConAttr-66">dependency</skipped>
+    <skipped case="K2-ComputeConAttr-66a">dependency</skipped>
+  </suite>
+  <suite name="prod/CompCommentConstructor" passed="28" failed="0" skipped="1">
+    <skipped case="K2-ComputeConComment-4">dependency</skipped>
+  </suite>
+  <suite name="prod/CompDocConstructor" passed="53" failed="2" skipped="4">
+    <skipped case="Constr-docnode-constrmod-1">environment requires a resource or unsupported context</skipped>
+    <skipped case="Constr-docnode-constrmod-2">environment requires a resource or unsupported context</skipped>
+    <skipped case="Constr-docnode-constrmod-3">environment requires a resource or unsupported context</skipped>
+    <skipped case="Constr-docnode-constrmod-4">environment requires a resource or unsupported context</skipped>
+    <failed case="Constr-docnode-nested-4">js catalog assertion</failed>
+    <failed case="K2-ConDocNode-17">xml.etree.ElementTree.ParseError: not well-formed (invalid token): line 1, column 55641</failed>
+  </suite>
+  <suite name="prod/CompElemConstructor" passed="99" failed="7" skipped="8">
+    <failed case="Constr-compelem-baseuri-1">line 22, column 77, static_call: unsupported function fn:base-uri#1</failed>
+    <failed case="Constr-compelem-baseuri-2">line 22, column 77, static_call: unsupported function fn:base-uri#1</failed>
+    <skipped case="Constr-compelem-baseuri-3">standalone base_uri_declaration</skipped>
+    <skipped case="Constr-compelem-compname-25">dependency</skipped>
+    <skipped case="Constr-compelem-compname-8">environment requires a resource or unsupported context</skipped>
+    <failed case="K2-ComputeConElem-10">line 24, column 77, instance_of: schema-annotated node test</failed>
+    <failed case="K2-ComputeConElem-11">line 22, column 77, instance_of: schema-annotated node test</failed>
+    <failed case="K2-ComputeConElem-12">line 24, column 77, instance_of: schema-annotated node test</failed>
+    <skipped case="K2-ComputeConElem-15">standalone default_namespace_declaration</skipped>
+    <skipped case="K2-ComputeConElem-16">dependency</skipped>
+    <skipped case="K2-ComputeConElem-17">dependency</skipped>
+    <skipped case="K2-ComputeConElem-21">dependency</skipped>
+    <skipped case="K2-ComputeConElem-27">dependency</skipped>
+    <failed case="K2-ComputeConElem-8">line 22, column 77, instance_of: schema-annotated node test</failed>
+    <failed case="K2-ComputeConElem-9">line 22, column 77, instance_of: schema-annotated node test</failed>
+  </suite>
+  <suite name="prod/CompNamespaceConstructor" passed="35" failed="7" skipped="10">
+    <failed case="nscons-010">js assertion on live XDM result</failed>
+    <failed case="nscons-011">Error: portable query error 153</failed>
+    <skipped case="nscons-027">standalone module_import</skipped>
+    <skipped case="nscons-028">standalone module_import</skipped>
+    <failed case="nscons-029">line 22, column 83, static_call: unsupported function fn:serialize#1</failed>
+    <failed case="nscons-030">line 22, column 77, static_call: unsupported function fn:serialize#1</failed>
+    <failed case="nscons-032">line 26, column 13, element_constructor: unsupported construction flags or missing namespace bindings</failed>
+    <failed case="nscons-033">line 26, column 13, element_constructor: unsupported construction flags or missing namespace bindings</failed>
+    <failed case="nscons-034">line 26, column 13, element_constructor: unsupported construction flags or missing namespace bindings</failed>
+    <skipped case="nscons-035">standalone module_import</skipped>
+    <skipped case="nscons-036">standalone module_import</skipped>
+    <skipped case="nscons-037">standalone module_import</skipped>
+    <skipped case="nscons-038">standalone module_import</skipped>
+    <skipped case="nscons-040">environment requires a resource or unsupported context</skipped>
+    <skipped case="nscons-041">environment requires a resource or unsupported context</skipped>
+    <skipped case="nscons-043">dependency</skipped>
+    <skipped case="nscons-048">dependency</skipped>
+  </suite>
+  <suite name="prod/CompPIConstructor" passed="59" failed="0" skipped="7">
+    <skipped case="Constr-comppi-compname-20">dependency</skipped>
+    <skipped case="Constr-comppi-compname-8">environment requires a resource or unsupported context</skipped>
+    <skipped case="Constr-comppi-compname-9">environment requires a resource or unsupported context</skipped>
+    <skipped case="K2-ComputeConPI-1">dependency</skipped>
+    <skipped case="K2-ComputeConPI-12">dependency</skipped>
+    <skipped case="K2-ComputeConPI-13">dependency</skipped>
+    <skipped case="K2-ComputeConPI-17">dependency</skipped>
+  </suite>
+</conformance>
