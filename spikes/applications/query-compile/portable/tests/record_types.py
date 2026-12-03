@@ -7,6 +7,9 @@ with tempfile.TemporaryDirectory() as tmp:
     compare(Path(tmp),'records',"""
 declare record local:R (key as xs:string, count as xs:integer?, values as array(xs:double*));
 declare record local:Child (value as xs:string, next as local:Child?);
+declare record local:Text(value as xs:string);
+declare record local:Int(value as xs:integer);
+declare function local:choose($x as (local:Int | local:Text | element())) {type-of($x)};
 declare function local:read($v as local:R) { $v };
 declare function local:tree($v as local:Child) { $v };
 declare function local:child-node($v as jnode(*,record(value as xs:string,next as local:Child?))) { $v };
@@ -17,6 +20,8 @@ let $raw := {'key':xs:anyURI('here'), 'values':[(),(1,xs:untypedAtomic($s?1))]},
     $plain := {'value':'v','next':()},
     $json := parse-json('{"x":3}')
 return (
+    local:choose({'value':xs:untypedAtomic($s?1)}), local:choose(local:Text($s?1)),
+    local:choose(<element/>),try {local:choose({'surplus':1})} catch * {local-name-from-QName($err:code)},
     count($r), $r instance of local:R, $raw instance of local:R, $plain instance of record(*),
     $tree instance of record(*), $tree instance of record(value as xs:string,next as local:Child?),
     $tree instance of record(value as xs:string), $tree instance of local:R,

@@ -30,7 +30,7 @@ def matches(c, b, item, typ):
     return lit(1)
 
 
-def convert(c, b, item, typ):
+def convert(c, b, item, typ, cast=None):
     schema = c.unit.find(f"record-type[@id='{typ}']")
     pairs = typed(b, item, MAP)
     annotation = field(item, 2)
@@ -48,9 +48,10 @@ def convert(c, b, item, typ):
         found.set(seq, data(read(pairs, slot)))
         found.set(present, add1(present))
         entries.append((key, attributes, seq))
-    require(b, eq(present, read(pairs)))
+    if cast is None:
+        require(b, eq(present, read(pairs)))
     converted = []
     for key, attributes, seq in entries:
-        value = c.type_test(node('coerce', **attributes), b, seq)
+        value = cast(b,seq,attributes) if cast is not None else c.type_test(node('coerce', **attributes), b, seq)
         converted.append(b.record([key, value]))
     return collection_box(b, lit(MAP), b.vector(converted), lit(1), number)

@@ -555,6 +555,10 @@ class Compiler:
             from .lexical_qnames import scope,lower
             return lower(self,b,a(0),scope(self,n),test=tag=='castable',optional=n.get('optional')=='1')
         if tag in ('cast','castable'):
+            from .composite_cast import handles, lower
+            if handles(n.get('type')):
+                from .lexical_qnames import scope
+                return lower(self,b,a(0),n,scope(self,n))
             return self.operation(b,(tag,attributes),[a(0)],lambda bb,s:self.cast(n,bb,s))
         if tag=='unary':
             s=b.bind(call('atomizeSeq',a(0)));out=b.bind(self.empty);yes=b.branch(read(s));it=single(yes,s)
@@ -926,6 +930,9 @@ class Compiler:
         if n.tag=='coerce':
             if atomic(self,typ):
                 s=coerce_atomic(self,b,s,typ)
+            elif typ.startswith('choice-'):
+                from .choice_coercion import sequence as coerce_choice
+                s=coerce_choice(self,b,s,typ)
             elif self.jnodes and typ not in ('item','any','jnode'):
                 from .jnodes import unwrap
                 s=unwrap(self,b,s,typ)
@@ -1258,6 +1265,9 @@ class Compiler:
             from .lexical_qnames import lower
             return lower(self,b,s,default,parse=ns=='fn')
         if ns=='xs' and arity==1:
+            if name=='numeric':
+                from .composite_cast import lower
+                return lower(self,b,s,node('cast',type=name,optional='1'),())
             return self.cast(node('cast',type=name,optional='1'),b,s)
         if ns=='fn' and name=='function-name' and arity==1:
             self.uses_function_name=True
@@ -1894,8 +1904,8 @@ class Compiler:
                                             'document_constructor','untypedAtomic') or
                                   n.get('type') in ('document','untypedAtomic') for n in nodes)
         self.floats=(self.untyped or bool(boundary & {'f32','f64'}) or
-                     any(n.tag in ('float','double') or n.get('type') in ('float','double') or
-                         n.get('builtin') in ('number','parse-json','json-doc') or n.get('namespace')=='xs' and n.get('name') in ('float','double') or n.get('namespace')=='math' or
+                     any(n.tag in ('float','double') or n.get('type') in ('float','double','numeric') or
+                         n.get('builtin') in ('number','parse-json','json-doc') or n.get('namespace')=='xs' and n.get('name') in ('float','double','numeric') or n.get('namespace')=='math' or
                          n.tag=='qname' and n.get('uri')=='http://www.w3.org/2005/xpath-functions/math'
                          for n in nodes))
         self.calendars=('calendar-internal','calendar-value',6) in self.standard
