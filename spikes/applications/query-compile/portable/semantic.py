@@ -71,6 +71,9 @@ class Compiler:
         self.assets=assets
         self.document_loaders={}
         self.fns={n.get('id'):n for n in unit.findall('function')}
+        from .integer_ranges import candidates
+        self.range_producers=candidates(self.fns.values())
+        self.range_values=set()
         self.gs={n.get('id'):n for n in unit.findall('global')}
         self.modules=[unit,*unit.findall('module')]
         self.module=0
@@ -355,7 +358,11 @@ class Compiler:
         id=n.get('id')
         if n.tag=='slot':
             if id not in env:return b.bind(fail('XPDY0002'))
-            s=env[id];require(b,nonzero(s),'XPDY0002');return s
+            s=env[id]
+            if s in self.range_values:
+                from .integer_ranges import materialize
+                return self.operation(b,('materialize-range',),[s],lambda bb,r:materialize(self,bb,r))
+            require(b,nonzero(s),'XPDY0002');return s
         if n.tag=='global-ref':return self.global_value(b,id)
         if n.tag=='const':
             key=(id,self.default_collation(),self.module,self.enclosing_namespaces)
@@ -427,6 +434,7 @@ class Compiler:
             self.global_value(b,n.get('global'));return self.expr(n[0],env,b)
         if tag=='let':
             local=dict(env);local[n.get('slot')]=self.expr(n[0],env,b)
+            if n[0] in self.range_producers:self.range_values.add(local[n.get('slot')])
             return self.expr(n[1],local,b)
         if tag=='sequence':
             if not len(n):return self.empty
@@ -512,6 +520,9 @@ class Compiler:
             return out
         if tag=='binary':
             name=n.get('op')
+            if n in self.range_producers:
+                from .integer_ranges import make
+                return self.operation(b,('range-descriptor',),[a(0),a(1)],lambda bb,x,y:make(self,bb,x,y))
             divisor=None
             if name in ('integer_divide','modulo') and n[1].tag=='const':
                 const=self.cs[n[1].get('id')]
@@ -549,6 +560,10 @@ class Compiler:
             return self.operation(b,(tag,'keys'),[seq,keys],self.gather)
         if tag=='static_call':
             if 'function' in n.attrib:return self.invoke(b,n.get('function'),[a(i) for i in range(len(n))])
+            if self.range_values:
+                from .integer_ranges import consume
+                compact=consume(self,n,env,b)
+                if compact is not None:return compact
             ns,name=n.get('namespace'),n.get('builtin',n.get('name'))
             if ns=='fn' and name=='function-lookup' and len(n)>=2:
                 q=self.known_sequences.get(a(0).get('value'));ar=self.known_sequences.get(a(1).get('value'))
