@@ -1,0 +1,4 @@
+<conformance revision="d18a35e35f0200b56d86d1a77f8934bcd5043af3" targets="all" passed="111" failed="0" skipped="0" timeout="300.0">
+  <suite name="fn/build-dateTime" passed="91" failed="0" skipped="0" />
+  <suite name="fn/parts-of-dateTime" passed="20" failed="0" skipped="0" />
+</conformance>
