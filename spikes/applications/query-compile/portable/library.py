@@ -3,7 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 import subprocess
 from .ir import call, element, lit, node, op, read
-from .semantic import (FLOAT, DOUBLE, floating, ARRAY, BOOL, DEC, INT, MAP, NEG, QNAME, STR, WIDE, NODE, TEXT, UNTYPED, field, add1, append, both, box,
+from .semantic import (FLOAT, DOUBLE, binary_kind, floating, ARRAY, BOOL, DEC, INT, MAP, NEG, QNAME, STR, WIDE, NODE, TEXT, UNTYPED, field, add1, append, both, box,
                        builder, data, each, either, eq, finish, nonzero, push, string_kind,
                        require, single, typed, value, vector_space)
 from .integers import numeric as integer_kind
@@ -73,6 +73,10 @@ def unicode_search(c,b,name,text,needle):
     return value(b,BOOL if boolean else STR,out)
 
 def builtin(c,ns,name,args,b,default):
+    if (ns=='fn' and name=='deep-equal' and len(args)==2 or
+        ns=='array' and name=='index-of' and len(args) in (2,3)):
+        from .deep_equal import compare
+        return compare(c,ns,args,b,default)
     if ns in ('array','fn') and name=='slice' and 1<=len(args)<=4:
         from .slicing import slice_items
         return slice_items(c,b,ns=='array',args)
@@ -82,7 +86,6 @@ def builtin(c,ns,name,args,b,default):
     arity=len(args)
     if ns=='fn' and name=='function-arity' and arity==1:
         return value(b,INT,call('functionArity',single(b,args[0])))
-    if ns=='fn' and name=='identity' and arity==1:return args[0]
     if ns=='fn' and name=='error' and arity<=3:
         if not arity:return b.bind(op('fail',lit(c.errors['FOER0000'])))
         code=b.bind(lit(c.errors['FOER0000']));given=b.branch(read(args[0]))
@@ -364,13 +367,13 @@ def builtin(c,ns,name,args,b,default):
         mode=c.collation(b,args[1] if arity==2 else None,default)
         def item(bb,it,i):
             if c.untyped:c.promote_untyped(bb,it)
-            k=read(it);require(bb,either(number_kind(k),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL))))),'FORG0006')
+            k=read(it);require(bb,either(either(binary_kind(k),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL))))),'FORG0006')
             if c.floats:
                 from .floats import nan
                 stop=bb.branch(nan(it));stop.set(total,it);stop.body.append(node('break'))
             first=bb.branch(op('not',i));first.set(total,it);next_=first.child(node('else'))
             compatible=either(eq(k,read(total)),either(both(string_kind(k),string_kind(read(total))),both(number_kind(k),number_kind(read(total)))))
-            require(next_,compatible,'FORG0006')
+            require(next_,either(compatible,both(binary_kind(k),binary_kind(read(total)))),'FORG0006')
             next_.branch(eq(call('compareAtomic',it,total,mode),lit(0 if name=='min' else 2))).set(total,it)
         each(b,s,item);out=b.bind(c.empty);yes=b.branch(read(s))
         yes.set(out,yes.vector([total]));return out

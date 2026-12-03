@@ -11,13 +11,14 @@ from .ir import Block, node, lit, reg, op, call, read, element
 INT, STR, BOOL, NODE, ARRAY, MAP, CLOSURE, QNAME = range(1,9)
 WIDE, NEG, DEC, URI, UNTYPED = 9, 10, 11, 12, 13
 FLOAT, DOUBLE = 14, 15
+HEX, BASE64 = 16, 17
 DOC, ELEM, ATTR, TEXT, COMMENT, PI, NAMESPACE = range(7)
 CODEPOINT = 'http://www.w3.org/2005/xpath-functions/collation/codepoint'
 ASCII_CASE = 'http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive'
 UNICODE_CASE = 'http://www.w3.org/2005/xpath-functions/collation/unicode-case-insensitive'
 COLLATIONS=(CODEPOINT,ASCII_CASE,UNICODE_CASE)
 ERROR_URI = 'http://www.w3.org/2005/xqt-errors'
-TAGS = {'float':FLOAT,'double':DOUBLE,'integer':INT,'string':STR,'boolean':BOOL,'array':ARRAY,'map':MAP,'qname':QNAME,'anyURI':URI,'untypedAtomic':UNTYPED}
+TAGS = {'hexBinary':HEX,'base64Binary':BASE64,'float':FLOAT,'double':DOUBLE,'integer':INT,'string':STR,'boolean':BOOL,'array':ARRAY,'map':MAP,'qname':QNAME,'anyURI':URI,'untypedAtomic':UNTYPED}
 KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':COMMENT,'processing_instruction':PI,'namespace':NAMESPACE}
 # Portable unchecked-memory/resource errors occupy 1..5.
 ERRORS = {name:i+100 for i,name in enumerate((
@@ -30,6 +31,7 @@ def data(p): return field(p,1)
 def eq(x,y): return op('eq',x,y)
 def both(x,y): return op('and',x,y)
 def either(x,y): return op('not',both(op('not',x),op('not',y)))
+def binary_kind(k):return either(eq(k,lit(HEX)),eq(k,lit(BASE64)))
 def floating(k):return either(eq(k,lit(FLOAT)),eq(k,lit(DOUBLE)))
 def string_kind(k):return either(eq(k,lit(STR)),either(eq(k,lit(URI)),eq(k,lit(UNTYPED))))
 def nonzero(x): return op('ne',x,lit(0))
@@ -119,6 +121,8 @@ class Compiler:
                     k=NEG if lexical.startswith('-') else WIDE
                     v=integer(self.string(lexical.lstrip('-')))
                 else:k,v=INT,int(lexical)
+            elif x.tag in ('hexBinary','base64Binary'):
+                k,v=TAGS[x.tag],integer(self.constant_words(list(bytes.fromhex(x.get('hex')))))
             elif x.tag in ('float','double'):
                 k,v=TAGS[x.tag],integer(self.struct([int(x.get('lo')),int(x.get('hi'))]))
             elif x.tag=='decimal':
@@ -232,6 +236,9 @@ class Compiler:
         result(b,call('slice',p,op('sub',lit(10),length),length))
 
         b=self.helper('itemText',['it']);it=reg('it');k=b.bind(read(it));v=b.bind(data(it))
+        if self.binary_atoms:
+            result(b.branch(eq(k,lit(HEX))),call('formatHex',v))
+            result(b.branch(eq(k,lit(BASE64))),call('formatBase64',v))
         result(b.branch(string_kind(k)),v)
         result(b.branch(eq(k,lit(NODE))),field(v,6))
         result(b.branch(eq(k,lit(INT))),call('intText',v))
@@ -257,6 +264,7 @@ class Compiler:
         from .integers import numeric
         from .decimals import number_kind
         result(b.branch(both(number_kind(ka),number_kind(kc))),call('numberOp',lit(6),a,c))
+        if self.binary_atoms:result(b.branch(both(binary_kind(ka),binary_kind(kc))),call('strCompare',va,vc))
         result(b.branch(both(string_kind(ka),string_kind(kc))),call('strCompare',va,vc))
         require(b,eq(ka,kc))
         require(b,either(eq(ka,lit(INT)),eq(ka,lit(BOOL))))
@@ -287,6 +295,7 @@ class Compiler:
         result(b.branch(both(eq(read(a),lit(INT)),eq(read(c),lit(INT)))),eq(data(a),data(c)))
         q=b.branch(both(eq(read(a),lit(QNAME)),eq(read(c),lit(QNAME))))
         result(q,both(call('string_eq',read(data(a)),read(data(c))),call('string_eq',data(data(a)),data(data(c)))))
+        if self.binary_atoms:result(b.branch(both(binary_kind(read(a)),binary_kind(read(c)))),call('string_eq',data(a),data(c)))
         compatible=either(eq(read(a),read(c)),either(both(string_kind(read(a)),string_kind(read(c))),both(number_kind(read(a)),number_kind(read(c)))))
         result(b.branch(compatible),eq(call('compareAtomic',a,c,reg('ascii')),lit(1)));result(b,lit(0))
 
@@ -600,7 +609,7 @@ class Compiler:
         if typ=='jnode':return lit(0)
         if typ=='atomic':
             from .decimals import number_kind
-            k=read(it);return either(number_kind(k),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL)))))
+            k=read(it);return either(either(binary_kind(k),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL)))))
         if typ=='decimal':
             from .integers import numeric
             return either(numeric(read(it)),eq(read(it),lit(DEC)))
@@ -632,7 +641,27 @@ class Compiler:
             each(matching,data(it),entry)
             return ok
         if typ.startswith('signature-'):
-            raise ValueError('typed function subtype test requires signature variance')
+            symbol='matchSignature'+typ.split('-')[1]
+            if self.program.find(f"function[@name='{symbol}']") is None:
+                fn=self.helper(symbol,['value']);item=reg('value');kind=read(item)
+                signature=self.unit.find(f"signature[@id='{typ}']")
+                closure=fn.branch(eq(kind,lit(CLOSURE)))
+                annotation=closure.bind(call('closureSignature',data(item)))
+                for t in self.unit.find(f"subtypes[@id='{typ}']").get('ids').split():
+                    result(closure.branch(eq(annotation,lit(int(t)))),lit(1))
+                for label,k in (('map',MAP),('array',ARRAY)):
+                    if signature.get(label)!='yes':continue
+                    collection=fn.branch(eq(kind,lit(k)))
+                    wanted=signature.find('result')
+                    if wanted.get('type')!='item' or wanted.get('occurrence')!='7':
+                        def check(bb,entry,i):
+                            v=data(entry) if k==MAP else entry
+                            matches=self.type_test(node('instance_of',**wanted.attrib),bb,v)
+                            result(bb.branch(op('not',data(element(matches,lit(0))))),lit(0))
+                        each(collection,data(item),check)
+                    result(collection,lit(1))
+                result(fn,lit(0))
+            return call(symbol,it)
         if typ.startswith('enum-'):
             test=b.bind(lit(0))
             string=b.branch(eq(read(it),lit(STR)))
@@ -663,7 +692,7 @@ class Compiler:
     def type_test(self,n,b,s):
         typ=n.get('type');occ=int(n.get('occurrence'))
         need(occ in (1,2,3,6,7),'unknown occurrence')
-        atomic_types=('atomic','numeric','string','integer','decimal','boolean','anyURI','untypedAtomic','float','double')
+        atomic_types=('hexBinary','base64Binary','atomic','numeric','string','integer','decimal','boolean','anyURI','untypedAtomic','float','double')
         if n.tag=='coerce' and (typ in INTEGER_TYPES or typ in atomic_types):
             s=b.bind(call('atomizeSeq',s))
             if typ not in ('atomic','untypedAtomic'):
@@ -704,7 +733,10 @@ class Compiler:
             converted=vector_space(b,read(s))
             def wrap(bb,it,i):
                 require(bb,op('le',call('functionArity',it),lit(arity)))
-                bb.write(converted,add1(i),box(bb,CLOSURE,bb.record([lit(target),it])))
+                wrapped=bb.bind(it)
+                needed=bb.branch(op('not',self.matches_type(bb,it,n)))
+                needed.set(wrapped,box(needed,CLOSURE,needed.record([lit(target),it])))
+                bb.write(converted,add1(i),wrapped)
             each(b,s,wrap)
             return converted
         if typ!='item':
@@ -717,7 +749,7 @@ class Compiler:
         from .decimals import number_kind
         typ=n.get('type');subtype=typ if typ in INTEGER_TYPES else None
         if subtype:typ='integer'
-        need(typ in ('boolean','string','integer','decimal','anyURI','untypedAtomic','float','double'),'cast to '+typ)
+        need(typ in ('hexBinary','base64Binary','boolean','string','integer','decimal','anyURI','untypedAtomic','float','double'),'cast to '+typ)
         test=n.tag=='castable';optional=n.get('optional')=='1';out=b.bind(self.empty)
         if test:
             out=b.bind(value(b,BOOL,lit(0)))
@@ -736,7 +768,11 @@ class Compiler:
         if not test:require(b,op('le',read(s),lit(1)))
         one=b.branch(eq(read(s),lit(1)));it=one.bind(element(s,lit(0)));k=one.bind(read(it));v=one.bind(data(it))
         converted=one.bind(lit(0))
-        if typ in ('float','double'):
+        if typ in ('hexBinary','base64Binary'):
+            binary=one.branch(binary_kind(k));binary.set(converted,box(binary,TAGS[typ],v))
+            text=one.branch(either(eq(k,lit(STR)),eq(k,lit(UNTYPED))))
+            text.set(converted,call('parseHex' if typ=='hexBinary' else 'parseBase64',v))
+        elif typ in ('float','double'):
             one.set(converted,call('toFloating',lit(TAGS[typ]),it))
         elif typ=='decimal':
             one.branch(eq(k,lit(DEC))).set(converted,it)
@@ -759,7 +795,7 @@ class Compiler:
         elif typ=='anyURI':
             text=one.branch(string_kind(k));text.set(converted,box(text,URI,call('normalize',v)))
         else:
-            atom=one.branch(either(number_kind(k),either(string_kind(k),either(eq(k,lit(BOOL)),eq(k,lit(QNAME))))))
+            atom=one.branch(either(either(binary_kind(k),number_kind(k)),either(string_kind(k),either(eq(k,lit(BOOL)),eq(k,lit(QNAME))))))
             atom.set(converted,box(atom,STR if typ=='string' else UNTYPED,atom.bind(call('itemText',it))))
         if self.floats and typ in ('integer','decimal','boolean'):
             fp=one.branch(floating(k));cl=fp.bind(op('fp-calc',lit(0),lit(9),v,lit(0)))
@@ -1223,6 +1259,14 @@ class Compiler:
             result(hit,call('adapt'+str(target),self.state,reg('active'),data(original),
                             *[reg('a'+str(i)) for i in range(arity)]))
             f.append(terminal)
+        b=self.helper('closureSignature',['closure'])
+        signatures=[(int(id),self.fns[id].get('type')) for id in self.closures]
+        signatures.extend((target,self.native_types.get(key)) for key,target in self.native_refs.items())
+        signatures.extend((target,typ) for typ,(target,_) in self.adapters.items())
+        for target,typ in signatures:
+            if typ and typ.startswith('signature-'):
+                result(b.branch(eq(read(reg('closure')),lit(target))),lit(int(typ.split('-')[1])))
+        result(b,lit(0))
         b=self.helper('functionArity',['item']);it=reg('item')
         result(b.branch(either(eq(read(it),lit(ARRAY)),eq(read(it),lit(MAP)))),lit(1))
         closure=typed(b,it,CLOSURE)
@@ -1437,6 +1481,7 @@ class Compiler:
                          n.get('builtin')=='number' or n.get('namespace')=='math' or
                          n.tag=='qname' and n.get('uri')=='http://www.w3.org/2005/xpath-functions/math'
                          for n in nodes))
+        self.binary_atoms=any(n.tag in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
         self.integer_annotations=any(n.get('type') in INTEGER_TYPES for n in nodes)
 
     def compile(self,signature,sheet=False,folded=None):
@@ -1448,6 +1493,9 @@ class Compiler:
         self.folded_ids={g.get('id'):folded[(g.get('variableUri'),g.get('variable'))] for g in self.gs.values()
                          if folded and (g.get('variableUri'),g.get('variable')) in folded}
         self.numeric_features(inputs,types,ret,sheet)
+        if self.binary_atoms:
+            from .binary_atoms import register as binary_helpers
+            binary_helpers(self)
         self.helpers()
         from .integers import new as integer_helpers
         integer_helpers(self)
@@ -1517,6 +1565,9 @@ class Compiler:
                 result(b,lit(0))
             else:result(b,self.expr(f[1],env,b))
         self.dispatch_calls()
+        if getattr(self,"uses_deep_equal",False):
+            from .deep_equal import closure_helper
+            closure_helper(self)
         b=self.helper('foldForCollation',['text','mode'])
         if self.unicode_collation:
             from .library import case_text

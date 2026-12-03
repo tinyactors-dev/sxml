@@ -57,7 +57,7 @@ def traverse(c, ns, name, args, b):
         if name=='drop-while':
             rest=bb.branch(flag)
             push(rest,out,entry)
-            rest.body.append(node('continue'))
+            bb=rest.child(node('else'))
         if optional:
             v = bb.bind(member)
             if len(args)>1:

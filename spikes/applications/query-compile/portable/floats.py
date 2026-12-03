@@ -68,6 +68,11 @@ def general_operand(c):
     exact=b.branch(either(numeric(k),eq(k,lit(DEC))))
     parsed=exact.bind(call('parseDecimal',data(it)))
     result(exact.branch(parsed),parsed);result(exact,call('requireFloating',lit(DOUBLE),it))
+    if c.binary_atoms:
+        from .semantic import HEX,BASE64
+        for kind,name in [(HEX,'parseHex'),(BASE64,'parseBase64')]:
+            binary=b.branch(eq(k,lit(kind)))
+            parsed=binary.bind(call(name,data(it)));require(binary,parsed,'FORG0001');result(binary,parsed)
     boolean=b.branch(eq(k,lit(BOOL)))
     result(boolean,single(boolean,c.cast(node('cast',type='boolean',optional='0'),boolean,boolean.vector([it]))))
     result(b,it)

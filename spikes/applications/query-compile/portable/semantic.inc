@@ -31,7 +31,7 @@ static void sem_type(sxml_type_identifier type) {
     TYPE(XS_UNSIGNED_SHORT,"unsignedShort");
     TYPE(XS_UNSIGNED_BYTE,"unsignedByte");
     TYPE(XS_POSITIVE_INTEGER,"positiveInteger");
-    TYPE(XS_ANY_ATOMIC_TYPE,"atomic"); TYPE(ARRAY,"array"); TYPE(MAP,"map");
+    TYPE(XS_HEX_BINARY,"hexBinary"); TYPE(XS_BASE64_BINARY,"base64Binary"); TYPE(XS_ANY_ATOMIC_TYPE,"atomic"); TYPE(ARRAY,"array"); TYPE(MAP,"map");
 #undef TYPE
     default: break;
     }
@@ -88,9 +88,16 @@ static void sem_atoms(sxml_ir_atom_list list) {
 static void sem_focus(sxml_ir_focus f) {
     printf(" item=\"%u\" position=\"%u\" size=\"%u\"",f.context_value.value,f.context_position.value,f.context_size.value);
 }
+static bool sem_compares_functions;
 static void sem_target(sxml_ir_function_target t) {
     if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) printf(" function=\"%u\"",t.function.value);
     else if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
+        sxml_byte_view name=t.native_function->local_name;
+        if ((t.native_function->function_namespace==SXML_NAMESPACE_FUNCTIONS &&
+             sxml_byte_view_equals(name,sxml_byte_view_from_c_string("deep-equal"))) ||
+            (t.native_function->function_namespace==SXML_NAMESPACE_ARRAY_FUNCTIONS &&
+             sxml_byte_view_equals(name,sxml_byte_view_from_c_string("index-of"))))
+            sem_compares_functions=true;
         sem_string("builtin",t.native_function->local_name);
         printf(" namespace=\"%s\"",t.native_function==&sxml_xslt_merge_text_nodes_function?"xslt-private":
                t.native_function==&sxml_evaluator_run_time_closure_function?"closure-private":
@@ -250,7 +257,13 @@ static void sem_values(sxml_sequence s) {
             printf(" value=\"%" PRId64 "\"/>",d.datum_details.integer);
         }
         else if (d.datum_kind==SXML_DATUM_KIND_BOOLEAN) printf("<boolean value=\"%u\"/>",d.datum_details.boolean);
-        else if (d.datum_kind==SXML_DATUM_KIND_STRING) {
+        else if (d.datum_kind==SXML_DATUM_KIND_BINARY) {
+            uint32_t t=sxml_item_get_type_annotation(item).index;
+            printf("<%s hex=\"",t==SXML_TYPE_XS_HEX_BINARY?"hexBinary":"base64Binary");
+            sxml_byte_view bytes=d.datum_details.binary;
+            for(size_t k=0;k<bytes.byte_count;++k)printf("%02x",bytes.bytes[k]);
+            fputs("\"/>",stdout);
+        } else if (d.datum_kind==SXML_DATUM_KIND_STRING) {
             uint32_t t=sxml_item_get_type_annotation(item).index;
             printf("<%s hex=\"",t==SXML_TYPE_XS_UNTYPED_ATOMIC?"untypedAtomic":t==SXML_TYPE_XS_ANY_URI?"anyURI":"string");
             for(size_t k=0;k<d.datum_details.string.utf8.byte_count;++k)printf("%02x",d.datum_details.string.utf8.bytes[k]);
@@ -308,7 +321,8 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
         sem_namespaces=sxml_ir_unit_get_static_namespaces(unit);
         if (f->module_number && unit->modules[f->module_number].has_static_namespaces)
             sem_namespaces=unit->modules[f->module_number].static_namespaces;
-        printf("<function id=\"%u\" arity=\"%u\" module=\"%u\"",i,f->parameter_count,f->module_number);sem_focus(f->focus);putchar('>');
+        printf("<function id=\"%u\" arity=\"%u\" module=\"%u\"",i,f->parameter_count,f->module_number);
+        sem_type(f->signature);sem_focus(f->focus);putchar('>');
         fputs("<captures>",stdout);sem_atoms(f->captured_variables);fputs("</captures>",stdout);sem_expr(f->body);
         sxml_type_description d;
         check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),f->signature,&d));
@@ -321,12 +335,40 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
         }
         fputs("</parameters></function>",stdout);
     }
+    if (sem_compares_functions) {
+        for (unsigned i=1;i<unit->function_count;++i) {
+            const sxml_ir_function *a=&unit->functions[i];
+            unsigned group=i;
+            for (unsigned j=1;j<i;++j) {
+                const sxml_ir_function *b=&unit->functions[j];
+                if (a->signature.index!=b->signature.index ||
+                    (a->defining_function.value?a->function_name.index:0)!=
+                    (b->defining_function.value?b->function_name.index:0)) continue;
+                sxml_ir_static_form_comparison match={0};
+                check(sxml_ir_function_has_same_static_form((sxml_ir_function_pair){a,b},&match));
+                if (match.is_same) {group=j;break;}
+            }
+            printf("<static-form function=\"%u\" group=\"%u\"/>",i,group);
+        }
+    }
     for (size_t i=0;i<choice_count;++i) {
         sxml_type_description d;
         check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),choice_types[i],&d));
         if (d.variety==SXML_TYPE_VARIETY_FUNCTION) {
             sxml_function_type signature=d.variety_details.function_type;
-            printf("<signature id=\"signature-%u\">",choice_types[i].index);
+            sxml_type_registry *registry=sxml_processor_get_type_registry(processor);
+            printf("<signature id=\"signature-%u\"",choice_types[i].index);
+            if (signature.parameter_types.sequence_type_count==1) {
+                sxml_sequence_type argument=signature.parameter_types.sequence_types[0];
+                if(argument.occurrence==SXML_OCCURRENCE_EXACTLY_ONE){
+                    if (sxml_type_registry_is_subtype(registry,(sxml_type_pair){argument.item_type,
+                        sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER)})) fputs(" array=\"yes\"",stdout);
+                    if (sxml_type_registry_is_subtype(registry,(sxml_type_pair){argument.item_type,
+                        sxml_builtin_type_identifier(SXML_TYPE_XS_ANY_ATOMIC_TYPE)}) &&
+                        (signature.result_type.occurrence&SXML_OCCURRENCE_ZERO)) fputs(" map=\"yes\"",stdout);
+                }
+            }
+            putchar('>');
             for (size_t j=0;j<signature.parameter_types.sequence_type_count;++j) {
                 fputs("<parameter",stdout);sem_seq_type(signature.parameter_types.sequence_types[j]);fputs("/>",stdout);
             }
@@ -356,6 +398,20 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
         sxml_type_identifier_view v=d.variety_details.member_types;
         for(size_t j=0;j<v.type_identifier_count;++j) {fputs("<member",stdout);sem_type(v.type_identifiers[j]);fputs("/>",stdout);}
         fputs("</choice>",stdout);
+    }
+    /* Comparing signatures here uses the registry's variance and occurrence rules.
+       User callbacks need only compare small sealed-unit type identifiers. */
+    for(size_t i=0;i<choice_count;++i) {
+        sxml_type_description d;
+        sxml_type_registry *registry=sxml_processor_get_type_registry(processor);
+        check(sxml_type_registry_describe_type(registry,choice_types[i],&d));
+        if(d.variety!=SXML_TYPE_VARIETY_FUNCTION)continue;
+        printf("<subtypes id=\"signature-%u\" ids=\"",choice_types[i].index);
+        for(size_t j=0;j<choice_count;++j) {
+            if(sxml_type_registry_is_subtype(registry,(sxml_type_pair){choice_types[j],choice_types[i]}))
+                printf("%u ",choice_types[j].index);
+        }
+        fputs("\"/>",stdout);
     }
     free(choice_types);
     puts("</unit>");sxml_ir_unit_release(unit);
