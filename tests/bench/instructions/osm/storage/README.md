@@ -44,8 +44,7 @@ system caches were not explicitly flushed between runs.
 
 The mapped Luxembourg tree occupied up to 4.01 GiB of private scratch
 files.
-The CLI streaming ID scan returned 43,897 matches with a peak RSS of
-8.9 MiB. In the separate snapshot experiment, the portable ID column
+In the separate snapshot experiment, the portable ID column
 also returned 43,897 through ordinary XQuery. Reopening and importing
 that mapped column took 27 ms and a retained scan took 24.6 ms median.
 The buffered run imported its input in 94 ms, published a new column
@@ -130,10 +129,50 @@ SXML_BENCH_QUERY=setup SXML_BENCH_SCRATCH="$results/scratch" \
   "$results/sxml-bench" "$osm" "$results" "$suite/.." 0 0
 ```
 
-## Reproduce the snapshot and streaming paths
+## Streaming queries on raw XML
+
+These are complete CLI runs on regular files. Times include compiling the
+stylesheet, reading and processing the input, and writing the result.
+Peak RSS is the highest Linux `VmHWM` sampled at 5 ms intervals. Each
+streaming result was checked against the corresponding SQLite response.
+Inventory maintains three counters. Highway grouping maintains a map
+from class to count. The ID scan maintains a running count and each
+lookup answers one key per invocation.
+
+| One-shot streaming query | Monaco wall time | Monaco peak RSS | Luxembourg wall time | Luxembourg peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Integer ID scan | 0.236 s | 6.26 MiB | 21.42 s | 6.61 MiB |
+| Inventory | 1.14 s | 8.47 MiB | 102.84 s | 9.46 MiB |
+| Highway classes | 0.559 s | 6.52 MiB | 19.84 s | 6.61 MiB |
+| Node ID lookup, hit | 0.612 s | 6.27 MiB | 37.23 s | 6.43 MiB |
+| Node ID lookup, miss | 0.524 s | 6.29 MiB | 38.35 s | 6.33 MiB |
+
+These are individual measurements on the benchmark machine. Counts and
+grouping used CPU 2, and lookups used CPU 3. A preliminary
+`xsl:fork` inventory and `xsl:for-each-group` variant used about 4 GiB
+of RSS on Luxembourg. The measured inventory and grouping above use
+`xsl:iterate` and fit in under 10 MiB.
+
+The way-to-node join needs access to earlier nodes after it discovers
+references in later ways. A streaming version can use a second pass or
+an index to resolve those references. The retained-query benchmark
+uses the full document for that shape.
 
 ```sh
-"$build/apps/sxml" transform --direct-xml "$suite/streaming-id-scan.xsl" "$inputs/luxembourg.osm"
+dataset=luxembourg
+osm="$inputs/$dataset.osm"
+for query in id-scan inventory highway-classes; do
+  python3 "$suite/measure-memory.py" --plain-output "$results/stream-$query" -- taskset -c "$cpu" \
+    "$build/apps/sxml" transform --direct-xml "$suite/streaming-$query.xsl" "$osm"
+done
+id=$(head -1 "$results/sqlite/$dataset/ids.txt")
+python3 "$suite/measure-memory.py" --plain-output "$results/stream-lookup" -- taskset -c "$cpu" \
+  "$build/apps/sxml" transform --direct-xml "--param=id=$id" "$suite/streaming-lookup.xsl" "$osm"
+```
+
+## Reproduce the portable snapshot
+
+```sh
 "$build/apps/sxml" transform --direct-xml "$suite/streaming-id-export.xsl" "$inputs/luxembourg.osm" |
   python3 "$suite/pack-ids.py" "$results/luxembourg.image"
 node "$suite/probe.mjs" "$results/luxembourg.image"
