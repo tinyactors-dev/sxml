@@ -113,7 +113,16 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
     need(all(c.tag in ('record','function','static','memory','maps','resource') for c in interface),'invalid interface declaration')
     generated=specification.tag=='query' and 'generator' in specification.attrib
     source_key='generator' if generated else 'source'
-    need(set(specification.attrib)=={source_key},'invalid source declaration')
+    sheet_entry=None
+    source_binding=specification.get('input','auto')
+    if specification.tag=='stylesheet':
+        need('source' in specification.attrib and set(specification.attrib)<={'source','initial-template','initial-mode','input'},
+             'invalid stylesheet declaration')
+        need(source_binding in ('auto','source','none'),'unknown stylesheet input binding')
+        selectors=[(k,specification.get('initial-'+k)) for k in ('template','mode') if 'initial-'+k in specification.attrib]
+        need(len(selectors)<=1,'a stylesheet invocation selects one template or mode')
+        if selectors:sheet_entry=selectors[0]
+    else:need(set(specification.attrib)=={source_key},'invalid source declaration')
     transform=specification.find('transform')
     if len(specification):
         need(generated and len(specification)==1 and transform is not None and
@@ -188,10 +197,10 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             from .modules import checked_query,sheet_resources
             files=sheet_resources(source)
             try:
-                if frontend_mode=='checked':raise ValueError('checked frontend selected')
+                if frontend_mode=='checked' or sheet_entry or source_binding!='auto':raise ValueError('checked stylesheet invocation')
                 translated=translate_sheet(source,entry)
             except ValueError:
-                checked=checked_query(frontend,source,files,'sheet')
+                checked=checked_query(frontend,source,files,'sheet',sheet_entry)
             else:
                 sp.run([frontend,source,'--check-sheet'],check=True)
                 module=stage/'sheet.xqm'; module.write_text(translated)
@@ -263,7 +272,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             link(checked,frontend,stage)
             compiler=Compiler(checked,program,lower,assets)
             abi=(signatures[entry][0],[input_t],signatures[entry][2]) if input_t else signatures[entry]
-            compiler.compile(abi,is_sheet,folded)
+            compiler.compile(abi,is_sheet,folded,source_binding)
             seen.update(sigs)
         try:
             for f in prolog:

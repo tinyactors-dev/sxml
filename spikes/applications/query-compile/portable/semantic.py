@@ -551,15 +551,12 @@ class Compiler:
             return value(b,ARRAY,members)
         if tag=='map_constructor':
             keys=[self.cs[x.get('id')] if x.tag=='const' else None for x in n[::2]]
-            if all(k is not None and len(k)==1 and k[0].tag=='string' for k in keys):
+            if all(k is not None and len(k)==1 and k[0].tag=='string' for k in keys) and all(x.tag!='absent' for x in n[1::2]):
                 if len({k[0].get('hex') for k in keys})!=len(keys):return b.bind(fail('XQDY0137'))
                 pairs=b.vector([b.record([element(a(i),lit(0)),a(i+1)]) for i in range(0,len(n),2)])
                 return value(b,MAP,pairs)
-            pairs=builder(b)
-            for i in range(0,len(n),2):
-                k=single(b,a(i));require(b,self.matches_type(b,k,node('type',type='atomic')))
-                self.add_pair(b,pairs,k,a(i+1))
-            return value(b,MAP,finish(b,pairs))
+            from .map_constructor import construct
+            return construct(self,n,env,b)
         if tag=='lookup':
             seq=a(0);keys=None if n[1].tag=='absent' else a(1)
             if keys is None:return self.operation(b,(tag,'wildcard'),[seq],lambda bb,s:self.gather(bb,s,None))
@@ -1761,15 +1758,15 @@ class Compiler:
         self.binary_atoms=any(n.get('builtin',n.get('name')) in ('unparsed-binary','collation-key') or n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
         self.integer_annotations=any(n.get('type') in INTEGER_TYPES or n.get('namespace')=='xs' and n.get('name') in INTEGER_TYPES for n in nodes)
 
-    def compile(self,signature,sheet=False,folded=None):
+    def compile(self,signature,sheet=False,folded=None,source_binding='auto'):
         for m in [self.unit,*self.unit.findall('module')]:
             need(m.get('collation','') in ('',*COLLATIONS),'unsupported default collation')
         symbol,types,ret=signature;need(len(types)==1,'checked unit expects one input boundary')
         inputs=[g for g in self.gs.values() if g.get('external')=='1' or g.get('parameter')=='1']
         document_input=sheet and types[0] in ('array:Node','array:Element')
-        if document_input and not (len(inputs)==1 and inputs[0].get('type')=='document'):
-            # A source tree is the principal input. Unbound stylesheet
-            # parameters read their declared defaults through global_value().
+        if source_binding=='source':need(document_input,'principal source needs a document tape')
+        if source_binding in ('source','none'):
+            # Parameter binding and the principal context are independent.
             inputs=[]
         self.input_ids={g.get('id') for g in inputs}
         self.folded_ids={g.get('id'):folded[(g.get('variableUri'),g.get('variable'))] for g in self.gs.values()
@@ -1819,9 +1816,9 @@ class Compiler:
             seq=self.type_test(node('treat',**{k:v for k,v in g.attrib.items()
                                                if k in ('type','occurrence')}),b,seq)
             b.write(self.state,lit(int(g.get('id'))),seq)
-        if document_input and not inputs:
+        if document_input and not inputs and source_binding!='none':
             context=document(types[0],reg('input'))
-        if sheet and context.tag=='literal' and any(n.tag=='apply_templates' for n in self.fns['1'].iter()):
+        if sheet and source_binding!='none' and context.tag=='literal' and any(n.tag=='apply_templates' for n in self.fns['1'].iter()):
             context=self.document(b,self.empty)
         if context.tag!='literal' and self.fns['1'].get('item')!='0':
             # SXML's evaluator binds the first unnamed global to the initial

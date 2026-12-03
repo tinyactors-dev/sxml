@@ -1,4 +1,4 @@
-"""Run individual vendored XSLT cases on an unmodified sheet with one document input."""
+"""Run individual vendored XSLT cases on an unmodified sheet with a principal document or absent context."""
 import argparse
 from collections import Counter
 import json
@@ -21,13 +21,17 @@ class Unassessed(ValueError):
     pass
 
 
-def source_file(suite,case,directory,work):
+def environment(suite,case):
     env=case.find(CAT+'environment')
     if env is not None and env.get('ref'):
-        env=suite.find(f"{CAT}environment[@name='{env.get('ref')}']")
-    if env is None or len(env)!=1 or env[0].tag!=CAT+'source' or env[0].get('role')!='.':
-        raise Unassessed('requires an environment other than one context document')
-    src=env[0]
+        name=env.get('ref')
+        env=suite.find(f"{CAT}environment[@name='{name}']")
+        if env is None:raise Unassessed('unresolved environment '+name)
+    return [] if env is None else list(env)
+
+
+def source_file(src,directory,work):
+    if src is None:return None
     if set(src.attrib)-{'role','file'}:raise Unassessed('additional source configuration')
     if src.get('file'):return (directory/src.get('file')).resolve()
     content=src.find(CAT+'content')
@@ -72,14 +76,32 @@ def comparison(suite,case,directory,work,target):
             if d.tag!=CAT+'spec' or d.get('value') not in ('XSLT10+','XSLT20+','XSLT30+','XSLT40','XSLT40+'):
                 raise Unassessed('dependency '+E.QName(d).localname+' '+str(d.get('value')))
     test=case.find(CAT+'test')
-    if test is None or len(test)!=1 or test[0].tag!=CAT+'stylesheet' or set(test[0].attrib)!={'file'}:
+    env=environment(suite,case)
+    if test is None or any(e.tag not in (CAT+'stylesheet',CAT+'initial-template') for e in test):
         raise Unassessed('requires additional test invocation settings')
-    sheet=(directory/test[0].get('file')).resolve()
+    if any(e.tag not in (CAT+'source',CAT+'stylesheet') for e in env):
+        raise Unassessed('requires additional environment settings')
+    sources=[e for e in env if e.tag==CAT+'source']
+    if len(sources)>1 or any(e.get('role')!='.' for e in sources):
+        raise Unassessed('requires an environment other than one context document')
+    source=source_file(sources[0] if sources else None,directory,work)
+    sheets=[e for e in [*test,*env] if e.tag==CAT+'stylesheet']
+    if len(sheets)!=1 or set(sheets[0].attrib)!={'file'}:
+        raise Unassessed('requires one principal stylesheet')
+    sheet=(directory/sheets[0].get('file')).resolve()
     tree=E.parse(str(sheet),E.XMLParser(resolve_entities=False,no_network=True))
     if tree.docinfo.doctype:raise Unassessed('stylesheet requires a DTD or entity declarations')
-    if tree.getroot().get('default-mode','#unnamed')!='#unnamed':
-        raise Unassessed('source stylesheet has its own default mode')
-    source=source_file(suite,case,directory,work)
+    def expanded(el,name):
+        if name.startswith(('Q{','#')) or ':' not in name:return name
+        prefix,local=name.split(':',1)
+        if prefix not in el.nsmap:raise Unassessed('undeclared entry prefix '+prefix)
+        return 'Q{'+el.nsmap[prefix]+'}'+local
+    named=test.findall(CAT+'initial-template')
+    if len(named)>1 or any(len(e) or set(e.attrib)-{'name'} for e in named):
+        raise Unassessed('initial template has invocation parameters')
+    initial='Q{'+X+'}initial-template' if named or source is None else None
+    if named and named[0].get('name'):initial=expanded(named[0],named[0].get('name'))
+    mode=expanded(tree.getroot(),tree.getroot().get('default-mode','#unnamed'))
     assertion=case.find(CAT+'result')
     if assertion is None or len(assertion)!=1:raise Unassessed('multiple or missing result assertions')
     a=assertion[0]
@@ -88,28 +110,34 @@ def comparison(suite,case,directory,work,target):
     else:raise Unassessed('assertion '+E.QName(a).localname)
     ns={k:v for k,v in a.nsmap.items() if k is not None}
     if 'driver' in ns:raise Unassessed('assertion uses driver prefix')
-    # The test sheet keeps its own unnamed mode, including recursive application
-    # to the root. The private mode runs just once to observe the result.
-    wrapper=E.Element(f'{{{X}}}stylesheet',nsmap={**ns,'xsl':X,'driver':DRIVER},
-                      attrib={'version':'4.0','default-mode':'driver:start'})
+    # Observe the original entry point from a separately named template.
+    # Global focus stays absent when a catalog invocation supplies no input.
+    wrapper=E.Element(f'{{{X}}}stylesheet',nsmap={**ns,'xsl':X,'driver':DRIVER},attrib={'version':'4.0'})
     def ins(parent,tag,**attrs):return E.SubElement(parent,f'{{{X}}}'+tag,attrs)
     ins(wrapper,'import',href=sheet.as_uri())
-    ins(wrapper,'mode',name='driver:start')
-    root=ins(wrapper,'template',match='/',mode='driver:start')
+    root=ins(wrapper,'template',name='driver:observe')
     result=ins(root,'variable',name='result',**{'as':'document-node()'})
-    ins(ins(result,'document'),'apply-templates',select='.',mode='#unnamed')
+    doc=ins(result,'document')
+    if initial:ins(doc,'call-template',name=initial)
+    else:ins(doc,'apply-templates',select='.',mode=mode)
     ins(ins(root,'for-each',select='$result'),'sequence',select=expression)
     (work/'test.xsl').write_bytes(E.tostring(wrapper))
     contract=E.parse(str(COMPILER/'portable/tree.xml'))
     record=contract.find('.//record');E.SubElement(record,'field',name='prefix',type='string')
     contract.find('.//function').set('result','bool')
     entry=contract.find('query');entry.tag='stylesheet';entry.set('source','test.xsl')
+    entry_name='Q{'+DRIVER+'}observe'
+    entry.set('initial-template',entry_name)
+    entry.set('input','source' if source is not None else 'none')
+    if source is None:contract.find('.//function').set('params','u32')
     contract.write(str(work/'app.xml'))
 
     oracle=work/'oracle.xq'
-    if execute([SXML,'transform','--method=text',work/'test.xsl',source],text=True,stderr=sp.PIPE).strip()!='true':
+    inputs=[source] if source is not None else []
+    if execute([SXML,'transform','--initial-template='+entry_name,'--method=text',work/'test.xsl',*inputs],
+               text=True,stderr=sp.PIPE).strip()!='true':
         return 'failed','original stylesheet failed its published assertion in SXML'
-    tape=source_tape(source,oracle)
+    tape=source_tape(source,oracle) if source is not None else 0
     out=work/'out'
     if target=='js':
         execute([COMPILER/'compile',work/'app.xml','--frontend','checked','--target','js','--out',out],stderr=sp.PIPE)

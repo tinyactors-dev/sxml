@@ -284,7 +284,10 @@ int main(int argc,char **argv) {
         return 0;
     }
     bool argv_mode = argc == 3 && (!strcmp(argv[2], "--argv-ast") || !strcmp(argv[2], "--pattern-ast"));
-    bool semantic_mode = argc >= 3 && argc % 2 == 1 && (!strcmp(argv[2], "--semantic-query") || !strcmp(argv[2], "--semantic-sheet"));
+    bool template_entry=argc>=5 && !strcmp(argv[2],"--semantic-sheet-template");
+    bool mode_entry=argc>=5 && !strcmp(argv[2],"--semantic-sheet-mode");
+    int first_file=template_entry || mode_entry ? 5 : 3;
+    bool semantic_mode = argc >= 3 && argc % 2 == 1 && (template_entry || mode_entry || !strcmp(argv[2], "--semantic-query") || !strcmp(argv[2], "--semantic-sheet"));
     bool sheet_mode = argc == 3 && !strcmp(argv[2], "--check-sheet");
     bool main_mode = argc == 3 && !strcmp(argv[2], "--check-main");
     if (argc!=2 && argc!=5 && !argv_mode && !sheet_mode && !main_mode && !semantic_mode) return 2;
@@ -300,13 +303,13 @@ int main(int argc,char **argv) {
     }
     sxml_resource_entry *files=NULL;
     if (semantic_mode) config.optional_features=sxml_all_optional_features();
-    if (semantic_mode && argc>3) {
-        size_t count=(size_t)(argc-3)/2;
+    if (semantic_mode && argc>first_file) {
+        size_t count=(size_t)(argc-first_file)/2;
         files=calloc(count,sizeof(*files));
         if (!files) return 1;
         for (size_t i=0;i<count;++i) {
-            files[i].uri=sxml_byte_view_from_c_string(argv[3+2*i]);
-            files[i].content=load(argv[4+2*i]);
+            files[i].uri=sxml_byte_view_from_c_string(argv[first_file+2*i]);
+            files[i].content=load(argv[first_file+1+2*i]);
         }
         entries=(sxml_resource_entry_view){files,count};
         config.resource_resolver=sxml_table_resource_resolver(&entries);
@@ -315,7 +318,8 @@ int main(int argc,char **argv) {
     }
     check(sxml_processor_create(a,&config,&processor));
     if (semantic_mode) {
-        checked_unit(text,!strcmp(argv[2], "--semantic-sheet"));
+        checked_unit(text,strcmp(argv[2],"--semantic-query")!=0,template_entry || mode_entry ? argv[3] : NULL,
+                     template_entry || mode_entry ? argv[4] : NULL,mode_entry);
     } else if (main_mode) {
         sxml_xquery_query *q=NULL;
         check(sxml_xquery_query_create(a,&(sxml_xquery_query_configuration){
@@ -335,7 +339,7 @@ int main(int argc,char **argv) {
     }
     sxml_processor_destroy(processor);
     if (files) {
-        for (int i=0;i<(argc-3)/2;++i) free((void*)files[i].content.bytes);
+        for (int i=0;i<(argc-first_file)/2;++i) free((void*)files[i].content.bytes);
         free(files);
     }
     free((void*)text.bytes);

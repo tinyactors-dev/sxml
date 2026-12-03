@@ -4,6 +4,7 @@
 #include "xslt_lower_internal.h"
 #include "xslt_read_internal.h"
 #include "xslt_package_internal.h"
+#include "xml_internal.h"
 #include "ir_names.h"
 #include "cast_internal.h"
 #include <inttypes.h>
@@ -367,13 +368,25 @@ static void sem_space_rules(const sxml_xslt_ast *style) {
         }
     }
 }
-static void checked_unit(sxml_byte_view text,bool sheet) {
+static void checked_unit(sxml_byte_view text,bool sheet,const char *entry_uri,const char *entry_name,bool mode) {
     sxml_ast *ast=NULL;sxml_xslt_ast *style=NULL;
     if (sheet) {
         check(sxml_xslt_read_stylesheet(&(sxml_xslt_read_request){.processor=processor,.principal_module_text=text,
             .principal_module_uri=semantic_uri.byte_count ? semantic_uri : sxml_byte_view_from_c_string(source),
             .resource_resolver=semantic_resources,.error_record=&error},&style));
-        check(sxml_xslt_lower_initial_template(&(sxml_xslt_lowering_request){.ast=style,.processor=processor,.error_record=&error},&unit));
+        sxml_xslt_lowering_request invocation={.ast=style,.processor=processor,.error_record=&error};
+        if (entry_name) {
+            sxml_name_pool *pool=sxml_processor_get_name_pool(processor);
+            invocation.applies_templates=mode;
+            if (mode && !*entry_uri && !strcmp(entry_name,"#unnamed")) invocation.selects_unnamed_mode=true;
+            else if (!(mode && !*entry_uri && !strcmp(entry_name,"#default"))) {
+                sxml_name_request name={.local_name=sxml_byte_view_from_c_string(entry_name)};
+                if (!sxml_xml_text_is_ncname(name.local_name)) { fputs("invalid stylesheet entry name\n",stderr);exit(1); }
+                check(sxml_name_pool_intern_namespace_uri(pool,sxml_byte_view_from_c_string(entry_uri),&name.namespace_uri));
+                check(sxml_name_pool_intern_name(pool,&name,mode ? &invocation.initial_mode : &invocation.initial_template));
+            }
+        }
+        check(sxml_xslt_lower_initial_template(&invocation,&unit));
     } else {
         sxml_xpath_static_context context=sxml_processor_static_context(processor,&(sxml_static_context_configuration){.static_base_uri=semantic_uri});
         check(sxml_xquery_build_ast(&(sxml_ast_build_request){.expression_text=text,.source_name=sxml_byte_view_from_c_string(source),

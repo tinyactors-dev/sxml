@@ -20,8 +20,18 @@ def resources(frontend,source,ast):
     return files
 
 
-def checked_query(frontend,path,files,kind='query'):
-    args=[frontend,path,'--semantic-'+kind,path.as_uri(),path]
+def checked_query(frontend,path,files,kind='query',entry=None):
+    args=[frontend,path,'--semantic-'+kind]
+    if entry is not None:
+        which, name = entry
+        uri, local = '', name
+        if name.startswith('Q{'):
+            uri, sep, local = name[2:].partition('}')
+            need(sep and '{' not in uri, 'invalid expanded stylesheet entry name')
+        need(local, 'empty stylesheet entry name')
+        args[-1]+='-'+which
+        args.extend([uri,local])
+    args.extend([path.as_uri(),path])
     for uri,file in files.items():args.extend([uri,file])
     return E.fromstring(sp.check_output(args))
 

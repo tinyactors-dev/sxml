@@ -80,7 +80,15 @@ An application can supply a main module, an imported library entry or a styleshe
 
 `--frontend checked` forces the common semantic route during comparisons. Automatic selection keeps the unboxed route for eligible programs and can retry unsupported expressions through checked IR. Standalone JS tests disable the WebAssembly global, native tests link the archive and Wasm tests verify its import table. [Language comparisons](tests/checked.py) · [Stateful application comparisons](tests/checked_stateful.py)
 
-### Coverage and limits
+#A stylesheet source can select a named template or an initial mode at build time. Entry names are NCNames or expanded names such as `Q{urn:site}index`. A mode also accepts `#default` and `#unnamed`. For example:
+
+```xml
+<stylesheet source="site.xsl" initial-template="Q{urn:site}index" input="source"/>
+```
+
+With `input="source"`, the entry receives the boundary document as its principal source and global parameters take their defaults. With `input="none"`, the entry has absent initial focus and uses its declared parameter defaults. The public evaluator still takes one ABI argument, which it ignores in this mode. Omitting `input` keeps the original parameter and document binding conventions. [Invocation tests](tests/sheet_entry.py)
+
+## Coverage and limits
 
 Dynamic XPath source evaluation (`xsl:evaluate`) is excluded from compiled applications. This is a compilation-profile decision. Statically compiled closures and indirect calls execute through generated dispatch. The Code Mode application's own compiled guest parser also executes normally.
 
@@ -204,7 +212,7 @@ python3 portable/tests/xslt40.py insn/copy copy-0101 copy-0102 copy-0103
 python3 portable/tests/xslt40.py insn/iterate iterate-001 iterate-002 iterate-003 iterate-015
 ```
 
-The driver accepts simple context-document environments, XPath assertions and single-document XML expectations comparable by untyped deep equality. Other invocations, dependencies and assertions are recorded as skipped. `--report` writes revision-labelled XML. The generic `fn:scan` lowering supplies the accumulator, current item and position used by the XSLT frontend for `xsl:iterate`. Untyped `xsl:copy` evaluates its content when copying an element, document or container JNode. The copy has fresh identity, and a copied JNode retains its key. Namespace and validation flags beyond the default untyped profile remain open. [XSLT catalog driver](tests/xslt40.py) · [Copy tests](tests/shallow_copy.py)
+The driver accepts named template invocations, absent or single principal documents, XPath assertions and single-document XML expectations comparable by untyped deep equality. Other invocations, dependencies and assertions are recorded as skipped. `--report` writes revision-labelled XML. The generic `fn:scan` lowering supplies the accumulator, current item and position used by the XSLT frontend for `xsl:iterate`. Untyped `xsl:copy` evaluates its content when copying an element, document or container JNode. The copy has fresh identity, and a copied JNode retains its key. Namespace and validation flags beyond the default untyped profile remain open. [XSLT catalog driver](tests/xslt40.py) · [Copy tests](tests/shallow_copy.py)
 
 A stylesheet with a principal source tree can read that tree from a global initializer. Its optional global parameters take their declared defaults. The frontend binds `current()` in a pattern to the candidate node, including when evaluation enters another predicate. These original catalog cases exercise the bindings on all three backends:
 
@@ -218,6 +226,8 @@ At revision `9db15e4b8`, the standalone JS driver assessed six complete XSLT cat
 For untyped source documents the compiler takes the expanded name tests, declaration order and import precedences for `xsl:strip-space` and `xsl:preserve-space` from SXML's checked stylesheet. It specializes document preparation for the host-supplied tree and packaged `doc()` resources. Mixed text, inherited `xml:space`, node ordering, ancestor string values and freshly constructed trees are covered by differential tests on all three backends. [Document preparation tests](tests/source_whitespace.py)
 
 ## Collection conformance
+
+XPath 4.0 map constructors can combine explicit entries, sequences of maps and JNodes. A keyed JNode contributes its key and entire value sequence. A root JNode can contribute maps. Computed keys are atomized and duplicate keys use XDM same-key equality, including across numeric types. The same lowering handles `xsl:map`. [Map construction tests](tests/map_constructor.py)
 
 The two reports cover all 898 cases in the 46 vendored QT4 map and array suites. Each report identifies the tested revision, gives per-suite totals and lists every failure and skip with its diagnostic. A pass in the three-target report requires the C, standalone JavaScript and core Wasm results to satisfy the catalog assertion. The runner preserves derived string and integer types. For results such as nodes that share a parent, it evaluates the published assertion against the live values in the compiled application and independently in SXML. [C, JS and Wasm](tests/reports/collections-all.xml) · [Standalone JS](tests/reports/collections-js.xml)
 
