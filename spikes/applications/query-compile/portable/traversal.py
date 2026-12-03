@@ -6,7 +6,7 @@ from .semantic import (ARRAY, BOOL, INT, MAP, add1, append, box, builder, data, 
 NAMES = {
     'array': {'build','filter','fold-left','fold-right','for-each','for-each-pair','index-where'},
     'map': {'filter','for-each'},
-    'fn': {'partition','scan','filter','fold-left','fold-right','for-each','for-each-pair','index-where',
+    'fn': {'do-until','while-do','partition','scan','filter','fold-left','fold-right','for-each','for-each-pair','index-where',
            'take-while','drop-while','every','some'},
 }
 
@@ -20,6 +20,18 @@ def callback(c, b, target, args):
 
 def traverse(c, ns, name, args, b):
     source = args[0]
+    if name in ('do-until','while-do'):
+        until=name=='do-until'
+        action=single(b,args[1 if until else 2]);predicate=single(b,args[2 if until else 1])
+        for function in (action,predicate):require(b,op('le',call('functionArity',function),lit(2)))
+        accumulator=b.bind(source);index=b.bind(lit(1))
+        loop=b.child(node('while',lit(1)));position=value(loop,INT,index)
+        if until:loop.set(accumulator,callback(c,loop,action,[accumulator,position]))
+        test=c.truth(loop,callback(c,loop,predicate,[accumulator,position]))
+        loop.branch(test if until else op('not',test)).body.append(node('break'))
+        if not until:loop.set(accumulator,callback(c,loop,action,[accumulator,position]))
+        loop.set(index,add1(index))
+        return accumulator
     if name=='partition':
         action=single(b,args[1])
         require(b,op('le',call('functionArity',action),lit(3)))
