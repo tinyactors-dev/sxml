@@ -1,0 +1,7 @@
+<conformance revision="f541c2d04858716cd66e8963f1470664ed0336a7" targets="all" passed="150" failed="0" skipped="0" timeout="300.0">
+  <suite name="fn/highest" passed="36" failed="0" skipped="0" />
+  <suite name="fn/index-of-substring" passed="22" failed="0" skipped="0" />
+  <suite name="fn/insert-separator" passed="13" failed="0" skipped="0" />
+  <suite name="fn/lowest" passed="36" failed="0" skipped="0" />
+  <suite name="fn/unordered" passed="43" failed="0" skipped="0" />
+</conformance>
