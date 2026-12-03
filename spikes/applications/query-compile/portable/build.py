@@ -344,10 +344,10 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             sp.run([os.environ.get('ZIG','zig'),'cc','-target','wasm32-freestanding','-O2','-ffp-contract=off','-fno-math-errno','-nostdlib','-fno-builtin','app.c',
                     *memory_flags,'-Wl,--no-entry','-Wl,--export=app_run','-Wl,--export=app_init','-Wl,--export-memory','-Wl,--export=__heap_base','-Wl,--strip-all','-o','app.wasm'],cwd=stage,check=True)
         if target in ('js','all'):
-            source=emit(program,True,js_choices,map_config)
+            javascript=emit(program,True,js_choices,map_config)
             if map_config.get('internal-javascript')=='host-table':
                 public['maps']['javascriptImports']=['store'] if 'app_map_store' in js_choices else []
-            (stage/'app.mjs').write_text(source+'\n'+(HERE/'host.mjs').read_text()+
+            (stage/'app.mjs').write_text(javascript+'\n'+(HERE/'host.mjs').read_text()+
                 '\nexport const contract='+json.dumps(public)+';\nexport function run(input,capacity=262144,options={}){const p=new Uint32Array(capacity);initWords(p);const c=codec(contract,p);return c.get(contract.output,runWords(p,c.put(contract.input,input),options.maps?.store));}\n')
         (stage/'interface.json').write_text(json.dumps(public,indent=2)+'\n')
         if explain:
