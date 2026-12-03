@@ -133,6 +133,7 @@ static void sem_target(sxml_ir_function_target t) {
         printf(" namespace=\"%s\"",(t.native_function==&sxml_xslt_merge_text_nodes_function ||
                t.native_function==&sxml_xslt_for_each_group_function ||
                t.native_function==&sxml_xslt_analyze_segments_function ||
+               t.native_function==&sxml_xslt_format_place_marker_function ||
                (t.native_function->function_namespace==SXML_NAMESPACE_NONE &&
                 (sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("key-name")) ||
                  sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("key-index")) ||

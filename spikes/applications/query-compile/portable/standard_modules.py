@@ -26,6 +26,7 @@ PROVIDERS = {
     ('fn', 'transitive-closure'): 'graph',
     ('xquery-private', 'window'): 'windows',
     ('xquery-private', 'group-by'): 'grouping',
+    ('xslt-private', 'format-place-marker'): 'stylesheet-numbers',
     ('xslt-private', 'for-each-group'): 'grouping',
     ('xslt-private', 'vacuous'): 'conditional-content',
     ('xslt-private', 'remove-deemed-empty'): 'conditional-content',

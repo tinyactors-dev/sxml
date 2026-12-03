@@ -1,0 +1,27 @@
+<conformance revision="8f5c28543250750482434794af8343c1e9237f0e" targets="all" passed="81" failed="17" skipped="6" optimization="0" timeout="240.0">
+  <suite name="fn/key" passed="81" failed="17" skipped="6">
+    <failed case="key-004">original stylesheet failed its published assertion in SXML</failed>
+    <failed case="key-010">fn:transform:11:22: err:XTDE1260: The key name given to fn:key is not a valid EQName (XSLT 4.0, 20.2.2)</failed>
+    <failed case="key-013">fn:transform:15:20: err:XTDE1260: The key name given to fn:key is not a valid EQName (XSLT 4.0, 20.2.2)</failed>
+    <skipped case="key-020">requires one principal stylesheet</skipped>
+    <skipped case="key-021">requires an environment other than one context document</skipped>
+    <failed case="key-034">line 17, column 13, static_call: unsupported function other:format-place-marker</failed>
+    <failed case="key-035">line 19, column 13, static_call: unsupported function other:format-place-marker</failed>
+    <skipped case="key-042">requires an environment other than one context document</skipped>
+    <failed case="key-043">fn:transform:35:22: err:FODC0016: External resources are not available to an untrusted call (F&amp;O 4.0, fn:load-xquery-module)</failed>
+    <failed case="key-044">fn:transform:13:30: err:FODC0016: External resources are not available to an untrusted call (F&amp;O 4.0, fn:load-xquery-module)</failed>
+    <failed case="key-045">line 18, column 18, static_call: unsupported function fn:document#1</failed>
+    <failed case="key-047">line 21, column 11, static_call: unsupported function other:format-place-marker</failed>
+    <failed case="key-066">fn:transform:17:32: err:FODC0016: External resources are not available to an untrusted call (F&amp;O 4.0, fn:load-xquery-module)</failed>
+    <failed case="key-070">original stylesheet failed its published assertion in SXML</failed>
+    <failed case="key-076">line 10, column 25, static_call: unsupported function id#2</failed>
+    <failed case="key-077">line 17, column 25, static_call: unsupported function id#2</failed>
+    <failed case="key-078">fn:transform:8:18: err:XTDE1260: The key name given to fn:key is not a valid EQName (XSLT 4.0, 20.2.2)</failed>
+    <skipped case="key-085a">requires additional test invocation settings</skipped>
+    <skipped case="key-085b">requires additional test invocation settings</skipped>
+    <failed case="key-089">line 7, column 5, static_call: unsupported function other:xslt-message</failed>
+    <failed case="key-097">line 13, column 13, static_call: unsupported function other:format-place-marker</failed>
+    <skipped case="key-103a">dependency spec XSLT30</skipped>
+    <failed case="key-103b">line 51, column 4, static_call: unsupported function other:xslt-message</failed>
+  </suite>
+</conformance>
