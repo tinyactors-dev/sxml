@@ -19,8 +19,14 @@ def syntax(b,condition):
 DUPLICATES, NUMBER_FORMAT, ESCAPE, NULL, FALLBACK = range(5)
 
 
-def options(c,b,s):
-    config=b.record([ZERO,ZERO,ZERO,c.empty,ZERO])
+def options(c,b,s,xml=False):
+    config=b.record([END if xml else ZERO,ZERO,ZERO,c.empty,ZERO,ZERO])
+    policies=('use-first','retain' if xml else 'use-last','reject')
+    rules=[('duplicates','string',DUPLICATES,policies),('escape','boolean',ESCAPE,None),
+           ('liberal','boolean',None,None),('fallback','function',FALLBACK,None)]
+    if xml:rules.append(('validate','boolean',5,None))
+    else:rules.extend([('number-format','string',NUMBER_FORMAT,('double','decimal','adaptive')),
+                       ('null','item',NULL,None)])
     supplied=b.branch(read(s));table=typed(supplied,single(supplied,s),MAP)
 
     def decode(bb,entry,_):
@@ -29,11 +35,7 @@ def options(c,b,s):
         require(extension,read(data(data(key))))
         bb=extension.child(node('else'))
         require(bb,string_kind(kind))
-        for name,typ,slot,values in (
-                ('duplicates','string',DUPLICATES,('use-first','use-last','reject')),
-                ('number-format','string',NUMBER_FORMAT,('double','decimal','adaptive')),
-                ('escape','boolean',ESCAPE,None),('liberal','boolean',None,None),
-                ('null','item',NULL,None),('fallback','function',FALLBACK,None)):
+        for name,typ,slot,values in rules:
             match=bb.branch(call('string_eq',data(key),c.string(name)))
             coerced=c.type_test(node('coerce',type=typ,occurrence='3' if typ in ('item','function') else '2'),match,seq)
             if values:
@@ -53,11 +55,16 @@ def options(c,b,s):
         bb.bind(fail('XPTY0004'))
     each(supplied,table,decode)
     require(b,op('not',both(field(config,ESCAPE),op('ne',field(config,FALLBACK),ZERO))),'FOJS0005')
+    if xml:
+        validation=b.branch(field(config,5))
+        require(validation,op('ne',field(config,DUPLICATES),ONE),'FOJS0005')
+        validation.bind(op('fail',c.error_number('FOJS0004')))
+        b.branch(eq(field(config,DUPLICATES),END)).write(config,lit(DUPLICATES),ONE)
     return config
 
 
-def register(c,configured):
-    suffix='WithOptions' if configured else ''
+def register(c,configured,xml=False):
+    suffix=('Xml' if xml else '')+('WithOptions' if configured else '')
     name='jsonRead'+suffix
     if c.program.find(f"function[@name='{name}']") is not None:return name
     from .map_index import register as map_index
@@ -143,18 +150,37 @@ def register(c,configured):
     advance(exp,p);sign=exp.bind(peek(p));advance(exp.branch(either(eq(sign,lit(45)),eq(sign,lit(43)))),p)
     exp.bind(call('jsonDigits',p))
     lexical=b.bind(call('slice',read(p),start,op('sub',data(p),start)))
-    if configured:
-        mode=field(field(p,2),NUMBER_FORMAT)
-        exact=b.branch(both(mode,op('not',has_exponent)))
-        decimal=exact.bind(call('parseDecimal',lexical));syntax(exact,decimal)
-        integral=exact.branch(op('not',data(data(decimal))));result(integral,integral.vector([read(data(decimal))]))
-        result(exact,exact.vector([decimal]))
-    bits=b.bind(op('fp-parse',ZERO,lexical));syntax(b,bits)
-    if configured:
-        as_decimal=b.branch(eq(mode,ONE))
-        require(as_decimal,op('lt',op('fp-calc',ZERO,lit(9),bits,ZERO),lit(2)),'FOCA0002')
-        result(as_decimal,as_decimal.vector([as_decimal.bind(call('floatDecimal',box(as_decimal,DOUBLE,bits),ONE))]))
-    result(b,value(b,DOUBLE,bits))
+    if xml:
+        result(b,value(b,STR,lexical))
+    else:
+        if configured:
+            mode=field(field(p,2),NUMBER_FORMAT)
+            exact=b.branch(both(mode,op('not',has_exponent)))
+            decimal=exact.bind(call('parseDecimal',lexical));syntax(exact,decimal)
+            integral=exact.branch(op('not',data(data(decimal))));result(integral,integral.vector([read(data(decimal))]))
+            result(exact,exact.vector([decimal]))
+        bits=b.bind(op('fp-parse',ZERO,lexical));syntax(b,bits)
+        if configured:
+            as_decimal=b.branch(eq(mode,ONE))
+            require(as_decimal,op('lt',op('fp-calc',ZERO,lit(9),bits,ZERO),lit(2)),'FOCA0002')
+            result(as_decimal,as_decimal.vector([as_decimal.bind(call('floatDecimal',box(as_decimal,DOUBLE,bits),ONE))]))
+        result(b,value(b,DOUBLE,bits))
+
+    # XML retains lexical numbers, member order and, optionally, duplicate keys.
+    # Its intermediate arrays are read by the ordinary XQuery tree constructor.
+    def xml_value(bb,kind,body):
+        return value(bb,ARRAY,bb.vector([value(bb,STR,c.string(kind)),body]))
+    def collection(bb,object_flag,table):
+        if not xml:
+            return bb.vector([bb.record([op('add',lit(ARRAY),object_flag),op('map-store',object_flag,table)])])
+        result_seq=bb.bind(c.empty)
+        obj=bb.branch(object_flag);pairs=builder(obj)
+        def entry(inner,pair,_):
+            push(inner,pairs,value(inner,ARRAY,inner.vector([inner.vector([read(pair)]),data(pair)])))
+        each(obj,table,entry)
+        obj.set(result_seq,xml_value(obj,'map',value(obj,ARRAY,finish(obj,pairs))))
+        arr=obj.child(node('else'));arr.set(result_seq,xml_value(arr,'array',value(arr,ARRAY,table)))
+        return result_seq
 
     params=['config','state','active'] if configured else []
     b=c.helper(name,['text',*params]);text=reg('text');p=b.record([text,ZERO,*map(reg,params)])
@@ -172,19 +198,24 @@ def register(c,configured):
     space(container,p);next_ch=container.bind(peek(p))
     empty=container.branch(either(both(object_flag,eq(next_ch,lit(125))),
                                   both(op('not',object_flag),eq(next_ch,lit(93)))))
-    advance(empty,p);empty.set(parsed,empty.vector([empty.record([op('add',lit(ARRAY),object_flag),op('map-store',object_flag,c.empty)])]))
+    advance(empty,p);empty.set(parsed,collection(empty,object_flag,c.empty))
     empty.set(frame,read(frame));empty.set(state,lit(2))
     filled=empty.child(node('else'));filled.set(state,object_flag);filled.body.append(node('continue'))
     leaf=container.child(node('else'))
-    string=leaf.branch(eq(ch,lit(34)));string.set(parsed,value(string,STR,string.bind(call('jsonString'+suffix,p))))
+    string=leaf.branch(eq(ch,lit(34)));chars=value(string,STR,string.bind(call('jsonString'+suffix,p)))
+    string.set(parsed,xml_value(string,'string',chars) if xml else chars)
     other=string.child(node('else'))
     for spelling,constant in [('true',1),('false',0),('null',None)]:
         literal=other.branch(eq(ch,lit(ord(spelling[0]))))
         syntax(literal,call('slice_eq',text,data(p),c.string(spelling)));advance(literal,p,lit(len(spelling)))
         null=field(reg('config'),NULL) if configured else c.empty
-        literal.set(parsed,null if constant is None else value(literal,BOOL,lit(constant)))
+        if xml:
+            token=xml_value(literal,'null',c.empty) if constant is None else xml_value(literal,'boolean',value(literal,STR,c.string(spelling)))
+        else:token=null if constant is None else value(literal,BOOL,lit(constant))
+        literal.set(parsed,token)
         other=literal.child(node('else'))
-    other.set(parsed,call('jsonNumber'+suffix,p));leaf.set(state,lit(2))
+    number=other.bind(call('jsonNumber'+suffix,p))
+    other.set(parsed,xml_value(other,'number',number) if xml else number);leaf.set(state,lit(2))
 
     # Attach a completed value, then close, continue, or return the root.
     space(loop,p);root=loop.branch(op('not',frame));syntax(root,eq(peek(p),END));result(root,parsed)
@@ -192,14 +223,16 @@ def register(c,configured):
     obj=loop.branch(object_flag);key=obj.bind(field(frame,4))
     slot=obj.bind(call('mapAssemblySlot',field(frame,3),members,key))
     fresh=obj.branch(op('not',read(slot)));entry=fresh.record([key,parsed]);push(fresh,members,entry);fresh.write(slot,ZERO,entry)
-    if configured:
-        duplicate=fresh.child(node('else'));mode=field(reg('config'),DUPLICATES)
+    if configured or xml:
+        duplicate=fresh.child(node('else'));mode=field(reg('config'),DUPLICATES) if configured else ONE
         require(duplicate,op('ne',mode,lit(2)),'FOJS0003')
-        duplicate.branch(eq(mode,ONE)).write(read(slot),ONE,parsed)
+        update=duplicate.branch(eq(mode,ONE))
+        if xml:push(update,members,update.record([key,parsed]))
+        else:update.write(read(slot),ONE,parsed)
     push(obj.child(node('else')),members,parsed)
     end=take(loop,p);comma=loop.branch(eq(end,lit(44)));comma.set(state,object_flag);comma.body.append(node('continue'))
     syntax(loop,either(both(object_flag,eq(end,lit(125))),both(op('not',object_flag),eq(end,lit(93)))))
-    table=finish(loop,members);loop.set(parsed,loop.vector([loop.record([op('add',lit(ARRAY),object_flag),op('map-store',object_flag,table)])]))
+    table=finish(loop,members);loop.set(parsed,collection(loop,object_flag,table))
     loop.set(frame,read(frame));loop.set(state,lit(2))
     result(b,fail('FOJS0001'))
     return name

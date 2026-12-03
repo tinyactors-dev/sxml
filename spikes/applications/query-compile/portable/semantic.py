@@ -679,7 +679,7 @@ class Compiler:
                 return args[0]
             from .traversal import NAMES
             from .subsequence_search import NAMES as subsequences
-            if (ns=='fn' and (name in subsequences or name=='apply' or name=='parse-json' and len(args)==2)) or name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
+            if (ns=='fn' and (name in subsequences or name=='apply' or name=='json-to-xml' or name=='parse-json' and len(args)==2)) or name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
                 return self.builtin(ns,name,args,b,self.default_collation(n))
             default=self.default_collation(n)
             return self.operation(b,('builtin',ns,name,len(args),default),args,lambda bb,*ss:self.builtin(ns,name,ss,bb,default))
@@ -1207,12 +1207,18 @@ class Compiler:
         if ns=='fn' and name=='apply' and arity==2:
             self.uses_apply=True
             return b.bind(call('applyArguments',self.state,reg('active'),single(b,s),typed(b,single(b,args[1]),ARRAY)))
-        if ns=='fn' and name=='parse-json' and arity in (1,2):
+        if ns=='fn' and name in ('parse-json','json-to-xml') and arity in (1,2):
             from .json_values import options, register
-            reader=register(self,arity==2);out=b.bind(self.empty);given=b.branch(read(s))
+            xml=name=='json-to-xml'
+            reader=register(self,arity==2,xml);out=b.bind(self.empty);given=b.branch(read(s))
             text=typed(given,single(given,s),STR)
-            params=[options(self,given,args[1]),self.state,reg('active')] if arity==2 else []
-            given.set(out,call(reader,text,*params));return out
+            params=[options(self,given,args[1],xml),self.state,reg('active')] if arity==2 else []
+            parsed=given.bind(call(reader,text,*params))
+            if xml:
+                from .json_values import ESCAPE
+                escaped=value(given,BOOL,field(params[0],ESCAPE) if params else lit(0))
+                parsed=self.invoke(given,self.standard['json-internal','json-document',2],[parsed,escaped])
+            given.set(out,parsed);return out
         if (ns,name) in (('xs','QName'),('fn','parse-QName')) and arity==1:
             from .lexical_qnames import lower
             return lower(self,b,s,default,parse=ns=='fn')

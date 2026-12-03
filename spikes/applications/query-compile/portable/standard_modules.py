@@ -26,6 +26,8 @@ def link(unit, frontend, work):
         if provider is not None:
             arity = int(n.get('arity', len(n)))
             wanted.setdefault(provider, {})[name, arity] = namespace
+    if any(n.get('builtin',n.get('name'))=='json-to-xml' and n.get('namespace')=='fn' for n in unit.iter()):
+        wanted.setdefault('json-xml',{})['json-document',2]='json-internal'
     from .durations import needed
     from .calendar_values import needed as calendar_needed
     if any(calendar_needed(n) for n in unit.iter()):

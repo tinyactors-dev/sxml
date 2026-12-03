@@ -100,3 +100,18 @@ declare function std:xml-to-json($node as node()?,$options as map(*)?) as xs:str
         $pretty := if (exists($options) and map:contains($options,'indent')) then std:boolean-option($options?indent) else false()
     return std:write($root,'root',0,$solidus,$pretty)
 };
+
+declare %private function std:json-element($node as array(*),$key as xs:string?,$escape as xs:boolean) as element() {
+    let $kind := $node?1, $body := $node?2
+    return element {QName('http://www.w3.org/2005/xpath-functions',$kind)} {
+        if (exists($key)) then (attribute key {$key},
+            if ($escape and contains($key,'\')) then attribute escaped-key {'true'} else ()) else (),
+        if ($kind eq 'map') then for $entry in $body?* return std:json-element($entry?2,$entry?1,$escape)
+        else if ($kind eq 'array') then for $item in $body?* return std:json-element($item,(),$escape)
+        else (if ($kind eq 'string' and $escape and contains($body,'\')) then attribute escaped {'true'} else (),
+              $body)
+    }
+};
+declare function std:json-document($root as array(*),$escape as xs:boolean) as document-node() {
+    document {std:json-element($root,(),$escape)}
+};
