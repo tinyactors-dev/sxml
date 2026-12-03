@@ -74,3 +74,42 @@ def builtin(c,b,name,args):
     uri=present.bind(c.empty_string)
     present.branch(slot).set(uri,data(element(data(read(table,slot)),lit(0))))
     present.set(out,value(present,QNAME,present.record([local,uri,prefix])));return out
+
+
+def construct(c,b,prefixes,uris):
+    from .semantic import string_kind
+    from .string_types import convert
+    def operand(seq):
+        atoms=b.bind(call('atomizeSeq',seq))
+        require(b,op('le',read(atoms),lit(1)))
+        text=b.bind(c.empty_string)
+        given=b.branch(read(atoms))
+        item=single(given,atoms)
+        require(given,string_kind(read(item)))
+        given.set(text,call('normalize',data(item)))
+        return text
+    prefix,uri=operand(prefixes),operand(uris)
+    named=b.branch(read(prefix))
+    valid=convert(named,'NCName',prefix)
+    named.branch(op('not',valid)).bind(op('fail',c.error_number('XQDY0074')))
+    matches=lambda s,t:call('string_eq',s,c.string(t))
+    reserved=either(matches(prefix,'xmlns'),matches(uri,'http://www.w3.org/2000/xmlns/'))
+    xml=op('ne',matches(prefix,'xml'),matches(uri,'http://www.w3.org/XML/1998/namespace'))
+    b.branch(either(op('not',read(uri)),either(reserved,xml))).bind(op('fail',c.error_number('XQDY0101')))
+    return c.assemble(b,NAMESPACE,False,prefix,c.empty_string,uri,c.empty)
+
+
+def content(c,b,nodes,owner,tree,desc):
+    prefix,uri=field(desc,4),field(desc,6)
+    conflict=c.error_number('XQDY0102')
+    root=data(owner)
+    same_name=call('string_eq',prefix,field(root,8))
+    b.branch(both(same_name,op('not',call('string_eq',uri,field(root,5))))).bind(op('fail',conflict))
+    # Check all local bindings even when no namespace axis is read later.
+    cursor=b.bind(data(nodes))
+    loop=b.child(node('while',cursor))
+    old=loop.bind(data(read(cursor)))
+    same=both(eq(read(old),lit(NAMESPACE)),call('string_eq',prefix,field(old,4)))
+    loop.branch(both(same,op('not',call('string_eq',uri,field(old,6))))).bind(op('fail',conflict))
+    loop.set(cursor,data(cursor))
+    b.bind(call('declareNamespace',nodes,owner,tree,prefix,uri))

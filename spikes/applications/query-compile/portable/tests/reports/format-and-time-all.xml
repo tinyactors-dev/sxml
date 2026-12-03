@@ -1,0 +1,37 @@
+<conformance revision="e6aa4f3cbe853420d45bc68a5ed61ddf8a02d824" targets="all" passed="187" failed="0" skipped="28" timeout="120.0">
+  <suite name="fn/current-date" passed="26" failed="0" skipped="0" />
+  <suite name="fn/current-dateTime" passed="27" failed="0" skipped="0" />
+  <suite name="fn/current-time" passed="24" failed="0" skipped="0" />
+  <suite name="fn/days-in-month" passed="18" failed="0" skipped="0" />
+  <suite name="fn/duration-to-seconds" passed="18" failed="0" skipped="0" />
+  <suite name="fn/format-integer" passed="74" failed="0" skipped="28">
+    <skipped case="format-integer-014">dependency</skipped>
+    <skipped case="format-integer-015">dependency</skipped>
+    <skipped case="format-integer-016">dependency</skipped>
+    <skipped case="format-integer-017">dependency</skipped>
+    <skipped case="format-integer-018">dependency</skipped>
+    <skipped case="format-integer-031">dependency</skipped>
+    <skipped case="format-integer-032">dependency</skipped>
+    <skipped case="format-integer-032-fr">dependency</skipped>
+    <skipped case="format-integer-032-it">dependency</skipped>
+    <skipped case="format-integer-033">dependency</skipped>
+    <skipped case="format-integer-035">dependency</skipped>
+    <skipped case="format-integer-042">dependency</skipped>
+    <skipped case="format-integer-043">dependency</skipped>
+    <skipped case="format-integer-044">dependency</skipped>
+    <skipped case="format-integer-045">dependency</skipped>
+    <skipped case="format-integer-046">dependency</skipped>
+    <skipped case="format-integer-047">dependency</skipped>
+    <skipped case="format-integer-048">dependency</skipped>
+    <skipped case="format-integer-049">dependency</skipped>
+    <skipped case="format-integer-050">dependency</skipped>
+    <skipped case="format-integer-052">dependency</skipped>
+    <skipped case="format-integer-063">dependency</skipped>
+    <skipped case="format-integer-065">dependency</skipped>
+    <skipped case="format-integer-066">dependency</skipped>
+    <skipped case="format-integer-074">dependency</skipped>
+    <skipped case="format-integer-075">dependency</skipped>
+    <skipped case="format-integer-076">dependency</skipped>
+    <skipped case="format-integer-077">dependency</skipped>
+  </suite>
+</conformance>

@@ -698,6 +698,9 @@ class Compiler:
         if tag=='shallow_copy':
             from .shallow_copy import lower
             return lower(self,n,env,b)
+        if tag=='namespace_constructor':
+            from .namespaces import construct
+            return self.operation(b,('namespace-constructor',),[a(0),a(1)],lambda block,x,y:construct(self,block,x,y))
         if tag in ('comment_constructor','processing_instruction_constructor'):
             from .leaf_nodes import construct
             return construct(self,n,env,b)
@@ -1831,7 +1834,7 @@ class Compiler:
         wild=any(len(test.attrib)==1 for c in catches for test in c.findall('test'))
         self.error_slot=len(self.gs)+int(self.uses_document_pool)+1 if details or wild else 0
         self.location_slot=self.error_slot+1 if details else 0
-        self.observes_namespaces=any(n.get('axis')=='namespace' or n.get('builtin') in
+        self.observes_namespaces=any(n.tag=='namespace_constructor' or n.get('axis')=='namespace' or n.get('builtin') in
                                      ('in-scope-prefixes','in-scope-namespaces','namespace-uri-for-prefix','resolve-QName') for n in nodes)
         self.jnodes=any(n.get('builtin') in ('jtree','members','of-members','jvalue','jkey') or
                         (n.tag=='map' and int(n.get('flags',0)) & 2) or n.tag=='step' for n in nodes)
@@ -2035,7 +2038,17 @@ class Compiler:
                     duplicate.body.append(node('break'))
                 else:require(loop,op('not',same),'XQDY0025')
                 loop.set(link,data(link))
-                other=attr.child(node('else'));other.set(child_seen,lit(1))
+                other=attr.child(node('else'))
+                if self.observes_namespaces:
+                    ns=other.branch(eq(typ,lit(NAMESPACE)))
+                    require(ns,op('not',child_seen),'XTDE0410' if xslt else 'XQTY0024')
+                    require(ns,lit(int(kind==ELEM)))
+                    if kind==ELEM:
+                        from .namespaces import content as add_namespace
+                        add_namespace(self,ns,buf,root,tree,d)
+                    ns.set(skip,lit(1))
+                    other=ns.child(node('else'))
+                other.set(child_seen,lit(1))
                 contributes=other.branch(eq(typ,lit(ELEM)));append(contributes,chars,field(d,6))
                 bb=bb.branch(op('not',skip))
                 original=bb.bind(field(d,1));span=bb.bind(op('sub',field(d,3),original))

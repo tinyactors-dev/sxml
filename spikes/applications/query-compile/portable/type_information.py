@@ -1,6 +1,6 @@
 """Describe the observable sequence and item types of compiled XDM values."""
 from .ir import call, lit, node, op, read
-from .semantic import (ARRAY, CLOSURE, JNODE, MAP, NODE, QNAME, STR, TAGS,
+from .semantic import (ARRAY, DEC, CLOSURE, JNODE, MAP, NODE, QNAME, STR, TAGS,
                        append, builder, data, each, eq, field, finish, push, result, value)
 from .integer_types import TYPES as INTEGERS
 from .string_types import TYPES as STRINGS
@@ -23,7 +23,7 @@ def item_type(c,b,item):
     for tag,name in [(JNODE,'jnode()'),(CLOSURE,'fn(*)'),(ARRAY,'array(*)'),(MAP,'map(*)')]:
         result(b.branch(eq(k,lit(tag))),c.string(name))
     atomic={name:tag for name,tag in TAGS.items() if tag not in (ARRAY,MAP,QNAME)}
-    atomic.update({'QName':QNAME, **{name:tags[0] for name,tags in STRINGS.items()}, **calendars, **durations})
+    atomic.update({'QName':QNAME, 'decimal':DEC, **{name:tags[0] for name,tags in STRINGS.items()}, **calendars, **durations})
     for name,tag in atomic.items():
         result(b.branch(eq(k,lit(tag))),c.string('xs:'+name))
     return op('fail',c.error_number('XPTY0004'))
