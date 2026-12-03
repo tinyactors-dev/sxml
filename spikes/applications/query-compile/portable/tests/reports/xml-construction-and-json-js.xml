@@ -1,4 +1,4 @@
-<conformance revision="7992815544732fb87e69d9dc1963fba8691b1129" targets="js" passed="589" failed="31" skipped="122" timeout="90.0">
+<conformance revision="2423a07cbe9d4206b506b43f5de73e53dff8a893" targets="js" passed="589" failed="32" skipped="121" timeout="90.0">
   <suite name="fn/json-to-xml" passed="30" failed="1" skipped="73">
     <skipped case="fn-json-to-xml-739">dependency</skipped>
     <skipped case="json-to-xml-001">environment requires a resource or unsupported context</skipped>
@@ -38,7 +38,7 @@
     <skipped case="json-to-xml-038b">dependency</skipped>
     <skipped case="json-to-xml-039">live assertion unavailable or unsuccessful in reference evaluator</skipped>
     <skipped case="json-to-xml-040">environment requires a resource or unsupported context</skipped>
-    <failed case="json-to-xml-041">line 22, column 77, static_call: unsupported function static-base-uri#0</failed>
+    <failed case="json-to-xml-041">line 22, column 98, static_call: unsupported function fn:base-uri#1</failed>
     <skipped case="json-to-xml-042">environment requires a resource or unsupported context</skipped>
     <skipped case="json-to-xml-043">live assertion unavailable or unsuccessful in reference evaluator</skipped>
     <skipped case="json-to-xml-044">dependency</skipped>
@@ -123,10 +123,10 @@
     <failed case="Constr-docnode-nested-4">js catalog assertion</failed>
     <failed case="K2-ConDocNode-17">xml.etree.ElementTree.ParseError: not well-formed (invalid token): line 1, column 55641</failed>
   </suite>
-  <suite name="prod/CompElemConstructor" passed="99" failed="7" skipped="8">
+  <suite name="prod/CompElemConstructor" passed="99" failed="8" skipped="7">
     <failed case="Constr-compelem-baseuri-1">line 22, column 77, static_call: unsupported function fn:base-uri#1</failed>
     <failed case="Constr-compelem-baseuri-2">line 22, column 77, static_call: unsupported function fn:base-uri#1</failed>
-    <skipped case="Constr-compelem-baseuri-3">standalone base_uri_declaration</skipped>
+    <failed case="Constr-compelem-baseuri-3">line 24, column 77, static_call: unsupported function fn:base-uri#1</failed>
     <skipped case="Constr-compelem-compname-25">dependency</skipped>
     <skipped case="Constr-compelem-compname-8">environment requires a resource or unsupported context</skipped>
     <failed case="K2-ComputeConElem-10">line 24, column 77, instance_of: schema-annotated node test</failed>
