@@ -83,6 +83,7 @@ def specialize(c,b,name,args):
     pattern=known(args[1])
     if name=='tokenize' and pattern==():
         return c.operation(b,('tokenize','whitespace'),args[:1],lambda bb,s:whitespace_tokens(c,bb,s))
+    if pattern==():return b.bind(op('fail',c.error_number('XPTY0004')))
     if flags==():flags=''
     if name=='replace':
         if not isinstance(pattern,str) or not isinstance(flags,str):return None

@@ -50,3 +50,13 @@ for pattern, flags in advanced:
 with TemporaryDirectory() as tmp:
     compare(Path(tmp), 'regex-assertions', BIND + '(' + ','.join(advanced_calls) + ')',
             [[s] for s in ('', 'aab', '猫b', 'aaac', 'aAΣς𐐀𐐨', 'a' * 96 + 'b')])
+
+folded_query = BIND + r"""
+(string(matches($s(1),concat('[',codepoints-to-string((97,946)),']'))),
+ replace($s(1),xs:string('a'),string-join(('x','y'))),
+ try {matches($s(1),())} catch err:XPTY0004 {'missing pattern'},
+ try {codepoints-to-string(55296)} catch err:FOCH0001 {'invalid scalar'},
+ string-join((string(1),$s(1)),'/'))
+"""
+with TemporaryDirectory() as tmp:
+    compare(Path(tmp), 'folded-regex-operands', folded_query, [[s] for s in ('', 'a', 'β', '𐐷a')])

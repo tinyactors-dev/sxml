@@ -493,8 +493,12 @@ class Compiler:
             return self.expr(n[1],self.bind_local(n,env,b),b)
         if tag=='sequence':
             if not len(n):return self.empty
+            from .static_strings import sequence
+            operands=[self.atom(x,env,b) for x in n]
+            closed=sequence(self,operands)
+            if closed is not None:return closed
             out=builder(b)
-            for x in n:append(b,out,self.atom(x,env,b))
+            for operand in operands:append(b,out,operand)
             return finish(b,out)
         if tag=='conditional':
             out=b.bind(lit(0));yes=b.branch(self.truth(b,a(0)))
@@ -551,17 +555,30 @@ class Compiler:
             seq=a(0)
             if seq.tag=='literal' and seq.get('value')==self.empty.get('value') and int(n.get('occurrence')) & 1:
                 return value(b,BOOL,lit(1)) if tag=='instance_of' else self.empty
+            if tag=='coerce':
+                from .static_strings import coerce
+                unchanged=coerce(self,n,seq)
+                if unchanged is not None:return unchanged
+                if seq.tag=='literal' and seq.get('value')==self.empty.get('value'):
+                    b.bind(fail('XPTY0004'))
+                    return self.empty
             return self.operation(b,(tag,attributes),[seq],lambda bb,s:self.type_test(n,bb,s))
         if tag=='cast' and n.find('precomputed') is not None:return self.const_seq(n.find('precomputed'))
         if tag in ('cast','castable') and n.get('type')=='qname':
             from .lexical_qnames import scope,lower
             return lower(self,b,a(0),scope(self,n),test=tag=='castable',optional=n.get('optional')=='1')
         if tag in ('cast','castable'):
+            operand=a(0)
+            if tag=='cast' and n.get('type')=='string':
+                from .static_strings import known, string, TEXT
+                items=known(self,operand)
+                if items is not None and len(items)==1 and items[0].tag in TEXT:
+                    return string(self,bytes.fromhex(items[0].get('hex')).decode())
             from .composite_cast import handles, lower
             if handles(n.get('type')):
                 from .lexical_qnames import scope
-                return lower(self,b,a(0),n,scope(self,n))
-            return self.operation(b,(tag,attributes),[a(0)],lambda bb,s:self.cast(n,bb,s))
+                return lower(self,b,operand,n,scope(self,n))
+            return self.operation(b,(tag,attributes),[operand],lambda bb,s:self.cast(n,bb,s))
         if tag=='unary':
             s=b.bind(call('atomizeSeq',a(0)));out=b.bind(self.empty);yes=b.branch(read(s));it=single(yes,s)
             from .decimals import number_kind
@@ -664,6 +681,10 @@ class Compiler:
                         target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                         return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
+            if ns=='fn' and name in ('codepoints-to-string','concat','string-join'):
+                from .static_strings import fold
+                folded=fold(self,name,args)
+                if folded is not None:return folded
             if (ns,name,len(args)) in self.standard:
                 return self.builtin(ns,name,args,b,self.default_collation(n))
             if ns=='fn' and name in (*TEXT_READS,'json-doc','doc','doc-available'):

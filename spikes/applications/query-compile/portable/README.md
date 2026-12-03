@@ -342,3 +342,5 @@ Constructed and packaged XML carries its originating base URI when the applicati
 The C and Wasm toolchains use `-O2` by default. Set `SXML_APP_OPT_LEVEL=0` for a faster semantic inventory. The three-target XML report records the optimization level and checks it when resuming.
 
 All 294 applicable cases across `parse-csv`, `csv-doc`, `csv-to-xml` and `base-uri` passed on C, standalone JS and core Wasm at `aa7a94cad`. Two cases requested schema validation and one requested an earlier specification. The native compiler optimization level was zero. [Cross-target catalog](tests/reports/csv-and-base-all.xml)
+
+At `c6736ea1b`, the four QT4 suites for matching, tokenization, replacement and matching-segment records recorded 489 passes, 12 failures and 22 skips across all three targets. The compiler can also propagate closed sequences through string casts, concatenation, string joins and Unicode scalar construction. A pattern built using those operations can take the same compiled path as a literal pattern. [Three-target catalog](tests/reports/regex-search-all.xml) · [Constant propagation](static_strings.py)

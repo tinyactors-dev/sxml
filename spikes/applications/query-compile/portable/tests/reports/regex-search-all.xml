@@ -1,0 +1,43 @@
+<conformance revision="c6736ea1bfe18cd0d6d1f62573764e713f588726" targets="all" passed="489" failed="12" skipped="22" optimization="0" timeout="240.0">
+  <suite name="fn/matches" passed="195" failed="7" skipped="5">
+    <failed case="K-MatchesFunc-1">line 26, column 83, static_call: unsupported function matches#2</failed>
+    <skipped case="K-MatchesFunc-3">dependency</skipped>
+    <skipped case="K2-MatchesFunc-16">dependency</skipped>
+    <skipped case="K2-MatchesFunc-16a">dependency</skipped>
+    <failed case="caselessmatch17">line 26, column 77, static_call: unsupported function matches#3</failed>
+    <failed case="caselessmatch18">line 26, column 77, static_call: unsupported function matches#3</failed>
+    <failed case="caselessmatch19">line 26, column 77, static_call: unsupported function matches#3</failed>
+    <skipped case="fn-matches-50">dependency</skipped>
+    <skipped case="fn-matches-50a">dependency</skipped>
+    <failed case="fn-matches-66">line 26, column 77, static_call: unsupported function matches#2</failed>
+    <failed case="fn-matches-67">line 26, column 77, static_call: unsupported function matches#2</failed>
+    <failed case="matches-40-007">line 26, column 77, static_call: unsupported function matches#2</failed>
+  </suite>
+  <suite name="fn/matching-segments" passed="39" failed="0" skipped="0" />
+  <suite name="fn/replace" passed="183" failed="5" skipped="10">
+    <failed case="K-ReplaceFunc-2">line 26, column 83, static_call: unsupported function replace#3</failed>
+    <skipped case="K-ReplaceFunc-3">dependency</skipped>
+    <skipped case="K-ReplaceFunc-5">dependency</skipped>
+    <failed case="K2-ReplaceFunc-8">line 3, column 13, static_call: unsupported function replace#3</failed>
+    <skipped case="cbcl-fn-replace-002">dependency</skipped>
+    <skipped case="cbcl-fn-replace-003">dependency</skipped>
+    <skipped case="cbcl-fn-replace-004">dependency</skipped>
+    <skipped case="cbcl-fn-replace-005">dependency</skipped>
+    <failed case="fn-replace-110">line 26, column 119, static_call: unsupported function replace#3</failed>
+    <failed case="fn-replace-113">line 28, column 26, static_call: unsupported function function-lookup#5</failed>
+    <skipped case="fn-replace-306">dependency</skipped>
+    <skipped case="fn-replace-307">dependency</skipped>
+    <skipped case="fn-replace-308">dependency</skipped>
+    <skipped case="fn-replace-6">dependency</skipped>
+    <failed case="fn-replace3args-7">line 26, column 77, static_call: unsupported function replace#3</failed>
+  </suite>
+  <suite name="fn/tokenize" passed="72" failed="0" skipped="7">
+    <skipped case="K-TokenizeFunc-1">dependency</skipped>
+    <skipped case="K-TokenizeFunc-2">dependency</skipped>
+    <skipped case="fn-tokenize-1">dependency</skipped>
+    <skipped case="fn-tokenize-36">dependency</skipped>
+    <skipped case="fn-tokenize-37">dependency</skipped>
+    <skipped case="fn-tokenize-38">dependency</skipped>
+    <skipped case="fn-tokenize-50">dependency</skipped>
+  </suite>
+</conformance>

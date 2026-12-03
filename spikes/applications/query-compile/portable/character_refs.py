@@ -5,9 +5,13 @@ from .ir import call, element, lit, node, op, read, reg
 from .semantic import INT, STR, add1, both, data, either, eq, fail, require, result, single, value, xs_string
 
 
+RANGES = ((1, 0xd7ff), (0xe000, 0xfffd), (0x10000, 0x10ffff))
+
+
 def permitted(ch):
     def between(a,z):return both(op('ge',ch,lit(a)),op('le',ch,lit(z)))
-    return either(between(1,0xd7ff),either(between(0xe000,0xfffd),between(0x10000,0x10ffff)))
+    first, second, third = (between(a,z) for a,z in RANGES)
+    return either(first,either(second,third))
 
 
 def character(c,b,seq):
