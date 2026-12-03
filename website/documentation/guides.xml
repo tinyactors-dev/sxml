@@ -179,25 +179,44 @@ Streaming input alone does not bound total memory. A query that sorts all matche
 Read at most the capacity of the supplied buffer, report bytes written and mark EOF explicitly. Support tags, encodings and text that cross chunk boundaries. Consume borrowed event fields during the callback or copy what survives it. If the builder emits permanent effects, stage them until EOF and successful parsing, because a malformed final chunk can invalidate earlier output. Include parser, entity, builder and output buffering in the memory bound.
 ]]></section>
   </page>
-  <page id="storage" title="Read and publish storage snapshots">
-    <summary>Keep XML as the interchange format and supply an application-specific, immutable projection when the same narrow queries will run repeatedly.</summary>
+  <page id="storage" title="Prepare data for repeated queries">
+    <summary>If your app keeps asking the same questions about a large file, you can prepare the parts it needs once and reuse them. SXML calls each finished, fixed version of that prepared data a storage snapshot.</summary>
     <section title="When prepared storage pays off"><![CDATA[
-A document tree supports open-ended XPath with identity and order. A sequential importer suits one pass. A projection pays off when the questions stay stable and the import can be amortized over many reads. For an OSM workload, you can project indexed city or road records when most requests need only a few fields. Store XML or EXI for interchange and choose a purpose-built layout for byte ranges when that makes indexed reads cheaper.
+Imagine a map of Estonia. OpenStreetMap is a public map database built by volunteers. It contains information about roads, towns, and other features. When someone clicks a town in your app, you might need just its name and coordinates. Reading and parsing the whole map file for every click would repeat a lot of work.
 
-The [snapshot storage API](/reference/c/storage) contracts stop at the storage boundary. The host chooses how to address pages, index records, map bytes, handle publication and recovery, and evolve its format. The same API can sit above an in-memory blob, positioned reads from a file, or memory mapped bytes.
+You can still start with the original file. If you only need one report, [process it in one pass](/guide/streaming). If you're exploring and expect your questions to change, [keep the document as a tree](/guide/execution) so each query can follow a different part of it. Prepared storage starts to make sense when you know what the app will ask for and expect it to ask often.
+
+[Explore the Estonia map](/playground/) to see the kind of questions you can ask of this data.
+]]></section>
+    <section title="Keep the fields your app needs"><![CDATA[
+Suppose every click sends the town's identifier. When you import the map, copy its town identifiers, names, and coordinates into a smaller collection of records. This selection of fields is called a **projection**. Save a lookup that tells you where to find each town. That lookup is an **index**.
+
+| | What happens when someone clicks a town? |
+| --- | --- |
+| Read the original file each time | Read map data until you find the town, then extract its name and coordinates. |
+| Prepare the records once | Look up where the town is stored, read that part of the prepared data, and return its name and coordinates. |
+
+The import takes time and creates extra data to store. The benefit comes from doing less work on each click. Keep the original file so you can answer new questions or rebuild the prepared records when the map changes.
+]]></section>
+    <section title="Give readers a stable version"><![CDATA[
+Map updates can arrive while someone is using the app. Build the new records and index in a private location. Once both are ready, mark that version as current. A lookup already in progress can finish using the old version, and the next lookup can use the new one. Each complete version is a **snapshot**. A reader uses the index and records from the same snapshot, so the index always points into the data it was built for.
+
+The application chooses what to store, how to find a record, and where the bytes live. SXML's storage interface lets the program read part of a chosen snapshot and ask the application to make a completed version current. The bytes can be in memory or in a file.
 ]]></section>
     <section title="Read from a known generation"><![CDATA[
-Expose generation, extent, and operations through `sxml_storage_source`. Create a bounded `sxml_storage_reader`, select a range with `sxml_storage_reader_begin`, and use `sxml_storage_reader_poll` until ready. The ready bytes are borrowed through `sxml_storage_reader_clear` or `sxml_storage_reader_destroy`. Optional loans let a mapped host return a view when bytes are address-stable. For pending reads, preserve the ticket, wait for the host to report progress and poll again.
+In the C interface, a snapshot's version is called its **generation**. Describe the data and how to read it with `sxml_storage_source`. Use `sxml_storage_reader_begin` to request bytes at a particular offset, then `sxml_storage_reader_poll` to check whether they're ready. If a read is pending, wait for the application to signal progress before polling again. The returned bytes stay available until you call `sxml_storage_reader_clear` or `sxml_storage_reader_destroy`. Copy them before that if you need to keep them.
 
-For a suitable native signed 64-bit little-endian column, `sxml_storage_integer_import_create` and `sxml_storage_integer_import_poll` return an owned XDM sequence when ready. The read window limits the batch in flight. The complete result still needs room in the item heap.
+For a file that stores a column of signed 64-bit little-endian integers, `sxml_storage_integer_import_create` and `sxml_storage_integer_import_poll` can turn that column into a sequence of integers for a query. You set how many bytes the importer reads at once. The finished sequence still needs room in memory.
 
-For native integrations, the [C storage examples](https://github.com/tinyactors-dev/sxml/blob/main/docs/STORAGE_INTERFACE.md#read-from-an-immutable-snapshot) show a complete read callback flow and a staging writer. The [indexed OSM runner](https://github.com/tinyactors-dev/sxml/tree/main/examples/indexed-pages) shows how the host selects values before it binds them into XQuery.
+The [C storage examples](https://github.com/tinyactors-dev/sxml/blob/main/docs/STORAGE_INTERFACE.md#read-from-an-immutable-snapshot) show how to read a snapshot and publish a new one. The [complete indexed-pages example](https://github.com/tinyactors-dev/sxml/tree/main/examples/indexed-pages) starts with a small parts inventory and also includes an OpenStreetMap example.
 ]]></section>
     <section title="Publish from staging"><![CDATA[
-Use `sxml_storage_writer_create` to take ownership of private staging and `sxml_storage_writer_output` to supply a sink for output. Publish with `sxml_storage_writer_publish` against the generation you read, then close through `sxml_storage_writer_destroy`. Use a separate new generation identifier. If another writer wins, restart against the new snapshot as appropriate. If the publication outcome is unknown, resolve the authoritative pointer before retrying or cleaning up staging.
+Use `sxml_storage_writer_create` to give the writer a private place to build the new version. Write bytes through `sxml_storage_writer_output`. With `sxml_storage_writer_publish`, name the current version you expect and the new version to publish. The application can reject the change if another writer has published in the meantime. Close the writer with `sxml_storage_writer_destroy`. If you can't tell whether publication succeeded, check which version is current before retrying or deleting any files.
+
+See the [C storage reference](/reference/c/storage) for the read and publish contracts.
 ]]></section>
     <section title="Host implementation contract" audience="agent"><![CDATA[
-Pin the source generation and immutable extent on retain. Validate length, offset and budget, including overflow, before forwarding any request to the backing store. Define return and cancellation paths for both owned scratch buffers and loan tokens. Readers must continue seeing their old generation across a publication. Stage privately; synchronize and compare the expected generation when changing the authoritative manifest. Decide durability in the host and test conflict, cancellation, short reads and ambiguous commit outcomes. Use versioned, endian-explicit byte layouts and validate offsets on every independent open before constructing XDM from the selected records.
+Pin the source generation and immutable extent on retain. Validate length, offset and budget, including overflow, before forwarding any request to the backing store. Define return and cancellation paths for both owned scratch buffers and loan tokens. Readers must continue seeing their old generation across a publication. Stage privately, then synchronize and compare the expected generation when changing the authoritative manifest. Decide durability in the host and test conflict, cancellation, short reads and ambiguous commit outcomes. Use versioned, endian-explicit byte layouts and validate offsets on every independent open before constructing query values from the selected records.
 ]]></section>
   </page>
   <page id="source-code" title="Parse source code with tree-sitter or iXML">
