@@ -35,6 +35,10 @@ def determinize(graph):
     program=[tuple(row) for row in graph['program']]
     classes=graph['classes'];word=graph['word']
     ops={op for op,_ in program}
+    if ops - (CHARACTERS | {'MATCH','REPEAT_CHARACTER','SPLIT_NEXT_FIRST','SPLIT_TARGET_FIRST',
+                            'JUMP','SAVE','CHECK_PROGRESS','STRING_START','STRING_END','LINE_START',
+                            'LINE_END','WORD_BOUNDARY','NOT_WORD_BOUNDARY'}):
+        return None
     reads=sorted(set(ins for ins in program if ins[0] in CHARACTERS))
     points={0,10,11,13,14,LIMIT}
     for op,arg in reads:

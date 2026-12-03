@@ -96,7 +96,11 @@ def specialize(c,b,name,args):
         fast=all(ch in 'qms' for ch in flags) and ('q' in flags or fixed_text(pattern) is not None or pattern==r'\s+')
         if not fast:
             from .regex_automata import lower
-            return lower(c,b,pattern,flags,args[0])
+            found=lower(c,b,pattern,flags,args[0])
+            if found is not None:return found
+            from .regex_search import scan as ordered_scan
+            return ordered_scan(c,b,name,pattern,flags,args[:1],
+                                lambda c,bb,text,slots,search,graph:value(bb,BOOL,search(bb,lit(0))))
     if name=='tokenize' and isinstance(pattern,str) and isinstance(flags,str):
         fast=all(ch in 'qms' for ch in flags) and ('q' in flags or fixed_text(pattern) is not None or pattern==r'\s+')
         if not fast:

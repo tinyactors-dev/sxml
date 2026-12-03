@@ -38,3 +38,15 @@ with TemporaryDirectory() as tmp:
     compare(Path(tmp), 'regex-replacements', replace_query,
             [['ab猫','$0','\\'],['a猫aa','$01-$2-$19','$'],['xx','$991','$<unknown>'],
              ['😀','\\$','ok'],['','$0001','\\\\'],['aa','$1','!']])
+
+advanced = [(r'(?=(a+))\1',''), (r'(a)(?!((?:b|a)c))\1',''), (r'(?<=a|猫)b',''),
+            (r'(?<!aa)ab',''), (r'(?=(a|ab))\1b',''), (r'(.)\1','i'),
+            (r'(a?){90,120}b',''), (r'(?:a|b){50,52}?',''), (r'(a){95,}','')]
+advanced_calls = []
+for pattern, flags in advanced:
+    expr = '$s(1),' + xq(pattern)
+    advanced_calls.extend(['string(matches(' + expr + ',' + xq(flags) + '))',
+                           'replace(' + expr + ',"[$0|$1]",' + xq(flags) + ')'])
+with TemporaryDirectory() as tmp:
+    compare(Path(tmp), 'regex-assertions', BIND + '(' + ','.join(advanced_calls) + ')',
+            [[s] for s in ('', 'aab', '猫b', 'aaac', 'aAΣς𐐀𐐨', 'a' * 96 + 'b')])

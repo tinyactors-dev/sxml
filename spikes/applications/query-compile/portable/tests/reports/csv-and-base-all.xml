@@ -1,0 +1,11 @@
+<conformance revision="aa7a94cad1fc61c849644108fe1970789c168749" targets="all" passed="294" failed="0" skipped="3" optimization="0" timeout="180.0">
+  <suite name="fn/base-uri" passed="82" failed="0" skipped="1">
+    <skipped case="K2-BaseURIFunc-29">dependency</skipped>
+  </suite>
+  <suite name="fn/csv-doc" passed="20" failed="0" skipped="0" />
+  <suite name="fn/csv-to-xml" passed="68" failed="0" skipped="2">
+    <skipped case="csv-to-xml-202">environment requires a resource or unsupported context</skipped>
+    <skipped case="csv-to-xml-203">environment requires a resource or unsupported context</skipped>
+  </suite>
+  <suite name="fn/parse-csv" passed="124" failed="0" skipped="0" />
+</conformance>

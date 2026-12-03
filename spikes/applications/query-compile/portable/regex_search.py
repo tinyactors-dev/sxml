@@ -24,6 +24,30 @@ def member(c, ch, ranges):
     return call(name, c.constant_words(ranges), ch)
 
 
+def case_variants(c, variants, a, b):
+    from .ir import reg
+    name = 'regexCaseVariants'
+    if c.program.find("function[@name='regexCaseVariants']") is None:
+        keys = c.constant_words([row[0] for row in variants])
+        values = c.constant_words([int(c.constant_words(row[1:]).get('value')) for row in variants])
+        fn = c.helper(name, ['a', 'b'])
+        result(fn.branch(eq(reg('a'), reg('b'))), lit(1))
+        low = fn.bind(lit(0))
+        high = fn.bind(read(keys))
+        loop = fn.child(node('while', op('lt', low, high)))
+        mid = loop.bind(op('add', low, op('div', op('sub', high, low), lit(2))))
+        cp = loop.bind(element(keys, mid))
+        hit = loop.branch(eq(cp, reg('a')))
+        choices = hit.bind(element(values, mid))
+        hit.loop(read(choices), lambda bb, i: result(bb.branch(eq(element(choices, i), reg('b'))), lit(1)))
+        result(hit, lit(0))
+        before = loop.branch(op('lt', cp, reg('a')))
+        before.set(low, add1(mid))
+        before.child(node('else')).set(high, mid)
+        result(fn, lit(0))
+    return call(name, a, b)
+
+
 def character(c, graph, instruction, ch):
     kind, arg = instruction
     if kind == 'CLASS':
@@ -55,18 +79,22 @@ def find(c, b, graph, text, start, slots, root):
         bb.set(pc, lit(destination))
         bb.body.append(node('continue'))
 
-    def save(bb, destination):
+    def save(bb, destination, assertion=0):
         # Reuse frames across alternatives, candidate starts and later matches.
         frame = bb.bind(read(stack, lit(1)))
         fresh = bb.branch(op('not', frame))
-        fresh.set(frame, op('alloc', lit(4 + count)))
+        fresh.set(frame, op('alloc', lit(5 + count)))
         fresh.write(stack, lit(1), frame)
         fresh.write(frame, lit(0), stack)
         fresh.write(frame, lit(1), lit(0))
         bb.write(frame, lit(2), lit(destination))
         bb.write(frame, lit(3), pos)
-        bb.loop(lit(count), lambda body, i: body.write(frame, op('add', lit(4), i), read(slots, i)))
+        bb.write(frame, lit(4), lit(assertion))
+        bb.loop(lit(count), lambda body, i: body.write(frame, op('add', lit(5), i), read(slots, i)))
         bb.set(stack, frame)
+
+    def restore(bb):
+        bb.loop(lit(count), lambda block, i: block.write(slots, i, read(stack, op('add', lit(5), i))))
 
     for index, (kind, arg) in enumerate(program):
         step = run.branch(eq(pc, lit(index)))
@@ -91,6 +119,71 @@ def find(c, b, graph, text, start, slots, root):
             resume(step, first)
         elif kind == 'JUMP':
             resume(step, arg)
+        elif kind in ('POSITIVE_LOOK_START', 'NEGATIVE_LOOK_START'):
+            positive = kind == 'POSITIVE_LOOK_START'
+            # A failed positive assertion propagates failure. A failed negative
+            # assertion resumes at the instruction following its LOOK_END.
+            save(step, len(program) if positive else arg, 1 if positive else 2)
+            resume(step, index + 1)
+        elif kind == 'LOOK_END':
+            discard = step.child(node('while', op('not', read(stack, lit(4)))))
+            discard.set(stack, read(stack))
+            negative = step.branch(eq(read(stack, lit(4)), lit(2)))
+            restore(negative)
+            negative.set(stack, read(stack))
+            resume(negative, len(program))
+            step.set(pos, read(stack, lit(3)))
+            step.set(stack, read(stack))
+            resume(step, index + 1)
+        elif kind == 'STEP_BACK':
+            room = step.branch(op('ge', pos, lit(arg)))
+            room.set(pos, op('sub', pos, lit(arg)))
+            resume(room, index + 1)
+        elif kind == 'BACK_REFERENCE':
+            first = step.bind(read(slots, lit(2 * arg)))
+            last = step.bind(read(slots, lit(2 * arg + 1)))
+            absent = either(eq(last, lit(UNSET)), op('gt', first, last))
+            resume(step.branch(absent), index + 1)
+            size = step.bind(op('sub', last, first))
+            fits = step.branch(op('le', size, op('sub', length, pos)))
+            if graph['variants']:
+                equal = fits.bind(lit(1))
+                def compare(block, i):
+                    a = element(text, op('add', first, i))
+                    other = element(text, op('add', pos, i))
+                    differs = block.branch(op('not', case_variants(c, graph['variants'], a, other)))
+                    differs.set(equal, lit(0))
+                    differs.body.append(node('break'))
+                fits.loop(size, compare)
+            else:
+                equal = eq(op('compare-words', op('add', text, pos), op('add', text, first), size), lit(1))
+            matched = fits.branch(equal)
+            matched.set(pos, op('add', pos, size))
+            resume(matched, index + 1)
+        elif kind.startswith('COUNTED_LOOP_'):
+            descriptor = program[arg][1] if kind == 'COUNTED_LOOP_END' else arg
+            minimum, maximum, unbounded, reluctant, counter, previous = graph['loops'][descriptor]
+            n = read(slots, lit(counter))
+            if kind == 'COUNTED_LOOP_START':
+                step.write(slots, lit(counter), lit(0))
+                resume(step, index + 1)
+            elif kind == 'COUNTED_LOOP_BODY':
+                step.write(slots, lit(previous), pos)
+                resume(step, index + 1)
+            elif kind == 'COUNTED_LOOP_CHOOSE':
+                resume(step.branch(op('lt', n, lit(minimum))), index + 2)
+                if not unbounded:
+                    resume(step.branch(op('ge', n, lit(maximum))), index + 1)
+                first, later = (index + 1, index + 2) if reluctant else (index + 2, index + 1)
+                save(step, later)
+                resume(step, first)
+            else:
+                advanced = step.branch(op('ne', read(slots, lit(previous)), pos))
+                advanced.write(slots, lit(counter), add1(n))
+                resume(advanced, arg)
+                empty = step.branch(op('lt', n, lit(minimum)))
+                empty.write(slots, lit(counter), lit(minimum))
+                resume(empty, arg)
         elif kind == 'SAVE':
             step.write(slots, lit(arg), pos)
             resume(step, index + 1)
@@ -120,7 +213,7 @@ def find(c, b, graph, text, start, slots, root):
     run.branch(eq(stack, root)).body.append(node('break'))
     run.set(pc, read(stack, lit(2)))
     run.set(pos, read(stack, lit(3)))
-    run.loop(lit(count), lambda bb, i: bb.write(slots, i, read(stack, op('add', lit(4), i))))
+    restore(run)
     run.set(stack, read(stack))
     attempt.set(candidate, add1(candidate))
     return lit(0)
