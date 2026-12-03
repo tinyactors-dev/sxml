@@ -198,6 +198,55 @@ The benchmark uses 512 keyed records per page in both formats. Page
 ranges hold bounds per element name. The join uses a per-page count of
 primary ways and resolves the selected references in batches by page.
 
+### Build and query results
+
+| Prepared store | Monaco build | Monaco stored | Luxembourg build | Luxembourg stored | Luxembourg peak build RSS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SXML XML pages | 3.04 s | 9.70 MiB | 219 s | 742 MiB | 172 MiB |
+| SXML EXI pages | 2.44 s | 3.51 MiB | 186 s | 278 MiB | 200 MiB |
+| SQLite projection | 0.273 s | 3.44 MiB | 24.15 s | 326 MiB | 6.25 MiB |
+| BaseX database | 3.76 s | 17.4 MiB | 43.99 s | 1.34 GiB | 787 MiB |
+
+SXML build times include payload construction, directory construction,
+and staging validation. The SXML builds ran with a 64-descriptor limit
+and a 512 MiB virtual-memory limit. Files are staged in place and the
+temporary flat directory is about 1.1 MiB for Luxembourg. Rebuilding
+with a live old generation requires space for both generations. The
+SQLite and BaseX build times are from the preceding retained-query
+benchmark. BaseX build RSS was sampled in a separate temporary-filesystem
+run with a 2 GiB Java heap limit. Databases and projections retain
+different information.
+
+| Dataset and query | SQLite warm / evicted | BaseX warm / evicted | XML pages warm / evicted | EXI pages warm / evicted |
+| --- | ---: | ---: | ---: | ---: |
+| Monaco hit | 3.52 / 4.67 ms | 2.25 / 2.84 s | 24.8 / 26.3 ms | 15.5 / 17.7 ms |
+| Monaco miss | 4.82 / 4.52 ms | 2.00 / 2.14 s | 7.66 / 8.08 ms | 7.62 / 8.17 ms |
+| Monaco join | 6.16 / 14.5 ms | 3.42 / 3.25 s | 644 / 431 ms | 123 / 141 ms |
+| Luxembourg hit | 4.08 / 5.20 ms | 2.18 / 1.92 s | 19.3 / 25.8 ms | 13.6 / 16.4 ms |
+| Luxembourg miss | 3.30 / 4.48 ms | 1.97 / 1.89 s | 9.82 / 21.0 ms | 11.8 / 12.1 ms |
+| Luxembourg join | 10.1 / 198 ms | 2.37 / 3.49 s | 2.04 / 2.11 s | 2.74 / 1.55 s |
+
+These are medians from sequential runs pinned to one logical CPU. The
+EXI Luxembourg warm join varied from 1.53 to 2.91 s. The Monaco SQLite
+join kept up to 72 of 881 file pages resident after eviction advice.
+The other final eviction runs had no resident store pages at the
+prelaunch check. BaseX timings include Java startup, so the earlier
+retained-query comparison is the place to compare warmed engines.
+
+| Luxembourg EXI query | Root bytes | Directory blocks and bytes | Payload pages and bytes | Peak RSS |
+| --- | ---: | ---: | ---: | ---: |
+| Hit | 18,579 | 1 / 7,865 | 1 / 19,809 | 9.73 MiB |
+| Miss | 18,579 | 0 / 0 | 0 / 0 | 8.91 MiB |
+| Join | 18,579 | 51 / 393,264 | 108 / 2,686,416 | 45.7 MiB |
+
+The hit reads about 45 KiB from a 278 MiB store. The XML hit opens the
+same directory and a 53,652-byte payload page. The XML join opens the
+same pages as EXI and reads 6,636,876 payload bytes. Both page codecs
+returned full records that were deep-equal to BaseX on the tested hits.
+SQLite, BaseX, and both SXML codecs agreed on every measured coordinate
+lookup, miss, and join. SQLite's Luxembourg peak process RSS in those
+fresh runs was 1.83 MiB for a lookup and 4.25 MiB for the join.
+
 For each query, an untimed invocation primes the filesystem cache.
 The runner then starts five fresh processes. Three more launches follow
 per-file cache-eviction advice. It checks residency with Linux
