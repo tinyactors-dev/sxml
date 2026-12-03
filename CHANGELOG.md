@@ -7,6 +7,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before
 decision record (`docs/DECISIONS.md`) always says so. The steps for a
 release are in `docs/RELEASE.md`.
 
+## [Unreleased]
+
 ## [0.5.0] - 2026-12-03
 
 sxml 0.5.0 adds host-controlled streaming and snapshot storage for C
@@ -503,6 +505,7 @@ installs with mise (`mise use -g github:tinyactors-dev/sxml`).
 - Conformance: the W3C QT4 test suite runs through `sxml-qt4`, and the
   latest results are in `docs/CONFORMANCE.md`.
 
+[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.3.0
