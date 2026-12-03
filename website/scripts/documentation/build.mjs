@@ -363,7 +363,9 @@ for (const page of pages) {
   const guide = [heading(1, page.title), page.summary]
   const agent = [...guide]
   for (const section of page.sections) {
-    let details = crosslink(section.body, { strict: true })
+    let details = crosslink(section.body, { strict: true }).replaceAll(
+      repository + '/blob/main/', repository + '/blob/' + commit + '/',
+    ).replaceAll(repository + '/tree/main/', repository + '/tree/' + commit + '/')
     details = details.replace(exampleFile, (_, file) =>
       block(exampleLanguages[extname(file)], read(join(exampleDirectory, file))))
     if (section.audience === 'agent') {
@@ -407,7 +409,13 @@ write('public/llms.txt', body('# SXML',
     '- [Complete CLI help](' + domain + '/api/cli.json)\n' +
     '- [Language and function references](' + domain + '/reference/)\n' +
     '- [Architecture map](' + domain + '/reference/architecture/)\n' +
-    '- [Compiler book](' + domain + '/book/)'))
+    '- [Compiler book](' + domain + '/book/)',
+  '## Downloads and version',
+  [
+    '- [Published documentation commit](' + domain + '/build.json)',
+    '- [Latest CLI release](' + repository + '/releases/latest)',
+    ...definitions.map(name => '- ' + markdownLink('TypeScript ' + name, domain + '/api/javascript/types/' + name)),
+  ].join('\n')))
 console.log('Public C API:', c.filter(entry => entry.kind === 'function').length, 'functions,',
   c.filter(entry => entry.kind === 'type').length, 'types')
 console.log('JavaScript API:', js.length, 'top-level and member declarations')
