@@ -255,7 +255,7 @@ adaptive output method writes the result, one item on each line.
 | `--method=METHOD` | Serialization method: `adaptive` (default), `xml`, `xhtml`, `html`, `text`, `json` or `csv`, each with its default parameters |
 | `--locations=WHEN` | Whether the documents read keep the line and column of each node, for `fn:location`: `automatic` (default) when the expression calls `fn:location` or can look up functions, `always`, or `never`. They cost 32 bytes a node. |
 | `--input-format=FORMAT` | Format of the `--context-item` document: `xml` (default) or `exi`, an EXI stream read with the [EXI options](#exi-options) |
-| `--direct-xml` | Scan XML context-item content directly into the tree builder. The reader is experimental. The document header, DTD declarations, and parsed entity markup use the existing parser. |
+| `--direct-xml` | Scan XML context-item content directly into the tree builder. The reader is experimental. The document header and DTD declarations use the existing parser. |
 | `--allow-file-access` | Let the expression read and write files with the EXPath File functions (`file:`). Without this option, they do not exist. |
 | `--collection=DIR` | Make the XML files of the directory DIR the default collection, for `fn:collection()` and `fn:uri-collection()`. DIR may be followed by the parameters of a collection URI, as in `--collection='docs?recurse=yes'`. |
 | `--code-language=LIBRARY` | Load a tree-sitter grammar for `tree-sitter:parse` from the shared library LIBRARY, with the queries in the directory `queries` beside it (or `../queries/NAME`). The language is named after the file: `libtree-sitter-rust.so` and `rust.so` are `rust`. Repeatable. See the book's chapter [Source Code as XML](../../docs/book/src/source-code.md#supplying-your-own-language). |
@@ -432,7 +432,7 @@ serialization. The default method is xml.
 | `--method=METHOD` | Replace the serialization method of the query: `adaptive`, `xml`, `xhtml`, `html`, `text`, `json` or `csv` |
 | `--locations=WHEN` | Source locations of the documents read, as for [sxml xpath](#sxml-xpath); `automatic` also keeps them for a query that imports a schema |
 | `--input-format=FORMAT` | Format of the `--context-item` document, as for [sxml xpath](#sxml-xpath) |
-| `--direct-xml` | Scan XML context-item content directly into the tree builder. The reader is experimental. The document header, DTD declarations, and parsed entity markup use the existing parser. |
+| `--direct-xml` | Scan XML context-item content directly into the tree builder. The reader is experimental. The document header and DTD declarations use the existing parser. |
 | `--allow-file-access` | Let the query read and write files with the EXPath File functions, as for [sxml xpath](#sxml-xpath) |
 | `--collection=DIR` | Make the XML files of DIR the default collection, as for [sxml xpath](#sxml-xpath) |
 | `--allow-put` | Let `fn:put` write the documents it stores to local files |
@@ -778,7 +778,7 @@ A value that is not one of these is a usage error (exit status 2).
 Check that XML documents are well-formed.
 
 ```
-sxml check [--external-entities] [--validate-dtd] [--format=FORMAT] FILE...
+sxml check [--direct-xml] [--external-entities] [--validate-dtd] [--format=FORMAT] FILE...
 ```
 
 `sxml check` checks that each FILE is a well-formed XML 1.0 or XML 1.1
@@ -792,6 +792,7 @@ is reported on standard error as `FILE:LINE:COLUMN: message`.
 
 | Option | Description |
 | --- | --- |
+| `--direct-xml` | Use the experimental direct XML content reader |
 | `--external-entities` | Read the external DTD subset and external entities as local files |
 | `--validate-dtd` | Also check that each FILE is valid against its DTD |
 | `--format=FORMAT` | Report format: `text` (default) or `json` |

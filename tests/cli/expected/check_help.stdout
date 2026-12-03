@@ -1,6 +1,6 @@
 sxml check - Check that XML documents are well-formed
 
-Usage: sxml check [--external-entities] [--validate-dtd] [--format=FORMAT] FILE...
+Usage: sxml check [--direct-xml] [--external-entities] [--validate-dtd] [--format=FORMAT] FILE...
 
 Checks that each FILE is a well-formed XML 1.0 or XML 1.1 document
 (by the version its XML declaration names) that also conforms to
@@ -25,6 +25,7 @@ not, 3 when one cannot be read.
 
 Options:
   -h, --help               Show this help and exit
+      --direct-xml         Use the experimental direct XML reader
       --external-entities  Read the external DTD subset and external entities as local files
       --validate-dtd       Also check that each FILE is valid against its DTD
       --format=FORMAT      Report format (one of: text, json; default: text)

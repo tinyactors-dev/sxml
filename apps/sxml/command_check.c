@@ -54,6 +54,7 @@ static const sxml_byte_view sxml_check_formats[] = {
 };
 
 static const sxml_cli_option sxml_check_options[] = {
+    SXML_QUERY_FLAG_OPTION("direct-xml", "Use the experimental direct XML reader"),
     {
         .long_name = SXML_BYTE_VIEW_INITIALIZER("external-entities"),
         .short_name = 0,
@@ -125,6 +126,7 @@ typedef struct sxml_check_run {
     bool has_processor;
     bool reads_external_entities;
     bool validates;
+    bool uses_direct_reader;
     bool writes_json;
     size_t reported_file_count;
     bool has_unreadable_file;
@@ -292,7 +294,8 @@ static void sxml_check_parse(sxml_check_run *run, sxml_check_input input,
         .encoding_name = {.bytes = NULL, .byte_count = 0},
         .diagnostic = &result->diagnostic,
         .entity_resolver = {.state = NULL, .operations = NULL},
-        .validator = {.state = NULL, .operations = NULL}};
+        .validator = {.state = NULL, .operations = NULL},
+        .uses_direct_reader = run->uses_direct_reader};
     sxml_byte_view uri = {.bytes = NULL, .byte_count = 0};
     if (run->reads_external_entities) {
         /* The base URI of the external subset's and entities' system
@@ -471,6 +474,7 @@ sxml_run_check_command(const sxml_cli_invocation *invocation) {
     run.invocation = invocation;
     run.reads_external_entities = sxml_check_has_flag(invocation, SXML_TEXT("external-entities"));
     run.validates = sxml_check_has_flag(invocation, SXML_TEXT("validate-dtd"));
+    run.uses_direct_reader = sxml_check_has_flag(invocation, SXML_TEXT("direct-xml"));
     run.writes_json = sxml_byte_view_equals(format.value, SXML_TEXT("json"));
     sxml_name_pool *own_name_pool = NULL;
     const sxml_cli_exit_code start_code = sxml_check_run_start(&run, &own_name_pool);
