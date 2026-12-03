@@ -248,9 +248,11 @@ static void normalization_data(void) {
     }
     putchar('\n');
 }
+int export_graphemes(void);
 int export_regex(sxml_byte_view pattern, sxml_byte_view options);
 
 int main(int argc,char **argv) {
+    if (argc==2 && !strcmp(argv[1],"--grapheme-data")) return export_graphemes();
     if (argc==4 && !strcmp(argv[2],"--regex-data")) {
         sxml_byte_view pattern=load(argv[1]),options=load(argv[3]);
         int status=export_regex(pattern,options);

@@ -17,11 +17,8 @@ def register(c):
         key,*values=row.split();tables[key]=c.constant_words(list(map(int,values)))
     b=c.helper('combiningClass',['ch']);ch=reg('ch');table=tables['classes']
     result(b.branch(op('lt',ch,lit(0x300))),Z)
-    lo=b.bind(Z);hi=b.bind(read(table));loop=b.child(node('while',op('gt',op('sub',hi,lo),ONE)))
-    mid=loop.bind(op('add',lo,op('div',op('sub',hi,lo),lit(2))))
-    yes=loop.branch(op('le',op('div',element(table,mid),lit(256)),ch))
-    yes.set(lo,mid);yes.child(node('else')).set(hi,mid)
-    result(b,op('mod',element(table,lo),lit(256)))
+    from .unicode_runs import lookup
+    lookup(b,table,ch)
 
     # Find a row in a sorted fixed-width table. Offset zero is the length
     # cell, hence available as the missing sentinel. Rows begin at word one.

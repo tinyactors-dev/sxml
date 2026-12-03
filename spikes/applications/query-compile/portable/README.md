@@ -217,3 +217,5 @@ A separate run at `822b18df3` exercised exceptions, node operations and regular 
 ```sh
 python3 portable/tests/qt4.py --target js --jobs 2 --timeout 45 --resume 'fn/*' --report build/functions-js.xml
 ```
+
+The largest failing suite in that baseline was `fn:graphemes`. The compiler now evaluates SXML's Unicode 16 UAX #29 boundary rules at build time and emits a reachable transition table. The regular JS catalog adapter passes 918 cases and skips 271. A dedicated input adapter runs all 1,189 published inputs, including XML 1.1 controls, against their expected cluster boundaries on C, standalone JS and core Wasm. [Runtime grapheme tests](tests/graphemes.py)
