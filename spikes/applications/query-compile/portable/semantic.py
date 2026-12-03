@@ -919,6 +919,10 @@ class Compiler:
         if not occ&1:b.set(test,nonzero(read(s)))
         if not occ&2:b.set(test,op('not',read(s)))
         elif not occ&4:b.set(test,both(test,op('le',read(s),lit(1))))
+        if typ.startswith(('entry-type-', 'member-type-')) and n.tag=='coerce':
+            from .collection_coercion import sequence
+            require(b,test)
+            return sequence(self,b,s,typ)
         if typ.startswith('signature-') and n.tag=='coerce':
             require(b,test)
             target,arity=self.adapter(typ)
@@ -1828,12 +1832,14 @@ class Compiler:
         modes={m.get('id'):m for m in self.unit.findall('mode')}
         pending=[self.fns['1'],*inputs,*self.unit.findall('choice'),*self.unit.findall('signature'),*self.unit.findall('entry-type'),*self.unit.findall('member-type')]
         seen=set();nodes=[]
+        type_definitions={n.get('id'):n for n in self.unit if n.get('id','').startswith(n.tag+'-')}
         while pending:
             root=pending.pop()
             if root in seen:continue
             seen.add(root)
             for n in root.iter():
                 nodes.append(n)
+                if n.get('type') in type_definitions:pending.append(type_definitions[n.get('type')])
                 if 'namespace' in n.attrib:
                     key=(n.get('namespace'),n.get('builtin',n.get('name')),int(n.get('arity',len(n))))
                     if key in self.standard:pending.append(self.fns[self.standard[key]])
