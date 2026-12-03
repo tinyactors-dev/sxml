@@ -35,17 +35,23 @@ const features = computed(() => rows.value.map(entry => ({
 })))
 const selection = computed(() => selected.value === undefined ? undefined : rows.value[selected.value]?.row)
 
-watch(() => props.result, result => {
+watch(() => props.result?.structured, () => {
   selected.value = undefined
   page.value = 0
-  copied.value = false
-  documentIndex.value = 0
+})
+watch(() => props.result?.raw, () => { copied.value = false })
+watch([() => props.preferred, () => visibleModes.value.map(mode => mode.id).join('/'),
+  () => documents.value.map(file => file.name).join('/'), mapAvailable, () => rows.value.length > 0],
+() => {
   const available: Record<ResultView, boolean> = {
     map: mapAvailable.value, table: rows.value.length > 0,
     source: documents.value.length > 0, raw: true,
   }
-  view.value = available[props.preferred] ? props.preferred
-    : available.source ? 'source' : available.table ? 'table' : 'raw'
+  if (documentIndex.value >= documents.value.length) documentIndex.value = 0
+  if (available[props.preferred]) view.value = props.preferred
+  else if (!available[view.value] || view.value === 'map') {
+    view.value = available.source ? 'source' : available.table ? 'table' : 'raw'
+  }
 }, { immediate: true })
 
 function choose(index: number) {
@@ -107,7 +113,7 @@ async function copy() {
           <option v-for="(file, index) in documents" :key="index" :value="index">{{ file.name }}</option>
         </select>
         <span v-else>{{ document.name }}</span>
-        <button type="button" class="copy" @click="copy">{{ copied ? 'Copied' : 'Copy source' }}</button>
+        <button type="button" class="copy" @click="copy">{{ copied ? 'Copied' : document.language === 'diff' ? 'Copy patch' : 'Copy source' }}</button>
       </div>
       <ResultSource :document="document" @annotation="emit('annotation', $event)" />
     </div>

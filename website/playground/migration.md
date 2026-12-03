@@ -15,9 +15,7 @@ import MigrationPlayground from '../.vitepress/theme/MigrationPlayground.vue'
 
 # Review a TypeScript migration
 
-The telemetry library renamed `track()` to `record()`. Find the calls that use that library, then review the proposed edits before applying them anywhere.
-
-The sample includes a renamed import, a function parameter with the same name as that import, and a string that looks like a call. Run the migration, then select a call site to see why it changes or stays.
+The telemetry library renamed `track()` to `record()`. Run the migration, then select a call beside the patch to see why it changes or stays. Try `jobs.ts`, where two calls spelled `metrics.track()` refer to different declarations.
 
 </div>
 
@@ -34,7 +32,7 @@ This example handles direct calls of the form `name.track()` where `name` is a n
 <style>
 .VPDoc:has(.migration-page) > .container { max-width: 1220px !important; }
 .VPDoc:has(.migration-page) > .container > .content { width: 100%; max-width: 1170px !important; }
-.migration-page { max-width: 46rem; }
-.migration-page h1 { font-family: Newsreader, Georgia, serif; font-size: clamp(2.5rem, 6vw, 4.65rem); font-weight: 450; line-height: .96; letter-spacing: -.042em; }
+.migration-page { max-width: 52rem; }
+.migration-page h1 { font-family: Newsreader, Georgia, serif; font-size: clamp(2.4rem, 5vw, 3.85rem); font-weight: 450; line-height: .96; letter-spacing: -.042em; }
 .migration-page p { color: var(--fg-2); line-height: 1.55; }
 </style>

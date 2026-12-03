@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { highlightXPath } from './highlight-xpath'
+import type { SourceSpan } from './result-data'
 import { highlightXml, highlightTypeScript } from './highlight-source'
 
-const props = defineProps<{ rows: number; disabled: boolean; label?: string; language?: 'xpath' | 'typescript' }>()
+const props = defineProps<{ rows: number; disabled: boolean; label?: string; language?: 'xpath' | 'typescript'; marker?: SourceSpan }>()
 const value = defineModel<string>({ required: true })
 const input = ref<HTMLTextAreaElement>()
 const paint = ref<HTMLPreElement>()
@@ -17,7 +18,19 @@ const tokens = computed(() => {
     props.language === 'typescript' ? highlightTypeScript(code) : highlightXml(code)
   // Keep the last editable line in the painted layer when it is empty.
   if (!code || code.endsWith('\n')) result.push({ text: '\u200b' })
-  return result
+  let offset = 0
+  return result.flatMap(token => {
+    const start = offset
+    offset += token.text.length
+    if (!props.marker || start >= props.marker.end || offset <= props.marker.start) return [token]
+    const from = Math.max(0, props.marker.start - start)
+    const to = Math.min(token.text.length, props.marker.end - start)
+    return [
+      { ...token, text: token.text.slice(0, from) },
+      { ...token, text: token.text.slice(from, to), marked: true },
+      { ...token, text: token.text.slice(to) },
+    ].filter(part => part.text)
+  })
 })
 
 function alignScroll() {
@@ -26,14 +39,19 @@ function alignScroll() {
   paint.value.scrollLeft = input.value.scrollLeft
 }
 
-function selectSpan(start: number, end: number) {
+async function revealMarker() {
   const editor = input.value
   if (!editor) return
-  editor.focus({ preventScroll: true })
-  editor.setSelectionRange(start, end)
+  const mark = paint.value?.querySelector('.marked')
+  if (mark && paint.value) {
+    const delta = mark.getBoundingClientRect().top - paint.value.getBoundingClientRect().top
+    if (delta < 0 || delta > editor.clientHeight - 24) editor.scrollTop += delta - 28
+  }
+  editor.scrollIntoView({ block: 'nearest' })
+  alignScroll()
 }
 
-defineExpose({ selectSpan })
+defineExpose({ revealMarker })
 
 watch(value, alignScroll, { flush: 'post' })
 </script>
@@ -41,7 +59,7 @@ watch(value, alignScroll, { flush: 'post' })
 <template>
   <div class="code-editor" :class="{ highlighted: highlight }">
     <pre v-if="highlight" ref="paint" aria-hidden="true"><span
-      v-for="(token, index) in tokens" :key="index" :class="token.color"
+      v-for="(token, index) in tokens" :key="index" :class="[token.color, { marked: 'marked' in token }]"
     >{{ token.text }}</span></pre>
     <textarea ref="input" v-model="value" :rows="props.rows" :disabled="props.disabled"
       :aria-label="props.label" wrap="soft" spellcheck="false" autocapitalize="off" autocomplete="off"
@@ -99,6 +117,7 @@ watch(value, alignScroll, { flush: 'post' })
 .comment { color: var(--code-token-comment); }
 .punctuation { color: var(--code-token-punctuation); }
 .entity { color: var(--code-token-constant); }
+.marked { color: var(--code-fg); background: var(--accent-subtle); outline: 1px solid var(--accent); }
 
 @media (forced-colors: active) {
   .code-editor pre { display: none; }

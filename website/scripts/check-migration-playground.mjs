@@ -33,11 +33,16 @@ try {
     const [file] = runMigration(processor, rule, [{ name: 'unmatched-' + index + '.ts', source }])
     assert.equal(file.updated, source)
   }
-  assert.throws(() => runMigration(processor, rule, [{
-    name: 'duplicate.ts',
-    source: 'import * as metrics from "@example/telemetry"; const metrics = {}; metrics.track("x")',
-  }]), /conflicts|duplicate|redeclare/i)
-  assert.throws(() => runMigration(processor, rule, [{ name: 'broken.ts', source: 'const x = (' }]), /broken\.ts/)
+  const partial = runMigration(processor, rule, [
+    migrationFixtures[0],
+    { name: 'duplicate.ts', source: 'import * as metrics from "@example/telemetry"; const metrics = {}; metrics.track("x")' },
+    { name: 'broken.ts', source: 'const x = (' },
+  ])
+  assert.equal(partial[0].edits, 1)
+  assert.match(partial[1].error, /conflicts|duplicate|redeclare/i)
+  assert.match(partial[2].error, /expected/i)
+  const span = files[1].diffHighlights[4]
+  assert.match(files[1].diff.slice(span.start, span.end), /^\+  metrics\.record/)
 } finally {
   processor.dispose()
 }

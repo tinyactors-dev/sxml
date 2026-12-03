@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import type { load } from '@tinyactors/sxml'
+import type { SourceSpan } from './result-data'
 
 export type MigrationFile = { name: string; source: string }
 export type Candidate = {
@@ -13,7 +14,10 @@ export type Candidate = {
   replacement: string
 }
 type Analysis = { tree: string; invalid: boolean; plan: string; candidates: Candidate[] }
-export type MigrationResult = MigrationFile & Analysis & { updated: string; diff: string; edits: number }
+export type MigrationResult = MigrationFile & Analysis & {
+  updated: string; diff: string; diffHighlights: Record<number, SourceSpan>; edits: number
+}
+export type MigrationOutcome = MigrationResult | (MigrationFile & { error: string })
 
 const legacyModule = '@example/telemetry'
 const options = { noLib: true, noResolve: true, target: ts.ScriptTarget.ESNext }
@@ -98,7 +102,8 @@ function applyEdits(source: string, candidates: Candidate[]) {
 }
 
 function showDiff(name: string, before: string, after: string) {
-  if (before === after) return ''
+  const diffHighlights: Record<number, SourceSpan> = {}
+  if (before === after) return { diff: '', diffHighlights }
   const oldLines = before.replace(/\n$/, '').split('\n')
   const newLines = after.replace(/\n$/, '').split('\n')
   const hunks: { start: number; end: number }[] = []
@@ -110,16 +115,26 @@ function showDiff(name: string, before: string, after: string) {
     if (prior && start <= prior.end) prior.end = end
     else hunks.push({ start, end })
   }
-  return ['--- a/' + name, '+++ b/' + name, ...hunks.flatMap(({ start, end }) => [
-    `@@ -${start + 1},${end - start} +${start + 1},${end - start} @@`,
-    ...oldLines.slice(start, end).flatMap((line, index) => line === newLines[start + index]
-      ? [' ' + line] : ['-' + line, '+' + newLines[start + index]]),
-  ])].join('\n') + '\n'
+  let diff = '--- a/' + name + '\n+++ b/' + name + '\n'
+  for (const { start, end } of hunks) {
+    diff += `@@ -${start + 1},${end - start} +${start + 1},${end - start} @@\n`
+    for (let index = start; index < end; index++) {
+      if (oldLines[index] === newLines[index]) {
+        diff += ' ' + oldLines[index] + '\n'
+      } else {
+        diff += '-' + oldLines[index] + '\n'
+        const addition = '+' + newLines[index]
+        diffHighlights[index + 1] = { start: diff.length, end: diff.length + addition.length }
+        diff += addition + '\n'
+      }
+    }
+  }
+  return { diff, diffHighlights }
 }
 
 type Processor = ReturnType<Awaited<ReturnType<typeof load>>['createProcessor']>
 
-export function runMigration(processor: Processor, rule: string, files: MigrationFile[]): MigrationResult[] {
+export function runMigration(processor: Processor, rule: string, files: MigrationFile[]): MigrationOutcome[] {
   const query = processor.compileQuery(rule)
   try {
     return files.map(file => {
@@ -130,12 +145,12 @@ export function runMigration(processor: Processor, rule: string, files: Migratio
           const analysis = JSON.parse(value.serialize({ method: 'json' })) as Analysis
           if (analysis.invalid) throw new Error('Tree-sitter found a syntax error.')
           const { updated, edits } = applyEdits(file.source, analysis.candidates)
-          return { ...file, ...analysis, updated, edits, diff: showDiff(file.name, file.source, updated) }
+          return { ...file, ...analysis, updated, edits, ...showDiff(file.name, file.source, updated) }
         } finally {
           value.dispose()
         }
       } catch (problem) {
-        throw new Error(file.name + ' · ' + (problem instanceof Error ? problem.message : String(problem)))
+        return { ...file, error: problem instanceof Error ? problem.message : String(problem) }
       }
     })
   } finally {
