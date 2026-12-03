@@ -26,7 +26,7 @@ KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':CO
 ERRORS = {name:i+100 for i,name in enumerate((
     'XPTY0004','XPDY0002','FORG0006','FOAY0001','XQDY0137','FOAR0001',
     'FOCH0002','XTDE1030','XTDE1035','XPDY0050','XQDY0054','FOER0000',
-    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001'))}
+    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006'))}
 
 def field(p,i): return read(p,lit(i))
 def data(p): return field(p,1)
@@ -472,7 +472,10 @@ class Compiler:
             v=a(0);known=self.known_sequences.get(v.get('value'))
             if known is not None and len(known)==1 and known[0].tag=='qname':return v
         if tag in ('instance_of','treat','coerce'):
-            return self.operation(b,(tag,attributes),[a(0)],lambda bb,s:self.type_test(n,bb,s))
+            seq=a(0)
+            if seq.tag=='literal' and seq.get('value')==self.empty.get('value') and int(n.get('occurrence')) & 1:
+                return value(b,BOOL,lit(1)) if tag=='instance_of' else self.empty
+            return self.operation(b,(tag,attributes),[seq],lambda bb,s:self.type_test(n,bb,s))
         if tag=='cast' and n.find('precomputed') is not None:return self.const_seq(n.find('precomputed'))
         if tag in ('cast','castable'):
             return self.operation(b,(tag,attributes),[a(0)],lambda bb,s:self.cast(n,bb,s))
@@ -543,6 +546,10 @@ class Compiler:
                     target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                     return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
+            if ns=='fn' and name in ('parse-xml','parse-xml-fragment') and len(args)==1:
+                from .static_documents import specialize
+                doc=specialize(self,b,name,args[0])
+                if doc is not None:return doc
             if ns=='fn' and name=='op' and len(args)==1:
                 known=self.known_sequences.get(args[0].get('value'))
                 if known is not None and len(known)==1 and known[0].tag=='string':
@@ -1487,6 +1494,9 @@ class Compiler:
         fields=list(self.lower.records.get('Node',{}).items())
         base=[('kind','u32'),('parent','u32'),('last','u32'),('name','string'),('uri','string'),('value','string')]
         need(fields in (base,[*base,('prefix','string')]),'invalid Node boundary')
+        return self.read_node_tape(b,src,len(fields)>len(base),True)
+
+    def read_node_tape(self,b,src,has_prefix,set_context):
         require(b,read(src));tree=b.record([self.empty]);items=vector_space(b,read(src))
         def row(bb,r,i):
             kind=bb.bind(read(r));parent=bb.bind(field(r,1));end=bb.bind(field(r,2))
@@ -1495,8 +1505,9 @@ class Compiler:
             require(root,both(eq(kind,lit(DOC)),both(eq(parent,lit(0)),eq(end,read(src)))))
             other=root.child(node('else'));require(other,both(nonzero(parent),op('le',parent,i)))
             other.set(parent,read(items,parent));require(other,op('le',end,field(data(parent),3)))
-            bb.write(items,add1(i),box(bb,NODE,bb.record([kind,i,parent,end,field(r,3),field(r,4),field(r,5),tree,field(r,6) if len(fields)>len(base) else self.empty_string])))
-        each(b,src,row);b.write(tree,lit(0),items);b.write(self.state,lit(0),items)
+            bb.write(items,add1(i),box(bb,NODE,bb.record([kind,i,parent,end,field(r,3),field(r,4),field(r,5),tree,field(r,6) if has_prefix else self.empty_string])))
+        each(b,src,row);b.write(tree,lit(0),items)
+        if set_context:b.write(self.state,lit(0),items)
         return b.vector([element(items,lit(0))])
 
     def pack_body(self,b,t,v):
@@ -1623,7 +1634,7 @@ class Compiler:
                 boundary.add(t);pending.extend(self.lower.records.get(t,{}).values())
         self.jnodes=any(n.get('builtin') in ('jtree','members','of-members','jvalue','jkey') or
                         (n.tag=='map' and int(n.get('flags',0)) & 2) or n.tag=='step' for n in nodes)
-        self.untyped=sheet or any(n.tag in ('step','element_constructor','attribute_constructor','text_constructor',
+        self.untyped=sheet or any(n.get('builtin') in ('parse-xml','parse-xml-fragment') or n.tag in ('step','element_constructor','attribute_constructor','text_constructor',
                                             'document_constructor','untypedAtomic') or
                                   n.get('type') in ('document','untypedAtomic') for n in nodes)
         self.floats=(self.untyped or bool(boundary & {'f32','f64'}) or
