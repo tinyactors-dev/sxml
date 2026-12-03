@@ -169,6 +169,16 @@ With `native="host"`, each boundary map is an opaque 32-bit handle. The compiler
 
 For a JS caller driving a host-configured Wasm instance, `createRunner({maps:{create,entries}}, instance)` uses those adapters to translate arguments and results. The runner requires `create` for map inputs and `entries` for map outputs. A scalar-only interface can omit both. Each adapter takes a Uint32Array view and a table offset or handle. Native execution and standalone JS examples are in `tests/map_boundary.*`. Internal temporary XDM maps continue to use checked arena storage.
 
+## Bundled resources
+
+A literal URI supplied to `unparsed-text`, `unparsed-text-lines`, `unparsed-text-available`, `unparsed-binary` or `json-doc` can resolve to a file packaged with the app. Relative references use the calling module's static base URI. For another logical URI, add a binding in the application's interface.
+
+```xml
+<resource uri="https://example.test/records" source="data/records.json"/>
+```
+
+SXML reads the file at build time. The compiled library contains the data and runs offline. JSON parser options can still depend on input at evaluation time. Content changes take effect after recompilation. Dynamic resource discovery and runtime I/O require a separately defined host interface. [Offline bundle test](tests/resources.py)
+
 ## XSLT catalog checks
 
 Run a vendored stylesheet with its published document and assertion. The driver requires Python with lxml. It imports the original stylesheet into a private initial mode, evaluates the assertion against the result, and checks the same assertion independently with SXML running the original stylesheet. The C and Wasm runs use their generated libraries, and the standalone JS run disables WebAssembly.

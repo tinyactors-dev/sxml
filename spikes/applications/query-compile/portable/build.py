@@ -99,11 +99,17 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
     need(set(interface.attrib)<= {'entry','input'} and 'entry' in interface.attrib,'invalid interface attributes')
     for inclusion in list(interface.findall('include')):
         need(set(inclusion.attrib)=={'source'} and not len(inclusion),'invalid interface include')
-        imported=E.parse(app.parent/inclusion.get('source')).getroot().find('interface')
+        included_file=(app.parent/inclusion.get('source')).resolve()
+        imported=E.parse(included_file).getroot().find('interface')
         need(imported is not None and imported.find('include') is None,'expected a self-contained interface')
+        for asset in imported.findall('resource'):
+            from urllib.parse import urljoin
+            need(set(asset.attrib)=={'uri','source'},'invalid included resource declaration')
+            asset.set('uri',urljoin(included_file.as_uri(),asset.get('uri')))
+            asset.set('source',str(included_file.parent/asset.get('source')))
         interface.remove(inclusion)
         interface.extend(imported)
-    need(all(c.tag in ('record','function','static','memory','maps') for c in interface),'invalid interface declaration')
+    need(all(c.tag in ('record','function','static','memory','maps','resource') for c in interface),'invalid interface declaration')
     generated=specification.tag=='query' and 'generator' in specification.attrib
     source_key='generator' if generated else 'source'
     need(set(specification.attrib)=={source_key},'invalid source declaration')
@@ -119,6 +125,8 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
         map_config.update(maps[0].attrib)
         need(map_config['javascript'] in ('map','object') and map_config['native'] in ('arena','host'),
              'unknown map representation')
+    from .resources import EmbeddedResources
+    assets=EmbeddedResources(app,interface)
     limits=None
     memories=interface.findall('memory')
     if memories:
@@ -249,7 +257,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             prolog=[]
         if checked is not None:
             from .semantic import Compiler
-            compiler=Compiler(checked,program,lower)
+            compiler=Compiler(checked,program,lower,assets)
             abi=(signatures[entry][0],[input_t],signatures[entry][2]) if input_t else signatures[entry]
             compiler.compile(abi,is_sheet,folded)
             seen.update(sigs)

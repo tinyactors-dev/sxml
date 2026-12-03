@@ -1,0 +1,81 @@
+"""Specialize resource reads with build-local files or explicitly bound logical URIs."""
+import base64
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+from urllib.parse import unquote, urljoin, urlsplit
+
+from .frontend import need
+from .ir import lit, node, op
+from .semantic import BOOL, value
+
+
+class EmbeddedResources:
+    def __init__(self,app,interface):
+        self.root=app.parent.resolve()
+        self.base=app.as_uri()
+        self.aliases={}
+        self.results={}
+        for binding in interface.findall('resource'):
+            need(set(binding.attrib)=={'uri','source'} and not len(binding),'invalid resource declaration')
+            uri=urljoin(self.base,binding.get('uri'))
+            need(uri not in self.aliases and binding.get('source'),'duplicate or empty resource binding')
+            self.aliases[uri]=(self.root/binding.get('source')).resolve()
+
+    def locate(self,base,href):
+        uri=urljoin(base or self.base,href)
+        if uri in self.aliases:return self.aliases[uri]
+        parts=urlsplit(uri)
+        if parts.scheme=='file' and not parts.netloc and not parts.query and not parts.fragment:
+            path=Path(unquote(parts.path)).resolve()
+            if path.is_relative_to(self.root) and path.is_file():return path
+        return None
+
+    def read(self,name,path,encoding):
+        key=(name,path,encoding)
+        if key in self.results:return self.results[key]
+        def quote(text):return '"'+text.replace('&','&amp;').replace('"','""').replace('\r','&#13;')+'"'
+        args=quote(path.as_uri())
+        if encoding is not None:args+=','+quote(encoding)
+        expr=name+'('+args+')'
+        if name=='unparsed-binary':expr='('+expr+') ! string(.)'
+        # SXML supplies its resolver's BOM, encoding, character and newline rules.
+        query='serialize(try {map{"values":array{'+expr+'}}} catch * {map{"error":local-name-from-QName($err:code)}},{"method":"json"})'
+        with tempfile.TemporaryDirectory() as tmp:
+            src=Path(tmp)/'resource.xq';src.write_text(query)
+            p=subprocess.run([os.environ.get('SXML','sxml'),'xquery','--method=text',src],capture_output=True,text=True)
+            need(p.returncode==0,'resource specialization failed: '+p.stderr.strip())
+        self.results[key]=json.loads(p.stdout)
+        return self.results[key]
+
+
+def specialize(c,b,n,name,args):
+    if not c.assets or not args or len(args)>2:return None
+    def constant(arg):
+        members=c.known_sequences.get(arg.get('value'))
+        if members is not None and len(members)==1 and members[0].tag in ('string','anyURI'):
+            return bytes.fromhex(members[0].get('hex')).decode()
+        return None
+    if args[0].get('value')==c.empty.get('value') and args[0].tag=='literal':
+        return value(b,BOOL,lit(0)) if name=='unparsed-text-available' else c.empty
+    href=constant(args[0])
+    if href is None:return None
+    module=int(n.get('module','0')) or c.module
+    path=c.assets.locate(c.modules[module].get('base'),href)
+    need(path is not None,'resource '+repr(href)+' requires a packaged local file or a resource binding')
+    encoding=None
+    if len(args)==2 and name!='json-doc':
+        encoding=constant(args[1])
+        if encoding is None:return None
+    read_as='unparsed-text' if name=='json-doc' else name
+    raw=c.assets.read(read_as,path,encoding)
+    if 'error' in raw:return b.bind(op('fail',c.error_number(raw['error'])))
+    if name=='unparsed-text-available':return value(b,BOOL,lit(int(raw['values'][0])))
+    if name=='unparsed-binary':
+        atoms=[node('base64Binary',hex=base64.b64decode(v,validate=True).hex()) for v in raw['values']]
+    else:atoms=[node('string',hex=v.encode().hex()) for v in raw['values']]
+    seq=c.const_seq(node('constant',*atoms))
+    if name=='json-doc':return c.builtin('fn','parse-json',[seq,*args[1:]],b)
+    return seq

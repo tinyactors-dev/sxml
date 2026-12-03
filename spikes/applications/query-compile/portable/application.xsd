@@ -8,6 +8,10 @@
       <xs:element name="static" type="typedName"/>
       <xs:element name="function"><xs:complexType><xs:attribute name="name" use="required" type="xs:NCName"/>
         <xs:attribute name="params" use="required" type="xs:string"/><xs:attribute name="result" type="xs:string" use="required"/></xs:complexType></xs:element>
+      <xs:element name="resource"><xs:complexType>
+        <xs:attribute name="uri" type="xs:anyURI" use="required"/>
+        <xs:attribute name="source" type="xs:string" use="required"/>
+      </xs:complexType></xs:element>
       <xs:element name="maps"><xs:complexType>
         <xs:attribute name="javascript" default="map"><xs:simpleType><xs:restriction base="xs:string">
           <xs:enumeration value="map"/><xs:enumeration value="object"/>

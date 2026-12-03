@@ -66,8 +66,9 @@ def each(b,seq,body):
 
 
 class Compiler:
-    def __init__(self,unit,program,lower):
+    def __init__(self,unit,program,lower,assets=None):
         self.unit,self.program,self.lower=unit,program,lower
+        self.assets=assets
         self.fns={n.get('id'):n for n in unit.findall('function')}
         self.gs={n.get('id'):n for n in unit.findall('global')}
         self.modules=[unit,*unit.findall('module')]
@@ -546,6 +547,10 @@ class Compiler:
                     target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                     return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
+            if ns=='fn' and name in ('unparsed-text','unparsed-text-lines','unparsed-text-available','unparsed-binary','json-doc'):
+                from .resources import specialize
+                embedded=specialize(self,b,n,name,args)
+                if embedded is not None:return embedded
             if ns=='fn' and name in ('parse-xml','parse-xml-fragment') and len(args)==1:
                 from .static_documents import specialize
                 doc=specialize(self,b,name,args[0])
@@ -1634,10 +1639,10 @@ class Compiler:
                                   n.get('type') in ('document','untypedAtomic') for n in nodes)
         self.floats=(self.untyped or bool(boundary & {'f32','f64'}) or
                      any(n.tag in ('float','double') or n.get('type') in ('float','double') or
-                         n.get('builtin') in ('number','parse-json') or n.get('namespace')=='xs' and n.get('name') in ('float','double') or n.get('namespace')=='math' or
+                         n.get('builtin') in ('number','parse-json','json-doc') or n.get('namespace')=='xs' and n.get('name') in ('float','double') or n.get('namespace')=='math' or
                          n.tag=='qname' and n.get('uri')=='http://www.w3.org/2005/xpath-functions/math'
                          for n in nodes))
-        self.binary_atoms=any(n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
+        self.binary_atoms=any(n.get('builtin')=='unparsed-binary' or n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
         self.integer_annotations=any(n.get('type') in INTEGER_TYPES or n.get('namespace')=='xs' and n.get('name') in INTEGER_TYPES for n in nodes)
 
     def compile(self,signature,sheet=False,folded=None):

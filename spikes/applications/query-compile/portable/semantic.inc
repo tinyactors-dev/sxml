@@ -327,10 +327,10 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
         check(sxml_xquery_compile_module(&(sxml_xquery_lowering_request){.ast=ast,.static_context=&context,.resource_resolver=semantic_resources,
             .processor=processor,.maximum_expression_depth=256,.error_record=&error},&unit));
     }
-    fputs("<unit",stdout);sem_string("collation",unit->static_context.default_collation_uri);
+    fputs("<unit",stdout);sem_string("collation",unit->static_context.default_collation_uri);sem_string("base",unit->static_base_uri);
     putchar('>');
     for (unsigned i=1;i<unit->module_count;++i) {
-        fputs("<module",stdout);sem_string("collation",unit->modules[i].static_context.default_collation_uri);fputs("/>",stdout);
+        fputs("<module",stdout);sem_string("collation",unit->modules[i].static_context.default_collation_uri);sem_string("base",unit->modules[i].static_base_uri);fputs("/>",stdout);
     }
     for (unsigned i=1;i<unit->constant_count;++i) {
         printf("<constant id=\"%u\">",i);sem_values(sxml_ir_unit_get_constant(unit,(sxml_ir_constant_index){i}));fputs("</constant>",stdout);

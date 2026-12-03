@@ -273,7 +273,17 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             work=Path(tmp)
             (work/'app.xml').write_text('<application><interface entry="run"><function name="run" params="u32" result="seq:string"/></interface><query source="test.xq"/></application>')
-            run_set(ROOT/(suite+'.xml'),work,report,args.target)
+            catalog=ROOT/(suite+'.xml')
+            assets=catalog.with_suffix('')
+            if assets.is_dir():
+                # Catalog literals are relative to the suite. Give the
+                # temporary application the same resources under those URIs.
+                app=E.parse(work/'app.xml')
+                for file in sorted(assets.rglob('*')):
+                    if file.is_file():
+                        E.SubElement(app.find('interface'),'resource',uri=file.relative_to(catalog.parent).as_posix(),source=str(file))
+                app.write(work/'app.xml',encoding='utf-8')
+            run_set(catalog,work,report,args.target)
         return suite,report
 
     reports={}
