@@ -1899,6 +1899,7 @@ typedef enum parse_way {
     SXML_TEST_PARSE_WAY_WHOLE,
     SXML_TEST_PARSE_WAY_INCREMENTAL,
     SXML_TEST_PARSE_WAY_READER,
+    SXML_TEST_PARSE_WAY_PUBLIC_READER,
 } parse_way;
 
 typedef struct digest_request {
@@ -1914,19 +1915,22 @@ static digested_parse parse_digested(const digest_request *request, parse_way wa
                               .element_count = 0,
                               .diagnostic = empty_diagnostic()};
     event_digest digest = {.parse = NULL, .digest = outcome.digest, .element_count = 0};
+    const bool uses_reader =
+        way == SXML_TEST_PARSE_WAY_READER || way == SXML_TEST_PARSE_WAY_PUBLIC_READER;
     sxml_xml_parse_request parse_request = request_for(
-        way == SXML_TEST_PARSE_WAY_READER ? (sxml_byte_view){.bytes = NULL, .byte_count = 0}
-                                : request->input,
+        uses_reader ? (sxml_byte_view){.bytes = NULL, .byte_count = 0} : request->input,
         &outcome.diagnostic);
     parse_request.uses_direct_reader = request->uses_direct_reader;
     const sxml_tree_builder builder = {.state = &digest, .operations = &digest_operations};
+    chunk_reader reader = {.input = request->input, .next_byte_count = 1};
+    const sxml_byte_reader byte_reader = {.state = &reader, .operations = &chunk_reader_operations};
     if (way == SXML_TEST_PARSE_WAY_WHOLE) {
         outcome.status = sxml_xml_parser_parse(request->parser, &parse_request, builder);
+    } else if (way == SXML_TEST_PARSE_WAY_PUBLIC_READER) {
+        outcome.status = sxml_xml_parser_parse_reader(request->parser,
+            &(sxml_xml_reader_parse_request){.parse_request = &parse_request, .reader = &byte_reader},
+            builder);
     } else {
-        chunk_reader reader = {.input = request->input,
-                               .byte_offset = 0,
-                               .next_byte_count = 1,
-                               .read_count = 0};
         sxml_xml_incremental_parse *parse = NULL;
         outcome.status = sxml_xml_incremental_parse_create(
             &(sxml_xml_incremental_parse_request){
@@ -1934,9 +1938,7 @@ static digested_parse parse_digested(const digest_request *request, parse_way wa
                 .parser = request->parser,
                 .parse_request = &parse_request,
                 .builder = builder,
-                .byte_reader = way == SXML_TEST_PARSE_WAY_READER
-                                   ? (sxml_byte_reader){.state = &reader,
-                                                        .operations = &chunk_reader_operations}
+                .byte_reader = uses_reader ? byte_reader
                                    : (sxml_byte_reader){.state = NULL, .operations = NULL}},
             &parse);
         bool is_finished = false;
@@ -2248,17 +2250,17 @@ static void test_direct_reader_entities(sxml_test_state *state) {
                       "]><r>&outer;<a/>&outer;</r>")};
     const digested_parse legacy = parse_digested(&request, SXML_TEST_PARSE_WAY_WHOLE);
     request.uses_direct_reader = true;
-    const digested_parse direct = parse_digested(&request, SXML_TEST_PARSE_WAY_READER);
+    const digested_parse direct = parse_digested(&request, SXML_TEST_PARSE_WAY_PUBLIC_READER);
     SXML_TEST_EXPECT(state, legacy.status == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, direct.status == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, legacy.digest == direct.digest);
     SXML_TEST_EXPECT(state, direct.element_count == 8);
 
     request.input = SXML_BYTE_VIEW_FROM_LITERAL("<!DOCTYPE r [<!ENTITY item '<a>'>]><r>&item;</a></r>");
-    const digested_parse opens = parse_digested(&request, SXML_TEST_PARSE_WAY_READER);
+    const digested_parse opens = parse_digested(&request, SXML_TEST_PARSE_WAY_PUBLIC_READER);
     SXML_TEST_EXPECT(state, opens.status == SXML_STATUS_MALFORMED_INPUT);
     request.input = SXML_BYTE_VIEW_FROM_LITERAL("<!DOCTYPE r [<!ENTITY item '</r>'>]><r>&item;</r>");
-    const digested_parse closes = parse_digested(&request, SXML_TEST_PARSE_WAY_READER);
+    const digested_parse closes = parse_digested(&request, SXML_TEST_PARSE_WAY_PUBLIC_READER);
     SXML_TEST_EXPECT(state, closes.status == SXML_STATUS_MALFORMED_INPUT);
     fixture_destroy(&fixture);
 }

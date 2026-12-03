@@ -7226,6 +7226,30 @@ sxml_status sxml_xml_parser_parse(sxml_xml_parser *parser,
     return sxml_xml_parse_document(parser, request, builder);
 }
 
+sxml_status sxml_xml_parser_parse_reader(sxml_xml_parser *parser,
+                                         const sxml_xml_reader_parse_request *request,
+                                         sxml_tree_builder builder) {
+    if (parser == NULL || request == NULL || request->parse_request == NULL ||
+        request->parse_request->input.byte_count != 0 || request->reader == NULL ||
+        request->reader->operations == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_xml_incremental_parse *parse = NULL;
+    sxml_status status = sxml_xml_incremental_parse_create(
+        &(sxml_xml_incremental_parse_request){.allocator = parser->configuration.allocator,
+                                              .parser = parser,
+                                              .parse_request = request->parse_request,
+                                              .builder = builder,
+                                              .byte_reader = *request->reader},
+        &parse);
+    bool is_finished = false;
+    while (status == SXML_STATUS_OK && !is_finished) {
+        status = sxml_xml_incremental_parse_resume(parse, &is_finished);
+    }
+    sxml_xml_incremental_parse_destroy(parse);
+    return status;
+}
+
 sxml_status sxml_xml_parser_check(sxml_xml_parser *parser,
                                   const sxml_xml_parse_request *request) {
     if (parser == NULL || request == NULL ||

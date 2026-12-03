@@ -329,6 +329,23 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_xml_parser_parse(
     sxml_xml_parser *parser, const sxml_xml_parse_request *request,
     sxml_tree_builder builder);
 
+struct sxml_byte_reader;
+
+typedef struct sxml_xml_reader_parse_request {
+    /* As for a buffered parse, with input empty. DTD validation through a
+       validator is unsupported. Entity handling and limits still apply. */
+    const sxml_xml_parse_request *parse_request;
+    /* Declared in processor.h. Borrowed until the call returns. */
+    const struct sxml_byte_reader *reader;
+} sxml_xml_reader_parse_request;
+
+/* Delivers the same builder events as parse, reading the input in bounded
+   windows supplied by the host. A late read or parse failure can follow
+   earlier events. The caller must discard any results on failure. */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_xml_parser_parse_reader(
+    sxml_xml_parser *parser, const sxml_xml_reader_parse_request *request,
+    sxml_tree_builder builder);
+
 /*
  * Checks request->input as sxml_xml_parser_parse does, without sending
  * events anywhere: the check of sxml check (docs/CLI.md). request's
