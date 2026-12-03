@@ -140,8 +140,8 @@ class Compiler:
             elif x.tag=='qname':
                 k,v=QNAME,integer(self.struct([integer(self.string(x.get('name'))),integer(self.string(x.get('uri'))),integer(self.string(x.get('prefix','')))]))
             elif x.tag=='named-function':
-                ns=x.get('namespace');name=x.get('builtin')
-                need(ns in ('fn','array','map','math') and name!='load-xquery-module','unavailable constant function reference')
+                ns=x.get('namespace');name=x.get('builtin',x.get('name'))
+                need(ns in ('fn','array','map','math','xs') and name!='load-xquery-module','unavailable constant function reference')
                 key=(ns,name,int(x.get('arity')),self.default_collation())
                 self.native_types[key]=x.get('type')
                 target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
@@ -526,7 +526,7 @@ class Compiler:
         if tag in ('function_definition','function_reference'):
             id=n.get('function')
             if id is None:
-                key=(n.get('namespace'),n.get('builtin'),int(n.get('arity')),self.default_collation(n))
+                key=(n.get('namespace'),n.get('builtin',n.get('name')),int(n.get('arity')),self.default_collation(n))
                 self.native_types[key]=n.get('type')
                 need(key[1] and key[1]!='load-xquery-module','unavailable function reference or dynamic evaluation')
                 target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
@@ -955,6 +955,14 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
+        if ns=='xs' and arity==1:
+            return self.cast(node('cast',type=name,optional='1'),b,s)
+        if ns=='fn' and name=='function-name' and arity==1:
+            self.uses_function_name=True
+            return b.bind(call('functionName',single(b,s)))
+        if ns=='fn' and name=='namespace-uri-from-QName' and arity==1:
+            out=b.bind(self.empty);yes=b.branch(read(s));q=typed(yes,single(yes,s),QNAME)
+            yes.set(out,value(yes,URI,data(q)));return out
         if ns=='operator':
             from .operators import invoke
             return invoke(self,b,name,args,default)
@@ -1308,6 +1316,10 @@ class Compiler:
             result(b.branch(eq(read(closure),lit(target))),lit(count))
         result(b,fail('XPTY0004'))
 
+        if getattr(self,'uses_function_name',False):
+            from .function_names import register
+            register(self)
+
     def document(self,b,src):
         # Reconstruct identity, parent and document order once from the public
         # element/attribute tape. Node fields: kind, rank, parent, past-end,
@@ -1508,11 +1520,11 @@ class Compiler:
                                   n.get('type') in ('document','untypedAtomic') for n in nodes)
         self.floats=(self.untyped or bool(boundary & {'f32','f64'}) or
                      any(n.tag in ('float','double') or n.get('type') in ('float','double') or
-                         n.get('builtin')=='number' or n.get('namespace')=='math' or
+                         n.get('builtin')=='number' or n.get('namespace')=='xs' and n.get('name') in ('float','double') or n.get('namespace')=='math' or
                          n.tag=='qname' and n.get('uri')=='http://www.w3.org/2005/xpath-functions/math'
                          for n in nodes))
-        self.binary_atoms=any(n.tag in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
-        self.integer_annotations=any(n.get('type') in INTEGER_TYPES for n in nodes)
+        self.binary_atoms=any(n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
+        self.integer_annotations=any(n.get('type') in INTEGER_TYPES or n.get('namespace')=='xs' and n.get('name') in INTEGER_TYPES for n in nodes)
 
     def compile(self,signature,sheet=False,folded=None):
         for m in [self.unit,*self.unit.findall('module')]:

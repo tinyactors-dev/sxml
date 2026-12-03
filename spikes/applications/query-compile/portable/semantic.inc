@@ -92,6 +92,11 @@ static bool sem_compares_functions;
 static bool sem_uses_operator;
 static void sem_target(sxml_ir_function_target t) {
     if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) printf(" function=\"%u\"",t.function.value);
+    else if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_CONSTRUCTOR) {
+        sxml_type_description type;
+        check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),t.constructor_type,&type));
+        fputs(" namespace=\"xs\"",stdout);qname(type.type_name);
+    }
     else if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
         sxml_byte_view name=t.native_function->local_name;
         if ((t.native_function->function_namespace==SXML_NAMESPACE_FUNCTIONS &&
@@ -236,6 +241,9 @@ static void sem_values(sxml_sequence s) {
                 printf("<named-function arity=\"%zu\"",f.arity);
                 sem_type(f.signature);sem_target((sxml_ir_function_target){.target_kind=SXML_IR_FUNCTION_TARGET_KIND_NATIVE,.native_function=f.body.state});
                 fputs("/>",stdout);
+            } else if (f.body.operations==&sxml_evaluator_constructor_body_operations && f.function_name.index) {
+                printf("<named-function arity=\"%zu\" namespace=\"xs\"",f.arity);
+                sem_type(f.signature);qname(f.function_name);fputs("/>",stdout);
             } else fputs("<opaque/>",stdout);
         } else if (sxml_atomic_item_get_datum(item,&d)!=SXML_STATUS_OK) fputs("<opaque/>",stdout);
         else if (d.datum_kind==SXML_DATUM_KIND_QNAME) {
@@ -325,6 +333,7 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
         if (f->module_number && unit->modules[f->module_number].has_static_namespaces)
             sem_namespaces=unit->modules[f->module_number].static_namespaces;
         printf("<function id=\"%u\" arity=\"%u\" module=\"%u\"",i,f->parameter_count,f->module_number);
+        if (f->function_name.index) qname(f->function_name);
         sem_type(f->signature);sem_focus(f->focus);putchar('>');
         fputs("<captures>",stdout);sem_atoms(f->captured_variables);fputs("</captures>",stdout);sem_expr(f->body);
         sxml_type_description d;

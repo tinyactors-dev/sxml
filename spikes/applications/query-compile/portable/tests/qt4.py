@@ -33,6 +33,8 @@ declare function local:encode($items as item()*) as xs:string* {
     else if ($v instance of xs:double) then concat("g",string($v))
     else if ($v instance of xs:hexBinary) then concat("h",string($v))
     else if ($v instance of xs:base64Binary) then concat("x",string($v))
+    else if ($v instance of xs:QName) then
+      ("Q",concat("u",namespace-uri-from-QName($v)),concat("s",string($v)))
     else if ($v instance of array(*)) then
       ("[", for $i in 1 to array:size($v) return ("(",local:encode($v($i)),")"), "]")
     else if ($v instance of map(*)) then
@@ -66,6 +68,11 @@ def reconstruct(tokens):
 
     def item():
         token = take()
+        if token=='Q':
+            uri,lexical=take(),take()
+            if not uri.startswith('u') or not lexical.startswith('s'):
+                raise ValueError('invalid QName carrier')
+            return 'QName('+xq(uri[1:])+','+xq(lexical[1:])+')'
         if token in ('[', '{'):
             array = token == '['
             end = ']' if array else '}'
@@ -95,7 +102,7 @@ def assertion(n):
         # only from preserved types can still be checked by the reference engine.
         types = re.findall(r'[A-Za-z_][A-Za-z0-9_.:-]*', v)
         preserved = {'xs:string','xs:boolean','xs:decimal','xs:integer','xs:float','xs:double',
-                     'xs:anyURI','xs:untypedAtomic','xs:hexBinary','xs:base64Binary','xs:anyAtomicType','xs:numeric','item',
+                     'xs:anyURI','xs:QName','xs:untypedAtomic','xs:hexBinary','xs:base64Binary','xs:anyAtomicType','xs:numeric','item',
                      'as','empty-sequence','array','map','function'}
         if set(types) - preserved:
             raise ValueError('type assertion outside result carrier')
