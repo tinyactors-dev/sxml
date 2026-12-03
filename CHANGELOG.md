@@ -7,10 +7,24 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before
 decision record (`docs/DECISIONS.md`) always says so. The steps for a
 release are in `docs/RELEASE.md`.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-03
+
+sxml 0.5.0 adds host-controlled streaming and snapshot storage for C
+embedders. `SXML_API_VERSION` is now 0.5.0.
+
+The application-owned OSM projection matched SQLite on all measured
+lookups and joins. On Luxembourg, the native runner's join took
+28 ms after store eviction, compared with 240 ms for SQLite. See the
+[workload, results, and reproduction steps](https://github.com/tinyactors-dev/sxml/blob/v0.5.0/tests/bench/instructions/osm/storage/README.md#fixed-width-projection-from-a-fresh-process).
+
+The refreshed XP40 suite passed 32,805 of 32,841 cases run (99.9%),
+including 39 cases counted as passes with a different error code. The
+XPath torture slice passed all 198 cases.
 
 ### Added
 
+- The experimental `--direct-xml` reader is available for CLI
+  streaming transforms and XML checks.
 - The public C storage API supports bounded range reads from immutable
   snapshots and staged publication through host callbacks. The processor
   can use a separate allocator for its document arena.
@@ -30,9 +44,15 @@ release are in `docs/RELEASE.md`.
 - The CLI closes each completed XSLT secondary result stream while its
   output remains staged. Large transforms can write more result documents
   than the host allows open files.
+- Small constructed XML trees allocate additional node-segment pointers
+  only as they grow. This keeps transformations that retain many small
+  trees within their existing memory budgets.
 
 ### Changed
 
+- XPath, XQuery, and XSLT use additional register execution paths for
+  XML traversal and query-time joins, with resumable producers and
+  index selection for supported query shapes.
 - The website's XML-authored book builds a workbook compiler with sxml.
   Its generated app, workbook, and local MCP tool share one calculation.
 
@@ -483,7 +503,7 @@ installs with mise (`mise use -g github:tinyactors-dev/sxml`).
 - Conformance: the W3C QT4 test suite runs through `sxml-qt4`, and the
   latest results are in `docs/CONFORMANCE.md`.
 
-[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.4.0...HEAD
+[0.5.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.2.0
