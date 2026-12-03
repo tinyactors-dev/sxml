@@ -237,6 +237,10 @@ python3 portable/tests/qt4.py --jobs 3 --target all 'map/*' 'array/*' --report b
 
 The runner writes the report after each completed suite. For a longer inventory, add `--resume --timeout 60` to the initial run and its retries. A retry checks the Git revision, target, time budget and per-suite case totals. An isolated timeout is recorded as skipped with its diagnostic. A nonzero exit indicates at least one failed case. The compact XML lists failures and skips. Use a JSON report to record the status of each passing case as well.
 
+## Expressions, operators and constructors
+
+A standalone JS run at `9309ac392` covered all 250 vendored QT4 suites in `prod`, `op`, `xs` and `math`. Of 20,129 cases, 9,881 passed, 4,837 failed and 5,411 were skipped. This inventory predates the duration implementation. The report records each failure and skip. [Expression inventory](tests/reports/expressions-js.xml)
+
 ## Standard function inventory
 
 At revision `a1080564d`, standalone JS passed 9,389 of the 17,250 cases across all 240 vendored `fn/*` suites. There were 4,773 failures and 3,088 skips. No individual case exceeded the 45-second budget. Skips include environment and assertion forms the driver cannot run. Compared case by case with `1d4d32a0b`, another 194 failures became passes. In total, 1,780 failures from the first inventory at `2936b0687` now pass. All 7,609 original passes still pass and the set of skips is unchanged. [Full JS report](tests/reports/functions-js.xml)
