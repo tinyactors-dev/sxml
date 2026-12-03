@@ -21,3 +21,18 @@ with tempfile.TemporaryDirectory() as tmp:
         execute([out/'test'])
         execute(['node',TEST/'map_boundary.mjs',out,native])
         print(f'{native}: native C, JS and Wasm map round trip passed',flush=True)
+
+    for name,param,result,query in [
+        ('input','map:u32','u32','map:size($input)'),
+        ('output','u32','map:u32','map:entry("answer",$input)'),
+        ('unused','u32','u32','$input')]:
+        (app/'main.xq').write_text('declare variable $input as '+
+            ('map(*)' if name=='input' else 'xs:integer')+' external; '+query)
+        (app/'app.xml').write_text('<application><interface entry="run">'
+            f'<function name="run" params="{param}" result="{result}"/>'
+            '<memory initial-pages="32" maximum-pages="128"/><maps native="host"/>'
+            '</interface><query source="main.xq"/></application>')
+        out=app/name
+        execute([COMPILER/'compile',app,'--target','all','--out',out])
+        execute(['node',TEST/'map_direction.mjs',out,name])
+        print(f'{name}: only reachable map adapters required',flush=True)

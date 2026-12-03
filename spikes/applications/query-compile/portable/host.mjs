@@ -91,10 +91,13 @@ export function createRunner(options={},instance) {
   if(!Number.isInteger(initial)||!Number.isInteger(maximum)||initial<limits.initialPages||
      maximum>limits.maximumPages||initial>maximum) throw RangeError("invalid memory range");
   const e=instance?.exports;
-  const mapHandles=e && contract.maps?.native==="host" ? options.maps : undefined;
-  if(e && contract.maps?.native==="host" &&
-     (typeof mapHandles?.create!=="function" || typeof mapHandles?.entries!=="function"))
-    throw TypeError("host map runner requires maps.create and maps.entries");
+  const mapImports=e && contract.maps?.native==="host" ? contract.maps.imports : [];
+  const mapHandles=mapImports?.length ? options.maps : undefined;
+  // The runner creates handles on input and resolves them on output.
+  if(mapImports?.includes("app_map_entries") && typeof mapHandles?.create!=="function")
+    throw TypeError("host map input requires maps.create");
+  if(mapImports?.includes("app_map_create") && typeof mapHandles?.entries!=="function")
+    throw TypeError("host map output requires maps.entries");
   const base=e ? e.__heap_base.value : 0;
   let pages=e ? e.memory.buffer.byteLength/65536 : initial;
   if(pages>maximum)throw RangeError("instance exceeds configured cap");
