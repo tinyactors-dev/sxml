@@ -13,6 +13,9 @@ queries={
     'version': ('xquery version "4.0"; declare namespace d="urn:case"; declare function d:f(){(: ; :) 7}; d:f()','7'),
     'boundary': ('declare boundary-space preserve; string(<e>   <a/>   </e>)', '"      "'),
     'empty-order': ('declare default order empty greatest; (for $i in (1,2) order by (if ($i eq 1) then () else $i) return $i)[1]', '2'),
+    'unused-external': ('declare variable $x external; 42','42'),
+    'default-external': ('declare variable $x as xs:integer external := 41; $x+1','42'),
+    'unbound-external': ('declare variable $x external; try {$x} catch err:XPDY0002 {17}','17'),
     'literal': ('"declare variable $case"', '"declare variable $case"'),
 }
 with tempfile.TemporaryDirectory() as tmp:

@@ -93,6 +93,9 @@ def declared(n):
 
 
 def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='auto'):
+    level=os.environ.get('SXML_APP_OPT_LEVEL','2')
+    need(level in ('0','1','2','3','s'),'invalid C/Wasm optimization level')
+    optimize='-O'+level
     a=E.parse(app).getroot()
     need(a.tag=='application' and not a.attrib and [c.tag for c in a] in
          (['interface','query'],['interface','stylesheet']),'expected interface and one source')
@@ -122,7 +125,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
         selectors=[(k,specification.get('initial-'+k)) for k in ('template','mode') if 'initial-'+k in specification.attrib]
         need(len(selectors)<=1,'a stylesheet invocation selects one template or mode')
         if selectors:sheet_entry=selectors[0]
-    else:need(set(specification.attrib)=={source_key},'invalid source declaration')
+    else:need(source_key in specification.attrib and set(specification.attrib)<={source_key,'argument'},'invalid source declaration')
     transform=specification.find('transform')
     if len(specification):
         need(generated and len(specification)==1 and transform is not None and
@@ -209,6 +212,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
         if request is None:
             ast=E.fromstring(sp.check_output([frontend,module,'--pattern-ast']))
             lib=ast.find('library_module')
+            need(lib is None or 'argument' not in specification.attrib,'a named input variable requires a main query module')
             if ast.find('main_module') is not None:
                 from .modules import resources
                 request=(module,resources(frontend,module,ast),'query',None)
@@ -274,7 +278,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             checked=link(checked_query(frontend,*request),frontend,stage,request)
             compiler=Compiler(checked,program,lower,assets)
             abi=(signatures[entry][0],[input_t],signatures[entry][2]) if input_t else signatures[entry]
-            compiler.compile(abi,is_sheet,folded,source_binding)
+            compiler.compile(abi,is_sheet,folded,source_binding,specification.get('argument'))
             seen.update(sigs)
         try:
             for f in prolog:
@@ -349,12 +353,12 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             if 'evaluation-clock' in c_choices:public['clock']='unix-milliseconds'
             (stage/'app.h').write_text('#pragma once\n#include <stdint.h>\nuint32_t app_init(uint32_t *words,uint32_t capacity);\nuint32_t app_run(uint32_t *words,uint32_t capacity,uint32_t input);\n'+map_header(c_choices)+(clock_header if 'clock' in public else ''))
         if target in ('native','all'):
-            sp.run([os.environ.get('CC','cc'),'-std=c17','-O2','-ffp-contract=off','-fno-math-errno','-ffreestanding','-fno-builtin','-c','app.c','-o','app.o'],cwd=stage,check=True)
+            sp.run([os.environ.get('CC','cc'),'-std=c17',optimize,'-ffp-contract=off','-fno-math-errno','-ffreestanding','-fno-builtin','-c','app.c','-o','app.o'],cwd=stage,check=True)
             sp.run([os.environ.get('AR','ar'),'rcs','libapp.a','app.o'],cwd=stage,check=True)
         if target in ('wasm','all'):
             memory_flags=[] if limits is None else [
                 '-Wl,-z,stack-size=262144',f'-Wl,--initial-memory={initial*65536}',f'-Wl,--max-memory={maximum*65536}']
-            sp.run([os.environ.get('ZIG','zig'),'cc','-target','wasm32-freestanding','-O2','-ffp-contract=off','-fno-math-errno','-nostdlib','-fno-builtin','app.c',
+            sp.run([os.environ.get('ZIG','zig'),'cc','-target','wasm32-freestanding',optimize,'-ffp-contract=off','-fno-math-errno','-nostdlib','-fno-builtin','app.c',
                     *memory_flags,*(['-Wl,--export=app_run_at'] if 'clock' in public else []),'-Wl,--no-entry','-Wl,--export=app_run','-Wl,--export=app_init','-Wl,--export-memory','-Wl,--export=__heap_base','-Wl,--strip-all','-o','app.wasm'],cwd=stage,check=True)
         if target in ('js','all'):
             javascript=emit(program,True,js_choices,map_config)

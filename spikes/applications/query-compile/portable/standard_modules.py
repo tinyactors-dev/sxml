@@ -49,6 +49,8 @@ def providers(n):
         yield 'uris', ('uri-internal','text-resource-uri',2)
         if name == 'csv-doc':
             yield 'csv', ('fn','parse-csv',arity)
+    elif name == 'base-uri':
+        yield 'uris', ('uri-internal','node-base',2)
     elif name == 'resolve-uri':
         yield 'uris', ('uri-internal','resolve-reference',3)
     elif name == 'json-to-xml':

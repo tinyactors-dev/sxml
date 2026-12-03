@@ -125,7 +125,7 @@ def source_tape(source,oracle,timeout):
     tape=[]
     def visit(row,parent):
         kind,name,uri,text,prefix,children=row;index=len(tape)
-        entry=dict(kind=kind,name=name,uri=uri,value=text,prefix=prefix,parent=parent)
+        entry=dict(kind=kind,name=name,uri=uri,value=text,prefix=prefix,parent=parent,baseUri='' if parent else source.as_uri())
         tape.append(entry)
         for child in children:visit(child,index+1)
         entry['last']=len(tape)
@@ -232,6 +232,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
     (work/'test.xsl').write_bytes(E.tostring(wrapper))
     contract=E.parse(str(COMPILER/'portable/tree.xml'))
     record=contract.find('.//record');E.SubElement(record,'field',name='prefix',type='string')
+    E.SubElement(record,'field',name='baseUri',type='string')
     contract.find('.//function').set('result','bool')
     entry=contract.find('query');entry.tag='stylesheet';entry.set('source','test.xsl')
     entry_name='Q{'+DRIVER+'}observe'

@@ -27,7 +27,7 @@ def register(c,preserve,inherit):
         result(b.branch(either(eq(kind,lit(ARRAY)),eq(kind,lit(MAP)))),kind)
         result(b,ZERO)
 
-    b=c.helper(symbol,['state','item','content','container'])
+    b=c.helper(symbol,['state','item','content','container','base'])
     content,container=reg('content'),reg('container')
     j=b.branch(eq(read(item),lit(JNODE)))
     new_value=j.bind(field(data(item),5))
@@ -68,8 +68,8 @@ def register(c,preserve,inherit):
     for kind in (DOC,ELEM):
         root=x.branch(eq(read(desc),lit(kind)))
         result(root,c.assemble(root,kind,True,field(desc,4),field(desc,5),
-                              c.empty_string,content,field(desc,8),item if kind==ELEM and preserve else None,preserve=preserve,inherit=inherit))
-    tree=x.record([c.empty,lit(0)] if c.observes_namespaces else [c.empty])
+                              c.empty_string,content,field(desc,8),item if kind==ELEM and preserve else None,preserve=preserve,inherit=inherit,base=reg('base')))
+    tree=c.new_tree(x)
     copied=box(x,NODE,x.record([read(desc),ZERO,ZERO,ONE,field(desc,4),field(desc,5),
                                  field(desc,6),tree,field(desc,8)]))
     nodes=x.vector([copied])
@@ -101,5 +101,6 @@ def lower(c,n,env,b):
         content=yes.bind(c.empty)
         evaluate=yes.branch(needed)
         evaluate.set(content,c.expr(n[2],env,evaluate))
-    yes.set(out,call(symbol,c.state,item,content,container))
+    base=c.string(c.static_base(n)) if c.observes_base else c.empty_string
+    yes.set(out,call(symbol,c.state,item,content,container,base))
     return out

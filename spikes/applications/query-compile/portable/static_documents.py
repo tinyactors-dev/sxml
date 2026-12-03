@@ -23,7 +23,7 @@ def parsed(executable,form,text):
     return json.loads(process.stdout)
 
 
-def specialize(c,b,form,arg):
+def specialize(c,b,form,arg,base):
     if arg.tag=='literal' and arg.get('value')==c.empty.get('value'):return c.empty
     known=c.known_sequences.get(arg.get('value'))
     if known is None:return None
@@ -35,10 +35,10 @@ def specialize(c,b,form,arg):
     tree=parsed(os.environ.get('SXML','sxml'),form,text)
     if tree=='FODC0006':return b.bind(fail('FODC0006'))
 
-    return materialize(c,b,tree)
+    return materialize(c,b,tree,base=base)
 
 
-def materialize(c,b,tree,prepare_source=False):
+def materialize(c,b,tree,prepare_source=False,base=''):
     rows=[]
     def visit(row,parent):
         kind,name,uri,text,prefix,children=row
@@ -49,5 +49,6 @@ def materialize(c,b,tree,prepare_source=False):
     visit(tree,0)
     tape=c.constant_words(rows)
     # Only the node descriptions are static. Every evaluation gets fresh node identities.
-    return c.operation(b,('literal-document',prepare_source),[tape],
-                       lambda bb,s:c.read_node_tape(bb,s,True,False,prepare_source))
+    origin=c.string(base) if c.observes_base else c.empty_string
+    return c.operation(b,('literal-document',prepare_source),[tape,origin],
+                       lambda bb,s,uri:c.read_node_tape(bb,s,True,False,prepare_source,uri))

@@ -31,7 +31,7 @@
     </xs:choice><xs:attribute name="entry" use="required" type="xs:NCName"/><xs:attribute name="input" type="xs:NCName"/></xs:complexType></xs:element>
     <xs:choice><xs:element name="query"><xs:complexType><xs:sequence><xs:element name="transform" minOccurs="0"><xs:complexType>
       <xs:attribute name="source" type="xs:string" use="required"/><xs:attribute name="stylesheet" type="xs:string" use="required"/>
-    </xs:complexType></xs:element></xs:sequence><xs:attribute name="source" type="xs:string"/><xs:attribute name="generator" type="xs:string"/></xs:complexType></xs:element>
+    </xs:complexType></xs:element></xs:sequence><xs:attribute name="source" type="xs:string"/><xs:attribute name="generator" type="xs:string"/><xs:attribute name="argument" type="xs:string"/></xs:complexType></xs:element>
     <xs:element name="stylesheet"><xs:complexType><xs:attribute name="source" type="xs:string" use="required"/>
       <xs:attribute name="initial-template" type="xs:string"/><xs:attribute name="initial-mode" type="xs:string"/>
       <xs:attribute name="input" default="auto"><xs:simpleType><xs:restriction base="xs:string">

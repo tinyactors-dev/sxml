@@ -80,7 +80,7 @@ def document(c,b,name,uri,asset):
         key=c.string(uri);entry=fn.bind(pool)
         loop=fn.child(node('while',entry))
         result(loop.branch(eq(data(entry),key)),field(entry,2));loop.set(entry,read(entry))
-        seq=materialize(c,fn,parsed['tree'],prepare_source=True)
+        seq=materialize(c,fn,parsed['tree'],prepare_source=True,base=uri)
         fn.write(c.state,lit(len(c.gs)+1),fn.record([pool,key,seq]))
         result(fn,seq)
     return b.bind(call(c.document_loaders[uri],c.state))

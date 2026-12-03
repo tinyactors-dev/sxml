@@ -9,6 +9,8 @@ from .integer_types import TYPES as INTEGER_TYPES
 from .string_types import TYPES as STRING_TYPES
 from .ir import Block, node, lit, reg, op, call, read, element
 
+DOCUMENT_FUNCTIONS=('csv-to-xml','json-to-xml')
+
 INT, STR, BOOL, NODE, ARRAY, MAP, CLOSURE, QNAME = range(1,9)
 WIDE, NEG, DEC, URI, UNTYPED = 9, 10, 11, 12, 13
 FLOAT, DOUBLE = 14, 15
@@ -650,13 +652,13 @@ class Compiler:
                 return lower(self,b,a(0),scope(self,n),parse=ns=='fn')
             if (ns,name)==('fn','static-base-uri') and len(n)==0:
                 return self.static_base_value(b,self.static_base(n))
-            if (ns,name)==('fn','resolve-uri'):
+            if ns=='fn' and name in ('resolve-uri',*DOCUMENT_FUNCTIONS):
                 return self.builtin(ns,name,[a(i) for i in range(len(n))],b,self.static_base(n))
             if ns=='closure-private' and name=='run-time-closure' and len(n)==1 and n[0].tag=='const':
                 constant=self.cs[n[0].get('id')]
                 if len(constant)==1 and constant[0].tag=='named-function':
                     ref=constant[0];pair=(ref.get('namespace'),ref.get('builtin',ref.get('name')))
-                    if pair in SENSITIVE or pair[0]=='fn' and pair[1] in ('static-base-uri','resolve-uri',*TEXT_READS):
+                    if pair in SENSITIVE or pair[0]=='fn' and pair[1] in ('static-base-uri','resolve-uri',*DOCUMENT_FUNCTIONS,*TEXT_READS):
                         key=self.reference_key(*pair,int(ref.get('arity')),n)
                         self.native_types[key]=ref.get('type')
                         target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
@@ -672,7 +674,7 @@ class Compiler:
                     return self.builtin(ns,name,args,b,self.static_base(n))
             if ns=='fn' and name in ('parse-xml','parse-xml-fragment') and len(args)==1:
                 from .static_documents import specialize
-                doc=specialize(self,b,name,args[0])
+                doc=specialize(self,b,name,args[0],self.static_base(n))
                 if doc is not None:return doc
             if ns=='fn' and name=='op' and len(args)==1:
                 known=self.known_sequences.get(args[0].get('value'))
@@ -1194,7 +1196,7 @@ class Compiler:
         from .lexical_qnames import SENSITIVE,scope
         context=scope(self,n) if (ns,name) in SENSITIVE else self.default_collation(n)
         from .resources import TEXT_READS
-        if ns=='fn' and name in ('static-base-uri','resolve-uri',*TEXT_READS):context=self.static_base(n)
+        if ns=='fn' and name in ('static-base-uri','resolve-uri',*DOCUMENT_FUNCTIONS,*TEXT_READS):context=self.static_base(n)
         return (ns,name,arity,context)
 
     def static_base(self,n=None):
@@ -1230,6 +1232,15 @@ class Compiler:
             out=b.bind(self.empty);present=b.branch(read(text))
             present.set(out,value(present,URI,data(element(text,lit(0)))))
             return out
+        if (ns,name,arity)==('fn','base-uri',1):
+            out=b.bind(self.empty)
+            present=b.branch(read(s))
+            desc=typed(present,single(present,s),NODE)
+            origin=field(field(desc,7),2)
+            found=self.invoke(present,self.standard['uri-internal','node-base',2],
+                              [s,value(present,STR,origin)],active=lit(0))
+            present.set(out,found)
+            return out
         if (ns,name,arity)==('fn','static-base-uri',0):return self.static_base_value(b,default)
         if (ns,name) in (('xslt-private','for-each-group'),('xquery-private','group-by')):
             # A grouping specification uses an empty URI for its lexical default.
@@ -1240,7 +1251,12 @@ class Compiler:
                 push(bb,uris,uri)
             each(b,args[2],resolve)
             args=[*args[:2],finish(b,uris)]
-        if (ns,name,arity) in self.standard:return self.invoke(b,self.standard[ns,name,arity],args)
+        if (ns,name,arity) in self.standard:
+            answer=self.invoke(b,self.standard[ns,name,arity],args)
+            if name=='csv-to-xml' and self.observes_base:
+                present=b.branch(read(answer))
+                present.write(field(data(element(answer,lit(0))),7),lit(2),self.string(default))
+            return answer
         if self.calendars and ns=='fn':
             from .calendar_values import ADJUST, COMPONENTS, adjust, combine, component, library, month_length, pack
             from .evaluation_clock import CURRENT, current
@@ -1285,6 +1301,8 @@ class Compiler:
                 from .json_values import ESCAPE
                 escaped=value(given,BOOL,field(params[0],ESCAPE) if params else lit(0))
                 parsed=self.invoke(given,self.standard['json-internal','json-document',2],[parsed,escaped])
+                if self.observes_base:
+                    given.write(field(data(element(parsed,lit(0))),7),lit(2),self.string(default))
             given.set(out,parsed);return out
         if (ns,name) in (('xs','QName'),('fn','parse-QName')) and arity==1:
             from .lexical_qnames import lower
@@ -1737,11 +1755,19 @@ class Compiler:
             from .function_names import register
             register(self)
 
+    def new_tree(self,b,own=False,base=None):
+        fields=[self.empty]
+        if self.observes_namespaces or self.observes_base:
+            fields.append(lit(int(own)))
+        if self.observes_base:
+            fields.append(base if base is not None else self.empty_string)
+        return b.record(fields)
+
     def document(self,b,src):
         # Reconstruct identity, parent and document order once from the public
         # element/attribute tape. Node fields: kind, rank, parent, past-end,
         # local name, URI and string value. This boundary has no text events.
-        tree=b.record([self.empty,lit(0)] if self.observes_namespaces else [self.empty]);nodes=builder(b);mapped=vector_space(b,read(src))
+        tree=self.new_tree(b);nodes=builder(b);mapped=vector_space(b,read(src))
         def create(bb,kind,parent,name,uri,text):
             rank=bb.bind(read(nodes))
             d=bb.record([lit(kind),rank,parent,add1(rank),name,uri,text,tree,self.empty_string])
@@ -1797,11 +1823,18 @@ class Compiler:
     def node_tape(self,b,src):
         fields=list(self.lower.records.get('Node',{}).items())
         base=[('kind','u32'),('parent','u32'),('last','u32'),('name','string'),('uri','string'),('value','string')]
-        need(fields in (base,[*base,('prefix','string')]),'invalid Node boundary')
-        return self.read_node_tape(b,src,len(fields)>len(base),True,True)
+        has_prefix=('prefix','string') in fields
+        has_base=('baseUri','string') in fields
+        expected=base+([('prefix','string')] if has_prefix else [])+([('baseUri','string')] if has_base else [])
+        need(fields==expected,'invalid Node boundary')
+        origin=None
+        if has_base and self.observes_base:
+            require(b,read(src))
+            origin=field(element(src,lit(0)),len(fields)-1)
+        return self.read_node_tape(b,src,has_prefix,True,True,origin)
 
-    def read_node_tape(self,b,src,has_prefix,set_context,prepare_source=False):
-        require(b,read(src));tree=b.record([self.empty,lit(0)] if self.observes_namespaces else [self.empty]);items=vector_space(b,read(src))
+    def read_node_tape(self,b,src,has_prefix,set_context,prepare_source=False,base=None):
+        require(b,read(src));tree=self.new_tree(b,base=base);items=vector_space(b,read(src))
         def row(bb,r,i):
             kind=bb.bind(read(r));parent=bb.bind(field(r,1));end=bb.bind(field(r,2))
             require(bb,both(op('le',kind,lit(NAMESPACE)),both(op('gt',end,i),op('le',end,read(src)))))
@@ -1952,6 +1985,7 @@ class Compiler:
         wild=any(len(test.attrib)==1 for c in catches for test in c.findall('test'))
         self.error_slot=len(self.gs)+int(self.uses_document_pool)+1 if details or wild else 0
         self.location_slot=self.error_slot+1 if details else 0
+        self.observes_base=any(n.get('builtin',n.get('name'))=='base-uri' and n.get('namespace')=='fn' for n in nodes)
         self.observes_namespaces=any(n.tag=='namespace_constructor' or n.get('axis')=='namespace' or n.get('builtin') in
                                      ('in-scope-prefixes','in-scope-namespaces','namespace-uri-for-prefix','resolve-QName') for n in nodes)
         self.jnodes=any(n.get('builtin') in ('jtree','members','of-members','jvalue','jkey') or
@@ -1970,11 +2004,17 @@ class Compiler:
         self.record_annotations=any(n.get('type','').startswith('record-type-') for n in nodes)
         self.integer_annotations=any(n.get('type') in INTEGER_TYPES or n.get('namespace')=='xs' and n.get('name') in INTEGER_TYPES for n in nodes)
 
-    def compile(self,signature,sheet=False,folded=None,source_binding='auto'):
+    def compile(self,signature,sheet=False,folded=None,source_binding='auto',argument=None):
         for m in [self.unit,*self.unit.findall('module')]:
             need(m.get('collation','') in ('',*COLLATIONS),'unsupported default collation')
         symbol,types,ret=signature;need(len(types)==1,'checked unit expects one input boundary')
         inputs=[g for g in self.gs.values() if g.get('external')=='1' or g.get('parameter')=='1']
+        if argument is not None:
+            def expanded(g):
+                return 'Q{'+g.get('variableUri','')+'}'+g.get('variable','')
+            name=argument if argument.startswith('Q{') else 'Q{}'+argument
+            inputs=[g for g in inputs if expanded(g)==name]
+            need(len(inputs)==1,'input variable must name a declared external variable: '+argument)
         document_input=sheet and types[0] in ('array:Node','array:Element')
         if source_binding=='source':need(document_input,'principal source needs a document tape')
         if source_binding in ('source','none'):
@@ -2114,6 +2154,7 @@ class Compiler:
         try:content=self.expr(n[2],env,b) if len(n)>2 and n[2].tag!='binding' else self.empty
         finally:self.enclosing_namespaces=enclosing
         if not self.observes_namespaces:bindings=()
+        base=self.static_base(n) if self.observes_base and kind in (DOC,ELEM) else ''
         def build(block,local,namespace,raw,items,prefix):
             text=self.empty_string
             if kind in (TEXT,ATTR):
@@ -2126,11 +2167,11 @@ class Compiler:
                                 call('string_eq',namespace,self.string('http://www.w3.org/XML/1998/namespace')))
                     block.branch(xml_id).set(text,call('normalize',text))
             return self.assemble(block,kind,xslt,local,namespace,text,items,prefix,bindings=bindings,
-                                 preserve=(flags & 1)==0,inherit=(flags & 2)==0,own=bool(flags & 128))
-        return self.operation(b,('construct',kind,flags,bindings),[name,uri,raw,content,prefix],build)
+                                 preserve=(flags & 1)==0,inherit=(flags & 2)==0,own=bool(flags & 128),base=self.string(base))
+        return self.operation(b,('construct',kind,flags,bindings,base),[name,uri,raw,content,prefix],build)
 
-    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True,inherit=True,own=False):
-        tree=b.record([self.empty,lit(int(own))] if self.observes_namespaces else [self.empty]);buf=builder(b)
+    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True,inherit=True,own=False,base=None):
+        tree=self.new_tree(b,own,base);buf=builder(b)
         parts=[lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree,self.empty_string if prefix is None else prefix]
         if self.observes_namespaces:parts.append(lit(0))
         desc=b.record(parts)

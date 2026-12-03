@@ -10,6 +10,7 @@ import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
+import os
 import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -144,7 +145,7 @@ class StaticSyntaxError(ValueError):
         super().__init__('standalone syntax '+code)
 
 
-def split_main_module(query, work, timeout):
+def split_main_module(query, work, timeout, bindings=()):
     """Use SXML's syntax spans to preserve complete declarations and expression text."""
     if not re.search(r'\b(?:declare|import|xquery\s+version)\b',query):
         return '', '', query, False
@@ -166,7 +167,8 @@ def split_main_module(query, work, timeout):
                 'base_uri_declaration','boundary_space_declaration','ordering_mode_declaration','empty_order_declaration',
                 'decimal_format_declaration','default_collation_declaration','construction_declaration','copy_namespaces_declaration'):
             raise ValueError('standalone '+decl.get('kind'))
-        if decl.get('external')=='1':raise ValueError('standalone external declaration')
+        if decl.get('external')=='1' and (bindings or decl.get('kind')!='variable_declaration'):
+            raise ValueError('standalone external declaration requires environment binding')
     version=root.find('version')
     end=int(version.get('end')) if version is not None else 0
     prefix=raw[:end].decode()
@@ -182,6 +184,7 @@ def run_set(path,work,report,target,timeout=None):
     envs={n.get('name'):(n,base) for doc,base in ((E.parse(ROOT/'catalog.xml').getroot(),ROOT),(root,path.parent))
           for n in doc.findall(NS+'environment')}
     manifest=E.parse(work/'app.xml')
+    manifest.find('query').set('argument','Q{urn:sxml:qt4:carrier}case')
     packaged={n.get('uri') for n in manifest.findall('./interface/resource')}
     def expose(file):
         uri=file.as_uri()
@@ -257,7 +260,7 @@ def run_set(path,work,report,target,timeout=None):
 
         alternatives=list(expect) if expect.tag==NS+'any-of' else [expect]
         codes=[x.get('code') for x in alternatives if x.tag==NS+'error']
-        try: version,declarations,expr,declares_base=split_main_module(expr,work,timeout)
+        try: version,declarations,expr,declares_base=split_main_module(expr,work,timeout,bindings)
         except StaticSyntaxError as problem:
             matched=problem.code in codes or '*' in codes
             report[name]=('passed' if matched else 'failed',str(problem))
@@ -366,6 +369,7 @@ def xml_report(reports,target,revision,timeout=None):
         return {key:str(tally[key]) for key in ('passed','failed','skipped')}
     overall=counts(status for suite in reports.values() for status,_ in suite.values())
     root=E.Element('conformance',revision=revision,targets=target,**overall)
+    if target=='all':root.set('optimization',os.environ.get('SXML_APP_OPT_LEVEL','2'))
     if timeout is not None:root.set('timeout',str(timeout))
     for name,cases in sorted(reports.items()):
         suite=E.SubElement(root,'suite',name=name,**counts(status for status,_ in cases.values()))
@@ -382,8 +386,9 @@ def read_completed(path,revision,target,timeout,suites,case_names):
     previous=E.parse(path).getroot()
     budget=None if timeout is None else str(timeout)
     if (previous.tag!='conformance' or previous.get('revision')!=revision or
-        previous.get('targets')!=target or previous.get('timeout')!=budget):
-        raise ValueError('existing report uses a different revision, target or case budget')
+        previous.get('targets')!=target or previous.get('timeout')!=budget or
+        target=='all' and previous.get('optimization','2')!=os.environ.get('SXML_APP_OPT_LEVEL','2')):
+        raise ValueError('existing report uses a different revision, target, optimization level or case budget')
     reports={}
     for old in previous.findall('suite'):
         name=old.get('name')

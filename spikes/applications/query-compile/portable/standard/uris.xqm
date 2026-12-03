@@ -181,3 +181,15 @@ declare function std:resolve-reference($href as xs:string?,$base as xs:string?,$
 declare function std:text-resource-uri($href as xs:string, $base as xs:string) as xs:string? {
     try { std:resolve-reference($href, $base, ()) } catch err:FORG0002 | err:FONS0005 { () }
 };
+
+declare function std:node-base($n as xnode(), $origin as xs:string) as xs:anyURI? {
+    if ($n instance of namespace-node() or
+        (empty($n/parent::node()) and not($n instance of (element() | document-node() | processing-instruction()))))
+    then () else
+    let $base := fold-left($n/ancestor-or-self::*/@xml:base, $origin,
+        function($parent,$attr) {
+            let $ref := string($attr)
+            return if ($parent eq '') then $ref else std:resolve-reference($ref,$parent,())
+        })
+    return if ($base eq '') then () else xs:anyURI($base)
+};
