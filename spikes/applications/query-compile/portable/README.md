@@ -92,7 +92,7 @@ With `input="source"`, the entry receives the boundary document as its principal
 
 Dynamic XPath source evaluation (`xsl:evaluate`) is excluded from compiled applications. This is a compilation-profile decision. Statically compiled closures and indirect calls execute through generated dispatch. The Code Mode application's own compiled guest parser also executes normally.
 
-The checked backend executes path predicates with focus, node order and identity, stable multi-key sorts, quantified expressions, closures, dynamic lookups, typed boundaries, error catches and stylesheet modes. Computed comments and processing instructions can be constructed and queried. Shallow copies support XML and JSON nodes. Stream, merge and general namespace construction still need executable rules.
+The checked backend executes path predicates with focus, node order and identity, stable multi-key sorts, quantified expressions, closures, dynamic lookups, typed boundaries, error catches and stylesheet modes. Computed comments and processing instructions can be constructed and queried. Shallow copies support XML and JSON nodes. Stream, merge and full namespace fixup still need executable rules.
 
 Finite decimals use a signed integer coefficient and a scale stored in the evaluation arena. Arithmetic, comparisons, casts, aggregation, decimal positions, and all nine rounding modes share these operations. Decimal division uses half-even rounding to the default SXML precision of at least 34 significant digits, increasing precision with the sizes of the operands up to the configured default of 10,000. Exhausting the caller's arena is a resource error. Extreme digit limits and all combinations of XDM types have yet to be qualified.
 
@@ -123,7 +123,7 @@ For a constant pattern in `fn:matches`, the build uses SXML’s regex parser and
 
 Compiled collation keys use the same three-byte primary weights as SXML for the codepoint, HTML ASCII case-insensitive and Unicode case-insensitive collations. Whole-token matching splits on XML whitespace. Relative collation URIs and UCA tailoring remain open. [Collation key tests](tests/collation_keys.py)
 
-Temporal values, user-defined schema types, general regex functions, Unicode Collation Algorithm tailoring, namespace fixup, general resource access and serialization remain open. The public ABI describes concrete shapes. The generic internal representation adds allocations when the program cannot use the unboxed route.
+User-defined schema types, general regex functions, Unicode Collation Algorithm tailoring, namespace fixup, general resource access and full serialization remain open. The public ABI describes concrete shapes. The generic internal representation adds allocations when the program cannot use the unboxed route.
 
 Performance depends on the residual program. Document tape scans, copying immutable arrays and materializing result batches can dominate their examples. The tests establish semantic agreement for the exercised inputs. Production throughput and latency need workload-specific benchmarks.
 
@@ -292,3 +292,5 @@ The six integer-formatting, clock, duration-conversion and month-length suites a
 The integer picture module implements both arities of `fn:format-integer`. Dynamic pictures select Unicode decimal digits, regular or irregular grouping, radix 2 through 36, alphabetic and Roman numerals, numbered symbols, or English cardinal and ordinal words. Number words use the English localization fallback. [Integer pictures](standard/integer-pictures.xqm) · [Runtime differential tests](tests/integer_pictures.py)
 
 The string module supplies `fn:pad-string` and `fn:trim-space`. All 59 cases in their two catalog suites pass on C, JS and Wasm. The graph module implements `fn:transitive-closure` in XQuery, taking a caller-supplied function and computing reachability in document order across cycles. The current linker supports closed, statically linked provider functions. It accepts function arguments and dynamic calls inside a provider. Linking provider globals, anonymous closures or structural type definitions across independent compilation units needs additional work. Application modules continue to use the ordinary language frontend. [String definitions](standard/strings.xqm) · [Graph definition](standard/graph.xqm) · [Cross-language tests](tests/standard_modules.py) · [Graph tests](tests/closure_graph.py)
+
+The compiler links an XQuery implementation of both arities of `fn:xml-to-json`. It validates the XML representation, checks escaped keys for duplicates, preserves the lexical precision of numbers, and supports indentation and solidus escaping. The same provider generates C, JS and Wasm. [Provider](standard/json-xml.xqm) · [Runtime tests](tests/xml_to_json.py)
