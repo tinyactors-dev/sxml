@@ -133,7 +133,7 @@ class StaticSyntaxError(ValueError):
 def split_main_module(query, work, timeout):
     """Use SXML's syntax spans to preserve complete declarations and expression text."""
     if not re.search(r'\b(?:declare|import|xquery\s+version)\b',query):
-        return '', '', query
+        return '', '', query, False
     raw=query.encode()
     path=work/'standalone-source.xq'
     path.write_bytes(raw)
@@ -145,10 +145,10 @@ def split_main_module(query, work, timeout):
     root=E.fromstring(run.stdout)
     body=root.find('body')
     if body is None:raise ValueError('standalone library module')
-    if root.find('version') is None and root.find('declaration') is None:return '', '', query
+    if root.find('version') is None and root.find('declaration') is None:return '', '', query, False
     for decl in root.findall('declaration'):
         if decl.get('kind') not in ('variable_declaration','function_declaration','namespace_declaration',
-                'boundary_space_declaration','ordering_mode_declaration','empty_order_declaration',
+                'base_uri_declaration','boundary_space_declaration','ordering_mode_declaration','empty_order_declaration',
                 'decimal_format_declaration','construction_declaration','copy_namespaces_declaration'):
             raise ValueError('standalone '+decl.get('kind'))
         if decl.get('external')=='1':raise ValueError('standalone external declaration')
@@ -158,7 +158,7 @@ def split_main_module(query, work, timeout):
     if prefix and not re.search(r"""['"]4\.0['"]""",prefix):
         raise ValueError('standalone earlier language version')
     start=int(body.get('start'))
-    return prefix, raw[end:start].decode(), raw[start:].decode()
+    return prefix, raw[end:start].decode(), raw[start:].decode(), any(d.get('kind')=='base_uri_declaration' for d in root.findall('declaration'))
 
 
 def run_set(path,work,report,target,timeout=None):
@@ -232,7 +232,7 @@ def run_set(path,work,report,target,timeout=None):
         expect=res[0];expr=test.text.strip()
         alternatives=list(expect) if expect.tag==NS+'any-of' else [expect]
         codes=[x.get('code') for x in alternatives if x.tag==NS+'error']
-        try: version,declarations,expr=split_main_module(expr,work,timeout)
+        try: version,declarations,expr,declares_base=split_main_module(expr,work,timeout)
         except StaticSyntaxError as problem:
             matched=problem.code in codes or '*' in codes
             report[name]=('passed' if matched else 'failed',str(problem))
@@ -246,7 +246,7 @@ def run_set(path,work,report,target,timeout=None):
         expr=environment(expr,bindings,context)
         if check:check=environment(check,bindings,context)
         prolog=''.join('declare namespace '+k+'='+xq(v)+';\n' for k,v in sorted(namespaces.items()))
-        if has_source:
+        if has_source and not declares_base:
             prolog='declare base-uri '+xq(path.as_uri())+';\n'+prolog
         prolog=version+'\n'+prolog+declarations+'\n' if version or declarations else prolog
         if check:identity_assertions[name]=(prolog,'let $result := ('+expr+') return boolean('+check+')')
