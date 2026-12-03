@@ -7,6 +7,8 @@ from qt4 import NS, run_set
 queries={
     'function': ('declare function local:encode($x) {$x || ";猫"}; local:encode("v")','"v;猫"'),
     'variable': ('declare variable $case := <q>π;猫</q>; string($case)','"π;猫"'),
+    'record': ('declare record local:R(x); local:R(42) instance of local:R','true()'),
+    'item-type': ('declare type local:T as (xs:integer | xs:string); 42 instance of local:T','true()'),
     'version': ('xquery version "4.0"; declare namespace d="urn:case"; declare function d:f(){(: ; :) 7}; d:f()','7'),
     'boundary': ('declare boundary-space preserve; string(<e>   <a/>   </e>)', '"      "'),
     'empty-order': ('declare default order empty greatest; (for $i in (1,2) order by (if ($i eq 1) then () else $i) return $i)[1]', '2'),
@@ -20,6 +22,9 @@ with tempfile.TemporaryDirectory() as tmp:
         case=E.SubElement(cases,NS+'test-case',name=name)
         E.SubElement(case,NS+'test').text=code
         E.SubElement(E.SubElement(case,NS+'result'),NS+'assert-eq').text=expected
+    case=E.SubElement(cases,NS+'test-case',name='live-record')
+    E.SubElement(case,NS+'test').text='declare record local:R(x); local:R(3)'
+    E.SubElement(E.SubElement(case,NS+'result'),NS+'assert-type').text='local:R'
     for name,expected in (('malformed-expected','XPST0003'),('malformed-other','XPST0008')):
         case=E.SubElement(cases,NS+'test-case',name=name)
         E.SubElement(case,NS+'test').text='declare(::)construction(::)Preserve; 1'
@@ -29,5 +34,6 @@ with tempfile.TemporaryDirectory() as tmp:
     report={}
     run_set(catalog,work,report,'js',90)
     assert all(report[name][0]=='passed' for name in queries),report
+    assert report['live-record'][0]=='passed',report
     assert report['malformed-expected'][0]=='passed' and report['malformed-other'][0]=='failed',report
     print(f'{len(report)} catalog prolog outcomes matched their expectations')

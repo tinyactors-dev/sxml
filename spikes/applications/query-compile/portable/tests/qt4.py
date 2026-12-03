@@ -46,6 +46,7 @@ declare function Q{urn:sxml:qt4:carrier}encode($items as item()*) as xs:string* 
       ("Q",concat("u",namespace-uri-from-QName($v)),concat("s",string($v)))
     else if ($v instance of array(*)) then
       ("[", for $i in 1 to array:size($v) return ("(",Q{urn:sxml:qt4:carrier}encode($v($i)),")"), "]")
+    else if ($v instance of record(*)) then "?"
     else if ($v instance of map(*)) then
       ("{", for $key in map:keys($v) return (Q{urn:sxml:qt4:carrier}encode($key),"(",Q{urn:sxml:qt4:carrier}encode($v($key)),")"), "}")
     else "?"
@@ -148,6 +149,7 @@ def split_main_module(query, work, timeout):
     if root.find('version') is None and root.find('declaration') is None:return '', '', query, False
     for decl in root.findall('declaration'):
         if decl.get('kind') not in ('variable_declaration','function_declaration','namespace_declaration',
+                'item_type_declaration','nominative_record_type_declaration',
                 'base_uri_declaration','boundary_space_declaration','ordering_mode_declaration','empty_order_declaration',
                 'decimal_format_declaration','construction_declaration','copy_namespaces_declaration'):
             raise ValueError('standalone '+decl.get('kind'))
