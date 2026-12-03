@@ -1,4 +1,5 @@
 module namespace std = "urn:sxml:compiler:standard:serialization";
+import module namespace json = "urn:sxml:compiler:standard:json-strings" at "json-strings.xqm";
 
 declare %private function std:reference($cp as xs:integer) as xs:string {
     let $digits := '0123456789ABCDEF'
@@ -73,4 +74,56 @@ declare function std:serialize-profile($input as item()*,$options as map(*)?) as
         else if ($separator instance of xs:string or $separator instance of xs:untypedAtomic or $separator instance of xs:anyURI)
              then string($separator)
         else error(xs:QName('err:XPTY0004')))
+};
+
+declare %private function std:flag($value as item()*,$default as xs:boolean) as xs:boolean {
+    if (empty($value)) then $default
+    else if ($value instance of xs:boolean) then $value
+    else if ($value instance of xs:untypedAtomic and normalize-space(string($value[1])) = ('true','1','false','0'))
+         then xs:boolean($value)
+    else error(xs:QName('err:XPTY0004'))
+};
+
+declare %private function std:quoted($value as xs:string,$solidus as xs:boolean) as xs:string {
+    '"'||json:escape($value,$solidus)||'"'
+};
+
+declare %private function std:json($v as item()*,$solidus as xs:boolean,$duplicates as xs:boolean,
+                                   $indent as xs:boolean,$level as xs:integer) as xs:string {
+    if (empty($v)) then 'null'
+    else if (count($v) gt 1) then error(xs:QName('err:SERE0023'))
+    else typeswitch ($v)
+    case jnode() return std:json(jvalue($v),$solidus,$duplicates,$indent,$level)
+    case map(*) | array(*) return
+        let $object := $v instance of map(*),
+            $keys := if ($object) then map:keys($v) else (),
+            $break := if ($indent) then codepoints-to-string(10)||string-join(for $i in 1 to $level return '  ') else '',
+            $entry := if ($indent) then $break||'  ' else '',
+            $pairs := if ($object) then
+                (if (not($duplicates) and count(distinct-values($keys ! string(.))) lt count($keys))
+                 then error(xs:QName('err:SERE0022'))
+                 else for $k in $keys return std:quoted(string($k),$solidus)||
+                          (if ($indent) then ': ' else ':')||std:json($v($k),$solidus,$duplicates,$indent,$level+1))
+                else for $i in 1 to array:size($v) return std:json($v($i),$solidus,$duplicates,$indent,$level+1)
+        return (if ($object) then '{' else '[')||
+               (if (empty($pairs)) then '' else $entry||string-join($pairs,','||$entry)||$break)||
+               (if ($object) then '}' else ']')
+    case node() return std:quoted(std:node($v,{}),$solidus)
+    case xs:float | xs:double return
+        let $d := xs:double($v)
+        return if ($d ne $d) then 'null' else if ($d eq xs:double('INF')) then '1e9999'
+               else if ($d eq xs:double('-INF')) then '-1e9999' else string($d)
+    case xs:boolean | xs:decimal return string($v)
+    case xs:QName return if ($v eq xs:QName('fn:null')) then 'null' else std:quoted(string($v),$solidus)
+    case xs:anyAtomicType return std:quoted(string($v),$solidus)
+    default return error(xs:QName('err:SERE0021'))
+};
+
+declare function std:serialize-json($input as item()*,$options as map(*)) as xs:string {
+    let $lines := std:flag($options?json-lines,false()),
+        $solidus := std:flag($options?escape-solidus,true()),
+        $duplicates := std:flag($options?allow-duplicate-names,false()),
+        $indent := std:flag($options?indent,false())
+    return if ($lines) then string-join(for $v in $input return std:json($v,$solidus,$duplicates,false(),0),codepoints-to-string(10))
+           else std:json($input,$solidus,$duplicates,$indent,0)
 };

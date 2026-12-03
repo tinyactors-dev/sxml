@@ -8,6 +8,7 @@ from .modules import checked_query
 PROVIDERS = {
     ('fn', 'serialize'): 'serialization',
     ('serialization-internal', 'serialize-profile'): 'serialization',
+    ('serialization-internal', 'serialize-json'): 'serialization',
     ('fn', 'xml-to-json'): 'json-xml',
     ('fn', 'path'): 'paths',
     ('fn', 'format-integer'): 'integer-pictures',
@@ -46,13 +47,14 @@ def link(unit, frontend, work):
         file = Path(__file__).parent/'standard'/(provider+'.xqm')
         driver = work/('standard-'+provider+'.xq')
         driver.write_text(f'import module namespace std="{uri}" at "{file.as_uri()}"; ()')
-        library = checked_query(frontend, driver, {file.as_uri(): file})
+        sources = {path.as_uri(): path for path in file.parent.glob('*.xqm')}
+        library = checked_query(frontend, driver, sources)
         attach(unit, library, uri, overloads)
 
 
 def attach(unit, library, uri, wanted):
-    available = {f.get('id'):f for f in library.findall('function') if f.get('uri') == uri}
-    pending = [idx for idx,f in available.items() if (f.get('name'), int(f.get('arity'))) in wanted]
+    available = {f.get('id'):f for f in library.findall('function') if f.get('uri')}
+    pending = [idx for idx,f in available.items() if f.get('uri') == uri and (f.get('name'), int(f.get('arity'))) in wanted]
     used = set()
     while pending:
         idx = pending.pop()
@@ -87,7 +89,7 @@ def attach(unit, library, uri, wanted):
         # XDM values. SXML has already checked the body and all its direct calls.
         f.set('type','function')
         overload=(f.get('name'), int(f.get('arity')))
-        if overload in wanted: f.set('standard',wanted[overload])
+        if f.get('uri') == uri and overload in wanted: f.set('standard',wanted[overload])
         for n in f.iter():
             need(n.tag not in ('function_definition','function_reference','global-ref','global_read') and
                  '-' not in n.get('type',''), 'compiler library body needs a cross-unit type or closure')

@@ -22,3 +22,20 @@ with tempfile.TemporaryDirectory() as tmp:
             try {serialize({'x':1})} catch * {local-name-from-QName($err:code)},
             try {serialize(codepoints-to-string(1))} catch * {local-name-from-QName($err:code)})''',
         [['cat','/'],['猫"&< >','&'],['\r\n\t\u0080\u2028',''],['','-']])
+
+    compare(Path(tmp),'serialize-json',BIND+"""
+        let $x := $s?1, $yes := $s?2 eq 'yes',
+            $v := [(), true(), 1234567890123, xs:decimal('1.234'), xs:float('0.1'),
+                   xs:double('-0'), xs:double('INF'),xs:double('-INF'),xs:double('NaN'),
+                   $x, [1,2], map{'text':$x},document {<r a="{$x}">{$x}</r>},
+                   xs:QName('fn:null'), jtree([1,2])],
+            $options := {'method':'json','indent':$yes,'escape-solidus':$yes}
+        return (serialize($v,$options), serialize((1,{},[1,2]),{'method':'json','json-lines':true(),'indent':true()}),
+            serialize((),{'method':'json'}),serialize((),{'method':'json','json-lines':true()}),
+            serialize([1,2],{'method':'json','indent':xs:untypedAtomic(if ($yes) then ' true ' else '0')}),
+            try {serialize(map{1:1,'1':2},{'method':'json','allow-duplicate-names':$yes})} catch * {local-name-from-QName($err:code)},
+            try {serialize([(1,2)],$options)} catch * {local-name-from-QName($err:code)},
+            try {serialize(attribute a {'v'},$options)} catch * {local-name-from-QName($err:code)},
+            try {serialize(name#1,$options)} catch * {local-name-from-QName($err:code)},
+            try {serialize($x,{'method':'json','indent':$x})} catch * {local-name-from-QName($err:code)})""",
+        [['cat','yes'],['a/猫"\\','no'],['\n\t\r\u0080','yes'],['','no']])

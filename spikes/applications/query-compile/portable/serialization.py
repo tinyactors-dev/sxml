@@ -61,8 +61,13 @@ def select(unit):
             else:
                 if is_serialize(node):
                     options = resolve(node[1], slots)
-                    if (isinstance(options, dict) and options.keys() <= {'method', 'item-separator'}
-                            and options.get('method', 'xml') in ('xml', 'text')):
-                        node.set('namespace', 'serialization-internal')
-                        node.set('builtin', 'serialize-profile')
+                    if isinstance(options, dict):
+                        method = options.get('method', 'xml')
+                        if method in ('xml', 'text') and options.keys() <= {'method', 'item-separator'}:
+                            node.set('namespace', 'serialization-internal')
+                            node.set('builtin', 'serialize-profile')
+                        elif (method == 'json' and options.keys() <= {
+                                'method', 'escape-solidus', 'allow-duplicate-names', 'json-lines', 'indent'}):
+                            node.set('namespace', 'serialization-internal')
+                            node.set('builtin', 'serialize-json')
                 pending.extend(('visit', child, None) for child in reversed(node))

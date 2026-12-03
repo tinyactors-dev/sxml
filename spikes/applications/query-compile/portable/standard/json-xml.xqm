@@ -1,34 +1,26 @@
 module namespace std = "urn:sxml:compiler:standard:json-xml";
+import module namespace json = "urn:sxml:compiler:standard:json-strings" at "json-strings.xqm";
 
 declare %private function std:invalid() { error(xs:QName('err:FOJS0006')) };
-declare %private function std:plain($text as xs:string,$solidus as xs:boolean) as xs:string {
-    string-join(for $c in string-to-codepoints($text)
-        return switch ($c)
-            case 34 return '\"' case 92 return '\\' case 8 return '\b' case 9 return '\t' case 10 return '\n'
-            case 12 return '\f' case 13 return '\r' case 47 return (if ($solidus) then '\/' else '/')
-            default return if ($c le 31 or ($c ge 127 and $c le 159)) then
-                 '\u00'||substring('0123456789ABCDEF',1+$c idiv 16,1)||substring('0123456789ABCDEF',1+$c mod 16,1)
-                 else codepoints-to-string($c))
-};
 declare %private function std:escaped($text as xs:string,$solidus as xs:boolean) as xs:string {
-    if (not(contains($text,'\'))) then std:plain($text,$solidus)
+    if (not(contains($text,'\'))) then json:escape($text,$solidus)
     else let $chunks := array{tokenize($text,'\\')}, $size := array:size($chunks),
              (: Consecutive backslashes form pairs, followed by at most one escape.
                 Keep their run boundaries so large strings use iteration. :)
              $ends := array{1,for $i in 2 to $size where $i eq $size or $chunks($i) ne '' return $i}
          return string-join(for $j in 1 to array:size($ends)
              let $at := $ends($j), $rest := $chunks($at)
-             return if ($j eq 1) then std:plain($rest,$solidus)
+             return if ($j eq 1) then json:escape($rest,$solidus)
              else let $run := $at - $ends($j - 1), $ch := substring($rest,1,1),
                       $pairs := string-join(for $i in 1 to ($run idiv 2) return '\\'),
                       $n := if ($ch eq 'u' and matches(substring($rest,2,4),'^[0-9A-Fa-f]{4}$')) then 5
                             else if ($ch ne '' and contains('"/bfnrt',$ch)) then 1 else 0
-                  return $pairs||(if ($run mod 2 eq 0) then std:plain($rest,$solidus)
+                  return $pairs||(if ($run mod 2 eq 0) then json:escape($rest,$solidus)
                                   else if ($n eq 0) then error(xs:QName('err:FOJS0007'))
-                                  else '\'||substring($rest,1,$n)||std:plain(substring($rest,$n+1),$solidus)))
+                                  else '\'||substring($rest,1,$n)||json:escape(substring($rest,$n+1),$solidus)))
 };
 declare %private function std:quote($s as xs:string,$escaped as xs:boolean,$solidus as xs:boolean) as xs:string {
-    '"' || (if ($escaped) then std:escaped($s,$solidus) else std:plain($s,$solidus)) || '"'
+    '"' || (if ($escaped) then std:escaped($s,$solidus) else json:escape($s,$solidus)) || '"'
 };
 declare %private function std:number($s as xs:string) as xs:string {
     if (not(matches($s,'^[+\-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+\-]?[0-9]+)?$'))) then std:invalid()
