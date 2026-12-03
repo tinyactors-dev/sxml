@@ -565,6 +565,20 @@ class Compiler:
                 compact=consume(self,n,env,b)
                 if compact is not None:return compact
             ns,name=n.get('namespace'),n.get('builtin',n.get('name'))
+            if ns=='fn' and name=='function-lookup' and n.find('lookup') is not None:
+                resolved=n.find('lookup')
+                if resolved.get('missing'):return self.empty
+                declared=resolved.get('function')
+                if declared:
+                    self.closures.add(declared);self.fn(declared)
+                    return value(b,CLOSURE,self.struct([int(declared)]))
+                namespace=resolved.get('namespace');local=resolved.get('builtin',resolved.get('name'))
+                need(namespace in ('fn','xs','array','map','math') and local!='load-xquery-module',
+                     'unsupported target for static function lookup')
+                key=self.reference_key(namespace,local,int(resolved.get('arity')),n)
+                self.native_types[key]=resolved.get('type')
+                target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
+                return value(b,CLOSURE,self.struct([target]))
             if ns=='fn' and name=='function-lookup' and len(n)>=2:
                 q=self.known_sequences.get(a(0).get('value'));ar=self.known_sequences.get(a(1).get('value'))
                 if (q is not None and len(q)==1 and q[0].tag=='qname' and

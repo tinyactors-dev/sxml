@@ -103,6 +103,8 @@ The compiler reads Unicode tables from its linked SXML frontend at build time. C
 
 Both arities of `fn:parse-json` compile to a scalar reader with an explicit container stack. Runtime options select duplicate handling, escaping, a fallback function, a null value and the numeric representation. Decimal and adaptive formats preserve non-exponent decimal input exactly. The liberal option uses the same RFC 8259 grammar as the linked SXML reader. [JSON lowering](json_values.py) · [Runtime option comparisons](tests/json_options.py)
 
+When a function lookup has a statically known QName and arity, the compiler consults the SXML function table in the original compilation unit. A resolved function item retains its signature and can escape and be called with run-time arguments. Lookup also recognizes declared functions visible to the caller and absent names in the standard function namespaces. Run-time-selected names, schema-defined constructors, and implicit-focus lookups remain open. [Function lookup tests](tests/function_lookup.py)
+
 Lexical QName casts and parsing resolve run-time strings in the namespaces visible at the call site. A named function item retains the bindings at its reference site, including bindings declared by an enclosing direct element constructor. SXML currently has a narrower namespace context for `xs:QName#1`, so a separate expected-result test checks a function that escapes its declaring scope. [QName tests](tests/lexical_qnames.py)
 
 A compiled catch can match a QName, a namespace or a local name. Its error map carries the original QName, caller-supplied description and value, and available source locations. Values retain node identity as they cross a catch or finally clause. Diagnostic wording for built-in operations is implementation-specific. [Runtime catch tests](tests/error_details.py)
@@ -131,7 +133,7 @@ The [lowering design](lowering-design.xml) assigns a proposed compiler route to 
 
 On the checked route, the HTTP/2 streaming test was run with 131,072 arena words and the protocol test with 1,048,576. The earlier unboxed fixtures use 16,384 and 131,072 respectively. These are passing test capacities. The smaller budgets exhausted the general representation during testing. The Code Mode memory limits were identical on both routes.
 
-The vendored XPath Functions and Operators catalog has 334 function entries, and the XSLT catalog has 26 more. Each shared `STATIC_CALL` can name a different one of those functions. Counting a call instruction as implemented says little about library coverage. Regex matching is one example of a standard function the checked backend still cannot compile.
+The vendored XPath Functions and Operators catalog has 334 function entries, and the XSLT catalog has 26 more. Each shared `STATIC_CALL` can name a different one of those functions. Counting a call instruction as implemented says little about library coverage. For example, a fixed regular expression can compile to a state table while a pattern supplied at run time still needs a matcher.
 
 ### One measured specialization
 

@@ -141,6 +141,8 @@ static void sem_lexical_scope(sxml_ir_namespace_binding_list list) {
 }
 static sxml_namespace_binding_view sem_namespaces;
 
+#include "static_lookup.inc"
+
 static void sem_expr(sxml_ir_expression_index id) {
     const sxml_ir_expression *e=sxml_ir_unit_get_expression(unit,id);
     const char *tag=sem_instruction[e->expression_kind];
@@ -151,7 +153,10 @@ static void sem_expr(sxml_ir_expression_index id) {
     K(ATOM): OPEN();sem_atom(e->atom);break;
     K(SEQUENCE): OPEN();sem_atoms(e->sequence);break;
     K(LET): printf(" slot=\"%u\"",e->let.variable.value);OPEN();
-        sem_expr(e->let.bound_expression);sem_expr(e->let.body);break;
+        sem_expr(e->let.bound_expression);{
+            lookup_binding row={e->let.variable.value,sxml_ir_unit_get_expression(unit,e->let.bound_expression),lookup_scope};
+            lookup_scope=&row;sem_expr(e->let.body);lookup_scope=row.outer;
+        }break;
     K(CONDITIONAL): OPEN();sem_atom(e->conditional.condition);sem_expr(e->conditional.then_branch);sem_expr(e->conditional.else_branch);break;
     K(MAP): sem_focus(e->map.focus);printf(" flags=\"%u\"",e->map.flags);OPEN();sem_atom(e->map.input);sem_expr(e->map.body);break;
     K(FILTER): sem_focus(e->filter.focus);OPEN();sem_atom(e->filter.input);sem_expr(e->filter.predicate);break;
@@ -183,7 +188,7 @@ static void sem_expr(sxml_ir_expression_index id) {
         OPEN();sem_atom(e->unary.operand);break;
     K(BINARY): printf(" op=\"%s\" module=\"%u\"",sem_binary_op[e->binary.operator],e->binary.module_number);OPEN();
         sem_atom(e->binary.left_operand);sem_atom(e->binary.right_operand);break;
-    K(STATIC_CALL): sem_target(e->static_call.target);printf(" module=\"%u\"",e->static_call.module_number);sem_lexical_scope(e->static_call.namespace_bindings);OPEN();sem_atoms(e->static_call.arguments);break;
+    K(STATIC_CALL): sem_target(e->static_call.target);printf(" module=\"%u\"",e->static_call.module_number);sem_lexical_scope(e->static_call.namespace_bindings);OPEN();sem_atoms(e->static_call.arguments);sem_lookup(e);break;
     K(DYNAMIC_CALL): OPEN();sem_atom(e->dynamic_call.function_item);sem_atoms(e->dynamic_call.arguments);break;
     K(FUNCTION_DEFINITION): printf(" function=\"%u\"",e->function_definition.function.value);OPEN();break;
     K(FUNCTION_REFERENCE): sem_type(e->function_reference.signature);sem_target(e->function_reference.target);printf(" arity=\"%u\"",e->function_reference.arity);OPEN();break;
@@ -372,6 +377,7 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
     }
     for (unsigned i=1;i<unit->function_count;++i) {
         const sxml_ir_function *f=&unit->functions[i];
+        lookup_module=f->module_number;
         sem_namespaces=sxml_ir_unit_get_static_namespaces(unit);
         if (f->module_number && unit->modules[f->module_number].has_static_namespaces)
             sem_namespaces=unit->modules[f->module_number].static_namespaces;
