@@ -60,6 +60,9 @@
 #define SXML_ARENA_TREE_FIRST_SEGMENT_SHIFT 1U
 /* Enough segments for every node index below UINT32_MAX. */
 #define SXML_ARENA_TREE_SEGMENT_COUNT 32U
+/* Keep the first four segment pointers inline for fragments up to 30
+   nodes. Larger trees allocate the rest of the directory on demand. */
+#define SXML_ARENA_TREE_INLINE_SEGMENT_COUNT 4U
 /* The arena's block size when it can grow. Small: evaluation builds
    many one-element trees (each XQuery element constructor makes one), and
    the node segments, which double, outgrow it and get blocks of their
@@ -161,7 +164,8 @@ struct sxml_arena_tree {
     sxml_tree *tree;
 
     /* Nodes and their locations. */
-    sxml_arena_node *node_segments[SXML_ARENA_TREE_SEGMENT_COUNT];
+    sxml_arena_node *node_segments[SXML_ARENA_TREE_INLINE_SEGMENT_COUNT];
+    sxml_arena_node **extended_node_segments;
     /* SXML_ARENA_TREE_SEGMENT_COUNT pointers, made at the first node when
        keeps_locations; NULL otherwise. */
     sxml_source_location **location_segments;
@@ -520,10 +524,18 @@ static size_t sxml_arena_tree_segment_node_count(size_t segment_index) {
     return (size_t)SXML_ARENA_TREE_FIRST_SEGMENT_NODE_COUNT << segment_index;
 }
 
+static sxml_arena_node *const *sxml_arena_tree_node_segment(
+    const sxml_arena_tree *arena_tree, size_t segment_index) {
+    if (segment_index < SXML_ARENA_TREE_INLINE_SEGMENT_COUNT) {
+        return &arena_tree->node_segments[segment_index];
+    }
+    return &arena_tree->extended_node_segments[segment_index - SXML_ARENA_TREE_INLINE_SEGMENT_COUNT];
+}
+
 static sxml_arena_node *sxml_arena_tree_get_node(
     const sxml_arena_tree *arena_tree, uint32_t node_number) {
     sxml_segment_position position = sxml_arena_tree_locate(node_number);
-    return &arena_tree->node_segments[position.segment_index][position.offset];
+    return &(*sxml_arena_tree_node_segment(arena_tree, position.segment_index))[position.offset];
 }
 
 static sxml_source_location *sxml_arena_tree_get_location(
@@ -568,7 +580,26 @@ static sxml_status sxml_arena_tree_reserve_node(sxml_arena_tree *arena_tree) {
         sxml_arena_tree_locate(arena_tree->node_count);
     size_t segment_index = position.segment_index;
     size_t node_count = sxml_arena_tree_segment_node_count(segment_index);
-    if (arena_tree->node_segments[segment_index] == NULL) {
+    sxml_arena_node **segment;
+    if (segment_index < SXML_ARENA_TREE_INLINE_SEGMENT_COUNT) {
+        segment = &arena_tree->node_segments[segment_index];
+    } else {
+        if (arena_tree->extended_node_segments == NULL) {
+            const size_t byte_count = (SXML_ARENA_TREE_SEGMENT_COUNT - SXML_ARENA_TREE_INLINE_SEGMENT_COUNT) *
+                                      sizeof(sxml_arena_node *);
+            void *memory = NULL;
+            const sxml_status status = sxml_arena_tree_allocate(arena_tree,
+                (sxml_allocation_request){.byte_count = byte_count, .alignment = alignof(sxml_arena_node *)},
+                &memory);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            memset(memory, 0, byte_count);
+            arena_tree->extended_node_segments = memory;
+        }
+        segment = &arena_tree->extended_node_segments[segment_index - SXML_ARENA_TREE_INLINE_SEGMENT_COUNT];
+    }
+    if (*segment == NULL) {
         void *memory = NULL;
         sxml_status status = sxml_arena_tree_allocate_array(
             arena_tree,
@@ -579,7 +610,7 @@ static sxml_status sxml_arena_tree_reserve_node(sxml_arena_tree *arena_tree) {
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        arena_tree->node_segments[segment_index] = memory;
+        *segment = memory;
     }
     if (arena_tree->configuration.keeps_locations && arena_tree->location_segments == NULL) {
         void *memory = NULL;
