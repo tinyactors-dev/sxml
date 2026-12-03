@@ -6,6 +6,7 @@ from .modules import checked_query
 # The executable definitions and their supporting functions live in these
 # XQuery modules. Function arities come from SXML's checked module.
 PROVIDERS = {
+    ('fn', 'path'): 'paths',
     ('fn', 'format-integer'): 'integer-pictures',
     ('fn', 'pad-string'): 'strings',
     ('fn', 'trim-space'): 'strings',

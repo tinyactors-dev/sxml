@@ -1189,6 +1189,9 @@ class Compiler:
         if ns=='fn' and name=='document-uri' and arity==1:
             from .resources import document_uri
             return document_uri(self,b,s)
+        if ns=='fn' and name=='type-of' and arity==1:
+            from .type_information import sequence_type
+            return sequence_type(self,b,s)
         if ns=='fn' and name=='apply' and arity==2:
             self.uses_apply=True
             return b.bind(call('applyArguments',self.state,reg('active'),single(b,s),typed(b,single(b,args[1]),ARRAY)))
