@@ -1,0 +1,5 @@
+<conformance revision="2a2ed157bf1f8768021720e17b26b82b6d5fb0e0" targets="all" passed="17" failed="0" skipped="1" timeout="90.0">
+  <suite name="fn/static-base-uri" passed="17" failed="0" skipped="1">
+    <skipped case="fn-static-base-15">environment requires a resource or unsupported context</skipped>
+  </suite>
+</conformance>

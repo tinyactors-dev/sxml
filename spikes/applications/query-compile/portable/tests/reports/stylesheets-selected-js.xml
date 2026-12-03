@@ -1,5 +1,24 @@
-<conformance revision="9309ac392cbca51e0bff2cb8c0c116ce69f46375" targets="js" passed="220" failed="45" skipped="219">
-  <suite name="insn/apply-templates" passed="29" failed="2" skipped="22">
+<conformance revision="4217b3821c2b3e4247307bda6a47ccb7df7fd134" targets="js" passed="441" failed="75" skipped="252">
+  <suite name="decl/strip-space" passed="13" failed="0" skipped="17">
+    <skipped case="strip-space-001">assertion all-of</skipped>
+    <skipped case="strip-space-002">assertion error</skipped>
+    <skipped case="strip-space-003">assertion all-of</skipped>
+    <skipped case="strip-space-004">assertion all-of</skipped>
+    <skipped case="strip-space-005">assertion all-of</skipped>
+    <skipped case="strip-space-007">dependency feature schema_aware</skipped>
+    <skipped case="strip-space-008">dependency feature schema_aware</skipped>
+    <skipped case="strip-space-009">dependency feature schema_aware</skipped>
+    <skipped case="strip-space-019">dependency spec XSLT10 XSLT20</skipped>
+    <skipped case="strip-space-019a">assertion error</skipped>
+    <skipped case="strip-space-020">requires one principal stylesheet</skipped>
+    <skipped case="strip-space-022">assertion all-of</skipped>
+    <skipped case="strip-space-023">additional source configuration</skipped>
+    <skipped case="strip-space-024">assertion all-of</skipped>
+    <skipped case="strip-space-027">requires one principal stylesheet</skipped>
+    <skipped case="strip-space-028">assertion error</skipped>
+    <skipped case="strip-space-029">assertion all-of</skipped>
+  </suite>
+  <suite name="insn/apply-templates" passed="34" failed="0" skipped="19">
     <skipped case="apply-templates-001">assertion error</skipped>
     <skipped case="apply-templates-002">assertion error</skipped>
     <skipped case="conflict-resolution-0102a">dependency spec XSLT10 XSLT20</skipped>
@@ -12,20 +31,44 @@
     <skipped case="conflict-resolution-0110b">dependency spec XSLT10 XSLT20</skipped>
     <skipped case="conflict-resolution-0401a">dependency spec XSLT20</skipped>
     <skipped case="conflict-resolution-0401b">dependency spec XSLT20</skipped>
-    <skipped case="conflict-resolution-0702">prefix-sensitive XML assertion</skipped>
     <skipped case="conflict-resolution-1202a">dependency spec XSLT10 XSLT20</skipped>
     <skipped case="conflict-resolution-1202b">dependency spec XSLT10 XSLT20</skipped>
     <skipped case="conflict-resolution-1204">requires one principal stylesheet</skipped>
-    <skipped case="conflict-resolution-1301">prefix-sensitive XML assertion</skipped>
-    <skipped case="conflict-resolution-1401">prefix-sensitive XML assertion</skipped>
     <skipped case="conflict-resolution-1402">dependency feature schema_aware</skipped>
     <skipped case="conflict-resolution-1501">assertion all-of</skipped>
-    <failed case="conflict-resolution-1602">line 19, column 17, step: schema-annotated node test</failed>
-    <failed case="conflict-resolution-1603">line 19, column 17, step: schema-annotated node test</failed>
     <skipped case="conflict-resolution-1901">dependency spec XSLT20 XSLT30</skipped>
     <skipped case="conflict-resolution-1901a">assertion error</skipped>
   </suite>
-  <suite name="insn/choose" passed="50" failed="6" skipped="9">
+  <suite name="insn/array" passed="10" failed="2" skipped="25">
+    <skipped case="array-001">assertion all-of</skipped>
+    <skipped case="array-001b">dependency spec XSLT30</skipped>
+    <skipped case="array-002">assertion all-of</skipped>
+    <skipped case="array-002b">dependency spec XSLT30</skipped>
+    <skipped case="array-003">requires additional test invocation settings</skipped>
+    <skipped case="array-007">dependency feature streaming</skipped>
+    <skipped case="array-008">dependency feature streaming</skipped>
+    <skipped case="array-009b">dependency spec XSLT30</skipped>
+    <skipped case="array-010">requires additional test invocation settings</skipped>
+    <skipped case="array-011">requires additional test invocation settings</skipped>
+    <skipped case="array-012">requires additional test invocation settings</skipped>
+    <skipped case="array-013">requires additional test invocation settings</skipped>
+    <skipped case="array-014">requires additional test invocation settings</skipped>
+    <skipped case="array-015">requires additional test invocation settings</skipped>
+    <skipped case="array-016">requires additional test invocation settings</skipped>
+    <skipped case="array-017">requires additional test invocation settings</skipped>
+    <skipped case="array-020">assertion all-of</skipped>
+    <skipped case="array-020b">dependency spec XSLT30</skipped>
+    <skipped case="array-021">assertion error</skipped>
+    <failed case="array-022">line 9, column 36, static_call: resource '../../strm/docs/city-list.json' requires a packaged local file or a resource binding</failed>
+    <failed case="array-023">/tmp/sxml-parity-names/third_party/xslt40-test/tests/insn/array/array-023.xsl:23:20: err:XTSE0340: the text is not a pattern (XSLT 4.0, 6.3.1)</failed>
+    <skipped case="array-023b">dependency spec XSLT30</skipped>
+    <skipped case="array-024">assertion all-of</skipped>
+    <skipped case="array-024b">dependency spec XSLT30</skipped>
+    <skipped case="array-025">assertion all-of</skipped>
+    <skipped case="array-026">assertion all-of</skipped>
+    <skipped case="array-032">assertion error</skipped>
+  </suite>
+  <suite name="insn/choose" passed="54" failed="2" skipped="9">
     <skipped case="choose-0104">assertion error</skipped>
     <failed case="choose-0106">Error: portable query error 100</failed>
     <failed case="choose-0107">unsupported default collation</failed>
@@ -33,26 +76,20 @@
     <skipped case="choose-1802">assertion error</skipped>
     <skipped case="choose-1803">assertion error</skipped>
     <skipped case="choose-1804">assertion error</skipped>
-    <failed case="choose-4001">line 8, column 41, static_call: unsupported function current-date#0</failed>
-    <failed case="choose-4002">line 8, column 41, static_call: unsupported function current-date#0</failed>
-    <failed case="choose-4003">line 8, column 41, static_call: unsupported function current-date#0</failed>
     <skipped case="choose-4004">assertion error</skipped>
     <skipped case="choose-4101">assertion all-of</skipped>
-    <failed case="choose-4501">line 9, column 41, static_call: unsupported function current-date#0</failed>
     <skipped case="choose-4502">assertion error</skipped>
     <skipped case="choose-4503">assertion error</skipped>
   </suite>
-  <suite name="insn/copy" passed="33" failed="22" skipped="110">
+  <suite name="insn/copy" passed="56" failed="36" skipped="73">
     <skipped case="copy-0104">assertion error</skipped>
     <skipped case="copy-0105">assertion error</skipped>
-    <skipped case="copy-0401">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-0501">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-0601">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-0602">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-0603">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-0604">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-0605">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-0606">prefix-sensitive XML assertion</skipped>
+    <failed case="copy-0601">line 16, column 9, shallow_copy: unsupported xsl:copy namespace or validation flags</failed>
+    <failed case="copy-0602">line 29, column 9, shallow_copy: unsupported xsl:copy namespace or validation flags</failed>
+    <failed case="copy-0603">line 16, column 9, shallow_copy: unsupported xsl:copy namespace or validation flags</failed>
+    <failed case="copy-0604">line 29, column 9, shallow_copy: unsupported xsl:copy namespace or validation flags</failed>
+    <failed case="copy-0605">line 16, column 9, shallow_copy: unsupported xsl:copy namespace or validation flags</failed>
+    <failed case="copy-0606">line 29, column 9, shallow_copy: unsupported xsl:copy namespace or validation flags</failed>
     <skipped case="copy-0612">requires additional test invocation settings</skipped>
     <skipped case="copy-0613">requires additional test invocation settings</skipped>
     <skipped case="copy-0614">requires additional test invocation settings</skipped>
@@ -69,19 +106,14 @@
     <skipped case="copy-0625">requires additional test invocation settings</skipped>
     <skipped case="copy-0626">requires additional test invocation settings</skipped>
     <skipped case="copy-0627">requires additional test invocation settings</skipped>
-    <skipped case="copy-0701">expected XML includes DTD, comment or PI</skipped>
     <skipped case="copy-0901">dependency feature dtd</skipped>
-    <skipped case="copy-1001">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-1002">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-1003">expected XML includes DTD, comment or PI</skipped>
     <skipped case="copy-1201">stylesheet requires a DTD or entity declarations</skipped>
     <skipped case="copy-1202">stylesheet requires a DTD or entity declarations</skipped>
-    <skipped case="copy-1203">prefix-sensitive XML assertion</skipped>
+    <failed case="copy-1203">line 19, column 21, static_call: unsupported function fn:document#1</failed>
     <skipped case="copy-1206">assertion all-of</skipped>
     <skipped case="copy-1207">assertion all-of</skipped>
     <skipped case="copy-1209">assertion all-of</skipped>
     <skipped case="copy-1210">assertion error</skipped>
-    <failed case="copy-1211">line 11, column 12, namespace_constructor: no target rule for namespace_constructor</failed>
     <skipped case="copy-1212">assertion all-of</skipped>
     <skipped case="copy-1213">assertion all-of</skipped>
     <skipped case="copy-1214">assertion all-of</skipped>
@@ -94,48 +126,32 @@
     <skipped case="copy-1301">dependency feature dtd</skipped>
     <skipped case="copy-1401">dependency feature dtd</skipped>
     <failed case="copy-1501">original stylesheet failed its published assertion in SXML</failed>
-    <skipped case="copy-1601">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-1602">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-2101">expected XML includes DTD, comment or PI</skipped>
     <failed case="copy-2201">line 0, column 0, static_call: unsupported function other:key-name</failed>
     <failed case="copy-2202">line 0, column 0, static_call: unsupported function other:key-name</failed>
     <skipped case="copy-2203">assertion all-of</skipped>
-    <skipped case="copy-2301">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-2401">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-2402">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-2601">expected XML includes DTD, comment or PI</skipped>
     <skipped case="copy-2801">assertion all-of</skipped>
-    <skipped case="copy-2901">expected XML includes DTD, comment or PI</skipped>
     <skipped case="copy-3002">assertion error</skipped>
     <failed case="copy-3003">line 11, column 9, static_call: unsupported function other:accumulator-link</failed>
-    <skipped case="copy-3101">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-3102">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-3301">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-3302">prefix-sensitive XML assertion</skipped>
+    <failed case="copy-3101">compiled stylesheet failed its published assertion</failed>
+    <failed case="copy-3102">compiled stylesheet failed its published assertion</failed>
+    <failed case="copy-3302">compiled stylesheet failed its published assertion</failed>
     <skipped case="copy-3501">dependency feature namespace_axis</skipped>
-    <skipped case="copy-3601">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-3602">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-3603">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-3701">expected XML includes DTD, comment or PI</skipped>
     <skipped case="copy-3702">multiple or missing result assertions</skipped>
-    <failed case="copy-3801">original stylesheet failed its published assertion in SXML</failed>
     <skipped case="copy-3802">assertion all-of</skipped>
     <skipped case="copy-3803">assertion all-of</skipped>
     <skipped case="copy-3804">assertion all-of</skipped>
-    <skipped case="copy-4101">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-4102">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-4304">prefix-sensitive XML assertion</skipped>
+    <failed case="copy-4101">line 15, column 5, static_call: unsupported function replace#3</failed>
+    <failed case="copy-4102">line 17, column 5, static_call: unsupported function replace#3</failed>
     <skipped case="copy-4307">assertion error</skipped>
     <skipped case="copy-4308">assertion error</skipped>
     <skipped case="copy-4309">assertion error</skipped>
-    <skipped case="copy-4401">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-4501">prefix-sensitive XML assertion</skipped>
-    <skipped case="copy-4502">prefix-sensitive XML assertion</skipped>
+    <failed case="copy-4401">line 11, column 2, static_call: unsupported function replace#3</failed>
+    <failed case="copy-4501">compiled stylesheet failed its published assertion</failed>
+    <failed case="copy-4502">compiled stylesheet failed its published assertion</failed>
     <skipped case="copy-4601">assertion error</skipped>
     <skipped case="copy-4701">assertion error</skipped>
     <skipped case="copy-4702">assertion error</skipped>
-    <skipped case="copy-4801">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="copy-4802">expected XML includes DTD, comment or PI</skipped>
+    <failed case="copy-4802">compiled stylesheet failed its published assertion</failed>
     <skipped case="copy-4805">assertion error</skipped>
     <skipped case="copy-4901">assertion all-of</skipped>
     <skipped case="copy-5001">dependency feature schema_aware</skipped>
@@ -166,7 +182,7 @@
     <failed case="copy-5402">line 20, column 22, static_call: unsupported function serialize#2</failed>
     <failed case="copy-5403">line 21, column 22, static_call: unsupported function serialize#2</failed>
     <failed case="copy-5404">line 20, column 22, static_call: unsupported function serialize#2</failed>
-    <failed case="copy-5405">/workspace/sxml-apps-parity/third_party/xslt40-test/tests/insn/copy/copy-5405.xsl:16:16: err:SERE0023: the JSON method cannot write a sequence of more than one item</failed>
+    <failed case="copy-5405">/tmp/sxml-parity-names/third_party/xslt40-test/tests/insn/copy/copy-5405.xsl:16:16: err:SERE0023: the JSON method cannot write a sequence of more than one item</failed>
     <skipped case="copy-5501">assertion all-of</skipped>
     <skipped case="copy-5502">assertion all-of</skipped>
     <failed case="copy-5503">original stylesheet failed its published assertion in SXML</failed>
@@ -177,11 +193,11 @@
     <skipped case="element-0608">assertion error</skipped>
   </suite>
   <suite name="insn/for-each" passed="3" failed="3" skipped="0">
-    <failed case="for-each-array-001">/workspace/sxml-apps-parity/third_party/xslt40-test/tests/insn/for-each/for-each-array-001.xsl:9:34: err:XPTY0004: A lookup is applied to an item that is not a map or an array (XPath 4.0, section 4.7.3)</failed>
-    <failed case="for-each-array-002">/workspace/sxml-apps-parity/third_party/xslt40-test/tests/insn/for-each/for-each-array-002.xsl:9:10: err:XTDE1030: Two sort key values are not comparable (XSLT 4.0, 13.1.2)</failed>
-    <failed case="for-each-array-003">/workspace/sxml-apps-parity/third_party/xslt40-test/tests/insn/for-each/for-each-array-003.xsl:10:34: err:XPTY0004: A lookup is applied to an item that is not a map or an array (XPath 4.0, section 4.7.3)</failed>
+    <failed case="for-each-array-001">/tmp/sxml-parity-names/third_party/xslt40-test/tests/insn/for-each/for-each-array-001.xsl:9:34: err:XPTY0004: A lookup is applied to an item that is not a map or an array (XPath 4.0, section 4.7.3)</failed>
+    <failed case="for-each-array-002">/tmp/sxml-parity-names/third_party/xslt40-test/tests/insn/for-each/for-each-array-002.xsl:9:10: err:XTDE1030: Two sort key values are not comparable (XSLT 4.0, 13.1.2)</failed>
+    <failed case="for-each-array-003">/tmp/sxml-parity-names/third_party/xslt40-test/tests/insn/for-each/for-each-array-003.xsl:10:34: err:XPTY0004: A lookup is applied to an item that is not a map or an array (XPath 4.0, section 4.7.3)</failed>
   </suite>
-  <suite name="insn/iterate" passed="18" failed="3" skipped="30">
+  <suite name="insn/iterate" passed="20" failed="1" skipped="30">
     <skipped case="iterate-006">assertion error</skipped>
     <skipped case="iterate-007">assertion any-of</skipped>
     <skipped case="iterate-008">assertion error</skipped>
@@ -191,7 +207,6 @@
     <skipped case="iterate-012">assertion error</skipped>
     <skipped case="iterate-013">assertion error</skipped>
     <skipped case="iterate-014">assertion all-of</skipped>
-    <failed case="iterate-017">Error: portable query error 100</failed>
     <skipped case="iterate-018">assertion all-of</skipped>
     <skipped case="iterate-019">assertion all-of</skipped>
     <skipped case="iterate-020">assertion all-of</skipped>
@@ -209,75 +224,135 @@
     <skipped case="iterate-035">assertion all-of</skipped>
     <skipped case="iterate-036">assertion all-of</skipped>
     <skipped case="iterate-037">assertion error</skipped>
-    <failed case="iterate-045">line 38, column 12, static_call: unsupported function current-date#0</failed>
     <failed case="iterate-046">line 0, column 0, static_call: unsupported function other:accumulator-name</failed>
     <skipped case="iterate-047">assertion all-of</skipped>
     <skipped case="iterate-403">assertion all-of</skipped>
     <skipped case="iterate-901">assertion error</skipped>
     <skipped case="iterate-902">assertion error</skipped>
   </suite>
-  <suite name="insn/on-empty" passed="50" failed="2" skipped="20">
+  <suite name="insn/lre" passed="25" failed="2" skipped="8">
+    <failed case="lre-004">compiled stylesheet failed its published assertion</failed>
+    <skipped case="lre-011">requires additional test invocation settings</skipped>
+    <skipped case="lre-020">assertion error</skipped>
+    <skipped case="lre-021">assertion error</skipped>
+    <skipped case="lre-022">assertion error</skipped>
+    <failed case="lre-024">line 11, column 4, static_call: unsupported function replace#3</failed>
+    <skipped case="lre-025">assertion error</skipped>
+    <skipped case="lre-026">dependency feature higher_order_functions</skipped>
+    <skipped case="lre-027">assertion all-of</skipped>
+    <skipped case="lre-028">assertion all-of</skipped>
+  </suite>
+  <suite name="insn/on-empty" passed="57" failed="8" skipped="7">
     <skipped case="on-empty-003">assertion error</skipped>
     <skipped case="on-empty-004">assertion error</skipped>
     <skipped case="on-empty-007">assertion error</skipped>
-    <skipped case="on-empty-105">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="on-empty-105a">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="on-empty-105b">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="on-empty-105c">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="on-empty-105d">expected XML includes DTD, comment or PI</skipped>
-    <failed case="on-empty-106e">line 6, column 37, static_call: unsupported function current-date#0</failed>
-    <skipped case="on-empty-107">prefix-sensitive XML assertion</skipped>
-    <skipped case="on-empty-107a">prefix-sensitive XML assertion</skipped>
-    <skipped case="on-empty-107b">prefix-sensitive XML assertion</skipped>
-    <skipped case="on-empty-107c">prefix-sensitive XML assertion</skipped>
-    <skipped case="on-empty-107d">prefix-sensitive XML assertion</skipped>
-    <skipped case="on-empty-107e">prefix-sensitive XML assertion</skipped>
+    <failed case="on-empty-105">line 7, column 17, static_call: unsupported function replace#3</failed>
+    <failed case="on-empty-105a">line 7, column 17, static_call: unsupported function replace#3</failed>
+    <failed case="on-empty-105b">line 7, column 17, static_call: unsupported function replace#3</failed>
+    <failed case="on-empty-105c">line 7, column 17, static_call: unsupported function replace#3</failed>
+    <failed case="on-empty-105d">line 7, column 17, static_call: unsupported function replace#3</failed>
     <skipped case="on-empty-113a">assertion assert-string-value</skipped>
     <skipped case="on-empty-113b">assertion assert-string-value</skipped>
     <skipped case="on-empty-114a">assertion assert-string-value</skipped>
     <skipped case="on-empty-114b">assertion assert-string-value</skipped>
-    <skipped case="on-empty-115a">expected XML includes DTD, comment or PI</skipped>
-    <failed case="on-empty-115b">/workspace/sxml-apps-parity/third_party/xslt40-test/tests/insn/on-empty/on-empty-115b.xsl:15:13: err:XTDE0925: xsl:namespace binds xml or xmlns, or another prefix to their namespaces (XSLT 4.0, 11.7)</failed>
-    <skipped case="on-empty-115d">expected XML includes DTD, comment or PI</skipped>
+    <failed case="on-empty-115a">line 15, column 11, static_call: unsupported function replace#3</failed>
+    <failed case="on-empty-115b">/tmp/sxml-parity-names/third_party/xslt40-test/tests/insn/on-empty/on-empty-115b.xsl:15:13: err:XTDE0925: xsl:namespace binds xml or xmlns, or another prefix to their namespaces (XSLT 4.0, 11.7)</failed>
+    <failed case="on-empty-115d">line 14, column 11, static_call: unsupported function replace#3</failed>
   </suite>
   <suite name="insn/on-non-empty" passed="11" failed="2" skipped="1">
     <failed case="on-non-empty-004">original stylesheet failed its published assertion in SXML</failed>
     <failed case="on-non-empty-005">original stylesheet failed its published assertion in SXML</failed>
     <skipped case="on-non-empty-013">assertion error</skipped>
   </suite>
-  <suite name="decl/strip-space" passed="10" failed="0" skipped="20">
-    <skipped case="strip-space-001">assertion all-of</skipped>
-    <skipped case="strip-space-002">assertion error</skipped>
-    <skipped case="strip-space-003">assertion all-of</skipped>
-    <skipped case="strip-space-004">assertion all-of</skipped>
-    <skipped case="strip-space-005">assertion all-of</skipped>
-    <skipped case="strip-space-007">dependency feature schema_aware</skipped>
-    <skipped case="strip-space-008">dependency feature schema_aware</skipped>
-    <skipped case="strip-space-009">dependency feature schema_aware</skipped>
-    <skipped case="strip-space-015">prefix-sensitive XML assertion</skipped>
-    <skipped case="strip-space-016">prefix-sensitive XML assertion</skipped>
-    <skipped case="strip-space-018">prefix-sensitive XML assertion</skipped>
-    <skipped case="strip-space-019">dependency spec XSLT10 XSLT20</skipped>
-    <skipped case="strip-space-019a">assertion error</skipped>
-    <skipped case="strip-space-020">requires one principal stylesheet</skipped>
-    <skipped case="strip-space-022">assertion all-of</skipped>
-    <skipped case="strip-space-023">additional source configuration</skipped>
-    <skipped case="strip-space-024">assertion all-of</skipped>
-    <skipped case="strip-space-027">requires one principal stylesheet</skipped>
-    <skipped case="strip-space-028">assertion error</skipped>
-    <skipped case="strip-space-029">assertion all-of</skipped>
+  <suite name="insn/sequence" passed="64" failed="9" skipped="24">
+    <failed case="sequence-0102">line 13, column 9, static_call: unsupported function replace#3</failed>
+    <failed case="sequence-0112">line 10, column 24, static_call: unsupported function fn:document#1</failed>
+    <skipped case="sequence-0113">dependency feature namespace_axis</skipped>
+    <skipped case="sequence-0119">dependency feature backwards_compatibility</skipped>
+    <failed case="sequence-0120">line 5, column 29, static_call: unsupported function fn:unordered#1</failed>
+    <skipped case="sequence-0128">assertion error</skipped>
+    <skipped case="sequence-0129">assertion error</skipped>
+    <skipped case="sequence-0130">assertion error</skipped>
+    <skipped case="sequence-0131">assertion error</skipped>
+    <skipped case="sequence-0132">assertion error</skipped>
+    <skipped case="sequence-0133">assertion error</skipped>
+    <skipped case="sequence-0134">assertion error</skipped>
+    <skipped case="sequence-0135">assertion error</skipped>
+    <skipped case="sequence-0136">assertion error</skipped>
+    <skipped case="sequence-0137">dependency spec XSLT20</skipped>
+    <skipped case="sequence-0138">assertion error</skipped>
+    <skipped case="sequence-0139">assertion error</skipped>
+    <failed case="sequence-0306">Error: portable query error 100</failed>
+    <failed case="sequence-0307">Error: portable query error 100</failed>
+    <failed case="sequence-0901">Error: portable query error 100</failed>
+    <failed case="sequence-1101">line 22, column 26, static_call: unsupported function format-number#2</failed>
+    <skipped case="sequence-1201">requires an environment other than one context document</skipped>
+    <failed case="sequence-1202">line 8, column 23, static_call: unsupported function fn:document#1</failed>
+    <skipped case="sequence-1204">requires an environment other than one context document</skipped>
+    <skipped case="sequence-1205">requires an environment other than one context document</skipped>
+    <failed case="sequence-2101">Error: portable query error 100</failed>
+    <skipped case="sequence-2401a">dependency spec XSLT20</skipped>
+    <skipped case="sequence-2401b">assertion error</skipped>
+    <skipped case="sequence-2402a">dependency spec XSLT20</skipped>
+    <skipped case="sequence-2403a">dependency spec XSLT20</skipped>
+    <skipped case="sequence-2501">assertion error</skipped>
+    <skipped case="sequence-2502">assertion error</skipped>
+    <skipped case="sequence-2504">dependency spec XSLT30</skipped>
   </suite>
-  <suite name="insn/where-populated" passed="16" failed="5" skipped="7">
-    <failed case="coco-003">line 49, column 22, cast: cast to registered-14</failed>
-    <failed case="coco-004">line 63, column 22, static_call: unsupported function current-date#0</failed>
-    <failed case="coco-005">line 79, column 22, static_call: unsupported function current-date#0</failed>
+  <suite name="insn/sort" passed="64" failed="6" skipped="13">
+    <skipped case="sort-002">assertion all-of</skipped>
+    <skipped case="sort-004">assertion all-of</skipped>
+    <failed case="sort-016">Error: portable query error 108</failed>
+    <failed case="sort-017">Error: portable query error 108</failed>
+    <failed case="sort-018">Error: portable query error 108</failed>
+    <skipped case="sort-027">assertion error</skipped>
+    <skipped case="sort-028">assertion any-of</skipped>
+    <skipped case="sort-029">assertion error</skipped>
+    <failed case="sort-043">Error: portable query error 108</failed>
+    <failed case="sort-049">Error: portable query error 108</failed>
+    <skipped case="sort-055">multiple or missing result assertions</skipped>
+    <failed case="sort-065">line 8, column 7, static_call: unsupported function replace#3</failed>
+    <skipped case="sort-067">assertion all-of</skipped>
+    <skipped case="sort-078">assertion error</skipped>
+    <skipped case="sort-079">assertion all-of</skipped>
+    <skipped case="sort-080">assertion error</skipped>
+    <skipped case="sort-081a">dependency spec XSLT30</skipped>
+    <skipped case="sort-081b">assertion all-of</skipped>
+    <skipped case="sort-082">assertion all-of</skipped>
+  </suite>
+  <suite name="insn/switch" passed="9" failed="0" skipped="3">
+    <skipped case="switch-007a">dependency spec XSLT20 XSLT30</skipped>
+    <skipped case="switch-901">assertion error</skipped>
+    <skipped case="switch-902">dependency spec XSLT20 XSLT30</skipped>
+  </suite>
+  <suite name="insn/text" passed="0" failed="0" skipped="20">
+    <skipped case="text-001">assertion all-of</skipped>
+    <skipped case="text-002">assertion all-of</skipped>
+    <skipped case="text-003">assertion all-of</skipped>
+    <skipped case="text-004">assertion all-of</skipped>
+    <skipped case="text-005">assertion all-of</skipped>
+    <skipped case="text-006">assertion all-of</skipped>
+    <skipped case="text-007">dependency feature backwards_compatibility</skipped>
+    <skipped case="text-008">dependency feature backwards_compatibility</skipped>
+    <skipped case="text-009">assertion all-of</skipped>
+    <skipped case="text-010">requires additional test invocation settings</skipped>
+    <skipped case="text-011">requires additional test invocation settings</skipped>
+    <skipped case="text-012">requires additional test invocation settings</skipped>
+    <skipped case="text-013">requires additional test invocation settings</skipped>
+    <skipped case="text-014">requires additional test invocation settings</skipped>
+    <skipped case="text-015">requires additional test invocation settings</skipped>
+    <skipped case="text-016">requires additional test invocation settings</skipped>
+    <skipped case="text-017">requires additional test invocation settings</skipped>
+    <skipped case="text-018">requires additional test invocation settings</skipped>
+    <skipped case="text-019">requires additional test invocation settings</skipped>
+    <skipped case="text-020">requires additional test invocation settings</skipped>
+  </suite>
+  <suite name="insn/where-populated" passed="21" failed="4" skipped="3">
     <failed case="coco-008">line 132, column 15, static_call: unsupported function replace#3</failed>
-    <skipped case="coco-015">prefix-sensitive XML assertion</skipped>
-    <failed case="coco-016">line 277, column 53, static_call: unsupported function current-date#0</failed>
     <skipped case="coco-017">assertion error</skipped>
-    <skipped case="coco-019">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="coco-020">expected XML includes DTD, comment or PI</skipped>
-    <skipped case="coco-100">prefix-sensitive XML assertion</skipped>
+    <failed case="coco-019">line 322, column 11, static_call: unsupported function replace#3</failed>
+    <failed case="coco-020">line 337, column 11, static_call: unsupported function replace#3</failed>
+    <failed case="coco-100">line 10, column 30, static_call: unsupported function fn:document#1</failed>
     <skipped case="coco-102">assertion error</skipped>
     <skipped case="coco-103">assertion all-of</skipped>
   </suite>
