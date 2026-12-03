@@ -89,6 +89,16 @@ target_link_libraries(sxml_cli PRIVATE sxml_program ${CMAKE_DL_LIBS})
 set_target_properties(sxml_cli PROPERTIES OUTPUT_NAME sxml)
 sxml_apply_project_flags(sxml_cli)
 
+add_executable(sxml_osm_projection "${PROJECT_SOURCE_DIR}/examples/indexed-pages/osm-projection.c")
+target_link_libraries(sxml_osm_projection PRIVATE sxml)
+set_target_properties(sxml_osm_projection PROPERTIES OUTPUT_NAME sxml-osm-projection)
+sxml_apply_project_flags(sxml_osm_projection)
+
+add_executable(sxml_osm_query "${PROJECT_SOURCE_DIR}/examples/indexed-pages/osm-projection-query.c")
+target_link_libraries(sxml_osm_query PRIVATE sxml)
+set_target_properties(sxml_osm_query PROPERTIES OUTPUT_NAME sxml-osm-query)
+sxml_apply_project_flags(sxml_osm_query)
+
 # Tests of the framework and of the executable live in tests/cli/ so that the
 # lint rules for tests apply to them; they are registered from here because
 # they need these targets and the test runner from tests/.

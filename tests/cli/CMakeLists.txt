@@ -14,7 +14,8 @@ if(NOT CMAKE_CROSSCOMPILING)
     find_package(Python3 QUIET COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
         add_test(NAME cli/indexed_pages
-            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/indexed-pages.py" $<TARGET_FILE:sxml_cli>)
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/indexed-pages.py"
+                $<TARGET_FILE:sxml_cli> $<TARGET_FILE:sxml_osm_projection> $<TARGET_FILE:sxml_osm_query>)
     endif()
 endif()
 

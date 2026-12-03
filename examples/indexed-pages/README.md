@@ -1,4 +1,4 @@
-# Indexed XML and EXI pages
+# Application-owned indexed pages
 
 Build a reusable store from XML, then read the pages a query needs. An
 XSLT stylesheet writes the pages and their directory. An XQuery module
@@ -85,3 +85,44 @@ and the pages each query actually opens. Page size trades off directory
 overhead, compression, and the cost of decoding extra records. The
 [OpenStreetMap benchmark](https://github.com/tinyactors-dev/sxml/tree/main/tests/bench/instructions/osm/storage)
 contains the Monaco and Luxembourg comparison and reproduction steps.
+
+## Project a fixed set of fields
+
+When an application repeatedly needs the same fields, it can also write
+them into fixed-width rows. This example keeps node IDs and coordinates,
+way IDs, references and tags, and relation IDs. A secondary index lists
+primary ways in document order. Node coordinates are signed integers in
+units of 0.0000001 degree.
+
+Native release archives include both example executables in this
+directory. With a checkout, build the executables alongside the CLI.
+
+```sh
+cmake --build /path/to/build --target sxml_cli sxml_osm_projection sxml_osm_query
+python3 indexed-pages.py --sxml /path/to/build/apps/sxml \
+  build-projection osm.xml osm-projection --builder /path/to/build/apps/sxml-osm-projection
+python3 indexed-pages.py --sxml /path/to/build/apps/sxml \
+  query-projection osm-projection join
+python3 indexed-pages.py --sxml /path/to/build/apps/sxml \
+  query-projection osm-projection lookup --id 102 --runner /path/to/build/apps/sxml-osm-query
+```
+
+The importer reads XML events sequentially and stages its files before
+publication. Each range directory entry gives the minimum and maximum
+ID in its page or block. Sorted unique IDs allow binary search. Other
+inputs scan all candidate ranges and preserve duplicate IDs in source
+order. The join groups references by page so one range can resolve
+multiple references. The XQuery version also coalesces nearby ranges.
+
+The default query runs the example's XQuery over EXPath binary and file
+functions. The optional native runner uses the same files through SXML's
+snapshot reader and passes the selected values to XPath for
+aggregation. Both produce the same results. The native executable
+can also be run directly from a published generation directory. Set
+`SXML_PROJECTION_METRICS=1` to print file names, requested bytes, and
+range call counts to standard error.
+
+Keep the source XML or the XML/EXI pages for arbitrary record queries
+and data outside this projection. The example's binary layout belongs
+to the application. Treat its files as trusted, immutable input after
+publication. See the [benchmark and reproduction steps](../../tests/bench/instructions/osm/storage/README.md#fixed-width-projection-from-a-fresh-process).

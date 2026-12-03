@@ -10,6 +10,8 @@ if sys.platform != "win32":
     import resource
 
 CLI = Path(sys.argv[1]).resolve()
+PROJECTION_BUILDER = Path(sys.argv[2]).resolve()
+PROJECTION_QUERY = Path(sys.argv[3]).resolve()
 TESTS = Path(__file__).resolve().parent
 SAMPLE = TESTS.parents[1] / "examples" / "indexed-pages"
 WRAPPER = [sys.executable, str(SAMPLE / "indexed-pages.py"), "--sxml", str(CLI)]
@@ -101,6 +103,19 @@ def main(directory):
     assert last["directories"] == ["directory-2.xml"] and last["pages"] == ["page-139.xml"]
     if sys.platform != "win32":
         interrupt_build(directory, many_store, current(many_store))
+
+    projected = directory / "projection"
+    run(WRAPPER, "build-projection", osm, projected, "--builder", PROJECTION_BUILDER)
+    for mode in ([], ["--runner", PROJECTION_QUERY]):
+        assert run(WRAPPER, "query-projection", projected, "join", *mode) == answer["answer"]
+        assert run(WRAPPER, "query-projection", projected, "lookup", "--id", 102, *mode) == "102|495000000|62000000"
+        assert run(WRAPPER, "query-projection", projected, "lookup", "--id", 999, *mode) == ""
+    generation = current(projected)
+    run(WRAPPER, "build-projection", broken, projected, "--builder", PROJECTION_BUILDER, succeeds=False)
+    assert current(projected) == generation and not list(projected.glob(".build-*"))
+    (projected / generation / "node-pages.bin").write_bytes(b"\x00")
+    for mode in ([], ["--runner", PROJECTION_QUERY]):
+        run(WRAPPER, "query-projection", projected, "lookup", "--id", 102, *mode, succeeds=False)
 
 
 with tempfile.TemporaryDirectory() as work:

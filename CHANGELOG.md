@@ -17,6 +17,10 @@ release are in `docs/RELEASE.md`.
 - An indexed-pages example builds application-owned XML or EXI pages
   with XSLT, then uses XQuery to open the pages needed for a lookup or
   join. The example is included in release archives.
+- The public XML parser can deliver builder events directly from a
+  host byte reader. The indexed-pages example uses it to build a
+  fixed-width OSM projection that can be queried through XQuery or a
+  native runner using SXML's snapshot reader and XPath.
 
 ### Fixed
 

@@ -87,6 +87,12 @@ its indexes remain queryable through the normal XDM interface. Their
 internal layout contains process-local addresses, so those scratch
 files have the lifetime of the owning document.
 
+Applications can send sequential input directly to a tree builder
+through `sxml_xml_parser_parse_reader()`. A builder can consume XML
+events without constructing a tree. The application supplies the
+existing byte reader, chooses its output format, and discards any
+staged output if reading or parsing fails.
+
 All five retained-query answers matched SQLite on Monaco and Luxembourg.
 The portable column gave the same Luxembourg count with both mapped and
 buffered input. The public storage tests also passed when built for
@@ -100,4 +106,11 @@ and its access plan in XQuery. It works with XML and EXI pages through
 the command line. The publication wrapper stages the generation and
 switches a local pointer after validation. The example can evolve its
 layout independently of the public storage callbacks.
+
+The same example includes a fixed-width projection for repeated OSM
+lookup and join workloads. The importer folds sequential events into
+rows and range directories. The native reader selects row ranges using
+the public snapshot callbacks and binds the results to XPath. The
+XQuery version reads the same layout through EXPath binary and file
+functions.
 [Example and tutorial](../examples/indexed-pages/README.md)

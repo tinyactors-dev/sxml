@@ -307,3 +307,85 @@ python3 "$suite/compare-fresh.py" --sxml "$build/apps/sxml" \
 The example's normal wrapper runs these transforms and validation, then
 publishes the generation. The benchmark times the transform on its own
 and can keep both output directories for repeated tests.
+
+## Fixed-width projection from a fresh process
+
+The fixed-width example stores the same OSM facts as the SQLite
+projection used above. It writes node IDs and coordinates, way IDs in
+source order, way references and tags, and relation IDs. For the join
+it indexes all primary ways in source order. The SQLite schema indexes
+every way tag by key and value. The comparison covers node lookup and
+one join over the indexed subset. Arbitrary XML record queries still
+use the original XML or the XML/EXI pages.
+
+| Dataset and query | SQLite warm / evicted | SXML native warm / evicted | SXML XQuery warm / evicted |
+| --- | ---: | ---: | ---: |
+| Monaco hit | 3.73 / 4.69 ms | 4.54 / 4.87 ms | 8.25 / 8.59 ms |
+| Monaco miss | 3.40 / 4.62 ms | 5.07 / 7.10 ms | 7.34 / 8.43 ms |
+| Monaco join | 4.42 / 14.02 ms | 4.38 / 8.70 ms | 15.61 / 19.07 ms |
+| Luxembourg hit | 3.75 / 5.02 ms | 4.74 / 5.80 ms | 8.81 / 12.98 ms |
+| Luxembourg miss | 3.72 / 6.73 ms | 3.92 / 5.11 ms | 7.56 / 9.10 ms |
+| Luxembourg join | 12.12 / 239.56 ms | 7.59 / 28.12 ms | 19.48 / 50.43 ms |
+
+Every answer matched the SQLite driver. Each median covers 11 fresh
+warm processes or seven fresh processes after store eviction. All
+evicted stores had zero resident file pages at the prelaunch check.
+Both SXML runs use the same files. The native runner resolves ranges
+through the public storage API and evaluates the result expression in
+XPath. The XQuery version uses the CLI and the EXPath file and binary
+functions. The native timings start at executable launch and exclude
+the optional Python wrapper.
+
+| Dataset | SQLite build / store | SXML build / store | SXML build peak RSS |
+| --- | ---: | ---: | ---: |
+| Monaco | 0.273 s / 3.44 MiB | 0.190 s / 2.02 MiB | 1.63 MiB |
+| Luxembourg | 24.15 s / 326 MiB | 15.00 s / 187.68 MiB | 1.88 MiB |
+
+SXML build times measure the streaming importer. SQLite build times
+include import and index transactions. The example's separate
+validation and pointer update add process startup and filesystem
+metadata operations. Publication uses an atomic pointer update on the
+local filesystem and makes no power-loss durability guarantee. Peak
+SQLite importer RSS on Luxembourg was 6.25 MiB. Fresh native SXML took
+up to 4.11 MiB for a lookup and 4.54 MiB for a join across the two
+datasets. The corresponding SQLite peaks were 1.83 MiB and 4.25 MiB.
+
+| Dataset and query | SXML range calls | SXML range bytes | SQLite cache misses | SQLite missed page bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Monaco hit | 3 | 4,160 | 4 | 16,384 |
+| Monaco miss | 1 | 64 | 4 | 16,384 |
+| Monaco join | 86 | 108,000 | 73 | 299,008 |
+| Luxembourg hit | 3 | 8,288 | 5 | 20,480 |
+| Luxembourg miss | 1 | 4,192 | 5 | 20,480 |
+| Luxembourg join | 216 | 379,184 | 1,322 | 5,414,912 |
+
+Read metrics come from separate invocations. SXML counts the bytes its
+positioned callback delivers. SQLite counts pager misses multiplied
+by its 4 KiB page size. Neither figure measures physical disk I/O or
+includes kernel readahead.
+
+### Reproduce the projection comparison
+
+Build the current SQLite driver and prepare the baseline as in the
+retained-query section above. With the same `build`, `cpu`, `inputs`,
+`results`, and `suite` variables:
+
+```sh
+cmake --build "$build" --target sxml_cli sxml_osm_projection sxml_osm_query
+projection_suite=$(cd "$suite" && pwd)
+for dataset in monaco luxembourg; do
+  store="$results/$dataset-projection"
+  mkdir -p "$store"
+  (cd "$store" && python3 "$projection_suite/measure-memory.py" --plain-output \
+    "$results/$dataset-projection-build" -- taskset -c "$cpu" \
+    "$build/apps/sxml-osm-projection" "$inputs/$dataset.osm")
+  id=$(head -1 "$results/sqlite/$dataset/ids.txt")
+  python3 "$suite/compare-fresh.py" --sxml "$build/apps/sxml" \
+    --sqlite "$results/sqlite-bench" --sqlite-db "$results/sqlite/$dataset/osm.sqlite" \
+    --sqlite-page-metrics --projection "$store" --projection-native "$build/apps/sxml-osm-query" \
+    --hit "$id" --output "$results/$dataset-projection-fresh" --cpu "$cpu" --warm-runs 11 --cold-runs 7
+done
+```
+
+The [example wrapper](../../../../../examples/indexed-pages/README.md#project-a-fixed-set-of-fields)
+adds validation and generation publication for normal application use.

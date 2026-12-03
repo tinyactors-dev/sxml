@@ -101,7 +101,11 @@ configure_and_build() {
     # sections, as javascript/size_budget measures the module).
     cmake -S "$repository_root" -B "$build_directory" -G Ninja \
         -DSXML_BUILD_TESTS=OFF -DSXML_BUILD_APPS=ON -DCMAKE_EXE_LINKER_FLAGS=-s "$@" >/dev/null
-    cmake --build "$build_directory" --target sxml_cli
+    if [ "$target" = wasm32-wasi ]; then
+        cmake --build "$build_directory" --target sxml_cli
+    else
+        cmake --build "$build_directory" --target sxml_cli sxml_osm_projection sxml_osm_query
+    fi
 }
 
 build_target() {
@@ -123,9 +127,19 @@ build_target() {
     cp "$repository_root/LICENSE" "$repository_root/README.md" "$stage/"
     cp "$repository_root/apps/sxml/README.md" "$stage/USAGE.md"
     mkdir -p "$stage/examples/indexed-pages"
-    for example_file in README.md indexed-pages.py build.xsl directory.xsl pages.xqm query.xq validate.xq inventory.xml osm.xml; do
+    for example_file in README.md indexed-pages.py build.xsl directory.xsl pages.xqm query.xq validate.xq \
+        inventory.xml osm.xml integer-pages.xqm projection.xq osm-projection.c osm-projection-query.c; do
         cp "$repository_root/examples/indexed-pages/$example_file" "$stage/examples/indexed-pages/"
     done
+    case $target in
+        wasm32-wasi) ;;
+        *-windows)
+            cp "$build_directory/apps/sxml-osm-projection.exe" "$build_directory/apps/sxml-osm-query.exe" \
+                "$stage/examples/indexed-pages/" ;;
+        *)
+            cp "$build_directory/apps/sxml-osm-projection" "$build_directory/apps/sxml-osm-query" \
+                "$stage/examples/indexed-pages/" ;;
+    esac
     # Owner, times and order fixed, so the archive depends only on its
     # files. The times are set on the staged files and the names listed
     # sorted, which both GNU tar and bsdtar (macOS) and zip accept; 1980

@@ -231,6 +231,14 @@ static void query_once(sqlite3 *db, const char *operation, const char *id) {
     if (answer == NULL || puts((const char *)answer) == EOF) fail("Could not write result");
     check(db, sqlite3_step(stmt), SQLITE_DONE);
     check(db, sqlite3_finalize(stmt), SQLITE_OK);
+    if (getenv("OSM_SQLITE_PAGE_METRICS") != NULL) {
+        int misses, highwater;
+        check(db, sqlite3_db_status(db, SQLITE_DBSTATUS_CACHE_MISS, &misses, &highwater, 0), SQLITE_OK);
+        sqlite3_stmt *page_size = prepare(db, "PRAGMA page_size");
+        check(db, sqlite3_step(page_size), SQLITE_ROW);
+        fprintf(stderr, "%d\t%d\n", misses, sqlite3_column_int(page_size, 0));
+        check(db, sqlite3_finalize(page_size), SQLITE_OK);
+    }
 }
 
 int main(int argc, char **argv) {
