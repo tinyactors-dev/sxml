@@ -169,7 +169,7 @@ For a JS caller driving a host-configured Wasm instance, `createRunner({maps:{cr
 
 ## Collection conformance
 
-The two reports cover all 898 cases in the 46 vendored QT4 map and array suites. Each report identifies the tested revision, gives per-suite totals and lists every failure and skip with its diagnostic. A pass in the three-target report requires the C, standalone JavaScript and core Wasm results to satisfy the catalog assertion. The standalone JS run at a later revision also preserves derived string and integer types through the test transport. [C, JS and Wasm](tests/reports/collections-all.xml) · [Standalone JS](tests/reports/collections-js.xml)
+The two reports cover all 898 cases in the 46 vendored QT4 map and array suites. Each report identifies the tested revision, gives per-suite totals and lists every failure and skip with its diagnostic. A pass in the three-target report requires the C, standalone JavaScript and core Wasm results to satisfy the catalog assertion. The runner preserves derived string and integer types. For results such as nodes that share a parent, it evaluates the published assertion against the live values in the compiled application and independently in SXML. [C, JS and Wasm](tests/reports/collections-all.xml) · [Standalone JS](tests/reports/collections-js.xml)
 
 ```sh
 python3 portable/tests/qt4.py --jobs 3 --target all 'map/*' 'array/*' --report build/collections.xml
