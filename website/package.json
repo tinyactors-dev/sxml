@@ -7,7 +7,7 @@
     "dev": "vitepress dev",
     "check:xsd": "node scripts/check-xsd-examples.mjs",
     "check:languages": "node scripts/check-language-examples.mjs",
-    "check:playground": "node scripts/check-estonia-playground.mjs",
+    "check:playground": "node scripts/check-estonia-playground.mjs && node scripts/check-migration-playground.mjs",
     "prebuild": "../tools/build-site-docs.sh && ../tools/build-book-listings.sh",
     "build": "vitepress build",
     "preview": "vitepress preview",

@@ -4,7 +4,18 @@ export type Shape =
   | { kind: 'line'; points: Coordinate[] }
   | { kind: 'polygon'; rings: Coordinate[][] }
 export type Row = Record<string, unknown>
-export type ResultView = 'map' | 'table' | 'raw'
+export type ResultView = 'map' | 'table' | 'source' | 'raw'
+export type SourceLanguage = 'typescript' | 'xml' | 'xquery' | 'diff' | 'text'
+export type SourceSpan = { start: number; end: number }
+export type SourceAnnotation = { id: string; offset: number; label: string }
+export type ResultDocument = {
+  name: string
+  text: string
+  language?: SourceLanguage
+  highlight?: SourceSpan
+  annotations?: SourceAnnotation[]
+}
+export type ViewerResult = { raw: string; structured?: unknown; truncated?: boolean; documents?: ResultDocument[] }
 
 export function isRow(value: unknown): value is Row {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -49,7 +60,7 @@ export function resultRows(result: unknown): { row: Row; shapes: Shape[] }[] {
     if (isRow(value) && value.type === 'Feature') {
       return { row: isRow(value.properties) ? value.properties : { type: 'Feature' }, shapes: shapesFor(value.geometry) }
     }
-    const row = isRow(value) ? value : { value }
+    const row: Row = isRow(value) ? value : { value }
     const point = coordinate([row.longitude ?? row.lon, row.latitude ?? row.lat])
     return { row, shapes: point ? [{ kind: 'point', point }] : shapesFor(value) }
   })

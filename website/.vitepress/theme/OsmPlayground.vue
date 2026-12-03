@@ -4,16 +4,15 @@ import { withBase } from 'vitepress'
 import CodeEditor from './CodeEditor.vue'
 import ResultMap from './ResultMap.vue'
 import ResultViewer from './ResultViewer.vue'
-import type { ResultView, Row } from './result-data'
+import type { ResultView, Row, ViewerResult } from './result-data'
 import { exerciseRuntime } from './book-exercise-runtime'
 import { presets } from './osm-queries'
-import type { QueryResult } from './osm-playground.worker'
 
 const program = ref<string>(presets[0].query)
 const presetId = ref<string>(presets[0].id)
 const description = ref<string>(presets[0].description)
 const preferred = ref<ResultView>('map')
-const result = shallowRef<QueryResult>()
+const result = shallowRef<ViewerResult>()
 const busy = ref(false)
 const error = ref('')
 let worker: Worker | undefined
@@ -45,7 +44,7 @@ function getWorker() {
   if (worker) return worker
   const next = new Worker(new URL('./osm-playground.worker.ts', import.meta.url), { type: 'module' })
   worker = next
-  next.onmessage = ({ data }: MessageEvent<{ result?: QueryResult; error?: string; ready: boolean }>) => {
+  next.onmessage = ({ data }: MessageEvent<{ result?: ViewerResult; error?: string; ready: boolean }>) => {
     if (worker !== next) return
     clearTimeout(timeout)
     busy.value = false

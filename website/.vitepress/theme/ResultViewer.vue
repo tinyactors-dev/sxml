@@ -1,18 +1,26 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { displayValue, resultRows, type ResultView } from './result-data'
-import type { QueryResult } from './osm-playground.worker'
+import { computed, ref, useId, watch } from 'vue'
+import ResultSource from './ResultSource.vue'
+import { displayValue, resultRows, type ResultView, type ViewerResult } from './result-data'
 
-const props = defineProps<{ result?: QueryResult; preferred: ResultView }>()
+const props = defineProps<{ result?: ViewerResult; preferred: ResultView; title?: string }>()
+const titleId = useId()
+const emit = defineEmits<{ annotation: [id: string] }>()
 const slots = defineSlots<{
   map?(properties: { features: typeof features.value; selected?: number; select: (index: number) => void }): unknown
-  details?(properties: { row: NonNullable<typeof selection.value> }): unknown
+  details?(properties: { row: NonNullable<typeof selection.value>; index: number }): unknown
 }>()
-const modes = [{ id: 'map', name: 'Map' }, { id: 'table', name: 'Table' }, { id: 'raw', name: 'Raw' }] as const
+const modes = [{ id: 'map', name: 'Map' }, { id: 'table', name: 'Table' }, { id: 'source', name: 'Source' }, { id: 'raw', name: 'Raw' }] as const
 const view = ref<ResultView>('map')
 const selected = ref<number>()
 const page = ref(0)
 const copied = ref(false)
+const documentIndex = ref(0)
+const documents = computed(() => props.result?.documents ?? [])
+const document = computed(() => documents.value[documentIndex.value])
+const visibleModes = computed(() => modes.filter(mode =>
+  mode.id === 'map' ? !!slots.map : mode.id === 'source' ? documents.value.length > 0
+    : mode.id === 'table' ? !!slots.map || props.result?.structured !== undefined : true))
 const pageSize = 35
 
 const rows = computed(() => resultRows(props.result?.structured))
@@ -31,8 +39,13 @@ watch(() => props.result, result => {
   selected.value = undefined
   page.value = 0
   copied.value = false
-  view.value = props.preferred === 'map' && mapAvailable.value
-    ? 'map' : props.preferred !== 'raw' && rows.value.length > 0 ? 'table' : 'raw'
+  documentIndex.value = 0
+  const available: Record<ResultView, boolean> = {
+    map: mapAvailable.value, table: rows.value.length > 0,
+    source: documents.value.length > 0, raw: true,
+  }
+  view.value = available[props.preferred] ? props.preferred
+    : available.source ? 'source' : available.table ? 'table' : 'raw'
 }, { immediate: true })
 
 function choose(index: number) {
@@ -42,7 +55,7 @@ function choose(index: number) {
 async function copy() {
   if (!props.result) return
   try {
-    await navigator.clipboard.writeText(props.result.raw)
+    await navigator.clipboard.writeText(view.value === 'source' && document.value ? document.value.text : props.result.raw)
     copied.value = true
   } catch {
     copied.value = false
@@ -51,16 +64,16 @@ async function copy() {
 </script>
 
 <template>
-  <section class="results" aria-labelledby="results-title">
+  <section class="results" :aria-labelledby="titleId">
     <div class="result-head">
       <div>
-        <h2 id="results-title">Result</h2>
+        <h2 :id="titleId">{{ title ?? 'Result' }}</h2>
         <span v-if="result && rows.length">{{ rows.length.toLocaleString() }} {{ geographic ? 'features' : 'rows' }}</span>
       </div>
       <div class="modes" aria-label="Result views">
-        <button v-for="mode in modes" :key="mode.id" type="button" :aria-pressed="view === mode.id"
-          :disabled="mode.id === 'table' ? !rows.length : mode.id === 'raw' ? !result : !mapAvailable"
-          @click="view = mode.id">{{ mode.name }}</button>
+        <button v-for="mode in visibleModes" :key="mode.id" type="button" :aria-pressed="view === mode.id"
+          :disabled="mode.id === 'table' ? !rows.length : mode.id === 'raw' ? !result : mode.id === 'map' ? !mapAvailable : false"
+          @click="view = mode.id; copied = false">{{ mode.name }}</button>
       </div>
     </div>
 
@@ -88,6 +101,16 @@ async function copy() {
         <button type="button" :disabled="page + 1 >= pageCount" @click="page++">Next</button>
       </div>
     </div>
+    <div v-else-if="view === 'source' && document">
+      <div class="source-head">
+        <select v-if="documents.length > 1" v-model="documentIndex" aria-label="Result file" @change="copied = false">
+          <option v-for="(file, index) in documents" :key="index" :value="index">{{ file.name }}</option>
+        </select>
+        <span v-else>{{ document.name }}</span>
+        <button type="button" class="copy" @click="copy">{{ copied ? 'Copied' : 'Copy source' }}</button>
+      </div>
+      <ResultSource :document="document" @annotation="emit('annotation', $event)" />
+    </div>
     <div v-else-if="result" class="raw">
       <button type="button" class="copy" @click="copy">{{ copied ? 'Copied' : 'Copy result' }}</button>
       <p v-if="result.truncated">Showing the first 1.5 million characters.</p>
@@ -96,7 +119,7 @@ async function copy() {
 
     <dl v-if="selection" class="selection" aria-label="Selected result">
       <div v-for="(value, key) in selection" :key="key"><dt>{{ key }}</dt><dd>{{ displayValue(value) }}</dd></div>
-      <slot name="details" :row="selection" />
+      <slot name="details" :row="selection" :index="selected!" />
     </dl>
   </section>
 </template>
@@ -107,9 +130,12 @@ async function copy() {
 .result-head>div:first-child{display:flex;align-items:baseline;gap:.55rem;flex-wrap:wrap}
 .result-head h2{margin:0;border:0;padding:0;font:650 1.05rem var(--vp-font-family-base);letter-spacing:0}
 .result-head span{font-size:.77rem;color:var(--fg-2)}
-.modes{display:flex;gap:.12rem}.modes button,.pagination button,.copy{border:1px solid var(--border-1);border-radius:.35rem;padding:.27rem .5rem;font-size:.81rem}
+.modes{display:flex;flex-wrap:wrap;gap:.12rem}.modes button,.pagination button,.copy{border:1px solid var(--border-1);border-radius:.35rem;padding:.27rem .5rem;font-size:.81rem}
 .modes button[aria-pressed=true]{color:var(--accent-fg);background:var(--accent-subtle);border-color:var(--accent)}
 button:disabled{opacity:.42;cursor:default}
+.source-head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.5rem .85rem;font-size:.81rem;border-bottom:1px solid var(--border-1)}
+.source-head span,.source-head select{min-width:0;font-family:var(--vp-font-family-mono);overflow-wrap:anywhere}
+.source-head select{background:var(--surface-1);border:1px solid var(--border-1);padding:.25rem}
 .raw{padding:.75rem}.raw p{font-size:.8rem;margin:.5rem 0}.raw pre{max-height:30rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem}
 .table-scroll{max-height:30rem;overflow:auto}
 .tabular table{display:table;margin:0;width:100%;font-size:.84rem;min-width:max-content;border-collapse:collapse}

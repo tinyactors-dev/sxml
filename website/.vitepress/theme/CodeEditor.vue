@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { highlightXPath, type CodeColor, type CodeToken } from './highlight-xpath'
+import { highlightXPath } from './highlight-xpath'
+import { highlightXml, highlightTypeScript } from './highlight-source'
 
-const props = defineProps<{ rows: number; disabled: boolean; label?: string; language?: 'xpath' }>()
+const props = defineProps<{ rows: number; disabled: boolean; label?: string; language?: 'xpath' | 'typescript' }>()
 const value = defineModel<string>({ required: true })
 const input = ref<HTMLTextAreaElement>()
 const paint = ref<HTMLPreElement>()
@@ -12,57 +13,27 @@ const highlight = computed(() => value.value.length <= 48_000)
 const tokens = computed(() => {
   if (!highlight.value) return []
   const code = value.value
-  const result = props.language === 'xpath' ? highlightXPath(code) : highlightXml(code)
+  const result = props.language === 'xpath' ? highlightXPath(code) :
+    props.language === 'typescript' ? highlightTypeScript(code) : highlightXml(code)
   // Keep the last editable line in the painted layer when it is empty.
   if (!code || code.endsWith('\n')) result.push({ text: '\u200b' })
   return result
 })
-
-function highlightXml(xml: string): CodeToken[] {
-  const markup = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<\?[\s\S]*?(?:\?>|$)|<![A-Za-z]+|<\/?[^\s<>=/"'?]+|&[^\s<&;]+;/g
-  const attributes = /\s+|\/?>|"[^"]*(?:"|$)|'[^']*(?:'|$)|[^\s<>=/"'?]+|[=/?]/gy
-  const result: CodeToken[] = []
-  let cursor = 0
-  let match: RegExpExecArray | null
-
-  while ((match = markup.exec(xml))) {
-    const text = match[0]
-    if (match.index > cursor) result.push({ text: xml.slice(cursor, match.index) })
-    cursor = markup.lastIndex
-
-    if (text.startsWith('<!--') || text.startsWith('<?')) {
-      result.push({ text, color: 'comment' })
-    } else if (text.startsWith('<![')) {
-      result.push({ text, color: 'string' })
-    } else if (text.startsWith('&')) {
-      result.push({ text, color: 'entity' })
-    } else {
-      result.push({ text, color: 'tag' })
-      attributes.lastIndex = cursor
-      let attribute: RegExpExecArray | null
-      while ((attribute = attributes.exec(xml))) {
-        const text = attribute[0]
-        cursor = attributes.lastIndex
-        let color: CodeColor | undefined
-        if (text.startsWith('"') || text.startsWith("'")) color = 'string'
-        else if (/^[=/>?]/.test(text)) color = 'punctuation'
-        else if (!/^\s/.test(text)) color = 'attribute'
-        result.push({ text, color })
-        if (text.endsWith('>') && color === 'punctuation') break
-      }
-      markup.lastIndex = cursor
-    }
-  }
-
-  if (cursor < xml.length) result.push({ text: xml.slice(cursor) })
-  return result
-}
 
 function alignScroll() {
   if (!input.value || !paint.value) return
   paint.value.scrollTop = input.value.scrollTop
   paint.value.scrollLeft = input.value.scrollLeft
 }
+
+function selectSpan(start: number, end: number) {
+  const editor = input.value
+  if (!editor) return
+  editor.focus({ preventScroll: true })
+  editor.setSelectionRange(start, end)
+}
+
+defineExpose({ selectSpan })
 
 watch(value, alignScroll, { flush: 'post' })
 </script>

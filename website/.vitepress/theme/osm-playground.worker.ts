@@ -1,7 +1,7 @@
 import { load } from '@tinyactors/sxml'
 import type { ExerciseRuntime } from './book-exercise-runtime'
 
-export type QueryResult = { raw: string; structured?: unknown; truncated?: boolean }
+import type { ViewerResult } from './result-data'
 
 const resultLimit = 1_500_000
 let engine: ReturnType<typeof load> | undefined
@@ -30,13 +30,13 @@ self.onmessage = async ({ data }: MessageEvent<{
         if (json !== undefined && json.length <= resultLimit) {
           const structured: unknown = JSON.parse(json)
           if (structured !== null && typeof structured === 'object') {
-            self.postMessage({ ready: true, result: { raw: json, structured } satisfies QueryResult })
+            self.postMessage({ ready: true, result: { raw: json, structured } satisfies ViewerResult })
             return
           }
         }
         const raw = json !== undefined && json.length > resultLimit ? json
           : value.serialize({ method: 'adaptive', indent: true })
-        self.postMessage({ ready: true, result: { raw: raw.slice(0, resultLimit), truncated: raw.length > resultLimit } satisfies QueryResult })
+        self.postMessage({ ready: true, result: { raw: raw.slice(0, resultLimit), truncated: raw.length > resultLimit } satisfies ViewerResult })
       } finally {
         value.dispose()
       }
