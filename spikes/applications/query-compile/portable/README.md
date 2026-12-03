@@ -212,7 +212,7 @@ The runner writes the report after each completed suite. For a longer inventory,
 
 ## Standard function inventory
 
-At revision `2936b0687`, standalone JS passed 7,609 of the 17,250 cases across all 240 vendored `fn/*` suites. There were 6,553 failures and 3,088 skips. No individual case exceeded the 45-second budget. Skips include environment and assertion forms the driver cannot run. The counts measure these suites only. Subsequent changes to QName parsing, sequence operations and collations postdate this baseline. [Full JS report](tests/reports/functions-js.xml)
+At revision `1d4d32a0b`, standalone JS passed 9,195 of the 17,250 cases across all 240 vendored `fn/*` suites. There were 4,967 failures and 3,088 skips. No individual case exceeded the 45-second budget. Skips include environment and assertion forms the driver cannot run. Compared case by case with `2936b0687`, 1,586 failures became passes and all 7,609 previous passes still passed. Subsequent string and graph library implementations postdate this inventory. [Full JS report](tests/reports/functions-js.xml)
 
 A separate run at `822b18df3` exercised exceptions, node operations and regular expression matching across C, JS and Wasm. All targets passed the same 456 cases, 60 failed, and the earlier environment adapter skipped 258. [Three-target report](tests/reports/functions-selected-all.xml)
 
@@ -220,7 +220,9 @@ A separate run at `822b18df3` exercised exceptions, node operations and regular 
 python3 portable/tests/qt4.py --target js --jobs 2 --timeout 45 --resume 'fn/*' --report build/functions-js.xml
 ```
 
-The largest failing suite in that baseline was `fn:graphemes`. The compiler now evaluates SXML's Unicode 16 UAX #29 boundary rules at build time and emits a reachable transition table. The regular JS catalog adapter passes 918 cases and skips 271. A dedicated input adapter runs all 1,189 published inputs, including XML 1.1 controls, against their expected cluster boundaries on C, standalone JS and core Wasm. [Runtime grapheme tests](tests/graphemes.py)
+The largest failing suite in the first inventory was `fn:graphemes`. The compiler now evaluates SXML's Unicode 16 UAX #29 boundary rules at build time and emits a reachable transition table. The regular JS catalog adapter passes 918 cases and skips 271. A dedicated input adapter runs all 1,189 published inputs, including XML 1.1 controls, against their expected cluster boundaries on C, standalone JS and core Wasm. [Runtime grapheme tests](tests/graphemes.py)
+
+At revision `f1e7464bc`, 1,158 of 1,475 cases passed on all three targets across 11 function suites covering graphemes, subsequences, iteration, QName parsing, token matching and collation keys. There were 16 failures and 301 skips. [Three-target portability report](tests/reports/functions-portability.xml)
 
 ## Implementing library functions in XQuery
 
