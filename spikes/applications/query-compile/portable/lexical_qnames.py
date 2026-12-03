@@ -36,7 +36,8 @@ def trim(c,b,text):
     return b.bind(call('trimQNameSpace',text))
 
 
-def lexical(c,b,raw,bindings,parse):
+def lexical(c,b,raw,bindings,parse,constructor=None):
+    invalid='XQDY0074' if constructor else ('FOCA0002' if parse else 'FORG0001')
     text=trim(c,b,raw);name=b.bind(text);uri=b.bind(c.empty_string)
     explicit=b.bind(lit(0))
     if parse:
@@ -44,17 +45,18 @@ def lexical(c,b,raw,bindings,parse):
         opened.set(explicit,lit(1));close=opened.bind(lit(2))
         scan=opened.child(node('while',op('lt',close,read(text))))
         ch=element(text,close);scan.branch(eq(ch,lit(125))).body.append(node('break'))
-        require(scan,op('ne',ch,lit(123)),'FOCA0002');scan.set(close,add1(close))
-        require(opened,op('lt',close,read(text)),'FOCA0002')
+        require(scan,op('ne',ch,lit(123)),invalid);scan.set(close,add1(close))
+        require(opened,op('lt',close,read(text)),invalid)
         opened.set(uri,call('slice',text,lit(2),op('sub',close,lit(2))))
+        if constructor:opened.set(uri,call('normalize',uri))
         start=add1(close);opened.set(name,call('slice',text,start,op('sub',read(text),start)))
-    prefix,local=split_name(c,b,name,'FOCA0002' if parse else 'FORG0001')
+    prefix,local=split_name(c,b,name,invalid)
     implicit=b.branch(op('not',explicit))
     for p,u in bindings:
-        if p or not parse:
+        if p or not parse or constructor=='element':
             implicit.branch(call('string_eq',prefix,c.string(p))).set(uri,c.string(u))
-    require(implicit,either(op('not',read(prefix)),read(uri)),'FONS0004')
-    if parse:require(b,either(op('not',read(prefix)),read(uri)),'FOCA0002')
+    require(implicit,either(op('not',read(prefix)),read(uri)),'XQDY0074' if constructor else 'FONS0004')
+    if parse and not constructor:require(b,either(op('not',read(prefix)),read(uri)),'FOCA0002')
     return value(b,QNAME,b.record([local,uri,prefix]))
 
 
@@ -75,3 +77,34 @@ def lower(c,b,seq,bindings,parse=False,test=False,optional=True):
     run(guard,seq)
     caught=guard.child(node('handler'));caught.set(ok,lit(0))
     return value(b,BOOL,ok)
+
+
+def construction_name(c,b,seq,bindings,kind):
+    from .semantic import string_kind
+    def resolve(bb,s):
+        it=single(bb,bb.bind(call('atomizeSeq',s)))
+        q=bb.bind(data(it));raw=bb.branch(op('ne',read(it),lit(QNAME)))
+        require(raw,string_kind(read(it)))
+        parsed=lexical(c,raw,data(it),bindings,True,kind)
+        raw.set(q,data(element(parsed,lit(0))))
+        return q
+    return c.operation(b,('construction-name',kind,bindings),[seq],resolve)
+
+
+def checked_name(c,b,q,kind):
+    from .semantic import field
+    def check(bb,q):
+        local,uri=read(q),data(q)
+        prefix=bb.bind(field(q,2))
+        def matches(s,t):return call('string_eq',s,c.string(t))
+        xml=bb.bind(matches(uri,PREDEFINED['xml']))
+        if kind=='attribute':
+            missing=bb.branch(both(op('not',read(prefix)),read(uri)))
+            missing.set(prefix,c.string('ns0'));missing.branch(xml).set(prefix,c.string('xml'))
+        invalid=either(matches(prefix,'xmlns'),either(matches(uri,'http://www.w3.org/2000/xmlns/'),
+                       op('ne',matches(prefix,'xml'),xml)))
+        if kind=='attribute':
+            invalid=either(invalid,both(op('not',read(prefix)),matches(local,'xmlns')))
+        require(bb,op('not',invalid),'XQDY0044' if kind=='attribute' else 'XQDY0096')
+        return bb.record([local,uri,prefix]) if kind=='attribute' else q
+    return c.operation(b,('check-name',kind),[q],check)

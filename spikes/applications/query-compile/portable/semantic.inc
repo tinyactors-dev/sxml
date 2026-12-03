@@ -226,6 +226,7 @@ static void sem_expr(sxml_ir_expression_index id) {
         sxml_ir_node_construction c=e->node_construction;
         printf(" flags=\"%u\" namespaces=\"%u\" nameNamespaces=\"%u\"",c.construction_flags,
                c.namespace_bindings.namespace_binding_count,c.name_namespaces.namespace_binding_count);
+        sem_lexical_scope(c.name_namespaces);
         OPEN();sem_atom(c.name);sem_atom(c.value);if(c.content.value)sem_expr(c.content);
         const sxml_namespace_binding_view bindings=sxml_ir_unit_get_namespace_bindings(unit,c.namespace_bindings);
         sem_bindings(bindings);

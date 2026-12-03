@@ -26,7 +26,7 @@ KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':CO
 ERRORS = {name:i+100 for i,name in enumerate((
     'XPTY0004','XPDY0002','FORG0006','FOAY0001','XQDY0137','FOAR0001',
     'FOCH0002','XTDE1030','XTDE1035','XPDY0050','XQDY0054','FOER0000',
-    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001','XTTE3180','XTTE3375','XPTY0117','FOCH0005','FONS0004'))}
+    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001','XTTE3180','XTTE3375','XPTY0117','FOCH0005','FONS0004','XQDY0074','XQDY0096','XQDY0044'))}
 
 def field(p,i): return read(p,lit(i))
 def data(p): return field(p,1)
@@ -1980,7 +1980,14 @@ class Compiler:
         kind={'element_constructor':ELEM,'attribute_constructor':ATTR,'text_constructor':TEXT,'document_constructor':DOC}[n.tag]
         name=uri=prefix=self.empty_string
         if n[0].tag!='absent':
-            q=typed(b,single(b,self.atom(n[0],env,b)),QNAME)
+            from .lexical_qnames import checked_name,construction_name,scope
+            seq=self.atom(n[0],env,b)
+            role='element' if kind==ELEM else 'attribute'
+            const=self.cs[n[0].get('id')] if n[0].tag=='const' else None
+            if const is not None and len(const)==1 and const[0].tag=='qname':
+                q=data(element(seq,lit(0)))
+            else:q=construction_name(self,b,seq,scope(self,n),role)
+            q=checked_name(self,b,q,role)
             name,uri,prefix=read(q),data(q),field(q,2)
         text=self.string_of(b,self.atom(n[1],env,b)) if n[1].tag!='absent' else self.empty_string
         enclosing=self.enclosing_namespaces

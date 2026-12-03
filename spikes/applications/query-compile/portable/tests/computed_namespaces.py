@@ -15,3 +15,20 @@ with tempfile.TemporaryDirectory() as tmp:
        [['p','urn:p'],['p','urn:fixed'],['q','urn:fixed'],[' p ','  urn:trim  '],['','urn:default'],
         ['xml','http://www.w3.org/XML/1998/namespace'],['Z','http://www.w3.org/XML/1998/namespace'],
         ['xmlns','urn:x'],['xml','urn:x'],['p','http://www.w3.org/2000/xmlns/'],['inv:alid','x'],['p','']])
+
+    compare(Path(tmp),'constructed-names', '''declare default element namespace "urn:default";
+      declare namespace p="urn:outer"; '''+BIND+'''
+      let $key := switch($s?2)
+                     case 'qname' return QName($s?3,$s?1)
+                     case 'node' return <name>{$s?1}</name>
+                     case 'uri' return xs:anyURI($s?1)
+                     case 'int' return 17
+                     default return $s?1
+      return (
+        try {let $n:=element {$key} {} return (name($n),namespace-uri($n))} catch * {local-name-from-QName($err:code)},
+        try {let $n:=attribute {$key} {'v'} return (name($n),namespace-uri($n))} catch * {local-name-from-QName($err:code)},
+        <inside xmlns:p="urn:inner">{try {namespace-uri(element {$key} {})} catch * {local-name-from-QName($err:code)}}</inside>/string()
+      ) ! string(.)''',
+      [[s,'text',''] for s in ('p:x','name','  猫  ','unknown:x','bad name','p:','Q{ urn:a  b }p:x','Q{}x',
+                           'Q{u{r}x','Q{urn:ns}x','Q{http://www.w3.org/XML/1998/namespace}lang','xml:lang','xmlns')]
+      + [['p:x','node',''],['p:x','uri',''],['x','int',''],['x','qname','urn:ns'],['p:z','qname','urn:other']])
