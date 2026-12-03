@@ -134,7 +134,7 @@ static void sem_target(sxml_ir_function_target t) {
                (t.native_function->function_namespace==SXML_NAMESPACE_NONE &&
                 (sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("vacuous")) ||
                  sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("remove-deemed-empty")))))?"xslt-private":
-               t.native_function==&sxml_xquery_group_by_function?"xquery-private":
+               (t.native_function==&sxml_xquery_group_by_function || t.native_function==&sxml_xquery_window_function)?"xquery-private":
                t.native_function==&sxml_evaluator_run_time_closure_function?"closure-private":
                t.native_function->function_namespace==SXML_NAMESPACE_FUNCTIONS?"fn":
                t.native_function->function_namespace==SXML_NAMESPACE_ARRAY_FUNCTIONS?"array":

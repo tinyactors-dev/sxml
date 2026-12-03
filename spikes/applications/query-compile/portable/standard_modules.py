@@ -20,6 +20,7 @@ PROVIDERS = {
     ('fn', 'pad-string'): 'strings',
     ('fn', 'trim-space'): 'strings',
     ('fn', 'transitive-closure'): 'graph',
+    ('xquery-private', 'window'): 'windows',
     ('xquery-private', 'group-by'): 'grouping',
     ('xslt-private', 'for-each-group'): 'grouping',
     ('xslt-private', 'vacuous'): 'conditional-content',
