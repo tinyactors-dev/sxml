@@ -703,6 +703,10 @@ class Compiler:
         typ=n.get('type')
         need('schema' not in n.attrib,'schema-annotated node test')
         from .jnodes import step_match,type_matches
+        if typ.startswith('document-test-'):
+            inner=self.unit.find(f"document-test[@id='{typ}']/element")
+            from .node_functions import document_test
+            return self.operation(b,('document-test',typ),[it],lambda block,item:document_test(self,block,item,inner))
         if typ=='jnode' or typ.startswith('jnode-test-'):return type_matches(self,b,it,n)
         if typ=='any' and not for_step:return generic_node(read(it))
         d=data(it)

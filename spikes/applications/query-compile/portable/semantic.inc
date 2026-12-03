@@ -59,6 +59,9 @@ static void sem_type(sxml_type_identifier type) {
     check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),type,&d));
     const char *group = NULL;
     switch (d.variety) {
+    case SXML_TYPE_VARIETY_NODE_TEST:
+        if (d.variety_details.node_test.document_element_test.index) group="document-test";
+        break;
     case SXML_TYPE_VARIETY_JSON_NODE_TEST: group="jnode-test"; break;
     case SXML_TYPE_VARIETY_FUNCTION: group="signature"; break;
     case SXML_TYPE_VARIETY_ARRAY: group="member-type"; break;
@@ -502,6 +505,11 @@ static void checked_unit(sxml_byte_view text,bool sheet,const char *entry_uri,co
             }
             fputs("<result",stdout);sem_seq_type(signature.result_type);fputs("/></signature>",stdout);
             continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_NODE_TEST) {
+            printf("<document-test id=\"document-test-%u\"><element",choice_types[i].index);
+            sem_type(d.variety_details.node_test.document_element_test);
+            fputs("/></document-test>",stdout);continue;
         }
         if (d.variety==SXML_TYPE_VARIETY_JSON_NODE_TEST) {
             sxml_json_node_test t=d.variety_details.json_node_test;

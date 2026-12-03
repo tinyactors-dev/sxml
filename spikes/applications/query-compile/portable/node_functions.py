@@ -102,3 +102,25 @@ def builtin(c,b,name,args):
         # The current node ABI and constructors carry untyped XML.
         elem=yes.branch(eq(read(d),lit(ELEM)));elem.set(out,value(elem,BOOL,lit(0)))
     return out
+
+
+def document_test(c, b, item, inner):
+    """document-node(E) admits one matching element, comments and PIs."""
+    from .semantic import DOC, TEXT, result
+    result(b.branch(op('ne', read(item), lit(NODE))), lit(0))
+    document = b.bind(data(item))
+    result(b.branch(op('ne', read(document), lit(DOC))), lit(0))
+    items = b.bind(read(field(document, 7)))
+    cursor = b.bind(add1(field(document, 1)))
+    found = b.bind(lit(0))
+    loop = b.child(node('while', op('lt', cursor, field(document, 3))))
+    child = loop.bind(element(items, cursor))
+    descriptor = loop.bind(data(child))
+    kind = read(descriptor)
+    result(loop.branch(eq(kind, lit(TEXT))), lit(0))
+    elem = loop.branch(eq(kind, lit(ELEM)))
+    result(elem.branch(found), lit(0))
+    result(elem.branch(op('not', c.node_match(elem, child, inner))), lit(0))
+    elem.set(found, lit(1))
+    loop.set(cursor, field(descriptor, 3))
+    return found
