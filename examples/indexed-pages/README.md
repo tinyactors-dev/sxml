@@ -50,16 +50,17 @@ ancestors, or base URIs.
 
 ## Store layout and publication
 
-Each generation contains `index.xml` and files named
-`page-0.xml`, `page-1.xml`, or their EXI counterparts. The directory
-records the format version, codec, key attribute, and profile. Each page
-entry holds the record count and inclusive key bounds per expanded
-element name. EXI pages are independent streams. Keeping input order
-lets the streaming builder hold one batch at a time without sorting the
-full source. Well-clustered inputs yield selective ranges. Widely
-overlapping ranges can make a lookup read many pages. The directory,
-result-file bookkeeping, and any single unusually large record still
-contribute to memory usage.
+Each generation contains a root `index.xml`, directory blocks named
+`directory-0.xml`, and payload files named `page-0.xml` or `page-0.exi`.
+The root records the format version, codec, key attribute, and profile.
+Each directory block describes up to 64 payload pages. The root and
+the directory blocks carry inclusive key bounds per expanded element
+name, so a lookup can skip a whole directory block. EXI payload pages
+are independent streams. Keeping input order lets the streaming builder
+hold one batch at a time without sorting the full source. Well-clustered
+inputs yield selective ranges. Widely overlapping ranges can make a
+lookup read many pages. Directory construction, staged file bookkeeping,
+and any single unusually large record also use memory.
 
 A build stages files in a private directory on the destination
 filesystem. SXML completes the transformation, then a validation query

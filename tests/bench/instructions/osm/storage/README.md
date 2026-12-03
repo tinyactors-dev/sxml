@@ -212,8 +212,8 @@ with an existing on-disk database.
 The lookup timing uses the ID and the two exact coordinates as the
 common result. The application can also return the full record, including
 its children. The join timing compares the five fields in the original
-OSM query. The read ledger lists the payload files selected by the
-XQuery application. Their lengths exclude the manifest itself. Optional
+OSM query. The read ledger lists bytes in the manifest, selected
+directory blocks, and selected payload pages. Optional
 `--trace` records successful read syscall bytes on hosts that allow
 `strace`. Those counts omit memory-mapped data accesses and are collected
 in separate, untimed invocations.
@@ -236,9 +236,13 @@ for codec in xml exi; do
   (
     ulimit -n 64
     python3 "$suite/measure-memory.py" --plain-output "$results/$dataset-$codec-build" -- taskset -c "$cpu" \
-      "$build/apps/sxml" transform --direct-xml --result-directory="$store" --output="$store/index.xml" \
+      "$build/apps/sxml" transform --direct-xml --result-directory="$store" --output="$store/entries.xml" \
       --param=page-size=512 "--param=codec=$codec" --param=profile=osm "$pages/build.xsl" "$osm"
   )
+  python3 "$suite/measure-memory.py" --plain-output "$results/$dataset-$codec-directory" -- taskset -c "$cpu" \
+    "$build/apps/sxml" transform --result-directory="$store" --output="$store/index.xml" \
+    "$pages/directory.xsl" "$store/entries.xml"
+  rm "$store/entries.xml"
   (cd "$pages" && "$build/apps/sxml" xquery --allow-file-access \
     "--param=manifest=file://$store/index.xml" validate.xq)
 done
@@ -251,6 +255,6 @@ python3 "$suite/compare-fresh.py" --sxml "$build/apps/sxml" \
   --hit "$id" --output "$results/$dataset-fresh" --cpu "$cpu"
 ```
 
-The example's normal wrapper runs this transform and validation, then
+The example's normal wrapper runs these transforms and validation, then
 publishes the generation. The benchmark times the transform on its own
 and can keep both output directories for repeated tests.

@@ -111,7 +111,8 @@ def main():
     roots = {"sqlite": [db], "basex": sorted(path for path in (bx_path / "osm").iterdir()
                                             if path.is_file() and path.suffix == ".basex")}
     for label, store in (("xml", args.xml.resolve()), ("exi", args.exi.resolve())):
-        roots[label] = [store / "index.xml", *sorted(store.glob(f"page-*.{label}"))]
+        roots[label] = [store / "index.xml", *sorted(store.glob("directory-*.xml")),
+                        *sorted(store.glob(f"page-*.{label}"))]
     rows = []
     summary = []
     access = []
@@ -157,7 +158,7 @@ def main():
                 if answer != expected:
                     raise ValueError(f"Different result in traced {shape} {backend}")
                 opened, requested = reads(trace, roots[backend])
-            page_count = page_bytes = None
+            page_count = page_bytes = directory_count = directory_bytes = manifest_bytes = None
             if backend in ("xml", "exi"):
                 stats = [*command[:-1], "--param=metrics=yes", command[-1]]
                 measured, _, _ = execute(pin + stats, EXAMPLE, args.output, f"{shape}-{backend}-pages")
@@ -166,7 +167,12 @@ def main():
                     raise ValueError(f"Different result in measured {shape} {backend}")
                 page_count = len(result["pages"])
                 page_bytes = sum((roots[backend][0].parent / page).stat().st_size for page in result["pages"])
-            access.append((shape, backend, opened, requested, page_count, page_bytes))
+                directory_count = len(result["directories"])
+                directory_bytes = sum((roots[backend][0].parent / page).stat().st_size
+                                      for page in result["directories"])
+                manifest_bytes = roots[backend][0].stat().st_size
+            access.append((shape, backend, opened, requested, page_count, page_bytes,
+                           directory_count, directory_bytes, manifest_bytes))
             print(shape, backend, "verified", flush=True)
 
     def write(name, header, data):
@@ -177,7 +183,8 @@ def main():
 
     write("samples.tsv", "shape\tbackend\tcache\tsample\telapsed_ns\tpeak_RSS_KiB\tresident_before\tfile_pages", rows)
     write("summary.tsv", "shape\tbackend\tcache\tmedian_ns\tmin_ns\tmax_ns\tpeak_RSS_KiB\tmax_resident_before\tfile_pages", summary)
-    write("reads.tsv", "shape\tbackend\tread_files\tread_bytes\tapp_pages\tapp_page_bytes", access)
+    write("reads.tsv", "shape\tbackend\tread_files\tread_bytes\tapp_pages\tapp_page_bytes"
+          "\tdirectory_pages\tdirectory_bytes\tmanifest_bytes", access)
 
 
 if __name__ == "__main__":

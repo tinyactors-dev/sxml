@@ -27,11 +27,14 @@ def build(sxml, args):
         pages = stage / "pages"
         pages.mkdir()
         index = pages / "index.xml"
+        entries = stage / "entries.xml"
         run(sxml, "transform", "--direct-xml",
-            f"--result-directory={pages}", f"--output={index}",
+            f"--result-directory={pages}", f"--output={entries}",
             f"--param=key={args.key}", f"--param=codec={args.codec}",
             f"--param=page-size={args.page_size}", f"--param=profile={args.profile}",
             "build.xsl", str(source))
+        run(sxml, "transform", f"--result-directory={pages}", f"--output={index}",
+            "directory.xsl", str(entries))
         run(sxml, "xquery", "--allow-file-access", f"--param=manifest={index.as_uri()}", "validate.xq")
         current = stage / "CURRENT"
         current.write_text(generation + "\n", encoding="ascii")

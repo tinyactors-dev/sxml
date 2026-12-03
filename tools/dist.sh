@@ -123,7 +123,7 @@ build_target() {
     cp "$repository_root/LICENSE" "$repository_root/README.md" "$stage/"
     cp "$repository_root/apps/sxml/README.md" "$stage/USAGE.md"
     mkdir -p "$stage/examples/indexed-pages"
-    for example_file in README.md indexed-pages.py build.xsl pages.xqm query.xq validate.xq inventory.xml osm.xml; do
+    for example_file in README.md indexed-pages.py build.xsl directory.xsl pages.xqm query.xq validate.xq inventory.xml osm.xml; do
         cp "$repository_root/examples/indexed-pages/$example_file" "$stage/examples/indexed-pages/"
     done
     # Owner, times and order fixed, so the archive depends only on its

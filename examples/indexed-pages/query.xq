@@ -24,5 +24,6 @@ let $answer :=
   else serialize(<matches>{$result?nodes}</matches>, map {"method": "xml", "omit-xml-declaration": true()})
 return
   if ($metrics eq "yes")
-  then serialize(map {"answer": $answer, "pages": array {$result?entries/@href ! string(.)}}, map {"method": "json"})
+  then serialize(map {"answer": $answer, "pages": array {$result?entries/@href ! string(.)},
+                      "directories": array {$result?blocks/@href ! string(.)}}, map {"method": "json"})
   else $answer

@@ -75,8 +75,7 @@ def main(directory):
     assert query(store, "lookup", "--id", 102, "--generation", xml) == hit
 
     # A source that fails after a page was written must not replace CURRENT.
-    broken = directory / "broken.xml"
-    broken.write_bytes(b'<osm><node id="1"/><node id="2"/><broken>')
+    broken = TESTS / "input/xslt/indexed-pages-invalid.xml"
     run(WRAPPER, "build", broken, store, "--page-size", 1, succeeds=False)
     assert current(store) == exi and not list(store.glob(".build-*"))
     assert query(store, "lookup", "--id", 102)["answer"] == hit["answer"]
@@ -98,7 +97,8 @@ def main(directory):
     many_store = directory / "many"
     run(WRAPPER, "build", many, many_store, "--key", "sku", "--page-size", 1)
     assert len(list((many_store / current(many_store)).glob("page-*.xml"))) == 140
-    assert query(many_store, "lookup", "--name", "part", "--id", 140)["pages"] == ["page-139.xml"]
+    last = query(many_store, "lookup", "--name", "part", "--id", 140)
+    assert last["directories"] == ["directory-2.xml"] and last["pages"] == ["page-139.xml"]
     if sys.platform != "win32":
         interrupt_build(directory, many_store, current(many_store))
 

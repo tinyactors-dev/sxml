@@ -5,9 +5,10 @@ declare option output:method "text";
 declare variable $manifest as xs:string external;
 
 let $index := p:manifest($manifest)
-let $entries := $index/entry
+let $entries := p:entries($index, $index/block)
 return
-  if (count(distinct-values($entries/@href)) ne count($entries)
+  if (count(distinct-values($index/block/@href)) ne count($index/block)
+      or count(distinct-values($entries/@href)) ne count($entries)
       or (some $entry in $entries satisfies
           (not($entry/@count castable as xs:positiveInteger)
            or empty($entry/range)
