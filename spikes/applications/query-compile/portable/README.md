@@ -221,7 +221,7 @@ python3 portable/tests/xslt40.py insn/choose choose-1601 choose-1706
 python3 portable/tests/xslt40.py insn/apply-templates conflict-resolution-0501 conflict-resolution-0503 conflict-resolution-0601
 ```
 
-At revision `9db15e4b8`, the standalone JS driver assessed six complete XSLT catalog suites covering copying, choosing, iteration, template application and whitespace declarations. It recorded 120 passes, 20 failures and 230 skips across 370 cases. All ten runnable cases in `decl/strip-space` passed. Skips include named entry points, environment dependencies and assertion forms outside the driver's scope. [XSLT results by case](tests/reports/stylesheets-selected-js.xml)
+At revision `9309ac392`, the standalone JS driver assessed nine complete XSLT catalog suites. It recorded 220 passes, 45 failures and 219 skips across 484 cases, including the three conditional-content suites. All ten runnable cases in `decl/strip-space` passed. Failures include original stylesheets that failed their catalog assertions in SXML. Skips include additional environment requirements, invocation parameters and assertion forms outside the driver's scope. [XSLT results by case](tests/reports/stylesheets-selected-js.xml)
 
 For untyped source documents the compiler takes the expanded name tests, declaration order and import precedences for `xsl:strip-space` and `xsl:preserve-space` from SXML's checked stylesheet. It specializes document preparation for the host-supplied tree and packaged `doc()` resources. Mixed text, inherited `xml:space`, node ordering, ancestor string values and freshly constructed trees are covered by differential tests on all three backends. [Document preparation tests](tests/source_whitespace.py)
 
