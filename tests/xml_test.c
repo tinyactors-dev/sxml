@@ -2129,6 +2129,11 @@ static void test_documents_are_read_through_byte_readers(sxml_test_state *state)
                          whole.element_count == (size_t)SXML_TEST_READER_RECORD_COUNT * 2 + 1);
         SXML_TEST_EXPECT(state, whole.digest == incremental.digest);
         SXML_TEST_EXPECT(state, whole.digest == read.digest);
+        digest_request direct_request = request;
+        direct_request.uses_direct_reader = true;
+        const digested_parse direct = parse_digested(&direct_request, SXML_TEST_PARSE_WAY_READER);
+        SXML_TEST_EXPECT(state, direct.status == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, whole.digest == direct.digest);
 
         /* A bad character late in the document is found at the same place
            whichever way the document is read. */
