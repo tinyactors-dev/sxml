@@ -1,0 +1,3 @@
+import{C as d,o as s,c as i,a2 as a,E as o}from"./chunks/framework.BQHtOixh.js";const p=JSON.parse('{"title":"xs:date","description":"","frontmatter":{"title":"xs:date"},"headers":[],"relativePath":"reference/xsd-reference/date.md","filePath":"reference/xsd-reference/date.md"}'),c={name:"reference/xsd-reference/date.md"},x=Object.assign(c,{setup(l){const t={engine:"xsd",program:`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="due" type="xs:date"/>
+</xs:schema>`,inputXml:"<due>2024-02-29</due>",inlineResources:{}},r="<due>2025-02-29</due>";return(h,e)=>{const n=d("BookExercise");return s(),i("div",null,[e[0]||(e[0]=a("",7)),o(n,{config:t,"alternate-xml":r,expanded:""}),e[1]||(e[1]=a("",5))])}}});export{p as __pageData,x as default};

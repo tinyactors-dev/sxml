@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The schema of functions.xml, sxml's machine-readable function reference
+  (https://sxml.tinyactors.dev/reference/functions.xml), which
+  tools/reference/build.py writes. One <function> per function that a
+  specification sxml follows defines or that sxml registers.
+
+  status:      complete         implemented, its signature as specified, and
+                                no implementation failures in the evidence
+               partial          implemented, with an implementation failure or
+                                arities or parameter names that differ from
+                                the specification's (see <difference>);
+                                <type-note> records a declared type that
+                                differs, which only the tests can judge
+               missing          not implemented
+  documented:  true when the function has a developer entry whose examples
+               all give their expected result
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="urn:sxml:reference"
+           targetNamespace="urn:sxml:reference"
+           elementFormDefault="qualified">
+
+  <xs:element name="reference">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="evidence-run" minOccurs="0" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:attribute name="commit" type="xs:string"/>
+            <xs:attribute name="date" type="xs:string"/>
+            <xs:attribute name="spec" type="xs:string"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="totals">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="group" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="name" type="xs:string" use="required"/>
+                  <xs:attribute name="functions" type="xs:nonNegativeInteger" use="required"/>
+                  <xs:attribute name="implemented" type="xs:nonNegativeInteger" use="required"/>
+                  <xs:attribute name="complete" type="xs:nonNegativeInteger" use="required"/>
+                  <xs:attribute name="partial" type="xs:nonNegativeInteger" use="required"/>
+                  <xs:attribute name="missing" type="xs:nonNegativeInteger" use="required"/>
+                  <xs:attribute name="documented" type="xs:nonNegativeInteger" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element ref="function" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="specifications-commit" type="xs:string" use="required"/>
+    </xs:complexType>
+    <xs:unique name="function-id">
+      <xs:selector xpath="function"/>
+      <xs:field xpath="@id"/>
+    </xs:unique>
+  </xs:element>
+
+  <xs:simpleType name="status">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="complete"/>
+      <xs:enumeration value="partial"/>
+      <xs:enumeration value="missing"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:element name="function">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="signature" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="parameter" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:attribute name="name" type="xs:NCName" use="required"/>
+                  <xs:attribute name="type" type="xs:string" use="required"/>
+                  <xs:attribute name="required" type="xs:boolean" use="required"/>
+                  <xs:attribute name="default" type="xs:string"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="result">
+                <xs:complexType>
+                  <xs:attribute name="type" type="xs:string" use="required"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="arity-min" type="xs:nonNegativeInteger" use="required"/>
+            <xs:attribute name="arity-max" type="xs:nonNegativeInteger" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="implementation">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="difference" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+              <xs:element name="type-note" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+            <xs:attribute name="registered" type="xs:boolean" use="required"/>
+            <xs:attribute name="source" type="xs:string"/>
+            <xs:attribute name="served-by" type="xs:string"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="tests" minOccurs="0">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="discrepancy" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:simpleContent>
+                    <xs:extension base="xs:string">
+                      <xs:attribute name="test-set" type="xs:string" use="required"/>
+                      <xs:attribute name="case" type="xs:string" use="required"/>
+                      <xs:attribute name="outcome" type="xs:string" use="required"/>
+                      <xs:attribute name="specs" type="xs:NMTOKENS" use="required"/>
+                    </xs:extension>
+                  </xs:simpleContent>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="suite" type="xs:NMTOKENS" use="required"/>
+            <xs:attribute name="test-sets" type="xs:string" use="required"/>
+            <xs:attribute name="passed" type="xs:nonNegativeInteger" use="required"/>
+            <xs:attribute name="failed" type="xs:nonNegativeInteger" use="required"/>
+            <xs:attribute name="errors" type="xs:nonNegativeInteger" use="required"/>
+            <xs:attribute name="wrong-errors" type="xs:nonNegativeInteger"/>
+            <xs:attribute name="not-run" type="xs:nonNegativeInteger" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="spec-examples" minOccurs="0">
+          <xs:complexType>
+            <xs:attribute name="total" type="xs:nonNegativeInteger" use="required"/>
+            <xs:attribute name="passed" type="xs:nonNegativeInteger" use="required"/>
+            <xs:attribute name="failed" type="xs:nonNegativeInteger" use="required"/>
+            <xs:attribute name="not-run" type="xs:nonNegativeInteger" use="required"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:choice minOccurs="0">
+          <xs:sequence>
+            <xs:element name="summary" type="xs:string"/>
+            <xs:element name="example" maxOccurs="unbounded">
+              <xs:complexType>
+                <xs:sequence>
+                  <xs:choice>
+                    <xs:element name="expression" type="xs:string"/>
+                    <xs:element name="stylesheet" type="xs:string"/>
+                  </xs:choice>
+                  <xs:choice>
+                    <xs:element name="output" type="xs:string"/>
+                    <xs:element name="error">
+                      <xs:complexType>
+                        <xs:attribute name="code" type="xs:string" use="required"/>
+                      </xs:complexType>
+                    </xs:element>
+                  </xs:choice>
+                </xs:sequence>
+                <xs:attribute name="verdict" type="xs:string" use="required"/>
+                <!-- Present on an example that records where sxml differs from
+                     the specification today: what the specification says. -->
+                <xs:attribute name="deviation" type="xs:string"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+          <xs:element name="spec-summary" type="xs:string"/>
+        </xs:choice>
+      </xs:sequence>
+      <xs:attribute name="id" type="xs:string" use="required"/>
+      <xs:attribute name="namespace" type="xs:anyURI" use="required"/>
+      <xs:attribute name="name" type="xs:NCName" use="required"/>
+      <xs:attribute name="status" type="status" use="required"/>
+      <xs:attribute name="documented" type="xs:boolean" use="required"/>
+      <xs:attribute name="spec" type="xs:token"/>
+      <xs:attribute name="anchor" type="xs:anyURI"/>
+      <xs:attribute name="section" type="xs:string"/>
+      <xs:attribute name="languages" type="xs:NMTOKENS"/>
+      <xs:attribute name="page" type="xs:string" use="required"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

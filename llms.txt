@@ -1,0 +1,37 @@
+# SXML
+
+> Portable XML, XPath, XQuery, XSLT, XSD and EXI toolchain for native and WebAssembly hosts.
+
+## Guides
+
+- [Glossary](https://sxml.tinyactors.dev/api/guides/glossary.md) · Plain-language definitions of terms used in the guides.
+- [SXML documentation](https://sxml.tinyactors.dev/api/guides/index.md) · Query an XML file, run a transformation in the browser, or build SXML into an application. Start with the environment and workload you have.
+- [Embed SXML in C](https://sxml.tinyactors.dev/api/guides/c.md) · Use the C library when your application needs direct access to XDM values, control over resources, or a custom reader, storage source, or output sink.
+- [Use SXML from JavaScript](https://sxml.tinyactors.dev/api/guides/javascript.md) · Run the same C engine in Node.js or the browser through a TypeScript wrapper over WebAssembly.
+- [How queries and transformations work](https://sxml.tinyactors.dev/api/guides/execution.md) · Choose an expression or program, supply the data it runs against, and decide how to consume its result.
+- [Process input as it arrives](https://sxml.tinyactors.dev/api/guides/streaming.md) · Use events or chunked output when you can finish a unit of work before the entire input becomes available.
+- [Prepare data for repeated queries](https://sxml.tinyactors.dev/api/guides/storage.md) · If your app keeps asking the same questions about a large file, you can prepare the parts it needs once and reuse them. SXML calls each finished, fixed version of that prepared data a storage snapshot.
+- [Parse source code with tree-sitter or iXML](https://sxml.tinyactors.dev/api/guides/source-code.md) · Use tree-sitter to inspect existing programming languages. Use Invisible XML to define a grammar whose result already has the XML vocabulary your pipeline wants.
+- [Host services and limits](https://sxml.tinyactors.dev/api/guides/hosts.md) · The native host chooses allocation, files, clocks, resolution and output. A browser or JavaScript host supplies a narrower set through the Wasm binding.
+- [Validate XML and business rules](https://sxml.tinyactors.dev/api/guides/validation.md) · Separate parse errors, structural and datatype errors, and business-rule diagnostics so users can repair the right part of their input.
+- [XML, EXI, and serialized results](https://sxml.tinyactors.dev/api/guides/formats.md) · Separate the internal XDM value from the bytes that carry it to another tool.
+- [Choose a pipeline for your workload](https://sxml.tinyactors.dev/api/guides/workloads.md) · Keep the flexibility you need at the stages that need it. Simplify the stages whose inputs, queries, or output are predictable.
+- [Update a document with XQuery](https://sxml.tinyactors.dev/api/guides/updates.md) · Use updating expressions to describe changes to a tree, then choose how the application receives and publishes the updated document.
+
+## References
+
+- [Public C API inventory](https://sxml.tinyactors.dev/api/c.json)
+- [JavaScript API inventory](https://sxml.tinyactors.dev/api/javascript.json)
+- [Complete CLI help](https://sxml.tinyactors.dev/api/cli.json)
+- [Language and function references](https://sxml.tinyactors.dev/reference/)
+- [Architecture map](https://sxml.tinyactors.dev/reference/architecture/)
+- [Compiler book](https://sxml.tinyactors.dev/book/)
+
+## Downloads and version
+
+- [Published documentation commit](https://sxml.tinyactors.dev/build.json)
+- [Latest CLI release](https://github.com/tinyactors-dev/sxml/releases/latest)
+- [TypeScript index.d.ts](https://sxml.tinyactors.dev/api/javascript/types/index.d.ts)
+- [TypeScript linker.d.ts](https://sxml.tinyactors.dev/api/javascript/types/linker.d.ts)
+- [TypeScript stream.d.ts](https://sxml.tinyactors.dev/api/javascript/types/stream.d.ts)
+- [TypeScript wasi.d.ts](https://sxml.tinyactors.dev/api/javascript/types/wasi.d.ts)

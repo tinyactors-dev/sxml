@@ -1,0 +1,313 @@
+[
+  {
+    "id": "atomic-value",
+    "name": "Atomic value",
+    "expansion": "",
+    "guide": "/guide/execution",
+    "definition": "A single value with a type, such as a string, integer, date, or boolean. A query can extract the text from an XML element and cast it to an integer before doing arithmetic.",
+    "aliases": []
+  },
+  {
+    "id": "cli",
+    "name": "CLI",
+    "expansion": "command-line interface",
+    "guide": "/reference/cli/",
+    "definition": "The sxml terminal command and its subcommands, such as sxml xpath or sxml validate.",
+    "aliases": [
+      "CLI"
+    ]
+  },
+  {
+    "id": "context",
+    "name": "Context item",
+    "expansion": "",
+    "guide": "/guide/execution",
+    "definition": "The item an expression is currently looking at, written as a dot in XPath. If you evaluate a relative path from a job element, its attribute @status comes from that job.",
+    "aliases": [
+      "context item"
+    ]
+  },
+  {
+    "id": "dtd",
+    "name": "DTD",
+    "expansion": "Document Type Definition",
+    "guide": "/guide/validation",
+    "definition": "A set of declarations that can describe the allowed elements and attributes of an XML document and define entities such as named text substitutions.",
+    "aliases": [
+      "DTD",
+      "DTDs"
+    ]
+  },
+  {
+    "id": "dynamic-context",
+    "name": "Dynamic context",
+    "expansion": "",
+    "guide": "/guide/execution",
+    "definition": "Information supplied for a particular run, such as the document to search, the current item, or the value of an external variable.",
+    "aliases": [
+      "dynamic context"
+    ]
+  },
+  {
+    "id": "exi",
+    "name": "EXI",
+    "expansion": "Efficient XML Interchange",
+    "guide": "/guide/formats#use-exi-for-xml-interchange",
+    "definition": "A compact binary encoding for XML. An application can decode it to recover the XML data described by the chosen encoding options.",
+    "aliases": [
+      "EXI"
+    ]
+  },
+  {
+    "id": "flwor",
+    "name": "FLWOR",
+    "expansion": "for, let, where, order by, return",
+    "guide": "/reference/xquery",
+    "definition": "A way to write a query in stages. For example, loop over jobs with for, keep only the queued ones with where, and use return to emit their names. The letters come from five common clauses. A query can use a subset and can include other clauses such as group by.",
+    "aliases": [
+      "FLWOR"
+    ]
+  },
+  {
+    "id": "focus",
+    "name": "Focus",
+    "expansion": "",
+    "guide": "/guide/execution",
+    "definition": "The current item, its position, and the number of items being processed. Inside an XPath filter, focus changes as the filter considers each candidate item.",
+    "aliases": []
+  },
+  {
+    "id": "ir",
+    "name": "IR",
+    "expansion": "intermediate representation",
+    "guide": "/guide/execution#follow-the-execution-path",
+    "definition": "The compiler’s internal description of a program after reading its source. SXML can inspect it to choose how to run a query, for example by arranging a search to stop at the first match.",
+    "aliases": [
+      "IR",
+      "intermediate representation",
+      "intermediate representations"
+    ]
+  },
+  {
+    "id": "ixml",
+    "name": "iXML",
+    "expansion": "Invisible XML",
+    "guide": "/guide/source-code",
+    "definition": "A language for describing the structure of text and how to represent it as XML. An iXML grammar can turn a spreadsheet formula into elements for its operators and operands.",
+    "aliases": [
+      "iXML",
+      "Invisible XML"
+    ]
+  },
+  {
+    "id": "node",
+    "name": "Node",
+    "expansion": "",
+    "guide": "/guide/execution",
+    "definition": "A distinct object in a document tree. A document, element, attribute, or piece of text can be a node. Two elements with the same spelling and content still have separate identities.",
+    "aliases": []
+  },
+  {
+    "id": "qname",
+    "name": "QName",
+    "expansion": "qualified name",
+    "guide": "/reference/xpath",
+    "definition": "A name that can be qualified by a namespace. In svg:title, the prefix svg is resolved to the namespace URI, and title is the local name. Different prefixes can stand for the same URI.",
+    "aliases": [
+      "QName",
+      "QNames"
+    ]
+  },
+  {
+    "id": "register-vm",
+    "name": "Register VM",
+    "expansion": "register-based virtual machine",
+    "guide": "/guide/execution#follow-the-execution-path",
+    "definition": "The part of SXML that runs compiled instructions using numbered slots for temporary values. For example, one instruction can put a comparison result in a slot that another instruction uses to decide whether to keep an item.",
+    "aliases": [
+      "register VM"
+    ]
+  },
+  {
+    "id": "retained-tree",
+    "name": "Retained tree",
+    "expansion": "",
+    "guide": "/guide/streaming",
+    "definition": "A parsed document kept available for repeated access. Use one when you need to revisit nodes, inspect surrounding context, or run several different queries over the same document.",
+    "aliases": [
+      "retained tree",
+      "retained trees"
+    ]
+  },
+  {
+    "id": "schema",
+    "name": "Schema",
+    "expansion": "",
+    "guide": "/guide/validation",
+    "definition": "A description of what a document may contain. For example, a jobs schema could require each job to have a name and allow only queued, running, or done as its status.",
+    "aliases": [
+      "schema"
+    ]
+  },
+  {
+    "id": "schematron",
+    "name": "Schematron",
+    "expansion": "",
+    "guide": "/guide/validation",
+    "definition": "A language for checking rules about a document using XPath. An invoice rule could check that the sum of its line items matches the total and explain the mismatch in a report.",
+    "aliases": [
+      "Schematron"
+    ]
+  },
+  {
+    "id": "sequence",
+    "name": "Sequence",
+    "expansion": "",
+    "guide": "/guide/execution",
+    "definition": "An ordered list of zero or more query items. In XPath, (1, 2, 3) is a sequence of three integers, while [1, 2, 3] is one array item that contains three integers.",
+    "aliases": []
+  },
+  {
+    "id": "serialization",
+    "name": "Serialization",
+    "expansion": "",
+    "guide": "/guide/formats",
+    "definition": "Turning in-memory values into bytes someone else can read. A result containing job names could be serialized as JSON or as plain text, depending on what the next program expects.",
+    "aliases": [
+      "serialization",
+      "serialize"
+    ]
+  },
+  {
+    "id": "static-context",
+    "name": "Static context",
+    "expansion": "",
+    "guide": "/guide/execution",
+    "definition": "Information the compiler needs before running an expression, such as what namespace prefixes mean and which variables are declared.",
+    "aliases": [
+      "static context"
+    ]
+  },
+  {
+    "id": "snapshot",
+    "name": "Storage snapshot",
+    "expansion": "",
+    "guide": "/guide/storage",
+    "definition": "One fixed version of stored data. A reader can continue reading ranges from that version while a writer publishes a newer version separately.",
+    "aliases": [
+      "immutable generation",
+      "storage snapshot",
+      "snapshot storage"
+    ]
+  },
+  {
+    "id": "streaming",
+    "name": "Streaming",
+    "expansion": "",
+    "guide": "/guide/streaming",
+    "definition": "Processing input or output in pieces as those pieces become available. A report that counts jobs can process one job at a time. Sorting every job may still need to retain all the sort keys.",
+    "aliases": [
+      "streaming",
+      "Streaming"
+    ]
+  },
+  {
+    "id": "stylesheet",
+    "name": "Stylesheet",
+    "expansion": "",
+    "guide": "/reference/xslt",
+    "definition": "A program written in XSLT. It can turn an XML tree into another tree, such as an HTML page, or produce text. A stylesheet can be run with different inputs.",
+    "aliases": [
+      "stylesheet",
+      "stylesheets"
+    ]
+  },
+  {
+    "id": "tree-sitter",
+    "name": "Tree-sitter",
+    "expansion": "",
+    "guide": "/guide/source-code",
+    "definition": "A parser toolkit with grammars for languages such as JavaScript and C. SXML exposes the result as an XML tree, so an XPath expression can find things like variable declarations in source code.",
+    "aliases": [
+      "tree-sitter",
+      "Tree-sitter"
+    ]
+  },
+  {
+    "id": "wasm",
+    "name": "Wasm",
+    "expansion": "WebAssembly",
+    "guide": "/guide/javascript",
+    "definition": "A portable instruction format that browsers and Node.js can run. SXML’s JavaScript package loads the C engine compiled to WebAssembly, then exposes it through JavaScript methods.",
+    "aliases": [
+      "Wasm",
+      "WebAssembly"
+    ]
+  },
+  {
+    "id": "xdm",
+    "name": "XDM",
+    "expansion": "XQuery and XPath Data Model",
+    "guide": "/guide/execution#understand-what-travels-through-a-query",
+    "definition": "The shared model for values in XPath, XQuery, and XSLT. It can hold parts of an XML document as well as ordinary values such as numbers, strings, maps, and arrays. A query can return the matching elements themselves or just their names as strings.",
+    "aliases": [
+      "XDM"
+    ]
+  },
+  {
+    "id": "xml",
+    "name": "XML",
+    "expansion": "Extensible Markup Language",
+    "guide": "/guide/formats",
+    "definition": "A text format for structured data. Tags enclose named elements, which can contain text, attributes, and other elements. In <job status=\"queued\">Build</job>, job is the element name and status is an attribute.",
+    "aliases": []
+  },
+  {
+    "id": "namespace",
+    "name": "XML namespace",
+    "expansion": "",
+    "guide": "/reference/xpath",
+    "definition": "A way to distinguish names that happen to be spelled the same. A prefix such as svg stands for a namespace URI, so svg:title and an unqualified title can name different elements.",
+    "aliases": []
+  },
+  {
+    "id": "xpath",
+    "name": "XPath",
+    "expansion": "",
+    "guide": "/reference/xpath",
+    "definition": "A language for selecting and computing with structured data. The expression /jobs/job selects every job element directly inside the jobs element.",
+    "aliases": [
+      "XPath"
+    ]
+  },
+  {
+    "id": "xquery",
+    "name": "XQuery",
+    "expansion": "",
+    "guide": "/reference/xquery",
+    "definition": "A language for querying and reshaping data. It shares XPath expressions and adds tools for larger programs, including named functions, modules, and queries written in stages.",
+    "aliases": [
+      "XQuery"
+    ]
+  },
+  {
+    "id": "xsd",
+    "name": "XSD",
+    "expansion": "XML Schema Definition",
+    "guide": "/reference/xsd",
+    "definition": "A language for describing which elements and attributes a document can have and what values they accept. A schema can require a date attribute and reject a value such as tomorrow.",
+    "aliases": [
+      "XSD"
+    ]
+  },
+  {
+    "id": "xslt",
+    "name": "XSLT",
+    "expansion": "Extensible Stylesheet Language Transformations",
+    "guide": "/reference/xslt",
+    "definition": "A language for transforming trees. You can write a rule that matches each job element and turns it into an HTML list item. A program written in XSLT is called a stylesheet.",
+    "aliases": [
+      "XSLT"
+    ]
+  }
+]

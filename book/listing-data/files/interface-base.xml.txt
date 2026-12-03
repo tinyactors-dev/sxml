@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+  <input name="Principal" key="principal" label="Principal ($)" minimum="1" maximum="10000000" step="0.01"/>
+  <input name="AnnualRate" key="annualRate" label="Annual rate (0.05 = 5%)" minimum="0" maximum="0.3" step="0.0001"/>
+  <input name="TermMonths" key="termMonths" label="Term (months)" minimum="1" maximum="360" step="1"/>
+  <input name="MonthlyExtra" key="monthlyExtra" label="Extra each month ($)" minimum="0" maximum="10000000" step="0.01"/>
+  <output name="ScheduledPayment" key="scheduledPayment" label="Scheduled payment"/>
+  <output name="PayoffMonth" key="payoffMonth" label="Payoff month"/>
+  <output name="TotalInterest" key="totalInterest" label="Total interest"/>
+  <schedule start="11" end="370">
+    <column letter="A" key="month" label="Month"/>
+    <column letter="B" key="opening" label="Opening balance"/>
+    <column letter="C" key="payment" label="Payment"/>
+    <column letter="D" key="interest" label="Interest"/>
+    <column letter="E" key="closing" label="Closing balance"/>
+  </schedule>
+</interface>
