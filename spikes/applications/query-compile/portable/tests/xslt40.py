@@ -11,6 +11,7 @@ import subprocess as sp
 import tempfile
 
 from lxml import etree as E
+from check import run as run_tool
 from check import COMPILER, SXML, execute, javascript_command, targets, xq
 from checked import compile_all
 from qt4 import read_completed, xml_report
@@ -245,7 +246,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
         # A package-local call could reach a private template or mode. Check
         # the catalog's external invocation against the uninstrumented package.
         original=[SXML,'transform',*(['--initial-template='+initial] if initial else []),'--method=adaptive',sheet,*inputs]
-        check=sp.run(original,capture_output=True,text=True,errors='replace',timeout=timeout)
+        check=run_tool(original,capture_output=True,text=True,errors='replace',timeout=timeout)
         if check.returncode:
             diagnostic=re.search(r'(?m)^.+?:[0-9]+:[0-9]+:\s+err:([A-Z]{4}[0-9]{4}):',check.stderr)
             if not diagnostic or not ('*' in codes or 'Q{'+ERROR_NS+'}'+diagnostic[1] in codes):
@@ -258,7 +259,7 @@ def comparison(suite,case,directory,work,target,timeout=None):
                 "'initial-template':QName("+xq(DRIVER)+",'observe')", "'delivery-format':'raw'"]
     if source is not None:parameters.append("'source-node':doc("+xq(source.as_uri())+")")
     oracle.write_text('transform(map{'+','.join(parameters)+'})?output')
-    oracle_run=sp.run([SXML,'xquery','--method=text',oracle],
+    oracle_run=run_tool([SXML,'xquery','--method=text',oracle],
                       text=True,errors='replace',capture_output=True,timeout=timeout)
     if oracle_run.returncode:
         code=static_error(oracle_run.stderr)
@@ -267,14 +268,14 @@ def comparison(suite,case,directory,work,target,timeout=None):
         # Recheck the original sheet without any assertion code. A valid
         # shared-frontend rejection must occur before any artifact is emitted.
         original=[SXML,'transform',*(['--initial-template='+initial] if initial else []),'--method=text',sheet,*inputs]
-        native=sp.run(original,capture_output=True,text=True,errors='replace',timeout=timeout)
+        native=run_tool(original,capture_output=True,text=True,errors='replace',timeout=timeout)
         if not native.returncode or static_error(native.stderr)!=code:
             return 'failed','expected error did not originate in the original stylesheet'
         entry.set('source',str(sheet))
         if initial:entry.set('initial-template',initial)
         else:del entry.attrib['initial-template']
         contract.write(str(work/'app.xml'))
-        build=sp.run([COMPILER/'compile',work/'app.xml','--frontend','checked','--target',target,
+        build=run_tool([COMPILER/'compile',work/'app.xml','--frontend','checked','--target',target,
                       '--out',work/'out'],capture_output=True,text=True,timeout=timeout)
         diagnosed=static_error(build.stderr)
         if build.returncode and diagnosed and (diagnosed in codes or '*' in codes):

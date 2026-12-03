@@ -17,6 +17,7 @@ import subprocess as sp
 import tempfile
 from xml.etree import ElementTree as E
 
+from check import run as run_tool
 from check import COMPILER, SXML, TEST, execute, xq, javascript_command
 
 import sys
@@ -118,7 +119,9 @@ def assertion(n,directory=None):
     if k=='assert-xml':
         from catalog_xml import assertion as xml_assertion
         return xml_assertion(n,directory)
-    if k=='assert':return '('+v+')'
+    if k=='assert':
+        # A singleton result is also the focus for assertions such as ?get(1,2).
+        return f'(if (count($result) eq 1) then $result ! ({v}) else ({v}))'
     if k=='assert-empty':return 'empty($result)'
     if k=='assert-true':return 'deep-equal($result,true())'
     if k=='assert-false':return 'deep-equal($result,false())'
@@ -148,7 +151,7 @@ def split_main_module(query, work, timeout):
     raw=query.encode()
     path=work/'standalone-source.xq'
     path.write_bytes(raw)
-    run=sp.run([COMPILER/'build/frontend',path,'--query-prolog'],capture_output=True,timeout=timeout)
+    run=run_tool([COMPILER/'build/frontend',path,'--query-prolog'],capture_output=True,timeout=timeout)
     if run.returncode:
         diagnostic=re.search(rb'(?<![A-Z0-9])(XPST[0-9]{4}|XQST[0-9]{4})(?![A-Z0-9])',run.stderr)
         if diagnostic:raise StaticSyntaxError(diagnostic.group(1).decode())
@@ -287,14 +290,14 @@ def run_set(path,work,report,target,timeout=None):
         (work/'test.xq').write_text(prolog+CARRIER+branch)
         out=work/'build'
         try:
-            sp.run([COMPILER/'compile',work/'app.xml','--target',target,'--frontend','checked','--out',out],
+            run_tool([COMPILER/'compile',work/'app.xml','--target',target,'--frontend','checked','--out',out],
                    check=True,capture_output=True,text=True,timeout=timeout)
             if target=='all':
                 execute(['cc','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'],timeout=timeout)
                 command=['node',TEST/'targets.mjs',out,'--independent']
             else:
                 command=javascript_command(out)
-            run=sp.run(command,input=json.dumps(list(range(len(rows)))),
+            run=run_tool(command,input=json.dumps(list(range(len(rows)))),
                        capture_output=True,text=True,check=True,timeout=timeout)
             values=json.loads(run.stdout)
         except (sp.CalledProcessError,sp.TimeoutExpired) as err:
@@ -321,7 +324,7 @@ def run_set(path,work,report,target,timeout=None):
                 try:seq=reconstruct(items)
                 except ValueError as err:return ('failed','invalid result carrier: '+str(err))
                 oracle=work/'assert.xq';oracle.write_text(prolog+'let $result := ('+seq+') return boolean('+check+')')
-                try:result=sp.run([SXML,'xquery','--method=text',oracle],capture_output=True,text=True,timeout=timeout)
+                try:result=run_tool([SXML,'xquery','--method=text',oracle],capture_output=True,text=True,timeout=timeout)
                 except sp.TimeoutExpired:return ('skipped','reference assertion exceeded the case budget')
                 if result.returncode:return ('skipped','assertion unavailable in reference evaluator')
                 ok=result.stdout.strip()=='true'
@@ -346,7 +349,7 @@ def run_set(path,work,report,target,timeout=None):
     for name,(prolog,query) in identity_assertions.items():
         if report.get(name)!=('skipped','unrepresented result item'):continue
         oracle=work/'assert-live.xq';oracle.write_text(prolog+query)
-        try:reference=sp.run([SXML,'xquery','--method=text',oracle],capture_output=True,text=True,timeout=timeout)
+        try:reference=run_tool([SXML,'xquery','--method=text',oracle],capture_output=True,text=True,timeout=timeout)
         except sp.TimeoutExpired:
             report[name]=('skipped','live reference assertion exceeded the case budget');continue
         if reference.returncode or reference.stdout.strip()!='true':

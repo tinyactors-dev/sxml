@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import random
+import signal
 import subprocess as sp
 import tempfile
 from xml.etree import ElementTree as E
@@ -17,8 +18,32 @@ APPS={'argv':SCRATCH/'argv-example/portable', 'links':SCRATCH/'sitemap-link-chec
       'dwarf':REF/'dwarf/portable','codemode':SCRATCH/'codemode/portable'}
 
 
+def run(cmd, *, timeout=None, input=None, capture_output=False, check=False, **options):
+    """On a catalog deadline, stop the compiler and every tool it launched."""
+    if timeout is None:
+        return sp.run(cmd,input=input,capture_output=capture_output,check=check,**options)
+    if capture_output:
+        options.update(stdout=sp.PIPE,stderr=sp.PIPE)
+    if input is not None:
+        options['stdin']=sp.PIPE
+    with sp.Popen(cmd,start_new_session=True,**options) as child:
+        try:
+            stdout,stderr=child.communicate(input,timeout=timeout)
+        except sp.TimeoutExpired:
+            try:
+                os.killpg(child.pid,signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.communicate()
+            raise
+        completed=sp.CompletedProcess(cmd,child.returncode,stdout,stderr)
+    if check:
+        completed.check_returncode()
+    return completed
+
+
 def execute(cmd,**kwargs):
-    return sp.check_output(list(map(str,cmd)),**kwargs)
+    return run(list(map(str,cmd)),stdout=sp.PIPE,check=True,**kwargs).stdout
 
 
 def build_stateful_references():
