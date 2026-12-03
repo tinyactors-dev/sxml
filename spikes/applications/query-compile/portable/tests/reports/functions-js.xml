@@ -1,4 +1,4 @@
-<conformance revision="1d4d32a0bda123b9f128120ba92118f88f4d61e5" targets="js" passed="9195" failed="4967" skipped="3088" timeout="45.0">
+<conformance revision="a1080564d04df53d03ee8825bd2e33616c54accd" targets="js" passed="9389" failed="4773" skipped="3088" timeout="45.0">
   <suite name="fn/QName" passed="26" failed="0" skipped="8">
     <skipped case="ExpandedQNameConstructFunc001">assertion assert-xml</skipped>
     <skipped case="ExpandedQNameConstructFunc002">assertion assert-xml</skipped>
@@ -290,7 +290,7 @@
     <skipped case="K2-BaseURIFunc-18">standalone prolog</skipped>
     <skipped case="K2-BaseURIFunc-19">standalone prolog</skipped>
     <skipped case="K2-BaseURIFunc-20">standalone prolog</skipped>
-    <failed case="K2-BaseURIFunc-21">line 23, column 138, static_call: unsupported function fn:base-uri#1</failed>
+    <failed case="K2-BaseURIFunc-21">line 23, column 140, static_call: unsupported function fn:base-uri#1</failed>
     <skipped case="K2-BaseURIFunc-22">standalone prolog</skipped>
     <skipped case="K2-BaseURIFunc-23">standalone prolog</skipped>
     <failed case="K2-BaseURIFunc-24">line 22, column 43, static_call: unsupported function fn:base-uri#1</failed>
@@ -1475,37 +1475,7 @@
     <failed case="days-in-month-017">line 22, column 60, cast: cast to registered-13</failed>
     <failed case="days-in-month-018">line 22, column 43, coerce: node kind registered-12 is unavailable on this document boundary</failed>
   </suite>
-  <suite name="fn/decode-from-uri" passed="0" failed="29" skipped="0">
-    <failed case="decode-from-uri-1">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-10">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-11">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-12">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-13">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-14">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-15">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-16">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-17">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-18">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-19">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-2">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-20">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-21">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-22">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-23">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-24">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-25">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-26">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-27">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-28">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-29">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-3">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-4">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-5">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-6">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-7">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-8">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-    <failed case="decode-from-uri-9">line 22, column 37, static_call: unsupported function fn:decode-from-uri#1</failed>
-  </suite>
+  <suite name="fn/decode-from-uri" passed="29" failed="0" skipped="0" />
   <suite name="fn/deep-equal" passed="347" failed="172" skipped="68">
     <failed case="K-SeqDeepEqualFunc-4">line 22, column 43, static_call: unsupported function deep-equal#3</failed>
     <failed case="K-SeqDeepEqualFunc-5">line 22, column 43, static_call: unsupported function deep-equal#3</failed>
@@ -1692,10 +1662,10 @@
     <failed case="deep-equal-40-unordered-017">line 22, column 37, static_call: unsupported function deep-equal#3</failed>
     <failed case="deep-equal-40-unordered-018">line 22, column 37, static_call: unsupported function deep-equal#3</failed>
     <failed case="deep-equal-40-unordered-019">line 22, column 37, static_call: unsupported function deep-equal#3</failed>
-    <failed case="deep-equal-40-unordered-020">line 23, column 111, static_call: unsupported function deep-equal#3</failed>
-    <failed case="deep-equal-40-unordered-021">line 23, column 111, static_call: unsupported function deep-equal#3</failed>
-    <failed case="deep-equal-40-unordered-022">line 23, column 111, static_call: unsupported function deep-equal#3</failed>
-    <failed case="deep-equal-40-unordered-023">line 23, column 111, static_call: unsupported function deep-equal#3</failed>
+    <failed case="deep-equal-40-unordered-020">line 23, column 113, static_call: unsupported function deep-equal#3</failed>
+    <failed case="deep-equal-40-unordered-021">line 23, column 113, static_call: unsupported function deep-equal#3</failed>
+    <failed case="deep-equal-40-unordered-022">line 23, column 113, static_call: unsupported function deep-equal#3</failed>
+    <failed case="deep-equal-40-unordered-023">line 23, column 113, static_call: unsupported function deep-equal#3</failed>
     <failed case="deep-equal-40-unordered-024">line 26, column 3, static_call: unsupported function random-number-generator#0</failed>
     <failed case="deep-equal-40-unordered-025">line 26, column 3, static_call: unsupported function random-number-generator#0</failed>
     <failed case="deep-equal-40-unordered-026">line 26, column 4, static_call: unsupported function random-number-generator#0</failed>
@@ -1925,7 +1895,7 @@
     <skipped case="fn-doc-available-40-069">environment requires a resource or unsupported context</skipped>
     <skipped case="fn-doc-available-40-070">dependency</skipped>
     <failed case="fn-doc-available-40-071">line 22, column 43, static_call: unsupported function doc-available#2</failed>
-    <failed case="fn-doc-available-5">line 23, column 117, static_call: unsupported function fn:doc-available#1</failed>
+    <failed case="fn-doc-available-5">line 23, column 119, static_call: unsupported function fn:doc-available#1</failed>
     <failed case="fn-doc-available-6">line 22, column 37, static_call: resource 'file:///a/b/c/wefdobqciyvdsoihnfcpinads.xml' requires a packaged local file or a resource binding</failed>
     <failed case="fn-doc-available-8">line 22, column 37, static_call: resource '../prod/ModuleImport/module1-lib.xq' requires a packaged local file or a resource binding</failed>
   </suite>
@@ -2245,33 +2215,8 @@
     <skipped case="cbcl-empty-func-001">standalone prolog</skipped>
     <failed case="cbcl-empty-func-004">Error: portable query error 100</failed>
   </suite>
-  <suite name="fn/encode-for-uri" passed="3" failed="26" skipped="0">
-    <failed case="K-EncodeURIfunc-3">line 22, column 37, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="K-EncodeURIfunc-4">line 22, column 71, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="K-EncodeURIfunc-5">line 22, column 71, static_call: unsupported function fn:encode-for-uri#1</failed>
+  <suite name="fn/encode-for-uri" passed="28" failed="1" skipped="0">
     <failed case="K-EncodeURIfunc-6">line 22, column 84, static_call: unsupported function current-time#0</failed>
-    <failed case="fn-encode-for-uri-1">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-10">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-11">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-12">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-13">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-14">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-15">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-16">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-2">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-3">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-4">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-5">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-6">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-7">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-8">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri-9">line 22, column 38, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri1args-1">line 22, column 37, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri1args-2">line 22, column 37, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri1args-3">line 22, column 37, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri1args-4">line 22, column 37, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri1args-5">line 22, column 37, static_call: unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-encode-for-uri1args-6">line 22, column 43, static_call: unsupported function fn:encode-for-uri#1</failed>
   </suite>
   <suite name="fn/ends-with" passed="34" failed="21" skipped="15">
     <failed case="K2-EndsWithFunc-1">line 22, column 61, static_call: unsupported function current-time#0</failed>
@@ -2335,38 +2280,8 @@
     <skipped case="cbcl-error-028">standalone prolog</skipped>
     <skipped case="cbcl-error-029">standalone prolog</skipped>
   </suite>
-  <suite name="fn/escape-html-uri" passed="3" failed="31" skipped="0">
-    <failed case="K-EscapeHTMLURIFunc-3">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="K-EscapeHTMLURIFunc-4">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="K-EscapeHTMLURIFunc-5">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
+  <suite name="fn/escape-html-uri" passed="33" failed="1" skipped="0">
     <failed case="K-EscapeHTMLURIFunc-6">line 22, column 80, static_call: unsupported function current-time#0</failed>
-    <failed case="cbcl-escape-html-uri-001">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-1">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-10">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-11">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-12">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-13">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-14">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-15">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-16">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-17">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-18">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-19">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-2">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-20">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-21">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-3">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-4">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-5">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-6">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-7">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-8">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri-9">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri1args-1">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri1args-2">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri1args-3">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri1args-4">line 22, column 37, static_call: unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-escape-html-uri1args-5">line 22, column 43, static_call: unsupported function fn:escape-html-uri#1</failed>
   </suite>
   <suite name="fn/every" passed="31" failed="2" skipped="0">
     <failed case="every-24">line 22, column 60, static_call: unsupported function current-date#0</failed>
@@ -2434,7 +2349,7 @@
   <suite name="fn/foot" passed="5" failed="3" skipped="0">
     <failed case="foot-002">line 22, column 48, static_call: unsupported function current-dateTime#0</failed>
     <failed case="foot-007">line 22, column 51, static_call: unsupported function current-date#0</failed>
-    <failed case="foot-008">line 23, column 149, cast: cast to registered-14</failed>
+    <failed case="foot-008">line 23, column 151, cast: cast to registered-14</failed>
   </suite>
   <suite name="fn/for-each" passed="18" failed="1" skipped="3">
     <skipped case="for-each-005">environment requires a resource or unsupported context</skipped>
@@ -3235,7 +3150,7 @@
     <skipped case="fn-function-arity-022">standalone prolog</skipped>
     <skipped case="fn-function-arity-023">standalone prolog</skipped>
   </suite>
-  <suite name="fn/function-lookup" passed="418" failed="161" skipped="105">
+  <suite name="fn/function-lookup" passed="424" failed="155" skipped="105">
     <skipped case="fn-function-lookup-001">environment requires a resource or unsupported context</skipped>
     <skipped case="fn-function-lookup-002">environment requires a resource or unsupported context</skipped>
     <skipped case="fn-function-lookup-004">environment requires a resource or unsupported context</skipped>
@@ -3276,12 +3191,6 @@
     <failed case="fn-function-lookup-163">unsupported function fn:resolve-uri#1</failed>
     <failed case="fn-function-lookup-164">unsupported function fn:resolve-uri#1</failed>
     <failed case="fn-function-lookup-166">unsupported function resolve-uri#2</failed>
-    <failed case="fn-function-lookup-167">unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-function-lookup-168">unsupported function fn:encode-for-uri#1</failed>
-    <failed case="fn-function-lookup-169">unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-function-lookup-170">unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-function-lookup-171">unsupported function fn:escape-html-uri#1</failed>
-    <failed case="fn-function-lookup-172">unsupported function fn:escape-html-uri#1</failed>
     <failed case="fn-function-lookup-181">node kind registered-11 is unavailable on this document boundary</failed>
     <failed case="fn-function-lookup-182">line 22, column 131, cast: cast to registered-48</failed>
     <failed case="fn-function-lookup-183">node kind registered-11 is unavailable on this document boundary</failed>
@@ -3863,7 +3772,7 @@
   <suite name="fn/head" passed="5" failed="3" skipped="0">
     <failed case="head-002">line 22, column 53, static_call: unsupported function current-dateTime#0</failed>
     <failed case="head-007">line 22, column 51, static_call: unsupported function current-date#0</failed>
-    <failed case="head-008">line 23, column 149, cast: cast to registered-14</failed>
+    <failed case="head-008">line 23, column 151, cast: cast to registered-14</failed>
   </suite>
   <suite name="fn/highest" passed="0" failed="31" skipped="5">
     <failed case="highest-001">line 22, column 37, static_call: unsupported function highest#3</failed>
@@ -4011,12 +3920,12 @@
   </suite>
   <suite name="fn/id" passed="0" failed="17" skipped="44">
     <failed case="K2-SeqIDFunc-1">line 22, column 43, static_call: unsupported function id#2</failed>
-    <failed case="K2-SeqIDFunc-10">line 23, column 129, static_call: unsupported function id#2</failed>
-    <failed case="K2-SeqIDFunc-11">line 23, column 119, static_call: unsupported function id#2</failed>
-    <failed case="K2-SeqIDFunc-12">line 23, column 119, static_call: unsupported function id#2</failed>
-    <failed case="K2-SeqIDFunc-13">line 23, column 118, static_call: unsupported function id#2</failed>
-    <failed case="K2-SeqIDFunc-14">line 23, column 129, static_call: unsupported function id#2</failed>
-    <failed case="K2-SeqIDFunc-15">line 23, column 118, static_call: unsupported function id#2</failed>
+    <failed case="K2-SeqIDFunc-10">line 23, column 131, static_call: unsupported function id#2</failed>
+    <failed case="K2-SeqIDFunc-11">line 23, column 121, static_call: unsupported function id#2</failed>
+    <failed case="K2-SeqIDFunc-12">line 23, column 121, static_call: unsupported function id#2</failed>
+    <failed case="K2-SeqIDFunc-13">line 23, column 120, static_call: unsupported function id#2</failed>
+    <failed case="K2-SeqIDFunc-14">line 23, column 131, static_call: unsupported function id#2</failed>
+    <failed case="K2-SeqIDFunc-15">line 23, column 120, static_call: unsupported function id#2</failed>
     <failed case="K2-SeqIDFunc-2">line 22, column 53, static_call: unsupported function id#2</failed>
     <failed case="K2-SeqIDFunc-3">line 22, column 53, static_call: unsupported function id#2</failed>
     <skipped case="K2-SeqIDFunc-4">standalone prolog</skipped>
@@ -4228,9 +4137,9 @@
   </suite>
   <suite name="fn/innermost" passed="53" failed="3" skipped="8">
     <skipped case="fn-innermost-008">dependency</skipped>
-    <failed case="fn-innermost-009">line 23, column 363, cast: cast to registered-14</failed>
+    <failed case="fn-innermost-009">line 23, column 369, cast: cast to registered-14</failed>
     <skipped case="fn-innermost-010">dependency</skipped>
-    <failed case="fn-innermost-011">line 23, column 363, cast: cast to registered-14</failed>
+    <failed case="fn-innermost-011">line 23, column 369, cast: cast to registered-14</failed>
     <skipped case="fn-innermost-017">dependency</skipped>
     <skipped case="fn-innermost-018">dependency</skipped>
     <skipped case="fn-innermost-019">dependency</skipped>
@@ -4282,49 +4191,9 @@
     <failed case="invisible-xml-906">line 22, column 43, static_call: unsupported function invisible-xml#2</failed>
     <failed case="invisible-xml-907">line 22, column 43, static_call: unsupported function invisible-xml#2</failed>
   </suite>
-  <suite name="fn/iri-to-uri" passed="5" failed="42" skipped="0">
-    <failed case="K-IRIToURIfunc-3">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
+  <suite name="fn/iri-to-uri" passed="45" failed="2" skipped="0">
     <failed case="K-IRIToURIfunc-4">line 22, column 85, static_call: unsupported function current-time#0</failed>
-    <failed case="K2-IRIToURIfunc-10">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="K2-IRIToURIfunc-3">line 22, column 43, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="K2-IRIToURIfunc-4">line 22, column 43, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="K2-IRIToURIfunc-5">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="K2-IRIToURIfunc-6">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="K2-IRIToURIfunc-7">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="K2-IRIToURIfunc-8">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="K2-IRIToURIfunc-9">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-1">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-10">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-11">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-12">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-13">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-14">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-15">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-16">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-17">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-18">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-18A">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-19">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-2">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-20">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-21">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-22">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-23">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-24">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-25">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-26">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-3">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-4">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-5">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-6">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-7">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-8">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri-9">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri1args-1">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri1args-2">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri1args-3">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri1args-4">line 22, column 37, static_call: unsupported function fn:iri-to-uri#1</failed>
-    <failed case="fn-iri-to-uri1args-5">line 22, column 43, static_call: unsupported function fn:iri-to-uri#1</failed>
+    <failed case="fn-iri-to-uri-18A">js catalog assertion</failed>
   </suite>
   <suite name="fn/is-NaN" passed="16" failed="0" skipped="0" />
   <suite name="fn/items-at" passed="30" failed="0" skipped="0" />
@@ -5697,9 +5566,9 @@
   </suite>
   <suite name="fn/outermost" passed="52" failed="2" skipped="8">
     <skipped case="fn-outermost-008">dependency</skipped>
-    <failed case="fn-outermost-009">line 23, column 363, cast: cast to registered-14</failed>
+    <failed case="fn-outermost-009">line 23, column 369, cast: cast to registered-14</failed>
     <skipped case="fn-outermost-010">dependency</skipped>
-    <failed case="fn-outermost-011">line 23, column 363, cast: cast to registered-14</failed>
+    <failed case="fn-outermost-011">line 23, column 369, cast: cast to registered-14</failed>
     <skipped case="fn-outermost-017">dependency</skipped>
     <skipped case="fn-outermost-018">dependency</skipped>
     <skipped case="fn-outermost-019">dependency</skipped>
@@ -5707,30 +5576,7 @@
     <skipped case="fn-outermost-021">dependency</skipped>
     <skipped case="fn-outermost-022">dependency</skipped>
   </suite>
-  <suite name="fn/pad-string" passed="0" failed="22" skipped="0">
-    <failed case="pad-string-001">line 22, column 37, static_call: unsupported function pad-string#2</failed>
-    <failed case="pad-string-002">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-003">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-004">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-005">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-006">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-007">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-008">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-009">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-010">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-011">line 22, column 37, static_call: unsupported function pad-string#2</failed>
-    <failed case="pad-string-012">line 22, column 37, static_call: unsupported function pad-string#2</failed>
-    <failed case="pad-string-013">line 22, column 37, static_call: unsupported function pad-string#2</failed>
-    <failed case="pad-string-014">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-015">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-016">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-017">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-018">line 22, column 37, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-019">line 22, column 61, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-020">line 22, column 61, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-021">line 22, column 43, static_call: unsupported function pad-string#3</failed>
-    <failed case="pad-string-022">line 22, column 43, static_call: unsupported function pad-string#3</failed>
-  </suite>
+  <suite name="fn/pad-string" passed="22" failed="0" skipped="0" />
   <suite name="fn/parse-QName" passed="19" failed="0" skipped="0" />
   <suite name="fn/parse-csv" passed="0" failed="124" skipped="0">
     <failed case="parse-csv-001">line 22, column 37, static_call: unsupported function fn:parse-csv#1</failed>
@@ -6216,53 +6062,53 @@
     <failed case="fn-parts-of-dateTime-time-midnight-as-24">line 22, column 58, cast: cast to registered-13</failed>
   </suite>
   <suite name="fn/path" passed="0" failed="63" skipped="4">
-    <failed case="path001">line 23, column 119, static_call: unsupported function fn:path#1</failed>
-    <failed case="path002">line 23, column 119, static_call: unsupported function fn:path#1</failed>
-    <failed case="path003">line 23, column 119, static_call: unsupported function fn:path#1</failed>
-    <failed case="path004">line 23, column 119, static_call: unsupported function fn:path#1</failed>
-    <failed case="path005">line 23, column 119, static_call: unsupported function fn:path#1</failed>
-    <failed case="path006">line 23, column 119, static_call: unsupported function fn:path#1</failed>
-    <failed case="path007">line 23, column 119, static_call: unsupported function fn:path#1</failed>
-    <failed case="path008">line 23, column 119, static_call: unsupported function fn:path#1</failed>
-    <failed case="path009">line 23, column 119, static_call: unsupported function fn:path#1</failed>
-    <failed case="path010">line 23, column 119, static_call: unsupported function fn:path#1</failed>
+    <failed case="path001">line 23, column 121, static_call: unsupported function fn:path#1</failed>
+    <failed case="path002">line 23, column 121, static_call: unsupported function fn:path#1</failed>
+    <failed case="path003">line 23, column 121, static_call: unsupported function fn:path#1</failed>
+    <failed case="path004">line 23, column 121, static_call: unsupported function fn:path#1</failed>
+    <failed case="path005">line 23, column 121, static_call: unsupported function fn:path#1</failed>
+    <failed case="path006">line 23, column 121, static_call: unsupported function fn:path#1</failed>
+    <failed case="path007">line 23, column 121, static_call: unsupported function fn:path#1</failed>
+    <failed case="path008">line 23, column 121, static_call: unsupported function fn:path#1</failed>
+    <failed case="path009">line 23, column 121, static_call: unsupported function fn:path#1</failed>
+    <failed case="path010">line 23, column 121, static_call: unsupported function fn:path#1</failed>
     <skipped case="path011">dependency</skipped>
     <skipped case="path012">dependency</skipped>
     <skipped case="path013">dependency</skipped>
     <skipped case="path014">standalone prolog</skipped>
-    <failed case="path015">line 23, column 119, static_call: unsupported function fn:path#1</failed>
+    <failed case="path015">line 23, column 121, static_call: unsupported function fn:path#1</failed>
     <failed case="path016">line 22, column 37, static_call: unsupported function fn:path#1</failed>
     <failed case="path017">line 22, column 37, static_call: unsupported function fn:path#1</failed>
     <failed case="path018">line 22, column 37, static_call: unsupported function fn:path#1</failed>
     <failed case="path019">line 22, column 37, static_call: unsupported function fn:path#1</failed>
-    <failed case="path020">line 23, column 137, static_call: unsupported function fn:path#1</failed>
-    <failed case="path040">line 23, column 119, static_call: unsupported function path#2</failed>
-    <failed case="path041">line 23, column 119, static_call: unsupported function path#2</failed>
-    <failed case="path042">line 23, column 119, static_call: unsupported function path#2</failed>
-    <failed case="path043">line 23, column 119, static_call: unsupported function path#2</failed>
-    <failed case="path044">line 23, column 119, static_call: unsupported function path#2</failed>
+    <failed case="path020">line 23, column 139, static_call: unsupported function fn:path#1</failed>
+    <failed case="path040">line 23, column 121, static_call: unsupported function path#2</failed>
+    <failed case="path041">line 23, column 121, static_call: unsupported function path#2</failed>
+    <failed case="path042">line 23, column 121, static_call: unsupported function path#2</failed>
+    <failed case="path043">line 23, column 121, static_call: unsupported function path#2</failed>
+    <failed case="path044">line 23, column 121, static_call: unsupported function path#2</failed>
     <failed case="path045">line 22, column 37, static_call: unsupported function path#2</failed>
-    <failed case="path046">line 23, column 119, static_call: unsupported function path#2</failed>
-    <failed case="path047">line 23, column 119, static_call: unsupported function path#2</failed>
-    <failed case="path048">line 23, column 125, static_call: unsupported function path#2</failed>
-    <failed case="path049">line 23, column 125, static_call: unsupported function path#2</failed>
-    <failed case="path050">line 23, column 126, static_call: unsupported function path#2</failed>
-    <failed case="path051">line 23, column 126, static_call: unsupported function path#2</failed>
-    <failed case="path052">line 23, column 132, static_call: unsupported function path#2</failed>
+    <failed case="path046">line 23, column 121, static_call: unsupported function path#2</failed>
+    <failed case="path047">line 23, column 121, static_call: unsupported function path#2</failed>
+    <failed case="path048">line 23, column 127, static_call: unsupported function path#2</failed>
+    <failed case="path049">line 23, column 127, static_call: unsupported function path#2</failed>
+    <failed case="path050">line 23, column 128, static_call: unsupported function path#2</failed>
+    <failed case="path051">line 23, column 128, static_call: unsupported function path#2</failed>
+    <failed case="path052">line 23, column 134, static_call: unsupported function path#2</failed>
     <failed case="path053">line 27, column 23, static_call: unsupported function path#2</failed>
-    <failed case="path054">line 23, column 126, static_call: unsupported function path#2</failed>
-    <failed case="path055">line 23, column 137, static_call: unsupported function path#2</failed>
-    <failed case="path056">line 23, column 147, static_call: unsupported function path#2</failed>
+    <failed case="path054">line 23, column 128, static_call: unsupported function path#2</failed>
+    <failed case="path055">line 23, column 139, static_call: unsupported function path#2</failed>
+    <failed case="path056">line 23, column 149, static_call: unsupported function path#2</failed>
     <failed case="path057">line 23, column 17, static_call: unsupported function path#2</failed>
-    <failed case="path058">line 23, column 147, static_call: unsupported function path#2</failed>
-    <failed case="path059">line 23, column 171, static_call: unsupported function path#2</failed>
-    <failed case="path060">line 23, column 126, static_call: unsupported function path#2</failed>
-    <failed case="path061">line 23, column 147, static_call: unsupported function path#2</failed>
-    <failed case="path062">line 23, column 143, static_call: unsupported function path#2</failed>
-    <failed case="path063">line 23, column 143, static_call: unsupported function path#2</failed>
-    <failed case="path064">line 23, column 125, static_call: unsupported function path#2</failed>
+    <failed case="path058">line 23, column 149, static_call: unsupported function path#2</failed>
+    <failed case="path059">line 23, column 173, static_call: unsupported function path#2</failed>
+    <failed case="path060">line 23, column 128, static_call: unsupported function path#2</failed>
+    <failed case="path061">line 23, column 149, static_call: unsupported function path#2</failed>
+    <failed case="path062">line 23, column 145, static_call: unsupported function path#2</failed>
+    <failed case="path063">line 23, column 145, static_call: unsupported function path#2</failed>
+    <failed case="path064">line 23, column 127, static_call: unsupported function path#2</failed>
     <failed case="path065">line 22, column 43, static_call: unsupported function fn:path#1</failed>
-    <failed case="path066">line 23, column 136, static_call: unsupported function fn:path#1</failed>
+    <failed case="path066">line 23, column 138, static_call: unsupported function fn:path#1</failed>
     <failed case="path100">line 22, column 50, static_call: unsupported function fn:path#1</failed>
     <failed case="path101">line 22, column 50, static_call: unsupported function fn:path#1</failed>
     <failed case="path102">line 22, column 55, static_call: unsupported function fn:path#1</failed>
@@ -6877,9 +6723,9 @@
     <failed case="serialize-csv-008">line 22, column 43, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-csv-009">line 22, column 43, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-html-001">line 27, column 20, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-html-001b">line 23, column 138, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-html-001b">line 23, column 140, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-html-002">line 27, column 20, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-html-002b">line 23, column 138, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-html-002b">line 23, column 140, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-html-003">line 28, column 20, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-html-004">line 28, column 20, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-html-005">line 28, column 20, static_call: unsupported function serialize#2</failed>
@@ -6897,9 +6743,9 @@
     <failed case="serialize-json-006">line 25, column 20, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-json-007">line 26, column 20, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-json-008">line 26, column 19, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-json-008b">line 23, column 138, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-json-008b">line 23, column 140, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-json-009">line 26, column 19, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-json-009b">line 23, column 256, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-json-009b">line 23, column 260, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-json-010">line 22, column 43, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-json-011">line 22, column 37, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-json-012">line 22, column 37, static_call: unsupported function serialize#2</failed>
@@ -7002,67 +6848,67 @@
     <skipped case="serialize-xml-001">environment requires a resource or unsupported context</skipped>
     <skipped case="serialize-xml-002">environment requires a resource or unsupported context</skipped>
     <skipped case="serialize-xml-003">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-003b">line 23, column 223, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-003b">line 23, column 227, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-004">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-004b">line 23, column 223, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-004b">line 23, column 227, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-005">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-005b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-005b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-006">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-006b">line 23, column 223, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-006b">line 23, column 227, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-007">environment requires a resource or unsupported context</skipped>
     <skipped case="serialize-xml-007a">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-007b">line 23, column 229, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-007c">line 23, column 224, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-007b">line 23, column 233, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-007c">line 23, column 228, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-008">line 30, column 18, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-008b">line 23, column 242, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-008b">line 23, column 246, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-009">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-009b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-009b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-010">line 22, column 43, static_call: unsupported function fn:serialize#1</failed>
     <skipped case="serialize-xml-011">environment requires a resource or unsupported context</skipped>
     <skipped case="serialize-xml-012">environment requires a resource or unsupported context</skipped>
     <skipped case="serialize-xml-013">environment requires a resource or unsupported context</skipped>
     <skipped case="serialize-xml-014">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-014b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-014b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-015">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-015b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-015b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-016">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-016b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-016b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-017">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-017b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-017b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-018">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-018b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-018b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-019">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-019b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-019b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-020">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-020b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-020b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-021">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-021b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-021b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-022">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-022b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-022b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-023">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-023b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-023b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-024">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-024b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-024b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-025">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-025b">line 23, column 229, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-025b">line 23, column 233, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-026">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-026b">line 23, column 223, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-026b">line 23, column 227, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-027">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-027b">line 23, column 223, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-027b">line 23, column 227, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-028">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-028b">line 23, column 223, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-028b">line 23, column 227, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-029">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-029b">line 23, column 223, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-029b">line 23, column 227, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-030">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-030b">line 23, column 223, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-030b">line 23, column 227, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-031">environment requires a resource or unsupported context</skipped>
-    <failed case="serialize-xml-031b">line 23, column 223, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-031b">line 23, column 227, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-032">line 30, column 18, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-032b">line 23, column 242, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-032b">line 23, column 246, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-033">line 28, column 18, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-033b">line 23, column 146, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-033b">line 23, column 148, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-034">line 29, column 18, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-034b">line 23, column 242, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-034b">line 23, column 246, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-035">dependency</skipped>
     <skipped case="serialize-xml-035b">dependency</skipped>
     <skipped case="serialize-xml-036">dependency</skipped>
@@ -7084,7 +6930,7 @@
     <skipped case="serialize-xml-120">dependency</skipped>
     <failed case="serialize-xml-120-40">line 23, column 29, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-120b">dependency</skipped>
-    <failed case="serialize-xml-120b-40">line 23, column 143, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-120b-40">line 23, column 145, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-123">environment requires a resource or unsupported context</skipped>
     <skipped case="serialize-xml-124">environment requires a resource or unsupported context</skipped>
     <skipped case="serialize-xml-125">environment requires a resource or unsupported context</skipped>
@@ -7099,23 +6945,23 @@
     <failed case="serialize-xml-132">line 26, column 20, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-133">line 26, column 20, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-134">line 27, column 20, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-134b">line 23, column 133, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-134b">line 23, column 135, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-135">dependency</skipped>
     <skipped case="serialize-xml-136">dependency</skipped>
     <failed case="serialize-xml-137">line 22, column 37, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-137b">line 23, column 137, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-137b">line 23, column 139, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-138">line 34, column 16, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-138b">line 23, column 137, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-138b">line 23, column 139, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-139">line 22, column 43, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-139b">line 23, column 143, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-139b">line 23, column 145, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-140">dependency</skipped>
     <failed case="serialize-xml-140a">line 30, column 19, static_call: unsupported function serialize#2</failed>
     <skipped case="serialize-xml-140b">dependency</skipped>
-    <failed case="serialize-xml-140c">line 23, column 252, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-140c">line 23, column 256, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-141">line 30, column 19, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-141b">line 23, column 143, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-141b">line 23, column 145, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-142">line 28, column 19, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-142b">line 23, column 137, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-142b">line 23, column 139, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-143">line 22, column 43, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-144">line 22, column 43, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-145">line 22, column 43, static_call: unsupported function serialize#2</failed>
@@ -7147,16 +6993,16 @@
     <failed case="serialize-xml-171">line 22, column 37, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-172">line 22, column 37, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-canonical-1">line 23, column 37, static_call: XML resources with a DTD require an explicit DTD resolver</failed>
-    <failed case="serialize-xml-canonical-2">line 23, column 141, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-canonical-2">line 23, column 143, static_call: unsupported function serialize#2</failed>
     <failed case="serialize-xml-canonical-3">line 23, column 37, static_call: XML resources with a DTD require an explicit DTD resolver</failed>
     <failed case="serialize-xml-canonical-4">line 23, column 37, static_call: XML resources with a DTD require an explicit DTD resolver</failed>
     <failed case="serialize-xml-canonical-5">line 23, column 37, static_call: XML resources with a DTD require an explicit DTD resolver</failed>
-    <failed case="serialize-xml-canonical-6">line 23, column 141, static_call: unsupported function serialize#2</failed>
-    <failed case="serialize-xml-canonical-7">line 23, column 141, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-canonical-6">line 23, column 143, static_call: unsupported function serialize#2</failed>
+    <failed case="serialize-xml-canonical-7">line 23, column 143, static_call: unsupported function serialize#2</failed>
   </suite>
   <suite name="fn/siblings" passed="17" failed="2" skipped="0">
-    <failed case="fn-siblings-011">$WORK/test.xq:23:164: XPST0003 The text is not valid XQuery 4.0 syntax (XQuery 4.0, Appendix A) (SXML status 14)</failed>
-    <failed case="fn-siblings-012">line 23, column 128, namespace_constructor: no target rule for namespace_constructor</failed>
+    <failed case="fn-siblings-011">$WORK/test.xq:23:166: XPST0003 The text is not valid XQuery 4.0 syntax (XQuery 4.0, Appendix A) (SXML status 14)</failed>
+    <failed case="fn-siblings-012">line 23, column 130, namespace_constructor: no target rule for namespace_constructor</failed>
   </suite>
   <suite name="fn/slice" passed="103" failed="1" skipped="0">
     <failed case="slice-185">Error: portable query error 2</failed>
@@ -7581,8 +7427,8 @@
     <failed case="K-TraceFunc-5">line 22, column 49, static_call: unsupported function trace#2</failed>
     <failed case="K-TraceFunc-6">line 22, column 49, static_call: unsupported function trace#2</failed>
     <failed case="fn-trace-10">line 22, column 83, static_call: unsupported function trace#2</failed>
-    <failed case="fn-trace-11">line 23, column 152, static_call: unsupported function trace#2</failed>
-    <failed case="fn-trace-12">line 23, column 117, static_call: unsupported function trace#2</failed>
+    <failed case="fn-trace-11">line 23, column 154, static_call: unsupported function trace#2</failed>
+    <failed case="fn-trace-12">line 23, column 119, static_call: unsupported function trace#2</failed>
     <failed case="fn-trace-13">line 22, column 37, static_call: unsupported function trace#2</failed>
     <failed case="fn-trace-14">line 22, column 37, static_call: unsupported function trace#2</failed>
     <failed case="fn-trace-15">line 22, column 47, static_call: unsupported function trace#2</failed>
@@ -7745,62 +7591,19 @@
     <skipped case="fn-transform-err-9">dependency</skipped>
     <skipped case="fn-transform-err-9a">dependency</skipped>
   </suite>
-  <suite name="fn/transitive-closure" passed="0" failed="9" skipped="2">
+  <suite name="fn/transitive-closure" passed="5" failed="4" skipped="2">
     <failed case="trans-closure-001">line 23, column 37, static_call: XML resources with a DTD require an explicit DTD resolver</failed>
     <failed case="trans-closure-002">line 23, column 37, static_call: XML resources with a DTD require an explicit DTD resolver</failed>
     <failed case="trans-closure-003">line 23, column 37, static_call: XML resources with a DTD require an explicit DTD resolver</failed>
     <skipped case="trans-closure-003a">standalone prolog</skipped>
     <failed case="trans-closure-004">line 23, column 37, static_call: XML resources with a DTD require an explicit DTD resolver</failed>
     <skipped case="trans-closure-004a">standalone prolog</skipped>
-    <failed case="trans-closure-005">line 34, column 20, static_call: unsupported function transitive-closure#2</failed>
-    <failed case="trans-closure-008">line 34, column 20, static_call: unsupported function transitive-closure#2</failed>
-    <failed case="trans-closure-009">line 34, column 20, static_call: unsupported function transitive-closure#2</failed>
-    <failed case="trans-closure-025">line 32, column 8, static_call: unsupported function transitive-closure#2</failed>
-    <failed case="trans-closure-903">line 22, column 43, static_call: unsupported function transitive-closure#2</failed>
   </suite>
   <suite name="fn/translate" passed="42" failed="2" skipped="0">
     <failed case="fn-translate-21">line 22, column 37, static_call: unsupported function current-date#0</failed>
     <failed case="fn-translate-22">line 22, column 37, static_call: unsupported function current-date#0</failed>
   </suite>
-  <suite name="fn/trim-space" passed="0" failed="37" skipped="0">
-    <failed case="trim-space-001">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-002">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-003">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-004">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-005">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-006">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-007">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-008">line 22, column 37, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-009">line 22, column 37, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-010">line 22, column 37, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-011">line 22, column 37, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-012">line 22, column 37, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-013">line 22, column 37, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-014">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-015">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-016">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-017">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-018">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-019">line 22, column 43, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-020">line 22, column 43, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-021">line 22, column 43, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-022">line 22, column 43, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-023">line 22, column 37, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-024">line 22, column 37, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-025">line 23, column 18, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-026">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-027">line 22, column 37, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-030">line 22, column 49, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-031">line 22, column 90, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-032">line 22, column 87, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-033">line 22, column 58, static_call: unsupported function trim-space#2</failed>
-    <failed case="trim-space-034">line 22, column 84, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-035">line 22, column 53, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-036">line 22, column 58, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-037">line 22, column 43, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-038">line 22, column 58, static_call: unsupported function fn:trim-space#1</failed>
-    <failed case="trim-space-039">line 22, column 56, static_call: unsupported function fn:trim-space#1</failed>
-  </suite>
+  <suite name="fn/trim-space" passed="37" failed="0" skipped="0" />
   <suite name="fn/true" passed="25" failed="0" skipped="0" />
   <suite name="fn/trunk" passed="7" failed="0" skipped="1">
     <skipped case="trunk-006">standalone prolog</skipped>
@@ -7877,13 +7680,13 @@
     <failed case="cbcl-fn-unordered-001">line 22, column 45, static_call: unsupported function fn:unordered#1</failed>
     <failed case="cbcl-fn-unordered-002">line 22, column 48, static_call: unsupported function fn:unordered#1</failed>
     <failed case="cbcl-fn-unordered-003">line 22, column 43, static_call: unsupported function fn:unordered#1</failed>
-    <failed case="fn-unordered-101">line 23, column 147, static_call: unsupported function fn:unordered#1</failed>
-    <failed case="fn-unordered-102">line 23, column 147, static_call: unsupported function fn:unordered#1</failed>
-    <failed case="fn-unordered-103">line 23, column 145, static_call: unsupported function fn:unordered#1</failed>
-    <failed case="fn-unordered-104">line 23, column 123, static_call: unsupported function fn:unordered#1</failed>
-    <failed case="fn-unordered-105">line 23, column 123, static_call: unsupported function fn:unordered#1</failed>
-    <failed case="fn-unordered-106">line 23, column 123, static_call: unsupported function fn:unordered#1</failed>
-    <failed case="fn-unordered-107">line 23, column 133, static_call: unsupported function fn:unordered#1</failed>
+    <failed case="fn-unordered-101">line 23, column 149, static_call: unsupported function fn:unordered#1</failed>
+    <failed case="fn-unordered-102">line 23, column 149, static_call: unsupported function fn:unordered#1</failed>
+    <failed case="fn-unordered-103">line 23, column 147, static_call: unsupported function fn:unordered#1</failed>
+    <failed case="fn-unordered-104">line 23, column 125, static_call: unsupported function fn:unordered#1</failed>
+    <failed case="fn-unordered-105">line 23, column 125, static_call: unsupported function fn:unordered#1</failed>
+    <failed case="fn-unordered-106">line 23, column 125, static_call: unsupported function fn:unordered#1</failed>
+    <failed case="fn-unordered-107">line 23, column 135, static_call: unsupported function fn:unordered#1</failed>
     <skipped case="fn-unordered-108">assertion assert-permutation</skipped>
     <skipped case="fn-unordered-109">assertion assert-permutation</skipped>
     <skipped case="fn-unordered-mix-args-001">assertion assert-permutation</skipped>
@@ -8269,75 +8072,75 @@
     <failed case="xml-to-json-415">line 22, column 37, static_call: unsupported function fn:xml-to-json#1</failed>
     <failed case="xml-to-json-416">line 22, column 49, static_call: unsupported function fn:json-to-xml#1</failed>
     <failed case="xml-to-json-417">line 22, column 37, static_call: unsupported function xml-to-json#2</failed>
-    <failed case="xml-to-json-C-001">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-002">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-003">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-004">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-005">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-006">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-007">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-008">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-009">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-010">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-011">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-012">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-013">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-014">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-015">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-016">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-017">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-C-018">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-001">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-002">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-003">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-004">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-005">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-006">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-007">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-008">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-009">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-010">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-011">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-012">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-013">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-014">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-016">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-101">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-102">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-103">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-104">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-2">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-201">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-001">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-002">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-003">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-004">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-005">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-006">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-007">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-008">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-009">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-010">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-011">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-012">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-013">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-014">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-015">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-016">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-017">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-C-018">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-001">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-002">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-003">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-004">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-005">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-006">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-007">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-008">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-009">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-010">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-011">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-012">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-013">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-014">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-016">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-101">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-102">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-103">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-104">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-2">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-201">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
     <skipped case="xml-to-json-D-202">dependency</skipped>
-    <failed case="xml-to-json-D-202a">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-202a">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
     <skipped case="xml-to-json-D-203">dependency</skipped>
-    <failed case="xml-to-json-D-203a">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-203a">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
     <skipped case="xml-to-json-D-204">dependency</skipped>
-    <failed case="xml-to-json-D-204a">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-204a">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
     <skipped case="xml-to-json-D-205">dependency</skipped>
-    <failed case="xml-to-json-D-205a">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-205a">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
     <skipped case="xml-to-json-D-206">dependency</skipped>
-    <failed case="xml-to-json-D-206a">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-301">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-302">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-303">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-401">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-403">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-404">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-405">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-406">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-407">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-501">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-502">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-503">line 23, column 137, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-504">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-505">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-506">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-507">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-508">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-509">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-510">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
-    <failed case="xml-to-json-D-511">line 23, column 131, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-206a">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-301">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-302">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-303">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-401">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-403">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-404">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-405">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-406">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-407">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-501">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-502">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-503">line 23, column 139, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-504">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-505">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-506">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-507">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-508">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-509">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-510">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
+    <failed case="xml-to-json-D-511">line 23, column 133, static_call: unsupported function fn:xml-to-json#1</failed>
   </suite>
   <suite name="fn/xsd-validator" passed="0" failed="0" skipped="76">
     <skipped case="xsd-validator-001">environment requires a resource or unsupported context</skipped>
