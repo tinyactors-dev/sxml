@@ -212,7 +212,7 @@ python3 portable/tests/xslt40.py insn/copy copy-0101 copy-0102 copy-0103
 python3 portable/tests/xslt40.py insn/iterate iterate-001 iterate-002 iterate-003 iterate-015
 ```
 
-The driver accepts named template invocations, absent or single principal documents, XPath assertions and single-document XML expectations comparable by untyped deep equality. Other invocations, dependencies and assertions are recorded as skipped. `--report` writes revision-labelled XML. The generic `fn:scan` lowering supplies the accumulator, current item and position used by the XSLT frontend for `xsl:iterate`. Untyped `xsl:copy` evaluates its content when copying an element, document or container JNode. The copy has fresh identity, and a copied JNode retains its key. Namespace and validation flags beyond the default untyped profile remain open. [XSLT catalog driver](tests/xslt40.py) · [Copy tests](tests/shallow_copy.py)
+The driver accepts named template invocations, absent or single principal documents, XPath assertions and XML fragment expectations. The XML adapter checks text, comments, processing instructions and names. Prefix-sensitive fixtures also check in-scope namespace bindings. Other invocations, dependencies and assertions are recorded as skipped. `--report` writes revision-labelled XML. The generic `fn:scan` lowering supplies the accumulator, current item and position used by the XSLT frontend for `xsl:iterate`. Untyped `xsl:copy` evaluates its content when copying an element, document or container JNode. The copy has fresh identity, and a copied JNode retains its key. Namespace and validation flags beyond the default untyped profile remain open. [XSLT catalog driver](tests/xslt40.py) · [Copy tests](tests/shallow_copy.py)
 
 A stylesheet with a principal source tree can read that tree from a global initializer. Its optional global parameters take their declared defaults. The frontend binds `current()` in a pattern to the candidate node, including when evaluation enters another predicate. These original catalog cases exercise the bindings on all three backends:
 
@@ -241,7 +241,7 @@ The runner writes the report after each completed suite. For a longer inventory,
 
 At revision `838b4cf28`, standalone JS passed 15,170 cases across all 251 vendored QT4 suites in `prod`, `op`, `xs` and `math`. The remaining cases include 917 failures and 4,080 skips. On the 250 suites shared with the previous run, 4,005 earlier failures and 1,287 earlier skips now pass. Five earlier passes are now recorded as skips by the standalone prolog adapter. This run includes the ternary-conditional suite and uses a 90-second budget per tool invocation. [Expression inventory](tests/reports/expressions-js.xml)
 
-The QT4 XML assertion adapter compares an expected fragment with the live computed result. It checks element and attribute names, prefixes unless the fixture permits alternatives, text, comments, processing instructions, and tree depth. An independent XML parser reads the expected fragment. [Adapter](tests/catalog_xml.py) · [Cross-target checks](tests/catalog_xml_cases.py)
+The QT4 XML assertion adapter compares an expected fragment with the live computed result. It checks element and attribute names, prefixes and in-scope bindings unless the fixture permits alternatives, text, comments, processing instructions, and tree depth. An independent XML parser reads the expected fragment. [Adapter](tests/catalog_xml.py) · [Cross-target checks](tests/catalog_xml_cases.py)
 
 ## Standard function inventory
 

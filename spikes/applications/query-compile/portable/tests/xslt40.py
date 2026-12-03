@@ -10,6 +10,7 @@ from lxml import etree as E
 from check import COMPILER, SXML, execute, javascript_command, targets, xq
 from checked import compile_all
 from qt4 import xml_report
+from catalog_xml import assertion as xml_fragment_assertion
 
 ROOT=COMPILER.parents[2]/'third_party/xslt40-test/tests'
 CAT='{http://www.w3.org/2012/10/xslt-test-catalog}'
@@ -41,18 +42,8 @@ def source_file(src,directory,work):
 
 
 def xml_assertion(a,directory):
-    raw=(directory/a.get('file')).read_bytes() if a.get('file') else (a.text or '').encode()
-    try:
-        # The catalog permits the untyped deep-equal comparison. Reserve
-        # prefix-sensitive, comment and PI fixtures for a lexical XML adapter.
-        tree=E.fromstring(raw,E.XMLParser(resolve_entities=False,no_network=True))
-    except E.XMLSyntaxError as exc:
-        raise Unassessed('expected XML needs fragment or entity handling') from exc
-    if tree.getroottree().docinfo.doctype or tree.xpath('//comment() | //processing-instruction()'):
-        raise Unassessed('expected XML includes DTD, comment or PI')
-    if a.get('ignore-prefixes')!='true' and any(n.nsmap for n in tree.iter()):
-        raise Unassessed('prefix-sensitive XML assertion')
-    return 'deep-equal(.,parse-xml('+xq(E.tostring(tree,encoding='unicode',with_tail=False))+'))'
+    try:return xml_fragment_assertion(a,directory,document='$result')
+    except ValueError as exc:raise Unassessed(str(exc)) from exc
 
 
 def source_tape(source,oracle):

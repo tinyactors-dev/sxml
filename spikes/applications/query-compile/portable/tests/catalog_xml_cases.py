@@ -14,6 +14,7 @@ with tempfile.TemporaryDirectory() as tmp:
     tests=[('external',query,None,{'file':'expected.xml'}),
            ('fragment','(text {"start"},<a/>,<b/>,1,2)','start<a/><b/>1 2',{}),
            ('prefix',query,fixture.replace('p:','q:').replace(':p=',':q='),{'ignore-prefixes':'true'}),
+           ('unused-namespace','<a xmlns:q="urn:q"><b/></a>', '<a xmlns:q="urn:q"><b/></a>',{}),
            ('empty','()','',{}),
            ('scalar','"a &amp; b"','a &amp; b',{})]
     root=E.Element(NS+'test-set')
@@ -23,7 +24,7 @@ with tempfile.TemporaryDirectory() as tmp:
     path=work/'catalog.xml';E.ElementTree(root).write(path)
     report={};run_set(path,work,report,'all',90)
     assert all(report[name][0]=='passed' for name, *_ in tests),report
-    for changed in (fixture.replace('C-->','D-->'),fixture.replace('pi P','pi Q'),
+    for changed in (fixture.replace('C-->','D-->'),fixture.replace(' a="A"',' xmlns:extra="urn:extra" a="A"'),fixture.replace('pi P','pi Q'),
                     fixture.replace('p:','q:').replace(':p=',':q='),fixture.replace('ab','xx').replace('CDATA[b','CDATA[c')):
         assert xml_tokens(fixture.encode(),False)!=xml_tokens(changed.encode(),False)
     print(f'{len(report)} XML catalog assertions passed on C, JS and Wasm')

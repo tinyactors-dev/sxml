@@ -17,6 +17,8 @@ def xml_tokens(raw, ignore_prefixes):
     depth = 0 if document else -1
     tokens = []
     pending = []
+    scopes = [{}]
+    declarations = []
 
     def name(lexical):
         parts = lexical.split('\x1f')
@@ -33,8 +35,18 @@ def xml_tokens(raw, ignore_prefixes):
         nonlocal depth
         flush()
         depth += 1
+        scope=scopes[-1].copy()
+        for prefix,uri in declarations:
+            if uri:scope[prefix]=uri
+            else:scope.pop(prefix,None)
+        scopes.append(scope)
+        declarations.clear()
         if not depth:return
-        tokens.extend((str(depth),'E',*name(lexical),str(len(attributes))))
+        tokens.extend((str(depth),'E',*name(lexical)))
+        if not ignore_prefixes:
+            tokens.append(str(len(scope)))
+            for prefix,uri in sorted(scope.items()):tokens.extend((prefix,uri))
+        tokens.append(str(len(attributes)))
         for key,value in sorted(attributes.items(),key=lambda pair:name(pair[0])[:2]):
             tokens.extend((*name(key),value))
 
@@ -42,6 +54,7 @@ def xml_tokens(raw, ignore_prefixes):
         nonlocal depth
         flush()
         depth -= 1
+        scopes.pop()
 
     def leaf(kind,*parts):
         flush()
@@ -50,6 +63,9 @@ def xml_tokens(raw, ignore_prefixes):
     def doctype(*_):
         raise ValueError('expected XML requires DTD processing')
 
+    def namespace(prefix,uri):
+        if prefix!='xml':declarations.append((prefix or '',uri))
+    parser.StartNamespaceDeclHandler=namespace
     parser.StartElementHandler=start
     parser.EndElementHandler=end
     parser.CharacterDataHandler=pending.append
@@ -61,7 +77,7 @@ def xml_tokens(raw, ignore_prefixes):
     return tokens
 
 
-def assertion(expect,directory):
+def assertion(expect,directory,document=None):
     try:
         raw=(directory/expect.get('file')).read_bytes() if expect.get('file') else (expect.text or '').encode()
     except OSError as exc:
@@ -71,14 +87,17 @@ def assertion(expect,directory):
     def name(var):
         prefix='""' if ignore else f'string(prefix-from-QName(node-name({var})))'
         return f'string(namespace-uri({var})),local-name({var}),{prefix}'
-    order='collation "'+COLLATION+'"'
-    actual=f'''for $n in (document {{$result}})/descendant::node()
-        return (string(count($n/ancestor::node())),typeswitch($n)
-            case element() return ("E",{name('$n')},string(count($n/@*)),
-                for $a in $n/@* order by string(namespace-uri($a)) {order}, local-name($a) {order}
+    namespaces='' if ignore else f'''
+        let $prefixes:=sort(in-scope-prefixes($n)[. ne "xml"],"{COLLATION}")
+        return (string(count($prefixes)), for $p in $prefixes return ($p,string(namespace-uri-for-prefix($p,$n)))),'''
+    root=document or '(document {$result})'
+    actual=f'''for $n in {root}/descendant::node()
+        return (string(count($n/ancestor::node())),
+            if ($n instance of element()) then ("E",{name('$n')},{namespaces}string(count($n/@*)),
+                for $a in sort($n/@*,"{COLLATION}",function($a){{(string(namespace-uri($a)),local-name($a))}})
                 return ({name('$a')},string($a)))
-            case text() return ("T",string($n))
-            case comment() return ("C",string($n))
-            case processing-instruction() return ("P",local-name($n),string($n))
-            default return error())'''
+            else if ($n instance of text()) then ("T",string($n))
+            else if ($n instance of comment()) then ("C",string($n))
+            else if ($n instance of processing-instruction()) then ("P",local-name($n),string($n))
+            else error())'''
     return 'deep-equal(('+actual+'),('+','.join(map(xq,expected))+'),"'+COLLATION+'")'
