@@ -13,6 +13,7 @@ INT, STR, BOOL, NODE, ARRAY, MAP, CLOSURE, QNAME = range(1,9)
 WIDE, NEG, DEC, URI, UNTYPED = 9, 10, 11, 12, 13
 FLOAT, DOUBLE = 14, 15
 HEX, BASE64 = 16, 17
+JNODE = 27  # Tags 18..26 are the XSD string restrictions.
 DOC, ELEM, ATTR, TEXT, COMMENT, PI, NAMESPACE = range(7)
 CODEPOINT = 'http://www.w3.org/2005/xpath-functions/collation/codepoint'
 ASCII_CASE = 'http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive'
@@ -32,6 +33,8 @@ def data(p): return field(p,1)
 def eq(x,y): return op('eq',x,y)
 def both(x,y): return op('and',x,y)
 def either(x,y): return op('not',both(op('not',x),op('not',y)))
+def generic_node(k):return either(eq(k,lit(NODE)),eq(k,lit(JNODE)))
+def axis_origin(k):return either(generic_node(k),either(eq(k,lit(ARRAY)),eq(k,lit(MAP))))
 def binary_kind(k):return either(eq(k,lit(HEX)),eq(k,lit(BASE64)))
 def floating(k):return either(eq(k,lit(FLOAT)),eq(k,lit(DOUBLE)))
 def xs_string(k):return either(eq(k,lit(STR)),both(op('ge',k,lit(18)),op('le',k,lit(26))))
@@ -76,6 +79,7 @@ class Compiler:
         self.closures=set()
         self.native_refs={}
         self.native_types={}
+        self.jcoercions={}
         self.invocations=set()
         self.flexible_calls=set()
         self.adapters={}
@@ -190,14 +194,16 @@ class Compiler:
         b=self.helper('atomizeSeq',['s']);s=reg('s')
         changed=b.bind(lit(0))
         def probe(bb,it,i):
-            k=read(it);hit=bb.branch(either(eq(k,lit(NODE)),either(eq(k,lit(ARRAY)),either(eq(k,lit(MAP)),eq(k,lit(CLOSURE))))))
+            k=read(it);hit=bb.branch(either(generic_node(k),either(eq(k,lit(ARRAY)),either(eq(k,lit(MAP)),eq(k,lit(CLOSURE))))))
             hit.set(changed,lit(1));hit.body.append(node('break'))
         each(b,s,probe);result(b.branch(op('not',changed)),s)
         buf=builder(b)
         def atomize(bb,it,i):
             k=read(it);arr=bb.branch(eq(k,lit(ARRAY)))
             each(arr,data(it),lambda inner,member,j:append(inner,buf,inner.bind(call('atomizeSeq',member))))
-            atom=arr.child(node('else'));require(atom,both(op('ne',k,lit(MAP)),op('ne',k,lit(CLOSURE))),'FOTY0013')
+            rest=arr.child(node('else'));jn=rest.branch(eq(k,lit(JNODE)))
+            append(jn,buf,jn.bind(call('atomizeSeq',field(data(it),5))))
+            atom=jn.child(node('else'));require(atom,both(op('ne',k,lit(MAP)),op('ne',k,lit(CLOSURE))),'FOTY0013')
             nd=atom.branch(eq(k,lit(NODE)));p=nd.bind(data(it));ann=nd.bind(lit(UNTYPED))
             nd.branch(op('ge',read(p),lit(COMMENT))).set(ann,lit(STR))
             nd.set(it,nd.record([ann,field(p,6)]));push(atom,buf,it)
@@ -205,7 +211,7 @@ class Compiler:
         b=self.helper('truth',['s']);s=reg('s')
         result(b.branch(op('not',read(s))),lit(0))
         it=b.bind(element(s,lit(0)));k=b.bind(read(it));v=b.bind(data(it))
-        result(b.branch(eq(k,lit(NODE))),lit(1))
+        result(b.branch(generic_node(k)),lit(1))
         require(b,eq(read(s),lit(1)),'FORG0006')
         result(b.branch(either(eq(k,lit(WIDE)),eq(k,lit(NEG)))),lit(1))
         dec=b.branch(eq(k,lit(DEC)));coeff=dec.bind(read(v))
@@ -243,6 +249,9 @@ class Compiler:
         if self.binary_atoms:
             result(b.branch(eq(k,lit(HEX))),call('formatHex',v))
             result(b.branch(eq(k,lit(BASE64))),call('formatBase64',v))
+        jn=b.branch(eq(k,lit(JNODE)));jvalue=jn.bind(field(v,5))
+        result(jn.branch(op('not',read(jvalue))),self.empty_string)
+        result(jn,call('itemText',single(jn,jvalue)))
         result(b.branch(string_kind(k)),v)
         result(b.branch(eq(k,lit(NODE))),field(v,6))
         result(b.branch(eq(k,lit(INT))),call('intText',v))
@@ -370,6 +379,20 @@ class Compiler:
         return b.bind(call(self.operations[key],self.state,*args))
 
     def gather(self,b,seq,keys):
+        if self.jnodes:
+            if self.program.find("function[@name='jLookupOrigins']") is None:
+                fn=self.helper('jLookupOrigins',['items']);items=reg('items')
+                found=fn.bind(lit(0))
+                def probe(bb,it,i):
+                    hit=bb.branch(eq(read(it),lit(JNODE)));hit.set(found,lit(1));hit.body.append(node('break'))
+                each(fn,items,probe);result(fn.branch(op('not',found)),items)
+                out=builder(fn)
+                def expand(bb,it,i):
+                    jn=bb.branch(eq(read(it),lit(JNODE)));append(jn,out,field(data(it),5))
+                    push(jn.child(node('else')),out,it)
+                each(fn,items,expand);result(fn,finish(fn,out))
+            seq=b.bind(call('jLookupOrigins',seq))
+        if keys is not None:keys=b.bind(call('atomizeSeq',keys))
         if keys is not None:
             fast=b.branch(both(eq(read(seq),lit(1)),eq(read(keys),lit(1))))
             result(fast,call('lookupOne',element(seq,lit(0)),element(keys,lit(0))))
@@ -408,10 +431,24 @@ class Compiler:
                     local=dict(env);local[n.get('slot')]=bb.vector([it])
                     test=self.truth(bb,self.expr(n[1],local,bb));hit=bb.branch(op('ne',test,out))
                     hit.set(out,test);hit.body.append(node('break'));return
+                path=tag=='map' and int(n.get('flags')) & 2
+                selector=False
+                if path:
+                    from .jnodes import navigational,register,select
+                    register(self)
+                    require(bb,axis_origin(read(it)))
+                    implicit=bb.branch(either(eq(read(it),lit(MAP)),eq(read(it),lit(ARRAY))))
+                    implicit.set(it,call('jRoot',implicit.vector([it])))
+                    selector=not navigational(n[1],n.get('item'))
+                    if selector and any(n.get(key)!='0' for key in ('item','position','size')):
+                        bb.branch(eq(read(it),lit(JNODE))).bind(fail('XPDY0002'))
                 local=self.focus(n,env,bb,it,i,read(seq))
-                if tag=='map' and int(n.get('flags')) & 2:require(bb,eq(read(it),lit(NODE)),'XPTY0019')
                 s=self.expr(n[1],local,bb)
-                if tag=='map':append(bb,out,s)
+                if tag=='map':
+                    if selector:
+                        projected=bb.bind(s);jn=bb.branch(eq(read(it),lit(JNODE)))
+                        jn.set(projected,select(self,jn,it,s));s=projected
+                    append(bb,out,s)
                 else:
                     keep=bb.bind(lit(0))
                     from .decimals import number_kind as is_integer
@@ -543,7 +580,11 @@ class Compiler:
         if tag=='dynamic_call':
             args=[a(i) for i in range(1,len(n))]
             arity=len(args);self.invocations.add(arity)
-            return b.bind(call('invoke'+str(arity),self.state,reg('active'),single(b,a(0)),*args))
+            function=a(0)
+            if self.jnodes:
+                from .jnodes import unwrap
+                function=unwrap(self,b,function,'function')
+            return b.bind(call('invoke'+str(arity),self.state,reg('active'),single(b,function),*args))
         if tag in ('comment_constructor','processing_instruction_constructor'):
             from .leaf_nodes import construct
             return construct(self,n,env,b)
@@ -574,9 +615,12 @@ class Compiler:
             append(bb,p,bb.bind(call('lookupOne',it,key)))
         each(b,keys,one)
 
-    def node_match(self,b,it,n):
+    def node_match(self,b,it,n,for_step=False):
         typ=n.get('type')
         need('schema' not in n.attrib,'schema-annotated node test')
+        from .jnodes import step_match,type_matches
+        if typ=='jnode' or typ.startswith('jnode-test-'):return type_matches(self,b,it,n)
+        if typ=='any' and not for_step:return generic_node(read(it))
         d=data(it)
         test=eq(read(it),lit(NODE))
         if typ not in ('any','node'):
@@ -584,15 +628,26 @@ class Compiler:
             test=both(test,eq(read(d),lit(KINDS[typ])))
         for fieldno,key in ((4,'name'),(5,'uri')):
             if key in n.attrib:test=both(test,call('string_eq',field(d,fieldno),self.string(n.get(key))))
+        if for_step and typ in ('any','element') and n.get('xnode')!='1':
+            out=b.bind(test);jn=b.branch(eq(read(it),lit(JNODE)));jn.set(out,step_match(self,jn,it,n));return out
         return test
 
     def step(self,n,b,it):
-        d=typed(b,it,NODE);axis=n.get('axis');root=read(field(d,7))
-        out=builder(b)
+        from .jnodes import register
+        register(self)
+        origin=b.bind(it);k=read(it)
+        implicit=b.branch(either(eq(k,lit(ARRAY)),eq(k,lit(MAP))))
+        implicit.set(origin,call('jRoot',implicit.vector([it])))
+        it=origin;require(b,generic_node(read(it)))
+        d=data(it);axis=n.get('axis');out=builder(b)
         if axis in ('parent','self'):
             cand=it if axis=='self' else field(d,2)
-            yes=b.branch(nonzero(cand));push(yes.branch(self.node_match(yes,cand,n)),out,cand)
+            yes=b.branch(nonzero(cand));push(yes.branch(self.node_match(yes,cand,n,True)),out,cand)
             return finish(b,out)
+        jn=b.branch(eq(read(it),lit(JNODE)))
+        if axis in ('attribute','namespace'):jn.bind(fail('XPTY0004'))
+        else:jn.bind(call('jMaterialize',it))
+        root=read(field(d,7))
         reverse=axis.startswith(('ancestor','preceding'))
         def one(bb,i):
             idx=op('sub',op('sub',read(root),lit(1)),i) if reverse else i
@@ -612,14 +667,16 @@ class Compiler:
             elif axis.startswith('preceding'):match=both(op('le',field(c,3),origin),op('not',attr))
             else:raise ValueError('unsupported axis '+axis)
             if axis.endswith('_or_self'):match=either(match,eq(cand,it))
-            hit=bb.branch(both(match,self.node_match(bb,cand,n)));push(hit,out,cand)
+            hit=bb.branch(both(match,self.node_match(bb,cand,n,True)));push(hit,out,cand)
         b.loop(read(root),one)
         return finish(b,out)
 
     def matches_type(self,b,it,n):
         typ=n.get('type')
         if typ=='item':return lit(1)
-        if typ=='jnode':return lit(0)
+        if typ=='jnode' or typ.startswith('jnode-test-'):
+            from .jnodes import type_matches
+            return type_matches(self,b,it,n)
         if typ=='atomic':
             from .decimals import number_kind
             k=read(it);return either(either(binary_kind(k),number_kind(k)),either(string_kind(k),either(eq(k,lit(QNAME)),eq(k,lit(BOOL)))))
@@ -710,6 +767,9 @@ class Compiler:
         typ=n.get('type');occ=int(n.get('occurrence'))
         need(occ in (1,2,3,6,7),'unknown occurrence')
         atomic_types=('hexBinary','base64Binary','atomic','numeric','string','integer','decimal','boolean','anyURI','untypedAtomic','float','double')
+        if n.tag=='coerce' and self.jnodes and typ not in ('item','any','jnode',*atomic_types) and typ not in INTEGER_TYPES and typ not in STRING_TYPES:
+            from .jnodes import unwrap
+            s=unwrap(self,b,s,typ)
         if n.tag=='coerce' and (typ in INTEGER_TYPES or typ in STRING_TYPES or typ in atomic_types):
             s=b.bind(call('atomizeSeq',s))
             if typ not in ('atomic','untypedAtomic'):
@@ -848,8 +908,8 @@ class Compiler:
 
     def ordered(self,b,s):
         result(b.branch(op('le',read(s),lit(1))),s)
-        first=b.bind(eq(read(element(s,lit(0))),lit(NODE)))
-        each(b,s,lambda bb,it,i:require(bb,eq(eq(read(it),lit(NODE)),first),'XPTY0018'))
+        first=b.bind(generic_node(read(element(s,lit(0)))))
+        each(b,s,lambda bb,it,i:require(bb,eq(generic_node(read(it)),first),'XPTY0018'))
         result(b.branch(op('not',first)),s)
         # Insertion into an already ordered path is constant-time per node.
         # Distinct trees have a stable implementation-defined order per run.
@@ -904,7 +964,7 @@ class Compiler:
             out=b.bind(self.empty);yes=b.branch(both(read(s),read(t)));yes.set(out,value(yes,BOOL,found));return out
         if name in ('union','intersect','except'):
             p=builder(b)
-            for seq in (s,t):each(b,seq,lambda bb,it,i:require(bb,eq(read(it),lit(NODE))))
+            for seq in (s,t):each(b,seq,lambda bb,it,i:require(bb,generic_node(read(it))))
             if name=='union':append(b,p,s);append(b,p,t)
             else:
                 def probe(bb,it,i):
@@ -917,7 +977,9 @@ class Compiler:
         if name in ('is','is_not','precedes','follows','precedes_or_is','follows_or_is'):
             out=b.bind(self.empty);require(b,both(op('le',read(s),lit(1)),op('le',read(t),lit(1))))
             yes=b.branch(both(read(s),read(t)))
-            x=typed(yes,element(s,lit(0)),NODE);y=typed(yes,element(t,lit(0)),NODE)
+            left=element(s,lit(0));right=element(t,lit(0))
+            require(yes,both(generic_node(read(left)),generic_node(read(right))))
+            x=data(left);y=data(right)
             if name in ('is','is_not'):test=op('eq' if name=='is' else 'ne',x,y)
             else:
                 k={'precedes':'lt','follows':'gt','precedes_or_is':'le','follows_or_is':'ge'}[name]
@@ -967,6 +1029,9 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
+        if arity==1 and ((ns=='fn' and name in ('jtree','jkey','jvalue')) or (ns=='array' and name in ('members','of-members'))):
+            from .jnodes import builtin
+            return builtin(self,b,ns,name,args)
         if ns=='xs' and arity==1:
             return self.cast(node('cast',type=name,optional='1'),b,s)
         if ns=='fn' and name=='function-name' and arity==1:
@@ -1111,9 +1176,10 @@ class Compiler:
             return value(b,STR,text if name=='string' else b.bind(call('normalize',text)))
         if name in ('root','local-name','namespace-uri'):
             if name=='root':
-                ifempty=b.bind(self.empty);yes=b.branch(read(s));typed(yes,single(yes,s),NODE)
-                tree=field(data(element(s,lit(0))),7)
-                yes.set(ifempty,yes.vector([element(read(tree),lit(0))]));return ifempty
+                ifempty=b.bind(self.empty);yes=b.branch(read(s));it=single(yes,s);require(yes,generic_node(read(it)))
+                tree=field(data(it),7);jn=yes.branch(eq(read(it),lit(JNODE)))
+                jn.set(ifempty,jn.vector([data(tree)]));xml=jn.child(node('else'))
+                xml.set(ifempty,xml.vector([element(read(tree),lit(0))]));return ifempty
             out=b.bind(self.empty_string);yes=b.branch(read(s))
             yes.set(out,field(typed(yes,single(yes,s),NODE),4 if name=='local-name' else 5))
             return value(b,URI if name=='namespace-uri' else STR,out)
@@ -1531,6 +1597,8 @@ class Compiler:
             t=pending.pop().split(':')[-1]
             if t not in boundary:
                 boundary.add(t);pending.extend(self.lower.records.get(t,{}).values())
+        self.jnodes=any(n.get('builtin') in ('jtree','members','of-members','jvalue','jkey') or
+                        (n.tag=='map' and int(n.get('flags',0)) & 2) or n.tag=='step' for n in nodes)
         self.untyped=sheet or any(n.tag in ('step','element_constructor','attribute_constructor','text_constructor',
                                             'document_constructor','untypedAtomic') or
                                   n.get('type') in ('document','untypedAtomic') for n in nodes)

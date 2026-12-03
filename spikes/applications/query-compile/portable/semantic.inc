@@ -48,6 +48,7 @@ static void sem_type(sxml_type_identifier type) {
     check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),type,&d));
     const char *group = NULL;
     switch (d.variety) {
+    case SXML_TYPE_VARIETY_JSON_NODE_TEST: group="jnode-test"; break;
     case SXML_TYPE_VARIETY_FUNCTION: group="signature"; break;
     case SXML_TYPE_VARIETY_ARRAY: group="member-type"; break;
     case SXML_TYPE_VARIETY_MAP: group="entry-type"; break;
@@ -65,7 +66,6 @@ static void sem_type(sxml_type_identifier type) {
         }
         printf(" type=\"%s-%u\"",group,type.index);return;
     }
-    if (d.variety==SXML_TYPE_VARIETY_JSON_NODE_TEST) {fputs(" type=\"jnode\"",stdout);return;}
     if (d.variety!=SXML_TYPE_VARIETY_NODE_TEST) {printf(" type=\"registered-%u\" variety=\"%u\"",type.index,d.variety);return;}
     sxml_node_test test=d.variety_details.node_test;
     printf(" type=\"%s\"",sem_node_kind[test.node_kind]);
@@ -143,7 +143,7 @@ static void sem_expr(sxml_ir_expression_index id) {
     K(FILTER): sem_focus(e->filter.focus);OPEN();sem_atom(e->filter.input);sem_expr(e->filter.predicate);break;
     K(QUANTIFIED): printf(" slot=\"%u\" every=\"%u\"",e->quantified.variable.value,e->quantified.quantifier==SXML_IR_QUANTIFIER_EVERY);
         OPEN();sem_atom(e->quantified.input);sem_expr(e->quantified.condition);break;
-    K(STEP): printf(" axis=\"%s\"",sem_axis[e->step.axis]);sem_type(e->step.node_test);OPEN();sem_atom(e->step.origin);break;
+    K(STEP): printf(" axis=\"%s\"",sem_axis[e->step.axis]);sem_type(e->step.node_test);printf(" qualified=\"%u\" xnode=\"%u\"",e->step.has_qualified_name_test,e->step.is_xnode_type_test);OPEN();sem_atom(e->step.origin);break;
     K(DOCUMENT_ORDER): OPEN();sem_atom(e->document_order.input);break;
     K(COERCE): sem_seq_type(e->coercion.sequence_type);OPEN();sem_atom(e->coercion.value);break;
     K(INSTANCE_OF): K(TREAT): sem_seq_type(e->type_test.sequence_type);OPEN();sem_atom(e->type_test.value);break;
@@ -418,6 +418,16 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
             }
             fputs("<result",stdout);sem_seq_type(signature.result_type);fputs("/></signature>",stdout);
             continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_JSON_NODE_TEST) {
+            sxml_json_node_test t=d.variety_details.json_node_test;
+            printf("<jnode-test id=\"jnode-test-%u\" key=\"%s\">",choice_types[i].index,
+                   t.key_constraint==SXML_JSON_KEY_CONSTRAINT_ANY?"any":t.key_constraint==SXML_JSON_KEY_CONSTRAINT_ROOT?"root":"constant");
+            if(t.key_constraint==SXML_JSON_KEY_CONSTRAINT_CONSTANT){
+                fputs("<key",stdout);sem_type(t.key_type);sem_string("lexical",t.key_lexical_form);fputs("/>",stdout);
+            }
+            if(t.has_value_type){fputs("<value",stdout);sem_seq_type(t.value_type);fputs("/>",stdout);}
+            fputs("</jnode-test>",stdout);continue;
         }
         if (d.variety==SXML_TYPE_VARIETY_MAP) {
             sxml_map_type type=d.variety_details.map_type;

@@ -34,6 +34,10 @@ def register(c):
             else:ok=call('equalSeq',member,element(d,i),mode)
             result(bb.branch(op('not',ok)),ZERO)
         each(match,a,entry);result(match,ONE)
+    from .semantic import JNODE
+    jn=b.branch(eq(left,lit(JNODE)))
+    result(jn.branch(op('ne',right,lit(JNODE))),ZERO)
+    result(jn,call('equalSeq',field(data(x),5),field(data(y),5),mode))
     nd=b.branch(eq(left,lit(NODE)))
     result(nd.branch(op('ne',right,lit(NODE))),ZERO)
     result(nd,call('equalNode',x,y,mode))
