@@ -50,7 +50,7 @@ const related = [
 
     <div class="architecture-related">
       <a v-for="node in related" :key="node.href" :href="node.href" target="_self">
-        <strong>{{ node.title }} <span aria-hidden="true">↗</span></strong>
+        <strong>{{ node.title }} <span aria-hidden="true">→</span></strong>
         <span>{{ node.detail }}</span>
       </a>
     </div>
@@ -58,7 +58,7 @@ const related = [
     <a class="architecture-host" href="/guide/hosts" target="_self">
       <strong>Host services</strong>
       <span>The CLI, a native app, or JavaScript provides access to memory and resources.</span>
-      <span aria-hidden="true">↗</span>
+      <span aria-hidden="true">→</span>
     </a>
   </figure>
 </template>

@@ -130,9 +130,9 @@ See the [complete JavaScript reference](/reference/javascript/) and its TypeScri
 Initialize Wasm once per worker. Send operations as plain serializable messages with a request ID, expression and explicit input representation. Enforce an application input budget before copying to Wasm and a processor step limit after initialization. Send output and a sanitized diagnostic back with that request ID, then release transient handles. Terminating a worker is the host-level way to stop a synchronous call that cannot yield.
 ]]></section>
   </page>
-  <page id="execution" title="Queries, transformations, and XDM">
+  <page id="execution" title="How queries and transformations work">
     <summary>Choose an expression or program, supply the data it runs against, and decide how to consume its result.</summary>
-    <section title="Choose the language boundary"><![CDATA[
+    <section title="Choose a language"><![CDATA[
 [XPath](/reference/xpath) finds or computes values. Use it to select every queued job in a document.
 
 [XQuery](/reference/xquery) can turn that selection into a report. A FLWOR expression lets you write the work in stages. This one loops over jobs, filters by status, sorts by name, and returns each name.
