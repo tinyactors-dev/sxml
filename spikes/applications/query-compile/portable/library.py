@@ -77,6 +77,8 @@ def builtin(c,ns,name,args,b,default):
         ns=='array' and name=='index-of' and len(args) in (2,3)):
         from .deep_equal import compare
         return compare(c,ns,args,b,default)
+    from .uri_strings import NAMES as uri_names,lower as uri_string
+    if ns=='fn' and name in uri_names and len(args)==1:return uri_string(c,b,name,args[0])
     if ns=='fn' and name=='graphemes' and len(args)==1:
         from .graphemes import segment
         return segment(c,b,args[0])
