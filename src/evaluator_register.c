@@ -192,6 +192,7 @@ typedef struct {
     sxml_byte_view key;
     uint64_t count;
     uint64_t last_row;
+    size_t code;
 } key_count;
 
 enum { INLINE_KEYS = 8 };
@@ -265,7 +266,7 @@ static sxml_status count_key(sxml_allocator allocator, count_table *table, sxml_
             entry = lookup(*table, key);
         }
         entry->key = key;
-        ++table->load;
+        entry->code = table->load++;
     }
     if (entry->last_row != ordinal) {
         entry->last_row = ordinal;
@@ -450,12 +451,99 @@ static bool has_matching_child(sxml_node_reference row, const sxml_register_plan
     return false;
 }
 
+typedef struct witness_prefix {
+    sxml_node_index origin;
+    sxml_name_identifier row_name;
+    sxml_name_identifier witness_name;
+    sxml_register_field fields[SXML_REGISTER_MAX_TEXT];
+    size_t lengths[SXML_REGISTER_MAX_TEXT];
+    size_t count;
+    uint8_t field_count;
+    bool is_exhausted;
+    uint32_t numbers[];
+} witness_prefix;
+
+static witness_prefix *find_witness_prefix(sxml_node_reference root, const sxml_register_plan *plan) {
+    witness_prefix *prefix = root.tree->optimizations[SXML_TREE_OPTIMIZATION_WITNESS_PREFIX];
+    if (prefix == NULL || prefix->origin.index != root.node_index.index ||
+        prefix->row_name.index != plan->path.steps[0].name.index ||
+        prefix->witness_name.index != plan->indexed_element.index || prefix->field_count != plan->field_count ||
+        (prefix->count < plan->minimum && !prefix->is_exhausted)) {
+        return NULL;
+    }
+    const uint8_t *text = (const uint8_t *)(prefix->numbers + prefix->count);
+    for (size_t i = 0; i < prefix->field_count; ++i) {
+        if (prefix->fields[i].child.index != plan->fields[i].child.index ||
+            prefix->fields[i].attribute.index != plan->fields[i].attribute.index ||
+            !sxml_byte_view_equals(plan->parts[i].literal,
+                (sxml_byte_view){.bytes = text, .byte_count = prefix->lengths[i]})) {
+            return NULL;
+        }
+        text += prefix->lengths[i];
+    }
+    return prefix;
+}
+
+static witness_prefix *remember_witness_prefix(sxml_node_reference root, const sxml_register_plan *plan,
+    const uint32_t *numbers, size_t count, bool exhausted) {
+    sxml_tree *tree = root.tree;
+    if (tree->optimizations[SXML_TREE_OPTIMIZATION_WITNESS_PREFIX] != NULL) {
+        return NULL;
+    }
+    size_t length = 0;
+    for (size_t i = 0; i < plan->field_count; ++i) {
+        if (plan->parts[i].literal.byte_count > 4096 - length) {
+            return NULL;
+        }
+        length += plan->parts[i].literal.byte_count;
+    }
+    void *memory = NULL;
+    if (sxml_allocator_allocate(tree->optimization_allocator,
+            (sxml_allocation_request){.byte_count = sizeof(witness_prefix) + count * sizeof(uint32_t) + length,
+                .alignment = alignof(witness_prefix)}, &memory) != SXML_STATUS_OK) {
+        return NULL;
+    }
+    witness_prefix *prefix = memory;
+    *prefix = (witness_prefix){.origin = root.node_index, .row_name = plan->path.steps[0].name,
+        .witness_name = plan->indexed_element, .count = count, .field_count = plan->field_count,
+        .is_exhausted = exhausted};
+    memcpy(prefix->numbers, numbers, count * sizeof(uint32_t));
+    uint8_t *text = (uint8_t *)(prefix->numbers + count);
+    for (size_t i = 0; i < plan->field_count; ++i) {
+        prefix->fields[i] = plan->fields[i];
+        prefix->lengths[i] = plan->parts[i].literal.byte_count;
+        if (prefix->lengths[i] != 0) {
+            memcpy(text, plan->parts[i].literal.bytes, prefix->lengths[i]);
+            text += prefix->lengths[i];
+        }
+    }
+    tree->optimizations[SXML_TREE_OPTIMIZATION_WITNESS_PREFIX] = prefix;
+    return prefix;
+}
+
 sxml_status sxml_register_filtered_prefix_run(sxml_dynamic_context *context,
     const sxml_register_plan *plan, sxml_node_reference root, bool *handled, sxml_sequence *result) {
     *handled = false;
     uint64_t budget;
     if (!root.tree->has_untyped_xml_attributes || !sxml_dynamic_context_plan_budget(context, &budget)) {
         return SXML_STATUS_OK;
+    }
+    const sxml_name_identifier name = plan->path.steps[0].name;
+    witness_prefix *prefix = find_witness_prefix(root, plan);
+    if (prefix != NULL) {
+        const size_t count = prefix->count <= plan->minimum ? prefix->count : (size_t)plan->minimum;
+        if (count >= budget) {
+            return SXML_STATUS_OK;
+        }
+        sxml_status status = sxml_dynamic_context_charge_steps(context, count + 1);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_sequence_view_stored_nodes(context->item_heap,
+                (sxml_stored_node_span){.tree = root.tree, .numbers = prefix->numbers,
+                    .count = count, .common_name = name, .common_kind = SXML_NODE_KIND_ELEMENT,
+                    .is_document_ordered = true}, result);
+        }
+        *handled = true;
+        return status;
     }
     void *memory = NULL;
     if (sxml_allocator_allocate_array(context->allocator,
@@ -468,7 +556,6 @@ sxml_status sxml_register_filtered_prefix_run(sxml_dynamic_context *context,
     size_t count = 0;
     uint64_t examined = 0;
     bool supported = true;
-    const sxml_name_identifier name = plan->path.steps[0].name;
     sxml_named_axis_cursor rows;
     sxml_node_number_view postings;
     const bool indexed = (context->maximum_evaluation_step_count == UINT64_MAX ||
@@ -496,10 +583,13 @@ sxml_status sxml_register_filtered_prefix_run(sxml_dynamic_context *context,
     if (supported && examined < budget) {
         status = sxml_dynamic_context_charge_steps(context, examined);
         if (status == SXML_STATUS_OK) {
-            status = sxml_sequence_make_stored_node_vector(context->item_heap,
-                (sxml_stored_node_span){.tree = root.tree, .numbers = numbers,
-                    .count = count, .common_name = name, .common_kind = SXML_NODE_KIND_ELEMENT,
-                    .is_document_ordered = true}, result);
+            prefix = examined >= 1024 ? remember_witness_prefix(root, plan, numbers,
+                count, count < plan->minimum) : NULL;
+            const sxml_stored_node_span span = {.tree = root.tree,
+                .numbers = prefix != NULL ? prefix->numbers : numbers, .count = count,
+                .common_name = name, .common_kind = SXML_NODE_KIND_ELEMENT, .is_document_ordered = true};
+            status = prefix != NULL ? sxml_sequence_view_stored_nodes(context->item_heap, span, result)
+                                    : sxml_sequence_make_stored_node_vector(context->item_heap, span, result);
         }
         *handled = true;
     }
@@ -738,71 +828,116 @@ sxml_status sxml_register_integer_plan_run(sxml_dynamic_context *context,
     return SXML_STATUS_OK;
 }
 
-enum { FILTERED_PATH_MAX_ROWS = 1 << 20 };
+enum {
+    FILTERED_PATH_MAX_ROWS = 1 << 20,
+    FILTERED_PATH_MAX_KEYS = 4096,
+    FILTERED_PATH_MAX_TEXT = 1 << 20,
+};
 
-/* The path and literal describe selection only. Consumers still group,
-   project or otherwise evaluate the matching nodes on every call. The
-   retained block has no pointers into either the query or the tree. */
-typedef struct filtered_path_postings {
+typedef struct filtered_group_key {
+    uint32_t offset;
+    uint32_t length;
+} filtered_group_key;
+
+/* The filter and grouping key describe a column of dictionary codes.
+   Counts are rebuilt on every evaluation. Offsets and inline bytes keep
+   the projection independent of the query and arena addresses. */
+typedef struct filtered_group_projection {
     sxml_forward_path_step steps[SXML_FORWARD_PATH_MAX_STEPS];
     sxml_node_index origin;
     sxml_name_identifier attribute;
+    sxml_register_field group_key;
     size_t step_count;
     size_t literal_size;
     size_t row_count;
+    size_t key_count;
     bool is_ready;
-    uint32_t rows[];
-} filtered_path_postings;
+    uint32_t codes[];
+} filtered_group_projection;
 
-typedef struct filtered_path_execution {
-    filtered_path_postings *entry;
+typedef struct filtered_group_execution {
+    filtered_group_projection *entry;
     uint32_t *collected;
     size_t count;
     size_t capacity;
-    size_t position;
     bool records;
-} filtered_path_execution;
+} filtered_group_execution;
 
-static filtered_path_postings *make_filtered_path(sxml_tree *tree, const filtered_path_postings *key,
-                                                  sxml_byte_view literal, const uint32_t *rows) {
-    const size_t row_bytes = key->row_count * sizeof(uint32_t);
+static filtered_group_key *projection_dictionary(filtered_group_projection *projection) {
+    return (filtered_group_key *)(projection->codes + projection->row_count);
+}
+
+static uint8_t *projection_text(filtered_group_projection *projection) {
+    return (uint8_t *)(projection_dictionary(projection) + projection->key_count);
+}
+
+static filtered_group_projection *make_projection(sxml_tree *tree, const filtered_group_projection *key,
+    sxml_byte_view literal, const uint32_t *codes, const count_table *table) {
+    size_t text_bytes = literal.byte_count;
+    if (table != NULL) {
+        for (size_t i = 0; i < table->load; ++i) {
+            const size_t length = table->ordered[i]->key.byte_count;
+            if (length > FILTERED_PATH_MAX_TEXT - text_bytes) {
+                return NULL;
+            }
+            text_bytes += length;
+        }
+    }
+    const size_t code_bytes = key->row_count * sizeof(uint32_t);
+    const size_t dictionary_bytes = key->key_count * sizeof(filtered_group_key);
     void *memory = NULL;
     if (sxml_allocator_allocate(tree->optimization_allocator,
-            (sxml_allocation_request){.byte_count = sizeof(*key) + row_bytes + literal.byte_count,
-                .alignment = alignof(filtered_path_postings)}, &memory) != SXML_STATUS_OK) {
+            (sxml_allocation_request){.byte_count = sizeof(*key) + code_bytes + dictionary_bytes + text_bytes,
+                .alignment = alignof(filtered_group_projection)}, &memory) != SXML_STATUS_OK) {
         return NULL;
     }
-    filtered_path_postings *entry = memory;
+    filtered_group_projection *entry = memory;
     *entry = *key;
-    if (row_bytes != 0) {
-        memcpy(entry->rows, rows, row_bytes);
+    if (code_bytes != 0) {
+        memcpy(entry->codes, codes, code_bytes);
     }
+    uint8_t *text = projection_text(entry);
     if (literal.byte_count != 0) {
-        memcpy(entry->rows + key->row_count, literal.bytes, literal.byte_count);
+        memcpy(text, literal.bytes, literal.byte_count);
+    }
+    size_t offset = literal.byte_count;
+    if (table != NULL) {
+        filtered_group_key *dictionary = projection_dictionary(entry);
+        for (size_t i = 0; i < table->load; ++i) {
+            const key_count *item = table->ordered[i];
+            dictionary[item->code] = (filtered_group_key){.offset = (uint32_t)offset,
+                .length = (uint32_t)item->key.byte_count};
+            if (item->key.byte_count != 0) {
+                memcpy(text + offset, item->key.bytes, item->key.byte_count);
+            }
+            offset += item->key.byte_count;
+        }
     }
     return entry;
 }
 
-static filtered_path_execution open_filtered_path(sxml_node_reference root, const sxml_register_plan *plan) {
-    filtered_path_execution execution = {0};
+static filtered_group_execution open_filtered_group(sxml_node_reference root, const sxml_register_plan *plan) {
+    filtered_group_execution execution = {0};
     if (plan->indexed_attribute.index == 0 || plan->instructions[0].opcode != SXML_REGISTER_OPEN_PATH ||
         plan->instructions[2].opcode != SXML_REGISTER_OPEN_HASH || root.tree->node_count < 4096 ||
         plan->indexed_value.byte_count > 4096) {
         return execution;
     }
     void **slot = &root.tree->optimizations[SXML_TREE_OPTIMIZATION_FILTERED_PATH];
-    filtered_path_postings *entry = *slot;
+    filtered_group_projection *entry = *slot;
     if (entry == NULL) {
-        filtered_path_postings key = {.origin = root.node_index, .attribute = plan->indexed_attribute,
-            .step_count = plan->path.count, .literal_size = plan->indexed_value.byte_count};
+        filtered_group_projection key = {.origin = root.node_index, .attribute = plan->indexed_attribute,
+            .group_key = plan->group_key, .step_count = plan->path.count,
+            .literal_size = plan->indexed_value.byte_count};
         memcpy(key.steps, plan->path.steps, plan->path.count * sizeof(*key.steps));
-        *slot = make_filtered_path(root.tree, &key, plan->indexed_value, NULL);
+        *slot = make_projection(root.tree, &key, plan->indexed_value, NULL, NULL);
         return execution;
     }
     if (entry->origin.index != root.node_index.index || entry->attribute.index != plan->indexed_attribute.index ||
+        entry->group_key.child.index != plan->group_key.child.index ||
+        entry->group_key.attribute.index != plan->group_key.attribute.index ||
         entry->step_count != plan->path.count || !sxml_byte_view_equals(plan->indexed_value,
-            (sxml_byte_view){.bytes = (const uint8_t *)(entry->rows + entry->row_count),
-                .byte_count = entry->literal_size})) {
+            (sxml_byte_view){.bytes = projection_text(entry), .byte_count = entry->literal_size})) {
         return execution;
     }
     for (size_t i = 0; i < entry->step_count; ++i) {
@@ -816,9 +951,8 @@ static filtered_path_execution open_filtered_path(sxml_node_reference root, cons
     return execution;
 }
 
-static void record_filtered_row(sxml_allocator allocator, filtered_path_execution *execution,
-                                uint32_t number) {
-    if (execution->count == FILTERED_PATH_MAX_ROWS) {
+static void record_group_code(sxml_allocator allocator, filtered_group_execution *execution, size_t code) {
+    if (execution->count == FILTERED_PATH_MAX_ROWS || code >= FILTERED_PATH_MAX_KEYS) {
         execution->records = false;
         return;
     }
@@ -833,22 +967,54 @@ static void record_filtered_row(sxml_allocator allocator, filtered_path_executio
         }
         execution->collected = block;
     }
-    execution->collected[execution->count++] = number;
+    execution->collected[execution->count++] = (uint32_t)code;
 }
 
-static void close_filtered_path(sxml_allocator allocator, sxml_tree *tree, const sxml_register_plan *plan,
-                                const filtered_path_execution *execution, bool completed) {
+static void close_filtered_group(sxml_allocator allocator, sxml_tree *tree, const sxml_register_plan *plan,
+    const filtered_group_execution *execution, const count_table *table, bool completed) {
     if (execution->records && completed) {
-        filtered_path_postings key = *execution->entry;
+        filtered_group_projection key = *execution->entry;
         key.is_ready = true;
         key.row_count = execution->count;
-        filtered_path_postings *entry = make_filtered_path(tree, &key, plan->indexed_value, execution->collected);
+        key.key_count = table->load;
+        filtered_group_projection *entry =
+            make_projection(tree, &key, plan->indexed_value, execution->collected, table);
         if (entry != NULL) {
             tree->optimizations[SXML_TREE_OPTIMIZATION_FILTERED_PATH] = entry;
             sxml_allocator_release(tree->optimization_allocator, execution->entry);
         }
     }
     sxml_allocator_release(allocator, execution->collected);
+}
+
+static sxml_status count_projection(sxml_allocator allocator, count_table *table,
+                                    filtered_group_projection *projection) {
+    if (projection->key_count == 0) {
+        return SXML_STATUS_OK;
+    }
+    if (projection->key_count > table->capacity) {
+        void *memory = NULL;
+        const sxml_status status = sxml_allocator_allocate_array(allocator,
+            (sxml_array_allocation_request){.element_count = projection->key_count,
+                .element_size = sizeof(key_count), .element_alignment = alignof(key_count)}, &memory);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        table->slots = memory;
+        table->owns_slots = true;
+        table->capacity = projection->key_count;
+    }
+    table->load = projection->key_count;
+    const filtered_group_key *dictionary = projection_dictionary(projection);
+    const uint8_t *text = projection_text(projection);
+    for (size_t i = 0; i < table->load; ++i) {
+        table->slots[i] = (key_count){.key = {.bytes = text + dictionary[i].offset,
+            .byte_count = dictionary[i].length}};
+    }
+    for (size_t i = 0; i < projection->row_count; ++i) {
+        table->slots[projection->codes[i]].count += 1;
+    }
+    return SXML_STATUS_OK;
 }
 
 /* Specialize the dispatch loop for the common plan without a second cursor. */
@@ -881,9 +1047,9 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
     }
     sxml_register_path_producer cursors[SXML_REGISTER_CURSOR_COUNT] = {0};
     join_probe probe = {0};
-    filtered_path_execution filtered = !uses_join && !uses_inner ? open_filtered_path(root, plan)
-                                                                 : (filtered_path_execution){0};
-    const bool uses_postings = filtered.entry != NULL && filtered.entry->is_ready;
+    filtered_group_execution filtered = !uses_join && !uses_inner ? open_filtered_group(root, plan)
+                                                                 : (filtered_group_execution){0};
+    const bool uses_projection = filtered.entry != NULL && filtered.entry->is_ready;
     key_count inline_keys[INLINE_KEYS];
     count_table table = {0};
     uint64_t ordinal = 0;
@@ -956,13 +1122,14 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
         case SXML_REGISTER_NEXT:
             if (uses_join && probe.position < probe.count) {
                 *row = probe.prefix[probe.position++];
-            } else if (uses_postings) {
-                if (filtered.position == filtered.entry->row_count) {
-                    pc = instruction.b;
-                } else {
-                    *row = (sxml_node_reference){.tree = root.tree,
-                        .node_index = {.index = filtered.entry->rows[filtered.position++]}};
+            } else if (uses_projection) {
+                if (filtered.entry->row_count >= budget_bound - steps) {
+                    supported = false;
+                    break;
                 }
+                steps += filtered.entry->row_count;
+                status = count_projection(context->allocator, &table, filtered.entry);
+                pc = instruction.b;
             } else if (!resume_path(uses_join ? &probe.path : &cursors[cursor_index],
                                     cursor_index == 0 ? &plan->path : &plan->inner_path, row, NULL)) {
                 pc = instruction.b;
@@ -974,13 +1141,14 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             table = (count_table){.slots = inline_keys, .capacity = INLINE_KEYS};
             break;
         case SXML_REGISTER_HASH_COUNT: {
-            if (filtered.records) {
-                record_filtered_row(context->allocator, &filtered, row->node_index.index);
-            }
             sxml_byte_view key;
             supported = read_field(*row, plan->group_key, &key);
             if (supported) {
                 status = count_key(context->allocator, &table, key, ordinal);
+                if (filtered.records && status == SXML_STATUS_OK) {
+                    const sxml_byte_view selected = key.bytes != NULL ? key : SXML_BYTE_VIEW_FROM_LITERAL("");
+                    record_group_code(context->allocator, &filtered, lookup(table, selected)->code);
+                }
             }
             break;
         }
@@ -1011,8 +1179,8 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
                                            plan->minimum, &predicate);
             break;
         case SXML_REGISTER_TEXT_EQUALS:
-            predicate = uses_postings || (text[instruction.a].bytes != NULL &&
-                sxml_byte_view_equals(text[instruction.a], plan->indexed_value));
+            predicate = text[instruction.a].bytes != NULL &&
+                sxml_byte_view_equals(text[instruction.a], plan->indexed_value);
             break;
         case SXML_REGISTER_JUMP_FALSE:
             if (!predicate) {
@@ -1065,7 +1233,8 @@ static inline sxml_status run_register_program(sxml_dynamic_context *context, co
             }
         }
     }
-    close_filtered_path(context->allocator, root.tree, plan, &filtered, finished && status == SXML_STATUS_OK);
+    close_filtered_group(context->allocator, root.tree, plan, &filtered, &table,
+        finished && status == SXML_STATUS_OK);
     sxml_allocator_release(context->allocator, table.ordered);
     if (table.owns_slots) {
         sxml_allocator_release(context->allocator, table.slots);

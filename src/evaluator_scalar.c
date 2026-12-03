@@ -1871,13 +1871,6 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
     }
     if (read_batch_nodes(context, loop->input, &nodes)) {
         batch.nodes = &nodes;
-        /* These batches already have a bounded input and fixed-size
-           working registers. An explicitly unbounded evaluation can
-           take the column path past the generic speculation budget. */
-        if (context->maximum_evaluation_step_count == UINT64_MAX &&
-            count <= SXML_INTEGER_ATTRIBUTE_CACHE_MAXIMUM_ROWS) {
-            budget = UINT64_MAX - context->evaluation_step_count;
-        }
     } else if (!read_batch_input(loop->input, &batch)) {
         sxml_atomic_vector vector;
         if (loop->operation != SXML_SCALAR_LOOP_MAP ||
@@ -1885,6 +1878,14 @@ sxml_status sxml_evaluate_scalar_loop(sxml_dynamic_context *context, const sxml_
             return SXML_STATUS_OK;
         }
         doubles = vector.packed_doubles;
+    }
+    /* The scan's working registers are fixed-size. A caller that requests
+       unlimited evaluation can use the packed fast path past the generic
+       speculation budget while still bounding work per invocation. */
+    if ((batch.nodes != NULL || batch.packed_integers != NULL) &&
+        context->maximum_evaluation_step_count == UINT64_MAX &&
+        count <= SXML_INTEGER_ATTRIBUTE_CACHE_MAXIMUM_ROWS) {
+        budget = UINT64_MAX - context->evaluation_step_count;
     }
     if (loop->operation == SXML_SCALAR_LOOP_SUM &&
         (batch.items != NULL || batch.packed_integers != NULL || batch.modulus != 0)) {
