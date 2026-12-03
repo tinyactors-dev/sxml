@@ -36,18 +36,14 @@ cold timings below cover XML loading. Some query indexes are built during
 warmup. SQLite setup covers XML import and index creation. Operating
 system caches were not explicitly flushed between runs.
 
-| Setup and memory | Monaco | Luxembourg |
+| Setup wall time | Monaco | Luxembourg |
 | --- | ---: | ---: |
 | SXML heap load | 0.443 s | 24.63 s |
 | SXML mapped load | 0.242 s | 37.12 s |
 | SQLite import and index creation | 0.273 s | 24.15 s |
-| SXML heap sampled peak anonymous RSS | 57.3 MiB | 4.55 GiB |
-| SXML mapped sampled peak anonymous RSS | 13.1 MiB | 757 MiB |
-| SXML mapped peak total RSS | 65.7 MiB | 4.57 GiB |
-| SQLite retained query peak total RSS | 8.9 MiB | 103 MiB |
 
 The mapped Luxembourg tree occupied up to 4.01 GiB of private scratch
-files. File-backed pages still count toward total RSS when resident.
+files.
 The CLI streaming ID scan returned 43,897 matches with a peak RSS of
 8.9 MiB. In the separate snapshot experiment, the portable ID column
 also returned 43,897 through ordinary XQuery. Reopening and importing
@@ -97,6 +93,42 @@ On hosts with only the SQLite runtime library, the driver can use
 `-l:libsqlite3.so.0` in place of `-lsqlite3`.
 The generated lookup schedule is shared by the two engines in each run.
 Use the recorded `ids.txt` files to reproduce the exact measured lookups.
+
+## Measure import memory separately
+
+| Process peak RSS | Monaco | Luxembourg |
+| --- | ---: | ---: |
+| SQLite through XML import | 4.30 MiB | 4.13 MiB |
+| SQLite through index creation and analysis | 5.63 MiB | 6.25 MiB |
+| SQLite retained queries, separate process | 3.12 MiB | 103 MiB |
+| SXML full XML load, heap | 65.8 MiB | 4.57 GiB |
+| SXML full XML load, mapped scratch | 65.6 MiB | 4.57 GiB |
+
+SQLite's import streams XML into a relational projection. Its finished
+database took 3.44 MiB on disk for Monaco and 326 MiB for Luxembourg.
+SXML keeps the complete XML tree. For Luxembourg, sampled peak
+anonymous RSS fell from 4.57 GiB with the heap to about 757 MiB with
+mapped scratch. The mapped pages account for most of its total RSS.
+
+The memory runner records the Linux process high-water mark (`VmHWM`)
+at phase boundaries and samples anonymous and file-backed RSS every
+5 ms. SQLite reports the cumulative peak after import and again after
+the secondary index and analysis are complete. SXML reports its peak
+after parsing and dropping the raw input buffer. Peak RSS includes
+resident mappings. Filesystem page cache accessed through ordinary
+file reads and writes lies outside process RSS.
+
+```sh
+dataset=luxembourg
+osm="$inputs/$dataset.osm"
+python3 "$suite/measure-memory.py" "$results/sqlite-setup-rss" -- taskset -c "$cpu" \
+  "$results/sqlite-bench" import "$results/new-$dataset.sqlite" "$osm"
+SXML_BENCH_QUERY=setup python3 "$suite/measure-memory.py" "$results/sxml-heap-setup-rss" -- taskset -c "$cpu" \
+  "$results/sxml-bench" "$osm" "$results" "$suite/.." 0 0
+SXML_BENCH_QUERY=setup SXML_BENCH_SCRATCH="$results/scratch" \
+  python3 "$suite/measure-memory.py" "$results/sxml-mapped-setup-rss" -- taskset -c "$cpu" \
+  "$results/sxml-bench" "$osm" "$results" "$suite/.." 0 0
+```
 
 ## Reproduce the snapshot and streaming paths
 

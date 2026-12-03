@@ -143,9 +143,11 @@ static void load(sqlite3 *db, const char *path) {
     }
     execute(db, "COMMIT");
     sample("setup", "import", 0, now_ns() - time);
+    sample_memory("import");
     time = now_ns();
     execute(db, "BEGIN; CREATE INDEX tags_key_value_way ON tag(k,v,way); ANALYZE; COMMIT;");
     sample("setup", "index", 0, now_ns() - time);
+    sample_memory("index");
 }
 
 static const struct {const char *name; const char *sql;} queries[] = {
@@ -221,5 +223,6 @@ int main(int argc, char **argv) {
     }
     else fail("Invalid command");
     check(db, sqlite3_close(db), SQLITE_OK);
+    sample_memory("exit");
     return 0;
 }

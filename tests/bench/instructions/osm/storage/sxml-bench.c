@@ -181,6 +181,7 @@ int main(int argc, char **argv) {
     }
     free((void *)bytes.bytes);
     sample("setup", "import", 0, now_ns() - begin);
+    sample_memory("import");
     const char *const queries[] = {"inventory", "highway-classes", "resolve-way-nodes", "id-scan", "lookup"};
     const char *only = getenv("SXML_BENCH_QUERY");
     for (size_t i = 0; i < sizeof queries / sizeof queries[0]; ++i) {
@@ -192,5 +193,6 @@ int main(int argc, char **argv) {
     sxml_processor_destroy(processor);
     if (store.allocations != NULL) fail("Mapped allocations leaked");
     if (scratch != NULL) fprintf(stderr, "Peak mapped bytes: %zu\n", store.peak_byte_count);
+    sample_memory("exit");
     return 0;
 }
