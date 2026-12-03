@@ -1,4 +1,4 @@
-<conformance revision="76042cf9e1fca7a87687d9ac14fd5aacff80fbb7" targets="all" passed="792" failed="60" skipped="46">
+<conformance revision="c379116134d53bf39bfbf86a33fb3244540a1cb4" targets="all" passed="832" failed="32" skipped="34">
   <suite name="array/append" passed="8" failed="0" skipped="0" />
   <suite name="array/build" passed="6" failed="0" skipped="0" />
   <suite name="array/empty" passed="6" failed="0" skipped="0" />
@@ -12,8 +12,7 @@
   </suite>
   <suite name="array/fold-left" passed="11" failed="0" skipped="0" />
   <suite name="array/fold-right" passed="12" failed="0" skipped="0" />
-  <suite name="array/foot" passed="7" failed="1" skipped="1">
-    <skipped case="array-foot-607">unrepresented result item</skipped>
+  <suite name="array/foot" passed="8" failed="1" skipped="0">
     <failed case="array-foot-609">line 22, column 94, static_call: unsupported function current-date#0</failed>
   </suite>
   <suite name="array/for-each" passed="11" failed="0" skipped="2">
@@ -25,64 +24,28 @@
     <failed case="array-for-each-pair-401">line 22, column 101, static_call: unsupported function format-integer#2</failed>
     <skipped case="array-for-each-pair-420">standalone prolog</skipped>
   </suite>
-  <suite name="array/get" passed="24" failed="0" skipped="1">
-    <skipped case="array-get-406">unrepresented result item</skipped>
-  </suite>
-  <suite name="array/head" passed="7" failed="1" skipped="1">
-    <skipped case="array-head-607">unrepresented result item</skipped>
+  <suite name="array/get" passed="25" failed="0" skipped="0" />
+  <suite name="array/head" passed="8" failed="1" skipped="0">
     <failed case="array-head-609">line 22, column 94, static_call: unsupported function current-date#0</failed>
   </suite>
-  <suite name="array/index-of" passed="8" failed="5" skipped="0">
-    <failed case="array-index-of-011">line 22, column 58, static_call: unsupported function fn:parse-xml#1</failed>
-    <failed case="array-index-of-012">line 22, column 58, static_call: unsupported function fn:parse-xml#1</failed>
-    <failed case="array-index-of-013">line 24, column 3, static_call: unsupported function fn:parse-xml#1</failed>
-    <failed case="array-index-of-014">line 23, column 4, static_call: unsupported function fn:parse-xml#1</failed>
-    <failed case="array-index-of-016">line 23, column 4, static_call: unsupported function fn:parse-xml#1</failed>
-  </suite>
+  <suite name="array/index-of" passed="13" failed="0" skipped="0" />
   <suite name="array/index-where" passed="22" failed="0" skipped="0" />
-  <suite name="array/insert-before" passed="11" failed="1" skipped="1">
-    <skipped case="array-insert-before-508">unrepresented result item</skipped>
-    <failed case="array-insert-before-510">line 27, column 37, static_call: unsupported function fn:name#1</failed>
-  </suite>
+  <suite name="array/insert-before" passed="13" failed="0" skipped="0" />
   <suite name="array/items" passed="8" failed="0" skipped="0" />
-  <suite name="array/join" passed="10" failed="0" skipped="1">
-    <skipped case="array-join-210">unrepresented result item</skipped>
-  </suite>
-  <suite name="array/members" passed="0" failed="7" skipped="0">
-    <failed case="array-members-001">line 22, column 37, static_call: unsupported function array:members</failed>
-    <failed case="array-members-002">line 22, column 37, static_call: unsupported function array:members</failed>
-    <failed case="array-members-003">line 22, column 37, static_call: unsupported function array:members</failed>
-    <failed case="array-members-004">line 22, column 37, static_call: unsupported function array:members</failed>
-    <failed case="array-members-005">line 22, column 37, static_call: unsupported function array:members</failed>
-    <failed case="array-members-006">line 22, column 37, static_call: unsupported function array:members</failed>
-    <failed case="array-members-007">line 22, column 37, static_call: unsupported function array:members</failed>
-  </suite>
-  <suite name="array/of-members" passed="0" failed="6" skipped="0">
-    <failed case="array-of-members-001">line 22, column 37, static_call: unsupported function array:of-members</failed>
-    <failed case="array-of-members-002">line 22, column 54, static_call: unsupported function fn:jtree#1</failed>
-    <failed case="array-of-members-003">line 22, column 54, static_call: unsupported function fn:jtree#1</failed>
-    <failed case="array-of-members-004">line 22, column 55, static_call: unsupported function fn:jtree#1</failed>
-    <failed case="array-of-members-005">line 22, column 95, static_call: unsupported function fn:jtree#1</failed>
-    <failed case="array-of-members-006">line 22, column 54, static_call: unsupported function array:members</failed>
-  </suite>
-  <suite name="array/put" passed="13" failed="1" skipped="1">
-    <skipped case="array-put-008">unrepresented result item</skipped>
-    <failed case="array-put-010">line 27, column 37, static_call: unsupported function fn:name#1</failed>
-  </suite>
+  <suite name="array/join" passed="11" failed="0" skipped="0" />
+  <suite name="array/members" passed="7" failed="0" skipped="0" />
+  <suite name="array/of-members" passed="6" failed="0" skipped="0" />
+  <suite name="array/put" passed="15" failed="0" skipped="0" />
   <suite name="array/remove" passed="17" failed="0" skipped="0" />
-  <suite name="array/reverse" passed="14" failed="5" skipped="0">
+  <suite name="array/reverse" passed="16" failed="3" skipped="0">
     <failed case="array-reverse-808">Error: portable query error 2</failed>
     <failed case="array-reverse-816">line 22, column 55, static_call: unsupported function current-date#0</failed>
-    <failed case="array-reverse-817">line 22, column 60, static_call: unsupported function fn:parse-xml#1</failed>
-    <failed case="array-reverse-818">line 22, column 93, static_call: unsupported function fn:parse-xml#1</failed>
     <failed case="array-reverse-819">line 22, column 61, static_call: unsupported function current-date#0</failed>
   </suite>
   <suite name="array/size" passed="7" failed="0" skipped="0" />
   <suite name="array/slice" passed="91" failed="0" skipped="0" />
-  <suite name="array/sort" passed="24" failed="3" skipped="10">
+  <suite name="array/sort" passed="26" failed="1" skipped="10">
     <skipped case="array-sort-020">dependency</skipped>
-    <failed case="array-sort-023">line 22, column 49, static_call: unsupported function fn:parse-json#1</failed>
-    <failed case="array-sort-024">line 22, column 55, static_call: unsupported function fn:parse-json#1</failed>
     <failed case="array-sort-025">line 22, column 93, static_call: unsupported function current-date#0</failed>
     <skipped case="array-sort-026">standalone prolog</skipped>
     <skipped case="array-sort-collation-1">environment requires a resource or unsupported context</skipped>
@@ -94,14 +57,11 @@
     <skipped case="array-sort-collation-7">environment requires a resource or unsupported context</skipped>
     <skipped case="array-sort-collation-8">environment requires a resource or unsupported context</skipped>
   </suite>
-  <suite name="array/sort-by" passed="42" failed="6" skipped="8">
-    <skipped case="array-sort-by-018">unrepresented result item</skipped>
+  <suite name="array/sort-by" passed="45" failed="5" skipped="6">
     <skipped case="array-sort-by-020">dependency</skipped>
-    <failed case="array-sort-by-023">line 22, column 52, static_call: unsupported function fn:parse-json#1</failed>
-    <failed case="array-sort-by-024">line 22, column 58, static_call: unsupported function fn:parse-json#1</failed>
     <failed case="array-sort-by-025">line 22, column 96, static_call: unsupported function current-date#0</failed>
     <skipped case="array-sort-by-026">standalone prolog</skipped>
-    <skipped case="array-sort-by-109">type assertion outside result carrier</skipped>
+    <failed case="array-sort-by-109">line 22, column 41, coerce: node kind registered-512 is unavailable on this document boundary</failed>
     <failed case="array-sort-by-110">line 22, column 41, coerce: node kind registered-512 is unavailable on this document boundary</failed>
     <failed case="array-sort-by-900">line 22, column 66, static_call: unsupported function current-date#0</failed>
     <failed case="array-sort-by-907">line 22, column 85, static_call: unsupported function current-date#0</failed>
@@ -110,24 +70,16 @@
     <skipped case="array-sort-by-collation-3">standalone prolog</skipped>
     <skipped case="array-sort-by-collation-8">standalone prolog</skipped>
   </suite>
-  <suite name="array/sort-with" passed="20" failed="4" skipped="1">
+  <suite name="array/sort-with" passed="22" failed="3" skipped="0">
     <failed case="array-sort-with-010">line 23, column 10, cast: cast to registered-14</failed>
-    <skipped case="array-sort-with-015">type assertion outside result carrier</skipped>
     <failed case="array-sort-with-017">line 22, column 63, static_call: unsupported function fn:char#1</failed>
-    <failed case="array-sort-with-018">line 22, column 50, static_call: unsupported function fn:parse-xml#1</failed>
     <failed case="array-sort-with-024">line 22, column 71, cast: cast to registered-14</failed>
   </suite>
   <suite name="array/split" passed="11" failed="0" skipped="0" />
   <suite name="array/subarray" passed="24" failed="0" skipped="0" />
-  <suite name="array/tail" passed="5" failed="0" skipped="1">
-    <skipped case="array-tail-706">unrepresented result item</skipped>
-  </suite>
-  <suite name="array/trunk" passed="5" failed="0" skipped="1">
-    <skipped case="array-trunk-706">unrepresented result item</skipped>
-  </suite>
-  <suite name="map/build" passed="56" failed="4" skipped="0">
-    <failed case="map-build-117">line 22, column 50, static_call: unsupported function fn:parse-xml#1</failed>
-    <failed case="map-build-118">line 22, column 50, static_call: unsupported function fn:parse-xml#1</failed>
+  <suite name="array/tail" passed="6" failed="0" skipped="0" />
+  <suite name="array/trunk" passed="6" failed="0" skipped="0" />
+  <suite name="map/build" passed="58" failed="2" skipped="0">
     <failed case="map-build-123">line 35, column 33, static_call: unsupported function serialize#2</failed>
     <failed case="map-build-224">Error: portable query error 2</failed>
   </suite>
@@ -164,8 +116,7 @@
     <failed case="map-keys-014">Error: portable query error 2</failed>
     <failed case="map-keys-402">line 22, column 41, coerce: node kind registered-586 is unavailable on this document boundary</failed>
   </suite>
-  <suite name="map/merge" passed="42" failed="2" skipped="3">
-    <skipped case="map-merge-002">type assertion outside result carrier</skipped>
+  <suite name="map/merge" passed="43" failed="2" skipped="2">
     <skipped case="map-merge-012">environment requires a resource or unsupported context</skipped>
     <skipped case="map-merge-026">dependency</skipped>
     <failed case="map-merge-026a">line 23, column 29, static_call: unsupported function current-date#0</failed>
