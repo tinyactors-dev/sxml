@@ -702,6 +702,9 @@ builds both from `website/` and `docs/book` into `build/site`;
 - [apps/sxml/README.md](apps/sxml/README.md): the `sxml` command.
 - [include/sxml/](include/sxml/): the C API. Each header documents its
   types and functions; start with `processor.h` and `xpath.h`.
+- [C embedder guide](docs/STORAGE_INTERFACE.md) covers streaming XML,
+  allocation for retained documents, snapshot reads, query bindings,
+  and staged publication.
 - [bindings/javascript/README.md](bindings/javascript/README.md): the
   JavaScript package.
 - [docs/CONFORMANCE.md](docs/CONFORMANCE.md): conformance results.

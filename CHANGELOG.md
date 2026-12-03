@@ -21,6 +21,9 @@ release are in `docs/RELEASE.md`.
   host byte reader. The indexed-pages example uses it to build a
   fixed-width OSM projection that can be queried through XQuery or a
   native runner using SXML's snapshot reader and XPath.
+- The [C embedder guide](docs/STORAGE_INTERFACE.md) documents how to
+  connect host I/O, manage snapshot and XDM lifetimes, and publish
+  prepared data.
 
 ### Fixed
 
