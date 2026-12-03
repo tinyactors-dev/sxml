@@ -502,6 +502,11 @@ class Compiler:
                     target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                     return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
+            if ns=='fn' and name=='op' and len(args)==1:
+                known=self.known_sequences.get(args[0].get('value'))
+                if known is not None and len(known)==1 and known[0].tag=='string':
+                    from .operators import reference
+                    return reference(self,b,bytes.fromhex(known[0].get('hex')).decode(),self.default_collation(n))
             if ns=='fn' and name in ('matches','tokenize') and len(args) in (2,3):
                 from .regex_ops import specialize
                 specialized=specialize(self,b,name,args)
@@ -950,6 +955,9 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
+        if ns=='operator':
+            from .operators import invoke
+            return invoke(self,b,name,args,default)
         if ns in ('array','fn') and name in ('sort','sort-with','sort-by'):
             from .sorting import sort
             return sort(self,b,ns=='array',name,args,default)
@@ -1008,15 +1016,30 @@ class Compiler:
                 each(b,s,part)
             return value(b,STR,finish(b,p))
         if name=='default-collation' and arity==0:return value(b,STR,self.string(default))
-        if name=='distinct-values' and arity in (1,2):
+        if name=='is-NaN' and arity==1:
+            from .floats import nan
+            yes=b.bind(lit(0))
+            present=b.branch(read(s));it=single(present,s)
+            if self.floats:present.set(yes,nan(it))
+            return value(b,BOOL,yes)
+        if name in ('duplicate-values','distinct-values') and arity in (1,2):
             mode=self.collation(b,args[1] if arity==2 else None,default)
-            p=builder(b)
+            duplicates=name=='duplicate-values'
+            seen=builder(b);out=builder(b) if duplicates else seen
             def unique(bb,it,i):
-                found=bb.bind(lit(0));link=bb.bind(field(p,1));loop=bb.child(node('while',link))
-                stored=loop.bind(read(link))
-                hit=loop.branch(call('sameAtomic',stored,it,mode));hit.set(found,lit(1));hit.body.append(node('break'))
-                loop.set(link,data(link));push(bb.branch(op('not',found)),p,it)
-            each(b,s,unique);return finish(b,p)
+                link=bb.bind(data(seen))
+                scan=bb.child(node('while',link))
+                stored=scan.bind(read(link))
+                representative=read(stored) if duplicates else stored
+                scan.branch(call('sameAtomic',representative,it,mode)).body.append(node('break'))
+                scan.set(link,data(link))
+                fresh=bb.branch(op('not',link))
+                push(fresh,seen,fresh.record([it,lit(0)]) if duplicates else it)
+                if duplicates:
+                    repeated=fresh.child(node('else'));entry=repeated.bind(read(link))
+                    second=repeated.branch(op('not',data(entry)))
+                    push(second,out,it);second.write(entry,lit(1),lit(1))
+            each(b,s,unique);return finish(b,out)
         if name in ('compare','codepoint-equal','contains','starts-with','ends-with','substring-before','substring-after','substring-before-last','substring-after-last') and arity in (2,3):
             mode=self.collation(b,args[2] if arity==3 else None,default)
             if name in ('compare','codepoint-equal'):

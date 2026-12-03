@@ -89,6 +89,7 @@ static void sem_focus(sxml_ir_focus f) {
     printf(" item=\"%u\" position=\"%u\" size=\"%u\"",f.context_value.value,f.context_position.value,f.context_size.value);
 }
 static bool sem_compares_functions;
+static bool sem_uses_operator;
 static void sem_target(sxml_ir_function_target t) {
     if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) printf(" function=\"%u\"",t.function.value);
     else if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_NATIVE) {
@@ -98,6 +99,8 @@ static void sem_target(sxml_ir_function_target t) {
             (t.native_function->function_namespace==SXML_NAMESPACE_ARRAY_FUNCTIONS &&
              sxml_byte_view_equals(name,sxml_byte_view_from_c_string("index-of"))))
             sem_compares_functions=true;
+        if (t.native_function->function_namespace==SXML_NAMESPACE_FUNCTIONS &&
+            sxml_byte_view_equals(name,sxml_byte_view_from_c_string("op"))) sem_uses_operator=true;
         sem_string("builtin",t.native_function->local_name);
         printf(" namespace=\"%s\"",t.native_function==&sxml_xslt_merge_text_nodes_function?"xslt-private":
                t.native_function==&sxml_evaluator_run_time_closure_function?"closure-private":
@@ -334,6 +337,17 @@ static void checked_unit(sxml_byte_view text,bool sheet) {
             }
         }
         fputs("</parameters></function>",stdout);
+    }
+    if (sem_uses_operator) {
+        const sxml_sequence_type seq={.item_type=sxml_builtin_type_identifier(SXML_TYPE_ITEM),
+                                      .occurrence=SXML_OCCURRENCE_ZERO_OR_MORE};
+        const sxml_sequence_type parameters[]={seq,seq};
+        sxml_type_identifier signature={0};
+        check(sxml_type_registry_register_item_type(sxml_processor_get_type_registry(processor),
+            &(sxml_type_description){.variety=SXML_TYPE_VARIETY_FUNCTION,
+                .variety_details.function_type={.parameter_types={.sequence_types=parameters,
+                    .sequence_type_count=2},.result_type=seq}}, &signature));
+        fputs("<operator-type",stdout);sem_type(signature);fputs("/>",stdout);
     }
     if (sem_compares_functions) {
         for (unsigned i=1;i<unit->function_count;++i) {
