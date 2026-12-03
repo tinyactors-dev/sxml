@@ -1905,6 +1905,7 @@ typedef struct digest_request {
     sxml_allocator allocator;
     sxml_xml_parser *parser;
     sxml_byte_view input;
+    bool uses_direct_reader;
 } digest_request;
 
 static digested_parse parse_digested(const digest_request *request, parse_way way) {
@@ -1917,6 +1918,7 @@ static digested_parse parse_digested(const digest_request *request, parse_way wa
         way == SXML_TEST_PARSE_WAY_READER ? (sxml_byte_view){.bytes = NULL, .byte_count = 0}
                                 : request->input,
         &outcome.diagnostic);
+    parse_request.uses_direct_reader = request->uses_direct_reader;
     const sxml_tree_builder builder = {.state = &digest, .operations = &digest_operations};
     if (way == SXML_TEST_PARSE_WAY_WHOLE) {
         outcome.status = sxml_xml_parser_parse(request->parser, &parse_request, builder);
@@ -2230,7 +2232,34 @@ static void test_read_documents_parse_in_bounded_memory(sxml_test_state *state) 
     sxml_allocator_release(allocator, memory);
 }
 
+static void test_direct_reader_entities(sxml_test_state *state) {
+    parser_fixture fixture;
+    SXML_TEST_REQUIRE(state, fixture_create(&fixture, no_limits) == SXML_STATUS_OK);
+    digest_request request = {
+        .allocator = sxml_default_allocator(), .parser = fixture.parser,
+        .input = SXML_BYTE_VIEW_FROM_LITERAL("<!DOCTYPE r [<!ATTLIST r xmlns:p CDATA 'urn:demo'>"
+                      "<!ENTITY child '<p:item v=\"&#65;\"/>'>"
+                      "<!ENTITY outer '<p:wrap>&child;<p:other/></p:wrap>'>"
+                      "]><r>&outer;<a/>&outer;</r>")};
+    const digested_parse legacy = parse_digested(&request, SXML_TEST_PARSE_WAY_WHOLE);
+    request.uses_direct_reader = true;
+    const digested_parse direct = parse_digested(&request, SXML_TEST_PARSE_WAY_READER);
+    SXML_TEST_EXPECT(state, legacy.status == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, direct.status == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, legacy.digest == direct.digest);
+    SXML_TEST_EXPECT(state, direct.element_count == 8);
+
+    request.input = SXML_BYTE_VIEW_FROM_LITERAL("<!DOCTYPE r [<!ENTITY item '<a>'>]><r>&item;</a></r>");
+    const digested_parse opens = parse_digested(&request, SXML_TEST_PARSE_WAY_READER);
+    SXML_TEST_EXPECT(state, opens.status == SXML_STATUS_MALFORMED_INPUT);
+    request.input = SXML_BYTE_VIEW_FROM_LITERAL("<!DOCTYPE r [<!ENTITY item '</r>'>]><r>&item;</r>");
+    const digested_parse closes = parse_digested(&request, SXML_TEST_PARSE_WAY_READER);
+    SXML_TEST_EXPECT(state, closes.status == SXML_STATUS_MALFORMED_INPUT);
+    fixture_destroy(&fixture);
+}
+
 static const sxml_test_case xml_test_cases[] = {
+    {.name = "direct_reader_entities", .function = test_direct_reader_entities},
     {.name = "parser_lifecycle", .function = test_parser_lifecycle},
     {.name = "events_follow_the_document",
      .function = test_events_follow_the_document},

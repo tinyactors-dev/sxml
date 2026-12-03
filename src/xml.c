@@ -1175,6 +1175,25 @@ static sxml_status sxml_xml_push_frame(sxml_xml_document *document,
     return SXML_STATUS_OK;
 }
 
+/* A direct frame borrows document or entity bytes. Only the entity
+   number survives a frame's visit, since resolution can grow DTD storage. */
+static sxml_status sxml_xml_push_direct_frame(sxml_xml_document *document,
+                                             const sxml_xml_frame *frame) {
+    void *element = NULL;
+    const sxml_status status = sxml_xml_array_push(&document->parser->frames, &element);
+    if (status != SXML_STATUS_OK) {
+        return sxml_xml_fail_resource(document, status);
+    }
+    sxml_xml_frame *pushed = element;
+    *pushed = *frame;
+    pushed->reads_directly = true;
+    pushed->element_depth = document->element_depth;
+    if (pushed->has_entity) {
+        sxml_xml_dtd_get_entity(&document->parser->dtd, pushed->entity_index)->is_being_expanded = true;
+    }
+    return SXML_STATUS_OK;
+}
+
 /* Moves the frame's cursor to the next node of its walk; false at the end. */
 static bool sxml_xml_frame_advance(sxml_xml_frame *frame) {
     TSTreeCursor *cursor = &frame->cursor;
@@ -4702,6 +4721,9 @@ static const sxml_byte_view sxml_xml_external_entity_description =
         "an external parsed entity referenced in content must match [78] "
         "extParsedEnt (XML 1.0, section 4.3.2)");
 
+static size_t sxml_xml_direct_illegal_character(const sxml_xml_document *document,
+                                                sxml_byte_view text);
+
 /*
  * [68] EntityRef in content to an external parsed entity that was read
  * (4.4.3, Included If Validating; sxml includes it whenever it reads it):
@@ -4736,6 +4758,38 @@ sxml_xml_reference_external_entity(sxml_xml_document *document,
         .descends = false,
         .cursor_depth = 0,
     };
+    if (document->request->uses_direct_reader) {
+        const size_t declaration_end = entity->content_offset;
+        if (declaration_end != 0 && entity->syntax_tree == NULL) {
+            /* The grammar still checks TextDecl. Its tree contains no
+               entity content and is cached alongside the decoded input. */
+            const sxml_xml_wrapped_text declaration = {
+                .prefix = sxml_xml_external_entity_marker,
+                .text = sxml_xml_view_from_text(pushed.text, 0, declaration_end)};
+            TSTree *syntax_tree = NULL;
+            const sxml_status status = sxml_xml_parse_wrapped(document, &declaration, &syntax_tree);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            if (syntax_tree == NULL) {
+                return sxml_xml_fail(document, (sxml_xml_failure){
+                    .status = SXML_STATUS_MALFORMED_INPUT,
+                    .description = sxml_xml_external_entity_description,
+                    .location = reference->location});
+            }
+            entity->syntax_tree = syntax_tree;
+        }
+        const sxml_byte_view content = sxml_xml_entity_text(document,
+            (sxml_xml_entity_text_request){.entity_index = reference->entity_index,
+                                           .skips_text_declaration = true});
+        if (sxml_xml_direct_illegal_character(document, content) != content.byte_count) {
+            return sxml_xml_fail(document, (sxml_xml_failure){
+                .status = SXML_STATUS_MALFORMED_INPUT,
+                .description = sxml_xml_external_entity_description,
+                .location = reference->location});
+        }
+        return sxml_xml_push_direct_frame(document, &pushed);
+    }
     if (entity->syntax_tree == NULL) {
         const sxml_xml_wrapped_text wrapped = {
             .prefix = sxml_xml_external_entity_marker,
@@ -4833,6 +4887,9 @@ static sxml_status sxml_xml_expand_content_reference(sxml_xml_document *document
         .needs_advance = false,
         .descends = false,
     };
+    if (document->request->uses_direct_reader) {
+        return sxml_xml_push_direct_frame(document, &pushed);
+    }
     /* The tree of a replacement text is made at the first reference and
        kept until the parse ends, so repeated references cost a walk, not a
        parse; frames over it do not own it. */
@@ -5377,11 +5434,26 @@ static bool sxml_xml_direct_until(sxml_xml_direct_cursor *cursor, sxml_byte_view
     return false;
 }
 
-static sxml_status sxml_xml_direct_error(sxml_xml_document *document, size_t offset) {
+typedef struct sxml_xml_direct_position {
+    sxml_xml_direct_cursor *cursor;
+    size_t base_offset;
+    uint32_t minimum_depth;
+    bool is_entity;
+    sxml_source_location reference_location;
+} sxml_xml_direct_position;
+
+static sxml_source_location sxml_xml_direct_location(sxml_xml_document *document,
+                                                      sxml_xml_direct_position position,
+                                                      size_t offset) {
+    return position.is_entity ? position.reference_location : sxml_xml_location_at(document, offset);
+}
+
+static sxml_status sxml_xml_direct_error(sxml_xml_document *document,
+                                           sxml_source_location location) {
     return sxml_xml_fail(document, (sxml_xml_failure){
         .status = SXML_STATUS_MALFORMED_INPUT,
         .description = SXML_XML_TEXT("not well-formed: invalid XML content"),
-        .location = sxml_xml_location_at(document, offset)});
+        .location = location});
 }
 
 typedef struct sxml_xml_direct_reference {
@@ -5416,11 +5488,6 @@ static sxml_status sxml_xml_direct_append_reference(sxml_xml_document *document,
         (sxml_xml_value_reference){.entity_name = reference->name, .location = location});
 }
 
-typedef struct sxml_xml_direct_position {
-    sxml_xml_direct_cursor *cursor;
-    size_t base_offset;
-} sxml_xml_direct_position;
-
 static sxml_status sxml_xml_direct_attribute_value(sxml_xml_document *document,
                                                   sxml_xml_direct_position position,
                                                   uint8_t quote) {
@@ -5434,7 +5501,7 @@ static sxml_status sxml_xml_direct_attribute_value(sxml_xml_document *document,
         }
         const sxml_status status = sxml_xml_append_value_text(&document->parser->attribute_values,
             (sxml_xml_text_append){.text = sxml_xml_view_from_text(
-                cursor->text, start, cursor->offset - start), .normalizes_line_ends = true});
+                cursor->text, start, cursor->offset - start), .normalizes_line_ends = !position.is_entity});
         if (status != SXML_STATUS_OK) {
             return sxml_xml_fail_resource(document, status);
         }
@@ -5445,10 +5512,11 @@ static sxml_status sxml_xml_direct_attribute_value(sxml_xml_document *document,
         sxml_xml_direct_reference reference = {0};
         if (!sxml_xml_direct_take(cursor, '&') ||
             !sxml_xml_direct_read_reference(document, cursor, &reference)) {
-            return sxml_xml_direct_error(document, reference_offset);
+            return sxml_xml_direct_error(document,
+                sxml_xml_direct_location(document, position, reference_offset));
         }
         const sxml_status expanded = sxml_xml_direct_append_reference(
-            document, &reference, sxml_xml_location_at(document, reference_offset));
+            document, &reference, sxml_xml_direct_location(document, position, reference_offset));
         if (expanded != SXML_STATUS_OK) {
             return expanded;
         }
@@ -5465,22 +5533,24 @@ static sxml_status sxml_xml_direct_attribute(sxml_xml_document *document,
                                             const sxml_xml_direct_tag *tag) {
     sxml_xml_direct_cursor *cursor = tag->position.cursor;
     const size_t offset = tag->position.base_offset + cursor->offset;
+    const sxml_source_location location = sxml_xml_direct_location(document, tag->position, offset);
     const sxml_byte_view name = sxml_xml_direct_name(cursor);
     if (name.byte_count == 0) {
-        return sxml_xml_direct_error(document, offset);
+        return sxml_xml_direct_error(document, location);
     }
     (void)sxml_xml_direct_space(cursor);
     if (!sxml_xml_direct_take(cursor, '=')) {
-        return sxml_xml_direct_error(document, tag->position.base_offset + cursor->offset);
+        return sxml_xml_direct_error(document,
+            sxml_xml_direct_location(document, tag->position, tag->position.base_offset + cursor->offset));
     }
     (void)sxml_xml_direct_space(cursor);
     const uint8_t quote = sxml_xml_direct_peek(cursor);
     if (quote != '"' && quote != '\'') {
-        return sxml_xml_direct_error(document, tag->position.base_offset + cursor->offset);
+        return sxml_xml_direct_error(document,
+            sxml_xml_direct_location(document, tag->position, tag->position.base_offset + cursor->offset));
     }
     cursor->offset += 1;
     const size_t value_start = document->parser->attribute_values.byte_count;
-    const sxml_source_location location = sxml_xml_location_at(document, offset);
     const sxml_status status = sxml_xml_direct_attribute_value(document, tag->position, quote);
     return status == SXML_STATUS_OK
         ? sxml_xml_append_attribute(document, &(sxml_xml_specified_attribute){
@@ -5494,11 +5564,12 @@ static sxml_status sxml_xml_direct_start_tag(sxml_xml_document *document,
     sxml_xml_direct_cursor *cursor = position.cursor;
     const sxml_byte_view name = sxml_xml_direct_name(cursor);
     if (name.byte_count == 0) {
-        return sxml_xml_direct_error(document, position.base_offset + cursor->offset);
+        return sxml_xml_direct_error(document,
+            sxml_xml_direct_location(document, position, position.base_offset + cursor->offset));
     }
     sxml_xml_parser *parser = document->parser;
     const sxml_xml_direct_tag tag = {.position = position,
-        .tag = {.name = name, .location = sxml_xml_location_at(document, offset)},
+        .tag = {.name = name, .location = sxml_xml_direct_location(document, position, offset)},
         .first_definition = sxml_xml_dtd_first_definition(&parser->dtd, name)};
     sxml_status status = sxml_xml_check_start_tag(document, &tag.tag);
     parser->attributes.element_count = 0;
@@ -5511,7 +5582,8 @@ static sxml_status sxml_xml_direct_start_tag(sxml_xml_document *document,
             break;
         }
         if (empty || !separated) {
-            return sxml_xml_direct_error(document, position.base_offset + cursor->offset);
+            return sxml_xml_direct_error(document,
+            sxml_xml_direct_location(document, position, position.base_offset + cursor->offset));
         }
         status = sxml_xml_direct_attribute(document, &tag);
     }
@@ -5536,7 +5608,8 @@ static sxml_status sxml_xml_direct_end_tag(sxml_xml_document *document,
         &parser->open_element_names, parser->open_element_names.element_count - 1);
     if (name.byte_count == 0 || !sxml_xml_direct_take(cursor, '>') ||
         !sxml_byte_view_equals(name, sxml_xml_buffer_view(&parser->open_element_name_text, *open))) {
-        return sxml_xml_direct_error(document, position.base_offset + start);
+        return sxml_xml_direct_error(document,
+            sxml_xml_direct_location(document, position, position.base_offset + start));
     }
     return sxml_xml_end_element(document);
 }
@@ -5545,13 +5618,14 @@ typedef struct sxml_xml_direct_item {
     sxml_xml_node_type kind;
     sxml_byte_view text;
     sxml_byte_view target;
-    size_t offset;
+    sxml_source_location location;
     uint32_t codepoint;
 } sxml_xml_direct_item;
 
 static sxml_status sxml_xml_direct_emit(sxml_xml_document *document,
+                                       sxml_xml_direct_position position,
                                        const sxml_xml_direct_item *item) {
-    const sxml_source_location location = sxml_xml_location_at(document, item->offset);
+    const sxml_source_location location = item->location;
     if (document->validates) {
         const sxml_status status = sxml_xml_check_content(document,
             &(sxml_xml_content_check){.kind = item->kind, .text = item->text, .location = location});
@@ -5575,8 +5649,9 @@ static sxml_status sxml_xml_direct_emit(sxml_xml_document *document,
                 .text = {.bytes = scratch->bytes, .byte_count = scratch->byte_count}, .location = location})
             : sxml_xml_fail_resource(document, status);
     }
-    sxml_byte_view text;
-    const sxml_status status = sxml_xml_normalize_document_text(document, item->text, &text);
+    sxml_byte_view text = item->text;
+    const sxml_status status = position.is_entity ? SXML_STATUS_OK
+        : sxml_xml_normalize_document_text(document, item->text, &text);
     if (status != SXML_STATUS_OK) {
         return status;
     }
@@ -5594,8 +5669,9 @@ static sxml_status sxml_xml_direct_emit(sxml_xml_document *document,
 }
 
 static sxml_status sxml_xml_direct_processing_instruction(sxml_xml_document *document,
-                                                         sxml_xml_direct_cursor *cursor,
+                                                         sxml_xml_direct_position position,
                                                          size_t offset) {
+    sxml_xml_direct_cursor *cursor = position.cursor;
     const sxml_byte_view target = sxml_xml_direct_name(cursor);
     const bool separated = sxml_xml_direct_space(cursor);
     const bool xml_target = target.byte_count == 3 &&
@@ -5605,43 +5681,46 @@ static sxml_status sxml_xml_direct_processing_instruction(sxml_xml_document *doc
     if (target.byte_count == 0 || xml_target || sxml_xml_view_contains_byte(target, ':') ||
         (!separated && !sxml_xml_direct_starts(cursor, SXML_XML_TEXT("?>"))) ||
         !sxml_xml_direct_until(cursor, SXML_XML_TEXT("?>"), &data)) {
-        return sxml_xml_direct_error(document, offset);
+        return sxml_xml_direct_error(document, sxml_xml_direct_location(document, position, offset));
     }
-    return sxml_xml_direct_emit(document, &(sxml_xml_direct_item){
-        .kind = SXML_XML_NODE_PROCESSING_INSTRUCTION, .text = data, .target = target, .offset = offset});
+    return sxml_xml_direct_emit(document, position, &(sxml_xml_direct_item){
+        .kind = SXML_XML_NODE_PROCESSING_INSTRUCTION, .text = data, .target = target, .location = sxml_xml_direct_location(document, position, offset)});
 }
 
 static sxml_status sxml_xml_direct_markup(sxml_xml_document *document,
                                          sxml_xml_direct_position position, size_t offset) {
     sxml_xml_direct_cursor *cursor = position.cursor;
     if (sxml_xml_direct_take(cursor, '?')) {
-        return sxml_xml_direct_processing_instruction(document, cursor, offset);
+        return sxml_xml_direct_processing_instruction(document, position, offset);
     }
     sxml_byte_view content;
     if (sxml_xml_direct_starts(cursor, SXML_XML_TEXT("!--"))) {
         cursor->offset += 3;
         if (!sxml_xml_direct_until(cursor, SXML_XML_TEXT("--"), &content) ||
             !sxml_xml_direct_take(cursor, '>')) {
-            return sxml_xml_direct_error(document, offset);
+            return sxml_xml_direct_error(document, sxml_xml_direct_location(document, position, offset));
         }
-        return sxml_xml_direct_emit(document, &(sxml_xml_direct_item){
-            .kind = SXML_XML_NODE_COMMENT, .text = content, .offset = offset});
+        return sxml_xml_direct_emit(document, position, &(sxml_xml_direct_item){
+            .kind = SXML_XML_NODE_COMMENT, .text = content, .location = sxml_xml_direct_location(document, position, offset)});
     }
     if (document->element_depth == 0) {
-        return sxml_xml_direct_error(document, offset);
+        return sxml_xml_direct_error(document, sxml_xml_direct_location(document, position, offset));
     }
     if (sxml_xml_direct_starts(cursor, SXML_XML_TEXT("![CDATA["))) {
         cursor->offset += 8;
         const size_t data_offset = position.base_offset + cursor->offset;
         if (!sxml_xml_direct_until(cursor, SXML_XML_TEXT("]]>"), &content)) {
-            return sxml_xml_direct_error(document, offset);
+            return sxml_xml_direct_error(document, sxml_xml_direct_location(document, position, offset));
         }
-        return sxml_xml_direct_emit(document, &(sxml_xml_direct_item){
-            .kind = SXML_XML_NODE_CDATA_SECTION, .text = content, .offset = data_offset});
+        return sxml_xml_direct_emit(document, position, &(sxml_xml_direct_item){
+            .kind = SXML_XML_NODE_CDATA_SECTION, .text = content, .location = sxml_xml_direct_location(document, position, data_offset)});
     }
-    return sxml_xml_direct_take(cursor, '/')
-        ? sxml_xml_direct_end_tag(document, position)
-        : sxml_xml_direct_start_tag(document, position, offset);
+    if (sxml_xml_direct_take(cursor, '/')) {
+        return document->element_depth <= position.minimum_depth
+            ? sxml_xml_direct_error(document, sxml_xml_direct_location(document, position, offset))
+            : sxml_xml_direct_end_tag(document, position);
+    }
+    return sxml_xml_direct_start_tag(document, position, offset);
 }
 
 static sxml_status sxml_xml_direct_content(sxml_xml_document *document,
@@ -5656,28 +5735,30 @@ static sxml_status sxml_xml_direct_content(sxml_xml_document *document,
         sxml_xml_direct_reference reference = {0};
         if (document->element_depth == 0 ||
             !sxml_xml_direct_read_reference(document, cursor, &reference)) {
-            return sxml_xml_direct_error(document, offset);
+            return sxml_xml_direct_error(document, sxml_xml_direct_location(document, position, offset));
         }
-        return sxml_xml_direct_emit(document, &(sxml_xml_direct_item){
+        return sxml_xml_direct_emit(document, position, &(sxml_xml_direct_item){
             .kind = reference.name.byte_count != 0 ? SXML_XML_NODE_ENTITY_REFERENCE
                                                    : SXML_XML_NODE_CHARACTER_REFERENCE,
-            .text = reference.name, .codepoint = reference.codepoint, .offset = offset});
+            .text = reference.name, .codepoint = reference.codepoint, .location = sxml_xml_direct_location(document, position, offset)});
     }
     uint8_t byte = sxml_xml_direct_peek(cursor);
     while (byte != '<' && byte != '&' && byte != 0) {
         if (byte == ']' && sxml_xml_direct_starts(cursor, SXML_XML_TEXT("]]>"))) {
-            return sxml_xml_direct_error(document, position.base_offset + cursor->offset);
+            return sxml_xml_direct_error(document,
+            sxml_xml_direct_location(document, position, position.base_offset + cursor->offset));
         }
         if (document->element_depth == 0 && !sxml_xml_byte_is_whitespace(byte)) {
-            return sxml_xml_direct_error(document, position.base_offset + cursor->offset);
+            return sxml_xml_direct_error(document,
+            sxml_xml_direct_location(document, position, position.base_offset + cursor->offset));
         }
         cursor->offset += 1;
         byte = sxml_xml_direct_peek(cursor);
     }
     return document->element_depth == 0 ? SXML_STATUS_OK :
-        sxml_xml_direct_emit(document, &(sxml_xml_direct_item){
+        sxml_xml_direct_emit(document, position, &(sxml_xml_direct_item){
             .kind = SXML_XML_NODE_CHARACTER_DATA, .text = sxml_xml_view_from_text(
-                cursor->text, start, cursor->offset - start), .offset = offset});
+                cursor->text, start, cursor->offset - start), .location = sxml_xml_direct_location(document, position, offset)});
 }
 
 /* The decoder validates encodings. The XML grammar also excludes literal
@@ -5714,20 +5795,13 @@ static sxml_status sxml_xml_push_direct_segment(sxml_xml_document *document) {
         start - window->start_offset, end - start);
     const size_t illegal = sxml_xml_direct_illegal_character(document, text);
     if (illegal != text.byte_count) {
-        return sxml_xml_direct_error(document, start + illegal);
+        return sxml_xml_direct_error(document, sxml_xml_location_at(document, start + illegal));
     }
-    void *element = NULL;
-    status = sxml_xml_array_push(&document->parser->frames, &element);
-    if (status != SXML_STATUS_OK) {
-        return sxml_xml_fail_resource(document, status);
-    }
-    *(sxml_xml_frame *)element = (sxml_xml_frame){
-        .frame_kind = SXML_XML_FRAME_KIND_DOCUMENT, .reads_directly = true,
-        .text = text,
-        .document_offset = start,
+    const sxml_xml_frame frame = {
+        .frame_kind = SXML_XML_FRAME_KIND_DOCUMENT, .text = text, .document_offset = start,
         .owned_text = sxml_xml_buffer_empty(document->parser->configuration.allocator)};
     document->segment_end_offset = end;
-    return SXML_STATUS_OK;
+    return sxml_xml_push_direct_frame(document, &frame);
 }
 
 /*
@@ -5895,13 +5969,23 @@ static sxml_status sxml_xml_run_frames(sxml_xml_document *document,
         const size_t frame_index = sxml_xml_frame_count(document) - 1;
         sxml_xml_frame *frame = sxml_xml_frame_at(document, frame_index);
         if (frame->reads_directly) {
-            if (frame->direct_offset == frame->text.byte_count) {
+            const sxml_byte_view text = frame->has_entity
+                ? sxml_xml_entity_text(document, (sxml_xml_entity_text_request){
+                    .entity_index = frame->entity_index, .skips_text_declaration = true})
+                : frame->text;
+            if (frame->direct_offset == text.byte_count) {
+                if (frame->has_entity && frame->element_depth != document->element_depth) {
+                    return sxml_xml_direct_error(document, frame->reference_location);
+                }
                 sxml_xml_pop_frame(document);
                 continue;
             }
-            sxml_xml_direct_cursor cursor = {.text = frame->text, .offset = frame->direct_offset};
-            const sxml_status status = sxml_xml_direct_content(document,
-                (sxml_xml_direct_position){.cursor = &cursor, .base_offset = frame->document_offset});
+            sxml_xml_direct_cursor cursor = {.text = text, .offset = frame->direct_offset};
+            const sxml_xml_direct_position position = {.cursor = &cursor,
+                .base_offset = frame->document_offset, .is_entity = frame->has_entity,
+                .minimum_depth = frame->has_entity ? frame->element_depth : 0,
+                .reference_location = frame->reference_location};
+            const sxml_status status = sxml_xml_direct_content(document, position);
             if (status != SXML_STATUS_OK) {
                 return status;
             }
