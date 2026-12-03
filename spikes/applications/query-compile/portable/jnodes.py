@@ -147,7 +147,7 @@ def unwrap(c,b,seq,typ):
     name='jUnwrap'+str(len(c.jcoercions))
     if typ not in c.jcoercions:
         c.jcoercions[typ]=name
-        fn=c.helper(name,['s']);s=reg('s');needed=fn.bind(ZERO)
+        fn=c.helper(name,['state','s']);s=reg('s');needed=fn.bind(ZERO)
         def needs(bb,it):
             test=eq(read(it),lit(JNODE))
             if typ.startswith(('choice-','jnode-test-')):
@@ -158,7 +158,7 @@ def unwrap(c,b,seq,typ):
         each(fn,s,probe);result(fn.branch(op('not',needed)),s)
         buf=builder(fn)
         def expand(bb,it,i):
-            jn=bb.branch(needs(bb,it));append(jn,buf,jn.bind(call(name,field(data(it),5))))
+            jn=bb.branch(needs(bb,it));append(jn,buf,jn.bind(call(name,c.state,field(data(it),5))))
             push(jn.child(node('else')),buf,it)
         each(fn,s,expand);result(fn,finish(fn,buf))
-    return b.bind(call(c.jcoercions[typ],seq))
+    return b.bind(call(c.jcoercions[typ],c.state,seq))

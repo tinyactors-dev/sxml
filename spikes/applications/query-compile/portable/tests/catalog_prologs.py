@@ -7,6 +7,7 @@ from qt4 import NS, run_set
 queries={
     'function': ('declare function local:encode($x) {$x || ";猫"}; local:encode("v")','"v;猫"'),
     'variable': ('declare variable $case := <q>π;猫</q>; string($case)','"π;猫"'),
+    'shadow': ('declare record string(x); string(2)?x','2'),
     'record': ('declare record local:R(x); local:R(42) instance of local:R','true()'),
     'item-type': ('declare type local:T as (xs:integer | xs:string); 42 instance of local:T','true()'),
     'version': ('xquery version "4.0"; declare namespace d="urn:case"; declare function d:f(){(: ; :) 7}; d:f()','7'),

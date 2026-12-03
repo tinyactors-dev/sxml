@@ -62,7 +62,7 @@ def sort(c,b,array,name,args,default):
             supplied=b.branch(read(args[1]));supplied.set(defs,vector_space(supplied,read(args[1])))
             def record(bb,it,i):
                 typed(bb,it,MAP)
-                def option(key):return bb.bind(call('lookupOne',it,c.string_key(key)))
+                def option(key):return bb.bind(call('lookupOne',it,c.string_key(key),lit(0)))
                 d=definition(bb,option('key'),option('collation'),option('order'))
                 bb.write(defs,add1(i),d)
             each(supplied,args[1],record)

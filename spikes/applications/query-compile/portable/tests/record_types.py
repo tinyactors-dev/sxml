@@ -9,6 +9,7 @@ declare record local:R (key as xs:string, count as xs:integer?, values as array(
 declare record local:Child (value as xs:string, next as local:Child?);
 declare function local:read($v as local:R) { $v };
 declare function local:tree($v as local:Child) { $v };
+declare function local:child-node($v as jnode(*,record(value as xs:string,next as local:Child?))) { $v };
 """+BIND+"""
 let $raw := {'key':xs:anyURI('here'), 'values':[(),(1,xs:untypedAtomic($s?1))]},
     $r := try {local:read($raw)} catch * {()},
@@ -19,8 +20,12 @@ return (
     count($r), $r instance of local:R, $raw instance of local:R, $plain instance of record(*),
     $tree instance of record(*), $tree instance of record(value as xs:string,next as local:Child?),
     $tree instance of record(value as xs:string), $tree instance of local:R,
+    local:child-node(jtree([$tree])/child::*)?value,
     $tree?next instance of local:Child, $tree?next?value, map:keys($tree), type-of($tree),
     $json instance of record(*), type-of($json),
+    try {$tree?unknown} catch * {local-name-from-QName($err:code)},
+    try {$tree(7)} catch * {local-name-from-QName($err:code)},
+    map:get($tree,'unknown','absent'),map:contains($tree,'unknown'),
     type-of(map:remove($tree,'missing')),map:remove($tree,'value') instance of record(*),
     type-of(map:merge(({},$tree,{'value':2}))), map:merge(($tree,{'extra':1})) instance of record(*),
     map:merge(($tree,$tree),{'duplicates':'use-last'}) instance of record(*),

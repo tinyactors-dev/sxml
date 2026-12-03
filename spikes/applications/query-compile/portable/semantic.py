@@ -370,12 +370,14 @@ class Compiler:
             result(bb.branch(call('sameMapKey',old,key,lit(0))),add1(i))
         each(b,pairs,check);result(b,lit(0))
 
-        b=self.helper('lookupOne',['it','key']);it,key=reg('it'),reg('key')
+        b=self.helper('lookupOne',['it','key','strict']);it,key=reg('it'),reg('key')
         from .collection_ops import index_word
         arr=b.branch(eq(read(it),lit(ARRAY)));index=index_word(arr,key);entries=data(it)
         require(arr,both(nonzero(index),op('le',index,read(entries))),'FOAY0001');result(arr,read(entries,index))
         typed(b,it,MAP);slot=b.bind(call('mapSlot',entries,key))
-        result(b.branch(slot),data(read(entries,slot)));result(b,self.empty)
+        result(b.branch(slot),data(read(entries,slot)))
+        if self.record_annotations:require(b,op('not',both(nonzero(field(it,2)),reg('strict'))))
+        result(b,self.empty)
 
         b=self.helper('contentItems',['buf','seq'])
         def flatten(bb,it,i):
@@ -451,7 +453,7 @@ class Compiler:
         if keys is not None:keys=b.bind(call('atomizeSeq',keys))
         if keys is not None:
             fast=b.branch(both(eq(read(seq),lit(1)),eq(read(keys),lit(1))))
-            result(fast,call('lookupOne',element(seq,lit(0)),element(keys,lit(0))))
+            result(fast,call('lookupOne',element(seq,lit(0)),element(keys,lit(0)),lit(1)))
         p=builder(b)
         each(b,seq,lambda bb,it,i:self.lookup(bb,p,it,keys))
         return finish(b,p)
@@ -755,7 +757,7 @@ class Compiler:
             return
         if as_call:single(b,keys)
         def one(bb,key,i):
-            append(bb,p,bb.bind(call('lookupOne',it,key)))
+            append(bb,p,bb.bind(call('lookupOne',it,key,lit(1))))
         each(b,keys,one)
 
     def node_match(self,b,it,n,for_step=False):
@@ -1609,7 +1611,7 @@ class Compiler:
             b=self.helper('invoke'+str(arity),['state','active','item',*params]);it=reg('item')
             if arity==1:
                 yes=b.branch(either(eq(read(it),lit(ARRAY)),eq(read(it),lit(MAP))))
-                result(yes,call('lookupOne',it,single(yes,args[0])))
+                result(yes,call('lookupOne',it,single(yes,args[0]),lit(1)))
             clo=typed(b,it,CLOSURE)
             for id in sorted(self.closures):
                 f=self.fns[id]
@@ -1808,7 +1810,7 @@ class Compiler:
             return b.record(fields)
         typed(b,it,MAP);fields=[]
         for name,typ in self.lower.records[t].items():
-            field_value=b.bind(call('lookupOne',it,self.string_key(name)))
+            field_value=b.bind(call('lookupOne',it,self.string_key(name),lit(0)))
             fields.append(self.unpack(b,typ,field_value))
         return b.record(fields)
 

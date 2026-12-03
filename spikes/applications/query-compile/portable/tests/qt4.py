@@ -25,25 +25,25 @@ from portable.string_types import TYPES as STRING_TYPES
 
 # Within each hierarchy tag order is preorder. Descendants must match first.
 DERIVED=[*reversed(STRING_TYPES),*reversed(INTEGER_TYPES)]
-DERIVED_ENCODER=''.join(f'if ($v instance of xs:{t}) then ("v{t}",concat("s",string($v))) else ' for t in DERIVED)
+DERIVED_ENCODER=''.join(f'if ($v instance of xs:{t}) then ("v{t}",fn:concat("s",fn:string($v))) else ' for t in DERIVED)
 
 ROOT=COMPILER.parents[2]/'third_party/qt4tests'
 NS='{http://www.w3.org/2010/09/qt-fots-catalog}'
 CARRIER='''declare variable $Q{urn:sxml:qt4:carrier}case as xs:integer external;
 declare function Q{urn:sxml:qt4:carrier}encode($items as item()*) as xs:string* {
   for $v in $items return
-    @derived@if ($v instance of xs:string) then concat("s",string($v))
-    else if ($v instance of xs:anyURI) then concat("u",string($v))
-    else if ($v instance of xs:untypedAtomic) then concat("t",string($v))
-    else if ($v instance of xs:boolean) then concat("b",string($v))
-    else if ($v instance of xs:integer) then concat("i",string($v))
-    else if ($v instance of xs:decimal) then concat("d",string($v))
-    else if ($v instance of xs:float) then concat("f",string($v))
-    else if ($v instance of xs:double) then concat("g",string($v))
-    else if ($v instance of xs:hexBinary) then concat("h",string($v))
-    else if ($v instance of xs:base64Binary) then concat("x",string($v))
+    @derived@if ($v instance of xs:string) then fn:concat("s",fn:string($v))
+    else if ($v instance of xs:anyURI) then fn:concat("u",fn:string($v))
+    else if ($v instance of xs:untypedAtomic) then fn:concat("t",fn:string($v))
+    else if ($v instance of xs:boolean) then fn:concat("b",fn:string($v))
+    else if ($v instance of xs:integer) then fn:concat("i",fn:string($v))
+    else if ($v instance of xs:decimal) then fn:concat("d",fn:string($v))
+    else if ($v instance of xs:float) then fn:concat("f",fn:string($v))
+    else if ($v instance of xs:double) then fn:concat("g",fn:string($v))
+    else if ($v instance of xs:hexBinary) then fn:concat("h",fn:string($v))
+    else if ($v instance of xs:base64Binary) then fn:concat("x",fn:string($v))
     else if ($v instance of xs:QName) then
-      ("Q",concat("u",namespace-uri-from-QName($v)),concat("s",string($v)))
+      ("Q",fn:concat("u",fn:namespace-uri-from-QName($v)),fn:concat("s",fn:string($v)))
     else if ($v instance of array(*)) then
       ("[", for $i in 1 to array:size($v) return ("(",Q{urn:sxml:qt4:carrier}encode($v($i)),")"), "]")
     else if ($v instance of record(*)) then "?"
