@@ -202,4 +202,4 @@ The two reports cover all 898 cases in the 46 vendored QT4 map and array suites.
 python3 portable/tests/qt4.py --jobs 3 --target all 'map/*' 'array/*' --report build/collections.xml
 ```
 
-The runner writes the report after each completed suite. A nonzero exit indicates at least one failed case. The compact XML lists failures and skips. Use a JSON report to record the status of each passing case as well.
+The runner writes the report after each completed suite. For a longer inventory, add `--resume --timeout 60` to the initial run and its retries. A retry checks the Git revision, target, time budget and per-suite case totals. An isolated timeout is recorded as skipped with its diagnostic. A nonzero exit indicates at least one failed case. The compact XML lists failures and skips. Use a JSON report to record the status of each passing case as well.

@@ -1,4 +1,4 @@
-<conformance revision="c379116134d53bf39bfbf86a33fb3244540a1cb4" targets="js" passed="832" failed="32" skipped="34">
+<conformance revision="f5476f9439867567d5c9f438545732a4649a82b8" targets="js" passed="834" failed="32" skipped="32">
   <suite name="array/append" passed="8" failed="0" skipped="0" />
   <suite name="array/build" passed="6" failed="0" skipped="0" />
   <suite name="array/empty" passed="6" failed="0" skipped="0" />
@@ -72,7 +72,7 @@
   </suite>
   <suite name="array/sort-with" passed="22" failed="3" skipped="0">
     <failed case="array-sort-with-010">line 23, column 10, cast: cast to registered-14</failed>
-    <failed case="array-sort-with-017">line 22, column 63, static_call: unsupported function fn:char#1</failed>
+    <failed case="array-sort-with-017">line 23, column 28, static_call: unsupported function fn:parse-csv#1</failed>
     <failed case="array-sort-with-024">line 22, column 71, cast: cast to registered-14</failed>
   </suite>
   <suite name="array/split" passed="11" failed="0" skipped="0" />
@@ -116,14 +116,12 @@
     <failed case="map-keys-014">Error: portable query error 2</failed>
     <failed case="map-keys-402">line 22, column 41, coerce: node kind registered-586 is unavailable on this document boundary</failed>
   </suite>
-  <suite name="map/merge" passed="43" failed="2" skipped="2">
-    <skipped case="map-merge-012">environment requires a resource or unsupported context</skipped>
+  <suite name="map/merge" passed="44" failed="2" skipped="1">
     <skipped case="map-merge-026">dependency</skipped>
     <failed case="map-merge-026a">line 23, column 29, static_call: unsupported function current-date#0</failed>
     <failed case="map-merge-408">Error: portable query error 2</failed>
   </suite>
-  <suite name="map/put" passed="23" failed="0" skipped="2">
-    <skipped case="map-put-012">environment requires a resource or unsupported context</skipped>
+  <suite name="map/put" passed="24" failed="0" skipped="1">
     <skipped case="map-put-028a">dependency</skipped>
   </suite>
   <suite name="map/remove" passed="18" failed="2" skipped="0">

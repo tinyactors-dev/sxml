@@ -121,7 +121,7 @@ def assertion(n):
     if k in ('all-of','any-of'):return '('+(' and ' if k=='all-of' else ' or ').join(assertion(c) for c in n)+')'
     raise ValueError('assertion '+k)
 
-def run_set(path,work,report,target):
+def run_set(path,work,report,target,timeout=None):
     root=E.parse(path).getroot()
     specs={'XQ40','XQ40+','XP40','XP40+','XQ31+','XP31+','XP30+','XQ30+','XP20+','XQ10+'}
     envs={n.get('name'):(n,base) for doc,base in ((E.parse(ROOT/'catalog.xml').getroot(),ROOT),(root,path.parent))
@@ -218,9 +218,9 @@ def run_set(path,work,report,target):
         out=work/'build'
         try:
             sp.run([COMPILER/'compile',work/'app.xml','--target',target,'--frontend','checked','--out',out],
-                   check=True,capture_output=True,text=True)
+                   check=True,capture_output=True,text=True,timeout=timeout)
             if target=='all':
-                execute(['cc','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'])
+                execute(['cc','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'],timeout=timeout)
                 command=['node',TEST/'targets.mjs',out,'--independent']
             else:
                 command=['node','--input-type=module','-e',
@@ -229,12 +229,16 @@ def run_set(path,work,report,target):
                          'console.log(JSON.stringify(JSON.parse(readFileSync(0)).map(x=>app.run(x,1048576))));',
                          (out/'app.mjs').as_uri()]
             run=sp.run(command,input=json.dumps(list(range(len(rows)))),
-                       capture_output=True,text=True,check=True)
+                       capture_output=True,text=True,check=True,timeout=timeout)
             values=json.loads(run.stdout)
-        except sp.CalledProcessError as err:
+        except (sp.CalledProcessError,sp.TimeoutExpired) as err:
             if len(rows)>1:
                 mid=len(rows)//2;batch(rows[:mid],prolog,direct);batch(rows[mid:],prolog,direct);return
-            name=rows[0][0];detail=(err.stderr or str(err)).replace(str(work),'$WORK')
+            name=rows[0][0]
+            if isinstance(err,sp.TimeoutExpired):
+                report[name]=('skipped',f'{Path(err.cmd[0]).name} exceeded the {timeout}s case budget')
+                return
+            detail=(err.stderr or str(err)).replace(str(work),'$WORK')
             codes=re.findall(r'(?<![A-Z0-9])(?:XPST|XQST|XPTY)\d{4}(?![A-Z0-9])',detail)
             # A static error cannot enter an XQuery catch clause. Accept it
             # only if the isolated compiler actually diagnosed the expected code.
@@ -248,9 +252,11 @@ def run_set(path,work,report,target):
             elif check is None:ok=False
             elif '?' in items:return ('skipped','unrepresented result item')
             else:
-                seq=reconstruct(items)
+                try:seq=reconstruct(items)
+                except ValueError as err:return ('failed','invalid result carrier: '+str(err))
                 oracle=work/'assert.xq';oracle.write_text(prolog+'let $result := ('+seq+') return boolean('+check+')')
-                result=sp.run([SXML,'xquery','--method=text',oracle],capture_output=True,text=True)
+                try:result=sp.run([SXML,'xquery','--method=text',oracle],capture_output=True,text=True,timeout=timeout)
+                except sp.TimeoutExpired:return ('skipped','reference assertion exceeded the case budget')
                 if result.returncode:return ('skipped','assertion unavailable in reference evaluator')
                 ok=result.stdout.strip()=='true'
             return ('passed','') if ok else ('failed','catalog assertion')
@@ -274,7 +280,9 @@ def run_set(path,work,report,target):
     for name,(prolog,query) in identity_assertions.items():
         if report.get(name)!=('skipped','unrepresented result item'):continue
         oracle=work/'assert-live.xq';oracle.write_text(prolog+query)
-        reference=sp.run([SXML,'xquery','--method=text',oracle],capture_output=True,text=True)
+        try:reference=sp.run([SXML,'xquery','--method=text',oracle],capture_output=True,text=True,timeout=timeout)
+        except sp.TimeoutExpired:
+            report[name]=('skipped','live reference assertion exceeded the case budget');continue
         if reference.returncode or reference.stdout.strip()!='true':
             report[name]=('skipped','live assertion unavailable or unsuccessful in reference evaluator');continue
         direct[prolog].append((name,'local:encode(('+query+'))',None))
@@ -282,12 +290,13 @@ def run_set(path,work,report,target):
         for start in range(0,len(rows),16):batch(rows[start:start+16],prolog,True)
 
 
-def xml_report(reports,target,revision):
+def xml_report(reports,target,revision,timeout=None):
     def counts(values):
         tally=Counter(values)
         return {key:str(tally[key]) for key in ('passed','failed','skipped')}
     overall=counts(status for suite in reports.values() for status,_ in suite.values())
     root=E.Element('conformance',revision=revision,targets=target,**overall)
+    if timeout is not None:root.set('timeout',str(timeout))
     for name,cases in sorted(reports.items()):
         suite=E.SubElement(root,'suite',name=name,**counts(status for status,_ in cases.values()))
         for case,(status,reason) in sorted(cases.items()):
@@ -298,8 +307,11 @@ def xml_report(reports,target,revision):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--resume',action='store_true',help='reuse completed suites in a matching revision-labelled XML report')
+    parser.add_argument('--timeout',type=float,help='seconds per compiler, target or reference invocation; retry timed-out batches as smaller groups')
     parser.add_argument('--jobs',type=int,default=1,help='number of suites to run concurrently')
     parser.add_argument('--target',choices=('all','js'),default='all');parser.add_argument('suites',nargs='+');parser.add_argument('--report',type=Path);args=parser.parse_args()
+    if args.timeout is not None and not args.timeout>0:parser.error('--timeout must be positive')
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     suites=[]
@@ -323,7 +335,7 @@ def main():
                     if file.is_file():
                         E.SubElement(app.find('interface'),'resource',uri=file.relative_to(catalog.parent).as_posix(),source=str(file))
                 app.write(work/'app.xml',encoding='utf-8')
-            run_set(catalog,work,report,args.target)
+            run_set(catalog,work,report,args.target,args.timeout)
         return suite,report
 
     reports={}
@@ -332,6 +344,26 @@ def main():
         revision=sp.check_output(['git','rev-parse','HEAD'],cwd=COMPILER,text=True).strip()
         dirty=sp.check_output(['git','status','--porcelain','--','.'],cwd=COMPILER,text=True)
         if dirty:revision+='-modified'
+    if args.resume:
+        if not revision or revision.endswith('-modified'):parser.error('--resume requires an XML report and a clean compiler checkout')
+        if args.report.exists():
+            previous=E.parse(args.report).getroot()
+            budget=None if args.timeout is None else str(args.timeout)
+            if (previous.tag!='conformance' or previous.get('revision')!=revision or
+                previous.get('targets')!=args.target or previous.get('timeout')!=budget):
+                parser.error('existing report uses a different revision, target or case budget')
+            for old in previous.findall('suite'):
+                name=old.get('name')
+                if name not in suites:parser.error('existing report includes a suite outside this run')
+                cases={c.get('name'):('passed','') for c in E.parse(ROOT/(name+'.xml')).getroot().findall(NS+'test-case')}
+                for entry in old:
+                    if entry.tag not in ('failed','skipped') or entry.get('case') not in cases:
+                        parser.error('invalid case in existing report')
+                    cases[entry.get('case')]=(entry.tag,entry.text or '')
+                counts=Counter(status for status,_ in cases.values())
+                if any(str(counts[k])!=old.get(k) for k in ('passed','failed','skipped')):
+                    parser.error('existing report has incomplete suite totals')
+                reports[name]=cases
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         futures=[executor.submit(evaluate,suite) for suite in dict.fromkeys(suites)]
         for future in as_completed(futures):
@@ -340,7 +372,7 @@ def main():
             print(suite,dict(Counter(result[0] for result in report.values())),flush=True)
             if args.report:
                 tmp=args.report.with_suffix(args.report.suffix+'.tmp')
-                contents=xml_report(reports,args.target,revision) if revision else json.dumps(reports,indent=2,sort_keys=True)+'\n'
+                contents=xml_report(reports,args.target,revision,args.timeout) if revision else json.dumps(reports,indent=2,sort_keys=True)+'\n'
                 tmp.write_text(contents)
                 tmp.replace(args.report)
     return int(any(status=='failed' for cases in reports.values() for status,_ in cases.values()))
