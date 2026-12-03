@@ -26,7 +26,7 @@ KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':CO
 ERRORS = {name:i+100 for i,name in enumerate((
     'XPTY0004','XPDY0002','FORG0006','FOAY0001','XQDY0137','FOAR0001',
     'FOCH0002','XTDE1030','XTDE1035','XPDY0050','XQDY0054','FOER0000',
-    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005'))}
+    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001'))}
 
 def field(p,i): return read(p,lit(i))
 def data(p): return field(p,1)
@@ -560,7 +560,7 @@ class Compiler:
                 # Focus-dependent zero-argument functions need their own capture rule.
                 return args[0]
             from .traversal import NAMES
-            if name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
+            if (ns=='fn' and name=='apply') or name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
                 return self.builtin(ns,name,args,b,self.default_collation(n))
             default=self.default_collation(n)
             return self.operation(b,('builtin',ns,name,len(args),default),args,lambda bb,*ss:self.builtin(ns,name,ss,bb,default))
@@ -1032,6 +1032,9 @@ class Compiler:
         if arity==1 and ((ns=='fn' and name in ('jtree','jkey','jvalue')) or (ns=='array' and name in ('members','of-members'))):
             from .jnodes import builtin
             return builtin(self,b,ns,name,args)
+        if ns=='fn' and name=='apply' and arity==2:
+            self.uses_apply=True
+            return b.bind(call('applyArguments',self.state,reg('active'),single(b,s),typed(b,single(b,args[1]),ARRAY)))
         if ns=='xs' and arity==1:
             return self.cast(node('cast',type=name,optional='1'),b,s)
         if ns=='fn' and name=='function-name' and arity==1:
@@ -1174,6 +1177,13 @@ class Compiler:
             text=self.string_of(b,s)
             if name=='string-length':return value(b,INT,read(text))
             return value(b,STR,text if name=='string' else b.bind(call('normalize',text)))
+        if name in ('name','node-name'):
+            out=b.bind(self.empty if name=='node-name' else value(b,STR,self.empty_string))
+            yes=b.branch(read(s));d=typed(yes,single(yes,s),NODE)
+            named=yes.branch(read(field(d,4)))
+            q=box(named,QNAME,named.record([field(d,4),field(d,5),field(d,8)]))
+            named.set(out,named.vector([q]) if name=='node-name' else value(named,STR,call('itemText',q)))
+            return out
         if name in ('root','local-name','namespace-uri'):
             if name=='root':
                 ifempty=b.bind(self.empty);yes=b.branch(read(s));it=single(yes,s);require(yes,generic_node(read(it)))
@@ -1322,6 +1332,20 @@ class Compiler:
         result(b,self.invoke(b,m.get('builtin'),args,active))
 
     def dispatch_calls(self):
+        if getattr(self,'uses_apply',False) or any(key[:2]==('fn','apply') for key in self.native_refs):
+            b=self.helper('applyArguments',['state','active','item','args'])
+            item,args=reg('item'),reg('args');arity=b.bind(call('functionArity',item))
+            require(b,op('le',arity,read(args)),'FOAP0001')
+            counts={1,*(int(self.fns[id].get('arity')) for id in self.closures),
+                    *(key[2] for key in self.native_refs),*(count for _,count in self.adapters.values())}
+            # Argument coercions inside invokeN may introduce further function
+            # adapters. Their public arities are already in the sealed signatures.
+            counts.update(len(signature.findall('parameter')) for signature in self.unit.findall('signature'))
+            for count in sorted(counts):
+                self.invocations.add(count);hit=b.branch(eq(arity,lit(count)))
+                members=[element(args,lit(i)) for i in range(count)]
+                result(hit,call('invoke'+str(count),self.state,reg('active'),item,*members))
+            result(b,fail('XPTY0004'))
         seen=set()
         flexible=set()
         while self.invocations-seen or self.flexible_calls-flexible:
@@ -1409,7 +1433,7 @@ class Compiler:
         tree=b.record([self.empty]);nodes=builder(b);mapped=vector_space(b,read(src))
         def create(bb,kind,parent,name,uri,text):
             rank=bb.bind(read(nodes))
-            d=bb.record([lit(kind),rank,parent,add1(rank),name,uri,text,tree])
+            d=bb.record([lit(kind),rank,parent,add1(rank),name,uri,text,tree,self.empty_string])
             it=box(bb,NODE,d);push(bb,nodes,it);return it
         root=create(b,DOC,lit(0),self.empty_string,self.empty_string,self.empty_string)
         def entry(bb,row,i):
@@ -1460,9 +1484,9 @@ class Compiler:
     def unpack(self,b,t,v):return self.codec(b,'out',t,v)
 
     def node_tape(self,b,src):
-        need(list(self.lower.records.get('Node',{}).items())==[
-            ('kind','u32'),('parent','u32'),('last','u32'),('name','string'),('uri','string'),('value','string')],
-            'invalid Node boundary')
+        fields=list(self.lower.records.get('Node',{}).items())
+        base=[('kind','u32'),('parent','u32'),('last','u32'),('name','string'),('uri','string'),('value','string')]
+        need(fields in (base,[*base,('prefix','string')]),'invalid Node boundary')
         require(b,read(src));tree=b.record([self.empty]);items=vector_space(b,read(src))
         def row(bb,r,i):
             kind=bb.bind(read(r));parent=bb.bind(field(r,1));end=bb.bind(field(r,2))
@@ -1471,7 +1495,7 @@ class Compiler:
             require(root,both(eq(kind,lit(DOC)),both(eq(parent,lit(0)),eq(end,read(src)))))
             other=root.child(node('else'));require(other,both(nonzero(parent),op('le',parent,i)))
             other.set(parent,read(items,parent));require(other,op('le',end,field(data(parent),3)))
-            bb.write(items,add1(i),box(bb,NODE,bb.record([kind,i,parent,end,field(r,3),field(r,4),field(r,5),tree])))
+            bb.write(items,add1(i),box(bb,NODE,bb.record([kind,i,parent,end,field(r,3),field(r,4),field(r,5),tree,field(r,6) if len(fields)>len(base) else self.empty_string])))
         each(b,src,row);b.write(tree,lit(0),items);b.write(self.state,lit(0),items)
         return b.vector([element(items,lit(0))])
 
@@ -1715,18 +1739,18 @@ class Compiler:
         flags=int(n.get('flags'));xslt=bool(flags&8)
         need(not (flags & ~(4|8|128|256)) and n.get('namespaces')=='0','namespace or serialization construction flags')
         kind={'element_constructor':ELEM,'attribute_constructor':ATTR,'text_constructor':TEXT,'document_constructor':DOC}[n.tag]
-        name=uri=self.empty_string
+        name=uri=prefix=self.empty_string
         if n[0].tag!='absent':
             q=typed(b,single(b,self.atom(n[0],env,b)),QNAME)
-            name,uri=read(q),data(q)
+            name,uri,prefix=read(q),data(q),field(q,2)
         text=self.string_of(b,self.atom(n[1],env,b)) if n[1].tag!='absent' else self.empty_string
         content=self.expr(n[2],env,b) if len(n)>2 else self.empty
-        return self.operation(b,('construct',kind,xslt),[name,uri,text,content],
-                              lambda bb,k,u,t,c:self.assemble(bb,kind,xslt,k,u,t,c))
+        return self.operation(b,('construct',kind,xslt),[name,uri,text,content,prefix],
+                              lambda bb,k,u,t,c,p:self.assemble(bb,kind,xslt,k,u,t,c,p))
 
-    def assemble(self,b,kind,xslt,name,uri,text,content):
+    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None):
         tree=b.record([self.empty]);buf=builder(b)
-        desc=b.record([lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree])
+        desc=b.record([lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree,self.empty_string if prefix is None else prefix])
         root=box(b,NODE,desc);push(b,buf,root)
         if kind in (DOC,ELEM):
             chars=builder(b);pending=builder(b);child_seen=b.bind(lit(0))
@@ -1734,7 +1758,7 @@ class Compiler:
             def flush(bb):
                 present=bb.branch(read(pending));joined=finish(present,pending)
                 rank=present.bind(read(buf))
-                d=present.record([lit(TEXT),rank,root,add1(rank),self.empty_string,self.empty_string,joined,tree])
+                d=present.record([lit(TEXT),rank,root,add1(rank),self.empty_string,self.empty_string,joined,tree,self.empty_string])
                 push(present,buf,box(present,NODE,d));append(present,chars,joined)
                 present.write(pending,lit(0),lit(0));present.write(pending,lit(1),lit(0));present.write(pending,lit(2),lit(0))
                 present.set(child_seen,lit(1))
@@ -1769,7 +1793,7 @@ class Compiler:
                     offset=op('sub',field(data(field(old,2)),1),original)
                     inner.set(parent,element(copy,offset))
                     end=op('add',base,op('sub',field(old,3),original))
-                    cloned=box(cc,NODE,cc.record([read(old),op('add',base,j),parent,end,field(old,4),field(old,5),field(old,6),tree]))
+                    cloned=box(cc,NODE,cc.record([read(old),op('add',base,j),parent,end,field(old,4),field(old,5),field(old,6),tree,field(old,8)]))
                     cc.write(copy,add1(j),cloned);push(cc,buf,cloned)
                 bb.loop(span,clone)
             each(b,finish(b,flat),add);flush(b)
