@@ -239,7 +239,7 @@ The runner writes the report after each completed suite. For a longer inventory,
 
 ## Expressions, operators and constructors
 
-A standalone JS run at `9309ac392` covered all 250 vendored QT4 suites in `prod`, `op`, `xs` and `math`. Of 20,129 cases, 9,881 passed, 4,837 failed and 5,411 were skipped. This inventory predates the duration implementation. The report records each failure and skip. [Expression inventory](tests/reports/expressions-js.xml)
+At revision `838b4cf28`, standalone JS passed 15,170 cases across all 251 vendored QT4 suites in `prod`, `op`, `xs` and `math`. 917 failed and 4,080 were skipped. On the 250 suites shared with the previous run, 4,005 earlier failures and 1,287 earlier skips now pass. Five earlier passes are now recorded as skips by the standalone prolog adapter. This run includes the ternary-conditional suite and uses a 90-second budget per tool invocation. [Expression inventory](tests/reports/expressions-js.xml)
 
 ## Standard function inventory
 
