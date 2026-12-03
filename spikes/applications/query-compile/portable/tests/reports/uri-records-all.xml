@@ -1,0 +1,4 @@
+<conformance revision="8dbe65a58de62a5340c05a9078b00d211517e30b" targets="all" passed="122" failed="0" skipped="0" timeout="180.0">
+  <suite name="fn/build-uri" passed="48" failed="0" skipped="0" />
+  <suite name="fn/parse-uri" passed="74" failed="0" skipped="0" />
+</conformance>
