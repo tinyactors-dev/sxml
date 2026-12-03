@@ -1,6 +1,6 @@
 """Generate fn:parse-json readers over Unicode scalars and an explicit stack."""
 from .ir import call, element, lit, node, op, read, reg
-from .semantic import (ARRAY, BOOL, DOUBLE, MAP, QNAME, STR, append, both, box, builder, data, each,
+from .semantic import (ARRAY, BOOL, DOUBLE, MAP, QNAME, STR, append, both, box, builder, collection_box, data, each,
                        either, eq, fail, field, finish, push, require, result, single, string_kind, typed, value)
 
 ZERO,ONE,END=lit(0),lit(1),lit(0xffffffff)
@@ -172,7 +172,7 @@ def register(c,configured,xml=False):
         return value(bb,ARRAY,bb.vector([value(bb,STR,c.string(kind)),body]))
     def collection(bb,object_flag,table):
         if not xml:
-            return bb.vector([bb.record([op('add',lit(ARRAY),object_flag),op('map-store',object_flag,table)])])
+            return bb.vector([collection_box(bb,op('add',lit(ARRAY),object_flag),table,object_flag)])
         result_seq=bb.bind(c.empty)
         obj=bb.branch(object_flag);pairs=builder(obj)
         def entry(inner,pair,_):

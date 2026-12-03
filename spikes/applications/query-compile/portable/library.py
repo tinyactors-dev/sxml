@@ -311,7 +311,12 @@ def builtin(c,ns,name,args,b,default):
             def probe(cc,key,j):
                 hit=cc.branch(call('sameMapKey',key,read(p),Z));hit.set(keep,Z);hit.body.append(node('break'))
             each(bb,args[1],probe);push(bb.branch(keep),out,p)
-        each(b,pairs,pair);seq=finish(b,out);return seq if name=='keys' else value(b,MAP,seq)
+        each(b,pairs,pair);seq=finish(b,out)
+        if name=='keys':return seq
+        output=b.bind(s)
+        changed=b.branch(op('ne',read(seq),read(pairs)))
+        changed.set(output,value(changed,MAP,seq))
+        return output
     if ns=='array' and name=='get' and arity==2:
         arr=typed(b,single(b,s),ARRAY);index=single(b,args[1])
         require(b,integer_kind(read(index)));require(b,eq(read(index),lit(INT)),'FOAY0001')

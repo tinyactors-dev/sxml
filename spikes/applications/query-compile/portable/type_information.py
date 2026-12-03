@@ -20,6 +20,11 @@ def item_type(c,b,item):
     native=b.branch(eq(k,lit(NODE)))
     node_names=('document-node()','element()','attribute()','text()','comment()','processing-instruction()','namespace-node()')
     for i,name in enumerate(node_names):result(native.branch(eq(read(data(item)),lit(i))),c.string(name))
+    if c.record_annotations:
+        record=b.branch(eq(k,lit(MAP)))
+        for schema in c.unit.findall('record-type[@name]'):
+            name='Q{'+schema.get('uri','')+'}'+schema.get('name')
+            result(record.branch(eq(field(item,2),lit(int(schema.get('id').rsplit('-',1)[1])))),c.string(name))
     for tag,name in [(JNODE,'jnode()'),(CLOSURE,'fn(*)'),(ARRAY,'array(*)'),(MAP,'map(*)')]:
         result(b.branch(eq(k,lit(tag))),c.string(name))
     atomic={name:tag for name,tag in TAGS.items() if tag not in (ARRAY,MAP,QNAME)}

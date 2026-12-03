@@ -19,14 +19,15 @@ def element(base,index):
 
 
 class Block:
-    def __init__(self,body,counter=None,integer_annotations=False):
+    def __init__(self,body,counter=None,integer_annotations=False,record_annotations=False):
         self.integer_annotations=integer_annotations
+        self.record_annotations=record_annotations
         self.body=body
         self.counter=[0] if counter is None else counter
 
     def child(self,t):
         self.body.append(t)
-        return Block(t,self.counter,self.integer_annotations)
+        return Block(t,self.counter,self.integer_annotations,self.record_annotations)
 
     def bind(self,value):
         self.counter[0]+=1
@@ -43,7 +44,7 @@ class Block:
     def branch(self,condition):
         b=node('if',condition)
         self.body.append(b)
-        return Block(b,self.counter,self.integer_annotations)
+        return Block(b,self.counter,self.integer_annotations,self.record_annotations)
 
     def loop(self,n,body):
         i=self.bind(lit(0))

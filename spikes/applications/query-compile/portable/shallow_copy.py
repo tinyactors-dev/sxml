@@ -1,7 +1,7 @@
 """Generate XSLT shallow copies using the checked XNode and JNode representations."""
 from .frontend import need
 from .ir import call, element, lit, node, op, read, reg
-from .semantic import (ARRAY, DOC, ELEM, JNODE, MAP, NODE, box, builder, data, each,
+from .semantic import (ARRAY, DOC, ELEM, JNODE, MAP, NODE, box, builder, collection_box, data, each,
                        either, eq, field, finish, push, require, result)
 
 ZERO, ONE = lit(0), lit(1)
@@ -58,7 +58,7 @@ def register(c,preserve,inherit):
         each(obj,data(pairmap),put)
 
     each(build,content,add)
-    build.set(new_value,build.vector([build.record([container,op('map-store',eq(container,lit(MAP)),finish(build,members))])]))
+    build.set(new_value,build.vector([collection_box(build,container,finish(build,members),eq(container,lit(MAP)))]))
     copied=j.bind(call('jRoot',new_value))
     j.write(data(copied),lit(4),field(data(item),4))
     result(j,j.vector([copied]))

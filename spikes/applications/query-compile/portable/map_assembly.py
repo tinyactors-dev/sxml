@@ -56,9 +56,16 @@ def assemble(c, name, args, b):
         joining.set(payload,builder(joining));append(joining,payload,seq)
         pair=missing.record([key,payload]);push(missing,entries,pair);missing.write(slot,ZERO,pair)
 
+    # An unmodified input map retains its XDM record annotation.
+    candidate=b.bind(ZERO) if merge and c.record_annotations else None
     def consume(bb,it,i):
         if merge:
             pairs=typed(bb,it,MAP)
+            if candidate is not None:
+                present=bb.branch(read(pairs))
+                first=present.branch(op('not',read(entries)));first.set(candidate,it)
+                later=first.child(node('else'))
+                later.branch(op('ne',policy,lit(FIRST))).set(candidate,ZERO)
             each(bb,pairs,lambda inner,pair,j:insert(inner,read(pair),data(pair)))
         else:
             item=bb.vector([it]);position=value(bb,INT,add1(i))
@@ -75,4 +82,11 @@ def assemble(c, name, args, b):
     pairs=finish(b,entries)
     combine=b.branch(eq(policy,lit(COMBINE)))
     each(combine,pairs,lambda bb,entry,i:bb.write(entry,lit(1),finish(bb,data(entry))))
-    return value(b,MAP,pairs)
+    if candidate is None:return value(b,MAP,pairs)
+    same=b.bind(ZERO)
+    present=b.branch(candidate)
+    present.set(same,eq(read(pairs),read(data(candidate))))
+    output=b.bind(ZERO)
+    reused=b.branch(same);reused.set(output,reused.vector([candidate]))
+    fresh=reused.child(node('else'));fresh.set(output,value(fresh,MAP,pairs))
+    return output

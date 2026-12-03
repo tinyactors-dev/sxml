@@ -68,6 +68,7 @@ static void sem_type(sxml_type_identifier type) {
     case SXML_TYPE_VARIETY_JSON_NODE_TEST: group="jnode-test"; break;
     case SXML_TYPE_VARIETY_FUNCTION: group="signature"; break;
     case SXML_TYPE_VARIETY_ARRAY: group="member-type"; break;
+    case SXML_TYPE_VARIETY_RECORD: group="record-type"; break;
     case SXML_TYPE_VARIETY_MAP: group="entry-type"; break;
     case SXML_TYPE_VARIETY_CHOICE: case SXML_TYPE_VARIETY_UNION: group="choice"; break;
     case SXML_TYPE_VARIETY_ENUMERATION: group="enum"; break;
@@ -272,7 +273,10 @@ static void sem_values(sxml_sequence s) {
                 fputs("<member>",stdout);sem_values(seq);fputs("</member>",stdout);}
             fputs("</array>",stdout);
         } else if (sxml_item_get_kind(item)==SXML_ITEM_KIND_MAP) {
-            size_t n;check(sxml_map_get_size(item,&n));fputs("<map>",stdout);
+            size_t n;check(sxml_map_get_size(item,&n));fputs("<map",stdout);
+            sxml_type_identifier annotation=sxml_item_get_type_annotation(item);
+            if (annotation.index!=SXML_TYPE_MAP) sem_type(annotation);
+            putchar('>');
             for(size_t k=0;k<n;++k){sxml_map_entry kv;check(sxml_map_get_entry(item,k,&kv));
                 fputs("<entry><key>",stdout);sem_values(sxml_sequence_from_item(kv.key));fputs("</key><value>",stdout);
                 sem_values(kv.value);fputs("</value></entry>",stdout);}
@@ -541,6 +545,20 @@ static void checked_unit(sxml_byte_view text,bool sheet,const char *entry_uri,co
             }
             if(t.has_value_type){fputs("<value",stdout);sem_seq_type(t.value_type);fputs("/>",stdout);}
             fputs("</jnode-test>",stdout);continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_RECORD) {
+            sxml_record_type record=d.variety_details.record_type;
+            printf("<record-type id=\"record-type-%u\"",choice_types[i].index);
+            if (record.is_any_record) fputs(" any=\"yes\"",stdout);
+            if (record.is_nominative) qname(d.type_name);
+            putchar('>');
+            for (size_t j=0;j<record.record_fields.record_field_count;++j) {
+                sxml_record_field field=record.record_fields.record_fields[j];
+                fputs("<field hex=\"",stdout);
+                for (size_t k=0;k<field.field_name.byte_count;++k) printf("%02x",field.field_name.bytes[k]);
+                putchar('"');sem_seq_type(field.field_type);fputs("/>",stdout);
+            }
+            fputs("</record-type>",stdout);continue;
         }
         if (d.variety==SXML_TYPE_VARIETY_MAP) {
             sxml_map_type type=d.variety_details.map_type;

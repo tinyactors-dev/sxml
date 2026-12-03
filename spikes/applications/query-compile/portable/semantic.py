@@ -40,8 +40,14 @@ def floating(k):return either(eq(k,lit(FLOAT)),eq(k,lit(DOUBLE)))
 def xs_string(k):return either(eq(k,lit(STR)),both(op('ge',k,lit(18)),op('le',k,lit(26))))
 def string_kind(k):return either(xs_string(k),either(eq(k,lit(URI)),eq(k,lit(UNTYPED))))
 def nonzero(x): return op('ne',x,lit(0))
+def collection_box(b,kind,entries,is_map,annotation=None):
+    fields=[kind,op('map-store',is_map,entries)]
+    if b.record_annotations:fields.append(lit(0) if annotation is None else annotation)
+    return b.record(fields)
+
 def box(b,kind,val):
-    fields=[lit(kind),op('map-store',lit(1),val) if kind==MAP else val]
+    if kind==MAP:return collection_box(b,lit(MAP),val,lit(1))
+    fields=[lit(kind),val]
     if b.integer_annotations and kind in (INT,NEG,WIDE):fields.append(lit(0))
     return b.record(fields)
 def value(b,k,v): return b.vector([box(b,k,v)])
@@ -110,7 +116,8 @@ class Compiler:
 
     def atomic_constant(self,kind,payload,annotation=0):
         fields=[kind,payload]
-        if self.integer_annotations and kind in (INT,WIDE,NEG):fields.append(annotation)
+        if (kind==MAP and self.record_annotations) or (kind in (INT,WIDE,NEG) and self.integer_annotations):
+            fields.append(annotation)
         return self.struct(fields)
 
     def integer_literal(self,v):
@@ -179,6 +186,8 @@ class Compiler:
                 k,v=MAP,integer(self.constant_words(entries))
             else:raise ValueError('unsupported XDM constant '+x.tag)
             annotation=INTEGER_TYPES[x.get('type')][0] if x.tag=='integer' and x.get('type') in INTEGER_TYPES else 0
+            if x.tag=='map' and x.get('type','').startswith('record-type-'):
+                annotation=int(x.get('type').rsplit('-',1)[1])
             return self.atomic_constant(k,v,annotation)
         seq=self.constant_words([integer(item(x)) for x in n])
         self.known_sequences[seq.get('value')]=n
@@ -201,7 +210,7 @@ class Compiler:
 
     def helper(self,name,params):
         f=node('function',name=name,params=' '.join(params));self.program.append(f)
-        return Block(f,integer_annotations=self.integer_annotations)
+        return Block(f,integer_annotations=self.integer_annotations,record_annotations=self.record_annotations)
 
     def truth(self,b,s):
         return b.bind(call('truth',s))
@@ -841,6 +850,9 @@ class Compiler:
             lo,hi=STRING_TYPES[typ]
             return both(op('ge',read(it),lit(lo)),op('le',read(it),lit(hi)))
         if typ in TAGS:return eq(read(it),lit(TAGS[typ]))
+        if typ.startswith('record-type-'):
+            from .record_types import matches
+            return self.operation(b,('record-match',typ),[it],lambda inner,item:matches(self,inner,item,typ))
         if typ.startswith(('member-type-','entry-type-')):
             array=typ.startswith('member-type-')
             schema=self.unit.find(f"*[@id='{typ}']")
@@ -919,6 +931,12 @@ class Compiler:
         if not occ&1:b.set(test,nonzero(read(s)))
         if not occ&2:b.set(test,op('not',read(s)))
         elif not occ&4:b.set(test,both(test,op('le',read(s),lit(1))))
+        if typ.startswith('record-type-') and n.tag=='coerce':
+            from .record_types import convert
+            from .collection_coercion import convert_vector
+            require(b,test)
+            return convert_vector(b,s,lambda bb,it:self.operation(bb,('record-coerce',typ),[it],
+                                  lambda inner,item:convert(self,inner,item,typ)))
         if typ.startswith(('entry-type-', 'member-type-')) and n.tag=='coerce':
             from .collection_coercion import sequence
             require(b,test)
@@ -1623,7 +1641,7 @@ class Compiler:
             if arity not in seen:continue
             f=self.program.find(f"function[@name='invoke{arity}']")
             terminal=f[-1];f.remove(terminal)
-            block=Block(f,integer_annotations=self.integer_annotations)
+            block=Block(f,integer_annotations=self.integer_annotations,record_annotations=self.record_annotations)
             original=data(reg('item'))
             hit=block.branch(eq(read(original),lit(target)))
             result(hit,call('adapt'+str(target),self.state,reg('active'),data(original),
@@ -1881,6 +1899,7 @@ class Compiler:
         self.calendars=('calendar-internal','calendar-value',6) in self.standard
         self.durations=('duration-internal','duration-value',3) in self.standard
         self.binary_atoms=any(n.get('builtin',n.get('name')) in ('unparsed-binary','collation-key') or n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
+        self.record_annotations=any(n.get('type','').startswith('record-type-') for n in nodes)
         self.integer_annotations=any(n.get('type') in INTEGER_TYPES or n.get('namespace')=='xs' and n.get('name') in INTEGER_TYPES for n in nodes)
 
     def compile(self,signature,sheet=False,folded=None,source_binding='auto'):
