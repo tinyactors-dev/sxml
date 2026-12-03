@@ -283,7 +283,7 @@ int main(int argc,char **argv) {
         }
         return 0;
     }
-    bool argv_mode = argc == 3 && (!strcmp(argv[2], "--argv-ast") || !strcmp(argv[2], "--pattern-ast"));
+    bool argv_mode = argc == 3 && (!strcmp(argv[2], "--argv-ast") || !strcmp(argv[2], "--pattern-ast") || !strcmp(argv[2], "--query-prolog"));
     bool template_entry=argc>=5 && !strcmp(argv[2],"--semantic-sheet-template");
     bool mode_entry=argc>=5 && !strcmp(argv[2],"--semantic-sheet-mode");
     int first_file=template_entry || mode_entry ? 5 : 3;
@@ -331,7 +331,7 @@ int main(int argc,char **argv) {
             .processor=processor,.principal_module_text=text,.error_record=&error},&sheet));
         sxml_xslt_stylesheet_destroy(sheet);
     } else if (argv_mode) {
-        argv_ast(text,!strcmp(argv[2], "--argv-ast"));
+        argv_ast(text,!strcmp(argv[2], "--argv-ast"),!strcmp(argv[2],"--query-prolog"));
     } else if (argc==2) {
         export_ir(text);
     } else {

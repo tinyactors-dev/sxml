@@ -29,8 +29,8 @@ DERIVED_ENCODER=''.join(f'if ($v instance of xs:{t}) then ("v{t}",concat("s",str
 
 ROOT=COMPILER.parents[2]/'third_party/qt4tests'
 NS='{http://www.w3.org/2010/09/qt-fots-catalog}'
-CARRIER='''declare variable $case as xs:integer external;
-declare function local:encode($items as item()*) as xs:string* {
+CARRIER='''declare variable $Q{urn:sxml:qt4:carrier}case as xs:integer external;
+declare function Q{urn:sxml:qt4:carrier}encode($items as item()*) as xs:string* {
   for $v in $items return
     @derived@if ($v instance of xs:string) then concat("s",string($v))
     else if ($v instance of xs:anyURI) then concat("u",string($v))
@@ -45,9 +45,9 @@ declare function local:encode($items as item()*) as xs:string* {
     else if ($v instance of xs:QName) then
       ("Q",concat("u",namespace-uri-from-QName($v)),concat("s",string($v)))
     else if ($v instance of array(*)) then
-      ("[", for $i in 1 to array:size($v) return ("(",local:encode($v($i)),")"), "]")
+      ("[", for $i in 1 to array:size($v) return ("(",Q{urn:sxml:qt4:carrier}encode($v($i)),")"), "]")
     else if ($v instance of map(*)) then
-      ("{", for $key in map:keys($v) return (local:encode($key),"(",local:encode($v($key)),")"), "}")
+      ("{", for $key in map:keys($v) return (Q{urn:sxml:qt4:carrier}encode($key),"(",Q{urn:sxml:qt4:carrier}encode($v($key)),")"), "}")
     else "?"
 };
 '''.replace('@derived@',DERIVED_ENCODER)
@@ -121,6 +121,32 @@ def assertion(n):
     if k in ('all-of','any-of'):return '('+(' and ' if k=='all-of' else ' or ').join(assertion(c) for c in n)+')'
     raise ValueError('assertion '+k)
 
+def split_main_module(query, work, timeout):
+    """Use SXML's syntax spans to preserve complete declarations and expression text."""
+    if not re.search(r'\b(?:declare|import|xquery\s+version)\b',query):
+        return '', '', query
+    raw=query.encode()
+    path=work/'standalone-source.xq'
+    path.write_bytes(raw)
+    run=sp.run([COMPILER/'build/frontend',path,'--query-prolog'],capture_output=True,timeout=timeout)
+    if run.returncode:raise ValueError('standalone query syntax unavailable')
+    root=E.fromstring(run.stdout)
+    body=root.find('body')
+    if body is None:raise ValueError('standalone library module')
+    if root.find('version') is None and root.find('declaration') is None:return '', '', query
+    for decl in root.findall('declaration'):
+        if decl.get('kind') not in ('variable_declaration','function_declaration','namespace_declaration'):
+            raise ValueError('standalone '+decl.get('kind'))
+        if decl.get('external')=='1':raise ValueError('standalone external declaration')
+    version=root.find('version')
+    end=int(version.get('end')) if version is not None else 0
+    prefix=raw[:end].decode()
+    if prefix and not re.search(r"""['"]4\.0['"]""",prefix):
+        raise ValueError('standalone earlier language version')
+    start=int(body.get('start'))
+    return prefix, raw[end:start].decode(), raw[start:].decode()
+
+
 def run_set(path,work,report,target,timeout=None):
     root=E.parse(path).getroot()
     specs={'XQ40','XQ40+','XP40','XP40+','XQ31+','XP31+','XP30+','XQ30+','XP20+','XQ10+'}
@@ -190,7 +216,10 @@ def run_set(path,work,report,target,timeout=None):
         if res is None or len(res)!=1:reason='result shape'
         if reason:report[name]=('skipped',reason);continue
         expect=res[0];expr=test.text.strip()
-        if expr.startswith(('xquery version','declare ','import ')):report[name]=('skipped','standalone prolog');continue
+        try: version,declarations,expr=split_main_module(expr,work,timeout)
+        except (ValueError,sp.TimeoutExpired) as problem:
+            report[name]=('skipped',str(problem) if isinstance(problem,ValueError) else 'standalone syntax timed out')
+            continue
         alternatives=list(expect) if expect.tag==NS+'any-of' else [expect]
         codes=[x.get('code') for x in alternatives if x.tag==NS+'error']
         try:checks=[assertion(x) for x in alternatives if x.tag!=NS+'error']
@@ -201,8 +230,9 @@ def run_set(path,work,report,target,timeout=None):
         prolog=''.join('declare namespace '+k+'='+xq(v)+';\n' for k,v in sorted(namespaces.items()))
         if has_source:
             prolog='declare base-uri '+xq(path.as_uri())+';\n'+prolog
+        prolog=version+'\n'+prolog+declarations+'\n' if version or declarations else prolog
         if check:identity_assertions[name]=(prolog,'let $result := ('+expr+') return boolean('+check+')')
-        expr='local:encode(('+expr+'))'
+        expr='Q{urn:sxml:qt4:carrier}encode(('+expr+'))'
         if codes:
             errors[name]=codes
             handler='*' if '*' in codes else ' | '.join('err:'+code for code in codes)
@@ -213,7 +243,7 @@ def run_set(path,work,report,target,timeout=None):
         if not rows:return
         branch='()'
         for i,(_,expr,_) in reversed(list(enumerate(rows))):
-            branch=f'if ($case eq {i}) then ({expr}) else '+branch
+            branch=f'if ($Q{{urn:sxml:qt4:carrier}}case eq {i}) then ({expr}) else '+branch
         (work/'test.xq').write_text(prolog+CARRIER+branch)
         out=work/'build'
         try:
@@ -281,7 +311,7 @@ def run_set(path,work,report,target,timeout=None):
             report[name]=('skipped','live reference assertion exceeded the case budget');continue
         if reference.returncode or reference.stdout.strip()!='true':
             report[name]=('skipped','live assertion unavailable or unsuccessful in reference evaluator');continue
-        direct[prolog].append((name,'local:encode(('+query+'))',None))
+        direct[prolog].append((name,'Q{urn:sxml:qt4:carrier}encode(('+query+'))',None))
     for prolog,rows in direct.items():
         for start in range(0,len(rows),16):batch(rows[start:start+16],prolog,True)
 
