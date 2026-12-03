@@ -15,7 +15,8 @@ frontend:
 	@set -e; bridge=$$(mktemp build/frontend.XXXXXX); trap 'rm -f "$$bridge"' EXIT; \
 	$(CC) -Ibuild -std=c17 -O2 -Wall -Wextra -Werror -I$(SXML_SRC)/src -I$(SXML_SRC)/include \
 	  -I$(SXML_BUILD)/generated -I$(SXML_SRC)/third_party/tree-sitter/lib/include \
-	  -I$(SXML_SRC)/third_party/mpdecimal/libmpdec frontend.c portable/regex_export.c portable/grapheme_export.c $(SXML_BUILD)/libsxml.a \
+	  -I$(SXML_SRC)/third_party/mpdecimal/libmpdec frontend.c portable/regex_export.c portable/grapheme_export.c \
+	  portable/application_properties.c $(SXML_SRC)/src/system_property_table.c $(SXML_BUILD)/libsxml.a \
 	  $(SXML_BUILD)/grammars/*.a $(SXML_BUILD)/third_party/mpdecimal/*.a \
 	  $(SXML_BUILD)/third_party/libsxml_tree_sitter.a -lm -o "$$bridge"; mv "$$bridge" build/frontend
 demo:

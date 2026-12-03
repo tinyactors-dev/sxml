@@ -178,6 +178,28 @@ def split_main_module(query, work, timeout, bindings=()):
     return prefix, raw[end:start].decode(), raw[start:].decode(), any(d.get('kind')=='base_uri_declaration' for d in root.findall('declaration'))
 
 
+# The generated profile has grounded, untyped documents, a local module
+# resolver and no runtime source evaluator. Unknown prerequisites stay visible.
+FEATURES = {
+    'higherOrderFunctions':True, 'moduleImport':True, 'namespace-axis':True, 'serialization':True,
+    'non_unicode_codepoint_collation':True, 'schemaImport':False, 'schemaValidation':False,
+    'typedData':False, 'xinclude-option':False, 'infoset-dtd':False, 'dtd-validation-option':False,
+    'fn-load-xquery-module':False, 'fn-transform-XSLT':False, 'fn-transform-XSLT30':False,
+    'fn-invisible-xml':False, 'binary':False, 'expath-file':False,
+}
+
+
+def unmet(d,specs):
+    kind, value = d.get('type'), d.get('value','')
+    required = d.get('satisfied','true') not in ('false','0')
+    if kind=='spec':available=bool(specs.intersection(value.split()))
+    elif kind=='xsd-version':available=value=='1.1'
+    elif kind=='feature':available=FEATURES.get(value)
+    else:available=None
+    if available==required:return None
+    return 'dependency '+str(kind)+' '+value+('' if required else ' absent')
+
+
 def run_set(path,work,report,target,timeout=None):
     root=E.parse(path).getroot()
     specs={'XQ40','XQ40+','XP40','XP40+','XQ31+','XP31+','XP30+','XQ30+','XP20+','XQ10+'}
@@ -207,13 +229,7 @@ def run_set(path,work,report,target,timeout=None):
     for case in root.findall(NS+'test-case'):
         name=case.get('name');test=case.find(NS+'test');res=case.find(NS+'result')
         dependencies=[*root.findall(NS+'dependency'),*case.findall(NS+'dependency')]
-        reason=None
-        def available(d):
-            if d.get('satisfied')=='false':return False
-            if d.get('type')=='feature':return d.get('value')=='higherOrderFunctions'
-            return d.get('type')=='spec' and bool(specs.intersection(d.get('value','').split()))
-        if not all(available(d) for d in dependencies):
-            reason='dependency'
+        reason=next((why for d in dependencies if (why:=unmet(d,specs))),None)
         env=case.find(NS+'environment');bindings=[];namespaces={};context=None;base=path.parent;has_source=False
         if env is not None:
             if env.get('ref'):

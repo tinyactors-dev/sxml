@@ -11,9 +11,13 @@ with TemporaryDirectory() as tmp:
         xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:x="http://www.w3.org/1999/XSL/Transform"
         xmlns:err="http://www.w3.org/2005/xqt-errors">
       <xsl:param name="s" as="xs:string"/>
+      <xsl:variable name="can-evaluate" static="yes" select="system-property('x:supports-dynamic-evaluation') eq 'yes'"/>
+      <xsl:template name="branch" use-when="$can-evaluate"><xsl:evaluate xpath="'1 + 1'"/></xsl:template>
+      <xsl:template name="branch" use-when="not($can-evaluate)"><xsl:sequence select="'grounded'"/></xsl:template>
       <xsl:template match="/">
         <xsl:try><xsl:sequence select="system-property($s),system-property#1($s)"/>
           <xsl:catch><xsl:sequence select="local-name-from-QName($err:code)"/></xsl:catch></xsl:try>
+        <xsl:call-template name="branch"/>
         <xsl:sequence select="string(system-properties()?(QName('http://www.w3.org/1999/XSL/Transform','supports-streaming'))),
           string(system-properties()?#supports-dynamic-xquery),
           string(QName('http://www.w3.org/1999/XSL/Transform','product-name') = available-system-properties())"/>
@@ -21,7 +25,7 @@ with TemporaryDirectory() as tmp:
     make(app, app/'sheet', 'checked')
     names = ['x:product-name','x:supports-streaming','Q{http://www.w3.org/1999/XSL/Transform}supports-dynamic-evaluation',
              'version','undeclared:x','Q{urn:a}p:x','x:unknown']
-    common = ['false','false','true']
+    common = ['grounded','false','false','true']
     expected = [[v,v,*common] if v!='XTDE1390' else [v,*common] for v in
                 ('sxml','no','no','','XTDE1390','XTDE1390','')]
     actual=targets(app/'sheet',names)

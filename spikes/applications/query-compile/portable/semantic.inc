@@ -12,7 +12,6 @@
 #include "xslt_package_internal.h"
 #include "xml_internal.h"
 #include "system_property_internal.h"
-#include "sxml/version.h"
 #include "ir_names.h"
 #include "cast_internal.h"
 #include <inttypes.h>
@@ -125,12 +124,13 @@ static void sem_system_properties(void) {
         const sxml_system_property *p=&view.properties[i];
         fputs("<property",stdout);
         sem_string("fn",p->function_name);sem_string("xslt",p->xslt_name);
+        sxml_atomic_datum value;
+        check(sxml_system_property_read_value(NULL,p,&value));
         if (p->value_type==SXML_TYPE_XS_DECIMAL)
-            sem_string("decimal",p->value.datum_details.decimal_text);
+            sem_string("decimal",value.datum_details.decimal_text);
         else if (p->value_type==SXML_TYPE_XS_STRING)
-            sem_string("string",p->value_kind==SXML_SYSTEM_PROPERTY_VALUE_PRODUCT_VERSION?
-                       sxml_byte_view_from_c_string(sxml_version_text()):p->value.datum_details.string.utf8);
-        else printf(" boolean=\"%d\"",p->value_kind==SXML_SYSTEM_PROPERTY_VALUE_GIVEN && p->value.datum_details.boolean);
+            sem_string("string",value.datum_details.string.utf8);
+        else printf(" boolean=\"%d\"",value.datum_details.boolean);
         fputs("/>",stdout);
     }
     fputs("</system-properties>",stdout);

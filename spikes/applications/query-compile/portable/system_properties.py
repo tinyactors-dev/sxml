@@ -4,17 +4,13 @@ from .ir import call, op, read
 from .semantic import STR, data, result, single, value
 
 XSLT = 'http://www.w3.org/1999/XSL/Transform'
-# Capabilities of the grounded, closed-world application ABI. Other optional
-# functions and processor plugins default to absent in the frontend table.
-ABSENT = {'schema-aware','is-schema-aware','accepts-typed-data','supports-xinclude',
-          'supports-streaming','supports-dynamic-evaluation'}
 
 
 def properties(c):
     for row in c.unit.find('system-properties'):
         fn, xsl = row.get('fn'), row.get('xslt')
         if row.get('boolean') is not None:
-            enabled = row.get('boolean')=='1' and fn not in ABSENT and xsl not in ABSENT
+            enabled = row.get('boolean')=='1'
             yield fn, xsl, 'yes' if enabled else 'no', E.Element('boolean',value=str(int(enabled)))
         elif row.get('decimal') is not None:
             text = row.get('decimal')
