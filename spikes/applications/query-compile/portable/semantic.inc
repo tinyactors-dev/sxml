@@ -3,6 +3,8 @@
    the target cannot lower. A reachable unknown operation is a compile error. */
 #include "xslt_lower_internal.h"
 #include "xslt_group_internal.h"
+#include "xslt_accumulator_internal.h"
+#include "xslt_key_internal.h"
 #include "xslt_number_internal.h"
 #include "xquery_flwor_internal.h"
 #include "xslt_read_internal.h"
@@ -113,6 +115,11 @@ static void sem_focus(sxml_ir_focus f) {
 }
 static bool sem_compares_functions;
 static bool sem_uses_operator;
+static bool sem_in_library(const sxml_native_function *fn, sxml_native_function_view library) {
+    for (size_t i=0;i<library.native_function_count;++i)
+        if (fn==&library.native_functions[i]) return true;
+    return false;
+}
 static void sem_target(sxml_ir_function_target t) {
     if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION) printf(" function=\"%u\"",t.function.value);
     else if (t.target_kind==SXML_IR_FUNCTION_TARGET_KIND_CONSTRUCTOR) {
@@ -134,11 +141,10 @@ static void sem_target(sxml_ir_function_target t) {
                t.native_function==&sxml_xslt_for_each_group_function ||
                t.native_function==&sxml_xslt_analyze_segments_function ||
                t.native_function==&sxml_xslt_format_place_marker_function ||
+               sem_in_library(t.native_function,sxml_xslt_accumulator_functions) ||
+               sem_in_library(t.native_function,sxml_xslt_key_functions) ||
                (t.native_function->function_namespace==SXML_NAMESPACE_NONE &&
-                (sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("key-name")) ||
-                 sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("key-index")) ||
-                 sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("key-normalize")) ||
-                 sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("vacuous")) ||
+                (sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("vacuous")) ||
                  sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("remove-deemed-empty")))))?"xslt-private":
                (t.native_function==&sxml_xquery_group_by_function || t.native_function==&sxml_xquery_window_function)?"xquery-private":
                t.native_function==&sxml_evaluator_run_time_closure_function?"closure-private":

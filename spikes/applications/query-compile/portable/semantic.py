@@ -733,6 +733,17 @@ class Compiler:
                     default=self.default_collation(n)
                     return self.operation(b,('deep-equal-collation',default),args,
                                           lambda bb,*ss:compare(self,ns,ss,bb,default))
+            if ns=='xslt-private' and (name.startswith('accumulator-') or name=='scoped-source-documents'):
+                from . import stylesheet_accumulators as accum
+                if name=='accumulator-name':
+                    from .stylesheet_keys import key_name
+                    return key_name(self,b,args[0],scope(self,n),'XTDE3340')
+                if name=='accumulator-values':
+                    return self.operation(b,(ns,name),[*args,reg('active')],lambda bb,*ss:accum.values(self,bb,*ss))
+                if name=='accumulator-streamed':
+                    # The application ABI supplies grounded trees.
+                    return self.empty
+                return self.operation(b,(ns,name),args,lambda bb,*ss:accum.lower(self,bb,name,*ss))
             if ns=='xslt-private' and name in ('key-name','key-index','key-normalize'):
                 from . import stylesheet_keys
                 if name=='key-name':
@@ -2042,7 +2053,9 @@ class Compiler:
         details=any(observed(self,c) for c in catches)
         wild=any(len(test.attrib)==1 for c in catches for test in c.findall('test'))
         reserved=len(self.gs)+int(self.uses_document_pool)
-        self.key_slot=reserved+1 if any(n.get('builtin') in ('key-index','key-normalize') for n in nodes) else 0
+        stateful={'key-index','key-normalize','accumulator-values','accumulator-scope',
+                  'accumulator-link','accumulator-original','scoped-source-documents'}
+        self.key_slot=reserved+1 if any(n.get('builtin') in stateful for n in nodes) else 0
         self.error_slot=reserved+bool(self.key_slot)+1 if details or wild else 0
         self.location_slot=self.error_slot+1 if details else 0
         self.observes_base=any(n.get('builtin',n.get('name'))=='base-uri' and n.get('namespace')=='fn' for n in nodes)

@@ -27,7 +27,7 @@ def key_name(c, b, seq, bindings, error='XTDE1260'):
 def context(c, b):
     cell = b.bind(field(c.state, c.key_slot))
     fresh = b.branch(op('not', cell))
-    fresh.set(cell, fresh.record([ZERO, ZERO]))
+    fresh.set(cell, fresh.record([ZERO, ZERO, ZERO, ZERO]))
     fresh.write(c.state, lit(c.key_slot), cell)
     return cell
 
