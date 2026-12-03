@@ -257,6 +257,8 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             prolog=[]
         if checked is not None:
             from .semantic import Compiler
+            from .standard_modules import link
+            link(checked,frontend,stage)
             compiler=Compiler(checked,program,lower,assets)
             abi=(signatures[entry][0],[input_t],signatures[entry][2]) if input_t else signatures[entry]
             compiler.compile(abi,is_sheet,folded)

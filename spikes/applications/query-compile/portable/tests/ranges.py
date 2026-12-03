@@ -6,6 +6,11 @@ from check import make, targets
 
 with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp)
+    recursion = """declare function local:walk($n as xs:integer, $total as xs:integer) {
+        let $r := 10 to $n return if ($n le 10) then $total
+        else local:walk($n - 1, $total + count($r))
+    };"""
+    compare(work, 'recursive-range', recursion+BIND+"string(local:walk(xs:integer($s?1), 0))", [['10'],['18']])
     query = BIND + """
     let $lo := xs:integer($s?1), $hi := xs:integer($s?2), $r := $lo to $hi
     return (count($r), head($r), foot($r), exists($r), empty($r),

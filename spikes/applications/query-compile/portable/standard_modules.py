@@ -1,0 +1,74 @@
+"""Link closed, XML-toolkit-authored library functions into checked XQuery or XSLT."""
+from pathlib import Path
+from .frontend import need
+from .modules import checked_query
+
+# The executable definitions and their supporting functions live in these
+# XQuery modules. Function arities come from SXML's checked module.
+PROVIDERS = {'pad-string': 'strings', 'trim-space': 'strings', 'transitive-closure': 'graph'}
+
+
+def link(unit, frontend, work):
+    wanted = set()
+    for n in unit.iter():
+        if n.get('namespace') == 'fn':
+            name = n.get('builtin', n.get('name'))
+            if name in PROVIDERS:
+                arity = int(n.get('arity')) if 'arity' in n.attrib else len(n)
+                wanted.add((name,arity))
+    for provider in sorted({PROVIDERS[name] for name,_ in wanted}):
+        uri = 'urn:sxml:compiler:standard:' + provider
+        file = Path(__file__).parent/'standard'/(provider+'.xqm')
+        driver = work/('standard-'+provider+'.xq')
+        driver.write_text(f'import module namespace std="{uri}" at "{file.as_uri()}"; ()')
+        library = checked_query(frontend, driver, {file.as_uri(): file})
+        attach(unit, library, uri, wanted)
+
+
+def attach(unit, library, uri, wanted):
+    available = {f.get('id'):f for f in library.findall('function') if f.get('uri') == uri}
+    pending = [idx for idx,f in available.items() if (f.get('name'), int(f.get('arity'))) in wanted]
+    used = set()
+    while pending:
+        idx = pending.pop()
+        if idx in used: continue
+        need(idx in available,'compiler library call is outside the linked module')
+        used.add(idx)
+        pending.extend(n.get('function') for n in available[idx].iter('static_call') if 'function' in n.attrib)
+    functions = [f for idx,f in available.items() if idx in used]
+    offset = len(unit.findall('function'))
+    ids = {f.get('id'): str(offset+i) for i,f in enumerate(functions,1)}
+    referenced = {n.get('id') for f in functions for n in f.iter('const')}
+    values = [k for k in library.findall('constant') if k.get('id') in referenced]
+    offset = len(unit.findall('constant'))
+    constants = {c.get('id'): str(offset+i) for i,c in enumerate(values,1)}
+    modules = len(unit.findall('module'))
+    scopes = unit.find('lexical-scopes')
+    start = len(scopes)
+    need(not library.findall('global'), 'compiler library has an external or global variable')
+    scopes.extend(library.find('lexical-scopes'))
+    unit.extend(library.findall('module'))
+    for k in values:
+        # Internal providers call their helpers statically. A captured function
+        # or anonymous structural type requires cross-unit type interning.
+        need(not any(n.tag=='named-function' or '-' in n.get('type','') for n in k.iter()),
+             'compiler library constant needs a linked type')
+        k.set('id', constants[k.get('id')])
+        unit.append(k)
+    for f in functions:
+        need(not len(f[0]), 'compiler library entry has free variables')
+        f.set('id', ids[f.get('id')])
+        # Private implementation function signatures are never observable as
+        # XDM values. SXML has already checked the body and all its direct calls.
+        f.set('type','function')
+        if (f.get('name'), int(f.get('arity'))) in wanted: f.set('standard',f.get('name'))
+        for n in f.iter():
+            need(n.tag not in ('function_definition','function_reference','global-ref','global_read') and
+                 '-' not in n.get('type',''), 'compiler library body needs a cross-unit type or closure')
+            if n.tag=='const': n.set('id', constants[n.get('id')])
+            if 'function' in n.attrib:
+                need(n.get('function') in ids,'compiler library call is outside the linked module')
+                n.set('function',ids[n.get('function')])
+            if int(n.get('module', 0)): n.set('module', str(modules+int(n.get('module'))))
+            if 'scopeStart' in n.attrib: n.set('scopeStart',str(start+int(n.get('scopeStart'))))
+        unit.append(f)

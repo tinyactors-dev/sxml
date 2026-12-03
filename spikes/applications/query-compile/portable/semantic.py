@@ -74,6 +74,7 @@ class Compiler:
         from .integer_ranges import candidates
         self.range_producers=candidates(self.fns.values())
         self.range_values=set()
+        self.standard={(f.get('standard'),int(f.get('arity'))):idx for idx,f in self.fns.items() if f.get('standard')}
         self.gs={n.get('id'):n for n in unit.findall('global')}
         self.modules=[unit,*unit.findall('module')]
         self.module=0
@@ -426,6 +427,13 @@ class Compiler:
             if str(exc).startswith('line '):raise
             raise ValueError(f'line {n.get("line")}, column {n.get("column")}, {n.tag}: {exc}') from exc
 
+    def bind_local(self,n,env,b):
+        local=dict(env)
+        bound=self.expr(n[0],env,b)
+        if n[0] in self.range_producers:self.range_values.add(bound)
+        local[n.get('slot')]=bound
+        return local
+
     def instruction(self,n,env,b):
         tag=n.tag;self.kinds.add(tag)
         def a(i):return self.atom(n[i],env,b)
@@ -433,9 +441,7 @@ class Compiler:
         if tag=='global_read':
             self.global_value(b,n.get('global'));return self.expr(n[0],env,b)
         if tag=='let':
-            local=dict(env);local[n.get('slot')]=self.expr(n[0],env,b)
-            if n[0] in self.range_producers:self.range_values.add(local[n.get('slot')])
-            return self.expr(n[1],local,b)
+            return self.expr(n[1],self.bind_local(n,env,b),b)
         if tag=='sequence':
             if not len(n):return self.empty
             out=builder(b)
@@ -603,6 +609,8 @@ class Compiler:
                         target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
                         return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
+            if ns=='fn' and (name,len(args)) in self.standard:
+                return self.invoke(b,self.standard[name,len(args)],args)
             if ns=='fn' and name in ('unparsed-text','unparsed-text-lines','unparsed-text-available','unparsed-binary','json-doc','doc','doc-available'):
                 from .resources import specialize
                 embedded=specialize(self,b,n,name,args)
@@ -1040,7 +1048,9 @@ class Compiler:
             yes.set(out,value(yes,BOOL,test));return out
         if name=='concatenate':
             p=builder(b)
-            for seq in (s,t):append(b,p,self.string_of(b,seq))
+            for seq in (s,t):
+                atoms=b.bind(call('atomizeSeq',seq))
+                each(b,atoms,lambda bb,it,i:append(bb,p,bb.bind(call('itemText',it))))
             return value(b,STR,finish(b,p))
         ops={'add':'add','subtract':'sub','multiply':'mul','integer_divide':'div','modulo':'mod','divide':'divide'}
         need(name in ops or name=='range','unsupported binary operator '+name)
@@ -1086,6 +1096,7 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
+        if ns=='fn' and (name,arity) in self.standard:return self.invoke(b,self.standard[name,arity],args)
         if arity==1 and ((ns=='fn' and name in ('jtree','jkey','jvalue')) or (ns=='array' and name in ('members','of-members'))):
             from .jnodes import builtin
             return builtin(self,b,ns,name,args)
@@ -1668,12 +1679,11 @@ class Compiler:
         self.kinds.add(n.tag)
         # Repeated result checks introduced by ANF are idempotent. Keep one
         # on the exit edge of a self tail call. Preserve other continuations.
-        if self.returns_binding(n):
+        if self.returns_binding(n) and n[0] not in self.range_producers:
             suffix=(n[1],) if n[1].tag!='atom' else ()
             return self.tail(n[0],env,b,id,params,outer,suffix+checks)
         if n.tag=='let':
-            local=dict(env);local[n.get('slot')]=self.expr(n[0],env,b)
-            return self.tail(n[1],local,b,id,params,outer,checks)
+            return self.tail(n[1],self.bind_local(n,env,b),b,id,params,outer,checks)
         if n.tag=='global_read':
             self.global_value(b,n.get('global'))
             return self.tail(n[0],env,b,id,params,outer,checks)
@@ -1702,6 +1712,9 @@ class Compiler:
             seen.add(root)
             for n in root.iter():
                 nodes.append(n)
+                if n.get('namespace')=='fn':
+                    key=(n.get('builtin',n.get('name')),int(n.get('arity',len(n))))
+                    if key in self.standard:pending.append(self.fns[self.standard[key]])
                 if n.get('function') in self.fns:pending.append(self.fns[n.get('function')])
                 if n.tag=='const':pending.append(self.cs[n.get('id')])
                 if n.tag=='global-ref':pending.append(self.gs[n.get('id')])
@@ -1802,7 +1815,11 @@ class Compiler:
                                for key in ('item','position','size') if f.get(key)!='0']
         out=b.bind(call('proc1',self.state,b.record([lit(1),lit(0)]),*focus));result(b,self.unpack(b,ret,out))
         done_modes=set()
-        while self.todo or self.modes-done_modes:
+        def linked_references():
+            for ns,name,arity,_ in self.native_refs:
+                if ns=='fn' and (name,arity) in self.standard:self.fn(self.standard[name,arity])
+            return self.todo
+        while self.todo or self.modes-done_modes or linked_references():
             if not self.todo:
                 id=sorted(self.modes-done_modes)[0];done_modes.add(id);self.dispatch_mode(id);continue
             id=self.todo.pop();f=self.fns[id];self.module=int(f.get('module','0'))

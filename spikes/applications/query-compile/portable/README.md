@@ -221,3 +221,9 @@ python3 portable/tests/qt4.py --target js --jobs 2 --timeout 45 --resume 'fn/*' 
 ```
 
 The largest failing suite in that baseline was `fn:graphemes`. The compiler now evaluates SXML's Unicode 16 UAX #29 boundary rules at build time and emits a reachable transition table. The regular JS catalog adapter passes 918 cases and skips 271. A dedicated input adapter runs all 1,189 published inputs, including XML 1.1 controls, against their expected cluster boundaries on C, standalone JS and core Wasm. [Runtime grapheme tests](tests/graphemes.py)
+
+## Implementing library functions in XQuery
+
+Installed XQuery modules can supply standard functions for both application languages. SXML checks the module. The compiler links the requested overloads and the private functions and constants they call into the application's checked representation before generating C, JS or Wasm. This uses the same optimizer and target emitters as an application query. A stylesheet calls the standard function by its usual name. The application manifest requires no additional entries.
+
+The string module supplies `fn:pad-string` and `fn:trim-space`. The graph module implements `fn:transitive-closure` in XQuery, taking a caller-supplied function and computing reachability in document order across cycles. The current linker supports closed, statically linked provider functions. It accepts function arguments and dynamic calls inside a provider. Linking provider globals, anonymous closures or structural type definitions across independent compilation units needs additional work. Application modules continue to use the ordinary language frontend. [String definitions](standard/strings.xqm) · [Graph definition](standard/graph.xqm) · [Cross-language tests](tests/standard_modules.py) · [Graph tests](tests/closure_graph.py)
