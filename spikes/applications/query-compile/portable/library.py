@@ -73,6 +73,9 @@ def unicode_search(c,b,name,text,needle):
     return value(b,BOOL if boolean else STR,out)
 
 def builtin(c,ns,name,args,b,default):
+    if ns in ('array','fn') and name=='slice' and 1<=len(args)<=4:
+        from .slicing import slice_items
+        return slice_items(c,b,ns=='array',args)
     from .collection_ops import builtin as collection_builtin
     collection = collection_builtin(c,ns,name,args,b)
     if collection is not None:return collection

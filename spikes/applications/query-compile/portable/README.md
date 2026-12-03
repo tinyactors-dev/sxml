@@ -4,19 +4,17 @@ The application supplies its boundary layouts and an ordinary XQuery module or X
 
 ## Run it
 
-From the scratch compiler directory on the shared machine, use Node 24, a C compiler, SXML and Zig.
+From the repository root, build the compiler bridge and its matching SXML engine with CMake, Ninja, Clang, Python 3 and Make. Generating all targets also needs a C17 compiler, ar and Zig. The JS examples use Node 24.
 
 ```sh
-cd /workspace/scratch/query-compile
-. /tmp/sxml-boundary-env
-export SXML=/tmp/sxml-qspec-build/apps/sxml
-make frontend SXML_BUILD=/tmp/sxml-qspec-build
-
-./sxml compile ../argv-example --target all --out build/portable/argv --emit-ir --explain
+cd spikes/applications/query-compile
+make setup
+export SXML="$PWD/build/sxml/apps/sxml"
+./sxml compile ../argv-example/portable --target all --out build/portable/argv --emit-ir --explain
 node --input-type=module -e 'import {run} from "./build/portable/argv/app.mjs"; console.log(run(["-v","--jobs=04","a b"]))'
 ```
 
-This returns an empty diagnostic code, verbose mode, four jobs and file ordinal 3. The last argument is one word. A package directory selects its application.xml or app.xml. The scratch launcher handles the compile subcommand and forwards other commands to the SXML engine selected by the environment. The production SXML executable has its own CLI.
+This returns an empty diagnostic code, verbose mode, four jobs and file ordinal 3. The last argument is one word. A package directory selects its application.xml or app.xml. The prototype launcher handles the compile subcommand and forwards other commands to the SXML engine selected by the environment. The production SXML executable has its own CLI.
 
 | Artifact | Use |
 |---|---|
@@ -119,7 +117,7 @@ The string representation holds one Unicode scalar per word. Codepoint ordering 
 
 ### Proposed lowering coverage
 
-The [lowering design](lowering-design.xml) assigns a proposed compiler route to the query syntax-tree kinds, the vendored XSLT 4.0 element catalog plus stylesheet AST forms, and the shared SXML IR expression kinds. Names within a rule share a lowering mechanism. Run `python3 portable/tests/lowering_design.py` from the scratch compiler directory to check for missing or duplicate entries against the current checkout. These counts measure design coverage. Executable coverage is measured by compiling programs and comparing their results and errors. IR suboperators, flags, standard function signatures and interactions between constructs require separate semantic tests.
+The [lowering design](lowering-design.xml) assigns a proposed compiler route to the query syntax-tree kinds, the vendored XSLT 4.0 element catalog plus stylesheet AST forms, and the shared SXML IR expression kinds. Names within a rule share a lowering mechanism. Run `python3 portable/tests/lowering_design.py` from the compiler directory to check for missing or duplicate entries against the current checkout. These counts measure design coverage. Executable coverage is measured by compiling programs and comparing their results and errors. IR suboperators, flags, standard function signatures and interactions between constructs require separate semantic tests.
 
 On the checked route, the HTTP/2 streaming test was run with 131,072 arena words and the protocol test with 1,048,576. The earlier unboxed fixtures use 16,384 and 131,072 respectively. These are passing test capacities. The smaller budgets exhausted the general representation during testing. The Code Mode memory limits were identical on both routes.
 
@@ -134,20 +132,20 @@ A separate direct comparison on Node 24 used the same two public layouts, 653 ke
 ## Reproduce the comparisons
 
 ```sh
-cd /workspace/scratch/query-compile
-. /tmp/sxml-boundary-env
-export SXML=/tmp/sxml-qspec-build/apps/sxml
+cd spikes/applications/query-compile
+export SXML="$PWD/build/sxml/apps/sxml"
 python3 portable/tests/all.py
 python3 portable/tests/checked.py
 python3 portable/tests/checked_stateful.py
 python3 portable/tests/target_selection.py
 python3 portable/tests/floats.py
 python3 portable/tests/qt4.py 'math/math-*' op/numeric-integer-divide op/numeric-mod --report build/qt4-math.json
+python3 portable/tests/map_boundary.py
 python3 portable/tests/coverage.py
 python3 portable/tests/qt4.py fn/characters fn/items-at fn/substring-before-last fn/substring-after-last fn/translate fn/lower-case fn/upper-case fn/parse-integer --report build/qt4-coverage.json
 ```
 
-For the exact offline website replay on this machine, append `--site /tmp/sxml-link-build.7u5T6l/build/site --baseline /tmp/sxml-boundary-site-report.json`. The external inputs for the comparison suites include the prior scratch artifacts, WIT bindgen 0.46, jco, Node, GCC, objcopy, readelf and Zig. The portable artifacts themselves require only their target environment.
+For an offline website replay, supply `all.py --site PATH_TO_SITE --baseline PATH_TO_REPORT`. The prototype comparisons rebuild the earlier reference artifacts and use wit-bindgen 0.46, jco 1.16, Node, GCC, objcopy, readelf and Zig 0.14.1. Set `WIT_BINDGEN`, `JCO` and `ZIG` when these tools are outside PATH.
 
 ### String-keyed map interfaces
 

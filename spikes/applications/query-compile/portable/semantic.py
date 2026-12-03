@@ -501,8 +501,8 @@ class Compiler:
                 # Focus-dependent zero-argument functions need their own capture rule.
                 return args[0]
             from .traversal import NAMES
-            if name in NAMES.get(ns,()) or (ns=='map' and name in ('merge','build')):
-                return self.builtin(ns,name,args,b)
+            if name in NAMES.get(ns,()) or (ns in ('fn','array') and name in ('sort','sort-by','sort-with')) or (ns=='map' and name in ('merge','build')):
+                return self.builtin(ns,name,args,b,self.default_collation(n))
             default=self.default_collation(n)
             return self.operation(b,('builtin',ns,name,len(args),default),args,lambda bb,*ss:self.builtin(ns,name,ss,bb,default))
         if tag in ('function_definition','function_reference'):
@@ -910,6 +910,9 @@ class Compiler:
 
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
+        if ns in ('array','fn') and name in ('sort','sort-with','sort-by'):
+            from .sorting import sort
+            return sort(self,b,ns=='array',name,args,default)
         if ns=='map' and name in ('build','merge'):
             from .map_assembly import assemble
             return assemble(self,name,args,b)
@@ -1075,18 +1078,8 @@ class Compiler:
                 prefix.set(cmp,op('add',op('not',less),both(op('ne',read(x),read(y)),op('not',less))))
                 cc.branch(directions[j-1]).set(cmp,op('sub',lit(2),cmp))
             return op('le',cmp,lit(1))
-        width=b.bind(lit(1));rounds=b.child(node('while',op('lt',width,read(s))))
-        start=rounds.bind(lit(0));runs=rounds.child(node('while',op('lt',start,read(s))))
-        mid=runs.bind(op('add',start,width));runs.branch(op('gt',mid,read(s))).set(mid,read(s))
-        end=runs.bind(op('add',mid,width));runs.branch(op('gt',end,read(s))).set(end,read(s))
-        left=runs.bind(start);right=runs.bind(mid);dst=runs.bind(start)
-        merge=runs.child(node('while',op('lt',dst,end)))
-        take=merge.bind(eq(right,end));bothleft=merge.branch(both(op('lt',left,mid),op('lt',right,end)))
-        bothleft.set(take,before(bothleft,element(rows,left),element(rows,right)))
-        yes=merge.branch(take);yes.write(scratch,add1(dst),element(rows,left));yes.set(left,add1(left))
-        no=yes.child(node('else'));no.write(scratch,add1(dst),element(rows,right));no.set(right,add1(right))
-        merge.set(dst,add1(dst));runs.set(start,end)
-        tmp=rounds.bind(rows);rounds.set(rows,scratch);rounds.set(scratch,tmp);rounds.set(width,op('mul',width,lit(2)))
+        from .sorting import merge_rows
+        merge_rows(b,rows,scratch,read(s),before)
         each(b,rows,lambda bb,row,i:bb.write(rows,add1(i),read(row)))
         return rows
 
