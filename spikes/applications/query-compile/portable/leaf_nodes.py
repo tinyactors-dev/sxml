@@ -8,6 +8,19 @@ def ncname(b,name,error):
     from .string_types import name_char
     each(b,name,lambda bb,ch,i:require(bb,name_char(ch,i,'NCName'),error))
 
+def joined_text(c,b,atoms):
+    def lower(block,seq):
+        from .semantic import result
+        result(block.branch(eq(read(seq),lit(1))),call('itemText',element(seq,lit(0))))
+        buf=builder(block)
+        def join(bb,it,i):
+            push(bb.branch(i),buf,lit(32))
+            append(bb,buf,bb.bind(call('itemText',it)))
+        each(block,seq,join)
+        return finish(block,buf)
+    return c.operation(b,('joined-node-text',),[atoms],lower)
+
+
 def construct(c,n,env,b):
     kind=COMMENT if n.tag=='comment_constructor' else PI
     name=c.empty_string
@@ -15,10 +28,8 @@ def construct(c,n,env,b):
         it=single(b,b.bind(call('atomizeSeq',c.atom(n[0],env,b))));require(b,string_kind(read(it)))
         name=b.bind(call('normalize',data(it)))
         ncname(b,name,'XQDY0041');require(b,op('not',call('string_eq',call('asciiFold',name),c.string('xml'))),'XQDY0064')
-    seq=c.atom(n[1],env,b);buf=builder(b)
-    def join(bb,it,i):
-        push(bb.branch(i),buf,lit(32));append(bb,buf,bb.bind(call('itemText',it)))
-    each(b,seq,join);text=finish(b,buf)
+    atoms=b.bind(call('atomizeSeq',c.atom(n[1],env,b)))
+    text=joined_text(c,b,atoms)
     end=c.string('--' if kind==COMMENT else '?>')
     def validate(bb,i):require(bb,op('not',call('slice_eq',text,i,end)),'XQDY0072' if kind==COMMENT else 'XQDY0026')
     b.loop(read(text),validate)

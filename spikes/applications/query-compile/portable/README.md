@@ -318,3 +318,7 @@ The compiler also links XQuery definitions of `fn:parts-of-dateTime` and `fn:bui
 All 134 vendored composite cast and castability cases passed on all three targets at `c0f9065d4`. [Composite cast results](tests/reports/composite-casts-all.xml)
 
 Use `python3 portable/tests/xslt40.py "insn/*" --suite "decl/*" --target js --jobs 3 --timeout 90 --report build/stylesheets.xml` to inventory stylesheet suites. Each completed suite updates the XML report. The QT4 runner checks atomic permutations with the reference evaluator’s unordered deep equality, which preserves multiplicities.
+
+The XQuery grouping module implements XQuery `group by` and all six XSLT grouping methods. The checked frontend supplies the grouping keys or pattern matches. The generated code preserves first-appearance order, non-grouping variable sequences and the grouping instructions’ lexical collations. The current by-key algorithm scans previous rows and can take quadratic time. [Grouping implementation](standard/grouping.xqm) · [Runtime XQuery tests](tests/flwor_group.py) · [Runtime XSLT tests](tests/grouping.py)
+
+Computed text, attribute, comment and processing-instruction constructors atomize their content and join the atomic strings with spaces. An empty atomized sequence produces no text node. An empty string produces a zero-length, parentless text node. [Constructor tests](tests/constructor_text.py)

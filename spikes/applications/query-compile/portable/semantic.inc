@@ -2,6 +2,8 @@
    Keep unused functions inspectable even when they contain an operation
    the target cannot lower. A reachable unknown operation is a compile error. */
 #include "xslt_lower_internal.h"
+#include "xslt_group_internal.h"
+#include "xquery_flwor_internal.h"
 #include "xslt_read_internal.h"
 #include "xslt_package_internal.h"
 #include "xml_internal.h"
@@ -128,9 +130,11 @@ static void sem_target(sxml_ir_function_target t) {
             sxml_byte_view_equals(name,sxml_byte_view_from_c_string("op"))) sem_uses_operator=true;
         sem_string("builtin",t.native_function->local_name);
         printf(" namespace=\"%s\"",(t.native_function==&sxml_xslt_merge_text_nodes_function ||
+               t.native_function==&sxml_xslt_for_each_group_function ||
                (t.native_function->function_namespace==SXML_NAMESPACE_NONE &&
                 (sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("vacuous")) ||
                  sxml_byte_view_equals(name,SXML_BYTE_VIEW_FROM_LITERAL("remove-deemed-empty")))))?"xslt-private":
+               t.native_function==&sxml_xquery_group_by_function?"xquery-private":
                t.native_function==&sxml_evaluator_run_time_closure_function?"closure-private":
                t.native_function->function_namespace==SXML_NAMESPACE_FUNCTIONS?"fn":
                t.native_function->function_namespace==SXML_NAMESPACE_ARRAY_FUNCTIONS?"array":

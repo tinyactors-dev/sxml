@@ -660,7 +660,7 @@ class Compiler:
                         return value(b,CLOSURE,self.struct([target]))
             args=[a(i) for i in range(len(n))]
             if (ns,name,len(args)) in self.standard:
-                return self.invoke(b,self.standard[ns,name,len(args)],args)
+                return self.builtin(ns,name,args,b,self.default_collation(n))
             if ns=='fn' and name in ('unparsed-text','unparsed-text-lines','unparsed-text-available','unparsed-binary','json-doc','doc','doc-available'):
                 from .resources import specialize
                 embedded=specialize(self,b,n,name,args)
@@ -1215,6 +1215,15 @@ class Compiler:
     def builtin(self,ns,name,args,b,default=CODEPOINT):
         arity=len(args);s=args[0] if arity else None
         if (ns,name,arity)==('fn','static-base-uri',0):return self.static_base_value(b,default)
+        if (ns,name) in (('xslt-private','for-each-group'),('xquery-private','group-by')):
+            # A grouping specification uses an empty URI for its lexical default.
+            uris=builder(b)
+            def resolve(bb,it,_):
+                uri=bb.bind(it);implicit=bb.branch(op('not',read(typed(bb,it,STR))))
+                implicit.set(uri,box(implicit,STR,self.string(default)))
+                push(bb,uris,uri)
+            each(b,args[2],resolve)
+            args=[*args[:2],finish(b,uris)]
         if (ns,name,arity) in self.standard:return self.invoke(b,self.standard[ns,name,arity],args)
         if self.calendars and ns=='fn':
             from .calendar_values import ADJUST, COMPONENTS, adjust, combine, component, library, month_length, pack
@@ -2052,16 +2061,26 @@ class Compiler:
             else:q=construction_name(self,b,seq,scope(self,n),role)
             q=checked_name(self,b,q,role)
             name,uri,prefix=read(q),data(q),field(q,2)
-        text=self.string_of(b,self.atom(n[1],env,b)) if n[1].tag!='absent' else self.empty_string
+        raw=self.atom(n[1],env,b) if n[1].tag!='absent' else self.empty
         enclosing=self.enclosing_namespaces
         if kind==ELEM and not xslt:self.enclosing_namespaces=(*enclosing,*bindings)
         try:content=self.expr(n[2],env,b) if len(n)>2 and n[2].tag!='binding' else self.empty
         finally:self.enclosing_namespaces=enclosing
         if not self.observes_namespaces:bindings=()
-        def build(block,local,namespace,text,items,prefix):
+        def build(block,local,namespace,raw,items,prefix):
+            text=self.empty_string
+            if kind in (TEXT,ATTR):
+                from .leaf_nodes import joined_text
+                atoms=block.bind(call('atomizeSeq',raw))
+                if kind==TEXT:result(block.branch(op('not',read(atoms))),self.empty)
+                text=joined_text(self,block,atoms)
+                if kind==ATTR:
+                    xml_id=both(call('string_eq',local,self.string('id')),
+                                call('string_eq',namespace,self.string('http://www.w3.org/XML/1998/namespace')))
+                    block.branch(xml_id).set(text,call('normalize',text))
             return self.assemble(block,kind,xslt,local,namespace,text,items,prefix,bindings=bindings,
                                  preserve=(flags & 1)==0,inherit=(flags & 2)==0,own=bool(flags & 128))
-        return self.operation(b,('construct',kind,flags,bindings),[name,uri,text,content,prefix],build)
+        return self.operation(b,('construct',kind,flags,bindings),[name,uri,raw,content,prefix],build)
 
     def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True,inherit=True,own=False):
         tree=b.record([self.empty,lit(int(own))] if self.observes_namespaces else [self.empty]);buf=builder(b)
