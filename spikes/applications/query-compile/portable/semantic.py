@@ -1121,6 +1121,12 @@ class Compiler:
             bb.set(out,finish(bb,p))
         else:
             code={'add':0,'subtract':1,'multiply':2,'integer_divide':3,'modulo':4,'divide':5}[name]
+            if self.calendars and self.durations and name in ('add','subtract'):
+                from .calendar_values import arithmetic, calendar_kind
+                dates=bb.branch(either(calendar_kind(read(x)),calendar_kind(read(y))))
+                atom=self.operation(dates,('calendar-arithmetic',name),[x,y],lambda cb,left,right:arithmetic(self,cb,name,left,right))
+                dates.set(out,dates.vector([atom]))
+                bb=dates.child(node('else'))
             if self.durations:
                 from .durations import arithmetic_operation, duration_kind
                 temporal=bb.branch(either(duration_kind(read(x)),duration_kind(read(y))))
@@ -1157,10 +1163,15 @@ class Compiler:
         arity=len(args);s=args[0] if arity else None
         if (ns,name,arity) in self.standard:return self.invoke(b,self.standard[ns,name,arity],args)
         if self.calendars and ns=='fn':
-            from .calendar_values import COMPONENTS, combine, component, month_length
+            from .calendar_values import ADJUST, COMPONENTS, adjust, combine, component, library, month_length, pack
+            if name in ADJUST and arity in (1,2):return adjust(self,b,ADJUST[name],args)
+            if name=='unix-dateTime' and arity in (0,1):return b.vector([pack(self,b,'dateTimeStamp',library(self,b,'unix-time',[s if arity else self.empty]))])
             if name in COMPONENTS and arity==1:return component(self,b,name,s)
             if name=='days-in-month' and arity==1:return month_length(self,b,s)
             if name=='dateTime' and arity==2:return combine(self,b,*args)
+        if ns=='fn' and (name=='implicit-timezone' and arity==0 or name in ('seconds','duration-to-seconds') and arity==1):
+            from .durations import seconds
+            return seconds(self,b,name,s)
         if ns=='fn' and name.endswith('-from-duration') and arity==1:
             from .durations import PARTS, component
             part=name.removesuffix('-from-duration')

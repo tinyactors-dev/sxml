@@ -17,6 +17,13 @@ declare %private function std:zone($minutes as xs:integer) as xs:string {
          std:digits(abs($minutes) idiv 60,2) || ':' || std:digits(abs($minutes) mod 60,2)
 };
 
+declare %private function std:day-number($y as xs:integer,$m as xs:integer,$d as xs:integer) as xs:integer {
+    let $year := $y - (if ($m lt 3) then 1 else 0),
+        $month := if ($m lt 3) then $m + 9 else $m - 3
+    return 365*$year + std:floor-div($year,4) - std:floor-div($year,100) + std:floor-div($year,400)
+           + ((153*$month + 2) idiv 5) + $d - 1
+};
+
 (: A March-based Gregorian day number is continuous through year zero.
    Missing components use the XDM reference date for the primitive type. :)
 declare function std:calendar-value($k as xs:string,$year as xs:integer,$month as xs:integer,
@@ -27,10 +34,7 @@ declare function std:calendar-value($k as xs:string,$year as xs:integer,$month a
               else if ($k = ('time','gDay')) then 12 else 1,
         $d := if ($full or $k = ('gDay','gMonthDay')) then $day else if ($k eq 'time') then 31 else 1,
         $t := if ($clock) then $ticks else 0, $s := $t idiv 1000000000,
-        $march-year := $y - (if ($m lt 3) then 1 else 0),
-        $march-month := if ($m lt 3) then $m + 9 else $m - 3,
-        $number := 365*$march-year + std:floor-div($march-year,4) - std:floor-div($march-year,100) +
-                   std:floor-div($march-year,400) + ((153*$march-month + 2) idiv 5) + $d - 1,
+        $number := std:day-number($y,$m,$d),
         $key := $number*86400000000000 + $t - (if ($zone eq 1000) then 0 else $zone*60000000000),
         $ys := (if ($y lt 0) then '-' else '') || std:digits($y,4),
         $ms := std:digits($m,2), $ds := std:digits($d,2),
@@ -99,4 +103,37 @@ declare function std:clock-part($part as xs:string,$ticks as xs:integer) as xs:d
     if ($part eq 'hours') then $ticks idiv 3600000000000
     else if ($part eq 'minutes') then ($ticks idiv 60000000000) mod 60
     else ($ticks mod 60000000000)*0.000000001
+};
+
+(: Invert the March-based day number by decomposing it into Gregorian 400-year cycles.
+   All divisions within a cycle have nonnegative operands. :)
+declare %private function std:from-timeline($kind as xs:string,$ticks as xs:integer,$zone as xs:integer) as item()* {
+    let $day := std:floor-div($ticks,86400000000000), $time := $ticks - $day*86400000000000,
+        $era := std:floor-div($day,146097), $doe := $day - $era*146097,
+        $yoe := ($doe - $doe idiv 1460 + $doe idiv 36524 - $doe idiv 146096) idiv 365,
+        $doy := $doe - (365*$yoe + $yoe idiv 4 - $yoe idiv 100),
+        $march := (5*$doy + 2) idiv 153, $d := $doy - ((153*$march + 2) idiv 5) + 1,
+        $m := if ($march lt 10) then $march + 3 else $march - 9,
+        $y := $era*400 + $yoe + (if ($m lt 3) then 1 else 0)
+    return if ($y lt -9223372036854775808 or $y gt 9223372036854775807) then 'overflow'
+           else std:calendar-value($kind,$y,$m,$d,$time,$zone)
+};
+
+declare function std:calendar-shift($k as xs:string,$y as xs:integer,$m as xs:integer,$d as xs:integer,
+        $t as xs:integer,$z as xs:integer,$months as xs:integer,$nanos as xs:integer) as item()* {
+    let $total := $y*12+$m - 1+$months, $year := std:floor-div($total,12),
+        $month := $total - $year*12 + 1, $day := min(($d,std:days($year,$month)))
+    return if ($months ne 0 and ($total lt -9223372036854775808 or $total gt 9223372036854775807)) then 'overflow'
+           else std:from-timeline($k,std:day-number($year,$month,$day)*86400000000000 + $t+$nanos,$z)
+};
+
+declare function std:adjust-zone($kind as xs:string,$ticks as xs:integer,$old as xs:integer,$new as xs:integer) as item()* {
+    (: The stored timeline key already has the old offset subtracted. :)
+    let $shift := if ($old eq 1000) then 0 else if ($new eq 1000) then $old else $new
+    return std:from-timeline($kind,$ticks+$shift*60000000000,$new)
+};
+declare function std:unix-time($millis as xs:integer?) as item()* {
+    let $n := ($millis,0)[1]
+    return if (abs($n) gt 18446744073709551615) then 'overflow'
+           else std:from-timeline('dateTimeStamp',std:day-number(1970,1,1)*86400000000000 + $n*1000000,0)
 };

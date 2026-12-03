@@ -13,7 +13,7 @@ def duration_kind(k):
 def needed(n):
     name = n.get('builtin', n.get('name', ''))
     return (n.tag in TAGS or n.get('type') in TAGS or n.get('namespace') == 'xs' and name in TAGS
-            or n.get('namespace') == 'fn' and name.endswith('-from-duration'))
+            or n.get('namespace') == 'fn' and (name.endswith('-from-duration') or name in ('implicit-timezone','seconds','duration-to-seconds')))
 
 
 def library(c, b, name, args):
@@ -126,3 +126,21 @@ def family_name(c,b,kind):
 def arithmetic_operation(c,b,name,left,right):
     return c.operation(b,('duration-arithmetic',name),[left,right],
                        lambda block,x,y:arithmetic(c,block,name,x,y))
+
+def seconds(c,b,name,arg):
+    if name=='implicit-timezone':
+        zero=value(b,INT,lit(0))
+        parts=library(c,b,'duration-value',[value(b,STR,c.string('dayTimeDuration')),zero,zero])
+        return b.vector([pack(c,b,'dayTimeDuration',parts,False)])
+    out=b.bind(c.empty)
+    given=b.branch(read(arg))
+    item=single(given,arg)
+    if name=='duration-to-seconds':
+        require(given,eq(read(item),lit(TAGS['dayTimeDuration'])))
+        # Multiplication by a fixed-point reciprocal preserves every nanosecond.
+        given.set(out,library(c,given,'duration-seconds',[given.vector([data(data(item))])]))
+    else:
+        ticks=library(c,given,'seconds-nanos',[given.vector([item])])
+        parts=library(c,given,'duration-value',[value(given,STR,c.string('dayTimeDuration')),value(given,INT,lit(0)),ticks])
+        given.set(out,given.vector([pack(c,given,'dayTimeDuration',parts,False)]))
+    return out

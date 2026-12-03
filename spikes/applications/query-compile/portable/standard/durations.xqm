@@ -81,3 +81,6 @@ declare function std:duration-scale($kind as xs:string, $months as xs:integer, $
                    else std:nearest($ticks*$factor,1,true())
          return std:duration-value($kind,$m,$n)
 };
+
+declare function std:duration-seconds($nanos as xs:integer) as xs:decimal { $nanos*0.000000001 };
+declare function std:seconds-nanos($seconds as xs:decimal) as xs:integer { xs:integer($seconds*1000000000) };

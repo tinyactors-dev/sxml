@@ -10,13 +10,14 @@ TIME_PARTS = ('hours', 'minutes', 'seconds')
 COMPONENTS = {part+'-from-'+kind: (kind,part) for kind,parts in (
     ('dateTime', (*DATE_PARTS, *TIME_PARTS)), ('date', DATE_PARTS), ('time', TIME_PARTS))
     for part in (*parts, 'timezone')}
+ADJUST = {'adjust-'+kind+'-to-timezone': kind for kind in ('dateTime','date','time')}
 NO_ZONE = 1000
 
 
 def needed(n):
     name = n.get('builtin', n.get('name'))
     return (n.tag == 'calendar' or n.get('type') in TAGS or n.get('namespace') == 'xs' and name in TAGS
-            or n.get('namespace') == 'fn' and (name in COMPONENTS or name in ('dateTime','days-in-month')))
+            or n.get('namespace') == 'fn' and (name in COMPONENTS or name in ADJUST or name in ('dateTime','days-in-month','unix-dateTime')))
 
 
 def calendar_kind(k):
@@ -118,7 +119,18 @@ def component(c,b,name,arg):
     out = b.bind(c.empty)
     given = b.branch(read(arg))
     item = single(given,arg)
-    require(given,compatible(read(item),lit(TAGS[kind])))
+    tag = read(item)
+    if kind=='dateTime':
+        require(given,calendar_kind(tag))
+        if part!='timezone':
+            families = {'year': ('date','gYearMonth','gYear'), 'month': ('date','gYearMonth','gMonth','gMonthDay'),
+                        'day': ('date','gMonthDay','gDay')}
+            present = datetime_kind(tag)
+            for typ in families.get(part,('time',)):
+                present = either(present,eq(tag,lit(TAGS[typ])))
+            given = given.branch(present)
+    else:
+        require(given,eq(tag,lit(TAGS[kind])))
     v = data(item)
     if part in DATE_PARTS:
         given.set(out,given.vector([field(v,DATE_PARTS.index(part))]))
@@ -148,3 +160,63 @@ def combine(c,b,left,right):
     item = project(c,given,'dateTime',[read(v),data(v),field(v,2),field(w,3),zone])
     given.set(out,given.vector([item]))
     return out
+
+
+def adjust(c,b,kind,args):
+    out = b.bind(c.empty)
+    given = b.branch(read(args[0]))
+    item = single(given,args[0])
+    require(given,compatible(read(item),lit(TAGS[kind])))
+    zone = given.bind(c.integer_literal(0 if len(args)==1 else NO_ZONE))
+    if len(args)==2:
+        from .durations import TAGS as durations
+        explicit = given.branch(read(args[1]))
+        offset = single(explicit,args[1])
+        require(explicit,eq(read(offset),lit(durations['dayTimeDuration'])))
+        ticks = data(data(offset))
+        minute = c.integer_literal(60000000000)
+        explicit.set(zone,call('integerOp',lit(3),ticks,minute))
+        remainder = explicit.bind(call('integerOp',lit(4),ticks,minute))
+        in_range = both(op('le',call('integerOrder',zone,c.integer_literal(840)),lit(1)),
+                        op('ge',call('integerOrder',zone,c.integer_literal(-840)),lit(1)))
+        invalid = explicit.branch(op('not',both(in_range,eq(read(remainder),lit(INT)))))
+        invalid.bind(op('fail',c.error_number('FODT0003')))
+        explicit.branch(data(remainder)).bind(op('fail',c.error_number('FODT0003')))
+    v = data(item)
+    parts = library(c,given,'adjust-zone',[value(given,STR,c.string(kind)),given.vector([field(v,5)]),
+                                           given.vector([field(v,4)]),given.vector([zone])])
+    given.set(out,given.vector([pack(c,given,kind,parts)]))
+    return out
+
+
+def arithmetic(c,b,name,left,right):
+    from .durations import TAGS as durations, library as dur_library, pack as dur_pack
+    a,d = b.bind(left),b.bind(right)
+    if name=='add':
+        swap = b.branch(calendar_kind(read(d)))
+        swap.set(a,right)
+        swap.set(d,left)
+    k = b.bind(read(a))
+    require(b,both(op('ge',k,lit(TAGS['dateTime'])),op('le',k,lit(TAGS['time']))))
+    if name=='subtract':
+        pair = b.branch(calendar_kind(read(d)))
+        require(pair,compatible(k,read(d)))
+        delta = pair.bind(call('integerOp',lit(1),field(data(a),5),field(data(d),5)))
+        args = [value(pair,STR,c.string('dayTimeDuration')),value(pair,INT,lit(0)),pair.vector([delta])]
+        result(pair,dur_pack(c,pair,'dayTimeDuration',dur_library(c,pair,'duration-value',args),False))
+    is_dt = eq(read(d),lit(durations['dayTimeDuration']))
+    is_ym = both(eq(read(d),lit(durations['yearMonthDuration'])),op('ne',k,lit(TAGS['time'])))
+    require(b,either(is_dt,is_ym))
+    months,nanos = read(data(d)),data(data(d))
+    if name=='subtract':
+        zero = c.integer_literal(0)
+        months = b.bind(call('integerOp',lit(1),zero,months))
+        nanos = b.bind(call('integerOp',lit(1),zero,nanos))
+    tag = b.bind(k)
+    b.branch(eq(k,lit(TAGS['dateTimeStamp']))).set(tag,lit(TAGS['dateTime']))
+    kind = b.bind(c.string('dateTime'))
+    for typ in ('date','time'):
+        b.branch(eq(tag,lit(TAGS[typ]))).set(kind,c.string(typ))
+    args = [value(b,STR,kind), *(b.vector([field(data(a),i)]) for i in range(5)),
+            b.vector([months]),b.vector([nanos])]
+    return pack(c,b,tag,library(c,b,'calendar-shift',args))
