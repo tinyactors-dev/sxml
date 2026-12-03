@@ -20,7 +20,7 @@ def resources(frontend,source,ast):
     return files
 
 
-def checked_query(frontend,path,files,kind='query',entry=None):
+def checked_query(frontend,path,files,kind='query',entry=None,libraries=()):
     args=[frontend,path,'--semantic-'+kind]
     if entry is not None:
         which, name = entry
@@ -33,6 +33,7 @@ def checked_query(frontend,path,files,kind='query',entry=None):
         args.extend([uri,local])
     args.extend([path.as_uri(),path])
     for uri,file in files.items():args.extend([uri,file])
+    for driver in libraries: args.extend(["--link-library",driver])
     return E.fromstring(sp.check_output(args))
 
 def sheet_resources(source):

@@ -287,6 +287,9 @@ int main(int argc,char **argv) {
     bool template_entry=argc>=5 && !strcmp(argv[2],"--semantic-sheet-template");
     bool mode_entry=argc>=5 && !strcmp(argv[2],"--semantic-sheet-mode");
     int first_file=template_entry || mode_entry ? 5 : 3;
+    int last_file=first_file;
+    while (last_file<argc && strcmp(argv[last_file],"--link-library")) last_file+=2;
+    bool bundle=last_file<argc;
     bool semantic_mode = argc >= 3 && argc % 2 == 1 && (template_entry || mode_entry || !strcmp(argv[2], "--semantic-query") || !strcmp(argv[2], "--semantic-sheet"));
     bool sheet_mode = argc == 3 && !strcmp(argv[2], "--check-sheet");
     bool main_mode = argc == 3 && !strcmp(argv[2], "--check-main");
@@ -303,8 +306,8 @@ int main(int argc,char **argv) {
     }
     sxml_resource_entry *files=NULL;
     if (semantic_mode) config.optional_features=sxml_all_optional_features();
-    if (semantic_mode && argc>first_file) {
-        size_t count=(size_t)(argc-first_file)/2;
+    if (semantic_mode && last_file>first_file) {
+        size_t count=(size_t)(last_file-first_file)/2;
         files=calloc(count,sizeof(*files));
         if (!files) return 1;
         for (size_t i=0;i<count;++i) {
@@ -318,8 +321,23 @@ int main(int argc,char **argv) {
     }
     check(sxml_processor_create(a,&config,&processor));
     if (semantic_mode) {
+        if (bundle) puts("<bundle>");
         checked_unit(text,strcmp(argv[2],"--semantic-query")!=0,template_entry || mode_entry ? argv[3] : NULL,
-                     template_entry || mode_entry ? argv[4] : NULL,mode_entry);
+                     template_entry || mode_entry ? argv[4] : NULL,mode_entry,bundle);
+        if (bundle) {
+            for (int i=last_file;i<argc;i+=2) {
+                if (strcmp(argv[i],"--link-library") || i+1>=argc) return 2;
+                source=argv[i+1];
+                semantic_uri=sxml_byte_view_from_c_string(source);
+                sxml_byte_view driver=load(source);
+                checked_unit(driver,false,NULL,NULL,false,true);
+                free((void*)driver.bytes);
+            }
+            fputs("<types>",stdout);
+            sem_types();
+            puts("</types></bundle>");
+        }
+        free(choice_types);
     } else if (main_mode) {
         sxml_xquery_query *q=NULL;
         check(sxml_xquery_query_create(a,&(sxml_xquery_query_configuration){
@@ -339,7 +357,7 @@ int main(int argc,char **argv) {
     }
     sxml_processor_destroy(processor);
     if (files) {
-        for (int i=0;i<(argc-first_file)/2;++i) free((void*)files[i].content.bytes);
+        for (int i=0;i<(last_file-first_file)/2;++i) free((void*)files[i].content.bytes);
         free(files);
     }
     free((void*)text.bytes);

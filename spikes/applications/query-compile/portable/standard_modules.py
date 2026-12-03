@@ -2,7 +2,6 @@
 from pathlib import Path
 from .frontend import need
 from .modules import checked_query
-from .standard_types import link_types
 
 # The executable definitions and their supporting functions live in these
 # XQuery modules. Function arities come from SXML's checked module.
@@ -11,6 +10,8 @@ PROVIDERS = {
     ('fn', 'build-dateTime'): 'calendar-records',
     ('fn', 'build-uri'): 'uris',
     ('fn', 'parse-uri'): 'uris',
+    ('fn', 'parse-csv'): 'csv',
+    ('fn', 'csv-to-xml'): 'csv',
     ('fn', 'serialize'): 'serialization',
     ('serialization-internal', 'serialize-profile'): 'serialization',
     ('serialization-internal', 'serialize-json'): 'serialization',
@@ -60,7 +61,7 @@ def dependencies(root, wanted):
 
 
 def reachable(library, uri, overloads):
-    available = {f.get('id'):f for f in library.findall('function') if f.get('uri')}
+    available = {f.get('id'):f for f in library.findall('function')}
     pending = [idx for idx,f in available.items() if f.get('uri') == uri and (f.get('name'), int(f.get('arity'))) in overloads]
     used = set()
     while pending:
@@ -68,11 +69,11 @@ def reachable(library, uri, overloads):
         if idx in used: continue
         need(idx in available,'compiler library call is outside the linked module')
         used.add(idx)
-        pending.extend(n.get('function') for n in available[idx].iter('static_call') if 'function' in n.attrib)
+        pending.extend(n.get('function') for n in available[idx].iter() if 'function' in n.attrib)
     return [f for idx,f in available.items() if idx in used]
 
 
-def link(unit, frontend, work):
+def link(unit, frontend, work, request):
     from .serialization import select
     select(unit)
     wanted = {}
@@ -111,8 +112,34 @@ def link(unit, frontend, work):
             wanted.setdefault('durations',{}).update(dict.fromkeys(DURATIONS,'duration-internal'))
         if before == wanted:
             break
-    for provider, overloads in wanted.items():
-        attach(unit, libraries[provider], 'urn:sxml:compiler:standard:'+provider, overloads)
+    if not wanted:
+        return unit
+
+    # Recheck the final link in one SXML type registry. Callback signatures,
+    # function variance, and record identities then cross unit boundaries with
+    # exactly the same type relationships as ordinary application functions.
+    path, files, kind, entry = request
+    drivers = [work/('standard-'+provider+'.xq') for provider in wanted]
+    bundle = checked_query(frontend, path, {**sources, **files}, kind, entry, drivers)
+    unit, *libraries, types = list(bundle)
+    select(unit)
+    for (provider, overloads), library in zip(wanted.items(), libraries, strict=True):
+        select(library)
+        attach(unit, library, 'urn:sxml:compiler:standard:'+provider, overloads)
+    tables = {n.get('id'): n for n in types if n.tag != 'subtypes'}
+    used = set()
+    pending = [unit]
+    while pending:
+        root = pending.pop()
+        for n in root.iter():
+            t = n.get('type')
+            if t in tables and t not in used:
+                used.add(t)
+                pending.append(tables[t])
+    for t in types:
+        if t.get('id') in used:
+            unit.append(t)
+    return unit
 
 
 def attach(unit, library, uri, wanted):
@@ -130,20 +157,14 @@ def attach(unit, library, uri, wanted):
     scopes.extend(library.find('lexical-scopes'))
     unit.extend(library.findall('module'))
     for k in values:
-        need(not any(n.tag=='named-function' for n in k.iter()), 'compiler library constant needs a closure')
         k.set('id', constants[k.get('id')])
         unit.append(k)
     for f in functions:
-        need(not len(f[0]), 'compiler library entry has free variables')
         f.set('id', ids[f.get('id')])
-        # Private implementation function signatures are never observable as
-        # XDM values. SXML has already checked the body and all its direct calls.
-        f.set('type','function')
         overload=(f.get('name'), int(f.get('arity')))
         if f.get('uri') == uri and overload in wanted: f.set('standard',wanted[overload])
         for n in f.iter():
-            need(n.tag not in ('function_definition','function_reference','global-ref','global_read'),
-                 'compiler library body needs a cross-unit closure or global')
+            need(n.tag not in ('global-ref','global_read'), 'compiler library body needs a global')
             if n.tag=='const': n.set('id', constants[n.get('id')])
             if 'function' in n.attrib:
                 need(n.get('function') in ids,'compiler library call is outside the linked module')
@@ -151,4 +172,11 @@ def attach(unit, library, uri, wanted):
             if int(n.get('module', 0)): n.set('module', str(modules+int(n.get('module'))))
             if 'scopeStart' in n.attrib: n.set('scopeStart',str(start+int(n.get('scopeStart'))))
         unit.append(f)
-    link_types(unit, library, [*values, *functions])
+    groups = {}
+    for form in library.findall('static-form'):
+        old = form.get('function')
+        if old in ids:
+            group = groups.setdefault(form.get('group'), ids[old])
+            form.set('function',ids[old])
+            form.set('group',group)
+            unit.append(form)

@@ -188,30 +188,31 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
                                                      app.parent/transform.get('source')]))
                 args.append('--context-item='+str(context))
             module.write_bytes(sp.check_output([*args,source],cwd=source.parent))
-        checked=None
+        from .modules import checked_query
+        request=None
         is_sheet=specification.tag=='stylesheet'
         if is_sheet:
             # The semantic frontend consumes the original sheet, including modes,
             # match patterns and ordinary XPath. Preserve the existing unboxed
             # specialization for its narrowly defined root-template ABI.
-            from .modules import checked_query,sheet_resources
+            from .modules import sheet_resources
             files=sheet_resources(source)
             try:
                 if frontend_mode=='checked' or sheet_entry or source_binding!='auto':raise ValueError('checked stylesheet invocation')
                 translated=translate_sheet(source,entry)
             except ValueError:
-                checked=checked_query(frontend,source,files,'sheet',sheet_entry)
+                request=(source,files,'sheet',sheet_entry)
             else:
                 sp.run([frontend,source,'--check-sheet'],check=True)
                 module=stage/'sheet.xqm'; module.write_text(translated)
         lib=None
-        if checked is None:
+        if request is None:
             ast=E.fromstring(sp.check_output([frontend,module,'--pattern-ast']))
             lib=ast.find('library_module')
             if ast.find('main_module') is not None:
-                from .modules import checked_query,resources
-                checked=checked_query(frontend,module,resources(frontend,module,ast))
-        if checked is not None:
+                from .modules import resources
+                request=(module,resources(frontend,module,ast),'query',None)
+        if request is not None:
             prefix='main'
             prolog=[]
         else:
@@ -255,7 +256,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             if frontend_mode!='checked':globals_[qname]=(t,lower.constant(t,val))
         folded={}
         if lib is not None and frontend_mode=='checked':
-            from .modules import checked_query,resources
+            from .modules import resources
             files=resources(frontend,module,ast)
             files[module.as_uri()]=module
             wrapper=stage/'entry.xq'
@@ -263,13 +264,14 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             args=(', '.join('$input?("'+field+'")' for field in records[input_t]) if input_t else '$input')
             wrapper.write_text(f'import module namespace a="{ns}" at "{module.as_uri()}";\n'
                                f'declare variable $input as {shape(input_type)} external; a:{entry}({args})')
-            checked=checked_query(frontend,wrapper,files)
+            request=(wrapper,files,'query',None)
             folded=static_values
             prolog=[]
-        if checked is not None:
+        checked=None
+        if request is not None:
             from .semantic import Compiler
             from .standard_modules import link
-            link(checked,frontend,stage)
+            checked=link(checked_query(frontend,*request),frontend,stage,request)
             compiler=Compiler(checked,program,lower,assets)
             abi=(signatures[entry][0],[input_t],signatures[entry][2]) if input_t else signatures[entry]
             compiler.compile(abi,is_sheet,folded,source_binding)

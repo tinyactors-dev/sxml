@@ -400,7 +400,102 @@ static void sem_space_rules(const sxml_xslt_ast *style) {
         }
     }
 }
-static void checked_unit(sxml_byte_view text,bool sheet,const char *entry_uri,const char *entry_name,bool mode) {
+static void sem_types(void) {
+    for (size_t i=0;i<choice_count;++i) {
+        sxml_type_description d;
+        check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),choice_types[i],&d));
+        if (d.variety==SXML_TYPE_VARIETY_FUNCTION) {
+            sxml_function_type signature=d.variety_details.function_type;
+            sxml_type_registry *registry=sxml_processor_get_type_registry(processor);
+            printf("<signature id=\"signature-%u\"",choice_types[i].index);
+            if (signature.parameter_types.sequence_type_count==1) {
+                sxml_sequence_type argument=signature.parameter_types.sequence_types[0];
+                if(argument.occurrence==SXML_OCCURRENCE_EXACTLY_ONE){
+                    if (sxml_type_registry_is_subtype(registry,(sxml_type_pair){argument.item_type,
+                        sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER)})) fputs(" array=\"yes\"",stdout);
+                    if (sxml_type_registry_is_subtype(registry,(sxml_type_pair){argument.item_type,
+                        sxml_builtin_type_identifier(SXML_TYPE_XS_ANY_ATOMIC_TYPE)}) &&
+                        (signature.result_type.occurrence&SXML_OCCURRENCE_ZERO)) fputs(" map=\"yes\"",stdout);
+                }
+            }
+            putchar('>');
+            for (size_t j=0;j<signature.parameter_types.sequence_type_count;++j) {
+                fputs("<parameter",stdout);sem_seq_type(signature.parameter_types.sequence_types[j]);fputs("/>",stdout);
+            }
+            fputs("<result",stdout);sem_seq_type(signature.result_type);fputs("/></signature>",stdout);
+            continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_NODE_TEST) {
+            printf("<document-test id=\"document-test-%u\"><element",choice_types[i].index);
+            sem_type(d.variety_details.node_test.document_element_test);
+            fputs("/></document-test>",stdout);continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_JSON_NODE_TEST) {
+            sxml_json_node_test t=d.variety_details.json_node_test;
+            printf("<jnode-test id=\"jnode-test-%u\" key=\"%s\">",choice_types[i].index,
+                   t.key_constraint==SXML_JSON_KEY_CONSTRAINT_ANY?"any":t.key_constraint==SXML_JSON_KEY_CONSTRAINT_ROOT?"root":"constant");
+            if(t.key_constraint==SXML_JSON_KEY_CONSTRAINT_CONSTANT){
+                fputs("<key",stdout);sem_type(t.key_type);sem_string("lexical",t.key_lexical_form);fputs("/>",stdout);
+            }
+            if(t.has_value_type){fputs("<value",stdout);sem_seq_type(t.value_type);fputs("/>",stdout);}
+            fputs("</jnode-test>",stdout);continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_RECORD) {
+            sxml_record_type record=d.variety_details.record_type;
+            printf("<record-type id=\"record-type-%u\"",choice_types[i].index);
+            if (record.is_any_record) fputs(" any=\"yes\"",stdout);
+            if (record.is_nominative) qname(d.type_name);
+            putchar('>');
+            for (size_t j=0;j<record.record_fields.record_field_count;++j) {
+                sxml_record_field field=record.record_fields.record_fields[j];
+                fputs("<field hex=\"",stdout);
+                for (size_t k=0;k<field.field_name.byte_count;++k) printf("%02x",field.field_name.bytes[k]);
+                putchar('"');sem_seq_type(field.field_type);fputs("/>",stdout);
+            }
+            fputs("</record-type>",stdout);continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_MAP) {
+            sxml_map_type type=d.variety_details.map_type;
+            printf("<entry-type id=\"entry-type-%u\"><key",choice_types[i].index);
+            sem_type(type.key_type);fputs("/><value",stdout);sem_seq_type(type.value_type);fputs("/></entry-type>",stdout);
+            continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_ARRAY) {
+            printf("<member-type id=\"member-type-%u\"><member",choice_types[i].index);
+            sem_seq_type(d.variety_details.array_type.member_type);fputs("/></member-type>",stdout);
+            continue;
+        }
+        if (d.variety==SXML_TYPE_VARIETY_ENUMERATION) {
+            printf("<enum id=\"enum-%u\">",choice_types[i].index);
+            sxml_byte_view_list list=d.variety_details.enumeration_values;
+            for (size_t j=0;j<list.byte_view_count;++j) {
+                fputs("<value",stdout);sem_string("text",list.byte_views[j]);fputs("/>",stdout);
+            }
+            fputs("</enum>",stdout);continue;
+        }
+        printf("<choice id=\"choice-%u\">",choice_types[i].index);
+        sxml_type_identifier_view v=d.variety_details.member_types;
+        for(size_t j=0;j<v.type_identifier_count;++j) {fputs("<member",stdout);sem_type(v.type_identifiers[j]);fputs("/>",stdout);}
+        fputs("</choice>",stdout);
+    }
+    /* Comparing signatures here uses the registry's variance and occurrence rules.
+       User callbacks need only compare small sealed-unit type identifiers. */
+    for(size_t i=0;i<choice_count;++i) {
+        sxml_type_description d;
+        sxml_type_registry *registry=sxml_processor_get_type_registry(processor);
+        check(sxml_type_registry_describe_type(registry,choice_types[i],&d));
+        if(d.variety!=SXML_TYPE_VARIETY_FUNCTION)continue;
+        printf("<subtypes id=\"signature-%u\" ids=\"",choice_types[i].index);
+        for(size_t j=0;j<choice_count;++j) {
+            if(sxml_type_registry_is_subtype(registry,(sxml_type_pair){choice_types[j],choice_types[i]}))
+                printf("%u ",choice_types[j].index);
+        }
+        fputs("\"/>",stdout);
+    }
+}
+
+static void checked_unit(sxml_byte_view text,bool sheet,const char *entry_uri,const char *entry_name,bool mode,bool bundle) {
+    sem_uses_operator=false;
     sxml_ast *ast=NULL;sxml_xslt_ast *style=NULL;
     if (sheet) {
         check(sxml_xslt_read_stylesheet(&(sxml_xslt_read_request){.processor=processor,.principal_module_text=text,
@@ -511,98 +606,7 @@ static void checked_unit(sxml_byte_view text,bool sheet,const char *entry_uri,co
             printf("<static-form function=\"%u\" group=\"%u\"/>",i,group);
         }
     }
-    for (size_t i=0;i<choice_count;++i) {
-        sxml_type_description d;
-        check(sxml_type_registry_describe_type(sxml_processor_get_type_registry(processor),choice_types[i],&d));
-        if (d.variety==SXML_TYPE_VARIETY_FUNCTION) {
-            sxml_function_type signature=d.variety_details.function_type;
-            sxml_type_registry *registry=sxml_processor_get_type_registry(processor);
-            printf("<signature id=\"signature-%u\"",choice_types[i].index);
-            if (signature.parameter_types.sequence_type_count==1) {
-                sxml_sequence_type argument=signature.parameter_types.sequence_types[0];
-                if(argument.occurrence==SXML_OCCURRENCE_EXACTLY_ONE){
-                    if (sxml_type_registry_is_subtype(registry,(sxml_type_pair){argument.item_type,
-                        sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER)})) fputs(" array=\"yes\"",stdout);
-                    if (sxml_type_registry_is_subtype(registry,(sxml_type_pair){argument.item_type,
-                        sxml_builtin_type_identifier(SXML_TYPE_XS_ANY_ATOMIC_TYPE)}) &&
-                        (signature.result_type.occurrence&SXML_OCCURRENCE_ZERO)) fputs(" map=\"yes\"",stdout);
-                }
-            }
-            putchar('>');
-            for (size_t j=0;j<signature.parameter_types.sequence_type_count;++j) {
-                fputs("<parameter",stdout);sem_seq_type(signature.parameter_types.sequence_types[j]);fputs("/>",stdout);
-            }
-            fputs("<result",stdout);sem_seq_type(signature.result_type);fputs("/></signature>",stdout);
-            continue;
-        }
-        if (d.variety==SXML_TYPE_VARIETY_NODE_TEST) {
-            printf("<document-test id=\"document-test-%u\"><element",choice_types[i].index);
-            sem_type(d.variety_details.node_test.document_element_test);
-            fputs("/></document-test>",stdout);continue;
-        }
-        if (d.variety==SXML_TYPE_VARIETY_JSON_NODE_TEST) {
-            sxml_json_node_test t=d.variety_details.json_node_test;
-            printf("<jnode-test id=\"jnode-test-%u\" key=\"%s\">",choice_types[i].index,
-                   t.key_constraint==SXML_JSON_KEY_CONSTRAINT_ANY?"any":t.key_constraint==SXML_JSON_KEY_CONSTRAINT_ROOT?"root":"constant");
-            if(t.key_constraint==SXML_JSON_KEY_CONSTRAINT_CONSTANT){
-                fputs("<key",stdout);sem_type(t.key_type);sem_string("lexical",t.key_lexical_form);fputs("/>",stdout);
-            }
-            if(t.has_value_type){fputs("<value",stdout);sem_seq_type(t.value_type);fputs("/>",stdout);}
-            fputs("</jnode-test>",stdout);continue;
-        }
-        if (d.variety==SXML_TYPE_VARIETY_RECORD) {
-            sxml_record_type record=d.variety_details.record_type;
-            printf("<record-type id=\"record-type-%u\"",choice_types[i].index);
-            if (record.is_any_record) fputs(" any=\"yes\"",stdout);
-            if (record.is_nominative) qname(d.type_name);
-            putchar('>');
-            for (size_t j=0;j<record.record_fields.record_field_count;++j) {
-                sxml_record_field field=record.record_fields.record_fields[j];
-                fputs("<field hex=\"",stdout);
-                for (size_t k=0;k<field.field_name.byte_count;++k) printf("%02x",field.field_name.bytes[k]);
-                putchar('"');sem_seq_type(field.field_type);fputs("/>",stdout);
-            }
-            fputs("</record-type>",stdout);continue;
-        }
-        if (d.variety==SXML_TYPE_VARIETY_MAP) {
-            sxml_map_type type=d.variety_details.map_type;
-            printf("<entry-type id=\"entry-type-%u\"><key",choice_types[i].index);
-            sem_type(type.key_type);fputs("/><value",stdout);sem_seq_type(type.value_type);fputs("/></entry-type>",stdout);
-            continue;
-        }
-        if (d.variety==SXML_TYPE_VARIETY_ARRAY) {
-            printf("<member-type id=\"member-type-%u\"><member",choice_types[i].index);
-            sem_seq_type(d.variety_details.array_type.member_type);fputs("/></member-type>",stdout);
-            continue;
-        }
-        if (d.variety==SXML_TYPE_VARIETY_ENUMERATION) {
-            printf("<enum id=\"enum-%u\">",choice_types[i].index);
-            sxml_byte_view_list list=d.variety_details.enumeration_values;
-            for (size_t j=0;j<list.byte_view_count;++j) {
-                fputs("<value",stdout);sem_string("text",list.byte_views[j]);fputs("/>",stdout);
-            }
-            fputs("</enum>",stdout);continue;
-        }
-        printf("<choice id=\"choice-%u\">",choice_types[i].index);
-        sxml_type_identifier_view v=d.variety_details.member_types;
-        for(size_t j=0;j<v.type_identifier_count;++j) {fputs("<member",stdout);sem_type(v.type_identifiers[j]);fputs("/>",stdout);}
-        fputs("</choice>",stdout);
-    }
-    /* Comparing signatures here uses the registry's variance and occurrence rules.
-       User callbacks need only compare small sealed-unit type identifiers. */
-    for(size_t i=0;i<choice_count;++i) {
-        sxml_type_description d;
-        sxml_type_registry *registry=sxml_processor_get_type_registry(processor);
-        check(sxml_type_registry_describe_type(registry,choice_types[i],&d));
-        if(d.variety!=SXML_TYPE_VARIETY_FUNCTION)continue;
-        printf("<subtypes id=\"signature-%u\" ids=\"",choice_types[i].index);
-        for(size_t j=0;j<choice_count;++j) {
-            if(sxml_type_registry_is_subtype(registry,(sxml_type_pair){choice_types[j],choice_types[i]}))
-                printf("%u ",choice_types[j].index);
-        }
-        fputs("\"/>",stdout);
-    }
-    free(choice_types);
+    if (!bundle) sem_types();
     puts("</unit>");sxml_ir_unit_release(unit);
     if (ast)sxml_ast_destroy(ast);
     if (style)sxml_xslt_ast_destroy(style);
