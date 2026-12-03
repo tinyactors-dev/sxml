@@ -37,18 +37,18 @@ def source_file(suite,case,directory,work):
 
 
 def xml_assertion(a,directory):
-    raw=(directory/a.get('file')).read_text() if a.get('file') else (a.text or '')
+    raw=(directory/a.get('file')).read_bytes() if a.get('file') else (a.text or '').encode()
     try:
         # The catalog permits the untyped deep-equal comparison. Reserve
         # prefix-sensitive, comment and PI fixtures for a lexical XML adapter.
-        tree=E.fromstring(raw.encode(),E.XMLParser(resolve_entities=False,no_network=True))
+        tree=E.fromstring(raw,E.XMLParser(resolve_entities=False,no_network=True))
     except E.XMLSyntaxError as exc:
-        raise Unassessed('XML fragment or non-UTF-8 expected document') from exc
+        raise Unassessed('expected XML needs fragment or entity handling') from exc
     if tree.getroottree().docinfo.doctype or tree.xpath('//comment() | //processing-instruction()'):
         raise Unassessed('expected XML includes DTD, comment or PI')
     if a.get('ignore-prefixes')!='true' and any(n.nsmap for n in tree.iter()):
         raise Unassessed('prefix-sensitive XML assertion')
-    return 'deep-equal(.,parse-xml('+xq(raw)+'))'
+    return 'deep-equal(.,parse-xml('+xq(E.tostring(tree,encoding='unicode',with_tail=False))+'))'
 
 
 def comparison(suite,case,directory,work,target):
@@ -60,7 +60,9 @@ def comparison(suite,case,directory,work,target):
     if test is None or len(test)!=1 or test[0].tag!=CAT+'stylesheet' or set(test[0].attrib)!={'file'}:
         raise Unassessed('requires additional test invocation settings')
     sheet=(directory/test[0].get('file')).resolve()
-    if E.parse(str(sheet)).getroot().get('default-mode','#unnamed')!='#unnamed':
+    tree=E.parse(str(sheet),E.XMLParser(resolve_entities=False,no_network=True))
+    if tree.docinfo.doctype:raise Unassessed('stylesheet requires a DTD or entity declarations')
+    if tree.getroot().get('default-mode','#unnamed')!='#unnamed':
         raise Unassessed('source stylesheet has its own default mode')
     source=source_file(suite,case,directory,work)
     assertion=case.find(CAT+'result')
@@ -90,10 +92,8 @@ def comparison(suite,case,directory,work,target):
     contract.write(str(work/'app.xml'))
 
     oracle=work/'oracle.xq'
-    declarations=''.join('declare namespace '+k+'='+xq(v)+';\n' for k,v in ns.items() if k!='xml')
-    oracle.write_text(declarations+'let $doc := doc('+xq(source.as_uri())+'), '
-        '$result := transform({"source-node":$doc,"stylesheet-location":'+xq(sheet.as_uri())+
-        ',"delivery-format":"raw"})?output return (document{$result}) ! ('+expression+')')
+    oracle.write_text('transform({"source-node":doc('+xq(source.as_uri())+'),"stylesheet-location":'+
+        xq((work/'test.xsl').as_uri())+',"delivery-format":"raw"})?output')
     if execute([SXML,'xquery','--method=text',oracle],text=True,stderr=sp.PIPE).strip()!='true':
         return 'failed','original stylesheet failed its published assertion in SXML'
     oracle.write_text((COMPILER/'portable/static-document.xq').read_text()+
