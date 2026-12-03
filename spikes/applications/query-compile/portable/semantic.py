@@ -26,7 +26,7 @@ KINDS = {'document':DOC,'element':ELEM,'attribute':ATTR,'text':TEXT,'comment':CO
 ERRORS = {name:i+100 for i,name in enumerate((
     'XPTY0004','XPDY0002','FORG0006','FOAY0001','XQDY0137','FOAR0001',
     'FOCH0002','XTDE1030','XTDE1035','XPDY0050','XQDY0054','FOER0000',
-    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006'))}
+    'FORG0001','XQTY0024','XQDY0025','XTDE0410','XTDE0430','XTDE0700','XTDE0555','XPTY0018','XPTY0019','FOTY0014','FOTY0013','FOAR0002','FOCH0001','FORG0003','FORG0004','FORG0005','FOAY0002','XTDE0030','FORG0011','FORG0012','FOCA0003','FOCH0003','XQDY0041','XQDY0064','XQDY0072','XQDY0026','FOCA0002','FOJS0003','FOJS0005','FOAP0001','FODC0006','FOJS0001'))}
 
 def field(p,i): return read(p,lit(i))
 def data(p): return field(p,1)
@@ -1042,6 +1042,10 @@ class Compiler:
         if ns=='fn' and name=='apply' and arity==2:
             self.uses_apply=True
             return b.bind(call('applyArguments',self.state,reg('active'),single(b,s),typed(b,single(b,args[1]),ARRAY)))
+        if ns=='fn' and name=='parse-json' and arity==1:
+            from .json_values import register
+            register(self);out=b.bind(self.empty);given=b.branch(read(s))
+            given.set(out,call('jsonRead',typed(given,single(given,s),STR)));return out
         if ns=='xs' and arity==1:
             return self.cast(node('cast',type=name,optional='1'),b,s)
         if ns=='fn' and name=='function-name' and arity==1:
@@ -1639,7 +1643,7 @@ class Compiler:
                                   n.get('type') in ('document','untypedAtomic') for n in nodes)
         self.floats=(self.untyped or bool(boundary & {'f32','f64'}) or
                      any(n.tag in ('float','double') or n.get('type') in ('float','double') or
-                         n.get('builtin')=='number' or n.get('namespace')=='xs' and n.get('name') in ('float','double') or n.get('namespace')=='math' or
+                         n.get('builtin') in ('number','parse-json') or n.get('namespace')=='xs' and n.get('name') in ('float','double') or n.get('namespace')=='math' or
                          n.tag=='qname' and n.get('uri')=='http://www.w3.org/2005/xpath-functions/math'
                          for n in nodes))
         self.binary_atoms=any(n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
