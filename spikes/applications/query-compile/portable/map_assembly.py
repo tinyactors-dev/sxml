@@ -1,7 +1,7 @@
 """Generate persistent map:build and map:merge with left-to-right duplicate handling."""
 from .ir import call, lit, node, op, read
 from .semantic import (ARRAY, CLOSURE, INT, MAP, STR, add1, append, builder, data, each,
-                       either, eq, finish, push, require, single, typed, value)
+                       either, eq, xs_string, finish, push, require, single, typed, value)
 from .traversal import callback
 
 FIRST, LAST, COMBINE, REJECT, FUNCTION = range(5)
@@ -26,7 +26,7 @@ def assemble(c, name, args, b):
         require(fn,op('le',call('functionArity',it),lit(2)))
         fn.set(combiner,it);fn.set(policy,lit(FUNCTION))
         text=fn.child(node('else'))
-        require(text,eq(kind,lit(STR)),'FOJS0005')
+        require(text,xs_string(kind),'FOJS0005')
         text.set(policy,lit(5))
         for spelling,mode in [('use-first',FIRST),('use-any',FIRST),('use-last',LAST),
                               ('combine',COMBINE),('reject',REJECT)]:

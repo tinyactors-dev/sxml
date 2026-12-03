@@ -1,7 +1,7 @@
 """Check compiled QT4 expressions on all three targets or standalone JS. SXML runs the assertions.
 
-The carrier preserves the lexical values of strings, URIs, untyped atomics, booleans,
-integers, decimals, floats and doubles, including nested map values and array members. It reconstructs the base integer and string types. A case that
+The carrier preserves supported atomic types, including derived string and integer types,
+QNames and binary values, as well as nested maps and array members. A case that
 returns another kind is reported as unassessed. Test environments and external
 resources need separate drivers. Empty contexts, predefined namespaces and simple parameter
 environments are supported. Supply one or more suite paths, e.g. fn/translate.
@@ -18,12 +18,21 @@ from xml.etree import ElementTree as E
 
 from check import COMPILER, SXML, TEST, execute, xq
 
+import sys
+sys.path.insert(0,str(COMPILER))
+from portable.integer_types import TYPES as INTEGER_TYPES
+from portable.string_types import TYPES as STRING_TYPES
+
+# Within each hierarchy tag order is preorder. Descendants must match first.
+DERIVED=[*reversed(STRING_TYPES),*reversed(INTEGER_TYPES)]
+DERIVED_ENCODER=''.join(f'if ($v instance of xs:{t}) then ("v{t}",concat("s",string($v))) else ' for t in DERIVED)
+
 ROOT=COMPILER.parents[2]/'third_party/qt4tests'
 NS='{http://www.w3.org/2010/09/qt-fots-catalog}'
 CARRIER='''declare variable $case as xs:integer external;
 declare function local:encode($items as item()*) as xs:string* {
   for $v in $items return
-    if ($v instance of xs:string) then concat("s",string($v))
+    @derived@if ($v instance of xs:string) then concat("s",string($v))
     else if ($v instance of xs:anyURI) then concat("u",string($v))
     else if ($v instance of xs:untypedAtomic) then concat("t",string($v))
     else if ($v instance of xs:boolean) then concat("b",string($v))
@@ -41,7 +50,7 @@ declare function local:encode($items as item()*) as xs:string* {
       ("{", for $key in map:keys($v) return (local:encode($key),"(",local:encode($v($key)),")"), "}")
     else "?"
 };
-'''
+'''.replace('@derived@',DERIVED_ENCODER)
 def reconstruct(tokens):
     """Decode self-delimiting carrier words into XQuery for the reference evaluator."""
     constructors = dict(s='string', u='anyURI', t='untypedAtomic', b='boolean',
@@ -68,6 +77,10 @@ def reconstruct(tokens):
 
     def item():
         token = take()
+        if token.startswith('v') and token[1:] in DERIVED:
+            lexical=take()
+            if not lexical.startswith('s'):raise ValueError('invalid derived atomic carrier')
+            return 'xs:'+token[1:]+'('+xq(lexical[1:])+')'
         if token=='Q':
             uri,lexical=take(),take()
             if not uri.startswith('u') or not lexical.startswith('s'):
@@ -98,12 +111,12 @@ def assertion(n):
     if k=='assert-true':return 'deep-equal($result,true())'
     if k=='assert-false':return 'deep-equal($result,false())'
     if k=='assert-type':
-        # Subtype annotations are lost on the atomic wire. Compound types built
-        # only from preserved types can still be checked by the reference engine.
+        # Check only types that survive the result transport.
         types = re.findall(r'[A-Za-z_][A-Za-z0-9_.:-]*', v)
         preserved = {'xs:string','xs:boolean','xs:decimal','xs:integer','xs:float','xs:double',
                      'xs:anyURI','xs:QName','xs:untypedAtomic','xs:hexBinary','xs:base64Binary','xs:anyAtomicType','xs:numeric','item',
                      'as','empty-sequence','array','map','function'}
+        preserved.update('xs:'+name for name in DERIVED)
         if set(types) - preserved:
             raise ValueError('type assertion outside result carrier')
         return '$result instance of '+v

@@ -19,6 +19,15 @@ static void sem_type(sxml_type_identifier type) {
     TYPE(NONE,"none"); TYPE(ITEM,"item"); TYPE(JSON_NODE,"jnode"); TYPE(FUNCTION,"function"); TYPE(XS_QNAME,"qname"); TYPE(NODE,"node"); TYPE(DOCUMENT_NODE,"document");
     TYPE(ELEMENT_NODE,"element"); TYPE(ATTRIBUTE_NODE,"attribute");
     TYPE(XS_NUMERIC,"numeric"); TYPE(XS_FLOAT,"float"); TYPE(XS_DOUBLE,"double"); TYPE(XS_INTEGER,"integer"); TYPE(XS_DECIMAL,"decimal"); TYPE(XS_STRING,"string"); TYPE(XS_UNTYPED_ATOMIC,"untypedAtomic"); TYPE(XS_ANY_URI,"anyURI"); TYPE(XS_BOOLEAN,"boolean");
+    TYPE(XS_NORMALIZED_STRING,"normalizedString");
+    TYPE(XS_TOKEN,"token");
+    TYPE(XS_LANGUAGE,"language");
+    TYPE(XS_NMTOKEN,"NMTOKEN");
+    TYPE(XS_NAME,"Name");
+    TYPE(XS_NCNAME,"NCName");
+    TYPE(XS_ID,"ID");
+    TYPE(XS_IDREF,"IDREF");
+    TYPE(XS_ENTITY,"ENTITY");
     TYPE(XS_NON_POSITIVE_INTEGER,"nonPositiveInteger");
     TYPE(XS_NEGATIVE_INTEGER,"negativeInteger");
     TYPE(XS_LONG,"long");
@@ -276,7 +285,19 @@ static void sem_values(sxml_sequence s) {
             fputs("\"/>",stdout);
         } else if (d.datum_kind==SXML_DATUM_KIND_STRING) {
             uint32_t t=sxml_item_get_type_annotation(item).index;
-            printf("<%s hex=\"",t==SXML_TYPE_XS_UNTYPED_ATOMIC?"untypedAtomic":t==SXML_TYPE_XS_ANY_URI?"anyURI":"string");
+            const char *tag=t==SXML_TYPE_XS_UNTYPED_ATOMIC?"untypedAtomic":t==SXML_TYPE_XS_ANY_URI?"anyURI":"string";
+            switch (t) {
+            case SXML_TYPE_XS_NORMALIZED_STRING: tag="normalizedString";break;
+            case SXML_TYPE_XS_TOKEN: tag="token";break;
+            case SXML_TYPE_XS_LANGUAGE: tag="language";break;
+            case SXML_TYPE_XS_NMTOKEN: tag="NMTOKEN";break;
+            case SXML_TYPE_XS_NAME: tag="Name";break;
+            case SXML_TYPE_XS_NCNAME: tag="NCName";break;
+            case SXML_TYPE_XS_ID: tag="ID";break;
+            case SXML_TYPE_XS_IDREF: tag="IDREF";break;
+            case SXML_TYPE_XS_ENTITY: tag="ENTITY";break;
+            }
+            printf("<%s hex=\"",tag);
             for(size_t k=0;k<d.datum_details.string.utf8.byte_count;++k)printf("%02x",d.datum_details.string.utf8.bytes[k]);
             fputs("\"/>",stdout);
         } else fputs("<opaque/>",stdout);

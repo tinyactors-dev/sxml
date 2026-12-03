@@ -6,6 +6,7 @@ and value sequence. This layout is private to the checked-IR backend.
 """
 from .frontend import need
 from .integer_types import TYPES as INTEGER_TYPES
+from .string_types import TYPES as STRING_TYPES
 from .ir import Block, node, lit, reg, op, call, read, element
 
 INT, STR, BOOL, NODE, ARRAY, MAP, CLOSURE, QNAME = range(1,9)
@@ -33,7 +34,8 @@ def both(x,y): return op('and',x,y)
 def either(x,y): return op('not',both(op('not',x),op('not',y)))
 def binary_kind(k):return either(eq(k,lit(HEX)),eq(k,lit(BASE64)))
 def floating(k):return either(eq(k,lit(FLOAT)),eq(k,lit(DOUBLE)))
-def string_kind(k):return either(eq(k,lit(STR)),either(eq(k,lit(URI)),eq(k,lit(UNTYPED))))
+def xs_string(k):return either(eq(k,lit(STR)),both(op('ge',k,lit(18)),op('le',k,lit(26))))
+def string_kind(k):return either(xs_string(k),either(eq(k,lit(URI)),eq(k,lit(UNTYPED))))
 def nonzero(x): return op('ne',x,lit(0))
 def box(b,kind,val):
     fields=[lit(kind),val]
@@ -52,7 +54,7 @@ def single(b,s):
     require(b,eq(read(s),lit(1)))
     return b.bind(element(s,lit(0)))
 def typed(b,it,k):
-    require(b,eq(read(it),lit(k)))
+    require(b,xs_string(read(it)) if k==STR else eq(read(it),lit(k)))
     return b.bind(data(it))
 def vector_space(b,n):
     p=b.bind(op('alloc',add1(n)));b.write(p,lit(0),n);return p
@@ -136,6 +138,8 @@ class Compiler:
                     coeff=self.atomic_constant(INT,int(magnitude))
                 k,v=DEC,integer(self.struct([integer(coeff),len(frac)]))
             elif x.tag in ('string','anyURI','untypedAtomic'): k,v=TAGS[x.tag],integer(self.string(bytes.fromhex(x.get('hex')).decode()))
+            elif x.tag in STRING_TYPES:
+                k=STRING_TYPES[x.tag][0];v=integer(self.string(bytes.fromhex(x.get('hex')).decode()))
             elif x.tag=='boolean': k,v=BOOL,int(x.get('value'))
             elif x.tag=='qname':
                 k,v=QNAME,integer(self.struct([integer(self.string(x.get('name'))),integer(self.string(x.get('uri'))),integer(self.string(x.get('prefix','')))]))
@@ -633,6 +637,10 @@ class Compiler:
             from .integers import numeric
             return numeric(read(it))
         if typ=='function':return either(eq(read(it),lit(ARRAY)),either(eq(read(it),lit(MAP)),eq(read(it),lit(CLOSURE))))
+        if typ=='string':return xs_string(read(it))
+        if typ in STRING_TYPES:
+            lo,hi=STRING_TYPES[typ]
+            return both(op('ge',read(it),lit(lo)),op('le',read(it),lit(hi)))
         if typ in TAGS:return eq(read(it),lit(TAGS[typ]))
         if typ.startswith(('member-type-','entry-type-')):
             array=typ.startswith('member-type-')
@@ -673,7 +681,7 @@ class Compiler:
             return call(symbol,it)
         if typ.startswith('enum-'):
             test=b.bind(lit(0))
-            string=b.branch(eq(read(it),lit(STR)))
+            string=b.branch(xs_string(read(it)))
             for member in self.unit.find(f"enum[@id='{typ}']"):
                 string.branch(call('string_eq',data(it),self.string(member.get('text')))).set(test,lit(1))
             return test
@@ -702,7 +710,7 @@ class Compiler:
         typ=n.get('type');occ=int(n.get('occurrence'))
         need(occ in (1,2,3,6,7),'unknown occurrence')
         atomic_types=('hexBinary','base64Binary','atomic','numeric','string','integer','decimal','boolean','anyURI','untypedAtomic','float','double')
-        if n.tag=='coerce' and (typ in INTEGER_TYPES or typ in atomic_types):
+        if n.tag=='coerce' and (typ in INTEGER_TYPES or typ in STRING_TYPES or typ in atomic_types):
             s=b.bind(call('atomizeSeq',s))
             if typ not in ('atomic','untypedAtomic'):
                 original=s;s=b.bind(original);needed=b.bind(lit(0))
@@ -758,7 +766,7 @@ class Compiler:
         from .decimals import number_kind
         typ=n.get('type');subtype=typ if typ in INTEGER_TYPES else None
         if subtype:typ='integer'
-        need(typ in ('hexBinary','base64Binary','boolean','string','integer','decimal','anyURI','untypedAtomic','float','double'),'cast to '+typ)
+        need(typ in STRING_TYPES or typ in ('hexBinary','base64Binary','boolean','string','integer','decimal','anyURI','untypedAtomic','float','double'),'cast to '+typ)
         test=n.tag=='castable';optional=n.get('optional')=='1';out=b.bind(self.empty)
         if test:
             out=b.bind(value(b,BOOL,lit(0)))
@@ -777,9 +785,13 @@ class Compiler:
         if not test:require(b,op('le',read(s),lit(1)))
         one=b.branch(eq(read(s),lit(1)));it=one.bind(element(s,lit(0)));k=one.bind(read(it));v=one.bind(data(it))
         converted=one.bind(lit(0))
-        if typ in ('hexBinary','base64Binary'):
+        if typ in STRING_TYPES:
+            from .string_types import convert
+            one.set(converted,convert(one,typ,one.bind(call('itemText',it))))
+            if not test:require(one,converted,'FORG0001')
+        elif typ in ('hexBinary','base64Binary'):
             binary=one.branch(binary_kind(k));binary.set(converted,box(binary,TAGS[typ],v))
-            text=one.branch(either(eq(k,lit(STR)),eq(k,lit(UNTYPED))))
+            text=one.branch(either(xs_string(k),eq(k,lit(UNTYPED))))
             text.set(converted,call('parseHex' if typ=='hexBinary' else 'parseBase64',v))
         elif typ in ('float','double'):
             one.set(converted,call('toFloating',lit(TAGS[typ]),it))
@@ -787,18 +799,18 @@ class Compiler:
             one.branch(eq(k,lit(DEC))).set(converted,it)
             integer=one.branch(numeric(k));integer.set(converted,call('makeDecimal',it,lit(0)))
             boolean=one.branch(eq(k,lit(BOOL)));boolean.set(converted,call('makeDecimal',box(boolean,INT,v),lit(0)))
-            one.branch(either(eq(k,lit(STR)),eq(k,lit(UNTYPED)))).set(converted,call('parseDecimal',v))
+            one.branch(either(xs_string(k),eq(k,lit(UNTYPED)))).set(converted,call('parseDecimal',v))
         elif typ=='integer':
             dec=one.branch(eq(k,lit(DEC)));dec.set(converted,call('numberOp',lit(3),it,box(dec,INT,lit(1))))
             one.branch(numeric(k)).set(converted,it)
             boolean=one.branch(eq(k,lit(BOOL)));boolean.set(converted,box(boolean,INT,v))
-            text=one.branch(either(eq(k,lit(STR)),eq(k,lit(UNTYPED))));text.set(converted,call('parseInteger',v))
+            text=one.branch(either(xs_string(k),eq(k,lit(UNTYPED))));text.set(converted,call('parseInteger',v))
         elif typ=='boolean':
             dec=one.branch(eq(k,lit(DEC)));coeff=dec.bind(read(v))
             dec.set(converted,box(dec,BOOL,either(op('ne',read(coeff),lit(INT)),nonzero(data(coeff)))))
             num=one.branch(numeric(k));num.set(converted,box(num,BOOL,either(op('ne',k,lit(INT)),nonzero(v))))
             one.branch(eq(k,lit(BOOL))).set(converted,it)
-            text=one.branch(either(eq(k,lit(STR)),eq(k,lit(UNTYPED))));lex=text.bind(call('normalize',v))
+            text=one.branch(either(xs_string(k),eq(k,lit(UNTYPED))));lex=text.bind(call('normalize',v))
             for word,bit in [('1',1),('true',1),('0',0),('false',0)]:
                 hit=text.branch(call('string_eq',lex,self.string(word)));hit.set(converted,box(hit,BOOL,lit(bit)))
         elif typ=='anyURI':
@@ -829,7 +841,7 @@ class Compiler:
         if test:one.set(out,value(one,BOOL,nonzero(converted)))
         else:
             invalid=one.branch(op('not',converted))
-            invalid.branch(either(eq(k,lit(STR)),eq(k,lit(UNTYPED)))).bind(fail('FORG0001'))
+            invalid.branch(either(xs_string(k),eq(k,lit(UNTYPED)))).bind(fail('FORG0001'))
             invalid.bind(fail('XPTY0004'))
             one.set(out,one.vector([converted]))
         return out
@@ -960,9 +972,13 @@ class Compiler:
         if ns=='fn' and name=='function-name' and arity==1:
             self.uses_function_name=True
             return b.bind(call('functionName',single(b,s)))
-        if ns=='fn' and name=='namespace-uri-from-QName' and arity==1:
+        if ns=='fn' and name in ('local-name-from-QName','prefix-from-QName','namespace-uri-from-QName') and arity==1:
             out=b.bind(self.empty);yes=b.branch(read(s));q=typed(yes,single(yes,s),QNAME)
-            yes.set(out,value(yes,URI,data(q)));return out
+            if name=='namespace-uri-from-QName':yes.set(out,value(yes,URI,data(q)))
+            else:
+                part=read(q) if name=='local-name-from-QName' else field(q,2)
+                found=yes.branch(read(part));found.set(out,value(found,STRING_TYPES['NCName'][0],part))
+            return out
         if ns=='operator':
             from .operators import invoke
             return invoke(self,b,name,args,default)

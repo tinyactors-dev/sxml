@@ -1,7 +1,7 @@
 """Checked numeric semantics around the target's binary32/binary64 instructions."""
 from .ir import call, lit, op, read, reg
 from .semantic import (BOOL, DEC, DOUBLE, FLOAT, INT, NEG, STR, UNTYPED, WIDE,
-                       both, data, either, eq, floating, require, result)
+                       both, data, xs_string, either, eq, floating, require, result)
 
 Z, ONE = lit(0), lit(1)
 
@@ -21,7 +21,7 @@ def register(c):
     b.branch(either(eq(k,lit(INT)),eq(k,lit(BOOL)))).set(p,op('fp-calc',single,lit(12),v,Z))
     text=b.branch(either(eq(k,lit(DEC)),either(eq(k,lit(WIDE)),eq(k,lit(NEG)))))
     text.set(p,op('fp-parse',single,call('itemText',it)))
-    b.branch(either(eq(k,lit(STR)),eq(k,lit(UNTYPED)))).set(p,op('fp-parse',single,v))
+    b.branch(either(xs_string(k),eq(k,lit(UNTYPED)))).set(p,op('fp-parse',single,v))
     result(b.branch(op('not',p)),Z);result(b,b.record([tag,p]))
 
     b=c.helper('floatDecimal',['item','form']);it=reg('item')
