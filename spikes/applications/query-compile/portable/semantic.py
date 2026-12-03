@@ -89,6 +89,9 @@ class Compiler:
         self.enclosing_namespaces=()
         self.unicode_collation=any(m.get('collation')==UNICODE_CASE for m in self.modules)
         self.cs={n.get('id'):n for n in unit.findall('constant')}
+        from .static_parameters import demands
+        self.static_parameters=demands(self.fns)
+        self.specializations={}
         self.todo=[]
         self.used=set()
         self.closures=set()
@@ -198,12 +201,24 @@ class Compiler:
     def fn(self,id):
         need(id in self.fns,'missing semantic function '+str(id))
         if id not in self.used:
-            self.used.add(id);self.todo.append(id)
+            self.used.add(id);self.todo.append((id,'proc'+id,()))
         return 'proc'+id
 
     def invoke(self,b,id,args,active=None):
         need(len(args)==int(self.fns[id].get('arity'))+len(self.fns[id][0]),'static call arity mismatch')
-        return b.bind(call(self.fn(id),self.state,active if active is not None else reg('active'),*args))
+        from .static_parameters import bindings
+        fixed=bindings(self,id,args)
+        if fixed:
+            variants=self.specializations.setdefault(id,{})
+            if fixed not in variants:
+                symbol='proc'+id+'bound'+str(len(variants))
+                variants[fixed]=symbol
+                self.todo.append((id,symbol,fixed))
+            symbol=variants[fixed]
+            configured=dict(fixed)
+            args=[arg for i,arg in enumerate(args) if i not in configured]
+        else:symbol=self.fn(id)
+        return b.bind(call(symbol,self.state,active if active is not None else reg('active'),*args))
 
     def error_number(self,name,uri=ERROR_URI):
         name=name if uri==ERROR_URI else 'Q{'+uri+'}'+name
@@ -477,8 +492,10 @@ class Compiler:
             raise ValueError(f'line {n.get("line")}, column {n.get("column")}, {n.tag}: {exc}') from exc
 
     def bind_local(self,n,env,b):
+        from .integer_ranges import alias
         local=dict(env)
-        bound=self.expr(n[0],env,b)
+        source=env.get(alias(n[0]))
+        bound=source if source in self.range_values else self.expr(n[0],env,b)
         if n[0] in self.range_producers:self.range_values.add(bound)
         local[n.get('slot')]=bound
         return local
@@ -612,7 +629,12 @@ class Compiler:
                     word_op='div' if name=='integer_divide' else 'mod'
                     result(small,value(small,INT,op(word_op,data(element(s,lit(0))),lit(divisor))))
                 return self.binary(name,bb,s,t,self.default_collation(n))
-            return self.operation(b,(tag,name,divisor,self.default_collation(n)),[a(0),a(1)],lower)
+            operands=[a(0),a(1)]
+            if name=='concatenate':
+                from .static_strings import fold
+                joined=fold(self,'concat',operands)
+                if joined is not None:return joined
+            return self.operation(b,(tag,name,divisor,self.default_collation(n)),operands,lower)
         if tag=='sort':return self.sort(n,env,b,a(0))
         if tag=='array_constructor':
             if n.get('form')=='square': members=b.vector([a(i) for i in range(len(n))])
@@ -2119,11 +2141,14 @@ class Compiler:
                 break
             if not self.todo:
                 id=sorted(self.modes-done_modes)[0];done_modes.add(id);self.dispatch_mode(id);continue
-            id=self.todo.pop();f=self.fns[id];self.module=int(f.get('module','0'))
+            id,symbol,fixed=self.todo.pop();f=self.fns[id];self.module=int(f.get('module','0'))
             slots=[str(i+1) for i in range(int(f.get('arity'))+len(f[0]))]
             if id=='1':slots.extend(f.get(k) for k in ('item','position','size') if f.get(k)!='0')
-            names=['p'+i for i in slots];b=self.helper('proc'+id,['state','active',*names])
-            env={s:reg(p) for s,p in zip(slots,names)}
+            fixed_slots={slots[i]:lit(pointer) for i,pointer in fixed}
+            live=[slot for slot in slots if slot not in fixed_slots]
+            names=['p'+i for i in live];b=self.helper(symbol,['state','active',*names])
+            env={s:reg(p) for s,p in zip(live,names)}
+            env.update(fixed_slots)
             self.current_function=f
             if any(n.get('function')==id for n in f[1].iter('static_call')):
                 outer=[];root=f[1]

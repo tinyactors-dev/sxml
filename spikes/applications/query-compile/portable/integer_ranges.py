@@ -1,12 +1,19 @@
 """Keep integer ranges compact when a consumer can observe their extent directly."""
 from .ir import call, element, lit, node, op, read
 from .integers import numeric
-from .semantic import (BOOL, INT, add1, both, box, data, eq, field, require, single,
+from .semantic import (BOOL, INT, STR, add1, both, box, data, either, eq, field, require, single,
                        value, vector_space)
 
-UNARY = {'count', 'empty', 'exists', 'head', 'foot'}
+UNARY = {'count', 'empty', 'exists', 'head', 'foot', 'codepoints-to-string'}
 EDGES = {'starts-with-subsequence', 'ends-with-subsequence'}
 SEARCH = EDGES | {'contains-subsequence'}
+
+
+def alias(expr):
+    if (expr.tag == 'atom' or expr.tag == 'coerce' and expr.get('type') == 'integer' and
+        expr.get('occurrence') == '7') and len(expr) == 1 and expr[0].tag == 'slot':
+        return expr[0].get('id')
+    return None
 
 
 def candidates(functions):
@@ -19,9 +26,17 @@ def candidates(functions):
             name = n.get('builtin')
             if name in UNARY or name in SEARCH and len(n) == 2:
                 slots.update(arg.get('id') for arg in n if arg.tag == 'slot')
-        for binding in function.iter('let'):
-            if binding.get('slot') in slots and binding[0].tag == 'binary' and binding[0].get('op') == 'range':
-                selected.add(binding[0])
+        bindings = {n.get('slot'): n[0] for n in function.iter('let')}
+        pending = list(slots)
+        while pending:
+            expr = bindings.get(pending.pop())
+            if expr is None:
+                continue
+            if expr.tag == 'binary' and expr.get('op') == 'range':
+                selected.add(expr)
+            elif (source := alias(expr)) is not None and source not in slots:
+                slots.add(source)
+                pending.append(source)
     return selected
 
 
@@ -72,6 +87,22 @@ def consume(c, n, env, b):
         return None
     size = field(span, 2)
     nonempty = op('ne', call('integerOrder', size, c.integer_literal(0)), lit(1))
+    if name == 'codepoints-to-string' and len(n) == 1:
+        from .character_refs import RANGES
+        out = b.bind(c.empty_string)
+        present = b.branch(nonempty)
+        lo, hi = read(span), field(span, 1)
+        require(present, both(eq(read(lo), lit(INT)), eq(read(hi), lit(INT))), 'FOCH0001')
+        first, last = data(lo), data(hi)
+        valid = lit(0)
+        for low, high in RANGES:
+            valid = either(valid, both(op('ge', first, lit(low)), op('le', last, lit(high))))
+        require(present, valid, 'FOCH0001')
+        length = data(size)
+        text = vector_space(present, length)
+        present.loop(length, lambda bb, i: bb.write(text, add1(i), op('add', first, i)))
+        present.set(out, text)
+        return value(b, STR, out)
     if name in UNARY and len(n) == 1:
         if name == 'count': return b.vector([size])
         if name in ('empty', 'exists'):
@@ -89,7 +120,6 @@ def consume(c, n, env, b):
         last = call('integerOrder', field(span, 1), field(needle, 1))
         left = eq(first, lit(1)) if name == 'starts-with-subsequence' else op('le', first, lit(1))
         right = eq(last, lit(1)) if name == 'ends-with-subsequence' else op('ge', last, lit(1))
-        from .semantic import either
         return value(b, BOOL, either(empty, both(nonempty, both(left, right))))
     if name not in EDGES:
         return None

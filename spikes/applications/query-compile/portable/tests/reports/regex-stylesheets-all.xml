@@ -1,0 +1,29 @@
+<conformance revision="d5d277d5d3680f04919d2aa54207253c684cb0b8" targets="all" passed="43" failed="17" skipped="8" optimization="0" timeout="240.0">
+  <suite name="insn/analyze-string" passed="43" failed="17" skipped="8">
+    <failed case="analyze-string-001">line 14, column 9, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <failed case="analyze-string-002">line 15, column 9, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <failed case="analyze-string-003">line 14, column 9, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <failed case="analyze-string-005">line 13, column 9, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <skipped case="analyze-string-045">dependency spec XSLT20</skipped>
+    <skipped case="analyze-string-046">dependency spec XSLT20</skipped>
+    <skipped case="analyze-string-047">dependency spec XSLT20</skipped>
+    <failed case="analyze-string-063">line 22, column 13, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <failed case="analyze-string-072">line 17, column 13, static_call: unsupported function other:format-place-marker</failed>
+    <skipped case="analyze-string-080">requires one principal stylesheet</skipped>
+    <failed case="analyze-string-082">fn:transform:14:36: err:FODC0016: External resources are not available to an untrusted call (F&amp;O 4.0, fn:load-xquery-module)</failed>
+    <skipped case="analyze-string-084">additional source configuration</skipped>
+    <failed case="analyze-string-085">fn:transform:14:46: err:XPTY0004: The context item of an axis step is not a node (XPath 4.0, section 4.7.4: XPTY0004, formerly XPTY0020)</failed>
+    <skipped case="analyze-string-090a">dependency spec XSLT20</skipped>
+    <skipped case="analyze-string-091a">dependency spec XSLT20</skipped>
+    <failed case="analyze-string-096">line 11, column 13, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <failed case="analyze-string-097">line 8, column 17, static_call: unsupported function analyze-string#2</failed>
+    <failed case="analyze-string-097a">line 8, column 17, static_call: unsupported function analyze-string#2</failed>
+    <failed case="analyze-string-098">line 18, column 5, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <skipped case="analyze-string-101a">dependency spec XSLT30</skipped>
+    <failed case="analyze-string-401">line 13, column 7, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <failed case="analyze-string-405">line 16, column 7, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <failed case="analyze-string-406">line 16, column 7, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <failed case="analyze-string-407">line 16, column 7, static_call: unsupported function xslt-private:analyze-segments</failed>
+    <failed case="analyze-string-408">line 17, column 13, static_call: unsupported function other:format-place-marker</failed>
+  </suite>
+</conformance>

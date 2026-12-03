@@ -1,0 +1,39 @@
+<conformance revision="d5d277d5d3680f04919d2aa54207253c684cb0b8" targets="all" passed="423" failed="3" skipped="28" optimization="0" timeout="240.0">
+  <suite name="fn/analyze-string" passed="36" failed="0" skipped="13">
+    <skipped case="analyzeString-020">dependency</skipped>
+    <skipped case="analyzeString-021">dependency</skipped>
+    <skipped case="analyzeString-024">environment requires a resource or unsupported context</skipped>
+    <skipped case="analyzeString-025">environment requires a resource or unsupported context</skipped>
+    <skipped case="analyzeString-031">live assertion unavailable or unsuccessful in reference evaluator</skipped>
+    <skipped case="analyzeString-032">live assertion unavailable or unsuccessful in reference evaluator</skipped>
+    <skipped case="analyzeString-033">live assertion unavailable or unsuccessful in reference evaluator</skipped>
+    <skipped case="analyzeString-034">live assertion unavailable or unsuccessful in reference evaluator</skipped>
+    <skipped case="analyzeString-035">live assertion unavailable or unsuccessful in reference evaluator</skipped>
+    <skipped case="analyzeString-036">dependency</skipped>
+    <skipped case="analyzeString-037">dependency</skipped>
+    <skipped case="analyzeString-040">live assertion unavailable or unsuccessful in reference evaluator</skipped>
+    <skipped case="analyzeString-903">dependency</skipped>
+  </suite>
+  <suite name="fn/matches" passed="202" failed="0" skipped="5">
+    <skipped case="K-MatchesFunc-3">dependency</skipped>
+    <skipped case="K2-MatchesFunc-16">dependency</skipped>
+    <skipped case="K2-MatchesFunc-16a">dependency</skipped>
+    <skipped case="fn-matches-50">dependency</skipped>
+    <skipped case="fn-matches-50a">dependency</skipped>
+  </suite>
+  <suite name="fn/replace" passed="185" failed="3" skipped="10">
+    <skipped case="K-ReplaceFunc-3">dependency</skipped>
+    <skipped case="K-ReplaceFunc-5">dependency</skipped>
+    <failed case="K2-ReplaceFunc-8">line 3, column 13, static_call: unsupported function replace#3</failed>
+    <skipped case="cbcl-fn-replace-002">dependency</skipped>
+    <skipped case="cbcl-fn-replace-003">dependency</skipped>
+    <skipped case="cbcl-fn-replace-004">dependency</skipped>
+    <skipped case="cbcl-fn-replace-005">dependency</skipped>
+    <failed case="fn-replace-110">line 26, column 119, static_call: unsupported function replace#3</failed>
+    <failed case="fn-replace-113">line 28, column 26, static_call: unsupported function function-lookup#5</failed>
+    <skipped case="fn-replace-306">dependency</skipped>
+    <skipped case="fn-replace-307">dependency</skipped>
+    <skipped case="fn-replace-308">dependency</skipped>
+    <skipped case="fn-replace-6">dependency</skipped>
+  </suite>
+</conformance>

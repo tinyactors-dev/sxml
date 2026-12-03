@@ -1,0 +1,3 @@
+<conformance revision="ded312eef563ba3277b2029843de6c11284c3d7d" targets="all" passed="30" failed="0" skipped="0" optimization="0" timeout="240.0">
+  <suite name="fn/regex" passed="30" failed="0" skipped="0" />
+</conformance>
