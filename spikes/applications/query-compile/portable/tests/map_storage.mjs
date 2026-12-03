@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+
+const out=resolve(process.argv[2]);
+const W=globalThis.WebAssembly;
+globalThis.WebAssembly=undefined;
+const app=await import(pathToFileURL(join(out,'app.mjs')));
+assert.deepEqual(app.contract.maps.javascriptImports,['store']);
+assert.throws(()=>app.run(7),/maps.store/);
+let jsCalls=0;
+const options={maps:{store(words,entries){
+  const next=words[0], size=words[entries];
+  words[0]+=size+1;
+  words[next]=size;
+  for(let i=0;i<size;i++)words[next+i+1]=words[entries+size-i];
+  jsCalls++;
+  return next;
+}}};
+assert.equal(app.run(7,65536,options),26);
+assert.equal(app.createRunner(options).run(7),26);
+assert.ok(jsCalls>=6);
+assert.throws(()=>app.run(7,65536,{maps:{store:()=>-1}}),e=>e.code===1);
+globalThis.WebAssembly=W;
+const mod=new W.Module(readFileSync(join(out,'app.wasm')));
+assert.deepEqual(W.Module.imports(mod),[{module:'env',name:'app_map_store',kind:'function'}]);
+let stores=0;
+const instance=new W.Instance(mod,{env:{app_map_store(base,capacity,entries){
+  const words=new Uint32Array(instance.exports.memory.buffer,base,capacity);
+  const size=words[entries], next=words[0];
+  assert.ok(next+size+1<=capacity);
+  words[0]+=size+1;
+  words[next]=size;
+  for(let i=0;i<size;i++)words[next+i+1]=words[entries+size-i];
+  stores++;
+  return next;
+}}});
+assert.equal(app.createRunner({},instance).run(7),26);
+assert.ok(stores>=3);

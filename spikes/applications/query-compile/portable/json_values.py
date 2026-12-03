@@ -172,7 +172,7 @@ def register(c,configured):
     space(container,p);next_ch=container.bind(peek(p))
     empty=container.branch(either(both(object_flag,eq(next_ch,lit(125))),
                                   both(op('not',object_flag),eq(next_ch,lit(93)))))
-    advance(empty,p);empty.set(parsed,empty.vector([empty.record([op('add',lit(ARRAY),object_flag),c.empty])]))
+    advance(empty,p);empty.set(parsed,empty.vector([empty.record([op('add',lit(ARRAY),object_flag),op('map-store',object_flag,c.empty)])]))
     empty.set(frame,read(frame));empty.set(state,lit(2))
     filled=empty.child(node('else'));filled.set(state,object_flag);filled.body.append(node('continue'))
     leaf=container.child(node('else'))
@@ -199,7 +199,7 @@ def register(c,configured):
     push(obj.child(node('else')),members,parsed)
     end=take(loop,p);comma=loop.branch(eq(end,lit(44)));comma.set(state,object_flag);comma.body.append(node('continue'))
     syntax(loop,either(both(object_flag,eq(end,lit(125))),both(op('not',object_flag),eq(end,lit(93)))))
-    table=finish(loop,members);loop.set(parsed,loop.vector([loop.record([op('add',lit(ARRAY),object_flag),table])]))
+    table=finish(loop,members);loop.set(parsed,loop.vector([loop.record([op('add',lit(ARRAY),object_flag),op('map-store',object_flag,table)])]))
     loop.set(frame,read(frame));loop.set(state,lit(2))
     result(b,fail('FOJS0001'))
     return name

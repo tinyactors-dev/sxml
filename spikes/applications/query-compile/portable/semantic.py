@@ -41,7 +41,7 @@ def xs_string(k):return either(eq(k,lit(STR)),both(op('ge',k,lit(18)),op('le',k,
 def string_kind(k):return either(xs_string(k),either(eq(k,lit(URI)),eq(k,lit(UNTYPED))))
 def nonzero(x): return op('ne',x,lit(0))
 def box(b,kind,val):
-    fields=[lit(kind),val]
+    fields=[lit(kind),op('map-store',lit(1),val) if kind==MAP else val]
     if b.integer_annotations and kind in (INT,NEG,WIDE):fields.append(lit(0))
     return b.record(fields)
 def value(b,k,v): return b.vector([box(b,k,v)])

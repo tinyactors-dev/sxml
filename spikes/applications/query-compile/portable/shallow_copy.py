@@ -55,7 +55,7 @@ def register(c):
         each(obj,data(pairmap),put)
 
     each(build,content,add)
-    build.set(new_value,build.vector([build.record([container,finish(build,members)])]))
+    build.set(new_value,build.vector([build.record([container,op('map-store',eq(container,lit(MAP)),finish(build,members))])]))
     copied=j.bind(call('jRoot',new_value))
     j.write(data(copied),lit(4),field(data(item),4))
     result(j,j.vector([copied]))

@@ -116,7 +116,7 @@ export function createRunner(options={},instance) {
           if(e) {if(!e.app_init(base,words.length)) throw Object.assign(RangeError("arena too small"),{code:2});}
           else initWords(words);
           const data=codec(contract,words,mapHandles), argument=data.put(contract.input,input);
-          const result=e?e.app_run(base,words.length,argument):runWords(words,argument);
+          const result=e?e.app_run(base,words.length,argument):runWords(words,argument,options.maps?.store);
           if(words[1])throw Object.assign(Error("portable query error "+words[1]),{code:words[1]});
           return data.get(contract.output,result);
         } catch(error) {

@@ -98,7 +98,10 @@ import re
 
 
 def emit(program,js,selections=None,map_config=None):
-    host_maps = not js and map_config is not None and map_config["native"]=="host"
+    map_operations=set()
+    if map_config:
+        if not js and map_config["native"]=="host":map_operations.update(('map-create','map-entries'))
+        if map_config.get('internal-javascript' if js else 'internal-native')=='host-table':map_operations.add('map-store')
     if selections is None: selections={}
     lines=[]
     add=lines.append
@@ -134,12 +137,14 @@ def emit(program,js,selections=None,map_config=None):
             if fmt=='f64':return f'fp_store(c,0,{value})'
             return f'fp_single_bits({value})' if js else f'(FP32){{.f={value}}}.u'
         es=[expression(c) for c in n]
-        if k in ('map-entries','map-create'):
-            if not host_maps:
-                return es[0]
+        if k in ('map-entries','map-create','map-store'):
+            if k not in map_operations:
+                return es[-1]
             symbol = 'app_' + k.replace('-','_')
             selections[symbol] = selections.get(symbol,0)+1
-            return f'host_{symbol}(c,{es[0]})'
+            stored=f'host_{symbol}(c,{es[-1]})'
+            if k=='map-store' and n[0].tag!='literal':return f'({es[0]} ? {stored} : {es[-1]})'
+            return stored if k!='map-store' or es[0]!='0' else es[-1]
         if k=='fp-math':
             name=n.get('name')
             primitive=('Math.' if js else 'fm_')+('pow' if name=='exp10' else name)
@@ -238,10 +243,17 @@ def emit(program,js,selections=None,map_config=None):
     mark(program.get('entry'))
     functions=[f for name,f in table.items() if name in used]
     add(JS_HEADER if js else C_HEADER)
-    if host_maps:
-        for operation in ('map-entries','map-create'):
+    if map_operations:
+        for operation in sorted(map_operations):
             if any(f.find('.//'+operation) is not None for f in functions):
                 symbol = 'app_' + operation.replace('-','_')
+                if js:
+                    add('function host_app_map_store(c,v) {')
+                    add('    const p=c.p,before=p[0],count=rd(c,v),r=c.storeMap(p,v);')
+                    add('    if(p[1])return bad(c,p[1]);')
+                    add('    if(p[0]<before || p[0]>p.length || !Number.isInteger(r) || r<2 || r>=p[0] || count>p[0]-r-1 || p[r]!==count)return bad(c,1);')
+                    add('    return r;\n}')
+                    continue
                 add('#if defined(__wasm__)')
                 add(f'__attribute__((import_module("env"),import_name("{symbol}")))')
                 add('#endif')
@@ -249,9 +261,11 @@ def emit(program,js,selections=None,map_config=None):
                 add(f'static uint32_t host_{symbol}(Ctx *c,uint32_t v) {{')
                 add('    if(c->error)return 0;')
                 add('    uint32_t before=c->p[0];')
+                if operation=='map-store':add('    uint32_t count=rd(c,v); if(c->error)return 0;')
                 add(f'    uint32_t r={symbol}(c->p,c->cap,v);')
                 add('    if(c->p[1])return bad(c,c->p[1]);')
                 add('    if(c->p[0]<before || c->p[0]>c->cap)return bad(c,1);')
+                if operation=='map-store':add('    if(r<2 || r>=c->p[0] || count>c->p[0]-r-1 || c->p[r]!=count)return bad(c,1);')
                 add('    return r;\n}')
     if any(n.tag.startswith('fp-') for f in functions for n in f.iter()):
         helpers=Path(__file__).with_name('ieee.js.in' if js else 'ieee.c.in').read_text()
@@ -298,9 +312,12 @@ def emit(program,js,selections=None,map_config=None):
             add('    --c->depth; return c->error ? 0u : result;\n}')
     entry=func(program.get('entry'))
     if js:
-        add('export function runWords(p,input){')
+        imports_store='app_map_store' in selections
+        add('export function runWords(p,input'+(',storeMap' if imports_store else '')+'){')
+        if imports_store:add('  if(typeof storeMap!=="function")throw TypeError("internal map storage requires maps.store");')
         add('  if(!(p instanceof Uint32Array)||p.length<2||p[0]<2||p[0]>p.length)throw Error("invalid arena");')
-        add(f'  p[1]=0; return {entry}({{p,depth:0}},input);\n}}')
+        context='{p,depth:0,storeMap}' if imports_store else '{p,depth:0}'
+        add(f'  p[1]=0; return {entry}({context},input);\n}}')
     else:
         add('uint32_t app_run(uint32_t *words, uint32_t capacity, uint32_t input) {')
         add('    if (!words || capacity<2) return 0;')

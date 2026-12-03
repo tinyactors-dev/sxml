@@ -60,11 +60,12 @@ def translate_sheet(path,entry):
             ' as '+param.get('as')+') {\n'+body+'\n};\n')
 
 
-def map_header(config, selections):
-    if config['native'] != 'host':
-        return ''
+MAP_IMPORTS=('app_map_entries','app_map_create','app_map_store')
+
+
+def map_header(selections):
     return ''.join(f'uint32_t {name}(uint32_t *words,uint32_t capacity,uint32_t value);\n'
-                   for name in ('app_map_entries','app_map_create') if name in selections)
+                   for name in MAP_IMPORTS if name in selections)
 
 
 def shape(t):
@@ -120,10 +121,11 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
     maps = interface.findall('maps')
     map_config = {'javascript': 'map', 'native': 'arena'}
     if maps:
-        need(len(maps)==1 and not len(maps[0]) and set(maps[0].attrib)<=set(map_config),
+        need(len(maps)==1 and not len(maps[0]) and set(maps[0].attrib)<=(set(map_config)|{'internal-native','internal-javascript'}),
              'invalid map representation')
         map_config.update(maps[0].attrib)
-        need(map_config['javascript'] in ('map','object') and map_config['native'] in ('arena','host'),
+        need(map_config['javascript'] in ('map','object') and map_config['native'] in ('arena','host')
+             and all(map_config.get(k,'arena') in ('arena','host-table') for k in ('internal-native','internal-javascript')),
              'unknown map representation')
     from .resources import EmbeddedResources
     assets=EmbeddedResources(app,interface)
@@ -153,7 +155,7 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
     for _,ts,tr in signatures.values(): need(all(valid(t) for t in ts+[tr]),'unknown signature type')
     boundary_types = [t for fields in records.values() for t in fields.values()]
     boundary_types.extend(t for _,params,result in signatures.values() for t in [*params,result])
-    if any('map' in t.split(':')[:-1] for t in boundary_types):
+    if 'host-table' in map_config.values() or any('map' in t.split(':')[:-1] for t in boundary_types):
         frontend_mode='checked'
     entry=interface.attrib['entry']
     need(entry in signatures,'missing public function')
@@ -331,8 +333,8 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
         if target in ('native','all','wasm'):
             (stage/'app.c').write_text(emit(program,False,c_choices,map_config))
             if 'maps' in public:
-                public['maps']['imports']=[name for name in ('app_map_entries','app_map_create') if name in c_choices]
-            (stage/'app.h').write_text('#pragma once\n#include <stdint.h>\nuint32_t app_init(uint32_t *words,uint32_t capacity);\nuint32_t app_run(uint32_t *words,uint32_t capacity,uint32_t input);\n'+map_header(map_config,c_choices))
+                public['maps']['imports']=[name for name in MAP_IMPORTS if name in c_choices]
+            (stage/'app.h').write_text('#pragma once\n#include <stdint.h>\nuint32_t app_init(uint32_t *words,uint32_t capacity);\nuint32_t app_run(uint32_t *words,uint32_t capacity,uint32_t input);\n'+map_header(c_choices))
         if target in ('native','all'):
             sp.run([os.environ.get('CC','cc'),'-std=c17','-O2','-ffp-contract=off','-fno-math-errno','-ffreestanding','-fno-builtin','-c','app.c','-o','app.o'],cwd=stage,check=True)
             sp.run([os.environ.get('AR','ar'),'rcs','libapp.a','app.o'],cwd=stage,check=True)
@@ -342,8 +344,11 @@ def build(app,dest,target,emit_ir=False,explain=False,passes=(),frontend_mode='a
             sp.run([os.environ.get('ZIG','zig'),'cc','-target','wasm32-freestanding','-O2','-ffp-contract=off','-fno-math-errno','-nostdlib','-fno-builtin','app.c',
                     *memory_flags,'-Wl,--no-entry','-Wl,--export=app_run','-Wl,--export=app_init','-Wl,--export-memory','-Wl,--export=__heap_base','-Wl,--strip-all','-o','app.wasm'],cwd=stage,check=True)
         if target in ('js','all'):
-            (stage/'app.mjs').write_text(emit(program,True,js_choices)+'\n'+(HERE/'host.mjs').read_text()+
-                '\nexport const contract='+json.dumps(public)+';\nexport function run(input,capacity=262144){const p=new Uint32Array(capacity);initWords(p);const c=codec(contract,p);return c.get(contract.output,runWords(p,c.put(contract.input,input)));}\n')
+            source=emit(program,True,js_choices,map_config)
+            if map_config.get('internal-javascript')=='host-table':
+                public['maps']['javascriptImports']=['store'] if 'app_map_store' in js_choices else []
+            (stage/'app.mjs').write_text(source+'\n'+(HERE/'host.mjs').read_text()+
+                '\nexport const contract='+json.dumps(public)+';\nexport function run(input,capacity=262144,options={}){const p=new Uint32Array(capacity);initWords(p);const c=codec(contract,p);return c.get(contract.output,runWords(p,c.put(contract.input,input),options.maps?.store));}\n')
         (stage/'interface.json').write_text(json.dumps(public,indent=2)+'\n')
         if explain:
             print('frontend: '+('SXML checked semantic IR' if checked is not None else 'unboxed typed specialization'))
