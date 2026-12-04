@@ -109,3 +109,5 @@ The [pure-call specializer](fold.xqm) evaluates selected F&O functions in SXML w
 The [complete QT4 union, intersection and difference suites](tests/reports/qt4-node-sets.xml) at `3b632d8e4` passed 106 cases across all targets, failed 123 and skipped 33.
 
 With pure-call specialization and string constructor lowering, the [same five QT4 suites](tests/reports/qt4-string-search-specialized.xml) at `2f63d4361` passed 265 cases, failed 22 and skipped 53. Every executed substring-before and substring-after case passed. Of the remaining failures, 20 use the evaluation clock, one uses `index-of` and one constructs a collation. Runtime UCA collation search remains a separate capability from folding calls with known arguments.
+
+`index-of` and `atomic-equal` lower to comparisons over atomized operands. Index searches return one-based positions and skip incomparable items. Cross-type numeric equality preserves every bit of a binary32 or unsigned boundary word when comparing it to binary64. The distinctness functions and index searches accept either a static or runtime codepoint or HTML ASCII case-insensitive collation.

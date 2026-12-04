@@ -478,8 +478,12 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     search:run($n,$fn,for $arg in $args return c:argument($arg,<parameter type="string" occurrence="3"/>,$ctx))
  else if ($fn='normalize-space' and count($args)=1) then
    let $str:=s:string($n,$first) return ir:val('string',$str?steps,ir:call('normalize_space',$str?value))
+ else if (($fn='index-of' and count($args)=(2,3)) or ($fn='atomic-equal' and count($args)=2)) then
+   dist:compare($n,$fn,c:argument($first,<parameter type="atomic" occurrence="{if ($fn='index-of') then 7 else 2}"/>,$ctx),
+     c:argument($args[2],<parameter type="atomic" occurrence="2"/>,$ctx),
+     if (count($args)=3) then c:argument($args[3],<parameter type="string" occurrence="3"/>,$ctx) else ())
  else if ($fn=('all-equal','all-different','distinct-values','duplicate-values') and count($args)=(1,2)) then
-    dist:run($n,$fn,c:atomize($n,$first,$ctx),$args[2])
+    dist:run($n,$fn,c:atomize($n,$first,$ctx),if (count($args)=2) then c:argument($args[2],<parameter type="string" occurrence="3"/>,$ctx) else ())
  else if ($fn='data' and count($args)=1) then c:atomize($n,$first,$ctx)
  else if ($fn='array:items' and starts-with($t,'array:') and count($args)=1) then arr:items($n,$first,$ctx?interface)
  else if ($fn='array:append' and $t='array:#empty' and count($args)=2) then

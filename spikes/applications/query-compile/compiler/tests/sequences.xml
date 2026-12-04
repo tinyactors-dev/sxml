@@ -1,4 +1,23 @@
 <cases>
+  <case name="index-of-typed-items" result="seq:u32"><body>
+    let $n:=count($s),$v:=($s,true(),string($n),$n),
+        $ascii:='http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive',
+        $cp:='http://www.w3.org/2005/xpath-functions/collation/codepoint',
+        $mode:=if (empty($s)) then $ascii else $cp
+    return (index-of($v,$n),index-of($v,true()),index-of($v,string($n)),
+      index-of(('ABA','aba','aBa'),'aba',$mode),count(distinct-values(('A','a'),$mode)),
+      count(index-of(16777217,xs:float(16777216))),index-of(xs:float('NaN'),xs:double('NaN')),
+      index-of(xs:double('-0'),0),index-of(QName('urn:k','a:n'),QName('urn:k','b:n')))
+  </body></case>
+  <case name="atomic-equality" language="xquery" result="seq:bool"><body><![CDATA[
+    let $x:=element x {count($s)},$key:=if (empty($s)) then true() else string($x)
+    return (atomic-equal($x,string($x)),atomic-equal($key,true()),atomic-equal($key,$x),
+      atomic-equal(xs:float('NaN'),xs:double('NaN')),atomic-equal(16777217,xs:float(16777216)),
+      deep-equal(16777217,xs:float(16777216)),atomic-equal(QName('','n'),QName('urn:n','n')),
+      try {atomic-equal((),true())} catch err:XPTY0004 {true()},
+      try {exists(index-of((),('a','b')))} catch err:XPTY0004 {true()},
+      try {exists(index-of(('a','b'),'a','urn:invalid'))} catch err:FOCH0002 {true()})
+  ]]></body></case>
   <case name="closed-unicode-functions" result="seq:string"><body>
     let $uca:='http://www.w3.org/2013/collation/UCA?lang=en;strength=primary'
     return (string(contains('dâtabase','atab',$uca)),substring-after('dâtabase','AT',$uca),

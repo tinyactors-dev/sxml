@@ -1,4 +1,8 @@
 <library>
+  <function name="collated_text_equal" params="left right ascii">
+    <if><register name="ascii"/><return><call name="ascii_equal"><register name="left"/><register name="right"/></call></return></if>
+    <return><call name="string_eq"><register name="left"/><register name="right"/></call></return>
+  </function>
   <function name="ascii_code" params="c">
     <if><and><le><literal value="65"/><register name="c"/></le><le><register name="c"/><literal value="90"/></le></and>
       <return><add><register name="c"/><literal value="32"/></add></return>

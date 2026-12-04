@@ -4,43 +4,42 @@ import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace d="urn:sxml:compiler:deep-equal" at "deep-equal.xqm";
 
+import module namespace search="urn:sxml:compiler:search" at "search.xqm";
+
+declare variable $dist:text-types:=('string','#ncname','#uri','#untyped','#atomized-node');
+
 declare function dist:text($word,$type) {
  if ($type='#atomized-node') then ir:read(ir:read($word,0),5) else $word
 };
 declare function dist:equal($a,$b,$t,$ascii) {
- if (v:is($t)) then ir:call('tag_equal',($a,$b,ir:lit(xs:integer($ascii))))
- else if ($t=('string','#ncname','#uri','#atomized-node')) then
-   ir:call(if ($ascii) then 'ascii_equal' else 'string_eq',(dist:text($a,$t),dist:text($b,$t)))
+ if (v:is($t)) then ir:call('tag_equal',($a,$b,$ascii))
+ else if ($t=$dist:text-types) then dist:text-equal(dist:text($a,$t),dist:text($b,$t),$ascii)
  else d:equal(ir:val($t,(),$a),ir:val($t,(),$b),'distinct',(),())?value
 };
 declare function dist:hash($word,$t,$ascii) {
- if (v:is($t)) then ir:call('tag_hash',($word,ir:lit(xs:integer($ascii))))
+ if (v:is($t)) then ir:call('tag_hash',($word,$ascii))
  else if ($t=('bool','u32')) then $word
  else if ($t='f32') then ir:call('float_hash',($word,ir:lit(0),ir:lit(2139095040)))
  else if ($t='f64') then ir:call('float_hash',(ir:read($word,1),ir:read($word,0),ir:lit(2146435072)))
  else if ($t='#qname') then <wrap-add>{for $i in (0,1) return ir:call('text_hash',(ir:read($word,$i),ir:lit(0)))}</wrap-add>
- else ir:call('text_hash',(dist:text($word,$t),ir:lit(xs:integer($ascii))))
+ else ir:call('text_hash',(dist:text($word,$t),$ascii))
 };
 
 declare function dist:run($n,$fn,$v,$collation) {
- let $ascii-uri:='http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive',
-     $uri:=if (empty($collation) or $collation?type='seq:#empty') then 'http://www.w3.org/2005/xpath-functions/collation/codepoint'
-           else string($collation?value/self::string/@value),
-     $ascii:=$uri=$ascii-uri,$type:=s:item($v?type),$bool:=$fn=('all-equal','all-different'),
-     $steps:=($v?steps,$collation?steps),$size:=s:size($v),
+ let $mode:=search:collation(document{<mode/>}/*,$collation),$ascii:=$mode?value,
+     $type:=s:item($v?type),$bool:=$fn=('all-equal','all-different'),
+     $steps:=($v?steps,$mode?steps),$size:=s:size($v),
      $prefix:=ir:local($n,'distinct'),$reg:=function($name){ir:reg($prefix||$name)},
      $i:=$reg('i'),$item:=$reg('item'),$out:=$reg('out'),$table:=$reg('table'),
      $capacity:=$reg('capacity'),$slot:=$reg('slot'),$at:=<add>{$table,$slot}</add>,
      $prev:=$reg('prev'),$used:=$reg('used'),$one:=ir:lit(1),$zero:=ir:lit(0),
      $append:=(<set name="{$used/@name}"><add>{$used,$one}</add></set>,<write><add>{$out,$used}</add>{$item}</write>)
- return if (not($ascii or $uri='http://www.w3.org/2005/xpath-functions/collation/codepoint')) then
-   error((),'A supported statically known collation is required for '||$fn)
- else if ($v?type='#error') then $v
+ return if (($v?type,$mode?type)='#error') then ir:val('#error',$steps,ir:lit(0))
  else if ($type='#empty' or not(starts-with($v?type,'seq:'))) then
    if ($bool) then ir:val('bool',$steps,$one)
    else if ($fn='duplicate-values' or $type='#empty') then ir:val('seq:#empty',$steps,<string value=""/>)
    else map:put($v,'steps',$steps)
- else if (not(v:is($type)) and not($type=('bool','u32','f32','f64','string','#ncname','#uri','#atomized-node','#qname'))) then
+ else if (not(v:is($type)) and not($type=('bool','u32','f32','f64','string','#ncname','#uri','#atomized-node','#untyped','#qname'))) then
    error((),'Unsupported distinctness comparison for '||$type)
  else if ($fn='all-equal') then ir:val('bool',($steps,<let name="{$out/@name}">{$one}</let>,
    <let name="{$i/@name}">{$one}</let>,<while><lt>{$i,$size}</lt>
@@ -73,4 +72,36 @@ declare function dist:run($n,$fn,$v,$collation) {
        else <else><if><le>{$prev,$size}</le><write>{$at,<add>{$prev,$size}</add>}</write>{$append}</if></else>
      }</if>
    </while>,if ($bool) then () else <write>{$out,$used}</write>),$out)
+};
+
+declare function dist:text-equal($a,$b,$ascii) {
+ if ($ascii/self::literal) then ir:call(if ($ascii/@value='1') then 'ascii_equal' else 'string_eq',($a,$b))
+ else ir:call('collated_text_equal',($a,$b,$ascii))
+};
+
+(: fn:index-of skips incomparable items. The comparison is over atomized values,
+ : so each tagged alternative has a known primitive type at this point. :)
+declare function dist:pair($a,$b,$ascii,$name) {
+ if (v:is($a?type)) then v:dispatch($name||'Left',$a,'bool',function($x){dist:pair($x,$b,$ascii,$name||'L')})
+ else if (v:is($b?type)) then v:dispatch($name||'Right',$b,'bool',function($y){dist:pair($a,$y,$ascii,$name||'R')})
+ else if ($a?type=$dist:text-types and $b?type=$dist:text-types) then
+    d:bool(dist:text-equal(dist:text($a?value,$a?type),dist:text($b?value,$b?type),$ascii))
+ else d:equal($a,$b,$name,(),())
+};
+
+declare function dist:compare($n,$fn,$a,$b,$collation) {
+ let $mode:=search:collation(document{<mode/>}/*,$collation),$steps:=($a?steps,$b?steps,$mode?steps),
+     $name:=ir:local($n,'compare'),$pos:=ir:reg($name||'Position'),$out:=ir:reg($name||'Output'),
+     $used:=ir:reg($name||'Count')
+ return if (($a?type,$b?type,$mode?type)='#error') then ir:val('#error',$steps,ir:lit(0))
+ else if ($fn='atomic-equal') then
+    let $pair:=dist:pair(ir:use($a),ir:use($b),$mode?value,$name)
+    return map:put($pair,'steps',($steps,$pair?steps))
+ else if ($a?type='seq:#empty') then ir:val('seq:#empty',$steps,<string value=""/>)
+ else let $pair:=dist:pair(s:at($a,$pos),ir:use($b),$mode?value,$name)
+      return ir:val('seq:u32',($steps,<let name="{$out/@name}"><alloc><add>{s:size($a),ir:lit(1)}</add></alloc></let>,
+        <let name="{$used/@name}">{ir:lit(0)}</let>,<let name="{$pos/@name}">{ir:lit(0)}</let>,
+        <while><lt>{$pos,s:size($a)}</lt><set name="{$pos/@name}"><add>{$pos,ir:lit(1)}</add></set>
+          {$pair?steps}<if>{$pair?value}<set name="{$used/@name}"><add>{$used,ir:lit(1)}</add></set>
+            <write><add>{$out,$used}</add>{$pos}</write></if></while>,<write>{$out,$used}</write>),$out)
 };

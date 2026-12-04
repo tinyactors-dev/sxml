@@ -58,7 +58,11 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
  else if ($l=$r and $l='#qname') then d:bool(ir:eq('#qname',$x,$y))
  else if ($l=$r and $l=('bool','u32','string')) then d:bool(ir:eq($l,$x,$y))
  else if ($l=('u32','f32','f64') and $r=('u32','f32','f64')) then
-   let $eq:=fp:binary('value_equal',$a,$b)?value,$nan:=function($v) {
+   (: Every binary32 and unsigned boundary word is exactly representable in binary64.
+    : XPath 4.0 equality here must distinguish 16777217 from binary32 16777216. :)
+   let $eq:=<fp-kernel format="bool"><fp-op op="value_equal" format="f64">{
+        for $v in ($a,$b) return <fp-cast format="f64">{fp:operand($v,'f64')}</fp-cast>
+      }</fp-op></fp-kernel>,$nan:=function($v) {
      if ($v?type='u32') then ir:lit(0) else fp:binary('value_not_equal',$v,$v)?value}
    return d:bool(<not><and><not>{$eq}</not><not><and>{$nan($a),$nan($b)}</and></not></and></not>)
  else d:bool(ir:lit(0))
