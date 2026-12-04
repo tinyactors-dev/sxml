@@ -67,6 +67,52 @@ declare function cast:uri($n,$item) {
            else ir:bind(document{<normalizedUri/>}/*,'#uri',$text?steps,ir:call('normalize_space',$lex))
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
+declare function cast:float($n,$item,$format) {
+ let $t:=$item?type
+ return if (v:is($t)) then v:dispatch(ir:local($n,'floatUnion'),$item,$format,function($part){cast:float($n,$part,$format)})
+ else if ($t=$fp:numbers or $t='bool') then fp:convert(if ($t='bool') then map:put($item,'type','u32') else $item,$format)
+ else if ($t=('string','#ncname','#untyped','#atomized-node','#decimal','#integer')) then
+   let $str:=s:string($n,$item),$text:=$str?value
+   return if ($text/self::string) then try {
+     let $v:=fp:literal($n,$format,fp:words($format,string($text/@value)))
+     return map:put($v,'steps',($str?steps,$v?steps))
+   } catch err:FORG0001 {ir:bind($n,'#error',$str?steps,<fail>{ir:lit(112)}</fail>)}
+   else let $parsed:=ir:call('lex_'||$format,$text)
+        return ir:bind($n,$format,$str?steps,if ($format='f32') then ir:read($parsed,0) else $parsed)
+ else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
+};
+declare function cast:number($n,$arg) {
+ let $nan:=fp:literal(document{<nan/>}/*,'f64',(0,2146959360)),$t:=$arg?type
+ return if ($t='#error') then $arg
+ else if ($t='seq:#empty') then map:put($nan,'steps',($arg?steps,$nan?steps))
+ else if ($t=($fp:numbers,'bool')) then cast:float($n,$arg,'f64')
+ else let $value:=ir:bind(document{<numberInput/>}/*,$t,$arg?steps,$arg?value),
+          $cast:=cast:float(document{<numberCast/>}/*,s:at($value,ir:lit(1)),'f64'),
+          $out:=ir:local($n,'numberResult'),$err:=ir:local($n,'numberError'),
+          $fallback:=($nan?steps,<set name="{$out}">{$nan?value}</set>),
+          $convert:=<protect error="{$err}">{$cast?steps}<set name="{$out}">{$cast?value}</set><handler>{$fallback}</handler></protect>
+      return ir:val('f64',($value?steps,<let name="{$out}">{ir:lit(0)}</let>,<let name="{$err}">{ir:lit(0)}</let>,
+        if (starts-with($t,'seq:')) then <if>{s:size($value),$convert}<else>{$fallback}</else></if> else $convert),ir:reg($out))
+};
+declare function cast:real-argument($n,$v,$format) {
+ let $t:=$v?type
+ return if (v:is($t)) then v:dispatch(ir:local($n,'realArgument'),$v,$format,function($one){cast:real-argument($n,$one,$format)})
+ else if ($t='#atomized-node') then
+   let $converted:=cast:float($n,ir:use($v),$format)
+   return map:put($converted,'steps',($v?steps,<if><ge>{ir:read(ir:read($v?value,0),0),ir:lit(4)}</ge>
+     <let name="{ir:local($n,'stringType')}"><fail>{ir:lit(100)}</fail></let></if>,$converted?steps))
+ else if ($t=($format,'u32','#integer','#decimal','#untyped') or ($t='f32' and $format='f64')) then cast:float($n,$v,$format)
+ else ir:bind($n,'#error',$v?steps,<fail>{ir:lit(100)}</fail>)
+};
+declare function cast:is-nan($n,$arg) {
+ let $t:=$arg?type
+ return if ($t='#error') then $arg
+ else if (v:is($t)) then v:dispatch(ir:local($n,'nanTag'),$arg,'bool',function($one){cast:is-nan($n,$one)})
+ else if ($t=('f32','f64')) then
+   let $bound:=ir:bind(document{<nanInput/>}/*,$t,$arg?steps,$arg?value)
+   return ir:val('bool',$bound?steps,fp:binary('value_not_equal',ir:use($bound),ir:use($bound))?value)
+ else ir:val('bool',$arg?steps,ir:lit(0))
+};
 
 declare function cast:singleton($n,$atom,$optional,$convert,$interface) {
  let $t:=$atom?type

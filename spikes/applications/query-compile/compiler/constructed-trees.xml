@@ -1,4 +1,28 @@
 <library>
+  <function name="pi_name" params="value empty xml">
+    <let name="name"><call name="normalize_space"><register name="value"/></call></let>
+    <let name="q"><call name="split_qname"><register name="name"/><register name="empty"/><register name="empty"/><literal value="176"/></call></let>
+    <if><read><read><add><register name="q"/><literal value="2"/></add></read></read><return><fail><literal value="176"/></fail></return></if>
+    <if><call name="ascii_equal"><register name="name"/><register name="xml"/></call><return><fail><literal value="177"/></fail></return></if>
+    <return><register name="name"/></return>
+  </function>
+  <function name="misc_node_text" params="text pi">
+    <let name="n"><read><register name="text"/></read></let>
+    <let name="i"><literal value="0"/></let><let name="leading"><literal value="0"/></let><let name="last"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <let name="initial"><eq><register name="i"/><register name="leading"/></eq></let>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="cp"><index><register name="text"/><register name="i"/></index></let>
+      <if><register name="pi"/>
+        <if><and><eq><register name="last"/><literal value="63"/></eq><eq><register name="cp"/><literal value="62"/></eq></and><return><fail><literal value="178"/></fail></return></if>
+        <if><and><register name="initial"/><call name="qname_space"><register name="cp"/></call></and><set name="leading"><register name="i"/></set></if>
+        <else><if><and><eq><register name="last"/><literal value="45"/></eq><eq><register name="cp"/><literal value="45"/></eq></and><return><fail><literal value="175"/></fail></return></if></else>
+      </if><set name="last"><register name="cp"/></set>
+    </while>
+    <if><and><not><register name="pi"/></not><eq><register name="last"/><literal value="45"/></eq></and><return><fail><literal value="175"/></fail></return></if>
+    <if><register name="leading"/><return><call name="slice"><register name="text"/><register name="leading"/><sub><register name="n"/><register name="leading"/></sub></call></return></if>
+    <return><register name="text"/></return>
+  </function>
   <function name="node_leaf" params="kind name uri value prefix">
     <let name="row"><call name="node_row"><register name="kind"/><literal value="0"/><literal value="1"/><register name="name"/><register name="uri"/><register name="value"/><register name="prefix"/></call></let>
     <let name="ref"><alloc><literal value="2"/></alloc></let>

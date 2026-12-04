@@ -22,6 +22,16 @@ declare function con:mixed-content($n,$source,$interface) {
 declare function con:leaf($n,$kind,$name,$uri,$prefix,$value) {
  ir:bind($n,'#node',$value?steps,ir:call('node_leaf',(ir:lit($kind),$name,$uri,$value?value,$prefix)))
 };
+declare function con:misc($n,$target,$atoms,$interface) {
+ let $pi:=$n/@kind='pi',$empty:=<string value=""/>,
+     $name:=if ($pi and $target?type!='#error') then
+        ir:bind(document{<piName/>}/*,'string',$target?steps,ir:call('pi_name',($target?value,$empty,<string value="xml"/>)))
+        else $target,
+     $text:=if ($atoms?type='#error') then $atoms else s:join($atoms,ir:val('string',(),<string value=" "/>),$interface)
+ return if (($name?type,$text?type)='#error') then ir:val('#error',($name?steps,$text?steps),ir:lit(0))
+ else let $value:=ir:val('string',($name?steps,$text?steps),ir:call('misc_node_text',($text?value,ir:lit(xs:integer($pi)))) )
+      return con:leaf($n,if ($pi) then 5 else 4,($name?value,$empty)[1],$empty,$empty,$value)
+};
 
 declare variable $con:xml := 'http://www.w3.org/XML/1998/namespace';
 declare variable $con:xmlns := 'http://www.w3.org/2000/xmlns/';

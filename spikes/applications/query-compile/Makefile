@@ -79,3 +79,7 @@ check-decimals:
 .PHONY: check-qnames
 check-qnames:
 	python3 compiler/tests/qname-scopes.py
+
+.PHONY: check-float-lexical
+check-float-lexical:
+	python3 compiler/tests/float-lexical.py

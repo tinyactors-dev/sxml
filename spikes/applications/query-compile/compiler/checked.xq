@@ -143,7 +143,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'cast' case 'castable' return if ($n/self::cast and $n/precomputed/qname) then local:constant($n/precomputed/qname)
    else if ($n/@type='qname') then <atomic_cast target="QName" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{
      local:expr($a,$unit,$stack),local:qname-scope($n,$unit)}</atomic_cast>
-   else if ($n/@type=('boolean','integer','decimal','string','anyURI','untypedAtomic')) then
+   else if ($n/@type=('boolean','integer','decimal','float','double','string','anyURI','untypedAtomic')) then
     <atomic_cast target="{$n/@type}" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</atomic_cast>
     else if ($n/self::castable) then <unsupported reason="Unsupported castability target {$n/@type}"/>
     else local:call('xs:'||$n/@type,$args())
@@ -172,6 +172,11 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      else if (starts-with($op,'value_') or starts-with($op,'general_')) then <comparison_expression op="{$op}">{$args()}</comparison_expression>
      else error((),'Unsupported checked operator '||$op)
  case 'sequence' return if ($a) then <sequence_expression>{$args()}</sequence_expression> else <parenthesized_expression/>
+ case 'comment_constructor' case 'processing_instruction_constructor' return
+   <misc_node kind="{if ($n/self::comment_constructor) then 'comment' else 'pi'}">{
+     if ($a/self::absent) then () else <target>{local:expr($a,$unit,$stack)}</target>,
+     <content>{if ($b/self::absent) then <parenthesized_expression/> else local:expr($b,$unit,$stack)}</content>
+   }</misc_node>
  case 'text_constructor' case 'attribute_constructor' case 'element_constructor' case 'document_constructor' return
    let $kind:=substring-before(name($n),'_'),$name:=if ($a/self::absent) then () else local:expr($a,$unit,$stack),
        $content:=if ($kind=('attribute','text')) then $b else $n/*[3][not(self::binding)],

@@ -8,6 +8,19 @@ declare variable $qn:predefined:=map{
  'math':'http://www.w3.org/2005/xpath-functions/math','array':'http://www.w3.org/2005/xpath-functions/array',
  'local':'http://www.w3.org/2005/xquery-local-functions'
 };
+declare variable $qn:function-prefix:=map:merge(for $p in ('fn','xs','math','map','array')
+  return map:entry($qn:predefined($p),$p));
+declare function qn:function-name($lex,$ctx) {
+ let $eq:=starts-with($lex,'Q{'),$prefix:=if ($eq) then '' else substring-before($lex,':'),
+     $part:=if ($eq) then substring-after($lex,'}') else if ($prefix!='') then substring-after($lex,':') else $lex,
+     $uri:=if ($eq) then substring-before(substring($lex,3),'}') else if ($prefix!='') then $ctx?namespaces($prefix)
+           else $ctx?function-uri
+ return if ($uri=$qn:predefined('fn')) then $part
+   else if (exists($uri) and map:contains($qn:function-prefix,$uri)) then $qn:function-prefix($uri)||':'||$part
+   else if ($uri=$ctx?module-uri) then $ctx?module-prefix||':'||$part
+   else if (exists($uri)) then 'Q{'||$uri||'}'||$part
+   else $lex
+};
 (: XML 1.0 fifth edition and XML 1.1 share these NameStartChar and NameChar
  : productions. Excluding ":" gives NCName. Build balanced range decisions. :)
 declare variable $qn:start:=([65,90],[95,95],[97,122],[192,214],[216,246],[248,767],[880,893],

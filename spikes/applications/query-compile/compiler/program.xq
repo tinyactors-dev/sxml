@@ -6,6 +6,7 @@ import module namespace g="urn:sxml:compiler:globals" at "globals.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
+import module namespace radix="urn:sxml:compiler:radix" at "radix.xqm";
 import module namespace ex="urn:sxml:compiler:errors" at "errors.xqm";
 declare variable $manifest external;
 declare variable $statics external;
@@ -36,11 +37,13 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
          for $d in (/module/library_module/prolog/namespace_declaration,/module/library_module/module_declaration[*[2]])
          return map:entry(string($d/*[1]),c:text($d/*[2]))),{'duplicates':'use-last'}),
     $decls:=($i/function,/module/library_module/prolog/layout),
-    $initial:=map{'interface':$i,'namespaces':$ns,'signatures':map:merge(for $d in $decls return map:entry($prefix||':'||$d/@name,$d))},
+    $initial:=map{'interface':$i,'namespaces':$ns,'module-prefix':$prefix,'module-uri':$ns($prefix),
+      'function-uri':((/module/library_module/prolog/default_namespace_declaration[@detail='8']/*[1] ! c:text(.)),$qn:predefined('fn'))[1],
+      'signatures':map:merge(for $d in $decls return map:entry($prefix||':'||$d/@name,$d))},
     $functions:=/module/library_module/prolog/function_declaration,$modes:=$decls[self::layout],
     $ctx:=local:infer-modes($modes,$functions,$prefix,$initial,$env,count($modes)+1),
     $body:=for $f in $functions
-       let $name:=string($f/*[1]),$decl:=$ctx?signatures($name),
+       let $name:=qn:function-name(string($f/*[1]),$ctx),$decl:=$ctx?signatures($name),
            $params:=$f/parameter_with_default,$types:=tokenize(string($decl/@params),'\s+'),
            $local:=local:scope($f,$types,$env),
            $v:=if (empty($decl) or count($types) ne count($params)) then error((),'Missing layout for '||$name)
@@ -52,7 +55,7 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
                else s:as($f,c:expr($f/enclosed_expression,$local,$ctx,string($decl/@result),$name),string($decl/@result)),
            $instructions:=($v?steps,<return>{$v?value}</return>)
        return <function name="user_{$decl/@name}" params="{string-join(for $j in 1 to count($params) return 'a'||$j,' ')}">{
-         if ($f//function_call/*[1]=$name) then (<while>{ir:lit(1),$instructions}</while>,<return>{ir:lit(0)}</return>) else $instructions}</function>,
+         if ($f//function_call/*[1] ! qn:function-name(string(.),$ctx) = $name) then (<while>{ir:lit(1),$instructions}</while>,<return>{ir:lit(0)}</return>) else $instructions}</function>,
     $entry:=$i/function[@name=$i/@entry],
     $public:=if ($i/@input) then <function name="entry" params="input"><return>{
         ir:call('user_'||$entry/@name,for $field at $j in $i/record[@name=$i/@input]/field return ir:read(ir:reg('input'),$j - 1))
@@ -74,5 +77,8 @@ let $table-names:=distinct-values($body//table-ref/@name),
     $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name)
 return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
 else <draft><pool>{$pool?rows,$offsets}</pool><program entry="{$linked?entry}">
-    {$errors,if ($observe) then ex:decoder($records) else (),m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),qn:library(),doc('decimals.xml')/library/function,doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
+    {$errors,if ($observe) then ex:decoder($records) else (),m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),qn:library(),doc('decimals.xml')/library/function,
+     if ($body//call[@name=('lex_f32','lex_f64')]) then (doc('radix.xml')/library/function,
+       for $single in (true(),false()) where $body//call/@name=(if ($single) then 'lex_f32' else 'lex_f64') return radix:parser($single)) else (),
+     doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
     <constants words="{normalize-space(string-join(($words,$pool?rows/@words,$records/@words,$tables ! string(@words)),' '))}"/></program></draft>

@@ -1,0 +1,67 @@
+<library>
+  <function name="lex_unsigned_limbs" params="word">
+    <!-- 800 retained digits plus at most 324 zeros in the denominator.
+         Normalization and doubling need at most one extra limb. -->
+    <let name="p"><alloc><literal value="164"/></alloc></let>
+    <write><register name="p"/><literal value="1"/></write>
+    <write><add><register name="p"/><literal value="1"/></add><mod><register name="word"/><literal value="10000000"/></mod></write>
+    <if><ge><register name="word"/><literal value="10000000"/></ge>
+      <write><register name="p"/><literal value="2"/></write>
+      <write><add><register name="p"/><literal value="2"/></add><div><register name="word"/><literal value="10000000"/></div></write></if>
+    <return><register name="p"/></return>
+  </function>
+  <!-- Nonnegative integers have a length word and little-endian base-10^7
+       limbs. The parser reserves enough limbs for its bounded working values. -->
+  <function name="limb_scale" params="p factor carry">
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="p"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="at"><add><register name="p"/><register name="i"/></add></let>
+      <let name="v"><add><mul><read><register name="at"/></read><register name="factor"/></mul><register name="carry"/></add></let>
+      <write><register name="at"/><mod><register name="v"/><literal value="10000000"/></mod></write>
+      <set name="carry"><div><register name="v"/><literal value="10000000"/></div></set>
+    </while>
+    <if><register name="carry"/><set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <write><add><register name="p"/><register name="i"/></add><register name="carry"/></write><write><register name="p"/><register name="i"/></write></if>
+    <return><register name="p"/></return>
+  </function>
+  <function name="limb_compare" params="a b">
+    <let name="i"><read><register name="a"/></read></let>
+    <if><lt><register name="i"/><read><register name="b"/></read></lt><return><literal value="0"/></return></if>
+    <if><gt><register name="i"/><read><register name="b"/></read></gt><return><literal value="2"/></return></if>
+    <while><register name="i"/>
+      <let name="left"><index><register name="a"/><register name="i"/></index></let>
+      <let name="right"><index><register name="b"/><register name="i"/></index></let>
+      <if><lt><register name="left"/><register name="right"/></lt><return><literal value="0"/></return></if>
+      <if><gt><register name="left"/><register name="right"/></gt><return><literal value="2"/></return></if>
+      <set name="i"><sub><register name="i"/><literal value="1"/></sub></set>
+    </while><return><literal value="1"/></return>
+  </function>
+  <function name="limb_trim" params="p">
+    <let name="i"><read><register name="p"/></read></let>
+    <while><gt><register name="i"/><literal value="1"/></gt>
+      <if><index><register name="p"/><register name="i"/></index><break/></if>
+      <set name="i"><sub><register name="i"/><literal value="1"/></sub></set>
+    </while><write><register name="p"/><register name="i"/></write><return><register name="p"/></return>
+  </function>
+  <function name="limb_subtract" params="a b">
+    <let name="i"><literal value="0"/></let><let name="borrow"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="a"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="left"><index><register name="a"/><register name="i"/></index></let>
+      <let name="right"><register name="borrow"/></let>
+      <if><le><register name="i"/><read><register name="b"/></read></le><set name="right"><add><register name="right"/><index><register name="b"/><register name="i"/></index></add></set></if>
+      <set name="borrow"><lt><register name="left"/><register name="right"/></lt></set>
+      <write><add><register name="a"/><register name="i"/></add><sub><add><register name="left"/><mul><register name="borrow"/><literal value="10000000"/></mul></add><register name="right"/></sub></write>
+    </while><return><call name="limb_trim"><register name="a"/></call></return>
+  </function>
+  <function name="limb_half" params="p">
+    <let name="i"><read><register name="p"/></read></let><let name="carry"><literal value="0"/></let>
+    <while><register name="i"/>
+      <let name="v"><add><index><register name="p"/><register name="i"/></index><mul><register name="carry"/><literal value="10000000"/></mul></add></let>
+      <write><add><register name="p"/><register name="i"/></add><div><register name="v"/><literal value="2"/></div></write>
+      <set name="carry"><mod><register name="v"/><literal value="2"/></mod></set>
+      <set name="i"><sub><register name="i"/><literal value="1"/></sub></set>
+    </while><return><call name="limb_trim"><register name="p"/></call></return>
+  </function>
+</library>

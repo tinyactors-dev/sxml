@@ -96,6 +96,37 @@
       try {error($a)} catch Q{urn:t}a {'recovered'} finally {try {error($b)} catch * {()}}
     )
   ]]></body></case>
+  <case name="numeric-function-conversion" result="seq:bool"><body><![CDATA[
+    let $str:=concat(count($s),'.75'),$raw:=xs:untypedAtomic($str),
+        $accept:=function($v as xs:double){$v},$single:=function($v as xs:float){$v},
+        $q:=QName('','test')
+    return ($accept($raw) eq number($str),$single(xs:decimal($str)) eq xs:float($str),
+      $accept(9007199254740993) eq 9007199254740992e0,
+      floor($raw) eq count($s),is-NaN(number(())),is-NaN(number($q)),not(is-NaN('NaN')),
+      is-NaN(xs:float('NaN')),is-NaN(xs:double('NaN')),is-NaN(number('bad')),
+      ($s ! (number() eq .)),($str cast as xs:float) instance of xs:float,
+      empty(() cast as xs:double?),not('--0' castable as xs:double),
+      Q{http://www.w3.org/2005/xpath-functions/math}pi() gt 3.14e0,
+      Q{http://www.w3.org/2005/xpath-functions/math}e() lt 2.72e0)
+  ]]></body></case>
+  <case name="comment-and-pi" result="seq:string" language="xquery"><body><![CDATA[
+    let $name:=concat('π',count($s)), $p:=processing-instruction {$name} {'  payload  '},
+        $comment:=comment {['a',(),('b','c')]}
+    return (string($p),name($p),string(node-name($p)),string($comment),string(empty(node-name($comment))),
+      string(<!--direct data-->),string(<?test direct data?>),name(<?empty?>),string(comment {()}),
+      try {string(comment {'x--y'})} catch err:XQDY0072 {'double hyphen'},
+      try {string(comment {'end-'})} catch err:XQDY0072 {'final hyphen'},
+      try {string(processing-instruction {'p:q'} {})} catch err:XQDY0041 {'name'},
+      try {string(processing-instruction {'Xml'} {})} catch err:XQDY0064 {'reserved'},
+      try {string(processing-instruction test {'bad?>data'})} catch err:XQDY0026 {'content'})
+  ]]></body></case>
+  <case name="numeric-conversion-errors" result="seq:string" language="xquery"><body><![CDATA[
+    (try {number(error()) ! 'unexpected'} catch err:FOER0000 {'operand'},
+     try {number(($s,1,2)) ! 'unexpected'} catch err:XPTY0004 {'cardinality'},
+     try {is-NaN(()) ! 'unexpected'} catch err:XPTY0004 {'empty'},
+     try {floor(comment {'2'}) ! 'unexpected'} catch err:XPTY0004 {'string'},
+     string(floor(element n {'2.8'}) eq 2),string('0e-' castable as xs:float))
+  ]]></body></case>
   <case name="signed-wide-integers" result="seq:string"><body><![CDATA[
     let $n:=count($s), $wide:=9007199254740993123456789012345,
         $i:=if ($n eq 0) then $wide else $n, $neg:= -$i,

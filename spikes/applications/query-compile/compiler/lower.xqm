@@ -129,6 +129,21 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
        $given:=if ($a/@field='name_expression') then c:node-name($a,c:expr($a,$env,$ctx,'',''),$kind,$ctx,$ctx?namespaces) else (),
        $value:=c:expr($n/*[@field='content'],$env,$ctx,'','')
    return if ($given?type='#error') then $given else con:build(<node_constructor kind="{$kind}" flags="0">{$name}</node_constructor>,$value,$ctx?interface,$given)
+ case 'direct_processing_instruction_constructor' return
+   let $body:=substring(string($n),3,string-length($n) - 4),$name:=tokenize($body,'\s')[1]
+   return c:expr(<misc_node kind="pi"><target><decoded_string>{$name}</decoded_string></target>
+     <content><decoded_string>{substring($body,string-length($name)+1)}</decoded_string></content></misc_node>,$env,$ctx,$hint,$tail)
+ case 'computed_comment_constructor' case 'direct_comment_constructor' case 'computed_processing_instruction_constructor' return
+   let $pi:=$tag='computed_processing_instruction_constructor',$target:=$n/*[@field=('name','name_expression')],
+       $content:=if ($tag='direct_comment_constructor') then <decoded_string>{substring(string($n),5,string-length($n) - 7)}</decoded_string>
+                 else $n/*[@field='content']
+   return c:expr(<misc_node kind="{if ($pi) then 'pi' else 'comment'}">{
+     if ($pi) then <target>{if ($target/@field='name') then <decoded_string>{string($target)}</decoded_string> else $target}</target> else (),
+     <content>{if ($content) then $content else <parenthesized_expression/>}</content>}</misc_node>,$env,$ctx,$hint,$tail)
+ case 'misc_node' return
+   let $target:=if ($n/target) then c:argument(c:expr($n/target/*,$env,$ctx,'',''),<parameter type="string" occurrence="2"/>,$ctx) else (),
+       $atoms:=c:atomize($n,c:expr($n/content/*,$env,$ctx,'',''),$ctx)
+   return con:misc($n,$target,$atoms,$ctx?interface)
  case 'node_constructor' return
    let $given:=if ($n/computed_name) then c:node-name($n/computed_name,c:expr($n/computed_name/*,$env,$ctx,'',''),
           string($n/@kind),$ctx,qn:bindings($n/scope,$ctx?namespaces)) else ()
@@ -344,30 +359,21 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
      else ir:bind($n,'seq:u32',(),ir:call('integer_range',$ends?value))})
  case 'castable_expression' case 'cast_expression' case 'atomic_cast' return
    let $type:=if ($tag='atomic_cast') then string($n/@target) else substring-after(string($b/*),'xs:')
-   return if ($type=('boolean','integer','decimal','QName','string','untypedAtomic','anyURI')) then
+   return if ($type=('boolean','integer','decimal','float','double','QName','string','untypedAtomic','anyURI')) then
      c:cast($n,c:expr($a,$env,$ctx,'',''),$type,$n/@optional='1' or $b/@flags='2',
             $n/@probe='1' or $tag='castable_expression',$ctx)
    else error((),'Unsupported cast target '||string($b/*))
  case 'function_call' return
-   if (string($a)=('xs:boolean','xs:integer','xs:decimal','xs:QName','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
-     c:cast($n,c:expr($b/*,$env,$ctx,'',''),substring-after(string($a),'xs:'),true(),false(),$ctx)
-   else if (string($a)=('QName','fn:QName') and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
+   let $name:=qn:function-name(string($a),$ctx)
+   return if ($name=('xs:boolean','xs:integer','xs:decimal','xs:float','xs:double','xs:QName','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
+     c:cast($n,c:expr($b/*,$env,$ctx,'',''),substring-after($name,'xs:'),true(),false(),$ctx)
+   else if ($name='QName' and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
       let $value:=try {
          let $q:=QName(c:text($b/*[1]),c:text($b/*[2])) return <expanded_qname uri="{namespace-uri-from-QName($q)}"
              name="{local-name-from-QName($q)}" prefix="{string(prefix-from-QName($q))}"/>
        } catch err:FOCA0002 { <raise uri="http://www.w3.org/2005/xqt-errors" code="FOCA0002"/> }
       return c:expr($value,$env,$ctx,'','')
-   else if (string($a)=('xs:float','xs:double') and count($b/*)=1) then
-     let $format:=if (string($a)='xs:float') then 'f32' else 'f64',$arg:=$b/*[1]
-     return if ($arg/self::string_literal or $arg/self::decoded_string or $arg/self::decimal_literal) then
-        let $value:=if ($arg/self::decimal_literal) then xs:decimal($arg) else c:text($arg)
-        return fp:literal($n,$format,fp:words($format,$value))
-      else let $v:=c:expr($arg,$env,$ctx,'','')
-           return if ($v?type=$fp:numbers) then fp:convert($v,$format)
-              else if (v:is($v?type) and (every $t in v:members($v?type) satisfies $t=$fp:numbers)) then
-                v:dispatch(ir:local($n,'floatCast'),$v,$format,function($part){fp:convert($part,$format)})
-              else error((),'Unsupported floating conversion from '||$v?type)
-   else c:call($n,$env,$ctx,$hint,$tail)
+   else c:call($n,$name,$env,$ctx,$hint,$tail)
  default return error((),'Unsupported '||$tag||' on line '||$n/@line)
 };
 
@@ -437,6 +443,7 @@ declare function c:cast($n,$source,$target,$optional,$probe,$ctx) {
        else if ($target='QName') then cast:qname($n,$item,qn:bindings($n/scope,$ctx?namespaces),'cast')
        else if ($target='decimal') then cast:decimal($n,$item)
        else if ($target='integer') then cast:integer($n,$item)
+       else if ($target=('float','double')) then cast:float($n,$item,if ($target='float') then 'f32' else 'f64')
        else if ($target='anyURI') then cast:uri($n,$item)
        else if ($probe) then ir:val('string',$item?steps,<string value=""/>)
        else let $str:=s:string($n,$item)
@@ -456,8 +463,8 @@ declare function c:invoke($n,$f,$args,$ctx) {
  else ir:bind($n,'#error',($f?steps,$args?steps),<fail>{ir:lit(100)}</fail>)
 };
 
-declare function c:call($n,$env,$ctx,$hint,$tail) {
- let $q:=string($n/*[1]),$fn:=replace($q,'^fn:',''),$children:=$n/*[2]/*,$decl:=$ctx?signatures($q),
+declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
+ let $fn:=$q,$children:=$n/*[2]/*,$decl:=$ctx?signatures($q),
      $types:=tokenize(string($decl/@params),'\s+'),
      $raw:=if (exists($children)) then c:expr($children[1],$env,$ctx,if ($decl) then string($types[1]) else '','') else (),
      $family:=substring-before($fn,':'),
@@ -485,6 +492,14 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
  else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and m:is-table($t)) and count($args)=1) then
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
  else if ($fn=('current-dateTime','current-date','current-time') and empty($args)) then cal:current($n,$fn)
+ else if ($fn=('math:pi','math:e') and empty($args)) then
+    fp:literal($n,'f64',fp:words('f64',if ($fn='math:pi') then math:pi() else math:e()))
+ else if ($fn='number' and count($args) le 1) then
+    let $source:=if (exists($args)) then $first else $env('.')
+    return if (empty($source)) then ir:bind($n,'#error',(),<fail>{ir:lit(101)}</fail>)
+      else cast:number($n,c:argument($source,<parameter type="atomic" occurrence="3"/>,$ctx))
+ else if ($fn='is-NaN' and count($args)=1) then
+    cast:is-nan($n,c:argument($first,<parameter type="atomic" occurrence="2"/>,$ctx))
  else if ($fn=('abs','floor','ceiling') and count($args)=1) then
     let $input:=c:argument($first,<parameter type="numeric" occurrence="3"/>,$ctx)
     return s:lift($n,$input,function($one){c:integral-or-abs($n,$fn,$one)})
@@ -702,7 +717,9 @@ declare function c:argument($value,$parameter,$ctx) {
           $atom:=if ($item=('atomic','string','boolean','integer','decimal','numeric','float','double','qname'))
                  then c:atomize($n,$value,$ctx) else $value,
           $type:=s:item($atom?type),
-          $promote-real:=($type='u32' and $item=('float','double')) or ($type='f32' and $item='double')
+          $promote-real:=($item=('float','double') and ($type=('#integer','#decimal','u32','#untyped','#atomized-node')
+                        or v:is($type) or ($type='f32' and $item='double')))
+                        or ($item='numeric' and $type=('#untyped','#atomized-node'))
       return if ($item='string' and v:is($type) and v:members($type)=('#untyped','#uri')) then
                let $v:=c:each(document{<promote/>}/*,$atom,function($one){
                   v:dispatch(ir:local($n,'stringParam'),$one,'string',function($part){
@@ -711,21 +728,10 @@ declare function c:argument($value,$parameter,$ctx) {
                   })
                },$ctx)
                return s:coerce($n,$v,$item,$occ,$ctx?interface)
-             else if ($item=('float','double') and v:is($type) and v:members($type)=$fp:numbers and
-                      not(v:members($type)='#untyped')) then
-               let $format:=if ($item='float') then 'f32' else 'f64',
-                   $v:=c:each(document{<promote/>}/*,$atom,function($one){
-                     v:dispatch(ir:local($n,'numericParam'),$one,$format,function($part){
-                       if ($part?type=$format or $part?type='u32' or ($part?type='f32' and $format='f64'))
-                       then fp:convert($part,$format)
-                       else ir:bind(document{<err/>}/*,'#error',(),<fail>{ir:lit(100)}</fail>)
-                     })
-                   },$ctx)
-               return s:coerce($n,$v,$item,$occ,$ctx?interface)
              else if ($promote-real or ($item='string' and $type=('#uri','#atomized-node','#untyped'))) then
                let $v:=c:each(document{<promote/>}/*,$atom,function($one){
                    if (not($promote-real)) then s:string($n,$one)
-                   else fp:convert($one,if ($item='float') then 'f32' else 'f64')
+                   else cast:real-argument($n,$one,if ($item='float') then 'f32' else 'f64')
                },$ctx)
                return s:coerce($n,$v,$item,$occ,$ctx?interface)
              else if (layout:fits($atom?type,$item,$occ,$ctx?interface) or v:is($type) or

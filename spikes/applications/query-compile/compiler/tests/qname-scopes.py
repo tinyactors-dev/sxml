@@ -54,3 +54,22 @@ with TemporaryDirectory() as tmp:
         actual = targets(app/'out', inputs)
         assert actual == expected, (module, actual, expected)
     print('Computed elements and attributes resolved the correct default and prefixed namespaces')
+
+    (app/'module.xqm').write_text('''module namespace own="urn:module";
+        declare default function namespace "urn:module";
+        declare namespace alias="urn:module";
+        declare namespace constants="http://www.w3.org/2005/xpath-functions/math";
+        declare namespace types="http://www.w3.org/2001/XMLSchema";
+        declare function alias:walk($x as xs:integer) as xs:integer {
+          if ($x eq 0) then 7 else walk($x - 1)
+        };
+        declare function own:run($x as xs:integer) as xs:boolean* {
+          (Q{urn:module}walk($x) eq 7, constants:pi() eq Q{http://www.w3.org/2005/xpath-functions/math}pi(),
+           types:double($x) eq fn:number($x))
+        };''')
+    (app/'app.xml').write_text('<application><interface entry="run">'
+        '<function name="run" params="u32" result="seq:bool"/><function name="walk" params="u32" result="u32"/>'
+        '</interface><query source="module.xqm"/></application>')
+    make(app, app/'out')
+    assert targets(app/'out',[0,300]) == [[True]*3]*2
+    print('Default function namespace, EQNames, prefix aliases and recursive calls passed on all targets')
