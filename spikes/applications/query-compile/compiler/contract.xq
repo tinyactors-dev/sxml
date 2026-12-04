@@ -1,0 +1,14 @@
+declare variable $part external;
+declare function local:j($value) {serialize(string($value),{'method':'json'})};
+let $a:=/application,$i:=$a/interface,$source:=($a/query,$a/stylesheet),$mem:=$i/memory,
+    $entry:=exactly-one($i/function[@name=$i/@entry]),$input:=string(($i/@input,$entry/@params)[1])
+return switch (string($part))
+case 'request' return string-join((local-name($source),string(($source/@source,$source/@generator)[1]),
+    string($source/@generator),string($source/transform/@source),string($source/transform/@stylesheet),
+    string($mem/@initial-pages),string($mem/@maximum-pages),string($entry/@name)),'&#10;')
+case 'json' return
+  '{ "input":'||local:j($input)||',"output":'||local:j($entry/@result)||',"records":{'||
+  string-join(for $r in $i/record return local:j($r/@name)||':{'||
+      string-join(for $f in $r/field return local:j($f/@name)||':'||local:j($f/@type),',')||'}',',')||'}'||
+  (if ($mem) then ',"memory":{"initialPages":'||xs:integer($mem/@initial-pages)||',"maximumPages":'||xs:integer($mem/@maximum-pages)||'}' else '')||'}'
+default return error((),'Unknown contract operation')

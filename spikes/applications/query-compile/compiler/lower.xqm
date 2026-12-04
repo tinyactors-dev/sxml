@@ -1,0 +1,179 @@
+module namespace c="urn:sxml:compiler:lower";
+import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
+
+declare function c:text($n) {
+ let $s:=string($n),$q:=substring($s,1,1)
+ return if (contains($s,'&amp;')) then error((),'Escaped literal needs XML lexical decoding')
+        else replace(substring($s,2,string-length($s)-2),$q||$q,$q)
+};
+
+declare function c:lets($bindings,$env,$ctx) {
+ fold-left($bindings,map{'env':$env,'steps':()},function($state,$b) {
+   let $v:=c:expr($b/*[last()],$state?env,$ctx,'','')
+   return map{'env':map:put($state?env,string($b/*[1]/*[1]),ir:use($v)),'steps':($state?steps,$v?steps)}
+ })
+};
+
+declare function c:flwor($clauses,$env,$ctx,$hint,$builder) {
+ let $c:=$clauses[1],$rest:=tail($clauses)
+ return switch(local-name($c))
+ case 'return_clause' return
+   let $v:=c:expr($c/*[1],$env,$ctx,$hint,''),
+       $seq:=starts-with($v?type,'seq:')
+   return ir:val(if ($seq) then ir:member($v?type) else $v?type,
+      ($v?steps,<let name="{ir:local($c,'push')}">{ir:call(if ($seq) then 'push_all' else 'push',($builder,$v?value))}</let>),())
+ case 'where_clause' return
+   let $v:=ir:require(c:expr($c/*[1],$env,$ctx,'bool',''),'bool'),
+       $body:=c:flwor($rest,$env,$ctx,$hint,$builder)
+   return ir:val($body?type,($v?steps,<if>{$v?value,$body?steps}</if>),())
+ case 'let_clause' return
+   let $lets:=c:lets($c/*,$env,$ctx),$body:=c:flwor($rest,$lets?env,$ctx,$hint,$builder)
+   return ir:val($body?type,($lets?steps,$body?steps),())
+ case 'for_clause' return
+   let $b:=exactly-one($c/*), $s:=c:expr($b/*[last()],$env,$ctx,'',''),$name:=ir:local($b,'i'),$i:=ir:reg($name),
+       $item:=ir:val(ir:member($s?type),(),<index>{$s?value,$i}</index>),
+       $local:=map:put($env,string($b/*[1]/*[1]),$item),
+       $body:=c:flwor($rest,if (count($b/*)=3) then map:put($local,string($b/*[2]/*[1]),ir:val('u32',(),$i)) else $local,$ctx,$hint,$builder)
+   return if (not(starts-with($s?type,'seq:')) or $b/@flags!='0') then error((),'Unsupported for binding') else
+     ir:val($body?type,($s?steps,<let name="{$name}">{ir:lit(1)}</let>,
+       <while><le>{$i,ir:read($s?value,0)}</le>{$body?steps}<set name="{$name}"><add>{$i,ir:lit(1)}</add></set></while>),())
+ default return error((),'Unsupported clause '||name($c))
+};
+
+declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as xs:string,$tail as xs:string) as map(*) {
+ let $tag:=local-name($n),$a:=$n/*[1],$b:=$n/*[2]
+ return switch($tag)
+ case 'enclosed_expression' case 'parenthesized_expression' return
+   if ($a) then c:expr($a,$env,$ctx,$hint,$tail) else ir:record($n,$hint,(),true())
+ case 'integer_literal' return if (xs:integer($n) le 4294967295) then ir:val('u32',(),ir:lit(xs:integer($n))) else error((),'Integer exceeds declared u32')
+ case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
+ case 'variable_reference' case 'context_value_reference' return
+   let $k:=if ($tag='context_value_reference') then '.' else string($a)
+   return if (map:contains($env,$k)) then $env($k) else error((),'Unbound variable '||$k)
+ case 'flwor_expression' return
+   if (every $cl in $n/*[position() lt last()] satisfies $cl/self::let_clause) then
+      let $v:=c:lets($n/let_clause/*,$env,$ctx),$body:=c:expr($n/return_clause/*,$v?env,$ctx,$hint,$tail)
+      return ir:val($body?type,($v?steps,$body?steps),$body?value)
+   else let $acc:=ir:record($n,'builder',for $i in 1 to 3 return ir:val('u32',(),ir:lit(0)),false()),
+            $body:=c:flwor($n/*,$env,$ctx,ir:member($hint),$acc?value)
+        return ir:bind($n,'seq:'||$body?type,($acc?steps,$body?steps),ir:call('finish',$acc?value))
+ case 'if_expression' return
+   let $test:=ir:require(c:expr($a,$env,$ctx,'bool',''),'bool'),$v:=ir:local($n,'out'),
+       $yes:=c:expr($b,$env,$ctx,$hint,$tail),$no:=ir:require(c:expr($n/*[3],$env,$ctx,$yes?type,$tail),$yes?type)
+   return ir:val($yes?type,($test?steps,<let name="{$v}">{ir:lit(0)}</let>,
+       <if>{$test?value,$yes?steps}<set name="{$v}">{$yes?value}</set><else>{$no?steps}<set name="{$v}">{$no?value}</set></else></if>),ir:reg($v))
+ case 'and_expression' case 'or_expression' return
+   let $l:=ir:require(c:expr($a,$env,$ctx,'bool',''),'bool'),$r:=ir:require(c:expr($b,$env,$ctx,'bool',''),'bool'),$v:=ir:local($n,'out')
+   return ir:val('bool',($l?steps,<let name="{$v}">{$l?value}</let>,
+     <if>{if ($tag='and_expression') then ir:reg($v) else <not>{ir:reg($v)}</not>,$r?steps}<set name="{$v}">{$r?value}</set></if>),ir:reg($v))
+ case 'comparison_expression' case 'additive_expression' case 'multiplicative_expression' return
+   let $l:=c:expr($a,$env,$ctx,'',''),$r:=c:expr($b,$env,$ctx,'',''),$op:=string($n/@op),
+       $ops:=map{'plus':'add','minus':'sub','multiply':'mul','integer_divide':'div','idiv':'div','modulo':'mod',
+       'value_less':'lt','value_greater':'gt','value_less_or_equal':'le','value_greater_or_equal':'ge'},
+       $v:=if ($op='general_equal' and $l?type='string' and $r?type='seq:string') then ir:call('contains_string',($r?value,$l?value))
+           else if ($op='general_equal' and $r?type='string' and $l?type='seq:string') then ir:call('contains_string',($l?value,$r?value))
+           else if ($op='general_equal' and (starts-with($l?type,'seq:') or starts-with($r?type,'seq:'))) then
+              let $lt:=replace($l?type,'^seq:',''), $rt:=replace($r?type,'^seq:','')
+              return if ($lt=$rt and $lt=('u32','bool','string')) then
+                 ir:call('any_equal',($l?value,ir:lit(xs:integer(starts-with($l?type,'seq:'))),
+                    $r?value,ir:lit(xs:integer(starts-with($r?type,'seq:'))),ir:lit(xs:integer($lt='string'))))
+                 else error((),'Unsupported general equality '||$lt||' and '||$rt)
+           else if ($l?type!=$r?type) then error((),'Incompatible types '||$l?type||' and '||$r?type||' on line '||$n/@line)
+           else if ($op=('general_equal','value_equal','value_not_equal')) then
+             let $eq:=ir:eq($l?type,$l?value,$r?value) return if ($op='value_not_equal') then <not>{$eq}</not> else $eq
+           else if ($l?type='u32' and map:contains($ops,$op)) then element {$ops($op)} {$l?value,$r?value}
+           else error((),'Unsupported operator '||$op)
+   return ir:bind($n,if ($tag='comparison_expression') then 'bool' else 'u32',($l?steps,$r?steps),$v)
+ case 'lookup_expression' return
+   let $s:=c:expr($a,$env,$ctx,'',''),$key:=$b/*[1],$fields:=$ctx?interface/record[@name=$s?type]/field,
+       $i:=index-of($fields/@name/string(),string($key))
+   return if ($key/self::lookup_wildcard and starts-with($s?type,'array:')) then ir:val('seq:'||ir:member($s?type),$s?steps,$s?value)
+     else if (count($i)=1) then ir:bind($n,string($fields[$i]/@type),$s?steps,ir:read($s?value,$i - 1))
+     else error((),'Unknown field '||$s?type||'?'||string($key))
+ case 'dynamic_function_call' return
+   let $s:=c:expr($a,$env,$ctx,'',''),$i:=ir:require(c:expr(exactly-one($b/*),$env,$ctx,'u32',''),'u32')
+   return if (starts-with($s?type,'array:')) then ir:bind($n,ir:member($s?type),($s?steps,$i?steps),<index>{$s?value,$i?value}</index>)
+          else error((),'Expected an array subscript')
+ case 'curly_array_constructor' return
+   let $body:=c:expr($a,$env,$ctx,if (starts-with($hint,'array:')) then 'seq:'||ir:member($hint) else '','')
+   return if (starts-with($body?type,'seq:')) then ir:val('array:'||ir:member($body?type),$body?steps,$body?value)
+          else ir:record($n,'array:'||$body?type,$body,true())
+ case 'square_array_constructor' return
+   let $args:=for $x in $n/* return c:expr($x,$env,$ctx,ir:member($hint),''),
+       $t:=if (starts-with($hint,'array:')) then ir:member($hint) else $args[1]?type
+   return if (empty($t) or (some $v in $args satisfies $v?type ne $t)) then error((),'Array needs one item type')
+     else ir:record($n,'array:'||$t,$args,true())
+ case 'map_constructor' case 'direct_element_constructor' return
+   let $entries:=if ($tag='map_constructor') then $n/* else $n/direct_attribute,
+       $keys:=for $ent in $entries return if ($tag='map_constructor') then c:text($ent/*[1]) else string($ent/*[1]),
+       $matches:=$ctx?interface/record[count(field)=count($keys) and (every $k in $keys satisfies $k=field/@name)],
+       $record:=if ($matches[@name=$hint]) then $matches[@name=$hint] else exactly-one($matches),
+       $args:=for $f in $record/field let $ent:=$entries[index-of($keys,string($f/@name))],$t:=string($f/@type),
+                $v:=if ($tag='map_constructor') then $ent/*[2] else $ent/*[2]/*[1]
+              return if ($v/self::attribute_value_text) then ir:val('string',(),<string value="{string($v)}"/>)
+                     else ir:require(c:expr($v,$env,$ctx,$t,''),$t)
+   return if ($tag='direct_element_constructor' and (not($record/@element=string($a)) or count($entries)+1 ne count($n/*))) then error((),'Element layout mismatch')
+          else ir:record($n,string($record/@name),$args,false())
+ case 'sequence_expression' case 'simple_map_expression' return c:gather($n,$env,$ctx,$hint)
+ case 'function_call' return c:call($n,$env,$ctx,$hint,$tail)
+ default return error((),'Unsupported '||$tag||' on line '||$n/@line)
+};
+
+declare function c:gather($n,$env,$ctx,$hint) {
+ let $acc:=ir:record($n,'builder',for $i in 1 to 3 return ir:val('u32',(),ir:lit(0)),false()),
+     $s:=c:expr($n/*[1],$env,$ctx,'',''),$index:=ir:local($n,'i'),$i:=ir:reg($index)
+ return if ($n/self::simple_map_expression) then
+   let $local:=map:put(map:put($env,'.',ir:val(ir:member($s?type),(),<index>{$s?value,$i}</index>)),'#position',ir:val('u32',(),$i)),
+       $v:=c:expr($n/*[2],$local,$ctx,ir:member($hint),'')
+   return ir:bind($n,'seq:'||$v?type,($acc?steps,$s?steps,<let name="{$index}">{ir:lit(1)}</let>,
+     <while><le>{$i,ir:read($s?value,0)}</le>{$v?steps}<let name="{ir:local($n,'push')}">{ir:call('push',($acc?value,$v?value))}</let>
+     <set name="{$index}"><add>{$i,ir:lit(1)}</add></set></while>),ir:call('finish',$acc?value))
+ else let $args:=for $x in $n/* return c:expr($x,$env,$ctx,'',''),
+          $types:=distinct-values($args?type ! (if (starts-with(.,'seq:')) then ir:member(.) else .))
+      return ir:bind($n,'seq:'||exactly-one($types),($acc?steps,for $v at $i in $args return
+        ($v?steps,<let name="{ir:local($n,'push'||$i)}">{ir:call(if (starts-with($v?type,'seq:')) then 'push_all' else 'push',($acc?value,$v?value))}</let>)),
+        ir:call('finish',$acc?value))
+};
+
+declare function c:call($n,$env,$ctx,$hint,$tail) {
+ let $q:=string($n/*[1]),$fn:=replace($q,'^fn:',''),$children:=$n/*[2]/*,$decl:=$ctx?signatures($q),
+     $types:=tokenize(string($decl/@params),'\s+'),
+     $first:=if (exists($children)) then c:expr($children[1],$env,$ctx,if ($decl) then string($types[1]) else '','') else (),
+     $t:=$first?type,
+     $args:=($first,for $x at $j in tail($children)
+       let $hint:=if ($decl) then string($types[$j+1])
+         else if ($fn='map:put' and $j=2) then string($ctx?interface/record[@name=$t]/field[@name=c:text($children[2])]/@type)
+         else if (($fn='array:append' and $j=1) or ($fn='array:put' and $j=2)) then ir:member($t)
+         else ''
+       return c:expr($x,$env,$ctx,$hint,'')),
+     $values:=$args?value,$steps:=$args?steps
+ return if ($decl) then
+   if (count($args) ne count($types) or (some $i in 1 to count($args) satisfies $args[$i]?type ne $types[$i]))
+   then error((),'Argument layout mismatch for '||$q)
+   else if ($q=$tail) then
+     let $names:=for $i in 1 to count($args) return ir:local($n,'tail'||$i)
+     return ir:val(string($decl/@result),($steps, for $v at $i in $values return <let name="{$names[$i]}">{$v}</let>,
+         for $name at $i in $names return <set name="a{$i}">{ir:reg($name)}</set>,<continue/>),ir:lit(0))
+   else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
+ else switch($fn)
+ case 'true' case 'false' return ir:val('bool',(),ir:lit(xs:integer($fn='true')))
+ case 'not' return ir:bind($n,'bool',$steps,<not>{ir:require($first,'bool')?value}</not>)
+ case 'array:size' case 'count' case 'empty' case 'exists' case 'string-length' return
+   let $size:=if (starts-with($t,'seq:') or $fn=('array:size','string-length')) then ir:read($first?value,0) else ir:lit(1)
+   return ir:bind($n,if ($fn=('empty','exists')) then 'bool' else 'u32',$steps,
+      if ($fn='empty') then <eq>{$size,ir:lit(0)}</eq> else if ($fn='exists') then <ne>{$size,ir:lit(0)}</ne> else $size)
+ case 'string-to-codepoints' return ir:val('seq:u32',$steps,ir:require($first,'string')?value)
+ case 'xs:integer' return ir:require($first,'u32')
+ case 'string' return ir:require($first,'string')
+ case 'position' return $env('#position')
+ case 'starts-with' return ir:bind($n,'bool',$steps,ir:call('slice_eq',($values[1],ir:lit(0),$values[2])))
+ case 'map:put' return
+   let $fields:=$ctx?interface/record[@name=$t]/field,$key:=c:text($children[2]),$v:=$args[3]
+   return if (not($fields[@name=$key and @type=$v?type])) then error((),'Undeclared map:put field '||$key) else
+     let $r:=ir:record($n,$t,for $f at $i in $fields return ir:val(string($f/@type),(),if ($f/@name=$key) then $v?value else ir:read($first?value,$i - 1)),false())
+     return ir:val($t,($steps,$r?steps),$r?value)
+ case 'substring-after' case 'concat' case 'substring' case 'array:append' case 'array:put' case 'array:subarray' return
+   let $names:=map{'substring-after':'after','concat':'concat','substring':'substring','array:append':'append_one','array:put':'array_put','array:subarray':'subarray'}
+   return ir:bind($n,$t,$steps,ir:call($names($fn),$values))
+ default return error((),'Unsupported call '||$q||' on line '||$n/@line)
+};

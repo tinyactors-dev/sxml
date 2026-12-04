@@ -1,5 +1,7 @@
 # Compile an XML-authored application
 
+The [XML-authored compiler](../compiler/README.md) is the public compile path. This guide documents the Python reference implementation and its historical conformance measurements. Use `../compile-reference` to reproduce its checked frontend.
+
 The application supplies its boundary layouts and an ordinary XQuery module or XSLT stylesheet. A domain language can also supply an iXML grammar, schemas and a query that generates the module. The compiler specializes the resulting source to the declared layouts, lowers it to word operations, and emits freestanding C and standalone JavaScript. Zig can compile the same C to core WebAssembly.
 
 ## Run it

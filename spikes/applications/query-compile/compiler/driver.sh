@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+set -euo pipefail
+compiler=$(cd "$(dirname "$0")" && pwd)
+root=$(dirname "$compiler")
+engine=${SXML:-$root/build/sxml/apps/sxml}
+engine=$(command -v "$engine")
+engine=$(realpath "$engine")
+target=native
+out=
+source=
+emit_ir=false
+explain=false
+passes=()
+while (($#)); do
+    case $1 in
+        --target) target=$2; shift 2 ;;
+        --out) out=$2; shift 2 ;;
+        --emit-ir) emit_ir=true; shift ;;
+        --explain) explain=true; shift ;;
+        --pass) passes+=("$(realpath "$2")"); shift 2 ;;
+        --frontend) [[ $2 == auto || $2 == xml ]] || { echo 'The XML compiler currently supports the typed frontend. The previous checked implementation is available as compile-reference.' >&2; exit 2; }; shift 2 ;;
+        --help|-h) echo 'sxml compile APP [--target native|js|wasm|all] [--out DIRECTORY] [--emit-ir] [--pass STYLESHEET] [--explain]'; exit ;;
+        -*) echo "Unknown compiler flag: $1" >&2; exit 2 ;;
+        *) [[ -z $source ]] || { echo 'Expected one application manifest' >&2; exit 2; }; source=$1; shift ;;
+    esac
+done
+case $target in native|js|wasm|all) ;; *) echo "Unknown target: $target" >&2; exit 2 ;; esac
+[[ -n $source ]] || { echo 'Missing application manifest' >&2; exit 2; }
+if [[ -d $source ]]; then
+    if [[ -f $source/application.xml ]]; then source=$source/application.xml; else source=$source/app.xml; fi
+fi
+manifest=$(realpath "$source")
+app=$(dirname "$manifest")
+out=$(realpath -m "${out:-$app/build/compiled}")
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+cd "$compiler"
+query() { "$engine" xquery "$@"; }
+"$engine" validate --schema="$root/portable/application.xsd" "$manifest" > /dev/null
+query --context-item="$manifest" manifest.xq > "$stage/manifest.xml"
+manifest=$stage/manifest.xml
+query --method=text --context-item="$manifest" --param=part=request contract.xq > "$stage/request"
+mapfile -t request < "$stage/request"
+module=$app/${request[1]}
+if [[ ${request[1]} = /* ]]; then module=${request[1]}; fi
+module=$(realpath "$module")
+if [[ -n ${request[2]} ]]; then
+    context=()
+    if [[ -n ${request[3]} ]]; then
+        "$engine" transform "$app/${request[4]}" "$app/${request[3]}" > "$stage/context.xml"
+        context+=(--context-item="$stage/context.xml")
+    fi
+    (cd "$(dirname "$module")"; "$engine" xquery --method=text "${context[@]}" "$module") > "$stage/source.xqm"
+    module=$stage/source.xqm
+elif [[ ${request[0]} = stylesheet ]]; then
+    "$root/build/frontend" "$module" --check-sheet
+    query --method=text --context-item="$module" --param=entry="${request[7]}" stylesheet.xq > "$stage/source.xqm"
+    module=$stage/source.xqm
+fi
+"$root/build/frontend" "$module" --pattern-ast > "$stage/ast.xml"
+uri() { query --method=text --allow-file-access --param=p="$1" --expression='declare variable $p external; file:path-to-uri($p)'; }
+manifest_uri=$(uri "$manifest")
+query --method=text --context-item="$stage/ast.xml" --param=manifest="$manifest_uri" --param=source="$(uri "$module")" --param=packer="$(uri "$compiler/constants.xqm")" static-query.xq > "$stage/statics.xq"
+(cd "$(dirname "$module")"; "$engine" xquery "$stage/statics.xq") > "$stage/statics.xml"
+query --context-item="$stage/ast.xml" --param=manifest="$manifest_uri" --param=statics="$(uri "$stage/statics.xml")" program.xq > "$stage/draft.xml"
+"$engine" transform resolve-constants.xsl "$stage/draft.xml" > "$stage/lowered.xml"
+for pass in "${passes[@]}"; do
+    "$engine" transform "$pass" "$stage/lowered.xml" > "$stage/pass.xml"
+    mv "$stage/pass.xml" "$stage/lowered.xml"
+done
+query --method=text --context-item="$manifest" --param=part=json contract.xq > "$stage/interface.json"
+artifacts=(interface.json)
+if [[ $target != js ]]; then
+    query --method=text --context-item="$stage/lowered.xml" --param=target=c emit.xq > "$stage/app.c"
+    cp "$compiler/app.h" "$stage/app.h"
+    artifacts+=(app.c app.h)
+fi
+opt=-O${SXML_APP_OPT_LEVEL:-2}
+if [[ $target = native || $target = all ]]; then
+    "${CC:-cc}" -std=c17 "$opt" -ffreestanding -ffp-contract=off -fno-math-errno -fno-builtin -c "$stage/app.c" -o "$stage/app.o"
+    "${AR:-ar}" rcs "$stage/libapp.a" "$stage/app.o"
+    artifacts+=(libapp.a)
+fi
+if [[ $target = wasm || $target = all ]]; then
+    memory=()
+    if [[ -n ${request[5]} ]]; then
+        memory=(-Wl,-z,stack-size=262144 "-Wl,--initial-memory=$((request[5]*65536))" "-Wl,--max-memory=$((request[6]*65536))")
+    fi
+    "${ZIG:-zig}" cc -target wasm32-freestanding "$opt" -ffreestanding -ffp-contract=off -fno-math-errno -nostdlib -fno-builtin "$stage/app.c" "${memory[@]}" -Wl,--no-entry -Wl,--export=app_run -Wl,--export=app_init -Wl,--export-memory -Wl,--export=__heap_base -Wl,--strip-all -o "$stage/app.wasm"
+    artifacts+=(app.wasm)
+fi
+if [[ $target = js || $target = all ]]; then
+    query --method=text --context-item="$stage/lowered.xml" --param=target=js emit.xq > "$stage/app.mjs"
+    cat "$root/portable/host.mjs" >> "$stage/app.mjs"
+    printf '\nexport const contract = ' >> "$stage/app.mjs"
+    cat "$stage/interface.json" >> "$stage/app.mjs"
+    cat "$compiler/run.mjs.in" >> "$stage/app.mjs"
+    artifacts+=(app.mjs)
+fi
+if "$emit_ir"; then artifacts+=(lowered.xml); [[ ! -f "$stage/source.xqm" ]] || artifacts+=(source.xqm); fi
+[[ ! -f "$app/NOTICE" ]] || { cp "$app/NOTICE" "$stage/NOTICE"; artifacts+=(NOTICE); }
+mkdir -p "$out"
+for f in "${artifacts[@]}"; do cp "$stage/$f" "$out/$f"; done
+if "$explain"; then echo "SXML AST → XQuery typed lowering → XSLT constant resolution → XQuery target emission ($target)"; fi
+printf '%s\n' "$out"

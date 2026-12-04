@@ -1,0 +1,98 @@
+<?xml version='1.0' encoding='utf-8'?>
+<intrinsics>
+  <text target="c" part="header">#include &lt;stdint.h&gt;
+typedef struct { uint32_t *p, cap, error, depth; } Ctx;
+static uint32_t bad(Ctx *c, uint32_t e) { if (!c-&gt;error) c-&gt;error=e; return 0; }
+static uint32_t rd(Ctx *c,uint32_t a) {
+    return a&gt;=2 &amp;&amp; a&lt;c-&gt;p[0] ? c-&gt;p[a] : bad(c,1);
+}
+static void wr(Ctx *c,uint32_t a,uint32_t v) {
+    if (c-&gt;error) return;
+    if (a&lt;2 || a&gt;=c-&gt;p[0]) bad(c,1); else c-&gt;p[a]=v;
+}
+static uint32_t alloc(Ctx *c,uint32_t n) {
+    uint32_t p=c-&gt;p[0];
+    if (n&gt;c-&gt;cap-p) return bad(c,2);
+    c-&gt;p[0]=p+n; return p;
+}
+static uint32_t add(Ctx*c,uint32_t a,uint32_t b){return a&gt;UINT32_MAX-b?bad(c,3):a+b;}
+static uint32_t sub(Ctx*c,uint32_t a,uint32_t b){return a&lt;b?bad(c,3):a-b;}
+static uint32_t mul(Ctx*c,uint32_t a,uint32_t b){return b &amp;&amp; a&gt;UINT32_MAX/b?bad(c,3):a*b;}
+static uint32_t divi(Ctx*c,uint32_t a,uint32_t b){return b?a/b:bad(c,3);}
+static uint32_t mod(Ctx*c,uint32_t a,uint32_t b){return b?a%b:bad(c,3);}
+static uint32_t idx(Ctx*c,uint32_t p,uint32_t i){
+    return i &amp;&amp; i&lt;=rd(c,p)?rd(c,add(c,p,i)):bad(c,4);
+}
+
+</text>
+  <text target="c" part="compare">static uint32_t compare_words(Ctx *c,uint32_t a,uint32_t b,uint32_t n) {
+    uint32_t limit=c-&gt;p[0];
+    if (a&gt;=1 &amp;&amp; b&gt;=1 &amp;&amp; a&lt;limit &amp;&amp; b&lt;limit &amp;&amp; n&lt;limit-a &amp;&amp; n&lt;limit-b) {
+        const uint32_t *x=c-&gt;p+a+1, *y=c-&gt;p+b+1;
+        for (uint32_t i=0;i&lt;n;++i)
+            if (x[i]!=y[i]) return x[i]&lt;y[i]?0:2;
+    } else {
+        for (uint32_t i=0;i&lt;n &amp;&amp; !c-&gt;error;++i) {
+            uint32_t x=rd(c,add(c,a,i+1));
+            uint32_t y=rd(c,add(c,b,i+1));
+            if (x!=y) return x&lt;y?0:2;
+        }
+    }
+    return 1;
+}
+</text>
+  <text target="c" part="copy">static void copy_words(Ctx *c,uint32_t dst,uint32_t src,uint32_t n) {
+    if (c-&gt;error) return;
+    uint32_t limit=c-&gt;p[0];
+    if (dst&gt;=1 &amp;&amp; src&gt;=1 &amp;&amp; dst&lt;limit &amp;&amp; src&lt;limit &amp;&amp; n&lt;limit-dst &amp;&amp; n&lt;limit-src) {
+        for (uint32_t i=0;i&lt;n;++i) c-&gt;p[dst+1+i]=c-&gt;p[src+1+i];
+    } else {
+        for (uint32_t i=0;i&lt;n &amp;&amp; !c-&gt;error;++i) {
+            uint32_t word=rd(c,add(c,src,i+1));
+            wr(c,add(c,dst,i+1),word);
+        }
+    }
+}
+</text>
+  <text target="js" part="header">function bad(c,code){c.p[1]=code;throw Object.assign(Error("portable query error "+code),{code});}
+function rd(c,a){const p=c.p;return a&gt;=2 &amp;&amp; a&lt;p[0]?p[a]:bad(c,1);}
+function wr(c,a,v){const p=c.p;if(a&lt;2 || a&gt;=p[0]) bad(c,1);p[a]=v;}
+function alloc(c,n){const p=c.p,a=p[0];if(n&gt;p.length-a)bad(c,2);p[0]=a+n;return a;}
+function add(c,a,b){return a&gt;4294967295-b?bad(c,3):a+b;}
+function sub(c,a,b){return a&lt;b?bad(c,3):a-b;}
+function mul(c,a,b){return a*b&gt;4294967295?bad(c,3):a*b;}
+function divi(c,a,b){return b?Math.floor(a/b):bad(c,3);}
+function mod(c,a,b){return b?a%b:bad(c,3);}
+function idx(c,p,i){return i &amp;&amp; i&lt;=rd(c,p)?rd(c,add(c,p,i)):bad(c,4);}
+
+</text>
+  <text target="js" part="compare">function compare_words(c,a,b,n) {
+    const p=c.p, limit=p[0];
+    if (a&gt;=1 &amp;&amp; b&gt;=1 &amp;&amp; a&lt;limit &amp;&amp; b&lt;limit &amp;&amp; n&lt;limit-a &amp;&amp; n&lt;limit-b) {
+        for (let i=1;i&lt;=n;++i) {
+            const x=p[a+i], y=p[b+i];
+            if (x!==y) return x&lt;y?0:2;
+        }
+    } else {
+        for (let i=1;i&lt;=n;++i) {
+            const x=rd(c,add(c,a,i)), y=rd(c,add(c,b,i));
+            if (x!==y) return x&lt;y?0:2;
+        }
+    }
+    return 1;
+}
+</text>
+  <text target="js" part="copy">function copy_words(c,dst,src,n) {
+    const p=c.p, limit=p[0];
+    if (dst&gt;=1 &amp;&amp; src&gt;=1 &amp;&amp; dst&lt;limit &amp;&amp; src&lt;limit &amp;&amp; n&lt;limit-dst &amp;&amp; n&lt;limit-src &amp;&amp;
+        (dst&lt;=src || dst-src&gt;=n)) {
+        p.copyWithin(dst+1,src+1,src+1+n);
+    } else {
+        for (let i=1;i&lt;=n;++i) {
+            const word=rd(c,add(c,src,i));
+            wr(c,add(c,dst,i),word);
+        }
+    }
+}
+</text>
+</intrinsics>

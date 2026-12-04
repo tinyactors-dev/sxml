@@ -1,0 +1,94 @@
+module namespace e="urn:sxml:compiler:emit";
+declare variable $e:nl := codepoints-to-string(10);
+declare variable $e:primitives := doc('word-primitives.xml')/intrinsics;
+declare variable $e:ops := map{'eq':'==','ne':'!=','lt':'&lt;','le':'&lt;=','gt':'>','ge':'>=','and':'&amp;&amp;'};
+declare variable $e:helpers := map{'read':'rd','alloc':'alloc','fail':'bad','index':'idx','add':'add','sub':'sub','mul':'mul','div':'divi','mod':'mod','compare-words':'compare_words'};
+declare function e:id($name as xs:string?) as xs:string {
+  if (matches($name,'^[A-Za-z][A-Za-z0-9_]*$')) then $name else error((),'Invalid IR identifier: '||$name)
+};
+declare function e:word($value as xs:string?) as xs:string {
+  if (matches($value,'^(0|[1-9][0-9]{0,9})$') and xs:integer($value) le 4294967295)
+  then $value else error((),'Invalid word: '||$value)
+};
+declare function e:args($v as xs:string*) as xs:string { string-join(('c',$v),', ') };
+declare function e:expr($n as element(),$js as xs:boolean) as xs:string {
+  let $k:=local-name($n), $p:=if ($js) then '+' else ''
+  return switch ($k)
+    case 'literal' return e:word(string($n/@value))||(if ($js) then '' else 'u')
+    case 'register' return 'v_'||e:id($n/@name)
+    default return
+      let $xs := $n/* ! e:expr(.,$js)
+      return if (map:contains($e:ops,$k)) then $p||'('||$xs[1]||' '||$e:ops($k)||' '||$xs[2]||')'
+        else if ($k='not') then $p||'(!'||$xs[1]||')'
+        else if ($k='call') then 'f_'||e:id($n/@name)||'('||e:args($xs)||')'
+        else if (map:contains($e:helpers,$k)) then $e:helpers($k)||'('||e:args($xs)||')'
+        else if ($k=('wrap-add','wrap-mul')) then
+          if ($js and $k='wrap-mul') then '(Math.imul('||string-join($xs,',')||') >>> 0)'
+          else '('||$xs[1]||(if ($k='wrap-add') then ' + ' else ' * ')||$xs[2]||(if ($js) then ' >>> 0)' else ')')
+        else error((),'Unsupported word expression '||$k)
+};
+declare function e:body($nodes as element()*,$js as xs:boolean,$pad as xs:string) as xs:string* {
+  for $n in $nodes let $k:=local-name($n) return
+    if ($k=('if','while')) then (
+      let $v:=e:expr($n/*[1],$js) return
+        $pad||$k||' '||(if ($k='if' and not($js) and map:contains($e:ops,local-name($n/*[1]))) then $v
+          else '('||(if ($k='while' and not($js)) then '!c->error &amp;&amp; ' else '')||$v||')')||' {',
+      e:body($n/*[position() gt 1][not(self::else)],$js,$pad||'    '),
+      if ($n/else) then ($pad||'} else {',e:body($n/else/*,$js,$pad||'    ')) else (),$pad||'}')
+    else if ($k='protect') then
+      let $error:='v_'||e:id($n/@error) return (
+        $pad||(if ($js) then 'try {' else 'if (!c->error) { {'),
+        e:body($n/*[not(self::handler)],$js,$pad||'    '),
+        $pad||(if ($js) then '} catch (caught) { if (!(caught.code>=100)) throw caught; '||$error||'=caught.code; c.p[1]=0;'
+               else '} if (c->error>=100) { '||$error||'=c->error; c->error=0;'),
+        e:body($n/handler/*,$js,$pad||'    '),$pad||(if ($js) then '}' else '} }'))
+    else $pad||(switch ($k)
+      case 'let' case 'set' return (if ($k='set') then '' else if ($js) then 'let ' else 'uint32_t ')||'v_'||e:id($n/@name)||' = '||e:expr($n/*[1],$js)
+      case 'write' case 'copy-words' return (if ($k='write') then 'wr' else 'copy_words')||'('||e:args($n/* ! e:expr(.,$js))||')'
+      case 'return' return 'return '||e:expr($n/*[1],$js)
+      case 'break' case 'continue' return $k
+      default return error((),'Unsupported word statement '||$k))||';'
+};
+declare function e:reachable($front as xs:string*,$seen as map(*),$table as map(*)) as map(*) {
+  let $new:=distinct-values($front)[not(map:contains($seen,.))]
+  return if (empty($new)) then $seen else
+    if (some $s in $new satisfies not(map:contains($table,$s))) then error((),'Missing called function')
+    else e:reachable(for $s in $new return $table($s)//call/@name/string(),
+        map:merge(($seen,for $s in $new return map:entry($s,true()))),$table)
+};
+declare function e:signature($f as element(function),$js as xs:boolean,$prefix as xs:string) as xs:string {
+  let $params:=tokenize(normalize-space($f/@params),'\s+')[. ne ''] ! ('v_'||e:id(.))
+  return (if ($js) then 'function ' else 'static uint32_t ')||$prefix||e:id($f/@name)||'('||
+    (if ($js) then e:args($params) else string-join(('Ctx *c',$params ! ('uint32_t '||.)),', '))||')'
+};
+declare function e:emit($p as element(program),$target as xs:string) as xs:string {
+  let $js:=$target='js',
+      $table:=map:merge(for $f in $p/function return map:entry(string($f/@name),$f),{'duplicates':'reject'}),
+      $seen:=e:reachable(string($p/@entry),{},$table),$functions:=$p/function[map:contains($seen,string(@name))],
+      $words:=tokenize(normalize-space($p/constants/@words),'\s+')[. ne ''] ! e:word(.),
+      $limit:=2+count($words),$entry:='f_'||e:id($p/@entry)
+  return string-join((
+    $e:primitives/text[@target=$target][@part='header']/string(),
+    for $part in ('copy','compare') where exists($functions//*[local-name()=$part||'-words'])
+    return $e:primitives/text[@target=$target][@part=$part]/string(),
+    if ($js) then () else $functions ! (e:signature(.,false(),'f_')||';'),
+    for $f in $functions let $params:=tokenize(normalize-space($f/@params),'\s+')[. ne ''] ! ('v_'||e:id(.))
+    return if ($js) then (e:signature($f,true(),'f_')||' {','    if (++c.depth>256) bad(c,5);',
+      '    try {',e:body($f/*,true(),'        '),'    } finally { --c.depth; }','}')
+    else (e:signature($f,false(),'body_')||' {',e:body($f/*,false(),'    '),'}',
+      e:signature($f,false(),'f_')||' {','    if (c->error || c->depth>=256) return bad(c,5);',
+      '    ++c->depth; uint32_t r=body_'||e:id($f/@name)||'('||e:args($params)||');',
+      '    --c->depth; return c->error ? 0u : r;','}'),
+    if ($js) then (
+      'const constants=new Uint32Array(['||string-join($words,',')||']);',
+      'export function initWords(p){if(p.length&lt;'||$limit||') throw Error("arena too small");p.set(constants,2);p[0]='||$limit||';p[1]=0;}',
+      'export function runWords(p,input){if(!(p instanceof Uint32Array)||p.length&lt;2||p[0]&lt;2||p[0]>p.length)throw Error("invalid arena");p[1]=0;return '||$entry||'({p,depth:0},input);}')
+    else ('uint32_t app_init(uint32_t *p,uint32_t capacity) {','    if(!p || capacity&lt;'||$limit||'u) return 0;',
+      if (exists($words)) then ('    static const uint32_t words[]={'||string-join($words,',')||'};',
+          '    for(uint32_t i=0;i&lt;'||count($words)||'u;++i)p[2+i]=words[i];') else (),
+      '    p[1]=0; return p[0]='||$limit||'u;','}',
+      'uint32_t app_run(uint32_t *p,uint32_t capacity,uint32_t input) {',
+      '    if(!p || capacity&lt;2) return 0; if(p[0]&lt;2 || p[0]>capacity){p[1]=1;return 0;}',
+      '    Ctx c={p,capacity,0,0}; uint32_t r='||$entry||'(&amp;c,input);p[1]=c.error;return r;','}'),
+    ''),$e:nl)
+};

@@ -1,0 +1,23 @@
+# The XML-authored application compiler
+
+`./sxml compile APP` reads the application manifest and emits a freestanding C archive, standalone JavaScript, or core Wasm. From `spikes/applications/query-compile`, with the matching SXML engine and Zig on the path:
+
+```sh
+make setup
+./sxml compile ../sitemap-link-checker/portable --target all --emit-ir --out build/site-links
+```
+
+The shell driver invokes the installed tools and stages artifacts. SXML's existing native parser exposes the source syntax tree. XQuery checks declared layouts, lowers expressions and control flow to word operations, packs build-time constants, and emits the target functions. An XSLT pass resolves symbolic string constants. A C compiler and archiver produce the archive. Zig compiles the same C source to import-free core Wasm for the default interface. The generated artifacts run independently of SXML.
+
+| Pass | Source |
+| --- | --- |
+| Read the application and expand interface includes | [manifest.xq](manifest.xq) |
+| Translate the supported root-template stylesheet profile | [stylesheet.xqm](stylesheet.xqm) |
+| Evaluate closed module globals and allocate their words | [static-query.xq](static-query.xq), [constants.xqm](constants.xqm) |
+| Infer expression layouts and lower library functions | [program.xq](program.xq), [lower.xqm](lower.xqm) |
+| Resolve the constant pool | [resolve-constants.xsl](resolve-constants.xsl) |
+| Emit C and JavaScript from word IR | [emit.xqm](emit.xqm) |
+
+Run [the bootstrap regression](tests/bootstrap.sh) with `SXML` and `ZIG` pointing to the installed tools. It places only the required tools on PATH, compiles two versions of a previously unseen application, and executes each on all three targets.
+
+The XML route covers the typed library and root-template applications, including their generated HTTP/2, DWARF, and Code Mode modules. The broader checked XDM implementation, its optional host map representations, and its catalog reports belong to the Python prototype preserved at [compile-reference](../compile-reference). An application requiring those features needs that explicit reference command during migration. Those older catalog results measure the reference implementation. Dynamic source evaluation is outside the agreed compilation profile.

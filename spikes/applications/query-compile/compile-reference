@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Compile an SXML application to native C, standalone JavaScript or WebAssembly."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+from xml.etree import ElementTree as ET
+
+from specialize import plan
+
+HERE = Path(__file__).resolve().parent
+SHARED = HERE.parent/"boundary-compile"
+
+
+def generate(source,dest):
+    frontend = HERE/"build/frontend"
+    if not frontend.exists():
+        raise ValueError("Build the matching SXML frontend with make setup first.")
+    ir = ET.fromstring(subprocess.check_output([frontend,source]))
+    join = plan(ir,source)
+    code = (HERE/"query.c.in").read_text()
+    def literal(text):
+        data = text.encode("utf-8")
+        return '{(const uint8_t*)"' + ''.join(f'\\x{x:02x}' for x in data) + f'",{len(data)}}}'
+    for role in ("index","probe"):
+        for field in ("root","row","key"):
+            attrs = join.find(f"{role}/{field}").attrib
+            value = '{'+literal(attrs["uri"])+','+literal(attrs["name"])+'}'
+            code = code.replace(f"@{role.upper()}_{field.upper()}@",value)
+        axis = join.find(f"{role}/row").get("axis")
+        code = code.replace(f"@{role.upper()}_DEPTH@", "depth == 2" if axis=="child" else "depth >= 2")
+    code = code.replace("@MEMBERSHIP@","!" if join.get("keep")=="absent" else "")
+    with tempfile.TemporaryDirectory() as temp:
+        stage = Path(temp)
+        for doc,name in [(ir,"frontend.xml"),(join,"plan.xml")]:
+            ET.indent(doc,space="  ")
+            ET.ElementTree(doc).write(stage/name,encoding="utf-8",xml_declaration=True)
+        for p in (HERE/"query.h",SHARED/"collections/storage.h",SHARED/"memory.h"):
+            shutil.copyfile(p, stage/p.name)
+        (stage/"query.c").write_text(code)
+        subprocess.run([os.environ.get("CC","cc"),"-std=c17","-O2","-ffreestanding","-fno-builtin",
+                        "-Wall","-Wextra","-Werror","-c","query.c","-o","query.o"],cwd=stage,check=True)
+        subprocess.run([os.environ.get("AR","ar"),"rcs","libquery.a","query.o"],cwd=stage,check=True)
+        dest.mkdir(exist_ok=True,parents=True)
+        for p in stage.iterdir():
+            if p.suffix != ".o":
+                shutil.copyfile(p,dest/p.name)
+    print(dest)
+
+
+if __name__ == "__main__":
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("query",metavar="SOURCE",type=Path,help="membership XQuery or application XML")
+    args.add_argument("--out",type=Path,help="artifact directory (default: build/compiled beside the source)")
+    args.add_argument("--target", choices=("native","all","js","wasm"), default="native")
+    args.add_argument("--frontend",choices=("auto","checked"),default="auto",
+                      help="force the shared checked IR or select an unboxed specialization when available")
+    args.add_argument("--emit-ir",action="store_true",help="write portable lowered.xml")
+    args.add_argument("--explain",action="store_true",help="explain the selected portable lowering")
+    args.add_argument("--pass",dest="passes",action="append",default=[],type=Path,metavar="XSLT",help="apply an IR stylesheet before emission")
+    opt = args.parse_args()
+    if opt.query.is_dir():
+        package=opt.query
+        opt.query=next((package/name for name in ("application.xml","app.xml") if (package/name).is_file()),package/"app.xml")
+    if opt.out is None: opt.out=opt.query.parent/"build/compiled"
+    try:
+        xml = ET.parse(opt.query).getroot() if opt.query.suffix == ".xml" else None
+        if xml is not None and xml.tag == "application" and (xml.find("query") is not None or xml.find("stylesheet") is not None):
+            from portable.build import build
+            build(opt.query.resolve(),opt.out.resolve(),opt.target,opt.emit_ir,opt.explain,opt.passes,opt.frontend)
+        elif xml is None and (os.environ.get('SXML_APP_COMPILE')=='1' or opt.target!='native' or opt.emit_ir or opt.explain or opt.passes or opt.frontend=='checked'):
+            from portable.build import build
+            with tempfile.TemporaryDirectory() as work:
+                manifest=ET.parse(HERE/'portable/document.xml')
+                manifest.find('query').set('source',str(opt.query.resolve()))
+                path=Path(work)/'app.xml'
+                manifest.write(path)
+                build(path,opt.out.resolve(),opt.target,opt.emit_ir,opt.explain,opt.passes,opt.frontend)
+        elif opt.emit_ir or opt.explain or opt.passes:
+            raise ValueError("this source uses a legacy profile; portable IR is unavailable")
+        elif xml is not None:
+            if ET.parse(opt.query).getroot().tag == "machine-application":
+                from machine.build import build
+            else:
+                if opt.target == "wasm":
+                    raise ValueError("use --target all for the argv component")
+                from argv.build import build
+            build(opt.query.resolve(), opt.out.resolve(), opt.target)
+        elif opt.target == "native":
+            generate(opt.query.resolve(), opt.out)
+        else:
+            raise ValueError("the membership profile currently emits native C")
+    except ValueError as exc:
+        sys.exit(str(exc))
+    except subprocess.CalledProcessError as exc:
+        sys.exit(exc.returncode)

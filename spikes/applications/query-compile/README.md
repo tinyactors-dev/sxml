@@ -1,5 +1,7 @@
 # Specializing ordinary XQuery
 
+The public `sxml compile` command now runs the [XML-authored compiler](compiler/README.md). The earlier Python prototype is available as `./compile-reference`. The reference conformance reports measure that implementation.
+
 The [portable compiler and validation guide](portable/README.md) covers the shared path from ordinary XQuery and XSLT to freestanding C, standalone JavaScript and core Wasm, including HTTP/2, DWARF and the Code Mode evaluator.
 
 The [argument parser experiment](argv/README.md) compiles the original XQuery, iXML grammar and XSLT projection to a native library, a Wasm component and JavaScript. Both experiments use the same scratch compile command.
@@ -31,7 +33,7 @@ make check
 `make setup` builds SXML in a private directory. For an existing **matching** build use `make frontend SXML_BUILD=/absolute/path/to/build`. The bridge uses SXML's internal IR API and is tied to that source layout. The application and generated library have no link dependency on the bridge.
 
 ```sh
-./compile examples/unresolved.xq --out build/citations
+./compile-reference examples/unresolved.xq --out build/citations
 cc -std=c17 -O2 -Ibuild/citations host.c build/citations/libquery.a -lexpat -o build/citations/run
 nm -u build/citations/libquery.a
 ```

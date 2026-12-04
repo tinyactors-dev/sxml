@@ -1,0 +1,30 @@
+import module namespace c="urn:sxml:compiler:lower" at "lower.xqm";
+import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
+declare variable $manifest external;
+declare variable $statics external;
+let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_module/module_declaration/*[1]),
+    $globals:=doc($statics)/statics/value,
+    $env:=map:merge(for $g in $globals let $name:=string($g/@name) return map:entry($prefix||':'||$name,
+       ir:val(string($i/static[@name=$name]/@type),(),ir:lit(xs:integer($g/@ref))))),
+    $ctx:=map{'interface':$i,'signatures':map:merge(for $d in $i/function return map:entry($prefix||':'||$d/@name,$d))},
+    $body:=for $f in /module/library_module/prolog/function_declaration
+       let $name:=string($f/*[1]),$decl:=$ctx?signatures($name),
+           $params:=$f/parameter_with_default,$types:=tokenize(string($decl/@params),'\s+'),
+           $local:=fold-left(1 to count($params),$env,function($e,$j){map:put($e,string($params[$j]/*[1]/*[1]),ir:val($types[$j],(),ir:reg('a'||$j)))}),
+           $v:=if (empty($decl) or count($types) ne count($params)) then error((),'Missing layout for '||$name)
+               else ir:require(c:expr($f/enclosed_expression,$local,$ctx,string($decl/@result),$name),string($decl/@result)),
+           $instructions:=($v?steps,<return>{$v?value}</return>)
+       return <function name="user_{$decl/@name}" params="{string-join(for $j in 1 to count($params) return 'a'||$j,' ')}">{
+         if ($f//function_call/*[1]=$name) then (<while>{ir:lit(1),$instructions}</while>,<return>{ir:lit(0)}</return>) else $instructions}</function>,
+    $entry:=$i/function[@name=$i/@entry],
+    $public:=if ($i/@input) then <function name="entry" params="input"><return>{
+        ir:call('user_'||$entry/@name,for $field at $j in $i/record[@name=$i/@input]/field return ir:read(ir:reg('input'),$j - 1))
+        }</return></function> else (),
+    $words:=tokenize(normalize-space(string-join($globals/@words,' ')),'\s+')[. ne ''],
+    $strings:=distinct-values($body//string/@value),
+    $pool:=fold-left($strings,map{'pos':2+count($words),'rows':()},function($p,$s){
+      map{'pos':$p?pos+1+string-length($s),'rows':($p?rows,<entry text="{$s}" ref="{$p?pos}" words="{string-join((string-length($s),string-to-codepoints($s)) ! string(.),' ')}"/>)}})
+return if (empty($entry) or count($body) ne count($i/function)) then error((),'Incomplete application function layout')
+else <draft><pool>{$pool?rows}</pool><program entry="{if ($public) then 'entry' else 'user_'||$entry/@name}">
+    {doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,$body,$public}
+    <constants words="{normalize-space(string-join(($words,$pool?rows/@words),' '))}"/></program></draft>

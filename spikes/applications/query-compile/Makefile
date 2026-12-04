@@ -2,6 +2,7 @@ SXML_SRC ?= ../../..
 SXML_BUILD ?= $(CURDIR)/build/sxml
 CMAKE ?= cmake
 JOBS ?= 4
+SXML_ENGINE ?= $(SXML_BUILD)/apps/sxml
 
 .PHONY: setup frontend demo check
 setup:
@@ -10,8 +11,8 @@ setup:
 	$(MAKE) frontend
 frontend:
 	mkdir -p build
-	python3 argv/ast-names.py $(SXML_SRC)/src/xpath_ast_internal.h > build/argv_names.h
-	python3 portable/ir_names.py $(SXML_SRC) > build/ir_names.h
+	$(SXML_ENGINE) xquery --method=text --param=family=ast --param=root=file://$(abspath $(SXML_SRC))/ compiler/enum-names.xq > build/argv_names.h
+	$(SXML_ENGINE) xquery --method=text --param=family=ir --param=root=file://$(abspath $(SXML_SRC))/ compiler/enum-names.xq > build/ir_names.h
 	@set -e; bridge=$$(mktemp build/frontend.XXXXXX); trap 'rm -f "$$bridge"' EXIT; \
 	$(CC) -Ibuild -std=c17 -O2 -Wall -Wextra -Werror -I$(SXML_SRC)/src -I$(SXML_SRC)/include \
 	  -I$(SXML_BUILD)/generated -I$(SXML_SRC)/third_party/tree-sitter/lib/include \

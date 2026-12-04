@@ -1,0 +1,64 @@
+<library>
+  <function name="push_all" params="builder items">
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="items"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="ignored"><call name="push"><register name="builder"/><index><register name="items"/><register name="i"/></index></call></let>
+    </while><return><register name="builder"/></return>
+  </function>
+  <function name="append_one" params="items item">
+    <let name="n"><read><register name="items"/></read></let>
+    <let name="p"><alloc><add><register name="n"/><literal value="2"/></add></alloc></let>
+    <write><register name="p"/><add><register name="n"/><literal value="1"/></add></write>
+    <copy-words><register name="p"/><register name="items"/><register name="n"/></copy-words>
+    <write><add><register name="p"/><read><register name="p"/></read></add><register name="item"/></write>
+    <return><register name="p"/></return>
+  </function>
+  <function name="array_put" params="items i item">
+    <let name="old"><index><register name="items"/><register name="i"/></index></let>
+    <let name="p"><call name="slice"><register name="items"/><literal value="0"/><read><register name="items"/></read></call></let>
+    <write><add><register name="p"/><register name="i"/></add><register name="item"/></write><return><register name="p"/></return>
+  </function>
+  <function name="after" params="s k">
+    <let name="i"><literal value="0"/></let>
+    <while><le><register name="i"/><read><register name="s"/></read></le>
+      <if><call name="slice_eq"><register name="s"/><register name="i"/><register name="k"/></call>
+        <let name="start"><add><register name="i"/><read><register name="k"/></read></add></let>
+        <return><call name="slice"><register name="s"/><register name="start"/><sub><read><register name="s"/></read><register name="start"/></sub></call></return>
+      </if><set name="i"><add><register name="i"/><literal value="1"/></add></set>
+    </while><return><call name="slice"><register name="s"/><literal value="0"/><literal value="0"/></call></return>
+  </function>
+  <function name="concat" params="s t">
+    <let name="n"><add><read><register name="s"/></read><read><register name="t"/></read></add></let>
+    <let name="p"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <write><register name="p"/><register name="n"/></write>
+    <copy-words><register name="p"/><register name="s"/><read><register name="s"/></read></copy-words>
+    <copy-words><add><register name="p"/><read><register name="s"/></read></add><register name="t"/><read><register name="t"/></read></copy-words>
+    <return><register name="p"/></return>
+  </function>
+  <function name="substring" params="s start n">
+    <let name="off"><literal value="0"/></let>
+    <if><register name="start"/><set name="off"><sub><register name="start"/><literal value="1"/></sub></set>
+      <else><if><register name="n"/><set name="n"><sub><register name="n"/><literal value="1"/></sub></set></if></else>
+    </if>
+    <if><gt><register name="off"/><read><register name="s"/></read></gt><set name="off"><read><register name="s"/></read></set></if>
+    <let name="rest"><sub><read><register name="s"/></read><register name="off"/></sub></let>
+    <if><gt><register name="n"/><register name="rest"/></gt><set name="n"><register name="rest"/></set></if>
+    <return><call name="slice"><register name="s"/><register name="off"/><register name="n"/></call></return>
+  </function>
+  <function name="any_equal" params="x xs y ys strings">
+    <let name="nx"><literal value="1"/></let><let name="ny"><literal value="1"/></let>
+    <if><register name="xs"/><set name="nx"><read><register name="x"/></read></set></if>
+    <if><register name="ys"/><set name="ny"><read><register name="y"/></read></set></if>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="nx"/></lt><set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="a"><register name="x"/></let><if><register name="xs"/><set name="a"><index><register name="x"/><register name="i"/></index></set></if>
+      <let name="j"><literal value="0"/></let>
+      <while><lt><register name="j"/><register name="ny"/></lt><set name="j"><add><register name="j"/><literal value="1"/></add></set>
+        <let name="b"><register name="y"/></let><if><register name="ys"/><set name="b"><index><register name="y"/><register name="j"/></index></set></if>
+        <if><register name="strings"/><if><call name="string_eq"><register name="a"/><register name="b"/></call><return><literal value="1"/></return></if>
+          <else><if><eq><register name="a"/><register name="b"/></eq><return><literal value="1"/></return></if></else></if>
+      </while>
+    </while><return><literal value="0"/></return>
+  </function>
+</library>
