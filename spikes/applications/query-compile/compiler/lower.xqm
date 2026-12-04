@@ -2,6 +2,7 @@ module namespace c="urn:sxml:compiler:lower";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
+import module namespace arr="urn:sxml:compiler:arrays" at "arrays.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace d="urn:sxml:compiler:deep-equal" at "deep-equal.xqm";
@@ -122,7 +123,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'flwor_expression' return
    if (every $cl in $n/*[position() lt last()] satisfies $cl/self::let_clause) then
       let $v:=c:lets($n/let_clause/*,$env,$ctx),$body:=c:expr($n/return_clause/*,$v?env,$ctx,$hint,$tail)
-      return ir:val($body?type,($v?steps,$body?steps),$body?value)
+      return map:put($body,'steps',($v?steps,$body?steps))
    else let $acc:=ir:record($n,'builder',for $i in 1 to 3 return ir:val('u32',(),ir:lit(0)),false()),
             $body:=c:flwor($n/*,$env,$ctx,ir:member($hint),$acc?value)
         return ir:bind($n,'seq:'||$body?type,($acc?steps,$body?steps),ir:call('finish',$acc?value))
@@ -145,7 +146,8 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'lookup_expression' return
    let $s:=c:expr($a,$env,$ctx,'',''),$key:=$b/*[1],$fields:=$ctx?interface/record[@name=$s?type]/field,
        $i:=index-of($fields/@name/string(),string($key))
-   return if ($key/self::lookup_wildcard and starts-with($s?type,'array:')) then
+   return if ($key/self::lookup_wildcard and starts-with($s?type,'map:')) then m:values($n,$s,$ctx?interface)
+     else if ($key/self::lookup_wildcard and starts-with($s?type,'array:')) then
        let $members:=ir:val('seq:'||ir:member($s?type),$s?steps,$s?value)
        return if (starts-with(ir:member($s?type),'seq:')) then s:iterate($n,'map',$members,function($item,$p,$size){$item},$ctx?interface) else $members
      else if (starts-with($s?type,'map:') and not($key/self::lookup_wildcard)) then
@@ -153,14 +155,14 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
      else if ($key/self::ncname and count($i)=1) then ir:bind($n,string($fields[$i]/@type),$s?steps,ir:read($s?value,$i - 1))
      else if (starts-with($s?type,'array:')) then
        let $j:=ir:require(c:expr($key,$env,$ctx,'u32',''),'u32')
-       return ir:bind($n,ir:member($s?type),($s?steps,$j?steps),<index>{$s?value,$j?value}</index>)
+       return arr:access($n,'get',($s,$j))
      else error((),'Unknown field '||$s?type||'?'||string($key))
  case 'dynamic_function_call' return
    let $s:=c:expr($a,$env,$ctx,'',''),$args:=$b/* ! c:expr(.,$env,$ctx,'','')
    return if ($s?type='#function') then c:apply($s,$args,$ctx,false())
           else if (starts-with($s?type,'array:')) then
             let $i:=ir:require(exactly-one($args),'u32')
-            return ir:bind($n,ir:member($s?type),($s?steps,$i?steps),<index>{$s?value,$i?value}</index>)
+            return arr:access($n,'get',($s,$i))
           else if (starts-with($s?type,'map:')) then m:operation($n,'map:get',($s,$args))
           else error((),'Expected a callable item')
  case 'curly_array_constructor' return
@@ -169,23 +171,29 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
           else ir:record($n,'array:'||$body?type,$body,true())
  case 'square_array_constructor' return
    let $args:=for $x in $n/* return c:expr($x,$env,$ctx,ir:member($hint),''),
-       $t:=if (starts-with($hint,'array:')) then ir:member($hint) else $args[1]?type
-   return if (empty($t) or (some $v in $args satisfies $v?type ne $t)) then error((),'Array needs one item type')
-     else ir:record($n,'array:'||$t,$args,true())
+       $t:=if (starts-with($hint,'array:')) then ir:member($hint) else if (empty($args)) then '#empty' else s:common($args)
+   return ir:record($n,'array:'||$t,for $arg at $i in $args return s:as($n/*[$i],$arg,$t),true())
  case 'map_constructor' case 'direct_element_constructor' return
-   if ($tag='map_constructor' and starts-with($hint,'map:')) then
-     let $empty:=ir:record($n,$hint,(),true()),$item:=ir:member($hint)
-     return fold-left($n/*,$empty,function($table,$pair) {
-       let $key:=ir:require(c:expr($pair/*[1],$env,$ctx,'string',''),'string'),
-           $v:=ir:require(c:expr($pair/*[2],$env,$ctx,$item,''),$item)
-       return ir:bind($pair,$hint,($table?steps,$key?steps,$v?steps),
+   let $map:=$tag='map_constructor',
+       $entries:=if ($map) then $n/* else $n/direct_attribute,
+       $literal:=every $ent in $entries satisfies $ent/*[1]/(self::string_literal|self::decoded_string),
+       $keys:=if (not($map)) then $entries/*[1]/string() else if ($literal) then $entries ! c:text(*[1]) else (),
+       $matches:=$ctx?interface/record[count(field)=count($entries) and count($entries)=count(distinct-values($keys))
+                    and (every $k in $keys satisfies $k=field/@name) and (if ($map) then not(@element) else @element=string($a))],
+       $record:=if ($matches[@name=$hint]) then $matches[@name=$hint] else if (count($matches)=1) then $matches else ()
+   return if ($map and (starts-with($hint,'map:') or empty($record))) then
+     let $declared:=if (starts-with($hint,'map:')) then ir:member($hint) else '',
+         $values:=for $ent in $entries return c:expr($ent/*[2],$env,$ctx,$declared,''),
+         $item:=if ($declared ne '') then $declared else if (empty($values)) then '#empty' else s:common($values),
+         $type:='map:'||$item,$empty:=ir:record($n,$type,(),true())
+     return fold-left(1 to count($entries),$empty,function($table,$i) {
+       let $pair:=$entries[$i],$key:=ir:require(c:expr($pair/*[1],$env,$ctx,'string',''),'string'),
+           $v:=s:as($pair/*[2],$values[$i],$item)
+       return ir:bind($pair,$type,($table?steps,$key?steps,$v?steps),
           ir:call('table_put',($table?value,$key?value,$v?value,ir:lit(1))))
      })
    else
-   let $entries:=if ($tag='map_constructor') then $n/* else $n/direct_attribute,
-       $keys:=for $ent in $entries return if ($tag='map_constructor') then c:text($ent/*[1]) else string($ent/*[1]),
-       $matches:=$ctx?interface/record[count(field)=count($keys) and (every $k in $keys satisfies $k=field/@name)],
-       $record:=if ($matches[@name=$hint]) then $matches[@name=$hint] else exactly-one($matches),
+   let $record:=exactly-one($record),
        $args:=for $ent at $j in $entries let $t:=string(exactly-one($record/field[@name=$keys[$j]])/@type),
                 $v:=if ($tag='map_constructor') then $ent/*[2] else $ent/*[2]/*[1]
               return if ($v/self::attribute_value_text) then ir:val('string',(),<string value="{string($v)}"/>)
@@ -257,6 +265,12 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
      return ir:val(string($decl/@result),($steps, for $v at $i in $values return <let name="{$names[$i]}">{$v}</let>,
          for $name at $i in $names return <set name="a{$i}">{ir:reg($name)}</set>,<continue/>),ir:lit(0))
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
+ else if ($fn='array:append' and $t='array:#empty' and count($args)=2) then
+   ir:bind($n,'array:'||$args[2]?type,$steps,ir:call('append_one',$values))
+ else if ($fn=('array:get','array:put','array:subarray') and starts-with($t,'array:') and $args[2]?type='u32' and
+      (($fn='array:get' and count($args)=2) or ($fn='array:put' and count($args)=3 and $args[3]?type=ir:member($t)) or
+       ($fn='array:subarray' and (count($args)=2 or (count($args)=3 and $args[3]?type='u32'))))) then
+   arr:access($n,substring-after($fn,':'),$args)
  else if ($fn='map:entry' and $t='string' and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return ir:record($n,'map:'||$args[2]?type,$pair,true())
  else if (starts-with($t,'map:') and starts-with($fn,'map:')) then m:operation($n,$fn,$args)
@@ -296,8 +310,8 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    return if (not($fields[@name=$key and @type=$v?type])) then error((),'Undeclared map:put field '||$key) else
      let $r:=ir:record($n,$t,for $f at $i in $fields return ir:val(string($f/@type),(),if ($f/@name=$key) then $v?value else ir:read($first?value,$i - 1)),false())
      return ir:val($t,($steps,$r?steps),$r?value)
- case 'substring-after' case 'substring' case 'array:append' case 'array:put' case 'array:subarray' return
-   let $names:=map{'substring-after':'after','concat':'concat','substring':'substring','array:append':'append_one','array:put':'array_put','array:subarray':'subarray'}
+ case 'substring-after' case 'substring' case 'array:append' return
+   let $names:=map{'substring-after':'after','concat':'concat','substring':'substring','array:append':'append_one'}
    return ir:bind($n,$t,$steps,ir:call($names($fn),$values))
  default return error((),'Unsupported call '||$q||' on line '||$n/@line)
 };
@@ -316,8 +330,6 @@ declare function c:accepts($fn,$args) {
  case 'substring' return deep-equal($types,('string','u32','u32'))
  case 'map:put' return $count=3 and $types[2]='string'
  case 'array:append' return starts-with($t,'array:') and deep-equal(tail($types),ir:member($t))
- case 'array:put' return starts-with($t,'array:') and deep-equal(tail($types),('u32',ir:member($t)))
- case 'array:subarray' return starts-with($t,'array:') and deep-equal(tail($types),('u32','u32'))
  default return false()
 };
 

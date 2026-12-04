@@ -20,7 +20,9 @@ def compile_source(directory, kind, result, body):
     ET.SubElement(interface, 'function', name='run', params='seq:u32', result=result)
     if kind == 'stylesheet':
         src = 'sheet.xsl'
-        root = ET.Element(f'{{{XSL}}}stylesheet', version='3.0', attrib={'xmlns:xs': XS})
+        root = ET.Element(f'{{{XSL}}}stylesheet', version='3.0', attrib={
+            'xmlns:xs': XS, 'xmlns:array': 'http://www.w3.org/2005/xpath-functions/array',
+            'xmlns:map': 'http://www.w3.org/2005/xpath-functions/map'})
         ET.SubElement(root, f'{{{XSL}}}param', name='s', required='yes', **{'as': 'xs:integer*'})
         template = ET.SubElement(root, f'{{{XSL}}}template', match='/')
         ET.SubElement(template, f'{{{XSL}}}sequence', select=body)

@@ -98,3 +98,18 @@ XQ
 result=$(echo '[0,4294967295]' | node "$here/portable/tests/targets.mjs" "$work/out")
 [[ $result = '[["value","0"],["value","4294967295"]]' ]]
 echo 'A manifest-supplied module and namespaced external input passed on all targets.'
+cat > "$work/input/app.xml" <<'XML'
+<application><interface entry="run"><record name="Bindings">
+  <field name="label" type="string"/><field name="values" type="seq:u32"/></record>
+  <function name="run" params="Bindings" result="seq:string"/></interface><query source="main.xq"/></application>
+XML
+cat > "$work/input/main.xq" <<'XQ'
+declare variable $Q{urn:stats}values as xs:integer* external;
+declare variable $label as xs:string external;
+($label, $Q{urn:stats}values ! concat($label,.))
+XQ
+"$here/sxml" compile "$work/input" --target all --out "$work/out"
+"$CC" -I "$work/out" "$here/portable/tests/native.c" "$work/out/libapp.a" -o "$work/out/native"
+result=$(echo '[{"label":"V","values":[]},{"label":"π","values":[2,8]}]' | node "$here/portable/tests/targets.mjs" "$work/out")
+[[ $result = '[["V"],["π","π2","π8"]]' ]]
+echo 'Multiple external values bound by field name in a different declaration order on all three targets.'

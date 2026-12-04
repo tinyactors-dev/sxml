@@ -41,4 +41,18 @@
       <write><add><register name="out"/><register name="i"/></add><read><index><register name="table"/><register name="i"/></index></read></write>
     </while><return><register name="out"/></return>
   </function>
+  <function name="table_remove" params="table keys">
+    <let name="n"><read><register name="table"/></read></let>
+    <let name="out"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <let name="i"><literal value="0"/></let><let name="used"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="pair"><index><register name="table"/><register name="i"/></index></let>
+      <if><not><call name="contains_string"><register name="keys"/><read><register name="pair"/></read></call></not>
+        <set name="used"><add><register name="used"/><literal value="1"/></add></set>
+        <write><add><register name="out"/><register name="used"/></add><register name="pair"/></write>
+      </if>
+    </while>
+    <write><register name="out"/><register name="used"/></write><return><register name="out"/></return>
+  </function>
 </library>

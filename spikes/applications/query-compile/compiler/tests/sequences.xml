@@ -1,4 +1,17 @@
 <cases>
+  <case name="inferred-collection-layouts" result="seq:u32"><body>
+    let $key:=concat('n',count($s)), $m:=map{$key : $s, 'size':count($s)}, $a:=[(),$s,3]
+    return (map:size($m),$m($key),array:size($a),$a?*,array:get($a,3))</body></case>
+  <case name="immutable-map-edits" result="seq:bool"><body>
+    let $m:=map:put(map{},'x',$s), $b:=map:put($m,'y',reverse($s)), $c:=map:remove($b,('missing','x','x'))
+    return (map:contains($m,'x'),map:contains($m,'y'),deep-equal($c?*,reverse($s)),deep-equal(map:keys($c),'y'))</body></case>
+  <case name="array-bounds" language="xquery" result="seq:u32"><body>
+    let $a:=array{$s}, $i:=count($s)+1 return (
+      try { $a(0) } catch err:FOAY0001 { 71 },
+      try { $a?($i) } catch err:FOAY0001 { 72 },
+      try { array:size(array:put($a,$i,9)) } catch err:FOAY0001 { 73 },
+      try { array:size(array:subarray($a,$i,1)) } catch err:FOAY0001 { 74 },
+      array:size(array:subarray($a,$i)),array:append([],count($s))?1)</body></case>
   <case name="sequence-type-tests" result="seq:bool"><body>($s instance of xs:decimal+, $s instance of empty-sequence(),
     $s instance of xs:string?, $s instance of item()?, [$s] instance of function(*))</body></case>
   <case name="treat-cardinality" result="seq:u32" language="xquery"><body>try { ($s treat as xs:integer) + 1 }

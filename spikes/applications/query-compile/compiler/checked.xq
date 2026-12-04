@@ -36,7 +36,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'let' return local:lets(local:binding($slot($n/@slot),local:expr($a,$unit,$stack)),local:expr($b,$unit,$stack))
  case 'global-ref' return
    let $g:=exactly-one($unit/global[@id=$n/@id])
-   return if ($g/@external='1') then local:typed($g,local:var('boundary'))
+   return if ($g/@external='1') then local:var('external'||$g/@id)
           else error((),'Unsupported checked global '||$g/@variable)
  case 'conditional' return <if_expression>{$args()}</if_expression>
  case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$args()}</type_operation>
@@ -98,15 +98,21 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
 
 let $unit:=exactly-one(/unit),$app:=doc($manifest)/application,$i:=$app/interface,
     $entry:=exactly-one($i/function[@name=$i/@entry]),$f:=exactly-one($unit/function[@id='1']),
-    $g:=$unit/global[@external='1']
-return if (count($i/function)!=1 or $i/(@input|static) or count($g)>1 or
-    ($app/query/@argument and not($g and string($app/query/@argument)=
-        ('Q{'||$g/@variableUri||'}'||$g/@variable,if (string($g/@variableUri)='') then $g/@variable else ()))) or
-    ($g and not(layout:fits(string($entry/@params),string($g/@type),string($g/@occurrence),$i))) or
+    $g:=$unit/global[@external='1'],$multi:=count($g) gt 1,
+    $record:=$i/record[@name=$entry/@params and not(@element)],$argument:=$app/query/@argument,
+    $layout:=function($v){if ($multi) then string($record/field[@name=$v/@variable]/@type) else string($entry/@params)},
+    $bindings:=for $v in $g return local:binding('external'||$v/@id,
+        if ($multi) then <lookup_expression>{local:var('boundary')}<key><ncname>{string($v/@variable)}</ncname></key></lookup_expression>
+        else local:var('boundary'))
+return if (count($i/function)!=1 or $i/(@input|static) or
+    ($multi and (count($record/field) ne count($g) or count(distinct-values($g/@variable)) ne count($g))) or
+    ($argument and (count($g) ne 1 or not(string($argument)=
+        ('Q{'||$g[1]/@variableUri||'}'||$g[1]/@variable,if (string($g[1]/@variableUri)='') then $g[1]/@variable else ())))) or
+    (some $v in $g satisfies not(layout:fits($layout($v),string($v/@type),string($v/@occurrence),$i))) or
     not($unit/@collation=('','http://www.w3.org/2005/xpath-functions/collation/codepoint')))
   then error((),'Checked query requires a compatible external input and codepoint collation')
   else <module><library_module><module_declaration><name>main</name></module_declaration><prolog>
     <function_declaration><name>main:{$entry/@name/string()}</name>
       <parameter_with_default><variable><name>boundary</name></variable></parameter_with_default>
-      <enclosed_expression>{local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,'1')}</enclosed_expression>
+      <enclosed_expression>{local:lets($bindings,local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,'1'))}</enclosed_expression>
     </function_declaration></prolog></library_module></module>
