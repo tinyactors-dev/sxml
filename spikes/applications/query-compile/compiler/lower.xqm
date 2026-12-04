@@ -4,6 +4,7 @@ import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
+import module namespace d="urn:sxml:compiler:deep-equal" at "deep-equal.xqm";
 
 declare function c:text($n) {
  let $s:=string($n),$q:=substring($s,1,1)
@@ -264,6 +265,17 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    c:higher-order($n,$fn,$args,$ctx)
  else if ($fn='function-arity' and count($args)=1 and $t='#function') then
    ir:val('u32',$steps,ir:lit(if ($first?signature) then count($first?signature/parameter) else $first?arity))
+ else if ($fn='deep-equal' and count($args)=2) then
+   let $v:=d:equal(ir:use($first),ir:use($args[2]),ir:local($n,'deep'),$ctx?interface,())
+   return map:put($v,'steps',($steps,$v?steps))
+ else if ($fn=('head','foot','tail','trunk','reverse','array:head','array:foot','array:tail','array:trunk','array:reverse') and count($args)=1)
+   then s:edge($n,$fn,$first)
+ else if ($fn='string-join' and count($args)=(1,2)) then
+   s:join($first,if (count($args)=1) then ir:val('string',(),<string value=""/>) else ir:require($args[2],'string'),$ctx?interface)
+ else if ($fn='concat') then
+   let $strings:=for $v in $args return s:join(ir:use($v),ir:val('string',(),<string value=""/>),$ctx?interface)
+   return ir:bind($n,'string',($steps,$strings?steps),if (empty($strings)) then <string value=""/> else
+       fold-left(tail($strings?value),$strings[1]?value,function($a,$b){ir:call('concat',($a,$b))}))
  else if (not(c:accepts($fn,$args))) then error((),'Unsupported argument types or arity for '||$fn||'('||string-join($args?type,', ')||')')
  else switch($fn)
  case 'true' case 'false' return ir:val('bool',(),ir:lit(xs:integer($fn='true')))
@@ -275,10 +287,9 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
       if ($fn='empty') then <eq>{$size,ir:lit(0)}</eq> else if ($fn='exists') then <ne>{$size,ir:lit(0)}</ne> else $size)
  case 'string-to-codepoints' return ir:val('seq:u32',$steps,ir:require($first,'string')?value)
  case 'xs:integer' return ir:require($first,'u32')
- case 'string' return ir:require($first,'string')
+ case 'string' return s:string($n,$first)
  case 'position' case 'last' return if (map:contains($env,'#'||$fn)) then $env('#'||$fn) else error((),'Undefined focus for '||$fn)
  case 'starts-with' return ir:bind($n,'bool',$steps,ir:call('slice_eq',($values[1],ir:lit(0),$values[2])))
- case 'concat' return ir:bind($n,'string',$steps,fold-left(tail($values),$values[1],function($a,$b){ir:call('concat',($a,$b))}))
  case 'map:put' return
    let $fields:=$ctx?interface/record[@name=$t]/field,$key:=c:text($children[2]),$v:=$args[3]
    return if (not($fields[@name=$key and @type=$v?type])) then error((),'Undeclared map:put field '||$key) else
@@ -297,10 +308,10 @@ declare function c:accepts($fn,$args) {
  case 'boolean' case 'not' return $count=1
  case 'array:size' return $count=1 and starts-with($t,'array:')
  case 'empty' case 'exists' case 'count' return $count=1
- case 'string' case 'string-length' case 'string-to-codepoints' return deep-equal($types,'string')
+ case 'string' return $count=1
+ case 'string-length' case 'string-to-codepoints' return deep-equal($types,'string')
  case 'xs:integer' return deep-equal($types,'u32')
  case 'starts-with' case 'substring-after' return deep-equal($types,('string','string'))
- case 'concat' return $count ge 2 and (every $type in $types satisfies $type='string')
  case 'substring' return deep-equal($types,('string','u32','u32'))
  case 'map:put' return $count=3 and $types[2]='string'
  case 'array:append' return starts-with($t,'array:') and deep-equal(tail($types),ir:member($t))
@@ -355,8 +366,12 @@ declare function c:higher-order($n,$name,$args,$ctx) {
        $index:=ir:local($n,'index'),$i:=ir:reg($index),$right:=$name='fold-right',$size:=s:size($source),
        $item:=s:at($source,$i)
    return if ($source?type='seq:#empty') then map:put($init,'steps',$args?steps)
-   else let $step:=s:as($n,c:apply(ir:use($fn),if ($right) then ($item,$acc) else ($acc,$item),$ctx,true()),$init?type)
-     return ir:val($init?type,($args?steps,<let name="{$register}">{$init?value}</let>,
+   else let $apply:=function($value){c:apply(ir:use($fn),if ($right) then ($item,$value) else ($value,$item),$ctx,true())},
+            $first:=$apply($acc),
+            $type:=if ($init?type=$first?type) then $init?type else 'seq:'||s:join-type(($init,$first)),
+            $seed:=s:as($n,ir:use($init),$type),
+            $step:=s:as($n,if ($type=$init?type) then $first else $apply(ir:val($type,(),$acc?value)),$type)
+     return ir:val($type,($args?steps,$seed?steps,<let name="{$register}">{$seed?value}</let>,
        <let name="{$index}">{if ($right) then $size else ir:lit(0)}</let>,
        <while>{if ($right) then $i else <lt>{$i,$size}</lt>,
          if ($right) then () else <set name="{$index}"><add>{$i,ir:lit(1)}</add></set>,

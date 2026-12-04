@@ -97,7 +97,8 @@ let $unit:=exactly-one(/unit),$app:=doc($manifest)/application,$i:=$app/interfac
     $entry:=exactly-one($i/function[@name=$i/@entry]),$f:=exactly-one($unit/function[@id='1']),
     $g:=$unit/global[@external='1']
 return if (count($i/function)!=1 or $i/(@input|static) or count($g)>1 or
-    ($app/query/@argument and not($g/@variable=$app/query/@argument)) or
+    ($app/query/@argument and not($g and string($app/query/@argument)=
+        ('Q{'||$g/@variableUri||'}'||$g/@variable,if (string($g/@variableUri)='') then $g/@variable else ()))) or
     ($g and not(layout:fits(string($entry/@params),string($g/@type),string($g/@occurrence),$i))) or
     not($unit/@collation=('','http://www.w3.org/2005/xpath-functions/collation/codepoint')))
   then error((),'Checked query requires a compatible external input and codepoint collation')

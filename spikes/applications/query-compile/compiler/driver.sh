@@ -64,7 +64,10 @@ uri() { query --method=text --allow-file-access --param=p="$1" --expression='dec
 manifest_uri=$(uri "$manifest")
 kind=$(query --method=text --context-item="$stage/ast.xml" --expression='local-name(/module/*[1])')
 if [[ $kind = main_module ]]; then
-    "$root/build/frontend" "$module" --semantic-query > "$stage/semantic.xml"
+    query --allow-file-access --method=text --context-item="$manifest" resource-arguments.xq > "$stage/resources.b64"
+    base64 -d "$stage/resources.b64" > "$stage/resources.args"
+    mapfile -d '' -t resources < "$stage/resources.args"
+    "$root/build/frontend" "$module" --semantic-query "$(uri "$module")" "$module" "${resources[@]}" > "$stage/semantic.xml"
     query --context-item="$stage/semantic.xml" --param=manifest="$manifest_uri" checked.xq > "$stage/ast.xml"
     echo '<statics/>' > "$stage/statics.xml"
 else

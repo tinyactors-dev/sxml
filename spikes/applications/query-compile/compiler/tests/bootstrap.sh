@@ -9,7 +9,7 @@ export SXML=$(realpath "$(command -v "${SXML:-$here/build/sxml/apps/sxml}")")
 export ZIG=$(realpath "$(command -v "${ZIG:-zig}")")
 export CC=$(command -v "${CC:-cc}")
 export AR=$(command -v "${AR:-ar}")
-for tool in bash sh dirname realpath mktemp rm mkdir cat cp mv as ld node ln make cc; do
+for tool in bash sh dirname realpath mktemp rm mkdir cat cp mv as ld node ln make cc base64; do
     ln -s "$(command -v "$tool")" "$work/bin/$tool"
 done
 export PATH=$work/bin
@@ -79,3 +79,22 @@ XQ
 result=$(echo '[-0,0,1.5,16777217,5e-324]' | node "$here/portable/tests/targets.mjs" "$work/out")
 [[ $result = '[[true,true,true],[false,true,true],[false,false,true],[false,false,false],[false,false,false]]' ]]
 echo 'Mixed precision, signed zero, NaN, subnormal input and binary32 rounding passed on all three targets.'
+cat > "$work/input/app.xml" <<'XML'
+<application><interface entry="run"><resource uri="urn:sxml:test:library" source="support module.xqm"/>
+  <function name="run" params="u32" result="seq:string"/></interface>
+  <query source="main.xq" argument="Q{urn:example}number"/></application>
+XML
+cat > "$work/input/support module.xqm" <<'XQ'
+module namespace support="urn:sxml:test:lib";
+declare function support:words($n as xs:integer) as xs:string* {('value', string($n))};
+XQ
+cat > "$work/input/main.xq" <<'XQ'
+import module namespace s="urn:sxml:test:lib" at "urn:sxml:test:library";
+declare variable $Q{urn:example}number as xs:integer external;
+s:words($Q{urn:example}number)
+XQ
+"$here/sxml" compile "$work/input" --target all --out "$work/out"
+"$CC" -I "$work/out" "$here/portable/tests/native.c" "$work/out/libapp.a" -o "$work/out/native"
+result=$(echo '[0,4294967295]' | node "$here/portable/tests/targets.mjs" "$work/out")
+[[ $result = '[["value","0"],["value","4294967295"]]' ]]
+echo 'A manifest-supplied module and namespaced external input passed on all targets.'

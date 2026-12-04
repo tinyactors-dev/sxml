@@ -1,0 +1,50 @@
+<library>
+  <function name="string_join" params="list separator">
+    <let name="n"><read><register name="list"/></read></let>
+    <let name="width"><read><register name="separator"/></read></let>
+    <let name="length"><literal value="0"/></let>
+    <if><register name="n"/><set name="length"><mul><sub><register name="n"/><literal value="1"/></sub><register name="width"/></mul></set></if>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <set name="length"><add><register name="length"/><read><index><register name="list"/><register name="i"/></index></read></add></set>
+    </while>
+    <let name="out"><alloc><add><register name="length"/><literal value="1"/></add></alloc></let>
+    <write><register name="out"/><register name="length"/></write>
+    <let name="dest"><register name="out"/></let><set name="i"><literal value="0"/></set>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <if><register name="i"/><copy-words><register name="dest"/><register name="separator"/><register name="width"/></copy-words>
+        <set name="dest"><add><register name="dest"/><register name="width"/></add></set></if>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="str"><index><register name="list"/><register name="i"/></index></let>
+      <let name="count"><read><register name="str"/></read></let>
+      <copy-words><register name="dest"/><register name="str"/><register name="count"/></copy-words>
+      <set name="dest"><add><register name="dest"/><register name="count"/></add></set>
+    </while><return><register name="out"/></return>
+  </function>
+  <function name="vector_reverse" params="v">
+    <let name="n"><read><register name="v"/></read></let>
+    <let name="out"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <write><register name="out"/><register name="n"/></write>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <write><add><add><register name="out"/><literal value="1"/></add><register name="i"/></add>
+        <index><register name="v"/><sub><register name="n"/><register name="i"/></sub></index></write>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+    </while><return><register name="out"/></return>
+  </function>
+  <function name="word_decimal" params="v">
+    <let name="t"><register name="v"/></let><let name="n"><literal value="1"/></let>
+    <while><ge><register name="t"/><literal value="10"/></ge>
+      <set name="t"><div><register name="t"/><literal value="10"/></div></set>
+      <set name="n"><add><register name="n"/><literal value="1"/></add></set>
+    </while>
+    <let name="out"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <write><register name="out"/><register name="n"/></write>
+    <while><register name="n"/>
+      <write><add><register name="out"/><register name="n"/></add><add><literal value="48"/><mod><register name="v"/><literal value="10"/></mod></add></write>
+      <set name="n"><sub><register name="n"/><literal value="1"/></sub></set>
+      <set name="v"><div><register name="v"/><literal value="10"/></div></set>
+    </while><return><register name="out"/></return>
+  </function>
+</library>

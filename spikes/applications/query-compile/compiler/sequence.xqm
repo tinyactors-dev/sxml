@@ -72,3 +72,44 @@ declare function s:loop($n,$mode,$source,$callback,$interface,$size) {
       return if ($quantified) then ir:val('bool',$steps,$p)
              else ir:bind($n,'seq:'||(if ($mode='filter') then $item?type else s:item($v?type)),$steps,ir:call('finish',$builder?value))
 };
+
+declare function s:edge($n,$name,$v) {
+ let $array:=starts-with($name,'array:'),$op:=replace($name,'^array:',''),
+     $t:=$v?type,$raw:=if ($array or starts-with($t,'seq:')) then $v else s:as($n,$v,'seq:'||$t),
+     $p:=$raw?value,$size:=ir:read($p,0),$type:=$raw?type,
+     $prefix:=if ($array and $op!='reverse') then
+       <if><not>{$size}</not><let name="{ir:local($n,'bounds')}"><fail>{ir:lit(103)}</fail></let></if> else (),
+     $nonempty:=<ne>{$size,ir:lit(0)}</ne>,
+     $length:=if ($op=('head','foot')) then $nonempty else <sub>{$size,$nonempty}</sub>,
+     $off:=if ($op='foot') then <sub>{$size,$nonempty}</sub> else if ($op='tail') then $nonempty else ir:lit(0)
+ return if ($array and not(starts-with($t,'array:'))) then error((),'Expected array in '||$name)
+ else if ($array and $op=('head','foot')) then ir:bind($n,ir:member($t),($raw?steps,$prefix),
+        <index>{$p,if ($op='head') then ir:lit(1) else $size}</index>)
+ else if (not($array) and not(starts-with($t,'seq:')) and $op=('head','foot','reverse')) then $v
+ else ir:bind($n,$type,($raw?steps,$prefix),
+        if ($op='reverse') then ir:call('vector_reverse',$p) else ir:call('slice',($p,$off,$length)))
+};
+
+declare function s:string($n,$v) {
+ let $out:=ir:local($n,'text'),$t:=$v?type
+ return if ($t='string') then $v else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
+ else if ($t='bool') then ir:val('string',($v?steps,<let name="{$out}"><string value="false"/></let>,
+   <if>{$v?value}<set name="{$out}"><string value="true"/></set></if>),ir:reg($out))
+ else if ($t='seq:#empty') then ir:val('string',$v?steps,<string value=""/>)
+ else if (starts-with($t,'seq:')) then
+   let $item:=s:string($n,s:at($v,ir:lit(1)))
+   return ir:val('string',($v?steps,<let name="{$out}Opt"><string value=""/></let>,
+     <if>{s:size($v)}<if><eq>{s:size($v),ir:lit(1)}</eq>{$item?steps}<set name="{$out}Opt">{$item?value}</set>
+       <else><set name="{$out}Opt"><fail>{ir:lit(100)}</fail></set></else></if></if>),ir:reg($out||'Opt'))
+ else error((),'Unsupported string conversion from '||$t)
+};
+
+declare function s:join($source,$separator,$interface) {
+ let $n:=document{<join><item/></join>}/*,$v:=ir:use($source)
+ return if ($source?type='seq:#empty') then ir:val('string',($source?steps,$separator?steps),<string value=""/>)
+ else if (not(starts-with($source?type,'seq:'))) then
+   let $str:=s:string($n,$v) return map:put($str,'steps',($source?steps,$separator?steps,$str?steps))
+ else let $strings:=if ($source?type='seq:string') then $v else
+          s:iterate($n,'map',$v,function($item,$pos,$size){s:string($n/*[1],$item)},$interface)
+      return ir:val('string',($source?steps,$separator?steps,$strings?steps),ir:call('string_join',($strings?value,$separator?value)))
+};

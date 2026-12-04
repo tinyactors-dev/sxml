@@ -200,12 +200,14 @@ def unmet(d,specs):
     return 'dependency '+str(kind)+' '+value+('' if required else ' absent')
 
 
-def run_set(path,work,report,target,timeout=None):
+def run_set(path,work,report,target,timeout=None,assert_in_target=False,compiler='compile'):
     root=E.parse(path).getroot()
     specs={'XQ40','XQ40+','XP40','XP40+','XQ31+','XP31+','XP30+','XQ30+','XP20+','XQ10+'}
     envs={n.get('name'):(n,base) for doc,base in ((E.parse(ROOT/'catalog.xml').getroot(),ROOT),(root,path.parent))
           for n in doc.findall(NS+'environment')}
     manifest=E.parse(work/'app.xml')
+    if assert_in_target:
+        manifest.find('./interface/function').set('result','bool')
     manifest.find('query').set('argument','Q{urn:sxml:qt4:carrier}case')
     packaged={n.get('uri') for n in manifest.findall('./interface/resource')}
     def expose(file):
@@ -318,22 +320,29 @@ def run_set(path,work,report,target,timeout=None):
             prolog='declare base-uri '+xq(path.as_uri())+';\n'+prolog
         prolog=version+'\n'+prolog+declarations+'\n' if version or declarations else prolog
         if check:identity_assertions[name]=(prolog,'let $result := ('+expr+') return boolean('+check+')')
-        expr='Q{urn:sxml:qt4:carrier}encode(('+expr+'))'
+        if assert_in_target:
+            # Evaluate the published predicate on the live result in each artifact.
+            # count() forces the subject even for an expected-error-only test.
+            predicate='boolean('+check+')' if check else 'count($result) lt 0'
+            expr='let $result := ('+expr+') return '+predicate
+        else:
+            expr='Q{urn:sxml:qt4:carrier}encode(('+expr+'))'
         if codes:
             errors[name]=codes
             handler='*' if '*' in codes else ' | '.join('err:'+code for code in codes)
-            expr='try { '+expr+' } catch '+handler+' { "expected-error" }'
+            expr='try { '+expr+' } catch '+handler+' { '+('true()' if assert_in_target else '"expected-error"')+' }'
         cases[prolog].append((name,expr,check))
     manifest.write(work/'app.xml',encoding='utf-8')
     def batch(rows,prolog,direct=False):
         if not rows:return
-        branch='()'
+        branch='false()' if assert_in_target else '()'
         for i,(_,expr,_) in reversed(list(enumerate(rows))):
             branch=f'if ($Q{{urn:sxml:qt4:carrier}}case eq {i}) then ({expr}) else '+branch
-        (work/'test.xq').write_text(prolog+CARRIER+branch)
+        prelude=CARRIER.splitlines()[0]+'\n' if assert_in_target else CARRIER
+        (work/'test.xq').write_text(prolog+prelude+branch)
         out=work/'build'
         try:
-            run_tool([COMPILER/'compile',work/'app.xml','--target',target,'--frontend','checked','--out',out],
+            run_tool([COMPILER/compiler,work/'app.xml','--target',target,'--frontend','checked','--out',out],
                    check=True,capture_output=True,text=True,timeout=timeout)
             if target=='all':
                 execute(['cc','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'],timeout=timeout)
@@ -374,6 +383,10 @@ def run_set(path,work,report,target,timeout=None):
             return ('passed','') if ok else ('failed','catalog assertion')
         for (name,_,check),outputs in zip(rows,values,strict=True):
             if target=='js':outputs={'js':outputs}
+            if assert_in_target:
+                wrong=[backend for backend,value in outputs.items() if value is not True]
+                report[name]=('failed',', '.join(wrong)+' catalog assertion') if wrong else ('passed','')
+                continue
             checked={}
             for backend,items in outputs.items():
                 key=tuple(items)
@@ -385,6 +398,7 @@ def run_set(path,work,report,target,timeout=None):
 
     for prolog,rows in cases.items():
         for start in range(0,len(rows),16):batch(rows[start:start+16],prolog)
+    if assert_in_target:return
     # A value-only transport cannot preserve shared node identity or closures.
     # Run the published assertion on the live value in each compiled target and
     # independently evaluate the same expression and assertion in SXML.
@@ -402,12 +416,14 @@ def run_set(path,work,report,target,timeout=None):
         for start in range(0,len(rows),16):batch(rows[start:start+16],prolog,True)
 
 
-def xml_report(reports,target,revision,timeout=None):
+def xml_report(reports,target,revision,timeout=None,assert_in_target=False,compiler='compile'):
     def counts(values):
         tally=Counter(values)
         return {key:str(tally[key]) for key in ('passed','failed','skipped')}
     overall=counts(status for suite in reports.values() for status,_ in suite.values())
     root=E.Element('conformance',revision=revision,targets=target,**overall)
+    root.set('compiler',compiler)
+    root.set('assertion', 'in-target' if assert_in_target else 'value-carrier')
     if target=='all':root.set('optimization',os.environ.get('SXML_APP_OPT_LEVEL','2'))
     if timeout is not None:root.set('timeout',str(timeout))
     for name,cases in sorted(reports.items()):
@@ -418,14 +434,15 @@ def xml_report(reports,target,revision,timeout=None):
     return E.tostring(root,encoding='unicode')+'\n'
 
 
-def read_completed(path,revision,target,timeout,suites,case_names):
+def read_completed(path,revision,target,timeout,suites,case_names,assert_in_target=False,compiler='compile'):
     if not path or path.suffix!='.xml' or not revision or revision.endswith('-modified'):
         raise ValueError('--resume requires an XML report and a clean compiler checkout')
     if not path.exists():return {}
     previous=E.parse(path).getroot()
     budget=None if timeout is None else str(timeout)
     if (previous.tag!='conformance' or previous.get('revision')!=revision or
-        previous.get('targets')!=target or previous.get('timeout')!=budget or
+        previous.get('targets')!=target or previous.get('timeout')!=budget or previous.get('compiler')!=compiler or
+        previous.get('assertion')!=('in-target' if assert_in_target else 'value-carrier') or
         target=='all' and previous.get('optimization','2')!=os.environ.get('SXML_APP_OPT_LEVEL','2')):
         raise ValueError('existing report uses a different revision, target, optimization level or case budget')
     reports={}
@@ -447,6 +464,8 @@ def read_completed(path,revision,target,timeout,suites,case_names):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--assert-in-target',action='store_true',help='return the published assertion as a boolean directly from each target')
+    parser.add_argument('--compiler',choices=('compile','compile-reference'),default='compile')
     parser.add_argument('--resume',action='store_true',help='reuse completed suites in a matching revision-labelled XML report')
     parser.add_argument('--timeout',type=float,help='seconds per compiler, target or reference invocation; retry timed-out batches as smaller groups')
     parser.add_argument('--jobs',type=int,default=1,help='number of suites to run concurrently')
@@ -476,7 +495,7 @@ def main():
                         for uri in (file.as_uri(),file.relative_to(catalog.parent).as_posix()):
                             E.SubElement(app.find('interface'),'resource',uri=uri,source=str(file))
                 app.write(work/'app.xml',encoding='utf-8')
-            run_set(catalog,work,report,args.target,args.timeout)
+            run_set(catalog,work,report,args.target,args.timeout,args.assert_in_target,args.compiler)
         return suite,report
 
     reports={}
@@ -488,7 +507,7 @@ def main():
     if args.resume:
         def case_names(name):
             return (c.get('name') for c in E.parse(ROOT/(name+'.xml')).getroot().findall(NS+'test-case'))
-        try:reports=read_completed(args.report,revision,args.target,args.timeout,suites,case_names)
+        try:reports=read_completed(args.report,revision,args.target,args.timeout,suites,case_names,args.assert_in_target,args.compiler)
         except ValueError as exc:parser.error(str(exc))
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         futures=[executor.submit(evaluate,suite) for suite in dict.fromkeys(suites) if suite not in reports]
@@ -498,7 +517,7 @@ def main():
             print(suite,dict(Counter(result[0] for result in report.values())),flush=True)
             if args.report:
                 tmp=args.report.with_suffix(args.report.suffix+'.tmp')
-                contents=xml_report(reports,args.target,revision,args.timeout) if revision else json.dumps(reports,indent=2,sort_keys=True)+'\n'
+                contents=xml_report(reports,args.target,revision,args.timeout,args.assert_in_target,args.compiler) if revision else json.dumps(reports,indent=2,sort_keys=True)+'\n'
                 tmp.write_text(contents)
                 tmp.replace(args.report)
     return int(any(status=='failed' for cases in reports.values() for status,_ in cases.values()))

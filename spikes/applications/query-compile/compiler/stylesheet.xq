@@ -16,7 +16,7 @@ return if (count($template) ne 1 or exists($root/* except ($p,$functions,$root/x
   exists($root//text()[normalize-space(.) ne '']) or
   (some $n in ($root,$p,$functions,$template,$functions//*, $template//*) satisfies not(s:supported($n,$root)))) then
   error((),'Stylesheet requires instructions or static context outside the specialized profile')
-else if ($main) then string-join(($namespaces,
+else if ($main) then string-join(('declare base-uri "'||replace(replace(string(base-uri($root)),'&amp;','&amp;amp;'),'"','""')||'";',$namespaces,
     'declare variable $'||$p/@name||' as '||($p/@as,'item()*')[1]||' external;',
     for $f in $functions return
       'declare function '||$f/@name||'('||string-join(for $arg in $f/xsl:param return
