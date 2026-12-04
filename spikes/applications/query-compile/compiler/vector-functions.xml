@@ -1,4 +1,14 @@
 <library>
+  <function name="string_compare" params="s t">
+    <let name="ln"><read><register name="s"/></read></let><let name="rn"><read><register name="t"/></read></let>
+    <let name="n"><register name="ln"/></let>
+    <if><lt><register name="rn"/><register name="n"/></lt><set name="n"><register name="rn"/></set></if>
+    <let name="cmp"><compare-words><register name="s"/><register name="t"/><register name="n"/></compare-words></let>
+    <if><ne><register name="cmp"/><literal value="1"/></ne><return><register name="cmp"/></return></if>
+    <if><lt><register name="ln"/><register name="rn"/></lt><return><literal value="0"/></return></if>
+    <if><gt><register name="ln"/><register name="rn"/></gt><return><literal value="2"/></return></if>
+    <return><literal value="1"/></return>
+  </function>
   <function name="string_join" params="list separator">
     <let name="n"><read><register name="list"/></read></let>
     <let name="width"><read><register name="separator"/></read></let>

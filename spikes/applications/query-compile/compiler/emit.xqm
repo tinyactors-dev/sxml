@@ -46,11 +46,11 @@ declare function e:body($nodes as element()*,$js as xs:boolean,$pad as xs:string
       if ($n/else) then ($pad||'} else {',e:body($n/else/*,$js,$pad||'    ')) else (),$pad||'}')
     else if ($k='protect') then
       let $error:='v_'||e:id($n/@error) return (
-        $pad||(if ($js) then 'try {' else 'if (!c->error) { {'),
+        $pad||(if ($js) then '{ const saved = c.p[0]; try {' else 'if (!c->error) { uint32_t saved = c->p[0]; {'),
         e:body($n/*[not(self::handler)],$js,$pad||'    '),
-        $pad||(if ($js) then '} catch (caught) { if (!(caught.code>=100)) throw caught; '||$error||'=caught.code; c.p[1]=0;'
-               else '} if (c->error>=100) { '||$error||'=c->error; c->error=0;'),
-        e:body($n/handler/*,$js,$pad||'    '),$pad||(if ($js) then '}' else '} }'))
+        $pad||(if ($js) then '} catch (caught) { if (!(caught.code>=100)) throw caught; '||$error||'=caught.code; c.p[0]=saved; c.p[1]=0;'
+               else '} if (c->error>=100) { '||$error||'=c->error; c->error=0; c->p[0]=saved;'),
+        e:body($n/handler/*,$js,$pad||'    '),$pad||'} }')
     else $pad||(switch ($k)
       case 'let' case 'set' return (if ($k='set') then '' else if ($js) then 'let ' else 'uint32_t ')||'v_'||e:id($n/@name)||' = '||e:expr($n/*[1],$js)
       case 'write' case 'copy-words' return (if ($k='write') then 'wr' else 'copy_words')||'('||e:args($n/* ! e:expr(.,$js))||')'

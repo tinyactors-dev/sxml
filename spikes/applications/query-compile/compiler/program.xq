@@ -9,7 +9,9 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $globals:=doc($statics)/statics/value,
     $env:=map:merge(for $g in $globals let $name:=string($g/@name) return map:entry($prefix||':'||$name,
        ir:val(string($i/static[@name=$name]/@type),(),ir:lit(xs:integer($g/@ref))))),
-    $ctx:=map{'interface':$i,'signatures':map:merge(for $d in $i/function return map:entry($prefix||':'||$d/@name,$d))},
+    $ns:=map:merge((map{'err':'http://www.w3.org/2005/xqt-errors'}, for $d in /module/library_module/prolog/namespace_declaration
+         return map:entry(string($d/*[1]),c:text($d/*[2]))),{'duplicates':'use-last'}),
+    $ctx:=map{'interface':$i,'namespaces':$ns,'signatures':map:merge(for $d in $i/function return map:entry($prefix||':'||$d/@name,$d))},
     $body:=for $f in /module/library_module/prolog/function_declaration
        let $name:=string($f/*[1]),$decl:=$ctx?signatures($name),
            $params:=$f/parameter_with_default,$types:=tokenize(string($decl/@params),'\s+'),

@@ -39,6 +39,8 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    return if ($g/@external='1') then local:typed($g,local:var('boundary'))
           else error((),'Unsupported checked global '||$g/@variable)
  case 'conditional' return <if_expression>{$args()}</if_expression>
+ case 'try_catch' return <try_catch_expression>{local:expr($a,$unit,$stack),
+   for $h in $n/catch return <handler>{$h/test,local:expr($h/*[last()],$unit,$stack)}</handler>}</try_catch_expression>
  case 'map' case 'filter' case 'quantified' return
    if ($n/self::map and $n/@flags!='0') then error((),'Unsupported path or allowing-empty map')
    else <iteration mode="{if ($n/self::quantified) then (if ($n/@every='1') then 'every' else 'some') else name($n)}">{

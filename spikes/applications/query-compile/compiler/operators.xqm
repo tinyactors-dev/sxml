@@ -1,0 +1,57 @@
+module namespace op="urn:sxml:compiler:operators";
+import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
+import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
+import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
+
+declare variable $op:comparison:=map{'value_equal':'eq','value_not_equal':'ne','value_less':'lt',
+  'value_greater':'gt','value_less_or_equal':'le','value_greater_or_equal':'ge'};
+declare variable $op:arithmetic:=map{'plus':'add','minus':'sub','multiply':'mul',
+  'integer_divide':'div','idiv':'div','modulo':'mod'};
+
+declare function op:scalar($n,$name,$l,$r) {
+ let $cmp:=$op:comparison($name),$math:=$op:arithmetic($name),$types:=($l?type,$r?type),$args:=($l?value,$r?value)
+ return if ($types=('f32','f64')) then fp:binary($name,$l,$r)
+ else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))
+ else if ($cmp and $l?type=('u32','bool')) then ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {$args})
+ else if ($cmp and $l?type='string') then
+   let $v:=if ($cmp=('eq','ne')) then ir:call('string_eq',$args) else ir:call('string_compare',$args)
+   return ir:bind($n,'bool',($l?steps,$r?steps),
+       if ($cmp='eq') then $v else if ($cmp='ne') then <not>{$v}</not> else element {$cmp} {$v,ir:lit(1)})
+ else if ($math and $l?type='u32') then ir:bind($n,'u32',($l?steps,$r?steps),element {$math} {$args})
+ else error((),'Unsupported '||$name||' on '||$l?type)
+};
+
+declare function op:general($n,$name,$l,$r) {
+ let $inner:=replace($name,'^general_','value_'),$lt:=s:item($l?type),$rt:=s:item($r?type),
+     $steps:=($l?steps,$r?steps),$out:=ir:local($n,'found'),$found:=ir:reg($out),
+     $left:=ir:local($n,'left'),$right:=ir:local($n,'right'),$i:=ir:reg($left),$j:=ir:reg($right)
+ return if (($lt,$rt)='#empty') then ir:val('bool',$steps,ir:lit(0))
+ else if ($name='general_equal' and $lt='string' and $rt='string' and ($l?type,$r?type)='string') then
+     ir:bind($n,'bool',$steps,ir:call('contains_string',if ($l?type='string') then ($r?value,$l?value) else ($l?value,$r?value)))
+ else if ($name='general_equal' and $lt=$rt and $lt=('u32','bool','string')) then
+     ir:bind($n,'bool',$steps,ir:call('any_equal',($l?value,ir:lit(xs:integer(starts-with($l?type,'seq:'))),
+       $r?value,ir:lit(xs:integer(starts-with($r?type,'seq:'))),ir:lit(xs:integer($lt='string')))))
+ else let $test:=op:scalar($n,$inner,s:at($l,$i),s:at($r,$j))
+      return ir:val('bool',($steps,<let name="{$out}">{ir:lit(0)}</let>,<let name="{$left}">{ir:lit(0)}</let>,
+        <while><and><not>{$found}</not><lt>{$i,s:size($l)}</lt></and><set name="{$left}"><add>{$i,ir:lit(1)}</add></set>
+          <let name="{$right}">{ir:lit(0)}</let><while><and><not>{$found}</not><lt>{$j,s:size($r)}</lt></and>
+            <set name="{$right}"><add>{$j,ir:lit(1)}</add></set>{$test?steps}<set name="{$out}">{$test?value}</set>
+          </while></while>),$found)
+};
+declare function op:binary($n,$name,$l,$r) {
+ let $general:=starts-with($name,'general_'),$steps:=($l?steps,$r?steps),
+     $checked:=($steps,if (starts-with($l?type,'seq:') and $l?type!='seq:#empty') then
+       <if><gt>{s:size($l),ir:lit(1)}</gt><let name="{ir:local($n,'leftCardinality')}"><fail>{ir:lit(100)}</fail></let></if> else ())
+ return if (not(starts-with($l?type,'seq:') or starts-with($r?type,'seq:'))) then
+     op:scalar($n,replace($name,'^general_','value_'),$l,$r)
+ else if ($general) then op:general($n,$name,$l,$r)
+ else if (($l?type,$r?type)='seq:#empty') then
+     map:put(($l,$r)[?type='seq:#empty'][1],'steps',$checked)
+ else let $v:=op:scalar($n,$name,s:at($l,ir:lit(1)),s:at($r,ir:lit(1))),
+          $out:=ir:local($n,'optional'),$p:=ir:reg($out),$ln:=s:size($l),$rn:=s:size($r)
+      return ir:val('seq:'||$v?type,($checked,<let name="{$out}"><alloc>{ir:lit(2)}</alloc></let>,
+         <write>{$p,ir:lit(0)}</write>,
+         <if><and>{$ln,$rn}</and><if><eq>{$rn,ir:lit(1)}</eq>
+           {$v?steps}<write>{$p,ir:lit(1)}</write><write><add>{$p,ir:lit(1)}</add>{$v?value}</write>
+           <else><let name="{ir:local($n,'bad')}"><fail>{ir:lit(100)}</fail></let></else></if></if>),$p)
+};

@@ -5,6 +5,8 @@ import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace d="urn:sxml:compiler:deep-equal" at "deep-equal.xqm";
+import module namespace op="urn:sxml:compiler:operators" at "operators.xqm";
+import module namespace ex="urn:sxml:compiler:errors" at "errors.xqm";
 
 declare function c:text($n) {
  let $s:=string($n),$q:=substring($s,1,1)
@@ -84,6 +86,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    let $v:=c:expr($a,$env,$ctx,$hint,$tail)
    return if (layout:fits($v?type,string($n/@item),string($n/@occurrence),$ctx?interface)) then $v else error((),'Unsupported conversion from '||$v?type||' to '||$n/@item)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
+ case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
  case 'named_function_reference' return
    let $params:=for $i in 1 to xs:integer($b) return <parameter name="arg{$i}"/>,
        $definition:=<lambda>{$params}<enclosed_expression><function_call>{$a}<arguments>{
@@ -114,7 +117,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'if_expression' return
    let $test:=s:test($a,c:expr($a,$env,$ctx,'',''),(),$ctx?interface),$v:=ir:local($n,'out'),
        $l:=c:expr($b,$env,$ctx,$hint,$tail),$r:=c:expr($n/*[3],$env,$ctx,if ($hint!='') then $hint else $l?type,$tail),
-       $type:=if ($l?type=$r?type) then $l?type else 'seq:'||s:join-type(($l,$r)),
+       $type:=s:common(($l,$r)),
        $yes:=s:as($b,$l,$type),$no:=s:as($n/*[3],$r,$type)
    return ir:val($yes?type,($test?steps,<let name="{$v}">{ir:lit(0)}</let>,
        <if>{$test?value,$yes?steps}<set name="{$v}">{$yes?value}</set><else>{$no?steps}<set name="{$v}">{$no?value}</set></else></if>),ir:reg($v))
@@ -123,26 +126,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    return ir:val('bool',($l?steps,<let name="{$v}">{$l?value}</let>,
      <if>{if ($tag='and_expression') then ir:reg($v) else <not>{ir:reg($v)}</not>,$r?steps}<set name="{$v}">{$r?value}</set></if>),ir:reg($v))
  case 'comparison_expression' case 'additive_expression' case 'multiplicative_expression' return
-   let $l:=c:expr($a,$env,$ctx,'',''),$r:=c:expr($b,$env,$ctx,'',''),$op:=string($n/@op),
-       $ops:=map{'plus':'add','minus':'sub','multiply':'mul','integer_divide':'div','idiv':'div','modulo':'mod',
-       'value_less':'lt','value_greater':'gt','value_less_or_equal':'le','value_greater_or_equal':'ge'},
-       $floating:=($l?type,$r?type)=('f32','f64'),
-       $v:=if ($floating) then ()
-           else if ($op='general_equal' and $l?type='string' and $r?type='seq:string') then ir:call('contains_string',($r?value,$l?value))
-           else if ($op='general_equal' and $r?type='string' and $l?type='seq:string') then ir:call('contains_string',($l?value,$r?value))
-           else if ($op='general_equal' and (starts-with($l?type,'seq:') or starts-with($r?type,'seq:'))) then
-              let $lt:=replace($l?type,'^seq:',''), $rt:=replace($r?type,'^seq:','')
-              return if ($lt=$rt and $lt=('u32','bool','string')) then
-                 ir:call('any_equal',($l?value,ir:lit(xs:integer(starts-with($l?type,'seq:'))),
-                    $r?value,ir:lit(xs:integer(starts-with($r?type,'seq:'))),ir:lit(xs:integer($lt='string'))))
-                 else error((),'Unsupported general equality '||$lt||' and '||$rt)
-           else if ($l?type!=$r?type) then error((),'Incompatible types '||$l?type||' and '||$r?type||' on line '||$n/@line)
-           else if ($op=('general_equal','value_equal','value_not_equal')) then
-             let $eq:=ir:eq($l?type,$l?value,$r?value) return if ($op='value_not_equal') then <not>{$eq}</not> else $eq
-           else if ($l?type='u32' and map:contains($ops,$op)) then element {$ops($op)} {$l?value,$r?value}
-           else error((),'Unsupported operator '||$op)
-   return if ($floating) then fp:binary($op,$l,$r)
-          else ir:bind($n,if ($tag='comparison_expression') then 'bool' else 'u32',($l?steps,$r?steps),$v)
+   op:binary($n,string($n/@op),c:expr($a,$env,$ctx,'',''),c:expr($b,$env,$ctx,'',''))
  case 'lookup_expression' return
    let $s:=c:expr($a,$env,$ctx,'',''),$key:=$b/*[1],$fields:=$ctx?interface/record[@name=$s?type]/field,
        $i:=index-of($fields/@name/string(),string($key))
@@ -265,6 +249,8 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    c:higher-order($n,$fn,$args,$ctx)
  else if ($fn='function-arity' and count($args)=1 and $t='#function') then
    ir:val('u32',$steps,ir:lit(if ($first?signature) then count($first?signature/parameter) else $first?arity))
+ else if ($fn='error' and empty($args)) then ir:bind($n,'#error',(),<fail>{ir:lit(111)}</fail>)
+ else if ($fn=('exactly-one','zero-or-one','one-or-more') and count($args)=1) then s:card($n,$fn,$first)
  else if ($fn='deep-equal' and count($args)=2) then
    let $v:=d:equal(ir:use($first),ir:use($args[2]),ir:local($n,'deep'),$ctx?interface,())
    return map:put($v,'steps',($steps,$v?steps))
@@ -378,4 +364,18 @@ declare function c:higher-order($n,$name,$args,$ctx) {
          $step?steps}<set name="{$register}">{$step?value}</set>{
          if ($right) then <set name="{$index}"><sub>{$i,ir:lit(1)}</sub></set> else ()}</while>),$acc?value)
  else error((),'Unsupported arity for '||$name)
+};
+
+declare function c:try($n,$env,$ctx,$hint) {
+ let $body:=c:expr($n/*[1],$env,$ctx,$hint,''),$handlers:=tail($n/*),
+     $results:=for $h in $handlers return c:expr($h/*[last()],$env,$ctx,$hint,''),
+     $type:=s:common(($body,$results)), $out:=ir:local($n,'result'),$err:=ir:local($n,'err'),
+     $main:=s:as($n/*[1],$body,$type),
+     $fallback:=<set name="{$out}"><fail>{ir:reg($err)}</fail></set>,
+     $selection:=fold-right(1 to count($handlers),$fallback,function($i,$next){
+       let $h:=$handlers[$i],$v:=s:as($h,$results[$i],$type)
+       return <if>{ex:clause($h,ir:reg($err),$ctx?namespaces),$v?steps}<set name="{$out}">{$v?value}</set><else>{$next}</else></if>
+     })
+ return ir:val($type,(<let name="{$out}">{ir:lit(0)}</let>,<let name="{$err}">{ir:lit(0)}</let>,
+   <protect error="{$err}">{$main?steps}<set name="{$out}">{$main?value}</set><handler>{$selection}</handler></protect>),ir:reg($out))
 };

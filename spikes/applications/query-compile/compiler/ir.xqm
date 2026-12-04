@@ -11,6 +11,7 @@ declare function ir:bind($n,$t,$steps,$e) {
 declare function ir:call($name,$arguments) { <call name="{$name}">{$arguments}</call> };
 declare function ir:require($value,$type) {
  if ($type='' or $type=$value?type) then $value
+ else if ($value?type='#error') then map:put($value,'type',$type)
  else error((),'Required '||$type||', got '||$value?type)
 };
 declare function ir:member($type) { substring-after($type,':') };

@@ -24,7 +24,7 @@
   </function>
   <function name="table_put" params="table key value unique">
     <let name="i"><call name="table_find"><register name="table"/><register name="key"/></call></let>
-    <if><and><register name="i"/><register name="unique"/></and><return><fail><literal value="6"/></fail></return></if>
+    <if><and><register name="i"/><register name="unique"/></and><return><fail><literal value="104"/></fail></return></if>
     <let name="pair"><alloc><literal value="2"/></alloc></let>
     <write><register name="pair"/><register name="key"/></write>
     <write><add><register name="pair"/><literal value="1"/></add><register name="value"/></write>

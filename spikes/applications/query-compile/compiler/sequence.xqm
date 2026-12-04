@@ -113,3 +113,19 @@ declare function s:join($source,$separator,$interface) {
           s:iterate($n,'map',$v,function($item,$pos,$size){s:string($n/*[1],$item)},$interface)
       return ir:val('string',($source?steps,$separator?steps,$strings?steps),ir:call('string_join',($strings?value,$separator?value)))
 };
+
+declare function s:common($values) {
+ let $types:=distinct-values($values?type)[. ne '#error']
+ return if (empty($types)) then '#error' else if (count($types)=1) then $types
+        else 'seq:'||s:join-type($values[?type ne '#error'])
+};
+
+declare function s:card($n,$fn,$v) {
+ if (not(starts-with($v?type,'seq:'))) then $v
+ else let $size:=s:size($v),$t:=s:item($v?type),
+       $bad:=if ($fn='exactly-one') then <ne>{$size,ir:lit(1)}</ne> else if ($fn='zero-or-one') then <gt>{$size,ir:lit(1)}</gt> else <not>{$size}</not>,
+       $number:=map{'zero-or-one':125,'one-or-more':126,'exactly-one':127}($fn),
+       $steps:=($v?steps,<if>{$bad}<let name="{ir:local($n,'card')}"><fail>{ir:lit($number)}</fail></let></if>)
+      return if ($fn='exactly-one') then ir:val(if ($t='#empty') then '#error' else $t,$steps,s:at($v,ir:lit(1))?value)
+             else ir:val($v?type,$steps,$v?value)
+};

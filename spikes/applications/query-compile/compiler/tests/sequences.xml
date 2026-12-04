@@ -1,4 +1,16 @@
 <cases>
+  <case name="value-cardinality-order" result="seq:bool" language="xquery"><body>(
+    try { empty($s eq ()) } catch err:XPTY0004 {false()},
+    try { empty(() eq $s) } catch err:XPTY0004 {false()},
+    try { empty($s + (if (exists($s)) then () else $s)) } catch err:XPTY0004 {false()})</body></case>
+  <case name="checked-division" result="seq:u32" language="xquery"><body>for $v in $s return
+    try { (100 idiv $v, $v) } catch err:FOAR0001 { 99 } catch * { 88 }</body></case>
+  <case name="nested-handlers" result="seq:u32" language="xquery"><body>for $v in $s return
+    try { try { if ($v eq 0) then error() else $v } catch err:FOAR0001 { 88 } }
+    catch err:FOER0000 { 77 }</body></case>
+  <case name="cardinality-handler" result="seq:u32" language="xquery"><body>try { exactly-one($s) } catch err:FORG0005 { 77 }</body></case>
+  <case name="optional-operands" result="seq:u32"><body>(head($s) + foot($s),tail($s),reverse(trunk($s)))</body></case>
+  <case name="quantified-comparisons" result="seq:bool"><body>($s != $s, $s &lt; $s, empty(head($s) eq 1), deep-equal([$s],[$s]))</body></case>
   <case name="captured-functions" result="seq:u32">
     <body>let $n:=count($s), $f:=function($x as xs:integer) as xs:integer {$x + $n}
           return (for-each($s,$f),filter($s,function($x){$x gt $n}), $f(3), $f(4),function-arity($f))</body>
