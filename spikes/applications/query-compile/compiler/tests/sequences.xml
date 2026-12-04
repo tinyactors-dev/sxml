@@ -1,4 +1,11 @@
 <cases>
+  <case name="node-set-algebra" language="xquery" result="seq:string"><body><![CDATA[
+    let $r:=element r {element a {count($s)},element b {9},element c {0}}, $a:=$r/a,$b:=$r/b,$c:=$r/c,
+        $left:=($c,$a,$c),$right:=($b,$c,$b),$maybe:=if (empty($s)) then $a else 'wrong'
+    return (($left intersect $right) ! name(.),($left except $right) ! name(.),($left union $right) ! name(.),
+            string(count(() intersect $left)),string(count($left except ())),
+            try {($maybe union $a) ! name(.)} catch err:XPTY0004 {'type'})
+  ]]></body></case>
   <case name="atomized-node-alternatives" language="xquery" result="seq:string"><body><![CDATA[
     let $x := element x {count($s)}, $a := data(($x,string($x),true())), $sfn:=function($s as xs:string*){$s}
     return ($a ! (if (. instance of xs:untypedAtomic) then 'untyped' else if (. instance of xs:string) then 'string' else 'bool'),

@@ -131,10 +131,16 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'document_order' return
    let $v:=c:expr($a,$env,$ctx,'','') return if (starts-with($v?type,'seq:') and s:item($v?type)=('#node','#document'))
         then ir:bind($n,$v?type,$v?steps,ir:call('node_order',$v?value)) else $v
- case 'node_union' return
-   let $v:=c:gather($n,$env,$ctx,'')
-   return if ($v?type=('seq:#node','seq:#document','seq:#empty')) then ir:val('seq:#node',($v?steps,<let name="{ir:local($n,'ordered')}">{ir:call('node_order',$v?value)}</let>),ir:reg(ir:local($n,'ordered')))
-          else error((),'Union requires node operands')
+ case 'node_set' case 'union_expression' case 'intersect_except_expression' return
+   let $op:=if ($n/@op) then string($n/@op) else if ($tag='union_expression') then 'union'
+           else if ($n/@detail='31') then 'intersect' else if ($n/@detail='32') then 'except' else error((),'Unknown node set operator'),
+       $inputs:=for $x in $n/* let $v:=c:expr($x,$env,$ctx,'',''),$item:=s:item($v?type)
+         return if ($item=('#node','#document','#empty') or (v:is($item) and v:members($item)='#node')) then s:as($x,$v,'seq:#node')
+                else if (starts-with($v?type,'seq:')) then ir:val('seq:#node',($v?steps,<if>{s:size($v)}
+                    <let name="{ir:local($x,'badNode')}"><fail>{ir:lit(100)}</fail></let></if>),<string value=""/>)
+                else ir:bind($x,'#error',$v?steps,<fail>{ir:lit(100)}</fail>)
+   return if ($inputs?type='#error') then ir:val('#error',$inputs?steps,ir:lit(0))
+          else ir:bind($n,'seq:#node',$inputs?steps,ir:call('node_set',($inputs?value,ir:lit(index-of(('union','intersect','except'),$op)-1))))
  case 'node_comparison' return
    op:binary($n,string($n/@op),c:expr($a,$env,$ctx,'',''),c:expr($b,$env,$ctx,'',''))
  case 'checked_type' return

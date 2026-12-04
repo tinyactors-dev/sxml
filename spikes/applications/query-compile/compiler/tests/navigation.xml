@@ -1,4 +1,10 @@
 <cases>
+  <case name="document-node-sets">
+    let $all:=$d/descendant::node(),$a:=reverse(($all,$all[1])),$b:=reverse($all[position() mod 2 = 1]),
+        $same:=($a intersect $b),$only:=($a except $b),$whole:=$same union $only
+    return (string(count($same)),string(count($only)),string(deep-equal($all,$whole)),
+            string(count($a intersect $d)),string(($d union $d) is $d), $same ! local-name(.))
+  </case>
   <case name="optional-root">let $ns := $d//x return
      (string(count(root($ns[1]))), string(root($ns[1]) is $d), string(count(root(()))),
       try { string(count(root($ns))) } catch err:XPTY0004 { 'many' })</case>

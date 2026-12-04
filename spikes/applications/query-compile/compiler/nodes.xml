@@ -47,6 +47,13 @@
   </function>
   <function name="node_order" params="input">
     <let name="n"><read><register name="input"/></read></let>
+    <let name="sorted"><literal value="1"/></let>
+    <while><lt><register name="sorted"/><register name="n"/></lt>
+      <if><ge><index><register name="input"/><register name="sorted"/></index>
+         <index><register name="input"/><add><register name="sorted"/><literal value="1"/></add></index></ge><break/></if>
+      <set name="sorted"><add><register name="sorted"/><literal value="1"/></add></set>
+    </while>
+    <if><ge><register name="sorted"/><register name="n"/></ge><return><register name="input"/></return></if>
     <let name="out"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
     <let name="used"><literal value="0"/></let><let name="i"><literal value="0"/></let>
     <while><lt><register name="i"/><register name="n"/></lt>
@@ -66,6 +73,41 @@
       </if>
     </while>
     <write><register name="out"/><register name="used"/></write><return><register name="out"/></return>
+  </function>
+  <!-- Merge ordered unique node references. The operation is 0 for union,
+       1 for intersection, and 2 for difference. -->
+  <function name="node_set" params="left right op">
+    <let name="a"><call name="node_order"><register name="left"/></call></let>
+    <let name="b"><call name="node_order"><register name="right"/></call></let>
+    <let name="n"><read><register name="a"/></read></let><let name="m"><read><register name="b"/></read></let>
+    <if><not><register name="n"/></not>
+      <if><not><register name="op"/></not><return><register name="b"/></return></if><return><register name="a"/></return>
+    </if>
+    <if><not><register name="m"/></not>
+      <if><eq><register name="op"/><literal value="1"/></eq><return><register name="b"/></return></if><return><register name="a"/></return>
+    </if>
+    <let name="cap"><register name="n"/></let>
+    <if><not><register name="op"/></not><set name="cap"><add><register name="n"/><register name="m"/></add></set></if>
+    <let name="out"><alloc><add><register name="cap"/><literal value="1"/></add></alloc></let>
+    <let name="used"><literal value="0"/></let><let name="i"><literal value="0"/></let><let name="j"><literal value="0"/></let>
+    <while><literal value="1"/>
+      <let name="x"><literal value="0"/></let><let name="y"><literal value="0"/></let>
+      <if><lt><register name="i"/><register name="n"/></lt><set name="x"><index><register name="a"/><add><register name="i"/><literal value="1"/></add></index></set></if>
+      <if><lt><register name="j"/><register name="m"/></lt><set name="y"><index><register name="b"/><add><register name="j"/><literal value="1"/></add></index></set></if>
+      <if><and><not><register name="x"/></not><not><register name="y"/></not></and><break/></if>
+      <let name="item"><literal value="0"/></let>
+      <if><eq><register name="x"/><register name="y"/></eq>
+        <if><ne><register name="op"/><literal value="2"/></ne><set name="item"><register name="x"/></set></if>
+        <set name="i"><add><register name="i"/><literal value="1"/></add></set><set name="j"><add><register name="j"/><literal value="1"/></add></set>
+        <else><if><and><register name="x"/><not><and><register name="y"/><gt><register name="x"/><register name="y"/></gt></and></not></and>
+          <if><ne><register name="op"/><literal value="1"/></ne><set name="item"><register name="x"/></set></if>
+          <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+          <else><if><not><register name="op"/></not><set name="item"><register name="y"/></set></if>
+            <set name="j"><add><register name="j"/><literal value="1"/></add></set></else></if></else>
+      </if>
+      <if><register name="item"/><set name="used"><add><register name="used"/><literal value="1"/></add></set>
+        <write><add><register name="out"/><register name="used"/></add><register name="item"/></write></if>
+    </while><write><register name="out"/><register name="used"/></write><return><register name="out"/></return>
   </function>
   <function name="node_matches" params="ref kind local uri">
     <let name="row"><read><register name="ref"/></read></let>

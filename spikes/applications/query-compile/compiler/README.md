@@ -97,3 +97,9 @@ Sequences can combine nodes with integers, booleans and strings. The XQuery lowe
 String search accepts the Unicode codepoint and HTML ASCII case-insensitive collations. The compiler lowers `contains`, `starts-with`, `ends-with`, `substring-before` and `substring-after` for optional strings. Prefix and suffix comparisons operate on the input views. General searches use Knuth–Morris–Pratt and release the temporary prefix table before returning. Run `make check-string-search` for Unicode, overlapping matches, dynamic collation selection and repeated searches in a fixed arena.
 
 Across seven [XSLT configuration and dispatch suites](tests/reports/xslt40-parameters.xml), the public compiler at `bbbe9321e` passed 67 cases on all targets, failed 263 and skipped 78. The same cases at the full-catalog baseline passed 43, failed 287 and skipped 78.
+
+On the [second full XSLT 4.0 catalog run](tests/reports/xslt40-catalog-24cde3c05.xml), revision `24cde3c05` passed 687 cases, failed 4,994 and skipped 8,186. That is 180 more passes across the same 250 suites as `da70feb13`. These counts precede the work on static parameters, substring search and node set operators.
+
+The [five QT4 string-search suites](tests/reports/qt4-string-search.xml) at `00bc2f34b` passed 161 cases across all targets, failed 126 and skipped 53. Reproduce with `SXML_APP_OPT_LEVEL=0 python3 portable/tests/qt4.py --assert-in-target --jobs 2 --timeout 30 --report /tmp/qt4-search.xml fn/{starts-with,ends-with,contains,substring-before,substring-after}` under Bash.
+
+Union, intersection and difference lower to a two-pointer merge of ordered, unique node references. Already ordered unique operands reuse their underlying vectors. Node identity is preserved across the operations.

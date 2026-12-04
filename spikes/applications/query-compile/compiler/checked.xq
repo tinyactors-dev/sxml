@@ -148,7 +148,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'binary' return
    let $op:=string($n/@op),$ops:=map{'add':'plus','subtract':'minus','multiply':'multiply','divide':'divide','integer_divide':'integer_divide','modulo':'modulo'}
    return if ($op='range') then <range_expression>{$args()}</range_expression>
-     else if ($op='union') then <node_union>{$args()}</node_union>
+     else if ($op=('union','intersect','except')) then <node_set op="{$op}">{$args()}</node_set>
      else if ($op=('is','is_not','precedes','follows','precedes_or_is','follows_or_is')) then <node_comparison op="{$op}">{$args()}</node_comparison>
      else if ($op='concatenate') then local:call('concat',$args())
      else if (map:contains($ops,$op)) then <additive_expression op="{$ops($op)}">{$args()}</additive_expression>
