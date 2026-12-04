@@ -21,7 +21,7 @@ frontend:
 	  $(SXML_BUILD)/grammars/*.a $(SXML_BUILD)/third_party/mpdecimal/*.a \
 	  $(SXML_BUILD)/third_party/libsxml_tree_sitter.a -lm -o "$$bridge"; mv "$$bridge" build/frontend
 demo:
-	./sxml compile ../sitemap-link-checker/portable --target all --out build/site-links
+	./sxml compile ../sitemap-link-checker --target all --out build/site-links
 	node --input-type=module -e 'import {run} from "./build/site-links/app.mjs"; console.log(run({keys:["/"],source:"/",links:[{at:1,href:"/missing",target:"/missing"}]}));'
 demo-reference:
 	./compile-reference examples/unresolved.xq --out build/citations

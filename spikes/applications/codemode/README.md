@@ -1,10 +1,10 @@
-# Code Mode with an import-free Wasm evaluator
+# Code Mode with the XML application compiler
 
-Give the evaluator guest source and a data value. It returns a result, a failure, or a request for a named tool. Only the host can dispatch the request. The program counter, lexical slots, iterators, partial results and remaining fuel stay inside the same Wasm instance until the host resumes it.
+Give the evaluator guest source and a data value. It returns a result, a failure, or a request for a named tool. Only the host can dispatch the request. The compiled XQuery evaluator returns its continuation as typed data. The trusted host keeps that data between calls and supplies a matching ticket when it resumes the guest.
 
 ## Try it
 
-Run from `/workspace/scratch/codemode` with Node 24. The prebuilt module needs no packages or network access.
+From this directory, run `make build` with SXML, a C17 compiler, an archiver and Zig on the path. The demo runs the resulting core Wasm module with Node 24.
 
 ```sh
 node demo.mjs
@@ -19,20 +19,14 @@ The [deployment program](examples/deployments.guest) is the example from the lau
 
 ## Rebuild and check
 
-The build uses Python 3, SXML and Zig 0.14.1 as a freestanding C-to-Wasm toolchain. The tests also use Node 24. On the shared machine:
+The prototype command builds the C archive, standalone JavaScript and core Wasm from the same [application manifest](application.xml). The demo reads its Wasm module and generated boundary adapter from `build/compiled`.
 
 ```sh
-cd /workspace/scratch/codemode
-source /tmp/sxml-boundary-env
-export SXML=/tmp/sxml-qspec-build/apps/sxml
+../query-compile/sxml compile . --target all --out build/compiled
 make check
 ```
 
-With those tools on PATH, `make check` is sufficient. The underlying build command is:
-
-```sh
-../query-compile/compile app.xml --target wasm --out build
-```
+The checks execute the deployment program and a denied tool request on the generated JS and Wasm evaluators. The compiler bootstrap also builds this package with Python absent from its tool path.
 
 ## What you author
 
@@ -44,33 +38,27 @@ With those tools on PATH, `make check` is sufficient. The underlying build comma
 | [control.xqm](control.xqm) | Define the evaluator's phase changes for start, effect, grant, denial and return. |
 | [demo.mjs](demo.mjs) | Supply the application's trusted tool catalog, argument and response validators, caller authorization and implementations. |
 
-The reusable backend has no deployment or ownership operations. It reads iXML's grammar tree from SXML, specializes a named-template subset of XSLT into a lowering function, and evaluates the real XQuery control function for all 25 phase/signal combinations. It validates the transition table against a schema and checks that every effectful transition respects the core capability protocol. The output specializes a freestanding C machine and compiles it to core Wasm. Its parser tables, generated lowering function and transition table are available next to [machine.wasm](build/machine.wasm).
+The [source generator](portable/source/generate.xq) reads the iXML grammar and stylesheet, and specializes the guest parser and instruction lowering. The [evaluator](portable/evaluator/evaluator.xqm) implements the instruction semantics in XQuery. The [generic compiler](../query-compile/compiler/README.md) lowers that query through the same passes used by HTTP/2 and DWARF.
 
-At run time, parsing and program lowering both happen inside Wasm. Syntax nodes occupy a bounded flat array. Generated instructions refer to lexical slots and instruction offsets. The runtime keeps immutable values, a value stack and iterator frames. An `await` can occur inside an expression or a collection traversal. A successful resume pushes a typed value and continues at the following instruction.
-
-The [machine backend](../query-compile/machine/machine.c) supplies the value representation, metering, parser engine, instruction semantics and ABI. The [build driver](../query-compile/machine/build.py) implements the supported grammar and stylesheet profiles. Applications in this profile supply no C. This is a staged compiler plus a handwritten reusable VM. The production SXML CLI and general XQuery/XSLT compilation remain separate work.
-
-## Embed it
+## Embed the compiled application
 
 ```js
-import {execute, loadMachine} from "../query-compile/machine/host.mjs";
+import {createRunner} from "./build/compiled/app.mjs";
+import {execute} from "./portable/host.mjs";
 
-const module = loadMachine(wasmBytes);
-const result = await execute(module, guestSource, input, {
-  tools,                       // Map of name -> {accepts, run, returns}
-  authorize: request => policy(principal, request.name, request.args),
-  initialMemoryMiB: 2,
-  maxMemoryMiB: 8,
-  fuel: 250_000,
-  requests: 8
-});
+const module = new WebAssembly.Module(wasmBytes);
+const runner = createRunner({initialMemoryMiB: 2, maxMemoryMiB: 8},
+                            new WebAssembly.Instance(module, {}));
+const event = await execute(runner, guestSource, input, {tools, authorize});
 ```
 
-Tool authorization defaults to deny. Both validators must return boolean true. The broker supplies frozen decoded arguments, dispatches only after authorization, validates the response, and resumes only the outstanding request. Use the lower-level `start` API to decide interactively. It returns `{session, event}`. A request event carries its name, arguments, ticket and remaining fuel. Call `session.resume(event, value)` or `session.deny(event)`. Request objects are bound to their session and can be consumed once. Done and failed events are terminal.
+For standalone JS, call `createRunner` with the memory options alone. Each call accepts a source or continuation and returns a typed session record. The host adapter validates requests and responses and asks the supplied authorization function before dispatch. The default denies requests. The 2–8 MiB parameter bounds the evaluation arena. JavaScript objects held by the host, including the continuation, use host memory.
 
-Boundary values are null, booleans, unsigned 32-bit integers, Unicode strings, arrays and string-keyed records. Records have no prototype or executable members. The raw ABI uses tags and length-prefixed values in a bounded scratch port. Wasm validates message framing, UTF-8, collection sizes and depth. Only a trusted embedder receives the memory export.
+## Reference implementation
 
-## Isolation and limits
+The earlier [C interpreter](../query-compile/machine/machine.c) and [Python compiler](../query-compile/machine/build.py) provide an independent oracle. Run `make check-reference` for the original machine ABI. The limits and tests below describe that implementation. The [cross-target prototype suite](../query-compile/portable/tests/checked_stateful.py) compares its guest behavior with the XML-compiled application.
+
+### Reference isolation and limits
 
 The guest supplies source and data. The embedder supplies a trusted, prebuilt evaluator and tool handlers. The artifact has zero imports, including WASI. Its linear memory starts at **2 MiB** and the Wasm engine enforces an absolute ceiling of **8 MiB**. Each invocation gets its own instance. Parsing, dispatch, bulk comparisons, collection construction and message encoding consume fuel. Fuel and the request quota survive every suspension.
 
@@ -92,13 +80,13 @@ Raw ABI callers can configure the instance before `start` with `configure_memory
 
 An exhausted quota fails the invocation. Immutable arrays use copying and the arena lasts for one invocation. Long repeated appends can exhaust storage before fuel. Budget measures abstract work rather than elapsed wall time. The embedder controls tenant isolation, handler timeouts, concurrent sessions, upstream response sizes and which data is safe to release. This prototype has had functional and boundary testing; it has not had an independent security audit.
 
-## Language and compiler scope
+### Reference language and compiler scope
 
 The grammar admits the example's `const` and `let`, assignments, blocks, `if`, `while`, `for … of`, returns, equality, lazy nullish fallback, collection projections and filters, deduplication, record and list construction, indexing and tool awaits. The candidate language uses deterministic semantics with boolean conditions and immutable records/lists. Missing fields yield null. Guest identifiers and source string literals use ASCII. Input and tool data can contain Unicode. General ECMAScript, closures as first-class values and JavaScript coercion are outside the profile.
 
 The grammar backend handles ASCII literals and character classes, hidden rules, grouping, ordered alternatives, repetition and option. It rejects left recursion and nullable repetitions. Alternatives use ordered local choice. Grammars that depend on general iXML ambiguity resolution or later backtracking require another backend. The stylesheet profile admits named element matches, immediate-child selections, lexical captures, `apply-templates`, `for-each` and structured machine operations. Reference tests also run the original grammar and stylesheet through SXML itself and validate the resulting [instruction vocabulary](../query-compile/machine/code.xsd).
 
-## Evidence
+### Reference tests
 
 [Runtime tests](test.mjs) cover the two deployment branches, two concurrent continuations, repeated/stale/foreign replies, default denial, argument and response checks, persistent fuel, request and memory quotas, raw ABI validation, Unicode and nested suspensions. They also compare results to independently computed expectations on generated records and run previously unseen guest sources in one compiled module.
 

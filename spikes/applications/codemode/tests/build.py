@@ -16,7 +16,7 @@ GRAMMAR_READER=APP.parent/'boundary-compile/parse-ixml.xq'
 
 
 def build(app,work):
-    sp.run([COMPILER/'compile',app/'app.xml','--target','wasm','--out',work],check=True)
+    sp.run([COMPILER/'compile-reference',app/'app.xml','--target','wasm','--out',work],check=True)
 
 
 def reference(app,src,work):
@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as tmp:
     build(app,work)
     assert run(work,'yield await tools.any({});',{})['code']=='denied'
     change(app/'control.xqm','then <move phase="running" action="initialize"/>','then <move phase="running" action="accept"/>')
-    bad=sp.run([COMPILER/'compile',app/'app.xml','--target','wasm','--out',work/'bad'],capture_output=True,text=True)
+    bad=sp.run([COMPILER/'compile-reference',app/'app.xml','--target','wasm','--out',work/'bad'],capture_output=True,text=True)
     assert bad.returncode and 'invalid capability transition' in bad.stderr and not (work/'bad').exists()
 
     # Build an unrelated postfix language from scratch, using the same backend.

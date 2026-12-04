@@ -1,12 +1,6 @@
 <application>
   <interface entry="parse">
-    <record name="Config"><field name="flag" type="array:string"/><field name="end" type="string"/><field name="word" type="string"/><field name="prefix" type="string"/><field name="min" type="u32"/><field name="max" type="u32"/><field name="width" type="u32"/><field name="default" type="u32"/><field name="last" type="bool"/></record>
-    <record name="Options"><field name="code" type="string"/><field name="word" type="u32"/><field name="offset" type="u32"/><field name="verbose" type="bool"/><field name="jobs" type="u32"/><field name="files" type="array:u32"/></record>
-    <static name="config" type="Config"/>
-    <function name="parse" params="array:string" result="Options"/>
-    <function name="scan" params="array:string u32 Options bool bool" result="Options"/>
-    <function name="error" params="Options string u32 u32" result="Options"/>
-    <function name="number" params="array:u32 u32 u32" result="u32"/>
+    <include source="../../argv-example/portable/app.xml"/>
   </interface>
-  <query source="parse.xqm"/>
+  <query source="../../argv-example/portable/parse.xqm"/>
 </application>

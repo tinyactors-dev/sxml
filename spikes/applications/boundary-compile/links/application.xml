@@ -1,9 +1,6 @@
 <application>
   <interface entry="check">
-    <record name="Link"><field name="at" type="u32"/><field name="href" type="string"/><field name="target" type="string"/></record>
-    <record name="Page"><field name="keys" type="array:string"/><field name="source" type="string"/><field name="links" type="array:Link"/></record>
-    <record name="Missing"><field name="source" type="string"/><field name="at" type="u32"/><field name="href" type="string"/><field name="target" type="string"/></record>
-    <function name="check" params="Page" result="array:Missing"/>
+    <include source="../../sitemap-link-checker/portable/app.xml"/>
   </interface>
-  <query source="check.xqm"/>
+  <query source="../../sitemap-link-checker/portable/check.xqm"/>
 </application>

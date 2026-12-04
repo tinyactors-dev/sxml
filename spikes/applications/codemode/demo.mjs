@@ -1,8 +1,7 @@
 import {closeSync,openSync,readSync,readFileSync} from "node:fs";
 import {parseArgs} from "node:util";
-import {execute,loadMachine} from "../query-compile/machine/host.mjs";
+import {execute} from "./portable/host.mjs";
 
-export const module=loadMachine(readFileSync(new URL("./build/machine.wasm",import.meta.url)));
 export const program=readFileSync(new URL("./examples/deployments.guest",import.meta.url),"utf8");
 const inventory=[
   {service:"billing",release:"r17"}, {service:"search",release:"r18"},
@@ -50,10 +49,12 @@ if(import.meta.main) {
   if(values.input && Buffer.byteLength(values.input)>16384) throw Error("input exceeds 16384 bytes");
   const input=values.input===undefined ? {withdrawnRelease:positionals[0]??"r17"} : JSON.parse(values.input);
   const trace=[];
-  const result=await execute(module,source,input,
-    {initialMemoryMiB:values["initial-memory-mib"]===undefined ? undefined : Number(values["initial-memory-mib"]),
-     maxMemoryMiB:values["max-memory-mib"]===undefined ? undefined : Number(values["max-memory-mib"]),
-     tools:catalog(trace),authorize:({name})=>["listDeployments","getOwners"].includes(name)});
+  const {createRunner}=await import("./build/compiled/app.mjs");
+  const module=new WebAssembly.Module(readFileSync(new URL("./build/compiled/app.wasm",import.meta.url)));
+  const runner=createRunner({initialMemoryMiB:values["initial-memory-mib"]===undefined ? undefined : Number(values["initial-memory-mib"]),
+     maxMemoryMiB:values["max-memory-mib"]===undefined ? undefined : Number(values["max-memory-mib"])},new WebAssembly.Instance(module,{}));
+  const result=await execute(runner,source,input,
+    {tools:catalog(trace),authorize:({name})=>["listDeployments","getOwners"].includes(name)});
   console.log(JSON.stringify({tools:trace,result},null,2));
   if(result.tag==="failed") process.exitCode=1;
 }

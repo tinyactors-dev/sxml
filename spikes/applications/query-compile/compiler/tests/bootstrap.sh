@@ -135,3 +135,7 @@ XML
 result=$(echo '["π","ready"]' | node "$here/portable/tests/targets.mjs" "$work/out")
 [[ $result = '["π!","ready!"]' ]]
 echo 'Typed static configuration and a runtime parameter passed on all three targets with Python absent from PATH.'
+
+"$here/sxml" compile "$here/../codemode" --target all --out "$work/codemode"
+node "$here/../codemode/tests/compiled.mjs" "$work/codemode"
+echo 'Code Mode built from its package root and ran with Python absent from PATH.'

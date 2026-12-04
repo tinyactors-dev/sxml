@@ -12,6 +12,8 @@ def suite(work,frontend="checked"):
     out=COMPILER/'build'/('checked' if frontend=='checked' else 'portable')
     for name in ('stream','protocol','evaluator','source'):
         app=(REF/'h2' if name in ('stream','protocol') else SCRATCH/'codemode')/'portable'/name
+        if name=='source':app=SCRATCH/'codemode'
+        if name=='protocol':app=SCRATCH/'h2-parser'
         make(app,out/name,frontend)
         if name in ('stream','protocol'):
             args=['node',TEST/(name+'.mjs'),out/name]

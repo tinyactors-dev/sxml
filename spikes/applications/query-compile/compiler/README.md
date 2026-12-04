@@ -4,7 +4,7 @@
 
 ```sh
 make setup
-./sxml compile ../sitemap-link-checker/portable --target all --emit-ir --out build/site-links
+./sxml compile ../sitemap-link-checker --target all --emit-ir --out build/site-links
 ```
 
 The shell driver invokes the installed tools and stages artifacts. SXML's existing native parser exposes the source syntax tree. XQuery checks declared layouts, lowers expressions and control flow to word operations, packs build-time constants, and emits the target functions. An XSLT pass resolves symbolic string constants. A C compiler and archiver produce the archive. Zig compiles the same C source to import-free core Wasm for the default interface. The generated artifacts run independently of SXML.
@@ -165,3 +165,7 @@ The [QT4 error suites at 1271c8608](tests/reports/qt4-caught-qnames.xml) passed 
 The [six QT4 QName function suites](tests/reports/qt4-lexical-qnames.xml) at `7d8ab592f` passed 92 cases, failed 21 and skipped 34. All 19 `parse-QName` cases passed. Other suites exercise computed node construction, conversion and node observers.
 
 Computed element and attribute names can be supplied as QName values or strings. The constructor resolves lexical names in its own static context, applies the default element namespace to unprefixed element names, checks reserved names and normalizes `xml:id` values. The QName scope tests cover both checked main queries and library modules.
+
+At `eb5474d94`, the [QT4 QName, computed element and computed attribute suites](tests/reports/qt4-computed-names.xml) passed 155 cases, failed 128 and skipped 13. Node namespace fixup, copying and serialization continue to affect XML result comparisons.
+
+The argument parser, sitemap checker, citations, HTTP/2, DWARF and Code Mode packages can be compiled by directory. Each root manifest references its typed interface and source relative to its own location. The Code Mode demo loads the generic Wasm artifact. Its trusted host supplies data and mediates tool requests. `make check` builds the actual Code Mode package with Python absent from PATH and runs its deployment example and authorization checks.

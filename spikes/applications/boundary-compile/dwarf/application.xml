@@ -1,72 +1,8 @@
 <application>
   <interface entry="run">
-    <record name="Word">
-      <field name="lo" type="u32" />
-      <field name="hi" type="u32" />
-    </record>
-    <record name="Section">
-      <field name="base" type="Word" />
-      <field name="bytes" type="array:u32" />
-    </record>
-    <record name="Object">
-      <field name="parts" type="array:Section" />
-      <field name="big" type="bool" />
-      <field name="short" type="bool" />
-    </record>
-    <record name="Row">
-      <field name="cells" type="array:Word" />
-    </record>
-    <record name="Bucket">
-      <field name="scope" type="Word" />
-      <field name="key" type="Word" />
-      <field name="value" type="Word" />
-    </record>
-    <record name="Event">
-      <field name="tag" type="string" />
-      <field name="fields" type="array:Word" />
-    </record>
-    <record name="Result">
-      <field name="events" type="array:Event" />
-      <field name="reason" type="string" />
-      <field name="part" type="u32" />
-      <field name="offset" type="Word" />
-    </record>
-    <record name="State">
-      <field name="obj" type="Object" />
-      <field name="pos" type="array:Word" />
-      <field name="limit" type="array:Word" />
-      <field name="regs" type="array:Word" />
-      <field name="rows" type="array:Row" />
-      <field name="table" type="array:Bucket" />
-      <field name="out" type="Result" />
-      <field name="pc" type="string" />
-    </record>
-    <record name="Read">
-      <field name="value" type="Word" />
-      <field name="width" type="u32" />
-      <field name="reason" type="string" />
-    </record>
-    <function name="run" params="Object" result="Result" />
-    <function name="walk" params="State" result="Result" />
-    <function name="w" params="u32" result="Word" />
-    <function name="eq" params="Word Word" result="bool" />
-    <function name="le" params="Word Word" result="bool" />
-    <function name="plus" params="Word Word" result="Word" />
-    <function name="minus" params="Word Word" result="Word" />
-    <function name="size" params="State u32" result="Word" />
-    <function name="lookup" params="State Word Word u32" result="Word" />
-    <function name="reg" params="State u32 Word" result="State" />
-    <function name="position" params="State u32 Word" result="State" />
-    <function name="seek" params="State u32 Word" result="State" />
-    <function name="skip" params="State u32 Word" result="State" />
-    <function name="limit" params="State u32 Word" result="State" />
-    <function name="fail" params="State u32 Word string" result="State" />
-    <function name="emit" params="State string array:Word" result="State" />
-    <function name="read" params="State u32 string u32 u32" result="State" />
-    <function name="number" params="array:u32 u32 u32 bool Word" result="Word" />
-    <function name="leb" params="array:u32 u32 u32 u32 bool" result="Read" />
-    <function name="fold" params="array:u32 u32 u32 Word" result="Word" />
-    <function name="cstring" params="array:u32 u32 u32 u32" result="Read" />
+    <include source="portable/reader/app.xml"/>
   </interface>
-  <query generator="generate.xq"><transform source="../../reader.xml" stylesheet="../../lower.xsl"/></query>
+  <query generator="portable/reader/generate.xq">
+    <transform source="reader.xml" stylesheet="lower.xsl"/>
+  </query>
 </application>

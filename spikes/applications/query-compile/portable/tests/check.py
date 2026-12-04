@@ -54,7 +54,7 @@ def build_stateful_references():
 
 
 def make(app,out,frontend="auto"):
-    execute([COMPILER/'compile',app/'app.xml','--frontend',frontend,'--target','all','--out',out,'--emit-ir','--explain'])
+    execute([COMPILER/'sxml','compile',app,'--frontend',frontend,'--target','all','--out',out,'--emit-ir','--explain'])
     execute([os.environ.get('CC','cc'),'-std=c17','-O2','-I',out,TEST/'native.c',out/'libapp.a','-o',out/'native'])
     assert ' U ' not in execute(['nm','-u',out/'libapp.a'],text=True)
 
@@ -127,7 +127,9 @@ def cases():
 
 def check(name,inputs,out,temp):
     app=APPS[name]
-    make(app,out)
+    package={'argv':SCRATCH/'argv-example','links':SCRATCH/'sitemap-link-checker',
+             'citations':REF/'citations'}.get(name,app)
+    make(package,out)
     expected=reference(app,inputs,temp)
     actual=targets(out,inputs)
     assert actual==expected,(name,next(((x,a,b) for x,a,b in zip(inputs,actual,expected) if a!=b),None))

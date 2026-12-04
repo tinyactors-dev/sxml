@@ -40,7 +40,7 @@ def suite(work,frontend="auto"):
     fixtures.suite(work,collect)
     for app,batch in batches.items():
         out=COMPILER/'build'/('checked' if frontend=='checked' else 'portable')/'reader' if app==fixtures.APP else work/'extended-portable'
-        make(app/'portable/reader',out,frontend)
+        make(app if app==fixtures.APP else app/'portable/reader',out,frontend)
         actual=targets(out,[x for x,_ in batch])
         for i,(r,(_,expected)) in enumerate(zip(actual,batch,strict=True)):
             assert transcript(r)==expected,(i,transcript(r),expected)

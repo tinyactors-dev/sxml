@@ -4,9 +4,11 @@ import {openSync,closeSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from "
 import {join,resolve} from "node:path";
 import {tmpdir} from "node:os";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {catalog,module as original} from "../../../codemode/demo.mjs";
-import {start} from "../../machine/host.mjs";
+import {catalog} from "../../../codemode/demo.mjs";
+import {encode,decode,fresh} from "../../../codemode/portable/host.mjs";
+import {loadMachine,start} from "../../machine/host.mjs";
 const app=fileURLToPath(new URL("../../../codemode/",import.meta.url));
+const original=loadMachine(readFileSync(join(app,"build/machine.wasm")));
 const build=resolve(process.argv[2]);
 const js=await import(pathToFileURL(join(build,"app.mjs")));
 const tmp=mkdtempSync(join(tmpdir(),"guest-"));
@@ -14,32 +16,6 @@ const sourceBuild=process.argv[3] && resolve(process.argv[3]);
 const sourceVM=sourceBuild && await import(pathToFileURL(join(sourceBuild,"app.mjs")));
 const sourceMessages=[],sourceResults=[];
 let comparisons=0,executions=0;
-function encode(v,epoch) {
-  let seq=0;
-  function item(v) {
-    const kind=v===null?"null":Array.isArray(v)?"array":({object:"record",boolean:"bool",number:"int",string:"str"})[typeof v];
-    const aggregate=["record","array"].includes(kind);
-    const keys=kind==="record"?Object.keys(v):[];
-    return {kind,keys,text:aggregate?epoch:(kind==="str"?v:""),
-      num:aggregate?++seq:(kind==="int"||kind==="bool"?Number(v):0),
-      items:aggregate?Object.values(v).map(item):[]};
-  }
-  return item(v);
-}
-function decode(v){
-  switch(v.kind){
-    case "record":return Object.fromEntries(v.keys.map((k,i)=>[k,decode(v.items[i])]));
-    case "array":return v.items.map(decode);
-    case "bool":return !!v.num;
-    case "int":return v.num;
-    case "str":return v.text;
-    case "null":return null;
-    default:throw Error(v.kind);
-  }
-}
-function fresh(fuel,quota){
-  return {pc:1,fuel,quota,ticket:0,phase:"new",reason:"",name:"",value:encode(null,""),stack:[],locals:[],scopes:[],loops:[]};
-}
 function external(cmd,args,input="") {
   const src=join(tmp,"stdin"),dest=join(tmp,"stdout");
   writeFileSync(src,input);

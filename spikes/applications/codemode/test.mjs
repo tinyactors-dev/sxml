@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {test} from "node:test";
-import {catalog,module,program} from "./demo.mjs";
+import {catalog,program} from "./demo.mjs";
 import {execute,start,loadMachine} from "../query-compile/machine/host.mjs";
 
+const module=loadMachine(readFileSync(new URL("./build/machine.wasm",import.meta.url)));
 const plain=v=>JSON.parse(JSON.stringify(v));
 const value=(source,input={},limits={})=>{
   const {event}=start(module,source,input,limits);
