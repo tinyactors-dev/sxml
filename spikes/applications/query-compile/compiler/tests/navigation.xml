@@ -1,4 +1,10 @@
 <cases>
+  <case name="xml-and-generic-node-tests">let $r:=$d/* return
+    (string(count($r/child::node())),string(count($r/child::xnode())),
+     string(count($r/descendant::xnode())),string(count($r/self::xnode())))</case>
+  <!-- Native SXML currently includes XML children for child::jnode(). Its
+       equivalent predicate checks the node kind correctly. -->
+  <case name="json-only-kind-on-xml" oracle="string(count($d/*/node()[. instance of jnode()]))">string(count($d/*/jnode()))</case>
   <case name="document-node-sets">
     let $all:=$d/descendant::node(),$a:=reverse(($all,$all[1])),$b:=reverse($all[position() mod 2 = 1]),
         $same:=($a intersect $b),$only:=($a except $b),$whole:=$same union $only

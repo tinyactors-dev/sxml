@@ -56,8 +56,9 @@ with tempfile.TemporaryDirectory() as tmp:
         (work / 'main.xq').write_text(ns + 'declare variable $d as document-node() external;' + body)
         make(work, work / 'out')
         expected = []
+        oracle = case.get('oracle', body)
         for doc in DOCUMENTS:
-            query = ns + "let $d:=parse-xml('" + doc + "') return serialize(array{" + body + '},map{"method":"json"})'
+            query = ns + "let $d:=parse-xml('" + doc + "') return serialize(array{" + oracle + '},map{"method":"json"})'
             expected.append(json.loads(execute([SXML, 'xquery', '--method=text', '--expression=' + query])))
         actual = targets(work / 'out', [tape(doc) for doc in DOCUMENTS])
         assert actual == expected, (case.get('name'), actual, expected)

@@ -51,12 +51,14 @@ declare function nodeir:step($n,$source) {
        case 'preceding_sibling' case 'following_sibling' return ($ordinary,<eq>{ir:read($row,1),ir:read($source-row,1)}</eq>,
          <and><ne>{ir:read($source-row,0),ir:lit(2)}</ne><ne>{ir:read($source-row,0),ir:lit(6)}</ne></and>)
        default return error((),'Unsupported axis '||$axis),
-     $tests:=($accept,if ($type='any') then () else <eq>{$kind,ir:lit(exactly-one($nodeir:kinds($type)))}</eq>,
+     $tests:=($accept,if ($type=('any','node')) then () else if ($type='jnode') then ir:lit(0)
+        else if (map:contains($nodeir:kinds,$type)) then <eq>{$kind,ir:lit($nodeir:kinds($type))}</eq>
+        else error((),'Unsupported node kind on '||$axis||' axis: '||$type),
         for $name at $j in ('name','uri') let $a:=$n/@*[name()=$name] where exists($a)
         return ir:eq('string',ir:read($row,$j+2),<string value="{string($a)}"/>)),
      $match:=fold-left($tests,ir:lit(1),function($p,$t){<and>{$p,$t}</and>}),
      $b:=ir:record($n,'builder',for $j in 1 to 3 return ir:val('u32',(),ir:lit(0)),false())
- return if (not($source?type=('#document','#node')) or $n/@xnode!='0') then error((),'Step requires a supported document node')
+ return if (not($source?type=('#document','#node'))) then error((),'Step requires a supported document node')
  else ir:bind($n,'seq:#node',($source?steps,$b?steps,<let name="{$root-name}">{nodeir:root($source-ref)}</let>,
    <let name="{$i-name}">{$initial}</let>,<while>{if ($reverse) then $i else <and>{$i}<le>{$i,$end}</le></and>}
      <let name="{$row-name}">{ir:read($ref,0)}</let>

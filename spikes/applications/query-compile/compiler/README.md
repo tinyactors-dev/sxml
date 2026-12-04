@@ -135,3 +135,7 @@ Singleton operations share an XQuery lowering for optional arguments. It checks 
 The [optional-argument QT4 report](tests/reports/qt4-optional-functions.xml) at `cd358b0f4` covers five complete suites. All 36 `codepoint-equal` cases passed. The three evaluation-clock suites passed 50 cases and failed 27. The codepoints-to-string suite passed 88, failed nine and skipped 13.
 
 Stylesheets with sequence constructors such as `xsl:value-of` use SXML's native checked stylesheet unit. The [simple-content pass](simple-content.xml) removes zero-length text nodes, keeps a singleton item, and joins each run of adjacent nonempty text nodes before a separator is applied. Tagged atomic items and non-text nodes delimit runs. The navigation regressions compare empty, singleton, mixed and multi-codepoint runs with the original transformation.
+
+The [select, predicate and position suites](tests/reports/xslt40-simple-content.xml) at `234cc8ea3` passed seven cases, failed 408 and skipped 11, the same totals as at `3b632d8e4`. Lowering simple content removes one compilation failure in these suites. Other operations in the same stylesheets and their observers still prevent additional end-to-end passes.
+
+For XML document input, both generic `node()` and XML-specific `xnode()` axis tests select the applicable XML nodes. A `jnode()` axis test selects none. The navigation suite checks the latter against the equivalent `node()[. instance of jnode()]` predicate because native SXML currently returns XML children for the direct axis test.
