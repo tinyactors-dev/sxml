@@ -206,3 +206,5 @@ The [collection type-test lowering](collection-types.xqm) checks map key types, 
 The [QT4 collection type and lookup run](tests/reports/qt4-collection-types.xml) at `4cc3cf3a1` passed 127 cases, failed 29 and skipped two across six suites. The `map:merge` suite passed 36 cases, up from 20 before nested map and array type tests. Three-argument lookups distinguish an absent key or position from a present empty member.
 
 Hex and Base64 binary values retain separate XDM types and share an immutable vector of octets. The [XQuery codec](binary.xqm) emits lexical validation and canonical formatting for runtime values. The XSLT linker assigns closed byte vectors to the constant pool. `make check-binary` checks both codecs against independent encoders, including NUL and all high bytes, and compares malformed spellings with native SXML.
+
+The [QT4 binary report](tests/reports/qt4-binary.xml) at `cca9bc38c` records 232 passes, 20 failures and 26 skips across the eight binary constructor and comparison suites. All 40 Base64 constructor cases passed on C, JavaScript and Wasm. The accompanying map lookup suite passed 36 cases, failed six and skipped one.

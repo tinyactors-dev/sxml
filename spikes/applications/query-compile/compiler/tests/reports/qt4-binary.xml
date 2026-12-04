@@ -1,0 +1,72 @@
+<conformance revision="cca9bc38cb1a418c8dbd1e7e3fd603b2c4f4a5c9" targets="all" passed="268" failed="26" skipped="27" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="map/get" passed="36" failed="6" skipped="1">
+    <failed case="map-get-017">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for xs:duration(string)</failed>
+    <failed case="map-get-018">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for function-name(#function)</failed>
+    <failed case="map-get-023">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for adjust-dateTime-to-timezone(#utc-dateTimeStamp, seq:#empty)</failed>
+    <failed case="map-get-024">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for adjust-date-to-timezone(#utc-date, seq:#empty)</failed>
+    <failed case="map-get-100">lower.xqm:250:16: err:FOER0000: Function coercion requires a statically known compatible arity</failed>
+    <skipped case="map-get-406a">dependency spec XP31 XQ31</skipped>
+    <failed case="map-get-905">lower.xqm:807:19: err:FOER0000: Unsupported function conversion from #function to map</failed>
+  </suite>
+  <suite name="op/base64Binary-equal" passed="38" failed="1" skipped="14">
+    <skipped case="base64BinaryEqual-15">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-16">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-17">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-18">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-19">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-31-01">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-31-02">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-31-03">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-31-04">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-31-05">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-31-06">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-31-07">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-31-08">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <skipped case="base64BinaryEqual-31-09">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <failed case="base64BinaryEqual-40-05">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for year-from-date(#utc-date)</failed>
+  </suite>
+  <suite name="op/base64Binary-greater-than" passed="31" failed="4" skipped="1">
+    <failed case="base64Binary-gt-14">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for max(seq:#base64Binary)</failed>
+    <failed case="base64Binary-gt-15">lower.xqm:207:28: err:FOER0000: Unsupported checked sort at 3:10</failed>
+    <failed case="base64Binary-gt-24">operators.xqm:76:36: err:FOER0000: Incompatible operand types #untyped, #base64Binary</failed>
+    <skipped case="base64Binary-gt-25">dependency spec XQ10 XQ30 XQ31 XP20 XP30 XP31</skipped>
+    <failed case="base64Binary-gt-26">operators.xqm:76:36: err:FOER0000: Incompatible operand types string, #base64Binary</failed>
+  </suite>
+  <suite name="op/base64Binary-less-than" passed="31" failed="5" skipped="6">
+    <failed case="base64Binary-lt-14">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for min(seq:#base64Binary)</failed>
+    <failed case="base64Binary-lt-15">lower.xqm:207:28: err:FOER0000: Unsupported checked sort at 3:10</failed>
+    <failed case="base64Binary-lt-24">operators.xqm:76:36: err:FOER0000: Incompatible operand types #untyped, #base64Binary</failed>
+    <skipped case="base64Binary-lt-25">dependency spec XQ10 XQ30 XQ31 XP20 XP30 XP31</skipped>
+    <failed case="base64Binary-lt-26">operators.xqm:76:36: err:FOER0000: Incompatible operand types string, #base64Binary</failed>
+    <skipped case="base64Binary-lt-31-01">dependency spec XP31 XQ31</skipped>
+    <skipped case="base64Binary-lt-31-02">dependency spec XP31 XQ31</skipped>
+    <skipped case="base64Binary-lt-31-03">dependency spec XP31 XQ31</skipped>
+    <skipped case="base64Binary-lt-31-04">dependency spec XP31 XQ31</skipped>
+    <skipped case="base64Binary-lt-31-05">dependency spec XP31 XQ31</skipped>
+    <failed case="base64Binary-lt-40-05">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for sort(seq:#union/#base64Binary+#hexBinary)</failed>
+  </suite>
+  <suite name="op/hexBinary-equal" passed="36" failed="0" skipped="1">
+    <skipped case="K-HexBinaryEQ-10">dependency spec XP31 XQ31</skipped>
+  </suite>
+  <suite name="op/hexBinary-greater-than" passed="27" failed="4" skipped="1">
+    <failed case="hexBinary-gt-14">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for max(seq:#hexBinary)</failed>
+    <failed case="hexBinary-gt-15">lower.xqm:207:28: err:FOER0000: Unsupported checked sort at 3:10</failed>
+    <failed case="hexBinary-gt-24">operators.xqm:76:36: err:FOER0000: Incompatible operand types #untyped, #hexBinary</failed>
+    <skipped case="hexBinary-gt-25">dependency spec XQ10 XQ30 XQ31 XP20 XP30 XP31</skipped>
+    <failed case="hexBinary-gt-26">operators.xqm:76:36: err:FOER0000: Incompatible operand types string, #hexBinary</failed>
+  </suite>
+  <suite name="op/hexBinary-less-than" passed="27" failed="4" skipped="1">
+    <failed case="hexBinary-lt-14">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for min(seq:#hexBinary)</failed>
+    <failed case="hexBinary-lt-15">lower.xqm:207:28: err:FOER0000: Unsupported checked sort at 3:10</failed>
+    <failed case="hexBinary-lt-24">operators.xqm:76:36: err:FOER0000: Incompatible operand types #untyped, #hexBinary</failed>
+    <skipped case="hexBinary-lt-25">dependency spec XQ10 XQ30 XQ31 XP20 XP30 XP31</skipped>
+    <failed case="hexBinary-lt-26">operators.xqm:76:36: err:FOER0000: Incompatible operand types string, #hexBinary</failed>
+  </suite>
+  <suite name="xs/base64Binary" passed="40" failed="0" skipped="0" />
+  <suite name="xs/hexBinary" passed="2" failed="2" skipped="2">
+    <skipped case="xs-hexBinary-002">dependency spec XP31 XQ31</skipped>
+    <skipped case="xs-hexBinary-003">dependency spec XP31 XQ31</skipped>
+    <failed case="xs-hexBinary-402">lower.xqm:812:38: err:FOER0000: Unknown function implementation</failed>
+    <failed case="xs-hexBinary-403">lower.xqm:714:43: err:FOER0000: Unsupported argument types or arity for function-lookup(seq:#qname, u32, string, u32, u32)</failed>
+  </suite>
+</conformance>
