@@ -1,4 +1,9 @@
 <cases>
+  <case name="sequence-type-tests" result="seq:bool"><body>($s instance of xs:decimal+, $s instance of empty-sequence(),
+    $s instance of xs:string?, $s instance of item()?, [$s] instance of function(*))</body></case>
+  <case name="treat-cardinality" result="seq:u32" language="xquery"><body>try { ($s treat as xs:integer) + 1 }
+    catch err:XPDY0050 {99}</body></case>
+  <case name="specialize-type-branch" result="seq:u32"><body>$s ! (if (. instance of xs:integer) then . + 1 else day-from-date(.))</body></case>
   <case name="value-cardinality-order" result="seq:bool" language="xquery"><body>(
     try { empty($s eq ()) } catch err:XPTY0004 {false()},
     try { empty(() eq $s) } catch err:XPTY0004 {false()},

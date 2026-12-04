@@ -1,6 +1,7 @@
 module namespace s="urn:sxml:compiler:sequence";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
+import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 
 declare function s:item($type) { if (starts-with($type,'seq:')) then ir:member($type) else $type };
 declare function s:size($v) { if (starts-with($v?type,'seq:')) then ir:read($v?value,0) else ir:lit(1) };
@@ -128,4 +129,25 @@ declare function s:card($n,$fn,$v) {
        $steps:=($v?steps,<if>{$bad}<let name="{ir:local($n,'card')}"><fail>{ir:lit($number)}</fail></let></if>)
       return if ($fn='exactly-one') then ir:val(if ($t='#empty') then '#error' else $t,$steps,s:at($v,ir:lit(1))?value)
              else ir:val($v?type,$steps,$v?value)
+};
+
+declare function s:type-test($v,$item,$occ,$interface) {
+ let $one:=s:item($v?type),$n:=s:size($v),$empty:=$occ=('1','3','5','7'),
+     $known:=('item','atomic','numeric','string','integer','decimal','float','double','boolean','map','array','function',
+              'node','element','document','attribute','text','comment','processing-instruction','namespace',
+              'untypedAtomic','anyURI','qname','date','dateTime','time','duration','yearMonthDuration','dayTimeDuration','hexBinary','base64Binary')
+ return if (not($item=$known)) then error((),'Unsupported instance test type '||$item)
+ else if ($v?type='seq:#empty') then ir:lit(xs:integer($empty))
+ else if (not(starts-with($v?type,'seq:'))) then ir:lit(xs:integer(layout:fits($one,$item,$occ,$interface)))
+ else if (not(layout:fits($one,$item,'2',$interface))) then
+   (if ($empty) then <eq>{$n,ir:lit(0)}</eq> else ir:lit(0))
+ else switch($occ)
+   case '1' return <eq>{$n,ir:lit(0)}</eq>
+   case '2' return <eq>{$n,ir:lit(1)}</eq>
+   case '3' return <le>{$n,ir:lit(1)}</le>
+   case '4' return <gt>{$n,ir:lit(1)}</gt>
+   case '5' return <ne>{$n,ir:lit(1)}</ne>
+   case '6' return <ne>{$n,ir:lit(0)}</ne>
+   case '7' return ir:lit(1)
+   default return error((),'Unsupported occurrence '||$occ)
 };

@@ -35,3 +35,13 @@ For statically known function items, the XQuery lowerer specializes the function
 A stylesheet can select a named entry with `initial-template="Q{urn:demo}start"`, declare `xsl:function` helpers, and use conditionals and `xsl:for-each` over the external parameter. These stylesheets become main queries checked by SXML and lowered by the same XQuery passes. [The named entry regression](tests/named-sheet.xsl) also defines a root rule so the test can detect selection of the wrong entry. Mode dispatch, document navigation and template parameter forwarding require further work.
 
 The checked operator pass distinguishes a general comparison over pairs of items from an optional singleton value comparison. Named and wildcard XQuery catch clauses can handle standard errors raised by the generated evaluator, including division by zero and cardinality errors. The generated contract lists the error numbers and names. Catch-variable details and arbitrary error QNames still require further lowering.
+
+Sequence type tests and treat expressions specialize by the inferred item layout and check the remaining cardinality at runtime. A conditional whose type test has a proven outcome compiles only the selected branch.
+
+The [QT4 sequence report](tests/reports/qt4-sequences-all.xml) records the public XML compiler at revision `fcf40feee`. It includes every failed and skipped case in the selected suites. From the compiler directory at that revision, with SXML and Zig configured, reproduce it using Bash:
+
+```sh
+SXML_APP_OPT_LEVEL=0 python3 portable/tests/qt4.py --assert-in-target --jobs 4 --timeout 20 \
+  --report /tmp/qt4-sequences.xml \
+  fn/{boolean,count,deep-equal,empty,exactly-one,exists,fold-left,fold-right,foot,for-each,for-each-pair,head,one-or-more,reverse,tail,trunk,zero-or-one}
+```

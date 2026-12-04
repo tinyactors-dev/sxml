@@ -87,6 +87,18 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    return if (layout:fits($v?type,string($n/@item),string($n/@occurrence),$ctx?interface)) then $v else error((),'Unsupported conversion from '||$v?type||' to '||$n/@item)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
+ case 'unsupported' return error((),string($n/@reason))
+ case 'type_operation' case 'instance_of_expression' case 'treat_expression' return
+   let $v:=c:expr($a,$env,$ctx,'',''),$checked:=$tag='type_operation',
+       $item:=if ($checked) then string($n/@item) else layout:lexical-item($b,$ctx?namespaces),
+       $occ:=string(if ($checked) then $n/@occurrence else $b/@detail),
+       $test:=s:type-test($v,$item,$occ,$ctx?interface)
+   return if ($tag='instance_of_expression' or $n/@op='instance_of') then ir:val('bool',$v?steps,$test)
+   else if ($test/self::literal[@value='1']) then $v
+   else let $steps:=($v?steps,<if><not>{$test}</not><let name="{ir:local($n,'mismatch')}"><fail>{ir:lit(109)}</fail></let></if>)
+        return if ($test/self::literal[@value='0']) then ir:val('#error',$steps,ir:lit(0))
+               else if ($occ='2') then map:put(s:at($v,ir:lit(1)),'steps',$steps)
+               else map:put($v,'steps',$steps)
  case 'named_function_reference' return
    let $params:=for $i in 1 to xs:integer($b) return <parameter name="arg{$i}"/>,
        $definition:=<lambda>{$params}<enclosed_expression><function_call>{$a}<arguments>{
@@ -115,8 +127,11 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
             $body:=c:flwor($n/*,$env,$ctx,ir:member($hint),$acc?value)
         return ir:bind($n,'seq:'||$body?type,($acc?steps,$body?steps),ir:call('finish',$acc?value))
  case 'if_expression' return
-   let $test:=s:test($a,c:expr($a,$env,$ctx,'',''),(),$ctx?interface),$v:=ir:local($n,'out'),
-       $l:=c:expr($b,$env,$ctx,$hint,$tail),$r:=c:expr($n/*[3],$env,$ctx,if ($hint!='') then $hint else $l?type,$tail),
+   let $test:=s:test($a,c:expr($a,$env,$ctx,'',''),(),$ctx?interface),$v:=ir:local($n,'out')
+   return if ($test?value/self::literal) then
+     let $chosen:=c:expr(if ($test?value/@value='0') then $n/*[3] else $b,$env,$ctx,$hint,$tail)
+     return map:put($chosen,'steps',($test?steps,$chosen?steps))
+   else let $l:=c:expr($b,$env,$ctx,$hint,$tail),$r:=c:expr($n/*[3],$env,$ctx,if ($hint!='') then $hint else $l?type,$tail),
        $type:=s:common(($l,$r)),
        $yes:=s:as($b,$l,$type),$no:=s:as($n/*[3],$r,$type)
    return ir:val($yes?type,($test?steps,<let name="{$v}">{ir:lit(0)}</let>,

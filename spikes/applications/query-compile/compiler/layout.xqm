@@ -13,7 +13,8 @@ declare function layout:fits($layout,$item,$occ,$interface) {
  return if ($layout='seq:#empty') then $occ=('1','3','5','7') else
    (if ($vector) then $occ='7' else $occ=('2','3','6','7')) and $kind ne '' and
    ($item=($kind,'item') or ($item='atomic' and $kind=('integer','float','double','string','boolean')) or
-    ($item='numeric' and $kind=('integer','float','double')))
+    ($item='numeric' and $kind=('integer','float','double')) or ($item='decimal' and $kind='integer') or
+    ($item='function' and $kind=('map','array')) or ($item='node' and $kind='element'))
 };
 
 declare function layout:declared($type,$shape,$interface) {
@@ -23,4 +24,17 @@ declare function layout:declared($type,$shape,$interface) {
    else let $k:=string($n),$item:=if ($k='array(*)') then 'array' else if ($k='map(*)') then 'map'
       else if ($k='item()') then 'item' else if (starts-with($k,'xs:')) then substring-after($k,':') else ''
    return layout:fits($shape,$item,string($s/@detail),$interface))
+};
+
+declare function layout:lexical-item($s,$ns) {
+ let $n:=$s/*[1],$name:=string($n),
+     $kinds:=map{'item()':'item','array(*)':'array','map(*)':'map','function(*)':'function','node()':'node','element()':'element'},
+     $schema:='http://www.w3.org/2001/XMLSchema'
+ return if ($s/@detail='1') then 'item'
+ else if (map:contains($kinds,$name)) then $kinds($name)
+ else if ((starts-with($name,'xs:') and not(map:contains($ns,'xs'))) or
+          $ns(substring-before($name,':'))=$schema) then
+    let $local:=substring-after($name,':') return if ($local='anyAtomicType') then 'atomic' else $local
+ else if (starts-with($name,'Q{'||$schema||'}')) then substring-after($name,'}')
+ else error((),'Unsupported sequence type '||$name)
 };

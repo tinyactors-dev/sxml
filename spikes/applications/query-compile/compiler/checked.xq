@@ -39,6 +39,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    return if ($g/@external='1') then local:typed($g,local:var('boundary'))
           else error((),'Unsupported checked global '||$g/@variable)
  case 'conditional' return <if_expression>{$args()}</if_expression>
+ case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$args()}</type_operation>
  case 'try_catch' return <try_catch_expression>{local:expr($a,$unit,$stack),
    for $h in $n/catch return <handler>{$h/test,local:expr($h/*[last()],$unit,$stack)}</handler>}</try_catch_expression>
  case 'map' case 'filter' case 'quantified' return
@@ -89,10 +90,10 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    else let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),
             $result:=exactly-one($unit/signature[@id=$f/@type]/result)
         return if ($id=$stack or $f/captures/* or count($n/*) ne count($f/parameters/parameter) or $f/@item!='0') then
-               error((),'Unsupported checked call to '||$f/@name)
+               <unsupported reason="Unsupported recursive, capturing or focused call to {$f/@name}"/>
           else local:lets(for $v at $i in $args() return local:binding('f'||$id||'s'||$i,local:typed($f/parameters/parameter[$i],$v)),
              local:typed($result,local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,($stack,$id))))
- default return error((),'Unsupported checked '||local-name($n)||' at '||$n/@line||':'||$n/@column)
+ default return <unsupported reason="Unsupported checked {local-name($n)} at {$n/@line}:{$n/@column}"/>
 };
 
 let $unit:=exactly-one(/unit),$app:=doc($manifest)/application,$i:=$app/interface,
