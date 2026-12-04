@@ -1,0 +1,44 @@
+<library>
+  <function name="table_find" params="table key">
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="table"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="pair"><index><register name="table"/><register name="i"/></index></let>
+      <if><call name="string_eq"><register name="key"/><read><register name="pair"/></read></call><return><register name="i"/></return></if>
+    </while>
+    <return><literal value="0"/></return>
+  </function>
+  <function name="table_get" params="table key sequence">
+    <let name="i"><call name="table_find"><register name="table"/><register name="key"/></call></let>
+    <if><register name="i"/>
+      <let name="pair"><index><register name="table"/><register name="i"/></index></let>
+      <let name="v"><read><add><register name="pair"/><literal value="1"/></add></read></let>
+      <if><register name="sequence"/><return><register name="v"/></return></if>
+      <let name="one"><alloc><literal value="2"/></alloc></let>
+      <write><register name="one"/><literal value="1"/></write>
+      <write><add><register name="one"/><literal value="1"/></add><register name="v"/></write>
+      <return><register name="one"/></return>
+    </if>
+    <let name="empty"><alloc><literal value="1"/></alloc></let>
+    <write><register name="empty"/><literal value="0"/></write><return><register name="empty"/></return>
+  </function>
+  <function name="table_put" params="table key value unique">
+    <let name="i"><call name="table_find"><register name="table"/><register name="key"/></call></let>
+    <if><and><register name="i"/><register name="unique"/></and><return><fail><literal value="6"/></fail></return></if>
+    <let name="pair"><alloc><literal value="2"/></alloc></let>
+    <write><register name="pair"/><register name="key"/></write>
+    <write><add><register name="pair"/><literal value="1"/></add><register name="value"/></write>
+    <if><register name="i"/><return><call name="array_put"><register name="table"/><register name="i"/><register name="pair"/></call></return></if>
+    <return><call name="append_one"><register name="table"/><register name="pair"/></call></return>
+  </function>
+  <function name="table_keys" params="table">
+    <let name="n"><read><register name="table"/></read></let>
+    <let name="out"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <write><register name="out"/><register name="n"/></write>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <write><add><register name="out"/><register name="i"/></add><read><index><register name="table"/><register name="i"/></index></read></write>
+    </while><return><register name="out"/></return>
+  </function>
+</library>

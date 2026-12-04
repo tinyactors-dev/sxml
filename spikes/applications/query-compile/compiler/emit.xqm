@@ -1,5 +1,6 @@
 module namespace e="urn:sxml:compiler:emit";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
+import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 declare variable $e:nl := codepoints-to-string(10);
 declare variable $e:primitives := doc('word-primitives.xml')/intrinsics;
 declare variable $e:ops := map{'eq':'==','ne':'!=','lt':'&lt;','le':'&lt;=','gt':'>','ge':'>=','and':'&amp;&amp;'};
@@ -77,6 +78,9 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
       $limit:=2+count($words),$entry:='f_'||e:id($p/@entry)
   return string-join((
     $e:primitives/text[@target=$target][@part='header']/string(),
+    if ($js) then () else for $name in $p/import/@name/string() return
+      ('#ifdef __wasm__','__attribute__((import_module("env"), import_name("'||
+        (if ($name=('app_map_entries','app_map_create')) then $name else error((),'Invalid map import'))||'")))','#endif',m:declaration($name)),
     if ($functions//fp-kernel) then $e:primitives/text[@target=$target][@part='float']/string() else (),
     for $part in ('copy','compare') where exists($functions//*[local-name()=$part||'-words'])
     return $e:primitives/text[@target=$target][@part=$part]/string(),
@@ -98,6 +102,12 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
       '    p[1]=0; return p[0]='||$limit||'u;','}',
       'uint32_t app_run(uint32_t *p,uint32_t capacity,uint32_t input) {',
       '    if(!p || capacity&lt;2) return 0; if(p[0]&lt;2 || p[0]>capacity){p[1]=1;return 0;}',
-      '    Ctx c={p,capacity,0,0}; uint32_t r='||$entry||'(&amp;c,input);p[1]=c.error;return r;','}'),
+      '    p[1]=0;',
+      if ($p/import[@name='app_map_entries']) then ('    input=app_map_entries(p,capacity,input);',
+        '    if(p[1]) return 0; if(p[0]&lt;2 || p[0]>capacity){p[1]=1;return 0;}') else (),
+      '    Ctx c={p,capacity,0,0}; uint32_t r='||$entry||'(&amp;c,input);p[1]=c.error;',
+      if ($p/import[@name='app_map_create']) then ('    if(c.error) return 0; r=app_map_create(p,capacity,r);',
+        '    if(p[1]) return 0; if(p[0]&lt;2 || p[0]>capacity){p[1]=1;return 0;}') else (),
+      '    return r;','}'),
     ''),$e:nl)
 };

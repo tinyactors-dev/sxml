@@ -1,3 +1,4 @@
+import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 declare variable $part external;
 declare function local:j($value) {serialize(string($value),{'method':'json'})};
 let $a:=/application,$i:=$a/interface,$source:=($a/query,$a/stylesheet),$mem:=$i/memory,
@@ -10,5 +11,9 @@ case 'json' return
   '{ "input":'||local:j($input)||',"output":'||local:j($entry/@result)||',"records":{'||
   string-join(for $r in $i/record return local:j($r/@name)||':{'||
       string-join(for $f in $r/field return local:j($f/@name)||':'||local:j($f/@type),',')||'}',',')||'}'||
-  (if ($mem) then ',"memory":{"initialPages":'||xs:integer($mem/@initial-pages)||',"maximumPages":'||xs:integer($mem/@maximum-pages)||'}' else '')||'}'
+  (if ($mem) then ',"memory":{"initialPages":'||xs:integer($mem/@initial-pages)||',"maximumPages":'||xs:integer($mem/@maximum-pages)||'}' else '')||
+  (if ($i/maps or starts-with($input,'map:') or starts-with($entry/@result,'map:')) then
+    ',"maps":{"javascript":'||local:j(($i/maps/@javascript,'map')[1])||',"native":'||local:j(($i/maps/@native,'arena')[1])||
+    ',"imports":['||string-join(m:imports($i) ! local:j(.),',')||']}' else '')||'}'
+case 'header' return string-join(m:imports($i) ! m:declaration(.),'&#10;')
 default return error((),'Unknown contract operation')

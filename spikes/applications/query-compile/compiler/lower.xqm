@@ -2,6 +2,7 @@ module namespace c="urn:sxml:compiler:lower";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
+import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 
 declare function c:text($n) {
  let $s:=string($n),$q:=substring($s,1,1)
@@ -125,6 +126,15 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    return if (empty($t) or (some $v in $args satisfies $v?type ne $t)) then error((),'Array needs one item type')
      else ir:record($n,'array:'||$t,$args,true())
  case 'map_constructor' case 'direct_element_constructor' return
+   if ($tag='map_constructor' and starts-with($hint,'map:')) then
+     let $empty:=ir:record($n,$hint,(),true()),$item:=ir:member($hint)
+     return fold-left($n/*,$empty,function($table,$pair) {
+       let $key:=ir:require(c:expr($pair/*[1],$env,$ctx,'string',''),'string'),
+           $v:=ir:require(c:expr($pair/*[2],$env,$ctx,$item,''),$item)
+       return ir:bind($pair,$hint,($table?steps,$key?steps,$v?steps),
+          ir:call('table_put',($table?value,$key?value,$v?value,ir:lit(1))))
+     })
+   else
    let $entries:=if ($tag='map_constructor') then $n/* else $n/direct_attribute,
        $keys:=for $ent in $entries return if ($tag='map_constructor') then c:text($ent/*[1]) else string($ent/*[1]),
        $matches:=$ctx?interface/record[count(field)=count($keys) and (every $k in $keys satisfies $k=field/@name)],
@@ -175,7 +185,7 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
      $t:=$first?type,
      $args:=($first,for $x at $j in tail($children)
        let $hint:=if ($decl) then string($types[$j+1])
-         else if ($fn='map:put' and $j=2) then string($ctx?interface/record[@name=$t]/field[@name=c:text($children[2])]/@type)
+         else if ($fn='map:put' and $j=2) then (if (starts-with($t,'map:')) then ir:member($t) else string($ctx?interface/record[@name=$t]/field[@name=c:text($children[2])]/@type))
          else if (($fn='array:append' and $j=1) or ($fn='array:put' and $j=2)) then ir:member($t)
          else ''
        return c:expr($x,$env,$ctx,$hint,'')),
@@ -188,6 +198,9 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
      return ir:val(string($decl/@result),($steps, for $v at $i in $values return <let name="{$names[$i]}">{$v}</let>,
          for $name at $i in $names return <set name="a{$i}">{ir:reg($name)}</set>,<continue/>),ir:lit(0))
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
+ else if ($fn='map:entry' and $t='string' and count($args)=2) then
+    let $pair:=ir:record($n/*[1],'pair',$args,false()) return ir:record($n,'map:'||$args[2]?type,$pair,true())
+ else if (starts-with($t,'map:') and starts-with($fn,'map:')) then m:operation($n,$fn,$args)
  else if (not(c:accepts($fn,$args))) then error((),'Unsupported argument types or arity for '||$fn||'('||string-join($args?type,', ')||')')
  else switch($fn)
  case 'true' case 'false' return ir:val('bool',(),ir:lit(xs:integer($fn='true')))

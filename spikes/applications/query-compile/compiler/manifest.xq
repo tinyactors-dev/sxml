@@ -1,3 +1,4 @@
+import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 declare function local:members($i,$stack) {
  for $n in $i/*
  return if ($n/self::include) then
@@ -14,6 +15,9 @@ return if (count(distinct-values($f/@name)) ne count($f) or count(distinct-value
    or (if ($i/@input) then not(deep-equal($r[@name=$i/@input]/field/@type/string(),$params)) else count($params) ne 1)
    or count($mem) gt 1 or ($mem and (xs:integer($mem/@maximum-pages) gt 65535 or xs:integer($mem/@initial-pages) gt xs:integer($mem/@maximum-pages))))
  then error((),'Invalid or ambiguous boundary layout')
- else if ($members[self::maps or self::resource] or $a/stylesheet/(@initial-template|@initial-mode|@input) or $a/stylesheet/static-param) then
+ else if (count($members[self::maps]) gt 1 or $members[self::maps]/(@internal-native|@internal-javascript)='host-table' or
+   ($members[self::maps]/@native='host' and (some $t in (string(($i/@input,$public/@params)[1]),string($public/@result))
+       satisfies m:has-map(if (starts-with($t,'map:')) then substring-after($t,':') else $t,<interface>{$r}</interface>,()))) or
+   $members[self::resource] or $a/stylesheet/(@initial-template|@initial-mode|@input) or $a/stylesheet/static-param) then
    error((),'This application requires checked lowering that is pending migration to XML')
  else <application><interface>{$i/@*,$members}</interface>{$a/* except $i}</application>

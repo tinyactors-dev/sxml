@@ -83,6 +83,7 @@ artifacts=(interface.json)
 if [[ $target != js ]]; then
     query --method=text --context-item="$stage/lowered.xml" --param=target=c emit.xq > "$stage/app.c"
     cp "$compiler/app.h" "$stage/app.h"
+    query --method=text --context-item="$manifest" --param=part=header contract.xq >> "$stage/app.h"
     artifacts+=(app.c app.h)
 fi
 opt=-O${SXML_APP_OPT_LEVEL:-2}

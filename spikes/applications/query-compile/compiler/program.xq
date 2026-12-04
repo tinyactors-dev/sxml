@@ -1,4 +1,5 @@
 import module namespace c="urn:sxml:compiler:lower" at "lower.xqm";
+import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 declare variable $manifest external;
@@ -32,5 +33,5 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
       map{'pos':$p?pos+1+string-length($s),'rows':($p?rows,<entry text="{$s}" ref="{$p?pos}" words="{string-join((string-length($s),string-to-codepoints($s)) ! string(.),' ')}"/>)}})
 return if (empty($entry) or count($body) ne count($i/function)) then error((),'Incomplete application function layout')
 else <draft><pool>{$pool?rows}</pool><program entry="{if ($public) then 'entry' else 'user_'||$entry/@name}">
-    {doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,$body,$public}
+    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,doc('maps.xml')/library/function,$body,$public}
     <constants words="{normalize-space(string-join(($words,$pool?rows/@words),' '))}"/></program></draft>
