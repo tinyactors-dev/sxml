@@ -6,4 +6,6 @@
   <error name="FORG0003" code="125"/><error name="FORG0004" code="126"/>
   <error name="FORG0005" code="127"/>
   <error name="XTDE0044" code="155"/>
+  <error name="XTTE0570" code="156"/>
+  <error name="FOCA0002" code="157"/>
 </errors>

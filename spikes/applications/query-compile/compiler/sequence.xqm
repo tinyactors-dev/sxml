@@ -25,6 +25,9 @@ declare function s:as($n,$v,$type) {
    let $p:=ir:local($n,'singleton') return ir:val($type,($v?steps,
      <let name="{$p}"><alloc>{ir:lit(2)}</alloc></let>,<write>{ir:reg($p),ir:lit(1)}</write>,
      <write><add>{ir:reg($p),ir:lit(1)}</add>{$v?value}</write>),ir:reg($p))
+ else if ($v?type='seq:'||$type or ($v?type='seq:#empty' and not(starts-with($type,'seq:')))) then
+   ir:val($type,($v?steps,<if><ne>{s:size($v),ir:lit(1)}</ne><let name="{ir:local($n,'requireOne')}"><fail>{ir:lit(100)}</fail></let></if>),
+        s:at($v,ir:lit(1))?value)
  else ir:require($v,$type)
 };
 

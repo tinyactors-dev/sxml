@@ -22,5 +22,6 @@ declare function ir:record($n,$type,$args,$vector) {
 };
 declare function ir:eq($type,$a,$b) {
  if ($type='string') then ir:call('string_eq',($a,$b))
+ else if ($type='#qname') then <and>{for $i in (0,1) return ir:eq('string',ir:read($a,$i),ir:read($b,$i))}</and>
  else if ($type=('u32','bool')) then <eq>{$a,$b}</eq> else error((),'Unsupported comparison: '||$type)
 };

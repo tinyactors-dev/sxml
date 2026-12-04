@@ -1,6 +1,7 @@
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 declare variable $manifest external;
+declare variable $kind external := "--semantic-query";
 
 declare function local:var($name) { <variable_reference><name>{$name}</name></variable_reference> };
 declare function local:binding($name,$value) {
@@ -29,11 +30,12 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    return if (empty($v)) then <parenthesized_expression/>
    else typeswitch(exactly-one($v))
      case element(map) return if (empty($v/*)) then <map_constructor/> else <unsupported reason="Unsupported checked constant map"/>
+     case element(qname) return <expanded_qname>{$v/@*}</expanded_qname>
      case element(integer) return <integer_literal>{$v/@value/string()}</integer_literal>
      case element(double) return <float_bits format="f64">{$v/@lo/string(),$v/@hi/string()}</float_bits>
      case element(boolean) return local:call(if ($v/@value='1') then 'true' else 'false',())
      case element(string) return <decoded_string>{bin:decode-string(xs:hexBinary($v/@hex))}</decoded_string>
-     default return error((),'Unsupported checked constant '||name($v))
+     default return <unsupported reason="Unsupported checked constant {name($v)}"/>
  case 'slot' return local:var($slot($n/@id))
  case 'let' return local:lets(local:binding($slot($n/@slot),local:expr($a,$unit,$stack)),local:expr($b,$unit,$stack))
  case 'global-ref' return
@@ -52,7 +54,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
         local:expr($a,$unit,$stack),local:call('main:sheet_mode_'||$mode,($ids ! local:var(.),$params))
       }</iteration>
  case 'conditional' return <if_expression>{$args()}</if_expression>
- case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$args()}</type_operation>
+ case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$args(),$unit/choice[@id=$n/@type]}</type_operation>
  case 'try_catch' return <try_catch_expression>{local:expr($a,$unit,$stack),
    for $h in $n/catch return <handler>{$h/test,local:expr($h/*[last()],$unit,$stack)}</handler>}</try_catch_expression>
  case 'step' return <axis_step>{$n/@*, $args()}</axis_step>
@@ -106,7 +108,8 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      local:call((if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||$n/@builtin,$args())
    else let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),
             $result:=exactly-one($unit/signature[@id=$f/@type]/result)
-        return if ($id=$stack or $f/captures/* or count($n/*) ne count($f/parameters/parameter) or $f/@item!='0') then
+        return if ($id=$stack or $f/captures/* or count($n/*) ne count($f/parameters/parameter) or ($f/@item!='0' and
+                ($kind='--semantic-query' or (some $slot in $f/(@item|@position|@size) satisfies xs:integer($slot) gt count($f/parameters/parameter))))) then
                <unsupported reason="Unsupported recursive, capturing or focused call to {$f/@name}"/>
           else local:lets(for $v at $i in $args() return local:binding('f'||$id||'s'||$i,local:typed($f/parameters/parameter[$i],$v)),
              local:typed($result,local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,($stack,$id))))
@@ -119,22 +122,32 @@ declare function local:sheet-body($id,$values,$unit,$mode) {
  else local:lets(for $v at $i in $values return local:binding($prefix||$i,$v),
       local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,('mode-'||$mode,string($id))))
 };
-declare function local:mode($mode,$unit,$output) {
+declare function local:mode($mode,$unit) {
  let $id:=string($mode/@id),$name:='sheet_mode_'||$id,$params:=('focus','position','size','ordinary','tunnel'),
      $values:=$params ! local:var(.),$builtin:=local:sheet-body($mode/@builtin,$values,$unit,$id),
      $body:=fold-right($mode/rule,$builtin,function($r,$rest){
         <if_expression>{local:sheet-body($r/@match,$values[1],$unit,$id),local:sheet-body($r/@template,$values,$unit,$id),$rest}</if_expression>
      })
  return if ($mode/@multipleFail='1') then error((),'Rule conflict errors require checking all matching priorities')
- else (<layout name="{$name}" params="#node u32 u32 map:#empty map:#empty" result="{$output}"/>,
+ else (<layout name="{$name}" params="#node u32 u32 #opaque-map #opaque-map" result="seq:#empty"/>,
        <function_declaration><name>main:{$name}</name>{for $p in $params return
          <parameter_with_default><variable><name>{$p}</name></variable></parameter_with_default>}
          <enclosed_expression>{$body}</enclosed_expression></function_declaration>)
 };
 
+(: The native unit also contains built-in rules and absent-focus versions.
+ : Only produce mode functions that an invocation can actually enter. :)
+declare function local:reachable-modes($unit,$functions,$seen,$modes) {
+ let $ids:=distinct-values($functions)[not(.=$seen)],$fs:=$unit/function[@id=$ids],
+     $new:=$unit/mode[@id=$fs//apply_templates/@mode and not(@id=$modes)],
+     $next:=($fs//static_call/@function,$new/@builtin,$new/rule/(@match|@template))
+ return if (empty($ids)) then $unit/mode[@id=$modes]
+        else local:reachable-modes($unit,$next,($seen,$ids),($modes,$new/@id))
+};
+
 let $unit:=exactly-one(/unit),$app:=doc($manifest)/application,$i:=$app/interface,
     $entry:=exactly-one($i/function[@name=$i/@entry]),$f:=exactly-one($unit/function[@id='1']),
-    $sheet:=exists($unit/mode) and exists($app/stylesheet),
+    $sheet:=$kind!='--semantic-query',$source:=$app/stylesheet/@input!='none' or not($app/stylesheet/@input),
     $g:=$unit/global[@external='1'],$multi:=count($g) gt 1,
     $record:=$i/record[@name=$entry/@params and not(@element)],$argument:=$app/query/@argument,
     $layout:=function($v){if ($multi) then string($record/field[@name=$v/@variable]/@type) else string($entry/@params)},
@@ -143,7 +156,7 @@ let $unit:=exactly-one(/unit),$app:=doc($manifest)/application,$i:=$app/interfac
         if ($multi) then <lookup_expression>{local:var('boundary')}<key><ncname>{string($v/@variable)}</ncname></key></lookup_expression>
         else local:var('boundary')
       return local:binding('external'||$v/@id,if ($document($v)) then <boundary_document>{$arg}</boundary_document> else $arg)
-return if (($sheet and ($g or not(nodeir:tape(string($entry/@params),$i)) or not(starts-with($entry/@result,'seq:')) or starts-with($entry/@name,'sheet_mode_'))) or count($i/function)!=1 or $i/(@input|static) or
+return if (($sheet and ($g or ($source and not(nodeir:tape(string($entry/@params),$i))) or starts-with($entry/@name,'sheet_mode_'))) or count($i/function)!=1 or $i/(@input|static) or
     ($multi and (count($record/field) ne count($g) or count(distinct-values($g/@variable)) ne count($g))) or
     ($argument and (count($g) ne 1 or not(string($argument)=
         ('Q{'||$g[1]/@variableUri||'}'||$g[1]/@variable,if (string($g[1]/@variableUri)='') then $g[1]/@variable else ())))) or
@@ -151,8 +164,8 @@ return if (($sheet and ($g or not(nodeir:tape(string($entry/@params),$i)) or not
     not($unit/@collation=('','http://www.w3.org/2005/xpath-functions/collation/codepoint')))
   then error((),'Checked query requires a compatible external input and codepoint collation')
   else <module><library_module><module_declaration><name>main</name></module_declaration><prolog>
-    {if ($sheet) then $unit/mode ! local:mode(.,$unit,string($entry/@result)) else ()}
+    {if ($sheet) then local:reachable-modes($unit,'1',(),()) ! local:mode(.,$unit) else ()}
     <function_declaration><name>main:{$entry/@name/string()}</name>
       <parameter_with_default><variable><name>boundary</name></variable></parameter_with_default>
-      <enclosed_expression>{local:lets(($bindings,if ($sheet) then local:binding('f1s'||$f/@item,<boundary_document>{local:var('boundary')}</boundary_document>) else ()),local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,'1'))}</enclosed_expression>
+      <enclosed_expression>{local:lets(($bindings,if ($sheet) then local:binding('f1s'||$f/@item,if ($source) then <boundary_document>{local:var('boundary')}</boundary_document> else <parenthesized_expression/>) else ()),local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,'1'))}</enclosed_expression>
     </function_declaration></prolog></library_module></module>

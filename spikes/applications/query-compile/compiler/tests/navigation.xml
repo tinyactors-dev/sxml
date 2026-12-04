@@ -1,4 +1,6 @@
 <cases>
+  <case name="union-kind-tests">for $n in $d/descendant-or-self::* return
+    concat($n/node() instance of (element()|text())*, ':', $n/node() instance of (comment()|element())+)</case>
   <case name="node-atomization">for $n in $d/descendant-or-self::node() return
     let $a:=data($n) return concat($a instance of xs:untypedAtomic,':',$a instance of xs:string,':',normalize-space($a))</case>
   <case name="kind-tests">for $n in $d/descendant-or-self::node() return

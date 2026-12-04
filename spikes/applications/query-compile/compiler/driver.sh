@@ -55,12 +55,16 @@ if [[ -n ${request[2]} ]]; then
     (cd "$(dirname "$module")"; "$engine" xquery --method=text "${context[@]}" "$module") > "$stage/source.xqm"
     module=$stage/source.xqm
 elif [[ ${request[0]} = stylesheet ]]; then
-    query --method=text --context-item="$module" --param=mode="${request[10]:-}" stylesheet-route.xq > "$stage/route"
+    query --method=text --context-item="$module" --param=mode="${request[10]:-}" --param=initial="${request[8]:-}" stylesheet-route.xq > "$stage/route"
     mapfile -t route < "$stage/route"
     if [[ ${route[0]} = rules ]]; then
-        [[ -z ${request[8]:-} && ${request[9]:-auto} != none ]] || { echo 'Rule dispatch requires a principal source.' >&2; exit 2; }
+        [[ -z ${request[8]:-} || -z ${request[10]:-} ]] || { echo 'Choose an initial template or an initial mode.' >&2; exit 2; }
         sheet_options=(--semantic-sheet)
-        if [[ -n ${route[2]:-} ]]; then sheet_options=(--semantic-sheet-mode "${route[1]}" "${route[2]}"); fi
+        if [[ -n ${request[8]:-} ]]; then
+            sheet_options=(--semantic-sheet-template "${route[1]}" "${route[2]}")
+        elif [[ -n ${route[2]:-} ]]; then
+            sheet_options=(--semantic-sheet-mode "${route[1]}" "${route[2]}")
+        fi
     else
         "$root/build/frontend" "$module" --check-sheet
         query --method=text --context-item="$module" --param=entry="${request[7]}" --param=initial="${request[8]:-}" --param=frontend="$frontend" --param=input="${request[9]:-auto}" stylesheet.xq > "$stage/source.xqm"
@@ -71,6 +75,7 @@ uri() { query --method=text --allow-file-access --param=p="$1" --expression='dec
 manifest_uri=$(uri "$manifest")
 if [[ -v sheet_options ]]; then
     kind=main_module
+    sheet_uri=$(uri "$module")
     checked_options=("${sheet_options[@]}")
 else
     checked_options=(--semantic-query)
@@ -78,11 +83,11 @@ else
     kind=$(query --method=text --context-item="$stage/ast.xml" --expression='local-name(/module/*[1])')
 fi
 if [[ $kind = main_module ]]; then
-    query --allow-file-access --method=text --context-item="$manifest" resource-arguments.xq > "$stage/resources.b64"
+    query --allow-file-access --method=text --context-item="$manifest" --param=sheet="${sheet_uri:-}" resource-arguments.xq > "$stage/resources.b64"
     base64 -d "$stage/resources.b64" > "$stage/resources.args"
     mapfile -d '' -t resources < "$stage/resources.args"
     "$root/build/frontend" "$module" "${checked_options[@]}" "$(uri "$module")" "$module" "${resources[@]}" > "$stage/semantic.xml"
-    query --context-item="$stage/semantic.xml" --param=manifest="$manifest_uri" checked.xq > "$stage/ast.xml"
+    query --context-item="$stage/semantic.xml" --param=manifest="$manifest_uri" --param=kind="${checked_options[0]}" checked.xq > "$stage/ast.xml"
     echo '<statics/>' > "$stage/statics.xml"
 else
     [[ $frontend != checked ]] || { echo 'Explicit checked lowering currently requires a main query module.' >&2; exit 2; }

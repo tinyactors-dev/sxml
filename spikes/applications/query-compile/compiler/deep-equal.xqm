@@ -1,6 +1,7 @@
 module namespace d="urn:sxml:compiler:deep-equal";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
+import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 
 declare function d:bool($v){ir:val('bool',(),$v)};
@@ -22,14 +23,15 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
      d:equal(ir:val(ir:member($l),(),<index>{$x,$i}</index>),
              ir:val(ir:member($r),(),<index>{$y,$i}</index>),$next,$interface,$seen)})
  else if (($l,$r)=('#node','#document','#atomized-node') or $left/@element or $right/@element) then error((),'Node comparison requires document lowering')
- else if (starts-with($l,'map:') and starts-with($r,'map:')) then
+ else if (m:is-table($l) and m:is-table($r) and m:key($l) ne m:key($r)) then d:bool(<and><not>{ir:read($x,0)}</not><not>{ir:read($y,0)}</not></and>)
+ else if (m:is-table($l) and m:is-table($r)) then
    d:rows($name,ir:read($x,0),ir:read($y,0),function($i){
      let $key:=$name||'key',$pair:=$name||'pair',$match:=$name||'match',$out:=$name||'value',
-         $v:=d:equal(ir:val(ir:member($l),(),ir:read(ir:reg($pair),1)),
-              ir:val(ir:member($r),(),ir:read(<index>{$y,ir:reg($match)}</index>,1)),$next,$interface,$seen)
+         $v:=d:equal(ir:val(m:item($l),(),ir:read(ir:reg($pair),1)),
+              ir:val(m:item($r),(),ir:read(<index>{$y,ir:reg($match)}</index>,1)),$next,$interface,$seen)
      return ir:val('bool',(<let name="{$pair}"><index>{$x,$i}</index></let>,
        <let name="{$key}">{ir:read(ir:reg($pair),0)}</let>,
-       <let name="{$match}">{ir:call('table_find',($y,ir:reg($key)))}</let>,<let name="{$out}">{ir:lit(0)}</let>,
+       <let name="{$match}">{ir:call(m:symbol('table_find',m:key($l)),($y,ir:reg($key)))}</let>,<let name="{$out}">{ir:lit(0)}</let>,
        <if>{ir:reg($match),$v?steps}<set name="{$out}">{$v?value}</set></if>),ir:reg($out))})
  else if ($left and $right) then
    if (not(deep-equal(sort($left/field/@name/string()),sort($right/field/@name/string())))) then d:bool(ir:lit(0))
@@ -40,7 +42,8 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
               $v:=d:equal(ir:val(string($f/@type),(),ir:read($x,$i - 1)),ir:val(string($right/field[$j]/@type),(),ir:read($y,$j - 1)),
                         $next||$i,$interface,($seen,$l||'/'||$r))
           return <if>{ir:reg($out),$v?steps}<set name="{$out}">{$v?value}</set></if>),ir:reg($out))
- else if (($left and starts-with($r,'map:')) or ($right and starts-with($l,'map:'))) then error((),'Mixed map layouts require a shared key projection')
+ else if (($left and m:is-table($r)) or ($right and m:is-table($l))) then error((),'Mixed map layouts require a shared key projection')
+ else if ($l=$r and $l='#qname') then d:bool(ir:eq('#qname',$x,$y))
  else if ($l=$r and $l=('bool','u32','string')) then d:bool(ir:eq($l,$x,$y))
  else if ($l=('u32','f32','f64') and $r=('u32','f32','f64')) then
    let $eq:=fp:binary('value_equal',$a,$b)?value,$nan:=function($v) {

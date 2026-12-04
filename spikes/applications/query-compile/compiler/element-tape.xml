@@ -48,6 +48,6 @@
         <write><add><register name="tape"/><register name="ord"/></add><call name="node_row"><literal value="2"/><register name="rank"/><register name="ord"/><read><add><register name="attr"/><literal value="1"/></add></read><read><register name="attr"/></read><read><add><register name="attr"/><literal value="2"/></add></read></call></write>
       </while>
     </while>
-    <return><call name="node_document"><register name="tape"/></call></return>
+    <return><call name="node_document"><register name="tape"/><literal value="0"/></call></return>
   </function>
 </library>

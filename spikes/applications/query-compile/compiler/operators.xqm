@@ -16,6 +16,9 @@ declare function op:scalar($n,$name,$l,$r) {
  else if ($types=('f32','f64')) then fp:binary($name,$l,$r)
  else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))
  else if ($cmp and $l?type=('u32','bool')) then ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {$args})
+ else if ($cmp=('eq','ne') and $l?type='#qname') then
+   let $eq:=ir:eq('#qname',$l?value,$r?value)
+   return ir:bind($n,'bool',($l?steps,$r?steps),if ($cmp='eq') then $eq else <not>{$eq}</not>)
  else if ($cmp and $l?type='string') then
    let $v:=if ($cmp=('eq','ne')) then ir:call('string_eq',$args) else ir:call('string_compare',$args)
    return ir:bind($n,'bool',($l?steps,$r?steps),

@@ -5,6 +5,24 @@ import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 declare variable $manifest external;
 declare variable $statics external;
+declare function local:scope($f,$types,$env) {
+ fold-left(1 to count($f/parameter_with_default),$env,function($e,$j){
+   map:put($e,string($f/parameter_with_default[$j]/*[1]/*[1]),ir:val($types[$j],(),ir:reg('a'||$j)))})
+};
+declare function local:infer-modes($layouts,$functions,$prefix,$ctx,$env,$remaining) {
+ if (empty($layouts)) then $ctx else
+ let $next:=for $d in $layouts
+     let $name:=$prefix||':'||$d/@name,$f:=exactly-one($functions[name=$name]),
+         $scope:=local:scope($f,tokenize($d/@params,'\s+'),$env),
+         $v:=c:expr($f/enclosed_expression,$scope,$ctx,'',''),
+         $item:=s:item($v?type)
+     return <layout name="{$d/@name}" params="{$d/@params}" result="seq:{if ($item='#error') then '#empty' else $item}"/>,
+     $updates:=map:merge($next ! map:entry($prefix||':'||@name,.)),
+     $result:=map:put($ctx,'signatures',map:merge(($ctx?signatures,$updates),{'duplicates':'use-last'}))
+ return if (deep-equal($layouts/@result/string(),$next/@result/string())) then $result
+        else if ($remaining=0) then error((),'Recursive modes did not converge on a homogeneous result layout')
+        else local:infer-modes($next,$functions,$prefix,$result,$env,$remaining - 1)
+};
 let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_module/module_declaration/*[1]),
     $globals:=doc($statics)/statics/value,
     $env:=map:merge(for $g in $globals let $name:=string($g/@name) return map:entry($prefix||':'||$name,
@@ -12,11 +30,13 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $ns:=map:merge((map{'err':'http://www.w3.org/2005/xqt-errors'}, for $d in /module/library_module/prolog/namespace_declaration
          return map:entry(string($d/*[1]),c:text($d/*[2]))),{'duplicates':'use-last'}),
     $decls:=($i/function,/module/library_module/prolog/layout),
-    $ctx:=map{'interface':$i,'namespaces':$ns,'signatures':map:merge(for $d in $decls return map:entry($prefix||':'||$d/@name,$d))},
-    $body:=for $f in /module/library_module/prolog/function_declaration
+    $initial:=map{'interface':$i,'namespaces':$ns,'signatures':map:merge(for $d in $decls return map:entry($prefix||':'||$d/@name,$d))},
+    $functions:=/module/library_module/prolog/function_declaration,$modes:=$decls[self::layout],
+    $ctx:=local:infer-modes($modes,$functions,$prefix,$initial,$env,count($modes)+1),
+    $body:=for $f in $functions
        let $name:=string($f/*[1]),$decl:=$ctx?signatures($name),
            $params:=$f/parameter_with_default,$types:=tokenize(string($decl/@params),'\s+'),
-           $local:=fold-left(1 to count($params),$env,function($e,$j){map:put($e,string($params[$j]/*[1]/*[1]),ir:val($types[$j],(),ir:reg('a'||$j)))}),
+           $local:=local:scope($f,$types,$env),
            $v:=if (empty($decl) or count($types) ne count($params)) then error((),'Missing layout for '||$name)
                else if (some $j in 1 to count($params) satisfies
                  (let $annotation:=$params[$j]/*/type_declaration return exists($annotation) and
@@ -37,5 +57,5 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
       map{'pos':$p?pos+1+string-length($s),'rows':($p?rows,<entry text="{$s}" ref="{$p?pos}" words="{string-join((string-length($s),string-to-codepoints($s)) ! string(.),' ')}"/>)}})
 return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
 else <draft><pool>{$pool?rows}</pool><program entry="{if ($public) then 'entry' else 'user_'||$entry/@name}">
-    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,doc('maps.xml')/library/function,doc('nodes.xml')/library/function,doc('element-tape.xml')/library/function,doc('vector-functions.xml')/library/function,$body,$public}
+    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),doc('nodes.xml')/library/function,doc('element-tape.xml')/library/function,doc('vector-functions.xml')/library/function,$body,$public}
     <constants words="{normalize-space(string-join(($words,$pool?rows/@words),' '))}"/></program></draft>

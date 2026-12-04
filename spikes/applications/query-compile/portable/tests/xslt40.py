@@ -400,7 +400,7 @@ def main():
         def case_names(name):
             root=E.parse(str(suites[name]))
             return (c.get('name') for c in root.findall(CAT+'test-case'))
-        try:reports=read_completed(args.report,revision,args.target,args.timeout,suites,case_names)
+        try:reports=read_completed(args.report,revision,args.target,args.timeout,suites,case_names,assertion_mode='stylesheet-observer')
         except ValueError as exc:parser.error(str(exc))
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         pending={pool.submit(evaluate,path,args.cases,args.target,args.timeout,len(suites)==1):name
@@ -413,7 +413,7 @@ def main():
             print(name,dict(Counter(s for s,_ in report.values())),flush=True)
             if args.report:
                 temporary=args.report.with_suffix(args.report.suffix+'.tmp')
-                temporary.write_text(xml_report(reports,args.target,revision,args.timeout))
+                temporary.write_text(xml_report(reports,args.target,revision,args.timeout,assertion_mode='stylesheet-observer'))
                 temporary.replace(args.report)
     return int(any(s=='failed' for report in reports.values() for s,_ in report.values()))
 

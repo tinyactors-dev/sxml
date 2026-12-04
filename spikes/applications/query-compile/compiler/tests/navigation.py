@@ -136,3 +136,48 @@ with tempfile.TemporaryDirectory() as tmp:
     compact = [[], element_tape('<article><cite ref="  green  leaf "/><cite/><cite ref=""/></article>')]
     assert targets(work / 'original-modes', compact) == [[], ['green leaf', 'missing', '']]
     print('original mode application compiled with its element/attribute interface', flush=True)
+
+    # The observer returns a boolean, while the imported mode returns strings.
+    # Move the stylesheets into a fresh module hierarchy to exercise URI closure.
+    modules = work / 'module files'
+    modules.mkdir()
+    (modules / 'rules.xsl').write_text('''<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:mode on-no-match="deep-skip"/><xsl:template match="x"><xsl:sequence select="string(@id)"/></xsl:template>
+      </xsl:stylesheet>''')
+    (modules / 'support.xsl').write_text('''<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:include href="rules.xsl"/></xsl:stylesheet>''')
+    sheet = work / 'observe.xsl'
+    sheet.write_text('''<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
+       xmlns:p="urn:observe" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+       <xsl:import href="module%20files/support.xsl"/>
+       <xsl:template name="p:observe"><xsl:variable name="items" as="xs:string*">
+         <xsl:apply-templates select="r//x"/></xsl:variable>
+         <xsl:sequence select="exists($items)"/></xsl:template>
+       <xsl:template name="p:constant"><xsl:sequence select="true()"/></xsl:template>
+       </xsl:stylesheet>''')
+    # SXML's file resolver needs a path without percent escapes. The oracle
+    # loads the identical modules through a second name in the test directory.
+    (work / 'modules').symlink_to(modules, target_is_directory=True)
+    oracle_sheet = work / 'oracle.xsl'
+    oracle_sheet.write_text(sheet.read_text().replace('module%20files/', 'modules/'))
+    entry = ET.SubElement(manifest.getroot(), 'stylesheet', source=str(sheet))
+    interface.find('function').set('result', 'bool')
+    fields = interface.find("record[@name='Node']")
+    for field in ('prefix', 'baseUri', 'idFlags'):
+        ET.SubElement(fields, 'field', name=field, type='u32' if field == 'idFlags' else 'string')
+    for binding, initial in [('source', 'observe'), ('none', 'constant')]:
+        interface.find('function').set('params', 'array:Node' if binding == 'source' else 'u32')
+        entry.set('initial-template', 'Q{urn:observe}' + initial)
+        entry.set('input', binding)
+        manifest.write(work / 'app.xml')
+        make(work, work / 'out')
+        docs = DOCUMENTS if binding == 'source' else [None]
+        inputs, expected = [], []
+        for doc in docs:
+            opts = ',"source-node":parse-xml(\'' + doc + '\')' if doc else ''
+            query = ('transform(map{"stylesheet-node":doc("' + oracle_sheet.as_uri() + '"),"delivery-format":"raw",'
+                     '"initial-template":QName("urn:observe","' + initial + '")' + opts + '})?output')
+            expected.append(execute([SXML, 'xquery', '--method=text', '--expression=' + query]).strip() == b'true')
+            inputs.append([dict(row, prefix='', baseUri='', idFlags=0) for row in tape(doc)] if doc else 0)
+        assert targets(work / 'out', inputs) == expected
+        print('imported named template with ' + binding + ' binding', flush=True)

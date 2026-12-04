@@ -5,8 +5,10 @@ declare function nodeir:layout($layout,$interface) {
  let $fields:=$interface/record[@name=ir:member($layout)]/field,$attrs:=string($fields[5]/@type),
      $af:=$interface/record[@name=ir:member($attrs)]/field
  return if (not(starts-with($layout,'array:'))) then ''
-   else if (deep-equal($fields/@name/string(),('kind','parent','last','name','uri','value')) and
-            deep-equal($fields/@type/string(),('u32','u32','u32','string','string','string'))) then 'nodes'
+   else if (deep-equal(subsequence($fields,1,6)/@name/string(),('kind','parent','last','name','uri','value')) and
+            deep-equal(subsequence($fields,1,6)/@type/string(),('u32','u32','u32','string','string','string')) and
+            deep-equal(subsequence($fields,7)/@name/string(),for $k in ('prefix','baseUri','idFlags') where $fields/@name=$k return $k) and
+            (every $extra in subsequence($fields,7) satisfies $extra/@type=(if ($extra/@name='idFlags') then 'u32' else 'string'))) then 'nodes'
    else if (deep-equal($fields/@name/string(),('parent','last','uri','name','attrs')) and
             deep-equal(subsequence($fields/@type/string(),1,4),('u32','u32','string','string')) and starts-with($attrs,'array:') and
             deep-equal($af/@name/string(),('uri','name','value')) and deep-equal($af/@type/string(),('string','string','string'))) then 'elements'
@@ -14,8 +16,10 @@ declare function nodeir:layout($layout,$interface) {
 };
 declare function nodeir:tape($layout,$interface) { nodeir:layout($layout,$interface) ne '' };
 declare function nodeir:document($n,$v,$interface) {
- let $shape:=nodeir:layout($v?type,$interface)
- return if ($shape='nodes') then ir:bind($n,'#document',$v?steps,ir:call('node_document',$v?value))
+ let $shape:=nodeir:layout($v?type,$interface),
+     $fields:=$interface/record[@name=ir:member($v?type)]/field,
+     $flags:=index-of($fields/@name/string(),'idFlags')
+ return if ($shape='nodes') then ir:bind($n,'#document',$v?steps,ir:call('node_document',($v?value,ir:lit(if ($flags) then $flags - 1 else 0))))
  else if ($shape='elements') then ir:bind($n,'#document',$v?steps,ir:call('element_document',($v?value,<string value=""/>)))
  else error((),'Unrecognized document boundary layout')
 };

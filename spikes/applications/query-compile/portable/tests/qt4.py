@@ -416,14 +416,14 @@ def run_set(path,work,report,target,timeout=None,assert_in_target=False,compiler
         for start in range(0,len(rows),16):batch(rows[start:start+16],prolog,True)
 
 
-def xml_report(reports,target,revision,timeout=None,assert_in_target=False,compiler='compile'):
+def xml_report(reports,target,revision,timeout=None,assert_in_target=False,compiler='compile',assertion_mode=None):
     def counts(values):
         tally=Counter(values)
         return {key:str(tally[key]) for key in ('passed','failed','skipped')}
     overall=counts(status for suite in reports.values() for status,_ in suite.values())
     root=E.Element('conformance',revision=revision,targets=target,**overall)
     root.set('compiler',compiler)
-    root.set('assertion', 'in-target' if assert_in_target else 'value-carrier')
+    root.set('assertion', assertion_mode or ('in-target' if assert_in_target else 'value-carrier'))
     if target=='all':root.set('optimization',os.environ.get('SXML_APP_OPT_LEVEL','2'))
     if timeout is not None:root.set('timeout',str(timeout))
     for name,cases in sorted(reports.items()):
@@ -434,7 +434,7 @@ def xml_report(reports,target,revision,timeout=None,assert_in_target=False,compi
     return E.tostring(root,encoding='unicode')+'\n'
 
 
-def read_completed(path,revision,target,timeout,suites,case_names,assert_in_target=False,compiler='compile'):
+def read_completed(path,revision,target,timeout,suites,case_names,assert_in_target=False,compiler='compile',assertion_mode=None):
     if not path or path.suffix!='.xml' or not revision or revision.endswith('-modified'):
         raise ValueError('--resume requires an XML report and a clean compiler checkout')
     if not path.exists():return {}
@@ -442,7 +442,7 @@ def read_completed(path,revision,target,timeout,suites,case_names,assert_in_targ
     budget=None if timeout is None else str(timeout)
     if (previous.tag!='conformance' or previous.get('revision')!=revision or
         previous.get('targets')!=target or previous.get('timeout')!=budget or previous.get('compiler')!=compiler or
-        previous.get('assertion')!=('in-target' if assert_in_target else 'value-carrier') or
+        previous.get('assertion')!=(assertion_mode or ('in-target' if assert_in_target else 'value-carrier')) or
         target=='all' and previous.get('optimization','2')!=os.environ.get('SXML_APP_OPT_LEVEL','2')):
         raise ValueError('existing report uses a different revision, target, optimization level or case budget')
     reports={}

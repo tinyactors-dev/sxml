@@ -1,4 +1,11 @@
 <cases>
+  <case name="non-string-map-keys" result="seq:bool"><body>
+    let $i:=count($s),$m:=map{$i : $s},$f:=map:put(map{},true(),$i),
+        $q:=QName('urn:demo','first:key'),$same:=QName('urn:demo','second:key'),
+        $names:=map:put(map:entry($q,$s),$same,reverse($s))
+    return (deep-equal(map:keys($m),$i),deep-equal($m($i),$s),not(map:contains($f,1)),
+      deep-equal($f(true()),$i),map:size($names) eq 1,deep-equal($names($q),reverse($s)),
+      deep-equal(map:remove($names,$same),map{}),deep-equal($names,map{$q : reverse($s)}))</body></case>
   <case name="collection-cardinality" result="seq:u32" language="xquery"><body>
     let $arrays:=$s ! [.] return (
       try { array:size($arrays) } catch err:XPTY0004 { 91 },
