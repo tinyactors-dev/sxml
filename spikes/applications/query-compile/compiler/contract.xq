@@ -6,7 +6,7 @@ let $a:=/application,$i:=$a/interface,$source:=($a/query,$a/stylesheet),$mem:=$i
 return switch (string($part))
 case 'request' return string-join((local-name($source),string(($source/@source,$source/@generator)[1]),
     string($source/@generator),string($source/transform/@source),string($source/transform/@stylesheet),
-    string($mem/@initial-pages),string($mem/@maximum-pages),string($entry/@name)),'&#10;')
+    string($mem/@initial-pages),string($mem/@maximum-pages),string($entry/@name),string($source/@initial-template)),'&#10;')
 case 'json' return
   '{ "input":'||local:j($input)||',"output":'||local:j($entry/@result)||',"records":{'||
   string-join(for $r in $i/record return local:j($r/@name)||':{'||

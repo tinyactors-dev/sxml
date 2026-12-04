@@ -71,3 +71,21 @@ with tempfile.TemporaryDirectory() as tmp:
             count += len(INPUTS)
         print(case.get('name'), flush=True)
     print(f'{count} source/input comparisons against SXML on C, standalone JS and Wasm')
+
+with tempfile.TemporaryDirectory() as tmp:
+    app = Path(tmp)
+    sheet = app / 'sheet.xsl'
+    sheet.write_text((HERE / 'named-sheet.xsl').read_text())
+    (app / 'app.xml').write_text('<application><interface entry="run">'
+        '<function name="run" params="seq:u32" result="seq:u32"/></interface>'
+        '<stylesheet source="sheet.xsl" initial-template="Q{urn:demo}start"/></application>')
+    make(app, app / 'out')
+    expected = []
+    for values in INPUTS:
+        query = ('let $s:=(' + ','.join(map(str, values)) + ') return serialize(array{transform(map{'
+                 '"stylesheet-node":doc("' + sheet.as_uri() + '"),'
+                 '"initial-template":QName("urn:demo","start"),"delivery-format":"raw",'
+                 '"stylesheet-params":map{QName("","s"):$s}})?output},map{"method":"json"})')
+        expected.append(json.loads(execute([SXML, 'xquery', '--method=text', '--expression=' + query])))
+    assert targets(app / 'out', INPUTS) == expected
+    print(f'{len(INPUTS)} named-template inputs matched the native SXML transform on all three targets')

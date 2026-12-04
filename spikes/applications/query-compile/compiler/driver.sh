@@ -56,7 +56,7 @@ if [[ -n ${request[2]} ]]; then
     module=$stage/source.xqm
 elif [[ ${request[0]} = stylesheet ]]; then
     "$root/build/frontend" "$module" --check-sheet
-    query --method=text --context-item="$module" --param=entry="${request[7]}" stylesheet.xq > "$stage/source.xqm"
+    query --method=text --context-item="$module" --param=entry="${request[7]}" --param=initial="${request[8]:-}" --param=frontend="$frontend" stylesheet.xq > "$stage/source.xqm"
     module=$stage/source.xqm
 fi
 "$root/build/frontend" "$module" --pattern-ast > "$stage/ast.xml"
