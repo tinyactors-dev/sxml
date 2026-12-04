@@ -31,6 +31,9 @@ declare function layout:collection($shape,$kind,$occ,$interface,$test) {
       ($member='array:#empty' or $test(substring-after($member,'array:'),'member'))
     else if (starts-with($member,'map:')) then $member='map:#empty' or
       ($test('string','key') and $test(substring-after($member,'map:'),'value'))
+    else if (starts-with($member,'kmap:')) then
+      let $rest:=substring-after($member,'kmap:') return
+        $test(substring-before($rest,':'),'key') and $test(substring-after($rest,':'),'value')
     else exists($record) and (empty($record/field) or
       ($test('string','key') and (every $field in $record/field satisfies $test(string($field/@type),'value')))))
 };
@@ -81,4 +84,27 @@ declare function layout:node-name($lex,$kind,$ns) {
            else if ($p!='' and not(map:contains($ns,$p))) then error((),'Unbound node name prefix '||$p)
            else if ($p!='' or $kind='element') then string($ns($p)) else ''
  return <expanded_qname name="{$name}" uri="{$uri}" prefix="{$p}"/>
+};
+
+(: Resolve native type IDs while the checked unit is in scope. The resulting
+ : tree contains only XDM item tests and occurrence indicators. :)
+declare function layout:checked-test($ref,$unit) {
+ let $def:=$unit/*[@id=$ref/@type][self::entry-type or self::member-type or self::choice],
+     $kind:=if ($def/self::entry-type) then 'map' else if ($def/self::member-type) then 'array'
+            else if ($def/self::choice) then 'choice' else string($ref/@type)
+ return <test item="{$kind}" occurrence="{($ref/@occurrence,'2')[1]}">{$ref/(@uri|@name),
+   for $field in $def/* return element {local-name($field)} {layout:checked-test($field,$unit)}}</test>
+};
+
+declare function layout:syntax-test($s,$ns) {
+ let $n:=$s/*[1],$fields:=$n/*,$kind:=if ($n/self::typed_map_type) then 'map' else if ($n/self::typed_array_type) then 'array'
+     else if (($n/self::element_node_type or $n/self::attribute_node_type) and count($n/*)=count($n/name_test_union))
+          then substring-before(name($n),'_node_type')
+     else if ($n/self::document_node_type and empty($n/*)) then 'document' else layout:lexical-item($s,$ns),
+     $name:=$n/name_test_union/*[not(self::wildcard[.='*'])]
+ return <test item="{$kind}" occurrence="{$s/@detail}">{
+    if ($name) then layout:node-name(exactly-one($name),$kind,$ns)/(@name|@uri) else (),
+    if ($n/self::typed_map_type or $n/self::typed_array_type) then for $f in $fields return
+      element {string($f/@field)} {layout:syntax-test(if ($f/@field='key') then <sequence_type detail="2">{$f}</sequence_type> else $f,$ns)} else ()
+ }</test>
 };

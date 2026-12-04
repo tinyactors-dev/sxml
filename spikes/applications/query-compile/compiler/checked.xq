@@ -40,7 +40,7 @@ declare function local:lets($bindings,$body) {
  else <flwor_expression><let_clause>{$bindings}</let_clause><return_clause>{$body}</return_clause></flwor_expression>
 };
 declare function local:typed($n,$value) {
- <checked_type item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$value,$unit/choice[@id=$n/@type]}</checked_type>
+ <checked_type item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$value,$unit/choice[@id=$n/@type],if ($unit/*[@id=$n/@type][self::entry-type or self::member-type]) then layout:checked-test($n,$unit) else ()}</checked_type>
 };
 declare function local:call($q,$args) {
  <function_call><name>{$q}</name><arguments>{$args}</arguments></function_call>
@@ -129,7 +129,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
         local:expr($a,$unit,$stack),local:call('main:sheet_mode_'||$mode,($ids ! local:var(.),$params))
       }</iteration>
  case 'conditional' return <if_expression>{$args()}</if_expression>
- case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$args(),$unit/choice[@id=$n/@type]}</type_operation>
+ case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$args(),$unit/choice[@id=$n/@type],if ($unit/*[@id=$n/@type][self::entry-type or self::member-type or self::choice]) then layout:checked-test($n,$unit) else ()}</type_operation>
  case 'try_catch' return <try_catch_expression>{local:expr($a,$unit,$stack),
    for $h in $n/catch return <handler code-var="{$slot($h/@slot)}code">{$h/test,local:expr($h/*[last()],$unit,$stack)}</handler>,
    for $f in $n/finally return <finally_clause>{local:expr($f/*,$unit,$stack)}</finally_clause>}</try_catch_expression>

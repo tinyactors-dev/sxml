@@ -13,6 +13,7 @@ import module namespace dec="urn:sxml:compiler:decimal" at "decimal.xqm";
 import module namespace con="urn:sxml:compiler:construct" at "constructors.xqm";
 import module namespace g="urn:sxml:compiler:globals" at "globals.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
+import module namespace ct="urn:sxml:compiler:collection-types" at "collection-types.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace arr="urn:sxml:compiler:arrays" at "arrays.xqm";
@@ -186,7 +187,11 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    op:binary($n,string($n/@op),c:expr($a,$env,$ctx,'',''),c:expr($b,$env,$ctx,'',''))
  case 'checked_type' return
    let $v:=c:expr($a,$env,$ctx,$hint,$tail)
-   return if (($n/(@uri|@name) or s:item($v?type)='#node') and map:contains($nodeir:kinds,string($n/@item))) then
+   return if ($n/test) then
+      let $check:=ct:matches(document{<check/>}/*,ir:use($v),$n/test,$ctx?interface),
+          $steps:=($v?steps,$check?steps,<if><not>{$check?value}</not><let name="{ir:local($n,'structuralCheck')}"><fail>{ir:lit(100)}</fail></let></if>)
+      return map:put(if ($n/@occurrence='2') then s:at($v,ir:lit(1)) else $v,'steps',$steps)
+   else if (($n/(@uri|@name) or s:item($v?type)='#node') and map:contains($nodeir:kinds,string($n/@item))) then
       let $test:=s:type-test($v,string($n/@item),string($n/@occurrence),$ctx?interface,$n),
           $steps:=($v?steps,<if><not>{$test}</not><let name="{ir:local($n,'nodeCheck')}"><fail>{ir:lit(100)}</fail></let></if>)
       return map:put(if ($n/@occurrence='2') then s:at($v,ir:lit(1)) else $v,'steps',$steps)
@@ -206,15 +211,17 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
                 count($syntax/*)=count($syntax/name_test_union) and count($test-name) le 1) then substring-before(name($syntax),'_node_type') else (),
        $details:=if ($node-kind and $test-name and not($test-name/self::wildcard[.='*'])) then
                layout:node-name($test-name,$node-kind,$ctx?namespaces) else $n,
-       $item:=if ($checked) then string($n/@item) else if ($node-kind) then $node-kind else layout:lexical-item($b,$ctx?namespaces),
+       $structure:=if ($checked) then $n/test else if ($syntax/self::typed_map_type or $syntax/self::typed_array_type) then layout:syntax-test($b,$ctx?namespaces) else (),
+       $item:=if ($structure) then string($structure/@item) else if ($checked) then string($n/@item) else if ($node-kind) then $node-kind else layout:lexical-item($b,$ctx?namespaces),
        $occ:=string(if ($checked) then $n/@occurrence else $b/@detail),
        $choice:=$n/choice,
-       $match:=if ($choice) then s:iterate($choice,'every',ir:use($v),function($value,$p,$size){
+       $match:=if ($structure) then ct:matches(document{<structural/>}/*,ir:use($v),$structure,$ctx?interface)
+               else if ($choice) then s:iterate($choice,'every',ir:use($v),function($value,$p,$size){
             ir:val('bool',(),fold-left($choice/member,ir:lit(0),function($acc,$m){
                <not><and><not>{$acc}</not><not>{s:type-test($value,string($m/@type),'2',$ctx?interface,$m)}</not></and></not>
             }))
          },$ctx?interface) else (),
-       $test:=if (exists($match)) then <and>{s:type-test($v,'item',$occ,$ctx?interface),$match?value}</and>
+       $test:=if ($structure) then $match?value else if (exists($match)) then <and>{s:type-test($v,'item',$occ,$ctx?interface),$match?value}</and>
               else s:type-test($v,$item,$occ,$ctx?interface,$details)
    return if ($tag='instance_of_expression' or $n/@op='instance_of') then ir:val('bool',($v?steps,$match?steps),$test)
    else if ($test/self::literal[@value='1']) then $v

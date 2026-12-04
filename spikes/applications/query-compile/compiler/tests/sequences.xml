@@ -1,4 +1,20 @@
 <cases>
+  <case name="structural-collection-types" result="seq:u32"><body><![CDATA[
+    let $m:=map:entry(count($s),[$s,reverse($s)]),$all:=(map{},$m), $a:=array{$s}
+    return (xs:integer($m instance of map(xs:integer,array(xs:integer*))),
+      xs:integer($m instance of map(xs:integer,array(xs:integer+))),
+      xs:integer($m instance of map(xs:string,array(xs:integer*))),
+      xs:integer($all instance of map(xs:integer,array(xs:integer?))+),
+      xs:integer($a instance of array(xs:boolean)),xs:integer([] instance of array(map(xs:date, item()+))),
+      xs:integer(map{} instance of map(xs:boolean, xs:date)),
+      xs:integer([$s] instance of array(xs:integer)),xs:integer($m instance of array(map(xs:integer,item()))))
+  ]]></body></case>
+  <case name="treat-collection-type" language="xquery" result="seq:string"><body><![CDATA[
+    let $m:=map{'n':$s},$a:=[$m] return (
+      try {string(count(($m treat as map(xs:string,xs:integer+))?n))} catch err:XPDY0050 {'empty'},
+      try {string(array:size($a treat as array(map(xs:integer,item()*))))} catch err:XPDY0050 {'key'},
+      string(array:size($a treat as array(map(xs:string,xs:integer*)))))
+  ]]></body></case>
   <case name="collection-defaults" result="seq:string"><body><![CDATA[
     let $a:=[$s, (), (8,9)], $m:=map{'a':$s, 'b':(), 'q':(8,9)},
         $d:=(77,88), $k:=if (count($s) mod 2=0) then 'a' else 'missing'
