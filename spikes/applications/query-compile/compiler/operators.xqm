@@ -22,6 +22,7 @@ declare function op:mixed($n,$name,$l,$r,$type) {
  else if ($l?type=($fp:numbers,$v:exact) and $r?type=($fp:numbers,$v:exact)) then
    let $value:=op:scalar($n,$name,$l,$r)
    return if ($type='bool') then $value else v:convert(document{<number/>}/*,$value,$type)
+ else if ($l?type=$v:binary and $r?type=$v:binary and $type='bool') then op:scalar($n,$name,$l,$r)
  else if ($l?type=$r?type and $type='bool' and ($l?type!='#qname' or $name=('value_equal','value_not_equal'))) then op:scalar($n,$name,$l,$r)
  else ir:bind($n,$type,(),<fail>{ir:lit(100)}</fail>)
 };
@@ -50,6 +51,8 @@ declare function op:scalar($n,$name,$l,$r) {
      op:scalar($n,$name,s:string($n,$l),s:string($n,$r))
  else if ($cmp and $l?type=$cal:types and $r?type=$cal:types and cal:matches($l?type,$r?type)) then
    ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {<compare-words>{$args,ir:lit(4)}</compare-words>,ir:lit(1)})
+ else if ($cmp and (every $t in $types satisfies $t=$v:binary)) then
+   ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {ir:call('string_compare',$args),ir:lit(1)})
  else if ($name='divide' and (every $t in $types satisfies $t='u32')) then
    if ($r?value/self::literal[@value='0']) then ir:bind($n,'#error',($l?steps,$r?steps),<fail>{ir:lit(105)}</fail>)
    else ir:bind($n,'#decimal',($l?steps,$r?steps),ir:call('decimal_quotient',$args))

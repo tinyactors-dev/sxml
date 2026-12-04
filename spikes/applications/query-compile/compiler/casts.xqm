@@ -1,4 +1,5 @@
 module namespace cast="urn:sxml:compiler:casts";
+import module namespace xb="urn:sxml:compiler:binary" at "binary.xqm";
 import module namespace qn="urn:sxml:compiler:qnames" at "qnames.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
@@ -26,6 +27,20 @@ declare function cast:qname($n,$item,$namespaces,$mode) {
  return if (v:is($t)) then v:dispatch(ir:local($n,'qnameUnion'),$item,'#qname',function($a){cast:qname($n,$a,$namespaces,$mode)})
  else if ($t='#qname') then $item
  else if ($t=('string','#ncname','#untyped','#atomized-node')) then qn:lexical($n,s:string($n,$item),$namespaces,$mode)
+ else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
+};
+declare function cast:binary($n,$item,$type) {
+ let $t:=$item?type
+ return if (v:is($t)) then v:dispatch(ir:local($n,'binaryUnion'),$item,$type,function($one){
+   cast:binary(document{<binary/>}/*,$one,$type)})
+ else if ($t=$v:binary) then map:put($item,'type',$type)
+ else if ($t=('string','#ncname','#untyped','#atomized-node')) then
+   let $text:=s:string($n,$item)
+   return if ($text?value/self::string) then try {
+     let $lex:=string($text?value/@value),$bytes:=if ($type='#hexBinary') then xs:hexBinary($lex) else xs:hexBinary(xs:base64Binary($lex))
+     return xb:literal($type,string($bytes),$text?steps)
+   } catch err:FORG0001 {ir:bind($n,'#error',$text?steps,<fail>{ir:lit(112)}</fail>)}
+   else ir:bind(document{<decoded/>}/*,$type,$text?steps,ir:call(if ($type='#hexBinary') then 'decode_hex' else 'decode_base64',$text?value))
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
 declare function cast:decimal($n,$item) {

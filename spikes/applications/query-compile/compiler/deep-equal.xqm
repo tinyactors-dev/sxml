@@ -58,6 +58,7 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
           return <if>{ir:reg($out),$v?steps}<set name="{$out}">{$v?value}</set></if>),ir:reg($out))
  else if (($left and m:is-table($r)) or ($right and m:is-table($l))) then error((),'Mixed map layouts require a shared key projection')
  else if ($l=$cal:types and $r=$cal:types and cal:matches($l,$r)) then d:bool(<eq><compare-words>{$x,$y,ir:lit(4)}</compare-words>{ir:lit(1)}</eq>)
+ else if ($l=$v:binary and $r=$v:binary) then d:bool(ir:call('string_eq',($x,$y)))
  else if ($l=$r and $l='#qname') then d:bool(ir:eq('#qname',$x,$y))
  else if ($l=$r and $l=('bool','u32','string')) then d:bool(ir:eq($l,$x,$y))
  else if (($l,$r)=('#integer','#decimal') and (every $t in ($l,$r) satisfies $t=('#integer','#decimal','u32'))) then d:bool(dec:compare('eq',$a,$b))

@@ -52,14 +52,14 @@ declare variable $m:text-keys:=('string','#ncname','#uri','#untyped');
 declare variable $m:numeric-keys:=($fp:numbers,$v:exact);
 declare function m:shared-keys($a,$b) {
  v:is($a) or v:is($b) or ($a=$m:numeric-keys and $b=$m:numeric-keys) or
- ($a=$m:text-keys and $b=$m:text-keys) or ($a=$cal:types and $b=$cal:types and cal:matches($a,$b))
+ ($a=$m:text-keys and $b=$m:text-keys) or ($a=$v:binary and $b=$v:binary) or ($a=$cal:types and $b=$cal:types and cal:matches($a,$b))
 };
 declare function m:type($key,$value) {
- if ($key='string') then 'map:'||$value else if ($key=($m:numeric-keys,'bool','#qname',$m:text-keys,$cal:types) or (v:is($key) and not(v:members($key)='#node'))) then 'kmap:'||$key||':'||$value
+ if ($key='string') then 'map:'||$value else if ($key=($m:numeric-keys,$v:binary,'bool','#qname',$m:text-keys,$cal:types) or (v:is($key) and not(v:members($key)='#node'))) then 'kmap:'||$key||':'||$value
  else error((),'Unsupported map key layout '||$key)
 };
 declare function m:symbol($name,$key) {
- $name||(if ($key=($m:text-keys,$v:exact)) then '' else if (v:is($key)) then '_'||v:key-family($key)||'ged'
+ $name||(if ($key=($m:text-keys,$v:exact,$v:binary)) then '' else if (v:is($key)) then '_'||v:key-family($key)||'ged'
           else if ($key=$cal:types) then '_calendar' else if ($key=('f32','f64')) then '_'||$key else if ($key='#qname') then '_qname' else '_word')
 };
 (: Generate the same immutable table implementation with the chosen key comparison. :)
@@ -127,7 +127,7 @@ declare function m:operation($n,$fn,$args) {
         $key:=s:as(document{<key/>}/*,$args[2],(if ($fn='map:remove') then 'seq:' else '')||$union)
     return m:operation($n,$fn,($table,$key))
  else if ($fn=('map:contains','map:get','map:remove','#position') and count($args)=2 and
-    s:item($types[2])=($m:text-keys,'#qname',$m:numeric-keys,$cal:types,'bool') and s:item($types[2]) ne $keytype and
+    s:item($types[2])=($m:text-keys,'#qname',$v:binary,$m:numeric-keys,$cal:types,'bool') and s:item($types[2]) ne $keytype and
     ($fn='map:remove' or not(starts-with($types[2],'seq:')))) then
     if ($fn='#position') then ir:val('u32',$steps,ir:lit(0))
     else if ($fn='map:contains') then ir:val('bool',$steps,ir:lit(0))

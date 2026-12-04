@@ -80,6 +80,7 @@ declare function local:constant($v) {
      case element(map) return if ($v/@type) then <unsupported reason="Unsupported annotated constant map {$v/@type}"/> else
        <map_constructor>{for $e in $v/entry return <entry>{local:constant($e/key/*),local:constant($e/value/*)}</entry>}</map_constructor>
      case element(array) return <square_array_constructor>{$v/member ! local:constant(*)}</square_array_constructor>
+     case element(hexBinary) | element(base64Binary) return <binary_literal type="{name($v)}" hex="{$v/@hex}"/>
      case element(qname) return <expanded_qname>{$v/@*}</expanded_qname>
      case element(decimal) return <decimal_literal>{$v/@value/string()}</decimal_literal>
      case element(integer) return <integer_literal>{$v/@value/string()}</integer_literal>
@@ -146,7 +147,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'cast' case 'castable' return if ($n/self::cast and $n/precomputed/qname) then local:constant($n/precomputed/qname)
    else if ($n/@type='qname') then <atomic_cast target="QName" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{
      local:expr($a,$unit,$stack),local:qname-scope($n,$unit)}</atomic_cast>
-   else if ($n/@type=('boolean','integer','decimal','float','double','string','anyURI','untypedAtomic')) then
+   else if ($n/@type=('boolean','integer','decimal','float','double','string','anyURI','untypedAtomic','hexBinary','base64Binary')) then
     <atomic_cast target="{$n/@type}" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</atomic_cast>
     else if ($n/self::castable) then <unsupported reason="Unsupported castability target {$n/@type}"/>
     else local:call('xs:'||$n/@type,$args())

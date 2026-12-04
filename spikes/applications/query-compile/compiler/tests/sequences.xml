@@ -1,4 +1,28 @@
 <cases>
+  <case name="binary-atomic-values" result="seq:string"><body><![CDATA[
+    let $a:=xs:hexBinary(if (empty($s)) then '00fF10' else ' 41 '),
+        $b:=xs:base64Binary($a), $bytes:=($a,$b,xs:hexBinary('61')),
+        $m:=map:merge((map:entry($a,1),map:entry($b,2)),map{'duplicates':'combine'})
+    return (string($a),string($b),string(xs:hexBinary($b)),string($a instance of xs:hexBinary),
+      string($b instance of xs:base64Binary),string($a eq $b),string($a lt xs:base64Binary('/w==')),
+      string(count(distinct-values($bytes))), string(map:size($m)),string-join($m($b) ! string(.),','),
+      string(count(index-of($bytes,$a))),string(deep-equal($a,$b)),
+      string($a ! xs:base64Binary() ! xs:hexBinary()),string(count($s ! xs:integer())),
+      string(count(distinct-values((xs:hexBinary('41'),xs:hexBinary('61')),
+        'http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive'))))
+  ]]></body></case>
+  <case name="binary-lexical-errors" language="xquery" result="seq:string"><body><![CDATA[
+    let $z:=substring(string(count($s)),1,0)
+    return (string(concat($z,'YWI=') castable as xs:base64Binary),
+      string(concat($z,'YWJ=') castable as xs:base64Binary),
+      string(concat($z,'YQ') castable as xs:base64Binary),
+      string(concat($z,'0f') castable as xs:hexBinary),
+      string(concat($z,'0 f') castable as xs:hexBinary),
+      try {string(xs:base64Binary(concat($z,'YQ==x')))} catch err:FORG0001 {'pad'},
+      try {string(xs:hexBinary(concat($z,'f')))} catch err:FORG0001 {'odd'},
+      try {string(xs:hexBinary(true()))} catch err:XPTY0004 {'type'},
+      string(empty(xs:base64Binary(()))),string(xs:base64Binary(' Y W J j ')))
+  ]]></body></case>
   <case name="structural-collection-types" result="seq:u32"><body><![CDATA[
     let $m:=map:entry(count($s),[$s,reverse($s)]),$all:=(map{},$m), $a:=array{$s}
     return (xs:integer($m instance of map(xs:integer,array(xs:integer*))),

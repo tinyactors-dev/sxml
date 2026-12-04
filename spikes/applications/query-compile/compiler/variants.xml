@@ -10,6 +10,7 @@
   </function>
   <function name="equality_tag" params="cell">
     <let name="tag"><read><register name="cell"/></read></let>
+    <if><eq><register name="tag"/><literal value="131072"/></eq><return><literal value="65536"/></return></if>
     <if><eq><register name="tag"/><literal value="16"/></eq><return><literal value="4"/></return></if>
     <if><eq><register name="tag"/><literal value="512"/></eq><return><literal value="4"/></return></if>
     <if><eq><register name="tag"/><literal value="1024"/></eq><return><literal value="4"/></return></if>
@@ -24,6 +25,8 @@
     <if><eq><register name="tag"/><literal value="8192"/></eq>
       <return><and><call name="string_eq"><read><register name="a"/></read><read><register name="b"/></read></call>
         <call name="string_eq"><read><add><register name="a"/><literal value="1"/></add></read><read><add><register name="b"/><literal value="1"/></add></read></call></and></return></if>
+    <if><eq><register name="tag"/><literal value="65536"/></eq>
+      <return><call name="string_eq"><register name="a"/><register name="b"/></call></return></if>
     <if><ge><register name="tag"/><literal value="32"/></ge>
       <return><eq><compare-words><register name="a"/><register name="b"/><literal value="4"/></compare-words><literal value="1"/></eq></return></if>
     <if><eq><register name="tag"/><literal value="4"/></eq>

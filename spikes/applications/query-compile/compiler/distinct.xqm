@@ -22,7 +22,7 @@ declare function dist:hash($word,$t,$ascii) {
  else if ($t=('bool','u32')) then $word
  else if ($t='f32') then ir:call('float_hash',($word,ir:lit(0),ir:lit(2139095040)))
  else if ($t='f64') then ir:call('float_hash',(ir:read($word,1),ir:read($word,0),ir:lit(2146435072)))
- else if ($t=($cal:types,'#integer','#decimal')) then ir:call('text_hash',($word,ir:lit(0)))
+ else if ($t=($cal:types,'#integer','#decimal',$v:binary)) then ir:call('text_hash',($word,ir:lit(0)))
  else if ($t='#qname') then <wrap-add>{for $i in (0,1) return ir:call('text_hash',(ir:read($word,$i),ir:lit(0)))}</wrap-add>
  else ir:call('text_hash',(dist:text($word,$t),$ascii))
 };
@@ -41,7 +41,7 @@ declare function dist:run($n,$fn,$v,$collation) {
    if ($bool) then ir:val('bool',$steps,$one)
    else if ($fn='duplicate-values' or $type='#empty') then ir:val('seq:#empty',$steps,<string value=""/>)
    else map:put($v,'steps',$steps)
- else if (not(v:is($type)) and not($type=('bool','u32','#integer','#decimal','f32','f64','string','#ncname','#uri','#atomized-node','#untyped','#qname',$cal:types))) then
+ else if (not(v:is($type)) and not($type=($v:binary,'bool','u32','#integer','#decimal','f32','f64','string','#ncname','#uri','#atomized-node','#untyped','#qname',$cal:types))) then
    error((),'Unsupported distinctness comparison for '||$type)
  else if ($fn='all-equal') then ir:val('bool',($steps,<let name="{$out/@name}">{$one}</let>,
    <let name="{$i/@name}">{$one}</let>,<while><lt>{$i,$size}</lt>

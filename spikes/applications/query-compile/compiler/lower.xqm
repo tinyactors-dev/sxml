@@ -13,6 +13,7 @@ import module namespace dec="urn:sxml:compiler:decimal" at "decimal.xqm";
 import module namespace con="urn:sxml:compiler:construct" at "constructors.xqm";
 import module namespace g="urn:sxml:compiler:globals" at "globals.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
+import module namespace xb="urn:sxml:compiler:binary" at "binary.xqm";
 import module namespace ct="urn:sxml:compiler:collection-types" at "collection-types.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
@@ -110,6 +111,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'decoded_string' return ir:val('string',(),<string value="{string($n)}"/>)
  case 'decimal_literal' return ir:val('#decimal',(),<string value="{string(xs:decimal($n))}"/>)
  case 'double_literal' return fp:literal($n,'f64',fp:words('f64',xs:double($n)))
+ case 'binary_literal' return xb:literal('#'||$n/@type,string($n/@hex),())
  case 'float_bits' return fp:literal($n,string($n/@format),tokenize(string($n),' ') ! xs:integer(.))
  case 'unary_expression' return
    let $v:=c:expr($a,$env,$ctx,$hint,''),$op:=($n/@op,if ($n/@detail='25') then 'minus' else if ($n/@detail='24') then 'plus' else ())[1]
@@ -376,14 +378,16 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
      else ir:bind($n,'seq:u32',(),ir:call('integer_range',$ends?value))})
  case 'castable_expression' case 'cast_expression' case 'atomic_cast' return
    let $type:=if ($tag='atomic_cast') then string($n/@target) else substring-after(string($b/*),'xs:')
-   return if ($type=('boolean','integer','decimal','float','double','QName','string','untypedAtomic','anyURI')) then
+   return if ($type=('boolean','integer','decimal','float','double','QName','string','untypedAtomic','anyURI','hexBinary','base64Binary')) then
      c:cast($n,c:expr($a,$env,$ctx,'',''),$type,$n/@optional='1' or $b/@flags='2',
             $n/@probe='1' or $tag='castable_expression',$ctx)
    else error((),'Unsupported cast target '||string($b/*))
  case 'function_call' return
    let $name:=qn:function-name(string($a),$ctx)
-   return if ($name=('xs:boolean','xs:integer','xs:decimal','xs:float','xs:double','xs:QName','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
-     c:cast($n,c:expr($b/*,$env,$ctx,'',''),substring-after($name,'xs:'),true(),false(),$ctx)
+   return if ($name=('xs:boolean','xs:integer','xs:decimal','xs:float','xs:double','xs:QName','xs:string','xs:untypedAtomic','xs:anyURI','xs:hexBinary','xs:base64Binary') and count($b/*) le 1) then
+     let $source:=if ($b/*) then c:expr($b/*,$env,$ctx,'','') else $env('.')
+     return if (empty($source)) then ir:bind($n,'#error',(),<fail>{ir:lit(101)}</fail>)
+            else c:cast($n,$source,substring-after($name,'xs:'),true(),false(),$ctx)
    else if ($name='QName' and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
       let $value:=try {
          let $q:=QName(c:text($b/*[1]),c:text($b/*[2])) return <expanded_qname uri="{namespace-uri-from-QName($q)}"
@@ -460,6 +464,7 @@ declare function c:cast($n,$source,$target,$optional,$probe,$ctx) {
      $converted:=cast:singleton($n,$atoms,$optional,function($item) {
        if ($target='boolean') then cast:boolean-item($n,$item,$ctx?interface)
        else if ($target='QName') then cast:qname($n,$item,qn:bindings($n/scope,$ctx?namespaces),'cast')
+       else if ($target=('hexBinary','base64Binary')) then cast:binary($n,$item,'#'||$target)
        else if ($target='decimal') then cast:decimal($n,$item)
        else if ($target='integer') then cast:integer($n,$item)
        else if ($target=('float','double')) then cast:float($n,$item,if ($target='float') then 'f32' else 'f64')
@@ -650,7 +655,7 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
           else arr:access($n,$op,$parts)
  else if ($fn='map:merge' and count($args)=(1,2)) then merge:tables($n,$first,$args[2],$ctx)
  else if ($fn='map:entries' and count($args)=1 and m:is-table($t)) then merge:entries($n,$first,$ctx)
- else if ($fn='map:entry' and ($t=($m:text-keys,$m:numeric-keys,$cal:types,'bool','#qname') or v:is($t)) and count($args)=2) then
+ else if ($fn='map:entry' and ($t=($m:text-keys,$m:numeric-keys,$v:binary,$cal:types,'bool','#qname') or v:is($t)) and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:with-literals(m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx),$first,$args[2])
  else if (m:is-table($t) and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)
  else if (m:is-table($t) and $fn=('map:for-each','map:filter') and count($args)=2 and $args[2]?type='#function') then

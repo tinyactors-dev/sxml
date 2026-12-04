@@ -91,3 +91,7 @@ check-float-text:
 .PHONY: check-documents
 check-documents:
 	python3 compiler/tests/packaged-documents.py
+
+.PHONY: check-binary
+check-binary:
+	python3 compiler/tests/binary.py

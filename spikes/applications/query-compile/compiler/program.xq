@@ -11,6 +11,7 @@ import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace radix="urn:sxml:compiler:radix" at "radix.xqm";
 import module namespace bd="urn:sxml:compiler:binary-division" at "binary-division.xqm";
+import module namespace xb="urn:sxml:compiler:binary" at "binary.xqm";
 import module namespace division="urn:sxml:compiler:division" at "division.xqm";
 import module namespace ex="urn:sxml:compiler:errors" at "errors.xqm";
 declare variable $manifest external;
@@ -74,7 +75,7 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $spellings:=if ($observe) then ex:names($errors) else (),
     $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name),
     $available:=(doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),qn:library(),doc('decimals.xml')/library/function,
-     doc('radix.xml')/library/function,radix:parser(true()),radix:parser(false()),radix:comparison(),division:library(),bd:core(true()),bd:core(false()),bd:render(),("multiply","divide","minus") ! bd:store(.),fmt:entry(true()),fmt:entry(false()),fmt:digits(),fmt:render(),
+     doc('radix.xml')/library/function,radix:parser(true()),radix:parser(false()),radix:comparison(),division:library(),(true(),false()) ! (xb:digit(.),xb:decode(.),xb:encode(.)),bd:core(true()),bd:core(false()),bd:render(),("multiply","divide","minus") ! bd:store(.),fmt:entry(true()),fmt:entry(false()),fmt:digits(),fmt:render(),
      doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions,
       <function name="packaged_document_uri"/>,if ($observe) then <function name="error_qname"/> else ()),
     $used:=if ($full-library='true') then $available else e:functions(<program entry="{$linked?entry}">{$available}</program>),
@@ -85,7 +86,7 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
       map{'pos':$p?pos+1+string-length($s),'rows':($p?rows,<entry text="{$s}" ref="{$p?pos}" words="{string-join((string-length($s),string-to-codepoints($s)) ! string(.),' ')}"/>)}})
 let $table-names:=distinct-values($used//table-ref/@name),
     $tables:=if (empty($table-names)) then () else
-       for $name in $table-names return exactly-one(doc('case-tables.xml')/tables/table[@name=$name]),
+       for $name in $table-names return if (starts-with($name,'binary-')) then xb:table($name) else exactly-one(doc('case-tables.xml')/tables/table[@name=$name]),
     $records:=for $s at $i in $spellings return <spelling ref="{$pool?pos+3*($i - 1)}" code="{$s/@code}"
         words="{string-join(for $k in ('uri','name','prefix') let $word:=string($s/@*[name()=$k])
                             return exactly-one($pool?rows[@text=$word])/@ref,' ')}"/>,

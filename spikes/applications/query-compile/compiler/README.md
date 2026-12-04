@@ -202,3 +202,7 @@ The [XQuery map merge pass](merge.xqm) implements `map:entries` and string-value
 The [QT4 map assembly report](tests/reports/qt4-map-assembly.xml) at `246898e96` passed 84 cases, failed 47 and skipped two across five suites. Entry enumeration passed 15 of 17. The larger test that assembles 500,000 entries exceeded the test runner’s arena. The report predates three-argument array and map lookups.
 
 The [collection type-test lowering](collection-types.xqm) checks map key types, value occurrences, array members and nested collection types for `instance of` and `treat as`. Checked XQuery and XSLT resolve the native engine’s type IDs before generating the test. Library modules obtain the same description from their syntax tree. A statically sufficient layout eliminates the corresponding runtime walk.
+
+The [QT4 collection type and lookup run](tests/reports/qt4-collection-types.xml) at `4cc3cf3a1` passed 127 cases, failed 29 and skipped two across six suites. The `map:merge` suite passed 36 cases, up from 20 before nested map and array type tests. Three-argument lookups distinguish an absent key or position from a present empty member.
+
+Hex and Base64 binary values retain separate XDM types and share an immutable vector of octets. The [XQuery codec](binary.xqm) emits lexical validation and canonical formatting for runtime values. The XSLT linker assigns closed byte vectors to the constant pool. `make check-binary` checks both codecs against independent encoders, including NUL and all high bytes, and compares malformed spellings with native SXML.

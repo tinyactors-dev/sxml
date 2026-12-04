@@ -1,0 +1,45 @@
+<conformance revision="4cc3cf3a1c37cf644458a94a1d8460d26af3d29d" targets="all" passed="127" failed="29" skipped="2" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="array/flatten" passed="6" failed="4" skipped="0">
+    <failed case="array-flatten-005">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="array-flatten-008">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for in-scope-prefixes(#node)</failed>
+    <failed case="array-flatten-009">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for #node, array:#node</failed>
+    <failed case="array-flatten-010">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for #node, array:#node</failed>
+  </suite>
+  <suite name="array/get" passed="21" failed="4" skipped="0">
+    <failed case="array-get-002">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="array-get-412">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for xs:unsignedLong(string)</failed>
+    <failed case="array-get-413">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for xs:unsignedLong(string)</failed>
+    <failed case="array-get-414">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for xs:unsignedByte(u32)</failed>
+  </suite>
+  <suite name="map/entries" passed="15" failed="2" skipped="0">
+    <failed case="map-entries-014">Error: portable query error 2</failed>
+    <failed case="map-entries-017">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for in-scope-prefixes(#node)</failed>
+  </suite>
+  <suite name="map/get" passed="35" failed="7" skipped="1">
+    <failed case="map-get-017">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for xs:duration(string)</failed>
+    <failed case="map-get-018">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for function-name(#function)</failed>
+    <failed case="map-get-023">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for adjust-dateTime-to-timezone(#utc-dateTimeStamp, seq:#empty)</failed>
+    <failed case="map-get-024">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for adjust-date-to-timezone(#utc-date, seq:#empty)</failed>
+    <failed case="map-get-100">lower.xqm:248:16: err:FOER0000: Function coercion requires a statically known compatible arity</failed>
+    <skipped case="map-get-406a">dependency spec XP31 XQ31</skipped>
+    <failed case="map-get-406b">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for xs:hexBinary(string)</failed>
+    <failed case="map-get-905">lower.xqm:802:19: err:FOER0000: Unsupported function conversion from #function to map</failed>
+  </suite>
+  <suite name="map/keys" passed="14" failed="2" skipped="0">
+    <failed case="map-keys-014">Error: portable query error 2</failed>
+    <failed case="map-keys-402">lower.xqm:802:19: err:FOER0000: Unsupported function conversion from map:#union/string+u32 to record-type-585</failed>
+  </suite>
+  <suite name="map/merge" passed="36" failed="10" skipped="1">
+    <failed case="map-merge-003-hof">sequence.xqm:222:37: err:FOER0000: Unsupported instance test type signature-586</failed>
+    <failed case="map-merge-024-hof">sequence.xqm:222:37: err:FOER0000: Unsupported instance test type signature-586</failed>
+    <skipped case="map-merge-026">dependency spec XP20 XP30 XP31 XQ10 XQ30 XQ31</skipped>
+    <failed case="map-merge-026a">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for xs:date(string)</failed>
+    <failed case="map-merge-408">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for sort(seq:u32)</failed>
+    <failed case="map-merge-409">merge.xqm:14:6: err:FOER0000: Function-valued map merge policies require callable value layouts</failed>
+    <failed case="map-merge-410">lower.xqm:709:43: err:FOER0000: Unsupported argument types or arity for op(string)</failed>
+    <failed case="map-merge-411">merge.xqm:14:6: err:FOER0000: Function-valued map merge policies require callable value layouts</failed>
+    <failed case="map-merge-412">merge.xqm:14:6: err:FOER0000: Function-valued map merge policies require callable value layouts</failed>
+    <failed case="map-merge-413">merge.xqm:14:6: err:FOER0000: Function-valued map merge policies require callable value layouts</failed>
+    <failed case="map-merge-414">merge.xqm:14:6: err:FOER0000: Function-valued map merge policies require callable value layouts</failed>
+  </suite>
+</conformance>
