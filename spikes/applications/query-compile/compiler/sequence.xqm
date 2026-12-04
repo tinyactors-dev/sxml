@@ -159,6 +159,7 @@ declare function s:string($n,$v) {
  let $out:=ir:local($n,'text'),$t:=$v?type
  return if (v:is($t)) then v:dispatch($out||'Union',$v,'string',function($a){s:string($n,$a)})
  else if ($t=('string','#uri','#ncname','#untyped','#integer','#decimal')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
+ else if ($t=('f32','f64')) then ir:bind($n,'string',$v?steps,ir:call('format_'||$t,($v?value,ir:lit(0))))
  else if ($t=('#node','#document','#atomized-node')) then ir:val('string',$v?steps,ir:read(ir:read($v?value,0),5))
  else if ($t=$cal:types) then cal:string($n,$v)
  else if ($t='#qname') then

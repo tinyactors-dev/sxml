@@ -1,3 +1,5 @@
+import module namespace fmt="urn:sxml:compiler:ieee-text" at "ieee-text.xqm";
+import module namespace e="urn:sxml:compiler:emit" at "emit.xqm";
 import module namespace qn="urn:sxml:compiler:qnames" at "qnames.xqm";
 import module namespace c="urn:sxml:compiler:lower" at "lower.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
@@ -10,6 +12,7 @@ import module namespace radix="urn:sxml:compiler:radix" at "radix.xqm";
 import module namespace ex="urn:sxml:compiler:errors" at "errors.xqm";
 declare variable $manifest external;
 declare variable $statics external;
+declare variable $full-library external := "false";
 declare function local:scope($f,$types,$env) {
  fold-left(1 to count($f/parameter_with_default),$env,function($e,$j){
    map:put($e,string($f/parameter_with_default[$j]/*[1]/*[1]),ir:val($types[$j],(),ir:reg('a'||$j)))})
@@ -64,20 +67,23 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $calendar:=if ($body//clock-instant) then doc('calendar.xml')/library/function else (),
     $observe:=exists($body//call[@name='error_qname']),$errors:=ex:catalog($body//error-ref,$observe),
     $spellings:=if ($observe) then ex:names($errors) else (),
-    $strings:=distinct-values((($body,$calendar)//string/@value,$spellings/(@uri|@name|@prefix))),
+    $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name),
+    $available:=(doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),qn:library(),doc('decimals.xml')/library/function,
+     doc('radix.xml')/library/function,radix:parser(true()),radix:parser(false()),radix:comparison(),fmt:entry(true()),fmt:entry(false()),fmt:digits(),fmt:render(),
+     doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions,
+      if ($observe) then <function name="error_qname"/> else ()),
+    $used:=if ($full-library='true') then $available else e:functions(<program entry="{$linked?entry}">{$available}</program>),
+    $strings:=distinct-values(($used//string/@value,$spellings/(@uri|@name|@prefix))),
     $pool:=fold-left($strings,map{'pos':2+count($words),'rows':()},function($p,$s){
       map{'pos':$p?pos+1+string-length($s),'rows':($p?rows,<entry text="{$s}" ref="{$p?pos}" words="{string-join((string-length($s),string-to-codepoints($s)) ! string(.),' ')}"/>)}})
-let $table-names:=distinct-values($body//table-ref/@name),
+let $table-names:=distinct-values($used//table-ref/@name),
     $tables:=if (empty($table-names)) then () else
        for $name in $table-names return exactly-one(doc('case-tables.xml')/tables/table[@name=$name]),
     $records:=for $s at $i in $spellings return <spelling ref="{$pool?pos+3*($i - 1)}" code="{$s/@code}"
         words="{string-join(for $k in ('uri','name','prefix') let $word:=string($s/@*[name()=$k])
                             return exactly-one($pool?rows[@text=$word])/@ref,' ')}"/>,
-    $offsets:=for $t at $index in $tables return <table name="{$t/@name}" ref="{$pool?pos+3*count($records)+sum(subsequence($tables,1,$index - 1)/@size ! xs:integer(.))}"/>,
-    $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name)
+    $offsets:=for $t at $index in $tables return <table name="{$t/@name}" ref="{$pool?pos+3*count($records)+sum(subsequence($tables,1,$index - 1)/@size ! xs:integer(.))}"/>
 return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
 else <draft><pool>{$pool?rows,$offsets}</pool><program entry="{$linked?entry}">
-    {$errors,if ($observe) then ex:decoder($records) else (),m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),qn:library(),doc('decimals.xml')/library/function,
-     doc('radix.xml')/library/function,radix:parser(true()),radix:parser(false()),radix:comparison(),
-     doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
+    {$errors,if ($observe) then ex:decoder($records) else (),m:imports($i) ! <import name="{.}"/>,$used[not(@name="error_qname")]}
     <constants words="{normalize-space(string-join(($words,$pool?rows/@words,$records/@words,$tables ! string(@words)),' '))}"/></program></draft>

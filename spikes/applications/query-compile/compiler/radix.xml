@@ -2,7 +2,10 @@
   <function name="lex_unsigned_limbs" params="word">
     <!-- 800 retained digits plus at most 324 zeros in the denominator.
          Normalization and doubling need at most one extra limb. -->
-    <let name="p"><alloc><literal value="164"/></alloc></let>
+    <return><call name="limb_new"><register name="word"/><literal value="164"/></call></return>
+  </function>
+  <function name="limb_new" params="word capacity">
+    <let name="p"><alloc><register name="capacity"/></alloc></let>
     <write><register name="p"/><literal value="1"/></write>
     <write><add><register name="p"/><literal value="1"/></add><mod><register name="word"/><literal value="10000000"/></mod></write>
     <if><ge><register name="word"/><literal value="10000000"/></ge>

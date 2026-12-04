@@ -35,7 +35,7 @@ declare function cast:decimal($n,$item) {
  else if ($t=('u32','bool')) then ir:bind($n,'#decimal',$item?steps,ir:call('word_decimal',$item?value))
  else if ($t=('string','#ncname','#untyped','#atomized-node')) then
     let $text:=s:string($n,$item) return ir:bind($n,'#decimal',$text?steps,ir:call('decimal_parse',$text?value))
- else if ($t=('f32','f64')) then error((),'Floating to decimal requires radix conversion')
+ else if ($t=('f32','f64')) then ir:bind($n,'#decimal',$item?steps,ir:call('format_'||$t,($item?value,ir:lit(1))))
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
 declare function cast:integer($n,$item) {

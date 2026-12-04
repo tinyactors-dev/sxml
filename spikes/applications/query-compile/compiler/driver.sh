@@ -98,7 +98,9 @@ else
     query --method=text --context-item="$stage/ast.xml" --param=manifest="$manifest_uri" --param=source="$(uri "$module")" --param=packer="$(uri "$compiler/constants.xqm")" static-query.xq > "$stage/statics.xq"
     (cd "$(dirname "$module")"; "$engine" xquery "$stage/statics.xq") > "$stage/statics.xml"
 fi
-query --context-item="$stage/ast.xml" --param=manifest="$manifest_uri" --param=statics="$(uri "$stage/statics.xml")" program.xq > "$stage/draft.xml"
+full_library=false
+if (( ${#passes[@]} )); then full_library=true; fi
+query --context-item="$stage/ast.xml" --param=full-library="$full_library" --param=manifest="$manifest_uri" --param=statics="$(uri "$stage/statics.xml")" program.xq > "$stage/draft.xml"
 "$engine" transform resolve-constants.xsl "$stage/draft.xml" > "$stage/lowered.xml"
 for pass in "${passes[@]}"; do
     "$engine" transform "$pass" "$stage/lowered.xml" > "$stage/pass.xml"

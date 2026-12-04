@@ -83,3 +83,7 @@ check-qnames:
 .PHONY: check-float-lexical
 check-float-lexical:
 	python3 compiler/tests/float-lexical.py
+
+.PHONY: check-float-text
+check-float-text:
+	python3 compiler/tests/float-text.py
