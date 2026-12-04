@@ -116,4 +116,12 @@
       </while>
     </while><return><literal value="0"/></return>
   </function>
+  <function name="map_duplicate_policy" params="text">
+    <if><call name="string_eq"><register name="text"/><string value="use-first"/></call><return><literal value="0"/></return></if>
+    <if><call name="string_eq"><register name="text"/><string value="use-any"/></call><return><literal value="0"/></return></if>
+    <if><call name="string_eq"><register name="text"/><string value="use-last"/></call><return><literal value="1"/></return></if>
+    <if><call name="string_eq"><register name="text"/><string value="combine"/></call><return><literal value="2"/></return></if>
+    <if><call name="string_eq"><register name="text"/><string value="reject"/></call><return><literal value="3"/></return></if>
+    <return><fail><literal value="140"/></fail></return>
+  </function>
 </library>

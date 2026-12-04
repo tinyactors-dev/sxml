@@ -81,6 +81,21 @@ declare function m:library() {
      ($base[@name!='table_keys'],doc('../portable/stdlib.xml')/library/function[@name='contains_string']) ! m:specialize(.,$key))
 };
 
+declare function m:common($types) {
+ let $typed:=$types[m:item(.)!='#empty'],
+     $keys:=distinct-values($typed ! m:key(.)),
+     $key:=if (empty($keys)) then 'string' else if (count($keys)=1) then $keys else exactly-one(v:join($keys)),
+     $value:=if (empty($typed)) then '#empty' else s:common($typed ! ir:val(m:item(.),(),()))
+ return m:type($key,$value)
+};
+
+declare function m:as($n,$value,$type,$interface) {
+ if ($value?type='seq:#empty' or s:item($value?type)=$type) then $value
+ else if (starts-with($value?type,'seq:')) then s:iterate($n,'map',$value,function($map,$p,$size){
+   m:widen($map,m:key($type),m:item($type))},$interface)
+ else m:widen($value,m:key($type),m:item($type))
+};
+
 (: Widen an already-realized table when an update introduces a key or value
  : layout that existing entries did not need. Redefining an immutable map
  : never changes the representation of the caller's earlier map. :)

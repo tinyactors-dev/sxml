@@ -16,6 +16,7 @@ import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace arr="urn:sxml:compiler:arrays" at "arrays.xqm";
+import module namespace merge="urn:sxml:compiler:merge" at "merge.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace d="urn:sxml:compiler:deep-equal" at "deep-equal.xqm";
@@ -389,9 +390,11 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
 declare function c:gather($n,$env,$ctx,$hint) {
  let $builder:=ir:record($n,'builder',for $i in 1 to 3 return ir:val('u32',(),ir:lit(0)),false()),
      $args:=$n/* ! c:expr(.,$env,$ctx,$hint,'')
- let $t:=s:join-type($args)
+ let $members:=distinct-values($args?type ! s:item(.))[not(.=('#empty','#error'))],
+     $t:=if (exists($members) and (every $type in $members satisfies m:is-table($type))) then m:common($members) else s:join-type($args)
  return ir:bind($n,'seq:'||$t,($builder?steps,for $arg at $i in $args
-    let $v:=if ((v:is($t) or $t='#integer') and not($arg?type=('#error','seq:#empty'))) then
+    let $v:=if (m:is-table($t) and $arg?type!='#error') then m:as($n/*[$i],$arg,$t,$ctx?interface)
+           else if ((v:is($t) or $t='#integer') and not($arg?type=('#error','seq:#empty'))) then
            s:as($n/*[$i],$arg,(if (starts-with($arg?type,'seq:')) then 'seq:' else '')||$t) else $arg
     return ($v?steps,s:push($n/*[$i],$builder?value,$v))),ir:call('finish',$builder?value))
 };
@@ -637,6 +640,8 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
           else if ($op='remove') then arr:remove($n,$first,$arg,$ctx?interface)
           else if ($op=('put','insert-before')) then arr:change($n,$op,$parts,$ctx?interface)
           else arr:access($n,$op,$parts)
+ else if ($fn='map:merge' and count($args)=(1,2)) then merge:tables($n,$first,$args[2],$ctx)
+ else if ($fn='map:entries' and count($args)=1 and m:is-table($t)) then merge:entries($n,$first,$ctx)
  else if ($fn='map:entry' and ($t=($m:text-keys,$m:numeric-keys,$cal:types,'bool','#qname') or v:is($t)) and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:with-literals(m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx),$first,$args[2])
  else if (m:is-table($t) and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)

@@ -11,7 +11,7 @@ from check import TEST, execute
 query = """declare variable $i as xs:integer external;
     let $old := map{$i : ($i,$i+1), true() : (1,2)},
         $more := map:put($old,'label',(3,4)),
-        $less := map:remove($more,true()),
+        $less := map:merge(map:entries(map:remove($more,true()))),
         $nested := map:entry("enclosed",$less)
     return $old($i)[2] + $nested?enclosed($i)[1] + $more('label')[2] +
            map:size($less) + map:size($more) + map:size($old)"""

@@ -1,0 +1,55 @@
+<conformance revision="e082e820aebec6988c0f039b0f07dabbcf1e6c5c" targets="all" passed="98" failed="36" skipped="0" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="array/append" passed="7" failed="1" skipped="0">
+    <failed case="array-append-103">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for string, array:string</failed>
+  </suite>
+  <suite name="array/flatten" passed="4" failed="6" skipped="0">
+    <failed case="array-flatten-005">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="array-flatten-006">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for map:#empty, kmap:u32:u32</failed>
+    <failed case="array-flatten-007">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for map:#empty, kmap:u32:array:u32</failed>
+    <failed case="array-flatten-008">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for in-scope-prefixes(#node)</failed>
+    <failed case="array-flatten-009">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for #node, array:#node</failed>
+    <failed case="array-flatten-010">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for #node, array:#node</failed>
+  </suite>
+  <suite name="array/get" passed="14" failed="11" skipped="0">
+    <failed case="array-get-002">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="array-get-400">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for array:get(array:u32, #integer, seq:#empty)</failed>
+    <failed case="array-get-401">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for array:get(array:u32, u32, seq:#empty)</failed>
+    <failed case="array-get-402">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for array:get(array:u32, #integer, u32)</failed>
+    <failed case="array-get-403">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for array:get(array:u32, u32, array:u32)</failed>
+    <failed case="array-get-404">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for array:get(array:u32, #integer, array:u32)</failed>
+    <failed case="array-get-405">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for array:get(array:u32, #integer, kmap:#integer:seq:#empty)</failed>
+    <failed case="array-get-406">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for array:get(array:u32, #integer, #function)</failed>
+    <failed case="array-get-412">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for xs:unsignedLong(string)</failed>
+    <failed case="array-get-413">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for xs:unsignedLong(string)</failed>
+    <failed case="array-get-414">lower.xqm:690:43: err:FOER0000: Unsupported argument types or arity for xs:unsignedByte(u32)</failed>
+  </suite>
+  <suite name="array/insert-before" passed="9" failed="4" skipped="0">
+    <failed case="array-insert-before-503">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for string, array:string</failed>
+    <failed case="array-insert-before-504">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for string, array:#empty</failed>
+    <failed case="array-insert-before-507">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="array-insert-before-510">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for #node, array:#node, string</failed>
+  </suite>
+  <suite name="array/join" passed="8" failed="3" skipped="0">
+    <failed case="array-join-205">sequence.xqm:45:62: err:FOER0000: Incompatible array layouts: array:string, array:array:string</failed>
+    <failed case="array-join-210">sequence.xqm:45:62: err:FOER0000: Incompatible array layouts: array:#empty, array:seq:#empty, array:u32, array:#node</failed>
+    <failed case="array-join-211">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for array:seq:u32, u32</failed>
+  </suite>
+  <suite name="array/put" passed="9" failed="6" skipped="0">
+    <failed case="array-put-003">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for string, array:string</failed>
+    <failed case="array-put-004">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for string, array:#empty</failed>
+    <failed case="array-put-007">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="array-put-010">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for #node, array:#node, string</failed>
+    <failed case="array-put-011">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="array-put-012">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+  </suite>
+  <suite name="array/remove" passed="16" failed="1" skipped="0">
+    <failed case="array-remove-404">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for string, array:seq:string, array:string</failed>
+  </suite>
+  <suite name="array/split" passed="11" failed="0" skipped="0" />
+  <suite name="array/subarray" passed="20" failed="4" skipped="0">
+    <failed case="array-subarray-308">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for string, u32, array:seq:u32</failed>
+    <failed case="array-subarray-313">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for array:array:u32, u32</failed>
+    <failed case="array-subarray-315">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="array-subarray-316">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+  </suite>
+</conformance>

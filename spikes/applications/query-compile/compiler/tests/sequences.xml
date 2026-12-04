@@ -1,4 +1,37 @@
 <cases>
+  <case name="combine-many-map-values" result="seq:u32"><body><![CDATA[
+    let $n:=2000 + count($s),
+        $map:=map:merge(for $i in 1 to $n return map:entry($i mod 3, $i),map{'duplicates':'combine'}),
+        $zeros:=$map(0), $ones:=$map(1)
+    return (map:size($map),count($zeros),count($ones),head($zeros),foot($ones))
+  ]]></body></case>
+  <case name="merge-map-promotions" result="seq:string"><body><![CDATA[
+    let $n:=count($s),
+        $maps:=(map{},map:entry(xs:decimal(string($n)),(7,9)),map:entry(xs:double($n),5),map:entry($n,())),
+        $grouped:=map:merge($maps,map{'duplicates':'combine'}),
+        $mixed:=map:merge((map:entry('ab',1),map:entry('bA',2),map:entry('ab',3))),
+        $nan:=xs:double('NaN'),$nanMap:=map:merge((map:entry($nan,1),map:entry($nan,2)),map{'duplicates':'use-last'})
+    return (string(map:size($grouped)),string-join($grouped($n) ! string(.),','),
+      string($mixed('ab')),string($mixed('bA')),string(map:size($nanMap)),string($nanMap($nan)))
+  ]]></body></case>
+  <case name="merge-map-entries" result="seq:string"><body><![CDATA[
+    let $a:=map{'aˀ':$s, 'ˀa':(7,$s)}, $b:=map{'aˀ':(42,$s), 'other':()},
+        $joined:=map:merge(($a,$b),map{'duplicates':'combine'}),
+        $last:=map:merge(($a,$b),map{'duplicates':'use-last'}),
+        $keep:=map:merge(($a,$b)),
+        $dynamic:=map:merge(($a,$b),map{'duplicates':if (empty($s)) then 'use-last' else 'combine'})
+    return (string(map:size($joined)), string(count(map:entries($joined))),string(deep-equal($a('aˀ'),$s)),
+      string(deep-equal(map:merge(map:entries($joined)),$joined)),string(deep-equal($keep('aˀ'),$s)),
+      string(deep-equal($last('aˀ'),(42,$s))),string-join($joined('aˀ') ! string(.),','),
+      string-join($dynamic('aˀ') ! string(.),','),string(map:size(map:merge((),()))))
+  ]]></body></case>
+  <case name="merge-map-errors" language="xquery" result="seq:string"><body><![CDATA[
+    let $m:=map:entry(count($s),7), $ms:=($m,$m) return (
+      try {string(map:size(map:merge($ms,map{'duplicates':'reject'})))} catch err:FOJS0003 {'duplicate'},
+      try {string(map:size(map:merge((),map{'duplicates':concat('bad',count($s))})))} catch err:FOJS0005 {'invalid'},
+      try {string(map:size(map:merge((),map{'duplicates':2})))} catch err:FOJS0005 {'type'},
+      string(map:merge($ms,map{'unused':2})(count($s))),string(count(map:entries(map{}))))
+  ]]></body></case>
   <case name="array-position-edits" result="seq:string"><body><![CDATA[
     let $a:=array{$s}, $n:=count($s), $i:=xs:integer(string($n+1)),
         $b:=array:insert-before($a,$i,(11,12)), $c:=array:append($b,()),
