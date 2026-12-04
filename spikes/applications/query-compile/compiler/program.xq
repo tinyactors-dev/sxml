@@ -43,7 +43,7 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
          return map:entry(string($d/*[1]),c:text($d/*[2]))),{'duplicates':'use-last'}),
     $decls:=($i/function,/module/library_module/prolog/layout),
     $base:=/module/library_module/prolog/base_uri_declaration/*[1],
-    $initial:=map{'interface':$i,'base':if ($base) then string(resolve-uri(c:text($base),$source)) else $source,'namespaces':$ns,'module-prefix':$prefix,'module-uri':$ns($prefix),
+    $initial:=map{'interface':$i,'preserve-space':exists(/module/library_module/prolog/boundary_space_declaration[@detail='1']),'base':if ($base) then string(resolve-uri(c:text($base),$source)) else $source,'namespaces':$ns,'module-prefix':$prefix,'module-uri':$ns($prefix),
       'function-uri':((/module/library_module/prolog/default_namespace_declaration[@detail='8']/*[1] ! c:text(.)),$qn:predefined('fn'))[1],
       'signatures':map:merge(for $d in $decls return map:entry($prefix||':'||$d/@name,$d))},
     $functions:=/module/library_module/prolog/function_declaration,$modes:=$decls[self::layout],

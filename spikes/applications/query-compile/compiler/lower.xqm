@@ -1,4 +1,5 @@
 module namespace c="urn:sxml:compiler:lower";
+import module namespace direct="urn:sxml:compiler:direct-constructors" at "direct.xqm";
 import module namespace docs="urn:sxml:compiler:documents" at "documents.xqm";
 import module namespace qn="urn:sxml:compiler:qnames" at "qnames.xqm";
 import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
@@ -145,6 +146,10 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    let $target:=if ($n/target) then c:argument(c:expr($n/target/*,$env,$ctx,'',''),<parameter type="string" occurrence="2"/>,$ctx) else (),
        $atoms:=c:atomize($n,c:expr($n/content/*,$env,$ctx,'',''),$ctx)
    return con:misc($n,$target,$atoms,$ctx?interface)
+ case 'attribute_fragment' return
+   s:join(c:atomize($n,c:expr($a,$env,$ctx,'',''),$ctx),ir:val('string',(),<string value=" "/>),$ctx?interface)
+ case 'joined_fragments' return s:join(c:gather($n,$env,$ctx,''),ir:val('string',(),<string value=""/>),$ctx?interface)
+ case 'direct_content' return con:content($n,c:expr($a,$env,$ctx,'',''),$ctx?interface)
  case 'node_constructor' return
    let $given:=if ($n/computed_name) then c:node-name($n/computed_name,c:expr($n/computed_name/*,$env,$ctx,'',''),
           string($n/@kind),$ctx,qn:bindings($n/scope,$ctx?namespaces)) else ()
@@ -321,11 +326,14 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
        return ir:bind($pair,$type,($table?steps,$key?steps,$v?steps),
           ir:call(m:symbol('table_put',$keytype),($table?value,$key?value,$v?value,ir:lit(1))))
      }),$ctx),$keys,$values)
+   else if (not($map) and (empty($record) or $n/*[@field='content'])) then
+     let $ns:=direct:scope($n,$ctx?namespaces)
+     return c:expr(direct:element($n,$ns,$ctx?preserve-space),$env,map:put($ctx,'namespaces',$ns),$hint,$tail)
    else
    let $record:=exactly-one($record),
        $args:=for $ent at $j in $entries let $t:=string(exactly-one($record/field[@name=$keys[$j]])/@type),
                 $v:=if ($tag='map_constructor') then $ent/*[2] else $ent/*[2]/*[1]
-              return if ($v/self::attribute_value_text) then ir:val('string',(),<string value="{string($v)}"/>)
+              return if ($v/self::attribute_value_text) then ir:val('string',(),<string value="{direct:text($v)}"/>)
                      else ir:require(c:expr($v,$env,$ctx,$t,''),$t)
        ,$cells:=for $f in $record/field return ir:use($args[exactly-one(index-of($keys,string($f/@name)))])
    return if ($tag='direct_element_constructor' and (not($record/@element=string($a)) or count($entries)+1 ne count($n/*))) then error((),'Element layout mismatch')

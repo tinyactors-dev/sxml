@@ -49,6 +49,7 @@ static void escaped(sxml_byte_view v) {
         switch (v.bytes[i]) {
         case '&': fputs("&amp;",stdout); break;
         case '<': fputs("&lt;",stdout); break;
+        case '>': fputs("&gt;",stdout); break;
         case '"': fputs("&quot;",stdout); break;
         case '\n': fputs("&#10;",stdout); break;
         case '\r': fputs("&#13;",stdout); break;

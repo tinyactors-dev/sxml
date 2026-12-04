@@ -62,11 +62,24 @@ declare function con:name($n,$kind,$given) {
           else <if><not>{ir:read($uri,0)}</not><set name="{$prefix}">{$empty}</set></if>)}
  else error((),'Computed node name requires a QName, got '||$given?type)
 };
+declare function con:content($n,$value,$interface) {
+ if ($value?type='#error') then $value else
+ let $source:=ir:use($value),$word:=s:item($value?type),$empty:=<string value=""/>,
+     $sep:=ir:val('string',(),<string value=" "/>),
+     $items:=if (v:is($word) and v:members($word)='#node') then con:mixed-content($n,$source,$interface)
+        else if ($word=('#node','#document','#empty')) then
+        (if (starts-with($value?type,'seq:')) then $source else s:as($n,$source,'seq:'||$word))
+        else let $str:=s:join($source,$sep,$interface),
+                 $leaf:=con:leaf(document{<leaf/>}/*,3,$empty,$empty,$empty,$str)
+             return s:as($n,$leaf,'seq:#node')
+ return map:put($items,'steps',($value?steps,$items?steps))
+};
 declare function con:build($n,$value,$interface,$given) {
+ if ($value?type='#error') then ir:val('#error',($given?steps,$value?steps),$value?value) else
  let $kind:=string($n/@kind),$empty:=<string value=""/>,
      $parts:=con:name($n,$kind,$given),$name:=$parts?name,$uri:=$parts?uri,$prefix:=$parts?prefix,
      $sep:=ir:val('string',(),<string value=" "/>),
-     $word:=s:item($value?type),$source:=ir:use($value),$xslt:=xs:integer($n/@flags) idiv 8 mod 2
+     $source:=ir:use($value),$xslt:=xs:integer($n/@flags) idiv 8 mod 2
  return if ($kind=('text','attribute')) then
    let $str:=s:join($source,$sep,$interface),$id:=$parts?id,$r:=ir:local($n,'attributeValue'),
        $text:=if ($kind='text' or $id/self::literal[@value='0']) then $str
@@ -80,14 +93,8 @@ declare function con:build($n,$value,$interface,$given) {
                return ir:val('seq:#node',($value?steps,<let name="{$out}">{$empty}</let>,
                    <if>{s:size($value),$one?steps}<set name="{$out}">{$one?value}</set></if>),ir:reg($out))
  else if ($kind=('element','document')) then
-   let $items:=if (v:is($word) and v:members($word)='#node') then con:mixed-content($n,$source,$interface)
-        else if ($word=('#node','#document','#empty')) then
-        (if (starts-with($value?type,'seq:')) then $source else s:as($n,$source,'seq:'||$word))
-        else let $str:=s:join($source,$sep,$interface),
-                 $leaf:=con:leaf(document{<leaf/>}/*,3,$empty,$empty,$empty,$str)
-             return s:as($n,$leaf,'seq:#node'),
-       $doc:=$kind='document'
-   return ir:bind($n,if ($doc) then '#document' else '#node',($parts?steps,$value?steps,$items?steps),
+   let $items:=con:content($n,$value,$interface),$doc:=$kind='document'
+   return ir:bind($n,if ($doc) then '#document' else '#node',($parts?steps,$items?steps),
        ir:call('node_container',(ir:lit(xs:integer(not($doc))),$name,$uri,$items?value,ir:lit($xslt),$empty,$prefix)))
  else error((),'Unsupported node constructor '||$kind)
 };

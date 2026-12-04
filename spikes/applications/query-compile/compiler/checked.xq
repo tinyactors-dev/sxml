@@ -180,7 +180,10 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'text_constructor' case 'attribute_constructor' case 'element_constructor' case 'document_constructor' return
    let $kind:=substring-before(name($n),'_'),$name:=if ($a/self::absent) then () else local:expr($a,$unit,$stack),
        $content:=if ($kind=('attribute','text')) then $b else $n/*[3][not(self::binding)],
-       $value:=if (empty($content) or $content/self::absent) then <parenthesized_expression/> else local:expr($content,$unit,$stack)
+       $value:=if (empty($content) or $content/self::absent) then <parenthesized_expression/>
+          else if ($kind=('element','document') and $content/self::sequence) then
+             <sequence_expression>{for $part in $content/* return <direct_content>{local:expr($part,$unit,$stack)}</direct_content>}</sequence_expression>
+          else local:expr($content,$unit,$stack)
    return <node_constructor kind="{$kind}" flags="{$n/@flags}">{
       if (empty($name) or $name/self::expanded_qname) then $name else (<computed_name>{$name}</computed_name>,local:qname-scope($n,$unit))
      }<content>{$value}</content></node_constructor>

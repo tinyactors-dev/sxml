@@ -9,6 +9,12 @@ static void ast_node(const sxml_ast *ast, sxml_ast_node_index id, sxml_byte_view
     if (n->kind == SXML_AST_KIND_COMPARISON_EXPRESSION || n->kind == SXML_AST_KIND_ADDITIVE_EXPRESSION || n->kind == SXML_AST_KIND_MULTIPLICATIVE_EXPRESSION || n->kind == SXML_AST_KIND_RELATIVE_PATH_EXPRESSION)
         printf(" op=\"%s\"", operator_names[n->detail.operator]);
     if (n->kind == SXML_AST_KIND_AXIS_STEP) printf(" axis=\"%s\"", axis_names[n->detail.axis]);
+    if (n->kind == SXML_AST_KIND_ATTRIBUTE_VALUE_TEXT || n->kind == SXML_AST_KIND_DIRECT_ELEMENT_TEXT ||
+        n->kind == SXML_AST_KIND_CDATA_SECTION) {
+        fputs(" decoded=\"", stdout);
+        escaped(sxml_ast_get_text(ast, n->payload.text));
+        putchar('"');
+    }
     putchar('>');
     if (!n->first_child.value) escaped((sxml_byte_view){text.bytes + n->source_span.byte_offset, n->source_span.byte_count});
     for (sxml_ast_node_index c = n->first_child; c.value; c = ast->nodes[c.value].next_sibling)

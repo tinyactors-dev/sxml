@@ -1,0 +1,128 @@
+<conformance revision="e9ccd3dd98d7545d174a8d609af75616c9821b67" targets="all" passed="137" failed="27" skipped="89" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="fn/doc" passed="29" failed="6" skipped="40">
+    <skipped case="K2-SeqDocFunc-10">environment requires a resource or unsupported context</skipped>
+    <skipped case="K2-SeqDocFunc-11">environment requires a resource or unsupported context</skipped>
+    <failed case="K2-SeqDocFunc-12">documents.xqm:28:7: err:FOER0000: Document lookup requires a statically resolved URI</failed>
+    <failed case="K2-SeqDocFunc-2">lower.xqm:671:43: err:FOER0000: Unsupported argument types or arity for in-scope-prefixes(#node)</failed>
+    <skipped case="K2-SeqDocFunc-4">environment requires a resource or unsupported context</skipped>
+    <skipped case="K2-SeqDocFunc-5">environment requires a resource or unsupported context</skipped>
+    <skipped case="K2-SeqDocFunc-6">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-15">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-16">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-18">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-19">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-2">dependency spec XP20 XP30 XP31 XQ10 XQ30 XQ31</skipped>
+    <skipped case="fn-doc-20">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-21">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-22">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-24">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-25">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-26">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-27">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-28">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-29">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-30">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-31">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-32">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-33">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-34">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-36">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-37">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-001">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-002">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-010">environment requires a resource or unsupported context</skipped>
+    <failed case="fn-doc-40-011">lower.xqm:340:96: err:FOER0000: Unsupported path input #error</failed>
+    <failed case="fn-doc-40-012">lower.xqm:340:96: err:FOER0000: Unsupported path input #error</failed>
+    <failed case="fn-doc-40-012a">lower.xqm:340:96: err:FOER0000: Unsupported path input #error</failed>
+    <failed case="fn-doc-40-014">lower.xqm:340:96: err:FOER0000: Unsupported path input #error</failed>
+    <skipped case="fn-doc-40-045">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-061">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-062">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-063">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-064">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-065">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-40-066">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-40-067">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-5">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-6">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-7">environment requires a resource or unsupported context</skipped>
+  </suite>
+  <suite name="fn/doc-available" passed="30" failed="1" skipped="16">
+    <skipped case="cbcl-doc-available-002">dependency spec XP20 XP30 XQ10 XQ30</skipped>
+    <skipped case="fn-doc-available-1">dependency spec XP20 XP30 XP31 XQ10 XQ30 XQ31</skipped>
+    <skipped case="fn-doc-available-3">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-4">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-001">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-002">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-010">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-061">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-062">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-063">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-064">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-065">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-available-40-066">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-available-40-067">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-available-40-068">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-069">environment requires a resource or unsupported context</skipped>
+    <failed case="fn-doc-available-5">documents.xqm:28:7: err:FOER0000: Document lookup requires a statically resolved URI</failed>
+  </suite>
+  <suite name="fn/has-children" passed="28" failed="18" skipped="2">
+    <failed case="fn-has-children-005">lower.xqm:238:57: err:FOER0000: Unbound variable f1s2</failed>
+    <failed case="fn-has-children-006">lower.xqm:238:57: err:FOER0000: Unbound variable f1s2</failed>
+    <failed case="fn-has-children-007">lower.xqm:763:19: err:FOER0000: Unsupported function conversion from u32 to any</failed>
+    <failed case="fn-has-children-008">lower.xqm:763:19: err:FOER0000: Unsupported function conversion from #function to any</failed>
+    <failed case="fn-has-children-009">lower.xqm:763:19: err:FOER0000: Unsupported function conversion from u32 to any</failed>
+    <failed case="fn-has-children-010">lower.xqm:763:19: err:FOER0000: Unsupported function conversion from #function to any</failed>
+    <skipped case="fn-has-children-012">dependency feature staticTyping</skipped>
+    <skipped case="fn-has-children-013">dependency feature staticTyping</skipped>
+    <failed case="fn-has-children-020">$WORK/test.xq:3:180: XPST0003 The text is not valid XQuery 4.0 syntax (XQuery 4.0, Appendix A) (SXML status 14)</failed>
+    <failed case="fn-has-children-021">$WORK/test.xq:3:197: XPST0003 The text is not valid XQuery 4.0 syntax (XQuery 4.0, Appendix A) (SXML status 14)</failed>
+    <failed case="fn-has-children-040">lower.xqm:671:43: err:FOER0000: Unsupported argument types or arity for jtree(array:#empty)</failed>
+    <failed case="fn-has-children-041">lower.xqm:671:43: err:FOER0000: Unsupported argument types or arity for jtree(array:u32)</failed>
+    <failed case="fn-has-children-042">lower.xqm:671:43: err:FOER0000: Unsupported argument types or arity for jtree(array:seq:u32)</failed>
+    <failed case="fn-has-children-043">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="fn-has-children-044">lower.xqm:671:43: err:FOER0000: Unsupported argument types or arity for jtree(map:u32)</failed>
+    <failed case="fn-has-children-045">lower.xqm:340:96: err:FOER0000: Unsupported path input map:u32</failed>
+    <failed case="fn-has-children-046">sequence.xqm:46:14: err:FOER0000: A common sequence item layout is required for u32, array:u32</failed>
+    <failed case="fn-has-children-047">lower.xqm:340:96: err:FOER0000: Unsupported path input map:seq:u32</failed>
+    <failed case="fn-has-children-048">lower.xqm:763:19: err:FOER0000: Unsupported function conversion from map:seq:u32 to any</failed>
+    <failed case="fn-has-children-049">lower.xqm:763:19: err:FOER0000: Unsupported function conversion from array:string to any</failed>
+  </suite>
+  <suite name="fn/nilled" passed="33" failed="2" skipped="30">
+    <skipped case="K-NilledFunc-1">dependency spec XP20 XQ10</skipped>
+    <skipped case="cbcl-nilled-001">environment requires a resource or unsupported context</skipped>
+    <skipped case="cbcl-nilled-002">environment requires a resource or unsupported context</skipped>
+    <skipped case="cbcl-nilled-003">environment requires a resource or unsupported context</skipped>
+    <skipped case="cbcl-nilled-004">environment requires a resource or unsupported context</skipped>
+    <skipped case="cbcl-nilled-005">environment requires a resource or unsupported context</skipped>
+    <skipped case="cbcl-nilled-006">environment requires a resource or unsupported context</skipped>
+    <failed case="fn-nilled-29">lower.xqm:763:19: err:FOER0000: Unsupported function conversion from #function to node</failed>
+    <failed case="fn-nilled-30">lower.xqm:671:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <skipped case="fn-nilled-31">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-32">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-33">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-34">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-35">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-36">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-37">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-38">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-39">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-40">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-41">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-42">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-43">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-44">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-45">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-46">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-47">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-48">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-49">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-50">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-51">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-52">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-nilled-53">environment requires a resource or unsupported context</skipped>
+  </suite>
+  <suite name="fn/static-base-uri" passed="17" failed="0" skipped="1">
+    <skipped case="fn-static-base-15">environment requires a resource or unsupported context</skipped>
+  </suite>
+</conformance>
