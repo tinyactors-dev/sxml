@@ -95,10 +95,14 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
   let $js:=$target='js',
       $functions:=e:functions($p),$clock:=exists($functions//clock-instant),$abi:=doc('clock-abi.xml')/intrinsics,$host:=e:stores($functions//map-store,$js),
       $words:=tokenize(normalize-space($p/constants/@words),'\s+')[. ne ''] ! e:word(.),
-      $limit:=2+count($words),$entry:='f_'||e:id($p/@entry)
+      $aliases:=$p/errors/error/alias,$limit:=2+count($words),$entry:='f_'||e:id($p/@entry)
   return string-join((
     if ($clock and not($js)) then '#define APP_HAS_EVALUATION_CLOCK 1' else (),
     $e:primitives/text[@target=$target][@part='header']/string(),
+    if ($aliases) then (
+      (if ($js) then 'function public_error(code)' else 'static uint32_t public_error(uint32_t code)')||' { switch(code) {',
+      for $a in $aliases return 'case '||e:word($a/@code)||': return '||e:word($a/../@code)||';',
+      'default: return code; } }') else (),
     if ($clock and $js) then $abi/text[@part='js']/string() else (),
     if ($functions//divmod-u64) then $abi/text[@part='wide' and @target=$target]/string() else (),
     if ($js) then () else for $name in ($p/import/@name/string(),if ($host) then 'app_map_store' else ()) return
@@ -127,7 +131,8 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
       (if ($host) then 'if(typeof storeMap!=="function")throw TypeError("internal map storage requires maps.store");' else '')||
       'if(!(p instanceof Uint32Array)||p.length&lt;2||p[0]&lt;2||p[0]>p.length)throw Error("invalid arena");p[1]=0;const c={p,depth:0'||
       (if ($host) then ',storeMap' else '')||(if ($clock) then ',instant:0};if(clock)c.instant=f_calendar_parts(c,clock[0],clock[1]);' else '};')||
-      'return '||$entry||'(c,input);}')
+      (if ($aliases) then 'try { ' else '')||'return '||$entry||'(c,input);'||
+      (if ($aliases) then '} catch (e) { const code=public_error(e.code); if(code!==e.code) bad(c,code); throw e; }' else '')||'}')
     else ('uint32_t app_init(uint32_t *p,uint32_t capacity) {','    if(!p || capacity&lt;'||$limit||'u) return 0;',
       if (exists($words)) then ('    static const uint32_t words[]={'||string-join($words,',')||'};',
           '    for(uint32_t i=0;i&lt;'||count($words)||'u;++i)p[2+i]=words[i];') else (),
@@ -138,7 +143,7 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
       '    p[1]=0;',
       if ($p/import[@name='app_map_entries']) then ('    input=app_map_entries(p,capacity,input);',
         '    if(p[1]) return 0; if(p[0]&lt;2 || p[0]>capacity){p[1]=1;return 0;}') else (),
-      '    Ctx c={p,capacity,0,0'||(if ($clock) then ',0}; if(present)c.instant=f_calendar_parts(&amp;c,low,high);' else '};')||' uint32_t r='||$entry||'(&amp;c,input);p[1]=c.error;',
+      '    Ctx c={p,capacity,0,0'||(if ($clock) then ',0}; if(present)c.instant=f_calendar_parts(&amp;c,low,high);' else '};')||' uint32_t r='||$entry||'(&amp;c,input);p[1]='||(if ($aliases) then 'public_error(c.error)' else 'c.error')||';',
       if ($p/import[@name='app_map_create']) then ('    if(c.error) return 0; r=app_map_create(p,capacity,r);',
         '    if(p[1]) return 0; if(p[0]&lt;2 || p[0]>capacity){p[1]=1;return 0;}') else (),
       '    return r;','}',

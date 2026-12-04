@@ -105,7 +105,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'global-ref' return
    let $g:=exactly-one($unit/global[@id=$n/@id])
    return local:global-value($g,$unit,$stack)
- case 'raise' return <raise code="{$n/@code}" uri="{$n/@uri}"/>
+ case 'raise' return <raise code="{$n/@code}" uri="{$n/@uri}">{$n/@prefix}</raise>
  case 'apply_templates' return
    let $mode:=if ($n/@mode='0') then substring-after($stack[starts-with(.,'mode-')][last()],'-') else string($n/@mode),
        $ids:=for $key in ('item','position','size') return 'focus'||generate-id($n)||$key,
@@ -119,7 +119,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'conditional' return <if_expression>{$args()}</if_expression>
  case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$args(),$unit/choice[@id=$n/@type]}</type_operation>
  case 'try_catch' return <try_catch_expression>{local:expr($a,$unit,$stack),
-   for $h in $n/catch return <handler>{$h/test,local:expr($h/*[last()],$unit,$stack)}</handler>,
+   for $h in $n/catch return <handler code-var="{$slot($h/@slot)}code">{$h/test,local:expr($h/*[last()],$unit,$stack)}</handler>,
    for $f in $n/finally return <finally_clause>{local:expr($f/*,$unit,$stack)}</finally_clause>}</try_catch_expression>
  case 'step' return <axis_step>{$n/@*, $args()}</axis_step>
  case 'document_order' return <document_order>{$args()}</document_order>
@@ -131,7 +131,8 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      where $id and $id!='0' return attribute {$role} {$slot($id)},
      $args()}</iteration>
  case 'unary' return <unary_expression op="{$n/@op}">{$args()}</unary_expression>
- case 'cast' case 'castable' return if ($n/@type=('boolean','decimal','string','anyURI','untypedAtomic')) then
+ case 'cast' case 'castable' return if ($n/self::cast and $n/precomputed/qname) then local:constant($n/precomputed/qname)
+   else if ($n/@type=('boolean','decimal','string','anyURI','untypedAtomic')) then
     <atomic_cast target="{$n/@type}" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</atomic_cast>
     else if ($n/self::castable) then <unsupported reason="Unsupported castability target {$n/@type}"/>
     else local:call('xs:'||$n/@type,$args())
@@ -176,7 +177,9 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    }</map_constructor>
  case 'lookup' return
    let $key:=if ($b/self::absent) then <lookup_wildcard/> else local:expr($b,$unit,$stack)
-   return <lookup_expression>{local:expr($a,$unit,$stack)}<key>{
+   return if ($a/self::slot and $n/ancestor::catch[@slot=$a/@id] and $key/self::decoded_string[.='code']) then
+      local:var($slot($a/@id)||'code')
+   else <lookup_expression>{local:expr($a,$unit,$stack)}<key>{
       if ($key/self::decoded_string) then <ncname>{string($key)}</ncname> else $key}</key></lookup_expression>
  case 'static_call' return if ($kind!='--semantic-query' and $n/@builtin='current' and $n/@namespace='fn') then
      local:call('xslt-private:current-item',$args())

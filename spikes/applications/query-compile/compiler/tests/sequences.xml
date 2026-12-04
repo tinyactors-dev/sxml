@@ -1,4 +1,15 @@
 <cases>
+  <case name="caught-error-names" language="xquery" result="seq:string"><body><![CDATA[
+    let $a:=QName('urn:t','a:k'),$b:=QName('urn:t','b:k')
+    return (
+      try {if (exists($s)) then error($a) else error($b)} catch Q{urn:t}k {string($err:code)},
+      try {error($a)} catch * {let $outside:=$err:code return
+         (try {error($b)} catch * {string($err:code)},string($outside),string(namespace-uri-from-QName($outside)))},
+      try {try {error($b)} catch * {error($err:code)} finally {()}} catch * {string($err:code)},
+      try {1 div 0} catch * {string($err:code)},
+      try {error(QName('http://www.w3.org/2005/xqt-errors','other:FOAR0001'))} catch err:* {string($err:code)}
+    )
+  ]]></body></case>
   <case name="decimal-lexical" result="seq:string"><body><![CDATA[
     let $raw:=concat('  -000',count($s),'.012000  '),$value:=xs:decimal($raw)
     return (string($value),string($raw castable as xs:decimal),string('.' castable as xs:decimal),

@@ -165,7 +165,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    else c:argument($v,$n,$ctx)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
- case 'raise' return ex:raise($n,(),string($n/@uri),string($n/@code))
+ case 'raise' return ex:raise($n,(),string($n/@uri),string($n/@code),$n/@prefix)
  case 'unsupported' return error((),string($n/@reason))
  case 'type_operation' case 'instance_of_expression' case 'treat_expression' return
    let $v:=c:expr($a,$env,$ctx,'',''),$checked:=$tag='type_operation',
@@ -571,7 +571,8 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
        $before:=($code?steps,$desc?steps,$args[3]?steps)
    return if (($code?type,$desc?type)='#error') then ir:val('#error',$before,ir:lit(0))
      else if (empty($code) or $code?type='seq:#empty') then ir:bind($n,'#error',$before,<fail>{ir:lit(111)}</fail>)
-     else if ($code?qname) then ex:raise($n,$before,$code?qname/@uri,$code?qname/@name)
+     else if ($code?caught-code) then ir:bind($n,'#error',$before,<fail>{$code?caught-code}</fail>)
+     else if ($code?qname) then ex:raise($n,$before,$code?qname/@uri,$code?qname/@name,$code?qname/@prefix)
      else error((),'Dynamic error QName requires a runtime error record')
  else if ($fn=('exactly-one','zero-or-one','one-or-more') and count($args)=1) then s:card($n,$fn,$first)
  else if ($fn='deep-equal' and count($args)=2) then
@@ -745,8 +746,14 @@ declare function c:higher-order($n,$operation,$args,$ctx) {
 
 declare function c:try($n,$env,$ctx,$hint) {
  let $body:=c:expr($n/*[1],$env,$ctx,$hint,''),$handlers:=$n/*[self::handler or self::catch_clause],
-     $results:=for $h in $handlers return c:expr($h/*[last()],$env,$ctx,$hint,''),
-     $type:=s:common(($body,$results)), $out:=ir:local($n,'result'),$err:=ir:local($n,'err'),
+     $err:=ir:local($n,'err'),$name:=map:put(ir:val('#qname',(),ir:call('error_qname',ir:reg($err))),'caught-code',ir:reg($err)),
+     $results:=for $h in $handlers
+       let $keys:=if ($h/self::handler) then string($h/@code-var) else
+          (for $p in map:keys($ctx?namespaces) where $ctx?namespaces($p)=$ex:errors/@namespace return $p||':code',
+           'Q{'||$ex:errors/@namespace||'}code'),
+           $scope:=fold-left($keys,$env,function($e,$key){map:put($e,$key,$name)})
+       return c:expr($h/*[last()],$scope,$ctx,$hint,''),
+     $type:=s:common(($body,$results)), $out:=ir:local($n,'result'),
      $main:=s:as($n/*[1],$body,$type),
      $fallback:=<set name="{$out}"><fail>{ir:reg($err)}</fail></set>,
      $selection:=fold-right(1 to count($handlers),$fallback,function($i,$next){

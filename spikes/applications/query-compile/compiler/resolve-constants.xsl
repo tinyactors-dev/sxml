@@ -11,12 +11,13 @@
   </xsl:template>
   <xsl:template match="error-ref">
     <xsl:variable name="ref" select="."/>
-    <literal value="{exactly-one(/draft/program/errors/error[@uri=$ref/@uri and @name=$ref/@name])/@code}"/>
+    <xsl:variable name="entry" select="exactly-one(/draft/program/errors/error[@uri=$ref/@uri and @name=$ref/@name])"/>
+    <literal value="{($entry/alias[@prefix=$ref/@prefix]/@code,$entry/@code)[1]}"/>
   </xsl:template>
   <xsl:template match="error-matches">
     <xsl:variable name="test" select="."/>
     <xsl:call-template name="match-codes">
-      <xsl:with-param name="codes" select="/draft/program/errors/error[not($test/@uri) or @uri=$test/@uri][not($test/@name) or @name=$test/@name]/@code"/>
+      <xsl:with-param name="codes" select="/draft/program/errors/error[not($test/@uri) or @uri=$test/@uri][not($test/@name) or @name=$test/@name]/(@code|alias/@code)"/>
       <xsl:with-param name="value" select="*"/>
     </xsl:call-template>
   </xsl:template>

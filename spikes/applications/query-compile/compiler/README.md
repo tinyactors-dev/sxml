@@ -153,3 +153,7 @@ Both query frontends lower XQuery 4.0 `finally` clauses. Successful cleanup pres
 The [QT4 key and distinctness report](tests/reports/qt4-numeric-keys.xml) at `06689ff9e` passed 208 cases, failed 261 and skipped 14 across nine complete suites. Every passing case ran on all three targets.
 
 Integer `div` on two unsigned boundary words returns an `xs:decimal`. The XML implementation divides to 34 significant digits, rounds half to even, and checks the divisor before returning a result. Decimal literals, decimal casts from text, words and booleans, lexical conversion, negation, truth tests and decimal comparisons share a canonical decimal representation. General decimal arithmetic, mixed-radix comparisons and wider integer division still require further lowering. Run `make check-decimals` for 388 cross-target quotients against SXML.
+
+The [complete XSLT40 catalog at 234cc8ea3](tests/reports/xslt40-catalog-234cc8ea3.xml) passed 762, failed 4,919 and skipped 8,186 cases across 250 suites. That is 30 additional cross-target passes since the preceding full run. The revision predates the decimal and error-handling changes.
+
+At `729644ccb`, the [same QT4 error and try/catch suites](tests/reports/qt4-errors-and-division.xml) passed 189 cases, failed 123 and skipped four. Previously 140 passed. Catch handlers can now read `$err:code`, retain its prefix across nested handlers, and raise it again. Uncaught names continue to use a single host code per expanded QName. The compiler emits the QName table when a handler observes it.

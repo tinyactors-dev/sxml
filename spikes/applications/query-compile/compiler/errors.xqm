@@ -3,17 +3,34 @@ import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 declare variable $ex:errors:=doc('errors.xml')/errors;
 (: Built-in failures keep their ABI numbers. Link other statically named
  : failures in expanded-name order so unrelated source ordering is harmless. :)
-declare function ex:catalog($refs) {
- let $base:=for $e in $ex:errors/error return <error uri="{$ex:errors/@namespace}">{$e/@*}</error>,
+declare function ex:catalog($refs,$observe) {
+ let $base:=for $e in $ex:errors/error return <error uri="{$ex:errors/@namespace}" prefix="err">{$e/@*}</error>,
      $extra:=for $r in $refs
        group by $uri:=string($r/@uri),$name:=string($r/@name)
        where empty($base[@uri=$uri and @name=$name])
        order by $uri,$name
-       return <error uri="{$uri}" name="{$name}"/>
- return <errors>{$base,for $e at $i in $extra return <error code="{1023+$i}">{$e/@*}</error>}</errors>
+       return <error uri="{$uri}" name="{$name}" prefix="{if ($uri=$ex:errors/@namespace) then 'err' else string(sort($r/@prefix/string())[1])}"/>,
+     $primary:=($base,for $e at $i in $extra return <error code="{1023+$i}">{$e/@*}</error>),
+     $aliases:=if (not($observe)) then () else for $e in $primary
+       for $prefix in sort(distinct-values($refs[@uri=$e/@uri and @name=$e/@name]/@prefix))[. ne $e/@prefix]
+       return <alias parent="{$e/@code}" prefix="{$prefix}"/>
+ return <errors>{for $e in $primary return <error>{$e/@*,for $a at $i in $aliases where $a/@parent=$e/@code
+     return <alias code="{1023+count($extra)+$i}" prefix="{$a/@prefix}"/>}</error>}</errors>
 };
-declare function ex:raise($n,$steps,$uri,$name) {
- ir:bind($n,'#error',$steps,<fail><error-ref uri="{$uri}" name="{$name}"/></fail>)
+declare function ex:raise($n,$steps,$uri,$name,$prefix) {
+ ir:bind($n,'#error',$steps,<fail><error-ref uri="{$uri}" name="{$name}">{
+   if (exists($prefix)) then attribute prefix {$prefix} else ()}</error-ref></fail>)
+};
+(: Strings and QName records in this table are immutable constants. A nested
+ : catch can rewind its transient arena without invalidating a captured name. :)
+declare function ex:names($catalog) {
+ for $e in $catalog/error, $spelling in ($e,$e/alias)
+ return <spelling code="{$spelling/@code}" uri="{$e/@uri}" name="{$e/@name}" prefix="{$spelling/@prefix}"/>
+};
+declare function ex:decoder($rows) {
+ <function name="error_qname" params="code">{for $r in $rows return
+   <if><eq>{ir:reg('code'),ir:lit($r/@code)}</eq><return>{ir:lit($r/@ref)}</return></if>,
+   <return><fail>{ir:lit(1)}</fail></return>}</function>
 };
 declare function ex:matches($test,$code) {
  if (empty($test/@*)) then ir:lit(1) else <error-matches>{$test/@*,$code}</error-matches>
