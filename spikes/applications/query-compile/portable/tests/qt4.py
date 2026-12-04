@@ -285,8 +285,12 @@ def run_set(path,work,report,target,timeout=None):
         expect=res[0];expr=test.text.strip()
         # The catalog shares fixtures between suites. Preserve the suite's
         # logical URI for both the target's resource manifest and live oracle.
-        for match in re.finditer(r"""(?<![\w:.-])(?:fn:)?(?:doc|doc-available|unparsed-text(?:-lines|-available)?|unparsed-binary|json-doc|csv-doc)\s*\(\s*(["'])([^"']+)\1""",expr):
-            try:ref=urlsplit(match[2])
+        refs=[m[2] for m in re.finditer(r"""(?<![\w:.-])(?:fn:)?(?:doc|doc-available|unparsed-text(?:-lines|-available)?|unparsed-binary|json-doc|csv-doc)\s*\(\s*(["'])([^"']+)\1""",expr)]
+        if re.search(r'\bparse-xml(?:-fragment)?\s*\(',expr):
+            # XML literals in one suite may reference DTDs in another.
+            refs.extend(m[2] for m in re.finditer(r"""\bSYSTEM\s+(["'])([^"']+)\1""",expr))
+        for href in refs:
+            try:ref=urlsplit(href)
             except ValueError:continue
             if ref.scheme or ref.netloc or ref.query or ref.fragment:continue
             asset=(path.parent/unquote(ref.path)).resolve()
@@ -309,7 +313,7 @@ def run_set(path,work,report,target,timeout=None):
         expr=environment(expr,bindings,context)
         if check:check=environment(check,bindings,context)
         prolog=''.join('declare namespace '+k+'='+xq(v)+';\n' for k,v in sorted(namespaces.items()))
-        reads_resource=re.search(r'(?<![\w:.-])(?:fn:)?(?:doc|doc-available|unparsed-text(?:-lines|-available)?|unparsed-binary|json-doc|csv-doc)\s*\(',test.text)
+        reads_resource=re.search(r'(?<![\w:.-])(?:fn:)?(?:doc|doc-available|parse-xml(?:-fragment)?|unparsed-text(?:-lines|-available)?|unparsed-binary|json-doc|csv-doc)\s*\(',test.text)
         if (has_source or reads_resource) and not declares_base:
             prolog='declare base-uri '+xq(path.as_uri())+';\n'+prolog
         prolog=version+'\n'+prolog+declarations+'\n' if version or declarations else prolog
@@ -469,7 +473,8 @@ def main():
                 app=E.parse(work/'app.xml')
                 for file in sorted(assets.rglob('*')):
                     if file.is_file():
-                        E.SubElement(app.find('interface'),'resource',uri=file.relative_to(catalog.parent).as_posix(),source=str(file))
+                        for uri in (file.as_uri(),file.relative_to(catalog.parent).as_posix()):
+                            E.SubElement(app.find('interface'),'resource',uri=uri,source=str(file))
                 app.write(work/'app.xml',encoding='utf-8')
             run_set(catalog,work,report,args.target,args.timeout)
         return suite,report

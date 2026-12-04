@@ -130,7 +130,7 @@ def register_copy(c):
     scan.branch(op('not',either(eq(tag,lit(ATTR)),eq(tag,lit(NAMESPACE))))).body.append(node('break'))
     result(scan.branch(both(eq(tag,lit(NAMESPACE)),call('string_eq',field(child,4),prefix))),lit(1))
     scan.set(pos,add1(pos));result(b,lit(0))
-    b=c.helper('appendNamespaceCopy',['nodes','tree','parent','source','preserve','inherit'])
+    b=c.helper('appendNamespaceCopy',['nodes','tree','parent','source','preserve','inherit','keepTypes'])
     nodes,tree,parent,source,preserve=map(reg,('nodes','tree','parent','source','preserve'))
     src=data(source);rows=b.bind(read(field(src,7)))
     start=b.bind(field(src,1));end=b.bind(field(src,3))
@@ -151,7 +151,8 @@ def register_copy(c):
         # children. Their parent, identity and bounds describe the new tree.
         sub=bb.branch(op('ne',kind,lit(NAMESPACE)))
         at=sub.bind(read(nodes))
-        desc=c.node_description(sub,[kind,at,owner,add1(at),field(old,4),field(old,5),field(old,6),tree,field(old,8),lit(0)],source=old)
+        annotation=op('mul',reg('keepTypes'),field(old,c.annotation_slot)) if c.annotation_slot else None
+        desc=c.node_description(sub,[kind,at,owner,add1(at),field(old,4),field(old,5),field(old,6),tree,field(old,8),lit(0)],source=old,any_type=annotation)
         copied=box(sub,NODE,desc);push(sub,nodes,copied)
         elem=sub.branch(eq(kind,lit(ELEM)))
         def declare(block,p,u):

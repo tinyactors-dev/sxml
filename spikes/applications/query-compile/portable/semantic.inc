@@ -94,8 +94,21 @@ static void sem_type(sxml_type_identifier type) {
     if (d.variety!=SXML_TYPE_VARIETY_NODE_TEST) {printf(" type=\"registered-%u\" variety=\"%u\"",type.index,d.variety);return;}
     sxml_node_test test=d.variety_details.node_test;
     printf(" type=\"%s\"",sem_node_kind[test.node_kind]);
-    if (test.type_annotation.index || test.is_schema_declaration || test.document_element_test.index)
-        fputs(" schema=\"yes\"",stdout);
+    if (test.is_schema_declaration) fputs(" schema=\"declaration\"",stdout);
+    if (test.type_annotation.index) {
+        const sxml_type_registry *registry=sxml_processor_get_type_registry(processor);
+        const sxml_type_identifier annotations[]={
+            sxml_builtin_type_identifier(SXML_TYPE_XS_UNTYPED),
+            sxml_builtin_type_identifier(SXML_TYPE_XS_ANY_TYPE),
+            sxml_builtin_type_identifier(SXML_TYPE_XS_UNTYPED_ATOMIC)
+        };
+        unsigned mask=0;
+        for (size_t i=0;i<sizeof(annotations)/sizeof(*annotations);++i) {
+            if (sxml_type_registry_is_derived_from(registry,(sxml_type_pair){annotations[i],test.type_annotation}))
+                mask|=1U<<i;
+        }
+        printf(" annotationMask=\"%u\"",mask);
+    }
     sem_name_test(test.name_test);
 }
 static void sem_seq_type(sxml_sequence_type t) {

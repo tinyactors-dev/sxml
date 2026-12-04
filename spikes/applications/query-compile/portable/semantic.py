@@ -872,7 +872,7 @@ class Compiler:
 
     def node_match(self,b,it,n,for_step=False):
         typ=n.get('type')
-        need('schema' not in n.attrib,'schema-annotated node test')
+        need('schema' not in n.attrib,'schema declaration requires a schema-aware node boundary')
         from .jnodes import step_match,type_matches
         if typ.startswith('document-test-'):
             inner=self.unit.find(f"document-test[@id='{typ}']/element")
@@ -887,6 +887,14 @@ class Compiler:
             test=both(test,eq(read(d),lit(KINDS[typ])))
         for fieldno,key in ((4,'name'),(5,'uri')):
             if key in n.attrib:test=both(test,call('string_eq',field(d,fieldno),self.string(n.get(key))))
+        if 'annotationMask' in n.attrib:
+            mask=int(n.get('annotationMask'))
+            if typ=='attribute':return test if mask&4 else lit(0)
+            need(typ=='element','type annotation requires an element or attribute test')
+            if mask&3==3:return test
+            if mask&3==0:return lit(0)
+            annotation=field(d,self.annotation_slot)
+            return both(test,annotation if mask&2 else op('not',annotation))
         if for_step and typ in ('any','element') and n.get('xnode')!='1':
             out=b.bind(test);jn=b.branch(eq(read(it),lit(JNODE)));jn.set(out,step_match(self,jn,it,n));return out
         return test
@@ -1877,10 +1885,13 @@ class Compiler:
             from .function_names import register
             register(self)
 
-    def node_description(self,b,parts,source=None,flags=None):
+    def node_description(self,b,parts,source=None,flags=None,any_type=None):
+        if (self.id_marks or self.annotation_slot) and len(parts)==9:parts.append(lit(0))  # namespace bindings
         if self.id_marks:
-            if len(parts)==9:parts.append(lit(0))  # namespace bindings
             parts.append(field(source,10) if source is not None else (flags if flags is not None else lit(0)))
+        if self.annotation_slot:
+            if any_type is None:any_type=field(source,self.annotation_slot) if source is not None else lit(0)
+            parts.append(any_type)
         return b.record(parts)
 
     def new_tree(self,b,own=False,base=None):
@@ -2141,6 +2152,7 @@ class Compiler:
         self.durations=('duration-internal','duration-value',3) in self.standard
         from .identifiers import NAMES as identifying
         self.id_marks=any(n.get('builtin') in identifying for n in nodes)
+        self.annotation_slot=(10+int(self.id_marks) if any('annotationMask' in n.attrib for n in self.unit.iter()) else 0)
         self.binary_atoms=any(n.get('builtin',n.get('name')) in ('unparsed-binary','collation-key') or n.tag in ('hexBinary','base64Binary') or n.get('namespace')=='xs' and n.get('name') in ('hexBinary','base64Binary') or n.get('type') in ('hexBinary','base64Binary') for n in nodes)
         self.record_annotations=any(n.get('type','').startswith('record-type-') for n in nodes)
         self.integer_annotations=any(n.get('type') in INTEGER_TYPES or n.get('namespace')=='xs' and n.get('name') in INTEGER_TYPES for n in nodes)
@@ -2317,14 +2329,16 @@ class Compiler:
                                 call('string_eq',namespace,self.string('http://www.w3.org/XML/1998/namespace')))
                     block.branch(xml_id).set(text,call('normalize',text))
             return self.assemble(block,kind,xslt,local,namespace,text,items,prefix,bindings=bindings,
-                                 preserve=(flags & 1)==0,inherit=(flags & 2)==0,own=bool(flags & 128),base=self.string(base))
+                                 preserve=(flags & 1)==0,inherit=(flags & 2)==0,own=bool(flags & 128),base=self.string(base),
+                                 keep_types=bool(flags&4),typed_element=bool(flags&4 and not flags&256))
         return self.operation(b,('construct',kind,flags,bindings,base),[name,uri,raw,content,prefix],build)
 
-    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True,inherit=True,own=False,base=None,property_source=None):
+    def assemble(self,b,kind,xslt,name,uri,text,content,prefix=None,namespace_source=None,bindings=(),preserve=True,inherit=True,own=False,base=None,property_source=None,keep_types=False,typed_element=False):
         tree=self.new_tree(b,own,base);buf=builder(b)
         parts=[lit(kind),lit(0),lit(0),lit(1),name,uri,text,tree,self.empty_string if prefix is None else prefix]
         if self.observes_namespaces:parts.append(lit(0))
-        desc=self.node_description(b,parts,source=property_source)
+        annotation=None if property_source is not None and keep_types else lit(int(kind==ELEM and typed_element))
+        desc=self.node_description(b,parts,source=property_source,any_type=annotation)
         root=box(b,NODE,desc);push(b,buf,root)
         if kind==ELEM and self.observes_namespaces:
             from .namespaces import register
@@ -2385,7 +2399,7 @@ class Compiler:
                 if self.observes_namespaces:
                     from .namespaces import register_copy
                     register_copy(self)
-                    bb.bind(call('appendNamespaceCopy',buf,tree,root,it,lit(int(preserve)),lit(int(inherit))))
+                    bb.bind(call('appendNamespaceCopy',buf,tree,root,it,lit(int(preserve)),lit(int(inherit)),lit(int(keep_types))))
                     return
                 original=bb.bind(field(d,1));span=bb.bind(op('sub',field(d,3),original))
                 src=bb.bind(read(field(d,7)));copy=vector_space(bb,span);base=bb.bind(read(buf))
@@ -2395,7 +2409,7 @@ class Compiler:
                     offset=op('sub',field(data(field(old,2)),1),original)
                     inner.set(parent,element(copy,offset))
                     end=op('add',base,op('sub',field(old,3),original))
-                    cloned=box(cc,NODE,self.node_description(cc,[read(old),op('add',base,j),parent,end,field(old,4),field(old,5),field(old,6),tree,field(old,8)],source=old))
+                    cloned=box(cc,NODE,self.node_description(cc,[read(old),op('add',base,j),parent,end,field(old,4),field(old,5),field(old,6),tree,field(old,8)],source=old,any_type=None if keep_types else lit(0)))
                     cc.write(copy,add1(j),cloned);push(cc,buf,cloned)
                 bb.loop(span,clone)
             each(b,finish(b,flat),add);flush(b)
