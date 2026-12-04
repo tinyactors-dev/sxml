@@ -99,8 +99,8 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    if ($a) then c:expr($a,$env,$ctx,$hint,$tail)
    else ir:val('seq:#empty',(),<string value=""/>)
  case 'integer_literal' return if (xs:integer($n) ge 0 and xs:integer($n) le 4294967295) then ir:val('u32',(),ir:lit(xs:integer($n))) else error((),'Integer exceeds declared u32')
- case 'expanded_qname' return ir:record($n,'#qname',for $v in ($n/@uri,$n/@name,$n/@prefix)
-   return ir:val('string',(),<string value="{string($v)}"/>),false())
+ case 'expanded_qname' return map:put(ir:record($n,'#qname',for $k in ('uri','name','prefix')
+   return ir:val('string',(),<string value="{string($n/@*[name()=$k])}"/>),false()),'qname',$n)
  case 'decoded_string' return ir:val('string',(),<string value="{string($n)}"/>)
  case 'double_literal' return fp:literal($n,'f64',fp:words('f64',xs:double($n)))
  case 'float_bits' return fp:literal($n,string($n/@format),tokenize(string($n),' ') ! xs:integer(.))
@@ -157,9 +157,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    else c:argument($v,$n,$ctx)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
- case 'raise' return
-   let $code:=$ex:errors/error[@name=$n/@code and ../@namespace=$n/@uri]/@code
-   return if ($code) then ir:bind($n,'#error',(),<fail>{ir:lit($code)}</fail>) else error((),'Unsupported error '||$n/@code)
+ case 'raise' return ex:raise($n,(),string($n/@uri),string($n/@code))
  case 'unsupported' return error((),string($n/@reason))
  case 'type_operation' case 'instance_of_expression' case 'treat_expression' return
    let $v:=c:expr($a,$env,$ctx,'',''),$checked:=$tag='type_operation',
@@ -557,7 +555,14 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
                     <let name="{ir:local($n,'arityError')}"><fail>{ir:lit(164)}</fail></let></if>,$v?steps))
  else if ($fn=('count','empty','exists') and count($args)=1 and ($t='seq:#empty' or not(starts-with($t,'seq:')))) then
    ir:val(if ($fn='count') then 'u32' else 'bool',$steps,ir:lit(xs:integer(if ($fn='empty') then $t='seq:#empty' else $t!='seq:#empty')))
- else if ($fn='error' and empty($args)) then ir:bind($n,'#error',(),<fail>{ir:lit(111)}</fail>)
+ else if ($fn='error' and count($args) le 3) then
+   let $code:=if (empty($args)) then () else c:argument($first,<parameter type="qname" occurrence="3"/>,$ctx),
+       $desc:=if (count($args) lt 2) then () else c:argument($args[2],<parameter type="string" occurrence="3"/>,$ctx),
+       $before:=($code?steps,$desc?steps,$args[3]?steps)
+   return if (($code?type,$desc?type)='#error') then ir:val('#error',$before,ir:lit(0))
+     else if (empty($code) or $code?type='seq:#empty') then ir:bind($n,'#error',$before,<fail>{ir:lit(111)}</fail>)
+     else if ($code?qname) then ex:raise($n,$before,$code?qname/@uri,$code?qname/@name)
+     else error((),'Dynamic error QName requires a runtime error record')
  else if ($fn=('exactly-one','zero-or-one','one-or-more') and count($args)=1) then s:card($n,$fn,$first)
  else if ($fn='deep-equal' and count($args)=2) then
    let $v:=d:equal(ir:use($first),ir:use($args[2]),ir:local($n,'deep'),$ctx?interface,())

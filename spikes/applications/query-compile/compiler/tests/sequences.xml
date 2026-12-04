@@ -1,4 +1,16 @@
 <cases>
+  <case name="application-error-codes" language="xquery" result="seq:string"><body><![CDATA[
+    let $a:=QName('urn:one','a:problem'),$b:=QName('urn:two','b:problem')
+    return (
+      try {if (empty($s)) then error($a,'first',17) else error($b,'second')}
+        catch Q{urn:two}problem {'two'} catch Q{urn:one}* {'one'},
+      try {try {error($b)} catch Q{urn:one}problem {'wrong'}} catch *:problem {'same local'},
+      try {error(QName('','plain'),())} catch plain {'unqualified'},
+      try {error(QName('http://www.w3.org/2005/xqt-errors','err:XTTE0990'))} catch err:* {'standard'},
+      try {error((),())} catch err:FOER0000 {'default'},
+      try {error(QName('urn:test','err:XPTY0004'))} catch err:XPTY0004 {'wrong'} catch * {'foreign'}
+    )
+  ]]></body></case>
   <case name="optional-range-and-equality" result="seq:u32"><body>
     let $a:=(4)[exists($s)],$b:=(7)[count($s) gt 1],
         $left:=('abc')[exists($s)],$right:=('abc')[count($s) gt 1]

@@ -14,7 +14,8 @@ case 'request' return string-join((local-name($source),string(($source/@source,$
     string($mem/@initial-pages),string($mem/@maximum-pages),string($entry/@name),string($source/@initial-template),string($source/@input),string($source/@initial-mode),string(exists($source/static-param))),'&#10;')
 case 'json' return
   '{ "input":'||local:j($input)||',"output":'||local:j($entry/@result)||',"errors":{'||
-  string-join(doc('errors.xml')/errors/error ! (local:j(@code)||':'||local:j(@name)),',')||'},"records":{'||
+  string-join(doc($program)/program/errors/error ! (local:j(@code)||':'||local:j(
+    if (@uri='http://www.w3.org/2005/xqt-errors') then @name else 'Q{'||@uri||'}'||@name)),',')||'},"records":{'||
   string-join(for $r in $i/record return local:j($r/@name)||':{'||
       string-join(for $f in $r/field return local:j($f/@name)||':'||local:j($f/@type),',')||'}',',')||'}'||
   (if ($clock) then ',"clock":"unix-milliseconds"' else '')||(if ($mem) then ',"memory":{"initialPages":'||xs:integer($mem/@initial-pages)||',"maximumPages":'||xs:integer($mem/@maximum-pages)||'}' else '')||

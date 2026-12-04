@@ -139,3 +139,7 @@ Stylesheets with sequence constructors such as `xsl:value-of` use SXML's native 
 The [select, predicate and position suites](tests/reports/xslt40-simple-content.xml) at `234cc8ea3` passed seven cases, failed 408 and skipped 11, the same totals as at `3b632d8e4`. Lowering simple content removes one compilation failure in these suites. Other operations in the same stylesheets and their observers still prevent additional end-to-end passes.
 
 For XML document input, both generic `node()` and XML-specific `xnode()` axis tests select the applicable XML nodes. A `jnode()` axis test selects none. The navigation suite checks the latter against the equivalent `node()[. instance of jnode()]` predicate because native SXML currently returns XML children for the direct axis test.
+
+The [XSLT type annotation and copy suites](tests/reports/xslt40-as-and-copy.xml) at `0e6679e79` passed 14 cases, failed 183 and skipped 171. The complete suites include validation, node copying, and observer requirements.
+
+A module can raise a statically named application error with `fn:error`. The linker interns expanded error names, retains existing ABI codes, and publishes the mappings in `interface.json`. Standard errors use their local names there and application errors use `Q{uri}local`. Catch clauses distinguish namespaces and support local-name and namespace wildcards. Run `make check-errors` to compare uncaught codes with the generated manifest across all three targets. Dynamic QName creation and reading arbitrary caught values require further lowering.

@@ -4,6 +4,7 @@ import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace g="urn:sxml:compiler:globals" at "globals.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
+import module namespace ex="urn:sxml:compiler:errors" at "errors.xqm";
 declare variable $manifest external;
 declare variable $statics external;
 declare function local:scope($f,$types,$env) {
@@ -66,5 +67,5 @@ let $table-names:=distinct-values($body//table-ref/@name),
     $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name)
 return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
 else <draft><pool>{$pool?rows,$offsets}</pool><program entry="{$linked?entry}">
-    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
+    {ex:catalog($body//error-ref),m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
     <constants words="{normalize-space(string-join(($words,$pool?rows/@words,$tables ! string(@words)),' '))}"/></program></draft>

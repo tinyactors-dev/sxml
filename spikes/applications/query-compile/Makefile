@@ -67,3 +67,7 @@ check-clock:
 .PHONY: check-case-mapping
 check-case-mapping:
 	python3 compiler/tests/case-mapping.py
+
+.PHONY: check-errors
+check-errors:
+	python3 compiler/tests/errors.py

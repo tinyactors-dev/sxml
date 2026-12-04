@@ -9,4 +9,31 @@
   <xsl:template match="program//table-ref">
     <literal value="{exactly-one(key('tables',string(@name)))/@ref}"/>
   </xsl:template>
+  <xsl:template match="error-ref">
+    <xsl:variable name="ref" select="."/>
+    <literal value="{exactly-one(/draft/program/errors/error[@uri=$ref/@uri and @name=$ref/@name])/@code}"/>
+  </xsl:template>
+  <xsl:template match="error-matches">
+    <xsl:variable name="test" select="."/>
+    <xsl:call-template name="match-codes">
+      <xsl:with-param name="codes" select="/draft/program/errors/error[not($test/@uri) or @uri=$test/@uri][not($test/@name) or @name=$test/@name]/@code"/>
+      <xsl:with-param name="value" select="*"/>
+    </xsl:call-template>
+  </xsl:template>
+  <xsl:template name="match-codes">
+    <xsl:param name="codes"/><xsl:param name="value"/>
+    <xsl:choose>
+      <xsl:when test="empty($codes)"><literal value="0"/></xsl:when>
+      <xsl:when test="count($codes)=1"><eq><xsl:sequence select="$value"/><literal value="{$codes}"/></eq></xsl:when>
+      <xsl:otherwise>
+        <xsl:variable name="mid" select="count($codes) idiv 2"/>
+        <not><and><xsl:for-each select="(true(),false())"><not>
+          <xsl:call-template name="match-codes">
+            <xsl:with-param name="codes" select="if (.) then subsequence($codes,1,$mid) else subsequence($codes,$mid+1)"/>
+            <xsl:with-param name="value" select="$value"/>
+          </xsl:call-template>
+        </not></xsl:for-each></and></not>
+      </xsl:otherwise>
+    </xsl:choose>
+  </xsl:template>
 </xsl:stylesheet>
