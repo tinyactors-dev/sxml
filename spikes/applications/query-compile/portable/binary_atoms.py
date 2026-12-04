@@ -6,6 +6,31 @@ from .semantic import (BASE64, HEX, add1, both, box, builder, data, each, either
 ZERO,ONE=lit(0),lit(1)
 
 
+def closed_cast(c,b,typ,operand):
+    from base64 import b64decode,b64encode
+    from binascii import unhexlify
+    from .static_strings import known
+    items=known(c,operand)
+    if items is None or len(items)!=1:return None
+    x=items[0]
+    if x.tag in ('hexBinary','base64Binary'):
+        raw=bytes.fromhex(x.get('hex'))
+    elif x.tag in ('string','untypedAtomic'):
+        text=bytes.fromhex(x.get('hex')).decode().strip(' \t\r\n')
+        try:
+            if typ=='hexBinary':
+                raw=unhexlify(text)
+            else:
+                text=text.translate(dict.fromkeys(map(ord,' \t\r\n')))
+                raw=b64decode(text,validate=True)
+                if b64encode(raw).decode()!=text:raise ValueError()
+        except ValueError:
+            b.bind(op('fail',c.error_number('FORG0001')))
+            return c.empty
+    else:return None
+    return c.const_seq(node('constant',node(typ,hex=raw.hex())))
+
+
 def register(c):
     for hex_mode,label in ((True,'Hex'),(False,'Base64')):
         bits=4 if hex_mode else 6

@@ -1,0 +1,62 @@
+<conformance revision="1eb1291f14e6fcce0c537f9c58c42288967c606e" targets="all" passed="66" failed="0" skipped="56" optimization="0">
+  <suite name="fn/doc" passed="35" failed="0" skipped="40">
+    <skipped case="K2-SeqDocFunc-10">environment requires a resource or unsupported context</skipped>
+    <skipped case="K2-SeqDocFunc-11">environment requires a resource or unsupported context</skipped>
+    <skipped case="K2-SeqDocFunc-4">environment requires a resource or unsupported context</skipped>
+    <skipped case="K2-SeqDocFunc-5">environment requires a resource or unsupported context</skipped>
+    <skipped case="K2-SeqDocFunc-6">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-15">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-16">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-18">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-19">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-2">dependency spec XP20 XP30 XP31 XQ10 XQ30 XQ31</skipped>
+    <skipped case="fn-doc-20">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-21">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-22">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-24">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-25">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-26">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-27">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-28">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-29">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-30">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-31">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-32">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-33">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-34">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-36">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-37">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-001">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-002">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-010">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-045">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-061">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-062">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-063">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-064">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-40-065">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-40-066">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-40-067">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-5">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-6">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-7">environment requires a resource or unsupported context</skipped>
+  </suite>
+  <suite name="fn/doc-available" passed="31" failed="0" skipped="16">
+    <skipped case="cbcl-doc-available-002">dependency spec XP20 XP30 XQ10 XQ30</skipped>
+    <skipped case="fn-doc-available-1">dependency spec XP20 XP30 XP31 XQ10 XQ30 XQ31</skipped>
+    <skipped case="fn-doc-available-3">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-4">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-001">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-002">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-010">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-061">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-062">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-063">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-064">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-065">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-available-40-066">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-available-40-067">dependency feature schemaImport</skipped>
+    <skipped case="fn-doc-available-40-068">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-doc-available-40-069">environment requires a resource or unsupported context</skipped>
+  </suite>
+</conformance>

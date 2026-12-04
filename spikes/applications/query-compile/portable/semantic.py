@@ -599,6 +599,10 @@ class Compiler:
             return lower(self,b,a(0),scope(self,n),test=tag=='castable',optional=n.get('optional')=='1')
         if tag in ('cast','castable'):
             operand=a(0)
+            if tag=='cast' and n.get('type') in ('hexBinary','base64Binary'):
+                from .binary_atoms import closed_cast
+                fixed=closed_cast(self,b,n.get('type'),operand)
+                if fixed is not None:return fixed
             if tag=='cast' and n.get('type')=='string':
                 from .static_strings import known, string, TEXT
                 items=known(self,operand)
@@ -744,9 +748,9 @@ class Compiler:
                 if embedded is not None:return embedded
                 if name in TEXT_READS:
                     return self.builtin(ns,name,args,b,self.static_base(n))
-            if ns=='fn' and name in ('parse-xml','parse-xml-fragment') and len(args)==1:
+            if ns=='fn' and name in ('parse-xml','parse-xml-fragment') and len(args) in (1,2):
                 from .static_documents import specialize
-                doc=specialize(self,b,name,args[0],self.static_base(n))
+                doc=specialize(self,b,name,args,self.static_base(n))
                 if doc is not None:return doc
             if ns=='fn' and name=='op' and len(args)==1:
                 known=self.known_sequences.get(args[0].get('value'))

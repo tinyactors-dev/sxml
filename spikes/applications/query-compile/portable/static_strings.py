@@ -40,7 +40,7 @@ def coerce(c, n, operand):
         return None
     typ = n.get('type')
     if all(typ == 'item' or x.tag == typ and typ in (*TEXT, 'integer', 'boolean') or
-           typ == 'atomic' and x.tag in (*TEXT, 'integer', 'boolean') for x in items):
+           typ == 'atomic' and x.tag not in ('map','array','named-function') for x in items):
         return operand
     return None
 

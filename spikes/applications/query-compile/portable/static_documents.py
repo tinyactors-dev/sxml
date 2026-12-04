@@ -1,12 +1,11 @@
-"""Use the build's SXML parser to specialize resource-independent XML literals."""
-from functools import lru_cache
+"""Specialize closed XML parsing with the build's SXML parser and resource table."""
 import json
-import os
 from pathlib import Path
 import subprocess
 import tempfile
-from .ir import call, op
-from .semantic import fail
+from .ir import op
+from .static_strings import known
+from .stylesheet_parameters import quote
 
 def project_document(query,bindings):
     frontend=Path(__file__).parents[1]/'build/frontend'
@@ -19,40 +18,34 @@ def project_document(query,bindings):
         return json.loads(subprocess.check_output(args))
 
 
-@lru_cache(maxsize=128)
-def parsed(executable,form,text):
+def project_result(expr,bindings,base=''):
     source=Path(__file__).with_name('static-document.xq').read_text()
-    # Numeric character references preserve carriage returns in the query source.
-    literal='"'+text.replace('&','&amp;').replace('"','""').replace('\r','&#13;')+'"'
-    source+=f'serialize(try {{ local:row({form}({literal})) }} catch err:FODC0006 {{ "FODC0006" }}, map{{"method":"json"}})'
-    with tempfile.TemporaryDirectory() as work:
-        query=Path(work)/'document.xq'
-        query.write_text(source)
-        process=subprocess.run([executable,'xquery','--method=text',query],capture_output=True,text=True)
-    if process.returncode:
-        raise ValueError('SXML could not specialize the XML literal: '+process.stderr.strip())
-    return json.loads(process.stdout)
+    prolog=('declare base-uri '+quote(base)+';\n') if base else ''
+    query=prolog+source+'serialize(try {'+expr+'} catch * {map{"error":local-name-from-QName($err:code)}},{"method":"json"})'
+    return project_document(query,bindings)
 
 
-def specialize(c,b,form,arg,base):
-    if arg.tag=='literal' and arg.get('value')==c.empty.get('value'):return c.empty
-    known=c.known_sequences.get(arg.get('value'))
-    if known is None:return None
-    if not len(known):return c.empty
-    if len(known)!=1 or known[0].tag!='string':return None
-    text=bytes.fromhex(known[0].get('hex')).decode()
-    if '<!DOCTYPE' in text:
-        from .stylesheet_parameters import quote
-        prolog=('declare base-uri '+quote(base)+';\n') if base else ''
-        source=Path(__file__).with_name('static-document.xq').read_text()
-        query=prolog+source+f'serialize(try {{local:row({form}({quote(text)}),true())}} catch * {{map{{"error":local-name-from-QName($err:code)}}}}, map{{"method":"json"}})'
-        tree=project_document(query,c.assets.aliases if c.assets else {})
-        if isinstance(tree,dict):return b.bind(op('fail',c.error_number(tree['error'])))
-    else:
-        tree=parsed(os.environ.get('SXML','sxml'),form,text)
-    if tree=='FODC0006':return b.bind(fail('FODC0006'))
-
-    return materialize(c,b,tree,base=base)
+def specialize(c,b,form,args,base):
+    from .document_reads import options_literal
+    from .closed_values import atom
+    items=known(c,args[0])
+    if items is None:return None
+    if not len(items):return c.empty
+    if len(items)!=1:return None
+    src=atom(items[0])
+    if src is None:return None
+    options='{}' if len(args)==1 else options_literal(c,args[1])
+    if options is None:return None
+    # The parser owns encodings, external entity resolution, validation and
+    # base URI assignment. Only the projected tree crosses into the artifact.
+    key=(form,src,options,base)
+    if key not in c.assets.documents:
+        expr=('let $d:='+form+'('+src+','+options+') return '
+              'map{"tree":local:row($d,true()),"base":string(base-uri($d))}')
+        c.assets.documents[key]=project_result(expr,c.assets.aliases,base)
+    doc=c.assets.documents[key]
+    if 'error' in doc:return b.bind(op('fail',c.error_number(doc['error'])))
+    return materialize(c,b,doc['tree'],base=doc['base'])
 
 
 def materialize(c,b,tree,prepare_source=False,base=''):

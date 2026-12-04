@@ -1,9 +1,9 @@
 """Lower document reads against the application's closed resource table."""
-from pathlib import Path
 from urllib.parse import urljoin
+from .closed_values import atom
 from .ir import call, element, lit, node, op, read
 from .semantic import BOOL, STR, data, eq, field, result, value
-from .static_documents import materialize, project_document
+from .static_documents import materialize, project_result
 from .static_strings import known
 from .stylesheet_parameters import quote
 
@@ -24,22 +24,14 @@ def map_literal(c,keys,values):
     for key,v in zip(keys,values):
         seq=known(c,v)
         if seq is None:return None
-        atoms=[]
-        for x in seq:
-            if x.tag in ('string','anyURI','untypedAtomic'):
-                atoms.append('xs:'+x.tag+'('+quote(bytes.fromhex(x.get('hex')).decode())+')')
-            elif x.tag=='boolean':atoms.append('true()' if x.get('value')=='1' else 'false()')
-            elif x.tag in ('decimal','integer'):atoms.append('xs:'+x.tag+'('+quote(x.get('value'))+')')
-            else:return None
+        atoms=[atom(x) for x in seq]
+        if None in atoms:return None
         pairs.append(quote(bytes.fromhex(key[0].get('hex')).decode())+':('+','.join(atoms)+')')
     return 'map{'+','.join(sorted(pairs))+'}' if pairs else '{}'
 
 
 def projection(assets,expr,files,base=''):
-    source=Path(__file__).with_name('static-document.xq').read_text()
-    prolog=('declare base-uri '+quote(base)+';\n') if base else ''
-    query=prolog+source+'serialize(try {'+expr+'} catch * {map{"error":local-name-from-QName($err:code)}},{"method":"json"})'
-    return project_document(query,{**assets.aliases,**files})
+    return project_result(expr,{**assets.aliases,**files},base)
 
 
 def evaluate(c,b,name,uri,path,options,base='',href=None):
