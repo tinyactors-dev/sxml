@@ -4,7 +4,7 @@ import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 declare variable $e:nl := codepoints-to-string(10);
 declare variable $e:primitives := doc('word-primitives.xml')/intrinsics;
 declare variable $e:ops := map{'eq':'==','ne':'!=','lt':'&lt;','le':'&lt;=','gt':'>','ge':'>=','and':'&amp;&amp;'};
-declare variable $e:helpers := map{'read':'rd','alloc':'alloc','fail':'bad','index':'idx','add':'add','sub':'sub','mul':'mul','div':'divi','mod':'mod','compare-words':'compare_words'};
+declare variable $e:helpers := map{'divmod-u64':'divmod_u64','read':'rd','alloc':'alloc','fail':'bad','index':'idx','add':'add','sub':'sub','mul':'mul','div':'divi','mod':'mod','compare-words':'compare_words'};
 declare function e:id($name as xs:string?) as xs:string {
   if (matches($name,'^[A-Za-z][A-Za-z0-9_]*$')) then $name else error((),'Invalid IR identifier: '||$name)
 };
@@ -16,6 +16,7 @@ declare function e:args($v as xs:string*) as xs:string { string-join(('c',$v),',
 declare function e:expr($n as element(),$js as xs:boolean) as xs:string {
   let $k:=local-name($n), $p:=if ($js) then '+' else ''
   return switch ($k)
+    case 'clock-instant' return if ($js) then '(c.instant || bad(c,101))' else '(c->instant ? c->instant : bad(c,101))'
     case 'literal' return e:word(string($n/@value))||(if ($js) then '' else 'u')
     case 'register' return 'v_'||e:id($n/@name)
     case 'map-store' return
@@ -70,7 +71,7 @@ declare function e:reachable($front as xs:string*,$seen as map(*),$table as map(
   let $new:=distinct-values($front)[not(map:contains($seen,.))]
   return if (empty($new)) then $seen else
     if (some $s in $new satisfies not(map:contains($table,$s))) then error((),'Missing called function')
-    else e:reachable(for $s in $new return $table($s)//call/@name/string(),
+    else e:reachable(for $s in $new let $f:=$table($s) return ($f//call/@name/string(),if ($f//clock-instant) then 'calendar_parts' else ()),
         map:merge(($seen,for $s in $new return map:entry($s,true()))),$table)
 };
 declare function e:functions($p) {
@@ -88,11 +89,14 @@ declare function e:signature($f as element(function),$js as xs:boolean,$prefix a
 };
 declare function e:emit($p as element(program),$target as xs:string) as xs:string {
   let $js:=$target='js',
-      $functions:=e:functions($p),$host:=e:stores($functions//map-store,$js),
+      $functions:=e:functions($p),$clock:=exists($functions//clock-instant),$abi:=doc('clock-abi.xml')/intrinsics,$host:=e:stores($functions//map-store,$js),
       $words:=tokenize(normalize-space($p/constants/@words),'\s+')[. ne ''] ! e:word(.),
       $limit:=2+count($words),$entry:='f_'||e:id($p/@entry)
   return string-join((
+    if ($clock and not($js)) then '#define APP_HAS_EVALUATION_CLOCK 1' else (),
     $e:primitives/text[@target=$target][@part='header']/string(),
+    if ($clock and $js) then $abi/text[@part='js']/string() else (),
+    if ($functions//divmod-u64) then $abi/text[@part='wide' and @target=$target]/string() else (),
     if ($js) then () else for $name in ($p/import/@name/string(),if ($host) then 'app_map_store' else ()) return
       ('#ifdef __wasm__','__attribute__((import_module("env"), import_name("'||
         (if ($name=('app_map_entries','app_map_create','app_map_store')) then $name else error((),'Invalid map import'))||'")))','#endif',m:declaration($name)),
@@ -115,21 +119,26 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
     if ($js) then (
       'const constants=new Uint32Array(['||string-join($words,',')||']);',
       'export function initWords(p){if(p.length&lt;'||$limit||') throw Error("arena too small");p.set(constants,2);p[0]='||$limit||';p[1]=0;}',
-      'export function runWords(p,input'||(if ($host) then ',storeMap' else '')||'){'||
+      'export function runWords(p,input'||(if ($host or $clock) then ',storeMap' else '')||(if ($clock) then ',clock=sampleClock()' else '')||'){'||
       (if ($host) then 'if(typeof storeMap!=="function")throw TypeError("internal map storage requires maps.store");' else '')||
-      'if(!(p instanceof Uint32Array)||p.length&lt;2||p[0]&lt;2||p[0]>p.length)throw Error("invalid arena");p[1]=0;return '||$entry||'({p,depth:0'||(if ($host) then ',storeMap' else '')||'},input);}')
+      'if(!(p instanceof Uint32Array)||p.length&lt;2||p[0]&lt;2||p[0]>p.length)throw Error("invalid arena");p[1]=0;const c={p,depth:0'||
+      (if ($host) then ',storeMap' else '')||(if ($clock) then ',instant:0};if(clock)c.instant=f_calendar_parts(c,clock[0],clock[1]);' else '};')||
+      'return '||$entry||'(c,input);}')
     else ('uint32_t app_init(uint32_t *p,uint32_t capacity) {','    if(!p || capacity&lt;'||$limit||'u) return 0;',
       if (exists($words)) then ('    static const uint32_t words[]={'||string-join($words,',')||'};',
           '    for(uint32_t i=0;i&lt;'||count($words)||'u;++i)p[2+i]=words[i];') else (),
       '    p[1]=0; return p[0]='||$limit||'u;','}',
-      'uint32_t app_run(uint32_t *p,uint32_t capacity,uint32_t input) {',
+      (if ($clock) then 'static uint32_t run_clock(uint32_t *p,uint32_t capacity,uint32_t input,uint32_t present,uint32_t low,uint32_t high) {'
+       else 'uint32_t app_run(uint32_t *p,uint32_t capacity,uint32_t input) {'),
       '    if(!p || capacity&lt;2) return 0; if(p[0]&lt;2 || p[0]>capacity){p[1]=1;return 0;}',
       '    p[1]=0;',
       if ($p/import[@name='app_map_entries']) then ('    input=app_map_entries(p,capacity,input);',
         '    if(p[1]) return 0; if(p[0]&lt;2 || p[0]>capacity){p[1]=1;return 0;}') else (),
-      '    Ctx c={p,capacity,0,0}; uint32_t r='||$entry||'(&amp;c,input);p[1]=c.error;',
+      '    Ctx c={p,capacity,0,0'||(if ($clock) then ',0}; if(present)c.instant=f_calendar_parts(&amp;c,low,high);' else '};')||' uint32_t r='||$entry||'(&amp;c,input);p[1]=c.error;',
       if ($p/import[@name='app_map_create']) then ('    if(c.error) return 0; r=app_map_create(p,capacity,r);',
         '    if(p[1]) return 0; if(p[0]&lt;2 || p[0]>capacity){p[1]=1;return 0;}') else (),
-      '    return r;','}'),
+      '    return r;','}',
+      if ($clock) then ('uint32_t app_run(uint32_t *p,uint32_t capacity,uint32_t input) {return run_clock(p,capacity,input,0,0,0);}',
+        'uint32_t app_run_at(uint32_t *p,uint32_t capacity,uint32_t input,uint32_t low,uint32_t high) {return run_clock(p,capacity,input,1,low,high);}') else ()),
     ''),$e:nl)
 };

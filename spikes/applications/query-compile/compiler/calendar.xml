@@ -1,0 +1,53 @@
+<library>
+  <!-- Translate signed Unix milliseconds to Gregorian civil components.
+       Bias by INT64_MIN to divide nonnegative values. At the lower endpoint
+       the March-based Gregorian era is -730688, day 53036, time 60424192.
+       The 400-year cycle and March-based months avoid year-by-year iteration. -->
+  <function name="calendar_parts" params="low high">
+    <let name="days"><divmod-u64><wrap-add><register name="high"/><literal value="2147483648"/></wrap-add><register name="low"/><literal value="86400000"/></divmod-u64></let>
+    <let name="era"><divmod-u64><read><register name="days"/></read><read><add><register name="days"/><literal value="1"/></add></read><literal value="146097"/></divmod-u64></let>
+    <let name="ticks"><add><read><add><register name="days"/><literal value="2"/></add></read><literal value="60424192"/></add></let>
+    <let name="doe"><add><add><read><add><register name="era"/><literal value="2"/></add></read><literal value="53036"/></add><div><register name="ticks"/><literal value="86400000"/></div></add></let>
+    <let name="cycles"><add><read><add><register name="era"/><literal value="1"/></add></read><div><register name="doe"/><literal value="146097"/></div></add></let>
+    <set name="doe"><mod><register name="doe"/><literal value="146097"/></mod></set>
+    <let name="yoe"><div><sub><add><sub><register name="doe"/><div><register name="doe"/><literal value="1460"/></div></sub>
+      <div><register name="doe"/><literal value="36524"/></div></add><div><register name="doe"/><literal value="146096"/></div></sub><literal value="365"/></div></let>
+    <let name="doy"><sub><register name="doe"/><sub><add><mul><register name="yoe"/><literal value="365"/></mul>
+      <div><register name="yoe"/><literal value="4"/></div></add><div><register name="yoe"/><literal value="100"/></div></sub></sub></let>
+    <let name="marchMonth"><div><add><mul><register name="doy"/><literal value="5"/></mul><literal value="2"/></add><literal value="153"/></div></let>
+    <let name="day"><add><sub><register name="doy"/><div><add><mul><register name="marchMonth"/><literal value="153"/></mul><literal value="2"/></add><literal value="5"/></div></sub><literal value="1"/></add></let>
+    <let name="month"><add><mod><add><register name="marchMonth"/><literal value="2"/></add><literal value="12"/></mod><literal value="1"/></add></let>
+    <let name="year"><add><add><literal value="1855208448"/><mul><register name="cycles"/><literal value="400"/></mul></add>
+       <add><register name="yoe"/><le><register name="month"/><literal value="2"/></le></add></add></let>
+    <let name="p"><alloc><literal value="5"/></alloc></let><write><register name="p"/><literal value="4"/></write>
+    <write><add><register name="p"/><literal value="1"/></add><register name="year"/></write>
+    <write><add><register name="p"/><literal value="2"/></add><register name="month"/></write>
+    <write><add><register name="p"/><literal value="3"/></add><register name="day"/></write>
+    <write><add><register name="p"/><literal value="4"/></add><mod><register name="ticks"/><literal value="86400000"/></mod></write>
+    <return><register name="p"/></return>
+  </function>
+  <function name="calendar_digits" params="value width">
+    <let name="digits"><call name="word_decimal"><register name="value"/></call></let>
+    <let name="n"><read><register name="digits"/></read></let>
+    <if><ge><register name="n"/><register name="width"/></ge><return><register name="digits"/></return></if>
+    <let name="pad"><sub><register name="width"/><register name="n"/></sub></let>
+    <let name="p"><alloc><add><register name="width"/><literal value="1"/></add></alloc></let>
+    <write><register name="p"/><register name="width"/></write><let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="pad"/></lt><set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <write><add><register name="p"/><register name="i"/></add><literal value="48"/></write></while>
+    <copy-words><add><register name="p"/><register name="pad"/></add><register name="digits"/><register name="n"/></copy-words>
+    <return><register name="p"/></return>
+  </function>
+  <function name="calendar_year" params="year">
+    <if><lt><register name="year"/><literal value="2147483648"/></lt>
+      <return><call name="concat"><string value="-"/><call name="calendar_digits"><sub><literal value="2147483648"/><register name="year"/></sub><literal value="4"/></call></call></return></if>
+    <return><call name="calendar_digits"><sub><register name="year"/><literal value="2147483648"/></sub><literal value="4"/></call></return>
+  </function>
+  <function name="calendar_fraction" params="ms">
+    <if><not><register name="ms"/></not><return><string value=""/></return></if>
+    <let name="width"><literal value="3"/></let>
+    <while><not><mod><register name="ms"/><literal value="10"/></mod></not><set name="ms"><div><register name="ms"/><literal value="10"/></div></set>
+      <set name="width"><sub><register name="width"/><literal value="1"/></sub></set></while>
+    <return><call name="concat"><string value="."/><call name="calendar_digits"><register name="ms"/><register name="width"/></call></call></return>
+  </function>
+</library>

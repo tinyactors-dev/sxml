@@ -3,5 +3,5 @@ export function run(input, capacity=262144, options={}) {
     const words=new Uint32Array(capacity);
     initWords(words);
     const boundary=codec(contract,words);
-    return boundary.get(contract.output,runWords(words,boundary.put(contract.input,input),options.maps?.store));
+    return boundary.get(contract.output,runWords(words,boundary.put(contract.input,input),options.maps?.store,contract.clock ? sampleClock(options.now) : null));
 }

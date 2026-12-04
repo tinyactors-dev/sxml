@@ -11,6 +11,7 @@
   <function name="equality_tag" params="cell">
     <let name="tag"><read><register name="cell"/></read></let>
     <if><eq><register name="tag"/><literal value="16"/></eq><return><literal value="4"/></return></if>
+    <if><eq><register name="tag"/><literal value="32"/></eq><return><literal value="64"/></return></if>
     <return><register name="tag"/></return>
   </function>
   <function name="tag_equal" params="left right ascii">
@@ -18,6 +19,8 @@
     <if><ne><register name="tag"/><call name="equality_tag"><register name="right"/></call></ne><return><literal value="0"/></return></if>
     <let name="a"><read><add><register name="left"/><literal value="1"/></add></read></let>
     <let name="b"><read><add><register name="right"/><literal value="1"/></add></read></let>
+    <if><ge><register name="tag"/><literal value="32"/></ge>
+      <return><eq><compare-words><register name="a"/><register name="b"/><literal value="4"/></compare-words><literal value="1"/></eq></return></if>
     <if><eq><register name="tag"/><literal value="4"/></eq>
       <if><register name="ascii"/><return><call name="ascii_equal"><register name="a"/><register name="b"/></call></return></if>
       <return><call name="string_eq"><register name="a"/><register name="b"/></call></return>
@@ -25,7 +28,10 @@
   </function>
   <function name="tag_hash" params="ref ascii">
     <let name="value"><read><add><register name="ref"/><literal value="1"/></add></read></let>
-    <if><eq><call name="equality_tag"><register name="ref"/></call><literal value="4"/></eq>
+    <let name="tag"><call name="equality_tag"><register name="ref"/></call></let>
+    <if><ge><register name="tag"/><literal value="32"/></ge>
+      <return><call name="text_hash"><register name="value"/><literal value="0"/></call></return></if>
+    <if><eq><register name="tag"/><literal value="4"/></eq>
       <return><call name="text_hash"><register name="value"/><register name="ascii"/></call></return>
     </if><return><register name="value"/></return>
   </function>

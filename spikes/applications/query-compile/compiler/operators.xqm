@@ -1,4 +1,5 @@
 module namespace op="urn:sxml:compiler:operators";
+import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
@@ -15,6 +16,7 @@ declare function op:mixed($n,$name,$l,$r,$type) {
  if (v:is($l?type)) then v:dispatch(ir:local($n,'leftOperand'),$l,$type,function($one){op:mixed($n,$name,$one,$r,$type)})
  else if (v:is($r?type)) then v:dispatch(ir:local($n,'rightOperand'),$r,$type,function($one){op:mixed($n,$name,$l,$one,$type)})
  else if ($type='bool' and (every $t in ($l?type,$r?type) satisfies $t=('#node','string','#untyped'))) then op:scalar($n,$name,$l,$r)
+ else if ($type='bool' and $l?type=$cal:types and $r?type=$cal:types and cal:matches($l?type,$r?type)) then op:scalar($n,$name,$l,$r)
  else if ($l?type=$r?type and ($type='bool' or $l?type='u32')) then op:scalar($n,$name,$l,$r)
  else ir:bind($n,$type,(),<fail>{ir:lit(100)}</fail>)
 };
@@ -31,6 +33,8 @@ declare function op:scalar($n,$name,$l,$r) {
  else if ($cmp and (every $t in $types satisfies $t=('#document','#node','#atomized-node','#uri','#ncname','#untyped','string')) and
           not(every $t in $types satisfies $t='string')) then
      op:scalar($n,$name,s:string($n,$l),s:string($n,$r))
+ else if ($cmp and $l?type=$cal:types and $r?type=$cal:types and cal:matches($l?type,$r?type)) then
+   ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {<compare-words>{$args,ir:lit(4)}</compare-words>,ir:lit(1)})
  else if ($types=('f32','f64')) then fp:binary($name,$l,$r)
  else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))
  else if ($cmp and $l?type=('u32','bool')) then ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {$args})

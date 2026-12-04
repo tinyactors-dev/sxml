@@ -1,4 +1,5 @@
 module namespace d="urn:sxml:compiler:deep-equal";
+import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
@@ -55,6 +56,7 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
                         $next||$i,$interface,($seen,$l||'/'||$r))
           return <if>{ir:reg($out),$v?steps}<set name="{$out}">{$v?value}</set></if>),ir:reg($out))
  else if (($left and m:is-table($r)) or ($right and m:is-table($l))) then error((),'Mixed map layouts require a shared key projection')
+ else if ($l=$cal:types and $r=$cal:types and cal:matches($l,$r)) then d:bool(<eq><compare-words>{$x,$y,ir:lit(4)}</compare-words>{ir:lit(1)}</eq>)
  else if ($l=$r and $l='#qname') then d:bool(ir:eq('#qname',$x,$y))
  else if ($l=$r and $l=('bool','u32','string')) then d:bool(ir:eq($l,$x,$y))
  else if ($l=('u32','f32','f64') and $r=('u32','f32','f64')) then

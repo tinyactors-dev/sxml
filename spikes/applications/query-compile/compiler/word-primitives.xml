@@ -45,7 +45,12 @@ function fp_pack64(c, value) {
 }
 ]]></text>
   <text target="c" part="header">#include &lt;stdint.h&gt;
-typedef struct { uint32_t *p, cap, error, depth; } Ctx;
+typedef struct {
+    uint32_t *p, cap, error, depth;
+#ifdef APP_HAS_EVALUATION_CLOCK
+    uint32_t instant;
+#endif
+} Ctx;
 static uint32_t bad(Ctx *c, uint32_t e) { if (!c-&gt;error) c-&gt;error=e; return 0; }
 static uint32_t rd(Ctx *c,uint32_t a) {
     return a&gt;=2 &amp;&amp; a&lt;c-&gt;p[0] ? c-&gt;p[a] : bad(c,1);

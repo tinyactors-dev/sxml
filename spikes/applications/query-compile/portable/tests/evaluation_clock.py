@@ -17,11 +17,13 @@ with tempfile.TemporaryDirectory() as tmp:
     out=root/'out'
     make(root,out,'checked')
     assert json.loads((out/'interface.json').read_text())['clock']=='unix-milliseconds'
-    for ms in [0,-1,1,-2203977601234,4294967296,946684800123,-(1<<63),(1<<63)-1]:
+    instants = [0, -1, 1, 10, 100, -2203977601234, 4294967296, 946684800123,
+               951782400000, -62167219200000, -(1<<63), (1<<63)-1]
+    for ms in instants:
         (root/'oracle.xq').write_text(f'''let $v := unix-dateTime({ms})
             return serialize(array{{($v,xs:time($v),xs:date($v),true(),true()) ! string(.)}},map{{"method":"json"}})''')
         expected=json.loads(execute([SXML,'xquery','--method=text',root/'oracle.xq']))
         raw=execute(['node',TEST/'targets.mjs',out],input=b'[0]',env={**os.environ,'PARITY_TEST_UNIX_MS':str(ms)})
         assert json.loads(raw)==[expected],(ms,raw,expected)
     subprocess.run(['node',TEST/'evaluation_clock.mjs',out],check=True)
-    print('Eight signed 64-bit instants replayed identically on C, JS and Wasm')
+    print(f'{len(instants)} signed 64-bit instants replayed identically on C, JS and Wasm')

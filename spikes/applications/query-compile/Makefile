@@ -59,3 +59,7 @@ check-stylesheet-parameters:
 .PHONY: check-string-search
 check-string-search:
 	python3 compiler/tests/string-search.py
+
+.PHONY: check-clock
+check-clock:
+	python3 portable/tests/evaluation_clock.py

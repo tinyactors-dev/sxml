@@ -1,0 +1,47 @@
+<intrinsics>
+  <text part="header"><![CDATA[
+#define APP_HAS_EVALUATION_CLOCK 1
+uint32_t app_run_at(uint32_t *words,uint32_t capacity,uint32_t input,uint32_t unix_ms_low,uint32_t unix_ms_high);
+#if defined(__STDC_HOSTED__) && __STDC_HOSTED__ && defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#include <time.h>
+static inline uint32_t app_run_now(uint32_t *words,uint32_t capacity,uint32_t input) {
+    struct timespec now;
+    if (timespec_get(&now,TIME_UTC)!=TIME_UTC) return app_run(words,capacity,input);
+    uint64_t ms=(uint64_t)now.tv_sec*UINT64_C(1000)+(uint64_t)(now.tv_nsec/1000000);
+    return app_run_at(words,capacity,input,(uint32_t)ms,(uint32_t)(ms>>32));
+}
+#endif
+]]></text>
+  <text part="js"><![CDATA[
+function sampleClock(value) {
+    if (typeof value==="function") value=value();
+    if (value===undefined) value=Date.now();
+    if (value===null) return null;
+    if (typeof value!=="bigint" && !Number.isSafeInteger(value))
+        throw TypeError("expected integer Unix milliseconds");
+    const ms=BigInt(value);
+    if (BigInt.asIntN(64,ms)!==ms) throw RangeError("Unix milliseconds outside signed 64-bit range");
+    return [Number(BigInt.asUintN(32,ms)),Number(BigInt.asUintN(32,ms>>32n))];
+}
+]]></text>
+  <text part="wide" target="c"><![CDATA[
+static uint32_t divmod_u64(Ctx *c,uint32_t high,uint32_t low,uint32_t d) {
+    if (!d) return bad(c,105);
+    uint64_t n=((uint64_t)high<<32)|low, q=n/d;
+    uint32_t out=alloc(c,3);
+    wr(c,out,(uint32_t)(q>>32)); wr(c,out+1,(uint32_t)q); wr(c,out+2,(uint32_t)(n%d));
+    return out;
+}
+]]></text>
+  <text part="wide" target="js"><![CDATA[
+function divmod_u64(c,high,low,d) {
+    if (!d) return bad(c,105);
+    const qHigh=Math.floor(high/d);
+    // Two 16-bit limbs keep every intermediate integer below 2^48.
+    const mid=(high%d)*65536+(low>>>16), tail=(mid%d)*65536+(low&65535);
+    const out=alloc(c,3);
+    wr(c,out,qHigh); wr(c,out+1,Math.floor(mid/d)*65536+Math.floor(tail/d)); wr(c,out+2,tail%d);
+    return out;
+}
+]]></text>
+</intrinsics>

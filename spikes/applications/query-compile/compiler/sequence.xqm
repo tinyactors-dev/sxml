@@ -1,4 +1,5 @@
 module namespace s="urn:sxml:compiler:sequence";
+import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
@@ -129,6 +130,7 @@ declare function s:string($n,$v) {
  return if (v:is($t)) then v:dispatch($out||'Union',$v,'string',function($a){s:string($n,$a)})
  else if ($t=('string','#uri','#ncname','#untyped')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
  else if ($t=('#node','#document','#atomized-node')) then ir:val('string',$v?steps,ir:read(ir:read($v?value,0),5))
+ else if ($t=$cal:types) then cal:string($n,$v)
  else if ($t='#qname') then
    let $prefix:=ir:read($v?value,2),$local:=ir:read($v?value,1)
    return ir:val('string',($v?steps,<let name="{$out}">{$local}</let>,
@@ -177,7 +179,7 @@ declare function s:type-test($v,$item,$occ,$interface,$details) {
  let $one:=s:item($v?type),$n:=s:size($v),$empty:=$occ=('1','3','5','7'),
      $known:=('any','jnode','item','atomic','numeric','string','integer','decimal','float','double','boolean','map','array','function',
               'node','element','document','attribute','text','comment','processing_instruction','processing-instruction','namespace',
-              'untypedAtomic','anyURI','NCName','Name','token','normalizedString','qname','date','dateTime','time','duration','yearMonthDuration','dayTimeDuration','hexBinary','base64Binary')
+              'untypedAtomic','anyURI','NCName','Name','token','normalizedString','qname','date','dateTime','dateTimeStamp','time','duration','yearMonthDuration','dayTimeDuration','hexBinary','base64Binary')
  return if (not($item=$known)) then error((),'Unsupported instance test type '||$item)
  else if (v:is($one) and v:members($one)='#node' and map:contains($nodeir:kinds,replace($item,'-','_'))) then
     let $many:=starts-with($v?type,'seq:'),

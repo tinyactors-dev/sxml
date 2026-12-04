@@ -124,7 +124,9 @@ if [[ $target = wasm || $target = all ]]; then
     if [[ -n ${request[5]} ]]; then
         memory=(-Wl,-z,stack-size=262144 "-Wl,--initial-memory=$((request[5]*65536))" "-Wl,--max-memory=$((request[6]*65536))")
     fi
-    "${ZIG:-zig}" cc -target wasm32-freestanding "$opt" -ffreestanding -ffp-contract=off -fno-math-errno -nostdlib -fno-builtin "$stage/app.c" "${memory[@]}" -Wl,--no-entry -Wl,--export=app_run -Wl,--export=app_init -Wl,--export-memory -Wl,--export=__heap_base -Wl,--strip-all -o "$stage/app.wasm"
+    exports=(-Wl,--export=app_run -Wl,--export=app_init)
+    if [[ $(<"$stage/app.h") = *"#define APP_HAS_EVALUATION_CLOCK 1"* ]]; then exports+=(-Wl,--export=app_run_at); fi
+    "${ZIG:-zig}" cc -target wasm32-freestanding "$opt" -ffreestanding -ffp-contract=off -fno-math-errno -nostdlib -fno-builtin "$stage/app.c" "${memory[@]}" -Wl,--no-entry "${exports[@]}" -Wl,--export-memory -Wl,--export=__heap_base -Wl,--strip-all -o "$stage/app.wasm"
     artifacts+=(app.wasm)
 fi
 if [[ $target = js || $target = all ]]; then

@@ -3,7 +3,8 @@ import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 
 (: The tags are powers of two so that sequence type tests can use a single mask.
  : A cell is immutable. Widening its static set of alternatives costs no words. :)
-declare variable $v:tags:=map{'bool':1,'u32':2,'string':4,'#node':8,'#untyped':16};
+declare variable $v:tags:=map{'bool':1,'u32':2,'string':4,'#node':8,'#untyped':16,
+    '#utc-dateTimeStamp':32,'#utc-dateTime':64,'#utc-date':128,'#utc-time':256};
 declare function v:is($t) {starts-with($t,'#union/')} ;
 declare function v:members($t) {if (v:is($t)) then tokenize(substring-after($t,'/'),'\+') else $t};
 declare function v:join($types) {

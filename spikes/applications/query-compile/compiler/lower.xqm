@@ -1,4 +1,5 @@
 module namespace c="urn:sxml:compiler:lower";
+import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace fold="urn:sxml:compiler:fold" at "fold.xqm";
 import module namespace search="urn:sxml:compiler:search" at "search.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
@@ -441,6 +442,8 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
  else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and m:is-table($t)) and count($args)=1) then
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
+ else if ($fn=('current-dateTime','current-date','current-time') and empty($args)) then cal:current($n,$fn)
+ else if ($fn='dateTime' and count($args)=2 and $t='#utc-date' and $args[2]?type='#utc-time') then cal:combine($n,$first,$args[2])
  else if ($fn='root' and count($args) le 1) then
     let $node:=if (exists($args)) then $first else $env('.'),
         $item:=s:item($node?type)
@@ -607,7 +610,7 @@ declare function c:argument($value,$parameter,$ctx) {
              else if (layout:fits($atom?type,$item,$occ,$ctx?interface) or v:is($type) or
                  $type=('#error','#empty') or layout:fits($type,$item,'2',$ctx?interface)) then
                s:coerce($n,$atom,$item,$occ,$ctx?interface)
-             else if ($type=('u32','bool','string','f32','f64','#qname','#uri','#ncname') and
+             else if ($type=('u32','bool','string','f32','f64','#qname','#uri','#ncname',$cal:types) and
                       $item=('integer','decimal','numeric','float','double','string','boolean','qname','anyURI','map','array','node','function')) then
                let $many:=starts-with($atom?type,'seq:'),$allows-empty:=$occ=('1','3','5','7')
                return if ($many and $allows-empty) then ir:val('seq:#empty',($atom?steps,<if>{s:size($atom)}
