@@ -25,3 +25,34 @@ declare function arr:items($n,$array,$interface) {
  return if (starts-with($item,'seq:')) then s:iterate($n,'map',$members,function($v,$p,$size){$v},$interface)
         else $members
 };
+
+declare function arr:split($n,$array,$interface) {
+ let $member:=ir:member($array?type),$source:=map:put($array,'type','seq:'||$member)
+ return s:iterate($n,'map',$source,function($item,$p,$size){
+   ir:record(document{<member/>}/*,$array?type,$item,true())
+ },$interface)
+};
+
+declare function arr:join($n,$source,$interface) {
+ let $type:=s:item($source?type)
+ return if ($source?type='seq:#empty') then map:put($source,'type','array:#empty')
+ else if (starts-with($source?type,'array:')) then $source
+ else if (starts-with($type,'array:')) then
+   let $members:=s:iterate($n,'map',$source,function($array,$p,$size){
+     map:put($array,'type','seq:'||ir:member($type))
+   },$interface)
+   return map:put($members,'type',$type)
+ else if (starts-with($source?type,'seq:')) then
+   ir:val('array:#empty',($source?steps,<if>{s:size($source)}<let name="{ir:local($n,'badArray')}"><fail>{ir:lit(100)}</fail></let></if>),<string value=""/>)
+ else ir:bind($n,'#error',$source?steps,<fail>{ir:lit(100)}</fail>)
+};
+
+(: Each recursion removes a statically known array layer. At the leaves,
+ : maps and nodes retain their identity, and member sequences concatenate. :)
+declare function arr:flatten($n,$source,$interface) {
+ if (starts-with($source?type,'array:')) then
+   arr:flatten(document{<nested/>}/*,arr:items($n,$source,$interface),$interface)
+ else if (starts-with(s:item($source?type),'array:')) then
+   s:iterate($n,'map',$source,function($array,$p,$size){arr:flatten(document{<nested/>}/*,$array,$interface)},$interface)
+ else $source
+};

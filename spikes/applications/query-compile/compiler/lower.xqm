@@ -620,6 +620,9 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
  else if ($fn=('all-equal','all-different','distinct-values','duplicate-values') and count($args)=(1,2)) then
     dist:run($n,$fn,c:atomize($n,$first,$ctx),if (count($args)=2) then c:argument($args[2],<parameter type="string" occurrence="3"/>,$ctx) else ())
  else if ($fn='data' and count($args)=1) then c:atomize($n,$first,$ctx)
+ else if ($fn='array:flatten' and count($args)=1) then arr:flatten($n,$first,$ctx?interface)
+ else if ($fn='array:join' and count($args)=1) then arr:join($n,$first,$ctx?interface)
+ else if ($fn='array:split' and count($args)=1 and starts-with($t,'array:')) then arr:split($n,$first,$ctx?interface)
  else if ($fn='array:items' and starts-with($t,'array:') and count($args)=1) then arr:items($n,$first,$ctx?interface)
  else if ($fn='array:append' and $t='array:#empty' and count($args)=2) then
    ir:bind($n,'array:'||$args[2]?type,$steps,ir:call('append_one',$values))

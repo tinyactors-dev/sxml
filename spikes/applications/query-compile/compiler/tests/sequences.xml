@@ -1,4 +1,12 @@
 <cases>
+  <case name="array-membership-boundaries" result="seq:string"><body><![CDATA[
+    let $a:=[$s, (), reverse($s)], $split:=array:split($a), $joined:=array:join($split)
+    return (string(count($split)), string(array:size($joined)), string(deep-equal($joined,$a)),
+      string(array:size(array:join(()))), string(count(array:split([]))),
+      string(count(array:split([()]))), string(count(array:flatten(([[$s]], [[$s]])))),
+      string(deep-equal(array:flatten([map{'n':count($s)}]),map{'n':count($s)})),
+      string-join(array:flatten([$a, $joined]) ! string(.), ','))
+  ]]></body></case>
   <case name="lexical-node-names" language="xquery" result="seq:string"><body><![CDATA[
     let $n:=string(count($s)), $lex:=concat(' Q{  urn:  t  }p:k',$n,'  '),
         $raw:=concat('xml:k',$n),$node:=element {$lex} { attribute {$raw} {'x'} }
