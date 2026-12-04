@@ -1,5 +1,49 @@
 <?xml version='1.0' encoding='utf-8'?>
 <intrinsics>
+  <text target="c" part="float"><![CDATA[
+#include <float.h>
+_Static_assert(FLT_RADIX == 2 && FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53 &&
+               FLT_MAX_EXP == 128 && DBL_MAX_EXP == 1024 &&
+               sizeof(float) == 4 && sizeof(double) == 8, "requires binary32 and binary64");
+typedef union { float f; uint32_t bits; } Binary32;
+typedef union { double d; uint64_t bits; } Binary64;
+static float fp_unpack32(uint32_t bits) { return (Binary32){.bits = bits}.f; }
+static uint32_t fp_pack32(float value) { return (Binary32){.f = value}.bits; }
+static double fp_unpack64(Ctx *c, uint32_t p) {
+    uint64_t lo = rd(c, p), hi = rd(c, add(c, p, 1));
+    return (Binary64){.bits = (hi << 32) | lo}.d;
+}
+static uint32_t fp_pack64(Ctx *c, double value) {
+    uint64_t bits = (Binary64){.d = value}.bits;
+    uint32_t p = alloc(c, 2);
+    wr(c, p, (uint32_t)bits);
+    wr(c, p + 1, (uint32_t)(bits >> 32));
+    return p;
+}
+]]></text>
+  <text target="js" part="float"><![CDATA[
+const fpBits = new DataView(new ArrayBuffer(8));
+function fp_unpack32(bits) {
+    fpBits.setUint32(0, bits, true);
+    return fpBits.getFloat32(0, true);
+}
+function fp_pack32(value) {
+    fpBits.setFloat32(0, value, true);
+    return fpBits.getUint32(0, true);
+}
+function fp_unpack64(c, p) {
+    fpBits.setUint32(0, rd(c, p), true);
+    fpBits.setUint32(4, rd(c, add(c, p, 1)), true);
+    return fpBits.getFloat64(0, true);
+}
+function fp_pack64(c, value) {
+    const p = alloc(c, 2);
+    fpBits.setFloat64(0, value, true);
+    wr(c, p, fpBits.getUint32(0, true));
+    wr(c, p + 1, fpBits.getUint32(4, true));
+    return p;
+}
+]]></text>
   <text target="c" part="header">#include &lt;stdint.h&gt;
 typedef struct { uint32_t *p, cap, error, depth; } Ctx;
 static uint32_t bad(Ctx *c, uint32_t e) { if (!c-&gt;error) c-&gt;error=e; return 0; }

@@ -26,6 +26,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    return if (empty($v)) then <parenthesized_expression/>
    else typeswitch(exactly-one($v))
      case element(integer) return <integer_literal>{$v/@value/string()}</integer_literal>
+     case element(double) return <float_bits format="f64">{$v/@lo/string(),$v/@hi/string()}</float_bits>
      case element(boolean) return local:call(if ($v/@value='1') then 'true' else 'false',())
      case element(string) return <decoded_string>{bin:decode-string(xs:hexBinary($v/@hex))}</decoded_string>
      default return error((),'Unsupported checked constant '||name($v))
@@ -36,9 +37,11 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    return if ($g/@external='1') then local:typed($g,local:var('boundary'))
           else error((),'Unsupported checked global '||$g/@variable)
  case 'conditional' return <if_expression>{$args()}</if_expression>
+ case 'unary' return <unary_expression op="{$n/@op}">{$args()}</unary_expression>
+ case 'cast' return local:call('xs:'||$n/@type,$args())
  case 'dynamic_call' return <dynamic_function_call>{local:expr($a,$unit,$stack)}<arguments>{tail($n/*) ! local:expr(.,$unit,$stack)}</arguments></dynamic_function_call>
  case 'binary' return
-   let $op:=string($n/@op),$ops:=map{'add':'plus','subtract':'minus','multiply':'multiply','integer_divide':'integer_divide','modulo':'modulo'}
+   let $op:=string($n/@op),$ops:=map{'add':'plus','subtract':'minus','multiply':'multiply','divide':'divide','integer_divide':'integer_divide','modulo':'modulo'}
    return if ($op='concatenate') then local:call('concat',$args())
      else if (map:contains($ops,$op)) then <additive_expression op="{$ops($op)}">{$args()}</additive_expression>
      else if (starts-with($op,'value_') or starts-with($op,'general_')) then <comparison_expression op="{$op}">{$args()}</comparison_expression>

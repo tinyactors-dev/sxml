@@ -1,6 +1,7 @@
 module namespace c="urn:sxml:compiler:lower";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
+import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 
 declare function c:text($n) {
  let $s:=string($n),$q:=substring($s,1,1)
@@ -52,6 +53,14 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    else if (starts-with($hint,'seq:')) then ir:record($n,$hint,(),true()) else error((),'Empty sequence needs a sequence layout')
  case 'integer_literal' return if (xs:integer($n) ge 0 and xs:integer($n) le 4294967295) then ir:val('u32',(),ir:lit(xs:integer($n))) else error((),'Integer exceeds declared u32')
  case 'decoded_string' return ir:val('string',(),<string value="{string($n)}"/>)
+ case 'double_literal' return fp:literal($n,'f64',fp:words('f64',xs:double($n)))
+ case 'float_bits' return fp:literal($n,string($n/@format),tokenize(string($n),' ') ! xs:integer(.))
+ case 'unary_expression' return
+   let $v:=c:expr($a,$env,$ctx,$hint,''),$op:=($n/@op,if ($n/@detail='25') then 'minus' else if ($n/@detail='24') then 'plus' else ())[1]
+   return if ($op='plus' and $v?type=('u32','f32','f64')) then $v
+     else if ($op='minus' and $v?type=('f32','f64')) then ir:val($v?type,$v?steps,
+        <fp-kernel format="{$v?type}"><fp-negate format="{$v?type}">{fp:operand($v,$v?type)}</fp-negate></fp-kernel>)
+     else error((),'Unsupported unary '||$op||' on '||$v?type)
  case 'checked_type' return
    let $v:=c:expr($a,$env,$ctx,$hint,$tail)
    return if (layout:fits($v?type,string($n/@item),string($n/@occurrence),$ctx?interface)) then $v else error((),'Unsupported conversion from '||$v?type||' to '||$n/@item)
@@ -79,7 +88,9 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    let $l:=c:expr($a,$env,$ctx,'',''),$r:=c:expr($b,$env,$ctx,'',''),$op:=string($n/@op),
        $ops:=map{'plus':'add','minus':'sub','multiply':'mul','integer_divide':'div','idiv':'div','modulo':'mod',
        'value_less':'lt','value_greater':'gt','value_less_or_equal':'le','value_greater_or_equal':'ge'},
-       $v:=if ($op='general_equal' and $l?type='string' and $r?type='seq:string') then ir:call('contains_string',($r?value,$l?value))
+       $floating:=($l?type,$r?type)=('f32','f64'),
+       $v:=if ($floating) then ()
+           else if ($op='general_equal' and $l?type='string' and $r?type='seq:string') then ir:call('contains_string',($r?value,$l?value))
            else if ($op='general_equal' and $r?type='string' and $l?type='seq:string') then ir:call('contains_string',($l?value,$r?value))
            else if ($op='general_equal' and (starts-with($l?type,'seq:') or starts-with($r?type,'seq:'))) then
               let $lt:=replace($l?type,'^seq:',''), $rt:=replace($r?type,'^seq:','')
@@ -92,7 +103,8 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
              let $eq:=ir:eq($l?type,$l?value,$r?value) return if ($op='value_not_equal') then <not>{$eq}</not> else $eq
            else if ($l?type='u32' and map:contains($ops,$op)) then element {$ops($op)} {$l?value,$r?value}
            else error((),'Unsupported operator '||$op)
-   return ir:bind($n,if ($tag='comparison_expression') then 'bool' else 'u32',($l?steps,$r?steps),$v)
+   return if ($floating) then fp:binary($op,$l,$r)
+          else ir:bind($n,if ($tag='comparison_expression') then 'bool' else 'u32',($l?steps,$r?steps),$v)
  case 'lookup_expression' return
    let $s:=c:expr($a,$env,$ctx,'',''),$key:=$b/*[1],$fields:=$ctx?interface/record[@name=$s?type]/field,
        $i:=index-of($fields/@name/string(),string($key))
@@ -126,7 +138,17 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
           else let $result:=ir:record($n,string($record/@name),$cells,false())
                return ir:val($result?type,($args?steps,$result?steps),$result?value)
  case 'sequence_expression' case 'simple_map_expression' return c:gather($n,$env,$ctx,$hint)
- case 'function_call' return c:call($n,$env,$ctx,$hint,$tail)
+ case 'function_call' return
+   if (string($a)=('xs:float','xs:double') and count($b/*)=1) then
+     let $format:=if (string($a)='xs:float') then 'f32' else 'f64',$arg:=$b/*[1]
+     return if ($arg/self::string_literal or $arg/self::decoded_string or $arg/self::decimal_literal) then
+        let $value:=if ($arg/self::decimal_literal) then xs:decimal($arg) else c:text($arg)
+        return fp:literal($n,$format,fp:words($format,$value))
+      else let $v:=c:expr($arg,$env,$ctx,'','')
+           return if ($v?type=$format) then $v else if ($v?type=('u32','f32','f64')) then
+              ir:val($format,$v?steps,<fp-kernel format="{$format}"><fp-cast format="{$format}">{fp:operand($v,$format)}</fp-cast></fp-kernel>)
+              else error((),'Unsupported floating conversion from '||$v?type)
+   else c:call($n,$env,$ctx,$hint,$tail)
  default return error((),'Unsupported '||$tag||' on line '||$n/@line)
 };
 

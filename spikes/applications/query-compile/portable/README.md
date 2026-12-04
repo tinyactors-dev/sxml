@@ -113,7 +113,7 @@ The checked frontend preserves binary32 and binary64 constants, signed zero, sub
 The unboxed frontend combines arithmetic on typed float operands into native expressions. The following example subtracts two binary32 readings and then applies a binary64 scale. The subtraction rounds before the multiplication. Running the application with raw 16777216, offset −1 and scale 0.5 yields 8388608. [Query](../examples/checked/calibration/calibrate.xqm) · [Interface](../examples/checked/calibration/app.xml)
 
 ```sh
-./compile-reference examples/checked/calibration --target all --explain --out build/calibration
+./sxml compile examples/checked/calibration --target all --explain --out build/calibration
 node --input-type=module -e 'import {run} from "./build/calibration/app.mjs"; console.log(run({raw:16777216,offset:-1,scale:0.5}))'
 ```
 

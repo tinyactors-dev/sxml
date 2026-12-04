@@ -1,4 +1,5 @@
 module namespace e="urn:sxml:compiler:emit";
+import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 declare variable $e:nl := codepoints-to-string(10);
 declare variable $e:primitives := doc('word-primitives.xml')/intrinsics;
 declare variable $e:ops := map{'eq':'==','ne':'!=','lt':'&lt;','le':'&lt;=','gt':'>','ge':'>=','and':'&amp;&amp;'};
@@ -16,6 +17,13 @@ declare function e:expr($n as element(),$js as xs:boolean) as xs:string {
   return switch ($k)
     case 'literal' return e:word(string($n/@value))||(if ($js) then '' else 'u')
     case 'register' return 'v_'||e:id($n/@name)
+    case 'fp-kernel' return
+      let $real:=fp:real(exactly-one($n/*),$js,function($v){e:expr($v,$js)})
+      return switch(string($n/@format))
+        case 'f32' return 'fp_pack32('||$real||')'
+        case 'f64' return 'fp_pack64(c,'||$real||')'
+        case 'bool' return (if ($js) then '+' else '')||$real
+        default return error((),'Invalid floating result format')
     default return
       let $xs := $n/* ! e:expr(.,$js)
       return if (map:contains($e:ops,$k)) then $p||'('||$xs[1]||' '||$e:ops($k)||' '||$xs[2]||')'
@@ -69,6 +77,7 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
       $limit:=2+count($words),$entry:='f_'||e:id($p/@entry)
   return string-join((
     $e:primitives/text[@target=$target][@part='header']/string(),
+    if ($functions//fp-kernel) then $e:primitives/text[@target=$target][@part='float']/string() else (),
     for $part in ('copy','compare') where exists($functions//*[local-name()=$part||'-words'])
     return $e:primitives/text[@target=$target][@part=$part]/string(),
     if ($js) then () else $functions ! (e:signature(.,false(),'f_')||';'),

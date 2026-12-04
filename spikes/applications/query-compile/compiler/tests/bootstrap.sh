@@ -63,3 +63,19 @@ XQ
 if "$here/sxml" compile "$work/input" --target js --out "$work/out" 2>"$work/error"; then exit 1; fi
 [[ $(<"$work/error") = *'compatible external input'* ]]
 echo 'Checked main query passed all targets and rejected an incompatible input layout.'
+"$here/sxml" compile "$here/examples/checked/calibration" --target all --out "$work/out"
+"$CC" -I "$work/out" "$here/portable/tests/native.c" "$work/out/libapp.a" -o "$work/out/native"
+result=$(echo '[{"raw":16777216,"offset":-1,"scale":0.5},{"raw":1.5,"offset":-3.5,"scale":0.1}]' | node "$here/portable/tests/targets.mjs" "$work/out")
+[[ $result = '[8388608,0.5]' ]]
+cat > "$work/input/app.xml" <<'XML'
+<application><interface entry="run"><function name="run" params="f64" result="array:bool"/></interface><query source="main.xq"/></application>
+XML
+cat > "$work/input/main.xq" <<'XQ'
+declare variable $x as xs:double external;
+[1e0 div $x eq xs:double("-INF"), $x div $x ne $x div $x, xs:double(xs:float($x)) eq $x]
+XQ
+"$here/sxml" compile "$work/input" --target all --out "$work/out"
+"$CC" -I "$work/out" "$here/portable/tests/native.c" "$work/out/libapp.a" -o "$work/out/native"
+result=$(echo '[-0,0,1.5,16777217,5e-324]' | node "$here/portable/tests/targets.mjs" "$work/out")
+[[ $result = '[[true,true,true],[false,true,true],[false,false,true],[false,false,false],[false,false,false]]' ]]
+echo 'Mixed precision, signed zero, NaN, subnormal input and binary32 rounding passed on all three targets.'

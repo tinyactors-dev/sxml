@@ -16,6 +16,7 @@ The shell driver invokes the installed tools and stages artifacts. SXML's existi
 | Evaluate closed module globals and allocate their words | [static-query.xq](static-query.xq), [constants.xqm](constants.xqm) |
 | Translate checked main queries and verify XDM boundary types | [checked.xq](checked.xq), [layout.xqm](layout.xqm) |
 | Infer expression layouts and lower library functions | [program.xq](program.xq), [lower.xqm](lower.xqm) |
+| Specialize binary32 and binary64 expressions to native target arithmetic | [float.xqm](float.xqm) |
 | Resolve the constant pool | [resolve-constants.xsl](resolve-constants.xsl) |
 | Emit C and JavaScript from word IR | [emit.xqm](emit.xqm) |
 
