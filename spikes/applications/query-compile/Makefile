@@ -63,3 +63,7 @@ check-string-search:
 .PHONY: check-clock
 check-clock:
 	python3 portable/tests/evaluation_clock.py
+
+.PHONY: check-case-mapping
+check-case-mapping:
+	python3 compiler/tests/case-mapping.py

@@ -5,4 +5,8 @@
   <xsl:template match="program//string">
     <literal value="{exactly-one(key('strings',string(@value)))/@ref}"/>
   </xsl:template>
+  <xsl:key name="tables" match="pool/table" use="@name"/>
+  <xsl:template match="program//table-ref">
+    <literal value="{exactly-one(key('tables',string(@name)))/@ref}"/>
+  </xsl:template>
 </xsl:stylesheet>

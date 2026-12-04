@@ -1,0 +1,46 @@
+<library>
+  <!-- Binary search the changed non-ASCII characters. A direct mapping is a
+       Unicode scalar. Higher values refer to a length-prefixed expansion. -->
+  <function name="case_mapping" params="table cp upper">
+    <if><lt><register name="cp"/><literal value="128"/></lt>
+      <if><register name="upper"/>
+        <if><and><ge><register name="cp"/><literal value="97"/></ge><le><register name="cp"/><literal value="122"/></le></and>
+          <return><sub><register name="cp"/><literal value="32"/></sub></return></if>
+        <else><if><and><ge><register name="cp"/><literal value="65"/></ge><le><register name="cp"/><literal value="90"/></le></and>
+          <return><add><register name="cp"/><literal value="32"/></add></return></if></else>
+      </if><return><register name="cp"/></return></if>
+    <let name="lo"><literal value="0"/></let><let name="hi"><read><register name="table"/></read></let>
+    <while><lt><register name="lo"/><register name="hi"/></lt>
+      <let name="mid"><div><add><register name="lo"/><register name="hi"/></add><literal value="2"/></div></let>
+      <let name="row"><add><add><register name="table"/><literal value="1"/></add><mul><register name="mid"/><literal value="2"/></mul></add></let>
+      <let name="key"><read><register name="row"/></read></let>
+      <if><eq><register name="key"/><register name="cp"/></eq><return><read><add><register name="row"/><literal value="1"/></add></read></return></if>
+      <if><lt><register name="cp"/><register name="key"/></lt><set name="hi"><register name="mid"/></set>
+        <else><set name="lo"><add><register name="mid"/><literal value="1"/></add></set></else></if>
+    </while><return><register name="cp"/></return>
+  </function>
+  <!-- The first pass measures the exact allocation. The second writes into it. -->
+  <function name="case_pass" params="text table upper out">
+    <let name="size"><read><register name="text"/></read></let>
+    <let name="i"><literal value="0"/></let><let name="written"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="size"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="cp"><call name="case_mapping"><register name="table"/><index><register name="text"/><register name="i"/></index><register name="upper"/></call></let>
+      <if><lt><register name="cp"/><literal value="1114112"/></lt>
+        <set name="written"><add><register name="written"/><literal value="1"/></add></set>
+        <if><register name="out"/><write><add><register name="out"/><register name="written"/></add><register name="cp"/></write></if>
+        <else>
+          <let name="expansion"><add><register name="table"/><sub><register name="cp"/><literal value="1114112"/></sub></add></let>
+          <let name="n"><read><register name="expansion"/></read></let>
+          <if><register name="out"/><copy-words><add><register name="out"/><register name="written"/></add><register name="expansion"/><register name="n"/></copy-words></if>
+          <set name="written"><add><register name="written"/><register name="n"/></add></set>
+        </else></if>
+    </while><return><register name="written"/></return>
+  </function>
+  <function name="case_text" params="text table upper">
+    <let name="size"><call name="case_pass"><register name="text"/><register name="table"/><register name="upper"/><literal value="0"/></call></let>
+    <let name="out"><alloc><add><register name="size"/><literal value="1"/></add></alloc></let>
+    <write><register name="out"/><call name="case_pass"><register name="text"/><register name="table"/><register name="upper"/><register name="out"/></call></write>
+    <return><register name="out"/></return>
+  </function>
+</library>

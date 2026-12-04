@@ -1,0 +1,127 @@
+<conformance revision="596e2308c1dcc58838905a54b21650d1e04d8503" targets="all" passed="308" failed="56" skipped="53" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="fn/contains" passed="60" failed="7" skipped="15">
+    <skipped case="K-ContainsFunc-3-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="K-ContainsFunc-4-dyn">standalone external declaration requires environment binding</skipped>
+    <failed case="K2-ContainsFunc-1">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for lower-case(string)</failed>
+    <failed case="K2-ContainsFunc-2">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for upper-case(string)</failed>
+    <failed case="K2-ContainsFunc-3">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for lower-case(string)</failed>
+    <failed case="K2-ContainsFunc-4">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for upper-case(string)</failed>
+    <failed case="K2-ContainsFunc-5">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for upper-case(string)</failed>
+    <failed case="K2-ContainsFunc-6">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for lower-case(string)</failed>
+    <skipped case="fn-contains-1-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-11-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-17-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-18-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-21">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-23">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-32">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-33">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-34">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-36">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-38">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-4-dyn">standalone external declaration requires environment binding</skipped>
+    <failed case="fn-contains-47">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for collation(map:seq:#node)</failed>
+    <skipped case="fn-contains-5-dyn">standalone external declaration requires environment binding</skipped>
+  </suite>
+  <suite name="fn/current-date" passed="14" failed="12" skipped="0">
+    <failed case="fn-current-date-11">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for timezone-from-date(#utc-date)</failed>
+    <failed case="fn-current-date-2">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for year-from-date(#utc-date)</failed>
+    <failed case="fn-current-date-21">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:yearMonthDuration(string)</failed>
+    <failed case="fn-current-date-22">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:date(string)</failed>
+    <failed case="fn-current-date-23">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for timezone-from-date(#utc-date)</failed>
+    <failed case="fn-current-date-3">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for month-from-date(#utc-date)</failed>
+    <failed case="fn-current-date-4">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for day-from-date(#utc-date)</failed>
+    <failed case="fn-current-date-5">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-date</failed>
+    <failed case="fn-current-date-6">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-date-7">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-date-9">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-date</failed>
+    <failed case="fn-current-time-24">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:date(#utc-dateTimeStamp)</failed>
+  </suite>
+  <suite name="fn/current-dateTime" passed="14" failed="13" skipped="0">
+    <failed case="fn-current-dateTime-11">lower.xqm:619:19: err:FOER0000: Unsupported function conversion from #utc-dateTimeStamp to choice-581</failed>
+    <failed case="fn-current-dateTime-2">lower.xqm:619:19: err:FOER0000: Unsupported function conversion from #utc-dateTimeStamp to choice-581</failed>
+    <failed case="fn-current-dateTime-21">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:yearMonthDuration(string)</failed>
+    <failed case="fn-current-dateTime-22">lower.xqm:619:19: err:FOER0000: Unsupported function conversion from #utc-dateTimeStamp to choice-581</failed>
+    <failed case="fn-current-dateTime-23">lower.xqm:619:19: err:FOER0000: Unsupported function conversion from #utc-dateTimeStamp to choice-581</failed>
+    <failed case="fn-current-dateTime-24">lower.xqm:619:19: err:FOER0000: Unsupported function conversion from #utc-dateTimeStamp to choice-581</failed>
+    <failed case="fn-current-dateTime-25">lower.xqm:619:19: err:FOER0000: Unsupported function conversion from #utc-dateTimeStamp to choice-581</failed>
+    <failed case="fn-current-dateTime-3">lower.xqm:619:19: err:FOER0000: Unsupported function conversion from #utc-dateTimeStamp to choice-581</failed>
+    <failed case="fn-current-dateTime-4">lower.xqm:619:19: err:FOER0000: Unsupported function conversion from #utc-dateTimeStamp to choice-581</failed>
+    <failed case="fn-current-dateTime-5">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-dateTimeStamp</failed>
+    <failed case="fn-current-dateTime-6">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-dateTime-9">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-dateTimeStamp</failed>
+    <failed case="fn-current-datetime-7">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+  </suite>
+  <suite name="fn/current-time" passed="14" failed="10" skipped="0">
+    <failed case="fn-current-time-11">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for timezone-from-time(#utc-time)</failed>
+    <failed case="fn-current-time-2">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for hours-from-time(#utc-time)</failed>
+    <failed case="fn-current-time-21">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for timezone-from-time(#utc-time)</failed>
+    <failed case="fn-current-time-22">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:time(#utc-dateTimeStamp)</failed>
+    <failed case="fn-current-time-3">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for minutes-from-time(#utc-time)</failed>
+    <failed case="fn-current-time-4">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for seconds-from-time(#utc-time)</failed>
+    <failed case="fn-current-time-5">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-time</failed>
+    <failed case="fn-current-time-6">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-time-7">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-time-9">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-time</failed>
+  </suite>
+  <suite name="fn/ends-with" passed="48" failed="7" skipped="15">
+    <failed case="K2-EndsWithFunc-1">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for lower-case(string)</failed>
+    <failed case="K2-EndsWithFunc-2">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for upper-case(string)</failed>
+    <failed case="K2-EndsWithFunc-3">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for lower-case(string)</failed>
+    <failed case="K2-EndsWithFunc-4">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for upper-case(string)</failed>
+    <failed case="K2-EndsWithFunc-5">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for upper-case(string)</failed>
+    <failed case="K2-EndsWithFunc-6">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for lower-case(string)</failed>
+    <skipped case="fn-ends-with-1-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-2-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-20-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-20-dyn2">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-21">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-23">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-3-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-32">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-4-dyn">standalone external declaration requires environment binding</skipped>
+    <failed case="fn-ends-with-42">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:date(string)</failed>
+    <skipped case="fn-ends-with-5-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-51">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-6-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-7-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-8-dyn">standalone external declaration requires environment binding</skipped>
+  </suite>
+  <suite name="fn/starts-with" passed="56" failed="7" skipped="6">
+    <failed case="K2-StartsWithFunc-1">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for lower-case(string)</failed>
+    <failed case="K2-StartsWithFunc-2">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for upper-case(string)</failed>
+    <failed case="K2-StartsWithFunc-3">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for lower-case(string)</failed>
+    <failed case="K2-StartsWithFunc-4">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for upper-case(string)</failed>
+    <failed case="K2-StartsWithFunc-5">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for upper-case(string)</failed>
+    <failed case="K2-StartsWithFunc-6">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for lower-case(string)</failed>
+    <skipped case="fn-starts-with-21">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-23">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-32">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-33">dependency feature advanced-uca-fallback</skipped>
+    <failed case="fn-starts-with-44">lower.xqm:540:43: err:FOER0000: Unsupported argument types or arity for xs:date(string)</failed>
+    <skipped case="fn-starts-with-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-51">dependency feature advanced-uca-fallback</skipped>
+  </suite>
+  <suite name="fn/substring-after" passed="51" failed="0" skipped="9">
+    <skipped case="fn-substring-after-23">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-after-24">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-after-26">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-after-31">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-33">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-42">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-43">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-51">dependency feature advanced-uca-fallback</skipped>
+  </suite>
+  <suite name="fn/substring-before" passed="51" failed="0" skipped="8">
+    <skipped case="fn-substring-before-23">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-before-24">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-before-26">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-before-31">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-33">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-42">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-51">dependency feature advanced-uca-fallback</skipped>
+  </suite>
+</conformance>

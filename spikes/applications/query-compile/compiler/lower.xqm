@@ -479,6 +479,11 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     },$ctx?interface)
  else if ($fn=('starts-with','ends-with','contains','substring-before','substring-after') and count($args)=(2,3)) then
     search:run($n,$fn,for $arg in $args return c:argument($arg,<parameter type="string" occurrence="3"/>,$ctx))
+ else if ($fn=('upper-case','lower-case') and count($args)=1) then
+    let $v:=c:argument($first,<parameter type="string" occurrence="3"/>,$ctx)
+    return if ($v?type='#error') then $v else
+      let $str:=s:string(document{<caseInput/>}/*,$v)
+      return ir:bind($n,'string',$str?steps,ir:call('case_text',($str?value,<table-ref name="{$fn}"/>,ir:lit(xs:integer($fn='upper-case')))))
  else if ($fn='normalize-space' and count($args)=1) then
    let $str:=s:string($n,$first) return ir:val('string',$str?steps,ir:call('normalize_space',$str?value))
  else if (($fn='index-of' and count($args)=(2,3)) or ($fn='atomic-equal' and count($args)=2)) then

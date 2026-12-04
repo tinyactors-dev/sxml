@@ -59,8 +59,12 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $strings:=distinct-values(($body,$calendar)//string/@value),
     $pool:=fold-left($strings,map{'pos':2+count($words),'rows':()},function($p,$s){
       map{'pos':$p?pos+1+string-length($s),'rows':($p?rows,<entry text="{$s}" ref="{$p?pos}" words="{string-join((string-length($s),string-to-codepoints($s)) ! string(.),' ')}"/>)}})
-let $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name)
+let $table-names:=distinct-values($body//table-ref/@name),
+    $tables:=if (empty($table-names)) then () else
+       for $name in $table-names return exactly-one(doc('case-tables.xml')/tables/table[@name=$name]),
+    $offsets:=for $t at $index in $tables return <table name="{$t/@name}" ref="{$pool?pos+sum(subsequence($tables,1,$index - 1)/@size ! xs:integer(.))}"/>,
+    $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name)
 return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
-else <draft><pool>{$pool?rows}</pool><program entry="{$linked?entry}">
-    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
-    <constants words="{normalize-space(string-join(($words,$pool?rows/@words),' '))}"/></program></draft>
+else <draft><pool>{$pool?rows,$offsets}</pool><program entry="{$linked?entry}">
+    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
+    <constants words="{normalize-space(string-join(($words,$pool?rows/@words,$tables ! string(@words)),' '))}"/></program></draft>
