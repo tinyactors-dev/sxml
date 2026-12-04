@@ -84,7 +84,10 @@ with TemporaryDirectory() as tmp:
         return ($d eq $real,$d lt $real,$d ge $real,$real gt $d,$real le $d,
           $d eq $f,$d lt $f,$d gt $f,deep-equal($real,$d),atomic-equal($d,$real),
           $d le $nan,$nan ge $d,$nan ne $d,$d lt xs:double('INF'),xs:double('-INF') lt $d,
-          16777217 gt xs:float(16777216),16777217 eq xs:float(16777216))''')
+          16777217 gt xs:float(16777216),16777217 eq xs:float(16777216),
+          map:contains(map:entry($d,1),$real),map:contains(map:entry($real,1),$d),
+          count(distinct-values(($d,$real))) eq 1,map:size(map:put(map:entry($d,1),$real,2)) eq 1,
+          map:size(map:remove(map:entry($real,1),$d)) eq 0)''')
     make(app, app/'out')
     inputs, expected = [], []
     with localcontext() as ctx:
@@ -103,7 +106,7 @@ with TemporaryDirectory() as tmp:
                 inputs.append({'text':format(d,'f'),'real':value})
                 expected.append([d==exact,d<exact,d>=exact,exact>d,exact<=d,
                                  d==single,d<single,d>single,d==exact,d==exact,
-                                 False,False,True,True,True,True,False])
+                                 False,False,True,True,True,True,False]+[d==exact]*5)
     for row, got, want in zip(inputs,targets(app/'out',inputs),expected,strict=True):
         assert got == want, (row,got,want)
     print(f'{len(inputs)} mixed-radix comparisons matched the exact mathematical values on all three targets')

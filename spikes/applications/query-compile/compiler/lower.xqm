@@ -601,7 +601,7 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
       (($fn='array:get' and count($args)=2) or ($fn='array:put' and count($args)=3 and $args[3]?type=ir:member($t)) or
        ($fn='array:subarray' and (count($args)=2 or (count($args)=3 and $args[3]?type='u32'))))) then
    arr:access($n,substring-after($fn,':'),$args)
- else if ($fn='map:entry' and ($t=($m:text-keys,$fp:numbers,$cal:types,'bool','#qname') or v:is($t)) and count($args)=2) then
+ else if ($fn='map:entry' and ($t=($m:text-keys,$m:numeric-keys,$cal:types,'bool','#qname') or v:is($t)) and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx)
  else if (m:is-table($t) and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)
  else if (m:is-table($t) and $fn=('map:for-each','map:filter') and count($args)=2 and $args[2]?type='#function') then

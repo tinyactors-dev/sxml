@@ -19,7 +19,7 @@ declare function op:mixed($n,$name,$l,$r,$type) {
  else if (v:is($r?type)) then v:dispatch(ir:local($n,'rightOperand'),$r,$type,function($one){op:mixed($n,$name,$l,$one,$type)})
  else if ($type='bool' and (every $t in ($l?type,$r?type) satisfies $t=('#node','string','#untyped','#ncname','#uri'))) then op:scalar($n,$name,$l,$r)
  else if ($type='bool' and $l?type=$cal:types and $r?type=$cal:types and cal:matches($l?type,$r?type)) then op:scalar($n,$name,$l,$r)
- else if ($l?type=$fp:numbers and $r?type=$fp:numbers) then
+ else if ($l?type=($fp:numbers,$v:exact) and $r?type=($fp:numbers,$v:exact)) then
    let $value:=op:scalar($n,$name,$l,$r)
    return if ($type='bool') then $value else v:convert(document{<number/>}/*,$value,$type)
  else if ($l?type=$r?type and $type='bool' and ($l?type!='#qname' or $name=('value_equal','value_not_equal'))) then op:scalar($n,$name,$l,$r)
@@ -32,10 +32,11 @@ declare function op:scalar($n,$name,$l,$r) {
              (every $t in $types ! v:members(.) satisfies map:contains($v:tags,$t))) then
    let $members:=$types ! v:members(.),
        $result:=if ($cmp) then 'bool' else
-         let $possible:=for $a in v:members($l?type)[.=$fp:numbers],$b in v:members($r?type)[.=$fp:numbers]
-           return if (($a,$b)='f64') then 'f64' else if (($a,$b)='f32') then 'f32' else 'u32'
+         let $possible:=for $a in v:members($l?type)[.=($fp:numbers,$v:exact)],$b in v:members($r?type)[.=($fp:numbers,$v:exact)]
+           return if (($a,$b)='f64') then 'f64' else if (($a,$b)='f32') then 'f32'
+                  else if (($a,$b)='#decimal') then '#decimal' else if (($a,$b)='#integer') then '#integer' else 'u32'
          return (v:join($possible),'u32')[1],
-       $out:=if ($members=('#node','#untyped') and $members=('bool',$fp:numbers))
+       $out:=if ($members=('#node','#untyped') and $members=('bool',$fp:numbers,$v:exact))
              then error((),'Untyped node and numeric or boolean comparison needs dynamic conversion')
              else op:mixed($n,$name,ir:use($l),ir:use($r),$result)
    return map:put($out,'steps',($l?steps,$r?steps,$out?steps))

@@ -165,6 +165,23 @@
       string(floor(xs:decimal('-9999999999999999999999.01'))) eq '-10000000000000000000000',
       string(abs(xs:decimal('-87.00001'))) eq '87.00001')
   ]]></body></case>
+  <case name="mixed-decimal-keys" result="seq:bool"><body><![CDATA[
+    let $n:=count($s),$d:=xs:decimal('0.1'),$f:=xs:double('0.1'),$half:=xs:decimal('0.5'),
+        $big:=9007199254740993,$near:=xs:double('9007199254740992'),$dec:=xs:decimal(string($n)),
+        $mixed:=if ($n mod 2 eq 0) then $half else $big,
+        $initial:=map{$d : 1,$f : 2,$big : 3,$near : 4,true() : 5},
+        $updated:=map:put($initial,$half,6),$removed:=map:remove($updated,($d,$near)),
+        $items:=($d,$f,$half,xs:float('0.5'),$big,$near,$n,$dec,true(),'0.5')
+    return (map:get($updated,$f) eq 2,map:get($updated,$d) eq 1,map:get($updated,$big) eq 3,
+      map:get($removed,$big) eq 3,map:get($removed,0.5e0) eq 6,map:size($removed) eq 4,
+      map:size($initial) eq 5,empty(map:get($removed,$near)),
+      count(distinct-values($items)) eq 8,count(duplicate-values($items)) eq 2,
+      map:contains(map:entry($dec,()),$n),map:contains(map:entry(xs:decimal('0'),0),xs:float('-0')),
+      map:keys(map:entry($big,1)) instance of xs:integer,
+      map:keys(map:entry($d,1)) instance of xs:decimal,
+      deep-equal(map:entry($big,1),map:entry($near,1)),
+      ($mixed + $n) eq (if ($n mod 2 eq 0) then $half + $n else $big + $n))
+  ]]></body></case>
   <case name="mixed-numeric-keys" result="seq:bool"><body><![CDATA[
     let $n:=count($s),$same:=xs:float($n),$d:=xs:double($n),
         $nan:=xs:float('NaN'),$wideNaN:=xs:double('NaN'),

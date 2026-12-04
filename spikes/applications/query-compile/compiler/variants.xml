@@ -86,4 +86,33 @@
       <return><call name="float_hash"><read><add><register name="p"/><literal value="1"/></add></read><read><register name="p"/></read><literal value="2146435072"/></call></return></if>
     <return><call name="tag_hash"><register name="ref"/><register name="ascii"/></call></return>
   </function>
+  <!-- Canonical decimal text compares exactly. Hash equal numeric keys in
+       one binary64 domain. Rounded collisions are resolved by exact equality. -->
+  <function name="exact_tag" params="cell">
+    <let name="t"><read><register name="cell"/></read></let>
+    <if><eq><register name="t"/><literal value="16384"/></eq><return><literal value="1"/></return></if>
+    <return><eq><register name="t"/><literal value="32768"/></eq></return>
+  </function>
+  <function name="exact_tag_equal" params="left right ascii" scratch="local">
+    <if><not><call name="exact_tag"><register name="left"/></call></not>
+      <if><not><call name="exact_tag"><register name="right"/></call></not>
+        <return><call name="numeric_tag_equal"><register name="left"/><register name="right"/><register name="ascii"/></call></return></if>
+      <return><call name="exact_tag_equal"><register name="right"/><register name="left"/><register name="ascii"/></call></return></if>
+    <let name="a"><read><add><register name="left"/><literal value="1"/></add></read></let>
+    <let name="b"><read><add><register name="right"/><literal value="1"/></add></read></let>
+    <let name="type"><read><register name="right"/></read></let>
+    <if><call name="exact_tag"><register name="right"/></call>
+      <return><call name="string_eq"><register name="a"/><register name="b"/></call></return></if>
+    <if><eq><register name="type"/><literal value="2"/></eq>
+      <return><call name="string_eq"><register name="a"/><call name="word_decimal"><register name="b"/></call></call></return></if>
+    <if><call name="numeric_tag"><register name="right"/></call>
+      <return><eq><call name="decimal_ieee_order"><register name="a"/><call name="numeric_key64"><register name="right"/></call><literal value="0"/></call><literal value="1"/></eq></return></if>
+    <return><literal value="0"/></return>
+  </function>
+  <function name="exact_tag_hash" params="ref ascii" scratch="local">
+    <if><call name="exact_tag"><register name="ref"/></call>
+      <let name="p"><call name="lex_f64"><read><add><register name="ref"/><literal value="1"/></add></read></call></let>
+      <return><call name="float_hash"><read><add><register name="p"/><literal value="1"/></add></read><read><register name="p"/></read><literal value="2146435072"/></call></return></if>
+    <return><call name="numeric_tag_hash"><register name="ref"/><register name="ascii"/></call></return>
+  </function>
 </library>

@@ -37,16 +37,17 @@ declare function m:is-table($t) { starts-with($t,'map:') or starts-with($t,'kmap
 declare function m:item($t) { if (starts-with($t,'kmap:')) then ir:member(ir:member($t)) else ir:member($t) };
 declare function m:key($t) { if (starts-with($t,'kmap:')) then substring-before(ir:member($t),':') else 'string' };
 declare variable $m:text-keys:=('string','#ncname','#uri','#untyped');
+declare variable $m:numeric-keys:=($fp:numbers,$v:exact);
 declare function m:shared-keys($a,$b) {
- v:is($a) or v:is($b) or ($a=$fp:numbers and $b=$fp:numbers) or
+ v:is($a) or v:is($b) or ($a=$m:numeric-keys and $b=$m:numeric-keys) or
  ($a=$m:text-keys and $b=$m:text-keys) or ($a=$cal:types and $b=$cal:types and cal:matches($a,$b))
 };
 declare function m:type($key,$value) {
- if ($key='string') then 'map:'||$value else if ($key=($fp:numbers,'bool','#qname',$m:text-keys,$cal:types) or (v:is($key) and not(v:members($key)='#node'))) then 'kmap:'||$key||':'||$value
+ if ($key='string') then 'map:'||$value else if ($key=($m:numeric-keys,'bool','#qname',$m:text-keys,$cal:types) or (v:is($key) and not(v:members($key)='#node'))) then 'kmap:'||$key||':'||$value
  else error((),'Unsupported map key layout '||$key)
 };
 declare function m:symbol($name,$key) {
- $name||(if ($key=$m:text-keys) then '' else if (v:is($key)) then (if (v:with-floats($key)) then '_numeric_tagged' else '_tagged')
+ $name||(if ($key=($m:text-keys,$v:exact)) then '' else if (v:is($key)) then '_'||v:key-family($key)||'ged'
           else if ($key=$cal:types) then '_calendar' else if ($key=('f32','f64')) then '_'||$key else if ($key='#qname') then '_qname' else '_word')
 };
 (: Generate the same immutable table implementation with the chosen key comparison. :)
@@ -64,7 +65,7 @@ declare function m:specialize($n,$key) {
 };
 declare function m:library() {
  let $base:=doc('maps.xml')/library/function
- return ($base,for $key in ('u32','#qname','#utc-date','f32','f64',v:join(('string','bool')),v:join(('f64','bool'))) return
+ return ($base,for $key in ('u32','#qname','#utc-date','f32','f64',v:join(('string','bool')),v:join(('f64','bool')),v:join(('#decimal','bool'))) return
      ($base[@name!='table_keys'],doc('../portable/stdlib.xml')/library/function[@name='contains_string']) ! m:specialize(.,$key))
 };
 
@@ -99,7 +100,7 @@ declare function m:operation($n,$fn,$args) {
         $key:=s:as(document{<key/>}/*,$args[2],(if ($fn='map:remove') then 'seq:' else '')||$union)
     return m:operation($n,$fn,($table,$key))
  else if ($fn=('map:contains','map:get','map:remove') and count($args)=2 and
-    s:item($types[2])=($m:text-keys,'#qname',$fp:numbers,$cal:types,'bool') and s:item($types[2]) ne $keytype and
+    s:item($types[2])=($m:text-keys,'#qname',$m:numeric-keys,$cal:types,'bool') and s:item($types[2]) ne $keytype and
     ($fn='map:remove' or not(starts-with($types[2],'seq:')))) then
     if ($fn='map:contains') then ir:val('bool',$steps,ir:lit(0))
     else if ($fn='map:remove') then ir:val($t,$steps,$values[1])
