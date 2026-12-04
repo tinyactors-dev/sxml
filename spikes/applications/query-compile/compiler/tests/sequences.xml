@@ -1,4 +1,11 @@
 <cases>
+  <case name="lookup-sequences" result="seq:u32"><body>let $a:=$s ! [.,. + 1],$m:=$s ! map{'x':.,'y':. + 1}
+    return ($a?(2,1),$m?('y','x','missing'),$m?x,$a?*, $a?([2,1]),data([[$s],[$s],[]]))</body></case>
+  <case name="lookup-errors" language="xquery" result="seq:u32"><body>
+    (try { [1]?x } catch err:XPTY0004 { 1 },
+     try { (1 to count($s))?* } catch err:XPTY0004 { 2 },
+     try { let $a:=$s ! [.] return $a?(error()) } catch err:FOER0000 { 3 },
+     try { data(map{'x':$s}) } catch err:FOTY0013 { 4 })</body></case>
   <case name="sequence-call" result="seq:u32"><body>let $arrays:=$s ! [.,. + 1], $maps:=$s ! map{"n":.}
     return ($arrays(2),$maps("n"),map:entry('sub',map{'a':7})?sub('a'))</body></case>
   <case name="non-string-map-keys" result="seq:bool"><body>

@@ -175,18 +175,30 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'comparison_expression' case 'additive_expression' case 'multiplicative_expression' return
    op:binary($n,string($n/@op),c:expr($a,$env,$ctx,'',''),c:expr($b,$env,$ctx,'',''))
  case 'lookup_expression' return
-   let $s:=c:expr($a,$env,$ctx,'',''),$key:=$b/*[1],$fields:=$ctx?interface/record[@name=$s?type]/field,
-       $i:=index-of($fields/@name/string(),string($key))
-   return if ($key/self::lookup_wildcard and m:is-table($s?type)) then m:values($n,$s,$ctx?interface)
-     else if ($key/self::lookup_wildcard and starts-with($s?type,'array:')) then
-       arr:items($n,$s,$ctx?interface)
-     else if (m:is-table($s?type) and not($key/self::lookup_wildcard)) then
-       m:operation($n,'map:get',($s,if ($key/self::ncname) then ir:val('string',(),<string value="{string($key)}"/>) else c:expr($key,$env,$ctx,'string','')))
-     else if ($key/self::ncname and count($i)=1) then ir:bind($n,string($fields[$i]/@type),$s?steps,ir:read($s?value,$i - 1))
-     else if (starts-with($s?type,'array:')) then
-       let $j:=ir:require(c:expr($key,$env,$ctx,'u32',''),'u32')
-       return arr:access($n,'get',($s,$j))
-     else error((),'Unknown field '||$s?type||'?'||string($key))
+   let $source:=c:expr($a,$env,$ctx,'',''),$key:=$b/*[1],
+       $keys:=if ($key/self::lookup_wildcard) then ()
+              else if ($key/self::ncname) then ir:val('string',(),<string value="{string($key)}"/>)
+              else c:atomize($key,c:expr($key,$env,$ctx,'',''),$ctx),
+       $all:=map:put($source,'steps',($source?steps,$keys?steps))
+   return c:each($n,$all,function($container){
+     let $type:=$container?type,$fields:=$ctx?interface/record[@name=$type]/field
+     return if ($fields and $key/self::ncname) then
+       let $j:=index-of($fields/@name/string(),string($key))
+       return if (exists($j)) then ir:bind($key,string($fields[$j]/@type),(),ir:read($container?value,$j - 1))
+              else ir:val('seq:#empty',(),<string value=""/>)
+     else if ($fields) then error((),'Dynamic lookup into a boundary record requires a common field layout')
+     else if (not(m:is-table($type) or starts-with($type,'array:'))) then ir:bind($key,'#error',(),<fail>{ir:lit(100)}</fail>)
+     else if ($key/self::lookup_wildcard) then
+       if (m:is-table($type)) then m:values($key,$container,$ctx?interface) else arr:items($key,$container,$ctx?interface)
+     else c:each($b,ir:use($keys),function($k){
+       if (m:is-table($type)) then
+          let $atomic:=if ($k?type=('#atomized-node','#ncname','#uri')) then s:string($key,$k) else $k
+          return m:operation($key,'map:get',($container,$atomic))
+       else if ($k?type='u32') then arr:access($key,'get',($container,$k))
+       else if ($k?type='#atomized-node') then error((),'Array subscript requires untyped integer conversion')
+       else ir:bind($key,'#error',(),<fail>{ir:lit(100)}</fail>)
+     },$ctx)
+   },$ctx)
  case 'dynamic_function_call' return
    let $callee:=c:expr($a,$env,$ctx,'',''),$args:=$b/* ! c:expr(.,$env,$ctx,'','')
    return if (starts-with($callee?type,'seq:')) then
@@ -284,6 +296,29 @@ declare function c:iterate($n,$mode,$source,$body,$env,$ctx,$hint) {
  },$ctx?interface)
 };
 
+(: A scalar operation can be inlined. A sequence is visited in order, with
+ : each result concatenated. Preserve operand evaluation even for empty input. :)
+declare function c:each($n,$v,$operation,$ctx) {
+ if (starts-with($v?type,'seq:')) then s:iterate($n,'map',$v,function($item,$p,$size){
+   $operation($item)
+ },$ctx?interface)
+ else let $one:=$operation(ir:use($v)) return map:put($one,'steps',($v?steps,$one?steps))
+};
+
+declare function c:atomize($n,$v,$ctx) {
+ let $item:=s:item($v?type)
+ return if (starts-with($item,'array:')) then c:each($n,$v,function($array) {
+      let $members:=arr:items(document{<members/>}/*,$array,$ctx?interface)
+      return c:atomize(document{<nested/>}/*,$members,$ctx)
+   },$ctx)
+ else if ($item=('#node','#document','#empty') or layout:fits($item,'atomic','2',$ctx?interface)) then
+    s:coerce($n,$v,'atomic','7',$ctx?interface)
+ else if ($item='#error') then $v
+ else if ($ctx?interface/record[@name=$item]/@element) then
+    error((),'Atomization of an element record needs its XDM typed value')
+ else c:each($n,$v,function($value){ir:bind($n,'#error',(),<fail>{ir:lit(162)}</fail>)},$ctx)
+};
+
 declare function c:invoke($n,$f,$args,$ctx) {
  if ($f?type='#function') then c:apply($f,$args,$ctx,false())
  else if (count($args)=1 and starts-with($f?type,'array:') and s:item($args[1]?type)=('u32','#empty')) then
@@ -339,8 +374,7 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     },$ctx?interface)
  else if ($fn='normalize-space' and count($args)=1) then
    let $str:=s:string($n,$first) return ir:val('string',$str?steps,ir:call('normalize_space',$str?value))
- else if ($fn='data' and count($args)=1 and (s:item($t)=('#node','#document','#empty') or layout:fits(s:item($t),'atomic','2',$ctx?interface))) then
-   s:coerce($n,$first,'atomic','7',$ctx?interface)
+ else if ($fn='data' and count($args)=1) then c:atomize($n,$first,$ctx)
  else if ($fn='array:items' and starts-with($t,'array:') and count($args)=1) then arr:items($n,$first,$ctx?interface)
  else if ($fn='array:append' and $t='array:#empty' and count($args)=2) then
    ir:bind($n,'array:'||$args[2]?type,$steps,ir:call('append_one',$values))

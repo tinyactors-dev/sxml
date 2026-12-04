@@ -13,11 +13,19 @@ declare function s:push($n,$p,$v) {
  <let name="{ir:local($n,'push')}">{ir:call(if (starts-with($v?type,'seq:')) then 'push_all' else 'push',($p,$v?value))}</let>
 };
 declare function s:join-type($values) {
- let $types:=distinct-values($values?type ! s:item(.))[. ne '#empty']
- return if (empty($types)) then '#empty' else if (deep-equal(sort($types),('#document','#node'))) then '#node' else exactly-one($types)
+ let $types:=distinct-values($values?type ! s:item(.))[not(.=('#empty','#error'))]
+ return if (empty($types)) then '#empty'
+        else if (deep-equal(sort($types),('#document','#node'))) then '#node'
+        else if (count($types)=1) then $types
+        else if (every $t in $types satisfies starts-with($t,'array:')) then
+          let $nonempty:=$types[. ne 'array:#empty']
+          return if (count($nonempty)=1) then $nonempty else error((),'Incompatible array layouts: '||string-join($types,', '))
+        else error((),'A common sequence item layout is required for '||string-join($types,', '))
 };
 declare function s:as($n,$v,$type) {
  if ($v?type=$type) then $v
+ else if ($v?type='array:#empty' and s:item($type)!='array:#empty' and starts-with(s:item($type),'array:')) then
+    s:as($n,map:put($v,'type',s:item($type)),$type)
  else if (($type='#node' and $v?type='#document') or ($type='seq:#node' and $v?type='seq:#document')) then map:put($v,'type',$type)
  else if ($type='seq:#node' and $v?type='#document') then s:as($n,map:put($v,'type','#node'),$type)
  else if (starts-with($type,'seq:') and $v?type='seq:#empty') then ir:val($type,$v?steps,$v?value)
@@ -82,7 +90,7 @@ declare function s:loop($n,$mode,$source,$callback,$interface,$size) {
                   <set name="{$out}">{ir:lit(xs:integer($mode='some'))}</set><break/></if>)
              }</while>)
       return if ($quantified) then ir:val('bool',$steps,$p)
-             else ir:bind($n,if ($array) then 'array:'||$member?type else 'seq:'||s:item($member?type),$steps,ir:call('finish',$builder?value))
+             else ir:bind($n,if ($array) then 'array:'||$member?type else if ($member?type='#error') then 'seq:#empty' else 'seq:'||s:item($member?type),$steps,ir:call('finish',$builder?value))
 };
 
 declare function s:edge($n,$name,$v) {
@@ -134,6 +142,7 @@ declare function s:join($source,$separator,$interface) {
 declare function s:common($values) {
  let $types:=distinct-values($values?type)[. ne '#error']
  return if (empty($types)) then '#error' else if (count($types)=1) then $types
+        else if (every $t in $types satisfies starts-with($t,'array:')) then s:join-type($values)
         else 'seq:'||s:join-type($values[?type ne '#error'])
 };
 
