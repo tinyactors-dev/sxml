@@ -8,6 +8,10 @@ CONFIGURATION = {
     ('fn', 'matching-segments'): (1, 2), ('fn', 'analyze-string'): (1, 2),
     ('xslt-private', 'analyze-segments'): (1, 2), ('fn', 'replace'): (1, 3),
     ('fn', 'regex'): (0, 1), ('fn', 'parse-xml'): (0,), ('fn', 'parse-xml-fragment'): (0,),
+    ('fn', 'doc'): (0,), ('fn', 'doc-available'): (0,), ('fn','json-doc'): (0,),
+    ('fn', 'unparsed-text'): (0,1), ('fn', 'unparsed-text-lines'): (0,1),
+    ('fn', 'unparsed-text-available'): (0,1), ('fn','unparsed-binary'): (0,),
+    ('fn', 'csv-doc'): (0,),
     ('fn', 'function-lookup'): (0, 1), ('fn', 'op'): (0,),
 }
 
@@ -77,6 +81,6 @@ def bindings(c, idx, operands):
     for i in c.static_parameters.get(idx, ()):
         items = known(c, operands[i])
         if items is not None and (len(items) == 0 or len(items) == 1 and
-                                   items[0].tag in ('string','integer','qname')):
+                                   items[0].tag in ('string','integer','qname','boolean','hexBinary','base64Binary')):
             selected.append((i, int(operands[i].get('value'))))
     return tuple(selected)

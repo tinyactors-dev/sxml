@@ -82,6 +82,7 @@ class Compiler:
         self.document_choices=[]
         self.implicit_documents={}
         self.literal_maps={}
+        self.alternatives={}
         self.fns={n.get('id'):n for n in unit.findall('function')}
         from .integer_ranges import candidates
         self.range_producers=candidates(self.fns.values())
@@ -527,8 +528,11 @@ class Compiler:
             return finish(b,out)
         if tag=='conditional':
             out=b.bind(lit(0));yes=b.branch(self.truth(b,a(0)))
-            yes.set(out,self.expr(n[1],env,yes));no=yes.child(node('else'))
-            no.set(out,self.expr(n[2],env,no));return out
+            left=self.expr(n[1],env,yes);yes.set(out,left)
+            no=yes.child(node('else'));right=self.expr(n[2],env,no);no.set(out,right)
+            from .finite_values import join
+            join(self,out,left,right)
+            return out
         if tag in ('map','filter','quantified'):
             seq=a(0);out=builder(b) if tag!='quantified' else b.bind(lit(int(n.get('every'))))
             def body(bb,it,i):
@@ -567,7 +571,12 @@ class Compiler:
                 for key in ('item','position','size'):
                     if n.get(key)!='0':local[n.get(key)]=self.empty if key=='item' else value(bb,INT,lit(0))
                 append(bb,out,self.expr(n[1],local,bb))
-            return value(b,BOOL,out) if tag=='quantified' else finish(b,out)
+            if tag=='quantified':return value(b,BOOL,out)
+            selected=finish(b,out)
+            if tag=='filter':
+                from .finite_values import join
+                join(self,selected,seq,self.empty)
+            return selected
         attributes=tuple(sorted((k,v) for k,v in n.attrib.items() if k not in ('line','column')))
         if tag=='step':
             return self.operation(b,(tag,attributes),[a(0)],lambda bb,s:self.step(n,bb,single(bb,s)))
@@ -587,6 +596,8 @@ class Compiler:
                 if n.get('type')=='map' and items is not None and any(x.tag!='map' for x in items):
                     b.bind(fail('XPTY0004'))
                     return self.empty
+                if seq in self.alternatives and all(coerce(self,n,lit(ptr)) is not None for ptr in self.alternatives[seq]):
+                    return seq
                 unchanged=coerce(self,n,seq)
                 if unchanged is not None:return unchanged
                 if seq.tag=='literal' and seq.get('value')==self.empty.get('value'):
@@ -677,6 +688,10 @@ class Compiler:
             if keys is None:return self.operation(b,(tag,'wildcard'),[seq],lambda bb,s:self.gather(bb,s,None))
             return self.operation(b,(tag,'keys'),[seq,keys],self.gather)
         if tag=='static_call':
+            from .finite_values import split
+            if self.alternatives:
+                specialized=split(self,n,env,b)
+                if specialized is not None:return specialized
             from .resources import TEXT_READS
             if 'function' in n.attrib:return self.invoke(b,n.get('function'),[a(i) for i in range(len(n))])
             if self.range_values:
