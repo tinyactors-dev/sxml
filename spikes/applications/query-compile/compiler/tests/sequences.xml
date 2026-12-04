@@ -1,4 +1,6 @@
 <cases>
+  <case name="sequence-call" result="seq:u32"><body>let $arrays:=$s ! [.,. + 1], $maps:=$s ! map{"n":.}
+    return ($arrays(2),$maps("n"),map:entry('sub',map{'a':7})?sub('a'))</body></case>
   <case name="non-string-map-keys" result="seq:bool"><body>
     let $i:=count($s),$m:=map{$i : $s},$f:=map:put(map{},true(),$i),
         $q:=QName('urn:demo','first:key'),$same:=QName('urn:demo','second:key'),

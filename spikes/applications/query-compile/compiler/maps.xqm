@@ -16,9 +16,18 @@ declare function m:has-map($type,$i,$seen) {
  else some $field in $i/record[@name=$type]/field satisfies m:has-map(string($field/@type),$i,($seen,$type))
 };
 declare function m:declaration($name) {
- if ($name=('app_map_entries','app_map_create')) then
+ if ($name=('app_map_entries','app_map_create','app_map_store')) then
    'uint32_t '||$name||'(uint32_t *words, uint32_t capacity, uint32_t value);'
  else error((),'Unknown boundary map import')
+};
+
+(: The provider receives the final immutable table, once per constructed map. :)
+declare function m:publish($n,$v,$ctx) {
+ let $maps:=$ctx?interface/maps,$native:=$maps/@internal-native='host-table',
+     $js:=$maps/@internal-javascript='host-table'
+ return if (not($native or $js)) then $v
+ else let $name:=ir:local($n,'stored')
+      return ir:val($v?type,($v?steps,<let name="{$name}"><map-store native="{$native}" javascript="{$js}">{$v?value}</map-store></let>),ir:reg($name))
 };
 
 declare function m:is-table($t) { starts-with($t,'map:') or starts-with($t,'kmap:') };

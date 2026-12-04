@@ -188,13 +188,13 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
        return arr:access($n,'get',($s,$j))
      else error((),'Unknown field '||$s?type||'?'||string($key))
  case 'dynamic_function_call' return
-   let $s:=c:expr($a,$env,$ctx,'',''),$args:=$b/* ! c:expr(.,$env,$ctx,'','')
-   return if ($s?type='#function') then c:apply($s,$args,$ctx,false())
-          else if (starts-with($s?type,'array:')) then
-            let $i:=ir:require(exactly-one($args),'u32')
-            return arr:access($n,'get',($s,$i))
-          else if (m:is-table($s?type)) then m:operation($n,'map:get',($s,$args))
-          else error((),'Expected a callable item')
+   let $callee:=c:expr($a,$env,$ctx,'',''),$args:=$b/* ! c:expr(.,$env,$ctx,'','')
+   return if (starts-with($callee?type,'seq:')) then
+     let $source:=map:put($callee,'steps',($callee?steps,$args?steps))
+     return s:iterate($n,'map',$source,function($item,$pos,$size) {
+       c:invoke($b,$item,$args ! ir:use(.),$ctx)
+     },$ctx?interface)
+   else c:invoke($n,$callee,$args,$ctx)
  case 'curly_array_constructor' return
    let $body:=c:expr($a,$env,$ctx,if (starts-with($hint,'array:')) then 'seq:'||ir:member($hint) else '','')
    return if (starts-with($body?type,'seq:')) then ir:val('array:'||ir:member($body?type),$body?steps,$body?value)
@@ -218,12 +218,12 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
          $keys:=for $ent in $entries return c:expr($ent/*[1],$env,$ctx,'',''),
          $keytype:=if (empty($keys) or starts-with($hint,'map:')) then 'string' else exactly-one(distinct-values($keys?type)),
          $type:=m:type($keytype,$item),$empty:=ir:record($n,$type,(),true())
-     return fold-left(1 to count($entries),$empty,function($table,$i) {
+     return m:publish($n,fold-left(1 to count($entries),$empty,function($table,$i) {
        let $pair:=$entries[$i],$key:=ir:require($keys[$i],$keytype),
            $v:=s:as($pair/*[2],$values[$i],$item)
        return ir:bind($pair,$type,($table?steps,$key?steps,$v?steps),
           ir:call(m:symbol('table_put',$keytype),($table?value,$key?value,$v?value,ir:lit(1))))
-     })
+     }),$ctx)
    else
    let $record:=exactly-one($record),
        $args:=for $ent at $j in $entries let $t:=string(exactly-one($record/field[@name=$keys[$j]])/@type),
@@ -284,6 +284,16 @@ declare function c:iterate($n,$mode,$source,$body,$env,$ctx,$hint) {
  },$ctx?interface)
 };
 
+declare function c:invoke($n,$f,$args,$ctx) {
+ if ($f?type='#function') then c:apply($f,$args,$ctx,false())
+ else if (count($args)=1 and starts-with($f?type,'array:') and s:item($args[1]?type)=('u32','#empty')) then
+    arr:access($n,'get',($f,s:as($n,$args[1],'u32')))
+ else if (count($args)=1 and m:is-table($f?type)) then
+    let $arg:=$args[1],$key:=s:item($arg?type)
+    return m:operation($n,'map:get',($f,s:as($n,$arg,if ($key='#empty') then m:key($f?type) else $key)))
+ else ir:bind($n,'#error',($f?steps,$args?steps),<fail>{ir:lit(100)}</fail>)
+};
+
 declare function c:call($n,$env,$ctx,$hint,$tail) {
  let $q:=string($n/*[1]),$fn:=replace($q,'^fn:',''),$children:=$n/*[2]/*,$decl:=$ctx?signatures($q),
      $types:=tokenize(string($decl/@params),'\s+'),
@@ -339,7 +349,7 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
        ($fn='array:subarray' and (count($args)=2 or (count($args)=3 and $args[3]?type='u32'))))) then
    arr:access($n,substring-after($fn,':'),$args)
  else if ($fn='map:entry' and $t=('string','u32','bool','#qname') and count($args)=2) then
-    let $pair:=ir:record($n/*[1],'pair',$args,false()) return ir:record($n,m:type($t,$args[2]?type),$pair,true())
+    let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx)
  else if (m:is-table($t) and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)
  else if (m:is-table($t) and $fn=('map:for-each','map:filter') and count($args)=2 and $args[2]?type='#function') then
     let $filter:=$fn='map:filter',$item:=m:item($t),$pairs:=if ($item='#empty') then 'seq:#empty' else 'seq:#pair',
@@ -347,8 +357,10 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
           let $value:=c:apply(ir:use($args[2]),(ir:val(m:key($t),(),ir:read($pair?value,0)),ir:val($item,(),ir:read($pair?value,1)),$p),$ctx,true())
           return if ($filter) then c:predicate-result($n,$value) else $value
         },$ctx?interface)
-    return ir:val(if ($filter) then $t else $v?type,($steps,$v?steps),$v?value)
- else if (m:is-table($t) and starts-with($fn,'map:')) then m:operation($n,$fn,$args)
+    return if ($filter) then m:publish($n,ir:val($t,($steps,$v?steps),$v?value),$ctx)
+           else ir:val($v?type,($steps,$v?steps),$v?value)
+ else if (m:is-table($t) and starts-with($fn,'map:')) then
+    let $v:=m:operation($n,$fn,$args) return if ($fn=('map:put','map:remove')) then m:publish($n,$v,$ctx) else $v
  else if ($fn=('for-each','filter','for-each-pair','fold-left','fold-right','array:for-each','array:filter','array:for-each-pair','array:fold-left','array:fold-right') and $args[last()]?type='#function') then
    c:higher-order($n,$fn,$args,$ctx)
  else if ($fn='function-arity' and count($args)=1 and $t='#function') then

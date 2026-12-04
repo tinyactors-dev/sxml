@@ -8,7 +8,21 @@ The [argument parser experiment](argv/README.md) compiles the original XQuery, i
 
 The [Code Mode experiment](../codemode/README.md) adds an import-free Wasm target for grammar-driven resumable machines.
 
-## Document membership
+## Run the application compiler
+
+Use a matching SXML build, C17 compiler and archiver for native output. The Wasm target uses Zig. Running the JavaScript example requires Node.
+
+```sh
+make setup
+make demo
+make check
+```
+
+The demo compiles the sitemap membership query to all three targets and executes a missing-link check in JavaScript. The [compiler guide](compiler/README.md) links the XQuery and XSLT passes and the conformance reports for the public command.
+
+## Historical document-membership experiment
+
+The remainder of this page describes the earlier Python specialization of a single document query. Its explicit build target is `make demo-reference`.
 
 [examples/unresolved.xq](examples/unresolved.xq) is the application's only source. It accepts a document node and returns the strings of unresolved citation references, in document order. The scratch compiler produces a freestanding native C archive and its header. The generic example host reads XML on stdin and prints the resulting sequence as a JSON array.
 
@@ -26,8 +40,8 @@ To rebuild, use a C17 compiler, ar, Python 3, Make, CMake, Ninja, Clang and the 
 ```sh
 export PATH=/workspace/.tinyactors-dev/bin:$PATH
 make setup
-make demo
-make check
+make demo-reference
+make check-reference
 ```
 
 `make setup` builds SXML in a private directory. For an existing **matching** build use `make frontend SXML_BUILD=/absolute/path/to/build`. The bridge uses SXML's internal IR API and is tied to that source layout. The application and generated library have no link dependency on the bridge.
@@ -42,7 +56,7 @@ nm -u build/citations/libquery.a
 
 1. [frontend.c](frontend.c) calls SXML's XQuery AST builder and module compiler with the processor's static context. It exports the relevant instructions of the checked, optimized unit to `frontend.xml`. Slots identify bindings. Named steps carry expanded names, and function targets identify resolved built-ins. Source locations survive this pass.
 2. [specialize.py](specialize.py) follows let-bound slots, composes map and step operations, checks the singleton conversion for the probe, and recognizes a conditional returning the probe string or the empty sequence. It requires an independent sequence of attribute strings, general equality and codepoint collation. A document-order operation can disappear for the accepted paths because each element and named attribute is visited once in order. A redundant indexed prefilter can disappear when its focus and predicate match the final conditional.
-3. The resulting `plan.xml` identifies both paths, the polarity of membership and the treatment of absent attributes. [compile](compile) instantiates a shared C implementation with those constants and reuses the hash-set storage from the earlier collections experiment. Both selector evaluation and the membership loop execute in the library. There is no application-specific stylesheet, caller-provided list of keys, or query-specific parser.
+3. The resulting `plan.xml` identifies both paths, the polarity of membership and the treatment of absent attributes. [compile-reference](compile-reference) instantiates a shared C implementation with those constants and reuses the hash-set storage from the earlier collections experiment. Both selector evaluation and the membership loop execute in the library. There is no application-specific stylesheet, caller-provided list of keys, or query-specific parser.
 4. The [ABI](query.h) takes expanded element names, depth, and named attribute values from the host. A one-pass source can contain forward references. The implementation therefore owns distinct definition keys and retains probe strings in order until the document is complete. It emits borrowed string spans to the consumer and releases its state on drop. Expected time is linear in input/event and string processing plus output, with ordinary hash-table behavior. Storage grows with unique keys and all probe occurrences.
 
 The generated `query.c` can be inspected or recompiled with the headers in its output directory. The native archive imports only boundary_alloc and boundary_free. The sample host supplies them, parses the document with Expat, and serializes results. It passes generic element events independently of the query.

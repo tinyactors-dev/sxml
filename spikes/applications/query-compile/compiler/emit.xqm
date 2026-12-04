@@ -18,6 +18,9 @@ declare function e:expr($n as element(),$js as xs:boolean) as xs:string {
   return switch ($k)
     case 'literal' return e:word(string($n/@value))||(if ($js) then '' else 'u')
     case 'register' return 'v_'||e:id($n/@name)
+    case 'map-store' return
+      let $v:=e:expr(exactly-one($n/*),$js)
+      return if (e:stores($n,$js)) then 'map_store(c,'||$v||')' else $v
     case 'fp-kernel' return
       let $real:=fp:real(exactly-one($n/*),$js,function($v){e:expr($v,$js)})
       return switch(string($n/@format))
@@ -49,7 +52,7 @@ declare function e:body($nodes as element()*,$js as xs:boolean,$pad as xs:string
         $pad||(if ($js) then '{ const saved = c.p[0]; try {' else 'if (!c->error) { uint32_t saved = c->p[0]; {'),
         e:body($n/*[not(self::handler)],$js,$pad||'    '),
         $pad||(if ($js) then '} catch (caught) { if (!(caught.code>=100)) throw caught; '||$error||'=caught.code; c.p[0]=saved; c.p[1]=0;'
-               else '} if (c->error>=100) { '||$error||'=c->error; c->error=0; c->p[0]=saved;'),
+               else '} if (c->error>=100) { '||$error||'=c->error; c->error=0; c->p[1]=0; c->p[0]=saved;'),
         e:body($n/handler/*,$js,$pad||'    '),$pad||'} }')
     else $pad||(switch ($k)
       case 'let' case 'set' return (if ($k='set') then '' else if ($js) then 'let ' else 'uint32_t ')||'v_'||e:id($n/@name)||' = '||e:expr($n/*[1],$js)
@@ -65,6 +68,14 @@ declare function e:reachable($front as xs:string*,$seen as map(*),$table as map(
     else e:reachable(for $s in $new return $table($s)//call/@name/string(),
         map:merge(($seen,for $s in $new return map:entry($s,true()))),$table)
 };
+declare function e:functions($p) {
+ let $table:=map:merge(for $f in $p/function return map:entry(string($f/@name),$f),{'duplicates':'reject'}),
+     $seen:=e:reachable(string($p/@entry),{},$table)
+ return $p/function[map:contains($seen,string(@name))]
+};
+declare function e:stores($nodes,$js) {
+ if ($js) then exists($nodes[@javascript='true']) else exists($nodes[@native='true'])
+};
 declare function e:signature($f as element(function),$js as xs:boolean,$prefix as xs:string) as xs:string {
   let $params:=tokenize(normalize-space($f/@params),'\s+')[. ne ''] ! ('v_'||e:id(.))
   return (if ($js) then 'function ' else 'static uint32_t ')||$prefix||e:id($f/@name)||'('||
@@ -72,15 +83,15 @@ declare function e:signature($f as element(function),$js as xs:boolean,$prefix a
 };
 declare function e:emit($p as element(program),$target as xs:string) as xs:string {
   let $js:=$target='js',
-      $table:=map:merge(for $f in $p/function return map:entry(string($f/@name),$f),{'duplicates':'reject'}),
-      $seen:=e:reachable(string($p/@entry),{},$table),$functions:=$p/function[map:contains($seen,string(@name))],
+      $functions:=e:functions($p),$host:=e:stores($functions//map-store,$js),
       $words:=tokenize(normalize-space($p/constants/@words),'\s+')[. ne ''] ! e:word(.),
       $limit:=2+count($words),$entry:='f_'||e:id($p/@entry)
   return string-join((
     $e:primitives/text[@target=$target][@part='header']/string(),
-    if ($js) then () else for $name in $p/import/@name/string() return
+    if ($js) then () else for $name in ($p/import/@name/string(),if ($host) then 'app_map_store' else ()) return
       ('#ifdef __wasm__','__attribute__((import_module("env"), import_name("'||
-        (if ($name=('app_map_entries','app_map_create')) then $name else error((),'Invalid map import'))||'")))','#endif',m:declaration($name)),
+        (if ($name=('app_map_entries','app_map_create','app_map_store')) then $name else error((),'Invalid map import'))||'")))','#endif',m:declaration($name)),
+    if ($host) then $e:primitives/text[@target=$target][@part='map-store']/string() else (),
     if ($functions//fp-kernel) then $e:primitives/text[@target=$target][@part='float']/string() else (),
     for $part in ('copy','compare') where exists($functions//*[local-name()=$part||'-words'])
     return $e:primitives/text[@target=$target][@part=$part]/string(),
@@ -95,7 +106,9 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
     if ($js) then (
       'const constants=new Uint32Array(['||string-join($words,',')||']);',
       'export function initWords(p){if(p.length&lt;'||$limit||') throw Error("arena too small");p.set(constants,2);p[0]='||$limit||';p[1]=0;}',
-      'export function runWords(p,input){if(!(p instanceof Uint32Array)||p.length&lt;2||p[0]&lt;2||p[0]>p.length)throw Error("invalid arena");p[1]=0;return '||$entry||'({p,depth:0},input);}')
+      'export function runWords(p,input'||(if ($host) then ',storeMap' else '')||'){'||
+      (if ($host) then 'if(typeof storeMap!=="function")throw TypeError("internal map storage requires maps.store");' else '')||
+      'if(!(p instanceof Uint32Array)||p.length&lt;2||p[0]&lt;2||p[0]>p.length)throw Error("invalid arena");p[1]=0;return '||$entry||'({p,depth:0'||(if ($host) then ',storeMap' else '')||'},input);}')
     else ('uint32_t app_init(uint32_t *p,uint32_t capacity) {','    if(!p || capacity&lt;'||$limit||'u) return 0;',
       if (exists($words)) then ('    static const uint32_t words[]={'||string-join($words,',')||'};',
           '    for(uint32_t i=0;i&lt;'||count($words)||'u;++i)p[2+i]=words[i];') else (),

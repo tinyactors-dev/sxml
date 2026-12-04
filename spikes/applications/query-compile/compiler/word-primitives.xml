@@ -139,4 +139,27 @@ function idx(c,p,i){return i &amp;&amp; i&lt;=rd(c,p)?rd(c,add(c,p,i)):bad(c,4);
     }
 }
 </text>
+  <text target="c" part="map-store"><![CDATA[
+static uint32_t map_store(Ctx *c, uint32_t entries) {
+    uint32_t before = c->p[0], count = rd(c, entries);
+    if (c->error) return 0;
+    uint32_t result = app_map_store(c->p, c->cap, entries);
+    if (c->p[1]) return bad(c, c->p[1]);
+    uint32_t end = c->p[0];
+    if (end < before || end > c->cap || result < 2 || result >= end ||
+        count > end - result - 1 || c->p[result] != count) return bad(c, 1);
+    return result;
+}
+]]></text>
+  <text target="js" part="map-store"><![CDATA[
+function map_store(c, entries) {
+    const p = c.p, before = p[0], count = rd(c, entries);
+    const result = c.storeMap(p, entries);
+    if (p[1]) return bad(c, p[1]);
+    const end = p[0];
+    if (end < before || end > p.length || !Number.isInteger(result) || result < 2 ||
+        result >= end || count > end - result - 1 || p[result] !== count) return bad(c, 1);
+    return result;
+}
+]]></text>
 </intrinsics>

@@ -100,12 +100,13 @@ for pass in "${passes[@]}"; do
     "$engine" transform "$pass" "$stage/lowered.xml" > "$stage/pass.xml"
     mv "$stage/pass.xml" "$stage/lowered.xml"
 done
-query --method=text --context-item="$manifest" --param=part=json contract.xq > "$stage/interface.json"
+program_uri=$(uri "$stage/lowered.xml")
+query --method=text --context-item="$manifest" --param=program="$program_uri" --param=part=json contract.xq > "$stage/interface.json"
 artifacts=(interface.json)
 if [[ $target != js ]]; then
     query --method=text --context-item="$stage/lowered.xml" --param=target=c emit.xq > "$stage/app.c"
     cp "$compiler/app.h" "$stage/app.h"
-    query --method=text --context-item="$manifest" --param=part=header contract.xq >> "$stage/app.h"
+    query --method=text --context-item="$manifest" --param=program="$program_uri" --param=part=header contract.xq >> "$stage/app.h"
     artifacts+=(app.c app.h)
 fi
 opt=-O${SXML_APP_OPT_LEVEL:-2}

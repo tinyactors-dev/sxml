@@ -1,8 +1,13 @@
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
+import module namespace e="urn:sxml:compiler:emit" at "emit.xqm";
 declare variable $part external;
+declare variable $program external := "";
 declare function local:j($value) {serialize(string($value),{'method':'json'})};
 let $a:=/application,$i:=$a/interface,$source:=($a/query,$a/stylesheet),$mem:=$i/memory,
-    $entry:=exactly-one($i/function[@name=$i/@entry]),$input:=string(($i/@input,$entry/@params)[1])
+    $entry:=exactly-one($i/function[@name=$i/@entry]),$input:=string(($i/@input,$entry/@params)[1]),
+    $stores:=if ($program ne '' and $i/maps/(@internal-native|@internal-javascript)='host-table')
+             then e:functions(doc($program)/program)//map-store else (),
+    $imports:=(m:imports($i),if (e:stores($stores,false())) then 'app_map_store' else ())
 return switch (string($part))
 case 'request' return string-join((local-name($source),string(($source/@source,$source/@generator)[1]),
     string($source/@generator),string($source/transform/@source),string($source/transform/@stylesheet),
@@ -15,6 +20,7 @@ case 'json' return
   (if ($mem) then ',"memory":{"initialPages":'||xs:integer($mem/@initial-pages)||',"maximumPages":'||xs:integer($mem/@maximum-pages)||'}' else '')||
   (if ($i/maps or starts-with($input,'map:') or starts-with($entry/@result,'map:')) then
     ',"maps":{"javascript":'||local:j(($i/maps/@javascript,'map')[1])||',"native":'||local:j(($i/maps/@native,'arena')[1])||
-    ',"imports":['||string-join(m:imports($i) ! local:j(.),',')||']}' else '')||'}'
-case 'header' return string-join(m:imports($i) ! m:declaration(.),'&#10;')
+    ',"imports":['||string-join($imports ! local:j(.),',')||']'||
+    (if ($i/maps/@internal-javascript='host-table') then ',"javascriptImports":['||(if (e:stores($stores,true())) then '"store"' else '')||']' else '')||'}' else '')||'}'
+case 'header' return string-join($imports ! m:declaration(.),'&#10;')
 default return error((),'Unknown contract operation')
