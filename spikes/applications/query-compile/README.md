@@ -1,8 +1,8 @@
-# Specializing ordinary XQuery
+# Compile XQuery and XSLT applications
 
-The public `sxml compile` command now runs the [XML-authored compiler](compiler/README.md). The earlier Python prototype is available as `./compile-reference`. The reference conformance reports measure that implementation.
+The branch-local `./sxml compile` command runs the [XML-authored compiler](compiler/README.md). XQuery lowers application code and emits C and JavaScript. XSLT links the constant pool. Zig produces freestanding Wasm from the generated C.
 
-The [portable compiler and validation guide](portable/README.md) covers the shared path from ordinary XQuery and XSLT to freestanding C, standalone JavaScript and core Wasm, including HTTP/2, DWARF and the Code Mode evaluator.
+The [compiler reports](compiler/tests/reports) record cross-target results for this implementation. The separate `./compile-reference` command runs the earlier Python prototype. Its results are documented in the [reference guide](portable/README.md).
 
 The [argument parser experiment](argv/README.md) compiles the original XQuery, iXML grammar and XSLT projection to a native library, a Wasm component and JavaScript. Both experiments use the same scratch compile command.
 
