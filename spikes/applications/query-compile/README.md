@@ -4,7 +4,7 @@ The branch-local `./sxml compile` command runs the [XML-authored compiler](compi
 
 The [compiler reports](compiler/tests/reports) record cross-target results for this implementation. The separate `./compile-reference` command runs the earlier Python prototype. Its results are documented in the [reference guide](portable/README.md).
 
-The [argument parser experiment](argv/README.md) compiles the original XQuery, iXML grammar and XSLT projection to a native library, a Wasm component and JavaScript. Both experiments use the same scratch compile command.
+The [argument parser package](../argv-example/application.xml) declares its input as an array of words. Its [XQuery module](../argv-example/portable/parse.xqm) reads the argument syntax, iXML grammar and projection stylesheet at build time. Compile this package with the same command as the link checker.
 
 The [Code Mode experiment](../codemode/README.md) adds an import-free Wasm target for grammar-driven resumable machines.
 

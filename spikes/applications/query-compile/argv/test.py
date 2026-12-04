@@ -55,7 +55,7 @@ def oracle(app, work, cases):
 
 def compare(app, work, cases, js):
     dest = work/'generated'
-    sp.run([ROOT/'compile',app/'app.xml','--target','all' if js else 'native','--out',dest],check=True)
+    sp.run([ROOT/'compile-reference',app/'app.xml','--target','all' if js else 'native','--out',dest],check=True)
     lib = dest/'libargv.a'
     run = work/'run'
     sp.run([CC,'-std=c17','-Wall','-Wextra','-Werror','-I',dest,HERE/'main.c',lib,'-o',run],check=True)
@@ -120,11 +120,11 @@ def main(js):
         assert got[0]['val']['jobs']==3
         change(query,'starts-with($w, "+")','ends-with($w, "+")')
         bad = work/'unsupported'
-        failed = sp.run([ROOT/'compile',app/'app.xml','--out',bad],capture_output=True,text=True)
+        failed = sp.run([ROOT/'compile-reference',app/'app.xml','--out',bad],capture_output=True,text=True)
         assert failed.returncode and 'unsupported word predicate' in failed.stderr and not bad.exists(),failed
         change(query,'ends-with($w, "+")','starts-with($w, "+")')
         change(query,'$n ge xs:integer($pack:syntax/jobs/@max)', '$n gt 80')
-        failed = sp.run([ROOT/'compile',app/'app.xml','--out',bad],capture_output=True,text=True)
+        failed = sp.run([ROOT/'compile-reference',app/'app.xml','--out',bad],capture_output=True,text=True)
         assert failed.returncode and 'outside the output schema' in failed.stderr and not bad.exists(),failed
         print(f'{len(cases)} baseline + {len(variant)} changed-query cases + {len(changed)} changed-pipeline cases agreed with SXML; '
               f'20,000 words, allocator imports, and unsupported-query check passed.')

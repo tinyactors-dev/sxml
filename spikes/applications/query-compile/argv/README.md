@@ -1,10 +1,21 @@
 # Compiling the argument parser
 
-The application consists of the existing [manifest](../../argv-example/app.xml), [XQuery module](../../argv-example/args.xqm), [iXML grammar](../../argv-example/count.ixml), [XSLT projection](../../argv-example/result.xsl) and [result schema](../../argv-example/result.xsd). Its external value is a sequence of UTF-8 words excluding the program name. A space, newline or empty string inside a word belongs to that word. Operating-system input must satisfy the manifest's XML-character and length constraints.
+From `spikes/applications/query-compile`, compile the [argument parser package](../../argv-example/application.xml) with the [XQuery and XSLT compiler](../compiler/README.md).
+
+```sh
+./sxml compile ../argv-example --target all --out build/argv-app
+node --input-type=module -e 'import {run} from "./build/argv-app/app.mjs"; console.log(run(["-v","--jobs=04","two words"]));'
+```
+
+The input array preserves word boundaries. The C entry point and memory layout are declared in `build/argv-app/app.h` and `interface.json`. Run `make check-prototypes` for differential tests of the compiled package on C, JS and core Wasm.
+
+## Historical WIT component experiment
+
+The earlier reference application consists of the existing [manifest](../../argv-example/app.xml), [XQuery module](../../argv-example/args.xqm), [iXML grammar](../../argv-example/count.ixml), [XSLT projection](../../argv-example/result.xsl) and [result schema](../../argv-example/result.xsd). Its external value is a sequence of UTF-8 words excluding the program name. A space, newline or empty string inside a word belongs to that word. Operating-system input must satisfy the manifest's XML-character and length constraints.
 
 ## Run
 
-From `scratch/query-compile`, the existing build can be linked and run directly.
+From `spikes/applications/query-compile`, the existing build can be linked and run directly.
 
 ```sh
 cc -std=c17 -O2 -Ibuild/argv argv/main.c build/argv/libargv.a -o build/argv/run
@@ -21,10 +32,10 @@ The example host borrows its command-line arguments for the call and releases th
 Use the [frontend build instructions](../README.md) and wit-bindgen 0.46.0. Set `SXML` to a matching CLI. Native builds use `CC`, `AR` and `WIT_BINDGEN`. The optional component and JavaScript builds also use Zig, jco with wasm2js, and Node, as in the [boundary build](../../boundary-compile/README.md).
 
 ```sh
-./compile ../argv-example/app.xml --out build/argv --target native
+./compile-reference ../argv-example/app.xml --out build/argv --target native
 python3 argv/test.py
 
-./compile ../argv-example/app.xml --out build/argv --target all
+./compile-reference ../argv-example/app.xml --out build/argv --target all
 python3 argv/test.py --js
 ```
 
