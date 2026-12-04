@@ -1,0 +1,50 @@
+<library>
+  <function name="match_code" params="text i ascii">
+    <let name="c"><index><register name="text"/><register name="i"/></index></let>
+    <if><register name="ascii"/><return><call name="ascii_code"><register name="c"/></call></return></if>
+    <return><register name="c"/></return>
+  </function>
+  <function name="text_at_offset" params="text offset needle ascii">
+    <if><not><register name="ascii"/></not><return><call name="slice_eq"><register name="text"/><register name="offset"/><register name="needle"/></call></return></if>
+    <if><gt><read><register name="needle"/></read><sub><read><register name="text"/></read><register name="offset"/></sub></gt><return><literal value="0"/></return></if>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="needle"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <if><ne><call name="match_code"><register name="text"/><add><register name="offset"/><register name="i"/></add><register name="ascii"/></call>
+        <call name="match_code"><register name="needle"/><register name="i"/><register name="ascii"/></call></ne><return><literal value="0"/></return></if>
+    </while><return><literal value="1"/></return>
+  </function>
+  <!-- Knuth-Morris-Pratt prefix lengths are indexed by the length matched.
+       Return the one-based first occurrence, or zero when absent. -->
+  <!-- Only the match ordinal escapes. The wrapper reclaims the prefix table. -->
+  <function name="find_text" params="text needle ascii" scratch="local">
+    <let name="m"><read><register name="needle"/></read></let>
+    <let name="n"><read><register name="text"/></read></let>
+    <if><not><register name="m"/></not><return><literal value="1"/></return></if>
+    <if><gt><register name="m"/><register name="n"/></gt><return><literal value="0"/></return></if>
+    <let name="prefix"><alloc><add><register name="m"/><literal value="1"/></add></alloc></let>
+    <write><add><register name="prefix"/><literal value="1"/></add><literal value="0"/></write>
+    <let name="j"><literal value="0"/></let><let name="i"><literal value="1"/></let>
+    <while><lt><register name="i"/><register name="m"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <set name="j"><call name="match_prefix"><register name="prefix"/><register name="needle"/><register name="j"/>
+        <call name="match_code"><register name="needle"/><register name="i"/><register name="ascii"/></call><register name="ascii"/></call></set>
+      <write><add><register name="prefix"/><register name="i"/></add><register name="j"/></write>
+    </while>
+    <set name="i"><literal value="0"/></set><set name="j"><literal value="0"/></set>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <set name="j"><call name="match_prefix"><register name="prefix"/><register name="needle"/><register name="j"/>
+        <call name="match_code"><register name="text"/><register name="i"/><register name="ascii"/></call><register name="ascii"/></call></set>
+      <if><eq><register name="j"/><register name="m"/></eq><return><add><sub><register name="i"/><register name="m"/></sub><literal value="1"/></add></return></if>
+    </while><return><literal value="0"/></return>
+  </function>
+  <function name="match_prefix" params="prefix needle j code ascii">
+    <while><literal value="1"/>
+      <if><eq><register name="code"/><call name="match_code"><register name="needle"/><add><register name="j"/><literal value="1"/></add><register name="ascii"/></call></eq>
+        <return><add><register name="j"/><literal value="1"/></add></return></if>
+      <if><not><register name="j"/></not><return><literal value="0"/></return></if>
+      <set name="j"><read><add><register name="prefix"/><register name="j"/></add></read></set>
+    </while><return><literal value="0"/></return>
+  </function>
+</library>

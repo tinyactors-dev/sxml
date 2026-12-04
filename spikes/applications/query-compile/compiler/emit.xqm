@@ -102,11 +102,15 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
     return $e:primitives/text[@target=$target][@part=$part]/string(),
     if ($js) then () else $functions ! (e:signature(.,false(),'f_')||';'),
     for $f in $functions let $params:=tokenize(normalize-space($f/@params),'\s+')[. ne ''] ! ('v_'||e:id(.))
+    let $scratch:=$f/@scratch='local'
     return if ($js) then (e:signature($f,true(),'f_')||' {','    if (++c.depth>256) bad(c,5);',
-      '    try {',e:body($f/*,true(),'        '),'    } finally { --c.depth; }','}')
+      if ($scratch) then '    const saved = c.p[0];' else (),
+      '    try {',e:body($f/*,true(),'        '),'    } finally { '||(if ($scratch) then 'c.p[0]=saved; ' else '')||'--c.depth; }','}')
     else (e:signature($f,false(),'body_')||' {',e:body($f/*,false(),'    '),'}',
       e:signature($f,false(),'f_')||' {','    if (c->error || c->depth>=256) return bad(c,5);',
+      if ($scratch) then '    uint32_t saved = c->p[0];' else (),
       '    ++c->depth; uint32_t r=body_'||e:id($f/@name)||'('||e:args($params)||');',
+      if ($scratch) then '    c->p[0]=saved;' else (),
       '    --c->depth; return c->error ? 0u : r;','}'),
     if ($js) then (
       'const constants=new Uint32Array(['||string-join($words,',')||']);',

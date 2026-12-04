@@ -1,4 +1,5 @@
 module namespace c="urn:sxml:compiler:lower";
+import module namespace search="urn:sxml:compiler:search" at "search.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace dist="urn:sxml:compiler:distinct" at "distinct.xqm";
@@ -463,6 +464,8 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
       return if ($offset!=2) then $field else
         ir:val('seq:#ncname',(),ir:call('nonempty_text_item',$field?value))
     },$ctx?interface)
+ else if ($fn=('starts-with','ends-with','contains','substring-before','substring-after') and count($args)=(2,3)) then
+    search:run($n,$fn,for $arg in $args return c:argument($arg,<parameter type="string" occurrence="3"/>,$ctx))
  else if ($fn='normalize-space' and count($args)=1) then
    let $str:=s:string($n,$first) return ir:val('string',$str?steps,ir:call('normalize_space',$str?value))
  else if ($fn=('all-equal','all-different','distinct-values','duplicate-values') and count($args)=(1,2)) then
@@ -530,14 +533,13 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
  case 'xs:integer' return ir:require($first,'u32')
  case 'string' return s:string($n,$first)
  case 'position' case 'last' return if (map:contains($env,'#'||$fn)) then $env('#'||$fn) else error((),'Undefined focus for '||$fn)
- case 'starts-with' return ir:bind($n,'bool',$steps,ir:call('slice_eq',($values[1],ir:lit(0),$values[2])))
  case 'map:put' return
    let $fields:=$ctx?interface/record[@name=$t]/field,$key:=c:text($children[2]),$v:=$args[3]
    return if (not($fields[@name=$key and @type=$v?type])) then error((),'Undeclared map:put field '||$key) else
      let $r:=ir:record($n,$t,for $f at $i in $fields return ir:val(string($f/@type),(),if ($f/@name=$key) then $v?value else ir:read($first?value,$i - 1)),false())
      return ir:val($t,($steps,$r?steps),$r?value)
- case 'substring-after' case 'substring' case 'array:append' return
-   let $names:=map{'substring-after':'after','concat':'concat','substring':'substring','array:append':'append_one'}
+ case 'substring' case 'array:append' return
+   let $names:=map{'substring':'substring','array:append':'append_one'}
    return ir:bind($n,$t,$steps,ir:call($names($fn),$values))
  default return error((),'Unsupported call '||$q||' on line '||$n/@line)
 };
@@ -552,7 +554,6 @@ declare function c:accepts($fn,$args) {
  case 'string' return $count=1
  case 'string-length' case 'string-to-codepoints' return deep-equal($types,'string')
  case 'xs:integer' return deep-equal($types,'u32')
- case 'starts-with' case 'substring-after' return deep-equal($types,('string','string'))
  case 'substring' return deep-equal($types,('string','u32','u32'))
  case 'map:put' return $count=3 and $types[2]='string'
  case 'array:append' return starts-with($t,'array:') and deep-equal(tail($types),ir:member($t))

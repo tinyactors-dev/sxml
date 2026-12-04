@@ -55,3 +55,7 @@ check-globals:
 check-stylesheet-parameters:
 	python3 portable/tests/stylesheet_parameters.py
 	python3 compiler/tests/static-parameters.py
+
+.PHONY: check-string-search
+check-string-search:
+	python3 compiler/tests/string-search.py
