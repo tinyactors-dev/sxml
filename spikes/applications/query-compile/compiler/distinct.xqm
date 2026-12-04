@@ -13,12 +13,12 @@ declare function dist:text($word,$type) {
  if ($type='#atomized-node') then ir:read(ir:read($word,0),5) else $word
 };
 declare function dist:equal($a,$b,$t,$ascii) {
- if (v:is($t)) then ir:call('tag_equal',($a,$b,$ascii))
+ if (v:is($t)) then ir:call(v:key-helper('equal',$t),($a,$b,$ascii))
  else if ($t=$dist:text-types) then dist:text-equal(dist:text($a,$t),dist:text($b,$t),$ascii)
  else d:equal(ir:val($t,(),$a),ir:val($t,(),$b),'distinct',(),())?value
 };
 declare function dist:hash($word,$t,$ascii) {
- if (v:is($t)) then ir:call('tag_hash',($word,$ascii))
+ if (v:is($t)) then ir:call(v:key-helper('hash',$t),($word,$ascii))
  else if ($t=('bool','u32')) then $word
  else if ($t='f32') then ir:call('float_hash',($word,ir:lit(0),ir:lit(2139095040)))
  else if ($t='f64') then ir:call('float_hash',(ir:read($word,1),ir:read($word,0),ir:lit(2146435072)))

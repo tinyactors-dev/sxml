@@ -332,8 +332,9 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
         let $value:=if ($arg/self::decimal_literal) then xs:decimal($arg) else c:text($arg)
         return fp:literal($n,$format,fp:words($format,$value))
       else let $v:=c:expr($arg,$env,$ctx,'','')
-           return if ($v?type=$format) then $v else if ($v?type=('u32','f32','f64')) then
-              ir:val($format,$v?steps,<fp-kernel format="{$format}"><fp-cast format="{$format}">{fp:operand($v,$format)}</fp-cast></fp-kernel>)
+           return if ($v?type=$fp:numbers) then fp:convert($v,$format)
+              else if (v:is($v?type) and (every $t in v:members($v?type) satisfies $t=$fp:numbers)) then
+                v:dispatch(ir:local($n,'floatCast'),$v,$format,function($part){fp:convert($part,$format)})
               else error((),'Unsupported floating conversion from '||$v?type)
    else c:call($n,$env,$ctx,$hint,$tail)
  default return error((),'Unsupported '||$tag||' on line '||$n/@line)
@@ -526,7 +527,7 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
       (($fn='array:get' and count($args)=2) or ($fn='array:put' and count($args)=3 and $args[3]?type=ir:member($t)) or
        ($fn='array:subarray' and (count($args)=2 or (count($args)=3 and $args[3]?type='u32'))))) then
    arr:access($n,substring-after($fn,':'),$args)
- else if ($fn='map:entry' and ($t=($m:text-keys,'u32','bool','#qname') or v:is($t)) and count($args)=2) then
+ else if ($fn='map:entry' and ($t=($m:text-keys,$fp:numbers,$cal:types,'bool','#qname') or v:is($t)) and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx)
  else if (m:is-table($t) and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)
  else if (m:is-table($t) and $fn=('map:for-each','map:filter') and count($args)=2 and $args[2]?type='#function') then
@@ -638,11 +639,21 @@ declare function c:argument($value,$parameter,$ctx) {
                   })
                },$ctx)
                return s:coerce($n,$v,$item,$occ,$ctx?interface)
+             else if ($item=('float','double') and v:is($type) and v:members($type)=$fp:numbers and
+                      not(v:members($type)='#untyped')) then
+               let $format:=if ($item='float') then 'f32' else 'f64',
+                   $v:=c:each(document{<promote/>}/*,$atom,function($one){
+                     v:dispatch(ir:local($n,'numericParam'),$one,$format,function($part){
+                       if ($part?type=$format or $part?type='u32' or ($part?type='f32' and $format='f64'))
+                       then fp:convert($part,$format)
+                       else ir:bind(document{<err/>}/*,'#error',(),<fail>{ir:lit(100)}</fail>)
+                     })
+                   },$ctx)
+               return s:coerce($n,$v,$item,$occ,$ctx?interface)
              else if ($promote-real or ($item='string' and $type=('#uri','#atomized-node','#untyped'))) then
                let $v:=c:each(document{<promote/>}/*,$atom,function($one){
                    if (not($promote-real)) then s:string($n,$one)
-                   else let $format:=if ($item='float') then 'f32' else 'f64'
-                        return ir:val($format,(),<fp-kernel format="{$format}"><fp-cast format="{$format}">{fp:operand($one,$format)}</fp-cast></fp-kernel>)
+                   else fp:convert($one,if ($item='float') then 'f32' else 'f64')
                },$ctx)
                return s:coerce($n,$v,$item,$occ,$ctx?interface)
              else if (layout:fits($atom?type,$item,$occ,$ctx?interface) or v:is($type) or

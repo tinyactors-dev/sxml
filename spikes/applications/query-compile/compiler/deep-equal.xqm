@@ -32,7 +32,7 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
     d:bool(ir:eq('string',if ($l='#atomized-node') then ir:read(ir:read($x,0),5) else $x,
                  if ($r='#atomized-node') then ir:read(ir:read($y,0),5) else $y))
  else if (m:is-table($l) and m:is-table($r) and m:key($l) ne m:key($r) and
-          (v:is(m:key($l)) or v:is(m:key($r))) and exists(v:join((m:key($l),m:key($r))))) then
+          m:shared-keys(m:key($l),m:key($r)) and exists(v:join((m:key($l),m:key($r))))) then
    let $key:=v:join((m:key($l),m:key($r))),$lhs:=m:widen($a,$key,m:item($l)),$rhs:=m:widen($b,$key,m:item($r)),
        $eq:=d:equal(ir:use($lhs),ir:use($rhs),$next,$interface,$seen)
    return map:put($eq,'steps',($lhs?steps,$rhs?steps,$eq?steps))
@@ -59,13 +59,6 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
  else if ($l=$cal:types and $r=$cal:types and cal:matches($l,$r)) then d:bool(<eq><compare-words>{$x,$y,ir:lit(4)}</compare-words>{ir:lit(1)}</eq>)
  else if ($l=$r and $l='#qname') then d:bool(ir:eq('#qname',$x,$y))
  else if ($l=$r and $l=('bool','u32','string')) then d:bool(ir:eq($l,$x,$y))
- else if ($l=('u32','f32','f64') and $r=('u32','f32','f64')) then
-   (: Every binary32 and unsigned boundary word is exactly representable in binary64.
-    : XPath 4.0 equality here must distinguish 16777217 from binary32 16777216. :)
-   let $eq:=<fp-kernel format="bool"><fp-op op="value_equal" format="f64">{
-        for $v in ($a,$b) return <fp-cast format="f64">{fp:operand($v,'f64')}</fp-cast>
-      }</fp-op></fp-kernel>,$nan:=function($v) {
-     if ($v?type='u32') then ir:lit(0) else fp:binary('value_not_equal',$v,$v)?value}
-   return d:bool(<not><and><not>{$eq}</not><not><and>{$nan($a),$nan($b)}</and></not></and></not>)
+ else if ($l=$fp:numbers and $r=$fp:numbers) then d:bool(fp:same-key($a,$b))
  else d:bool(ir:lit(0))
 };

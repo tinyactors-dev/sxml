@@ -21,6 +21,9 @@
     <if><ne><register name="tag"/><call name="equality_tag"><register name="right"/></call></ne><return><literal value="0"/></return></if>
     <let name="a"><read><add><register name="left"/><literal value="1"/></add></read></let>
     <let name="b"><read><add><register name="right"/><literal value="1"/></add></read></let>
+    <if><eq><register name="tag"/><literal value="8192"/></eq>
+      <return><and><call name="string_eq"><read><register name="a"/></read><read><register name="b"/></read></call>
+        <call name="string_eq"><read><add><register name="a"/><literal value="1"/></add></read><read><add><register name="b"/><literal value="1"/></add></read></call></and></return></if>
     <if><ge><register name="tag"/><literal value="32"/></ge>
       <return><eq><compare-words><register name="a"/><register name="b"/><literal value="4"/></compare-words><literal value="1"/></eq></return></if>
     <if><eq><register name="tag"/><literal value="4"/></eq>
@@ -31,6 +34,9 @@
   <function name="tag_hash" params="ref ascii">
     <let name="value"><read><add><register name="ref"/><literal value="1"/></add></read></let>
     <let name="tag"><call name="equality_tag"><register name="ref"/></call></let>
+    <if><eq><register name="tag"/><literal value="8192"/></eq>
+      <return><wrap-add><call name="text_hash"><read><register name="value"/></read><literal value="0"/></call>
+        <call name="text_hash"><read><add><register name="value"/><literal value="1"/></add></read><literal value="0"/></call></wrap-add></return></if>
     <if><ge><register name="tag"/><literal value="32"/></ge>
       <return><call name="text_hash"><register name="value"/><literal value="0"/></call></return></if>
     <if><eq><register name="tag"/><literal value="4"/></eq>
@@ -49,5 +55,35 @@
       <if><not><call name="node_matches"><read><add><register name="cell"/><literal value="1"/></add></read>
         <register name="kind"/><register name="local"/><register name="uri"/></call></not><return><literal value="0"/></return></if>
     </while><return><literal value="1"/></return>
+  </function>
+  <!-- Only maps or comparisons whose key layout includes floats call these
+       helpers. Temporary binary64 words die before the comparison returns. -->
+  <function name="numeric_tag" params="cell">
+    <let name="t"><read><register name="cell"/></read></let>
+    <if><eq><register name="t"/><literal value="2"/></eq><return><literal value="1"/></return></if>
+    <if><eq><register name="t"/><literal value="2048"/></eq><return><literal value="1"/></return></if>
+    <return><eq><register name="t"/><literal value="4096"/></eq></return>
+  </function>
+  <function name="numeric_key64" params="cell">
+    <let name="v"><read><add><register name="cell"/><literal value="1"/></add></read></let>
+    <let name="t"><read><register name="cell"/></read></let>
+    <if><eq><register name="t"/><literal value="4096"/></eq><return><register name="v"/></return></if>
+    <if><eq><register name="t"/><literal value="2048"/></eq>
+      <return><fp-kernel format="f64"><fp-input type="f32" format="f64"><register name="v"/></fp-input></fp-kernel></return></if>
+    <return><fp-kernel format="f64"><fp-input type="u32" format="f64"><register name="v"/></fp-input></fp-kernel></return>
+  </function>
+  <function name="numeric_tag_equal" params="left right ascii" scratch="local">
+    <let name="a"><call name="numeric_tag"><register name="left"/></call></let>
+    <let name="b"><call name="numeric_tag"><register name="right"/></call></let>
+    <if><ne><register name="a"/><register name="b"/></ne><return><literal value="0"/></return></if>
+    <if><register name="a"/><return><call name="same_key_f64"><call name="numeric_key64"><register name="left"/></call>
+      <call name="numeric_key64"><register name="right"/></call></call></return></if>
+    <return><call name="tag_equal"><register name="left"/><register name="right"/><register name="ascii"/></call></return>
+  </function>
+  <function name="numeric_tag_hash" params="ref ascii" scratch="local">
+    <if><call name="numeric_tag"><register name="ref"/></call>
+      <let name="p"><call name="numeric_key64"><register name="ref"/></call></let>
+      <return><call name="float_hash"><read><add><register name="p"/><literal value="1"/></add></read><read><register name="p"/></read><literal value="2146435072"/></call></return></if>
+    <return><call name="tag_hash"><register name="ref"/><register name="ascii"/></call></return>
   </function>
 </library>

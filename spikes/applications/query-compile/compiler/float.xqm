@@ -22,6 +22,26 @@ declare function fp:binary($op,$l,$r) {
    <fp-kernel format="{if ($bool) then 'bool' else $format}"><fp-op op="{$op}" format="{$format}">{
      fp:operand($l,$format),fp:operand($r,$format)}</fp-op></fp-kernel>)
 };
+declare variable $fp:numbers:=('u32','f32','f64');
+
+(: Every binary32 value and every unsigned boundary word is exactly representable
+ : in binary64. XPath same-key equality also equates all NaNs and both zeros. :)
+declare function fp:same-key($a,$b) {
+ let $eq:=<fp-kernel format="bool"><fp-op op="value_equal" format="f64">{
+      for $v in ($a,$b) return <fp-cast format="f64">{fp:operand($v,'f64')}</fp-cast>
+     }</fp-op></fp-kernel>,$nan:=function($v){
+       if ($v?type='u32') then ir:lit(0) else fp:binary('value_not_equal',$v,$v)?value}
+ return <not><and><not>{$eq}</not><not><and>{$nan($a),$nan($b)}</and></not></and></not>
+};
+
+declare function fp:convert($v,$type) {
+ if ($v?type=$type) then $v else ir:val($type,$v?steps,
+    <fp-kernel format="{$type}"><fp-cast format="{$type}">{fp:operand($v,$type)}</fp-cast></fp-kernel>)
+};
+declare function fp:key-library() {
+ <function name="same_key_f64" params="a b"><return>{
+    fp:same-key(ir:val('f64',(),ir:reg('a')),ir:val('f64',(),ir:reg('b')))}</return></function>
+};
 declare function fp:words($type,$value) {
  let $bytes:=if ($type='f32') then bin:pack-float(xs:float($value),'little-endian')
              else bin:pack-double(xs:double($value),'little-endian')

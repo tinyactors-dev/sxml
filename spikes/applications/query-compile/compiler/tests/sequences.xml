@@ -1,4 +1,26 @@
 <cases>
+  <case name="mixed-numeric-keys" result="seq:bool"><body><![CDATA[
+    let $n:=count($s),$same:=xs:float($n),$d:=xs:double($n),
+        $nan:=xs:float('NaN'),$wideNaN:=xs:double('NaN'),
+        $items:=($n,$same,$d,$nan,$wideNaN,xs:float(16777216),16777217,true(),
+                 QName('urn:t','a:k'),QName('urn:t','b:k')),
+        $one:=map:entry($same,true()),$m:=map:put($one,$wideNaN,false()),$mixed:=map:put($m,16777217,true())
+    return (count(distinct-values($items)) eq 6,count(duplicate-values($items)) eq 3,
+      all-equal(($n,$d,$same)),all-equal(($wideNaN,$nan)),all-different((16777217,xs:float(16777216))),
+      deep-equal(index-of($items,$wideNaN),(4,5)),map:contains($one,$d),map:contains($one,$n),
+      deep-equal($one,map:entry($d,true())),map:contains($mixed,$nan),not(map:get($mixed,$nan)),
+      not(map:contains($mixed,xs:float(16777216))),empty(map:get(map:remove($mixed,$d),$same)),
+      map:size(map:put(map:entry(xs:double('-0'),1),xs:float('0'),2)) eq 1,
+      map:contains(map:entry(xs:float('INF'),1),xs:double('INF')),
+      map:keys($one) instance of xs:float)
+  ]]></body></case>
+  <case name="mixed-numeric-operators" result="seq:bool"><body>
+    let $n:=count($s),$p:=if ($n mod 2 eq 0) then xs:float($n) else $n,
+        $q:=if ($n gt 2) then xs:double(2) else 2,$sum:=$p + $q
+    return ($sum eq $n+2,$sum instance of xs:double,$sum instance of xs:float,
+            $sum instance of xs:integer,$p lt $sum,boolean($p) eq boolean($n),
+            xs:double($p) eq $n,(function($v as xs:double){$v eq $n})($p))
+  </body></case>
   <case name="application-error-codes" language="xquery" result="seq:string"><body><![CDATA[
     let $a:=QName('urn:one','a:problem'),$b:=QName('urn:two','b:problem')
     return (
