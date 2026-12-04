@@ -1,4 +1,5 @@
 module namespace d="urn:sxml:compiler:deep-equal";
+import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
@@ -18,6 +19,8 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
  else if (($l,$r)='seq:#empty') then d:bool(<eq>{s:size($a),s:size($b)}</eq>)
  else if (starts-with($l,'seq:') or starts-with($r,'seq:')) then
    d:rows($name,s:size($a),s:size($b),function($i){d:equal(s:at($a,$i),s:at($b,$i),$next,$interface,$seen)})
+ else if (v:is($l)) then v:dispatch($name||'left',$a,'bool',function($one){d:equal($one,$b,$next,$interface,$seen)})
+ else if (v:is($r)) then v:dispatch($name||'right',$b,'bool',function($one){d:equal($a,$one,$next,$interface,$seen)})
  else if (starts-with($l,'array:') and starts-with($r,'array:')) then
    d:rows($name,ir:read($x,0),ir:read($y,0),function($i){
      d:equal(ir:val(ir:member($l),(),<index>{$x,$i}</index>),
@@ -27,6 +30,11 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
  else if ($l=('string','#atomized-node','#uri','#ncname') and $r=('string','#atomized-node','#uri','#ncname')) then
     d:bool(ir:eq('string',if ($l='#atomized-node') then ir:read(ir:read($x,0),5) else $x,
                  if ($r='#atomized-node') then ir:read(ir:read($y,0),5) else $y))
+ else if (m:is-table($l) and m:is-table($r) and m:key($l) ne m:key($r) and
+          (v:is(m:key($l)) or v:is(m:key($r))) and exists(v:join((m:key($l),m:key($r))))) then
+   let $key:=v:join((m:key($l),m:key($r))),$lhs:=m:widen($a,$key,m:item($l)),$rhs:=m:widen($b,$key,m:item($r)),
+       $eq:=d:equal(ir:use($lhs),ir:use($rhs),$next,$interface,$seen)
+   return map:put($eq,'steps',($lhs?steps,$rhs?steps,$eq?steps))
  else if (m:is-table($l) and m:is-table($r) and m:key($l) ne m:key($r)) then d:bool(<and><not>{ir:read($x,0)}</not><not>{ir:read($y,0)}</not></and>)
  else if (m:is-table($l) and m:is-table($r)) then
    d:rows($name,ir:read($x,0),ir:read($y,0),function($i){

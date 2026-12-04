@@ -1,4 +1,5 @@
 module namespace s="urn:sxml:compiler:sequence";
+import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
@@ -17,6 +18,7 @@ declare function s:join-type($values) {
  return if (empty($types)) then '#empty'
         else if (deep-equal(sort($types),('#document','#node'))) then '#node'
         else if (count($types)=1) then $types
+        else if (exists(v:join($types))) then v:join($types)
         else if (every $t in $types satisfies starts-with($t,'array:')) then
           let $nonempty:=$types[. ne 'array:#empty']
           return if (count($nonempty)=1) then $nonempty else error((),'Incompatible array layouts: '||string-join($types,', '))
@@ -29,6 +31,14 @@ declare function s:as($n,$v,$type) {
  else if (($type='#node' and $v?type='#document') or ($type='seq:#node' and $v?type='seq:#document')) then map:put($v,'type',$type)
  else if ($type='seq:#node' and $v?type='#document') then s:as($n,map:put($v,'type','#node'),$type)
  else if (starts-with($type,'seq:') and $v?type='seq:#empty') then ir:val($type,$v?steps,$v?value)
+ else if ((v:is(s:item($type)) or v:is(s:item($v?type))) and s:item($type) ne s:item($v?type) and $v?type ne '#error') then
+    let $from:=s:item($v?type),$to:=s:item($type)
+    return if (starts-with($v?type,'seq:')) then
+      if (not(starts-with($type,'seq:'))) then v:convert($n,s:as($n,$v,$from),$to)
+      else if (v:is($from) and v:is($to) and (every $t in v:members($from) satisfies $t=v:members($to))) then map:put($v,'type',$type)
+      else s:iterate(document{<convert/>}/*,'map',$v,function($item,$p,$size){v:convert($n,$item,$to)},())
+    else let $cell:=v:convert(document{<cell/>}/*,$v,$to)
+         return if (starts-with($type,'seq:')) then s:as($n,$cell,$type) else $cell
  else if ($type='seq:'||$v?type) then
    let $p:=ir:local($n,'singleton') return ir:val($type,($v?steps,
      <let name="{$p}"><alloc>{ir:lit(2)}</alloc></let>,<write>{ir:reg($p),ir:lit(1)}</write>,
@@ -42,7 +52,9 @@ declare function s:as($n,$v,$type) {
 (: Predicate truth differs from effective boolean value for a single number. :)
 declare function s:test-item($v,$position,$interface) {
  let $t:=$v?type,$word:=$v?value,$zero:=ir:val('u32',(),ir:lit(0))
- return if ($t='#atomized-node') then <ne>{ir:read(ir:read(ir:read($word,0),5),0),ir:lit(0)}</ne>
+ return if (v:is($t)) then fold-left(v:members($t),ir:lit(0),function($prev,$kind){
+    <not><and><not>{$prev}</not><not><and>{v:matches($word,$kind),s:test-item(v:payload($v,$kind),$position,$interface)}</and></not></and></not>
+ }) else if ($t='#atomized-node') then <ne>{ir:read(ir:read(ir:read($word,0),5),0),ir:lit(0)}</ne>
  else if ($t='bool') then $word
  else if ($t=('#document','#node') or $interface/record[@name=$t]/@element) then ir:lit(1)
  else if ($t=('string','#uri','#ncname')) then <ne>{ir:read($word,0),ir:lit(0)}</ne>
@@ -112,7 +124,8 @@ declare function s:edge($n,$name,$v) {
 
 declare function s:string($n,$v) {
  let $out:=ir:local($n,'text'),$t:=$v?type
- return if ($t=('string','#uri','#ncname')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
+ return if (v:is($t)) then v:dispatch($out||'Union',$v,'string',function($a){s:string($n,$a)})
+ else if ($t=('string','#uri','#ncname')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
  else if ($t=('#node','#document','#atomized-node')) then ir:val('string',$v?steps,ir:read(ir:read($v?value,0),5))
  else if ($t='#qname') then
    let $prefix:=ir:read($v?value,2),$local:=ir:read($v?value,1)
@@ -143,6 +156,7 @@ declare function s:common($values) {
  let $types:=distinct-values($values?type)[. ne '#error']
  return if (empty($types)) then '#error' else if (count($types)=1) then $types
         else if (every $t in $types satisfies starts-with($t,'array:')) then s:join-type($values)
+        else if (exists(v:join($types))) then v:join($types)
         else 'seq:'||s:join-type($values[?type ne '#error'])
 };
 
@@ -163,6 +177,12 @@ declare function s:type-test($v,$item,$occ,$interface,$details) {
               'node','element','document','attribute','text','comment','processing_instruction','processing-instruction','namespace',
               'untypedAtomic','anyURI','NCName','Name','token','normalizedString','qname','date','dateTime','time','duration','yearMonthDuration','dayTimeDuration','hexBinary','base64Binary')
  return if (not($item=$known)) then error((),'Unsupported instance test type '||$item)
+ else if (v:is($one) and $item!='item') then
+    let $members:=v:members($one)[layout:fits(.,$item,'2',$interface)],
+        $all:=if (count($members)=count(v:members($one))) then ir:lit(1)
+              else if (starts-with($v?type,'seq:')) then ir:call('tags_match',($v?value,ir:lit(sum($members ! $v:tags(.)))))
+              else v:matches($v?value,$members)
+    return <and>{s:type-test($v,'item',$occ,$interface),$all}</and>
  else if ($one='#atomized-node' and $item=('string','untypedAtomic')) then
     let $many:=starts-with($v?type,'seq:'),$string:=$item='string',
         $test:=if ($many) then ir:call('atoms_match',($v?value,ir:lit(xs:integer($string))))
@@ -196,6 +216,12 @@ declare function s:coerce($n,$v,$item,$occ,$interface) {
  if ($item='atomic' and s:item($v?type)=('#node','#document')) then
    s:coerce($n,map:put($v,'type',(if (starts-with($v?type,'seq:')) then 'seq:' else '')||'#atomized-node'),$item,$occ,$interface)
  else if ($v?type='#error' or layout:fits($v?type,$item,$occ,$interface)) then $v
+ else if (v:is(s:item($v?type))) then
+   let $one:=s:item($v?type),$members:=v:members($one)[layout:fits(.,$item,'2',$interface)],
+       $test:=s:type-test($v,$item,$occ,$interface),
+       $steps:=($v?steps,<if><not>{$test}</not><let name="{ir:local($n,'coercion')}"><fail>{ir:lit(100)}</fail></let></if>)
+   return if (empty($members)) then ir:val('seq:#empty',$steps,<string value=""/>)
+          else s:as($n,map:put($v,'steps',$steps),(if (starts-with($v?type,'seq:') and $occ!='2') then 'seq:' else '')||v:join($members))
  else if (starts-with($v?type,'seq:') and ($v?type='seq:#empty' or layout:fits(s:item($v?type),$item,'2',$interface))) then
    let $test:=s:type-test($v,$item,$occ,$interface),$steps:=($v?steps,
        <if><not>{$test}</not><let name="{ir:local($n,'coercion')}"><fail>{ir:lit(100)}</fail></let></if>)

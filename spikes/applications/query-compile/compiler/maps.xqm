@@ -1,4 +1,5 @@
 module namespace m="urn:sxml:compiler:maps";
+import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
@@ -34,15 +35,16 @@ declare function m:is-table($t) { starts-with($t,'map:') or starts-with($t,'kmap
 declare function m:item($t) { if (starts-with($t,'kmap:')) then ir:member(ir:member($t)) else ir:member($t) };
 declare function m:key($t) { if (starts-with($t,'kmap:')) then substring-before(ir:member($t),':') else 'string' };
 declare function m:type($key,$value) {
- if ($key='string') then 'map:'||$value else if ($key=('u32','bool','#qname')) then 'kmap:'||$key||':'||$value
+ if ($key='string') then 'map:'||$value else if ($key=('u32','bool','#qname') or v:is($key)) then 'kmap:'||$key||':'||$value
  else error((),'Unsupported map key layout '||$key)
 };
 declare function m:symbol($name,$key) {
- $name||(if ($key='string') then '' else if ($key='#qname') then '_qname' else '_word')
+ $name||(if ($key='string') then '' else if (v:is($key)) then '_tagged' else if ($key='#qname') then '_qname' else '_word')
 };
 (: Generate the same immutable table implementation with the chosen key comparison. :)
 declare function m:specialize($n,$key) {
- if ($n/self::call[@name='string_eq']) then ir:eq($key,$n/*[1],$n/*[2])
+ if ($n/self::call[@name='string_eq']) then
+    if (v:is($key)) then ir:call('tag_equal',($n/*,ir:lit(0))) else ir:eq($key,$n/*[1],$n/*[2])
  else element {name($n)} {
    for $a in $n/@* return if (name($a)='name' and ($n/self::function or $n/self::call) and
        $a=('table_find','table_get','table_put','table_remove','contains_string')) then attribute name {m:symbol(string($a),$key)} else $a,
@@ -51,16 +53,36 @@ declare function m:specialize($n,$key) {
 };
 declare function m:library() {
  let $base:=doc('maps.xml')/library/function
- return ($base,for $key in ('u32','#qname') return
+ return ($base,for $key in ('u32','#qname',v:join(map:keys($v:tags))) return
      ($base[@name!='table_keys'],doc('../portable/stdlib.xml')/library/function[@name='contains_string']) ! m:specialize(.,$key))
 };
 
-(: A table is a vector of pointers to immutable (string key, value) pairs.
+(: Widen an already-realized table when an update introduces a key or value
+ : layout that existing entries did not need. Redefining an immutable map
+ : never changes the representation of the caller's earlier map. :)
+declare function m:widen($table,$key,$value) {
+ let $before:=$table?type,$oldkey:=m:key($before),$oldvalue:=m:item($before),$type:=m:type($key,$value)
+ return if ($oldvalue='#empty' or (($oldkey=$key or (v:is($oldkey) and v:is($key))) and $value=$oldvalue)) then map:put($table,'type',$type)
+ else let $stage:=document{<widen><pair><key/><value/></pair></widen>}/*,
+          $pairs:=s:iterate($stage,'map',ir:val('seq:#pair',$table?steps,$table?value),function($p,$pos,$size){
+            let $k:=s:as($stage/pair/key,ir:val($oldkey,(),ir:read($p?value,0)),$key),
+                $v:=s:as($stage/pair/value,ir:val($oldvalue,(),ir:read($p?value,1)),$value)
+            return ir:record($stage/pair,'#pair',($k,$v),false())
+          },())
+      return map:put($pairs,'type',$type)
+};
+(: A table is a vector of pointers to immutable (key, value) pairs.
  : map:put copies only its pointer vector. The input table stays valid. :)
 declare function m:operation($n,$fn,$args) {
  let $t:=$args[1]?type,$item:=m:item($t),$keytype:=m:key($t),$values:=$args?value,$types:=$args?type,
      $steps:=$args?steps,$key:=deep-equal(tail($types),$keytype)
  return if ($fn='map:size' and count($args)=1) then ir:bind($n,'u32',$steps,ir:read($values[1],0))
+ else if ($fn=('map:get','map:contains','map:remove') and count($args)=2 and
+      (v:is($keytype) or v:is(s:item($types[2]))) and $keytype ne s:item($types[2]) and
+      exists(v:join(($keytype,s:item($types[2]))))) then
+    let $union:=v:join(($keytype,s:item($types[2]))),$table:=m:widen($args[1],$union,$item),
+        $key:=s:as(document{<key/>}/*,$args[2],(if ($fn='map:remove') then 'seq:' else '')||$union)
+    return m:operation($n,$fn,($table,$key))
  else if ($fn=('map:contains','map:get','map:remove') and count($args)=2 and
     s:item($types[2])=('string','#qname','u32','bool') and s:item($types[2]) ne $keytype and
     ($fn='map:remove' or not(starts-with($types[2],'seq:')))) then
@@ -68,11 +90,14 @@ declare function m:operation($n,$fn,$args) {
     else if ($fn='map:remove') then ir:val($t,$steps,$values[1])
     else ir:val('seq:#empty',$steps,<string value=""/>)
  else if ($fn='map:keys' and count($args)=1) then ir:bind($n,'seq:'||$keytype,$steps,ir:call('table_keys',$values))
- else if ($fn='map:put' and count($args)=3 and ($types[2]=$keytype or $item='#empty')) then
-   let $target:=if ($item='#empty') then $types[3] else $item,
-       $v:=s:as($n,$args[3],$target)
-   return ir:bind($n,m:type($types[2],$target),($args[1]?steps,$args[2]?steps,$v?steps),
-      ir:call(m:symbol('table_put',$types[2]),($values[1],$values[2],$v?value,ir:lit(0))))
+ else if ($fn='map:put' and count($args)=3) then
+   let $target-key:=if ($item='#empty') then $types[2] else if ($types[2]=$keytype) then $keytype
+                    else exactly-one(v:join(($keytype,$types[2]))),
+       $target:=if ($item='#empty') then $types[3] else s:common((ir:val($item,(),()),$args[3])),
+       $table:=m:widen($args[1],$target-key,$target),$key:=s:as(document{<key/>}/*,$args[2],$target-key),
+       $v:=s:as(document{<value/>}/*,$args[3],$target)
+   return ir:bind($n,$table?type,($table?steps,$key?steps,$v?steps),
+      ir:call(m:symbol('table_put',$target-key),($table?value,$key?value,$v?value,ir:lit(0))))
  else if ($fn='map:remove' and count($args)=2 and $types[2]=($keytype,'seq:'||$keytype,'seq:#empty')) then
    let $keys:=s:as($n,$args[2],'seq:'||$keytype)
    return ir:bind($n,$t,($args[1]?steps,$keys?steps),ir:call(m:symbol('table_remove',$keytype),($values[1],$keys?value)))

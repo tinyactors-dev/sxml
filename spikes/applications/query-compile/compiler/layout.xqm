@@ -1,4 +1,5 @@
 module namespace layout="urn:sxml:compiler:layout";
+import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 
 (: Does every value of this boundary layout satisfy a checked XDM sequence type? :)
 declare function layout:fits($layout,$item,$occ,$interface) {
@@ -11,7 +12,9 @@ declare function layout:fits($layout,$item,$occ,$interface) {
             else if ((starts-with($member,'map:') or starts-with($member,'kmap:') or $member='#opaque-map')) then 'map'
             else if ($interface/record[@name=$member]/@element) then 'element'
             else if ($interface/record[@name=$member]) then 'map' else ''
- return if ($layout='seq:#empty') then $occ=('1','3','5','7') else
+ return if (v:is($member)) then every $t in v:members($member) satisfies
+             layout:fits(if ($vector) then 'seq:'||$t else $t,$item,$occ,$interface)
+        else if ($layout='seq:#empty') then $occ=('1','3','5','7') else
    (if ($vector) then $occ='7' else $occ=('2','3','6','7')) and $kind ne '' and
    ($item=($kind,'item') or ($kind='NCName' and $item=('Name','token','normalizedString','string')) or ($item='any' and $kind=('document','node','element')) or ($item='atomic' and $kind=('integer','float','double','string','boolean','qname','anyURI','NCName')) or
     ($item='numeric' and $kind=('integer','float','double')) or ($item='decimal' and $kind='integer') or

@@ -1,4 +1,5 @@
 module namespace op="urn:sxml:compiler:operators";
+import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
@@ -8,9 +9,22 @@ declare variable $op:comparison:=map{'value_equal':'eq','value_not_equal':'ne','
 declare variable $op:arithmetic:=map{'plus':'add','minus':'sub','multiply':'mul',
   'integer_divide':'div','idiv':'div','modulo':'mod'};
 
+(: Mixed primitive values carry the tag at runtime. Statically incompatible
+ : pairs in a possible branch raise the XDM error only when reached. :)
+declare function op:mixed($n,$name,$l,$r,$type) {
+ if (v:is($l?type)) then v:dispatch(ir:local($n,'leftOperand'),$l,$type,function($one){op:mixed($n,$name,$one,$r,$type)})
+ else if (v:is($r?type)) then v:dispatch(ir:local($n,'rightOperand'),$r,$type,function($one){op:mixed($n,$name,$l,$one,$type)})
+ else if ($l?type=$r?type and ($type='bool' or $l?type='u32')) then op:scalar($n,$name,$l,$r)
+ else ir:bind($n,$type,(),<fail>{ir:lit(100)}</fail>)
+};
+
 declare function op:scalar($n,$name,$l,$r) {
  let $cmp:=$op:comparison($name),$math:=$op:arithmetic($name),$types:=($l?type,$r?type),$args:=($l?value,$r?value)
- return if ($name=('is','is_not','precedes','follows','precedes_or_is','follows_or_is') and
+ return if (($cmp or $math) and (v:is($l?type) or v:is($r?type)) and
+             (every $t in $types ! v:members(.) satisfies map:contains($v:tags,$t))) then
+   let $out:=op:mixed($n,$name,ir:use($l),ir:use($r),if ($cmp) then 'bool' else 'u32')
+   return map:put($out,'steps',($l?steps,$r?steps,$out?steps))
+ else if ($name=('is','is_not','precedes','follows','precedes_or_is','follows_or_is') and
    (every $t in $types satisfies $t=('#document','#node'))) then
    ir:bind($n,'bool',($l?steps,$r?steps),element {map{'is':'eq','is_not':'ne','precedes':'lt','follows':'gt','precedes_or_is':'le','follows_or_is':'ge'}($name)} {$args})
  else if ($cmp and (every $t in $types satisfies $t=('#document','#node','#atomized-node','#uri','#ncname','string')) and

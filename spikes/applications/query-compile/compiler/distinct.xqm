@@ -1,4 +1,5 @@
 module namespace dist="urn:sxml:compiler:distinct";
+import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace d="urn:sxml:compiler:deep-equal" at "deep-equal.xqm";
@@ -7,12 +8,14 @@ declare function dist:text($word,$type) {
  if ($type='#atomized-node') then ir:read(ir:read($word,0),5) else $word
 };
 declare function dist:equal($a,$b,$t,$ascii) {
- if ($t=('string','#ncname','#uri','#atomized-node')) then
+ if (v:is($t)) then ir:call('tag_equal',($a,$b,ir:lit(xs:integer($ascii))))
+ else if ($t=('string','#ncname','#uri','#atomized-node')) then
    ir:call(if ($ascii) then 'ascii_equal' else 'string_eq',(dist:text($a,$t),dist:text($b,$t)))
  else d:equal(ir:val($t,(),$a),ir:val($t,(),$b),'distinct',(),())?value
 };
 declare function dist:hash($word,$t,$ascii) {
- if ($t=('bool','u32')) then $word
+ if (v:is($t)) then ir:call('tag_hash',($word,ir:lit(xs:integer($ascii))))
+ else if ($t=('bool','u32')) then $word
  else if ($t='f32') then ir:call('float_hash',($word,ir:lit(0),ir:lit(2139095040)))
  else if ($t='f64') then ir:call('float_hash',(ir:read($word,1),ir:read($word,0),ir:lit(2146435072)))
  else if ($t='#qname') then <wrap-add>{for $i in (0,1) return ir:call('text_hash',(ir:read($word,$i),ir:lit(0)))}</wrap-add>
@@ -37,7 +40,7 @@ declare function dist:run($n,$fn,$v,$collation) {
    if ($bool) then ir:val('bool',$steps,$one)
    else if ($fn='duplicate-values' or $type='#empty') then ir:val('seq:#empty',$steps,<string value=""/>)
    else map:put($v,'steps',$steps)
- else if (not($type=('bool','u32','f32','f64','string','#ncname','#uri','#atomized-node','#qname'))) then
+ else if (not(v:is($type)) and not($type=('bool','u32','f32','f64','string','#ncname','#uri','#atomized-node','#qname'))) then
    error((),'Unsupported distinctness comparison for '||$type)
  else if ($fn='all-equal') then ir:val('bool',($steps,<let name="{$out/@name}">{$one}</let>,
    <let name="{$i/@name}">{$one}</let>,<while><lt>{$i,$size}</lt>

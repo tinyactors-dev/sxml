@@ -9,11 +9,11 @@ sys.path.insert(0, str(ROOT / 'portable/tests'))
 from check import TEST, execute
 
 query = """declare variable $i as xs:integer external;
-    let $old := map{$i : ($i,$i+1), 1 : (1,2)},
-        $more := map:put($old,2,(3,4)),
-        $less := map:remove($more,1),
+    let $old := map{$i : ($i,$i+1), true() : (1,2)},
+        $more := map:put($old,'label',(3,4)),
+        $less := map:remove($more,true()),
         $nested := map:entry("enclosed",$less)
-    return $old($i)[2] + $nested?enclosed($i)[1] + $more(2)[2] +
+    return $old($i)[2] + $nested?enclosed($i)[1] + $more('label')[2] +
            map:size($less) + map:size($more) + map:size($old)"""
 
 with tempfile.TemporaryDirectory() as tmp:

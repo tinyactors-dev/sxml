@@ -1,4 +1,5 @@
 module namespace c="urn:sxml:compiler:lower";
+import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace dist="urn:sxml:compiler:distinct" at "distinct.xqm";
 import module namespace cast="urn:sxml:compiler:casts" at "casts.xqm";
@@ -231,10 +232,10 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
          $values:=for $ent in $entries return c:expr($ent/*[2],$env,$ctx,$declared,''),
          $item:=if ($declared ne '') then $declared else if (empty($values)) then '#empty' else s:common($values),
          $keys:=for $ent in $entries return c:expr($ent/*[1],$env,$ctx,'',''),
-         $keytype:=if (empty($keys) or starts-with($hint,'map:')) then 'string' else exactly-one(distinct-values($keys?type)),
+         $keytype:=if (empty($keys) or starts-with($hint,'map:')) then 'string' else s:join-type($keys),
          $type:=m:type($keytype,$item),$empty:=ir:record($n,$type,(),true())
      return m:publish($n,fold-left(1 to count($entries),$empty,function($table,$i) {
-       let $pair:=$entries[$i],$key:=ir:require($keys[$i],$keytype),
+       let $pair:=$entries[$i],$key:=s:as($pair/*[1],$keys[$i],$keytype),
            $v:=s:as($pair/*[2],$values[$i],$item)
        return ir:bind($pair,$type,($table?steps,$key?steps,$v?steps),
           ir:call(m:symbol('table_put',$keytype),($table?value,$key?value,$v?value,ir:lit(1))))
@@ -291,8 +292,11 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
 declare function c:gather($n,$env,$ctx,$hint) {
  let $builder:=ir:record($n,'builder',for $i in 1 to 3 return ir:val('u32',(),ir:lit(0)),false()),
      $args:=$n/* ! c:expr(.,$env,$ctx,$hint,'')
- return ir:bind($n,'seq:'||s:join-type($args),($builder?steps,for $v at $i in $args return
-    ($v?steps,s:push($n/*[$i],$builder?value,$v))),ir:call('finish',$builder?value))
+ let $t:=s:join-type($args)
+ return ir:bind($n,'seq:'||$t,($builder?steps,for $arg at $i in $args
+    let $v:=if (v:is($t) and not($arg?type=('#error','seq:#empty'))) then
+           s:as($n/*[$i],$arg,(if (starts-with($arg?type,'seq:')) then 'seq:' else '')||$t) else $arg
+    return ($v?steps,s:push($n/*[$i],$builder?value,$v))),ir:call('finish',$builder?value))
 };
 
 declare function c:iterate($n,$mode,$source,$body,$env,$ctx,$hint) {
@@ -413,7 +417,7 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
       (($fn='array:get' and count($args)=2) or ($fn='array:put' and count($args)=3 and $args[3]?type=ir:member($t)) or
        ($fn='array:subarray' and (count($args)=2 or (count($args)=3 and $args[3]?type='u32'))))) then
    arr:access($n,substring-after($fn,':'),$args)
- else if ($fn='map:entry' and $t=('string','u32','bool','#qname') and count($args)=2) then
+ else if ($fn='map:entry' and ($t=('string','u32','bool','#qname') or v:is($t)) and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx)
  else if (m:is-table($t) and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)
  else if (m:is-table($t) and $fn=('map:for-each','map:filter') and count($args)=2 and $args[2]?type='#function') then
@@ -513,7 +517,7 @@ declare function c:apply($fn,$args,$ctx,$adjust) {
 declare function c:predicate-result($n,$v) {
  if ($v?type='bool') then $v
  else if ($v?type='seq:#empty') then $v
- else if ($v?type='seq:bool') then s:coerce($n,$v,'boolean','3',())
+ else if ($v?type='seq:bool' or v:is(s:item($v?type))) then s:coerce($n,$v,'boolean','3',())
  else ir:bind($n,'bool',$v?steps,<fail>{ir:lit(100)}</fail>)
 };
 

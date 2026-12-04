@@ -1,4 +1,24 @@
 <cases>
+  <case name="mixed-operators" language="xquery" result="seq:string"><body>let $v:=($s,'a',true())
+    return (for $x in $v return if ($x instance of xs:integer) then string($x+1)
+            else if ($x instance of xs:boolean) then string($x eq true()) else string($x eq 'a'),
+            for $x in $v return try {string($x eq 1)} catch err:XPTY0004 {'type'},
+            string($v instance of xs:integer*), string(deep-equal($v,($s,'a',true()))))</body></case>
+  <case name="mixed-maps" result="seq:string"><body>
+    let $old:=map{1 : count($s)},$more:=map:put($old,true(),'yes'),$all:=map:put($more,'1',false()),
+        $keys:=(1,true(),'1'),$again:=map{1 : count($s),true():'yes','1':false()}
+    return ($keys ! string($all(.)),string(deep-equal($all,$again)),string(map:contains($old,true())),
+      string(deep-equal(map:remove($all,(true(),'1')),$old)),map:keys($all) ! string(. instance of xs:integer),
+      string(map:size($old)),string(map:size($more)))</body></case>
+  <case name="mixed-atomic-sequences" result="seq:string"><body>
+    let $items:=('x',$s,true(),'x',1,false()), $more:=($items,if (empty($s)) then 0 else 'z')
+    return ($more ! string(.),distinct-values($items) ! string(.),duplicate-values($items) ! string(.),
+      $more ! string(. instance of xs:integer),string($items instance of xs:string*),
+      string(deep-equal($items,('x',$s,true(),'x',1,false()))), string(deep-equal($items,reverse($items))))</body></case>
+  <case name="mixed-branch-array" result="seq:string"><body>
+    let $a:=[true(),count($s),'false'], $one:=$a(1+(count($s) mod 3))
+    return (string($one),string(boolean($one)),string(xs:boolean($one)),string($one instance of xs:boolean),
+      (if (exists($s)) then 'nonempty' else 7) ! string(.), $a?* ! string(.))</body></case>
   <case name="distinct-values" result="seq:u32"><body>
      (distinct-values($s),duplicate-values($s),distinct-values([$s]),duplicate-values((0,9,18,9,0,18,0)),
       if(all-equal($s)) then 1 else 0, if(all-different($s)) then 1 else 0)</body></case>
