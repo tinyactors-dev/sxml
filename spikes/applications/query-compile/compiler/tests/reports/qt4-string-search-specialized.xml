@@ -1,0 +1,87 @@
+<conformance revision="2f63d436161bc5f18e93301eb641b2eb101a291b" targets="all" passed="265" failed="22" skipped="53" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="fn/contains" passed="59" failed="8" skipped="15">
+    <skipped case="K-ContainsFunc-3-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="K-ContainsFunc-4-dyn">standalone external declaration requires environment binding</skipped>
+    <failed case="K2-ContainsFunc-1">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-ContainsFunc-2">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-ContainsFunc-3">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-ContainsFunc-4">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-ContainsFunc-5">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-ContainsFunc-6">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="cbcl-contains-003">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for index-of(seq:bool, bool)</failed>
+    <skipped case="fn-contains-1-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-11-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-17-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-18-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-21">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-23">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-32">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-33">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-34">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-36">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-38">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-4-dyn">standalone external declaration requires environment binding</skipped>
+    <failed case="fn-contains-47">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for collation(map:seq:#node)</failed>
+    <skipped case="fn-contains-5-dyn">standalone external declaration requires environment binding</skipped>
+  </suite>
+  <suite name="fn/ends-with" passed="48" failed="7" skipped="15">
+    <failed case="K2-EndsWithFunc-1">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-EndsWithFunc-2">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-EndsWithFunc-3">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-EndsWithFunc-4">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-EndsWithFunc-5">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-EndsWithFunc-6">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <skipped case="fn-ends-with-1-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-2-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-20-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-20-dyn2">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-21">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-23">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-3-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-32">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-4-dyn">standalone external declaration requires environment binding</skipped>
+    <failed case="fn-ends-with-42">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-date()</failed>
+    <skipped case="fn-ends-with-5-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-51">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-6-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-7-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-8-dyn">standalone external declaration requires environment binding</skipped>
+  </suite>
+  <suite name="fn/starts-with" passed="56" failed="7" skipped="6">
+    <failed case="K2-StartsWithFunc-1">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-StartsWithFunc-2">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-StartsWithFunc-3">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-StartsWithFunc-4">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-StartsWithFunc-5">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <failed case="K2-StartsWithFunc-6">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-time()</failed>
+    <skipped case="fn-starts-with-21">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-23">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-32">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-33">dependency feature advanced-uca-fallback</skipped>
+    <failed case="fn-starts-with-44">lower.xqm:533:43: err:FOER0000: Unsupported argument types or arity for current-date()</failed>
+    <skipped case="fn-starts-with-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-51">dependency feature advanced-uca-fallback</skipped>
+  </suite>
+  <suite name="fn/substring-after" passed="51" failed="0" skipped="9">
+    <skipped case="fn-substring-after-23">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-after-24">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-after-26">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-after-31">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-33">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-42">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-43">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-51">dependency feature advanced-uca-fallback</skipped>
+  </suite>
+  <suite name="fn/substring-before" passed="51" failed="0" skipped="8">
+    <skipped case="fn-substring-before-23">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-before-24">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-before-26">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-before-31">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-33">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-42">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-51">dependency feature advanced-uca-fallback</skipped>
+  </suite>
+</conformance>
