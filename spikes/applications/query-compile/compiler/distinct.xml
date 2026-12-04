@@ -1,0 +1,34 @@
+<library>
+  <function name="ascii_code" params="c">
+    <if><and><le><literal value="65"/><register name="c"/></le><le><register name="c"/><literal value="90"/></le></and>
+      <return><add><register name="c"/><literal value="32"/></add></return>
+    </if><return><register name="c"/></return>
+  </function>
+  <function name="ascii_equal" params="a b">
+    <let name="n"><read><register name="a"/></read></let>
+    <if><ne><register name="n"/><read><register name="b"/></read></ne><return><literal value="0"/></return></if>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <if><ne><call name="ascii_code"><index><register name="a"/><register name="i"/></index></call>
+              <call name="ascii_code"><index><register name="b"/><register name="i"/></index></call></ne>
+        <return><literal value="0"/></return></if>
+    </while><return><literal value="1"/></return>
+  </function>
+  <function name="text_hash" params="text ascii">
+    <let name="i"><literal value="0"/></let><let name="hash"><literal value="5381"/></let>
+    <while><lt><register name="i"/><read><register name="text"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="code"><index><register name="text"/><register name="i"/></index></let>
+      <if><register name="ascii"/><set name="code"><call name="ascii_code"><register name="code"/></call></set></if>
+      <set name="hash"><wrap-add><wrap-mul><register name="hash"/><literal value="33"/></wrap-mul><register name="code"/></wrap-add></set>
+    </while><return><register name="hash"/></return>
+  </function>
+  <function name="float_hash" params="hi lo infinity">
+    <let name="mag"><mod><register name="hi"/><literal value="2147483648"/></mod></let>
+    <if><and><not><register name="mag"/></not><not><register name="lo"/></not></and><return><literal value="0"/></return></if>
+    <if><gt><register name="mag"/><register name="infinity"/></gt><return><literal value="2147483647"/></return></if>
+    <if><and><eq><register name="mag"/><register name="infinity"/></eq><register name="lo"/></and><return><literal value="2147483647"/></return></if>
+    <return><wrap-add><register name="hi"/><wrap-mul><register name="lo"/><literal value="33"/></wrap-mul></wrap-add></return>
+  </function>
+</library>

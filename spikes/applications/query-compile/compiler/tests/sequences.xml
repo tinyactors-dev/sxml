@@ -1,4 +1,16 @@
 <cases>
+  <case name="distinct-values" result="seq:u32"><body>
+     (distinct-values($s),duplicate-values($s),distinct-values([$s]),duplicate-values((0,9,18,9,0,18,0)),
+      if(all-equal($s)) then 1 else 0, if(all-different($s)) then 1 else 0)</body></case>
+  <case name="collated-distinctness" result="seq:string"><body>let $text:=('A','z','a','Z','Ä','ä','A'),
+    $ascii:='http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive'
+    return (duplicate-values($text,$ascii),distinct-values($text,$ascii),distinct-values($text),
+      string(all-equal(('A','a'),$ascii)),string(all-different(('Ä','ä'),$ascii)))</body></case>
+  <case name="numeric-distinctness" result="seq:bool"><body>
+    let $nan:=xs:double('NaN'),$z:=xs:double('0'),$neg:=xs:double('-0'),$f:=xs:float('NaN'),
+        $a:=QName('urn:a','first:x'),$b:=QName('urn:a','second:x')
+    return (all-equal(($nan,$nan)),all-different(($z,$neg)),count(distinct-values(($neg,$nan,$z,$nan))) eq 2,
+      count(duplicate-values(($f,$f,$f))) eq 1,all-equal(($a,$b)),count(distinct-values(($a,$b))) eq 1)</body></case>
   <case name="boolean-construction" result="seq:bool"><body>let $f:=xs:boolean#1 return
      ($f('  0 '),$f(' 1 '),xs:boolean(xs:double('NaN')),xs:boolean(xs:float('-0')),
       $s ! xs:boolean(.),$s ! (if (. eq 0) then 'true' else 'false') ! xs:boolean(.),xs:boolean([()]))</body></case>

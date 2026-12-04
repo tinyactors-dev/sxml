@@ -1,5 +1,6 @@
 module namespace c="urn:sxml:compiler:lower";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
+import module namespace dist="urn:sxml:compiler:distinct" at "distinct.xqm";
 import module namespace cast="urn:sxml:compiler:casts" at "casts.xqm";
 import module namespace con="urn:sxml:compiler:construct" at "constructors.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
@@ -107,6 +108,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
       let $test:=s:type-test($v,string($n/@item),string($n/@occurrence),$ctx?interface,$n),
           $steps:=($v?steps,<if><not>{$test}</not><let name="{ir:local($n,'nodeCheck')}"><fail>{ir:lit(100)}</fail></let></if>)
       return map:put(if ($n/@occurrence='2') then s:at($v,ir:lit(1)) else $v,'steps',$steps)
+   else if ($n/@item='atomic') then s:coerce($n,c:atomize($n,$v,$ctx),'atomic',string($n/@occurrence),$ctx?interface)
    else s:coerce($n,$v,string($n/@item),string($n/@occurrence),$ctx?interface)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
@@ -401,6 +403,8 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     },$ctx?interface)
  else if ($fn='normalize-space' and count($args)=1) then
    let $str:=s:string($n,$first) return ir:val('string',$str?steps,ir:call('normalize_space',$str?value))
+ else if ($fn=('all-equal','all-different','distinct-values','duplicate-values') and count($args)=(1,2)) then
+    dist:run($n,$fn,c:atomize($n,$first,$ctx),$args[2])
  else if ($fn='data' and count($args)=1) then c:atomize($n,$first,$ctx)
  else if ($fn='array:items' and starts-with($t,'array:') and count($args)=1) then arr:items($n,$first,$ctx?interface)
  else if ($fn='array:append' and $t='array:#empty' and count($args)=2) then
