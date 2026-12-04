@@ -11,6 +11,24 @@ declare function s:size($v) { if (starts-with($v?type,'seq:')) then ir:read($v?v
 declare function s:at($v,$i) {
  if (starts-with($v?type,'seq:')) then ir:val(s:item($v?type),(),<index>{$v?value,$i}</index>) else ir:use($v)
 };
+(: Lift an operation on singleton values over arguments already checked as
+ : zero-or-one. An absent argument yields the empty sequence. A returned
+ : sequence keeps its shape, as when an integer range has optional bounds. :)
+declare function s:lift($n,$args,$apply) {
+ let $steps:=$args?steps,$types:=$args?type,$optional:=$args[starts-with(?type,'seq:')]
+ return if ($types='#error') then ir:val('#error',$steps,ir:lit(0))
+ else if ($types='seq:#empty') then ir:val('seq:#empty',$steps,<string value=""/>)
+ else let $one:=$apply(for $a in $args return s:at($a,ir:lit(1)))
+      return if (empty($optional)) then map:put($one,'steps',($steps,$one?steps))
+      else let $out:=ir:local($n,'lifted'),
+               $vector:=if (starts-with($one?type,'seq:')) then $one
+                        else if ($one?type='#error') then map:put($one,'type','seq:#empty')
+                        else s:as(document{<singleton/>}/*,$one,'seq:'||$one?type),
+               $present:=fold-left($optional,ir:lit(1),function($test,$a){<and>{$test,s:size($a)}</and>})
+           return ir:val($vector?type,($steps,<let name="{$out}"><string value=""/></let>,
+             <if>{$present,$vector?steps}<set name="{$out}">{$vector?value}</set></if>),ir:reg($out))
+};
+
 declare function s:push($n,$p,$v) {
  <let name="{ir:local($n,'push')}">{ir:call(if (starts-with($v?type,'seq:')) then 'push_all' else 'push',($p,$v?value))}</let>
 };

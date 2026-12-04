@@ -37,3 +37,23 @@ declare function cal:string($n,$v) {
      $words:=ir:record(document{<parts/>}/*,'seq:string',$parts ! ir:val('string',(),.),true())
  return ir:bind($n,'string',($v?steps,$words?steps),ir:call('string_join',($words?value,<string value=""/>)))
 };
+
+(: XPath 4.0 *-from-dateTime accepts a temporal choice. A value lacking
+ : the requested component returns the empty sequence. :)
+declare variable $cal:fields:=map:merge(
+ for $field in ('month','day','hours','minutes')
+ let $date:=$field=('month','day')
+ for $from in ('dateTime',if ($date) then 'date' else 'time')
+ return map:entry($field||'-from-'||$from,map{'date':$date,'field':$field,
+     'types':if ($from='dateTime') then $cal:types else '#utc-'||$from})
+);
+declare function cal:field($n,$name,$value) {
+ let $info:=$cal:fields($name),$p:=$value?value
+ return if (($info?date and $value?type='#utc-time') or (not($info?date) and $value?type='#utc-date')) then
+   ir:val('seq:#empty',(),<string value=""/>)
+ else ir:bind($n,'u32',(),switch($info?field)
+   case 'month' return ir:read($p,2)
+   case 'day' return ir:read($p,3)
+   case 'hours' return <div>{ir:read($p,4),ir:lit(3600000)}</div>
+   default return <mod><div>{ir:read($p,4),ir:lit(60000)}</div>{ir:lit(60)}</mod>)
+};

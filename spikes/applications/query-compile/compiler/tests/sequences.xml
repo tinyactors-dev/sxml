@@ -1,4 +1,11 @@
 <cases>
+  <case name="optional-range-and-equality" result="seq:u32"><body>
+    let $a:=(4)[exists($s)],$b:=(7)[count($s) gt 1],
+        $left:=('abc')[exists($s)],$right:=('abc')[count($s) gt 1]
+    return ($a to $b,count(codepoint-equal($left,$right)),
+      count(codepoint-equal($left,'abc')[.]),count(codepoint-equal('ABC',$right)[.]),
+      count(codepoint-equal('',())[.]),count(codepoint-equal('','')[.]))
+  </body></case>
   <case name="text-family-keys" result="seq:bool"><body>
     let $word:=string(count($s)),$uri:=xs:anyURI(concat("  ",$word,"  ")),$raw:=xs:untypedAtomic($word),
         $keys:=($word,$uri,$raw),$entries:=map:entry($uri,17),$mixed:=map:put($entries,true(),23)

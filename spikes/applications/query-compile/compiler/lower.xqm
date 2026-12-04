@@ -151,6 +151,9 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
       let $test:=s:type-test($v,string($n/@item),string($n/@occurrence),$ctx?interface,$n),
           $steps:=($v?steps,<if><not>{$test}</not><let name="{ir:local($n,'nodeCheck')}"><fail>{ir:lit(100)}</fail></let></if>)
       return map:put(if ($n/@occurrence='2') then s:at($v,ir:lit(1)) else $v,'steps',$steps)
+   else if ($n/choice and (s:item($v?type)='#empty' or (every $t in v:members(s:item($v?type)) satisfies
+       some $member in $n/choice/member[not(@uri or @name)] satisfies layout:fits($t,string($member/@type),'2',$ctx?interface)))) then
+      s:coerce($n,$v,'item',string($n/@occurrence),$ctx?interface)
    else c:argument($v,$n,$ctx)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
@@ -308,8 +311,8 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'filter_expression' return fold-left(tail($n/*),c:expr($a,$env,$ctx,'',''),function($source,$pred){
    c:iterate($pred,'filter',$source,exactly-one($pred/*),$env,$ctx,$hint)})
  case 'range_expression' return
-   let $l:=ir:require(c:expr($a,$env,$ctx,'u32',''),'u32'),$r:=ir:require(c:expr($b,$env,$ctx,'u32',''),'u32')
-   return ir:bind($n,'seq:u32',($l?steps,$r?steps),ir:call('integer_range',($l?value,$r?value)))
+   let $bounds:=for $x in ($a,$b) return c:argument(c:expr($x,$env,$ctx,'u32',''),<parameter type="integer" occurrence="3"/>,$ctx)
+   return s:lift($n,$bounds,function($ends){ir:bind($n,'seq:u32',(),ir:call('integer_range',$ends?value))})
  case 'castable_expression' case 'cast_expression' case 'atomic_cast' return
    let $type:=if ($tag='atomic_cast') then string($n/@target) else substring-after(string($b/*),'xs:')
    return if ($type=('boolean','string','untypedAtomic','anyURI')) then
@@ -445,7 +448,13 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
  else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and m:is-table($t)) and count($args)=1) then
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
  else if ($fn=('current-dateTime','current-date','current-time') and empty($args)) then cal:current($n,$fn)
- else if ($fn='dateTime' and count($args)=2 and $t='#utc-date' and $args[2]?type='#utc-time') then cal:combine($n,$first,$args[2])
+ else if ($fn='dateTime' and count($args)=2) then
+    s:lift($n,(c:argument($first,<parameter type="date" occurrence="3"/>,$ctx),
+               c:argument($args[2],<parameter type="time" occurrence="3"/>,$ctx)),function($parts){cal:combine($n,$parts[1],$parts[2])})
+ else if (map:contains($cal:fields,$fn) and count($args)=1 and (s:item($t)='#empty' or
+          s:item($t)=$cal:fields($fn)?types)) then
+    let $one:=s:coerce($n,$first,'item','3',$ctx?interface)
+    return s:lift($n,$one,function($part){cal:field($n,$fn,$part)})
  else if ($fn='root' and count($args) le 1) then
     let $node:=if (exists($args)) then $first else $env('.'),
         $item:=s:item($node?type)
@@ -481,6 +490,9 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     },$ctx?interface)
  else if ($fn=('starts-with','ends-with','contains','substring-before','substring-after') and count($args)=(2,3)) then
     search:run($n,$fn,for $arg in $args return c:argument($arg,<parameter type="string" occurrence="3"/>,$ctx))
+ else if ($fn='codepoint-equal' and count($args)=2) then
+    s:lift($n,for $arg in $args return c:argument($arg,<parameter type="string" occurrence="3"/>,$ctx),
+        function($pair){ir:bind($n,'bool',(),ir:eq('string',$pair[1]?value,$pair[2]?value))})
  else if ($fn='string-to-codepoints' and count($args)=1) then
     let $v:=c:argument($first,<parameter type="string" occurrence="3"/>,$ctx)
     return if ($v?type='#error') then $v else map:put(s:string($n,$v),'type','seq:u32')

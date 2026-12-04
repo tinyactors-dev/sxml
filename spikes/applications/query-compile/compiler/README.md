@@ -127,3 +127,7 @@ The [complete XSLT40 catalog at 3b632d8e4](tests/reports/xslt40-catalog-3b632d8e
 The [QT4 codepoint and case conversion report](tests/reports/qt4-codepoints-and-case.xml) at `c66844283` includes all four suites. Across the three backends 181 cases passed, 15 failed and 15 were skipped. All 55 executed upper- and lower-case cases passed. The remaining failures exercise integer ranges, numeric conversion or aggregation in the surrounding expression.
 
 String, NCName, anyURI and untypedAtomic keys preserve their XDM types in `map:keys` and share codepoint equality for lookup, insertion and removal. In heterogeneous collections the tag carries the type and the payload carries the same immutable codepoint vector. URI casts from text collapse XML whitespace.
+
+The [same four atomic equality and distinctness suites at c5d55a1cc](tests/reports/qt4-typed-text-keys.xml) passed 140 cases, failed 199 and skipped 12. The preceding measurement at `d4a632420` passed 129.
+
+Singleton operations share an XQuery lowering for optional arguments. It checks each argument, preserves an empty result when an argument is absent, and invokes the operation once when all are present. Integer ranges, `codepoint-equal`, `dateTime`, and UTC day, month, hour and minute extraction use this lowering.

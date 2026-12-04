@@ -12,7 +12,11 @@ with tempfile.TemporaryDirectory() as tmp:
     (root/'clock.xq').write_text('''declare variable $s as xs:integer external;
     try { (current-dateTime(),current-time(),current-date(),
            current-dateTime() instance of xs:dateTimeStamp,
-           current-dateTime() eq dateTime(current-date(),current-time())) ! string(.) }
+           current-dateTime() eq dateTime(current-date(),current-time()),
+           month-from-dateTime(current-dateTime()),day-from-date(current-date()),
+           hours-from-time(current-time()),minutes-from-dateTime(current-dateTime()),
+           empty(hours-from-dateTime(current-date())),empty(month-from-dateTime(current-time())),
+           empty(dateTime((current-date())[false()],current-time()))) ! string(.) }
     catch err:XPDY0002 {"missing clock"}''')
     out=root/'out'
     make(root,out,'checked')
@@ -21,7 +25,9 @@ with tempfile.TemporaryDirectory() as tmp:
                951782400000, -62167219200000, -(1<<63), (1<<63)-1]
     for ms in instants:
         (root/'oracle.xq').write_text(f'''let $v := unix-dateTime({ms})
-            return serialize(array{{($v,xs:time($v),xs:date($v),true(),true()) ! string(.)}},map{{"method":"json"}})''')
+            return serialize(array{{($v,xs:time($v),xs:date($v),true(),true(),
+                    month-from-dateTime($v),day-from-dateTime($v),hours-from-dateTime($v),
+                    minutes-from-dateTime($v),true(),true(),true()) ! string(.)}},map{{"method":"json"}})''')
         expected=json.loads(execute([SXML,'xquery','--method=text',root/'oracle.xq']))
         raw=execute(['node',TEST/'targets.mjs',out],input=b'[0]',env={**os.environ,'PARITY_TEST_UNIX_MS':str(ms)})
         assert json.loads(raw)==[expected],(ms,raw,expected)

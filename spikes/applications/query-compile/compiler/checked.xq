@@ -31,7 +31,7 @@ declare function local:lets($bindings,$body) {
  else <flwor_expression><let_clause>{$bindings}</let_clause><return_clause>{$body}</return_clause></flwor_expression>
 };
 declare function local:typed($n,$value) {
- <checked_type item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$value}</checked_type>
+ <checked_type item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$value,$unit/choice[@id=$n/@type]}</checked_type>
 };
 declare function local:call($q,$args) {
  <function_call><name>{$q}</name><arguments>{$args}</arguments></function_call>
