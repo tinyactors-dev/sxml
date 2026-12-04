@@ -1,4 +1,5 @@
 module namespace cast="urn:sxml:compiler:casts";
+import module namespace qn="urn:sxml:compiler:qnames" at "qnames.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
@@ -18,6 +19,13 @@ declare function cast:boolean-item($n,$item,$interface) {
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
 
+declare function cast:qname($n,$item,$namespaces) {
+ let $t:=$item?type
+ return if (v:is($t)) then v:dispatch(ir:local($n,'qnameUnion'),$item,'#qname',function($a){cast:qname($n,$a,$namespaces)})
+ else if ($t='#qname') then $item
+ else if ($t=('string','#ncname','#untyped','#atomized-node')) then qn:lexical($n,s:string($n,$item),$namespaces,false())
+ else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
+};
 declare function cast:decimal($n,$item) {
  let $t:=$item?type
  return if (v:is($t)) then v:dispatch(ir:local($n,'decimalUnion'),$item,'#decimal',function($a){cast:decimal($n,$a)})

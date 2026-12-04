@@ -1,3 +1,4 @@
+import module namespace qn="urn:sxml:compiler:qnames" at "qnames.xqm";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 declare variable $manifest external;
@@ -6,6 +7,14 @@ declare variable $kind external := "--semantic-query";
 declare variable $unit := exactly-one(/unit);
 declare variable $app := doc($manifest)/application;
 declare variable $entry := exactly-one($app/interface/function[@name=$app/interface/@entry]);
+declare function local:qname-scope($n,$unit) {
+ let $module:=$unit/module[xs:integer(($n/@module[.!='0'],$n/ancestor::function/@module[.!='0'],1)[1])],
+     $bindings:=if ($n/@scopeStart) then subsequence($unit/lexical-scopes/binding,xs:integer($n/@scopeStart)+1,xs:integer($n/@scopeSize))
+                else if ($module) then $module/binding else $unit/binding,
+     $defaults:=if ($kind='--semantic-query') then $qn:predefined else map{'xml':$qn:predefined('xml')},
+     $ns:=map:merge((for $b in $bindings return map:entry(string($b/@prefix),string($b/@uri)),$defaults),{'duplicates':'use-first'})
+ return <scope>{for $p in sort(map:keys($ns)) return <binding prefix="{$p}" uri="{$ns($p)}"/>}</scope>
+};
 declare function local:static($g) {
  $g/../static-param[@name=$g/@variable and @uri=$g/@variableUri]
 };
@@ -132,6 +141,8 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      $args()}</iteration>
  case 'unary' return <unary_expression op="{$n/@op}">{$args()}</unary_expression>
  case 'cast' case 'castable' return if ($n/self::cast and $n/precomputed/qname) then local:constant($n/precomputed/qname)
+   else if ($n/@type='qname') then <atomic_cast target="QName" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{
+     local:expr($a,$unit,$stack),local:qname-scope($n,$unit)}</atomic_cast>
    else if ($n/@type=('boolean','decimal','string','anyURI','untypedAtomic')) then
     <atomic_cast target="{$n/@type}" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</atomic_cast>
     else if ($n/self::castable) then <unsupported reason="Unsupported castability target {$n/@type}"/>
@@ -183,6 +194,10 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
       if ($key/self::decoded_string) then <ncname>{string($key)}</ncname> else $key}</key></lookup_expression>
  case 'static_call' return if ($kind!='--semantic-query' and $n/@builtin='current' and $n/@namespace='fn') then
      local:call('xslt-private:current-item',$args())
+   else if ($n/@namespace='fn' and $n/@builtin='parse-QName') then
+     let $call:=local:call('parse-QName',$args()) return <function_call>{$call/*,local:qname-scope($n,$unit)}</function_call>
+   else if ($n/@namespace='xs' and $n/@name=('QName','qname')) then
+     <atomic_cast target="QName" optional="1" probe="0">{local:expr($a,$unit,$stack),local:qname-scope($n,$unit)}</atomic_cast>
    else if ($n/@builtin or $n/@namespace='xs') then
      local:call((if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||($n/@builtin,$n/@name)[1],$args())
    else let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),

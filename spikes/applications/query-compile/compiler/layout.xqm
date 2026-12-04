@@ -27,7 +27,7 @@ declare function layout:declared($type,$shape,$interface) {
  return count($n)=1 and (
    if ($n/self::element_node_type) then $s/@detail='2' and $record/@element=$n/name_test_union/ncname
    else let $k:=string($n),$item:=if ($k='array(*)') then 'array' else if ($k='map(*)') then 'map'
-      else if ($k='item()') then 'item' else if (starts-with($k,'xs:')) then substring-after($k,':') else ''
+      else if ($k='item()') then 'item' else if ($k='xs:QName') then 'qname' else if (starts-with($k,'xs:')) then substring-after($k,':') else ''
    return layout:fits($shape,$item,string($s/@detail),$interface))
 };
 
@@ -39,8 +39,9 @@ declare function layout:lexical-item($s,$ns) {
  else if (map:contains($kinds,$name)) then $kinds($name)
  else if ((starts-with($name,'xs:') and not(map:contains($ns,'xs'))) or
           $ns(substring-before($name,':'))=$schema) then
-    let $local:=substring-after($name,':') return if ($local='anyAtomicType') then 'atomic' else $local
- else if (starts-with($name,'Q{'||$schema||'}')) then substring-after($name,'}')
+    let $local:=substring-after($name,':') return if ($local='anyAtomicType') then 'atomic' else if ($local='QName') then 'qname' else $local
+ else if (starts-with($name,'Q{'||$schema||'}')) then
+    let $local:=substring-after($name,'}') return if ($local='QName') then 'qname' else if ($local='anyAtomicType') then 'atomic' else $local
  else error((),'Unsupported sequence type '||$name)
 };
 

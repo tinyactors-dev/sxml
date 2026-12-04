@@ -1,4 +1,34 @@
 <cases>
+  <case name="parse-qname" result="seq:string"><body><![CDATA[
+    let $n:=string(count($s)),$name:=parse-QName(concat('  Q{urn: a  b}𐐀:k',$n,'  '))
+    return (expanded-QName($name),string($name),expanded-QName(parse-QName(concat('xml:k',$n))),
+      string(parse-QName(concat('k',$n))),expanded-QName(parse-QName('Q{}zero')),
+      string(empty(parse-QName(()))))
+  ]]></body></case>
+  <case name="parse-qname-errors" language="xquery" result="seq:string"><body><![CDATA[
+    let $n:=string(count($s))
+    return (try {string(parse-QName(concat('missing:x',$n)))} catch err:FONS0004 {'unbound'},
+      try {string(parse-QName(concat('Q{',$n)))} catch err:FOCA0002 {'open'},
+      try {string(parse-QName(concat('Q{u{r}k',$n)))} catch err:FOCA0002 {'brace'},
+      try {string(parse-QName(concat('Q{}p:k',$n)))} catch err:FOCA0002 {'prefix'},
+      try {string(parse-QName(concat('Q{u}',$n)))} catch err:FOCA0002 {'digit'})
+  ]]></body></case>
+  <case name="runtime-qnames" result="seq:string"><body><![CDATA[
+    let $n:=string(count($s)),$lex:=concat('p:𐐀中·a',$n),$q:=QName(concat('urn:',$n),$lex),
+        $cast:=xs:QName(concat('  xml:k',$n,'  '))
+    return (string($q),expanded-QName($q),string(prefix-from-QName($q)),expanded-QName($cast),
+      expanded-QName(xs:QName('xs:string')),string(xs:QName(concat('abc',$n)) instance of xs:QName),
+      string(concat('noSuchPrefix:k',$n) castable as xs:QName),string(concat(':',$n) castable as xs:QName),
+      string(concat('x::k',$n) castable as xs:QName),string(concat('A·',$n) castable as xs:QName),
+      string(xs:QName(()) instance of empty-sequence()),string(QName((),concat('k',$n))))
+  ]]></body></case>
+  <case name="invalid-runtime-qnames" language="xquery" result="seq:string"><body><![CDATA[
+    let $v:=concat('p:k',count($s))
+    return (try {string(QName((),$v))} catch err:FOCA0002 {'no-uri'},
+      try {string(QName('urn:t',concat(' ',$v)))} catch err:FOCA0002 {'whitespace'},
+      try {string(xs:QName($v))} catch err:FONS0004 {'unbound'},
+      try {string(xs:QName(concat('4',$v)))} catch err:FORG0001 {'lexical'})
+  ]]></body></case>
   <case name="caught-error-names" language="xquery" result="seq:string"><body><![CDATA[
     let $a:=QName('urn:t','a:k'),$b:=QName('urn:t','b:k')
     return (

@@ -1,4 +1,5 @@
 module namespace c="urn:sxml:compiler:lower";
+import module namespace qn="urn:sxml:compiler:qnames" at "qnames.xqm";
 import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace fold="urn:sxml:compiler:fold" at "fold.xqm";
 import module namespace search="urn:sxml:compiler:search" at "search.xqm";
@@ -321,12 +322,12 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    return s:lift($n,$bounds,function($ends){ir:bind($n,'seq:u32',(),ir:call('integer_range',$ends?value))})
  case 'castable_expression' case 'cast_expression' case 'atomic_cast' return
    let $type:=if ($tag='atomic_cast') then string($n/@target) else substring-after(string($b/*),'xs:')
-   return if ($type=('boolean','decimal','string','untypedAtomic','anyURI')) then
+   return if ($type=('boolean','decimal','QName','string','untypedAtomic','anyURI')) then
      c:cast($n,c:expr($a,$env,$ctx,'',''),$type,$n/@optional='1' or $b/@flags='2',
             $n/@probe='1' or $tag='castable_expression',$ctx)
    else error((),'Unsupported cast target '||string($b/*))
  case 'function_call' return
-   if (string($a)=('xs:boolean','xs:decimal','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
+   if (string($a)=('xs:boolean','xs:decimal','xs:QName','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
      c:cast($n,c:expr($b/*,$env,$ctx,'',''),substring-after(string($a),'xs:'),true(),false(),$ctx)
    else if (string($a)=('QName','fn:QName') and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
       let $value:=try {
@@ -407,6 +408,7 @@ declare function c:cast($n,$source,$target,$optional,$probe,$ctx) {
  let $atoms:=c:atomize($n,ir:use($source),$ctx),
      $converted:=cast:singleton($n,$atoms,$optional,function($item) {
        if ($target='boolean') then cast:boolean-item($n,$item,$ctx?interface)
+       else if ($target='QName') then cast:qname($n,$item,qn:bindings($n/scope,$ctx?namespaces))
        else if ($target='decimal') then cast:decimal($n,$item)
        else if ($target='anyURI') then cast:uri($n,$item)
        else if ($probe) then ir:val('string',$item?steps,<string value=""/>)
@@ -488,6 +490,17 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
                ir:call('merge_simple_text',($source?value,ir:lit(xs:integer(v:is($item))))))
  else if ($fn='string-length' and count($args)=1 and (layout:fits(s:item($t),'atomic','2',$ctx?interface) or s:item($t)=('#empty','#node','#document'))) then
    let $str:=s:string($n,$first) return ir:val('u32',$str?steps,ir:read($str?value,0))
+ else if ($fn='parse-QName' and count($args)=1) then
+    let $input:=c:argument($first,<parameter type="string" occurrence="3"/>,$ctx)
+    return s:lift($n,$input,function($one){qn:lexical($n,$one,qn:bindings($n/scope,$ctx?namespaces),true())})
+ else if ($fn='QName' and count($args)=2) then
+    let $uri:=s:string(document{<uri/>}/*,c:argument($first,<parameter type="string" occurrence="3"/>,$ctx)),
+        $lex:=c:argument($args[2],<parameter type="string" occurrence="2"/>,$ctx),
+        $split:=ir:bind(document{<parts/>}/*,'#qname',($uri?steps,$lex?steps),
+                    ir:call('split_qname',($lex?value,$uri?value,<string value=""/>,ir:lit(157))))
+    return ir:val('#qname',($split?steps,
+       <if><and><not>{ir:read($uri?value,0)}</not>{ir:read(ir:read($split?value,2),0)}</and>
+         <let name="{ir:local($n,'invalidName')}"><fail>{ir:lit(157)}</fail></let></if>),$split?value)
  else if ($fn='expanded-QName' and count($args)=1 and s:item($t)=('#qname','#empty')) then
     let $one:=s:coerce($n,$first,'qname','3',$ctx?interface)
     return c:each($n,$one,function($q){ir:val('string',(),

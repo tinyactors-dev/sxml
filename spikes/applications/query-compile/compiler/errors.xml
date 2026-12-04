@@ -18,4 +18,5 @@
   <error name="FODF1310" code="167"/>
   <error name="FOCH0002" code="168"/>
   <error name="FOCH0004" code="169"/><error name="FOCH0003" code="170"/>
+  <error name="FONS0004" code="171"/>
 </errors>

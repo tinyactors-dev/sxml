@@ -1,0 +1,75 @@
+<library>
+  <!-- QName records contain URI, local name, and prefix codepoint vectors. -->
+  <function name="split_qname" params="text uri empty invalid">
+    <let name="n"><read><register name="text"/></read></let>
+    <let name="colon"><literal value="0"/></let><let name="start"><literal value="1"/></let>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="cp"><index><register name="text"/><register name="i"/></index></let>
+      <if><eq><register name="cp"/><literal value="58"/></eq>
+        <if><add><register name="start"/><register name="colon"/></add><return><fail><register name="invalid"/></fail></return></if>
+        <set name="colon"><register name="i"/></set><set name="start"><literal value="1"/></set>
+        <else>
+          <if><not><call name="nc_start"><register name="cp"/></call></not>
+            <if><register name="start"/><return><fail><register name="invalid"/></fail></return></if>
+            <if><not><call name="nc_extra"><register name="cp"/></call></not><return><fail><register name="invalid"/></fail></return></if>
+          </if><set name="start"><literal value="0"/></set>
+        </else>
+      </if>
+    </while>
+    <if><register name="start"/><return><fail><register name="invalid"/></fail></return></if>
+    <let name="prefix"><register name="empty"/></let><let name="local"><register name="text"/></let>
+    <if><register name="colon"/>
+      <set name="prefix"><call name="slice"><register name="text"/><literal value="0"/><sub><register name="colon"/><literal value="1"/></sub></call></set>
+      <set name="local"><call name="slice"><register name="text"/><register name="colon"/><sub><register name="n"/><register name="colon"/></sub></call></set>
+    </if>
+    <let name="out"><alloc><literal value="3"/></alloc></let>
+    <write><register name="out"/><register name="uri"/></write>
+    <write><add><register name="out"/><literal value="1"/></add><register name="local"/></write>
+    <write><add><register name="out"/><literal value="2"/></add><register name="prefix"/></write>
+    <return><register name="out"/></return>
+  </function>
+  <function name="qname_space" params="cp">
+    <if><eq><register name="cp"/><literal value="32"/></eq><return><literal value="1"/></return></if>
+    <if><eq><register name="cp"/><literal value="13"/></eq><return><literal value="1"/></return></if>
+    <return><and><ge><register name="cp"/><literal value="9"/></ge><le><register name="cp"/><literal value="10"/></le></and></return>
+  </function>
+  <function name="parse_qname_parts" params="raw empty">
+    <let name="start"><literal value="0"/></let><let name="end"><read><register name="raw"/></read></let>
+    <while><lt><register name="start"/><register name="end"/></lt>
+      <if><not><call name="qname_space"><index><register name="raw"/><add><register name="start"/><literal value="1"/></add></index></call></not><break/></if>
+      <set name="start"><add><register name="start"/><literal value="1"/></add></set>
+    </while>
+    <while><lt><register name="start"/><register name="end"/></lt>
+      <if><not><call name="qname_space"><index><register name="raw"/><register name="end"/></index></call></not><break/></if>
+      <set name="end"><sub><register name="end"/><literal value="1"/></sub></set>
+    </while>
+    <let name="size"><sub><register name="end"/><register name="start"/></sub></let>
+    <let name="text"><register name="raw"/></let>
+    <if><ne><register name="size"/><read><register name="raw"/></read></ne>
+      <set name="text"><call name="slice"><register name="raw"/><register name="start"/><register name="size"/></call></set></if>
+    <let name="uri"><register name="empty"/></let><let name="name"><register name="text"/></let>
+    <let name="explicit"><and><ge><register name="size"/><literal value="2"/></ge>
+      <and><eq><index><register name="text"/><literal value="1"/></index><literal value="81"/></eq>
+           <eq><index><register name="text"/><literal value="2"/></index><literal value="123"/></eq></and></and></let>
+    <if><register name="explicit"/>
+      <let name="close"><literal value="2"/></let>
+      <while><literal value="1"/>
+        <if><eq><register name="close"/><register name="size"/></eq><return><fail><literal value="157"/></fail></return></if>
+        <set name="close"><add><register name="close"/><literal value="1"/></add></set>
+        <let name="cp"><index><register name="text"/><register name="close"/></index></let>
+        <if><eq><register name="cp"/><literal value="125"/></eq><break/></if>
+        <if><eq><register name="cp"/><literal value="123"/></eq><return><fail><literal value="157"/></fail></return></if>
+      </while>
+      <set name="uri"><call name="slice"><register name="text"/><literal value="2"/><sub><register name="close"/><literal value="3"/></sub></call></set>
+      <set name="name"><call name="slice"><register name="text"/><register name="close"/><sub><register name="size"/><register name="close"/></sub></call></set>
+    </if>
+    <let name="q"><call name="split_qname"><register name="name"/><register name="uri"/><register name="empty"/><literal value="157"/></call></let>
+    <if><read><read><add><register name="q"/><literal value="2"/></add></read></read>
+      <if><register name="explicit"/>
+        <if><not><read><register name="uri"/></read></not><return><fail><literal value="157"/></fail></return></if>
+        <else><write><register name="q"/><literal value="0"/></write></else></if>
+    </if><return><register name="q"/></return>
+  </function>
+</library>

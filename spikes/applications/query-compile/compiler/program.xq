@@ -1,3 +1,4 @@
+import module namespace qn="urn:sxml:compiler:qnames" at "qnames.xqm";
 import module namespace c="urn:sxml:compiler:lower" at "lower.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
@@ -30,7 +31,7 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $globals:=doc($statics)/statics/value,
     $env:=map:merge(for $g in $globals let $name:=string($g/@name) return map:entry($prefix||':'||$name,
        ir:val(string($i/static[@name=$name]/@type),(),ir:lit(xs:integer($g/@ref))))),
-    $ns:=map:merge((map{'err':'http://www.w3.org/2005/xqt-errors','xml':'http://www.w3.org/XML/1998/namespace'},
+    $ns:=map:merge(($qn:predefined,
          for $e in /module/library_module/prolog/default_namespace_declaration[@detail='7'] return map:entry('',c:text($e/*[1])),
          for $d in (/module/library_module/prolog/namespace_declaration,/module/library_module/module_declaration[*[2]])
          return map:entry(string($d/*[1]),c:text($d/*[2]))),{'duplicates':'use-last'}),
@@ -73,5 +74,5 @@ let $table-names:=distinct-values($body//table-ref/@name),
     $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name)
 return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
 else <draft><pool>{$pool?rows,$offsets}</pool><program entry="{$linked?entry}">
-    {$errors,if ($observe) then ex:decoder($records) else (),m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),doc('decimals.xml')/library/function,doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
+    {$errors,if ($observe) then ex:decoder($records) else (),m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),qn:library(),doc('decimals.xml')/library/function,doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
     <constants words="{normalize-space(string-join(($words,$pool?rows/@words,$records/@words,$tables ! string(@words)),' '))}"/></program></draft>

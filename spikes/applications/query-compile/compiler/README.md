@@ -157,3 +157,7 @@ Integer `div` on two unsigned boundary words returns an `xs:decimal`. The XML im
 The [complete XSLT40 catalog at 234cc8ea3](tests/reports/xslt40-catalog-234cc8ea3.xml) passed 762, failed 4,919 and skipped 8,186 cases across 250 suites. That is 30 additional cross-target passes since the preceding full run. The revision predates the decimal and error-handling changes.
 
 At `729644ccb`, the [same QT4 error and try/catch suites](tests/reports/qt4-errors-and-division.xml) passed 189 cases, failed 123 and skipped four. Previously 140 passed. Catch handlers can now read `$err:code`, retain its prefix across nested handlers, and raise it again. Uncaught names continue to use a single host code per expanded QName. The compiler emits the QName table when a handler observes it.
+
+The [QT4 error suites at 1271c8608](tests/reports/qt4-caught-qnames.xml) passed 223 cases on all targets, failed 89 and skipped four. The try/catch suite alone passed 130, up from 48 before division, cleanup and error-name lowering.
+
+`QName`, `parse-QName` and casts to `xs:QName` accept runtime strings. The compiler specializes XML NCName validation to codepoint range tests. When a prefix requires resolution, the generated code uses the namespace bindings at the source expression. Run `make check-qnames` to compare an XSLT template that rebinds the same prefix at three expressions with native SXML.

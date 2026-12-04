@@ -75,3 +75,7 @@ check-errors:
 .PHONY: check-decimals
 check-decimals:
 	python3 compiler/tests/decimal-division.py
+
+.PHONY: check-qnames
+check-qnames:
+	python3 compiler/tests/qname-scopes.py
