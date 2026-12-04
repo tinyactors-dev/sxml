@@ -59,6 +59,123 @@
     </while>
     <return><register name="out"/></return>
   </function>
+  <!-- One-based columns omit the point. Shorter operands have implicit
+       zeroes on either side when their points are aligned. -->
+  <function name="decimal_column" params="text whole padding column">
+    <if><le><register name="column"/><register name="padding"/></le><return><literal value="0"/></return></if>
+    <let name="at"><sub><register name="column"/><register name="padding"/></sub></let>
+    <if><gt><register name="at"/><register name="whole"/></gt><set name="at"><add><register name="at"/><literal value="1"/></add></set></if>
+    <if><gt><register name="at"/><read><register name="text"/></read></gt><return><literal value="0"/></return></if>
+    <return><sub><index><register name="text"/><register name="at"/></index><literal value="48"/></sub></return>
+  </function>
+  <function name="decimal_fraction_length" params="text whole">
+    <let name="rest"><sub><read><register name="text"/></read><register name="whole"/></sub></let>
+    <if><register name="rest"/><return><sub><register name="rest"/><literal value="1"/></sub></return></if>
+    <return><literal value="0"/></return>
+  </function>
+  <function name="decimal_magnitude_sum" params="a b negative subtract">
+    <let name="aw"><call name="decimal_whole_length"><register name="a"/></call></let>
+    <let name="bw"><call name="decimal_whole_length"><register name="b"/></call></let>
+    <let name="whole"><register name="aw"/></let>
+    <if><gt><register name="bw"/><register name="whole"/></gt><set name="whole"><register name="bw"/></set></if>
+    <let name="fraction"><call name="decimal_fraction_length"><register name="a"/><register name="aw"/></call></let>
+    <let name="bf"><call name="decimal_fraction_length"><register name="b"/><register name="bw"/></call></let>
+    <if><gt><register name="bf"/><register name="fraction"/></gt><set name="fraction"><register name="bf"/></set></if>
+    <let name="apad"><sub><register name="whole"/><register name="aw"/></sub></let>
+    <let name="bpad"><sub><register name="whole"/><register name="bw"/></sub></let>
+    <let name="column"><add><register name="whole"/><register name="fraction"/></add></let>
+    <let name="at"><add><register name="column"/><add><literal value="1"/><add><register name="negative"/><ne><register name="fraction"/><literal value="0"/></ne></add></add></add></let>
+    <let name="out"><alloc><add><register name="at"/><literal value="1"/></add></alloc></let>
+    <write><register name="out"/><register name="at"/></write>
+    <let name="carry"><literal value="0"/></let>
+    <while><register name="column"/>
+      <let name="lhs"><call name="decimal_column"><register name="a"/><register name="aw"/><register name="apad"/><register name="column"/></call></let>
+      <let name="rhs"><call name="decimal_column"><register name="b"/><register name="bw"/><register name="bpad"/><register name="column"/></call></let>
+      <let name="digit"><literal value="0"/></let>
+      <if><register name="subtract"/>
+        <set name="rhs"><add><register name="rhs"/><register name="carry"/></add></set>
+        <set name="carry"><lt><register name="lhs"/><register name="rhs"/></lt></set>
+        <set name="digit"><sub><add><register name="lhs"/><mul><register name="carry"/><literal value="10"/></mul></add><register name="rhs"/></sub></set>
+        <else>
+          <let name="sum"><add><register name="carry"/><add><register name="lhs"/><register name="rhs"/></add></add></let>
+          <set name="digit"><mod><register name="sum"/><literal value="10"/></mod></set>
+          <set name="carry"><div><register name="sum"/><literal value="10"/></div></set>
+        </else>
+      </if>
+      <write><add><register name="out"/><register name="at"/></add><add><register name="digit"/><literal value="48"/></add></write>
+      <set name="column"><sub><register name="column"/><literal value="1"/></sub></set>
+      <set name="at"><sub><register name="at"/><literal value="1"/></sub></set>
+      <if><and><register name="fraction"/><eq><register name="column"/><register name="whole"/></eq></and>
+        <write><add><register name="out"/><register name="at"/></add><literal value="46"/></write>
+        <set name="at"><sub><register name="at"/><literal value="1"/></sub></set>
+      </if>
+    </while>
+    <write><add><register name="out"/><register name="at"/></add><add><literal value="48"/><register name="carry"/></add></write>
+    <if><register name="negative"/><write><add><register name="out"/><literal value="1"/></add><literal value="45"/></write></if>
+    <return><call name="decimal_parse"><register name="out"/></call></return>
+  </function>
+  <function name="decimal_sum" params="a b subtract">
+    <let name="an"><eq><index><register name="a"/><literal value="1"/></index><literal value="45"/></eq></let>
+    <let name="bn"><ne><register name="subtract"/><eq><index><register name="b"/><literal value="1"/></index><literal value="45"/></eq></ne></let>
+    <let name="left"><call name="decimal_abs"><register name="a"/></call></let>
+    <let name="right"><call name="decimal_abs"><register name="b"/></call></let>
+    <if><eq><register name="an"/><register name="bn"/></eq>
+      <return><call name="decimal_magnitude_sum"><register name="left"/><register name="right"/><register name="an"/><literal value="0"/></call></return></if>
+    <if><eq><call name="decimal_compare"><register name="left"/><register name="right"/></call><literal value="0"/></eq>
+      <return><call name="decimal_magnitude_sum"><register name="right"/><register name="left"/><register name="bn"/><literal value="1"/></call></return></if>
+    <return><call name="decimal_magnitude_sum"><register name="left"/><register name="right"/><register name="an"/><literal value="1"/></call></return>
+  </function>
+  <!-- The temporary coefficient is little-endian. Carry after one digit
+       product is at most nine, independent of the operand lengths. -->
+  <function name="decimal_product" params="a b">
+    <let name="left"><call name="decimal_abs"><register name="a"/></call></let>
+    <let name="right"><call name="decimal_abs"><register name="b"/></call></let>
+    <let name="aw"><call name="decimal_whole_length"><register name="left"/></call></let>
+    <let name="bw"><call name="decimal_whole_length"><register name="right"/></call></let>
+    <let name="af"><call name="decimal_fraction_length"><register name="left"/><register name="aw"/></call></let>
+    <let name="bf"><call name="decimal_fraction_length"><register name="right"/><register name="bw"/></call></let>
+    <let name="na"><add><register name="aw"/><register name="af"/></add></let>
+    <let name="nb"><add><register name="bw"/><register name="bf"/></add></let>
+    <let name="n"><add><register name="na"/><register name="nb"/></add></let>
+    <let name="digits"><alloc><register name="n"/></alloc></let>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <write><add><register name="digits"/><register name="i"/></add><literal value="0"/></write>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set></while>
+    <set name="i"><literal value="0"/></set>
+    <while><lt><register name="i"/><register name="na"/></lt>
+      <let name="lhs"><call name="decimal_column"><register name="left"/><register name="aw"/><literal value="0"/><sub><register name="na"/><register name="i"/></sub></call></let>
+      <let name="carry"><literal value="0"/></let><let name="j"><literal value="0"/></let>
+      <while><lt><register name="j"/><register name="nb"/></lt>
+        <let name="rhs"><call name="decimal_column"><register name="right"/><register name="bw"/><literal value="0"/><sub><register name="nb"/><register name="j"/></sub></call></let>
+        <let name="slot"><add><register name="digits"/><add><register name="i"/><register name="j"/></add></add></let>
+        <let name="sum"><add><mul><register name="lhs"/><register name="rhs"/></mul><add><read><register name="slot"/></read><register name="carry"/></add></add></let>
+        <write><register name="slot"/><mod><register name="sum"/><literal value="10"/></mod></write>
+        <set name="carry"><div><register name="sum"/><literal value="10"/></div></set>
+        <set name="j"><add><register name="j"/><literal value="1"/></add></set>
+      </while>
+      <write><add><register name="digits"/><add><register name="i"/><register name="nb"/></add></add><register name="carry"/></write>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+    </while>
+    <let name="negative"><ne><eq><index><register name="a"/><literal value="1"/></index><literal value="45"/></eq>
+      <eq><index><register name="b"/><literal value="1"/></index><literal value="45"/></eq></ne></let>
+    <let name="fraction"><add><register name="af"/><register name="bf"/></add></let>
+    <let name="length"><add><register name="n"/><add><register name="negative"/><ne><register name="fraction"/><literal value="0"/></ne></add></add></let>
+    <let name="out"><alloc><add><register name="length"/><literal value="1"/></add></alloc></let>
+    <write><register name="out"/><register name="length"/></write>
+    <let name="pos"><register name="negative"/></let>
+    <if><register name="negative"/><write><add><register name="out"/><literal value="1"/></add><literal value="45"/></write></if>
+    <set name="i"><register name="n"/></set>
+    <while><register name="i"/>
+      <set name="pos"><add><register name="pos"/><literal value="1"/></add></set>
+      <if><eq><register name="i"/><register name="fraction"/></eq>
+        <write><add><register name="out"/><register name="pos"/></add><literal value="46"/></write>
+        <set name="pos"><add><register name="pos"/><literal value="1"/></add></set></if>
+      <set name="i"><sub><register name="i"/><literal value="1"/></sub></set>
+      <write><add><register name="out"/><register name="pos"/></add><add><literal value="48"/><read><add><register name="digits"/><register name="i"/></add></read></add></write>
+    </while>
+    <return><call name="decimal_parse"><register name="out"/></call></return>
+  </function>
   <function name="decimal_parse" params="source">
     <let name="text"><call name="normalize_space"><register name="source"/></call></let>
     <let name="n"><read><register name="text"/></read></let>

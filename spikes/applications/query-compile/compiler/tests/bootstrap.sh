@@ -19,7 +19,7 @@ cat > "$work/input/app.xml" <<'XML'
 XML
 cat > "$work/input/combine.xqm" <<'XQ'
 module namespace m="urn:holdout";
-declare function m:combine($a as array(*)) as xs:integer {
+declare function m:combine($a as array(xs:integer)) as xs:integer {
   if (array:size($a) eq 0) then 7 else ($a(1) * 3 + array:size($a))
 };
 XQ
@@ -46,7 +46,7 @@ cat > "$work/input/app.xml" <<'XML'
 </interface><query source="main.xq"/></application>
 XML
 cat > "$work/input/main.xq" <<'XQ'
-declare variable $input as map(*) external;
+declare variable $input as map(xs:string,xs:string) external;
 declare function local:label($s as xs:string) as xs:string { concat('x', '&amp;', $s) };
 let $key := $input?key
 return map { 'out': [$key, $key], 'name': if (string-length($key) gt 1) then local:label($key) else $key }
@@ -62,6 +62,11 @@ $input
 XQ
 if "$here/sxml" compile "$work/input" --target js --out "$work/out" 2>"$work/error"; then exit 1; fi
 [[ $(<"$work/error") = *'compatible external input'* ]]
+for maptype in 'map(xs:string,xs:boolean)' 'map(xs:integer,xs:string)'; do
+    printf 'declare variable $input as %s external; $input' "$maptype" > "$work/input/main.xq"
+    if "$here/sxml" compile "$work/input" --target js --out "$work/out" 2>"$work/error"; then exit 1; fi
+    [[ $(<"$work/error") = *'compatible external input'* ]]
+done
 echo 'Checked main query passed all targets and rejected an incompatible input layout.'
 "$here/sxml" compile "$here/examples/checked/calibration" --target all --out "$work/out"
 "$CC" -I "$work/out" "$here/portable/tests/native.c" "$work/out/libapp.a" -o "$work/out/native"

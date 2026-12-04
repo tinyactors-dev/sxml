@@ -252,7 +252,7 @@ return if (($sheet and (($app/stylesheet/@input='source' and not(nodeir:tape(str
     ($multi and (count($record/field) ne count($g) or count(distinct-values($g/@variable)) ne count($g))) or
     ($argument and (count($g) ne 1 or not(string($argument)=
         ('Q{'||$g[1]/@variableUri||'}'||$g[1]/@variable,if (string($g[1]/@variableUri)='') then $g[1]/@variable else ())))) or
-    (some $v in $g satisfies not(layout:fits(if ($document($v)) then '#document' else $layout($v),string($v/@type),string($v/@occurrence),$i))) or
+    (some $v in $g satisfies not(layout:checked(if ($document($v)) then '#document' else $layout($v),string($v/@type),string($v/@occurrence),$unit,$i))) or
     not($unit/@collation=('','http://www.w3.org/2005/xpath-functions/collation/codepoint')))
   then error((),'Checked query requires a compatible external input and codepoint collation')
   else <module><library_module><module_declaration><name>main</name></module_declaration><prolog>

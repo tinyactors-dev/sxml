@@ -22,10 +22,38 @@ declare function layout:fits($layout,$item,$occ,$interface) {
     ($item='function' and $kind=('map','array')) or ($item='node' and $kind=('element','document')))
 };
 
+declare function layout:collection($shape,$kind,$occ,$interface,$test) {
+ let $member:=if (starts-with($shape,'seq:')) then substring-after($shape,'seq:') else $shape,
+     $record:=$interface/record[@name=$member and not(@element)]
+ return layout:fits($shape,$kind,$occ,$interface) and
+   (if ($shape='seq:#empty') then true()
+    else if ($kind='array') then starts-with($member,'array:') and
+      ($member='array:#empty' or $test(substring-after($member,'array:'),'member'))
+    else if (starts-with($member,'map:')) then $member='map:#empty' or
+      ($test('string','key') and $test(substring-after($member,'map:'),'value'))
+    else exists($record) and (empty($record/field) or
+      ($test('string','key') and (every $field in $record/field satisfies $test(string($field/@type),'value')))))
+};
+declare function layout:checked($shape,$item,$occ,$unit,$interface) {
+ let $type:=$unit/*[@id=$item][self::member-type or self::entry-type]
+ return if (empty($type)) then layout:fits($shape,$item,$occ,$interface)
+ else layout:collection($shape,if ($type/self::member-type) then 'array' else 'map',$occ,$interface,
+   function($nested,$role){
+     let $field:=$type/*[local-name()=$role]
+     return layout:checked($nested,string($field/@type),string(($field/@occurrence,'2')[1]),$unit,$interface)
+   })
+};
 declare function layout:declared($type,$shape,$interface) {
- let $s:=$type/sequence_type,$n:=$s/*,$record:=$interface/record[@name=$shape]
+ layout:syntax($type/sequence_type,$shape,$interface)
+};
+declare function layout:syntax($s,$shape,$interface) {
+ let $n:=$s/*,$record:=$interface/record[@name=$shape]
  return count($n)=1 and (
    if ($n/self::element_node_type) then $s/@detail='2' and $record/@element=$n/name_test_union/ncname
+   else if ($n/self::typed_array_type or $n/self::typed_map_type) then
+     layout:collection($shape,if ($n/self::typed_array_type) then 'array' else 'map',string($s/@detail),$interface,
+       function($nested,$role){let $field:=$n/*[@field=$role]
+         return layout:syntax(if ($role='key') then <sequence_type detail="2">{$field}</sequence_type> else $field,$nested,$interface)})
    else let $k:=string($n),$item:=if ($k='array(*)') then 'array' else if ($k='map(*)') then 'map'
       else if ($k='item()') then 'item' else if ($k='xs:QName') then 'qname' else if (starts-with($k,'xs:')) then substring-after($k,':') else ''
    return layout:fits($shape,$item,string($s/@detail),$interface))

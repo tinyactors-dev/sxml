@@ -51,6 +51,10 @@ declare function op:scalar($n,$name,$l,$r) {
    else ir:bind($n,'#decimal',($l?steps,$r?steps),ir:call('decimal_quotient',$args))
  else if ($cmp and $types='#decimal' and (every $t in $types satisfies $t=('#decimal','u32'))) then
    ir:bind($n,'bool',($l?steps,$r?steps),dec:compare($cmp,$l,$r))
+ else if ($name=('plus','minus') and $types='#decimal' and (every $t in $types satisfies $t=('#decimal','u32'))) then
+   ir:bind($n,'#decimal',($l?steps,$r?steps),ir:call('decimal_sum',(dec:text($l),dec:text($r),ir:lit(xs:integer($name='minus')))))
+ else if ($name='multiply' and $types='#decimal' and (every $t in $types satisfies $t=('#decimal','u32'))) then
+   ir:bind($n,'#decimal',($l?steps,$r?steps),ir:call('decimal_product',(dec:text($l),dec:text($r))))
  else if ($types=('f32','f64')) then fp:binary($name,$l,$r)
  else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))
  else if ($cmp and $l?type=('u32','bool')) then ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {$args})
