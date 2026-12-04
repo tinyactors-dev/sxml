@@ -173,7 +173,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      else if ($op=('is','is_not','precedes','follows','precedes_or_is','follows_or_is')) then <node_comparison op="{$op}">{$args()}</node_comparison>
      else if ($op='concatenate') then local:call('concat',$args())
      else if (map:contains($ops,$op)) then <additive_expression op="{$ops($op)}">{$args()}</additive_expression>
-     else if (starts-with($op,'value_') or starts-with($op,'general_')) then <comparison_expression op="{$op}">{$args()}</comparison_expression>
+     else if (starts-with($op,'value_') or starts-with($op,'general_')) then <comparison_expression op="{$op}">{$args(),if (starts-with($op,'general_')) then local:qname-scope($n,$unit) else ()}</comparison_expression>
      else error((),'Unsupported checked operator '||$op)
  case 'sequence' return if ($a) then <sequence_expression>{$args()}</sequence_expression> else <parenthesized_expression/>
  case 'comment_constructor' case 'processing_instruction_constructor' return

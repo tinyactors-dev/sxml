@@ -186,7 +186,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    return if ($inputs?type='#error') then ir:val('#error',$inputs?steps,ir:lit(0))
           else ir:bind($n,'seq:#node',$inputs?steps,ir:call('node_set',($inputs?value,ir:lit(index-of(('union','intersect','except'),$op)-1))))
  case 'node_comparison' return
-   op:binary($n,string($n/@op),c:expr($a,$env,$ctx,'',''),c:expr($b,$env,$ctx,'',''))
+   op:binary($n,string($n/@op),c:expr($a,$env,$ctx,'',''),c:expr($b,$env,$ctx,'',''),map{})
  case 'checked_type' return
    let $v:=c:expr($a,$env,$ctx,$hint,$tail)
    return if ($n/test) then
@@ -273,8 +273,11 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    let $l:=s:test($a,c:expr($a,$env,$ctx,'',''),(),$ctx?interface),$r:=s:test($b,c:expr($b,$env,$ctx,'',''),(),$ctx?interface),$v:=ir:local($n,'out')
    return ir:val('bool',($l?steps,<let name="{$v}">{$l?value}</let>,
      <if>{if ($tag='and_expression') then ir:reg($v) else <not>{ir:reg($v)}</not>,$r?steps}<set name="{$v}">{$r?value}</set></if>),ir:reg($v))
- case 'comparison_expression' case 'additive_expression' case 'multiplicative_expression' return
-   op:binary($n,string($n/@op),c:expr($a,$env,$ctx,'',''),c:expr($b,$env,$ctx,'',''))
+ case 'comparison_expression' return
+   op:binary($n,string($n/@op),c:atomize($a,c:expr($a,$env,$ctx,'',''),$ctx),
+     c:atomize($b,c:expr($b,$env,$ctx,'',''),$ctx),qn:bindings($n/scope,$ctx?namespaces))
+ case 'additive_expression' case 'multiplicative_expression' return
+   op:binary($n,string($n/@op),c:expr($a,$env,$ctx,'',''),c:expr($b,$env,$ctx,'',''),map{})
  case 'lookup_expression' return
    let $source:=c:expr($a,$env,$ctx,'',''),$key:=$b/*[1],
        $keys:=if ($key/self::lookup_wildcard) then ()

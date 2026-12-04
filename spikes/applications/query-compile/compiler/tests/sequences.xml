@@ -1,4 +1,30 @@
 <cases>
+  <case name="general-primitive-comparisons" result="seq:string"><body><![CDATA[
+    let $z:=substring(string(count($s)),1,0), $u:=function($x){xs:untypedAtomic(concat($z,$x))},
+        $h:=xs:hexBinary('41'), $b:=xs:base64Binary('QQ==')
+    return (string($u('41') = $h),string($b = $u('QQ==')),
+      string(($u('42'),$u('41')) = [$h]),string([$b] < $u('Qg==')),
+      string($u('1') = true()),string(false() != $u('true')),
+      string($u('9007199254740993') = xs:integer('9007199254740993')),
+      string($u('9007199254740992') = xs:integer('9007199254740993')),
+      string($u('0.1') = xs:decimal('0.1')),string($u('1e2') = 100),
+      string($u('0.1') = xs:float('0.1')), string($u('INF') = xs:double('INF')),
+      string($u('xs:schema') = QName('http://www.w3.org/2001/XMLSchema','schema')),
+      string(QName('urn:a','z') lt QName('urn:b','a')),
+      string(QName('urn:a','z') gt QName('urn:a','b')))
+  ]]></body></case>
+  <case name="general-primitive-errors" language="xquery" result="seq:string"><body><![CDATA[
+    let $z:=substring(string(count($s)),1,0),$bad:=xs:untypedAtomic(concat($z,'?')),
+        $h:=xs:hexBinary('41'),$el:=element n {'41'},$comment:=comment {'41'}
+    return (try { string($bad = $h) } catch err:FORG0001 {'lexical'},
+      try { string($bad eq $h) } catch err:XPTY0004 {'value'},
+      try { string('41' = $h) } catch err:XPTY0004 {'type'},
+      try { string($bad = 100) } catch err:FORG0001 {'numeric'},
+      try { string($bad = false()) } catch err:FORG0001 {'bool'},
+      try { string($comment = $h) } catch err:XPTY0004 {'comment'},
+      string($el = $h), string($el = 41),
+      try {string(map{'x':1} = $h)} catch err:FOTY0013 {'atomize'})
+  ]]></body></case>
   <case name="binary-atomic-values" result="seq:string"><body><![CDATA[
     let $a:=xs:hexBinary(if (empty($s)) then '00fF10' else ' 41 '),
         $b:=xs:base64Binary($a), $bytes:=($a,$b,xs:hexBinary('61')),

@@ -19,6 +19,8 @@ with TemporaryDirectory() as tmp:
         <xsl:sequence select="expanded-QName(xs:QName($lex))"/>
         <xsl:sequence xmlns:p="urn:inner" select="expanded-QName(xs:QName($lex))"/>
         <xsl:sequence xmlns:p="urn:third" select="expanded-QName(parse-QName($lex))"/>
+        <xsl:sequence xmlns:p="urn:inner" select="string(xs:untypedAtomic($lex) = QName('urn:inner',concat('k',$n)))"/>
+        <xsl:sequence select="string(xs:untypedAtomic($lex) = QName('urn:inner',concat('k',$n)))"/>
       </xsl:template>
     </xsl:stylesheet>''')
     (app / 'app.xml').write_text('<application><interface entry="run">'
@@ -31,7 +33,7 @@ with TemporaryDirectory() as tmp:
                  '"),"source-node":document{<root/>},"delivery-format":"raw",'
                  '"stylesheet-params":map{QName("","n"):' + str(n) + '}})?output},map{"method":"json"})')
         expected.append(json.loads(execute([SXML, 'xquery', '--method=text', '--expression=' + query])))
-    assert expected == [[f'Q{{urn:{ns}}}k{n}' for ns in ('outer','inner','third')] for n in inputs], expected
+    assert expected == [[f'Q{{urn:{ns}}}k{n}' for ns in ('outer','inner','third')] + ['true','false'] for n in inputs], expected
     actual = targets(app/'out', inputs)
     assert actual == expected, (actual, expected)
     print('Three expression-local namespace bindings agreed with native XSLT on all targets')

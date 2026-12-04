@@ -253,7 +253,8 @@ static void sem_expr(sxml_ir_expression_index id) {
         break;
     K(UNARY): printf(" op=\"%s\"",e->unary.operator==SXML_IR_UNARY_OPERATOR_PLUS?"plus":"minus");
         OPEN();sem_atom(e->unary.operand);break;
-    K(BINARY): printf(" op=\"%s\" module=\"%u\"",sem_binary_op[e->binary.operator],e->binary.module_number);OPEN();
+    K(BINARY): printf(" op=\"%s\" module=\"%u\"",sem_binary_op[e->binary.operator],e->binary.module_number);
+        sem_lexical_scope(e->binary.namespace_bindings);OPEN();
         sem_atom(e->binary.left_operand);sem_atom(e->binary.right_operand);break;
     K(STATIC_CALL): sem_target(e->static_call.target);printf(" module=\"%u\"",e->static_call.module_number);sem_lexical_scope(e->static_call.namespace_bindings);OPEN();sem_atoms(e->static_call.arguments);sem_lookup(e);break;
     K(DYNAMIC_CALL): OPEN();sem_atom(e->dynamic_call.function_item);sem_atoms(e->dynamic_call.arguments);break;
