@@ -188,3 +188,5 @@ Library queries can construct elements directly with literal XML syntax. The par
 At `e9ccd3dd9`, the [document and node-function report](tests/reports/qt4-document-options.xml) passed 137 cases, failed 27 and skipped 89. `fn:doc` passed 29 cases and `fn:doc-available` passed 30. The preceding report recorded 16 and 14 respectively.
 
 The [full XSLT40 run at 7aec92451](tests/reports/xslt40-catalog-7aec92451.xml) passed 818, failed 4,862 and skipped 8,187 of 13,867 cases across 250 suites. The preceding full run passed 789. This checkpoint predates sealed document resources and enclosed-expression fixes.
+
+The [QT4 direct-constructor and focus run](tests/reports/qt4-direct-constructors.xml) at `a1332cdad` passed 291 cases on all three targets, failed 176 and skipped 63 across seven suites. The report includes each failed or skipped case and its diagnostic.
