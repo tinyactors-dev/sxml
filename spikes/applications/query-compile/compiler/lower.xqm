@@ -315,12 +315,12 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
          $keys:=for $ent in $entries return c:expr($ent/*[1],$env,$ctx,'',''),
          $keytype:=if (empty($keys) or starts-with($hint,'map:')) then 'string' else s:join-type($keys),
          $type:=m:type($keytype,$item),$empty:=ir:record($n,$type,(),true())
-     return m:publish($n,fold-left(1 to count($entries),$empty,function($table,$i) {
+     return m:with-literals(m:publish($n,fold-left(1 to count($entries),$empty,function($table,$i) {
        let $pair:=$entries[$i],$key:=s:as($pair/*[1],$keys[$i],$keytype),
            $v:=s:as($pair/*[2],$values[$i],$item)
        return ir:bind($pair,$type,($table?steps,$key?steps,$v?steps),
           ir:call(m:symbol('table_put',$keytype),($table?value,$key?value,$v?value,ir:lit(1))))
-     }),$ctx)
+     }),$ctx),$keys,$values)
    else
    let $record:=exactly-one($record),
        $args:=for $ent at $j in $entries let $t:=string(exactly-one($record/field[@name=$keys[$j]])/@type),
@@ -467,7 +467,12 @@ declare function c:invoke($n,$f,$args,$ctx) {
 declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
  let $fn:=$q,$children:=$n/*[2]/*,$decl:=$ctx?signatures($q),
      $types:=tokenize(string($decl/@params),'\s+'),
-     $raw:=if (exists($children)) then c:expr($children[1],$env,$ctx,if ($decl) then string($types[1]) else '','') else (),
+     $implicit:=empty($children) and empty($decl) and $fn=('string','string-length','normalize-space','data',
+         'name','local-name','namespace-uri','node-name','document-uri','root','nilled','has-children'),
+     $raw:=if ($implicit) then
+           (if (empty($env('.'))) then ir:bind($n,'#error',(),<fail>{ir:lit(101)}</fail>)
+            else if ($fn=('string-length','normalize-space')) then s:string(document{<focus/>}/*,$env('.')) else $env('.'))
+           else if (exists($children)) then c:expr($children[1],$env,$ctx,if ($decl) then string($types[1]) else '','') else (),
      $family:=substring-before($fn,':'),
      $singleton:=$family=('map','array') and not($fn=('array:flatten','array:build','array:join','array:of-members','map:entry','map:merge','map:build','map:find')),
      $first:=if (not($decl) and $singleton and starts-with($raw?type,'seq:')) then s:coerce($n,$raw,$family,'2',$ctx?interface) else if ($decl and $types[1]='#node' and $raw?type='#document') then map:put($raw,'type','#node') else $raw,
@@ -490,7 +495,7 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
      return ir:val(string($decl/@result),($steps, for $v at $i in $values return <let name="{$names[$i]}">{$v}</let>,
          for $name at $i in $names return <set name="a{$i}">{ir:reg($name)}</set>,<continue/>),ir:lit(0))
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
- else if ($fn=('doc','doc-available') and count($args)=1) then docs:request($n,$first,$fn,string(($n/@base,$ctx?base)[1]))
+ else if ($fn=('doc','doc-available') and count($args)=(1,2)) then docs:request($n,$args,$fn,string(($n/@base,$ctx?base)[1]),$ctx?interface)
  else if ($fn='static-base-uri' and empty($args)) then ir:val('#uri',(),<string value="{($n/@base,$ctx?base)[1]}"/>)
  else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and m:is-table($t)) and count($args)=1) then
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
@@ -513,6 +518,10 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
           s:item($t)=$cal:fields($fn)?types)) then
     let $one:=s:coerce($n,$first,'item','3',$ctx?interface)
     return s:lift($n,$one,function($part){cal:field($n,$fn,$part)})
+ else if ($fn=('has-children','nilled') and count($args)=1) then
+   let $input:=c:argument($first,<parameter type="node" occurrence="3"/>,$ctx),
+       $result:=s:lift($n,$input,function($one){if ($fn='nilled') then nodeir:nilled($n,$one) else nodeir:has-children($n,$one)})
+   return if ($fn='nilled') then $result else s:test(document{<children/>}/*,$result,(),$ctx?interface)
  else if ($fn='document-uri' and count($args) le 1) then
    let $v:=if (exists($first)) then $first else $env('.')
    return if (empty($v)) then ir:bind($n,'#error',(),<fail>{ir:lit(101)}</fail>)
@@ -610,7 +619,7 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
        ($fn='array:subarray' and (count($args)=2 or (count($args)=3 and $args[3]?type='u32'))))) then
    arr:access($n,substring-after($fn,':'),$args)
  else if ($fn='map:entry' and ($t=($m:text-keys,$m:numeric-keys,$cal:types,'bool','#qname') or v:is($t)) and count($args)=2) then
-    let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx)
+    let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:with-literals(m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx),$first,$args[2])
  else if (m:is-table($t) and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)
  else if (m:is-table($t) and $fn=('map:for-each','map:filter') and count($args)=2 and $args[2]?type='#function') then
     let $filter:=$fn='map:filter',$item:=m:item($t),$pairs:=if ($item='#empty') then 'seq:#empty' else 'seq:#pair',

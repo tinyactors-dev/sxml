@@ -76,7 +76,7 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
      doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions,
       <function name="packaged_document_uri"/>,if ($observe) then <function name="error_qname"/> else ()),
     $used:=if ($full-library='true') then $available else e:functions(<program entry="{$linked?entry}">{$available}</program>),
-    $trees:=docs:trees($used//document-request,$i),
+    $trees:=docs:trees($used//document-request),
     $doc-uris:=if ($used[@name="packaged_document_uri"]) then docs:uri-decoder($trees) else (),
     $strings:=distinct-values(($doc-uris//string/@value,$trees/row/(@name|@uri|@value|@prefix),$used//string/@value,$spellings/(@uri|@name|@prefix))),
     $pool:=fold-left($strings,map{'pos':2+count($words),'rows':()},function($p,$s){

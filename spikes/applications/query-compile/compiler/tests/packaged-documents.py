@@ -24,7 +24,15 @@ with TemporaryDirectory() as tmp:
         string(not(doc-available('broken.xml'))),string(not(doc-available('absent.xml'))),
         string(not(doc-available('bad%ZZ'))),string(empty(doc(()))),string(doc-available(())),
         try {string(doc('broken.xml'))} catch err:FODC0002 {'broken'},
-        try {string(doc('1:bad'))} catch err:FODC0005 {'invalid'})'''
+        try {string(doc('1:bad'))} catch err:FODC0005 {'invalid'},
+        string(exists(doc('book.xml',{'strip-space':'none'})//text()[not(normalize-space())])),
+        string(exists(doc('book.xml',{'strip-space':'all'})//text()[not(normalize-space())])),
+        string($d is doc('book.xml',{'stable':true()})),
+        string(doc('book.xml',{'strip-space':'all'}) is doc('book.xml',{'strip-space':'none'})),
+        string(doc('book.xml',{'stable':false()}) is doc('book.xml',{'stable':false()})),
+        string(empty(doc((),{}))),string(doc-available((),{})),
+        try {string(doc-available('book.xml',{'unknown-option':true()}))} catch err:XPTY0004 {'unknown'},
+        try {string(doc-available((),{'unknown-option':true()}))} catch err:XPTY0004 {'empty-unknown'})'''
     manifest = '''<application><interface entry="run"><function name="run" params="string" result="seq:string"/>
       <resource uri="https://example.test/pkg/book.xml" source="book source.xml"/>
       <resource uri="https://example.test/pkg/other.xml" source="book source.xml"/>

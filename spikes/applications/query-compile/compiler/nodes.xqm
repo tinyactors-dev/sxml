@@ -94,3 +94,22 @@ declare function nodeir:node-name($n,$source) {
        <if><eq>{ir:read($v,0),ir:lit(1)}</eq>{$save}<else><set name="{$out}"><fail>{ir:lit(100)}</fail></set></else></if></if>
    else $save),ir:reg($out))
 };
+
+(: Attributes and namespaces precede the children in the document-order tape.
+ : If the last descendant is an attribute of a deeper element, that element
+ : itself proves that this node has children. :)
+declare function nodeir:has-children($n,$node) {
+ let $ref:=$node?value,$position:=ir:read($ref,1),$last:=ir:read(ir:read($ref,0),2),
+     $name:=ir:local($n,'children'),$result:=ir:reg($name),
+     $row-name:=ir:local($n,'lastRow'),$row:=ir:reg($row-name),$kind:=ir:read($row,0)
+ return ir:val('bool',(<let name="{$name}"><gt>{$last,$position}</gt></let>,<if>{$result}
+   <let name="{$row-name}">{ir:read(nodeir:at(nodeir:root($ref),$last),0)}</let>
+   <if><eq>{ir:read($row,1),$position}</eq>
+     <set name="{$name}"><and><ne>{$kind,ir:lit(2)}</ne><ne>{$kind,ir:lit(6)}</ne></and></set></if></if>),$result)
+};
+declare function nodeir:nilled($n,$node) {
+ let $name:=ir:local($n,'nilled'),$out:=ir:reg($name)
+ return ir:val('seq:bool',(<let name="{$name}"><alloc>{ir:lit(2)}</alloc></let>,
+    <write>{$out}<eq>{ir:read(ir:read($node?value,0),0),ir:lit(1)}</eq></write>,
+    <write><add>{$out,ir:lit(1)}</add>{ir:lit(0)}</write>),$out)
+};

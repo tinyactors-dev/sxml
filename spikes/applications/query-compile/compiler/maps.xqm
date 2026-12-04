@@ -33,6 +33,18 @@ declare function m:publish($n,$v,$ctx) {
       return ir:val($v?type,($v?steps,<let name="{$name}"><map-store native="{$native}" javascript="{$js}">{$v?value}</map-store></let>),ir:reg($name))
 };
 
+(: Preserve closed scalar entries for consumers that can specialize an option
+ : map. The normal constructor still runs and checks duplicate keys. :)
+declare function m:with-literals($table,$keys,$values) {
+ if ((every $key in $keys satisfies $key?type='string' and exists($key?value/self::string)) and
+     (every $v in $values satisfies ($v?type='string' and exists($v?value/self::string)) or
+        ($v?type=('bool','u32') and exists($v?value/self::literal)) or $v?type='seq:#empty')) then
+    map:put($table,'literal-map',map:merge(for $k at $i in $keys let $v:=$values[$i]
+      return map:entry(string($k?value/@value),switch($v?type)
+        case 'string' return string($v?value/@value) case 'bool' return xs:boolean($v?value/@value)
+        case 'u32' return xs:integer($v?value/@value) default return ())))
+ else $table
+};
 declare function m:is-table($t) { starts-with($t,'map:') or starts-with($t,'kmap:') };
 declare function m:item($t) { if (starts-with($t,'kmap:')) then ir:member(ir:member($t)) else ir:member($t) };
 declare function m:key($t) { if (starts-with($t,'kmap:')) then substring-before(ir:member($t),':') else 'string' };

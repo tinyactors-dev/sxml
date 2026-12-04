@@ -165,6 +165,15 @@
       string(floor(xs:decimal('-9999999999999999999999.01'))) eq '-10000000000000000000000',
       string(abs(xs:decimal('-87.00001'))) eq '87.00001')
   ]]></body></case>
+  <case name="implicit-focus-functions" result="seq:string" language="xquery"><body><![CDATA[
+    let $n:=count($s), $d:=document {element r {attribute a {'v'},element c {element leaf {attribute b {'v'}}},comment {'x'}}},
+        $empty:=document {()}, $attribute:=attribute a {'x'}
+    return (('  a  b  ',$n) ! normalize-space(),$n ! string(string-length()),
+      ($d,$d/*,$d/*/c,$d/*/c/leaf,$d/*/@a,$d/*/comment(),$empty,$attribute) ! string(has-children()),
+      string(has-children(())), $d/* ! string(nilled()), string(empty(nilled($d))),
+      $d/*/@a ! (name(),local-name(),string(namespace-uri()),string(node-name())),
+      string(empty(document-uri($d))), string(empty(nilled(()))))
+  ]]></body></case>
   <case name="mixed-decimal-keys" result="seq:bool"><body><![CDATA[
     let $n:=count($s),$d:=xs:decimal('0.1'),$f:=xs:double('0.1'),$half:=xs:decimal('0.5'),
         $big:=9007199254740993,$near:=xs:double('9007199254740992'),$dec:=xs:decimal(string($n)),

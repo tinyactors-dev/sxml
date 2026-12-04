@@ -7,12 +7,8 @@
   </xsl:template>
   <xsl:key name="documents" match="pool/document" use="@uri"/>
   <xsl:template match="document-request">
-    <xsl:variable name="d" select="exactly-one(key('documents',string(@uri)))"/>
-    <xsl:choose>
-      <xsl:when test="@available='true'"><literal value="{xs:integer($d/@available='true')}" xmlns:xs="http://www.w3.org/2001/XMLSchema"/></xsl:when>
-      <xsl:when test="$d/@available='true'"><literal value="{$d/@ref}"/></xsl:when>
-      <xsl:otherwise><fail><literal value="179"/></fail></xsl:otherwise>
-    </xsl:choose>
+    <xsl:variable name="request" select="."/>
+    <literal value="{exactly-one(key('documents',string(@uri))[@identity=$request/@identity])/@ref}"/>
   </xsl:template>
   <xsl:key name="tables" match="pool/table" use="@name"/>
   <xsl:template match="program//table-ref">
