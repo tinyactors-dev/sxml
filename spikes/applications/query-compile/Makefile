@@ -46,3 +46,7 @@ check-map-storage:
 check-prototypes:
 	python3 portable/tests/check.py
 	python3 portable/tests/checked_stateful.py --frontend auto
+
+.PHONY: check-globals
+check-globals:
+	python3 compiler/tests/globals.py

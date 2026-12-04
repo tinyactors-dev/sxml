@@ -4,6 +4,7 @@ import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace dist="urn:sxml:compiler:distinct" at "distinct.xqm";
 import module namespace cast="urn:sxml:compiler:casts" at "casts.xqm";
 import module namespace con="urn:sxml:compiler:construct" at "constructors.xqm";
+import module namespace g="urn:sxml:compiler:globals" at "globals.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
@@ -91,6 +92,9 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
         <fp-kernel format="{$v?type}"><fp-negate format="{$v?type}">{fp:operand($v,$v?type)}</fp-negate></fp-kernel>)
      else error((),'Unsupported unary '||$op||' on '||$v?type)
  case 'node_constructor' return con:build($n,c:expr($n/content/*,$env,$ctx,'',''),$ctx?interface)
+ case 'global_input' return
+   let $i:=$ctx?interface return ir:val(string(($i/@input,$i/function[@name=$i/@entry]/@params)[1]),(),<global-input/>)
+ case 'global_memo' return g:memo($n,c:expr($a,$env,$ctx,$hint,''))
  case 'boundary_document' return
    let $v:=c:expr($a,$env,$ctx,'','') return nodeir:document($n,$v,$ctx?interface)
  case 'axis_step' return nodeir:step($n,c:expr($a,$env,$ctx,'',''))

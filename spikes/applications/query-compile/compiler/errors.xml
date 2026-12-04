@@ -13,4 +13,5 @@
   <error name="FOTY0013" code="162"/>
   <error name="XTDE1360" code="163"/>
   <error name="FOAP0001" code="164"/>
+  <error name="XQDY0054" code="165"/><error name="XTDE0640" code="166"/>
 </errors>

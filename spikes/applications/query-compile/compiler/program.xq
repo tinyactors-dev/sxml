@@ -1,6 +1,7 @@
 import module namespace c="urn:sxml:compiler:lower" at "lower.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
+import module namespace g="urn:sxml:compiler:globals" at "globals.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 declare variable $manifest external;
@@ -55,7 +56,8 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $strings:=distinct-values($body//string/@value),
     $pool:=fold-left($strings,map{'pos':2+count($words),'rows':()},function($p,$s){
       map{'pos':$p?pos+1+string-length($s),'rows':($p?rows,<entry text="{$s}" ref="{$p?pos}" words="{string-join((string-length($s),string-to-codepoints($s)) ! string(.),' ')}"/>)}})
+let $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name)
 return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
-else <draft><pool>{$pool?rows}</pool><program entry="{if ($public) then 'entry' else 'user_'||$entry/@name}">
-    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('nodes.xml')/library/function,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$body,$public}
+else <draft><pool>{$pool?rows}</pool><program entry="{$linked?entry}">
+    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('nodes.xml')/library/function,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
     <constants words="{normalize-space(string-join(($words,$pool?rows/@words),' '))}"/></program></draft>

@@ -17,11 +17,38 @@ declare function local:typed($n,$value) {
 declare function local:call($q,$args) {
  <function_call><name>{$q}</name><arguments>{$args}</arguments></function_call>
 };
+declare function local:global-focus() {
+ let $source:=doc($manifest)/application/stylesheet
+ return if ($source and not($source/@input='none')) then
+    <global_memo id="0" cycle="166"><boundary_document><global_input/></boundary_document></global_memo>
+ else <raise uri="http://www.w3.org/2005/xqt-errors" code="XPDY0002"/>
+};
+declare function local:global-value($g,$unit,$stack) {
+ let $id:=string($g/@id),$cycle:=if ($kind='--semantic-query') then 'XQDY0054' else 'XTDE0640',
+     $marker:='evaluating-global-'||$id
+ return if ($g/@external='1') then local:var('external'||$id)
+ else if ($g/@initializer='0' and not($g/@variable)) then local:global-focus()
+ else if ('bound-global-'||$id=$stack) then local:var('global'||$id)
+ else if ($marker=$stack) then <raise uri="http://www.w3.org/2005/xqt-errors" code="{$cycle}"/>
+ else let $init:=exactly-one($unit/function[@id=$g/@initializer]),$fid:=string($init/@id),
+          $scope:=($stack,$marker,$fid)
+      return if ($init/@arity!='0' or $init/captures/*) then error((),'Unsupported global initializer signature')
+      else <global_memo id="{$id}" cycle="{if ($cycle='XQDY0054') then 165 else 166}">{
+           local:lets(if ($init/@item!='0') then local:binding('f'||$fid||'s'||$init/@item,local:global-focus()) else (),
+              local:expr(exactly-one($init/* except ($init/parameters,$init/captures)),$unit,$scope))
+           }</global_memo>
+};
+
 declare function local:expr($n as element(),$unit,$stack) as element() {
  let $a:=$n/*[1],$b:=$n/*[2],$args:=function(){ $n/* ! local:expr(.,$unit,$stack) },
      $slot:=function($id){ 'f'||$stack[last()]||'s'||$id }
  return switch(local-name($n))
- case 'atom' case 'global_read' return local:expr(exactly-one($n/*),$unit,$stack)
+ case 'atom' return local:expr(exactly-one($n/*),$unit,$stack)
+ case 'global_read' return
+   let $g:=exactly-one($unit/global[@id=$n/@global]),$id:=string($g/@id),$bound:='bound-global-'||$id
+   return if ($g/@external='1' or $bound=$stack) then local:expr($a,$unit,$stack)
+          else local:lets(local:binding('global'||$id,local:global-value($g,$unit,$stack)),
+               local:expr($a,$unit,(subsequence($stack,1,count($stack)-1),$bound,$stack[last()])))
  case 'coerce' return if (starts-with($n/@type,'signature-')) then
    <function_coercion>{exactly-one($unit/signature[@id=$n/@type]),local:expr($a,$unit,$stack)}</function_coercion>
    else local:typed($n,local:expr($a,$unit,$stack))
@@ -40,8 +67,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'let' return local:lets(local:binding($slot($n/@slot),local:expr($a,$unit,$stack)),local:expr($b,$unit,$stack))
  case 'global-ref' return
    let $g:=exactly-one($unit/global[@id=$n/@id])
-   return if ($g/@external='1') then local:var('external'||$g/@id)
-          else error((),'Unsupported checked global '||$g/@variable)
+   return local:global-value($g,$unit,$stack)
  case 'raise' return <raise code="{$n/@code}" uri="{$n/@uri}"/>
  case 'apply_templates' return
    let $mode:=if ($n/@mode='0') then substring-after($stack[starts-with(.,'mode-')][last()],'-') else string($n/@mode),
@@ -179,5 +205,7 @@ return if (($sheet and ($g or ($source and not(nodeir:tape(string($entry/@params
     {if ($sheet) then local:reachable-modes($unit,'1',(),()) ! local:mode(.,$unit) else ()}
     <function_declaration><name>main:{$entry/@name/string()}</name>
       <parameter_with_default><variable><name>boundary</name></variable></parameter_with_default>
-      <enclosed_expression>{local:lets(($bindings,if ($sheet) then local:binding('f1s'||$f/@item,if ($source) then <boundary_document>{local:var('boundary')}</boundary_document> else <parenthesized_expression/>) else ()),local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,'1'))}</enclosed_expression>
+      <enclosed_expression>{local:lets(($bindings,if ($sheet) then local:binding('f1s'||$f/@item,if (not($source)) then <parenthesized_expression/>
+         else if ($unit//global-ref/@id=$unit/global[not(@variable) and @initializer='0']/@id) then local:global-focus()
+         else <boundary_document>{local:var('boundary')}</boundary_document>) else ()),local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,'1'))}</enclosed_expression>
     </function_declaration></prolog></library_module></module>

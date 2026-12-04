@@ -48,11 +48,16 @@ declare function e:body($nodes as element()*,$js as xs:boolean,$pad as xs:string
       e:body($n/*[position() gt 1][not(self::else)],$js,$pad||'    '),
       if ($n/else) then ($pad||'} else {',e:body($n/else/*,$js,$pad||'    ')) else (),$pad||'}')
     else if ($k='protect') then
-      let $error:='v_'||e:id($n/@error) return (
+      let $error:='v_'||e:id($n/@error),
+          $barrier:=if ($n/@retain) then 'rd(c,v_'||e:id($n/@retain)||'+1)' else (),
+          $floor:=if ($n/@retain) then 'rd(c,v_'||e:id($n/@retain)||')' else (),
+          $restore:=if (empty($floor)) then 'saved' else if ($js) then 'Math.max(saved,'||$floor||')'
+                    else '(saved>'||$floor||'?saved:'||$floor||')'
+      return (
         $pad||(if ($js) then '{ const saved = c.p[0]; try {' else 'if (!c->error) { uint32_t saved = c->p[0]; {'),
         e:body($n/*[not(self::handler)],$js,$pad||'    '),
-        $pad||(if ($js) then '} catch (caught) { if (!(caught.code>=100)) throw caught; '||$error||'=caught.code; c.p[0]=saved; c.p[1]=0;'
-               else '} if (c->error>=100) { '||$error||'=c->error; c->error=0; c->p[1]=0; c->p[0]=saved;'),
+        $pad||(if ($js) then '} catch (caught) { if (!(caught.code>=100)'||(if ($barrier) then ' || '||$barrier else '')||') throw caught; '||$error||'=caught.code; c.p[0]='||$restore||'; c.p[1]=0;'
+               else '} if (c->error>=100'||(if ($barrier) then ' &amp;&amp; !'||$barrier else '')||') { '||$error||'=c->error; c->error=0; c->p[1]=0; c->p[0]='||$restore||';'),
         e:body($n/handler/*,$js,$pad||'    '),$pad||'} }')
     else $pad||(switch ($k)
       case 'let' case 'set' return (if ($k='set') then '' else if ($js) then 'let ' else 'uint32_t ')||'v_'||e:id($n/@name)||' = '||e:expr($n/*[1],$js)
