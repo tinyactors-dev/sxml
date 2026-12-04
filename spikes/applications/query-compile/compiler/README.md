@@ -47,3 +47,5 @@ SXML_APP_OPT_LEVEL=0 python3 portable/tests/qt4.py --assert-in-target --jobs 4 -
 ```
 
 A checked main query can expose several external variables through one record. Give each field the local name of its variable and its wire layout. The compiler checks each declared sequence type, and rejects ambiguous local names. String-keyed map literals can infer their value layout from the query. Array members and map entries can contain empty or multi-item sequences of the inferred item type. Dynamic lookup, removal and functional updates preserve the original collection. Invalid array positions raise `err:FOAY0001` in the evaluator.
+
+The same loop lowering handles array and map callbacks. Array callbacks preserve each member's sequence boundary. Map callbacks receive the key, value, and XQuery 4.0 position. The regression suite exercises empty members, positional callbacks, unequal-length array pairs, fold direction, and map filtering. The [collection baseline](tests/reports/qt4-collections-before-callbacks.xml) records 14 QT4 suites at the revision immediately before callback support.

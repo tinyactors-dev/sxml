@@ -85,7 +85,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
      else error((),'Unsupported unary '||$op||' on '||$v?type)
  case 'checked_type' return
    let $v:=c:expr($a,$env,$ctx,$hint,$tail)
-   return if (layout:fits($v?type,string($n/@item),string($n/@occurrence),$ctx?interface)) then $v else error((),'Unsupported conversion from '||$v?type||' to '||$n/@item)
+   return s:coerce($n,$v,string($n/@item),string($n/@occurrence),$ctx?interface)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
  case 'unsupported' return error((),string($n/@reason))
@@ -148,8 +148,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
        $i:=index-of($fields/@name/string(),string($key))
    return if ($key/self::lookup_wildcard and starts-with($s?type,'map:')) then m:values($n,$s,$ctx?interface)
      else if ($key/self::lookup_wildcard and starts-with($s?type,'array:')) then
-       let $members:=ir:val('seq:'||ir:member($s?type),$s?steps,$s?value)
-       return if (starts-with(ir:member($s?type),'seq:')) then s:iterate($n,'map',$members,function($item,$p,$size){$item},$ctx?interface) else $members
+       arr:items($n,$s,$ctx?interface)
      else if (starts-with($s?type,'map:') and not($key/self::lookup_wildcard)) then
        m:operation($n,'map:get',($s,if ($key/self::ncname) then ir:val('string',(),<string value="{string($key)}"/>) else c:expr($key,$env,$ctx,'string','')))
      else if ($key/self::ncname and count($i)=1) then ir:bind($n,string($fields[$i]/@type),$s?steps,ir:read($s?value,$i - 1))
@@ -248,7 +247,10 @@ declare function c:iterate($n,$mode,$source,$body,$env,$ctx,$hint) {
 declare function c:call($n,$env,$ctx,$hint,$tail) {
  let $q:=string($n/*[1]),$fn:=replace($q,'^fn:',''),$children:=$n/*[2]/*,$decl:=$ctx?signatures($q),
      $types:=tokenize(string($decl/@params),'\s+'),
-     $first:=if (exists($children)) then c:expr($children[1],$env,$ctx,if ($decl) then string($types[1]) else '','') else (),
+     $raw:=if (exists($children)) then c:expr($children[1],$env,$ctx,if ($decl) then string($types[1]) else '','') else (),
+     $family:=substring-before($fn,':'),
+     $singleton:=$family=('map','array') and not($fn=('array:flatten','array:build','array:join','array:of-members','map:entry','map:merge','map:build','map:find')),
+     $first:=if (not($decl) and $singleton and starts-with($raw?type,'seq:')) then s:coerce($n,$raw,$family,'2',$ctx?interface) else $raw,
      $t:=$first?type,
      $args:=($first,for $x at $j in tail($children)
        let $hint:=if ($decl) then string($types[$j+1])
@@ -257,7 +259,9 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
          else ''
        return c:expr($x,$env,$ctx,$hint,'')),
      $values:=$args?value,$steps:=$args?steps
- return if ($decl) then
+ return if (some $v in $args satisfies $v?type='#error') then
+   ir:val('#error',$steps,ir:lit(0))
+ else if ($decl) then
    if (count($args) ne count($types) or (some $i in 1 to count($args) satisfies $args[$i]?type ne $types[$i]))
    then error((),'Argument layout mismatch for '||$q)
    else if ($q=$tail) then
@@ -265,6 +269,9 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
      return ir:val(string($decl/@result),($steps, for $v at $i in $values return <let name="{$names[$i]}">{$v}</let>,
          for $name at $i in $names return <set name="a{$i}">{ir:reg($name)}</set>,<continue/>),ir:lit(0))
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
+ else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and starts-with($t,'map:')) and count($args)=1) then
+   ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
+ else if ($fn='array:items' and starts-with($t,'array:') and count($args)=1) then arr:items($n,$first,$ctx?interface)
  else if ($fn='array:append' and $t='array:#empty' and count($args)=2) then
    ir:bind($n,'array:'||$args[2]?type,$steps,ir:call('append_one',$values))
  else if ($fn=('array:get','array:put','array:subarray') and starts-with($t,'array:') and $args[2]?type='u32' and
@@ -273,8 +280,16 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    arr:access($n,substring-after($fn,':'),$args)
  else if ($fn='map:entry' and $t='string' and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return ir:record($n,'map:'||$args[2]?type,$pair,true())
+ else if (starts-with($t,'map:') and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)
+ else if (starts-with($t,'map:') and $fn=('map:for-each','map:filter') and count($args)=2 and $args[2]?type='#function') then
+    let $filter:=$fn='map:filter',$item:=ir:member($t),$pairs:=if ($item='#empty') then 'seq:#empty' else 'seq:#pair',
+        $v:=s:iterate($n,if ($filter) then 'filter' else 'map',ir:val($pairs,(),$first?value),function($pair,$p,$size){
+          let $value:=c:apply(ir:use($args[2]),(ir:val('string',(),ir:read($pair?value,0)),ir:val($item,(),ir:read($pair?value,1)),$p),$ctx,true())
+          return if ($filter) then c:predicate-result($n,$value) else $value
+        },$ctx?interface)
+    return ir:val(if ($filter) then $t else $v?type,($steps,$v?steps),$v?value)
  else if (starts-with($t,'map:') and starts-with($fn,'map:')) then m:operation($n,$fn,$args)
- else if ($fn=('for-each','filter','for-each-pair','fold-left','fold-right') and $args[last()]?type='#function') then
+ else if ($fn=('for-each','filter','for-each-pair','fold-left','fold-right','array:for-each','array:filter','array:for-each-pair','array:fold-left','array:fold-right') and $args[last()]?type='#function') then
    c:higher-order($n,$fn,$args,$ctx)
  else if ($fn='function-arity' and count($args)=1 and $t='#function') then
    ir:val('u32',$steps,ir:lit(if ($first?signature) then count($first?signature/parameter) else $first?arity))
@@ -356,20 +371,32 @@ declare function c:apply($fn,$args,$ctx,$adjust) {
              else map:put($v,'steps',($fn?steps,$args?steps,$v?steps))
 };
 
-declare function c:higher-order($n,$name,$args,$ctx) {
- let $source:=$args[1],$fn:=$args[last()]
+declare function c:predicate-result($n,$v) {
+ if ($v?type='bool') then $v
+ else if ($v?type='seq:#empty') then $v
+ else if ($v?type='seq:bool') then s:coerce($n,$v,'boolean','3',())
+ else ir:bind($n,'bool',$v?steps,<fail>{ir:lit(100)}</fail>)
+};
+
+declare function c:higher-order($n,$operation,$args,$ctx) {
+ let $array:=starts-with($operation,'array:'),$name:=replace($operation,'^array:',''),
+     $members:=function($v) {
+       if (not($array)) then $v else if (starts-with($v?type,'array:')) then map:put($v,'type','seq:'||ir:member($v?type))
+       else error((),'Expected an array for '||$operation)
+     },
+     $mode:=(if ($array) then 'array-' else '')||(if ($name='filter') then 'filter' else 'map'),
+     $source:=$members($args[1]),$fn:=$args[last()]
  return if ($name=('for-each','filter') and count($args)=2) then
-   let $v:=s:iterate($n,if ($name='filter') then 'filter' else 'map',ir:use($source),function($item,$pos,$size){
+   let $v:=s:iterate($n,$mode,ir:use($source),function($item,$pos,$size){
      let $v:=c:apply(ir:use($fn),($item,$pos),$ctx,true())
-     return if ($name='filter' and not($v?type=('bool','seq:bool','seq:#empty'))) then error((),'filter needs a boolean predicate')
-            else $v
+     return if ($name='filter') then c:predicate-result($n,$v) else $v
    },$ctx?interface)
    return map:put($v,'steps',($args?steps,$v?steps))
  else if ($name='for-each-pair' and count($args)=3) then
-   let $other:=$args[2],$n1:=s:size($source),$n2:=s:size($other),$limit:=ir:local($n,'limit')
+   let $other:=$members($args[2]),$n1:=s:size($source),$n2:=s:size($other),$limit:=ir:local($n,'limit')
    return if (($source?type,$other?type)='seq:#empty') then
-     let $empty:=($source,$other)[?type='seq:#empty'][1] return map:put($empty,'steps',$args?steps)
-   else let $v:=s:loop($n,'map',ir:use($source),function($item,$pos,$size){
+     let $empty:=($source,$other)[?type='seq:#empty'][1] return ir:val(if ($array) then 'array:#empty' else $empty?type,$args?steps,$empty?value)
+   else let $v:=s:loop($n,$mode,ir:use($source),function($item,$pos,$size){
              c:apply(ir:use($fn),($item,s:at($other,$pos?value),$pos),$ctx,true())
            },$ctx?interface,ir:reg($limit))
         return map:put($v,'steps',($args?steps,<let name="{$limit}">{$n1}</let>,

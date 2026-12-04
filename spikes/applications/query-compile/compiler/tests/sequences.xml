@@ -1,4 +1,20 @@
 <cases>
+  <case name="collection-cardinality" result="seq:u32" language="xquery"><body>
+    let $arrays:=$s ! [.] return (
+      try { array:size($arrays) } catch err:XPTY0004 { 91 },
+      count(filter($s,function($v){()})),array:size(array:filter(array{$s},function($v){()})))</body></case>
+  <case name="array-member-callbacks" result="seq:u32"><body>
+    let $a:=[$s,(),reverse($s)],$each:=array:for-each($a,function($m,$p){($p,$m)}),
+        $some:=array:filter($a,function($m){exists($m)}),
+        $pairs:=array:for-each-pair($a,[7,8],function($m,$v,$p){($m,$v,$p)})
+    return (array:size($each),$each?*,array:size($some),$some?*,array:size($pairs),$pairs?*)</body></case>
+  <case name="array-folds" result="seq:u32"><body>
+    let $a:=[$s,(),(9,8)] return (
+    array:fold-left($a,(),function($acc,$v){($acc,count($v))}),
+    array:fold-right($a,(),function($v,$acc){($acc,count($v))}))</body></case>
+  <case name="map-callbacks" result="seq:u32"><body>
+    let $m:=map{'first':$s,'next':reverse($s)}, $one:=map:filter($m,function($k,$v){$k eq 'next'})
+    return (map:size($one),map:items($one),map:for-each($one,function($k,$v,$p){($p,string-length($k),$v)}))</body></case>
   <case name="inferred-collection-layouts" result="seq:u32"><body>
     let $key:=concat('n',count($s)), $m:=map{$key : $s, 'size':count($s)}, $a:=[(),$s,3]
     return (map:size($m),$m($key),array:size($a),$a?*,array:get($a,3))</body></case>

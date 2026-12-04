@@ -53,25 +53,29 @@ declare function s:iterate($n,$mode,$source,$callback,$interface) {
  s:loop($n,$mode,$source,$callback,$interface,s:size($source))
 };
 declare function s:loop($n,$mode,$source,$callback,$interface,$size) {
- let $quantified:=$mode=('some','every'),$index:=ir:local($n,'index'),$i:=ir:reg($index),
+ let $quantified:=$mode=('some','every'),$array:=starts-with($mode,'array-'),
+     $map:=$mode=('map','array-map'),$filter:=$mode=('filter','array-filter'),$index:=ir:local($n,'index'),$i:=ir:reg($index),
      $item:=s:at($source,$i),
      $out:=ir:local($n,'result'),$p:=ir:reg($out)
  return if ($source?type='seq:#empty') then
-   if ($quantified) then ir:val('bool',$source?steps,ir:lit(xs:integer($mode='every'))) else $source
+   if ($quantified) then ir:val('bool',$source?steps,ir:lit(xs:integer($mode='every'))) else if ($array) then map:put($source,'type','array:#empty') else $source
  else let $v:=$callback($item,ir:val('u32',(),$i),ir:val('u32',(),$size)),
-          $test:=if ($mode='map') then () else s:test($n,$v,if ($mode='filter') then $i else (),$interface),
+          $test:=if ($map) then () else s:test($n,$v,if ($mode='filter') then $i else (),$interface),
+          $member:=if ($filter) then $item else $v,
           $builder:=if ($quantified) then () else ir:record($n,'builder',for $j in 1 to 3 return ir:val('u32',(),ir:lit(0)),false()),
+          $push:=if ($quantified) then () else if ($array) then <let name="{ir:local($n,'push')}">{ir:call('push',($builder?value,$member?value))}</let>
+                 else s:push($n,$builder?value,$member),
           $steps:=($source?steps,$builder?steps,
              if ($quantified) then <let name="{$out}">{ir:lit(xs:integer($mode='every'))}</let> else (),
              <let name="{$index}">{ir:lit(0)}</let>,
              <while><lt>{$i,$size}</lt><set name="{$index}"><add>{$i,ir:lit(1)}</add></set>{
-               if ($mode='map') then ($v?steps,s:push($n,$builder?value,$v))
-               else if ($mode='filter') then ($test?steps,<if>{$test?value,s:push($n,$builder?value,$item)}</if>)
+               if ($map) then ($v?steps,$push)
+               else if ($filter) then ($test?steps,<if>{$test?value,$push}</if>)
                else ($test?steps,<if>{if ($mode='every') then <not>{$test?value}</not> else $test?value}
                   <set name="{$out}">{ir:lit(xs:integer($mode='some'))}</set><break/></if>)
              }</while>)
       return if ($quantified) then ir:val('bool',$steps,$p)
-             else ir:bind($n,'seq:'||(if ($mode='filter') then $item?type else s:item($v?type)),$steps,ir:call('finish',$builder?value))
+             else ir:bind($n,if ($array) then 'array:'||$member?type else 'seq:'||s:item($member?type),$steps,ir:call('finish',$builder?value))
 };
 
 declare function s:edge($n,$name,$v) {
@@ -150,4 +154,16 @@ declare function s:type-test($v,$item,$occ,$interface) {
    case '6' return <ne>{$n,ir:lit(0)}</ne>
    case '7' return ir:lit(1)
    default return error((),'Unsupported occurrence '||$occ)
+};
+
+(: Where the items already satisfy the requested type, a function conversion
+ : only needs to check multiplicity and unpack a required singleton. :)
+declare function s:coerce($n,$v,$item,$occ,$interface) {
+ if ($v?type='#error' or layout:fits($v?type,$item,$occ,$interface)) then $v
+ else if (starts-with($v?type,'seq:') and ($v?type='seq:#empty' or layout:fits(s:item($v?type),$item,'2',$interface))) then
+   let $test:=s:type-test($v,$item,$occ,$interface),$steps:=($v?steps,
+       <if><not>{$test}</not><let name="{ir:local($n,'coercion')}"><fail>{ir:lit(100)}</fail></let></if>)
+   return if ($v?type='seq:#empty') then ir:val('#error',$steps,ir:lit(0))
+          else if ($occ='2') then map:put(s:at($v,ir:lit(1)),'steps',$steps) else map:put($v,'steps',$steps)
+ else error((),'Unsupported conversion from '||$v?type||' to '||$item)
 };
