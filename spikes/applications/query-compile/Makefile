@@ -87,3 +87,7 @@ check-float-lexical:
 .PHONY: check-float-text
 check-float-text:
 	python3 compiler/tests/float-text.py
+
+.PHONY: check-documents
+check-documents:
+	python3 compiler/tests/packaged-documents.py

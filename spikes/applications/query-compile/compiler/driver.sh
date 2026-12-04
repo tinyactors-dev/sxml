@@ -46,6 +46,7 @@ mapfile -t request < "$stage/request"
 module=$app/${request[1]}
 if [[ ${request[1]} = /* ]]; then module=${request[1]}; fi
 module=$(realpath "$module")
+source_module=$module
 if [[ -n ${request[2]} ]]; then
     context=()
     if [[ -n ${request[3]} ]]; then
@@ -98,9 +99,9 @@ else
     query --method=text --context-item="$stage/ast.xml" --param=manifest="$manifest_uri" --param=source="$(uri "$module")" --param=packer="$(uri "$compiler/constants.xqm")" static-query.xq > "$stage/statics.xq"
     (cd "$(dirname "$module")"; "$engine" xquery "$stage/statics.xq") > "$stage/statics.xml"
 fi
-full_library=false
+full_library=$emit_ir
 if (( ${#passes[@]} )); then full_library=true; fi
-query --context-item="$stage/ast.xml" --param=full-library="$full_library" --param=manifest="$manifest_uri" --param=statics="$(uri "$stage/statics.xml")" program.xq > "$stage/draft.xml"
+query --context-item="$stage/ast.xml" --param=full-library="$full_library" --param=source="$(uri "$source_module")" --param=manifest="$manifest_uri" --param=statics="$(uri "$stage/statics.xml")" program.xq > "$stage/draft.xml"
 "$engine" transform resolve-constants.xsl "$stage/draft.xml" > "$stage/lowered.xml"
 for pass in "${passes[@]}"; do
     "$engine" transform "$pass" "$stage/lowered.xml" > "$stage/pass.xml"

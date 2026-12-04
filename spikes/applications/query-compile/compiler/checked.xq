@@ -200,6 +200,10 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
       if ($key/self::decoded_string) then <ncname>{string($key)}</ncname> else $key}</key></lookup_expression>
  case 'static_call' return if ($kind!='--semantic-query' and $n/@builtin='current' and $n/@namespace='fn') then
      local:call('xslt-private:current-item',$args())
+   else if ($n/@namespace='fn' and $n/@builtin=('doc','doc-available','static-base-uri')) then
+     let $id:=xs:integer(($n/@module[.!='0'],$n/ancestor::function/@module[.!='0'],0)[1]),
+         $base:=($unit/module[$id]/@base,$unit/@base)[1]
+     return <function_call base="{$base}"><name>{string($n/@builtin)}</name><arguments>{$args()}</arguments></function_call>
    else if ($n/@namespace='fn' and $n/@builtin='parse-QName') then
      let $call:=local:call('parse-QName',$args()) return <function_call>{$call/*,local:qname-scope($n,$unit)}</function_call>
    else if ($n/@namespace='xs' and $n/@name=('QName','qname')) then

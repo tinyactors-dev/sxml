@@ -1,3 +1,4 @@
+import module namespace docs="urn:sxml:compiler:documents" at "documents.xqm";
 import module namespace fmt="urn:sxml:compiler:ieee-text" at "ieee-text.xqm";
 import module namespace e="urn:sxml:compiler:emit" at "emit.xqm";
 import module namespace qn="urn:sxml:compiler:qnames" at "qnames.xqm";
@@ -11,6 +12,7 @@ import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace radix="urn:sxml:compiler:radix" at "radix.xqm";
 import module namespace ex="urn:sxml:compiler:errors" at "errors.xqm";
 declare variable $manifest external;
+declare variable $source external;
 declare variable $statics external;
 declare variable $full-library external := "false";
 declare function local:scope($f,$types,$env) {
@@ -40,7 +42,8 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
          for $d in (/module/library_module/prolog/namespace_declaration,/module/library_module/module_declaration[*[2]])
          return map:entry(string($d/*[1]),c:text($d/*[2]))),{'duplicates':'use-last'}),
     $decls:=($i/function,/module/library_module/prolog/layout),
-    $initial:=map{'interface':$i,'namespaces':$ns,'module-prefix':$prefix,'module-uri':$ns($prefix),
+    $base:=/module/library_module/prolog/base_uri_declaration/*[1],
+    $initial:=map{'interface':$i,'base':if ($base) then string(resolve-uri(c:text($base),$source)) else $source,'namespaces':$ns,'module-prefix':$prefix,'module-uri':$ns($prefix),
       'function-uri':((/module/library_module/prolog/default_namespace_declaration[@detail='8']/*[1] ! c:text(.)),$qn:predefined('fn'))[1],
       'signatures':map:merge(for $d in $decls return map:entry($prefix||':'||$d/@name,$d))},
     $functions:=/module/library_module/prolog/function_declaration,$modes:=$decls[self::layout],
@@ -71,9 +74,11 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $available:=(doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),qn:library(),doc('decimals.xml')/library/function,
      doc('radix.xml')/library/function,radix:parser(true()),radix:parser(false()),radix:comparison(),fmt:entry(true()),fmt:entry(false()),fmt:digits(),fmt:render(),
      doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions,
-      if ($observe) then <function name="error_qname"/> else ()),
+      <function name="packaged_document_uri"/>,if ($observe) then <function name="error_qname"/> else ()),
     $used:=if ($full-library='true') then $available else e:functions(<program entry="{$linked?entry}">{$available}</program>),
-    $strings:=distinct-values(($used//string/@value,$spellings/(@uri|@name|@prefix))),
+    $trees:=docs:trees($used//document-request,$i),
+    $doc-uris:=if ($used[@name="packaged_document_uri"]) then docs:uri-decoder($trees) else (),
+    $strings:=distinct-values(($doc-uris//string/@value,$trees/row/(@name|@uri|@value|@prefix),$used//string/@value,$spellings/(@uri|@name|@prefix))),
     $pool:=fold-left($strings,map{'pos':2+count($words),'rows':()},function($p,$s){
       map{'pos':$p?pos+1+string-length($s),'rows':($p?rows,<entry text="{$s}" ref="{$p?pos}" words="{string-join((string-length($s),string-to-codepoints($s)) ! string(.),' ')}"/>)}})
 let $table-names:=distinct-values($used//table-ref/@name),
@@ -82,8 +87,10 @@ let $table-names:=distinct-values($used//table-ref/@name),
     $records:=for $s at $i in $spellings return <spelling ref="{$pool?pos+3*($i - 1)}" code="{$s/@code}"
         words="{string-join(for $k in ('uri','name','prefix') let $word:=string($s/@*[name()=$k])
                             return exactly-one($pool?rows[@text=$word])/@ref,' ')}"/>,
-    $offsets:=for $t at $index in $tables return <table name="{$t/@name}" ref="{$pool?pos+3*count($records)+sum(subsequence($tables,1,$index - 1)/@size ! xs:integer(.))}"/>
+    $refs:=map:merge(for $r in $pool?rows return map:entry(string($r/@text),$r/@ref)),
+    $documents:=docs:pack($trees,$pool?pos+3*count($records),$refs),
+    $offsets:=for $t at $index in $tables return <table name="{$t/@name}" ref="{$documents?end+sum(subsequence($tables,1,$index - 1)/@size ! xs:integer(.))}"/>
 return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
-else <draft><pool>{$pool?rows,$offsets}</pool><program entry="{$linked?entry}">
-    {$errors,if ($observe) then ex:decoder($records) else (),m:imports($i) ! <import name="{.}"/>,$used[not(@name="error_qname")]}
-    <constants words="{normalize-space(string-join(($words,$pool?rows/@words,$records/@words,$tables ! string(@words)),' '))}"/></program></draft>
+else <draft><pool>{$pool?rows,$documents?docs,$offsets}</pool><program entry="{$linked?entry}">
+    {$errors,if ($observe) then ex:decoder($records) else (),m:imports($i) ! <import name="{.}"/>,$doc-uris,$used[not(@name=("error_qname","packaged_document_uri"))]}
+    <constants words="{normalize-space(string-join(($words,$pool?rows/@words,$records/@words,$documents?docs/@words,$tables ! string(@words)),' '))}"/></program></draft>

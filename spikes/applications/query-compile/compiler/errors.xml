@@ -23,4 +23,5 @@
   <error name="XQDY0074" code="174"/>
   <error name="XQDY0072" code="175"/><error name="XQDY0041" code="176"/>
   <error name="XQDY0064" code="177"/><error name="XQDY0026" code="178"/>
+  <error name="FODC0002" code="179"/><error name="FODC0005" code="180"/>
 </errors>

@@ -1,4 +1,5 @@
 module namespace c="urn:sxml:compiler:lower";
+import module namespace docs="urn:sxml:compiler:documents" at "documents.xqm";
 import module namespace qn="urn:sxml:compiler:qnames" at "qnames.xqm";
 import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace fold="urn:sxml:compiler:fold" at "fold.xqm";
@@ -489,6 +490,8 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
      return ir:val(string($decl/@result),($steps, for $v at $i in $values return <let name="{$names[$i]}">{$v}</let>,
          for $name at $i in $names return <set name="a{$i}">{ir:reg($name)}</set>,<continue/>),ir:lit(0))
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
+ else if ($fn=('doc','doc-available') and count($args)=1) then docs:request($n,$first,$fn,string(($n/@base,$ctx?base)[1]))
+ else if ($fn='static-base-uri' and empty($args)) then ir:val('#uri',(),<string value="{($n/@base,$ctx?base)[1]}"/>)
  else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and m:is-table($t)) and count($args)=1) then
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
  else if ($fn=('current-dateTime','current-date','current-time') and empty($args)) then cal:current($n,$fn)
@@ -510,6 +513,11 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
           s:item($t)=$cal:fields($fn)?types)) then
     let $one:=s:coerce($n,$first,'item','3',$ctx?interface)
     return s:lift($n,$one,function($part){cal:field($n,$fn,$part)})
+ else if ($fn='document-uri' and count($args) le 1) then
+   let $v:=if (exists($first)) then $first else $env('.')
+   return if (empty($v)) then ir:bind($n,'#error',(),<fail>{ir:lit(101)}</fail>)
+     else s:lift($n,s:coerce($n,$v,'node','3',$ctx?interface),function($one){
+       ir:bind($n,'seq:#uri',(),ir:call('packaged_document_uri',$one?value))})
  else if ($fn='root' and count($args) le 1) then
     let $node:=if (exists($args)) then $first else $env('.'),
         $item:=s:item($node?type)

@@ -13,12 +13,13 @@ let $root:=/*,$p:=$root/xsl:param,$functions:=$root/xsl:function,
     $main:=$source or count($p) ne 1 or exists($functions) or $initial!='' or $frontend='checked',
     $namespaces:=for $prefix in in-scope-prefixes($root)[not(.=('','xml'))]
        return 'declare namespace '||$prefix||'="'||replace(replace(string(namespace-uri-for-prefix($prefix,$root)),'&amp;','&amp;amp;'),'"','""')||'";',
+    $base:='declare base-uri "'||replace(replace(string(base-uri($root)),'&amp;','&amp;amp;'),'"','""')||'";',
     $body:=s:sequence($template/*)
 return if (($input=('source','none') and exists($p)) or ($input='none' and $initial='') or count($template) ne 1 or exists($root/* except ($p,$functions,$root/xsl:template,$root/xsl:output)) or
   ($initial='' and count($root/xsl:template) ne 1) or
   not(s:sequence-profile($root))) then
   error((),'Stylesheet requires instructions or static context outside the specialized profile')
-else if ($main) then string-join(('declare base-uri "'||replace(replace(string(base-uri($root)),'&amp;','&amp;amp;'),'"','""')||'";',$namespaces,
+else if ($main) then string-join(($base,$namespaces,
     if ($source) then 'declare variable '||$principal||' as document-node() external;' else (),
     for $param in $p return 'declare variable $'||$param/@name||' as '||($param/@as,'item()*')[1]||' external;',
     for $f in $functions return
@@ -27,5 +28,5 @@ else if ($main) then string-join(('declare base-uri "'||replace(replace(string(b
         (if ($f/@as) then ' as '||$f/@as else '')||' {'||s:sequence($f/* except $f/xsl:param)||'};',
     if ($source) then $principal||' ! ('||$body||')' else $body),'&#10;')
 else string-join(('module namespace stylesheet="urn:sxml:application:stylesheet";',
-  $namespaces[not(starts-with(.,'declare namespace stylesheet='))],
+  $base,$namespaces[not(starts-with(.,'declare namespace stylesheet='))],
   'declare function stylesheet:'||$entry||'($'||$p/@name||' as '||($p/@as,'item()*')[1]||') {'||$body||'};'),'&#10;')
