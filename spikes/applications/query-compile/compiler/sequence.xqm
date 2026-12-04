@@ -1,4 +1,5 @@
 module namespace s="urn:sxml:compiler:sequence";
+import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
@@ -13,10 +14,12 @@ declare function s:push($n,$p,$v) {
 };
 declare function s:join-type($values) {
  let $types:=distinct-values($values?type ! s:item(.))[. ne '#empty']
- return if (empty($types)) then '#empty' else exactly-one($types)
+ return if (empty($types)) then '#empty' else if (deep-equal(sort($types),('#document','#node'))) then '#node' else exactly-one($types)
 };
 declare function s:as($n,$v,$type) {
  if ($v?type=$type) then $v
+ else if (($type='#node' and $v?type='#document') or ($type='seq:#node' and $v?type='seq:#document')) then map:put($v,'type',$type)
+ else if ($type='seq:#node' and $v?type='#document') then s:as($n,map:put($v,'type','#node'),$type)
  else if (starts-with($type,'seq:') and $v?type='seq:#empty') then ir:val($type,$v?steps,$v?value)
  else if ($type='seq:'||$v?type) then
    let $p:=ir:local($n,'singleton') return ir:val($type,($v?steps,
@@ -29,7 +32,7 @@ declare function s:as($n,$v,$type) {
 declare function s:test-item($v,$position,$interface) {
  let $t:=$v?type,$word:=$v?value,$zero:=ir:val('u32',(),ir:lit(0))
  return if ($t='bool') then $word
- else if ($interface/record[@name=$t]/@element) then ir:lit(1)
+ else if ($t=('#document','#node') or $interface/record[@name=$t]/@element) then ir:lit(1)
  else if ($t='string') then <ne>{ir:read($word,0),ir:lit(0)}</ne>
  else if ($t='u32') then if ($position) then <eq>{$word,$position}</eq> else <ne>{$word,ir:lit(0)}</ne>
  else if ($t=('f32','f64')) then
@@ -41,7 +44,7 @@ declare function s:test($n,$v,$position,$interface) {
  let $type:=s:item($v?type)
  return if ($v?type='seq:#empty') then ir:val('bool',$v?steps,ir:lit(0))
  else if (not(starts-with($v?type,'seq:'))) then ir:val('bool',$v?steps,s:test-item($v,$position,$interface))
- else if ($interface/record[@name=$type]/@element) then ir:val('bool',$v?steps,<ne>{s:size($v),ir:lit(0)}</ne>)
+ else if ($type=('#document','#node') or $interface/record[@name=$type]/@element) then ir:val('bool',$v?steps,<ne>{s:size($v),ir:lit(0)}</ne>)
  else let $out:=ir:local($n,'truth'),$size:=s:size($v)
       return ir:val('bool',($v?steps,<let name="{$out}">{ir:lit(0)}</let>,
         <if>{$size}<if><eq>{$size,ir:lit(1)}</eq>
@@ -98,6 +101,7 @@ declare function s:edge($n,$name,$v) {
 declare function s:string($n,$v) {
  let $out:=ir:local($n,'text'),$t:=$v?type
  return if ($t='string') then $v else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
+ else if ($t=('#node','#document')) then ir:val('string',$v?steps,ir:read(ir:read($v?value,0),5))
  else if ($t='bool') then ir:val('string',($v?steps,<let name="{$out}"><string value="false"/></let>,
    <if>{$v?value}<set name="{$out}"><string value="true"/></set></if>),ir:reg($out))
  else if ($t='seq:#empty') then ir:val('string',$v?steps,<string value=""/>)
@@ -135,12 +139,20 @@ declare function s:card($n,$fn,$v) {
              else ir:val($v?type,$steps,$v?value)
 };
 
-declare function s:type-test($v,$item,$occ,$interface) {
+declare function s:type-test($v,$item,$occ,$interface) { s:type-test($v,$item,$occ,$interface,()) };
+declare function s:type-test($v,$item,$occ,$interface,$details) {
  let $one:=s:item($v?type),$n:=s:size($v),$empty:=$occ=('1','3','5','7'),
      $known:=('item','atomic','numeric','string','integer','decimal','float','double','boolean','map','array','function',
-              'node','element','document','attribute','text','comment','processing-instruction','namespace',
+              'node','element','document','attribute','text','comment','processing_instruction','processing-instruction','namespace',
               'untypedAtomic','anyURI','qname','date','dateTime','time','duration','yearMonthDuration','dayTimeDuration','hexBinary','base64Binary')
  return if (not($item=$known)) then error((),'Unsupported instance test type '||$item)
+ else if ($one=('#node','#document') and map:contains($nodeir:kinds,replace($item,'-','_'))) then
+    let $many:=starts-with($v?type,'seq:'),$card:=s:type-test($v,'item',$occ,$interface),
+        $match:=ir:call(if ($many) then 'nodes_match' else 'node_matches',
+            ($v?value,ir:lit($nodeir:kinds(replace($item,'-','_'))),for $k in ('name','uri')
+             let $a:=$details/@*[name()=$k] return if ($a) then <string value="{string($a)}"/> else ir:lit(0)))
+    return <and>{$card,$match}</and>
+ else if ($details/(@uri|@name) and $interface/record[@name=$one]/@element) then error((),'Named node tests require the document representation')
  else if ($v?type='seq:#empty') then ir:lit(xs:integer($empty))
  else if (not(starts-with($v?type,'seq:'))) then ir:lit(xs:integer(layout:fits($one,$item,$occ,$interface)))
  else if (not(layout:fits($one,$item,'2',$interface))) then

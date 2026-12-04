@@ -1,0 +1,14 @@
+<cases>
+  <case name="kind-tests">for $n in $d/descendant-or-self::node() return
+    concat($n instance of element(x),$n instance of element(p:x),$n instance of text(),$n instance of document-node(),
+           $n instance of processing-instruction('p'), $n/child::* instance of element(x)*)</case>
+  <case name="mixed-content">for $n in $d/r/node() | $d/r/x return concat(local-name($n),':',string($n))</case>
+  <case name="attribute-predicate">$d//x[@id]/@id ! string(.)</case>
+  <case name="qualified-names">($d//p:x, $d//*:x, $d//p:*) ! string(.)</case>
+  <case name="following">for $n in $d//x return string-join($n/following::text() ! string(.),'|')</case>
+  <case name="reverse-predicates">for $x in $d//x return ($x/ancestor::*[1] ! local-name(.),
+    $x/preceding-sibling::*[1] ! local-name(.), $x/preceding::text()[1] ! string(.))</case>
+  <case name="overlapping-origins">($d//x, $d//x, $d/r)/descendant-or-self::*/parent::* ! local-name(.)</case>
+  <case name="identity">for $x in $d//x return string((root($x) is $d) and ($x is $x) and ($d &lt;&lt; $x))</case>
+  <case name="attribute-sibling">for $a in $d//@* return string(count($a/following-sibling::node()) + count($a/preceding-sibling::node()))</case>
+</cases>

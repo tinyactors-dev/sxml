@@ -10,7 +10,10 @@ declare variable $op:arithmetic:=map{'plus':'add','minus':'sub','multiply':'mul'
 
 declare function op:scalar($n,$name,$l,$r) {
  let $cmp:=$op:comparison($name),$math:=$op:arithmetic($name),$types:=($l?type,$r?type),$args:=($l?value,$r?value)
- return if ($types=('f32','f64')) then fp:binary($name,$l,$r)
+ return if ($name=('is','is_not','precedes','follows','precedes_or_is','follows_or_is') and
+   (every $t in $types satisfies $t=('#document','#node'))) then
+   ir:bind($n,'bool',($l?steps,$r?steps),element {map{'is':'eq','is_not':'ne','precedes':'lt','follows':'gt','precedes_or_is':'le','follows_or_is':'ge'}($name)} {$args})
+ else if ($types=('f32','f64')) then fp:binary($name,$l,$r)
  else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))
  else if ($cmp and $l?type=('u32','bool')) then ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {$args})
  else if ($cmp and $l?type='string') then

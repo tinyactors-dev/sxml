@@ -5,6 +5,7 @@ declare function layout:fits($layout,$item,$occ,$interface) {
  let $vector:=starts-with($layout,'seq:'),
      $member:=if ($vector) then substring-after($layout,':') else $layout,
      $kind:=if ($member='u32') then 'integer' else if ($member='bool') then 'boolean'
+            else if ($member='#document') then 'document' else if ($member='#node') then 'node'
             else if ($member='#function') then 'function' else if ($member='f32') then 'float' else if ($member='f64') then 'double'
             else if ($member='string') then 'string' else if (starts-with($member,'array:')) then 'array'
             else if (starts-with($member,'map:')) then 'map'
@@ -12,9 +13,9 @@ declare function layout:fits($layout,$item,$occ,$interface) {
             else if ($interface/record[@name=$member]) then 'map' else ''
  return if ($layout='seq:#empty') then $occ=('1','3','5','7') else
    (if ($vector) then $occ='7' else $occ=('2','3','6','7')) and $kind ne '' and
-   ($item=($kind,'item') or ($item='atomic' and $kind=('integer','float','double','string','boolean')) or
+   ($item=($kind,'item') or ($item='any' and $kind=('document','node','element')) or ($item='atomic' and $kind=('integer','float','double','string','boolean')) or
     ($item='numeric' and $kind=('integer','float','double')) or ($item='decimal' and $kind='integer') or
-    ($item='function' and $kind=('map','array')) or ($item='node' and $kind='element'))
+    ($item='function' and $kind=('map','array')) or ($item='node' and $kind=('element','document')))
 };
 
 declare function layout:declared($type,$shape,$interface) {

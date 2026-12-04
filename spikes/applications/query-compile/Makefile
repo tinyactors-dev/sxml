@@ -30,3 +30,7 @@ check-reference:
 .PHONY: check-sequences
 check-sequences:
 	python3 compiler/tests/sequences.py
+
+.PHONY: check-navigation
+check-navigation:
+	python3 compiler/tests/navigation.py

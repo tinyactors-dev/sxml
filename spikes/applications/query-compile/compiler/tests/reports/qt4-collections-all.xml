@@ -1,0 +1,239 @@
+<conformance revision="2d98a3af20800a84f78c59581469ebb63fadb1c5" targets="all" passed="79" failed="205" skipped="4" compiler="compile" assertion="in-target" optimization="0" timeout="20.0">
+  <suite name="array/append" passed="4" failed="4" skipped="0">
+    <failed case="array-append-103">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-append-104">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:append(array:string, seq:string)</failed>
+    <failed case="array-append-105">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:append(array:string, seq:#empty)</failed>
+    <failed case="array-append-108">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+  </suite>
+  <suite name="array/filter" passed="7" failed="11" skipped="1">
+    <failed case="array-filter-001">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-filter-002">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for tokenize(string, string)</failed>
+    <failed case="array-filter-003">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-filter-004">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-filter-006">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for contains(string, string)</failed>
+    <failed case="array-filter-007">lower.xqm:370:64: err:FOER0000: Unsupported specialized function result</failed>
+    <failed case="array-filter-008">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for substring-after(string, u32)</failed>
+    <failed case="array-filter-009">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-filter-011">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-filter-012">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <skipped case="array-filter-013">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <failed case="array-filter-404">checked.xq:34:21: err:FOER0000: Unsupported checked constant decimal</failed>
+  </suite>
+  <suite name="array/for-each" passed="2" failed="10" skipped="1">
+    <failed case="array-for-each-001">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-for-each-002">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for tokenize(string, string)</failed>
+    <failed case="array-for-each-004">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-for-each-005">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <skipped case="array-for-each-006">dependency spec XP30 XP31 XQ30 XQ31</skipped>
+    <failed case="array-for-each-007">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for upper-case(u32)</failed>
+    <failed case="array-for-each-008">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-for-each-009">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-for-each-402">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for op(string)</failed>
+    <failed case="array-for-each-403">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for sum(seq:u32)</failed>
+    <failed case="array-for-each-404">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for math:pi()</failed>
+  </suite>
+  <suite name="array/get" passed="3" failed="22" skipped="0">
+    <failed case="array-get-002">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-get-003">lower.xqm:85:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <failed case="array-get-005">operators.xqm:14:36: err:FOER0000: Incompatible operand types #error, u32</failed>
+    <failed case="array-get-006">checked.xq:34:21: err:FOER0000: Unsupported checked constant decimal</failed>
+    <failed case="array-get-008">operators.xqm:14:36: err:FOER0000: Incompatible operand types #error, u32</failed>
+    <failed case="array-get-009">operators.xqm:14:36: err:FOER0000: Incompatible operand types #error, u32</failed>
+    <failed case="array-get-010">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-get-400">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-get-401">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:get(array:u32, u32, seq:#empty)</failed>
+    <failed case="array-get-402">lower.xqm:85:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <failed case="array-get-403">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:get(array:u32, u32, array:u32)</failed>
+    <failed case="array-get-404">lower.xqm:85:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <failed case="array-get-405">lower.xqm:85:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <failed case="array-get-406">lower.xqm:85:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <failed case="array-get-407">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-get-408">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-get-409">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-get-410">lower.xqm:85:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <failed case="array-get-411">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-get-412">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:unsignedLong(string)</failed>
+    <failed case="array-get-413">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:unsignedLong(string)</failed>
+    <failed case="array-get-414">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:unsignedByte(u32)</failed>
+  </suite>
+  <suite name="array/items" passed="6" failed="2" skipped="0">
+    <failed case="array-items-006">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-items-901">operators.xqm:14:36: err:FOER0000: Incompatible operand types #error, u32</failed>
+  </suite>
+  <suite name="array/put" passed="2" failed="13" skipped="0">
+    <failed case="array-put-001">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:put(array:string, u32, seq:string)</failed>
+    <failed case="array-put-002">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:put(array:string, u32, seq:string)</failed>
+    <failed case="array-put-003">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:put(array:string, u32, array:string)</failed>
+    <failed case="array-put-004">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:put(array:string, u32, seq:array:#empty)</failed>
+    <failed case="array-put-005">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:put(array:u32, u32, seq:#empty)</failed>
+    <failed case="array-put-006">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:put(array:#empty, u32, seq:#empty)</failed>
+    <failed case="array-put-007">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-put-008">lower.xqm:91:28: err:FOER0000: Unsupported checked element_constructor at 2:72</failed>
+    <failed case="array-put-010">checked.xq:74:11: err:FOER0000: Unsupported checked operator union</failed>
+    <failed case="array-put-011">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-put-012">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-put-013">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-put-014">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+  </suite>
+  <suite name="array/subarray" passed="12" failed="12" skipped="0">
+    <failed case="array-subarray-308">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-subarray-311">lower.xqm:85:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <failed case="array-subarray-313">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-subarray-315">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-subarray-316">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="array-subarray-317">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-subarray-318">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-subarray-400">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for array:subarray(array:string, u32, seq:#empty)</failed>
+    <failed case="array-subarray-401">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-subarray-402">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="array-subarray-404">lower.xqm:85:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <failed case="array-subarray-405">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+  </suite>
+  <suite name="map/contains" passed="3" failed="25" skipped="0">
+    <failed case="map-contains-001">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-contains-002">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-contains-003">maps.xqm:42:7: err:FOER0000: Unsupported map:contains for map:#empty, u32</failed>
+    <failed case="map-contains-006">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:untypedAtomic(string)</failed>
+    <failed case="map-contains-007">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:untypedAtomic(string)</failed>
+    <failed case="map-contains-008">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:untypedAtomic(string)</failed>
+    <failed case="map-contains-009">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, string)</failed>
+    <failed case="map-contains-010">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-contains-011">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-contains-012">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-contains-013">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:anyURI(string)</failed>
+    <failed case="map-contains-014">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:anyURI(string)</failed>
+    <failed case="map-contains-015">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for number(string)</failed>
+    <failed case="map-contains-016">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-contains-017">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:duration(string)</failed>
+    <failed case="map-contains-018">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for function-name(#function)</failed>
+    <failed case="map-contains-019">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-contains-901">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for number(string)</failed>
+    <failed case="map-contains-902">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for number(string)</failed>
+    <failed case="map-contains-903">sequence.xqm:168:7: err:FOER0000: Unsupported conversion from seq:string to map</failed>
+    <failed case="map-contains-904">operators.xqm:14:36: err:FOER0000: Incompatible operand types #error, u32</failed>
+    <failed case="map-contains-905">sequence.xqm:168:7: err:FOER0000: Unsupported conversion from #function to map</failed>
+    <failed case="map-contains-906">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="map-contains-907">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-contains-908">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+  </suite>
+  <suite name="map/filter" passed="5" failed="13" skipped="0">
+    <failed case="map-filter-003">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-filter-004">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-filter-005">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-filter-006">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-filter-007">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-filter-008">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-filter-009">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, string)</failed>
+    <failed case="map-filter-010">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, string)</failed>
+    <failed case="map-filter-011">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for contains(string, string)</failed>
+    <failed case="map-filter-012">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for contains(string, string)</failed>
+    <failed case="map-filter-014">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for substring(string, string)</failed>
+    <failed case="map-filter-412">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:build(seq:u32)</failed>
+    <failed case="map-filter-413">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:build(seq:u32)</failed>
+  </suite>
+  <suite name="map/for-each" passed="13" failed="14" skipped="0">
+    <failed case="map-for-each-002">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:merge(seq:#empty)</failed>
+    <failed case="map-for-each-005">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="map-for-each-008">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:merge(seq:map:u32)</failed>
+    <failed case="map-for-each-010">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-for-each-012">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for number(string)</failed>
+    <failed case="map-for-each-014">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-for-each-016">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-for-each-017">checked.xq:46:46: err:FOER0000: Unsupported path or allowing-empty map</failed>
+    <failed case="map-for-each-401">checked.xq:46:46: err:FOER0000: Unsupported path or allowing-empty map</failed>
+    <failed case="map-for-each-403">lower.xqm:119:16: err:FOER0000: Function coercion requires a statically known compatible arity</failed>
+    <failed case="map-for-each-404">lower.xqm:119:16: err:FOER0000: Function coercion requires a statically known compatible arity</failed>
+    <failed case="map-for-each-405">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-for-each-412">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:build(seq:u32)</failed>
+    <failed case="map-for-each-413">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:build(seq:u32, #function)</failed>
+  </suite>
+  <suite name="map/get" passed="3" failed="39" skipped="1">
+    <failed case="map-get-001">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-get-002">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-get-003">maps.xqm:42:7: err:FOER0000: Unsupported map:get for map:#empty, u32</failed>
+    <failed case="map-get-006">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:untypedAtomic(string)</failed>
+    <failed case="map-get-007">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:untypedAtomic(string)</failed>
+    <failed case="map-get-008">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:untypedAtomic(string)</failed>
+    <failed case="map-get-009">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, string)</failed>
+    <failed case="map-get-010">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-get-011">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-get-012">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-get-013">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:anyURI(string)</failed>
+    <failed case="map-get-014">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:anyURI(string)</failed>
+    <failed case="map-get-015">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for number(string)</failed>
+    <failed case="map-get-016">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-get-017">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:duration(string)</failed>
+    <failed case="map-get-018">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for function-name(#function)</failed>
+    <failed case="map-get-019">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-get-021">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:untypedAtomic(string)</failed>
+    <failed case="map-get-022">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:untypedAtomic(string)</failed>
+    <failed case="map-get-023">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for current-dateTime()</failed>
+    <failed case="map-get-024">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for current-date()</failed>
+    <failed case="map-get-025">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for number(string)</failed>
+    <failed case="map-get-100">lower.xqm:119:16: err:FOER0000: Function coercion requires a statically known compatible arity</failed>
+    <failed case="map-get-400">maps.xqm:42:7: err:FOER0000: Unsupported map:get for map:string, string, string</failed>
+    <failed case="map-get-401">maps.xqm:42:7: err:FOER0000: Unsupported map:get for map:string, string, string</failed>
+    <failed case="map-get-402">maps.xqm:42:7: err:FOER0000: Unsupported map:get for map:string, string, string</failed>
+    <failed case="map-get-403">maps.xqm:42:7: err:FOER0000: Unsupported map:get for map:string, string, map:string</failed>
+    <failed case="map-get-404">maps.xqm:42:7: err:FOER0000: Unsupported map:get for map:string, u32, array:string</failed>
+    <failed case="map-get-405">maps.xqm:42:7: err:FOER0000: Unsupported map:get for map:string, u32, seq:#empty</failed>
+    <skipped case="map-get-406a">dependency spec XP31 XQ31</skipped>
+    <failed case="map-get-406b">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:hexBinary(string)</failed>
+    <failed case="map-get-901">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for number(string)</failed>
+    <failed case="map-get-902">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for number(string)</failed>
+    <failed case="map-get-903">sequence.xqm:168:7: err:FOER0000: Unsupported conversion from seq:string to map</failed>
+    <failed case="map-get-904">operators.xqm:14:36: err:FOER0000: Incompatible operand types #error, u32</failed>
+    <failed case="map-get-905">sequence.xqm:168:7: err:FOER0000: Unsupported conversion from #function to map</failed>
+    <failed case="map-get-906">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="map-get-907">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-get-908">lower.xqm:76:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="map-get-909">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+  </suite>
+  <suite name="map/items" passed="8" failed="7" skipped="0">
+    <failed case="map-items-002">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:merge(seq:#empty)</failed>
+    <failed case="map-items-005">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:merge(seq:map:u32)</failed>
+    <failed case="map-items-008">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:merge(seq:map:u32)</failed>
+    <failed case="map-items-010">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-items-012">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for number(string)</failed>
+    <failed case="map-items-014">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-items-015">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for contains-subsequence(seq:u32, seq:u32)</failed>
+  </suite>
+  <suite name="map/put" passed="4" failed="20" skipped="1">
+    <failed case="map-put-002">sequence.xqm:143:37: err:FOER0000: Unsupported instance test type entry-type-584</failed>
+    <failed case="map-put-002-hof">sequence.xqm:143:37: err:FOER0000: Unsupported instance test type entry-type-584</failed>
+    <failed case="map-put-003">sequence.xqm:143:37: err:FOER0000: Unsupported instance test type entry-type-584</failed>
+    <failed case="map-put-003-hof">sequence.xqm:143:37: err:FOER0000: Unsupported instance test type entry-type-584</failed>
+    <failed case="map-put-004">sequence.xqm:143:37: err:FOER0000: Unsupported instance test type entry-type-586</failed>
+    <failed case="map-put-006">sequence.xqm:143:37: err:FOER0000: Unsupported instance test type entry-type-557</failed>
+    <failed case="map-put-007">sequence.xqm:143:37: err:FOER0000: Unsupported instance test type entry-type-557</failed>
+    <failed case="map-put-008">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-put-010">maps.xqm:42:7: err:FOER0000: Unsupported map:put for map:#empty, u32, u32</failed>
+    <failed case="map-put-011">checked.xq:34:21: err:FOER0000: Unsupported checked constant decimal</failed>
+    <failed case="map-put-012">checked.xq:46:46: err:FOER0000: Unsupported path or allowing-empty map</failed>
+    <failed case="map-put-013">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+    <failed case="map-put-019">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:merge(seq:#empty)</failed>
+    <failed case="map-put-020">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-put-021">maps.xqm:42:7: err:FOER0000: Unsupported map:put for map:#empty, f64, u32</failed>
+    <failed case="map-put-022">ir.xqm:15:7: err:FOER0000: Required string, got f64</failed>
+    <failed case="map-put-023">ir.xqm:15:7: err:FOER0000: Required string, got f32</failed>
+    <failed case="map-put-026">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:NCName(string)</failed>
+    <failed case="map-put-027">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:NCName(string)</failed>
+    <skipped case="map-put-028a">dependency spec XP31 XQ31</skipped>
+    <failed case="map-put-028b">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for xs:hexBinary(string)</failed>
+  </suite>
+  <suite name="map/remove" passed="7" failed="13" skipped="0">
+    <failed case="map-remove-001">maps.xqm:42:7: err:FOER0000: Unsupported map:remove for map:#empty, u32</failed>
+    <failed case="map-remove-002">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:merge(seq:#empty)</failed>
+    <failed case="map-remove-006">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="map-remove-007">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="map-remove-008">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-remove-009">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:merge(seq:map:u32)</failed>
+    <failed case="map-remove-010">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="map-remove-011">sequence.xqm:16:47: err:FORG0005: fn:exactly-one was not called with one item (F&amp;O 4.0, section 14.3.3)</failed>
+    <failed case="map-remove-012">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for map:entry(u32, u32)</failed>
+    <failed case="map-remove-014">lower.xqm:309:43: err:FOER0000: Unsupported argument types or arity for current-dateTime()</failed>
+    <failed case="map-remove-015">ir.xqm:15:7: err:FOER0000: Required string, got f64</failed>
+    <failed case="map-remove-016">ir.xqm:15:7: err:FOER0000: Required string, got f32</failed>
+    <failed case="map-remove-021">ir.xqm:15:7: err:FOER0000: Required string, got u32</failed>
+  </suite>
+</conformance>

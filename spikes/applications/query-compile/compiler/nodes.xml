@@ -1,0 +1,81 @@
+<library>
+  <!-- A reference addresses a pair (boundary row pointer, one-based ordinal).
+       Consecutive references in one document follow document order. -->
+  <function name="node_document" params="tape">
+    <let name="n"><read><register name="tape"/></read></let>
+    <if><not><register name="n"/></not><return><fail><literal value="100"/></fail></return></if>
+    <let name="root"><alloc><mul><register name="n"/><literal value="2"/></mul></alloc></let>
+    <let name="ref"><register name="root"/></let><let name="i"><literal value="0"/></let>
+    <let name="open"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="row"><index><register name="tape"/><register name="i"/></index></let>
+      <let name="kind"><read><register name="row"/></read></let>
+      <let name="parent"><read><add><register name="row"/><literal value="1"/></add></read></let>
+      <let name="last"><read><add><register name="row"/><literal value="2"/></add></read></let>
+      <if><not><and><le><register name="kind"/><literal value="6"/></le><and><le><register name="i"/><register name="last"/></le><le><register name="last"/><register name="n"/></le></and></and></not>
+        <return><fail><literal value="100"/></fail></return></if>
+      <if><eq><register name="i"/><literal value="1"/></eq>
+        <if><not><and><not><register name="kind"/></not><and><not><register name="parent"/></not><eq><register name="n"/><register name="last"/></eq></and></and></not>
+          <return><fail><literal value="100"/></fail></return></if>
+        <else>
+          <while><register name="open"/>
+            <let name="ancestor"><index><register name="tape"/><register name="open"/></index></let>
+            <let name="end"><read><add><register name="ancestor"/><literal value="2"/></add></read></let>
+            <if><ge><register name="end"/><register name="i"/></ge><break/></if>
+            <set name="open"><read><add><register name="ancestor"/><literal value="1"/></add></read></set>
+          </while>
+          <if><not><and><register name="kind"/><and><register name="open"/><eq><register name="open"/><register name="parent"/></eq></and></and></not>
+            <return><fail><literal value="100"/></fail></return></if>
+          <let name="owner"><index><register name="tape"/><register name="parent"/></index></let>
+          <if><gt><register name="last"/><read><add><register name="owner"/><literal value="2"/></add></read></gt><return><fail><literal value="100"/></fail></return></if>
+          <if><and><not><read><register name="owner"/></read></not><not><and><ne><register name="kind"/><literal value="2"/></ne><ne><register name="kind"/><literal value="6"/></ne></and></not></and>
+            <return><fail><literal value="100"/></fail></return></if>
+        </else>
+      </if>
+      <if><le><register name="kind"/><literal value="1"/></le><set name="open"><register name="i"/></set>
+        <else><if><ne><register name="last"/><register name="i"/></ne><return><fail><literal value="100"/></fail></return></if></else></if>
+      <write><register name="ref"/><register name="row"/></write>
+      <write><add><register name="ref"/><literal value="1"/></add><register name="i"/></write>
+      <set name="ref"><add><register name="ref"/><literal value="2"/></add></set>
+    </while>
+    <return><register name="root"/></return>
+  </function>
+  <function name="node_order" params="input">
+    <let name="n"><read><register name="input"/></read></let>
+    <let name="out"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <let name="used"><literal value="0"/></let><let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="value"><index><register name="input"/><register name="i"/></index></let>
+      <let name="j"><register name="used"/></let>
+      <while><and><register name="j"/><gt><read><add><register name="out"/><register name="j"/></add></read><register name="value"/></gt></and>
+        <set name="j"><sub><register name="j"/><literal value="1"/></sub></set></while>
+      <if><not><and><register name="j"/><eq><read><add><register name="out"/><register name="j"/></add></read><register name="value"/></eq></and></not>
+        <let name="k"><register name="used"/></let>
+        <while><gt><register name="k"/><register name="j"/></gt>
+          <let name="cell"><add><register name="out"/><register name="k"/></add></let>
+          <write><add><register name="cell"/><literal value="1"/></add><read><register name="cell"/></read></write>
+          <set name="k"><sub><register name="k"/><literal value="1"/></sub></set></while>
+        <write><add><add><register name="out"/><register name="j"/></add><literal value="1"/></add><register name="value"/></write>
+        <set name="used"><add><register name="used"/><literal value="1"/></add></set>
+      </if>
+    </while>
+    <write><register name="out"/><register name="used"/></write><return><register name="out"/></return>
+  </function>
+  <function name="node_matches" params="ref kind local uri">
+    <let name="row"><read><register name="ref"/></read></let>
+    <if><ne><read><register name="row"/></read><register name="kind"/></ne><return><literal value="0"/></return></if>
+    <if><and><register name="local"/><not><call name="string_eq"><register name="local"/><read><add><register name="row"/><literal value="3"/></add></read></call></not></and><return><literal value="0"/></return></if>
+    <if><and><register name="uri"/><not><call name="string_eq"><register name="uri"/><read><add><register name="row"/><literal value="4"/></add></read></call></not></and><return><literal value="0"/></return></if>
+    <return><literal value="1"/></return>
+  </function>
+  <function name="nodes_match" params="nodes kind local uri">
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="nodes"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <if><not><call name="node_matches"><index><register name="nodes"/><register name="i"/></index><register name="kind"/><register name="local"/><register name="uri"/></call></not>
+        <return><literal value="0"/></return></if>
+    </while><return><literal value="1"/></return>
+  </function>
+</library>

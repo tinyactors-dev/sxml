@@ -1,3 +1,4 @@
+import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 declare variable $manifest external;
 
@@ -10,7 +11,7 @@ declare function local:lets($bindings,$body) {
  else <flwor_expression><let_clause>{$bindings}</let_clause><return_clause>{$body}</return_clause></flwor_expression>
 };
 declare function local:typed($n,$value) {
- <checked_type item="{$n/@type}" occurrence="{$n/@occurrence}">{$value}</checked_type>
+ <checked_type item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$value}</checked_type>
 };
 declare function local:call($q,$args) {
  <function_call><name>{$q}</name><arguments>{$args}</arguments></function_call>
@@ -39,13 +40,15 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    return if ($g/@external='1') then local:var('external'||$g/@id)
           else error((),'Unsupported checked global '||$g/@variable)
  case 'conditional' return <if_expression>{$args()}</if_expression>
- case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$args()}</type_operation>
+ case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$args()}</type_operation>
  case 'try_catch' return <try_catch_expression>{local:expr($a,$unit,$stack),
    for $h in $n/catch return <handler>{$h/test,local:expr($h/*[last()],$unit,$stack)}</handler>}</try_catch_expression>
+ case 'step' return <axis_step>{$n/@*, $args()}</axis_step>
+ case 'document_order' return <document_order>{$args()}</document_order>
  case 'map' case 'filter' case 'quantified' return
-   if ($n/self::map and $n/@flags!='0') then error((),'Unsupported path or allowing-empty map')
+   if ($n/self::map and not($n/@flags=('0','2'))) then error((),'Unsupported allowing-empty map')
    else <iteration mode="{if ($n/self::quantified) then (if ($n/@every='1') then 'every' else 'some') else name($n)}">{
-     for $role in ('item','position','size')
+     $n/@flags, for $role in ('item','position','size')
      let $id:=if ($n/self::quantified and $role='item') then $n/@slot else $n/@*[name()=$role]
      where $id and $id!='0' return attribute {$role} {$slot($id)},
      $args()}</iteration>
@@ -68,6 +71,8 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'binary' return
    let $op:=string($n/@op),$ops:=map{'add':'plus','subtract':'minus','multiply':'multiply','divide':'divide','integer_divide':'integer_divide','modulo':'modulo'}
    return if ($op='range') then <range_expression>{$args()}</range_expression>
+     else if ($op='union') then <node_union>{$args()}</node_union>
+     else if ($op=('is','is_not','precedes','follows','precedes_or_is','follows_or_is')) then <node_comparison op="{$op}">{$args()}</node_comparison>
      else if ($op='concatenate') then local:call('concat',$args())
      else if (map:contains($ops,$op)) then <additive_expression op="{$ops($op)}">{$args()}</additive_expression>
      else if (starts-with($op,'value_') or starts-with($op,'general_')) then <comparison_expression op="{$op}">{$args()}</comparison_expression>
@@ -101,14 +106,16 @@ let $unit:=exactly-one(/unit),$app:=doc($manifest)/application,$i:=$app/interfac
     $g:=$unit/global[@external='1'],$multi:=count($g) gt 1,
     $record:=$i/record[@name=$entry/@params and not(@element)],$argument:=$app/query/@argument,
     $layout:=function($v){if ($multi) then string($record/field[@name=$v/@variable]/@type) else string($entry/@params)},
-    $bindings:=for $v in $g return local:binding('external'||$v/@id,
+    $document:=function($v){$v/@type='document' and nodeir:tape($layout($v),$i)},
+    $bindings:=for $v in $g let $arg:=
         if ($multi) then <lookup_expression>{local:var('boundary')}<key><ncname>{string($v/@variable)}</ncname></key></lookup_expression>
-        else local:var('boundary'))
+        else local:var('boundary')
+      return local:binding('external'||$v/@id,if ($document($v)) then <boundary_document>{$arg}</boundary_document> else $arg)
 return if (count($i/function)!=1 or $i/(@input|static) or
     ($multi and (count($record/field) ne count($g) or count(distinct-values($g/@variable)) ne count($g))) or
     ($argument and (count($g) ne 1 or not(string($argument)=
         ('Q{'||$g[1]/@variableUri||'}'||$g[1]/@variable,if (string($g[1]/@variableUri)='') then $g[1]/@variable else ())))) or
-    (some $v in $g satisfies not(layout:fits($layout($v),string($v/@type),string($v/@occurrence),$i))) or
+    (some $v in $g satisfies not(layout:fits(if ($document($v)) then '#document' else $layout($v),string($v/@type),string($v/@occurrence),$i))) or
     not($unit/@collation=('','http://www.w3.org/2005/xpath-functions/collation/codepoint')))
   then error((),'Checked query requires a compatible external input and codepoint collation')
   else <module><library_module><module_declaration><name>main</name></module_declaration><prolog>

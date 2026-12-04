@@ -1,4 +1,5 @@
 module namespace c="urn:sxml:compiler:lower";
+import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
@@ -83,9 +84,25 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
      else if ($op='minus' and $v?type=('f32','f64')) then ir:val($v?type,$v?steps,
         <fp-kernel format="{$v?type}"><fp-negate format="{$v?type}">{fp:operand($v,$v?type)}</fp-negate></fp-kernel>)
      else error((),'Unsupported unary '||$op||' on '||$v?type)
+ case 'boundary_document' return
+   let $v:=c:expr($a,$env,$ctx,'','') return ir:bind($n,'#document',$v?steps,ir:call('node_document',$v?value))
+ case 'axis_step' return nodeir:step($n,c:expr($a,$env,$ctx,'',''))
+ case 'document_order' return
+   let $v:=c:expr($a,$env,$ctx,'','') return if (starts-with($v?type,'seq:') and s:item($v?type)=('#node','#document'))
+        then ir:bind($n,$v?type,$v?steps,ir:call('node_order',$v?value)) else $v
+ case 'node_union' return
+   let $v:=c:gather($n,$env,$ctx,'')
+   return if ($v?type=('seq:#node','seq:#document','seq:#empty')) then ir:val('seq:#node',($v?steps,<let name="{ir:local($n,'ordered')}">{ir:call('node_order',$v?value)}</let>),ir:reg(ir:local($n,'ordered')))
+          else error((),'Union requires node operands')
+ case 'node_comparison' return
+   op:binary($n,string($n/@op),c:expr($a,$env,$ctx,'',''),c:expr($b,$env,$ctx,'',''))
  case 'checked_type' return
    let $v:=c:expr($a,$env,$ctx,$hint,$tail)
-   return s:coerce($n,$v,string($n/@item),string($n/@occurrence),$ctx?interface)
+   return if (($n/(@uri|@name) or s:item($v?type)='#node') and map:contains($nodeir:kinds,string($n/@item))) then
+      let $test:=s:type-test($v,string($n/@item),string($n/@occurrence),$ctx?interface,$n),
+          $steps:=($v?steps,<if><not>{$test}</not><let name="{ir:local($n,'nodeCheck')}"><fail>{ir:lit(100)}</fail></let></if>)
+      return map:put(if ($n/@occurrence='2') then s:at($v,ir:lit(1)) else $v,'steps',$steps)
+   else s:coerce($n,$v,string($n/@item),string($n/@occurrence),$ctx?interface)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
  case 'unsupported' return error((),string($n/@reason))
@@ -93,7 +110,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    let $v:=c:expr($a,$env,$ctx,'',''),$checked:=$tag='type_operation',
        $item:=if ($checked) then string($n/@item) else layout:lexical-item($b,$ctx?namespaces),
        $occ:=string(if ($checked) then $n/@occurrence else $b/@detail),
-       $test:=s:type-test($v,$item,$occ,$ctx?interface)
+       $test:=s:type-test($v,$item,$occ,$ctx?interface,$n)
    return if ($tag='instance_of_expression' or $n/@op='instance_of') then ir:val('bool',$v?steps,$test)
    else if ($test/self::literal[@value='1']) then $v
    else let $steps:=($v?steps,<if><not>{$test}</not><let name="{ir:local($n,'mismatch')}"><fail>{ir:lit(109)}</fail></let></if>)
@@ -207,7 +224,8 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    $n/quantifier_binding,$n/*[last()],$env,$ctx)
  case 'simple_map_expression' case 'iteration' return
    let $source:=c:expr($a,$env,$ctx,'',''),$mode:=string(($n/@mode,'map')[1])
-   return c:iterate($n,$mode,$source,$b,$env,$ctx,$hint)
+   return if ($n/@flags='2' and not(s:item($source?type)=('#node','#document','#empty'))) then error((),'Unsupported path input '||$source?type)
+          else c:iterate($n,$mode,$source,$b,$env,$ctx,$hint)
  case 'filter_expression' return fold-left(tail($n/*),c:expr($a,$env,$ctx,'',''),function($source,$pred){
    c:iterate($pred,'filter',$source,exactly-one($pred/*),$env,$ctx,$hint)})
  case 'range_expression' return
@@ -271,6 +289,8 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
  else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and starts-with($t,'map:')) and count($args)=1) then
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
+ else if ($fn='root' and count($args)=1 and $t=('#node','#document')) then ir:bind($n,'#document',$steps,nodeir:root($first?value))
+ else if ($fn='local-name' and count($args)=1 and $t=('#node','#document')) then ir:val('string',$steps,ir:read(ir:read($first?value,0),3))
  else if ($fn='array:items' and starts-with($t,'array:') and count($args)=1) then arr:items($n,$first,$ctx?interface)
  else if ($fn='array:append' and $t='array:#empty' and count($args)=2) then
    ir:bind($n,'array:'||$args[2]?type,$steps,ir:call('append_one',$values))

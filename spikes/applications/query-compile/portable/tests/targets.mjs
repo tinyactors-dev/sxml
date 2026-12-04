@@ -9,10 +9,17 @@ globalThis.WebAssembly=undefined;
 const js=await import(pathToFileURL(join(out,'app.mjs')));
 const capacity=1048576;
 const separate=process.argv.includes("--independent");
+const errorOption=process.argv.find(arg=>arg.startsWith('--expect-error='));
+const expectedError=errorOption ? Number(errorOption.slice('--expect-error='.length)) : 0;
+if(errorOption)assert.ok(Number.isInteger(expectedError) && expectedError>0);
 const cpu=[],wasm=[];
 const instant=js.contract.clock ? BigInt(process.env.PARITY_TEST_UNIX_MS ?? Date.now()) : undefined;
 const options={now:instant};
-const actual=cases.map(x=>js.run(x,capacity,options));
+const actual=cases.map(x=>{
+  if(!expectedError)return js.run(x,capacity,options);
+  assert.throws(()=>js.run(x,capacity,options),error=>error.code===expectedError);
+  return expectedError;
+});
 globalThis.WebAssembly=W;
 const module=new W.Module(readFileSync(join(out,'app.wasm')));
 assert.deepEqual(W.Module.imports(module),[]);
@@ -31,10 +38,10 @@ for (let i=0;i<cases.length;i++){
   const host=spawnSync(join(out,'native'),[],{input:Buffer.from(frame.buffer),maxBuffer:capacity*4+4,env:instant===undefined?process.env:{...process.env,PARITY_TEST_UNIX_MS:String(instant)}});
   assert.equal(host.status,0,host.stderr?.toString());
   const mem=new Uint32Array(host.stdout.buffer.slice(host.stdout.byteOffset,host.stdout.byteOffset+host.stdout.byteLength));
-  assert.equal(mem[2],0,'native error');cpu.push(js.codec(js.contract,mem.subarray(1)).get(js.contract.output,mem[0]));
+  assert.equal(mem[2],expectedError,'native error');cpu.push(expectedError || js.codec(js.contract,mem.subarray(1)).get(js.contract.output,mem[0]));
   if(!separate)assert.deepEqual(cpu[i],actual[i]);
   const result=instant===undefined?e.app_run(base,capacity,input):e.app_run_at(base,capacity,input,Number(BigInt.asUintN(32,instant)),Number(BigInt.asUintN(32,instant>>32n)));
-  assert.equal(p[1],0,'wasm error');wasm.push(c.get(js.contract.output,result));
+  assert.equal(p[1],expectedError,'wasm error');wasm.push(expectedError || c.get(js.contract.output,result));
   if(!separate)assert.deepEqual(wasm[i],actual[i]);
 }
 console.log(JSON.stringify(separate?actual.map((js,i)=>({js,native:cpu[i],wasm:wasm[i]})):actual));

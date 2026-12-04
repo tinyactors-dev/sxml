@@ -1,0 +1,49 @@
+module namespace nodeir="urn:sxml:compiler:nodes";
+import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
+declare variable $nodeir:kinds:=map{'document':0,'element':1,'attribute':2,'text':3,'comment':4,'processing_instruction':5,'namespace':6};
+declare function nodeir:tape($layout,$interface) {
+ let $fields:=$interface/record[@name=ir:member($layout)]/field
+ return starts-with($layout,'array:') and deep-equal($fields/@name/string(),('kind','parent','last','name','uri','value'))
+   and deep-equal($fields/@type/string(),('u32','u32','u32','string','string','string'))
+};
+declare function nodeir:root($node) {
+ <sub>{$node}<mul><sub>{ir:read($node,1),ir:lit(1)}</sub>{ir:lit(2)}</mul></sub>
+};
+declare function nodeir:at($root,$i) {
+ <add>{$root}<mul><sub>{$i,ir:lit(1)}</sub>{ir:lit(2)}</mul></add>
+};
+declare function nodeir:step($n,$source) {
+ let $axis:=string($n/@axis),$type:=string($n/@type),$source-ref:=$source?value,
+     $pos:=ir:read($source-ref,1),$source-row:=ir:read($source-ref,0),$last:=ir:read($source-row,2),
+     $ancestor:=$axis=('ancestor','ancestor_or_self'),$reverse:=$ancestor or $axis=('preceding','preceding_sibling'),
+     $root-name:=ir:local($n,'root'),$root:=ir:reg($root-name),$i-name:=ir:local($n,'i'),$i:=ir:reg($i-name),
+     $ref:=nodeir:at($root,$i),$row-name:=ir:local($n,'row'),$row:=ir:reg($row-name),$kind:=ir:read($row,0),
+     $ordinary:=<and><ne>{$kind,ir:lit(2)}</ne><ne>{$kind,ir:lit(6)}</ne></and>,
+     $initial:=if ($axis=('parent','ancestor')) then ir:read($source-row,1)
+        else if ($axis=('self','descendant_or_self','ancestor_or_self')) then $pos
+        else if ($reverse) then <sub>{$pos,ir:lit(1)}</sub> else if ($axis='following') then <add>{$last,ir:lit(1)}</add>
+        else <add>{$pos,ir:lit(1)}</add>,
+     $end:=if ($axis=('self','parent')) then $initial else if ($axis=('following','following_sibling')) then ir:read(ir:read($root,0),2) else $last,
+     $accept:=switch($axis)
+       case 'self' case 'parent' case 'ancestor' case 'ancestor_or_self' return ()
+       case 'attribute' return (<eq>{$kind,ir:lit(2)}</eq>,<eq>{ir:read($row,1),$pos}</eq>)
+       case 'child' return ($ordinary,<eq>{ir:read($row,1),$pos}</eq>)
+       case 'descendant_or_self' return <not><and><ne>{$i,$pos}</ne><not>{$ordinary}</not></and></not>
+       case 'descendant' case 'following' return $ordinary
+       case 'preceding' return ($ordinary,<lt>{ir:read($row,2),$pos}</lt>)
+       case 'preceding_sibling' case 'following_sibling' return ($ordinary,<eq>{ir:read($row,1),ir:read($source-row,1)}</eq>,
+         <and><ne>{ir:read($source-row,0),ir:lit(2)}</ne><ne>{ir:read($source-row,0),ir:lit(6)}</ne></and>)
+       default return error((),'Unsupported axis '||$axis),
+     $tests:=($accept,if ($type='any') then () else <eq>{$kind,ir:lit(exactly-one($nodeir:kinds($type)))}</eq>,
+        for $name at $j in ('name','uri') let $a:=$n/@*[name()=$name] where exists($a)
+        return ir:eq('string',ir:read($row,$j+2),<string value="{string($a)}"/>)),
+     $match:=fold-left($tests,ir:lit(1),function($p,$t){<and>{$p,$t}</and>}),
+     $b:=ir:record($n,'builder',for $j in 1 to 3 return ir:val('u32',(),ir:lit(0)),false())
+ return if (not($source?type=('#document','#node')) or $n/@xnode!='0') then error((),'Step requires a supported document node')
+ else ir:bind($n,'seq:#node',($source?steps,$b?steps,<let name="{$root-name}">{nodeir:root($source-ref)}</let>,
+   <let name="{$i-name}">{$initial}</let>,<while>{if ($reverse) then $i else <and>{$i}<le>{$i,$end}</le></and>}
+     <let name="{$row-name}">{ir:read($ref,0)}</let>
+     <if>{$match}<let name="{ir:local($n,'push')}">{ir:call('push',($b?value,$ref))}</let></if>
+     <set name="{$i-name}">{if ($ancestor) then ir:read($row,1) else if ($reverse) then <sub>{$i,ir:lit(1)}</sub> else <add>{$i,ir:lit(1)}</add>}</set>
+   </while>),ir:call('finish',$b?value))
+};
