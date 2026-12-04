@@ -71,3 +71,7 @@ check-case-mapping:
 .PHONY: check-errors
 check-errors:
 	python3 compiler/tests/errors.py
+
+.PHONY: check-decimals
+check-decimals:
+	python3 compiler/tests/decimal-division.py

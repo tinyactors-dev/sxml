@@ -6,7 +6,7 @@ import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 declare function cast:boolean-item($n,$item,$interface) {
  let $t:=$item?type
  return if (v:is($t)) then v:dispatch(ir:local($n,'convertedUnion'),$item,'bool',function($a){cast:boolean-item($n,$a,$interface)})
- else if ($t=('bool','u32','f32','f64')) then s:test($n,$item,(),$interface)
+ else if ($t=('bool','u32','#decimal','f32','f64')) then s:test($n,$item,(),$interface)
  else if ($t=('string','#ncname','#atomized-node','#untyped')) then
     let $str:=s:string($n,$item),$text:=ir:local($n,'lexical'),$out:=ir:local($n,'bool'),
         $matches:=function($a,$b){<not><and>{for $v in ($a,$b) return
@@ -15,6 +15,17 @@ declare function cast:boolean-item($n,$item,$interface) {
        <let name="{$out}">{$matches('true','1')}</let>,
        <if><not>{ir:reg($out)}</not><if><not>{$matches('false','0')}</not>
          <set name="{$out}"><fail>{ir:lit(112)}</fail></set></if></if>),ir:reg($out))
+ else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
+};
+
+declare function cast:decimal($n,$item) {
+ let $t:=$item?type
+ return if (v:is($t)) then v:dispatch(ir:local($n,'decimalUnion'),$item,'#decimal',function($a){cast:decimal($n,$a)})
+ else if ($t='#decimal') then $item
+ else if ($t=('u32','bool')) then ir:bind($n,'#decimal',$item?steps,ir:call('word_decimal',$item?value))
+ else if ($t=('string','#ncname','#untyped','#atomized-node')) then
+    let $text:=s:string($n,$item) return ir:bind($n,'#decimal',$text?steps,ir:call('decimal_parse',$text?value))
+ else if ($t=('f32','f64')) then error((),'Floating to decimal requires radix conversion')
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
 

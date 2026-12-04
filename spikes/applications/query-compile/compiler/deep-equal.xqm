@@ -1,6 +1,7 @@
 module namespace d="urn:sxml:compiler:deep-equal";
 import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
+import module namespace dec="urn:sxml:compiler:decimal" at "decimal.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
@@ -59,6 +60,8 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
  else if ($l=$cal:types and $r=$cal:types and cal:matches($l,$r)) then d:bool(<eq><compare-words>{$x,$y,ir:lit(4)}</compare-words>{ir:lit(1)}</eq>)
  else if ($l=$r and $l='#qname') then d:bool(ir:eq('#qname',$x,$y))
  else if ($l=$r and $l=('bool','u32','string')) then d:bool(ir:eq($l,$x,$y))
+ else if (($l,$r)='#decimal' and (every $t in ($l,$r) satisfies $t=('#decimal','u32'))) then d:bool(dec:compare('eq',$a,$b))
+ else if (($l,$r)='#decimal' and ($l,$r)=('f32','f64')) then error((),'Floating and decimal equality requires exact radix conversion')
  else if ($l=$fp:numbers and $r=$fp:numbers) then d:bool(fp:same-key($a,$b))
  else d:bool(ir:lit(0))
 };

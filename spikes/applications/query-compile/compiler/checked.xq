@@ -72,6 +72,7 @@ declare function local:constant($v) {
        <map_constructor>{for $e in $v/entry return <entry>{local:constant($e/key/*),local:constant($e/value/*)}</entry>}</map_constructor>
      case element(array) return <square_array_constructor>{$v/member ! local:constant(*)}</square_array_constructor>
      case element(qname) return <expanded_qname>{$v/@*}</expanded_qname>
+     case element(decimal) return <decimal_literal>{$v/@value/string()}</decimal_literal>
      case element(integer) return <integer_literal>{$v/@value/string()}</integer_literal>
      case element(float) return
        let $wide:=bin:join(($v/@lo,$v/@hi) ! bin:pack-integer(xs:integer(.),4,'little-endian')),
@@ -130,7 +131,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      where $id and $id!='0' return attribute {$role} {$slot($id)},
      $args()}</iteration>
  case 'unary' return <unary_expression op="{$n/@op}">{$args()}</unary_expression>
- case 'cast' case 'castable' return if ($n/@type=('boolean','string','anyURI','untypedAtomic')) then
+ case 'cast' case 'castable' return if ($n/@type=('boolean','decimal','string','anyURI','untypedAtomic')) then
     <atomic_cast target="{$n/@type}" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</atomic_cast>
     else if ($n/self::castable) then <unsupported reason="Unsupported castability target {$n/@type}"/>
     else local:call('xs:'||$n/@type,$args())

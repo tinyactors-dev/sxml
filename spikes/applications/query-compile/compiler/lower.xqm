@@ -102,11 +102,19 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'expanded_qname' return map:put(ir:record($n,'#qname',for $k in ('uri','name','prefix')
    return ir:val('string',(),<string value="{string($n/@*[name()=$k])}"/>),false()),'qname',$n)
  case 'decoded_string' return ir:val('string',(),<string value="{string($n)}"/>)
+ case 'decimal_literal' return ir:val('#decimal',(),<string value="{string(xs:decimal($n))}"/>)
  case 'double_literal' return fp:literal($n,'f64',fp:words('f64',xs:double($n)))
  case 'float_bits' return fp:literal($n,string($n/@format),tokenize(string($n),' ') ! xs:integer(.))
  case 'unary_expression' return
    let $v:=c:expr($a,$env,$ctx,$hint,''),$op:=($n/@op,if ($n/@detail='25') then 'minus' else if ($n/@detail='24') then 'plus' else ())[1]
-   return if ($op='plus' and $v?type=('u32','f32','f64')) then $v
+   return if ($op='plus' and $v?type=('u32','#decimal','f32','f64')) then $v
+     else if ($op='minus' and $v?type='#decimal') then
+       let $text:=$v?value,$len:=ir:read($text,0),$result:=ir:local($n,'negated')
+       return ir:val('#decimal',($v?steps,<let name="{$result}">{$text}</let>,
+         <if><eq><index>{$text,ir:lit(1)}</index>{ir:lit(45)}</eq>
+           <set name="{$result}">{ir:call('slice',($text,ir:lit(1),<sub>{$len,ir:lit(1)}</sub>))}</set>
+           <else><if><not>{ir:call('string_eq',($text,<string value="0"/>))}</not>
+             <set name="{$result}">{ir:call('concat',(<string value="-"/>,$text))}</set></if></else></if>),ir:reg($result))
      else if ($op='minus' and $v?type=('f32','f64')) then ir:val($v?type,$v?steps,
         <fp-kernel format="{$v?type}"><fp-negate format="{$v?type}">{fp:operand($v,$v?type)}</fp-negate></fp-kernel>)
      else error((),'Unsupported unary '||$op||' on '||$v?type)
@@ -313,12 +321,12 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    return s:lift($n,$bounds,function($ends){ir:bind($n,'seq:u32',(),ir:call('integer_range',$ends?value))})
  case 'castable_expression' case 'cast_expression' case 'atomic_cast' return
    let $type:=if ($tag='atomic_cast') then string($n/@target) else substring-after(string($b/*),'xs:')
-   return if ($type=('boolean','string','untypedAtomic','anyURI')) then
+   return if ($type=('boolean','decimal','string','untypedAtomic','anyURI')) then
      c:cast($n,c:expr($a,$env,$ctx,'',''),$type,$n/@optional='1' or $b/@flags='2',
             $n/@probe='1' or $tag='castable_expression',$ctx)
    else error((),'Unsupported cast target '||string($b/*))
  case 'function_call' return
-   if (string($a)=('xs:boolean','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
+   if (string($a)=('xs:boolean','xs:decimal','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
      c:cast($n,c:expr($b/*,$env,$ctx,'',''),substring-after(string($a),'xs:'),true(),false(),$ctx)
    else if (string($a)=('QName','fn:QName') and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
       let $value:=try {
@@ -399,6 +407,7 @@ declare function c:cast($n,$source,$target,$optional,$probe,$ctx) {
  let $atoms:=c:atomize($n,ir:use($source),$ctx),
      $converted:=cast:singleton($n,$atoms,$optional,function($item) {
        if ($target='boolean') then cast:boolean-item($n,$item,$ctx?interface)
+       else if ($target='decimal') then cast:decimal($n,$item)
        else if ($target='anyURI') then cast:uri($n,$item)
        else if ($probe) then ir:val('string',$item?steps,<string value=""/>)
        else let $str:=s:string($n,$item)

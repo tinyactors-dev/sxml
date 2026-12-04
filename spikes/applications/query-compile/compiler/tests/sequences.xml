@@ -1,4 +1,25 @@
 <cases>
+  <case name="decimal-lexical" result="seq:string"><body><![CDATA[
+    let $raw:=concat('  -000',count($s),'.012000  '),$value:=xs:decimal($raw)
+    return (string($value),string($raw castable as xs:decimal),string('.' castable as xs:decimal),
+      string('1e2' castable as xs:decimal),string('1.0.0' castable as xs:decimal),
+      string(xs:decimal('+.0500')),string(xs:decimal('-000.')),string(xs:decimal(false())),
+      string(xs:decimal(concat(count($s),'00.'))),string(xs:decimal(true()) eq 1),
+      string(xs:decimal('-1.04') lt -1.02),string($value instance of xs:numeric))
+  ]]></body></case>
+  <case name="decimal-division" result="seq:string"><body><![CDATA[
+    let $n:=count($s),$quotient:=$n div 7,$large:=4294967295 div ($n+1),
+        $negative:=-$quotient
+    return (string($quotient),string($large),string($n div 4294967295),
+      string($quotient instance of xs:decimal),string($quotient instance of xs:integer),
+      string($quotient lt 1),string($negative le 0.0),string($negative ge -0.500),
+      string($large gt 99.875),string(not($quotient)),string($negative),
+      string(deep-equal($n div 1,$n)),string(count(distinct-values(($quotient,$n div 7)))))
+  ]]></body></case>
+  <case name="decimal-zero" language="xquery" result="seq:string"><body>
+    (try {string(1 div count($s))} catch err:FOAR0001 {'runtime'},
+     try {string(count($s) div 0)} catch err:FOAR0001 {'static'})
+  </body></case>
   <case name="finally" language="xquery" result="seq:string"><body><![CDATA[
     let $a:=QName('urn:t','a'),$b:=QName('urn:t','b')
     return (

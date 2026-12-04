@@ -1,0 +1,127 @@
+<library>
+  <!-- Canonical xs:decimal text has no redundant sign, whole or fractional zeros.
+       Before comparing magnitudes lexically, compare the integer digit counts. -->
+  <function name="decimal_whole_length" params="value">
+    <let name="n"><read><register name="value"/></read></let>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <if><eq><read><add><register name="value"/><add><register name="i"/><literal value="1"/></add></add></read><literal value="46"/></eq><break/></if>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+    </while><return><register name="i"/></return>
+  </function>
+  <function name="decimal_compare" params="a b">
+    <let name="negative"><eq><index><register name="a"/><literal value="1"/></index><literal value="45"/></eq></let>
+    <if><ne><register name="negative"/><eq><index><register name="b"/><literal value="1"/></index><literal value="45"/></eq></ne>
+      <if><register name="negative"/><return><literal value="0"/></return></if><return><literal value="2"/></return>
+    </if>
+    <let name="left"><call name="decimal_whole_length"><register name="a"/></call></let>
+    <let name="right"><call name="decimal_whole_length"><register name="b"/></call></let>
+    <let name="cmp"><literal value="0"/></let>
+    <if><eq><register name="left"/><register name="right"/></eq>
+      <set name="cmp"><call name="string_compare"><register name="a"/><register name="b"/></call></set>
+      <else><if><gt><register name="left"/><register name="right"/></gt><set name="cmp"><literal value="2"/></set></if></else>
+    </if>
+    <if><register name="negative"/><return><sub><literal value="2"/><register name="cmp"/></sub></return></if>
+    <return><register name="cmp"/></return>
+  </function>
+  <function name="decimal_parse" params="source">
+    <let name="text"><call name="normalize_space"><register name="source"/></call></let>
+    <let name="n"><read><register name="text"/></read></let>
+    <if><not><register name="n"/></not><return><fail><literal value="112"/></fail></return></if>
+    <let name="first"><index><register name="text"/><literal value="1"/></index></let>
+    <let name="negative"><eq><register name="first"/><literal value="45"/></eq></let>
+    <let name="i"><add><register name="negative"/><eq><register name="first"/><literal value="43"/></eq></add></let>
+    <let name="dot"><literal value="0"/></let><let name="digits"><literal value="0"/></let>
+    <let name="whole"><literal value="0"/></let><let name="last"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="cp"><index><register name="text"/><register name="i"/></index></let>
+      <if><eq><register name="cp"/><literal value="46"/></eq>
+        <if><register name="dot"/><return><fail><literal value="112"/></fail></return></if>
+        <set name="dot"><register name="i"/></set><continue/>
+      </if>
+      <if><not><and><ge><register name="cp"/><literal value="48"/></ge><le><register name="cp"/><literal value="57"/></le></and></not>
+        <return><fail><literal value="112"/></fail></return></if>
+      <set name="digits"><literal value="1"/></set>
+      <if><ne><register name="cp"/><literal value="48"/></ne>
+        <set name="last"><register name="i"/></set>
+        <if><and><not><register name="dot"/></not><not><register name="whole"/></not></and>
+          <set name="whole"><register name="i"/></set></if>
+      </if>
+    </while>
+    <if><not><register name="digits"/></not><return><fail><literal value="112"/></fail></return></if>
+    <let name="zero"><call name="word_decimal"><literal value="0"/></call></let>
+    <if><not><register name="last"/></not><return><register name="zero"/></return></if>
+    <if><not><register name="dot"/></not><set name="dot"><add><register name="n"/><literal value="1"/></add></set></if>
+    <let name="out"><register name="zero"/></let>
+    <if><register name="whole"/>
+      <set name="out"><call name="slice"><register name="text"/><sub><register name="whole"/><literal value="1"/></sub><sub><register name="dot"/><register name="whole"/></sub></call></set></if>
+    <if><gt><register name="last"/><register name="dot"/></gt>
+      <let name="offset"><sub><register name="dot"/><literal value="1"/></sub></let>
+      <set name="out"><call name="concat"><register name="out"/><call name="slice"><register name="text"/><register name="offset"/><sub><register name="last"/><register name="offset"/></sub></call></call></set></if>
+    <if><register name="negative"/>
+      <set name="out"><call name="concat"><call name="slice"><register name="text"/><literal value="0"/><literal value="1"/></call><register name="out"/></call></set></if>
+    <return><register name="out"/></return>
+  </function>
+  <!-- Long division of two unsigned words needs at most 34 significant digits,
+       9 leading fractional zeros, "0.", and the length word. Round half-even.
+       Each discarded remainder is exact, even for a full-width divisor. -->
+  <function name="decimal_quotient" params="numerator divisor">
+    <let name="whole"><div><register name="numerator"/><register name="divisor"/></div></let>
+    <let name="remainder"><mod><register name="numerator"/><register name="divisor"/></mod></let>
+    <let name="prefix"><call name="word_decimal"><register name="whole"/></call></let>
+    <if><not><register name="remainder"/></not><return><register name="prefix"/></return></if>
+    <let name="out"><alloc><literal value="46"/></alloc></let>
+    <let name="used"><read><register name="prefix"/></read></let>
+    <copy-words><register name="out"/><register name="prefix"/><register name="used"/></copy-words>
+    <let name="significant"><literal value="0"/></let>
+    <if><register name="whole"/><set name="significant"><register name="used"/></set></if>
+    <set name="used"><add><register name="used"/><literal value="1"/></add></set>
+    <write><add><register name="out"/><register name="used"/></add><literal value="46"/></write>
+    <let name="dot"><register name="used"/></let>
+    <while><and><register name="remainder"/><lt><register name="significant"/><literal value="34"/></lt></and>
+      <let name="digit"><literal value="0"/></let>
+      <if><le><register name="remainder"/><literal value="429496729"/></le>
+        <let name="scaled"><mul><register name="remainder"/><literal value="10"/></mul></let>
+        <set name="digit"><div><register name="scaled"/><register name="divisor"/></div></set>
+        <set name="remainder"><mod><register name="scaled"/><register name="divisor"/></mod></set>
+        <else>
+          <!-- Add the remainder ten times modulo the divisor without overflowing. -->
+          <let name="gap"><sub><register name="divisor"/><register name="remainder"/></sub></let>
+          <let name="sum"><literal value="0"/></let><let name="i"><literal value="0"/></let>
+          <while><lt><register name="i"/><literal value="10"/></lt>
+            <if><ge><register name="sum"/><register name="gap"/></ge>
+              <set name="sum"><sub><register name="sum"/><register name="gap"/></sub></set>
+              <set name="digit"><add><register name="digit"/><literal value="1"/></add></set>
+              <else><set name="sum"><add><register name="sum"/><register name="remainder"/></add></set></else>
+            </if><set name="i"><add><register name="i"/><literal value="1"/></add></set>
+          </while><set name="remainder"><register name="sum"/></set>
+        </else>
+      </if>
+      <set name="used"><add><register name="used"/><literal value="1"/></add></set>
+      <write><add><register name="out"/><register name="used"/></add><add><literal value="48"/><register name="digit"/></add></write>
+      <if><ne><add><register name="significant"/><register name="digit"/></add><literal value="0"/></ne>
+        <set name="significant"><add><register name="significant"/><literal value="1"/></add></set></if>
+    </while>
+    <let name="other"><sub><register name="divisor"/><register name="remainder"/></sub></let>
+    <let name="up"><gt><register name="remainder"/><register name="other"/></gt></let>
+    <if><eq><register name="remainder"/><register name="other"/></eq>
+      <set name="up"><mod><read><add><register name="out"/><register name="used"/></add></read><literal value="2"/></mod></set></if>
+    <if><register name="up"/>
+      <let name="i"><register name="used"/></let>
+      <while><gt><register name="i"/><register name="dot"/></gt>
+        <let name="at"><add><register name="out"/><register name="i"/></add></let>
+        <let name="digit"><read><register name="at"/></read></let>
+        <if><lt><register name="digit"/><literal value="57"/></lt>
+          <write><register name="at"/><add><register name="digit"/><literal value="1"/></add></write><break/></if>
+        <write><register name="at"/><literal value="48"/></write>
+        <set name="i"><sub><register name="i"/><literal value="1"/></sub></set>
+      </while>
+      <if><eq><register name="i"/><register name="dot"/></eq>
+        <return><call name="word_decimal"><add><register name="whole"/><literal value="1"/></add></call></return></if>
+    </if>
+    <while><eq><read><add><register name="out"/><register name="used"/></add></read><literal value="48"/></eq>
+      <set name="used"><sub><register name="used"/><literal value="1"/></sub></set>
+    </while><write><register name="out"/><register name="used"/></write><return><register name="out"/></return>
+  </function>
+</library>

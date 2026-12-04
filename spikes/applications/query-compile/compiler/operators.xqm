@@ -1,6 +1,7 @@
 module namespace op="urn:sxml:compiler:operators";
 import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
+import module namespace dec="urn:sxml:compiler:decimal" at "decimal.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
@@ -45,6 +46,11 @@ declare function op:scalar($n,$name,$l,$r) {
      op:scalar($n,$name,s:string($n,$l),s:string($n,$r))
  else if ($cmp and $l?type=$cal:types and $r?type=$cal:types and cal:matches($l?type,$r?type)) then
    ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {<compare-words>{$args,ir:lit(4)}</compare-words>,ir:lit(1)})
+ else if ($name='divide' and (every $t in $types satisfies $t='u32')) then
+   if ($r?value/self::literal[@value='0']) then ir:bind($n,'#error',($l?steps,$r?steps),<fail>{ir:lit(105)}</fail>)
+   else ir:bind($n,'#decimal',($l?steps,$r?steps),ir:call('decimal_quotient',$args))
+ else if ($cmp and $types='#decimal' and (every $t in $types satisfies $t=('#decimal','u32'))) then
+   ir:bind($n,'bool',($l?steps,$r?steps),dec:compare($cmp,$l,$r))
  else if ($types=('f32','f64')) then fp:binary($name,$l,$r)
  else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))
  else if ($cmp and $l?type=('u32','bool')) then ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {$args})

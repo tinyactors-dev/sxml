@@ -7,7 +7,7 @@ declare function layout:fits($layout,$item,$occ,$interface) {
      $member:=if ($vector) then substring-after($layout,':') else $layout,
      $kind:=if ($member='u32') then 'integer' else if ($member='bool') then 'boolean'
             else if (starts-with($member,'#utc-')) then substring-after($member,'#utc-')
-            else if ($member='#untyped') then 'untypedAtomic' else if ($member='#ncname') then 'NCName' else if ($member='#uri') then 'anyURI' else if ($member='#qname') then 'qname' else if ($member='#atomized-node') then 'atomic' else if ($member='#document') then 'document' else if ($member='#node') then 'node'
+            else if ($member='#decimal') then 'decimal' else if ($member='#untyped') then 'untypedAtomic' else if ($member='#ncname') then 'NCName' else if ($member='#uri') then 'anyURI' else if ($member='#qname') then 'qname' else if ($member='#atomized-node') then 'atomic' else if ($member='#document') then 'document' else if ($member='#node') then 'node'
             else if ($member='#function') then 'function' else if ($member='f32') then 'float' else if ($member='f64') then 'double'
             else if ($member='string') then 'string' else if (starts-with($member,'array:')) then 'array'
             else if ((starts-with($member,'map:') or starts-with($member,'kmap:') or $member='#opaque-map')) then 'map'
@@ -17,8 +17,8 @@ declare function layout:fits($layout,$item,$occ,$interface) {
              layout:fits(if ($vector) then 'seq:'||$t else $t,$item,$occ,$interface)
         else if ($layout='seq:#empty') then $occ=('1','3','5','7') else
    (if ($vector) then $occ='7' else $occ=('2','3','6','7')) and $kind ne '' and
-   ($item=($kind,'item') or ($kind='dateTimeStamp' and $item='dateTime') or ($kind='NCName' and $item=('Name','token','normalizedString','string')) or ($item='any' and $kind=('document','node','element')) or ($item='atomic' and $kind=('integer','float','double','string','boolean','qname','anyURI','NCName','untypedAtomic','date','time','dateTime','dateTimeStamp')) or
-    ($item='numeric' and $kind=('integer','float','double')) or ($item='decimal' and $kind='integer') or
+   ($item=($kind,'item') or ($kind='dateTimeStamp' and $item='dateTime') or ($kind='NCName' and $item=('Name','token','normalizedString','string')) or ($item='any' and $kind=('document','node','element')) or ($item='atomic' and $kind=('integer','decimal','float','double','string','boolean','qname','anyURI','NCName','untypedAtomic','date','time','dateTime','dateTimeStamp')) or
+    ($item='numeric' and $kind=('integer','decimal','float','double')) or ($item='decimal' and $kind='integer') or
     ($item='function' and $kind=('map','array')) or ($item='node' and $kind=('element','document')))
 };
 

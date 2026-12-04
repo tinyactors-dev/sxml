@@ -2,6 +2,7 @@ module namespace s="urn:sxml:compiler:sequence";
 import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
+import module namespace dec="urn:sxml:compiler:decimal" at "decimal.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
@@ -77,6 +78,8 @@ declare function s:test-item($v,$position,$interface) {
  else if ($t='bool') then $word
  else if ($t=('#document','#node') or $interface/record[@name=$t]/@element) then ir:lit(1)
  else if ($t=('string','#uri','#ncname','#untyped')) then <ne>{ir:read($word,0),ir:lit(0)}</ne>
+ else if ($t='#decimal') then
+   if ($position) then dec:compare('eq',$v,ir:val('u32',(),$position)) else <not>{ir:call('string_eq',($word,<string value="0"/>))}</not>
  else if ($t='u32') then if ($position) then <eq>{$word,$position}</eq> else <ne>{$word,ir:lit(0)}</ne>
  else if ($t=('f32','f64')) then
    if ($position) then fp:binary('value_equal',$v,ir:val('u32',(),$position))?value
@@ -146,7 +149,7 @@ declare function s:edge($n,$name,$v) {
 declare function s:string($n,$v) {
  let $out:=ir:local($n,'text'),$t:=$v?type
  return if (v:is($t)) then v:dispatch($out||'Union',$v,'string',function($a){s:string($n,$a)})
- else if ($t=('string','#uri','#ncname','#untyped')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
+ else if ($t=('string','#uri','#ncname','#untyped','#decimal')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
  else if ($t=('#node','#document','#atomized-node')) then ir:val('string',$v?steps,ir:read(ir:read($v?value,0),5))
  else if ($t=$cal:types) then cal:string($n,$v)
  else if ($t='#qname') then
