@@ -6,6 +6,7 @@
   <xsl:template match="x" mode="m:inspect"><xsl:sequence select="concat('x',position(),':',last())"/></xsl:template>
   <xsl:template match="x[@id]" mode="m:inspect">
     <xsl:sequence select="concat('id=',normalize-space(@id))"/>
+    <xsl:sequence select="child::*[parent::* is current()] ! concat('child=',local-name(.))"/>
     <xsl:apply-templates select="*" mode="#current"/>
   </xsl:template>
 </xsl:stylesheet>

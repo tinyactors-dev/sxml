@@ -73,7 +73,8 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
     else local:call('xs:'||$n/@type,$args())
  case 'function_definition' case 'function_reference' return
    if ($n/@builtin or $n/@namespace='xs') then <named_function_reference>
-      <name>{(if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||($n/@builtin,$n/@name)[1]}</name>
+      <name>{if ($kind!='--semantic-query' and $n/@builtin='current' and $n/@namespace='fn') then 'xslt-private:current-item'
+             else (if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||($n/@builtin,$n/@name)[1]}</name>
       <integer_literal>{$n/@arity/string()}</integer_literal></named_function_reference>
    else
    let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),
@@ -113,7 +114,9 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    let $key:=if ($b/self::absent) then <lookup_wildcard/> else local:expr($b,$unit,$stack)
    return <lookup_expression>{local:expr($a,$unit,$stack)}<key>{
       if ($key/self::decoded_string) then <ncname>{string($key)}</ncname> else $key}</key></lookup_expression>
- case 'static_call' return if ($n/@builtin or $n/@namespace='xs') then
+ case 'static_call' return if ($kind!='--semantic-query' and $n/@builtin='current' and $n/@namespace='fn') then
+     local:call('xslt-private:current-item',$args())
+   else if ($n/@builtin or $n/@namespace='xs') then
      local:call((if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||($n/@builtin,$n/@name)[1],$args())
    else let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),
             $result:=exactly-one($unit/signature[@id=$f/@type]/result)

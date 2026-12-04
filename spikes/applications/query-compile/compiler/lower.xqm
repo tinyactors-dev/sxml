@@ -371,7 +371,20 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
  else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and m:is-table($t)) and count($args)=1) then
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
- else if ($fn='root' and count($args)=1 and $t=('#node','#document')) then ir:bind($n,if ($t='#document') then '#document' else '#node',$steps,nodeir:root($first?value))
+ else if ($fn='root' and count($args) le 1) then
+    let $node:=if (exists($args)) then $first else $env('.'),
+        $item:=s:item($node?type)
+    return if (empty($node)) then ir:bind($n,'#error',(),<fail>{ir:lit(101)}</fail>)
+      else if ($node?type='seq:#empty') then $node
+      else if (not($item=('#node','#document'))) then
+        c:each($n,$node,function($v){ir:bind($n,'#error',(),<fail>{ir:lit(100)}</fail>)},$ctx)
+      else let $v:=if (starts-with($node?type,'seq:')) then
+                 map:put($node,'steps',($node?steps,<if><gt>{s:size($node),ir:lit(1)}</gt>
+                   <let name="{ir:local($n,'rootCardinality')}"><fail>{ir:lit(100)}</fail></let></if>))
+                 else $node
+           return c:each($n,$v,function($one){ir:val($item,(),nodeir:root($one?value))},$ctx)
+ else if ($fn='xslt-private:current-item') then
+    if (exists($args)) then $first else ir:bind($n,'#error',(),<fail>{ir:lit(163)}</fail>)
  else if ($fn='node-name' and count($args)=1 and s:item($t)=('#node','#document','#empty')) then nodeir:node-name($n,$first)
  else if ($fn=('name','local-name','namespace-uri') and count($args)=1 and s:item($t)=('#node','#document','#empty')) then nodeir:name($n,$first,$fn)
  else if ($fn='xslt-private:merge-text-nodes' and count($args)=1 and not($t='seq:#node')) then $first

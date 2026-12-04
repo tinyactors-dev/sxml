@@ -1,4 +1,7 @@
 <cases>
+  <case name="optional-root">let $ns := $d//x return
+     (string(count(root($ns[1]))), string(root($ns[1]) is $d), string(count(root(()))),
+      try { string(count(root($ns))) } catch err:XPTY0004 { 'many' })</case>
   <case name="expanded-node-names">let $e:=element p:x {attribute p:a {'v'}}, $copy:=document{$e}
     return (for $n in ($copy,$copy/p:x,$copy/p:x/@*) return
       concat(name($n),'|',local-name($n),'|',namespace-uri($n),'|',node-name($n),'|',prefix-from-QName(node-name($n))),
