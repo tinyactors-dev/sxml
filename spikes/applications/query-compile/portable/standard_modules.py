@@ -19,6 +19,7 @@ PROVIDERS = {
     ('serialization-internal', 'serialize-profile'): 'serialization',
     ('serialization-internal', 'serialize-json'): 'serialization',
     ('fn', 'xml-to-json'): 'json-xml',
+    ('fn', 'element-to-map-plan'): 'element-plans',
     ('fn', 'path'): 'paths',
     ('fn', 'format-integer'): 'integer-pictures',
     ('fn', 'pad-string'): 'strings',
