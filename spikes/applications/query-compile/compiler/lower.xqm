@@ -312,12 +312,12 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    return ir:bind($n,'seq:u32',($l?steps,$r?steps),ir:call('integer_range',($l?value,$r?value)))
  case 'castable_expression' case 'cast_expression' case 'atomic_cast' return
    let $type:=if ($tag='atomic_cast') then string($n/@target) else substring-after(string($b/*),'xs:')
-   return if ($type=('boolean','string')) then
+   return if ($type=('boolean','string','untypedAtomic','anyURI')) then
      c:cast($n,c:expr($a,$env,$ctx,'',''),$type,$n/@optional='1' or $b/@flags='2',
             $n/@probe='1' or $tag='castable_expression',$ctx)
    else error((),'Unsupported cast target '||string($b/*))
  case 'function_call' return
-   if (string($a)=('xs:boolean','xs:string') and count($b/*)=1) then
+   if (string($a)=('xs:boolean','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
      c:cast($n,c:expr($b/*,$env,$ctx,'',''),substring-after(string($a),'xs:'),true(),false(),$ctx)
    else if (string($a)=('QName','fn:QName') and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
       let $value:=try {
@@ -397,8 +397,10 @@ declare function c:cast($n,$source,$target,$optional,$probe,$ctx) {
  let $atoms:=c:atomize($n,ir:use($source),$ctx),
      $converted:=cast:singleton($n,$atoms,$optional,function($item) {
        if ($target='boolean') then cast:boolean-item($n,$item,$ctx?interface)
+       else if ($target='anyURI') then cast:uri($n,$item)
        else if ($probe) then ir:val('string',$item?steps,<string value=""/>)
-       else s:string($n,$item)
+       else let $str:=s:string($n,$item)
+            return if ($target='untypedAtomic') then map:put($str,'type','#untyped') else $str
      },$ctx?interface),
      $result:=if ($probe) then cast:probe($n,$converted) else $converted
  return map:put($result,'steps',($source?steps,$result?steps))
@@ -508,7 +510,7 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
       (($fn='array:get' and count($args)=2) or ($fn='array:put' and count($args)=3 and $args[3]?type=ir:member($t)) or
        ($fn='array:subarray' and (count($args)=2 or (count($args)=3 and $args[3]?type='u32'))))) then
    arr:access($n,substring-after($fn,':'),$args)
- else if ($fn='map:entry' and ($t=('string','u32','bool','#qname') or v:is($t)) and count($args)=2) then
+ else if ($fn='map:entry' and ($t=($m:text-keys,'u32','bool','#qname') or v:is($t)) and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx)
  else if (m:is-table($t) and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)
  else if (m:is-table($t) and $fn=('map:for-each','map:filter') and count($args)=2 and $args[2]?type='#function') then
@@ -605,10 +607,10 @@ declare function c:argument($value,$parameter,$ctx) {
                  then c:atomize($n,$value,$ctx) else $value,
           $type:=s:item($atom?type),
           $promote-real:=($type='u32' and $item=('float','double')) or ($type='f32' and $item='double')
-      return if ($item='string' and v:is($type) and v:members($type)='#untyped') then
+      return if ($item='string' and v:is($type) and v:members($type)=('#untyped','#uri')) then
                let $v:=c:each(document{<promote/>}/*,$atom,function($one){
                   v:dispatch(ir:local($n,'stringParam'),$one,'string',function($part){
-                    if ($part?type=('string','#untyped')) then s:string($n,$part)
+                    if ($part?type=$m:text-keys) then s:string($n,$part)
                     else ir:bind(document{<err/>}/*,'#error',(),<fail>{ir:lit(100)}</fail>)
                   })
                },$ctx)

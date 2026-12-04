@@ -34,12 +34,13 @@ declare function m:publish($n,$v,$ctx) {
 declare function m:is-table($t) { starts-with($t,'map:') or starts-with($t,'kmap:') };
 declare function m:item($t) { if (starts-with($t,'kmap:')) then ir:member(ir:member($t)) else ir:member($t) };
 declare function m:key($t) { if (starts-with($t,'kmap:')) then substring-before(ir:member($t),':') else 'string' };
+declare variable $m:text-keys:=('string','#ncname','#uri','#untyped');
 declare function m:type($key,$value) {
- if ($key='string') then 'map:'||$value else if ($key=('u32','bool','#qname') or (v:is($key) and not(v:members($key)='#node'))) then 'kmap:'||$key||':'||$value
+ if ($key='string') then 'map:'||$value else if ($key=('u32','bool','#qname',$m:text-keys) or (v:is($key) and not(v:members($key)='#node'))) then 'kmap:'||$key||':'||$value
  else error((),'Unsupported map key layout '||$key)
 };
 declare function m:symbol($name,$key) {
- $name||(if ($key='string') then '' else if (v:is($key)) then '_tagged' else if ($key='#qname') then '_qname' else '_word')
+ $name||(if ($key=$m:text-keys) then '' else if (v:is($key)) then '_tagged' else if ($key='#qname') then '_qname' else '_word')
 };
 (: Generate the same immutable table implementation with the chosen key comparison. :)
 declare function m:specialize($n,$key) {
@@ -77,6 +78,10 @@ declare function m:operation($n,$fn,$args) {
  let $t:=$args[1]?type,$item:=m:item($t),$keytype:=m:key($t),$values:=$args?value,$types:=$args?type,
      $steps:=$args?steps,$key:=deep-equal(tail($types),$keytype)
  return if ($fn='map:size' and count($args)=1) then ir:bind($n,'u32',$steps,ir:read($values[1],0))
+ else if ($fn=('map:get','map:contains','map:remove') and count($args)=2 and $keytype=$m:text-keys and
+          s:item($types[2])=$m:text-keys and s:item($types[2]) ne $keytype) then
+    let $shape:=(if (starts-with($types[2],'seq:')) then 'seq:' else '')||$keytype
+    return m:operation($n,$fn,($args[1],map:put($args[2],'type',$shape)))
  else if ($fn=('map:get','map:contains','map:remove') and count($args)=2 and
       (v:is($keytype) or v:is(s:item($types[2]))) and $keytype ne s:item($types[2]) and
       exists(v:join(($keytype,s:item($types[2]))))) then
@@ -84,7 +89,7 @@ declare function m:operation($n,$fn,$args) {
         $key:=s:as(document{<key/>}/*,$args[2],(if ($fn='map:remove') then 'seq:' else '')||$union)
     return m:operation($n,$fn,($table,$key))
  else if ($fn=('map:contains','map:get','map:remove') and count($args)=2 and
-    s:item($types[2])=('string','#qname','u32','bool') and s:item($types[2]) ne $keytype and
+    s:item($types[2])=($m:text-keys,'#qname','u32','bool') and s:item($types[2]) ne $keytype and
     ($fn='map:remove' or not(starts-with($types[2],'seq:')))) then
     if ($fn='map:contains') then ir:val('bool',$steps,ir:lit(0))
     else if ($fn='map:remove') then ir:val($t,$steps,$values[1])

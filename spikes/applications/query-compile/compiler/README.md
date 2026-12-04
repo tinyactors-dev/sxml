@@ -123,3 +123,7 @@ Dynamic `upper-case` and `lower-case` use the case mappings of the SXML build th
 At `bc8af0c95` the [five string-search and two case conversion suites](tests/reports/qt4-unicode-and-search.xml) passed 332 cases, failed 10, and skipped 55 across the three targets. On the same five search suites measured before the clock and Unicode work, passes increased from 265 to 284 and failures fell from 22 to three. The remaining cases construct a dynamic collation or parse a date to select a collation.
 
 The [complete XSLT40 catalog at 3b632d8e4](tests/reports/xslt40-catalog-3b632d8e4.xml) records 732 passes, 4,948 failures and 8,187 skips across 250 suites. Each pass includes execution on C, standalone JS and Wasm. The report distinguishes compilation and execution failures from cases the test harness could not assess.
+
+The [QT4 codepoint and case conversion report](tests/reports/qt4-codepoints-and-case.xml) at `c66844283` includes all four suites. Across the three backends 181 cases passed, 15 failed and 15 were skipped. All 55 executed upper- and lower-case cases passed. The remaining failures exercise integer ranges, numeric conversion or aggregation in the surrounding expression.
+
+String, NCName, anyURI and untypedAtomic keys preserve their XDM types in `map:keys` and share codepoint equality for lookup, insertion and removal. In heterogeneous collections the tag carries the type and the payload carries the same immutable codepoint vector. URI casts from text collapse XML whitespace.

@@ -1,0 +1,40 @@
+<conformance revision="c668442830a76008df9c410781bb6460899dddfd" targets="all" passed="181" failed="15" skipped="15" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="fn/codepoints-to-string" passed="83" failed="14" skipped="13">
+    <skipped case="K-CodepointToStringFunc-1">dependency spec XP20 XP30 XP31 XQ10 XQ30 XQ31</skipped>
+    <skipped case="K-CodepointToStringFunc-11">dependency xml-version 1.0</skipped>
+    <skipped case="K-CodepointToStringFunc-11b">dependency xml-version 1.1</skipped>
+    <skipped case="K-CodepointToStringFunc-12">dependency xml-version 1.0</skipped>
+    <skipped case="K-CodepointToStringFunc-12b">dependency xml-version 1.1</skipped>
+    <failed case="K-CodepointToStringFunc-6">lower.xqm:112:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <skipped case="K-CodepointToStringFunc-8">dependency xml-version 1.0</skipped>
+    <skipped case="K-CodepointToStringFunc-8a">dependency xml-version 1.1</skipped>
+    <failed case="cbcl-codepoints-to-string-001">ir.xqm:15:7: err:FOER0000: Required u32, got seq:u32</failed>
+    <skipped case="cbcl-codepoints-to-string-002">dependency spec XQ10 XQ30 XQ31</skipped>
+    <failed case="cbcl-codepoints-to-string-002a">ir.xqm:15:7: err:FOER0000: Required u32, got seq:u32</failed>
+    <skipped case="cbcl-codepoints-to-string-003">dependency spec XQ10 XQ30 XQ31</skipped>
+    <failed case="cbcl-codepoints-to-string-003a">ir.xqm:15:7: err:FOER0000: Required u32, got seq:u32</failed>
+    <skipped case="cbcl-codepoints-to-string-004">dependency spec XQ10 XQ30 XQ31</skipped>
+    <failed case="cbcl-codepoints-to-string-004a">ir.xqm:15:7: err:FOER0000: Required u32, got seq:u32</failed>
+    <failed case="cbcl-codepoints-to-string-005">Error: portable query error 2</failed>
+    <failed case="cbcl-codepoints-to-string-018">operators.xqm:49:7: err:FOER0000: Unsupported divide on u32</failed>
+    <failed case="cbcl-codepoints-to-string-020">ir.xqm:15:7: err:FOER0000: Required u32, got seq:u32</failed>
+    <failed case="cbcl-codepoints-to-string-021">Error: portable query error 3</failed>
+    <failed case="cbcl-codepoints-to-string-022">Error: portable query error 3</failed>
+    <skipped case="cbcl-codepoints-to-string-023">dependency xml-version 1.0</skipped>
+    <skipped case="cbcl-codepoints-to-string-024">dependency xml-version 1.0</skipped>
+    <failed case="fn-codepoints-to-string-12">lower.xqm:553:43: err:FOER0000: Unsupported argument types or arity for avg(seq:u32)</failed>
+    <failed case="fn-codepoints-to-string-17">lower.xqm:101:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="fn-codepoints-to-string-18">lower.xqm:101:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="fn-codepoints-to-string-19">lower.xqm:112:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <skipped case="fn-codepoints-to-string1args-4">dependency spec XP20 XP30 XP31 XQ10 XQ30 XQ31</skipped>
+  </suite>
+  <suite name="fn/lower-case" passed="27" failed="0" skipped="1">
+    <skipped case="fn-lower-case-19">dependency unicode-version 7.0</skipped>
+  </suite>
+  <suite name="fn/string-to-codepoints" passed="43" failed="1" skipped="0">
+    <failed case="fn-string-to-codepoints-10">lower.xqm:553:43: err:FOER0000: Unsupported argument types or arity for avg(seq:u32)</failed>
+  </suite>
+  <suite name="fn/upper-case" passed="28" failed="0" skipped="1">
+    <skipped case="fn-upper-case-19">dependency unicode-version 7.0</skipped>
+  </suite>
+</conformance>

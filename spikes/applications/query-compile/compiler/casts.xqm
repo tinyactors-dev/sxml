@@ -18,6 +18,17 @@ declare function cast:boolean-item($n,$item,$interface) {
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
 
+declare function cast:uri($n,$item) {
+ let $t:=$item?type
+ return if (v:is($t)) then v:dispatch(ir:local($n,'uriUnion'),$item,'#uri',function($part){cast:uri($n,$part)})
+ else if ($t='#uri') then $item
+ else if ($t=('string','#ncname','#untyped','#atomized-node')) then
+    let $text:=s:string($n,$item),$lex:=$text?value
+    return if ($lex/self::string) then ir:val('#uri',$text?steps,<string value="{normalize-space(string($lex/@value))}"/>)
+           else ir:bind(document{<normalizedUri/>}/*,'#uri',$text?steps,ir:call('normalize_space',$lex))
+ else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
+};
+
 declare function cast:singleton($n,$atom,$optional,$convert,$interface) {
  let $t:=$atom?type
  return if ($t='#error') then $atom

@@ -15,7 +15,7 @@ declare variable $op:arithmetic:=map{'plus':'add','minus':'sub','multiply':'mul'
 declare function op:mixed($n,$name,$l,$r,$type) {
  if (v:is($l?type)) then v:dispatch(ir:local($n,'leftOperand'),$l,$type,function($one){op:mixed($n,$name,$one,$r,$type)})
  else if (v:is($r?type)) then v:dispatch(ir:local($n,'rightOperand'),$r,$type,function($one){op:mixed($n,$name,$l,$one,$type)})
- else if ($type='bool' and (every $t in ($l?type,$r?type) satisfies $t=('#node','string','#untyped'))) then op:scalar($n,$name,$l,$r)
+ else if ($type='bool' and (every $t in ($l?type,$r?type) satisfies $t=('#node','string','#untyped','#ncname','#uri'))) then op:scalar($n,$name,$l,$r)
  else if ($type='bool' and $l?type=$cal:types and $r?type=$cal:types and cal:matches($l?type,$r?type)) then op:scalar($n,$name,$l,$r)
  else if ($l?type=$r?type and ($type='bool' or $l?type='u32')) then op:scalar($n,$name,$l,$r)
  else ir:bind($n,$type,(),<fail>{ir:lit(100)}</fail>)

@@ -11,6 +11,8 @@
   <function name="equality_tag" params="cell">
     <let name="tag"><read><register name="cell"/></read></let>
     <if><eq><register name="tag"/><literal value="16"/></eq><return><literal value="4"/></return></if>
+    <if><eq><register name="tag"/><literal value="512"/></eq><return><literal value="4"/></return></if>
+    <if><eq><register name="tag"/><literal value="1024"/></eq><return><literal value="4"/></return></if>
     <if><eq><register name="tag"/><literal value="32"/></eq><return><literal value="64"/></return></if>
     <return><register name="tag"/></return>
   </function>

@@ -79,6 +79,8 @@ declare function local:constant($v) {
        return <float_bits format="f32">{bin:unpack-unsigned-integer($bits,0,4,'little-endian')}</float_bits>
      case element(double) return <float_bits format="f64">{$v/@lo/string(),$v/@hi/string()}</float_bits>
      case element(boolean) return local:call(if ($v/@value='1') then 'true' else 'false',())
+     case element(anyURI) | element(untypedAtomic) return local:call('xs:'||name($v),
+       <decoded_string>{bin:decode-string(xs:hexBinary($v/@hex))}</decoded_string>)
      case element(string) return <decoded_string>{bin:decode-string(xs:hexBinary($v/@hex))}</decoded_string>
      default return <unsupported reason="Unsupported checked constant {name($v)}"/>
 };
@@ -127,7 +129,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      where $id and $id!='0' return attribute {$role} {$slot($id)},
      $args()}</iteration>
  case 'unary' return <unary_expression op="{$n/@op}">{$args()}</unary_expression>
- case 'cast' case 'castable' return if ($n/@type=('boolean','string')) then
+ case 'cast' case 'castable' return if ($n/@type=('boolean','string','anyURI','untypedAtomic')) then
     <atomic_cast target="{$n/@type}" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</atomic_cast>
     else if ($n/self::castable) then <unsupported reason="Unsupported castability target {$n/@type}"/>
     else local:call('xs:'||$n/@type,$args())

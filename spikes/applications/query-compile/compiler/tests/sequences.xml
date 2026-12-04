@@ -1,4 +1,20 @@
 <cases>
+  <case name="text-family-keys" result="seq:bool"><body>
+    let $word:=string(count($s)),$uri:=xs:anyURI(concat("  ",$word,"  ")),$raw:=xs:untypedAtomic($word),
+        $keys:=($word,$uri,$raw),$entries:=map:entry($uri,17),$mixed:=map:put($entries,true(),23)
+    return (every $key in $keys satisfies atomic-equal($key,$word),
+      deep-equal(index-of($keys,$raw),(1,2,3)),count(distinct-values($keys)) eq 1,
+      $keys[2] instance of xs:anyURI,$keys[3] instance of xs:untypedAtomic,
+      map:keys($entries) instance of xs:anyURI,map:get($entries,$word) eq 17,
+      map:get($mixed,$raw) eq 17,map:contains($mixed,true()),
+      empty(map:get(map:remove($mixed,$word),$uri)))
+  </body></case>
+  <case name="text-family-casts" language="xquery" result="seq:string"><body>
+    let $raw:=xs:untypedAtomic(count($s)),$value:=if (empty($s)) then true() else $raw
+    return (string($raw),string(xs:anyURI(concat('  a  ',string($raw),'  '))),
+      string($value castable as xs:anyURI),string($raw castable as xs:untypedAtomic),
+      string(empty(xs:anyURI(()))),try {string(xs:anyURI($value))} catch err:XPTY0004 {'type'})
+  </body></case>
   <case name="codepoint-roundtrip" result="seq:u32"><body>
     let $text:=codepoints-to-string((count($s)+32,1,55295,57344,65533,65536,1114111))
     return (string-to-codepoints($text),string-to-codepoints(()),string-length(codepoints-to-string(())))
