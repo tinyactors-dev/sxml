@@ -1,4 +1,20 @@
 <cases>
+  <case name="collection-defaults" result="seq:string"><body><![CDATA[
+    let $a:=[$s, (), (8,9)], $m:=map{'a':$s, 'b':(), 'q':(8,9)},
+        $d:=(77,88), $k:=if (count($s) mod 2=0) then 'a' else 'missing'
+    return (string-join(array:get($a,count($s),$d) ! string(.),','),
+      string-join(array:get($a,xs:integer(concat('4294967296', count($s))),$d) ! string(.),','),
+      string-join(array:get($a,2,$d) ! string(.),','), string(array:size(array:get([1],2,[1,2]))),
+      string-join(map:get($m,$k,$d) ! string(.),','),string-join(map:get($m,'b',$d) ! string(.),','),
+      string-join(map:get($m,17,$d) ! string(.),','),string(array:size(map:get(map{'a':7},'x',[2,3]))))
+  ]]></body></case>
+  <case name="collection-default-errors" language="xquery" result="seq:string"><body><![CDATA[
+    let $a:=array{$s},$m:=map{'k':$s} return (
+      try {string(array:get($a,(),7))} catch err:XPTY0004 {'index'},
+      try {string(map:get($m,('a','b'),7))} catch err:XPTY0004 {'key'},
+      try {string(map:contains($m,()))} catch err:XPTY0004 {'missing'},
+      string(map:contains($m,<i>k</i>)),string(map:get(map{'k':count($s)},<i>k</i>,7)))
+  ]]></body></case>
   <case name="combine-many-map-values" result="seq:u32"><body><![CDATA[
     let $n:=2000 + count($s),
         $map:=map:merge(for $i in 1 to $n return map:entry($i mod 3, $i),map{'duplicates':'combine'}),

@@ -45,6 +45,13 @@ declare function s:join-type($values) {
           return if (count($nonempty)=1) then $nonempty else error((),'Incompatible array layouts: '||string-join($types,', '))
         else error((),'A common sequence item layout is required for '||string-join($types,', '))
 };
+declare function s:choice($n,$condition,$yes,$no) {
+ if ($condition/self::literal) then (if ($condition/@value='0') then $no else $yes)
+ else let $type:=s:common(($yes,$no)),$out:=ir:local($n,'selected'),
+          $left:=s:as(document{<left/>}/*,$yes,$type),$right:=s:as(document{<right/>}/*,$no,$type)
+      return ir:val($type,(<let name="{$out}">{ir:lit(0)}</let>,<if>{$condition,$left?steps}
+        <set name="{$out}">{$left?value}</set><else>{$right?steps}<set name="{$out}">{$right?value}</set></else></if>),ir:reg($out))
+};
 declare function s:as($n,$v,$type) {
  if ($v?type=$type) then $v
  else if ($v?type='array:#empty' and s:item($type)!='array:#empty' and starts-with(s:item($type),'array:')) then

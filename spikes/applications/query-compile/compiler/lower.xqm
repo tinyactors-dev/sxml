@@ -305,7 +305,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'square_array_constructor' return
    let $args:=for $x in $n/* return c:expr($x,$env,$ctx,ir:member($hint),''),
        $t:=if (starts-with($hint,'array:')) then ir:member($hint) else if (empty($args)) then '#empty' else s:common($args)
-   return ir:record($n,'array:'||$t,for $arg at $i in $args return s:as($n/*[$i],$arg,$t),true())
+   return map:put(ir:record($n,'array:'||$t,for $arg at $i in $args return s:as($n/*[$i],$arg,$t),true()),'member-count',count($args))
  case 'map_constructor' case 'direct_element_constructor' return
    let $map:=$tag='map_constructor',
        $entries:=if ($map) then $n/* else $n/direct_attribute,
@@ -631,12 +631,13 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
  else if ($fn='array:append' and starts-with($t,'array:') and count($args)=2) then
    arr:change($n,'append',$args,$ctx?interface)
  else if ($fn=('array:get','array:put','array:subarray','array:insert-before','array:remove') and starts-with($t,'array:') and
-      (if ($fn='array:subarray') then count($args)=(2,3) else count($args)=(if ($fn=('array:get','array:remove')) then 2 else 3))) then
+      (if ($fn=('array:get','array:subarray')) then count($args)=(2,3) else count($args)=(if ($fn=('array:get','array:remove')) then 2 else 3))) then
    let $op:=substring-after($fn,':'),
        $arg:=c:argument($args[2],<parameter type="integer" occurrence="{if ($op='remove') then 7 else 2}"/>,$ctx),
        $third:=if ($op='subarray' and count($args)=3) then c:argument($args[3],<parameter type="integer" occurrence="3"/>,$ctx) else $args[3],
        $parts:=($first,$arg,$third)
    return if ($parts?type='#error') then ir:val('#error',$parts?steps,ir:lit(0))
+          else if ($op='get' and count($parts)=3) then arr:default($n,$first,$arg,$third)
           else if ($op='remove') then arr:remove($n,$first,$arg,$ctx?interface)
           else if ($op=('put','insert-before')) then arr:change($n,$op,$parts,$ctx?interface)
           else arr:access($n,$op,$parts)
@@ -653,6 +654,12 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
         },$ctx?interface)
     return if ($filter) then m:publish($n,ir:val($t,($steps,$v?steps),$v?value),$ctx)
            else ir:val($v?type,($steps,$v?steps),$v?value)
+ else if ($fn=('map:get','map:contains') and m:is-table($t) and (count($args)=2 or ($fn='map:get' and count($args)=3))) then
+   let $arg:=c:argument($args[2],<parameter type="atomic" occurrence="2"/>,$ctx),
+       $key:=if ($arg?type='#atomized-node') then s:string(document{<key/>}/*,$arg) else $arg
+   return if ($key?type='#error') then map:put($key,'steps',($first?steps,$key?steps,$args[3]?steps))
+          else if (count($args)=3) then m:default($n,$first,$key,$args[3])
+          else m:operation($n,$fn,($first,$key))
  else if (m:is-table($t) and starts-with($fn,'map:')) then
     let $v:=m:operation($n,$fn,$args) return if ($fn=('map:put','map:remove')) then m:publish($n,$v,$ctx) else $v
  else if ($fn=('for-each','filter','for-each-pair','fold-left','fold-right','array:for-each','array:filter','array:for-each-pair','array:fold-left','array:fold-right') and $args[last()]?type='#function') then

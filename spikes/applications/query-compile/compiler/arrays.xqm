@@ -30,6 +30,17 @@ declare function arr:access($n,$op,$args) {
         <if><gt>{$length,$left}</gt>{$fail}</if>),ir:call('slice',($p,$offset,$length)))
 };
 
+declare function arr:default($n,$array,$index,$fallback) {
+ let $member:=ir:member($array?type),$known:=($index?value/self::literal/@value,$index?value/self::string/@value) ! xs:integer(.),
+     $slot:=ir:local($n,'index'),$i:=ir:reg($slot),
+     $found:=if ($member='#empty' or (exists($known) and ($known lt 1 or $known gt 4294967295))) then ir:lit(0)
+       else if (exists($known) and map:contains($array,'member-count')) then ir:lit(xs:integer($known le $array?member-count))
+       else <and>{$i}<le>{$i,ir:read($array?value,0)}</le></and>,
+     $pick:=s:choice($n,$found,ir:val($member,(),<index>{$array?value,$i}</index>),ir:use($fallback))
+ return map:put($pick,'steps',($array?steps,$index?steps,$fallback?steps,
+    <let name="{$slot}">{arr:index($index,0)}</let>,$pick?steps))
+};
+
 declare function arr:change($n,$op,$args,$interface) {
  let $source:=$args[1],$new:=$args[last()],$old:=ir:member($source?type),
      $member:=if ($old='#empty') then $new?type else s:common((ir:val($old,(),()),$new)),

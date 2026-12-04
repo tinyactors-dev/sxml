@@ -1,8 +1,10 @@
 <library>
   <function name="array_index" params="text negativeError">
     <if><eq><index><register name="text"/><literal value="1"/></index><literal value="45"/></eq>
+      <if><not><register name="negativeError"/></not><return><literal value="0"/></return></if>
       <return><fail><register name="negativeError"/></fail></return></if>
     <if><gt><call name="decimal_compare"><register name="text"/><string value="4294967295"/></call><literal value="1"/></gt>
+      <if><not><register name="negativeError"/></not><return><literal value="0"/></return></if>
       <return><fail><literal value="103"/></fail></return></if>
     <return><call name="integer_word"><register name="text"/></call></return>
   </function>

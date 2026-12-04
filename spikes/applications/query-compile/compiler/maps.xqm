@@ -116,20 +116,21 @@ declare function m:operation($n,$fn,$args) {
  let $t:=$args[1]?type,$item:=m:item($t),$keytype:=m:key($t),$values:=$args?value,$types:=$args?type,
      $steps:=$args?steps,$key:=deep-equal(tail($types),$keytype)
  return if ($fn='map:size' and count($args)=1) then ir:bind($n,'u32',$steps,ir:read($values[1],0))
- else if ($fn=('map:get','map:contains','map:remove') and count($args)=2 and $keytype=$m:text-keys and
+ else if ($fn=('map:get','map:contains','map:remove','#position') and count($args)=2 and $keytype=$m:text-keys and
           s:item($types[2])=$m:text-keys and s:item($types[2]) ne $keytype) then
     let $shape:=(if (starts-with($types[2],'seq:')) then 'seq:' else '')||$keytype
     return m:operation($n,$fn,($args[1],map:put($args[2],'type',$shape)))
- else if ($fn=('map:get','map:contains','map:remove') and count($args)=2 and
+ else if ($fn=('map:get','map:contains','map:remove','#position') and count($args)=2 and
       m:shared-keys($keytype,s:item($types[2])) and $keytype ne s:item($types[2]) and
       exists(v:join(($keytype,s:item($types[2]))))) then
     let $union:=v:join(($keytype,s:item($types[2]))),$table:=m:widen($args[1],$union,$item),
         $key:=s:as(document{<key/>}/*,$args[2],(if ($fn='map:remove') then 'seq:' else '')||$union)
     return m:operation($n,$fn,($table,$key))
- else if ($fn=('map:contains','map:get','map:remove') and count($args)=2 and
+ else if ($fn=('map:contains','map:get','map:remove','#position') and count($args)=2 and
     s:item($types[2])=($m:text-keys,'#qname',$m:numeric-keys,$cal:types,'bool') and s:item($types[2]) ne $keytype and
     ($fn='map:remove' or not(starts-with($types[2],'seq:')))) then
-    if ($fn='map:contains') then ir:val('bool',$steps,ir:lit(0))
+    if ($fn='#position') then ir:val('u32',$steps,ir:lit(0))
+    else if ($fn='map:contains') then ir:val('bool',$steps,ir:lit(0))
     else if ($fn='map:remove') then ir:val($t,$steps,$values[1])
     else ir:val('seq:#empty',$steps,<string value=""/>)
  else if ($fn='map:keys' and count($args)=1) then ir:bind($n,'seq:'||$keytype,$steps,ir:call('table_keys',$values))
@@ -144,10 +145,23 @@ declare function m:operation($n,$fn,$args) {
  else if ($fn='map:remove' and count($args)=2 and $types[2]=($keytype,'seq:'||$keytype,'seq:#empty')) then
    let $keys:=s:as($n,$args[2],'seq:'||$keytype)
    return ir:bind($n,$t,($args[1]?steps,$keys?steps),ir:call(m:symbol('table_remove',$keytype),($values[1],$keys?value)))
+ else if ($fn='#position' and $key) then ir:bind($n,'u32',$steps,ir:call(m:symbol('table_find',$keytype),$values))
  else if ($fn='map:contains' and $key) then ir:bind($n,'bool',$steps,<ne>{ir:call(m:symbol('table_find',$keytype),$values),ir:lit(0)}</ne>)
  else if ($fn='map:get' and $key) then ir:bind($n,if (starts-with($item,'seq:')) then $item else 'seq:'||$item,
    $steps,ir:call(m:symbol('table_get',$keytype),($values,ir:lit(xs:integer(starts-with($item,'seq:'))))))
  else error((),'Unsupported '||$fn||' for '||string-join($types,', '))
+};
+
+declare function m:default($n,$table,$key,$fallback) {
+ let $item:=m:item($table?type),
+     $pos:=m:operation(document{<lookup/>}/*,'#position',(ir:use($table),ir:use($key))),
+     $present:=if ($item='#empty') then ir:lit(0)
+       else if (map:contains($table,'literal-map') and $key?value/self::string and $key?type=$m:text-keys) then
+           ir:lit(xs:integer(map:contains($table?literal-map,string($key?value/@value))))
+       else $pos?value,
+     $row:=<index>{$table?value,$pos?value}</index>,
+     $pick:=s:choice($n,$present,ir:val($item,(),ir:read($row,1)),ir:use($fallback))
+ return map:put($pick,'steps',($table?steps,$key?steps,$fallback?steps,$pos?steps,$pick?steps))
 };
 
 declare function m:values($n,$table,$interface) {
