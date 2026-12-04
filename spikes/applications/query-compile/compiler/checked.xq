@@ -37,12 +37,20 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    return if ($g/@external='1') then local:typed($g,local:var('boundary'))
           else error((),'Unsupported checked global '||$g/@variable)
  case 'conditional' return <if_expression>{$args()}</if_expression>
+ case 'map' case 'filter' case 'quantified' return
+   if ($n/self::map and $n/@flags!='0') then error((),'Unsupported path or allowing-empty map')
+   else <iteration mode="{if ($n/self::quantified) then (if ($n/@every='1') then 'every' else 'some') else name($n)}">{
+     for $role in ('item','position','size')
+     let $id:=if ($n/self::quantified and $role='item') then $n/@slot else $n/@*[name()=$role]
+     where $id and $id!='0' return attribute {$role} {$slot($id)},
+     $args()}</iteration>
  case 'unary' return <unary_expression op="{$n/@op}">{$args()}</unary_expression>
  case 'cast' return local:call('xs:'||$n/@type,$args())
  case 'dynamic_call' return <dynamic_function_call>{local:expr($a,$unit,$stack)}<arguments>{tail($n/*) ! local:expr(.,$unit,$stack)}</arguments></dynamic_function_call>
  case 'binary' return
    let $op:=string($n/@op),$ops:=map{'add':'plus','subtract':'minus','multiply':'multiply','divide':'divide','integer_divide':'integer_divide','modulo':'modulo'}
-   return if ($op='concatenate') then local:call('concat',$args())
+   return if ($op='range') then <range_expression>{$args()}</range_expression>
+     else if ($op='concatenate') then local:call('concat',$args())
      else if (map:contains($ops,$op)) then <additive_expression op="{$ops($op)}">{$args()}</additive_expression>
      else if (starts-with($op,'value_') or starts-with($op,'general_')) then <comparison_expression op="{$op}">{$args()}</comparison_expression>
      else error((),'Unsupported checked operator '||$op)
@@ -56,10 +64,9 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
        local:expr($key,$unit,$stack),local:expr($n/*[$j+1],$unit,$stack)}</entry>
    }</map_constructor>
  case 'lookup' return
-   let $key:=local:expr($b,$unit,$stack)
-   return if ($key/self::decoded_string) then
-      <lookup_expression>{local:expr($a,$unit,$stack)}<key><name>{string($key)}</name></key></lookup_expression>
-   else error((),'Checked lookup requires a statically known record field')
+   let $key:=if ($b/self::absent) then <lookup_wildcard/> else local:expr($b,$unit,$stack)
+   return <lookup_expression>{local:expr($a,$unit,$stack)}<key>{
+      if ($key/self::decoded_string) then <ncname>{string($key)}</ncname> else $key}</key></lookup_expression>
  case 'static_call' return if ($n/@builtin) then
      local:call((if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||$n/@builtin,$args())
    else let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),

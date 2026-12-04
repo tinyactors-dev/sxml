@@ -1,5 +1,6 @@
 import module namespace c="urn:sxml:compiler:lower" at "lower.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
+import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 declare variable $manifest external;
@@ -19,7 +20,7 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
                     not(layout:declared($annotation,$types[$j],$i)))) then error((),'Parameter type disagrees with layout for '||$name)
                else if ($f/type_declaration and not(layout:declared($f/type_declaration,string($decl/@result),$i)))
                  then error((),'Return type disagrees with layout for '||$name)
-               else ir:require(c:expr($f/enclosed_expression,$local,$ctx,string($decl/@result),$name),string($decl/@result)),
+               else s:as($f,c:expr($f/enclosed_expression,$local,$ctx,string($decl/@result),$name),string($decl/@result)),
            $instructions:=($v?steps,<return>{$v?value}</return>)
        return <function name="user_{$decl/@name}" params="{string-join(for $j in 1 to count($params) return 'a'||$j,' ')}">{
          if ($f//function_call/*[1]=$name) then (<while>{ir:lit(1),$instructions}</while>,<return>{ir:lit(0)}</return>) else $instructions}</function>,

@@ -1,4 +1,17 @@
 <library>
+  <function name="integer_range" params="first last">
+    <let name="n"><literal value="0"/></let>
+    <if><ge><register name="last"/><register name="first"/></ge>
+      <set name="n"><add><sub><register name="last"/><register name="first"/></sub><literal value="1"/></add></set>
+    </if>
+    <let name="p"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <write><register name="p"/><register name="n"/></write><let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <write><add><add><register name="p"/><register name="i"/></add><literal value="1"/></add>
+        <add><register name="first"/><register name="i"/></add></write>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+    </while><return><register name="p"/></return>
+  </function>
   <function name="push_all" params="builder items">
     <let name="i"><literal value="0"/></let>
     <while><lt><register name="i"/><read><register name="items"/></read></lt>

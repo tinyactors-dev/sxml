@@ -1,0 +1,20 @@
+<cases>
+  <case name="focus-and-filter" language="xquery" result="seq:u32">
+    <body>for $x at $p in $s[. gt 0][position() lt last()] where $p ne 2 return ($p, $x)</body>
+  </case>
+  <case name="numeric-predicate" result="seq:u32"><body>$s[(., ())[1]]</body></case>
+  <case name="nested-focus" result="seq:u32"><body>$s ! (1 to .) ! (position(), ., last())</body></case>
+  <case name="singleton-map" result="seq:u32"><body>count($s) ! (., position(), last())</body></case>
+  <case name="vacuous-and-dependent" result="seq:bool">
+    <body>(some $x in $s satisfies $x eq 0, every $x in $s, $y in 1 to $x satisfies $y le $x)</body>
+  </case>
+  <case name="skip-erroring-tail" result="seq:bool">
+    <body>(some $x in (1,0) satisfies 1 idiv $x eq 1, every $x in (1,0) satisfies 1 idiv $x eq 2)</body>
+  </case>
+  <case name="branch-cardinality" result="seq:u32">
+    <body>$s ! (if (. gt 2) then (. , .) else if (. eq 2) then . else ())</body>
+  </case>
+  <case name="dependent-for" language="xquery" result="seq:u32"><body>for $x in $s, $y at $p in 1 to $x return ($y,$p)</body></case>
+  <case name="string-truth" result="seq:u32"><body>if ('' or 'x') then $s else ()</body></case>
+  <case name="end-of-word-range" result="seq:u32"><body>(4294967294 to 4294967295, 4294967295 to 3, 0 to 0)</body></case>
+</cases>

@@ -27,3 +27,6 @@ check:
 	compiler/tests/bootstrap.sh
 check-reference:
 	python3 test.py
+.PHONY: check-sequences
+check-sequences:
+	python3 compiler/tests/sequences.py
