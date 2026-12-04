@@ -3,7 +3,7 @@ declare function ir:reg($name) { <register name="{$name}"/> };
 declare function ir:lit($n) { <literal value="{$n}"/> };
 declare function ir:read($p,$offset) { <read>{if ($offset instance of xs:integer and $offset=0) then $p else <add>{$p,if ($offset instance of element()) then $offset else ir:lit($offset)}</add>}</read> };
 declare function ir:val($t,$s,$v) { map{'type':$t,'steps':$s,'value':$v} };
-declare function ir:use($v) { ir:val($v?type,(),$v?value) };
+declare function ir:use($v) { map:put($v,'steps',()) };
 declare function ir:local($n,$suffix) { 'r'||generate-id($n)||$suffix };
 declare function ir:bind($n,$t,$steps,$e) {
  let $v:=ir:local($n,'') return ir:val($t,($steps,<let name="{$v}">{$e}</let>),ir:reg($v))

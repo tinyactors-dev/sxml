@@ -20,7 +20,9 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      $slot:=function($id){ 'f'||$stack[last()]||'s'||$id }
  return switch(local-name($n))
  case 'atom' case 'global_read' return local:expr(exactly-one($n/*),$unit,$stack)
- case 'coerce' return local:typed($n,local:expr($a,$unit,$stack))
+ case 'coerce' return if (starts-with($n/@type,'signature-')) then
+   <function_coercion>{exactly-one($unit/signature[@id=$n/@type]),local:expr($a,$unit,$stack)}</function_coercion>
+   else local:typed($n,local:expr($a,$unit,$stack))
  case 'const' return
    let $v:=$unit/constant[@id=$n/@id]/*
    return if (empty($v)) then <parenthesized_expression/>
@@ -46,6 +48,19 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      $args()}</iteration>
  case 'unary' return <unary_expression op="{$n/@op}">{$args()}</unary_expression>
  case 'cast' return local:call('xs:'||$n/@type,$args())
+ case 'function_definition' case 'function_reference' return
+   if ($n/@builtin) then <named_function_reference>
+      <name>{(if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||$n/@builtin}</name>
+      <integer_literal>{$n/@arity/string()}</integer_literal></named_function_reference>
+   else
+   let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),
+       $params:=$f/parameters/parameter,$result:=exactly-one($unit/signature[@id=$f/@type]/result)
+   return if ($id=$stack or $f/@item!='0' or $f/captures/*[not(self::slot)]) then error((),'Unsupported recursive or focused function literal')
+   else <lambda>{
+     for $p at $i in $params return <parameter name="f{$id}s{$i}">{$p/@*}</parameter>,
+     for $s at $j in $f/captures/slot return <capture name="f{$id}s{count($params)+$j}" from="{$slot($s/@id)}"/>,
+     <enclosed_expression>{local:typed($result,local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,($stack,$id)))}</enclosed_expression>
+   }</lambda>
  case 'dynamic_call' return <dynamic_function_call>{local:expr($a,$unit,$stack)}<arguments>{tail($n/*) ! local:expr(.,$unit,$stack)}</arguments></dynamic_function_call>
  case 'binary' return
    let $op:=string($n/@op),$ops:=map{'add':'plus','subtract':'minus','multiply':'multiply','divide':'divide','integer_divide':'integer_divide','modulo':'modulo'}

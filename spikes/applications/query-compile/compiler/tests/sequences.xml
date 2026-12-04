@@ -1,4 +1,21 @@
 <cases>
+  <case name="captured-functions" result="seq:u32">
+    <body>let $n:=count($s), $f:=function($x as xs:integer) as xs:integer {$x + $n}
+          return (for-each($s,$f),filter($s,function($x){$x gt $n}), $f(3), $f(4),function-arity($f))</body>
+  </case>
+  <case name="positional-functions" result="seq:u32">
+    <body>(for-each($s,function($x,$i){($i,$x)}), for-each($s,count#1),
+           for-each-pair($s,(1,2,3),function($x,$y,$p){($x,$y,$p)}))</body>
+  </case>
+  <case name="fold-directions" result="seq:u32">
+    <body>let $step:=function($acc,$x){$acc * 10 + $x}
+          return (fold-left($s,0,$step),fold-right($s,0,function($x,$acc){$step($acc,$x)}))</body>
+  </case>
+  <case name="closure-factory" result="seq:u32">
+    <body>let $factory:=function($base){function($x){$x + $base}},
+              $first:=$factory(1),$second:=$factory(10)
+          return (for-each($s,$first), for-each($s,$second))</body>
+  </case>
   <case name="focus-and-filter" language="xquery" result="seq:u32">
     <body>for $x at $p in $s[. gt 0][position() lt last()] where $p ne 2 return ($p, $x)</body>
   </case>

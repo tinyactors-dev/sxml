@@ -49,8 +49,11 @@ declare function s:test($n,$v,$position,$interface) {
 };
 
 declare function s:iterate($n,$mode,$source,$callback,$interface) {
+ s:loop($n,$mode,$source,$callback,$interface,s:size($source))
+};
+declare function s:loop($n,$mode,$source,$callback,$interface,$size) {
  let $quantified:=$mode=('some','every'),$index:=ir:local($n,'index'),$i:=ir:reg($index),
-     $size:=s:size($source),$item:=s:at($source,$i),
+     $item:=s:at($source,$i),
      $out:=ir:local($n,'result'),$p:=ir:reg($out)
  return if ($source?type='seq:#empty') then
    if ($quantified) then ir:val('bool',$source?steps,ir:lit(xs:integer($mode='every'))) else $source

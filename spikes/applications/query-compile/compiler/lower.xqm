@@ -83,6 +83,23 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    let $v:=c:expr($a,$env,$ctx,$hint,$tail)
    return if (layout:fits($v?type,string($n/@item),string($n/@occurrence),$ctx?interface)) then $v else error((),'Unsupported conversion from '||$v?type||' to '||$n/@item)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
+ case 'named_function_reference' return
+   let $params:=for $i in 1 to xs:integer($b) return <parameter name="arg{$i}"/>,
+       $definition:=<lambda>{$params}<enclosed_expression><function_call>{$a}<arguments>{
+         $params ! <variable_reference><name>{string(@name)}</name></variable_reference>
+       }</arguments></function_call></enclosed_expression></lambda>
+   return c:expr($definition,$env,$ctx,'','')
+ case 'inline_function_expression' case 'lambda' return
+   let $lexical:=map:remove($env,('.','#position','#last')),
+       $captures:=fold-left($n/capture,$lexical,function($e,$capture){
+         map:put($e,string($capture/@name),$env(string($capture/@from)))}),
+       $params:=($n/parameter,$n/variable_name_and_type)
+   return map{'type':'#function','value':<function-item/>,'steps':(),'definition':$n,
+              'env':$captures,'arity':count($params)}
+ case 'function_coercion' return
+   let $v:=c:expr($b,$env,$ctx,'',''),$arity:=count($a/parameter)
+   return if ($v?type='#function' and $v?arity le $arity) then map:put($v,'signature',$a)
+          else error((),'Function coercion requires a statically known compatible arity')
  case 'variable_reference' case 'context_value_reference' return
    let $k:=if ($tag='context_value_reference') then '.' else string($a)
    return if (map:contains($env,$k)) then $env($k) else error((),'Unbound variable '||$k)
@@ -139,9 +156,13 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
        return ir:bind($n,ir:member($s?type),($s?steps,$j?steps),<index>{$s?value,$j?value}</index>)
      else error((),'Unknown field '||$s?type||'?'||string($key))
  case 'dynamic_function_call' return
-   let $s:=c:expr($a,$env,$ctx,'',''),$i:=ir:require(c:expr(exactly-one($b/*),$env,$ctx,'u32',''),'u32')
-   return if (starts-with($s?type,'array:')) then ir:bind($n,ir:member($s?type),($s?steps,$i?steps),<index>{$s?value,$i?value}</index>)
-          else error((),'Expected an array subscript')
+   let $s:=c:expr($a,$env,$ctx,'',''),$args:=$b/* ! c:expr(.,$env,$ctx,'','')
+   return if ($s?type='#function') then c:apply($s,$args,$ctx,false())
+          else if (starts-with($s?type,'array:')) then
+            let $i:=ir:require(exactly-one($args),'u32')
+            return ir:bind($n,ir:member($s?type),($s?steps,$i?steps),<index>{$s?value,$i?value}</index>)
+          else if (starts-with($s?type,'map:')) then m:operation($n,'map:get',($s,$args))
+          else error((),'Expected a callable item')
  case 'curly_array_constructor' return
    let $body:=c:expr($a,$env,$ctx,if (starts-with($hint,'array:')) then 'seq:'||ir:member($hint) else '','')
    return if (starts-with($body?type,'seq:')) then ir:val('array:'||ir:member($body?type),$body?steps,$body?value)
@@ -239,6 +260,10 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
  else if ($fn='map:entry' and $t='string' and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return ir:record($n,'map:'||$args[2]?type,$pair,true())
  else if (starts-with($t,'map:') and starts-with($fn,'map:')) then m:operation($n,$fn,$args)
+ else if ($fn=('for-each','filter','for-each-pair','fold-left','fold-right') and $args[last()]?type='#function') then
+   c:higher-order($n,$fn,$args,$ctx)
+ else if ($fn='function-arity' and count($args)=1 and $t='#function') then
+   ir:val('u32',$steps,ir:lit(if ($first?signature) then count($first?signature/parameter) else $first?arity))
  else if (not(c:accepts($fn,$args))) then error((),'Unsupported argument types or arity for '||$fn||'('||string-join($args?type,', ')||')')
  else switch($fn)
  case 'true' case 'false' return ir:val('bool',(),ir:lit(xs:integer($fn='true')))
@@ -282,4 +307,60 @@ declare function c:accepts($fn,$args) {
  case 'array:put' return starts-with($t,'array:') and deep-equal(tail($types),('u32',ir:member($t)))
  case 'array:subarray' return starts-with($t,'array:') and deep-equal(tail($types),('u32','u32'))
  default return false()
+};
+
+declare function c:apply($fn,$args,$ctx,$adjust) {
+ let $definition:=$fn?definition,$params:=($definition/parameter,$definition/variable_name_and_type),
+     $sig:=$fn?signature,$arity:=if ($sig) then count($sig/parameter) else $fn?arity,
+     $arg-ok:=function($v,$p) {
+       if ($p/@occurrence) then layout:fits($v?type,string($p/@type),string($p/@occurrence),$ctx?interface)
+       else if ($p/type_declaration) then layout:declared($p/type_declaration,$v?type,$ctx?interface)
+       else true()
+     }
+ return if (empty($definition) or (if ($adjust) then $arity gt count($args) else $arity ne count($args)) or
+   (some $i in 1 to count($params) satisfies not($arg-ok($args[$i],$params[$i]))) or
+   (some $i in 1 to count($sig/parameter) satisfies not($arg-ok($args[$i],$sig/parameter[$i]))))
+ then error((),'Unsupported call signature for specialized function')
+ else let $scope:=fold-left(1 to count($params),$fn?env,function($env,$i) {
+            map:put($env,string(($params[$i]/@name,$params[$i]/*[1])[1]),ir:use($args[$i]))}),
+          (: Each call site needs its own word locals, even for a reused closure. :)
+          $body:=document{$definition/enclosed_expression},
+          $v:=c:expr($body/*,$scope,$ctx,'',''),
+          $return:=$definition/type_declaration
+      return if (($return and not(layout:declared($return,$v?type,$ctx?interface))) or
+                 ($sig and not($arg-ok($v,$sig/result)))) then error((),'Unsupported specialized function result')
+             else map:put($v,'steps',($fn?steps,$args?steps,$v?steps))
+};
+
+declare function c:higher-order($n,$name,$args,$ctx) {
+ let $source:=$args[1],$fn:=$args[last()]
+ return if ($name=('for-each','filter') and count($args)=2) then
+   let $v:=s:iterate($n,if ($name='filter') then 'filter' else 'map',ir:use($source),function($item,$pos,$size){
+     let $v:=c:apply(ir:use($fn),($item,$pos),$ctx,true())
+     return if ($name='filter' and not($v?type=('bool','seq:bool','seq:#empty'))) then error((),'filter needs a boolean predicate')
+            else $v
+   },$ctx?interface)
+   return map:put($v,'steps',($args?steps,$v?steps))
+ else if ($name='for-each-pair' and count($args)=3) then
+   let $other:=$args[2],$n1:=s:size($source),$n2:=s:size($other),$limit:=ir:local($n,'limit')
+   return if (($source?type,$other?type)='seq:#empty') then
+     let $empty:=($source,$other)[?type='seq:#empty'][1] return map:put($empty,'steps',$args?steps)
+   else let $v:=s:loop($n,'map',ir:use($source),function($item,$pos,$size){
+             c:apply(ir:use($fn),($item,s:at($other,$pos?value),$pos),$ctx,true())
+           },$ctx?interface,ir:reg($limit))
+        return map:put($v,'steps',($args?steps,<let name="{$limit}">{$n1}</let>,
+          <if><lt>{$n2,ir:reg($limit)}</lt><set name="{$limit}">{$n2}</set></if>,$v?steps))
+ else if ($name=('fold-left','fold-right') and count($args)=3) then
+   let $init:=$args[2],$register:=ir:local($n,'acc'),$acc:=ir:val($init?type,(),ir:reg($register)),
+       $index:=ir:local($n,'index'),$i:=ir:reg($index),$right:=$name='fold-right',$size:=s:size($source),
+       $item:=s:at($source,$i)
+   return if ($source?type='seq:#empty') then map:put($init,'steps',$args?steps)
+   else let $step:=s:as($n,c:apply(ir:use($fn),if ($right) then ($item,$acc) else ($acc,$item),$ctx,true()),$init?type)
+     return ir:val($init?type,($args?steps,<let name="{$register}">{$init?value}</let>,
+       <let name="{$index}">{if ($right) then $size else ir:lit(0)}</let>,
+       <while>{if ($right) then $i else <lt>{$i,$size}</lt>,
+         if ($right) then () else <set name="{$index}"><add>{$i,ir:lit(1)}</add></set>,
+         $step?steps}<set name="{$register}">{$step?value}</set>{
+         if ($right) then <set name="{$index}"><sub>{$i,ir:lit(1)}</sub></set> else ()}</while>),$acc?value)
+ else error((),'Unsupported arity for '||$name)
 };
