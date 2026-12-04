@@ -2,6 +2,7 @@ module namespace op="urn:sxml:compiler:operators";
 import module namespace cal="urn:sxml:compiler:calendar" at "calendar.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace dec="urn:sxml:compiler:decimal" at "decimal.xqm";
+import module namespace cast="urn:sxml:compiler:casts" at "casts.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
@@ -55,6 +56,11 @@ declare function op:scalar($n,$name,$l,$r) {
    return ir:bind($n,$type,($l?steps,$r?steps),if ($cmp) then dec:compare($cmp,$l,$r)
      else if ($name='multiply') then ir:call('decimal_product',(dec:text($l),dec:text($r)))
      else ir:call('decimal_sum',(dec:text($l),dec:text($r),ir:lit(xs:integer($name='minus')))))
+ else if ($types=('f32','f64') and $types=('#integer','#decimal')) then
+   if ($cmp) then ir:bind($n,'bool',($l?steps,$r?steps),dec:compare-ieee($cmp,$l,$r))
+   else let $format:=if ($types='f64') then 'f64' else 'f32',
+            $operands:=for $v in ($l,$r) return if ($v?type=$format) then $v else cast:float($n,$v,$format)
+        return fp:binary($name,$operands[1],$operands[2])
  else if ($types=('f32','f64')) then fp:binary($name,$l,$r)
  else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))
  else if ($cmp and $l?type=('u32','bool')) then ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {$args})

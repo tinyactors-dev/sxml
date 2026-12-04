@@ -2,11 +2,12 @@ module namespace radix="urn:sxml:compiler:radix";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 
-declare function radix:finish($single,$field,$upper,$middle,$low,$negative) {
+declare function radix:finish($single,$field,$upper,$middle,$low,$negative,$order) {
  let $out:=ir:reg('out'),$sign:=<mul>{$negative,ir:lit(2147483648)}</mul>,
      $bottom:=<add><mul>{$middle,ir:lit(65536)}</mul>{$low}</add>,
      $exponent:=<mul>{$field,ir:lit(if ($single) then 8388608 else 1048576)}</mul>
- return (if ($single) then <write>{$out}<add>{$sign}<add>{$exponent,$bottom}</add></add></write>
+ return (if ($single) then () else <if>{ir:reg('track')}<write><add>{$out,ir:lit(2)}</add>{$order}</write></if>,
+         if ($single) then <write>{$out}<add>{$sign}<add>{$exponent,$bottom}</add></add></write>
          else (<write>{$out,$bottom}</write>,<write><add>{$out,ir:lit(1)}</add><add>{$sign}<add>{$exponent,$upper}</add></add></write>),
          <return>{$out}</return>)
 };
@@ -46,25 +47,25 @@ declare function radix:parser($single) {
      $next:=<set name="i"><add>{$i,$one}</add></set>,
      $get:=<index>{$text,$i}</index>,
      $bad:=<return><fail>{ir:lit(112)}</fail></return>,
-     $infinity:=radix:finish($single,$max,$z,$z,$z,$negative),
-     $zero:=radix:finish($single,$z,$z,$z,$z,$negative),
+     $infinity:=radix:finish($single,$max,$z,$z,$z,$negative,<mul>{$negative,$two}</mul>),
+     $zero:=radix:finish($single,$z,$z,$z,$z,$negative,<sub>{$two}<mul>{$negative,$two}</mul></sub>),
      $cmp:=ir:call('limb_compare',($num,$den)),
      $double-num:=<set name="num">{ir:call('limb_scale',($num,$two,$z))}</set>,
      $subtract:=<set name="num">{ir:call('limb_subtract',($num,$den))}</set>
  return (
  <function name="{$name}" params="source">
    <let name="out"><alloc>{if ($single) then $one else $two}</alloc></let>
-   <return>{ir:call($name||'_into',(ir:reg('out'),ir:reg('source')))}</return>
+   <return>{ir:call($name||'_into',(ir:reg('out'),ir:reg('source'),$z))}</return>
  </function>,
- <function name="{$name}_into" params="out source" scratch="local">
+ <function name="{$name}_into" params="out source track" scratch="local">
    <let name="text">{ir:call('normalize_space',ir:reg('source'))}</let><let name="size">{ir:read($text,0)}</let>
    <if><not>{$size}</not>{$bad}</if>
    <let name="negative"><eq><index>{$text,$one}</index>{ir:lit(45)}</eq></let>
    <let name="i"><add>{$negative}<eq><index>{$text,$one}</index>{ir:lit(43)}</eq></add></let>
    <if><eq><sub>{$size,$i}</sub>{ir:lit(3)}</eq>
-     <if>{radix:matches-three($text,$i,'INF'),$infinity}</if>
+     <if>{radix:matches-three($text,$i,'INF'),radix:finish($single,$max,$z,$z,$z,$negative,$one)}</if>
      <if><and><not>{$i}</not>{radix:matches-three($text,$i,'NaN')}</and>{
-       radix:finish($single,$max,if ($single) then $z else ir:lit(524288),if ($single) then ir:lit(64) else $z,$z,$z)}</if>
+       radix:finish($single,$max,if ($single) then $z else ir:lit(524288),if ($single) then ir:lit(64) else $z,$z,$z,ir:lit(3))}</if>
    </if>
    <!-- All binary64 rounding boundaries have fewer than 800 significant
         decimal digits, including the midpoint below the least subnormal.
@@ -103,7 +104,7 @@ declare function radix:parser($single) {
          <else><set name="exponent"><add><mul>{$exp,$ten}</mul>{$digit}</add></set></else></if>
      </while>
    </while>
-   <if><not>{ir:reg('sawDigit')}</not>{$bad}</if><if><not>{$saved}</not>{$zero}</if>
+   <if><not>{ir:reg('sawDigit')}</not>{$bad}</if><if><not>{$saved}</not>{radix:finish($single,$z,$z,$z,$z,$negative,$one)}</if>
    <if>{ir:reg('expNegative')}
      <if><ge>{$whole,$exp}</ge><set name="whole"><sub>{$whole,$exp}</sub></set>
        <else><set name="exponent"><sub>{$exp,$whole}</sub></set>
@@ -122,7 +123,7 @@ declare function radix:parser($single) {
        <if><gt>{ir:reg('shift'),ir:lit(324)}</gt>{$zero}</if><set name="point"><sub>{$point,ir:reg('shift')}</sub></set></else>
    </if>
    <set name="saved"><add>{$saved,ir:lit(400)}</add></set>
-   {radix:short($single)}
+   <if><not>{ir:reg('track')}</not>{radix:short($single)}</if>
    <if><not>{$num}</not><set name="num">{ir:call('lex_unsigned_limbs',ir:reg('short'))}</set></if>
    <let name="den">{ir:call('lex_unsigned_limbs',$one)}</let>
    <while><lt>{$saved,$point}</lt><set name="num">{ir:call('limb_scale',($num,$ten,$z))}</set><set name="saved"><add>{$saved,$one}</add></set></while>
@@ -151,12 +152,33 @@ declare function radix:parser($single) {
      <set name="low"><add><mul><mod>{$low,ir:lit(32768)}</mod>{$two}</mul>{$bit}</add></set>
    </while>
    {$double-num}<let name="round">{$cmp}</let>
-   <if><and>{ir:reg('round')}<not><and><eq>{ir:reg('round'),$one}</eq>
-     <not><add>{ir:reg('sticky')}<mod>{$low,$two}</mod></add></not></and></not></and>
+   <let name="up"><and>{ir:reg('round')}<not><and><eq>{ir:reg('round'),$one}</eq>
+     <not><add>{ir:reg('sticky')}<mod>{$low,$two}</mod></add></not></and></not></and></let>
+   <if>{ir:reg('up')}
      <set name="low"><add>{$low,$one}</add></set>
      <if><eq>{$low,ir:lit(65536)}</eq><set name="low">{$z}</set><set name="middle"><add>{$mid,$one}</add></set>
        <if><eq>{$mid,ir:lit(65536)}</eq><set name="middle">{$z}</set><set name="upper"><add>{$hi,$one}</add></set></if></if>
    </if>
-   {radix:finish($single,$field,$hi,$mid,$low,$negative)}
+   <let name="order">{$one}</let>
+   {if ($single) then () else <if>{ir:reg('track')}
+     <if><not><and><eq>{ir:read($num,0),$one}</eq><not><add>{ir:read($num,1),ir:reg('sticky')}</add></not></and></not>
+       <set name="order"><mul>{$two}<eq>{ir:reg('up'),$negative}</eq></mul></set></if></if>}
+   {radix:finish($single,$field,$hi,$mid,$low,$negative,ir:reg('order'))}
  </function>)
+};
+
+(: Direction of the discarded remainder distinguishes equality from a value
+ : strictly between adjacent doubles. Return 3 for an unordered pair. :)
+declare function radix:comparison() {
+ let $a:=ir:val('f64',(),ir:reg('rounded')),$b:=ir:val('f64',(),ir:reg('bits')),
+     $order:=ir:reg('order')
+ return <function name="decimal_ieee_order" params="text bits reverse" scratch="local">
+   <if>{fp:binary('value_not_equal',$b,$b)?value}<return>{ir:lit(3)}</return></if>
+   <let name="rounded"><alloc>{ir:lit(3)}</alloc></let>
+   <set name="rounded">{ir:call('lex_f64_into',($a?value,ir:reg('text'),ir:lit(1)))}</set>
+   <let name="order">{ir:read($a?value,2)}</let>
+   <if>{fp:binary('value_less',$a,$b)?value}<set name="order">{ir:lit(0)}</set></if>
+   <if>{fp:binary('value_greater',$a,$b)?value}<set name="order">{ir:lit(2)}</set></if>
+   <if>{ir:reg('reverse')}<return><sub>{ir:lit(2),$order}</sub></return></if><return>{$order}</return>
+ </function>
 };

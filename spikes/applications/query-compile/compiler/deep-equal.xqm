@@ -61,7 +61,7 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
  else if ($l=$r and $l='#qname') then d:bool(ir:eq('#qname',$x,$y))
  else if ($l=$r and $l=('bool','u32','string')) then d:bool(ir:eq($l,$x,$y))
  else if (($l,$r)=('#integer','#decimal') and (every $t in ($l,$r) satisfies $t=('#integer','#decimal','u32'))) then d:bool(dec:compare('eq',$a,$b))
- else if (($l,$r)=('#integer','#decimal') and ($l,$r)=('f32','f64')) then error((),'Floating equality requires exact radix conversion')
+ else if (($l,$r)=('#integer','#decimal') and ($l,$r)=('f32','f64')) then d:bool(dec:compare-ieee('eq',$a,$b))
  else if ($l=$fp:numbers and $r=$fp:numbers) then d:bool(fp:same-key($a,$b))
  else d:bool(ir:lit(0))
 };

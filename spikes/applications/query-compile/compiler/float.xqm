@@ -14,8 +14,8 @@ declare function fp:operand($v,$format) {
  else <fp-input type="{$v?type}" format="{$format}">{$v?value}</fp-input>
 };
 declare function fp:binary($op,$l,$r) {
- let $t:=($l?type,$r?type),$format:=if ($t='f64') then 'f64' else 'f32',
-     $bool:=starts-with($op,'value_') or starts-with($op,'general_')
+ let $t:=($l?type,$r?type),$bool:=starts-with($op,'value_') or starts-with($op,'general_'),
+     $format:=if ($t='f64' or ($bool and $t='u32')) then 'f64' else 'f32'
  return if (not(map:contains($fp:ops,$op)) or (some $i in $t satisfies not($i=('f32','f64','u32'))))
         then error((),'Unsupported floating operation '||$op||' for '||string-join($t,', '))
  else ir:val(if ($bool) then 'bool' else $format,($l?steps,$r?steps),

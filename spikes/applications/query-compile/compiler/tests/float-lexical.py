@@ -74,3 +74,36 @@ with TemporaryDirectory() as tmp:
                 assert list(map(float,actual[begin:begin+2])) == want, (width,text,want,actual)
             count += len(rows)
     print(f'{len(cases)} lexical inputs matched SXML and {count} exact IEEE midpoint cases passed on all three targets')
+
+    (app/'app.xml').write_text('<application><interface entry="run"><record name="Input">'
+        '<field name="text" type="string"/><field name="real" type="f64"/></record>'
+        '<function name="run" params="Input" result="seq:bool"/></interface><query source="main.xq"/></application>')
+    (app/'main.xq').write_text('''declare variable $text as xs:string external;
+        declare variable $real as xs:double external;
+        let $d:=xs:decimal($text), $f:=xs:float($real), $nan:=xs:double('NaN')
+        return ($d eq $real,$d lt $real,$d ge $real,$real gt $d,$real le $d,
+          $d eq $f,$d lt $f,$d gt $f,deep-equal($real,$d),atomic-equal($d,$real),
+          $d le $nan,$nan ge $d,$nan ne $d,$d lt xs:double('INF'),xs:double('-INF') lt $d,
+          16777217 gt xs:float(16777216),16777217 eq xs:float(16777216))''')
+    make(app, app/'out')
+    inputs, expected = [], []
+    with localcontext() as ctx:
+        ctx.prec = 2400
+        for value in [0.0,-0.0,0.1,-0.1,1.,-1.,float.fromhex('0x1p-1074'),
+                      float.fromhex('0x1p-1022'),float.fromhex('0x1.fffffffffffffp+1023')] + [
+                struct.unpack('>d',((rng.randrange(2047)<<52) | rng.getrandbits(52) |
+                             (rng.getrandbits(1)<<63)).to_bytes(8,'big'))[0] for _ in range(24)]:
+            exact = Decimal.from_float(value)
+            try:
+                single = Decimal.from_float(struct.unpack('>f',struct.pack('>f',value))[0])
+            except OverflowError:
+                single = Decimal('Infinity').copy_sign(exact)
+            epsilon = Decimal(1).scaleb(exact.adjusted()-820)
+            for d in (exact, exact-epsilon, exact+epsilon, -exact, Decimal(str(value))):
+                inputs.append({'text':format(d,'f'),'real':value})
+                expected.append([d==exact,d<exact,d>=exact,exact>d,exact<=d,
+                                 d==single,d<single,d>single,d==exact,d==exact,
+                                 False,False,True,True,True,True,False])
+    for row, got, want in zip(inputs,targets(app/'out',inputs),expected,strict=True):
+        assert got == want, (row,got,want)
+    print(f'{len(inputs)} mixed-radix comparisons matched the exact mathematical values on all three targets')

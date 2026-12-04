@@ -78,7 +78,9 @@ let $table-names:=distinct-values($body//table-ref/@name),
 return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
 else <draft><pool>{$pool?rows,$offsets}</pool><program entry="{$linked?entry}">
     {$errors,if ($observe) then ex:decoder($records) else (),m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),qn:library(),doc('decimals.xml')/library/function,
-     if ($body//call[@name=('lex_f32','lex_f64')]) then (doc('radix.xml')/library/function,
-       for $single in (true(),false()) where $body//call/@name=(if ($single) then 'lex_f32' else 'lex_f64') return radix:parser($single)) else (),
+     if ($body//call[@name=('lex_f32','lex_f64','decimal_ieee_order')]) then (doc('radix.xml')/library/function,
+       if ($body//call[@name='lex_f32']) then radix:parser(true()) else (),
+       if ($body//call[@name=('lex_f64','decimal_ieee_order')]) then radix:parser(false()) else (),
+       if ($body//call[@name='decimal_ieee_order']) then radix:comparison() else ()) else (),
      doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions}
     <constants words="{normalize-space(string-join(($words,$pool?rows/@words,$records/@words,$tables ! string(@words)),' '))}"/></program></draft>
