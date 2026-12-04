@@ -29,6 +29,84 @@
       <return><call name="slice"><register name="value"/><literal value="1"/><sub><read><register name="value"/></read><literal value="1"/></sub></call></return></if>
     <return><register name="value"/></return>
   </function>
+  <function name="integer_word" params="text">
+    <if><eq><index><register name="text"/><literal value="1"/></index><literal value="45"/></eq>
+      <return><fail><literal value="3"/></fail></return></if>
+    <let name="i"><literal value="0"/></let><let name="word"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="text"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <set name="word"><add><mul><register name="word"/><literal value="10"/></mul>
+        <sub><index><register name="text"/><register name="i"/></index><literal value="48"/></sub></add></set>
+    </while><return><register name="word"/></return>
+  </function>
+  <function name="integer_parse" params="source">
+    <!-- Decimal parsing validates signs, whitespace and digits. A decimal
+         point is forbidden even when the fractional part would be zero. -->
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="source"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <if><eq><index><register name="source"/><register name="i"/></index><literal value="46"/></eq>
+        <return><fail><literal value="112"/></fail></return></if>
+    </while><return><call name="decimal_parse"><register name="source"/></call></return>
+  </function>
+  <!-- Expand only the integer bits of an IEEE binary64 significand. Base
+       10^8 keeps a doubled limb plus carry within an unsigned word. -->
+  <function name="binary_integer_into" params="out exponent high low negative" scratch="local">
+    <let name="limbs"><alloc><add><div><register name="exponent"/><literal value="24"/></div><literal value="1"/></add></alloc></let>
+    <write><register name="limbs"/><literal value="1"/></write>
+    <let name="count"><literal value="1"/></let>
+    <let name="middle"><div><register name="low"/><literal value="65536"/></div></let>
+    <let name="tail"><mod><register name="low"/><literal value="65536"/></mod></let>
+    <while><register name="exponent"/>
+      <set name="high"><add><mul><register name="high"/><literal value="2"/></mul><div><register name="middle"/><literal value="32768"/></div></add></set>
+      <let name="carry"><div><register name="high"/><literal value="1048576"/></div></let>
+      <set name="high"><mod><register name="high"/><literal value="1048576"/></mod></set>
+      <set name="middle"><add><mul><mod><register name="middle"/><literal value="32768"/></mod><literal value="2"/></mul><div><register name="tail"/><literal value="32768"/></div></add></set>
+      <set name="tail"><mul><mod><register name="tail"/><literal value="32768"/></mod><literal value="2"/></mul></set>
+      <let name="i"><literal value="0"/></let>
+      <while><lt><register name="i"/><register name="count"/></lt>
+        <let name="at"><add><register name="limbs"/><register name="i"/></add></let>
+        <let name="value"><add><mul><read><register name="at"/></read><literal value="2"/></mul><register name="carry"/></add></let>
+        <write><register name="at"/><mod><register name="value"/><literal value="100000000"/></mod></write>
+        <set name="carry"><div><register name="value"/><literal value="100000000"/></div></set>
+        <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      </while>
+      <if><register name="carry"/><write><add><register name="limbs"/><register name="count"/></add><register name="carry"/></write>
+        <set name="count"><add><register name="count"/><literal value="1"/></add></set></if>
+      <set name="exponent"><sub><register name="exponent"/><literal value="1"/></sub></set>
+    </while>
+    <set name="count"><sub><register name="count"/><literal value="1"/></sub></set>
+    <let name="top"><call name="word_decimal"><read><add><register name="limbs"/><register name="count"/></add></read></call></let>
+    <let name="at"><add><register name="out"/><register name="negative"/></add></let>
+    <if><register name="negative"/><write><register name="at"/><literal value="45"/></write></if>
+    <copy-words><register name="at"/><register name="top"/><read><register name="top"/></read></copy-words>
+    <set name="at"><add><register name="at"/><read><register name="top"/></read></add></set>
+    <while><register name="count"/>
+      <set name="count"><sub><register name="count"/><literal value="1"/></sub></set>
+      <let name="limb"><read><add><register name="limbs"/><register name="count"/></add></read></let>
+      <set name="at"><add><register name="at"/><literal value="8"/></add></set>
+      <let name="j"><literal value="0"/></let>
+      <while><lt><register name="j"/><literal value="8"/></lt>
+        <write><sub><register name="at"/><register name="j"/></sub><add><literal value="48"/><mod><register name="limb"/><literal value="10"/></mod></add></write>
+        <set name="limb"><div><register name="limb"/><literal value="10"/></div></set>
+        <set name="j"><add><register name="j"/><literal value="1"/></add></set>
+      </while>
+    </while>
+    <write><register name="out"/><sub><register name="at"/><register name="out"/></sub></write>
+    <return><register name="out"/></return>
+  </function>
+  <function name="binary_integer" params="bits">
+    <let name="high"><read><add><register name="bits"/><literal value="1"/></add></read></let>
+    <let name="negative"><div><register name="high"/><literal value="2147483648"/></div></let>
+    <let name="field"><mod><div><register name="high"/><literal value="1048576"/></div><literal value="2048"/></mod></let>
+    <if><eq><register name="field"/><literal value="2047"/></eq><return><fail><literal value="157"/></fail></return></if>
+    <if><lt><register name="field"/><literal value="1023"/></lt><return><call name="word_decimal"><literal value="0"/></call></return></if>
+    <let name="exponent"><sub><register name="field"/><literal value="1023"/></sub></let>
+    <!-- 1/3 is an upper bound on log10(2). Allow leading digit and sign. -->
+    <let name="out"><alloc><add><div><register name="exponent"/><literal value="3"/></div><literal value="4"/></add></alloc></let>
+    <return><call name="binary_integer_into"><register name="out"/><register name="exponent"/><mod><register name="high"/><literal value="1048576"/></mod>
+      <read><register name="bits"/></read><register name="negative"/></call></return>
+  </function>
   <function name="decimal_integral" params="value upward">
     <let name="whole"><call name="decimal_whole_length"><register name="value"/></call></let>
     <if><eq><read><register name="value"/></read><register name="whole"/></eq><return><register name="value"/></return></if>

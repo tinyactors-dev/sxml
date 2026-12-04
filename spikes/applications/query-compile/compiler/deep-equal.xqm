@@ -60,8 +60,8 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
  else if ($l=$cal:types and $r=$cal:types and cal:matches($l,$r)) then d:bool(<eq><compare-words>{$x,$y,ir:lit(4)}</compare-words>{ir:lit(1)}</eq>)
  else if ($l=$r and $l='#qname') then d:bool(ir:eq('#qname',$x,$y))
  else if ($l=$r and $l=('bool','u32','string')) then d:bool(ir:eq($l,$x,$y))
- else if (($l,$r)='#decimal' and (every $t in ($l,$r) satisfies $t=('#decimal','u32'))) then d:bool(dec:compare('eq',$a,$b))
- else if (($l,$r)='#decimal' and ($l,$r)=('f32','f64')) then error((),'Floating and decimal equality requires exact radix conversion')
+ else if (($l,$r)=('#integer','#decimal') and (every $t in ($l,$r) satisfies $t=('#integer','#decimal','u32'))) then d:bool(dec:compare('eq',$a,$b))
+ else if (($l,$r)=('#integer','#decimal') and ($l,$r)=('f32','f64')) then error((),'Floating equality requires exact radix conversion')
  else if ($l=$fp:numbers and $r=$fp:numbers) then d:bool(fp:same-key($a,$b))
  else d:bool(ir:lit(0))
 };

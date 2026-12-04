@@ -7,6 +7,7 @@ import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
 import module namespace dist="urn:sxml:compiler:distinct" at "distinct.xqm";
 import module namespace cast="urn:sxml:compiler:casts" at "casts.xqm";
+import module namespace dec="urn:sxml:compiler:decimal" at "decimal.xqm";
 import module namespace con="urn:sxml:compiler:construct" at "constructors.xqm";
 import module namespace g="urn:sxml:compiler:globals" at "globals.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
@@ -99,7 +100,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'enclosed_expression' case 'parenthesized_expression' return
    if ($a) then c:expr($a,$env,$ctx,$hint,$tail)
    else ir:val('seq:#empty',(),<string value=""/>)
- case 'integer_literal' return if (xs:integer($n) ge 0 and xs:integer($n) le 4294967295) then ir:val('u32',(),ir:lit(xs:integer($n))) else error((),'Integer exceeds declared u32')
+ case 'integer_literal' return dec:integer-literal(xs:integer($n),())
  case 'expanded_qname' return map:put(ir:record($n,'#qname',for $k in ('uri','name','prefix')
    return ir:val('string',(),<string value="{string($n/@*[name()=$k])}"/>),false()),'qname',$n)
  case 'decoded_string' return ir:val('string',(),<string value="{string($n)}"/>)
@@ -108,10 +109,13 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'float_bits' return fp:literal($n,string($n/@format),tokenize(string($n),' ') ! xs:integer(.))
  case 'unary_expression' return
    let $v:=c:expr($a,$env,$ctx,$hint,''),$op:=($n/@op,if ($n/@detail='25') then 'minus' else if ($n/@detail='24') then 'plus' else ())[1]
-   return if ($op='plus' and $v?type=('u32','#decimal','f32','f64')) then $v
-     else if ($op='minus' and $v?type='#decimal') then
-       let $text:=$v?value,$len:=ir:read($text,0),$result:=ir:local($n,'negated')
-       return ir:val('#decimal',($v?steps,<let name="{$result}">{$text}</let>,
+   return if ($op='plus' and $v?type=('u32','#integer','#decimal','f32','f64')) then $v
+     else if ($op='minus' and ($v?type='u32' and $v?value/self::literal or $v?type='#integer' and $v?value/self::string)) then
+       dec:integer-literal(-xs:integer($v?value/@value),$v?steps)
+     else if ($op='minus' and $v?type=('u32','#integer','#decimal')) then
+       let $arg:=if ($v?type='u32') then s:as(document{<integer/>}/*,$v,'#integer') else $v,
+           $text:=$arg?value,$len:=ir:read($text,0),$result:=ir:local($n,'negated')
+       return ir:val($arg?type,($arg?steps,<let name="{$result}">{$text}</let>,
          <if><eq><index>{$text,ir:lit(1)}</index>{ir:lit(45)}</eq>
            <set name="{$result}">{ir:call('slice',($text,ir:lit(1),<sub>{$len,ir:lit(1)}</sub>))}</set>
            <else><if><not>{ir:call('string_eq',($text,<string value="0"/>))}</not>
@@ -323,15 +327,29 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    c:iterate($pred,'filter',$source,exactly-one($pred/*),$env,$ctx,$hint)})
  case 'range_expression' return
    let $bounds:=for $x in ($a,$b) return c:argument(c:expr($x,$env,$ctx,'u32',''),<parameter type="integer" occurrence="3"/>,$ctx)
-   return s:lift($n,$bounds,function($ends){ir:bind($n,'seq:u32',(),ir:call('integer_range',$ends?value))})
+   return s:lift($n,$bounds,function($ends){
+     if ($ends?type='#integer') then
+       let $builder:=ir:record($n,'builder',for $i in 1 to 3 return ir:val('u32',(),ir:lit(0)),false()),
+           $next:=ir:local($n,'rangeValue'),$word:=ir:reg($next),$end:=ir:local($n,'rangeEnd')
+       return ir:bind($n,'seq:#integer',($builder?steps,<let name="{$next}">{dec:text($ends[1])}</let>,
+           <let name="{$end}">{dec:text($ends[2])}</let>,
+           <if><le>{ir:call('decimal_compare',($word,ir:reg($end))),ir:lit(1)}</le>
+             <if><not><and><ge>{ir:call('decimal_compare',($word,<string value="-9223372036854775808"/>)),ir:lit(1)}</ge>
+               <le>{ir:call('decimal_compare',(ir:reg($end),<string value="9223372036854775807"/>)),ir:lit(1)}</le></and></not>
+               <let name="{ir:local($n,'rangeLimit')}"><fail>{ir:lit(123)}</fail></let></if></if>,
+           <while><le>{ir:call('decimal_compare',($word,ir:reg($end))),ir:lit(1)}</le>
+           {s:push($n,$builder?value,ir:val('#integer',(),$word))}
+           <set name="{$next}">{ir:call('decimal_sum',($word,<string value="1"/>,ir:lit(0)))}</set></while>),
+         ir:call('finish',$builder?value))
+     else ir:bind($n,'seq:u32',(),ir:call('integer_range',$ends?value))})
  case 'castable_expression' case 'cast_expression' case 'atomic_cast' return
    let $type:=if ($tag='atomic_cast') then string($n/@target) else substring-after(string($b/*),'xs:')
-   return if ($type=('boolean','decimal','QName','string','untypedAtomic','anyURI')) then
+   return if ($type=('boolean','integer','decimal','QName','string','untypedAtomic','anyURI')) then
      c:cast($n,c:expr($a,$env,$ctx,'',''),$type,$n/@optional='1' or $b/@flags='2',
             $n/@probe='1' or $tag='castable_expression',$ctx)
    else error((),'Unsupported cast target '||string($b/*))
  case 'function_call' return
-   if (string($a)=('xs:boolean','xs:decimal','xs:QName','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
+   if (string($a)=('xs:boolean','xs:integer','xs:decimal','xs:QName','xs:string','xs:untypedAtomic','xs:anyURI') and count($b/*)=1) then
      c:cast($n,c:expr($b/*,$env,$ctx,'',''),substring-after(string($a),'xs:'),true(),false(),$ctx)
    else if (string($a)=('QName','fn:QName') and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
       let $value:=try {
@@ -358,7 +376,7 @@ declare function c:gather($n,$env,$ctx,$hint) {
      $args:=$n/* ! c:expr(.,$env,$ctx,$hint,'')
  let $t:=s:join-type($args)
  return ir:bind($n,'seq:'||$t,($builder?steps,for $arg at $i in $args
-    let $v:=if (v:is($t) and not($arg?type=('#error','seq:#empty'))) then
+    let $v:=if ((v:is($t) or $t='#integer') and not($arg?type=('#error','seq:#empty'))) then
            s:as($n/*[$i],$arg,(if (starts-with($arg?type,'seq:')) then 'seq:' else '')||$t) else $arg
     return ($v?steps,s:push($n/*[$i],$builder?value,$v))),ir:call('finish',$builder?value))
 };
@@ -418,6 +436,7 @@ declare function c:cast($n,$source,$target,$optional,$probe,$ctx) {
        if ($target='boolean') then cast:boolean-item($n,$item,$ctx?interface)
        else if ($target='QName') then cast:qname($n,$item,qn:bindings($n/scope,$ctx?namespaces),'cast')
        else if ($target='decimal') then cast:decimal($n,$item)
+       else if ($target='integer') then cast:integer($n,$item)
        else if ($target='anyURI') then cast:uri($n,$item)
        else if ($probe) then ir:val('string',$item?steps,<string value=""/>)
        else let $str:=s:string($n,$item)
@@ -664,7 +683,8 @@ declare function c:integral-or-abs($n,$fn,$one) {
  let $t:=$one?type
  return if ($t='u32') then $one
  else if ($t=('f32','f64')) then fp:unary($fn,$one)
- else if ($t='#decimal') then ir:bind($n,$t,$one?steps,
+ else if ($t='#integer' and $fn!='abs') then $one
+ else if ($t=('#integer','#decimal')) then ir:bind($n,$t,$one?steps,
    if ($fn='abs') then ir:call('decimal_abs',$one?value)
    else ir:call('decimal_integral',($one?value,ir:lit(xs:integer($fn='ceiling')))))
  else if (v:is($t)) then v:dispatch(ir:local($n,'unaryNumeric'),$one,$t,function($part){

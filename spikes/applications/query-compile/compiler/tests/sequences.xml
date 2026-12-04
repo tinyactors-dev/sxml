@@ -96,6 +96,29 @@
       try {error($a)} catch Q{urn:t}a {'recovered'} finally {try {error($b)} catch * {()}}
     )
   ]]></body></case>
+  <case name="signed-wide-integers" result="seq:string"><body><![CDATA[
+    let $n:=count($s), $wide:=9007199254740993123456789012345,
+        $i:=if ($n eq 0) then $wide else $n, $neg:= -$i,
+        $chain:=($n,$neg,$wide,0)
+    return (string($i),string($neg),string(-$neg),string($wide * $neg + $n),
+      string(abs($neg) instance of xs:integer),string(floor($neg) eq $neg),string(ceiling($wide) eq $wide),
+      string(deep-equal(($wide,$n),($wide,xs:integer(string($n))))),
+      string(xs:integer(xs:decimal('-92.99'))),string(xs:integer(xs:decimal('0.1'))),
+      string($wide + 0.125),string($wide gt $n),string(boolean($neg)), $chain ! string(.),
+      string(1 - 5),string(4294967295 + 1),string(4294967295 * 4294967295),
+      (4294967295 to 4294967297) ! string(.),(-2 to $n) ! string(.),
+      distinct-values(($neg,0,$neg,0)) ! string(.),
+      string(concat('-',$n) castable as xs:integer),
+      string(concat($n,'.0') castable as xs:integer))
+  ]]></body></case>
+  <case name="wide-integer-ranges" result="seq:string" language="xquery"><body><![CDATA[
+    let $max:=9223372036854775807, $past:=$max + 1,
+        $min:= -$past,$below:=$min - 1
+    return ((($max - 1) to $max) ! string(.),($min to ($min + 1)) ! string(.),
+      string(empty($past to $max)),string(empty($min to $below)),
+      try {($past to $past) ! string(.)} catch err:FOAR0002 {'upper bound'},
+      try {($below to $min) ! string(.)} catch err:FOAR0002 {'lower bound'})
+  ]]></body></case>
   <case name="numeric-floor-ceiling-abs" result="seq:bool"><body><![CDATA[
     let $n:=count($s), $f:=xs:float($n) - xs:float('0.25'), $d:=xs:double($n) - xs:double('0.75'),
         $mixed:=if ($n mod 2 eq 0) then $f else $n

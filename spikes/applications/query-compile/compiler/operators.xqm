@@ -49,12 +49,12 @@ declare function op:scalar($n,$name,$l,$r) {
  else if ($name='divide' and (every $t in $types satisfies $t='u32')) then
    if ($r?value/self::literal[@value='0']) then ir:bind($n,'#error',($l?steps,$r?steps),<fail>{ir:lit(105)}</fail>)
    else ir:bind($n,'#decimal',($l?steps,$r?steps),ir:call('decimal_quotient',$args))
- else if ($cmp and $types='#decimal' and (every $t in $types satisfies $t=('#decimal','u32'))) then
-   ir:bind($n,'bool',($l?steps,$r?steps),dec:compare($cmp,$l,$r))
- else if ($name=('plus','minus') and $types='#decimal' and (every $t in $types satisfies $t=('#decimal','u32'))) then
-   ir:bind($n,'#decimal',($l?steps,$r?steps),ir:call('decimal_sum',(dec:text($l),dec:text($r),ir:lit(xs:integer($name='minus')))))
- else if ($name='multiply' and $types='#decimal' and (every $t in $types satisfies $t=('#decimal','u32'))) then
-   ir:bind($n,'#decimal',($l?steps,$r?steps),ir:call('decimal_product',(dec:text($l),dec:text($r))))
+ else if ($types=('#integer','#decimal') and (every $t in $types satisfies $t=('#integer','#decimal','u32')) and
+          ($cmp or $name=('plus','minus','multiply'))) then
+   let $type:=if ($cmp) then 'bool' else if ($types='#decimal') then '#decimal' else '#integer'
+   return ir:bind($n,$type,($l?steps,$r?steps),if ($cmp) then dec:compare($cmp,$l,$r)
+     else if ($name='multiply') then ir:call('decimal_product',(dec:text($l),dec:text($r)))
+     else ir:call('decimal_sum',(dec:text($l),dec:text($r),ir:lit(xs:integer($name='minus')))))
  else if ($types=('f32','f64')) then fp:binary($name,$l,$r)
  else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))
  else if ($cmp and $l?type=('u32','bool')) then ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {$args})
@@ -65,6 +65,9 @@ declare function op:scalar($n,$name,$l,$r) {
    let $v:=if ($cmp=('eq','ne')) then ir:call('string_eq',$args) else ir:call('string_compare',$args)
    return ir:bind($n,'bool',($l?steps,$r?steps),
        if ($cmp='eq') then $v else if ($cmp='ne') then <not>{$v}</not> else element {$cmp} {$v,ir:lit(1)})
+ else if ($math=('add','sub','mul') and $l?type='u32' and (every $a in $args satisfies exists($a/self::literal))) then
+   let $a:=xs:integer($args[1]/@value),$b:=xs:integer($args[2]/@value)
+   return dec:integer-literal(if ($math='add') then $a+$b else if ($math='sub') then $a - $b else $a*$b,($l?steps,$r?steps))
  else if ($math and $l?type='u32') then ir:bind($n,'u32',($l?steps,$r?steps),element {$math} {$args})
  else error((),'Unsupported '||$name||' on '||$l?type)
 };

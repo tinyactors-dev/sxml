@@ -5,7 +5,7 @@ import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 declare function layout:fits($layout,$item,$occ,$interface) {
  let $vector:=starts-with($layout,'seq:'),
      $member:=if ($vector) then substring-after($layout,':') else $layout,
-     $kind:=if ($member='u32') then 'integer' else if ($member='bool') then 'boolean'
+     $kind:=if ($member=('u32','#integer')) then 'integer' else if ($member='bool') then 'boolean'
             else if (starts-with($member,'#utc-')) then substring-after($member,'#utc-')
             else if ($member='#decimal') then 'decimal' else if ($member='#untyped') then 'untypedAtomic' else if ($member='#ncname') then 'NCName' else if ($member='#uri') then 'anyURI' else if ($member='#qname') then 'qname' else if ($member='#atomized-node') then 'atomic' else if ($member='#document') then 'document' else if ($member='#node') then 'node'
             else if ($member='#function') then 'function' else if ($member='f32') then 'float' else if ($member='f64') then 'double'

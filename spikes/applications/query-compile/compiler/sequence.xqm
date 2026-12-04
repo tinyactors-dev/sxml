@@ -38,6 +38,7 @@ declare function s:join-type($values) {
  return if (empty($types)) then '#empty'
         else if (deep-equal(sort($types),('#document','#node'))) then '#node'
         else if (count($types)=1) then $types
+        else if (every $t in $types satisfies $t=('u32','#integer')) then '#integer'
         else if (exists(v:join($types))) then v:join($types)
         else if (every $t in $types satisfies starts-with($t,'array:')) then
           let $nonempty:=$types[. ne 'array:#empty']
@@ -51,6 +52,14 @@ declare function s:as($n,$v,$type) {
  else if (($type='#node' and $v?type='#document') or ($type='seq:#node' and $v?type='seq:#document')) then map:put($v,'type',$type)
  else if ($type='seq:#node' and $v?type='#document') then s:as($n,map:put($v,'type','#node'),$type)
  else if (starts-with($type,'seq:') and $v?type='seq:#empty') then ir:val($type,$v?steps,$v?value)
+ else if (s:item($v?type)=('u32','#integer') and s:item($type)=('u32','#integer') and s:item($v?type)!=s:item($type)) then
+    let $target:=s:item($type),
+        $convert:=function($item){ir:bind(document{<integer/>}/*,$target,$item?steps,
+          if ($target='#integer') then dec:text($item) else ir:call('integer_word',$item?value))}
+    return if (starts-with($v?type,'seq:') and starts-with($type,'seq:')) then
+      s:iterate($n,'map',$v,function($item,$p,$size){$convert($item)},())
+    else if (starts-with($v?type,'seq:')) then $convert(s:as($n,$v,s:item($v?type)))
+    else s:as($n,$convert($v),$type)
  else if ((v:is(s:item($type)) or v:is(s:item($v?type))) and s:item($type) ne s:item($v?type) and $v?type ne '#error') then
     let $from:=s:item($v?type),$to:=s:item($type)
     return if (starts-with($v?type,'seq:')) then
@@ -78,7 +87,7 @@ declare function s:test-item($v,$position,$interface) {
  else if ($t='bool') then $word
  else if ($t=('#document','#node') or $interface/record[@name=$t]/@element) then ir:lit(1)
  else if ($t=('string','#uri','#ncname','#untyped')) then <ne>{ir:read($word,0),ir:lit(0)}</ne>
- else if ($t='#decimal') then
+ else if ($t=('#integer','#decimal')) then
    if ($position) then dec:compare('eq',$v,ir:val('u32',(),$position)) else <not>{ir:call('string_eq',($word,<string value="0"/>))}</not>
  else if ($t='u32') then if ($position) then <eq>{$word,$position}</eq> else <ne>{$word,ir:lit(0)}</ne>
  else if ($t=('f32','f64')) then
@@ -149,7 +158,7 @@ declare function s:edge($n,$name,$v) {
 declare function s:string($n,$v) {
  let $out:=ir:local($n,'text'),$t:=$v?type
  return if (v:is($t)) then v:dispatch($out||'Union',$v,'string',function($a){s:string($n,$a)})
- else if ($t=('string','#uri','#ncname','#untyped','#decimal')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
+ else if ($t=('string','#uri','#ncname','#untyped','#integer','#decimal')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
  else if ($t=('#node','#document','#atomized-node')) then ir:val('string',$v?steps,ir:read(ir:read($v?value,0),5))
  else if ($t=$cal:types) then cal:string($n,$v)
  else if ($t='#qname') then
@@ -180,6 +189,7 @@ declare function s:join($source,$separator,$interface) {
 declare function s:common($values) {
  let $types:=distinct-values($values?type)[. ne '#error']
  return if (empty($types)) then '#error' else if (count($types)=1) then $types
+        else if (every $t in $types satisfies $t=('u32','#integer')) then '#integer'
         else if (every $t in $types satisfies starts-with($t,'array:')) then s:join-type($values)
         else if (exists(v:join($types))) then v:join($types)
         else 'seq:'||s:join-type($values[?type ne '#error'])

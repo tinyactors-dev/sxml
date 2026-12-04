@@ -1,8 +1,12 @@
 module namespace dec="urn:sxml:compiler:decimal";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 
+declare function dec:integer-literal($value,$steps) {
+ if ($value ge 0 and $value le 4294967295) then ir:val('u32',$steps,ir:lit($value))
+ else ir:val('#integer',$steps,<string value="{$value}"/>)
+};
 declare function dec:text($v) {
- if ($v?type='#decimal') then $v?value
+ if ($v?type=('#integer','#decimal')) then $v?value
  else if ($v?type='u32') then ir:call('word_decimal',$v?value)
  else error((),'Expected an exact decimal operand')
 };

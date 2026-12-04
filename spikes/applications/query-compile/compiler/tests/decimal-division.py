@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import random
+import struct
 import sys
 import tempfile
 
@@ -54,3 +55,21 @@ with tempfile.TemporaryDirectory() as tmp:
     for pair, got, want in zip(decimals, actual, expected, strict=True):
         assert got == want, (pair, got, want)
     print(f'{len(decimals)} decimal operand pairs agreed on sums, differences and products across all targets')
+
+    (app / 'app.xml').write_text('<application><interface entry="run"><function name="run" '
+        'params="f64" result="seq:string"/></interface><query source="main.xq"/></application>')
+    (app / 'main.xq').write_text('declare variable $x as xs:double external; '
+        '(string(xs:integer($x)), try {string(xs:integer(xs:float($x)))} catch err:FOCA0002 {"infinity"})')
+    make(app, app / 'out')
+    floats = [0.0, -0.0, 0.9999999999999999, -1.9999999999999998,
+              float.fromhex('0x1.fffffffffffffp+1023')]
+    for exponent in range(2047):
+        bits = rng.getrandbits(1) << 63 | exponent << 52 | rng.getrandbits(52)
+        floats.append(struct.unpack('>d', bits.to_bytes(8,'big'))[0])
+    for x, got in zip(floats, targets(app / 'out', floats), strict=True):
+        try:
+            single = str(int(struct.unpack('>f', struct.pack('>f', x))[0]))
+        except OverflowError:
+            single = 'infinity'
+        assert got == [str(int(x)), single], (x, got)
+    print(f'{len(floats)} IEEE inputs across every finite binary64 exponent truncated exactly on all three targets')

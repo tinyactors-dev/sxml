@@ -143,7 +143,7 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'cast' case 'castable' return if ($n/self::cast and $n/precomputed/qname) then local:constant($n/precomputed/qname)
    else if ($n/@type='qname') then <atomic_cast target="QName" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{
      local:expr($a,$unit,$stack),local:qname-scope($n,$unit)}</atomic_cast>
-   else if ($n/@type=('boolean','decimal','string','anyURI','untypedAtomic')) then
+   else if ($n/@type=('boolean','integer','decimal','string','anyURI','untypedAtomic')) then
     <atomic_cast target="{$n/@type}" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</atomic_cast>
     else if ($n/self::castable) then <unsupported reason="Unsupported castability target {$n/@type}"/>
     else local:call('xs:'||$n/@type,$args())
