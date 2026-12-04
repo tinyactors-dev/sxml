@@ -13,7 +13,7 @@ import json
 import os
 import re
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 import subprocess as sp
 import tempfile
 from xml.etree import ElementTree as E
@@ -213,6 +213,25 @@ def run_set(path,work,report,target,timeout=None):
         if uri not in packaged:
             E.SubElement(manifest.find('interface'),'resource',uri=uri,source=str(file))
             packaged.add(uri)
+            if file.suffix=='.xml':
+                # The native oracle opens catalog-local DTDs and XIncludes.
+                # Give the closed application those same fixture resources.
+                from lxml import etree
+                try:
+                    parsed=etree.parse(str(file),etree.XMLParser(load_dtd=False,resolve_entities=False,no_network=True))
+                except etree.XMLSyntaxError:
+                    parsed=None
+                if parsed is not None:
+                    refs=[(uri,parsed.docinfo.system_url)]
+                    refs.extend((inc.base or uri,inc.get('href')) for inc in
+                                parsed.iter('{http://www.w3.org/2001/XInclude}include'))
+                    for base,href in refs:
+                        if not href:continue
+                        base=Path(base).as_uri() if base.startswith('/') else base
+                        target=urlsplit(urljoin(base,href))
+                        if target.scheme=='file' and not target.netloc:
+                            companion=Path(unquote(target.path)).resolve()
+                            if companion.is_relative_to(ROOT.resolve()) and companion.is_file():expose(companion)
         return 'doc('+xq(uri)+')'
     def environment(expr,bindings,context):
         if bindings:expr=''.join(bindings)+'return ('+expr+')'

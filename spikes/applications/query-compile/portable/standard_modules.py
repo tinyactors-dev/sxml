@@ -52,7 +52,7 @@ def providers(n):
     if namespace != 'fn':
         return
     from .resources import TEXT_READS
-    if name in TEXT_READS:
+    if name in (*TEXT_READS,'doc','doc-available'):
         yield 'uris', ('uri-internal','text-resource-uri',2)
         if name == 'csv-doc':
             yield 'csv', ('fn','parse-csv',arity)

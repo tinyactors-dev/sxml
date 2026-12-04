@@ -37,18 +37,6 @@ class EmbeddedResources:
             if path.is_relative_to(self.root):return path
         return None
 
-    def document(self,uri,path):
-        if uri not in self.documents:
-            if not path.is_file():
-                self.documents[uri]={'error':'FODC0002'}
-            else:
-                literal='"'+uri.replace('&','&amp;').replace('"','""')+'"'
-                query=Path(__file__).with_name('static-document.xq').read_text()
-                query+='serialize(try {map{"tree":local:row(doc('+literal+'),true())}} catch * {map{"error":local-name-from-QName($err:code)}},{"method":"json"})'
-                from .static_documents import project_document
-                self.documents[uri]=project_document(query,{uri:path,**self.aliases})
-        return self.documents[uri]
-
     @staticmethod
     def evaluate(query):
         with tempfile.TemporaryDirectory() as tmp:
@@ -71,23 +59,6 @@ class EmbeddedResources:
         return self.results[key]
 
 
-def document(c,b,name,uri,asset):
-    from .static_documents import materialize
-    parsed=c.assets.document(uri,asset)
-    if name=='doc-available':return value(b,BOOL,lit(int('tree' in parsed)))
-    if 'error' in parsed:return b.bind(op('fail',c.error_number(parsed['error'])))
-    if uri not in c.document_loaders:
-        symbol='loadDocument'+str(len(c.document_loaders));c.document_loaders[uri]=symbol
-        fn=c.helper(symbol,['state']);pool=field(c.state,len(c.gs)+1)
-        key=c.string(uri);entry=fn.bind(pool)
-        loop=fn.child(node('while',entry))
-        result(loop.branch(eq(data(entry),key)),field(entry,2));loop.set(entry,read(entry))
-        seq=materialize(c,fn,parsed['tree'],prepare_source=True,base=uri)
-        fn.write(c.state,lit(len(c.gs)+1),fn.record([pool,key,seq]))
-        result(fn,seq)
-    return b.bind(call(c.document_loaders[uri],c.state))
-
-
 def document_uri(c,b,s):
     out=b.bind(c.empty);supplied=b.branch(read(s));it=single(supplied,s)
     entry=supplied.bind(field(c.state,len(c.gs)+1))
@@ -100,14 +71,14 @@ def document_uri(c,b,s):
 
 def specialize(c,b,n,name,args):
     if not c.assets or not args or len(args)>2:return None
-    if name in ('doc','doc-available','unparsed-binary') and len(args)!=1:return None
+    if name=='unparsed-binary' and len(args)!=1:return None
     def constant(arg):
         members=c.known_sequences.get(arg.get('value'))
         if members is not None and len(members)==1 and members[0].tag in ('string','anyURI'):
             return bytes.fromhex(members[0].get('hex')).decode()
         return None
     if args[0].get('value')==c.empty.get('value') and args[0].tag=='literal':
-        return value(b,BOOL,lit(0)) if name in ('unparsed-text-available','doc-available') else c.empty
+        return value(b,BOOL,lit(0)) if name=='unparsed-text-available' else c.empty
     href=constant(args[0])
     if href is None:return None
     module=int(n.get('module','0')) or c.module
@@ -116,8 +87,6 @@ def specialize(c,b,n,name,args):
     if path is None and name in TEXT_READS:
         return unavailable(c,b,name)
     need(path is not None,'resource '+repr(href)+' requires a packaged local file or a resource binding')
-    if name in ('doc','doc-available') and len(args)==1:
-        return document(c,b,name,urljoin(base,href),path)
     encoding=None
     if len(args)==2 and name not in ('json-doc','csv-doc'):
         encoding=constant(args[1])

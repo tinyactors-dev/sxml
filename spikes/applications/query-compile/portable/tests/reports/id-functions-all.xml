@@ -1,0 +1,79 @@
+<conformance revision="f7bae7b0b2eb28969fd056002534bbc3d874506f" targets="all" passed="49" failed="0" skipped="71" optimization="0">
+  <suite name="fn/element-with-id" passed="0" failed="0" skipped="5">
+    <skipped case="fn-element-with-id-1">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-element-with-id-2">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-element-with-id-3">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-element-with-id-4">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-element-with-id-5">environment requires a resource or unsupported context</skipped>
+  </suite>
+  <suite name="fn/id" passed="19" failed="0" skipped="42">
+    <skipped case="K2-SeqIDFunc-4">standalone module_import</skipped>
+    <skipped case="K2-SeqIDFunc-5">standalone module_import</skipped>
+    <skipped case="K2-SeqIDFunc-6">standalone module_import</skipped>
+    <skipped case="K2-SeqIDFunc-7">standalone module_import</skipped>
+    <skipped case="fn-id-1">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-10">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-11">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-12">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-13">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-14">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-15">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-16">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-17">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-18">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-19">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-20">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-21">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-23">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-4">standalone module_import</skipped>
+    <skipped case="fn-id-5">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-6">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-7">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-8">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-9">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-10">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-11">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-12">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-13">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-14">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-15">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-16">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-17">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-18">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-19">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-20">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-21">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-23">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-5">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-6">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-7">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-8">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-id-dtd-9">environment requires a resource or unsupported context</skipped>
+  </suite>
+  <suite name="fn/idref" passed="30" failed="0" skipped="24">
+    <skipped case="fn-idref-10">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-11">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-12">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-13">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-14">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-15">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-16">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-17">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-18">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-19">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-20">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-21">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-23">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-30">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-31">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-32">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-33">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-34">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-4">standalone module_import</skipped>
+    <skipped case="fn-idref-5">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-6">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-7">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-8">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-idref-9">environment requires a resource or unsupported context</skipped>
+  </suite>
+</conformance>

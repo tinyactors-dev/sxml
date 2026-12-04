@@ -209,7 +209,9 @@ For each residual map construction, native C and core Wasm call `app_map_store(w
 
 ## Bundled resources
 
-A literal URI supplied to `doc`, `doc-available`, `unparsed-text`, `unparsed-text-lines`, `unparsed-text-available`, `unparsed-binary` or `json-doc` can resolve to a file packaged with the app. Relative references use the calling module's static base URI. For another logical URI, add a binding in the application's interface.
+A literal URI supplied to `doc`, `doc-available`, `unparsed-text`, `unparsed-text-lines`, `unparsed-text-available`, `unparsed-binary` or `json-doc` can resolve to a file packaged with the app. Relative references use the calling module's static base URI. At runtime, `doc` and `doc-available` can select any manifest resource or document discovered through a literal read. Repeated reads preserve XDM identity for equivalent options. A closed options map can request DTD validation, external entities, XInclude, or whitespace stripping during packaging. Declare companion resources using their resolved logical URIs. [Offline document tests](tests/document_reads.py)
+
+For another logical URI, add a binding in the application's interface.
 
 ```xml
 <resource uri="https://example.test/records" source="data/records.json"/>

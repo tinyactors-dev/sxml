@@ -78,6 +78,10 @@ class Compiler:
         self.unit,self.program,self.lower=unit,program,lower
         self.assets=assets
         self.document_loaders={}
+        self.document_preparation={}
+        self.document_choices=[]
+        self.implicit_documents={}
+        self.literal_maps={}
         self.fns={n.get('id'):n for n in unit.findall('function')}
         from .integer_ranges import candidates
         self.range_producers=candidates(self.fns.values())
@@ -577,7 +581,12 @@ class Compiler:
             if seq.tag=='literal' and seq.get('value')==self.empty.get('value') and int(n.get('occurrence')) & 1:
                 return value(b,BOOL,lit(1)) if tag=='instance_of' else self.empty
             if tag=='coerce':
-                from .static_strings import coerce
+                if n.get('type')=='map' and int(n.get('occurrence'))&2 and seq in self.literal_maps:return seq
+                from .static_strings import coerce,known
+                items=known(self,seq)
+                if n.get('type')=='map' and items is not None and any(x.tag!='map' for x in items):
+                    b.bind(fail('XPTY0004'))
+                    return self.empty
                 unchanged=coerce(self,n,seq)
                 if unchanged is not None:return unchanged
                 if seq.tag=='literal' and seq.get('value')==self.empty.get('value'):
@@ -649,8 +658,14 @@ class Compiler:
             keys=[self.cs[x.get('id')] if x.tag=='const' else None for x in n[::2]]
             if all(k is not None and len(k)==1 and k[0].tag=='string' for k in keys) and all(x.tag!='absent' for x in n[1::2]):
                 if len({k[0].get('hex') for k in keys})!=len(keys):return b.bind(fail('XQDY0137'))
-                pairs=b.vector([b.record([element(a(i),lit(0)),a(i+1)]) for i in range(0,len(n),2)])
-                return value(b,MAP,pairs)
+                values=[a(i) for i in range(1,len(n),2)]
+                pairs=b.vector([b.record([element(a(i*2),lit(0)),v]) for i,v in enumerate(values)])
+                bound=value(b,MAP,pairs)
+                if self.needs_document_options:
+                    from .document_reads import map_literal
+                    closed=map_literal(self,keys,values)
+                    if closed is not None:self.literal_maps[bound]=closed
+                return bound
             from .map_constructor import construct
             return construct(self,n,env,b)
         if tag=='lookup':
@@ -706,7 +721,7 @@ class Compiler:
                 constant=self.cs[n[0].get('id')]
                 if len(constant)==1 and constant[0].tag=='named-function':
                     ref=constant[0];pair=(ref.get('namespace'),ref.get('builtin',ref.get('name')))
-                    if pair in SENSITIVE or pair[0]=='fn' and pair[1] in ('static-base-uri','resolve-uri',*DOCUMENT_FUNCTIONS,*TEXT_READS):
+                    if pair in SENSITIVE or pair[0]=='fn' and pair[1] in ('static-base-uri','resolve-uri','doc','doc-available',*DOCUMENT_FUNCTIONS,*TEXT_READS):
                         key=self.reference_key(*pair,int(ref.get('arity')),n)
                         self.native_types[key]=ref.get('type')
                         target=self.native_refs.setdefault(key,len(self.fns)+1+len(self.native_refs))
@@ -718,7 +733,12 @@ class Compiler:
                 if folded is not None:return folded
             if (ns,name,len(args)) in self.standard:
                 return self.builtin(ns,name,args,b,self.default_collation(n))
-            if ns=='fn' and name in (*TEXT_READS,'json-doc','doc','doc-available'):
+            if ns=='fn' and name in ('doc','doc-available'):
+                from .document_reads import lower as document_read
+                return document_read(self,b,name,args,self.static_base(n))
+            if ns=='fn' and name in ('true','false') and not args:
+                return self.const_seq(node('constant',node('boolean',value=int(name=='true'))))
+            if ns=='fn' and name in (*TEXT_READS,'json-doc'):
                 from .resources import specialize
                 embedded=specialize(self,b,n,name,args)
                 if embedded is not None:return embedded
@@ -1271,7 +1291,7 @@ class Compiler:
         from .lexical_qnames import SENSITIVE,scope
         context=scope(self,n) if (ns,name) in SENSITIVE else self.default_collation(n)
         from .resources import TEXT_READS
-        if ns=='fn' and name in ('static-base-uri','resolve-uri',*DOCUMENT_FUNCTIONS,*TEXT_READS):context=self.static_base(n)
+        if ns=='fn' and name in ('static-base-uri','resolve-uri','doc','doc-available',*DOCUMENT_FUNCTIONS,*TEXT_READS):context=self.static_base(n)
         if ns=='fn' and name=='system-property':context=scope(self,n,stylesheet=True)
         if ns=='fn' and name=='system-properties':
             module=(int(n.get('module',0)) if n is not None else 0) or self.module
@@ -1304,6 +1324,9 @@ class Compiler:
         if ns=='regex-method':
             from .regex_records import method
             return method(self,b,name,args,default)
+        if ns=='fn' and name in ('doc','doc-available'):
+            from .document_reads import lower as document_read
+            return document_read(self,b,name,args,default)
         from .resources import TEXT_READS,packaged_text
         if ns=='fn' and name in TEXT_READS and (arity==1 or name=='csv-doc' and arity==2):
             return packaged_text(self,b,name,args,default)
@@ -2086,6 +2109,7 @@ class Compiler:
             if t not in boundary:
                 boundary.add(t);pending.extend(self.lower.records.get(t,{}).values())
         from .error_details import observed
+        self.needs_document_options=any(n.get('builtin') in ('doc','doc-available','parse-xml','parse-xml-fragment') for n in nodes)
         self.uses_document_pool=any(n.get('builtin') in ('doc','document-uri') for n in nodes)
         catches=[n for n in nodes if n.tag=='catch']
         details=any(observed(self,c) for c in catches)
@@ -2226,6 +2250,8 @@ class Compiler:
                 self.tail(f[1],env,body,id,names,tuple(outer))
                 result(b,lit(0))
             else:result(b,self.expr(f[1],env,b))
+        from .document_reads import finish_choices
+        finish_choices(self)
         self.dispatch_calls()
         if getattr(self,"uses_deep_equal",False):
             from .deep_equal import closure_helper

@@ -1,0 +1,33 @@
+<conformance revision="f7bae7b0b2eb28969fd056002534bbc3d874506f" targets="all" passed="14" failed="0" skipped="29" optimization="0">
+  <suite name="fn/id" passed="14" failed="0" skipped="29">
+    <skipped case="id-001">dependency recognize_id_as_uri_fragment None</skipped>
+    <skipped case="id-002">additional source configuration</skipped>
+    <skipped case="id-003">additional source configuration</skipped>
+    <skipped case="id-004">additional source configuration</skipped>
+    <skipped case="id-005">additional source configuration</skipped>
+    <skipped case="id-006">additional source configuration</skipped>
+    <skipped case="id-007">additional source configuration</skipped>
+    <skipped case="id-008">additional source configuration</skipped>
+    <skipped case="id-009">additional source configuration</skipped>
+    <skipped case="id-010">additional source configuration</skipped>
+    <skipped case="id-011">additional source configuration</skipped>
+    <skipped case="id-012">additional source configuration</skipped>
+    <skipped case="id-018">additional source configuration</skipped>
+    <skipped case="id-019">additional source configuration</skipped>
+    <skipped case="id-020">additional source configuration</skipped>
+    <skipped case="id-021">additional source configuration</skipped>
+    <skipped case="id-022">additional source configuration</skipped>
+    <skipped case="id-023">additional source configuration</skipped>
+    <skipped case="id-024">additional source configuration</skipped>
+    <skipped case="id-025">additional source configuration</skipped>
+    <skipped case="id-026">additional source configuration</skipped>
+    <skipped case="id-027">additional source configuration</skipped>
+    <skipped case="id-028">additional source configuration</skipped>
+    <skipped case="id-029">additional source configuration</skipped>
+    <skipped case="id-030">additional source configuration</skipped>
+    <skipped case="id-031">additional source configuration</skipped>
+    <skipped case="id-036">additional source configuration</skipped>
+    <skipped case="id-037">additional source configuration</skipped>
+    <skipped case="id-043">requires an environment other than one context document</skipped>
+  </suite>
+</conformance>
