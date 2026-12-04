@@ -17,7 +17,8 @@ declare function local:external($g,$input) {
      $arg:=if ($multi) then <lookup_expression>{$input}<key><ncname>{string($g/@variable)}</ncname></key></lookup_expression> else $input,
      $shape:=if ($multi) then string($field/@type) else string($entry/@params)
  return if ($g/@type='document' and nodeir:tape($shape,$app/interface)) then
-    <global_memo id="{$g/@id}" cycle="{if ($kind='--semantic-query') then 165 else 166}"><boundary_document>{$arg}</boundary_document></global_memo>
+    let $doc:=<boundary_document>{$arg}</boundary_document>
+    return if ($kind='--semantic-query') then $doc else <global_memo id="{$g/@id}" cycle="166">{$doc}</global_memo>
  else $arg
 };
 
@@ -126,8 +127,8 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      where $id and $id!='0' return attribute {$role} {$slot($id)},
      $args()}</iteration>
  case 'unary' return <unary_expression op="{$n/@op}">{$args()}</unary_expression>
- case 'cast' case 'castable' return if ($n/@type='boolean') then
-    <boolean_cast optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</boolean_cast>
+ case 'cast' case 'castable' return if ($n/@type=('boolean','string')) then
+    <atomic_cast target="{$n/@type}" optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</atomic_cast>
     else if ($n/self::castable) then <unsupported reason="Unsupported castability target {$n/@type}"/>
     else local:call('xs:'||$n/@type,$args())
  case 'function_definition' case 'function_reference' return

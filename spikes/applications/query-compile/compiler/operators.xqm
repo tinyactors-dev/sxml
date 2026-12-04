@@ -66,7 +66,8 @@ declare function op:binary($n,$name,$l,$r) {
  let $general:=starts-with($name,'general_'),$steps:=($l?steps,$r?steps),
      $checked:=($steps,if (starts-with($l?type,'seq:') and $l?type!='seq:#empty') then
        <if><gt>{s:size($l),ir:lit(1)}</gt><let name="{ir:local($n,'leftCardinality')}"><fail>{ir:lit(100)}</fail></let></if> else ())
- return if (not(starts-with($l?type,'seq:') or starts-with($r?type,'seq:'))) then
+ return if (($l?type,$r?type)='#error') then ir:val('#error',$steps,ir:lit(0))
+ else if (not(starts-with($l?type,'seq:') or starts-with($r?type,'seq:'))) then
      op:scalar($n,replace($name,'^general_','value_'),$l,$r)
  else if ($general) then op:general($n,$name,$l,$r)
  else if (($l?type,$r?type)='seq:#empty') then

@@ -1,4 +1,5 @@
 module namespace c="urn:sxml:compiler:lower";
+import module namespace fold="urn:sxml:compiler:fold" at "fold.xqm";
 import module namespace search="urn:sxml:compiler:search" at "search.xqm";
 import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
@@ -308,13 +309,15 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'range_expression' return
    let $l:=ir:require(c:expr($a,$env,$ctx,'u32',''),'u32'),$r:=ir:require(c:expr($b,$env,$ctx,'u32',''),'u32')
    return ir:bind($n,'seq:u32',($l?steps,$r?steps),ir:call('integer_range',($l?value,$r?value)))
- case 'castable_expression' case 'cast_expression' case 'boolean_cast' return
-   if ($tag='boolean_cast' or string($b/*)='xs:boolean') then
-     c:boolean-cast($n,c:expr($a,$env,$ctx,'',''),$n/@optional='1' or $b/@flags='2',
-                    $n/@probe='1' or $tag='castable_expression',$ctx)
+ case 'castable_expression' case 'cast_expression' case 'atomic_cast' return
+   let $type:=if ($tag='atomic_cast') then string($n/@target) else substring-after(string($b/*),'xs:')
+   return if ($type=('boolean','string')) then
+     c:cast($n,c:expr($a,$env,$ctx,'',''),$type,$n/@optional='1' or $b/@flags='2',
+            $n/@probe='1' or $tag='castable_expression',$ctx)
    else error((),'Unsupported cast target '||string($b/*))
  case 'function_call' return
-   if (string($a)='xs:boolean' and count($b/*)=1) then c:boolean-cast($n,c:expr($b/*,$env,$ctx,'',''),true(),false(),$ctx)
+   if (string($a)=('xs:boolean','xs:string') and count($b/*)=1) then
+     c:cast($n,c:expr($b/*,$env,$ctx,'',''),substring-after(string($a),'xs:'),true(),false(),$ctx)
    else if (string($a)=('QName','fn:QName') and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
       let $value:=try {
          let $q:=QName(c:text($b/*[1]),c:text($b/*[2])) return <expanded_qname uri="{namespace-uri-from-QName($q)}"
@@ -389,9 +392,13 @@ declare function c:atomize($n,$v,$ctx) {
  else c:each($n,$v,function($value){ir:bind($n,'#error',(),<fail>{ir:lit(162)}</fail>)},$ctx)
 };
 
-declare function c:boolean-cast($n,$source,$optional,$probe,$ctx) {
+declare function c:cast($n,$source,$target,$optional,$probe,$ctx) {
  let $atoms:=c:atomize($n,ir:use($source),$ctx),
-     $converted:=cast:boolean($n,$atoms,$optional,$ctx?interface),
+     $converted:=cast:singleton($n,$atoms,$optional,function($item) {
+       if ($target='boolean') then cast:boolean-item($n,$item,$ctx?interface)
+       else if ($probe) then ir:val('string',$item?steps,<string value=""/>)
+       else s:string($n,$item)
+     },$ctx?interface),
      $result:=if ($probe) then cast:probe($n,$converted) else $converted
  return map:put($result,'steps',($source?steps,$result?steps))
 };
@@ -421,8 +428,8 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
          else ''
        let $v:=c:expr($x,$env,$ctx,$hint,'')
        return if ($hint='#opaque-map' and m:is-table($v?type)) then map:put($v,'type','#opaque-map') else $v),
-     $values:=$args?value,$steps:=$args?steps
- return if (some $v in $args satisfies $v?type='#error') then
+     $values:=$args?value,$steps:=$args?steps,$folded:=if (empty($decl)) then fold:call($n,$fn,$args) else ()
+ return if (exists($folded)) then $folded else if (some $v in $args satisfies $v?type='#error') then
    ir:val('#error',$steps,ir:lit(0))
  else if ($decl) then
    if (count($args) ne count($types) or (some $i in 1 to count($args) satisfies $args[$i]?type ne $types[$i]))
@@ -453,9 +460,6 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
  else if ($fn='xslt-private:merge-text-nodes' and count($args)=1 and (not(starts-with($t,'seq:')) or not(v:members(s:item($t))='#node'))) then $first
  else if ($fn='string-length' and count($args)=1 and (layout:fits(s:item($t),'atomic','2',$ctx?interface) or s:item($t)=('#empty','#node','#document'))) then
    let $str:=s:string($n,$first) return ir:val('u32',$str?steps,ir:read($str?value,0))
- else if ($fn='format-integer' and count($args)=2 and $t='u32' and $first?value/self::literal and $args[2]?value/self::string) then
-    try {ir:val('string',$steps,<string value="{format-integer(xs:integer($first?value/@value),string($args[2]?value/@value))}"/>)}
-    catch err:FODF1310 {ir:bind($n,'#error',$steps,<fail>{ir:lit(167)}</fail>)}
  else if ($fn='expanded-QName' and count($args)=1 and s:item($t)=('#qname','#empty')) then
     let $one:=s:coerce($n,$first,'qname','3',$ctx?interface)
     return c:each($n,$one,function($q){ir:val('string',(),

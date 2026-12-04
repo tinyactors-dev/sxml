@@ -18,14 +18,16 @@ declare function cast:boolean-item($n,$item,$interface) {
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
 
-declare function cast:boolean($n,$atom,$optional,$interface) {
+declare function cast:singleton($n,$atom,$optional,$convert,$interface) {
  let $t:=$atom?type
  return if ($t='#error') then $atom
- else if (not(starts-with($t,'seq:'))) then cast:boolean-item($n,$atom,$interface)
- else if (not($optional)) then cast:boolean-item($n,s:as($n,$atom,s:item($t)),$interface)
+ else if ($t='seq:#empty') then
+     (if ($optional) then $atom else ir:bind($n,'#error',$atom?steps,<fail>{ir:lit(100)}</fail>))
+ else if (not(starts-with($t,'seq:'))) then $convert($atom)
+ else if (not($optional)) then $convert(s:as($n,$atom,s:item($t)))
  else let $checked:=map:put($atom,'steps',($atom?steps,<if><gt>{s:size($atom),ir:lit(1)}</gt>
            <let name="{ir:local($n,'invalid')}"><fail>{ir:lit(100)}</fail></let></if>))
-      return s:iterate($n,'map',$checked,function($item,$p,$size) {cast:boolean-item($n/*[1],$item,$interface)},$interface)
+      return s:iterate($n,'map',$checked,function($item,$p,$size) {$convert($item)},$interface)
 };
 
 (: Evaluate the operand before this region. Only conversion failures turn a

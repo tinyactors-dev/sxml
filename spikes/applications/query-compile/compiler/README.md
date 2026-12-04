@@ -103,3 +103,7 @@ On the [second full XSLT 4.0 catalog run](tests/reports/xslt40-catalog-24cde3c05
 The [five QT4 string-search suites](tests/reports/qt4-string-search.xml) at `00bc2f34b` passed 161 cases across all targets, failed 126 and skipped 53. Reproduce with `SXML_APP_OPT_LEVEL=0 python3 portable/tests/qt4.py --assert-in-target --jobs 2 --timeout 30 --report /tmp/qt4-search.xml fn/{starts-with,ends-with,contains,substring-before,substring-after}` under Bash.
 
 Union, intersection and difference lower to a two-pointer merge of ordered, unique node references. Already ordered unique operands reuse their underlying vectors. Node identity is preserved across the operations.
+
+The [pure-call specializer](fold.xqm) evaluates selected F&O functions in SXML when the operand values are known. It retains any dynamic checks needed to produce those values. This includes Unicode normalization, casing, translation, URI escaping and constant substring searches with absolute UCA collation URIs. The search backend supports runtime operands for the codepoint and ASCII case-insensitive collations. A folded call with a recognized dynamic error emits that error at the call site, where an enclosing application handler can catch it.
+
+The [complete QT4 union, intersection and difference suites](tests/reports/qt4-node-sets.xml) at `3b632d8e4` passed 106 cases across all targets, failed 123 and skipped 33.

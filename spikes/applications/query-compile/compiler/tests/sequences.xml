@@ -1,4 +1,18 @@
 <cases>
+  <case name="closed-unicode-functions" result="seq:string"><body>
+    let $uca:='http://www.w3.org/2013/collation/UCA?lang=en;strength=primary'
+    return (string(contains('dâtabase','atab',$uca)),substring-after('dâtabase','AT',$uca),
+      lower-case('İΣ'),upper-case('Straße'),normalize-unicode('e&#x301;','NFC'),translate('banana','an','AN'),
+      encode-for-uri('a/π'),
+      string(contains('',string(count($s)))))
+  </body></case>
+  <case name="string-constructor-cardinality" language="xquery" result="seq:string"><body>
+    (try {normalize-unicode('x','BAD')} catch err:FOCH0003 {'form'},xs:string(()),xs:string(true()),xs:string(count($s)),xs:string(QName("urn:x","p:k")),
+     string($s castable as xs:string), string($s castable as xs:string?), string(map{} castable as xs:string),
+     try {$s cast as xs:string} catch err:XPTY0004 {'cardinality'},
+     try {xs:string(map{})} catch err:FOTY0013 {'atomize'},
+     try {string((error() eq 'no'))} catch err:FOER0000 {'original-error'},xs:string([count($s)]))
+  </body></case>
   <case name="node-set-algebra" language="xquery" result="seq:string"><body><![CDATA[
     let $r:=element r {element a {count($s)},element b {9},element c {0}}, $a:=$r/a,$b:=$r/b,$c:=$r/c,
         $left:=($c,$a,$c),$right:=($b,$c,$b),$maybe:=if (empty($s)) then $a else 'wrong'

@@ -16,4 +16,5 @@
   <error name="XQDY0054" code="165"/><error name="XTDE0640" code="166"/>
   <error name="FODF1310" code="167"/>
   <error name="FOCH0002" code="168"/>
+  <error name="FOCH0004" code="169"/><error name="FOCH0003" code="170"/>
 </errors>
