@@ -118,7 +118,8 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'conditional' return <if_expression>{$args()}</if_expression>
  case 'instance_of' case 'treat' return <type_operation op="{name($n)}" item="{$n/@type}" occurrence="{$n/@occurrence}">{$n/(@uri|@name),$args(),$unit/choice[@id=$n/@type]}</type_operation>
  case 'try_catch' return <try_catch_expression>{local:expr($a,$unit,$stack),
-   for $h in $n/catch return <handler>{$h/test,local:expr($h/*[last()],$unit,$stack)}</handler>}</try_catch_expression>
+   for $h in $n/catch return <handler>{$h/test,local:expr($h/*[last()],$unit,$stack)}</handler>,
+   for $f in $n/finally return <finally_clause>{local:expr($f/*,$unit,$stack)}</finally_clause>}</try_catch_expression>
  case 'step' return <axis_step>{$n/@*, $args()}</axis_step>
  case 'document_order' return <document_order>{$args()}</document_order>
  case 'map' case 'filter' case 'quantified' return

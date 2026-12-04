@@ -1,4 +1,17 @@
 <cases>
+  <case name="finally" language="xquery" result="seq:string"><body><![CDATA[
+    let $a:=QName('urn:t','a'),$b:=QName('urn:t','b')
+    return (
+      try {concat('result',count($s))} finally {()},
+      try {try {'ok'} finally {$s}} catch err:XQTY0153 {'nonempty'},
+      try {try {error($a)} finally {()}} catch Q{urn:t}a {'original'},
+      try {try {error($a)} catch * {error($b)} finally {()}} catch Q{urn:t}b {'handler'},
+      try {try {error($a)} catch * {'recovered'} finally {error($b)}} catch Q{urn:t}b {'cleanup'},
+      try {try {error($a)} finally {error($b)}} catch Q{urn:t}b {'replacement'},
+      try {try {error($a)} finally {1}} catch err:XQTY0153 {'cardinality'},
+      try {error($a)} catch Q{urn:t}a {'recovered'} finally {try {error($b)} catch * {()}}
+    )
+  ]]></body></case>
   <case name="mixed-numeric-keys" result="seq:bool"><body><![CDATA[
     let $n:=count($s),$same:=xs:float($n),$d:=xs:double($n),
         $nan:=xs:float('NaN'),$wideNaN:=xs:double('NaN'),

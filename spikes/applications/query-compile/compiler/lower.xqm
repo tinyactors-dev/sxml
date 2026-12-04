@@ -735,7 +735,7 @@ declare function c:higher-order($n,$operation,$args,$ctx) {
 };
 
 declare function c:try($n,$env,$ctx,$hint) {
- let $body:=c:expr($n/*[1],$env,$ctx,$hint,''),$handlers:=tail($n/*),
+ let $body:=c:expr($n/*[1],$env,$ctx,$hint,''),$handlers:=$n/*[self::handler or self::catch_clause],
      $results:=for $h in $handlers return c:expr($h/*[last()],$env,$ctx,$hint,''),
      $type:=s:common(($body,$results)), $out:=ir:local($n,'result'),$err:=ir:local($n,'err'),
      $main:=s:as($n/*[1],$body,$type),
@@ -744,7 +744,15 @@ declare function c:try($n,$env,$ctx,$hint) {
        let $h:=$handlers[$i],$v:=s:as($h,$results[$i],$type)
        return <if>{ex:clause($h,ir:reg($err),$ctx?namespaces),$v?steps}<set name="{$out}">{$v?value}</set><else>{$next}</else></if>
      })
- return if (empty($body?steps) and $body?value/self::literal) then $body
+ let $value:=if (empty($handlers) or (empty($body?steps) and $body?value/self::literal)) then $body
  else ir:val($type,(<let name="{$out}">{ir:lit(0)}</let>,<let name="{$err}">{ir:lit(0)}</let>,
    <protect error="{$err}">{$main?steps}<set name="{$out}">{$main?value}</set><handler>{$selection}</handler></protect>),ir:reg($out))
+ return if (empty($n/finally_clause)) then $value else
+   let $cleanup:=c:expr($n/finally_clause/*,$env,$ctx,'',''),$pending:=ir:local($n,'pending'),$saved:=ir:local($n,'saved')
+   return ir:val($value?type,(<let name="{$saved}">{ir:lit(0)}</let>,<let name="{$pending}">{ir:lit(0)}</let>,
+     <protect error="{$pending}">{$value?steps}<set name="{$saved}">{$value?value}</set><handler/>
+       <after>{$cleanup?steps}
+         <if>{s:size($cleanup)}<set name="{$saved}"><fail><error-ref uri="http://www.w3.org/2005/xqt-errors" name="XQTY0153"/></fail></set></if>
+         <if>{ir:reg($pending)}<set name="{$saved}"><fail>{ir:reg($pending)}</fail></set></if>
+       </after></protect>),ir:reg($saved))
 };

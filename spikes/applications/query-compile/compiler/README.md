@@ -147,3 +147,5 @@ A module can raise a statically named application error with `fn:error`. The lin
 The [QT4 error and try/catch suites](tests/reports/qt4-error-handling.xml) at `5d71ded0b` passed 140 cases on all targets, failed 172 and skipped four. The report includes 58 try/catch failures that reach integer `div`, as well as handlers that read the caught error details.
 
 Mixed sequences and maps retain the distinction between integer boundary words, `xs:float` and `xs:double`. Map lookups compare their exact represented numeric values, including a shared equivalence class for NaNs and one for signed zero. QName keys compare the URI and local name. The sequence tests exercise type preservation, arithmetic promotion, lookup, update and removal across all three targets. Exact decimals and integers outside the unsigned word range still require additional representations.
+
+Both query frontends lower XQuery 4.0 `finally` clauses. Successful cleanup preserves the body or handler result, including a pending query error. An error raised during cleanup supersedes that result. Nonempty cleanup raises `XQTY0153`. The sequence tests cover all three paths against native SXML.
