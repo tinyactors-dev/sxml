@@ -131,3 +131,7 @@ String, NCName, anyURI and untypedAtomic keys preserve their XDM types in `map:k
 The [same four atomic equality and distinctness suites at c5d55a1cc](tests/reports/qt4-typed-text-keys.xml) passed 140 cases, failed 199 and skipped 12. The preceding measurement at `d4a632420` passed 129.
 
 Singleton operations share an XQuery lowering for optional arguments. It checks each argument, preserves an empty result when an argument is absent, and invokes the operation once when all are present. Integer ranges, `codepoint-equal`, `dateTime`, and UTC day, month, hour and minute extraction use this lowering.
+
+The [optional-argument QT4 report](tests/reports/qt4-optional-functions.xml) at `cd358b0f4` covers five complete suites. All 36 `codepoint-equal` cases passed. The three evaluation-clock suites passed 50 cases and failed 27. The codepoints-to-string suite passed 88, failed nine and skipped 13.
+
+Stylesheets with sequence constructors such as `xsl:value-of` use SXML's native checked stylesheet unit. The [simple-content pass](simple-content.xml) removes zero-length text nodes, keeps a singleton item, and joins each run of adjacent nonempty text nodes before a separator is applied. Tagged atomic items and non-text nodes delimit runs. The navigation regressions compare empty, singleton, mixed and multi-codepoint runs with the original transformation.

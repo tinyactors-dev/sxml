@@ -1,0 +1,69 @@
+<library>
+  <!-- Zero is the non-text sentinel. The empty string has a real arena address. -->
+  <function name="simple_text_value" params="item tagged">
+    <if><register name="tagged"/>
+      <if><ne><read><register name="item"/></read><literal value="8"/></ne><return><literal value="0"/></return></if>
+      <set name="item"><read><add><register name="item"/><literal value="1"/></add></read></set>
+    </if>
+    <let name="row"><read><register name="item"/></read></let>
+    <if><eq><read><register name="row"/></read><literal value="3"/></eq>
+      <return><read><add><register name="row"/><literal value="5"/></add></read></return></if>
+    <return><literal value="0"/></return>
+  </function>
+  <function name="simple_cell" params="tag payload">
+    <let name="cell"><alloc><literal value="2"/></alloc></let>
+    <write><register name="cell"/><register name="tag"/></write>
+    <write><add><register name="cell"/><literal value="1"/></add><register name="payload"/></write>
+    <return><register name="cell"/></return>
+  </function>
+  <function name="merge_simple_text" params="items tagged">
+    <let name="n"><read><register name="items"/></read></let>
+    <let name="out"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <let name="used"><literal value="0"/></let><let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <let name="start"><register name="i"/></let>
+      <let name="count"><literal value="0"/></let><let name="size"><literal value="0"/></let>
+      <let name="item"><literal value="0"/></let><let name="boxed"><register name="tagged"/></let>
+      <while><lt><register name="i"/><register name="n"/></lt>
+        <let name="next"><add><register name="i"/><literal value="1"/></add></let>
+        <let name="cell"><index><register name="items"/><register name="next"/></index></let>
+        <let name="s"><call name="simple_text_value"><register name="cell"/><register name="tagged"/></call></let>
+        <if><not><register name="s"/></not>
+          <if><eq><register name="i"/><register name="start"/></eq>
+            <set name="i"><register name="next"/></set><set name="item"><register name="cell"/></set></if>
+          <break/>
+        </if>
+        <set name="i"><register name="next"/></set>
+        <let name="length"><read><register name="s"/></read></let>
+        <if><register name="length"/>
+          <set name="count"><add><register name="count"/><literal value="1"/></add></set>
+          <set name="size"><add><register name="size"/><register name="length"/></add></set>
+          <set name="item"><register name="cell"/></set>
+        </if>
+      </while>
+      <!-- A singleton retains its original item. Multiple nonempty text nodes
+           contribute one untyped atomic value, matching SXML's private row. -->
+      <if><gt><register name="count"/><literal value="1"/></gt>
+        <let name="text"><alloc><add><register name="size"/><literal value="1"/></add></alloc></let>
+        <write><register name="text"/><register name="size"/></write>
+        <let name="dest"><register name="text"/></let>
+        <while><lt><register name="start"/><register name="i"/></lt>
+          <set name="start"><add><register name="start"/><literal value="1"/></add></set>
+          <let name="s"><call name="simple_text_value"><index><register name="items"/><register name="start"/></index><register name="tagged"/></call></let>
+          <let name="length"><read><register name="s"/></read></let>
+          <copy-words><register name="dest"/><register name="s"/><register name="length"/></copy-words>
+          <set name="dest"><add><register name="dest"/><register name="length"/></add></set>
+        </while>
+        <set name="item"><call name="simple_cell"><literal value="16"/><register name="text"/></call></set>
+        <set name="boxed"><literal value="1"/></set>
+      </if>
+      <if><register name="item"/>
+        <if><not><register name="boxed"/></not>
+          <set name="item"><call name="simple_cell"><literal value="8"/><register name="item"/></call></set></if>
+        <set name="used"><add><register name="used"/><literal value="1"/></add></set>
+        <write><add><register name="out"/><register name="used"/></add><register name="item"/></write>
+      </if>
+    </while>
+    <write><register name="out"/><register name="used"/></write><return><register name="out"/></return>
+  </function>
+</library>

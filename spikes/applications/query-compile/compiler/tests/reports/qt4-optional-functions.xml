@@ -1,0 +1,60 @@
+<conformance revision="cd358b0f4dbd4b1b6ee97160267c2102fe8ba4d9" targets="all" passed="174" failed="36" skipped="13" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="fn/codepoint-equal" passed="36" failed="0" skipped="0" />
+  <suite name="fn/codepoints-to-string" passed="88" failed="9" skipped="13">
+    <skipped case="K-CodepointToStringFunc-1">dependency spec XP20 XP30 XP31 XQ10 XQ30 XQ31</skipped>
+    <skipped case="K-CodepointToStringFunc-11">dependency xml-version 1.0</skipped>
+    <skipped case="K-CodepointToStringFunc-11b">dependency xml-version 1.1</skipped>
+    <skipped case="K-CodepointToStringFunc-12">dependency xml-version 1.0</skipped>
+    <skipped case="K-CodepointToStringFunc-12b">dependency xml-version 1.1</skipped>
+    <failed case="K-CodepointToStringFunc-6">lower.xqm:112:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <skipped case="K-CodepointToStringFunc-8">dependency xml-version 1.0</skipped>
+    <skipped case="K-CodepointToStringFunc-8a">dependency xml-version 1.1</skipped>
+    <skipped case="cbcl-codepoints-to-string-002">dependency spec XQ10 XQ30 XQ31</skipped>
+    <skipped case="cbcl-codepoints-to-string-003">dependency spec XQ10 XQ30 XQ31</skipped>
+    <skipped case="cbcl-codepoints-to-string-004">dependency spec XQ10 XQ30 XQ31</skipped>
+    <failed case="cbcl-codepoints-to-string-005">Error: portable query error 2</failed>
+    <failed case="cbcl-codepoints-to-string-018">operators.xqm:49:7: err:FOER0000: Unsupported divide on u32</failed>
+    <failed case="cbcl-codepoints-to-string-021">Error: portable query error 3</failed>
+    <failed case="cbcl-codepoints-to-string-022">Error: portable query error 3</failed>
+    <skipped case="cbcl-codepoints-to-string-023">dependency xml-version 1.0</skipped>
+    <skipped case="cbcl-codepoints-to-string-024">dependency xml-version 1.0</skipped>
+    <failed case="fn-codepoints-to-string-12">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for avg(seq:u32)</failed>
+    <failed case="fn-codepoints-to-string-17">lower.xqm:101:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="fn-codepoints-to-string-18">lower.xqm:101:140: err:FOER0000: Integer exceeds declared u32</failed>
+    <failed case="fn-codepoints-to-string-19">lower.xqm:112:11: err:FOER0000: Unsupported unary minus on u32</failed>
+    <skipped case="fn-codepoints-to-string1args-4">dependency spec XP20 XP30 XP31 XQ10 XQ30 XQ31</skipped>
+  </suite>
+  <suite name="fn/current-date" passed="16" failed="10" skipped="0">
+    <failed case="fn-current-date-11">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for timezone-from-date(#utc-date)</failed>
+    <failed case="fn-current-date-2">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for year-from-date(#utc-date)</failed>
+    <failed case="fn-current-date-21">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:yearMonthDuration(string)</failed>
+    <failed case="fn-current-date-22">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:date(string)</failed>
+    <failed case="fn-current-date-23">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for timezone-from-date(#utc-date)</failed>
+    <failed case="fn-current-date-5">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-date</failed>
+    <failed case="fn-current-date-6">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-date-7">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-date-9">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-date</failed>
+    <failed case="fn-current-time-24">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:date(#utc-dateTimeStamp)</failed>
+  </suite>
+  <suite name="fn/current-dateTime" passed="18" failed="9" skipped="0">
+    <failed case="fn-current-dateTime-11">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for timezone-from-dateTime(#utc-dateTimeStamp)</failed>
+    <failed case="fn-current-dateTime-2">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for year-from-dateTime(#utc-dateTimeStamp)</failed>
+    <failed case="fn-current-dateTime-21">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:yearMonthDuration(string)</failed>
+    <failed case="fn-current-dateTime-24">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for seconds-from-dateTime(#utc-dateTimeStamp)</failed>
+    <failed case="fn-current-dateTime-25">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for timezone-from-dateTime(#utc-dateTimeStamp)</failed>
+    <failed case="fn-current-dateTime-5">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-dateTimeStamp</failed>
+    <failed case="fn-current-dateTime-6">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-dateTime-9">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-dateTimeStamp</failed>
+    <failed case="fn-current-datetime-7">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+  </suite>
+  <suite name="fn/current-time" passed="16" failed="8" skipped="0">
+    <failed case="fn-current-time-11">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for timezone-from-time(#utc-time)</failed>
+    <failed case="fn-current-time-21">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for timezone-from-time(#utc-time)</failed>
+    <failed case="fn-current-time-22">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:time(#utc-dateTimeStamp)</failed>
+    <failed case="fn-current-time-4">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for seconds-from-time(#utc-time)</failed>
+    <failed case="fn-current-time-5">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-time</failed>
+    <failed case="fn-current-time-6">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-time-7">lower.xqm:567:43: err:FOER0000: Unsupported argument types or arity for xs:dayTimeDuration(string)</failed>
+    <failed case="fn-current-time-9">operators.xqm:49:7: err:FOER0000: Unsupported minus on #utc-time</failed>
+  </suite>
+</conformance>

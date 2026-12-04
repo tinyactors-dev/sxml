@@ -16,8 +16,7 @@ let $root:=/*,$p:=$root/xsl:param,$functions:=$root/xsl:function,
     $body:=s:sequence($template/*)
 return if (($input=('source','none') and exists($p)) or ($input='none' and $initial='') or count($template) ne 1 or exists($root/* except ($p,$functions,$root/xsl:template,$root/xsl:output)) or
   ($initial='' and count($root/xsl:template) ne 1) or
-  exists($root//text()[normalize-space(.) ne '']) or
-  (some $n in ($root,$p,$functions,$template,$functions//*, $template//*) satisfies not(s:supported($n,$root)))) then
+  not(s:sequence-profile($root))) then
   error((),'Stylesheet requires instructions or static context outside the specialized profile')
 else if ($main) then string-join(('declare base-uri "'||replace(replace(string(base-uri($root)),'&amp;','&amp;amp;'),'"','""')||'";',$namespaces,
     if ($source) then 'declare variable '||$principal||' as document-node() external;' else (),

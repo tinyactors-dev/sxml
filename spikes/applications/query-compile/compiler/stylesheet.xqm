@@ -38,6 +38,12 @@ declare function s:supported($n,$root) {
  return namespace-uri($n)='http://www.w3.org/1999/XSL/Transform' and not($attrs='#unsupported')
    and (every $a in $n/@* satisfies namespace-uri($a)='' and local-name($a)=$attrs)
    and (every $p in $scope satisfies namespace-uri-for-prefix($p,$n)=namespace-uri-for-prefix($p,$root))
+   and not($n/self::xsl:variable and (not($n/@select) or $n/*))
    and not($n/self::xsl:param and $n/*)
    and not($n/self::xsl:sequence and (not($n/@select) or $n/*))
+};
+
+declare function s:sequence-profile($root) {
+ empty($root//text()[normalize-space(.) ne '']) and
+ (every $n in ($root,$root//*[not(self::xsl:output)]) satisfies s:supported($n,$root))
 };

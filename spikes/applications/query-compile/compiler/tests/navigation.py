@@ -114,7 +114,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for sheet, docs, modes in [
         (COMPILER / 'examples/checked/modes/rules.xsl',
          ['<article/>', '<article><cite ref="  Two  words "/><cite/><other/></article>'], ['']),
-        (HERE / 'navigation-modes.xsl', DOCUMENTS, ['', 'Q{urn:tree-modes}inspect'])
+        (HERE / 'navigation-modes.xsl', DOCUMENTS, ['', 'Q{urn:tree-modes}inspect']),
+        (HERE / 'simple-content.xsl', ['<r/>','<r><a>A</a></r>','<r><a>é</a><b>😀</b><c>AB</c></r>'], [''])
     ]:
         entry = ET.SubElement(manifest.getroot(), 'stylesheet', source=str(sheet))
         for mode in modes:

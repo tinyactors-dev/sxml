@@ -471,7 +471,13 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     if (exists($args)) then $first else ir:bind($n,'#error',(),<fail>{ir:lit(163)}</fail>)
  else if ($fn='node-name' and count($args)=1 and s:item($t)=('#node','#document','#empty')) then nodeir:node-name($n,$first)
  else if ($fn=('name','local-name','namespace-uri') and count($args)=1 and s:item($t)=('#node','#document','#empty')) then nodeir:name($n,$first,$fn)
- else if ($fn='xslt-private:merge-text-nodes' and count($args)=1 and (not(starts-with($t,'seq:')) or not(v:members(s:item($t))='#node'))) then $first
+ else if ($fn='xslt-private:merge-text-nodes' and count($args)=1) then
+    let $item:=s:item($t)
+    return if (not(v:members($item)='#node')) then $first
+      else let $source:=s:as(document{<textRuns/>}/*,$first,'seq:'||$item),
+               $type:=v:join((v:members($item),'#untyped'))
+           return ir:bind($n,'seq:'||$type,$source?steps,
+               ir:call('merge_simple_text',($source?value,ir:lit(xs:integer(v:is($item))))))
  else if ($fn='string-length' and count($args)=1 and (layout:fits(s:item($t),'atomic','2',$ctx?interface) or s:item($t)=('#empty','#node','#document'))) then
    let $str:=s:string($n,$first) return ir:val('u32',$str?steps,ir:read($str?value,0))
  else if ($fn='expanded-QName' and count($args)=1 and s:item($t)=('#qname','#empty')) then
