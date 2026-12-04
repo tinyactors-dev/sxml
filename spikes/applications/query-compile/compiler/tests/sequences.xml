@@ -174,6 +174,17 @@
       $d/* ! string(namespace-uri(.)),$d/* ! string(.),$d/*[3]/@x ! string(.),
       string($d/*[2]/comment()),string($d/*[2]/processing-instruction()),string($d/text()))
   ]]></body></case>
+  <case name="absent-focus-and-node-types" result="seq:string" language="xquery"><body><![CDATA[
+    let $n:=count($s)
+    return (if ($n gt 0) then try {string(.)} catch err:XPDY0002 {'absent'} else 'unused',
+      try {string(position())} catch err:XPDY0002 {'position'},
+      try {string(last())} catch err:XPDY0002 {'size'},
+      try {string(has-children($n))} catch err:XPTY0004 {'word'},
+      try {string(has-children(concat#2))} catch err:XPTY0004 {'function'},
+      try {string(has-children([$n]))} catch err:XPTY0004 {'array'},
+      try {string(nilled(map:entry('n',$n)))} catch err:XPTY0004 {'map'},
+      (0, 1) ! string(position()))
+  ]]></body></case>
   <case name="implicit-focus-functions" result="seq:string" language="xquery"><body><![CDATA[
     let $n:=count($s), $d:=document {element r {attribute a {'v'},element c {element leaf {attribute b {'v'}}},comment {'x'}}},
         $empty:=document {()}, $attribute:=attribute a {'x'}

@@ -240,7 +240,8 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
           else error((),'Function coercion requires a statically known compatible arity')
  case 'variable_reference' case 'context_value_reference' return
    let $k:=if ($tag='context_value_reference') then '.' else string($a)
-   return if (map:contains($env,$k)) then $env($k) else error((),'Unbound variable '||$k)
+   return if (map:contains($env,$k)) then $env($k) else if ($k='.') then ir:bind($n,'#error',(),<fail>{ir:lit(101)}</fail>)
+          else error((),'Unbound variable '||$k)
  case 'flwor_expression' return
    if (every $cl in $n/*[position() lt last()] satisfies $cl/self::let_clause) then
       let $v:=c:lets($n/let_clause/*,$env,$ctx),$body:=c:expr($n/return_clause/*,$v?env,$ctx,$hint,$tail)
@@ -688,7 +689,7 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
  case 'string-to-codepoints' return ir:val('seq:u32',$steps,ir:require($first,'string')?value)
  case 'xs:integer' return ir:require($first,'u32')
  case 'string' return s:string($n,$first)
- case 'position' case 'last' return if (map:contains($env,'#'||$fn)) then $env('#'||$fn) else error((),'Undefined focus for '||$fn)
+ case 'position' case 'last' return if (map:contains($env,'#'||$fn)) then $env('#'||$fn) else ir:bind($n,'#error',(),<fail>{ir:lit(101)}</fail>)
  case 'map:put' return
    let $fields:=$ctx?interface/record[@name=$t]/field,$key:=c:text($children[2]),$v:=$args[3]
    return if (not($fields[@name=$key and @type=$v?type])) then error((),'Undeclared map:put field '||$key) else
@@ -762,8 +763,9 @@ declare function c:argument($value,$parameter,$ctx) {
              else if (layout:fits($atom?type,$item,$occ,$ctx?interface) or v:is($type) or
                  $type=('#error','#empty') or layout:fits($type,$item,'2',$ctx?interface)) then
                s:coerce($n,$atom,$item,$occ,$ctx?interface)
-             else if ($type=('u32','bool','string','f32','f64','#qname','#uri','#ncname',$cal:types) and
-                      $item=('integer','decimal','numeric','float','double','string','boolean','qname','anyURI','map','array','node','function')) then
+             else if ((layout:fits($type,'atomic','2',$ctx?interface) and
+                       $item=('integer','decimal','numeric','float','double','string','boolean','qname','anyURI','map','array','any','node','function'))
+                   or ($item=('node','any') and layout:fits($type,'function','2',$ctx?interface))) then
                let $many:=starts-with($atom?type,'seq:'),$allows-empty:=$occ=('1','3','5','7')
                return if ($many and $allows-empty) then ir:val('seq:#empty',($atom?steps,<if>{s:size($atom)}
                         <let name="{ir:local($n,'argumentType')}"><fail>{ir:lit(100)}</fail></let></if>),<string value=""/>)

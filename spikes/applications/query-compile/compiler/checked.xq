@@ -109,7 +109,10 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    <function_coercion>{exactly-one($unit/signature[@id=$n/@type]),local:expr($a,$unit,$stack)}</function_coercion>
    else local:typed($n,local:expr($a,$unit,$stack))
  case 'const' return local:constant($unit/constant[@id=$n/@id]/*)
- case 'slot' return local:var($slot($n/@id))
+ case 'slot' return
+   if ($kind='--semantic-query' and $stack[last()]='1' and $n/@id=$unit/function[@id='1']/(@item|@position|@size)) then
+     <raise uri="http://www.w3.org/2005/xqt-errors" code="XPDY0002"/>
+   else local:var($slot($n/@id))
  case 'let' return local:lets(local:binding($slot($n/@slot),local:expr($a,$unit,$stack)),local:expr($b,$unit,$stack))
  case 'global-ref' return
    let $g:=exactly-one($unit/global[@id=$n/@id])
