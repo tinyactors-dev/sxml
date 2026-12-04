@@ -3,6 +3,7 @@
   <error name="FORG0006" code="102"/><error name="FOAY0001" code="103"/>
   <error name="XQDY0137" code="104"/><error name="FOAR0001" code="105"/>
   <error name="XPDY0050" code="109"/><error name="FOER0000" code="111"/><error name="FORG0001" code="112"/>
+  <error name="FOCH0001" code="124"/>
   <error name="FORG0003" code="125"/><error name="FORG0004" code="126"/>
   <error name="FORG0005" code="127"/>
   <error name="XTDE0044" code="155"/>

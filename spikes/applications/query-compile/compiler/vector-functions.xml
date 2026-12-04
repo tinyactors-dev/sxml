@@ -81,4 +81,19 @@
     <let name="p"><alloc><literal value="2"/></alloc></let><write><register name="p"/><ne><read><register name="text"/></read><literal value="0"/></ne></write>
     <write><add><register name="p"/><literal value="1"/></add><register name="text"/></write><return><register name="p"/></return>
   </function>
+  <!-- The string and sequence-of-word layouts coincide. Check XML 1.1 Char
+       before exposing a numeric vector as a string. -->
+  <function name="codepoint_string" params="v">
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="v"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="cp"><index><register name="v"/><register name="i"/></index></let>
+      <if><not><register name="cp"/></not><return><fail><literal value="124"/></fail></return></if>
+      <if><gt><register name="cp"/><literal value="1114111"/></gt><return><fail><literal value="124"/></fail></return></if>
+      <if><and><ge><register name="cp"/><literal value="55296"/></ge><le><register name="cp"/><literal value="57343"/></le></and>
+        <return><fail><literal value="124"/></fail></return></if>
+      <if><and><ge><register name="cp"/><literal value="65534"/></ge><le><register name="cp"/><literal value="65535"/></le></and>
+        <return><fail><literal value="124"/></fail></return></if>
+    </while><return><register name="v"/></return>
+  </function>
 </library>

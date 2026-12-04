@@ -479,6 +479,14 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     },$ctx?interface)
  else if ($fn=('starts-with','ends-with','contains','substring-before','substring-after') and count($args)=(2,3)) then
     search:run($n,$fn,for $arg in $args return c:argument($arg,<parameter type="string" occurrence="3"/>,$ctx))
+ else if ($fn='string-to-codepoints' and count($args)=1) then
+    let $v:=c:argument($first,<parameter type="string" occurrence="3"/>,$ctx)
+    return if ($v?type='#error') then $v else map:put(s:string($n,$v),'type','seq:u32')
+ else if ($fn='codepoints-to-string' and count($args)=1) then
+    let $v:=c:argument($first,<parameter type="integer" occurrence="7"/>,$ctx)
+    return if ($v?type='#error') then $v else
+      let $items:=s:as(document{<points/>}/*,$v,'seq:u32')
+      return ir:bind($n,'string',$items?steps,ir:call('codepoint_string',$items?value))
  else if ($fn=('upper-case','lower-case') and count($args)=1) then
     let $v:=c:argument($first,<parameter type="string" occurrence="3"/>,$ctx)
     return if ($v?type='#error') then $v else

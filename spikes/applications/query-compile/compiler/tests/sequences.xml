@@ -1,4 +1,15 @@
 <cases>
+  <case name="codepoint-roundtrip" result="seq:u32"><body>
+    let $text:=codepoints-to-string((count($s)+32,1,55295,57344,65533,65536,1114111))
+    return (string-to-codepoints($text),string-to-codepoints(()),string-length(codepoints-to-string(())))
+  </body></case>
+  <case name="codepoint-vectors" language="xquery" result="seq:u32"><body>
+    let $text:=codepoints-to-string((65,1,31,127,55295,57344,65533,65536,1114111)),
+        $bad:=function($n){try {string-length(codepoints-to-string((65,$n,66)))} catch err:FOCH0001 {7}}
+    return (string-to-codepoints($text),string-to-codepoints(()),count(string-to-codepoints('')),
+      string-length(codepoints-to-string(())),(0,55296,57343,65534,65535,1114112,4294967295) ! $bad(.),
+      $s ! $bad(.))
+  </body></case>
   <case name="index-of-typed-items" result="seq:u32"><body>
     let $n:=count($s),$v:=($s,true(),string($n),$n),
         $ascii:='http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insensitive',

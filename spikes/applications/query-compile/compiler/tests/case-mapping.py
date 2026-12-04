@@ -24,11 +24,11 @@ with TemporaryDirectory() as tmp:
             assert actual == expected, 'case mismatch in block starting with ' + repr(source[:1])
 
     compare(['', 'İßﬃΐ😀', 'ΣΟΣ', 'e\u0301', '\t\n\r'])
-    count = 3
-    for start, end in [(32, 0xd800), (0xe000, 0xfffe), (0x10000, 0x110000)]:
+    count = 0
+    for start, end in [(1, 0xd800), (0xe000, 0xfffe), (0x10000, 0x110000)]:
         for batch in range(start, end, 65536):
             inputs = [''.join(map(chr, range(lo, min(lo+8192,end))))
                       for lo in range(batch, min(batch+65536,end), 8192)]
             compare(inputs)
             count += sum(map(len,inputs))
-    print(f'Upper and lower case matched SXML for all {count} XML characters on C, JS and Wasm')
+    print(f'Upper and lower case matched SXML for all {count} XML 1.1 characters on C, JS and Wasm')

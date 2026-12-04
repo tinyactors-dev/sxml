@@ -1,0 +1,81 @@
+<conformance revision="bc8af0c953e3242c6286173c5d71d83596059a9b" targets="all" passed="332" failed="10" skipped="55" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="fn/contains" passed="66" failed="1" skipped="15">
+    <skipped case="K-ContainsFunc-3-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="K-ContainsFunc-4-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-1-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-11-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-17-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-18-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-contains-21">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-23">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-32">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-33">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-34">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-36">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-38">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-contains-4-dyn">standalone external declaration requires environment binding</skipped>
+    <failed case="fn-contains-47">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for collation(map:seq:#node)</failed>
+    <skipped case="fn-contains-5-dyn">standalone external declaration requires environment binding</skipped>
+  </suite>
+  <suite name="fn/ends-with" passed="54" failed="1" skipped="15">
+    <skipped case="fn-ends-with-1-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-2-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-20-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-20-dyn2">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-21">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-23">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-3-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-32">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-4-dyn">standalone external declaration requires environment binding</skipped>
+    <failed case="fn-ends-with-42">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for xs:date(string)</failed>
+    <skipped case="fn-ends-with-5-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-51">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-ends-with-6-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-7-dyn">standalone external declaration requires environment binding</skipped>
+    <skipped case="fn-ends-with-8-dyn">standalone external declaration requires environment binding</skipped>
+  </suite>
+  <suite name="fn/lower-case" passed="24" failed="3" skipped="1">
+    <failed case="fn-lower-case-18">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for codepoints-to-string(seq:u32)</failed>
+    <skipped case="fn-lower-case-19">dependency unicode-version 7.0</skipped>
+    <failed case="fn-lower-case-20">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for codepoints-to-string(u32)</failed>
+    <failed case="fn-lower-case-21">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for codepoints-to-string(u32)</failed>
+  </suite>
+  <suite name="fn/starts-with" passed="62" failed="1" skipped="6">
+    <skipped case="fn-starts-with-21">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-23">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-32">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-33">dependency feature advanced-uca-fallback</skipped>
+    <failed case="fn-starts-with-44">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for xs:date(string)</failed>
+    <skipped case="fn-starts-with-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-starts-with-51">dependency feature advanced-uca-fallback</skipped>
+  </suite>
+  <suite name="fn/substring-after" passed="51" failed="0" skipped="9">
+    <skipped case="fn-substring-after-23">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-after-24">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-after-26">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-after-31">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-33">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-42">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-43">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-after-51">dependency feature advanced-uca-fallback</skipped>
+  </suite>
+  <suite name="fn/substring-before" passed="51" failed="0" skipped="8">
+    <skipped case="fn-substring-before-23">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-before-24">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-before-26">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-substring-before-31">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-33">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-42">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-50">dependency feature advanced-uca-fallback</skipped>
+    <skipped case="fn-substring-before-51">dependency feature advanced-uca-fallback</skipped>
+  </suite>
+  <suite name="fn/upper-case" passed="24" failed="4" skipped="1">
+    <failed case="fn-upper-case-18">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for codepoints-to-string(seq:u32)</failed>
+    <skipped case="fn-upper-case-19">dependency unicode-version 7.0</skipped>
+    <failed case="fn-upper-case-20">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for codepoints-to-string(u32)</failed>
+    <failed case="fn-upper-case-21">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for codepoints-to-string(u32)</failed>
+    <failed case="fn-upper-case-22">lower.xqm:545:43: err:FOER0000: Unsupported argument types or arity for codepoints-to-string(u32)</failed>
+  </suite>
+</conformance>
