@@ -96,6 +96,21 @@
       try {error($a)} catch Q{urn:t}a {'recovered'} finally {try {error($b)} catch * {()}}
     )
   ]]></body></case>
+  <case name="numeric-floor-ceiling-abs" result="seq:bool"><body><![CDATA[
+    let $n:=count($s), $f:=xs:float($n) - xs:float('0.25'), $d:=xs:double($n) - xs:double('0.75'),
+        $mixed:=if ($n mod 2 eq 0) then $f else $n
+    return (floor($f) le $f, ceiling($d) ge $d, floor($f) instance of xs:float,
+      ceiling($d) instance of xs:double, abs($n) instance of xs:integer,
+      abs($mixed) eq abs(-xs:float($mixed)), floor($mixed) le $mixed,
+      (1e0 div ceiling(-0.25e0)) eq xs:double('-INF'),
+      (1e0 div abs(xs:double('-0'))) eq xs:double('INF'),
+      deep-equal(floor(xs:double('NaN')),xs:double('NaN')),empty(abs(())),
+      string(floor(xs:decimal('-0.0001'))) eq '-1',
+      string(ceiling(xs:decimal('-0.0001'))) eq '0',
+      string(ceiling(xs:decimal('1299.0001'))) eq '1300',
+      string(floor(xs:decimal('-9999999999999999999999.01'))) eq '-10000000000000000000000',
+      string(abs(xs:decimal('-87.00001'))) eq '87.00001')
+  ]]></body></case>
   <case name="mixed-numeric-keys" result="seq:bool"><body><![CDATA[
     let $n:=count($s),$same:=xs:float($n),$d:=xs:double($n),
         $nan:=xs:float('NaN'),$wideNaN:=xs:double('NaN'),

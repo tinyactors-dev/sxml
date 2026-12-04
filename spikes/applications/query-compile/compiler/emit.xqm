@@ -110,6 +110,8 @@ declare function e:emit($p as element(program),$target as xs:string) as xs:strin
         (if ($name=('app_map_entries','app_map_create','app_map_store')) then $name else error((),'Invalid map import'))||'")))','#endif',m:declaration($name)),
     if ($host) then $e:primitives/text[@target=$target][@part='map-store']/string() else (),
     if ($functions//fp-kernel) then $e:primitives/text[@target=$target][@part='float']/string() else (),
+    if (not($js) and $functions//fp-unary[@op='abs']) then $e:primitives/text[@part='fp-abs']/string() else (),
+    if (not($js) and $functions//fp-unary[@op=('floor','ceiling')]) then $e:primitives/text[@part='fp-integral']/string() else (),
     for $part in ('copy','compare') where exists($functions//*[local-name()=$part||'-words'])
     return $e:primitives/text[@target=$target][@part=$part]/string(),
     if ($js) then () else $functions ! (e:signature(.,false(),'f_')||';'),

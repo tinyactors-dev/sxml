@@ -466,6 +466,9 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
  else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and m:is-table($t)) and count($args)=1) then
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
  else if ($fn=('current-dateTime','current-date','current-time') and empty($args)) then cal:current($n,$fn)
+ else if ($fn=('abs','floor','ceiling') and count($args)=1) then
+    let $input:=c:argument($first,<parameter type="numeric" occurrence="3"/>,$ctx)
+    return s:lift($n,$input,function($one){c:integral-or-abs($n,$fn,$one)})
  else if ($fn='dateTime' and count($args)=2) then
     s:lift($n,(c:argument($first,<parameter type="date" occurrence="3"/>,$ctx),
                c:argument($args[2],<parameter type="time" occurrence="3"/>,$ctx)),function($parts){cal:combine($n,$parts[1],$parts[2])})
@@ -656,6 +659,17 @@ declare function c:accepts($fn,$args) {
 
 declare function c:arity($fn) {
  if ($fn?type!='#function') then 1 else if ($fn?signature) then count($fn?signature/parameter) else $fn?arity
+};
+declare function c:integral-or-abs($n,$fn,$one) {
+ let $t:=$one?type
+ return if ($t='u32') then $one
+ else if ($t=('f32','f64')) then fp:unary($fn,$one)
+ else if ($t='#decimal') then ir:bind($n,$t,$one?steps,
+   if ($fn='abs') then ir:call('decimal_abs',$one?value)
+   else ir:call('decimal_integral',($one?value,ir:lit(xs:integer($fn='ceiling')))))
+ else if (v:is($t)) then v:dispatch(ir:local($n,'unaryNumeric'),$one,$t,function($part){
+   v:convert(document{<numericResult/>}/*,c:integral-or-abs($n,$fn,$part),$t)})
+ else ir:bind($n,'#error',$one?steps,<fail>{ir:lit(100)}</fail>)
 };
 declare function c:argument($value,$parameter,$ctx) {
  let $annotation:=($parameter/self::type_declaration,$parameter/type_declaration)[1],

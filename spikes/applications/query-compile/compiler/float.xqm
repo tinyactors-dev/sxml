@@ -38,6 +38,10 @@ declare function fp:convert($v,$type) {
  if ($v?type=$type) then $v else ir:val($type,$v?steps,
     <fp-kernel format="{$type}"><fp-cast format="{$type}">{fp:operand($v,$type)}</fp-cast></fp-kernel>)
 };
+declare function fp:unary($op,$v) {
+ ir:val($v?type,$v?steps,<fp-kernel format="{$v?type}"><fp-unary op="{$op}" format="{$v?type}">{
+     fp:operand($v,$v?type)}</fp-unary></fp-kernel>)
+};
 declare function fp:key-library() {
  <function name="same_key_f64" params="a b"><return>{
     fp:same-key(ir:val('f64',(),ir:reg('a')),ir:val('f64',(),ir:reg('b')))}</return></function>
@@ -68,6 +72,12 @@ declare function fp:real($n,$js,$word) as xs:string {
    return if ($n/self::fp-negate) then '(-'||$v||')' else if ($format='f32') then
      (if ($js) then 'Math.fround(' else '(float)(')||$v||')'
      else (if ($js) then '(' else '(double)(')||$v||')'
+ else if ($n/self::fp-unary and $n/@op=('abs','floor','ceiling')) then
+   let $op:=if ($n/@op='ceiling') then 'ceil' else string($n/@op),
+       $v:=fp:real(exactly-one($n/*),$js,$word)
+   return (if ($js) then 'Math.'||$op||'('||$v||')'
+           else if ($op='abs') then 'fp_abs('||$v||')'
+           else 'fp_integral('||$v||','||xs:integer($op='ceil')||')')
  else if ($n/self::fp-op and count($n/*)=2 and map:contains($fp:ops,string($n/@op))) then
    let $value:='('||fp:real($n/*[1],$js,$word)||' '||$fp:ops(string($n/@op))||' '||fp:real($n/*[2],$js,$word)||')'
    return if ($format='f32' and not(matches($n/@op,'^(value|general)_'))) then

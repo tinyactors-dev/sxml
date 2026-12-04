@@ -24,6 +24,41 @@
     <if><register name="negative"/><return><sub><literal value="2"/><register name="cmp"/></sub></return></if>
     <return><register name="cmp"/></return>
   </function>
+  <function name="decimal_abs" params="value">
+    <if><eq><index><register name="value"/><literal value="1"/></index><literal value="45"/></eq>
+      <return><call name="slice"><register name="value"/><literal value="1"/><sub><read><register name="value"/></read><literal value="1"/></sub></call></return></if>
+    <return><register name="value"/></return>
+  </function>
+  <function name="decimal_integral" params="value upward">
+    <let name="whole"><call name="decimal_whole_length"><register name="value"/></call></let>
+    <if><eq><read><register name="value"/></read><register name="whole"/></eq><return><register name="value"/></return></if>
+    <let name="negative"><eq><index><register name="value"/><literal value="1"/></index><literal value="45"/></eq></let>
+    <if><eq><register name="upward"/><register name="negative"/></eq>
+      <if><and><register name="negative"/><eq><index><register name="value"/><literal value="2"/></index><literal value="48"/></eq></and>
+        <return><call name="word_decimal"><literal value="0"/></call></return></if>
+      <return><call name="slice"><register name="value"/><literal value="0"/><register name="whole"/></call></return>
+    </if>
+    <!-- Propagate the carry past trailing nines. -->
+    <let name="carry"><register name="whole"/></let>
+    <while><gt><register name="carry"/><register name="negative"/></gt>
+      <if><ne><index><register name="value"/><register name="carry"/></index><literal value="57"/></ne><break/></if>
+      <set name="carry"><sub><register name="carry"/><literal value="1"/></sub></set>
+    </while>
+    <let name="extra"><eq><register name="carry"/><register name="negative"/></eq></let>
+    <let name="length"><add><register name="whole"/><register name="extra"/></add></let>
+    <let name="out"><alloc><add><register name="length"/><literal value="1"/></add></alloc></let>
+    <write><register name="out"/><register name="length"/></write>
+    <copy-words><register name="out"/><register name="value"/><register name="carry"/></copy-words>
+    <let name="i"><add><register name="carry"/><register name="extra"/></add></let>
+    <let name="digit"><literal value="49"/></let>
+    <if><not><register name="extra"/></not><set name="digit"><add><index><register name="value"/><register name="i"/></index><literal value="1"/></add></set></if>
+    <write><add><register name="out"/><register name="i"/></add><register name="digit"/></write>
+    <while><lt><register name="i"/><register name="length"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <write><add><register name="out"/><register name="i"/></add><literal value="48"/></write>
+    </while>
+    <return><register name="out"/></return>
+  </function>
   <function name="decimal_parse" params="source">
     <let name="text"><call name="normalize_space"><register name="source"/></call></let>
     <let name="n"><read><register name="text"/></read></let>

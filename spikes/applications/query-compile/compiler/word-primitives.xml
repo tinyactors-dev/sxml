@@ -21,6 +21,26 @@ static uint32_t fp_pack64(Ctx *c, double value) {
     return p;
 }
 ]]></text>
+  <text target="c" part="fp-abs"><![CDATA[
+static double fp_abs(double value) {
+    return value == 0.0 ? 0.0 : (value < 0.0 ? -value : value);
+}
+]]></text>
+  <text target="c" part="fp-integral"><![CDATA[
+static double fp_integral(double value, int upward) {
+#if (defined(__GNUC__) || defined(__clang__)) && (defined(__wasm__) || defined(__aarch64__) || defined(__SSE4_1__))
+    return upward ? __builtin_ceil(value) : __builtin_floor(value);
+#else
+    /* Outside this open interval every finite binary64 value is integral.
+       Zero and unordered values retain their original representation. */
+    if (!(value > -0x1p52 && value < 0x1p52) || value == 0.0) return value;
+    double whole = (double)(int64_t)value;
+    if (upward && value > whole) return whole + 1.0;
+    if (!upward && value < whole) return whole - 1.0;
+    return whole == 0.0 && value < 0.0 ? -0.0 : whole;
+#endif
+}
+]]></text>
   <text target="js" part="float"><![CDATA[
 const fpBits = new DataView(new ArrayBuffer(8));
 function fp_unpack32(bits) {
