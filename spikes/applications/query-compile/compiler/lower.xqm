@@ -525,6 +525,13 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     },$ctx?interface)
  else if ($fn=('starts-with','ends-with','contains','substring-before','substring-after') and count($args)=(2,3)) then
     search:run($n,$fn,for $arg in $args return c:argument($arg,<parameter type="string" occurrence="3"/>,$ctx))
+ else if ($fn='translate' and count($args)=3) then
+    let $parts:=for $arg at $i in $args return c:argument($arg,
+          <parameter type="string" occurrence="{if ($i=1) then 3 else 2}"/>,$ctx)
+    return if ($parts?type='#error') then ir:val('#error',$parts?steps,ir:lit(0))
+      else let $text:=s:string(document{<text/>}/*,$parts[1])
+           return ir:bind($n,'string',($text?steps,tail($parts)?steps),
+               ir:call('translate_text',($text?value,tail($parts)?value)))
  else if ($fn='codepoint-equal' and count($args)=2) then
     s:lift($n,for $arg in $args return c:argument($arg,<parameter type="string" occurrence="3"/>,$ctx),
         function($pair){ir:bind($n,'bool',(),ir:eq('string',$pair[1]?value,$pair[2]?value))})

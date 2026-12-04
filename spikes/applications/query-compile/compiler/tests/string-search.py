@@ -14,7 +14,8 @@ ASCII = 'http://www.w3.org/2005/xpath-functions/collation/html-ascii-case-insens
 DECL = 'declare variable $text as xs:string external; declare variable $key as xs:string external; declare variable $uri as xs:string external;'
 BODY = """try { (contains($text,$key,$uri),starts-with($text,$key,$uri),ends-with($text,$key,$uri),
  substring-before($text,$key,$uri),substring-after($text,$key,$uri),contains((),$key),starts-with($text,()),
- ends-with((),$key),substring-after($text,()),substring-before((),$key)) ! string(.) }
+ ends-with((),$key),substring-after($text,()),substring-before((),$key),
+ translate($text,$key,$uri),translate($text,$key,'😀'),translate((),$key,$uri)) ! string(.) }
  catch err:FOCH0002 { 'collation' }"""
 
 with TemporaryDirectory() as tmp:
@@ -25,7 +26,8 @@ with TemporaryDirectory() as tmp:
     (app / 'main.xq').write_text(DECL + BODY)
     text_pairs = [('', ''), ('abc', ''), ('', 'a'), ('a', 'ABC'), ('ABAbaBab', 'aB'), ('ababcababd', 'ababd'),
                   ('ababababa', 'ababa'), ('aaaab', 'aaab'), ('😀πHELloπ', 'helLO'), ('Straße', 'STRASSE'),
-                  ('aÉZ', 'éz'), ('x😀y😀', '😀'), ('a\u0308', 'ä')]
+                  ('aÉZ', 'éz'), ('x😀y😀', '😀'), ('a\u0308', 'ä'),
+                  ('abba😀𐀀x', 'bb😀𐀀😀a'), ('🙃a🙃', '🙃a🙃'), ('apG', 'apG')]
     inputs = [dict(text=text, key=key, uri=uri) for (text,key),uri in product(text_pairs,[CP,ASCII])]
     inputs.append(dict(text='abc', key='b', uri='urn:unknown-collation'))
     make(app, app / 'out')

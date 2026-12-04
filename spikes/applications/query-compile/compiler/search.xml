@@ -1,4 +1,52 @@
 <library>
+  <!-- Store the first map-string position for each codepoint. A zero slot is
+       unused. The position distinguishes deletion from a missing key. -->
+  <function name="translation_slot" params="table capacity keys code">
+    <let name="slot"><mod><register name="code"/><register name="capacity"/></mod></let>
+    <while><literal value="1"/>
+      <let name="at"><add><register name="table"/><register name="slot"/></add></let>
+      <let name="position"><read><register name="at"/></read></let>
+      <if><not><register name="position"/></not><return><register name="at"/></return></if>
+      <if><eq><index><register name="keys"/><register name="position"/></index><register name="code"/></eq>
+        <return><register name="at"/></return></if>
+      <set name="slot"><mod><add><register name="slot"/><literal value="1"/></add><register name="capacity"/></mod></set>
+    </while><return><literal value="0"/></return>
+  </function>
+  <function name="translate_into" params="text keys replacements out" scratch="local">
+    <let name="capacity"><add><mul><read><register name="keys"/></read><literal value="2"/></mul><literal value="1"/></add></let>
+    <let name="table"><alloc><register name="capacity"/></alloc></let>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="capacity"/></lt>
+      <write><add><register name="table"/><register name="i"/></add><literal value="0"/></write>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+    </while>
+    <set name="i"><read><register name="keys"/></read></set>
+    <while><register name="i"/>
+      <write><call name="translation_slot"><register name="table"/><register name="capacity"/><register name="keys"/>
+        <index><register name="keys"/><register name="i"/></index></call><register name="i"/></write>
+      <set name="i"><sub><register name="i"/><literal value="1"/></sub></set>
+    </while>
+    <let name="used"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="text"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="code"><index><register name="text"/><register name="i"/></index></let>
+      <let name="position"><read><call name="translation_slot"><register name="table"/><register name="capacity"/>
+        <register name="keys"/><register name="code"/></call></read></let>
+      <if><register name="position"/>
+        <if><gt><register name="position"/><read><register name="replacements"/></read></gt><continue/></if>
+        <set name="code"><index><register name="replacements"/><register name="position"/></index></set>
+      </if>
+      <set name="used"><add><register name="used"/><literal value="1"/></add></set>
+      <write><add><register name="out"/><register name="used"/></add><register name="code"/></write>
+    </while>
+    <write><register name="out"/><register name="used"/></write><return><register name="out"/></return>
+  </function>
+  <function name="translate_text" params="text keys replacements">
+    <if><not><and><read><register name="text"/></read><read><register name="keys"/></read></and></not>
+      <return><register name="text"/></return></if>
+    <let name="out"><alloc><add><read><register name="text"/></read><literal value="1"/></add></alloc></let>
+    <return><call name="translate_into"><register name="text"/><register name="keys"/><register name="replacements"/><register name="out"/></call></return>
+  </function>
   <function name="match_code" params="text i ascii">
     <let name="c"><index><register name="text"/><register name="i"/></index></let>
     <if><register name="ascii"/><return><call name="ascii_code"><register name="c"/></call></return></if>
