@@ -3,6 +3,24 @@ import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 declare variable $manifest external;
 declare variable $kind external := "--semantic-query";
 
+declare variable $unit := exactly-one(/unit);
+declare variable $app := doc($manifest)/application;
+declare variable $entry := exactly-one($app/interface/function[@name=$app/interface/@entry]);
+declare function local:static($g) {
+ $g/../static-param[@name=$g/@variable and @uri=$g/@variableUri]
+};
+declare variable $inputs := /unit/global[(@external='1' or @parameter='1') and not(local:static(.))]
+     [$kind='--semantic-query' or not($app/stylesheet/@input=('source','none'))];
+declare function local:external($g,$input) {
+ let $multi:=count($inputs) gt 1,
+     $field:=$app/interface/record[@name=$entry/@params]/field[@name=$g/@variable],
+     $arg:=if ($multi) then <lookup_expression>{$input}<key><ncname>{string($g/@variable)}</ncname></key></lookup_expression> else $input,
+     $shape:=if ($multi) then string($field/@type) else string($entry/@params)
+ return if ($g/@type='document' and nodeir:tape($shape,$app/interface)) then
+    <global_memo id="{$g/@id}" cycle="{if ($kind='--semantic-query') then 165 else 166}"><boundary_document>{$arg}</boundary_document></global_memo>
+ else $arg
+};
+
 declare function local:var($name) { <variable_reference><name>{$name}</name></variable_reference> };
 declare function local:binding($name,$value) {
  <binding><variable><name>{$name}</name></variable>{$value}</binding>
@@ -18,17 +36,23 @@ declare function local:call($q,$args) {
  <function_call><name>{$q}</name><arguments>{$args}</arguments></function_call>
 };
 declare function local:global-focus() {
- let $source:=doc($manifest)/application/stylesheet
- return if ($source and not($source/@input='none')) then
+ let $sheet:=$app/stylesheet,$type:=string($entry/@params)
+ return if (empty($sheet) or $sheet/@input='none') then <raise uri="http://www.w3.org/2005/xqt-errors" code="XPDY0002"/>
+ else if ($inputs[@type='document']) then local:external(exactly-one($inputs[@type='document']),<global_input/>)
+ else if (empty($inputs) and nodeir:tape($type,$app/interface)) then
     <global_memo id="0" cycle="166"><boundary_document><global_input/></boundary_document></global_memo>
+ else if ($unit/function[@id='1']//apply_templates) then
+    <global_memo id="0" cycle="166"><node_constructor kind="document" flags="0"><content><parenthesized_expression/></content></node_constructor></global_memo>
  else <raise uri="http://www.w3.org/2005/xqt-errors" code="XPDY0002"/>
 };
 declare function local:global-value($g,$unit,$stack) {
  let $id:=string($g/@id),$cycle:=if ($kind='--semantic-query') then 'XQDY0054' else 'XTDE0640',
      $marker:='evaluating-global-'||$id
- return if ($g/@external='1') then local:var('external'||$id)
+ return if (local:static($g)/supplied) then local:constant(local:static($g)/supplied/*)
+ else if ($g intersect $inputs) then
+     (if ($kind='--semantic-query') then local:var('external'||$id) else local:external($g,<global_input/>))
  else if ($g/@initializer='0' and not($g/@variable)) then local:global-focus()
- else if ('bound-global-'||$id=$stack) then local:var('global'||$id)
+ else if (('bound-global-'||$id)=$stack) then local:var('global'||$id)
  else if ($marker=$stack) then <raise uri="http://www.w3.org/2005/xqt-errors" code="{$cycle}"/>
  else let $init:=exactly-one($unit/function[@id=$g/@initializer]),$fid:=string($init/@id),
           $scope:=($stack,$marker,$fid)
@@ -39,6 +63,25 @@ declare function local:global-value($g,$unit,$stack) {
            }</global_memo>
 };
 
+declare function local:constant($v) {
+ if (empty($v)) then <parenthesized_expression/>
+ else if (count($v) gt 1) then <sequence_expression>{$v ! local:constant(.)}</sequence_expression>
+ else typeswitch(exactly-one($v))
+     case element(map) return if ($v/@type) then <unsupported reason="Unsupported annotated constant map {$v/@type}"/> else
+       <map_constructor>{for $e in $v/entry return <entry>{local:constant($e/key/*),local:constant($e/value/*)}</entry>}</map_constructor>
+     case element(array) return <square_array_constructor>{$v/member ! local:constant(*)}</square_array_constructor>
+     case element(qname) return <expanded_qname>{$v/@*}</expanded_qname>
+     case element(integer) return <integer_literal>{$v/@value/string()}</integer_literal>
+     case element(float) return
+       let $wide:=bin:join(($v/@lo,$v/@hi) ! bin:pack-integer(xs:integer(.),4,'little-endian')),
+           $bits:=bin:pack-float(bin:unpack-double($wide,0,'little-endian'),'little-endian')
+       return <float_bits format="f32">{bin:unpack-unsigned-integer($bits,0,4,'little-endian')}</float_bits>
+     case element(double) return <float_bits format="f64">{$v/@lo/string(),$v/@hi/string()}</float_bits>
+     case element(boolean) return local:call(if ($v/@value='1') then 'true' else 'false',())
+     case element(string) return <decoded_string>{bin:decode-string(xs:hexBinary($v/@hex))}</decoded_string>
+     default return <unsupported reason="Unsupported checked constant {name($v)}"/>
+};
+
 declare function local:expr($n as element(),$unit,$stack) as element() {
  let $a:=$n/*[1],$b:=$n/*[2],$args:=function(){ $n/* ! local:expr(.,$unit,$stack) },
      $slot:=function($id){ 'f'||$stack[last()]||'s'||$id }
@@ -46,23 +89,13 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
  case 'atom' return local:expr(exactly-one($n/*),$unit,$stack)
  case 'global_read' return
    let $g:=exactly-one($unit/global[@id=$n/@global]),$id:=string($g/@id),$bound:='bound-global-'||$id
-   return if ($g/@external='1' or $bound=$stack) then local:expr($a,$unit,$stack)
+   return if (($g intersect $inputs) or local:static($g)/supplied or $bound=$stack) then local:expr($a,$unit,$stack)
           else local:lets(local:binding('global'||$id,local:global-value($g,$unit,$stack)),
                local:expr($a,$unit,(subsequence($stack,1,count($stack)-1),$bound,$stack[last()])))
  case 'coerce' return if (starts-with($n/@type,'signature-')) then
    <function_coercion>{exactly-one($unit/signature[@id=$n/@type]),local:expr($a,$unit,$stack)}</function_coercion>
    else local:typed($n,local:expr($a,$unit,$stack))
- case 'const' return
-   let $v:=$unit/constant[@id=$n/@id]/*
-   return if (empty($v)) then <parenthesized_expression/>
-   else typeswitch(exactly-one($v))
-     case element(map) return if (empty($v/*)) then <map_constructor/> else <unsupported reason="Unsupported checked constant map"/>
-     case element(qname) return <expanded_qname>{$v/@*}</expanded_qname>
-     case element(integer) return <integer_literal>{$v/@value/string()}</integer_literal>
-     case element(double) return <float_bits format="f64">{$v/@lo/string(),$v/@hi/string()}</float_bits>
-     case element(boolean) return local:call(if ($v/@value='1') then 'true' else 'false',())
-     case element(string) return <decoded_string>{bin:decode-string(xs:hexBinary($v/@hex))}</decoded_string>
-     default return <unsupported reason="Unsupported checked constant {name($v)}"/>
+ case 'const' return local:constant($unit/constant[@id=$n/@id]/*)
  case 'slot' return local:var($slot($n/@id))
  case 'let' return local:lets(local:binding($slot($n/@slot),local:expr($a,$unit,$stack)),local:expr($b,$unit,$stack))
  case 'global-ref' return
@@ -183,18 +216,15 @@ declare function local:reachable-modes($unit,$functions,$seen,$modes) {
         else local:reachable-modes($unit,$next,($seen,$ids),($modes,$new/@id))
 };
 
-let $unit:=exactly-one(/unit),$app:=doc($manifest)/application,$i:=$app/interface,
-    $entry:=exactly-one($i/function[@name=$i/@entry]),$f:=exactly-one($unit/function[@id='1']),
+let $i:=$app/interface,
+    $f:=exactly-one($unit/function[@id='1']),
     $sheet:=$kind!='--semantic-query',$source:=$app/stylesheet/@input!='none' or not($app/stylesheet/@input),
-    $g:=$unit/global[@external='1'],$multi:=count($g) gt 1,
+    $g:=$inputs,$multi:=count($g) gt 1,
     $record:=$i/record[@name=$entry/@params and not(@element)],$argument:=$app/query/@argument,
     $layout:=function($v){if ($multi) then string($record/field[@name=$v/@variable]/@type) else string($entry/@params)},
     $document:=function($v){$v/@type='document' and nodeir:tape($layout($v),$i)},
-    $bindings:=for $v in $g let $arg:=
-        if ($multi) then <lookup_expression>{local:var('boundary')}<key><ncname>{string($v/@variable)}</ncname></key></lookup_expression>
-        else local:var('boundary')
-      return local:binding('external'||$v/@id,if ($document($v)) then <boundary_document>{$arg}</boundary_document> else $arg)
-return if (($sheet and ($g or ($source and not(nodeir:tape(string($entry/@params),$i))) or starts-with($entry/@name,'sheet_mode_'))) or count($i/function)!=1 or $i/(@input|static) or
+    $bindings:=if ($sheet) then () else for $v in $g return local:binding('external'||$v/@id,local:external($v,local:var('boundary')))
+return if (($sheet and (($app/stylesheet/@input='source' and not(nodeir:tape(string($entry/@params),$i))) or starts-with($entry/@name,'sheet_mode_'))) or count($i/function)!=1 or $i/(@input|static) or
     ($multi and (count($record/field) ne count($g) or count(distinct-values($g/@variable)) ne count($g))) or
     ($argument and (count($g) ne 1 or not(string($argument)=
         ('Q{'||$g[1]/@variableUri||'}'||$g[1]/@variable,if (string($g[1]/@variableUri)='') then $g[1]/@variable else ())))) or
@@ -206,6 +236,6 @@ return if (($sheet and ($g or ($source and not(nodeir:tape(string($entry/@params
     <function_declaration><name>main:{$entry/@name/string()}</name>
       <parameter_with_default><variable><name>boundary</name></variable></parameter_with_default>
       <enclosed_expression>{local:lets(($bindings,if ($sheet) then local:binding('f1s'||$f/@item,if (not($source)) then <parenthesized_expression/>
-         else if ($unit//global-ref/@id=$unit/global[not(@variable) and @initializer='0']/@id) then local:global-focus()
-         else <boundary_document>{local:var('boundary')}</boundary_document>) else ()),local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,'1'))}</enclosed_expression>
+         else if (nodeir:tape(string($entry/@params),$i) or $f//apply_templates or $g[@type='document']) then local:global-focus()
+         else <parenthesized_expression/>) else ()),local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,'1'))}</enclosed_expression>
     </function_declaration></prolog></library_module></module>

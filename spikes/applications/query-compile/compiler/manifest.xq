@@ -18,7 +18,6 @@ return if (count(distinct-values($f/@name)) ne count($f) or count(distinct-value
  then error((),'Invalid or ambiguous boundary layout')
  else if (count($members[self::maps]) gt 1 or
    ($members[self::maps]/@native='host' and (some $t in (string(($i/@input,$public/@params)[1]),string($public/@result))
-       satisfies m:has-map(if (starts-with($t,'map:')) then substring-after($t,':') else $t,<interface>{$r}</interface>,()))) or
-   $a/stylesheet/static-param) then
+       satisfies m:has-map(if (starts-with($t,'map:')) then substring-after($t,':') else $t,<interface>{$r}</interface>,())))) then
    error((),'This application requires checked lowering that is pending migration to XML')
  else <application><interface>{$i/@*,$members}</interface>{$a/* except $i}</application>

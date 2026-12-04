@@ -27,7 +27,7 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
              ir:val(ir:member($r),(),<index>{$y,$i}</index>),$next,$interface,$seen)})
  else if ($left/@element or $right/@element or ($l,$r)='#opaque-map') then error((),'Structural comparison requires a materialized node or map layout')
  else if ($l=('#node','#document') and $r=('#node','#document')) then d:bool(ir:call('node_equal',($x,$y,<string value=""/>)))
- else if ($l=('string','#atomized-node','#uri','#ncname') and $r=('string','#atomized-node','#uri','#ncname')) then
+ else if ($l=('string','#atomized-node','#uri','#ncname','#untyped') and $r=('string','#atomized-node','#uri','#ncname','#untyped')) then
     d:bool(ir:eq('string',if ($l='#atomized-node') then ir:read(ir:read($x,0),5) else $x,
                  if ($r='#atomized-node') then ir:read(ir:read($y,0),5) else $y))
  else if (m:is-table($l) and m:is-table($r) and m:key($l) ne m:key($r) and

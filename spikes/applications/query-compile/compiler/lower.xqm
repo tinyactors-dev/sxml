@@ -73,6 +73,22 @@ declare function c:quantify($mode,$bindings,$test,$env,$ctx) {
       },$ctx?interface)
 };
 
+(: Library syntax keeps predicates on the axis. Filter in axis order before
+ : restoring document order for the surrounding path. :)
+declare function c:axis-syntax($n,$ctx) {
+ let $axis:=if ($n/@axis='none') then 'child' else replace($n/@axis,'-','_'),
+     $kind:=if ($axis='attribute') then 'attribute' else 'element',$test:=$n/*[@field='test'],
+     $names:=$test[self::ncname or self::prefixed_name or self::uri_qualified_name],
+     $type:=if ($names or $test/self::wildcard[.='*']) then $kind
+          else if (empty($test) or $test/self::gnode_type) then 'any'
+          else if (empty($test/*) and ends-with(name($test),'_node_type')) then substring-before(name($test),'_node_type')
+          else error((),'Unsupported axis test '||name($test)),
+     $step:=<axis_step axis="{$axis}" type="{$type}" xnode="0">{
+         if ($names) then layout:node-name($names,$kind,$ctx?namespaces)/(@name|@uri) else (),<context_value_reference/>
+       }</axis_step>
+ return if ($n/predicate) then <filter_expression>{$step,$n/predicate}</filter_expression> else $step
+};
+
 declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as xs:string,$tail as xs:string) as map(*) {
  let $tag:=local-name($n),$a:=$n/*[1],$b:=$n/*[2]
  return switch($tag)
@@ -91,13 +107,26 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
      else if ($op='minus' and $v?type=('f32','f64')) then ir:val($v?type,$v?steps,
         <fp-kernel format="{$v?type}"><fp-negate format="{$v?type}">{fp:operand($v,$v?type)}</fp-negate></fp-kernel>)
      else error((),'Unsupported unary '||$op||' on '||$v?type)
+ case 'computed_document_constructor' case 'computed_element_constructor' case 'computed_attribute_constructor' case 'computed_text_constructor' return
+   let $kind:=substring-before(substring-after($tag,'computed_'),'_'),
+       $name:=if ($kind=('element','attribute')) then layout:node-name($a,$kind,$ctx?namespaces) else (),
+       $value:=c:expr($n/*[@field='content'],$env,$ctx,'','')
+   return con:build(<node_constructor kind="{$kind}" flags="0">{$name}</node_constructor>,$value,$ctx?interface)
  case 'node_constructor' return con:build($n,c:expr($n/content/*,$env,$ctx,'',''),$ctx?interface)
  case 'global_input' return
    let $i:=$ctx?interface return ir:val(string(($i/@input,$i/function[@name=$i/@entry]/@params)[1]),(),<global-input/>)
  case 'global_memo' return g:memo($n,c:expr($a,$env,$ctx,$hint,''))
  case 'boundary_document' return
    let $v:=c:expr($a,$env,$ctx,'','') return nodeir:document($n,$v,$ctx?interface)
- case 'axis_step' return nodeir:step($n,c:expr($a,$env,$ctx,'',''))
+ case 'axis_step' return if ($n/@type) then nodeir:step($n,c:expr($a,$env,$ctx,'',''))
+   else c:expr(<document_order>{c:axis-syntax($n,$ctx)}</document_order>,$env,$ctx,$hint,'')
+ case 'relative_path_expression' return
+   let $source:=if ($n/@op='slash') then $a else if ($n/@op='double_slash') then
+        <simple_map_expression>{$a}<axis_step axis="descendant_or_self" type="any" xnode="0"><context_value_reference/></axis_step></simple_map_expression>
+        else error((),'Unsupported path separator '||$n/@op)
+   return if ($b/self::axis_step) then
+     c:expr(<document_order><simple_map_expression>{$source,c:axis-syntax($b,$ctx)}</simple_map_expression></document_order>,$env,$ctx,$hint,'')
+     else error((),'Unsupported path step '||name($b))
  case 'document_order' return
    let $v:=c:expr($a,$env,$ctx,'','') return if (starts-with($v?type,'seq:') and s:item($v?type)=('#node','#document'))
         then ir:bind($n,$v?type,$v?steps,ir:call('node_order',$v?value)) else $v
@@ -122,7 +151,13 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'unsupported' return error((),string($n/@reason))
  case 'type_operation' case 'instance_of_expression' case 'treat_expression' return
    let $v:=c:expr($a,$env,$ctx,'',''),$checked:=$tag='type_operation',
-       $item:=if ($checked) then string($n/@item) else layout:lexical-item($b,$ctx?namespaces),
+       $syntax:=$b/*[1],$test-name:=$syntax/name_test_union/*,
+       $node-kind:=if (not($checked) and $syntax/self::document_node_type and empty($syntax/*)) then 'document'
+          else if (not($checked) and ($syntax/self::element_node_type or $syntax/self::attribute_node_type) and
+                count($syntax/*)=count($syntax/name_test_union) and count($test-name) le 1) then substring-before(name($syntax),'_node_type') else (),
+       $details:=if ($node-kind and $test-name and not($test-name/self::wildcard[.='*'])) then
+               layout:node-name($test-name,$node-kind,$ctx?namespaces) else $n,
+       $item:=if ($checked) then string($n/@item) else if ($node-kind) then $node-kind else layout:lexical-item($b,$ctx?namespaces),
        $occ:=string(if ($checked) then $n/@occurrence else $b/@detail),
        $choice:=$n/choice,
        $match:=if ($choice) then s:iterate($choice,'every',ir:use($v),function($value,$p,$size){
@@ -131,7 +166,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
             }))
          },$ctx?interface) else (),
        $test:=if (exists($match)) then <and>{s:type-test($v,'item',$occ,$ctx?interface),$match?value}</and>
-              else s:type-test($v,$item,$occ,$ctx?interface,$n)
+              else s:type-test($v,$item,$occ,$ctx?interface,$details)
    return if ($tag='instance_of_expression' or $n/@op='instance_of') then ir:val('bool',($v?steps,$match?steps),$test)
    else if ($test/self::literal[@value='1']) then $v
    else let $steps:=($v?steps,$match?steps,<if><not>{$test}</not><let name="{ir:local($n,'mismatch')}"><fail>{ir:lit(109)}</fail></let></if>)
@@ -323,7 +358,19 @@ declare function c:each($n,$v,$operation,$ctx) {
 
 declare function c:atomize($n,$v,$ctx) {
  let $item:=s:item($v?type)
- return if (starts-with($item,'array:')) then c:each($n,$v,function($array) {
+ return if (v:is($item) and v:members($item)='#node') then
+   let $t:=v:join((v:members($item)[. ne '#node'],'#untyped','string'))
+   return c:each(document{<atomize/>}/*,$v,function($one){
+     v:dispatch(ir:local($n,'atomizedUnion'),$one,$t,function($branch){
+       let $cell:=document{<cell/>}/*
+       return if ($branch?type!='#node') then v:convert($cell,$branch,$t)
+         else let $row:=ir:read($branch?value,0),$tag:=ir:local($cell,'tag')
+              return ir:record($cell,$t,(ir:val('u32',(<let name="{$tag}">{ir:lit($v:tags('#untyped'))}</let>,
+                    <if><ge>{ir:read($row,0),ir:lit(4)}</ge><set name="{$tag}">{ir:lit($v:tags('string'))}</set></if>),ir:reg($tag)),
+                    ir:val('string',(),ir:read($row,5))),false())
+     })
+   },$ctx)
+ else if (starts-with($item,'array:')) then c:each($n,$v,function($array) {
       let $members:=arr:items(document{<members/>}/*,$array,$ctx?interface)
       return c:atomize(document{<nested/>}/*,$members,$ctx)
    },$ctx)
@@ -396,9 +443,17 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     if (exists($args)) then $first else ir:bind($n,'#error',(),<fail>{ir:lit(163)}</fail>)
  else if ($fn='node-name' and count($args)=1 and s:item($t)=('#node','#document','#empty')) then nodeir:node-name($n,$first)
  else if ($fn=('name','local-name','namespace-uri') and count($args)=1 and s:item($t)=('#node','#document','#empty')) then nodeir:name($n,$first,$fn)
- else if ($fn='xslt-private:merge-text-nodes' and count($args)=1 and not($t='seq:#node')) then $first
+ else if ($fn='xslt-private:merge-text-nodes' and count($args)=1 and (not(starts-with($t,'seq:')) or not(v:members(s:item($t))='#node'))) then $first
  else if ($fn='string-length' and count($args)=1 and (layout:fits(s:item($t),'atomic','2',$ctx?interface) or s:item($t)=('#empty','#node','#document'))) then
    let $str:=s:string($n,$first) return ir:val('u32',$str?steps,ir:read($str?value,0))
+ else if ($fn='format-integer' and count($args)=2 and $t='u32' and $first?value/self::literal and $args[2]?value/self::string) then
+    try {ir:val('string',$steps,<string value="{format-integer(xs:integer($first?value/@value),string($args[2]?value/@value))}"/>)}
+    catch err:FODF1310 {ir:bind($n,'#error',$steps,<fail>{ir:lit(167)}</fail>)}
+ else if ($fn='expanded-QName' and count($args)=1 and s:item($t)=('#qname','#empty')) then
+    let $one:=s:coerce($n,$first,'qname','3',$ctx?interface)
+    return c:each($n,$one,function($q){ir:val('string',(),
+       ir:call('concat',(<string value="Q{{"/>,ir:call('concat',(ir:read($q?value,0),
+         ir:call('concat',(<string value="}}"/>,ir:read($q?value,1))))))))},$ctx)
  else if ($fn=('local-name-from-QName','namespace-uri-from-QName','prefix-from-QName') and count($args)=1 and s:item($t)=('#qname','#empty')) then
     let $kind:=if ($fn='namespace-uri-from-QName') then '#uri' else '#ncname',
         $offset:=if ($fn='local-name-from-QName') then 1 else if ($fn='namespace-uri-from-QName') then 0 else 2,
@@ -519,8 +574,16 @@ declare function c:argument($value,$parameter,$ctx) {
                  then c:atomize($n,$value,$ctx) else $value,
           $type:=s:item($atom?type),
           $promote-real:=($type='u32' and $item=('float','double')) or ($type='f32' and $item='double')
-      return if ($promote-real or ($item='string' and $type=('#uri','#atomized-node'))) then
-               let $v:=c:each($n,$atom,function($one){
+      return if ($item='string' and v:is($type) and v:members($type)='#untyped') then
+               let $v:=c:each(document{<promote/>}/*,$atom,function($one){
+                  v:dispatch(ir:local($n,'stringParam'),$one,'string',function($part){
+                    if ($part?type=('string','#untyped')) then s:string($n,$part)
+                    else ir:bind(document{<err/>}/*,'#error',(),<fail>{ir:lit(100)}</fail>)
+                  })
+               },$ctx)
+               return s:coerce($n,$v,$item,$occ,$ctx?interface)
+             else if ($promote-real or ($item='string' and $type=('#uri','#atomized-node','#untyped'))) then
+               let $v:=c:each(document{<promote/>}/*,$atom,function($one){
                    if (not($promote-real)) then s:string($n,$one)
                    else let $format:=if ($item='float') then 'f32' else 'f64'
                         return ir:val($format,(),<fp-kernel format="{$format}"><fp-cast format="{$format}">{fp:operand($one,$format)}</fp-cast></fp-kernel>)

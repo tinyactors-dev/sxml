@@ -118,3 +118,20 @@ echo 'Multiple external values bound by field name in a different declaration or
 result=$(echo '[[],[{"uri":"","name":"article","parent":0,"last":2,"attrs":[]},{"uri":"","name":"cite","parent":1,"last":2,"attrs":[{"uri":"","name":"ref","value":"  a   b "}]}]]' | node "$here/portable/tests/targets.mjs" "$work/out")
 [[ $result = '[[],["a b"]]' ]]
 echo 'Native XSLT rule selection and recursive mode dispatch compiled with Python absent from PATH.'
+cat > "$work/input/app.xml" <<'XML'
+<application><interface entry="run"><function name="run" params="string" result="string"/></interface>
+  <stylesheet source="params.xsl" initial-template="start"><static-param name="enabled" as="xs:boolean" value="true"/></stylesheet>
+</application>
+XML
+cat > "$work/input/params.xsl" <<'XML'
+<xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+  <xsl:param name="enabled" static="yes" required="yes"/><xsl:param name="value" required="yes"/>
+  <xsl:template name="start" use-when="$enabled"><xsl:sequence select="$value || '!'"/></xsl:template>
+  <xsl:template name="start" use-when="not($enabled)"><xsl:sequence select="'disabled'"/></xsl:template>
+</xsl:stylesheet>
+XML
+"$here/sxml" compile "$work/input" --target all --out "$work/out"
+"$CC" -I "$work/out" "$here/portable/tests/native.c" "$work/out/libapp.a" -o "$work/out/native"
+result=$(echo '["π","ready"]' | node "$here/portable/tests/targets.mjs" "$work/out")
+[[ $result = '["π!","ready!"]' ]]
+echo 'Typed static configuration and a runtime parameter passed on all three targets with Python absent from PATH.'

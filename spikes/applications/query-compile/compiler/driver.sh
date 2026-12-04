@@ -55,7 +55,7 @@ if [[ -n ${request[2]} ]]; then
     (cd "$(dirname "$module")"; "$engine" xquery --method=text "${context[@]}" "$module") > "$stage/source.xqm"
     module=$stage/source.xqm
 elif [[ ${request[0]} = stylesheet ]]; then
-    query --method=text --context-item="$module" --param=mode="${request[10]:-}" --param=initial="${request[8]:-}" stylesheet-route.xq > "$stage/route"
+    query --method=text --context-item="$module" --param=mode="${request[10]:-}" --param=initial="${request[8]:-}" --param=settings="${request[11]}" --param=input="${request[9]:-auto}" stylesheet-route.xq > "$stage/route"
     mapfile -t route < "$stage/route"
     if [[ ${route[0]} = rules ]]; then
         [[ -z ${request[8]:-} || -z ${request[10]:-} ]] || { echo 'Choose an initial template or an initial mode.' >&2; exit 2; }
@@ -86,6 +86,10 @@ if [[ $kind = main_module ]]; then
     query --allow-file-access --method=text --context-item="$manifest" --param=sheet="${sheet_uri:-}" resource-arguments.xq > "$stage/resources.b64"
     base64 -d "$stage/resources.b64" > "$stage/resources.args"
     mapfile -d '' -t resources < "$stage/resources.args"
+    if [[ ${request[11]} = true ]]; then
+        query --method=text --context-item="$manifest" stylesheet-parameters.xq > "$stage/static-parameters.xq"
+        resources+=(--static-parameters "$stage/static-parameters.xq")
+    fi
     "$root/build/frontend" "$module" "${checked_options[@]}" "$(uri "$module")" "$module" "${resources[@]}" > "$stage/semantic.xml"
     query --context-item="$stage/semantic.xml" --param=manifest="$manifest_uri" --param=kind="${checked_options[0]}" checked.xq > "$stage/ast.xml"
     echo '<statics/>' > "$stage/statics.xml"

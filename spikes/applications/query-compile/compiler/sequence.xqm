@@ -57,7 +57,7 @@ declare function s:test-item($v,$position,$interface) {
  }) else if ($t='#atomized-node') then <ne>{ir:read(ir:read(ir:read($word,0),5),0),ir:lit(0)}</ne>
  else if ($t='bool') then $word
  else if ($t=('#document','#node') or $interface/record[@name=$t]/@element) then ir:lit(1)
- else if ($t=('string','#uri','#ncname')) then <ne>{ir:read($word,0),ir:lit(0)}</ne>
+ else if ($t=('string','#uri','#ncname','#untyped')) then <ne>{ir:read($word,0),ir:lit(0)}</ne>
  else if ($t='u32') then if ($position) then <eq>{$word,$position}</eq> else <ne>{$word,ir:lit(0)}</ne>
  else if ($t=('f32','f64')) then
    if ($position) then fp:binary('value_equal',$v,ir:val('u32',(),$position))?value
@@ -71,7 +71,9 @@ declare function s:test($n,$v,$position,$interface) {
  else if ($type=('#document','#node') or $interface/record[@name=$type]/@element) then ir:val('bool',$v?steps,<ne>{s:size($v),ir:lit(0)}</ne>)
  else let $out:=ir:local($n,'truth'),$size:=s:size($v)
       return ir:val('bool',($v?steps,<let name="{$out}">{ir:lit(0)}</let>,
-        <if>{$size}<if><eq>{$size,ir:lit(1)}</eq>
+        <if>{$size}<if>{if ($type and v:is($type) and v:members($type)='#node') then
+          <not><and><ne>{$size,ir:lit(1)}</ne><not>{v:matches(s:at($v,ir:lit(1))?value,'#node')}</not></and></not>
+          else <eq>{$size,ir:lit(1)}</eq>}
           <set name="{$out}">{s:test-item(s:at($v,ir:lit(1)),$position,$interface)}</set>
           <else><set name="{$out}"><fail>{ir:lit(102)}</fail></set></else></if></if>),ir:reg($out))
 };
@@ -125,7 +127,7 @@ declare function s:edge($n,$name,$v) {
 declare function s:string($n,$v) {
  let $out:=ir:local($n,'text'),$t:=$v?type
  return if (v:is($t)) then v:dispatch($out||'Union',$v,'string',function($a){s:string($n,$a)})
- else if ($t=('string','#uri','#ncname')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
+ else if ($t=('string','#uri','#ncname','#untyped')) then map:put($v,'type','string') else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
  else if ($t=('#node','#document','#atomized-node')) then ir:val('string',$v?steps,ir:read(ir:read($v?value,0),5))
  else if ($t='#qname') then
    let $prefix:=ir:read($v?value,2),$local:=ir:read($v?value,1)
@@ -177,6 +179,11 @@ declare function s:type-test($v,$item,$occ,$interface,$details) {
               'node','element','document','attribute','text','comment','processing_instruction','processing-instruction','namespace',
               'untypedAtomic','anyURI','NCName','Name','token','normalizedString','qname','date','dateTime','time','duration','yearMonthDuration','dayTimeDuration','hexBinary','base64Binary')
  return if (not($item=$known)) then error((),'Unsupported instance test type '||$item)
+ else if (v:is($one) and v:members($one)='#node' and map:contains($nodeir:kinds,replace($item,'-','_'))) then
+    let $many:=starts-with($v?type,'seq:'),
+        $match:=ir:call('tagged_nodes_match',($v?value,ir:lit(xs:integer($many)),ir:lit($nodeir:kinds(replace($item,'-','_'))),
+           for $k in ('name','uri') let $a:=$details/@*[name()=$k] return if ($a) then <string value="{$a}"/> else ir:lit(0)))
+    return <and>{s:type-test($v,'item',$occ,$interface),$match}</and>
  else if (v:is($one) and $item!='item') then
     let $members:=v:members($one)[layout:fits(.,$item,'2',$interface)],
         $all:=if (count($members)=count(v:members($one))) then ir:lit(1)
@@ -217,7 +224,8 @@ declare function s:coerce($n,$v,$item,$occ,$interface) {
    s:coerce($n,map:put($v,'type',(if (starts-with($v?type,'seq:')) then 'seq:' else '')||'#atomized-node'),$item,$occ,$interface)
  else if ($v?type='#error' or layout:fits($v?type,$item,$occ,$interface)) then $v
  else if (v:is(s:item($v?type))) then
-   let $one:=s:item($v?type),$members:=v:members($one)[layout:fits(.,$item,'2',$interface)],
+   let $one:=s:item($v?type),$members:=v:members($one)[layout:fits(.,$item,'2',$interface) or
+            (.='#node' and map:contains($nodeir:kinds,replace($item,'-','_')))],
        $test:=s:type-test($v,$item,$occ,$interface),
        $steps:=($v?steps,<if><not>{$test}</not><let name="{ir:local($n,'coercion')}"><fail>{ir:lit(100)}</fail></let></if>)
    return if (empty($members)) then ir:val('seq:#empty',$steps,<string value=""/>)

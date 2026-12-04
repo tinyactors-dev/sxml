@@ -2,6 +2,23 @@ module namespace con="urn:sxml:compiler:construct";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
 
+import module namespace v="urn:sxml:compiler:variants" at "variants.xqm";
+
+declare function con:mixed-content($n,$source,$interface) {
+ let $previous:=ir:local($n,'previousAtomic'),$empty:=<string value=""/>,
+     $items:=s:iterate(document{<content/>}/*,'map',$source,function($one,$pos,$size){
+       v:dispatch(ir:local($n,'contentNode'),$one,'#node',function($branch){
+         if ($branch?type='#node') then ir:val('#node',<set name="{$previous}">{ir:lit(0)}</set>,$branch?value)
+         else let $text:=s:string(document{<text/>}/*,$branch),$name:=ir:local($n,'contentText'),
+             $spaced:=ir:val('string',($text?steps,<let name="{$name}">{$text?value}</let>,
+               <if>{ir:reg($previous)}<set name="{$name}">{ir:call('concat',(<string value=" "/>,ir:reg($name)))}</set></if>,
+               <set name="{$previous}">{ir:lit(1)}</set>),ir:reg($name))
+           return con:leaf(document{<leaf/>}/*,3,$empty,$empty,$empty,$spaced)
+       })
+     },$interface)
+ return map:put($items,'steps',(<let name="{$previous}">{ir:lit(0)}</let>,$items?steps))
+};
+
 declare function con:leaf($n,$kind,$name,$uri,$prefix,$value) {
  ir:bind($n,'#node',$value?steps,ir:call('node_leaf',(ir:lit($kind),$name,$uri,$value?value,$prefix)))
 };
@@ -27,7 +44,8 @@ declare function con:build($n,$value,$interface) {
                return ir:val('seq:#node',($value?steps,<let name="{$out}">{$empty}</let>,
                    <if>{s:size($value),$one?steps}<set name="{$out}">{$one?value}</set></if>),ir:reg($out))
  else if ($kind=('element','document')) then
-   let $items:=if ($word=('#node','#document','#empty')) then
+   let $items:=if (v:is($word) and v:members($word)='#node') then con:mixed-content($n,$source,$interface)
+        else if ($word=('#node','#document','#empty')) then
         (if (starts-with($value?type,'seq:')) then $source else s:as($n,$source,'seq:'||$word))
         else let $str:=s:join($source,$sep,$interface),
                  $leaf:=con:leaf(document{<leaf/>}/*,3,$empty,$empty,$empty,$str)

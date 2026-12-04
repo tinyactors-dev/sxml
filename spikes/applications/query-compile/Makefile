@@ -50,3 +50,8 @@ check-prototypes:
 .PHONY: check-globals
 check-globals:
 	python3 compiler/tests/globals.py
+
+.PHONY: check-stylesheet-parameters
+check-stylesheet-parameters:
+	python3 portable/tests/stylesheet_parameters.py
+	python3 compiler/tests/static-parameters.py

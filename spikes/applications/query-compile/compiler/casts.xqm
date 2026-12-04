@@ -7,7 +7,7 @@ declare function cast:boolean-item($n,$item,$interface) {
  let $t:=$item?type
  return if (v:is($t)) then v:dispatch(ir:local($n,'convertedUnion'),$item,'bool',function($a){cast:boolean-item($n,$a,$interface)})
  else if ($t=('bool','u32','f32','f64')) then s:test($n,$item,(),$interface)
- else if ($t=('string','#ncname','#atomized-node')) then
+ else if ($t=('string','#ncname','#atomized-node','#untyped')) then
     let $str:=s:string($n,$item),$text:=ir:local($n,'lexical'),$out:=ir:local($n,'bool'),
         $matches:=function($a,$b){<not><and>{for $v in ($a,$b) return
             <not>{ir:call('string_eq',(ir:reg($text),<string value="{$v}"/>))}</not>}</and></not>}

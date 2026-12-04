@@ -35,7 +35,7 @@ declare function m:is-table($t) { starts-with($t,'map:') or starts-with($t,'kmap
 declare function m:item($t) { if (starts-with($t,'kmap:')) then ir:member(ir:member($t)) else ir:member($t) };
 declare function m:key($t) { if (starts-with($t,'kmap:')) then substring-before(ir:member($t),':') else 'string' };
 declare function m:type($key,$value) {
- if ($key='string') then 'map:'||$value else if ($key=('u32','bool','#qname') or v:is($key)) then 'kmap:'||$key||':'||$value
+ if ($key='string') then 'map:'||$value else if ($key=('u32','bool','#qname') or (v:is($key) and not(v:members($key)='#node'))) then 'kmap:'||$key||':'||$value
  else error((),'Unsupported map key layout '||$key)
 };
 declare function m:symbol($name,$key) {

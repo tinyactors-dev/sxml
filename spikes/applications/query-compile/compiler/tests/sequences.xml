@@ -1,4 +1,25 @@
 <cases>
+  <case name="atomized-node-alternatives" language="xquery" result="seq:string"><body><![CDATA[
+    let $x := element x {count($s)}, $a := data(($x,string($x),true())), $sfn:=function($s as xs:string*){$s}
+    return ($a ! (if (. instance of xs:untypedAtomic) then 'untyped' else if (. instance of xs:string) then 'string' else 'bool'),
+      distinct-values($a) ! string(.), string(deep-equal(head($a),string($x))), $sfn(($x,'tail')),
+      try {$sfn($a)} catch err:XPTY0004 {'type'})
+  ]]></body></case>
+  <case name="node-and-atomic-alternatives" language="xquery" result="seq:string"><body><![CDATA[
+    let $x := element x {count($s)}, $v := if (empty($s)) then $x else 'scalar',
+        $nodeFirst := ($x, 'other'), $atomicFirst := ('other', $x)
+    return (string($v), string($v instance of element(x)), string($v instance of element(y)),
+            string($v instance of node()), string($v instance of xs:string),
+            string(boolean($nodeFirst)), try {string(boolean($atomicFirst))} catch err:FORG0006 {'ebv'},
+            string(deep-equal($nodeFirst,(element x {count($s)},'other'))),
+            string($nodeFirst instance of element(x)*),
+            string(element r {1,2,$x,3,4}),string(count((element r {$nodeFirst})/*)))
+  ]]></body></case>
+  <case name="static-integer-pictures" language="xquery" result="seq:string"><body>
+    (format-integer(11,'I'),format-integer(7,'٠١'),
+     try {format-integer(7,'0#')} catch err:FODF1310 {'picture'},
+     expanded-QName(QName('urn:key','p:item')),expanded-QName(()))
+  </body></case>
   <case name="function-promotions" language="xquery" result="seq:bool"><body>
     let $double:=function($x as xs:double){$x instance of xs:double}, $f:=function($x as xs:float*){count($x)},
         $integer:=function($x as xs:integer?){exists($x)}

@@ -28,7 +28,9 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $globals:=doc($statics)/statics/value,
     $env:=map:merge(for $g in $globals let $name:=string($g/@name) return map:entry($prefix||':'||$name,
        ir:val(string($i/static[@name=$name]/@type),(),ir:lit(xs:integer($g/@ref))))),
-    $ns:=map:merge((map{'err':'http://www.w3.org/2005/xqt-errors'}, for $d in /module/library_module/prolog/namespace_declaration
+    $ns:=map:merge((map{'err':'http://www.w3.org/2005/xqt-errors','xml':'http://www.w3.org/XML/1998/namespace'},
+         for $e in /module/library_module/prolog/default_namespace_declaration[@detail='7'] return map:entry('',c:text($e/*[1])),
+         for $d in (/module/library_module/prolog/namespace_declaration,/module/library_module/module_declaration[*[2]])
          return map:entry(string($d/*[1]),c:text($d/*[2]))),{'duplicates':'use-last'}),
     $decls:=($i/function,/module/library_module/prolog/layout),
     $initial:=map{'interface':$i,'namespaces':$ns,'signatures':map:merge(for $d in $decls return map:entry($prefix||':'||$d/@name,$d))},
