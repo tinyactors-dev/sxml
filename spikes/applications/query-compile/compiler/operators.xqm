@@ -33,9 +33,9 @@ declare function op:scalar($n,$name,$l,$r) {
    let $members:=$types ! v:members(.),
        $result:=if ($cmp) then 'bool' else
          let $possible:=for $a in v:members($l?type)[.=($fp:numbers,$v:exact)],$b in v:members($r?type)[.=($fp:numbers,$v:exact)]
-           return if (($a,$b)='f64') then 'f64' else if (($a,$b)='f32') then 'f32'
+           return if ($name=('integer_divide','idiv') and (some $t in ($a,$b) satisfies $t!='u32')) then '#integer'
+                  else if (($a,$b)='f64') then 'f64' else if (($a,$b)='f32') then 'f32'
                   else if ($name='divide') then '#decimal'
-                  else if ($name=('integer_divide','idiv') and ($a,$b)=$v:exact) then '#integer'
                   else if (($a,$b)='#decimal') then '#decimal' else if (($a,$b)='#integer') then '#integer' else 'u32'
          return (v:join($possible),'u32')[1],
        $out:=if ($members=('#node','#untyped') and $members=('bool',$fp:numbers,$v:exact))
@@ -67,7 +67,7 @@ declare function op:scalar($n,$name,$l,$r) {
  else if ($types=('f32','f64') and $types=('#integer','#decimal')) then
    if ($cmp) then ir:bind($n,'bool',($l?steps,$r?steps),dec:compare-ieee($cmp,$l,$r))
    else let $format:=if ($types='f64') then 'f64' else 'f32',
-            $operands:=for $v in ($l,$r) return if ($v?type=$format) then $v else cast:float($n,$v,$format)
+            $operands:=for $v in ($l,$r) return if ($v?type=$format) then $v else cast:float(document{<operand/>}/*,$v,$format)
         return fp:binary($name,$operands[1],$operands[2])
  else if ($types=('f32','f64')) then fp:binary($name,$l,$r)
  else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))

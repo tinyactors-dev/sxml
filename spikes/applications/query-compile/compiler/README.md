@@ -190,3 +190,5 @@ At `e9ccd3dd9`, the [document and node-function report](tests/reports/qt4-docume
 The [full XSLT40 run at 7aec92451](tests/reports/xslt40-catalog-7aec92451.xml) passed 818, failed 4,862 and skipped 8,187 of 13,867 cases across 250 suites. The preceding full run passed 789. This checkpoint predates sealed document resources and enclosed-expression fixes.
 
 The [QT4 direct-constructor and focus run](tests/reports/qt4-direct-constructors.xml) at `a1332cdad` passed 291 cases on all three targets, failed 176 and skipped 63 across seven suites. The report includes each failed or skipped case and its diagnostic.
+
+Floating-point `idiv` computes the integer quotient of the represented binary values, including a quotient too large for binary64. The [XQuery lowering](binary-division.xqm) uses exact power-of-two scaling and subtraction. For `mod` the JavaScript backend selects the native remainder operator. Freestanding C and core Wasm generate the scaling loop and require no math-library imports. `make check-decimals` compares both operations for 384 runtime operand pairs in binary32 and binary64, including infinities, signed zeros and subnormals.

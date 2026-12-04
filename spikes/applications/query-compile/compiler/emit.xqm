@@ -93,7 +93,9 @@ declare function e:signature($f as element(function),$js as xs:boolean,$prefix a
 };
 declare function e:emit($p as element(program),$target as xs:string) as xs:string {
   let $js:=$target='js',
-      $functions:=e:functions($p),$clock:=exists($functions//clock-instant),$abi:=doc('clock-abi.xml')/intrinsics,$host:=e:stores($functions//map-store,$js),
+      $selected:=<program entry="{$p/@entry}">{for $f in $p/function return
+        if ($f/implementation) then element function {$f/@*,exactly-one($f/implementation[@target=$target])/*} else $f}</program>,
+      $functions:=e:functions($selected),$clock:=exists($functions//clock-instant),$abi:=doc('clock-abi.xml')/intrinsics,$host:=e:stores($functions//map-store,$js),
       $words:=tokenize(normalize-space($p/constants/@words),'\s+')[. ne ''] ! e:word(.),
       $aliases:=$p/errors/error/alias,$limit:=2+count($words),$entry:='f_'||e:id($p/@entry)
   return string-join((

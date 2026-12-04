@@ -91,3 +91,32 @@ with tempfile.TemporaryDirectory() as tmp:
             single = 'infinity'
         assert got == [str(int(x)), single], (x, got)
     print(f'{len(floats)} IEEE inputs across every finite binary64 exponent truncated exactly on all three targets')
+
+    (app / 'app.xml').write_text('<application><interface entry="run"><function name="run" '
+        'params="array:string" result="seq:string"/></interface><query source="main.xq"/></application>')
+    def divide_real(cast):
+        return f"""let $a:=xs:{cast}($s(1)), $b:=xs:{cast}($s(2)) return (
+            try {{string($a idiv $b)}} catch err:FOAR0001 {{"zero"}} catch err:FOAR0002 {{"invalid"}},
+            string($a mod $b))"""
+    formula = '(' + divide_real('double') + ', ' + divide_real('float') + ')'
+    (app / 'main.xq').write_text('declare variable $s as array(xs:string) external; ' + formula)
+    make(app, app / 'out')
+    generated = (app / 'out' / 'app.mjs').read_text()
+    core = (app / 'out' / 'app.c').read_text()
+    assert ' % fp_unpack64' in generated and 'f_binary_mod_into' not in generated
+    assert 'f_binary_mod_into' in core
+    samples = ['0', '-0', '1', '-1', '3', '-0.125', '0.1', 'NaN', 'INF', '-INF',
+               '1.7976931348623157e308', '5e-324', '1.0000000000000002',
+               '3.4028234663852886e38', '1.401298464324817e-45', '1.6777217e7']
+    real_pairs = [[a,b] for a in samples for b in samples]
+    def real_operand():
+        return repr(struct.unpack('>d', rng.getrandbits(64).to_bytes(8,'big'))[0]).replace('nan','NaN')
+    real_pairs += [[real_operand(),real_operand()] for _ in range(128)]
+    for start in range(0, len(real_pairs), 48):
+        batch = real_pairs[start:start+48]
+        query.write_text('serialize(array{for $s in (' + ','.join(json.dumps(row) for row in batch)
+                         + ') return array{' + formula + '}}, map{"method":"json"})')
+        expected = json.loads(execute([SXML,'xquery','--method=text',query]))
+        for pair, got, want in zip(batch, targets(app / 'out',batch), expected, strict=True):
+            assert got == want, (pair, got, want)
+    print(f'{len(real_pairs)} IEEE operand pairs agreed for float and double integer division and remainder')

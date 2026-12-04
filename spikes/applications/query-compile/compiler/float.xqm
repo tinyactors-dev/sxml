@@ -16,7 +16,13 @@ declare function fp:operand($v,$format) {
 declare function fp:binary($op,$l,$r) {
  let $t:=($l?type,$r?type),$bool:=starts-with($op,'value_') or starts-with($op,'general_'),
      $format:=if ($t='f64' or ($bool and $t='u32')) then 'f64' else 'f32'
- return if (not(map:contains($fp:ops,$op)) or (some $i in $t satisfies not($i=('f32','f64','u32'))))
+ return if ($op=('modulo','integer_divide','idiv')) then
+   let $operands:=for $value in ($l,$r) return fp:convert(fp:convert($value,$format),'f64')?value,
+       $rem:=$op='modulo',
+       $result:=ir:val(if ($rem) then 'f64' else '#integer',($l?steps,$r?steps),
+                       ir:call(if ($rem) then 'binary_mod' else 'binary_idiv',$operands))
+   return if ($rem) then fp:convert($result,$format) else $result
+ else if (not(map:contains($fp:ops,$op)) or (some $i in $t satisfies not($i=('f32','f64','u32'))))
         then error((),'Unsupported floating operation '||$op||' for '||string-join($t,', '))
  else ir:val(if ($bool) then 'bool' else $format,($l?steps,$r?steps),
    <fp-kernel format="{if ($bool) then 'bool' else $format}"><fp-op op="{$op}" format="{$format}">{
@@ -78,6 +84,8 @@ declare function fp:real($n,$js,$word) as xs:string {
    return (if ($js) then 'Math.'||$op||'('||$v||')'
            else if ($op='abs') then 'fp_abs('||$v||')'
            else 'fp_integral('||$v||','||xs:integer($op='ceil')||')')
+ else if ($n/self::fp-native-remainder and $js) then
+   '('||string-join($n/* ! fp:real(.,$js,$word),' % ')||')'
  else if ($n/self::fp-op and count($n/*)=2 and map:contains($fp:ops,string($n/@op))) then
    let $value:='('||fp:real($n/*[1],$js,$word)||' '||$fp:ops(string($n/@op))||' '||fp:real($n/*[2],$js,$word)||')'
    return if ($format='f32' and not(matches($n/@op,'^(value|general)_'))) then
