@@ -1,4 +1,29 @@
 <cases>
+  <case name="array-position-edits" result="seq:string"><body><![CDATA[
+    let $a:=array{$s}, $n:=count($s), $i:=xs:integer(string($n+1)),
+        $b:=array:insert-before($a,$i,(11,12)), $c:=array:append($b,()),
+        $d:=array:put($c,$i,(71,72)), $only:=array:remove($d,($i,$i))
+    return (string(array:size($a)),string(array:size($c)),string(count($c($i))),
+      string-join($d($i) ! string(.), ','),string(count($only(array:size($only)))),
+      string(deep-equal(array:remove($d,(array:size($d),$i,$i)),$a)),
+      string(array:size(array:subarray($d,$i,()))),string(array:size(array:subarray($a,$i,0))))
+  ]]></body></case>
+  <case name="array-position-errors" language="xquery" result="seq:string"><body><![CDATA[
+    let $a:=[1,2,3],$negative:=xs:integer(concat('-',count($s)+1)),
+        $large:=xs:integer(concat('4294967296', count($s))) return (
+      string($a?(xs:untypedAtomic('1'))),string($a(<i>2</i>)),string(array:get($a,xs:decimal('3.0'))),
+      try {string(array:get($a,comment {'1'}))} catch err:XPTY0004 {'string'},
+      try {string($a?(xs:decimal('1.1')))} catch err:XPTY0004 {'fraction'},
+      try {string($a?(xs:untypedAtomic('x')))} catch err:FORG0001 {'lexical'},
+      try {string($a($large))} catch err:FOAY0001 {'wide'},
+      try {string($a?($negative))} catch err:FOAY0001 {'negative'},
+      try {string(array:size(array:remove($a,(1,$large))))} catch err:FOAY0001 {'remove'},
+      try {string(array:size(array:subarray($a,1,$negative)))} catch err:FOAY0002 {'length'},
+      try {string(array:size(array:subarray($a,5,$negative)))} catch err:FOAY0001 {'start'},
+      try {string(array:size(array:insert-before($a,0,1)))} catch err:FOAY0001 {'insert'},
+      try {string(array:size(array:put($a,$large,1)))} catch err:FOAY0001 {'put'},
+      string(array:size(array:remove($a,(3,1,1)))))
+  ]]></body></case>
   <case name="array-membership-boundaries" result="seq:string"><body><![CDATA[
     let $a:=[$s, (), reverse($s)], $split:=array:split($a), $joined:=array:join($split)
     return (string(count($split)), string(array:size($joined)), string(deep-equal($joined,$a)),

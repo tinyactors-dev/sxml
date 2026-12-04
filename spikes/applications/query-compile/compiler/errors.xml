@@ -5,7 +5,7 @@
   <error name="XPDY0050" code="109"/><error name="FOER0000" code="111"/><error name="FORG0001" code="112"/>
   <error name="FOAR0002" code="123"/><error name="FOCH0001" code="124"/>
   <error name="FORG0003" code="125"/><error name="FORG0004" code="126"/>
-  <error name="FORG0005" code="127"/>
+  <error name="FORG0005" code="127"/><error name="FOAY0002" code="128"/>
   <error name="XTDE0044" code="155"/>
   <error name="XTTE0570" code="156"/>
   <error name="FOCA0002" code="157"/>

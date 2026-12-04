@@ -1,4 +1,46 @@
 <library>
+  <function name="array_index" params="text negativeError">
+    <if><eq><index><register name="text"/><literal value="1"/></index><literal value="45"/></eq>
+      <return><fail><register name="negativeError"/></fail></return></if>
+    <if><gt><call name="decimal_compare"><register name="text"/><string value="4294967295"/></call><literal value="1"/></gt>
+      <return><fail><literal value="103"/></fail></return></if>
+    <return><call name="integer_word"><register name="text"/></call></return>
+  </function>
+  <function name="array_insert" params="items i value">
+    <let name="size"><read><register name="items"/></read></let><let name="prefix"><sub><register name="i"/><literal value="1"/></sub></let>
+    <let name="out"><alloc><add><register name="size"/><literal value="2"/></add></alloc></let>
+    <write><register name="out"/><add><register name="size"/><literal value="1"/></add></write>
+    <copy-words><register name="out"/><register name="items"/><register name="prefix"/></copy-words>
+    <write><add><register name="out"/><register name="i"/></add><register name="value"/></write>
+    <copy-words><add><register name="out"/><register name="i"/></add><add><register name="items"/><register name="prefix"/></add><sub><register name="size"/><register name="prefix"/></sub></copy-words>
+    <return><register name="out"/></return>
+  </function>
+  <function name="array_remove" params="items positions">
+    <if><not><read><register name="positions"/></read></not><return><register name="items"/></return></if>
+    <let name="out"><alloc><add><read><register name="items"/></read><literal value="1"/></add></alloc></let>
+    <return><call name="array_remove_into"><register name="out"/><register name="items"/><register name="positions"/></call></return>
+  </function>
+  <function name="array_remove_into" params="out items positions" scratch="local">
+    <let name="size"><read><register name="items"/></read></let>
+    <let name="removed"><alloc><add><register name="size"/><literal value="1"/></add></alloc></let>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="size"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <write><add><register name="removed"/><register name="i"/></add><literal value="0"/></write></while>
+    <set name="i"><literal value="0"/></set>
+    <while><lt><register name="i"/><read><register name="positions"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="pos"><index><register name="positions"/><register name="i"/></index></let>
+      <if><not><and><register name="pos"/><le><register name="pos"/><register name="size"/></le></and></not><return><fail><literal value="103"/></fail></return></if>
+      <write><add><register name="removed"/><register name="pos"/></add><literal value="1"/></write></while>
+    <set name="i"><literal value="0"/></set><let name="count"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="size"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <if><not><read><add><register name="removed"/><register name="i"/></add></read></not>
+        <set name="count"><add><register name="count"/><literal value="1"/></add></set>
+        <write><add><register name="out"/><register name="count"/></add><index><register name="items"/><register name="i"/></index></write></if></while>
+    <write><register name="out"/><register name="count"/></write><return><register name="out"/></return>
+  </function>
   <function name="integer_range" params="first last">
     <let name="n"><literal value="0"/></let>
     <if><ge><register name="last"/><register name="first"/></ge>

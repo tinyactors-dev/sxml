@@ -285,9 +285,8 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
        if (m:is-table($type)) then
           let $atomic:=if ($k?type=('#atomized-node','#ncname','#uri')) then s:string($key,$k) else $k
           return m:operation($key,'map:get',($container,$atomic))
-       else if ($k?type='u32') then arr:access($key,'get',($container,$k))
-       else if ($k?type='#atomized-node') then error((),'Array subscript requires untyped integer conversion')
-       else ir:bind($key,'#error',(),<fail>{ir:lit(100)}</fail>)
+       else let $index:=cast:integer-argument(document{<lookupIndex/>}/*,$k)
+            return if ($index?type='#error') then $index else arr:access($key,'get',($container,$index))
      },$ctx)
    },$ctx)
  case 'dynamic_function_call' return
@@ -465,8 +464,9 @@ declare function c:cast($n,$source,$target,$optional,$probe,$ctx) {
 
 declare function c:invoke($n,$f,$args,$ctx) {
  if ($f?type='#function') then c:apply($f,$args,$ctx,false())
- else if (count($args)=1 and starts-with($f?type,'array:') and s:item($args[1]?type)=('u32','#empty')) then
-    arr:access($n,'get',($f,s:as($n,$args[1],'u32')))
+ else if (count($args)=1 and starts-with($f?type,'array:')) then
+   let $index:=c:argument($args[1],<parameter type="integer" occurrence="2"/>,$ctx)
+   return if ($index?type='#error') then map:put($index,'steps',($f?steps,$index?steps)) else arr:access($n,'get',($f,$index))
  else if (count($args)=1 and m:is-table($f?type)) then
     let $arg:=$args[1],$key:=s:item($arg?type)
     return m:operation($n,'map:get',($f,s:as($n,$arg,if ($key='#empty') then m:key($f?type) else $key)))
@@ -489,7 +489,8 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
      $args:=($first,for $x at $j in tail($children)
        let $hint:=if ($decl) then string($types[$j+1])
          else if ($fn='map:put' and $j=2) then (if (m:is-table($t)) then m:item($t) else string($ctx?interface/record[@name=$t]/field[@name=c:text($children[2])]/@type))
-         else if (($fn='array:append' and $j=1) or ($fn='array:put' and $j=2)) then ir:member($t)
+         else if ((($fn='array:append' and $j=1) or ($fn=('array:put','array:insert-before') and $j=2)) and
+                  $ctx?interface/record[@name=ir:member($t)]) then ir:member($t)
          else ''
        let $v:=c:expr($x,$env,$ctx,$hint,'')
        return if ($hint='#opaque-map' and m:is-table($v?type)) then map:put($v,'type','#opaque-map') else $v),
@@ -624,12 +625,18 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
  else if ($fn='array:join' and count($args)=1) then arr:join($n,$first,$ctx?interface)
  else if ($fn='array:split' and count($args)=1 and starts-with($t,'array:')) then arr:split($n,$first,$ctx?interface)
  else if ($fn='array:items' and starts-with($t,'array:') and count($args)=1) then arr:items($n,$first,$ctx?interface)
- else if ($fn='array:append' and $t='array:#empty' and count($args)=2) then
-   ir:bind($n,'array:'||$args[2]?type,$steps,ir:call('append_one',$values))
- else if ($fn=('array:get','array:put','array:subarray') and starts-with($t,'array:') and $args[2]?type='u32' and
-      (($fn='array:get' and count($args)=2) or ($fn='array:put' and count($args)=3 and $args[3]?type=ir:member($t)) or
-       ($fn='array:subarray' and (count($args)=2 or (count($args)=3 and $args[3]?type='u32'))))) then
-   arr:access($n,substring-after($fn,':'),$args)
+ else if ($fn='array:append' and starts-with($t,'array:') and count($args)=2) then
+   arr:change($n,'append',$args,$ctx?interface)
+ else if ($fn=('array:get','array:put','array:subarray','array:insert-before','array:remove') and starts-with($t,'array:') and
+      (if ($fn='array:subarray') then count($args)=(2,3) else count($args)=(if ($fn=('array:get','array:remove')) then 2 else 3))) then
+   let $op:=substring-after($fn,':'),
+       $arg:=c:argument($args[2],<parameter type="integer" occurrence="{if ($op='remove') then 7 else 2}"/>,$ctx),
+       $third:=if ($op='subarray' and count($args)=3) then c:argument($args[3],<parameter type="integer" occurrence="3"/>,$ctx) else $args[3],
+       $parts:=($first,$arg,$third)
+   return if ($parts?type='#error') then ir:val('#error',$parts?steps,ir:lit(0))
+          else if ($op='remove') then arr:remove($n,$first,$arg,$ctx?interface)
+          else if ($op=('put','insert-before')) then arr:change($n,$op,$parts,$ctx?interface)
+          else arr:access($n,$op,$parts)
  else if ($fn='map:entry' and ($t=($m:text-keys,$m:numeric-keys,$cal:types,'bool','#qname') or v:is($t)) and count($args)=2) then
     let $pair:=ir:record($n/*[1],'pair',$args,false()) return m:with-literals(m:publish($n,ir:record($n,m:type($t,$args[2]?type),$pair,true()),$ctx),$first,$args[2])
  else if (m:is-table($t) and $fn='map:items' and count($args)=1) then m:values($n,$first,$ctx?interface)
@@ -698,9 +705,7 @@ declare function c:call($n,$q,$env,$ctx,$hint,$tail) {
    return if (not($fields[@name=$key and @type=$v?type])) then error((),'Undeclared map:put field '||$key) else
      let $r:=ir:record($n,$t,for $f at $i in $fields return ir:val(string($f/@type),(),if ($f/@name=$key) then $v?value else ir:read($first?value,$i - 1)),false())
      return ir:val($t,($steps,$r?steps),$r?value)
- case 'substring' case 'array:append' return
-   let $names:=map{'substring':'substring','array:append':'append_one'}
-   return ir:bind($n,$t,$steps,ir:call($names($fn),$values))
+ case 'substring' return ir:bind($n,$t,$steps,ir:call('substring',$values))
  default return error((),'Unsupported call '||$q||' on line '||$n/@line)
 };
 
@@ -716,7 +721,6 @@ declare function c:accepts($fn,$args) {
  case 'xs:integer' return deep-equal($types,'u32')
  case 'substring' return deep-equal($types,('string','u32','u32'))
  case 'map:put' return $count=3 and $types[2]='string'
- case 'array:append' return starts-with($t,'array:') and deep-equal(tail($types),ir:member($t))
  default return false()
 };
 
@@ -749,7 +753,10 @@ declare function c:argument($value,$parameter,$ctx) {
           $promote-real:=($item=('float','double') and ($type=('#integer','#decimal','u32','#untyped','#atomized-node')
                         or v:is($type) or ($type='f32' and $item='double')))
                         or ($item='numeric' and $type=('#untyped','#atomized-node'))
-      return if ($item='string' and v:is($type) and v:members($type)=('#untyped','#uri')) then
+      return if ($item='integer' and ($type=('#untyped','#atomized-node','#decimal') or v:is($type))) then
+               let $v:=c:each(document{<integerArgument/>}/*,$atom,function($one){cast:integer-argument($n,$one)},$ctx)
+               return s:coerce($n,$v,$item,$occ,$ctx?interface)
+             else if ($item='string' and v:is($type) and v:members($type)=('#untyped','#uri')) then
                let $v:=c:each(document{<promote/>}/*,$atom,function($one){
                   v:dispatch(ir:local($n,'stringParam'),$one,'string',function($part){
                     if ($part?type=$m:text-keys) then s:string($n,$part)

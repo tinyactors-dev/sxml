@@ -57,6 +57,25 @@ declare function cast:integer($n,$item) {
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
 
+(: Function conversion accepts an integral decimal, and parses untyped atomic
+ : values as integers. Comment and PI typed values are strings. :)
+declare function cast:integer-argument($n,$item) {
+ let $t:=$item?type,$value:=$item?value
+ return if (v:is($t)) then v:dispatch(ir:local($n,'integerArgument'),$item,'#integer',function($part){
+   let $one:=cast:integer-argument(document{<part/>}/*,$part)
+   return if ($one?type='u32') then s:as(document{<wide/>}/*,$one,'#integer') else $one})
+ else if ($t=('u32','#integer')) then $item
+ else if ($t='#decimal') then ir:val('#integer',($item?steps,
+      <if><ne>{ir:read($value,0),ir:call('decimal_whole_length',$value)}</ne>
+         <let name="{ir:local($n,'fraction')}"><fail>{ir:lit(100)}</fail></let></if>),$value)
+ else if ($t=('#untyped','#atomized-node')) then
+    let $cast:=cast:integer($n,ir:use($item))
+    return map:put($cast,'steps',($item?steps,if ($t='#atomized-node') then
+      <if><ge>{ir:read(ir:read($value,0),0),ir:lit(4)}</ge><let name="{ir:local($n,'typedString')}"><fail>{ir:lit(100)}</fail></let></if>
+      else (),$cast?steps))
+ else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
+};
+
 declare function cast:uri($n,$item) {
  let $t:=$item?type
  return if (v:is($t)) then v:dispatch(ir:local($n,'uriUnion'),$item,'#uri',function($part){cast:uri($n,$part)})
