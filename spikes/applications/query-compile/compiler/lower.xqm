@@ -1,5 +1,6 @@
 module namespace c="urn:sxml:compiler:lower";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
+import module namespace cast="urn:sxml:compiler:casts" at "casts.xqm";
 import module namespace con="urn:sxml:compiler:construct" at "constructors.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
@@ -259,8 +260,14 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  case 'range_expression' return
    let $l:=ir:require(c:expr($a,$env,$ctx,'u32',''),'u32'),$r:=ir:require(c:expr($b,$env,$ctx,'u32',''),'u32')
    return ir:bind($n,'seq:u32',($l?steps,$r?steps),ir:call('integer_range',($l?value,$r?value)))
+ case 'castable_expression' case 'cast_expression' case 'boolean_cast' return
+   if ($tag='boolean_cast' or string($b/*)='xs:boolean') then
+     c:boolean-cast($n,c:expr($a,$env,$ctx,'',''),$n/@optional='1' or $b/@flags='2',
+                    $n/@probe='1' or $tag='castable_expression',$ctx)
+   else error((),'Unsupported cast target '||string($b/*))
  case 'function_call' return
-   if (string($a)=('QName','fn:QName') and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
+   if (string($a)='xs:boolean' and count($b/*)=1) then c:boolean-cast($n,c:expr($b/*,$env,$ctx,'',''),true(),false(),$ctx)
+   else if (string($a)=('QName','fn:QName') and count($b/*)=2 and (every $arg in $b/* satisfies $arg/self::decoded_string or $arg/self::string_literal)) then
       let $value:=try {
          let $q:=QName(c:text($b/*[1]),c:text($b/*[2])) return <expanded_qname uri="{namespace-uri-from-QName($q)}"
              name="{local-name-from-QName($q)}" prefix="{string(prefix-from-QName($q))}"/>
@@ -317,6 +324,13 @@ declare function c:atomize($n,$v,$ctx) {
  else if ($ctx?interface/record[@name=$item]/@element) then
     error((),'Atomization of an element record needs its XDM typed value')
  else c:each($n,$v,function($value){ir:bind($n,'#error',(),<fail>{ir:lit(162)}</fail>)},$ctx)
+};
+
+declare function c:boolean-cast($n,$source,$optional,$probe,$ctx) {
+ let $atoms:=c:atomize($n,ir:use($source),$ctx),
+     $converted:=cast:boolean($n,$atoms,$optional,$ctx?interface),
+     $result:=if ($probe) then cast:probe($n,$converted) else $converted
+ return map:put($result,'steps',($source?steps,$result?steps))
 };
 
 declare function c:invoke($n,$f,$args,$ctx) {

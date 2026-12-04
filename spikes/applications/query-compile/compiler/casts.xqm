@@ -1,0 +1,36 @@
+module namespace cast="urn:sxml:compiler:casts";
+import module namespace s="urn:sxml:compiler:sequence" at "sequence.xqm";
+import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
+
+declare function cast:boolean-item($n,$item,$interface) {
+ let $t:=$item?type
+ return if ($t=('bool','u32','f32','f64')) then s:test($n,$item,(),$interface)
+ else if ($t=('string','#ncname','#atomized-node')) then
+    let $str:=s:string($n,$item),$text:=ir:local($n,'lexical'),$out:=ir:local($n,'bool'),
+        $matches:=function($a,$b){<not><and>{for $v in ($a,$b) return
+            <not>{ir:call('string_eq',(ir:reg($text),<string value="{$v}"/>))}</not>}</and></not>}
+    return ir:val('bool',($str?steps,<let name="{$text}">{ir:call('normalize_space',$str?value)}</let>,
+       <let name="{$out}">{$matches('true','1')}</let>,
+       <if><not>{ir:reg($out)}</not><if><not>{$matches('false','0')}</not>
+         <set name="{$out}"><fail>{ir:lit(112)}</fail></set></if></if>),ir:reg($out))
+ else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
+};
+
+declare function cast:boolean($n,$atom,$optional,$interface) {
+ let $t:=$atom?type
+ return if ($t='#error') then $atom
+ else if (not(starts-with($t,'seq:'))) then cast:boolean-item($n,$atom,$interface)
+ else if (not($optional)) then cast:boolean-item($n,s:as($n,$atom,s:item($t)),$interface)
+ else let $checked:=map:put($atom,'steps',($atom?steps,<if><gt>{s:size($atom),ir:lit(1)}</gt>
+           <let name="{ir:local($n,'invalid')}"><fail>{ir:lit(100)}</fail></let></if>))
+      return s:iterate($n,'map',$checked,function($item,$p,$size) {cast:boolean-item($n/*[1],$item,$interface)},$interface)
+};
+
+(: Evaluate the operand before this region. Only conversion failures turn a
+ : castability test false. Allocation failures retain their normal behavior. :)
+declare function cast:probe($n,$value) {
+ let $out:=ir:local($n,'castable'),$err:=ir:local($n,'castError')
+ return ir:val('bool',(<let name="{$out}">{ir:lit(1)}</let>,<let name="{$err}">{ir:lit(0)}</let>,
+    <protect error="{$err}">{$value?steps}<let name="{ir:local($n,'converted')}">{$value?value}</let>
+      <handler><set name="{$out}">{ir:lit(0)}</set></handler></protect>),ir:reg($out))
+};

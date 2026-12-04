@@ -67,10 +67,13 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      where $id and $id!='0' return attribute {$role} {$slot($id)},
      $args()}</iteration>
  case 'unary' return <unary_expression op="{$n/@op}">{$args()}</unary_expression>
- case 'cast' return local:call('xs:'||$n/@type,$args())
+ case 'cast' case 'castable' return if ($n/@type='boolean') then
+    <boolean_cast optional="{$n/@optional}" probe="{xs:integer(exists($n/self::castable))}">{local:expr($a,$unit,$stack)}</boolean_cast>
+    else if ($n/self::castable) then <unsupported reason="Unsupported castability target {$n/@type}"/>
+    else local:call('xs:'||$n/@type,$args())
  case 'function_definition' case 'function_reference' return
-   if ($n/@builtin) then <named_function_reference>
-      <name>{(if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||$n/@builtin}</name>
+   if ($n/@builtin or $n/@namespace='xs') then <named_function_reference>
+      <name>{(if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||($n/@builtin,$n/@name)[1]}</name>
       <integer_literal>{$n/@arity/string()}</integer_literal></named_function_reference>
    else
    let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),
@@ -110,8 +113,8 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    let $key:=if ($b/self::absent) then <lookup_wildcard/> else local:expr($b,$unit,$stack)
    return <lookup_expression>{local:expr($a,$unit,$stack)}<key>{
       if ($key/self::decoded_string) then <ncname>{string($key)}</ncname> else $key}</key></lookup_expression>
- case 'static_call' return if ($n/@builtin) then
-     local:call((if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||$n/@builtin,$args())
+ case 'static_call' return if ($n/@builtin or $n/@namespace='xs') then
+     local:call((if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||($n/@builtin,$n/@name)[1],$args())
    else let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),
             $result:=exactly-one($unit/signature[@id=$f/@type]/result)
         return if ($id=$stack or $f/captures/* or count($n/*) ne count($f/parameters/parameter) or ($f/@item!='0' and

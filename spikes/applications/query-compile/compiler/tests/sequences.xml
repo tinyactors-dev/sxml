@@ -1,4 +1,16 @@
 <cases>
+  <case name="boolean-construction" result="seq:bool"><body>let $f:=xs:boolean#1 return
+     ($f('  0 '),$f(' 1 '),xs:boolean(xs:double('NaN')),xs:boolean(xs:float('-0')),
+      $s ! xs:boolean(.),$s ! (if (. eq 0) then 'true' else 'false') ! xs:boolean(.),xs:boolean([()]))</body></case>
+  <case name="boolean-castability" result="seq:bool"><body>
+     (('0','2','','true',' false ','F') ! (. castable as xs:boolean),() castable as xs:boolean,
+      () castable as xs:boolean?, $s castable as xs:boolean,([$s]) castable as xs:boolean?,
+      map{} castable as xs:boolean, xs:boolean(' 1 ') cast as xs:boolean)</body></case>
+  <case name="boolean-cast-errors" language="xquery" result="seq:u32"><body>
+     (try { xs:boolean('invalid') ! 0 } catch err:FORG0001 { 1 },
+      try { (() cast as xs:boolean) ! 0 } catch err:XPTY0004 { 2 },
+      try { (error() castable as xs:boolean) ! 0 } catch err:FOER0000 { 3 },
+      try { xs:boolean(map{}) ! 0 } catch err:FOTY0013 { 4 })</body></case>
   <case name="lookup-sequences" result="seq:u32"><body>let $a:=$s ! [.,. + 1],$m:=$s ! map{'x':.,'y':. + 1}
     return ($a?(2,1),$m?('y','x','missing'),$m?x,$a?*, $a?([2,1]),data([[$s],[$s],[]]))</body></case>
   <case name="lookup-errors" language="xquery" result="seq:u32"><body>

@@ -48,7 +48,8 @@ def execute(cmd,**kwargs):
 
 def build_stateful_references():
     execute([REF/'compile', REF/'h2', '--target','js','--out',REF/'build/h2'])
-    execute([COMPILER/'compile', SCRATCH/'codemode/app.xml', '--target','wasm',
+    # Independent interpreter oracle using the original machine-application format.
+    execute([COMPILER/'compile-reference', SCRATCH/'codemode/app.xml', '--target','wasm',
              '--out',SCRATCH/'codemode/build'])
 
 

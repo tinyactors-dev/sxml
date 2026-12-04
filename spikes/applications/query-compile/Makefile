@@ -41,3 +41,8 @@ check-navigation:
 .PHONY: check-map-storage
 check-map-storage:
 	python3 compiler/tests/map-storage.py
+
+.PHONY: check-prototypes
+check-prototypes:
+	python3 portable/tests/check.py
+	python3 portable/tests/checked_stateful.py --frontend auto
