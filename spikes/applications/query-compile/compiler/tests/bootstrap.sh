@@ -37,3 +37,29 @@ XQ
 result=$(echo '[[],[9],[0,2,7]]' | node "$here/portable/tests/targets.mjs" "$work/out")
 [[ $result = '[11,12,14]' ]]
 echo 'Both source versions passed on C, standalone JavaScript and Wasm with Python absent from PATH.'
+# Also exercise the native checked query IR and its XQuery lowering without Python.
+cat > "$work/input/app.xml" <<'XML'
+<application><interface entry="run">
+  <record name="Request"><field name="key" type="string"/></record>
+  <record name="Reply"><field name="name" type="string"/><field name="out" type="array:string"/></record>
+  <function name="run" params="Request" result="Reply"/>
+</interface><query source="main.xq"/></application>
+XML
+cat > "$work/input/main.xq" <<'XQ'
+declare variable $input as map(*) external;
+declare function local:label($s as xs:string) as xs:string { concat('x', '&amp;', $s) };
+let $key := $input?key
+return map { 'out': [$key, $key], 'name': if (string-length($key) gt 1) then local:label($key) else $key }
+XQ
+"$here/sxml" compile "$work/input" --frontend checked --target all --emit-ir --out "$work/out"
+[[ -s $work/out/semantic.xml ]]
+"$CC" -I "$work/out" "$here/portable/tests/native.c" "$work/out/libapp.a" -o "$work/out/native"
+result=$(echo '[{"key":"x"},{"key":"Δ😀"}]' | node "$here/portable/tests/targets.mjs" "$work/out")
+[[ $result = '[{"name":"x","out":["x","x"]},{"name":"x&Δ😀","out":["Δ😀","Δ😀"]}]' ]]
+cat > "$work/input/main.xq" <<'XQ'
+declare variable $input as xs:integer external;
+$input
+XQ
+if "$here/sxml" compile "$work/input" --target js --out "$work/out" 2>"$work/error"; then exit 1; fi
+[[ $(<"$work/error") = *'compatible external input'* ]]
+echo 'Checked main query passed all targets and rejected an incompatible input layout.'

@@ -14,10 +14,11 @@ The shell driver invokes the installed tools and stages artifacts. SXML's existi
 | Read the application and expand interface includes | [manifest.xq](manifest.xq) |
 | Translate the supported root-template stylesheet profile | [stylesheet.xqm](stylesheet.xqm) |
 | Evaluate closed module globals and allocate their words | [static-query.xq](static-query.xq), [constants.xqm](constants.xqm) |
+| Translate checked main queries and verify XDM boundary types | [checked.xq](checked.xq), [layout.xqm](layout.xqm) |
 | Infer expression layouts and lower library functions | [program.xq](program.xq), [lower.xqm](lower.xqm) |
 | Resolve the constant pool | [resolve-constants.xsl](resolve-constants.xsl) |
 | Emit C and JavaScript from word IR | [emit.xqm](emit.xqm) |
 
-Run [the bootstrap regression](tests/bootstrap.sh) with `SXML` and `ZIG` pointing to the installed tools. It places only the required tools on PATH, compiles two versions of a previously unseen application, and executes each on all three targets.
+Run [the bootstrap regression](tests/bootstrap.sh) with `SXML` and `ZIG` pointing to the installed tools. It places only the required tools on PATH, compiles two versions of a previously unseen application, and executes each on all three targets. It also compiles a checked main query with an external record and rejects an incompatible declared type.
 
-The XML route covers the typed library and root-template applications, including their generated HTTP/2, DWARF, and Code Mode modules. The broader checked XDM implementation, its optional host map representations, and its catalog reports belong to the Python prototype preserved at [compile-reference](../compile-reference). An application requiring those features needs that explicit reference command during migration. Those older catalog results measure the reference implementation. Dynamic source evaluation is outside the agreed compilation profile.
+The XML route covers the typed library and root-template applications, including their generated HTTP/2, DWARF, and Code Mode modules. Main queries can use an external input, typed local function calls, conditionals, fixed records, array constructors and subscripts, and the implemented string and word operations. Use `--emit-ir` to inspect their checked SXML unit alongside the lowered program. The broader checked XDM implementation, its optional host map representations, and its catalog reports belong to the Python prototype preserved at [compile-reference](../compile-reference). An application requiring those features needs that explicit reference command during migration. Those older catalog results measure the reference implementation. Dynamic source evaluation is outside the agreed compilation profile.

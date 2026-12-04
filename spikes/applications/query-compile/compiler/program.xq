@@ -1,5 +1,6 @@
 import module namespace c="urn:sxml:compiler:lower" at "lower.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
+import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 declare variable $manifest external;
 declare variable $statics external;
 let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_module/module_declaration/*[1]),
@@ -12,6 +13,11 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
            $params:=$f/parameter_with_default,$types:=tokenize(string($decl/@params),'\s+'),
            $local:=fold-left(1 to count($params),$env,function($e,$j){map:put($e,string($params[$j]/*[1]/*[1]),ir:val($types[$j],(),ir:reg('a'||$j)))}),
            $v:=if (empty($decl) or count($types) ne count($params)) then error((),'Missing layout for '||$name)
+               else if (some $j in 1 to count($params) satisfies
+                 (let $annotation:=$params[$j]/*/type_declaration return exists($annotation) and
+                    not(layout:declared($annotation,$types[$j],$i)))) then error((),'Parameter type disagrees with layout for '||$name)
+               else if ($f/type_declaration and not(layout:declared($f/type_declaration,string($decl/@result),$i)))
+                 then error((),'Return type disagrees with layout for '||$name)
                else ir:require(c:expr($f/enclosed_expression,$local,$ctx,string($decl/@result),$name),string($decl/@result)),
            $instructions:=($v?steps,<return>{$v?value}</return>)
        return <function name="user_{$decl/@name}" params="{string-join(for $j in 1 to count($params) return 'a'||$j,' ')}">{

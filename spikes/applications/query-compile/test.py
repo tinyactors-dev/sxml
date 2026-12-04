@@ -20,7 +20,7 @@ def run(*cmd,data=None,ok=True):
 
 
 def compile_query(query,out):
-    run(ROOT/"compile",query,"--out",out)
+    run(ROOT/"compile-reference",query,"--out",out)
     run("cc","-Wall","-Wextra","-Werror","-std=c17","-O2","-I",out,ROOT/"host.c",out/"libquery.a","-lexpat","-o",out/"run")
     names = {line.split()[-1] for line in run("nm","-u",out/"libquery.a").stdout.splitlines() if " U " in line}
     assert names == {"boundary_alloc","boundary_free"}, names
@@ -117,7 +117,7 @@ def verify(tmp):
             compare(q,alternate,source,"<article xmlns='urn:n'><cite ref='k'/></article>",["k"])
             continue
         bad=tmp/f"reject{i}"
-        reject=run(ROOT/"compile",q,"--out",bad,ok=False)
+        reject=run(ROOT/"compile-reference",q,"--out",bad,ok=False)
         assert reject.returncode and msg in reject.stderr and q.name in reject.stderr,(q,reject.stderr)
         assert not bad.exists()
         if after == "$key eq $ids":

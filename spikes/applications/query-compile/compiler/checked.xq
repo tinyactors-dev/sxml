@@ -1,0 +1,83 @@
+import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
+declare variable $manifest external;
+
+declare function local:var($name) { <variable_reference><name>{$name}</name></variable_reference> };
+declare function local:binding($name,$value) {
+ <binding><variable><name>{$name}</name></variable>{$value}</binding>
+};
+declare function local:lets($bindings,$body) {
+ if (empty($bindings)) then $body
+ else <flwor_expression><let_clause>{$bindings}</let_clause><return_clause>{$body}</return_clause></flwor_expression>
+};
+declare function local:typed($n,$value) {
+ <checked_type item="{$n/@type}" occurrence="{$n/@occurrence}">{$value}</checked_type>
+};
+declare function local:call($q,$args) {
+ <function_call><name>{$q}</name><arguments>{$args}</arguments></function_call>
+};
+declare function local:expr($n as element(),$unit,$stack) as element() {
+ let $a:=$n/*[1],$b:=$n/*[2],$args:=function(){ $n/* ! local:expr(.,$unit,$stack) },
+     $slot:=function($id){ 'f'||$stack[last()]||'s'||$id }
+ return switch(local-name($n))
+ case 'atom' case 'global_read' return local:expr(exactly-one($n/*),$unit,$stack)
+ case 'coerce' return local:typed($n,local:expr($a,$unit,$stack))
+ case 'const' return
+   let $v:=$unit/constant[@id=$n/@id]/*
+   return if (empty($v)) then <parenthesized_expression/>
+   else typeswitch(exactly-one($v))
+     case element(integer) return <integer_literal>{$v/@value/string()}</integer_literal>
+     case element(boolean) return local:call(if ($v/@value='1') then 'true' else 'false',())
+     case element(string) return <decoded_string>{bin:decode-string(xs:hexBinary($v/@hex))}</decoded_string>
+     default return error((),'Unsupported checked constant '||name($v))
+ case 'slot' return local:var($slot($n/@id))
+ case 'let' return local:lets(local:binding($slot($n/@slot),local:expr($a,$unit,$stack)),local:expr($b,$unit,$stack))
+ case 'global-ref' return
+   let $g:=exactly-one($unit/global[@id=$n/@id])
+   return if ($g/@external='1') then local:typed($g,local:var('boundary'))
+          else error((),'Unsupported checked global '||$g/@variable)
+ case 'conditional' return <if_expression>{$args()}</if_expression>
+ case 'dynamic_call' return <dynamic_function_call>{local:expr($a,$unit,$stack)}<arguments>{tail($n/*) ! local:expr(.,$unit,$stack)}</arguments></dynamic_function_call>
+ case 'binary' return
+   let $op:=string($n/@op),$ops:=map{'add':'plus','subtract':'minus','multiply':'multiply','integer_divide':'integer_divide','modulo':'modulo'}
+   return if ($op='concatenate') then local:call('concat',$args())
+     else if (map:contains($ops,$op)) then <additive_expression op="{$ops($op)}">{$args()}</additive_expression>
+     else if (starts-with($op,'value_') or starts-with($op,'general_')) then <comparison_expression op="{$op}">{$args()}</comparison_expression>
+     else error((),'Unsupported checked operator '||$op)
+ case 'sequence' return if ($a) then <sequence_expression>{$args()}</sequence_expression> else <parenthesized_expression/>
+ case 'array_constructor' return element {
+     if ($n/@form='square') then 'square_array_constructor' else if ($n/@form='curly') then 'curly_array_constructor'
+     else error((),'Unknown array constructor form')
+   } {$args()}
+ case 'map_constructor' return <map_constructor>{
+     for $key at $j in $n/* where $j mod 2=1 return <entry>{
+       local:expr($key,$unit,$stack),local:expr($n/*[$j+1],$unit,$stack)}</entry>
+   }</map_constructor>
+ case 'lookup' return
+   let $key:=local:expr($b,$unit,$stack)
+   return if ($key/self::decoded_string) then
+      <lookup_expression>{local:expr($a,$unit,$stack)}<key><name>{string($key)}</name></key></lookup_expression>
+   else error((),'Checked lookup requires a statically known record field')
+ case 'static_call' return if ($n/@builtin) then
+     local:call((if ($n/@namespace='fn') then '' else string($n/@namespace)||':')||$n/@builtin,$args())
+   else let $f:=exactly-one($unit/function[@id=$n/@function]),$id:=string($f/@id),
+            $result:=exactly-one($unit/signature[@id=$f/@type]/result)
+        return if ($id=$stack or $f/captures/* or count($n/*) ne count($f/parameters/parameter) or $f/@item!='0') then
+               error((),'Unsupported checked call to '||$f/@name)
+          else local:lets(for $v at $i in $args() return local:binding('f'||$id||'s'||$i,local:typed($f/parameters/parameter[$i],$v)),
+             local:typed($result,local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,($stack,$id))))
+ default return error((),'Unsupported checked '||local-name($n)||' at '||$n/@line||':'||$n/@column)
+};
+
+let $unit:=exactly-one(/unit),$app:=doc($manifest)/application,$i:=$app/interface,
+    $entry:=exactly-one($i/function[@name=$i/@entry]),$f:=exactly-one($unit/function[@id='1']),
+    $g:=$unit/global[@external='1']
+return if (count($i/function)!=1 or $i/(@input|static) or count($g)>1 or
+    ($app/query/@argument and not($g/@variable=$app/query/@argument)) or
+    ($g and not(layout:fits(string($entry/@params),string($g/@type),string($g/@occurrence),$i))) or
+    not($unit/@collation=('','http://www.w3.org/2005/xpath-functions/collation/codepoint')))
+  then error((),'Checked query requires a compatible external input and codepoint collation')
+  else <module><library_module><module_declaration><name>main</name></module_declaration><prolog>
+    <function_declaration><name>main:{$entry/@name/string()}</name>
+      <parameter_with_default><variable><name>boundary</name></variable></parameter_with_default>
+      <enclosed_expression>{local:expr(exactly-one($f/* except ($f/captures,$f/parameters)),$unit,'1')}</enclosed_expression>
+    </function_declaration></prolog></library_module></module>

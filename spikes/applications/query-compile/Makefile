@@ -4,7 +4,7 @@ CMAKE ?= cmake
 JOBS ?= 4
 SXML_ENGINE ?= $(SXML_BUILD)/apps/sxml
 
-.PHONY: setup frontend demo check
+.PHONY: setup frontend demo check check-reference
 setup:
 	$(CMAKE) -S $(SXML_SRC) -B $(SXML_BUILD) -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DSXML_BUILD_TESTS=OFF -DCMAKE_C_STANDARD_LIBRARIES=-lm
 	$(CMAKE) --build $(SXML_BUILD) --target sxml_cli -j $(JOBS)
@@ -21,7 +21,9 @@ frontend:
 	  $(SXML_BUILD)/grammars/*.a $(SXML_BUILD)/third_party/mpdecimal/*.a \
 	  $(SXML_BUILD)/third_party/libsxml_tree_sitter.a -lm -o "$$bridge"; mv "$$bridge" build/frontend
 demo:
-	./compile examples/unresolved.xq --out build/citations
+	./compile-reference examples/unresolved.xq --out build/citations
 	$(CC) -std=c17 -O2 -Ibuild/citations host.c build/citations/libquery.a -lexpat -o build/citations/run
 check:
+	compiler/tests/bootstrap.sh
+check-reference:
 	python3 test.py

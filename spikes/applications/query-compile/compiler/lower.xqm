@@ -1,10 +1,14 @@
 module namespace c="urn:sxml:compiler:lower";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
+import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 
 declare function c:text($n) {
  let $s:=string($n),$q:=substring($s,1,1)
- return if (contains($s,'&amp;')) then error((),'Escaped literal needs XML lexical decoding')
-        else replace(substring($s,2,string-length($s)-2),$q||$q,$q)
+ let $body:=replace(substring($s,2,string-length($s)-2),$q||$q,$q)
+ return if ($n/self::decoded_string) then $s
+        else if (not($n/self::string_literal)) then error((),'Expected a literal key')
+        else if (contains($body,'&amp;')) then string(parse-xml-fragment(replace(replace($body,'&lt;','&amp;lt;'),'>','&amp;gt;')))
+        else $body
 };
 
 declare function c:lets($bindings,$env,$ctx) {
@@ -44,8 +48,13 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
  let $tag:=local-name($n),$a:=$n/*[1],$b:=$n/*[2]
  return switch($tag)
  case 'enclosed_expression' case 'parenthesized_expression' return
-   if ($a) then c:expr($a,$env,$ctx,$hint,$tail) else ir:record($n,$hint,(),true())
- case 'integer_literal' return if (xs:integer($n) le 4294967295) then ir:val('u32',(),ir:lit(xs:integer($n))) else error((),'Integer exceeds declared u32')
+   if ($a) then c:expr($a,$env,$ctx,$hint,$tail)
+   else if (starts-with($hint,'seq:')) then ir:record($n,$hint,(),true()) else error((),'Empty sequence needs a sequence layout')
+ case 'integer_literal' return if (xs:integer($n) ge 0 and xs:integer($n) le 4294967295) then ir:val('u32',(),ir:lit(xs:integer($n))) else error((),'Integer exceeds declared u32')
+ case 'decoded_string' return ir:val('string',(),<string value="{string($n)}"/>)
+ case 'checked_type' return
+   let $v:=c:expr($a,$env,$ctx,$hint,$tail)
+   return if (layout:fits($v?type,string($n/@item),string($n/@occurrence),$ctx?interface)) then $v else error((),'Unsupported conversion from '||$v?type||' to '||$n/@item)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'variable_reference' case 'context_value_reference' return
    let $k:=if ($tag='context_value_reference') then '.' else string($a)
@@ -108,12 +117,14 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
        $keys:=for $ent in $entries return if ($tag='map_constructor') then c:text($ent/*[1]) else string($ent/*[1]),
        $matches:=$ctx?interface/record[count(field)=count($keys) and (every $k in $keys satisfies $k=field/@name)],
        $record:=if ($matches[@name=$hint]) then $matches[@name=$hint] else exactly-one($matches),
-       $args:=for $f in $record/field let $ent:=$entries[index-of($keys,string($f/@name))],$t:=string($f/@type),
+       $args:=for $ent at $j in $entries let $t:=string(exactly-one($record/field[@name=$keys[$j]])/@type),
                 $v:=if ($tag='map_constructor') then $ent/*[2] else $ent/*[2]/*[1]
               return if ($v/self::attribute_value_text) then ir:val('string',(),<string value="{string($v)}"/>)
                      else ir:require(c:expr($v,$env,$ctx,$t,''),$t)
+       ,$cells:=for $f in $record/field return ir:use($args[exactly-one(index-of($keys,string($f/@name)))])
    return if ($tag='direct_element_constructor' and (not($record/@element=string($a)) or count($entries)+1 ne count($n/*))) then error((),'Element layout mismatch')
-          else ir:record($n,string($record/@name),$args,false())
+          else let $result:=ir:record($n,string($record/@name),$cells,false())
+               return ir:val($result?type,($args?steps,$result?steps),$result?value)
  case 'sequence_expression' case 'simple_map_expression' return c:gather($n,$env,$ctx,$hint)
  case 'function_call' return c:call($n,$env,$ctx,$hint,$tail)
  default return error((),'Unsupported '||$tag||' on line '||$n/@line)
@@ -155,6 +166,7 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
      return ir:val(string($decl/@result),($steps, for $v at $i in $values return <let name="{$names[$i]}">{$v}</let>,
          for $name at $i in $names return <set name="a{$i}">{ir:reg($name)}</set>,<continue/>),ir:lit(0))
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
+ else if (not(c:accepts($fn,$args))) then error((),'Unsupported argument types or arity for '||$fn||'('||string-join($args?type,', ')||')')
  else switch($fn)
  case 'true' case 'false' return ir:val('bool',(),ir:lit(xs:integer($fn='true')))
  case 'not' return ir:bind($n,'bool',$steps,<not>{ir:require($first,'bool')?value}</not>)
@@ -167,13 +179,33 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
  case 'string' return ir:require($first,'string')
  case 'position' return $env('#position')
  case 'starts-with' return ir:bind($n,'bool',$steps,ir:call('slice_eq',($values[1],ir:lit(0),$values[2])))
+ case 'concat' return ir:bind($n,'string',$steps,fold-left(tail($values),$values[1],function($a,$b){ir:call('concat',($a,$b))}))
  case 'map:put' return
    let $fields:=$ctx?interface/record[@name=$t]/field,$key:=c:text($children[2]),$v:=$args[3]
    return if (not($fields[@name=$key and @type=$v?type])) then error((),'Undeclared map:put field '||$key) else
      let $r:=ir:record($n,$t,for $f at $i in $fields return ir:val(string($f/@type),(),if ($f/@name=$key) then $v?value else ir:read($first?value,$i - 1)),false())
      return ir:val($t,($steps,$r?steps),$r?value)
- case 'substring-after' case 'concat' case 'substring' case 'array:append' case 'array:put' case 'array:subarray' return
+ case 'substring-after' case 'substring' case 'array:append' case 'array:put' case 'array:subarray' return
    let $names:=map{'substring-after':'after','concat':'concat','substring':'substring','array:append':'append_one','array:put':'array_put','array:subarray':'subarray'}
    return ir:bind($n,$t,$steps,ir:call($names($fn),$values))
  default return error((),'Unsupported call '||$q||' on line '||$n/@line)
+};
+
+declare function c:accepts($fn,$args) {
+ let $types:=$args?type,$t:=$types[1],$count:=count($args)
+ return switch($fn)
+ case 'true' case 'false' case 'position' return $count=0
+ case 'not' return deep-equal($types,'bool')
+ case 'array:size' return $count=1 and starts-with($t,'array:')
+ case 'empty' case 'exists' case 'count' return $count=1
+ case 'string' case 'string-length' case 'string-to-codepoints' return deep-equal($types,'string')
+ case 'xs:integer' return deep-equal($types,'u32')
+ case 'starts-with' case 'substring-after' return deep-equal($types,('string','string'))
+ case 'concat' return $count ge 2 and (every $type in $types satisfies $type='string')
+ case 'substring' return deep-equal($types,('string','u32','u32'))
+ case 'map:put' return $count=3 and $types[2]='string'
+ case 'array:append' return starts-with($t,'array:') and deep-equal(tail($types),ir:member($t))
+ case 'array:put' return starts-with($t,'array:') and deep-equal(tail($types),('u32',ir:member($t)))
+ case 'array:subarray' return starts-with($t,'array:') and deep-equal(tail($types),('u32','u32'))
+ default return false()
 };

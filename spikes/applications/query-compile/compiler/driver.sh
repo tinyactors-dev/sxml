@@ -11,6 +11,7 @@ source=
 emit_ir=false
 explain=false
 passes=()
+frontend=auto
 while (($#)); do
     case $1 in
         --target) target=$2; shift 2 ;;
@@ -18,13 +19,14 @@ while (($#)); do
         --emit-ir) emit_ir=true; shift ;;
         --explain) explain=true; shift ;;
         --pass) passes+=("$(realpath "$2")"); shift 2 ;;
-        --frontend) [[ $2 == auto || $2 == xml ]] || { echo 'The XML compiler currently supports the typed frontend. The previous checked implementation is available as compile-reference.' >&2; exit 2; }; shift 2 ;;
+        --frontend) frontend=$2; shift 2 ;;
         --help|-h) echo 'sxml compile APP [--target native|js|wasm|all] [--out DIRECTORY] [--emit-ir] [--pass STYLESHEET] [--explain]'; exit ;;
         -*) echo "Unknown compiler flag: $1" >&2; exit 2 ;;
         *) [[ -z $source ]] || { echo 'Expected one application manifest' >&2; exit 2; }; source=$1; shift ;;
     esac
 done
 case $target in native|js|wasm|all) ;; *) echo "Unknown target: $target" >&2; exit 2 ;; esac
+case $frontend in auto|xml|checked) ;; *) echo "Unknown frontend: $frontend" >&2; exit 2 ;; esac
 [[ -n $source ]] || { echo 'Missing application manifest' >&2; exit 2; }
 if [[ -d $source ]]; then
     if [[ -f $source/application.xml ]]; then source=$source/application.xml; else source=$source/app.xml; fi
@@ -60,8 +62,16 @@ fi
 "$root/build/frontend" "$module" --pattern-ast > "$stage/ast.xml"
 uri() { query --method=text --allow-file-access --param=p="$1" --expression='declare variable $p external; file:path-to-uri($p)'; }
 manifest_uri=$(uri "$manifest")
-query --method=text --context-item="$stage/ast.xml" --param=manifest="$manifest_uri" --param=source="$(uri "$module")" --param=packer="$(uri "$compiler/constants.xqm")" static-query.xq > "$stage/statics.xq"
-(cd "$(dirname "$module")"; "$engine" xquery "$stage/statics.xq") > "$stage/statics.xml"
+kind=$(query --method=text --context-item="$stage/ast.xml" --expression='local-name(/module/*[1])')
+if [[ $kind = main_module ]]; then
+    "$root/build/frontend" "$module" --semantic-query > "$stage/semantic.xml"
+    query --context-item="$stage/semantic.xml" --param=manifest="$manifest_uri" checked.xq > "$stage/ast.xml"
+    echo '<statics/>' > "$stage/statics.xml"
+else
+    [[ $frontend != checked ]] || { echo 'Explicit checked lowering currently requires a main query module.' >&2; exit 2; }
+    query --method=text --context-item="$stage/ast.xml" --param=manifest="$manifest_uri" --param=source="$(uri "$module")" --param=packer="$(uri "$compiler/constants.xqm")" static-query.xq > "$stage/statics.xq"
+    (cd "$(dirname "$module")"; "$engine" xquery "$stage/statics.xq") > "$stage/statics.xml"
+fi
 query --context-item="$stage/ast.xml" --param=manifest="$manifest_uri" --param=statics="$(uri "$stage/statics.xml")" program.xq > "$stage/draft.xml"
 "$engine" transform resolve-constants.xsl "$stage/draft.xml" > "$stage/lowered.xml"
 for pass in "${passes[@]}"; do
@@ -98,6 +108,7 @@ if [[ $target = js || $target = all ]]; then
     artifacts+=(app.mjs)
 fi
 if "$emit_ir"; then artifacts+=(lowered.xml); [[ ! -f "$stage/source.xqm" ]] || artifacts+=(source.xqm); fi
+if "$emit_ir" && [[ -f "$stage/semantic.xml" ]]; then artifacts+=(semantic.xml); fi
 [[ ! -f "$app/NOTICE" ]] || { cp "$app/NOTICE" "$stage/NOTICE"; artifacts+=(NOTICE); }
 mkdir -p "$out"
 for f in "${artifacts[@]}"; do cp "$stage/$f" "$out/$f"; done
