@@ -212,3 +212,5 @@ The [QT4 binary report](tests/reports/qt4-binary.xml) at `cca9bc38c` records 232
 The [full XSLT40 run at a1332cdad](tests/reports/xslt40-catalog-a1332cdad.xml) covered 13,867 cases across all 250 suites on C, JavaScript and Wasm. It passed 851 cases, failed 4,830 and skipped 8,186. This revision predates the array, map and binary work above.
 
 The [comparison pass](operators.xqm) atomizes array members and checks pairs in input order for general comparisons. It casts untyped atomic values using the other operand’s primitive type, including binary values, booleans and QNames in the expression’s namespace scope. Numeric comparisons try the primitive numeric type before the XPath 4.0 double fallback. Value comparisons treat untyped values as strings. Temporal casts from untyped inputs still need lowering.
+
+The [QT4 comparison report](tests/reports/qt4-general-comparisons.xml) at `3f8d9d2c6` passed 811, failed 94 and skipped 252 across 12 suites on all three targets. The general less-than-or-equal suite passed all 76 assessed cases. The four binary ordering suites each gained both the untyped conversion case and the incompatible string case.
