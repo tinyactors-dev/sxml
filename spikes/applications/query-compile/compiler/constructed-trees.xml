@@ -1,0 +1,118 @@
+<library>
+  <function name="node_leaf" params="kind name uri value prefix">
+    <let name="row"><call name="node_row"><register name="kind"/><literal value="0"/><literal value="1"/><register name="name"/><register name="uri"/><register name="value"/><register name="prefix"/></call></let>
+    <let name="ref"><alloc><literal value="2"/></alloc></let>
+    <write><register name="ref"/><register name="row"/></write>
+    <write><add><register name="ref"/><literal value="1"/></add><literal value="1"/></write>
+    <return><register name="ref"/></return>
+  </function>
+  <!-- Select maximal child subtrees. A document in a content sequence
+       contributes its children. A subtree's last ordinal skips its descendants. -->
+  <function name="content_roots" params="items">
+    <let name="builder"><alloc><literal value="3"/></alloc></let>
+    <write><register name="builder"/><literal value="0"/></write>
+    <write><add><register name="builder"/><literal value="1"/></add><literal value="0"/></write>
+    <write><add><register name="builder"/><literal value="2"/></add><literal value="0"/></write>
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="items"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="ref"><index><register name="items"/><register name="i"/></index></let>
+      <let name="row"><read><register name="ref"/></read></let>
+      <if><read><register name="row"/></read>
+        <let name="added"><call name="push"><register name="builder"/><register name="ref"/></call></let>
+        <else>
+          <let name="last"><read><add><register name="row"/><literal value="2"/></add></read></let>
+          <let name="j"><literal value="2"/></let>
+          <while><le><register name="j"/><register name="last"/></le>
+            <let name="child"><add><register name="ref"/><mul><sub><register name="j"/><literal value="1"/></sub><literal value="2"/></mul></add></let>
+            <let name="added"><call name="push"><register name="builder"/><register name="child"/></call></let>
+            <set name="j"><add><read><add><read><register name="child"/></read><literal value="2"/></add></read><literal value="1"/></add></set>
+          </while>
+        </else>
+      </if>
+    </while><return><call name="finish"><register name="builder"/></call></return>
+  </function>
+  <!-- Join one adjacent run without repeatedly copying its growing prefix.
+       A single text node already holds its final string. -->
+  <function name="flush_text" params="field texts start end empty">
+    <if><and><register name="field"/><lt><register name="start"/><register name="end"/></lt></and>
+      <write><register name="texts"/><register name="end"/></write>
+      <let name="offset"><sub><register name="start"/><literal value="1"/></sub></let>
+      <let name="parts"><call name="slice"><register name="texts"/><register name="offset"/><sub><register name="end"/><register name="offset"/></sub></call></let>
+      <write><register name="field"/><call name="string_join"><register name="parts"/><register name="empty"/></call></write>
+    </if><return><literal value="0"/></return>
+  </function>
+  <function name="node_container" params="kind name uri items xslt empty prefix">
+    <let name="roots"><call name="content_roots"><register name="items"/></call></let>
+    <let name="n"><read><register name="roots"/></read></let>
+    <let name="capacity"><literal value="1"/></let><let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="ref"><index><register name="roots"/><register name="i"/></index></let>
+      <let name="span"><sub><read><add><read><register name="ref"/></read><literal value="2"/></add></read><read><add><register name="ref"/><literal value="1"/></add></read></sub></let>
+      <set name="capacity"><add><add><register name="capacity"/><register name="span"/></add><literal value="1"/></add></set>
+    </while>
+    <let name="tree"><alloc><mul><register name="capacity"/><literal value="2"/></mul></alloc></let>
+    <let name="root"><call name="node_row"><register name="kind"/><literal value="0"/><literal value="1"/><register name="name"/><register name="uri"/><register name="empty"/><register name="prefix"/></call></let>
+    <write><register name="tree"/><register name="root"/></write>
+    <write><add><register name="tree"/><literal value="1"/></add><literal value="1"/></write>
+    <let name="used"><literal value="1"/></let><let name="child"><literal value="0"/></let>
+    <let name="pending"><literal value="0"/></let><let name="firstText"><literal value="0"/></let>
+    <let name="texts"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <let name="nt"><literal value="0"/></let><set name="i"><literal value="0"/></set>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="ref"><index><register name="roots"/><register name="i"/></index></let>
+      <let name="source"><read><register name="ref"/></read></let>
+      <let name="k"><read><register name="source"/></read></let>
+      <let name="value"><read><add><register name="source"/><literal value="5"/></add></read></let>
+      <if><eq><register name="k"/><literal value="6"/></eq><return><fail><literal value="100"/></fail></return></if>
+      <if><eq><register name="k"/><literal value="2"/></eq>
+        <if><not><register name="kind"/></not><if><register name="xslt"/><return><fail><literal value="158"/></fail></return></if><return><fail><literal value="100"/></fail></return></if>
+        <if><register name="child"/><if><register name="xslt"/><return><fail><literal value="159"/></fail></return></if><return><fail><literal value="160"/></fail></return></if>
+        <let name="dup"><literal value="0"/></let><let name="a"><literal value="1"/></let>
+        <while><lt><register name="a"/><register name="used"/></lt>
+          <let name="old"><read><add><register name="tree"/><mul><register name="a"/><literal value="2"/></mul></add></read></let>
+          <if><and><call name="string_eq"><read><add><register name="source"/><literal value="3"/></add></read><read><add><register name="old"/><literal value="3"/></add></read></call><call name="string_eq"><read><add><register name="source"/><literal value="4"/></add></read><read><add><register name="old"/><literal value="4"/></add></read></call></and>
+            <if><not><register name="xslt"/></not><return><fail><literal value="161"/></fail></return></if>
+            <write><add><register name="old"/><literal value="5"/></add><register name="value"/></write><set name="dup"><literal value="1"/></set><break/>
+          </if><set name="a"><add><register name="a"/><literal value="1"/></add></set>
+        </while><if><register name="dup"/><continue/></if>
+        <else>
+          <if><eq><register name="k"/><literal value="3"/></eq><if><not><read><register name="value"/></read></not><continue/></if></if>
+          <set name="child"><literal value="1"/></set>
+        </else>
+      </if>
+      <if><ne><register name="k"/><literal value="3"/></ne>
+        <set name="pending"><call name="flush_text"><register name="pending"/><register name="texts"/><register name="firstText"/><register name="nt"/><register name="empty"/></call></set>
+      </if>
+      <if><not><and><ne><register name="k"/><literal value="1"/></ne><ne><register name="k"/><literal value="3"/></ne></and></not>
+        <set name="nt"><add><register name="nt"/><literal value="1"/></add></set><write><add><register name="texts"/><register name="nt"/></add><register name="value"/></write>
+      </if>
+      <if><and><eq><register name="k"/><literal value="3"/></eq><register name="pending"/></and>
+        <continue/>
+      </if>
+      <set name="pending"><literal value="0"/></set>
+      <let name="start"><read><add><register name="ref"/><literal value="1"/></add></read></let>
+      <let name="offset"><literal value="0"/></let><let name="base"><add><register name="used"/><literal value="1"/></add></let>
+      <let name="span"><sub><read><add><register name="source"/><literal value="2"/></add></read><register name="start"/></sub></let>
+      <while><le><register name="offset"/><register name="span"/></le>
+        <let name="original"><read><add><register name="ref"/><mul><register name="offset"/><literal value="2"/></mul></add></read></let>
+        <let name="parent"><literal value="1"/></let>
+        <if><register name="offset"/><set name="parent"><add><register name="base"/><sub><read><add><register name="original"/><literal value="1"/></add></read><register name="start"/></sub></add></set></if>
+        <let name="end"><add><register name="base"/><sub><read><add><register name="original"/><literal value="2"/></add></read><register name="start"/></sub></add></let>
+        <let name="copy"><call name="node_row"><read><register name="original"/></read><register name="parent"/><register name="end"/><read><add><register name="original"/><literal value="3"/></add></read><read><add><register name="original"/><literal value="4"/></add></read><read><add><register name="original"/><literal value="5"/></add></read><read><add><register name="original"/><literal value="6"/></add></read></call></let>
+        <let name="dest"><add><register name="tree"/><mul><register name="used"/><literal value="2"/></mul></add></let>
+        <set name="used"><add><register name="used"/><literal value="1"/></add></set>
+        <write><register name="dest"/><register name="copy"/></write><write><add><register name="dest"/><literal value="1"/></add><register name="used"/></write>
+        <if><and><not><register name="offset"/></not><eq><register name="k"/><literal value="3"/></eq></and><set name="pending"><add><register name="copy"/><literal value="5"/></add></set><set name="firstText"><register name="nt"/></set></if>
+        <set name="offset"><add><register name="offset"/><literal value="1"/></add></set>
+      </while>
+    </while>
+    <let name="flushed"><call name="flush_text"><register name="pending"/><register name="texts"/><register name="firstText"/><register name="nt"/><register name="empty"/></call></let>
+    <write><register name="texts"/><register name="nt"/></write>
+    <write><add><register name="root"/><literal value="2"/></add><register name="used"/></write>
+    <write><add><register name="root"/><literal value="5"/></add><call name="string_join"><register name="texts"/><register name="empty"/></call></write>
+    <return><register name="tree"/></return>
+  </function>
+</library>

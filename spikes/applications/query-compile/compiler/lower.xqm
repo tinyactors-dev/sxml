@@ -1,5 +1,6 @@
 module namespace c="urn:sxml:compiler:lower";
 import module namespace nodeir="urn:sxml:compiler:nodes" at "nodes.xqm";
+import module namespace con="urn:sxml:compiler:construct" at "constructors.xqm";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
@@ -86,6 +87,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
      else if ($op='minus' and $v?type=('f32','f64')) then ir:val($v?type,$v?steps,
         <fp-kernel format="{$v?type}"><fp-negate format="{$v?type}">{fp:operand($v,$v?type)}</fp-negate></fp-kernel>)
      else error((),'Unsupported unary '||$op||' on '||$v?type)
+ case 'node_constructor' return con:build($n,c:expr($n/content/*,$env,$ctx,'',''),$ctx?interface)
  case 'boundary_document' return
    let $v:=c:expr($a,$env,$ctx,'','') return nodeir:document($n,$v,$ctx?interface)
  case 'axis_step' return nodeir:step($n,c:expr($a,$env,$ctx,'',''))
@@ -310,8 +312,21 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    else ir:bind($n,string($decl/@result),$steps,ir:call('user_'||$decl/@name,$values))
  else if (($fn='array:empty' and starts-with($t,'array:') or $fn='map:empty' and m:is-table($t)) and count($args)=1) then
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
- else if ($fn='root' and count($args)=1 and $t=('#node','#document')) then ir:bind($n,'#document',$steps,nodeir:root($first?value))
- else if ($fn='local-name' and count($args)=1 and $t=('#node','#document')) then ir:val('string',$steps,ir:read(ir:read($first?value,0),3))
+ else if ($fn='root' and count($args)=1 and $t=('#node','#document')) then ir:bind($n,if ($t='#document') then '#document' else '#node',$steps,nodeir:root($first?value))
+ else if ($fn='node-name' and count($args)=1 and s:item($t)=('#node','#document','#empty')) then nodeir:node-name($n,$first)
+ else if ($fn=('name','local-name','namespace-uri') and count($args)=1 and s:item($t)=('#node','#document','#empty')) then nodeir:name($n,$first,$fn)
+ else if ($fn='xslt-private:merge-text-nodes' and count($args)=1 and not($t='seq:#node')) then $first
+ else if ($fn='string-length' and count($args)=1 and (layout:fits(s:item($t),'atomic','2',$ctx?interface) or s:item($t)=('#empty','#node','#document'))) then
+   let $str:=s:string($n,$first) return ir:val('u32',$str?steps,ir:read($str?value,0))
+ else if ($fn=('local-name-from-QName','namespace-uri-from-QName','prefix-from-QName') and count($args)=1 and s:item($t)=('#qname','#empty')) then
+    let $kind:=if ($fn='namespace-uri-from-QName') then '#uri' else '#ncname',
+        $offset:=if ($fn='local-name-from-QName') then 1 else if ($fn='namespace-uri-from-QName') then 0 else 2,
+        $one:=s:coerce($n,$first,'qname','3',$ctx?interface)
+    return s:iterate($n,'map',$one,function($q,$p,$size) {
+      let $field:=ir:val($kind,(),ir:read($q?value,$offset))
+      return if ($offset!=2) then $field else
+        ir:val('seq:#ncname',(),ir:call('nonempty_text_item',$field?value))
+    },$ctx?interface)
  else if ($fn='normalize-space' and count($args)=1) then
    let $str:=s:string($n,$first) return ir:val('string',$str?steps,ir:call('normalize_space',$str?value))
  else if ($fn='data' and count($args)=1 and (s:item($t)=('#node','#document','#empty') or layout:fits(s:item($t),'atomic','2',$ctx?interface))) then

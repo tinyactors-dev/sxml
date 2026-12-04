@@ -19,7 +19,7 @@ declare function nodeir:document($n,$v,$interface) {
  let $shape:=nodeir:layout($v?type,$interface),
      $fields:=$interface/record[@name=ir:member($v?type)]/field,
      $flags:=index-of($fields/@name/string(),'idFlags')
- return if ($shape='nodes') then ir:bind($n,'#document',$v?steps,ir:call('node_document',($v?value,ir:lit(if ($flags) then $flags - 1 else 0))))
+ return if ($shape='nodes') then ir:bind($n,'#document',$v?steps,ir:call('node_document',($v?value,ir:lit(if ($flags) then $flags - 1 else 0),ir:lit(xs:integer(exists($fields[@name='prefix']))),<string value=""/>)))
  else if ($shape='elements') then ir:bind($n,'#document',$v?steps,ir:call('element_document',($v?value,<string value=""/>)))
  else error((),'Unrecognized document boundary layout')
 };
@@ -63,4 +63,32 @@ declare function nodeir:step($n,$source) {
      <if>{$match}<let name="{ir:local($n,'push')}">{ir:call('push',($b?value,$ref))}</let></if>
      <set name="{$i-name}">{if ($ancestor) then ir:read($row,1) else if ($reverse) then <sub>{$i,ir:lit(1)}</sub> else <add>{$i,ir:lit(1)}</add>}</set>
    </while>),ir:call('finish',$b?value))
+};
+
+declare function nodeir:name($n,$source,$op) {
+ let $many:=starts-with($source?type,'seq:'),$p:=$source?value,
+     $node:=if ($many) then <index>{$p,ir:lit(1)}</index> else $p,$row:=ir:read($node,0),
+     $t:=if ($op='namespace-uri') then '#uri' else 'string',$empty:=<string value=""/>,
+     $local:=ir:read($row,3),$prefix:=ir:read($row,6),$out:=ir:local($n,'name'),
+     $assign:=if ($op='name') then (<set name="{$out}">{$local}</set>,
+       <if>{ir:read($prefix,0)}<set name="{$out}">{ir:call('concat',($prefix,ir:call('concat',(<string value=":"/>,$local))))}</set></if>)
+        else <set name="{$out}">{if ($op='local-name') then $local else ir:read($row,4)}</set>
+ return ir:val($t,($source?steps,<let name="{$out}">{$empty}</let>,
+   if ($source?type='seq:#empty') then () else if ($many) then <if>{ir:read($p,0)}
+      <if><eq>{ir:read($p,0),ir:lit(1)}</eq>{$assign}<else><set name="{$out}"><fail>{ir:lit(100)}</fail></set></else></if></if>
+   else $assign),ir:reg($out))
+};
+
+declare function nodeir:node-name($n,$source) {
+ let $empty:=<string value=""/>,$out:=ir:local($n,'qnameResult'),
+     $many:=starts-with($source?type,'seq:'),$v:=$source?value,$node:=if ($many) then <index>{$v,ir:lit(1)}</index> else $v,
+     $row:=ir:read($node,0),$local:=ir:read($row,3),
+     $q:=ir:record($n,'#qname',for $i in (4,3,6) return ir:val('string',(),ir:read($row,$i)),false()),
+     $one:=ir:local($n,'named'),$save:=<if>{ir:read($local,0),$q?steps}
+       <let name="{$one}"><alloc>{ir:lit(2)}</alloc></let><write>{ir:reg($one),ir:lit(1)}</write>
+       <write><add>{ir:reg($one),ir:lit(1)}</add>{$q?value}</write><set name="{$out}">{ir:reg($one)}</set></if>
+ return ir:val('seq:#qname',($source?steps,<let name="{$out}">{$empty}</let>,
+   if ($source?type='seq:#empty') then () else if ($many) then <if>{ir:read($v,0)}
+       <if><eq>{ir:read($v,0),ir:lit(1)}</eq>{$save}<else><set name="{$out}"><fail>{ir:lit(100)}</fail></set></else></if></if>
+   else $save),ir:reg($out))
 };

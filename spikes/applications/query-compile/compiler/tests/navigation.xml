@@ -1,4 +1,28 @@
 <cases>
+  <case name="expanded-node-names">let $e:=element p:x {attribute p:a {'v'}}, $copy:=document{$e}
+    return (for $n in ($copy,$copy/p:x,$copy/p:x/@*) return
+      concat(name($n),'|',local-name($n),'|',namespace-uri($n),'|',node-name($n),'|',prefix-from-QName(node-name($n))),
+      string(local-name-from-QName(node-name($e)) instance of xs:NCName),
+      string(namespace-uri-from-QName(node-name($e)) instance of xs:anyURI))</case>
+  <case name="structural-node-equality">let $el:=element a {attribute x {1}, attribute y {2}, text{'text'}},
+    $copy:=document{$el},$opposite:=element a {attribute y {2},attribute x {1},text{'text'}}
+    return (string(deep-equal($el,$opposite)),string(deep-equal($copy/a,$opposite)),
+       string(deep-equal($el,element a {attribute y {1},attribute x {2},text{'text'}})),
+       string(deep-equal($d,document{$d/node()})),string(deep-equal($d,element r {})))</case>
+  <case name="constructed-tree-identity">let $old:=$d/r/x, $new:=element wrapper {$old}, $doc:=document{$new}
+    return (string($new),string($doc),root($new) ! local-name(.),$new/* ! string(parent::* is $new),
+      for $x at $i in $new/* return string($x is $old[$i]),$doc/wrapper/*/@id ! string(.))</case>
+  <case name="text-runs">let $e:=element e {for $i in 1 to 100 return text{string($i)}}
+    return (string(count($e/node())), string($e),
+      string(deep-equal($d/r,element r {text{string($d/r)}})))</case>
+  <case name="merge-text">let $first:=text{'first'}, $second:=text{''}, $third:=text{'third'},
+    $e:=element x {($first,$second,$third)}, $d2:=document {($e,$first,$third)}
+    return (string(count($e/text())), string($e),string(count($d2/node())),string($d2),string(count(text{()})))</case>
+  <case name="copy-attributes">let $a:=attribute xml:id {'  first   last  '}, $e:=element e {$a},
+    $b:=element b {(attribute local {1,2},$e)}, $d2:=document {$b}, $again:=element wrapper {$d2}
+    return ($again/b/@local ! string(.),$again/b/e/@xml:id ! string(.), string(empty($a/parent::*)),
+      try { string(element bad {($e,$a)}) } catch err:XQTY0024 { 'order' },
+      try { string(element bad {($a,$a)}) } catch err:XQDY0025 { 'duplicate' })</case>
   <case name="union-kind-tests">for $n in $d/descendant-or-self::* return
     concat($n/node() instance of (element()|text())*, ':', $n/node() instance of (comment()|element())+)</case>
   <case name="node-atomization">for $n in $d/descendant-or-self::node() return

@@ -22,7 +22,11 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
    d:rows($name,ir:read($x,0),ir:read($y,0),function($i){
      d:equal(ir:val(ir:member($l),(),<index>{$x,$i}</index>),
              ir:val(ir:member($r),(),<index>{$y,$i}</index>),$next,$interface,$seen)})
- else if (($l,$r)=('#node','#document','#atomized-node') or $left/@element or $right/@element) then error((),'Node comparison requires document lowering')
+ else if ($left/@element or $right/@element or ($l,$r)='#opaque-map') then error((),'Structural comparison requires a materialized node or map layout')
+ else if ($l=('#node','#document') and $r=('#node','#document')) then d:bool(ir:call('node_equal',($x,$y,<string value=""/>)))
+ else if ($l=('string','#atomized-node','#uri','#ncname') and $r=('string','#atomized-node','#uri','#ncname')) then
+    d:bool(ir:eq('string',if ($l='#atomized-node') then ir:read(ir:read($x,0),5) else $x,
+                 if ($r='#atomized-node') then ir:read(ir:read($y,0),5) else $y))
  else if (m:is-table($l) and m:is-table($r) and m:key($l) ne m:key($r)) then d:bool(<and><not>{ir:read($x,0)}</not><not>{ir:read($y,0)}</not></and>)
  else if (m:is-table($l) and m:is-table($r)) then
    d:rows($name,ir:read($x,0),ir:read($y,0),function($i){

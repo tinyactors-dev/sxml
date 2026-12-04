@@ -1,12 +1,13 @@
 <library>
-  <function name="node_row" params="kind parent last name uri value">
-    <let name="p"><alloc><literal value="6"/></alloc></let>
+  <function name="node_row" params="kind parent last name uri value prefix">
+    <let name="p"><alloc><literal value="7"/></alloc></let>
     <write><register name="p"/><register name="kind"/></write>
     <write><add><register name="p"/><literal value="1"/></add><register name="parent"/></write>
     <write><add><register name="p"/><literal value="2"/></add><register name="last"/></write>
     <write><add><register name="p"/><literal value="3"/></add><register name="name"/></write>
     <write><add><register name="p"/><literal value="4"/></add><register name="uri"/></write>
     <write><add><register name="p"/><literal value="5"/></add><register name="value"/></write>
+    <write><add><register name="p"/><literal value="6"/></add><register name="prefix"/></write>
     <return><register name="p"/></return>
   </function>
   <function name="element_document" params="elements empty">
@@ -26,7 +27,7 @@
     <write><add><add><register name="ranks"/><register name="n"/></add><literal value="1"/></add><add><register name="total"/><literal value="1"/></add></write>
     <let name="tape"><alloc><add><register name="total"/><literal value="1"/></add></alloc></let>
     <write><register name="tape"/><register name="total"/></write>
-    <write><add><register name="tape"/><literal value="1"/></add><call name="node_row"><literal value="0"/><literal value="0"/><register name="total"/><register name="empty"/><register name="empty"/><register name="empty"/></call></write>
+    <write><add><register name="tape"/><literal value="1"/></add><call name="node_row"><literal value="0"/><literal value="0"/><register name="total"/><register name="empty"/><register name="empty"/><register name="empty"/><register name="empty"/></call></write>
     <set name="i"><literal value="0"/></set>
     <while><lt><register name="i"/><register name="n"/></lt>
       <set name="i"><add><register name="i"/><literal value="1"/></add></set>
@@ -38,16 +39,16 @@
       <let name="rank"><read><add><register name="ranks"/><register name="i"/></add></read></let>
       <let name="owner"><read><add><register name="ranks"/><register name="parent"/></add></read></let>
       <let name="end"><sub><read><add><add><register name="ranks"/><register name="last"/></add><literal value="1"/></add></read><literal value="1"/></sub></let>
-      <write><add><register name="tape"/><register name="rank"/></add><call name="node_row"><literal value="1"/><register name="owner"/><register name="end"/><read><add><register name="el"/><literal value="3"/></add></read><read><add><register name="el"/><literal value="2"/></add></read><register name="empty"/></call></write>
+      <write><add><register name="tape"/><register name="rank"/></add><call name="node_row"><literal value="1"/><register name="owner"/><register name="end"/><read><add><register name="el"/><literal value="3"/></add></read><read><add><register name="el"/><literal value="2"/></add></read><register name="empty"/><register name="empty"/></call></write>
       <let name="attrs"><read><add><register name="el"/><literal value="4"/></add></read></let>
       <let name="j"><literal value="0"/></let>
       <while><lt><register name="j"/><read><register name="attrs"/></read></lt>
         <set name="j"><add><register name="j"/><literal value="1"/></add></set>
         <let name="attr"><index><register name="attrs"/><register name="j"/></index></let>
         <let name="ord"><add><register name="rank"/><register name="j"/></add></let>
-        <write><add><register name="tape"/><register name="ord"/></add><call name="node_row"><literal value="2"/><register name="rank"/><register name="ord"/><read><add><register name="attr"/><literal value="1"/></add></read><read><register name="attr"/></read><read><add><register name="attr"/><literal value="2"/></add></read></call></write>
+        <write><add><register name="tape"/><register name="ord"/></add><call name="node_row"><literal value="2"/><register name="rank"/><register name="ord"/><read><add><register name="attr"/><literal value="1"/></add></read><read><register name="attr"/></read><read><add><register name="attr"/><literal value="2"/></add></read><register name="empty"/></call></write>
       </while>
     </while>
-    <return><call name="node_document"><register name="tape"/><literal value="0"/></call></return>
+    <return><call name="node_document"><register name="tape"/><literal value="0"/><literal value="1"/><register name="empty"/></call></return>
   </function>
 </library>

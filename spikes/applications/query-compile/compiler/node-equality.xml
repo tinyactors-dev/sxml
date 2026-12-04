@@ -1,0 +1,81 @@
+<library>
+  <function name="after_subtree" params="ref">
+    <let name="span"><sub><read><add><read><register name="ref"/></read><literal value="2"/></add></read><read><add><register name="ref"/><literal value="1"/></add></read></sub></let>
+    <return><add><register name="ref"/><mul><add><register name="span"/><literal value="1"/></add><literal value="2"/></mul></add></return>
+  </function>
+  <function name="comparable_child" params="ref end">
+    <while><lt><register name="ref"/><register name="end"/></lt>
+      <let name="kind"><read><read><register name="ref"/></read></read></let>
+      <if><not><and><ne><register name="kind"/><literal value="1"/></ne><ne><register name="kind"/><literal value="3"/></ne></and></not><break/></if>
+      <set name="ref"><call name="after_subtree"><register name="ref"/></call></set>
+    </while><return><register name="ref"/></return>
+  </function>
+  <function name="text_run" params="ref end empty">
+    <let name="builder"><alloc><literal value="3"/></alloc></let>
+    <write><register name="builder"/><literal value="0"/></write>
+    <write><add><register name="builder"/><literal value="1"/></add><literal value="0"/></write>
+    <write><add><register name="builder"/><literal value="2"/></add><literal value="0"/></write>
+    <while><and><lt><register name="ref"/><register name="end"/></lt><eq><read><read><register name="ref"/></read></read><literal value="3"/></eq></and>
+      <let name="added"><call name="push"><register name="builder"/><read><add><read><register name="ref"/></read><literal value="5"/></add></read></call></let>
+      <set name="ref"><call name="comparable_child"><add><register name="ref"/><literal value="2"/></add><register name="end"/></call></set>
+    </while>
+    <let name="run"><alloc><literal value="2"/></alloc></let><write><register name="run"/><register name="ref"/></write>
+    <write><add><register name="run"/><literal value="1"/></add><call name="string_join"><call name="finish"><register name="builder"/></call><register name="empty"/></call></write>
+    <return><register name="run"/></return>
+  </function>
+  <function name="same_row_name" params="a b">
+    <return><and><call name="string_eq"><read><add><register name="a"/><literal value="3"/></add></read><read><add><register name="b"/><literal value="3"/></add></read></call><call name="string_eq"><read><add><register name="a"/><literal value="4"/></add></read><read><add><register name="b"/><literal value="4"/></add></read></call></and></return>
+  </function>
+  <!-- Attributes are compared by expanded name and value, independently of
+       their order. Namespace nodes and non-attribute siblings are skipped. -->
+  <function name="same_attributes" params="left lend right rend">
+    <let name="count"><literal value="0"/></let><let name="r"><register name="right"/></let>
+    <while><lt><register name="r"/><register name="rend"/></lt>
+      <if><eq><read><read><register name="r"/></read></read><literal value="2"/></eq><set name="count"><add><register name="count"/><literal value="1"/></add></set></if>
+      <set name="r"><call name="after_subtree"><register name="r"/></call></set>
+    </while>
+    <while><lt><register name="left"/><register name="lend"/></lt>
+      <let name="a"><read><register name="left"/></read></let>
+      <if><eq><read><register name="a"/></read><literal value="2"/></eq>
+        <if><not><register name="count"/></not><return><literal value="0"/></return></if>
+        <set name="r"><register name="right"/></set>
+        <while><lt><register name="r"/><register name="rend"/></lt>
+          <let name="b"><read><register name="r"/></read></let>
+          <if><and><eq><read><register name="b"/></read><literal value="2"/></eq><call name="same_row_name"><register name="a"/><register name="b"/></call></and>
+            <if><not><call name="string_eq"><read><add><register name="a"/><literal value="5"/></add></read><read><add><register name="b"/><literal value="5"/></add></read></call></not><return><literal value="0"/></return></if><break/>
+          </if><set name="r"><call name="after_subtree"><register name="r"/></call></set>
+        </while>
+        <if><eq><register name="r"/><register name="rend"/></eq><return><literal value="0"/></return></if>
+        <set name="count"><sub><register name="count"/><literal value="1"/></sub></set>
+      </if><set name="left"><call name="after_subtree"><register name="left"/></call></set>
+    </while><return><not><register name="count"/></not></return>
+  </function>
+  <function name="node_equal" params="left right empty">
+    <if><eq><register name="left"/><register name="right"/></eq><return><literal value="1"/></return></if>
+    <let name="a"><read><register name="left"/></read></let><let name="b"><read><register name="right"/></read></let>
+    <let name="kind"><read><register name="a"/></read></let>
+    <if><not><and><eq><register name="kind"/><read><register name="b"/></read></eq><call name="same_row_name"><register name="a"/><register name="b"/></call></and></not><return><literal value="0"/></return></if>
+    <if><gt><register name="kind"/><literal value="1"/></gt><return><call name="string_eq"><read><add><register name="a"/><literal value="5"/></add></read><read><add><register name="b"/><literal value="5"/></add></read></call></return></if>
+    <let name="lend"><call name="after_subtree"><register name="left"/></call></let><let name="rend"><call name="after_subtree"><register name="right"/></call></let>
+    <set name="left"><add><register name="left"/><literal value="2"/></add></set><set name="right"><add><register name="right"/><literal value="2"/></add></set>
+    <if><and><register name="kind"/><not><call name="same_attributes"><register name="left"/><register name="lend"/><register name="right"/><register name="rend"/></call></not></and><return><literal value="0"/></return></if>
+    <while><literal value="1"/>
+      <set name="left"><call name="comparable_child"><register name="left"/><register name="lend"/></call></set>
+      <set name="right"><call name="comparable_child"><register name="right"/><register name="rend"/></call></set>
+      <if><eq><register name="left"/><register name="lend"/></eq><return><eq><register name="right"/><register name="rend"/></eq></return></if>
+      <if><eq><register name="right"/><register name="rend"/></eq><return><literal value="0"/></return></if>
+      <let name="lkind"><read><read><register name="left"/></read></read></let>
+      <if><ne><register name="lkind"/><read><read><register name="right"/></read></read></ne><return><literal value="0"/></return></if>
+      <if><eq><register name="lkind"/><literal value="3"/></eq>
+        <let name="lrun"><call name="text_run"><register name="left"/><register name="lend"/><register name="empty"/></call></let>
+        <let name="rrun"><call name="text_run"><register name="right"/><register name="rend"/><register name="empty"/></call></let>
+        <if><not><call name="string_eq"><read><add><register name="lrun"/><literal value="1"/></add></read><read><add><register name="rrun"/><literal value="1"/></add></read></call></not><return><literal value="0"/></return></if>
+        <set name="left"><read><register name="lrun"/></read></set><set name="right"><read><register name="rrun"/></read></set>
+        <else>
+          <if><not><call name="node_equal"><register name="left"/><register name="right"/><register name="empty"/></call></not><return><literal value="0"/></return></if>
+          <set name="left"><call name="after_subtree"><register name="left"/></call></set><set name="right"><call name="after_subtree"><register name="right"/></call></set>
+        </else>
+      </if>
+    </while><return><literal value="0"/></return>
+  </function>
+</library>

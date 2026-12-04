@@ -77,4 +77,8 @@
       </if>
     </while><write><register name="out"/><register name="length"/></write><return><register name="out"/></return>
   </function>
+  <function name="nonempty_text_item" params="text">
+    <let name="p"><alloc><literal value="2"/></alloc></let><write><register name="p"/><ne><read><register name="text"/></read><literal value="0"/></ne></write>
+    <write><add><register name="p"/><literal value="1"/></add><register name="text"/></write><return><register name="p"/></return>
+  </function>
 </library>

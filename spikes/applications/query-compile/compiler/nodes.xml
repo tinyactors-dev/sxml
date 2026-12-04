@@ -1,7 +1,7 @@
 <library>
   <!-- A reference addresses a pair (boundary row pointer, one-based ordinal).
        Consecutive references in one document follow document order. -->
-  <function name="node_document" params="tape flags">
+  <function name="node_document" params="tape flags prefix empty">
     <let name="n"><read><register name="tape"/></read></let>
     <if><not><register name="n"/></not><return><fail><literal value="100"/></fail></return></if>
     <let name="root"><alloc><mul><register name="n"/><literal value="2"/></mul></alloc></let>
@@ -36,6 +36,9 @@
       </if>
       <if><le><register name="kind"/><literal value="1"/></le><set name="open"><register name="i"/></set>
         <else><if><ne><register name="last"/><register name="i"/></ne><return><fail><literal value="100"/></fail></return></if></else></if>
+      <if><not><register name="prefix"/></not>
+        <set name="row"><call name="node_row"><register name="kind"/><register name="parent"/><register name="last"/><read><add><register name="row"/><literal value="3"/></add></read><read><add><register name="row"/><literal value="4"/></add></read><read><add><register name="row"/><literal value="5"/></add></read><register name="empty"/></call></set>
+      </if>
       <write><register name="ref"/><register name="row"/></write>
       <write><add><register name="ref"/><literal value="1"/></add><register name="i"/></write>
       <set name="ref"><add><register name="ref"/><literal value="2"/></add></set>

@@ -92,6 +92,12 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
      else if (starts-with($op,'value_') or starts-with($op,'general_')) then <comparison_expression op="{$op}">{$args()}</comparison_expression>
      else error((),'Unsupported checked operator '||$op)
  case 'sequence' return if ($a) then <sequence_expression>{$args()}</sequence_expression> else <parenthesized_expression/>
+ case 'text_constructor' case 'attribute_constructor' case 'element_constructor' case 'document_constructor' return
+   let $kind:=substring-before(name($n),'_'),$name:=if ($a/self::absent) then () else local:expr($a,$unit,$stack),
+       $content:=if ($kind=('attribute','text')) then $b else $n/*[3][not(self::binding)],
+       $value:=if (empty($content) or $content/self::absent) then <parenthesized_expression/> else local:expr($content,$unit,$stack)
+   return if ($name and not($name/self::expanded_qname)) then <unsupported reason="Computed node name requires QName resolution"/>
+          else <node_constructor kind="{$kind}" flags="{$n/@flags}">{$name}<content>{$value}</content></node_constructor>
  case 'array_constructor' return element {
      if ($n/@form='square') then 'square_array_constructor' else if ($n/@form='curly') then 'curly_array_constructor'
      else error((),'Unknown array constructor form')

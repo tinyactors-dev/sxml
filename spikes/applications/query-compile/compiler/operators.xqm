@@ -13,6 +13,9 @@ declare function op:scalar($n,$name,$l,$r) {
  return if ($name=('is','is_not','precedes','follows','precedes_or_is','follows_or_is') and
    (every $t in $types satisfies $t=('#document','#node'))) then
    ir:bind($n,'bool',($l?steps,$r?steps),element {map{'is':'eq','is_not':'ne','precedes':'lt','follows':'gt','precedes_or_is':'le','follows_or_is':'ge'}($name)} {$args})
+ else if ($cmp and (every $t in $types satisfies $t=('#document','#node','#atomized-node','#uri','#ncname','string')) and
+          not(every $t in $types satisfies $t='string')) then
+     op:scalar($n,$name,s:string($n,$l),s:string($n,$r))
  else if ($types=('f32','f64')) then fp:binary($name,$l,$r)
  else if ($l?type ne $r?type) then error((),'Incompatible operand types '||string-join($types,', '))
  else if ($cmp and $l?type=('u32','bool')) then ir:bind($n,'bool',($l?steps,$r?steps),element {$cmp} {$args})

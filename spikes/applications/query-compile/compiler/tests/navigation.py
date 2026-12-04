@@ -14,6 +14,7 @@ from documents import tape as element_tape
 
 DOCUMENTS = [
     '<r/>',
+    '<r>te<!--ignored-->xt</r>',
     '<r>A<!--note--><?p message?><x id="1">B<x id="2"/>C</x><y/><x/>D</r>',
     '<r xmlns:p="urn:example"><p:x>π</p:x><x p:id="a"/><p:z><x>😀</x></p:z></r>',
 ]
