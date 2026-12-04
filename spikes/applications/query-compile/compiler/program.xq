@@ -10,6 +10,7 @@ import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 import module namespace layout="urn:sxml:compiler:layout" at "layout.xqm";
 import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace radix="urn:sxml:compiler:radix" at "radix.xqm";
+import module namespace division="urn:sxml:compiler:division" at "division.xqm";
 import module namespace ex="urn:sxml:compiler:errors" at "errors.xqm";
 declare variable $manifest external;
 declare variable $source external;
@@ -72,7 +73,7 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $spellings:=if ($observe) then ex:names($errors) else (),
     $linked:=g:link(($body,$public),if ($public) then 'entry' else 'user_'||$entry/@name),
     $available:=(doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,m:library(),fp:key-library(),qn:library(),doc('decimals.xml')/library/function,
-     doc('radix.xml')/library/function,radix:parser(true()),radix:parser(false()),radix:comparison(),fmt:entry(true()),fmt:entry(false()),fmt:digits(),fmt:render(),
+     doc('radix.xml')/library/function,radix:parser(true()),radix:parser(false()),radix:comparison(),division:library(),fmt:entry(true()),fmt:entry(false()),fmt:digits(),fmt:render(),
      doc('variants.xml')/library/function,doc('distinct.xml')/library/function,doc('search.xml')/library/function,doc('case.xml')/library/function,doc('nodes.xml')/library/function,$calendar,doc('element-tape.xml')/library/function,doc('constructed-trees.xml')/library/function,doc('simple-content.xml')/library/function,doc('node-equality.xml')/library/function,doc('vector-functions.xml')/library/function,$linked?functions,
       <function name="packaged_document_uri"/>,if ($observe) then <function name="error_qname"/> else ()),
     $used:=if ($full-library='true') then $available else e:functions(<program entry="{$linked?entry}">{$available}</program>),

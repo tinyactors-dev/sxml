@@ -28,12 +28,14 @@ declare function op:mixed($n,$name,$l,$r,$type) {
 
 declare function op:scalar($n,$name,$l,$r) {
  let $cmp:=$op:comparison($name),$math:=$op:arithmetic($name),$types:=($l?type,$r?type),$args:=($l?value,$r?value)
- return if (($cmp or $math) and (v:is($l?type) or v:is($r?type)) and
+ return if (($cmp or $math or $name='divide') and (v:is($l?type) or v:is($r?type)) and
              (every $t in $types ! v:members(.) satisfies map:contains($v:tags,$t))) then
    let $members:=$types ! v:members(.),
        $result:=if ($cmp) then 'bool' else
          let $possible:=for $a in v:members($l?type)[.=($fp:numbers,$v:exact)],$b in v:members($r?type)[.=($fp:numbers,$v:exact)]
            return if (($a,$b)='f64') then 'f64' else if (($a,$b)='f32') then 'f32'
+                  else if ($name='divide') then '#decimal'
+                  else if ($name=('integer_divide','idiv') and ($a,$b)=$v:exact) then '#integer'
                   else if (($a,$b)='#decimal') then '#decimal' else if (($a,$b)='#integer') then '#integer' else 'u32'
          return (v:join($possible),'u32')[1],
        $out:=if ($members=('#node','#untyped') and $members=('bool',$fp:numbers,$v:exact))
@@ -51,6 +53,11 @@ declare function op:scalar($n,$name,$l,$r) {
  else if ($name='divide' and (every $t in $types satisfies $t='u32')) then
    if ($r?value/self::literal[@value='0']) then ir:bind($n,'#error',($l?steps,$r?steps),<fail>{ir:lit(105)}</fail>)
    else ir:bind($n,'#decimal',($l?steps,$r?steps),ir:call('decimal_quotient',$args))
+ else if ($types=$v:exact and (every $t in $types satisfies $t=($v:exact,'u32')) and
+          $name=('divide','integer_divide','idiv','modulo')) then
+   let $mode:=if ($name='divide') then 0 else if ($name='modulo') then 2 else 1,
+       $type:=if ($mode=0 or ($mode=2 and $types='#decimal')) then '#decimal' else '#integer'
+   return ir:bind($n,$type,($l?steps,$r?steps),ir:call('decimal_division',(dec:text($l),dec:text($r),ir:lit($mode))))
  else if ($types=('#integer','#decimal') and (every $t in $types satisfies $t=('#integer','#decimal','u32')) and
           ($cmp or $name=('plus','minus','multiply'))) then
    let $type:=if ($cmp) then 'bool' else if ($types='#decimal') then '#decimal' else '#integer'

@@ -3,7 +3,7 @@ import module namespace fp="urn:sxml:compiler:float" at "float.xqm";
 import module namespace m="urn:sxml:compiler:maps" at "maps.xqm";
 declare variable $e:nl := codepoints-to-string(10);
 declare variable $e:primitives := doc('word-primitives.xml')/intrinsics;
-declare variable $e:ops := map{'eq':'==','ne':'!=','lt':'&lt;','le':'&lt;=','gt':'>','ge':'>=','and':'&amp;&amp;'};
+declare variable $e:ops := map{'eq':'==','ne':'!=','lt':'&lt;','le':'&lt;=','gt':'>','ge':'>=','and':'&amp;&amp;','or':'||'};
 declare variable $e:helpers := map{'divmod-u64':'divmod_u64','read':'rd','alloc':'alloc','fail':'bad','index':'idx','add':'add','sub':'sub','mul':'mul','div':'divi','mod':'mod','compare-words':'compare_words'};
 declare function e:id($name as xs:string?) as xs:string {
   if (matches($name,'^[A-Za-z][A-Za-z0-9_]*$')) then $name else error((),'Invalid IR identifier: '||$name)
@@ -31,7 +31,7 @@ declare function e:expr($n as element(),$js as xs:boolean) as xs:string {
         default return error((),'Invalid floating result format')
     default return
       let $xs := $n/* ! e:expr(.,$js)
-      return if (map:contains($e:ops,$k)) then $p||'('||$xs[1]||' '||$e:ops($k)||' '||$xs[2]||')'
+      return if (map:contains($e:ops,$k)) then (if ($js and $k=('and','or')) then '+!!' else $p)||'('||$xs[1]||' '||$e:ops($k)||' '||$xs[2]||')'
         else if ($k='not') then $p||'(!'||$xs[1]||')'
         else if ($k='call') then 'f_'||e:id($n/@name)||'('||e:args($xs)||')'
         else if (map:contains($e:helpers,$k)) then $e:helpers($k)||'('||e:args($xs)||')'

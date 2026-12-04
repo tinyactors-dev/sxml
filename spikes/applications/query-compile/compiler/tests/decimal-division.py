@@ -36,12 +36,16 @@ with tempfile.TemporaryDirectory() as tmp:
     (app / 'app.xml').write_text('<application><interface entry="run"><function name="run" '
         'params="array:string" result="seq:string"/></interface><query source="main.xq"/></application>')
     arithmetic = '''let $a:=xs:decimal($s(1)), $b:=xs:decimal($s(2))
-        return ($a + $b, $a - $b, $a * $b, 2 * $b, $a - 3) ! string(.)'''
+        return (($a + $b, $a - $b, $a * $b, 2 * $b, $a - 3) ! string(.),
+            try {string($a div $b)} catch err:FOAR0001 {'zero'},
+            try {string($a idiv $b)} catch err:FOAR0001 {'zero'},
+            try {string($a mod $b)} catch err:FOAR0001 {'zero'})'''
     (app / 'main.xq').write_text('declare variable $s as array(xs:string) external; ' + arithmetic)
     make(app, app / 'out')
     values = ['0', '-0.000', '1', '-1', '-99.999', '100', '+099.90', '-.00020',
               '0.' + '0'*69 + '7', '9'*76 + '.99', '-' + '9'*68 + '.1']
     decimals = [[a,b] for a in values for b in values]
+    decimals += [[str(n), str(2**k)] for k in (48, 49, 50, 51) for n in (1, 3, 5, 7, -1)]
     def operand():
         digits = ''.join(str(rng.randrange(10)) for _ in range(rng.randint(1, 90)))
         point = rng.randrange(len(digits)+1)
@@ -54,7 +58,21 @@ with tempfile.TemporaryDirectory() as tmp:
     actual = targets(app / 'out', decimals)
     for pair, got, want in zip(decimals, actual, expected, strict=True):
         assert got == want, (pair, got, want)
-    print(f'{len(decimals)} decimal operand pairs agreed on sums, differences and products across all targets')
+    print(f'{len(decimals)} decimal operand pairs agreed on arithmetic including div, idiv and mod across all targets')
+
+    limit_query = """let $a:=xs:decimal($s(1)), $b:=xs:decimal($s(2)) return (
+        try {string-length(string($a div $b))} catch err:FOAR0002 {0},
+        try {string-length(string($a idiv $b))} catch err:FOAR0002 {0},
+        try {string-length(string($a mod $b))} catch err:FOAR0002 {0}) ! string(.)"""
+    (app / 'main.xq').write_text('declare variable $s as array(xs:string) external; ' + limit_query)
+    make(app, app / 'out')
+    tiny = '0.' + '0'*9998 + '1'
+    boundaries = [['1', tiny], ['99', tiny], ['-' + '9'*10000, '1']]
+    query.write_text('serialize(array{for $s in (' + ','.join(json.dumps(row) for row in boundaries)
+                     + ') return array{' + limit_query + '}},map{"method":"json"})')
+    expected = json.loads(execute([SXML, 'xquery', '--method=text', query]))
+    assert targets(app / 'out', boundaries) == expected
+    print('Decimal division and overflow at the native 10,000-digit limit agreed on all targets')
 
     (app / 'app.xml').write_text('<application><interface entry="run"><function name="run" '
         'params="f64" result="seq:string"/></interface><query source="main.xq"/></application>')
