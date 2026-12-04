@@ -176,8 +176,9 @@ declare function local:expr($n as element(),$unit,$stack) as element() {
    let $kind:=substring-before(name($n),'_'),$name:=if ($a/self::absent) then () else local:expr($a,$unit,$stack),
        $content:=if ($kind=('attribute','text')) then $b else $n/*[3][not(self::binding)],
        $value:=if (empty($content) or $content/self::absent) then <parenthesized_expression/> else local:expr($content,$unit,$stack)
-   return if ($name and not($name/self::expanded_qname)) then <unsupported reason="Computed node name requires QName resolution"/>
-          else <node_constructor kind="{$kind}" flags="{$n/@flags}">{$name}<content>{$value}</content></node_constructor>
+   return <node_constructor kind="{$kind}" flags="{$n/@flags}">{
+      if (empty($name) or $name/self::expanded_qname) then $name else (<computed_name>{$name}</computed_name>,local:qname-scope($n,$unit))
+     }<content>{$value}</content></node_constructor>
  case 'array_constructor' return element {
      if ($n/@form='square') then 'square_array_constructor' else if ($n/@form='curly') then 'curly_array_constructor'
      else error((),'Unknown array constructor form')

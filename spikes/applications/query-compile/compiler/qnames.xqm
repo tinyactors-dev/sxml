@@ -35,24 +35,27 @@ declare function qn:known($n,$q,$steps) {
 declare function qn:bindings($scope,$fallback) {
  if ($scope) then map:merge($scope/binding ! map:entry(string(@prefix),string(@uri))) else $fallback
 };
-declare function qn:lexical($n,$text,$namespaces,$parse) {
- let $lex:=$text?value,$invalid:=if ($parse) then 157 else 112
- return if ($lex/self::string) then
+declare function qn:lexical($n,$text,$namespaces,$mode) {
+ let $lex:=$text?value,$parse:=$mode='parse',$construct:=$mode=('element','attribute'),
+     $invalid:=if ($construct) then 174 else if ($parse) then 157 else 112,
+     $unbound:=if ($construct) then 174 else 171
+ return if ($lex/self::string and not($construct)) then
    let $s:=replace(string($lex/@value),'^\s+|\s+$','')
    return try {
      if ($parse and starts-with($s,'Q{')) then qn:known($n,parse-QName($s),$text?steps)
      else let $syntax:=QName('urn:sxml:syntax',$s),$prefix:=string(prefix-from-QName($syntax)),
               $uri:=if ($parse and $prefix='') then '' else string($namespaces($prefix))
-          return if ($prefix ne '' and $uri='') then ir:bind($n,'#error',$text?steps,<fail>{ir:lit(171)}</fail>)
+          return if ($prefix ne '' and $uri='') then ir:bind($n,'#error',$text?steps,<fail>{ir:lit($unbound)}</fail>)
                  else qn:known($n,QName($uri,$s),$text?steps)
    } catch err:FOCA0002 {ir:bind($n,'#error',$text?steps,<fail>{ir:lit($invalid)}</fail>)}
  else let $result:=ir:local($n,'qname'),$q:=ir:reg($result),$p:=ir:read($q,2),$empty:=<string value=""/>,
-          $split:=if ($parse) then ir:call('parse_qname_parts',($lex,$empty))
+          $split:=if ($parse or $construct) then ir:call('parse_qname_parts',($lex,$empty,ir:lit($invalid),
+                            ir:lit(xs:integer($construct)),ir:lit(xs:integer($mode='element'))))
                   else ir:call('split_qname',(ir:call('normalize_space',$lex),ir:lit(0),$empty,ir:lit(112)))
       return ir:val('#qname',($text?steps,<let name="{$result}">{$split}</let>,
         <if><not>{ir:read($q,0)}</not><write>{$q,$empty}</write>{
           for $k in sort(map:keys($namespaces)) where string($namespaces($k)) ne ''
           return <if>{ir:call('string_eq',($p,<string value="{$k}"/>))}<write>{$q,<string value="{$namespaces($k)}"/>}</write></if>
         }<if><and>{ir:read($p,0)}<not>{ir:read(ir:read($q,0),0)}</not></and>
-          <set name="{$result}"><fail>{ir:lit(171)}</fail></set></if></if>),$q)
+          <set name="{$result}"><fail>{ir:lit($unbound)}</fail></set></if></if>),$q)
 };

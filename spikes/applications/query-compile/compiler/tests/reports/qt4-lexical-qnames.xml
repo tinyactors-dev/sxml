@@ -1,0 +1,68 @@
+<conformance revision="7d8ab592fd003e2652565f38b33e50a2ddec0415" targets="all" passed="92" failed="21" skipped="34" compiler="compile" assertion="in-target" optimization="0" timeout="30.0">
+  <suite name="fn/QName" passed="23" failed="11" skipped="0">
+    <failed case="ExpandedQNameConstructFunc001">lower.xqm:170:28: err:FOER0000: Computed node name requires QName resolution</failed>
+    <failed case="ExpandedQNameConstructFunc002">lower.xqm:170:28: err:FOER0000: Computed node name requires QName resolution</failed>
+    <failed case="ExpandedQNameConstructFunc003">lower.xqm:170:28: err:FOER0000: Computed node name requires QName resolution</failed>
+    <failed case="ExpandedQNameConstructFunc004">lower.xqm:170:28: err:FOER0000: Computed node name requires QName resolution</failed>
+    <failed case="ExpandedQNameConstructFunc015">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for xs:integer(string)</failed>
+    <failed case="ExpandedQNameConstructFunc016">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for xs:integer(string)</failed>
+    <failed case="ExpandedQNameConstructFunc017">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for doc(string)</failed>
+    <failed case="ExpandedQNameConstructFunc018">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for doc(string)</failed>
+    <failed case="ExpandedQNameConstructFunc019">lower.xqm:170:28: err:FOER0000: Computed node name requires QName resolution</failed>
+    <failed case="ExpandedQNameConstructFunc020">lower.xqm:170:28: err:FOER0000: Computed node name requires QName resolution</failed>
+    <failed case="ExpandedQNameConstructFunc021">lower.xqm:170:28: err:FOER0000: Computed node name requires QName resolution</failed>
+  </suite>
+  <suite name="fn/expanded-QName" passed="8" failed="1" skipped="0">
+    <failed case="expanded-QName-004-XP">$WORK/test.xq:2:83: XPST0003 The text is not valid XQuery 4.0 syntax (XQuery 4.0, Appendix A) (SXML status 14)</failed>
+  </suite>
+  <suite name="fn/local-name-from-QName" passed="8" failed="4" skipped="16">
+    <skipped case="LocalNameFromQNameFunc001">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc002">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc003">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc004">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc005">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc010">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc012">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc013">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc014">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc015">dependency spec XQ10 XP20</skipped>
+    <failed case="LocalNameFromQNameFunc015a">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for doc(string)</failed>
+    <failed case="LocalNameFromQNameFunc016">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for xs:integer(string)</failed>
+    <failed case="LocalNameFromQNameFunc017">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for xs:time(string)</failed>
+    <skipped case="LocalNameFromQNameFunc018">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc019">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc020">environment requires a resource or unsupported context</skipped>
+    <skipped case="LocalNameFromQNameFunc021">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-local-name-from-qname-022">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-local-name-from-qname-023">environment requires a resource or unsupported context</skipped>
+    <failed case="fn-local-name-from-qname-024">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for doc(string)</failed>
+  </suite>
+  <suite name="fn/namespace-uri-from-QName" passed="11" failed="3" skipped="16">
+    <skipped case="K2-NamespaceURIFromQNameFunc-3">standalone default_namespace_declaration</skipped>
+    <skipped case="K2-NamespaceURIFromQNameFunc-4">standalone default_namespace_declaration</skipped>
+    <skipped case="NamespaceURIFromQNameFunc001">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc002">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc003">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc004">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc005">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc010">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc012">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc013">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc014">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc015">dependency spec XQ10 XP20</skipped>
+    <failed case="NamespaceURIFromQNameFunc015a">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for doc(string)</failed>
+    <failed case="NamespaceURIFromQNameFunc016">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for xs:integer(string)</failed>
+    <failed case="NamespaceURIFromQNameFunc017">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for xs:time(string)</failed>
+    <skipped case="NamespaceURIFromQNameFunc018">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc019">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc020">environment requires a resource or unsupported context</skipped>
+    <skipped case="NamespaceURIFromQNameFunc021">environment requires a resource or unsupported context</skipped>
+  </suite>
+  <suite name="fn/parse-QName" passed="19" failed="0" skipped="0" />
+  <suite name="fn/prefix-from-QName" passed="23" failed="2" skipped="2">
+    <failed case="fn-prefix-from-qname-15">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for substring(seq:#ncname, u32)</failed>
+    <skipped case="fn-prefix-from-qname-21">environment requires a resource or unsupported context</skipped>
+    <skipped case="fn-prefix-from-qname-22">environment requires a resource or unsupported context</skipped>
+    <failed case="fn-prefix-from-qname-23">lower.xqm:602:43: err:FOER0000: Unsupported argument types or arity for doc(string)</failed>
+  </suite>
+</conformance>

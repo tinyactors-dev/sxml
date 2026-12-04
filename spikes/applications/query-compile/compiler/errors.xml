@@ -19,4 +19,6 @@
   <error name="FOCH0002" code="168"/>
   <error name="FOCH0004" code="169"/><error name="FOCH0003" code="170"/>
   <error name="FONS0004" code="171"/>
+  <error name="XQDY0044" code="172"/><error name="XQDY0096" code="173"/>
+  <error name="XQDY0074" code="174"/>
 </errors>

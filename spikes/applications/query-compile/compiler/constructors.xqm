@@ -23,22 +23,48 @@ declare function con:leaf($n,$kind,$name,$uri,$prefix,$value) {
  ir:bind($n,'#node',$value?steps,ir:call('node_leaf',(ir:lit($kind),$name,$uri,$value?value,$prefix)))
 };
 
-declare function con:build($n,$value,$interface) {
- let $kind:=string($n/@kind),$empty:=<string value=""/>,$q:=$n/expanded_qname,
-     $name:=if ($q) then <string value="{$q/@name}"/> else $empty,
-     $prefix:=if ($q) then <string value="{$q/@prefix}"/> else $empty,
-     $uri:=if ($q) then <string value="{$q/@uri}"/> else $empty,
+declare variable $con:xml := 'http://www.w3.org/XML/1998/namespace';
+declare variable $con:xmlns := 'http://www.w3.org/2000/xmlns/';
+declare function con:name($n,$kind,$given) {
+ let $q:=($n/expanded_qname,$given?qname)[1],$empty:=<string value=""/>,
+     $attribute:=$kind='attribute',$code:=if ($attribute) then 172 else 173
+ return if (not($kind=('element','attribute'))) then map{'name':$empty,'uri':$empty,'prefix':$empty,'id':ir:lit(0)}
+ else if ($q) then
+    let $uri:=string($q/@uri),$local:=string($q/@name),$p:=string($q/@prefix),
+        $prefix:=if ($attribute and $p='' and $uri!='') then (if ($uri=$con:xml) then 'xml' else 'ns0') else $p,
+        $invalid:=$prefix='xmlns' or $uri=$con:xmlns or (($prefix='xml') ne ($uri=$con:xml)) or
+                  ($attribute and $local='xmlns' and $prefix='')
+    return map{'name':<string value="{$local}"/>,'uri':<string value="{$uri}"/>,'prefix':<string value="{$prefix}"/>,
+               'id':ir:lit(xs:integer($local='id' and $uri=$con:xml)),
+               'steps':($given?steps,if ($invalid) then <let name="{ir:local($n,'invalidName')}"><fail>{ir:lit($code)}</fail></let> else ())}
+ else if ($given?type='#qname') then
+    let $uri:=ir:read($given?value,0),$local:=ir:read($given?value,1),$p:=ir:read($given?value,2),
+        $prefix:=ir:local($n,'prefix'),$out:=ir:reg($prefix),
+        $matches:=function($word,$text){ir:call('string_eq',($word,<string value="{$text}"/>))},
+        $xml:=$matches($uri,$con:xml),$bad:=<let name="{ir:local($n,'reserved')}"><fail>{ir:lit($code)}</fail></let>
+    return map{'name':$local,'uri':$uri,'prefix':$out,'id':<and>{$xml,$matches($local,'id')}</and>,
+        'steps':($given?steps,<let name="{$prefix}">{$p}</let>,
+          if ($attribute) then <if><and><not>{ir:read($out,0)}</not>{ir:read($uri,0)}</and>
+            <set name="{$prefix}"><string value="ns0"/></set><if>{$xml}<set name="{$prefix}"><string value="xml"/></set></if></if> else (),
+          <if>{$matches($out,'xmlns'),$bad}</if>,<if>{$matches($uri,$con:xmlns),$bad}</if>,
+          <if><ne>{$matches($out,'xml'),$xml}</ne>{$bad}</if>,
+          if ($attribute) then <if><and><not>{ir:read($out,0)}</not>{$matches($local,'xmlns')}</and>{$bad}</if>
+          else <if><not>{ir:read($uri,0)}</not><set name="{$prefix}">{$empty}</set></if>)}
+ else error((),'Computed node name requires a QName, got '||$given?type)
+};
+declare function con:build($n,$value,$interface,$given) {
+ let $kind:=string($n/@kind),$empty:=<string value=""/>,
+     $parts:=con:name($n,$kind,$given),$name:=$parts?name,$uri:=$parts?uri,$prefix:=$parts?prefix,
      $sep:=ir:val('string',(),<string value=" "/>),
      $word:=s:item($value?type),$source:=ir:use($value),$xslt:=xs:integer($n/@flags) idiv 8 mod 2
- return if ($kind=('attribute','element') and (empty($q) or $q/@name='xmlns' or
-       $q/@uri='http://www.w3.org/2000/xmlns/' or (($q/@prefix='xml') ne ($q/@uri='http://www.w3.org/XML/1998/namespace'))))
-   then error((),'Node construction requires a valid statically known expanded name')
- else if ($kind=('text','attribute')) then
-   let $str:=s:join($source,$sep,$interface),
-       $text:=if ($kind='attribute' and $q/@name='id' and $q/@uri='http://www.w3.org/XML/1998/namespace')
-              then ir:val('string',$str?steps,ir:call('normalize_space',$str?value)) else $str,
+ return if ($kind=('text','attribute')) then
+   let $str:=s:join($source,$sep,$interface),$id:=$parts?id,$r:=ir:local($n,'attributeValue'),
+       $text:=if ($kind='text' or $id/self::literal[@value='0']) then $str
+              else if ($id/self::literal) then ir:val('string',$str?steps,ir:call('normalize_space',$str?value))
+              else ir:val('string',($str?steps,<let name="{$r}">{$str?value}</let>,
+                   <if>{$id}<set name="{$r}">{ir:call('normalize_space',ir:reg($r))}</set></if>),ir:reg($r)),
        $leaf:=con:leaf($n,if ($kind='text') then 3 else 2,$name,$uri,$prefix,$text)
-   return if ($kind='attribute' or not(starts-with($value?type,'seq:'))) then map:put($leaf,'steps',($value?steps,$leaf?steps))
+   return if ($kind='attribute' or not(starts-with($value?type,'seq:'))) then map:put($leaf,'steps',($parts?steps,$value?steps,$leaf?steps))
           else if ($value?type='seq:#empty') then $value
           else let $one:=s:as($n,$leaf,'seq:#node'),$out:=ir:local($n,'optionalText')
                return ir:val('seq:#node',($value?steps,<let name="{$out}">{$empty}</let>,
@@ -51,7 +77,7 @@ declare function con:build($n,$value,$interface) {
                  $leaf:=con:leaf(document{<leaf/>}/*,3,$empty,$empty,$empty,$str)
              return s:as($n,$leaf,'seq:#node'),
        $doc:=$kind='document'
-   return ir:bind($n,if ($doc) then '#document' else '#node',($value?steps,$items?steps),
+   return ir:bind($n,if ($doc) then '#document' else '#node',($parts?steps,$value?steps,$items?steps),
        ir:call('node_container',(ir:lit(xs:integer(not($doc))),$name,$uri,$items?value,ir:lit($xslt),$empty,$prefix)))
  else error((),'Unsupported node constructor '||$kind)
 };

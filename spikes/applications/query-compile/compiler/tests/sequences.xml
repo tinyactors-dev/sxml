@@ -1,4 +1,26 @@
 <cases>
+  <case name="lexical-node-names" language="xquery" result="seq:string"><body><![CDATA[
+    let $n:=string(count($s)), $lex:=concat(' Q{  urn:  t  }p:k',$n,'  '),
+        $raw:=concat('xml:k',$n),$node:=element {$lex} { attribute {$raw} {'x'} }
+    return (name($node),string(namespace-uri($node)),name(exactly-one($node/@*)),
+      name(element {concat('Q{}p:k',$n)} {}),name(attribute {concat('Q{}p:k',$n)} {}),
+      try {name(element {concat('unknown:k',$n)} {})} catch err:XQDY0074 {'unbound'},
+      try {name(attribute {concat('Q{x{y}z',$n)} {})} catch err:XQDY0074 {'braces'},
+      try {name(element {17} {})} catch err:XPTY0004 {'type'},
+      try {name(attribute {('a','b')} {})} catch err:XPTY0004 {'many'})
+  ]]></body></case>
+  <case name="computed-qname-nodes" language="xquery" result="seq:string"><body><![CDATA[
+    let $n:=string(count($s)),$name:=QName(concat('urn:',$n),concat('p:k',$n)),
+        $e:=element {$name} {attribute {$name} {'v'}},
+        $id:=attribute {QName(concat('http://www.w3.org/XML/1998/','namespace'),'id')} {'  a   b  '},
+        $attr:=attribute {QName(concat('urn:',$n),'val')} {' x '},
+        $plain:=element {QName('','xmlns')} {}
+    return (name($e),string(namespace-uri($e)),name(exactly-one($e/@*)),name($id),string($id),
+      name($attr),string($attr),name($plain),
+      try {name(element {QName('urn:t',concat('xmlns:k',$n))} {})} catch err:XQDY0096 {'invalid element'},
+      try {name(attribute {QName('urn:t',concat('xml:k',$n))} {})} catch err:XQDY0044 {'invalid attribute'},
+      try {name(attribute {QName('','xmlns')} {})} catch err:XQDY0044 {'reserved'})
+  ]]></body></case>
   <case name="parse-qname" result="seq:string"><body><![CDATA[
     let $n:=string(count($s)),$name:=parse-QName(concat('  Q{urn: a  b}𐐀:k',$n,'  '))
     return (expanded-QName($name),string($name),expanded-QName(parse-QName(concat('xml:k',$n))),

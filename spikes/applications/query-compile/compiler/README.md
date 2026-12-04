@@ -161,3 +161,7 @@ At `729644ccb`, the [same QT4 error and try/catch suites](tests/reports/qt4-erro
 The [QT4 error suites at 1271c8608](tests/reports/qt4-caught-qnames.xml) passed 223 cases on all targets, failed 89 and skipped four. The try/catch suite alone passed 130, up from 48 before division, cleanup and error-name lowering.
 
 `QName`, `parse-QName` and casts to `xs:QName` accept runtime strings. The compiler specializes XML NCName validation to codepoint range tests. When a prefix requires resolution, the generated code uses the namespace bindings at the source expression. Run `make check-qnames` to compare an XSLT template that rebinds the same prefix at three expressions with native SXML.
+
+The [six QT4 QName function suites](tests/reports/qt4-lexical-qnames.xml) at `7d8ab592f` passed 92 cases, failed 21 and skipped 34. All 19 `parse-QName` cases passed. Other suites exercise computed node construction, conversion and node observers.
+
+Computed element and attribute names can be supplied as QName values or strings. The constructor resolves lexical names in its own static context, applies the default element namespace to unprefixed element names, checks reserved names and normalizes `xml:id` values. The QName scope tests cover both checked main queries and library modules.

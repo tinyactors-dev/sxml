@@ -121,10 +121,14 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
      else error((),'Unsupported unary '||$op||' on '||$v?type)
  case 'computed_document_constructor' case 'computed_element_constructor' case 'computed_attribute_constructor' case 'computed_text_constructor' return
    let $kind:=substring-before(substring-after($tag,'computed_'),'_'),
-       $name:=if ($kind=('element','attribute')) then layout:node-name($a,$kind,$ctx?namespaces) else (),
+       $name:=if ($kind=('element','attribute') and $a/@field='name') then layout:node-name($a,$kind,$ctx?namespaces) else (),
+       $given:=if ($a/@field='name_expression') then c:node-name($a,c:expr($a,$env,$ctx,'',''),$kind,$ctx,$ctx?namespaces) else (),
        $value:=c:expr($n/*[@field='content'],$env,$ctx,'','')
-   return con:build(<node_constructor kind="{$kind}" flags="0">{$name}</node_constructor>,$value,$ctx?interface)
- case 'node_constructor' return con:build($n,c:expr($n/content/*,$env,$ctx,'',''),$ctx?interface)
+   return if ($given?type='#error') then $given else con:build(<node_constructor kind="{$kind}" flags="0">{$name}</node_constructor>,$value,$ctx?interface,$given)
+ case 'node_constructor' return
+   let $given:=if ($n/computed_name) then c:node-name($n/computed_name,c:expr($n/computed_name/*,$env,$ctx,'',''),
+          string($n/@kind),$ctx,qn:bindings($n/scope,$ctx?namespaces)) else ()
+   return if ($given?type='#error') then $given else con:build($n,c:expr($n/content/*,$env,$ctx,'',''),$ctx?interface,$given)
  case 'global_input' return
    let $i:=$ctx?interface return ir:val(string(($i/@input,$i/function[@name=$i/@entry]/@params)[1]),(),<global-input/>)
  case 'global_memo' return g:memo($n,c:expr($a,$env,$ctx,$hint,''))
@@ -404,11 +408,15 @@ declare function c:atomize($n,$v,$ctx) {
  else c:each($n,$v,function($value){ir:bind($n,'#error',(),<fail>{ir:lit(162)}</fail>)},$ctx)
 };
 
+declare function c:node-name($n,$source,$kind,$ctx,$namespaces) {
+ let $atoms:=c:atomize($n,$source,$ctx)
+ return cast:singleton($n,$atoms,false(),function($one){cast:qname($n,$one,$namespaces,$kind)},$ctx?interface)
+};
 declare function c:cast($n,$source,$target,$optional,$probe,$ctx) {
  let $atoms:=c:atomize($n,ir:use($source),$ctx),
      $converted:=cast:singleton($n,$atoms,$optional,function($item) {
        if ($target='boolean') then cast:boolean-item($n,$item,$ctx?interface)
-       else if ($target='QName') then cast:qname($n,$item,qn:bindings($n/scope,$ctx?namespaces))
+       else if ($target='QName') then cast:qname($n,$item,qn:bindings($n/scope,$ctx?namespaces),'cast')
        else if ($target='decimal') then cast:decimal($n,$item)
        else if ($target='anyURI') then cast:uri($n,$item)
        else if ($probe) then ir:val('string',$item?steps,<string value=""/>)
@@ -492,7 +500,7 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    let $str:=s:string($n,$first) return ir:val('u32',$str?steps,ir:read($str?value,0))
  else if ($fn='parse-QName' and count($args)=1) then
     let $input:=c:argument($first,<parameter type="string" occurrence="3"/>,$ctx)
-    return s:lift($n,$input,function($one){qn:lexical($n,$one,qn:bindings($n/scope,$ctx?namespaces),true())})
+    return s:lift($n,$input,function($one){qn:lexical($n,$one,qn:bindings($n/scope,$ctx?namespaces),'parse')})
  else if ($fn='QName' and count($args)=2) then
     let $uri:=s:string(document{<uri/>}/*,c:argument($first,<parameter type="string" occurrence="3"/>,$ctx)),
         $lex:=c:argument($args[2],<parameter type="string" occurrence="2"/>,$ctx),

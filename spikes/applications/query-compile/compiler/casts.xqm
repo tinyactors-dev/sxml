@@ -19,11 +19,11 @@ declare function cast:boolean-item($n,$item,$interface) {
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
 
-declare function cast:qname($n,$item,$namespaces) {
+declare function cast:qname($n,$item,$namespaces,$mode) {
  let $t:=$item?type
- return if (v:is($t)) then v:dispatch(ir:local($n,'qnameUnion'),$item,'#qname',function($a){cast:qname($n,$a,$namespaces)})
+ return if (v:is($t)) then v:dispatch(ir:local($n,'qnameUnion'),$item,'#qname',function($a){cast:qname($n,$a,$namespaces,$mode)})
  else if ($t='#qname') then $item
- else if ($t=('string','#ncname','#untyped','#atomized-node')) then qn:lexical($n,s:string($n,$item),$namespaces,false())
+ else if ($t=('string','#ncname','#untyped','#atomized-node')) then qn:lexical($n,s:string($n,$item),$namespaces,$mode)
  else ir:bind($n,'#error',$item?steps,<fail>{ir:lit(100)}</fail>)
 };
 declare function cast:decimal($n,$item) {
