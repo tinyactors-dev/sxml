@@ -12,4 +12,5 @@
   <error name="XQTY0024" code="160"/><error name="XQDY0025" code="161"/>
   <error name="FOTY0013" code="162"/>
   <error name="XTDE1360" code="163"/>
+  <error name="FOAP0001" code="164"/>
 </errors>

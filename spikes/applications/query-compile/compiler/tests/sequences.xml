@@ -1,4 +1,20 @@
 <cases>
+  <case name="function-promotions" language="xquery" result="seq:bool"><body>
+    let $double:=function($x as xs:double){$x instance of xs:double}, $f:=function($x as xs:float*){count($x)},
+        $integer:=function($x as xs:integer?){exists($x)}
+    return ($double(count($s)),$double(xs:float('-0')),$f($s) eq count($s),
+            try {$double(true())} catch err:XPTY0004 {true()},not($integer(())))</body></case>
+  <case name="apply-arrays" result="seq:u32"><body>
+    let $add:=function($a as xs:integer,$b as xs:integer){$a + $b},$n:=count($s),
+        $f:=function($members as xs:integer*){count($members)}
+    return (apply($add,[$n,2,9]),apply($f,[$s]),apply(map{'n':$n},['n','ignored']),apply([$n],[1]),
+      function-arity($add),function-arity(map{}),function-arity([]))</body></case>
+  <case name="apply-errors" language="xquery" result="seq:u32"><body>
+    let $f:=function($n as xs:integer){$n+1} return (
+      try { apply($f,array{$s}) } catch err:FOAP0001 { 21 },
+      try { apply($f,['wrong']) } catch err:XPTY0004 { 22 },
+      try { apply($f,[(1,2)]) } catch err:XPTY0004 { 23 },
+      try { apply($f,[]) } catch err:FOAP0001 { 24 }, apply(true#0,[1,2]) ! 25)</body></case>
   <case name="mixed-operators" language="xquery" result="seq:string"><body>let $v:=($s,'a',true())
     return (for $x in $v return if ($x instance of xs:integer) then string($x+1)
             else if ($x instance of xs:boolean) then string($x eq true()) else string($x eq 'a'),

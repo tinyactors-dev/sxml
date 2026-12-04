@@ -109,8 +109,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
       let $test:=s:type-test($v,string($n/@item),string($n/@occurrence),$ctx?interface,$n),
           $steps:=($v?steps,<if><not>{$test}</not><let name="{ir:local($n,'nodeCheck')}"><fail>{ir:lit(100)}</fail></let></if>)
       return map:put(if ($n/@occurrence='2') then s:at($v,ir:lit(1)) else $v,'steps',$steps)
-   else if ($n/@item='atomic') then s:coerce($n,c:atomize($n,$v,$ctx),'atomic',string($n/@occurrence),$ctx?interface)
-   else s:coerce($n,$v,string($n/@item),string($n/@occurrence),$ctx?interface)
+   else c:argument($v,$n,$ctx)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
  case 'raise' return
@@ -432,8 +431,18 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
     let $v:=m:operation($n,$fn,$args) return if ($fn=('map:put','map:remove')) then m:publish($n,$v,$ctx) else $v
  else if ($fn=('for-each','filter','for-each-pair','fold-left','fold-right','array:for-each','array:filter','array:for-each-pair','array:fold-left','array:fold-right') and $args[last()]?type='#function') then
    c:higher-order($n,$fn,$args,$ctx)
- else if ($fn='function-arity' and count($args)=1 and $t='#function') then
-   ir:val('u32',$steps,ir:lit(if ($first?signature) then count($first?signature/parameter) else $first?arity))
+ else if ($fn='function-arity' and count($args)=1 and ($t='#function' or starts-with($t,'array:') or m:is-table($t))) then
+    ir:val('u32',$steps,ir:lit(c:arity($first)))
+ else if ($fn='apply' and count($args)=2 and ($t='#function' or starts-with($t,'array:') or m:is-table($t)) and
+          starts-with(s:item($args[2]?type),'array:')) then
+    let $array:=s:as($n,$args[2],s:item($args[2]?type)),$arity:=c:arity($first),$type:=ir:member($array?type),
+        $params:=for $i in 1 to $arity return ir:val($type,(),<index>{$array?value,ir:lit($i)}</index>),
+        $provided:=($first?steps,$array?steps)
+    return if ($arity gt 0 and $type='#empty') then ir:bind($n,'#error',$provided,<fail>{ir:lit(164)}</fail>)
+           else let $v:=c:invoke($n,ir:use($first),$params,$ctx)
+                return map:put($v,'steps',($provided,if ($arity=0) then () else
+                    <if><lt>{ir:read($array?value,0),ir:lit($arity)}</lt>
+                    <let name="{ir:local($n,'arityError')}"><fail>{ir:lit(164)}</fail></let></if>,$v?steps))
  else if ($fn=('count','empty','exists') and count($args)=1 and ($t='seq:#empty' or not(starts-with($t,'seq:')))) then
    ir:val(if ($fn='count') then 'u32' else 'bool',$steps,ir:lit(xs:integer(if ($fn='empty') then $t='seq:#empty' else $t!='seq:#empty')))
  else if ($fn='error' and empty($args)) then ir:bind($n,'#error',(),<fail>{ir:lit(111)}</fail>)
@@ -491,27 +500,55 @@ declare function c:accepts($fn,$args) {
  default return false()
 };
 
+declare function c:arity($fn) {
+ if ($fn?type!='#function') then 1 else if ($fn?signature) then count($fn?signature/parameter) else $fn?arity
+};
+declare function c:argument($value,$parameter,$ctx) {
+ let $annotation:=($parameter/self::type_declaration,$parameter/type_declaration)[1],
+     $sequence:=$annotation/sequence_type
+ return if (empty($parameter) or (empty($annotation) and empty($parameter/@occurrence))) then $value
+ else if ($annotation and layout:declared($annotation,$value?type,$ctx?interface)) then $value
+ else let $item:=if ($sequence) then layout:lexical-item($sequence,$ctx?namespaces) else string(($parameter/@item,$parameter/@type)[1]),
+          $occ:=string(($sequence/@detail,$parameter/@occurrence)[1]),
+          $n:=document{<argument/>}/*,
+          $atom:=if ($item=('atomic','string','boolean','integer','decimal','numeric','float','double','qname'))
+                 then c:atomize($n,$value,$ctx) else $value,
+          $type:=s:item($atom?type),
+          $promote-real:=($type='u32' and $item=('float','double')) or ($type='f32' and $item='double')
+      return if ($promote-real or ($item='string' and $type=('#uri','#atomized-node'))) then
+               let $v:=c:each($n,$atom,function($one){
+                   if (not($promote-real)) then s:string($n,$one)
+                   else let $format:=if ($item='float') then 'f32' else 'f64'
+                        return ir:val($format,(),<fp-kernel format="{$format}"><fp-cast format="{$format}">{fp:operand($one,$format)}</fp-cast></fp-kernel>)
+               },$ctx)
+               return s:coerce($n,$v,$item,$occ,$ctx?interface)
+             else if (layout:fits($atom?type,$item,$occ,$ctx?interface) or v:is($type) or
+                 $type=('#error','#empty') or layout:fits($type,$item,'2',$ctx?interface)) then
+               s:coerce($n,$atom,$item,$occ,$ctx?interface)
+             else if ($type=('u32','bool','string','f32','f64','#qname','#uri','#ncname') and
+                      $item=('integer','decimal','numeric','float','double','string','boolean','qname','anyURI','map','array','node','function')) then
+               let $many:=starts-with($atom?type,'seq:'),$allows-empty:=$occ=('1','3','5','7')
+               return if ($many and $allows-empty) then ir:val('seq:#empty',($atom?steps,<if>{s:size($atom)}
+                        <let name="{ir:local($n,'argumentType')}"><fail>{ir:lit(100)}</fail></let></if>),<string value=""/>)
+                      else ir:bind($n,'#error',$atom?steps,<fail>{ir:lit(100)}</fail>)
+             else error((),'Unsupported function conversion from '||$atom?type||' to '||$item)
+};
 declare function c:apply($fn,$args,$ctx,$adjust) {
  let $definition:=$fn?definition,$params:=($definition/parameter,$definition/variable_name_and_type),
-     $sig:=$fn?signature,$arity:=if ($sig) then count($sig/parameter) else $fn?arity,
-     $arg-ok:=function($v,$p) {
-       if ($p/@occurrence) then layout:fits($v?type,string($p/@type),string($p/@occurrence),$ctx?interface)
-       else if ($p/type_declaration) then layout:declared($p/type_declaration,$v?type,$ctx?interface)
-       else true()
-     }
- return if (empty($definition) or (if ($adjust) then $arity gt count($args) else $arity ne count($args)) or
-   (some $i in 1 to count($params) satisfies not($arg-ok($args[$i],$params[$i]))) or
-   (some $i in 1 to count($sig/parameter) satisfies not($arg-ok($args[$i],$sig/parameter[$i]))))
- then error((),'Unsupported call signature for specialized function')
- else let $scope:=fold-left(1 to count($params),$fn?env,function($env,$i) {
-            map:put($env,string(($params[$i]/@name,$params[$i]/*[1])[1]),ir:use($args[$i]))}),
-          (: Each call site needs its own word locals, even for a reused closure. :)
-          $body:=document{$definition/enclosed_expression},
-          $v:=c:expr($body/*,$scope,$ctx,'',''),
-          $return:=$definition/type_declaration
-      return if (($return and not(layout:declared($return,$v?type,$ctx?interface))) or
-                 ($sig and not($arg-ok($v,$sig/result)))) then error((),'Unsupported specialized function result')
-             else map:put($v,'steps',($fn?steps,$args?steps,$v?steps))
+     $sig:=$fn?signature,$arity:=c:arity($fn),$steps:=($fn?steps,$args?steps)
+ return if (empty($definition)) then error((),'Unknown function implementation')
+ else if (if ($adjust) then $arity gt count($args) else $arity ne count($args)) then
+    ir:bind(document{<arity/>}/*,'#error',$steps,<fail>{ir:lit(100)}</fail>)
+ else let $coerced:=for $i in 1 to $arity return c:argument(ir:use($args[$i]),$sig/parameter[$i],$ctx),
+          $bound:=for $p at $i in $params return c:argument(ir:use($coerced[$i]),$p,$ctx),
+          $before:=($steps,$coerced?steps,$bound?steps)
+      return if (($coerced?type,$bound?type)='#error') then ir:val('#error',$before,ir:lit(0))
+      else let $scope:=fold-left(1 to count($params),$fn?env,function($env,$i) {
+                  map:put($env,string(($params[$i]/@name,$params[$i]/*[1])[1]),ir:use($bound[$i]))}),
+               $body:=document{$definition/enclosed_expression},
+               $v:=c:expr($body/*,$scope,$ctx,'',''),
+               $ret:=c:argument(c:argument($v,$definition/type_declaration,$ctx),$sig/result,$ctx)
+           return map:put($ret,'steps',($before,$ret?steps))
 };
 
 declare function c:predicate-result($n,$v) {
