@@ -1,10 +1,23 @@
 module namespace nodeir="urn:sxml:compiler:nodes";
 import module namespace ir="urn:sxml:compiler:word-ir" at "ir.xqm";
 declare variable $nodeir:kinds:=map{'document':0,'element':1,'attribute':2,'text':3,'comment':4,'processing_instruction':5,'namespace':6};
-declare function nodeir:tape($layout,$interface) {
- let $fields:=$interface/record[@name=ir:member($layout)]/field
- return starts-with($layout,'array:') and deep-equal($fields/@name/string(),('kind','parent','last','name','uri','value'))
-   and deep-equal($fields/@type/string(),('u32','u32','u32','string','string','string'))
+declare function nodeir:layout($layout,$interface) {
+ let $fields:=$interface/record[@name=ir:member($layout)]/field,$attrs:=string($fields[5]/@type),
+     $af:=$interface/record[@name=ir:member($attrs)]/field
+ return if (not(starts-with($layout,'array:'))) then ''
+   else if (deep-equal($fields/@name/string(),('kind','parent','last','name','uri','value')) and
+            deep-equal($fields/@type/string(),('u32','u32','u32','string','string','string'))) then 'nodes'
+   else if (deep-equal($fields/@name/string(),('parent','last','uri','name','attrs')) and
+            deep-equal(subsequence($fields/@type/string(),1,4),('u32','u32','string','string')) and starts-with($attrs,'array:') and
+            deep-equal($af/@name/string(),('uri','name','value')) and deep-equal($af/@type/string(),('string','string','string'))) then 'elements'
+   else ''
+};
+declare function nodeir:tape($layout,$interface) { nodeir:layout($layout,$interface) ne '' };
+declare function nodeir:document($n,$v,$interface) {
+ let $shape:=nodeir:layout($v?type,$interface)
+ return if ($shape='nodes') then ir:bind($n,'#document',$v?steps,ir:call('node_document',$v?value))
+ else if ($shape='elements') then ir:bind($n,'#document',$v?steps,ir:call('element_document',($v?value,<string value=""/>)))
+ else error((),'Unrecognized document boundary layout')
 };
 declare function nodeir:root($node) {
  <sub>{$node}<mul><sub>{ir:read($node,1),ir:lit(1)}</sub>{ir:lit(2)}</mul></sub>

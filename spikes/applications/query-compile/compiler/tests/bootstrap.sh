@@ -113,3 +113,8 @@ XQ
 result=$(echo '[{"label":"V","values":[]},{"label":"π","values":[2,8]}]' | node "$here/portable/tests/targets.mjs" "$work/out")
 [[ $result = '[["V"],["π","π2","π8"]]' ]]
 echo 'Multiple external values bound by field name in a different declaration order on all three targets.'
+"$here/sxml" compile "$here/examples/checked/modes" --target all --out "$work/out"
+"$CC" -I "$work/out" "$here/portable/tests/native.c" "$work/out/libapp.a" -o "$work/out/native"
+result=$(echo '[[],[{"uri":"","name":"article","parent":0,"last":2,"attrs":[]},{"uri":"","name":"cite","parent":1,"last":2,"attrs":[{"uri":"","name":"ref","value":"  a   b "}]}]]' | node "$here/portable/tests/targets.mjs" "$work/out")
+[[ $result = '[[],["a b"]]' ]]
+echo 'Native XSLT rule selection and recursive mode dispatch compiled with Python absent from PATH.'

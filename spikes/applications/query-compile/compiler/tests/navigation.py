@@ -10,6 +10,7 @@ HERE = Path(__file__).resolve().parent
 COMPILER = HERE.parents[1]
 sys.path.insert(0, str(COMPILER / 'portable/tests'))
 from check import SXML, execute, make, targets
+from documents import tape as element_tape
 
 DOCUMENTS = [
     '<r/>',
@@ -104,3 +105,34 @@ with tempfile.TemporaryDirectory() as tmp:
     assert targets(work / 'out', [dict(left=tape(doc), right=tape(doc)) for doc in DOCUMENTS]) == [
         [True, False, True, True, True] for doc in DOCUMENTS]
     print('distinct documents retained separate identity for equal source data', flush=True)
+
+    interface.remove(record)
+    interface.find('function').set('params', 'array:Node')
+    interface.find('function').set('result', 'seq:string')
+    manifest.getroot().remove(manifest.find('query'))
+    for sheet, docs, modes in [
+        (COMPILER / 'examples/checked/modes/rules.xsl',
+         ['<article/>', '<article><cite ref="  Two  words "/><cite/><other/></article>'], ['']),
+        (HERE / 'navigation-modes.xsl', DOCUMENTS, ['', 'Q{urn:tree-modes}inspect'])
+    ]:
+        entry = ET.SubElement(manifest.getroot(), 'stylesheet', source=str(sheet))
+        for mode in modes:
+            if mode:
+                entry.set('initial-mode', mode)
+            manifest.write(work / 'app.xml')
+            make(work, work / 'out')
+            expected = []
+            for doc in docs:
+                opts = ',"initial-mode":QName("urn:tree-modes","inspect")' if mode else ''
+                query = ('serialize(array{transform(map{"stylesheet-node":doc("' + sheet.as_uri() +
+                         '"),"source-node":parse-xml(\'' + doc + '\'),"delivery-format":"raw"' + opts + '})?output},map{"method":"json"})')
+                expected.append(json.loads(execute([SXML, 'xquery', '--method=text', '--expression=' + query])))
+            assert targets(work / 'out', [tape(doc) for doc in docs]) == expected, (sheet, mode, expected)
+            print('template rules in ' + sheet.name + ' (' + (mode or 'default') + ')', flush=True)
+        manifest.getroot().remove(entry)
+
+    original = COMPILER / 'examples/checked/modes'
+    make(original, work / 'original-modes')
+    compact = [[], element_tape('<article><cite ref="  green  leaf "/><cite/><cite ref=""/></article>')]
+    assert targets(work / 'original-modes', compact) == [[], ['green leaf', 'missing', '']]
+    print('original mode application compiled with its element/attribute interface', flush=True)

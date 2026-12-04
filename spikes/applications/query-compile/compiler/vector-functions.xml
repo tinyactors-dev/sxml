@@ -57,4 +57,24 @@
       <set name="v"><div><register name="v"/><literal value="10"/></div></set>
     </while><return><register name="out"/></return>
   </function>
+  <function name="normalize_space" params="s">
+    <let name="n"><read><register name="s"/></read></let>
+    <let name="out"><alloc><add><register name="n"/><literal value="1"/></add></alloc></let>
+    <let name="length"><literal value="0"/></let><let name="i"><literal value="0"/></let>
+    <let name="pending"><literal value="0"/></let>
+    <while><lt><register name="i"/><register name="n"/></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="cp"><index><register name="s"/><register name="i"/></index></let>
+      <if><and><and><ne><register name="cp"/><literal value="9"/></ne><ne><register name="cp"/><literal value="10"/></ne></and><and><ne><register name="cp"/><literal value="13"/></ne><ne><register name="cp"/><literal value="32"/></ne></and></and>
+        <if><register name="pending"/>
+          <set name="length"><add><register name="length"/><literal value="1"/></add></set>
+          <write><add><register name="out"/><register name="length"/></add><literal value="32"/></write>
+          <set name="pending"><literal value="0"/></set>
+        </if>
+        <set name="length"><add><register name="length"/><literal value="1"/></add></set>
+        <write><add><register name="out"/><register name="length"/></add><register name="cp"/></write>
+        <else><set name="pending"><register name="length"/></set></else>
+      </if>
+    </while><write><register name="out"/><register name="length"/></write><return><register name="out"/></return>
+  </function>
 </library>

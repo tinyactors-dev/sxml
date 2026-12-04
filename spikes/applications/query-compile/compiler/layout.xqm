@@ -5,7 +5,7 @@ declare function layout:fits($layout,$item,$occ,$interface) {
  let $vector:=starts-with($layout,'seq:'),
      $member:=if ($vector) then substring-after($layout,':') else $layout,
      $kind:=if ($member='u32') then 'integer' else if ($member='bool') then 'boolean'
-            else if ($member='#document') then 'document' else if ($member='#node') then 'node'
+            else if ($member='#atomized-node') then 'atomic' else if ($member='#document') then 'document' else if ($member='#node') then 'node'
             else if ($member='#function') then 'function' else if ($member='f32') then 'float' else if ($member='f64') then 'double'
             else if ($member='string') then 'string' else if (starts-with($member,'array:')) then 'array'
             else if (starts-with($member,'map:')) then 'map'

@@ -21,7 +21,7 @@ declare function d:equal($a,$b,$name,$interface,$seen) {
    d:rows($name,ir:read($x,0),ir:read($y,0),function($i){
      d:equal(ir:val(ir:member($l),(),<index>{$x,$i}</index>),
              ir:val(ir:member($r),(),<index>{$y,$i}</index>),$next,$interface,$seen)})
- else if (($l,$r)=('#node','#document') or $left/@element or $right/@element) then error((),'Node comparison requires document lowering')
+ else if (($l,$r)=('#node','#document','#atomized-node') or $left/@element or $right/@element) then error((),'Node comparison requires document lowering')
  else if (starts-with($l,'map:') and starts-with($r,'map:')) then
    d:rows($name,ir:read($x,0),ir:read($y,0),function($i){
      let $key:=$name||'key',$pair:=$name||'pair',$match:=$name||'match',$out:=$name||'value',

@@ -78,4 +78,12 @@
         <return><literal value="0"/></return></if>
     </while><return><literal value="1"/></return>
   </function>
+  <function name="atoms_match" params="refs string">
+    <let name="i"><literal value="0"/></let>
+    <while><lt><register name="i"/><read><register name="refs"/></read></lt>
+      <set name="i"><add><register name="i"/><literal value="1"/></add></set>
+      <let name="kind"><read><read><index><register name="refs"/><register name="i"/></index></read></read></let>
+      <if><ne><ge><register name="kind"/><literal value="4"/></ge><register name="string"/></ne><return><literal value="0"/></return></if>
+    </while><return><literal value="1"/></return>
+  </function>
 </library>

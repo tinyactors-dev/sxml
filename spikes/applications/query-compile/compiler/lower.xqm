@@ -85,7 +85,7 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
         <fp-kernel format="{$v?type}"><fp-negate format="{$v?type}">{fp:operand($v,$v?type)}</fp-negate></fp-kernel>)
      else error((),'Unsupported unary '||$op||' on '||$v?type)
  case 'boundary_document' return
-   let $v:=c:expr($a,$env,$ctx,'','') return ir:bind($n,'#document',$v?steps,ir:call('node_document',$v?value))
+   let $v:=c:expr($a,$env,$ctx,'','') return nodeir:document($n,$v,$ctx?interface)
  case 'axis_step' return nodeir:step($n,c:expr($a,$env,$ctx,'',''))
  case 'document_order' return
    let $v:=c:expr($a,$env,$ctx,'','') return if (starts-with($v?type,'seq:') and s:item($v?type)=('#node','#document'))
@@ -105,6 +105,9 @@ declare function c:expr($n as element(),$env as map(*),$ctx as map(*),$hint as x
    else s:coerce($n,$v,string($n/@item),string($n/@occurrence),$ctx?interface)
  case 'string_literal' return ir:val('string',(),<string value="{c:text($n)}"/>)
  case 'try_catch_expression' return c:try($n,$env,$ctx,$hint)
+ case 'raise' return
+   let $code:=$ex:errors/error[@name=$n/@code and ../@namespace=$n/@uri]/@code
+   return if ($code) then ir:bind($n,'#error',(),<fail>{ir:lit($code)}</fail>) else error((),'Unsupported error '||$n/@code)
  case 'unsupported' return error((),string($n/@reason))
  case 'type_operation' case 'instance_of_expression' case 'treat_expression' return
    let $v:=c:expr($a,$env,$ctx,'',''),$checked:=$tag='type_operation',
@@ -268,7 +271,7 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
      $raw:=if (exists($children)) then c:expr($children[1],$env,$ctx,if ($decl) then string($types[1]) else '','') else (),
      $family:=substring-before($fn,':'),
      $singleton:=$family=('map','array') and not($fn=('array:flatten','array:build','array:join','array:of-members','map:entry','map:merge','map:build','map:find')),
-     $first:=if (not($decl) and $singleton and starts-with($raw?type,'seq:')) then s:coerce($n,$raw,$family,'2',$ctx?interface) else $raw,
+     $first:=if (not($decl) and $singleton and starts-with($raw?type,'seq:')) then s:coerce($n,$raw,$family,'2',$ctx?interface) else if ($decl and $types[1]='#node' and $raw?type='#document') then map:put($raw,'type','#node') else $raw,
      $t:=$first?type,
      $args:=($first,for $x at $j in tail($children)
        let $hint:=if ($decl) then string($types[$j+1])
@@ -291,6 +294,10 @@ declare function c:call($n,$env,$ctx,$hint,$tail) {
    ir:bind($n,'bool',$steps,<not>{ir:read($first?value,0)}</not>)
  else if ($fn='root' and count($args)=1 and $t=('#node','#document')) then ir:bind($n,'#document',$steps,nodeir:root($first?value))
  else if ($fn='local-name' and count($args)=1 and $t=('#node','#document')) then ir:val('string',$steps,ir:read(ir:read($first?value,0),3))
+ else if ($fn='normalize-space' and count($args)=1) then
+   let $str:=s:string($n,$first) return ir:val('string',$str?steps,ir:call('normalize_space',$str?value))
+ else if ($fn='data' and count($args)=1 and (s:item($t)=('#node','#document','#empty') or layout:fits(s:item($t),'atomic','2',$ctx?interface))) then
+   s:coerce($n,$first,'atomic','7',$ctx?interface)
  else if ($fn='array:items' and starts-with($t,'array:') and count($args)=1) then arr:items($n,$first,$ctx?interface)
  else if ($fn='array:append' and $t='array:#empty' and count($args)=2) then
    ir:bind($n,'array:'||$args[2]?type,$steps,ir:call('append_one',$values))

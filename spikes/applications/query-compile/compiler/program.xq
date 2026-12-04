@@ -11,7 +11,8 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
        ir:val(string($i/static[@name=$name]/@type),(),ir:lit(xs:integer($g/@ref))))),
     $ns:=map:merge((map{'err':'http://www.w3.org/2005/xqt-errors'}, for $d in /module/library_module/prolog/namespace_declaration
          return map:entry(string($d/*[1]),c:text($d/*[2]))),{'duplicates':'use-last'}),
-    $ctx:=map{'interface':$i,'namespaces':$ns,'signatures':map:merge(for $d in $i/function return map:entry($prefix||':'||$d/@name,$d))},
+    $decls:=($i/function,/module/library_module/prolog/layout),
+    $ctx:=map{'interface':$i,'namespaces':$ns,'signatures':map:merge(for $d in $decls return map:entry($prefix||':'||$d/@name,$d))},
     $body:=for $f in /module/library_module/prolog/function_declaration
        let $name:=string($f/*[1]),$decl:=$ctx?signatures($name),
            $params:=$f/parameter_with_default,$types:=tokenize(string($decl/@params),'\s+'),
@@ -34,7 +35,7 @@ let $i:=doc($manifest)/application/interface,$prefix:=string(/module/library_mod
     $strings:=distinct-values($body//string/@value),
     $pool:=fold-left($strings,map{'pos':2+count($words),'rows':()},function($p,$s){
       map{'pos':$p?pos+1+string-length($s),'rows':($p?rows,<entry text="{$s}" ref="{$p?pos}" words="{string-join((string-length($s),string-to-codepoints($s)) ! string(.),' ')}"/>)}})
-return if (empty($entry) or count($body) ne count($i/function)) then error((),'Incomplete application function layout')
+return if (empty($entry) or count($body) ne count($decls)) then error((),'Incomplete application function layout')
 else <draft><pool>{$pool?rows}</pool><program entry="{if ($public) then 'entry' else 'user_'||$entry/@name}">
-    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,doc('maps.xml')/library/function,doc('nodes.xml')/library/function,doc('vector-functions.xml')/library/function,$body,$public}
+    {m:imports($i) ! <import name="{.}"/>,doc('../portable/stdlib.xml')/library/function,doc('extra-words.xml')/library/function,doc('maps.xml')/library/function,doc('nodes.xml')/library/function,doc('element-tape.xml')/library/function,doc('vector-functions.xml')/library/function,$body,$public}
     <constants words="{normalize-space(string-join(($words,$pool?rows/@words),' '))}"/></program></draft>

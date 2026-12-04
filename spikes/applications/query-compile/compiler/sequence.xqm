@@ -31,7 +31,8 @@ declare function s:as($n,$v,$type) {
 (: Predicate truth differs from effective boolean value for a single number. :)
 declare function s:test-item($v,$position,$interface) {
  let $t:=$v?type,$word:=$v?value,$zero:=ir:val('u32',(),ir:lit(0))
- return if ($t='bool') then $word
+ return if ($t='#atomized-node') then <ne>{ir:read(ir:read(ir:read($word,0),5),0),ir:lit(0)}</ne>
+ else if ($t='bool') then $word
  else if ($t=('#document','#node') or $interface/record[@name=$t]/@element) then ir:lit(1)
  else if ($t='string') then <ne>{ir:read($word,0),ir:lit(0)}</ne>
  else if ($t='u32') then if ($position) then <eq>{$word,$position}</eq> else <ne>{$word,ir:lit(0)}</ne>
@@ -101,7 +102,7 @@ declare function s:edge($n,$name,$v) {
 declare function s:string($n,$v) {
  let $out:=ir:local($n,'text'),$t:=$v?type
  return if ($t='string') then $v else if ($t='u32') then ir:bind($n,'string',$v?steps,ir:call('word_decimal',$v?value))
- else if ($t=('#node','#document')) then ir:val('string',$v?steps,ir:read(ir:read($v?value,0),5))
+ else if ($t=('#node','#document','#atomized-node')) then ir:val('string',$v?steps,ir:read(ir:read($v?value,0),5))
  else if ($t='bool') then ir:val('string',($v?steps,<let name="{$out}"><string value="false"/></let>,
    <if>{$v?value}<set name="{$out}"><string value="true"/></set></if>),ir:reg($out))
  else if ($t='seq:#empty') then ir:val('string',$v?steps,<string value=""/>)
@@ -142,10 +143,15 @@ declare function s:card($n,$fn,$v) {
 declare function s:type-test($v,$item,$occ,$interface) { s:type-test($v,$item,$occ,$interface,()) };
 declare function s:type-test($v,$item,$occ,$interface,$details) {
  let $one:=s:item($v?type),$n:=s:size($v),$empty:=$occ=('1','3','5','7'),
-     $known:=('item','atomic','numeric','string','integer','decimal','float','double','boolean','map','array','function',
+     $known:=('any','item','atomic','numeric','string','integer','decimal','float','double','boolean','map','array','function',
               'node','element','document','attribute','text','comment','processing_instruction','processing-instruction','namespace',
               'untypedAtomic','anyURI','qname','date','dateTime','time','duration','yearMonthDuration','dayTimeDuration','hexBinary','base64Binary')
  return if (not($item=$known)) then error((),'Unsupported instance test type '||$item)
+ else if ($one='#atomized-node' and $item=('string','untypedAtomic')) then
+    let $many:=starts-with($v?type,'seq:'),$string:=$item='string',
+        $test:=if ($many) then ir:call('atoms_match',($v?value,ir:lit(xs:integer($string))))
+          else element {if ($string) then 'ge' else 'lt'} {ir:read(ir:read($v?value,0),0),ir:lit(4)}
+    return <and>{s:type-test($v,'item',$occ,$interface),$test}</and>
  else if ($one=('#node','#document') and map:contains($nodeir:kinds,replace($item,'-','_'))) then
     let $many:=starts-with($v?type,'seq:'),$card:=s:type-test($v,'item',$occ,$interface),
         $match:=ir:call(if ($many) then 'nodes_match' else 'node_matches',
@@ -171,7 +177,9 @@ declare function s:type-test($v,$item,$occ,$interface,$details) {
 (: Where the items already satisfy the requested type, a function conversion
  : only needs to check multiplicity and unpack a required singleton. :)
 declare function s:coerce($n,$v,$item,$occ,$interface) {
- if ($v?type='#error' or layout:fits($v?type,$item,$occ,$interface)) then $v
+ if ($item='atomic' and s:item($v?type)=('#node','#document')) then
+   s:coerce($n,map:put($v,'type',(if (starts-with($v?type,'seq:')) then 'seq:' else '')||'#atomized-node'),$item,$occ,$interface)
+ else if ($v?type='#error' or layout:fits($v?type,$item,$occ,$interface)) then $v
  else if (starts-with($v?type,'seq:') and ($v?type='seq:#empty' or layout:fits(s:item($v?type),$item,'2',$interface))) then
    let $test:=s:type-test($v,$item,$occ,$interface),$steps:=($v?steps,
        <if><not>{$test}</not><let name="{ir:local($n,'coercion')}"><fail>{ir:lit(100)}</fail></let></if>)
