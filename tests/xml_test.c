@@ -23,6 +23,7 @@
 #include "sxml/xdm.h"
 #include "sxml/xml.h"
 #include "test_runner.h"
+#include "tree_internal.h"
 #include "xml_internal.h"
 
 #include <stdalign.h>
@@ -1195,7 +1196,8 @@ static void test_documents_build_arena_trees(sxml_test_state *state) {
         request_for(SXML_BYTE_VIEW_FROM_LITERAL(
                         "<!DOCTYPE a [<!NOTATION n SYSTEM 'n'><!ENTITY u "
                         "SYSTEM 'u' NDATA n>]>"
-                        "<!--c--><a xmlns:p='urn:p' p:x='1'>t<b/>u</a>"),
+                        "<!--c--><a xmlns:p='urn:p' p:x='1'>"
+                        "t<![CDATA[e]\r\nf]]><![CDATA[]]>z<b/>u</a>"),
                     &diagnostic);
     request.document_uri = SXML_BYTE_VIEW_FROM_LITERAL("file:///d.xml");
     SXML_TEST_REQUIRE(state, sxml_xml_parser_parse(
@@ -1217,6 +1219,14 @@ static void test_documents_build_arena_trees(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, sxml_byte_view_equals(
                                 description.document_uri,
                                 SXML_BYTE_VIEW_FROM_LITERAL("file:///d.xml")));
+    /* CDATA is still part of the one XDM text node. Section offsets count
+       normalized bytes, and an empty adjacent section has its own entry. */
+    const sxml_node_reference text = {.tree = tree, .node_index = {.index = 4}};
+    sxml_cdata_section_view sections = {0};
+    SXML_TEST_REQUIRE(state, sxml_node_get_cdata_sections(text, &sections) == SXML_STATUS_OK);
+    SXML_TEST_REQUIRE(state, sections.count == 2);
+    SXML_TEST_EXPECT(state, sections.sections[0].offset == 1 && sections.sections[0].length == 4);
+    SXML_TEST_EXPECT(state, sections.sections[1].offset == 5 && sections.sections[1].length == 0);
     sxml_arena_tree_destroy(arena_tree);
     sxml_item_heap_destroy(item_heap);
     sxml_type_registry_destroy(registry);

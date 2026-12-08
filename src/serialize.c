@@ -16,6 +16,7 @@
 #include "sxml/serialize.h"
 
 #include "cast_internal.h"
+#include "serialize_edit.h"
 #include "serialize_internal.h"
 #include "sort_internal.h"
 #include "sxml/name.h"
@@ -762,6 +763,20 @@ static sxml_status sxml_serializer_write_cdata_sections(sxml_serializer *seriali
     serializer->is_cdata_section_open = is_open;
     serializer->cdata_bracket_count = bracket_count;
     return status;
+}
+
+/* Unlike sections requested by cdata-section-elements, source sections
+   retain their boundaries even when empty or immediately adjacent. */
+sxml_status sxml_serializer_write_source_cdata(sxml_serializer *serializer,
+                                              sxml_byte_view content) {
+    sxml_status status = sxml_serializer_close_cdata_section(serializer);
+    if (status == SXML_STATUS_OK && content.byte_count == 0) {
+        return sxml_serializer_put_ascii(serializer, SXML_BYTE_VIEW_FROM_LITERAL("<![CDATA[]]>"));
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_serializer_write_cdata_sections(serializer, content);
+    }
+    return status == SXML_STATUS_OK ? sxml_serializer_close_cdata_section(serializer) : status;
 }
 
 /* ------------------------------------------- Mapping and normalization */
@@ -2332,9 +2347,15 @@ sxml_status sxml_serializer_write_node_as_string(sxml_serializer *serializer,
     return status;
 }
 
-sxml_status sxml_serialize_sequence(sxml_item_heap *item_heap,
-                                    const sxml_serialization_request *request,
-                                    sxml_output_stream output_stream) {
+typedef struct sxml_output_destination {
+    sxml_output_stream stream;
+    bool preserves_source_cdata;
+} sxml_output_destination;
+
+static sxml_status sxml_serialize_output(sxml_item_heap *item_heap,
+                                         const sxml_serialization_request *request,
+                                         sxml_output_destination destination) {
+    const sxml_output_stream output_stream = destination.stream;
     if (item_heap == NULL || request == NULL || output_stream.operations == NULL ||
         output_stream.operations->write == NULL ||
         !sxml_parameters_are_expressible(&request->serialization_parameters)) {
@@ -2348,6 +2369,11 @@ sxml_status sxml_serialize_sequence(sxml_item_heap *item_heap,
                                  .error_record = request->error_record},
         &serializer);
     if (status == SXML_STATUS_OK) {
+        serializer.preserves_source_cdata =
+            destination.preserves_source_cdata &&
+            request->serialization_parameters.serialization_method == SXML_SERIALIZATION_METHOD_XML &&
+            request->serialization_parameters.canonical != SXML_SERIALIZATION_FLAG_YES &&
+            !serializer.is_normalizing && serializer.mapping_count == 0;
         switch (request->serialization_parameters.serialization_method) {
         case SXML_SERIALIZATION_METHOD_ADAPTIVE:
             status = sxml_serialize_adaptive_method(&serializer, request->value);
@@ -2376,4 +2402,17 @@ sxml_status sxml_serialize_sequence(sxml_item_heap *item_heap,
     }
     sxml_serializer_release(&serializer);
     return status;
+}
+
+sxml_status sxml_serialize_sequence(sxml_item_heap *item_heap,
+                                    const sxml_serialization_request *request,
+                                    sxml_output_stream output_stream) {
+    return sxml_serialize_output(item_heap, request, (sxml_output_destination){.stream = output_stream});
+}
+
+sxml_status sxml_serialize_edited_xml(sxml_item_heap *item_heap,
+                                      const sxml_serialization_request *request,
+                                      sxml_output_stream output_stream) {
+    return sxml_serialize_output(item_heap, request, (sxml_output_destination){
+        .stream = output_stream, .preserves_source_cdata = true});
 }

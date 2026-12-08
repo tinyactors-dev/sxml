@@ -48,6 +48,7 @@
 
 #include "sxml/string.h"
 #include "dtd_internal.h"
+#include "tree_internal.h"
 #include "xdm_internal.h"
 #include "xml_internal.h"
 
@@ -1710,26 +1711,56 @@ static bool sxml_xml_has_builder(const sxml_xml_document *document) {
     return document->builder.operations != NULL;
 }
 
-/* An empty location, for events of check mode, which are not sent. */
+/* White space in element content, [element content whitespace], makes no
+   text node (XDM 4.0, 7.5.7.3). */
+static bool sxml_xml_ignores_content_whitespace(const sxml_xml_document *document,
+                                                sxml_byte_view text) {
+    const sxml_xml_array *open_contents = &document->parser->open_contents;
+    if (open_contents->element_count == 0) {
+        return false;
+    }
+    const sxml_xml_open_content *open =
+        sxml_xml_array_at(open_contents, open_contents->element_count - 1);
+    return open->is_declared && open->content_kind == SXML_XML_CONTENT_KIND_CHILDREN &&
+           sxml_xml_text_is_whitespace(text);
+}
+
 static sxml_status sxml_xml_send_text(sxml_xml_document *document,
                                       const sxml_text_event *event) {
-    if (!sxml_xml_has_builder(document) || event->text.byte_count == 0) {
+    if (!sxml_xml_has_builder(document) || event->text.byte_count == 0 ||
+        sxml_xml_ignores_content_whitespace(document, event->text)) {
         return SXML_STATUS_OK;
     }
-    const sxml_xml_array *open_contents = &document->parser->open_contents;
-    if (open_contents->element_count != 0) {
-        const sxml_xml_open_content *open =
-            sxml_xml_array_at(open_contents, open_contents->element_count - 1);
-        if (open->is_declared &&
-            open->content_kind == SXML_XML_CONTENT_KIND_CHILDREN &&
-            sxml_xml_text_is_whitespace(event->text)) {
-            /* White space in element content, [element content
-               whitespace]: no text node (XDM 4.0, 7.5.7.3). */
-            return SXML_STATUS_OK;
-        }
+    return document->builder.operations->add_text(document->builder.state, event);
+}
+
+static bool sxml_xml_preserves_cdata(const sxml_xml_document *document) {
+    if (document->tee.second.operations != NULL) {
+        return sxml_tree_builder_preserves_cdata(document->tee.first) ||
+               sxml_tree_builder_preserves_cdata(document->tee.second);
     }
-    return document->builder.operations->add_text(document->builder.state,
-                                                  event);
+    return sxml_tree_builder_preserves_cdata(document->builder);
+}
+
+/* Keep one event per source section, including a zero-length section.
+   In validating mode each builder receives the form it supports. */
+static sxml_status sxml_xml_send_cdata(sxml_xml_document *document,
+                                      const sxml_text_event *event) {
+    if (event->text.byte_count != 0 &&
+        sxml_xml_ignores_content_whitespace(document, event->text)) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_xml_tee *tee = &document->tee;
+    if (tee->second.operations == NULL) {
+        return sxml_tree_builder_add_cdata_section(document->builder, event);
+    }
+    sxml_status status = SXML_STATUS_OK;
+    if (tee->first.operations != NULL) {
+        status = sxml_tree_builder_add_cdata_section(tee->first, event);
+    }
+    return status == SXML_STATUS_OK
+               ? sxml_tree_builder_add_cdata_section(tee->second, event)
+               : status;
 }
 
 /*
@@ -1812,26 +1843,6 @@ sxml_xml_visit_character_reference(sxml_xml_document *document,
                                sxml_xml_node_location(document, frame, node)});
 }
 
-static sxml_status sxml_xml_visit_cdata_section(sxml_xml_document *document,
-                                                const sxml_xml_frame *frame,
-                                                TSNode node) {
-    sxml_xml_children children = {.first_index = 0, .child_count = 0};
-    sxml_status status = sxml_xml_list_children(document, node, &children);
-    if (status != SXML_STATUS_OK) {
-        return sxml_xml_fail_resource(document, status);
-    }
-    for (size_t child_index = 0;
-         status == SXML_STATUS_OK && child_index < children.child_count;
-         child_index++) {
-        const TSNode child = sxml_xml_child_at(document, children, child_index);
-        if (sxml_xml_type_of(document, child) == SXML_XML_NODE_CDATA_TEXT) {
-            status = sxml_xml_send_character_data(document, frame, child);
-        }
-    }
-    sxml_xml_release_children(document, children);
-    return status;
-}
-
 /* The text of node with line ends normalized, in the parser's scratch
    text when they change it; empty for a null node. */
 typedef struct sxml_xml_frame_node {
@@ -1856,6 +1867,48 @@ static sxml_status sxml_xml_normalize_document_text(sxml_xml_document *document,
     *text = (sxml_byte_view){.bytes = scratch->bytes,
                              .byte_count = scratch->byte_count};
     return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_xml_visit_cdata_section(sxml_xml_document *document,
+                                                const sxml_xml_frame *frame,
+                                                TSNode node) {
+    if (sxml_xml_preserves_cdata(document)) {
+        /* The grammar has already checked both delimiters. The middle may
+           comprise several cdata_text tokens, or none. */
+        const size_t opener = sizeof("<![CDATA[") - 1;
+        const size_t delimiters = opener + sizeof("]]>") - 1;
+        const sxml_byte_view section = sxml_xml_node_text(frame, node);
+        if (section.byte_count < delimiters) {
+            return SXML_STATUS_MALFORMED_INPUT;
+        }
+        sxml_byte_view text = sxml_xml_view_from_text(section, opener,
+                                                     section.byte_count - delimiters);
+        sxml_source_location location = frame->reference_location;
+        if (frame->frame_kind == SXML_XML_FRAME_KIND_DOCUMENT) {
+            const sxml_status status = sxml_xml_normalize_document_text(document, text, &text);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            location = sxml_xml_location_at(
+                document, sxml_xml_document_offset_of(frame, ts_node_start_byte(node)) + opener);
+        }
+        return sxml_xml_send_cdata(document, &(sxml_text_event){.text = text, .location = location});
+    }
+    sxml_xml_children children = {.first_index = 0, .child_count = 0};
+    sxml_status status = sxml_xml_list_children(document, node, &children);
+    if (status != SXML_STATUS_OK) {
+        return sxml_xml_fail_resource(document, status);
+    }
+    for (size_t child_index = 0;
+         status == SXML_STATUS_OK && child_index < children.child_count;
+         child_index++) {
+        const TSNode child = sxml_xml_child_at(document, children, child_index);
+        if (sxml_xml_type_of(document, child) == SXML_XML_NODE_CDATA_TEXT) {
+            status = sxml_xml_send_character_data(document, frame, child);
+        }
+    }
+    sxml_xml_release_children(document, children);
+    return status;
 }
 
 static sxml_status sxml_xml_normalized_text(sxml_xml_document *document,
@@ -5665,7 +5718,11 @@ static sxml_status sxml_xml_direct_emit(sxml_xml_document *document,
             &(sxml_processing_instruction_event){.target = item->target, .data = text,
                 .location = location});
     }
-    return sxml_xml_send_text(document, &(sxml_text_event){.text = text, .location = location});
+    const sxml_text_event event = {.text = text, .location = location};
+    if (item->kind == SXML_XML_NODE_CDATA_SECTION && sxml_xml_preserves_cdata(document)) {
+        return sxml_xml_send_cdata(document, &event);
+    }
+    return sxml_xml_send_text(document, &event);
 }
 
 static sxml_status sxml_xml_direct_processing_instruction(sxml_xml_document *document,

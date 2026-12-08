@@ -36,6 +36,7 @@
 #include "cli_arguments.h"
 #include "program.h"
 #include "query_command.h"
+#include "../../src/serialize_edit.h"
 #include "sxml/memory.h"
 #include "sxml/serialize.h"
 #include "sxml/xdm.h"
@@ -95,6 +96,7 @@ static const sxml_cli_option sxml_xquery_options[] = {
         .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
         .summary = SXML_BYTE_VIEW_INITIALIZER("Print the compiled execution plan"),
     },
+    SXML_QUERY_FLAG_OPTION("preserve-cdata", "Keep source CDATA sections in XML results"),
     SXML_QUERY_LOCATIONS_OPTION,
     SXML_QUERY_INPUT_FORMAT_OPTION,
     SXML_QUERY_FLAG_OPTION("direct-xml", "Use the experimental direct XML context reader"),
@@ -263,7 +265,12 @@ static sxml_status sxml_xquery_write_put(sxml_xquery_updated_context *context,
         return exit_code == SXML_CLI_EXIT_INPUT_OUTPUT_ERROR ? SXML_STATUS_INPUT_OUTPUT_FAILED
                                                              : SXML_STATUS_OUT_OF_MEMORY;
     }
-    return sxml_serialize_sequence(
+    const bool uses_default_parameters =
+        sxml_sequence_get_representation(put_document->serialization_parameters) ==
+        SXML_SEQUENCE_REPRESENTATION_EMPTY;
+    const bool preserves_cdata = uses_default_parameters ||
+        sxml_query_has_option(run->invocation, SXML_TEXT("preserve-cdata"));
+    return (preserves_cdata ? sxml_serialize_edited_xml : sxml_serialize_sequence)(
         item_heap,
         &(sxml_serialization_request){.value = sxml_sequence_from_item(put_document->node),
                                       .serialization_parameters = parameters,
@@ -413,10 +420,13 @@ static sxml_cli_exit_code sxml_xquery_evaluate(sxml_query_run *run,
         sxml_serialization_parameters parameters =
             sxml_xquery_query_get_serialization_parameters(query);
         (void)sxml_query_find_method(invocation, &parameters.serialization_method);
-        status = sxml_query_run_write(run, &(sxml_query_output){.result = result,
-                                                                .serialization_parameters =
-                                                                    parameters,
-                                                                .error_record = &error_record});
+        const bool preserves_cdata = sxml_xquery_query_is_updating(query) ||
+            sxml_query_has_option(invocation, SXML_TEXT("preserve-cdata"));
+        status = sxml_query_run_write(
+            run, &(sxml_query_output){.result = result,
+                                     .preserves_cdata_sections = preserves_cdata,
+                                     .serialization_parameters = parameters,
+                                     .error_record = &error_record});
         sxml_sequence_release(result);
     }
     sxml_serialization_parameter_reader_destroy(updated.parameter_reader);

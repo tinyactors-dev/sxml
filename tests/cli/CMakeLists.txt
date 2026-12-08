@@ -309,6 +309,25 @@ sxml_add_cli_test(xslt_register_path_prefix EXIT_CODE 0 GOLDEN register_path_pre
 sxml_add_cli_test(xslt_register_join_counts EXIT_CODE 0 GOLDEN register_join_counts ARGUMENTS transform register-join-counts.xsl register-join.xml)
 # An updating query writes the context document as it changed (D187).
 sxml_add_cli_test(xquery_update EXIT_CODE 0 ARGUMENTS xquery --context-item=books.xml "--expression=delete node //book[2], insert node <book id='b3'/> into /catalog, rename node /catalog as 'books'")
+# Updating a neighboring attribute must preserve lexical CDATA and document PIs.
+foreach(reader IN ITEMS normal direct)
+    set(reader_option)
+    if(reader STREQUAL "direct")
+        set(reader_option --direct-xml)
+    endif()
+    sxml_add_cli_test(xquery_cdata_${reader} EXIT_CODE 0 GOLDEN xquery_cdata
+        ARGUMENTS xquery ${reader_option} --context-item=cdata-edit.xml "--expression=replace value of node /r/@rev with '2'")
+endforeach()
+sxml_add_cli_test(xquery_cdata_copy EXIT_CODE 0 GOLDEN xquery_cdata
+    ARGUMENTS xquery --preserve-cdata --context-item=cdata-edit.xml "--expression=copy $doc := . modify replace value of node $doc/r/@rev with '2' return $doc")
+sxml_add_cli_test(xquery_cdata_replaced EXIT_CODE 0
+    ARGUMENTS xquery --context-item=cdata-edit.xml "--expression=replace value of node /r/text() with '<new'")
+sxml_add_cli_test(xpath_cdata_xdm EXIT_CODE 0
+    ARGUMENTS xpath --method=text --context-item=cdata-edit.xml "string-join((count(/r/text()), count(/r/gap/node()), string(/r)), ' ')")
+sxml_add_cli_test(xquery_cdata_put EXIT_CODE 0 WORKSPACE FILES cdata-edit.xml
+    ARGUMENTS xquery --allow-put --context-item=cdata-edit.xml "--expression=put(., 'preserved.xml'), put(., 'standard.xml', map{})")
+sxml_add_cli_test(xquery_cdata_put_options EXIT_CODE 0 WORKSPACE FILES cdata-edit.xml
+    ARGUMENTS xquery --allow-put --preserve-cdata --context-item=cdata-edit.xml "--expression=put(., 'edited.xml', map{})")
 sxml_add_cli_test(xquery_update_error EXIT_CODE 1 ARGUMENTS xquery --context-item=books.xml "--expression=rename node /catalog as 'a', rename node /catalog as 'b'")
 
 # sxml transform (apps/sxml/README.md): stylesheets in tests/cli/input/xslt/.

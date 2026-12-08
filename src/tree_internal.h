@@ -22,6 +22,30 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Source CDATA boundaries are lexical metadata, outside the XDM node model.
+   Offsets and lengths count normalized UTF-8 bytes in a text node. */
+typedef struct sxml_cdata_section {
+    size_t offset;
+    size_t length;
+} sxml_cdata_section;
+
+typedef struct sxml_cdata_section_view {
+    const sxml_cdata_section *sections;
+    size_t count;
+} sxml_cdata_section_view;
+
+bool sxml_tree_builder_preserves_cdata(sxml_tree_builder builder);
+SXML_NODISCARD sxml_status sxml_tree_builder_add_cdata_section(
+    sxml_tree_builder builder, const sxml_text_event *event);
+SXML_NODISCARD sxml_status sxml_node_get_cdata_sections(
+    sxml_node_reference node, sxml_cdata_section_view *result);
+size_t sxml_node_leading_empty_cdata_count(sxml_node_reference node);
+size_t sxml_node_trailing_empty_cdata_count(sxml_node_reference parent);
+SXML_NODISCARD sxml_status sxml_tree_builder_copy_text(
+    sxml_tree_builder builder, sxml_node_reference node, sxml_text_event event);
+SXML_NODISCARD sxml_status sxml_tree_builder_add_empty_cdata(
+    sxml_tree_builder builder, size_t count);
+
 /* The annotations whose typed value is derived from the string value. */
 static inline bool sxml_type_annotation_is_untyped(sxml_type_identifier annotation) {
     return annotation.index == SXML_TYPE_NONE ||

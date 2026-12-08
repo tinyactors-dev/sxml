@@ -45,6 +45,7 @@ static const sxml_cli_option sxml_serialize_options[] = {
         .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
         .summary = SXML_BYTE_VIEW_INITIALIZER("Serialization method"),
     },
+    SXML_QUERY_FLAG_OPTION("preserve-cdata", "Keep source CDATA sections in XML output"),
     SXML_QUERY_OUTPUT_OPTION,
     SXML_QUERY_FORCE_OPTION,
 };
@@ -87,6 +88,8 @@ static sxml_cli_exit_code sxml_serialize_file(sxml_query_run *run, sxml_byte_vie
     memset(&error_record, 0, sizeof(error_record));
     const sxml_status status = sxml_query_run_write(
         run, &(sxml_query_output){.result = sxml_sequence_from_item(document),
+                                  .preserves_cdata_sections =
+                                      sxml_query_has_option(invocation, SXML_TEXT("preserve-cdata")),
                                   .serialization_parameters = parameters,
                                   .error_record = &error_record});
     sxml_item_release(document);

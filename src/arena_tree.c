@@ -41,6 +41,7 @@
  * linear.
  */
 #include "hash_internal.h"
+#include "memory_internal.h"
 #include "sort_internal.h"
 #include "tree_internal.h"
 #include "xml_internal.h"
@@ -139,6 +140,26 @@ typedef struct sxml_arena_entity_base_uri {
     struct sxml_arena_entity_base_uri *next_base_uri;
 } sxml_arena_entity_base_uri;
 
+/* XML 1.0 section 2.7 delimiters are lexical information. The run is
+   keyed by the next preorder number and the open parent. Nonempty text
+   will take that number. If all sections were empty, the key marks a gap
+   before the next child or at the end of the parent's content. */
+typedef struct sxml_arena_cdata_run {
+    uint32_t node_number;
+    uint32_t parent;
+    size_t first_section;
+    size_t count;
+} sxml_arena_cdata_run;
+
+typedef struct sxml_arena_cdata {
+    sxml_cdata_section *sections;
+    size_t section_count;
+    size_t section_capacity;
+    sxml_arena_cdata_run *runs;
+    size_t run_count;
+    size_t run_capacity;
+} sxml_arena_cdata;
+
 /* Where building is. */
 typedef enum sxml_arena_tree_phase {
     /* No event yet. */
@@ -202,6 +223,7 @@ struct sxml_arena_tree {
     size_t text_used_byte_count;
     size_t pending_text_offset;
     size_t text_byte_total;
+    sxml_arena_cdata *cdata;
     sxml_source_location pending_text_location;
     sxml_byte_view last_source_name;
 
@@ -2195,6 +2217,147 @@ sxml_tree_builder sxml_arena_tree_as_tree_builder(sxml_arena_tree *arena_tree) {
     };
 }
 
+bool sxml_tree_builder_preserves_cdata(sxml_tree_builder builder) {
+    return builder.operations == &sxml_arena_tree_builder_operations;
+}
+
+/* Reserve before adding the text, so failure cannot leave an unmarked
+   section in the pending run. The tables live entirely in the tree arena. */
+static sxml_status sxml_arena_tree_reserve_cdata(sxml_arena_tree *arena_tree) {
+    if (arena_tree->cdata == NULL) {
+        void *memory = NULL;
+        const sxml_status status = sxml_arena_tree_allocate(arena_tree,
+            (sxml_allocation_request){.byte_count = sizeof(sxml_arena_cdata),
+                                      .alignment = alignof(sxml_arena_cdata)}, &memory);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        arena_tree->cdata = memory;
+        *arena_tree->cdata = (sxml_arena_cdata){0};
+    }
+    sxml_arena_cdata *cdata = arena_tree->cdata;
+    const sxml_allocator allocator = sxml_arena_as_allocator(arena_tree->arena);
+    void *sections = cdata->sections;
+    sxml_status status = sxml_allocator_reserve_array(allocator,
+        &(sxml_array_reservation_request){.elements = &sections, .capacity = &cdata->section_capacity,
+            .element_count = cdata->section_count, .required_count = cdata->section_count + 1,
+            .element_size = sizeof(sxml_cdata_section), .element_alignment = alignof(sxml_cdata_section)});
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    cdata->sections = sections;
+    void *runs = cdata->runs;
+    status = sxml_allocator_reserve_array(allocator,
+        &(sxml_array_reservation_request){.elements = &runs, .capacity = &cdata->run_capacity,
+            .element_count = cdata->run_count, .required_count = cdata->run_count + 1,
+            .element_size = sizeof(sxml_arena_cdata_run), .element_alignment = alignof(sxml_arena_cdata_run)});
+    if (status == SXML_STATUS_OK) {
+        cdata->runs = runs;
+    }
+    return status;
+}
+
+sxml_status sxml_tree_builder_add_cdata_section(sxml_tree_builder builder, const sxml_text_event *event) {
+    if (!sxml_tree_builder_preserves_cdata(builder)) {
+        return event->text.byte_count == 0 ? SXML_STATUS_OK : builder.operations->add_text(builder.state, event);
+    }
+    sxml_arena_tree *arena_tree = sxml_arena_tree_from_state(builder.state);
+    sxml_status status = sxml_arena_tree_reserve_cdata(arena_tree);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_arena_tree_add_text(builder.state, event);
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+
+    sxml_arena_cdata *cdata = arena_tree->cdata;
+    const uint32_t parent = arena_tree->has_open_node ? arena_tree->open_node : UINT32_MAX;
+    sxml_arena_cdata_run *run = cdata->run_count == 0 ? NULL : &cdata->runs[cdata->run_count - 1];
+    if (run == NULL || run->node_number != arena_tree->node_count || run->parent != parent) {
+        run = &cdata->runs[cdata->run_count++];
+        *run = (sxml_arena_cdata_run){.node_number = arena_tree->node_count, .parent = parent,
+                                      .first_section = cdata->section_count};
+    }
+    const size_t pending = arena_tree->text_used_byte_count - arena_tree->pending_text_offset;
+    cdata->sections[cdata->section_count++] =
+        (sxml_cdata_section){.offset = pending - event->text.byte_count, .length = event->text.byte_count};
+    run->count++;
+    return SXML_STATUS_OK;
+}
+
+static const sxml_arena_tree *sxml_arena_tree_with_cdata(sxml_node_reference node) {
+    if (node.tree == NULL || !node.tree->is_completed_arena || node.namespace_number != 0 ||
+        node.node_index.index >= node.tree->node_count) {
+        return NULL;
+    }
+    const sxml_arena_tree *arena_tree = sxml_arena_tree_from_state(node.tree->state);
+    return arena_tree->cdata == NULL ? NULL : arena_tree;
+}
+
+/* Runs are appended in preorder. With the same node number, the builder
+   can only close ancestors, so parent numbers decrease. */
+static size_t sxml_arena_tree_lower_bound_cdata(const sxml_arena_cdata *cdata,
+                                                uint32_t node_number, uint32_t parent) {
+    size_t first = 0;
+    size_t end = cdata->run_count;
+    while (first < end) {
+        const size_t middle = first + (end - first) / 2;
+        const sxml_arena_cdata_run *run = &cdata->runs[middle];
+        if (run->node_number < node_number || (run->node_number == node_number && run->parent > parent)) {
+            first = middle + 1;
+        } else {
+            end = middle;
+        }
+    }
+    return first;
+}
+
+static sxml_cdata_section_view sxml_arena_tree_find_cdata(const sxml_arena_cdata *cdata,
+                                                          uint32_t node_number, uint32_t parent) {
+    const size_t index = sxml_arena_tree_lower_bound_cdata(cdata, node_number, parent);
+    if (index < cdata->run_count) {
+        const sxml_arena_cdata_run *run = &cdata->runs[index];
+        if (run->node_number == node_number && run->parent == parent) {
+            return (sxml_cdata_section_view){.sections = &cdata->sections[run->first_section], .count = run->count};
+        }
+    }
+    return (sxml_cdata_section_view){0};
+}
+
+sxml_status sxml_node_get_cdata_sections(sxml_node_reference node, sxml_cdata_section_view *result) {
+    *result = (sxml_cdata_section_view){0};
+    const sxml_arena_tree *arena_tree = sxml_arena_tree_with_cdata(node);
+    if (arena_tree != NULL) {
+        const sxml_arena_node *stored = sxml_arena_tree_get_node(arena_tree, node.node_index.index);
+        if (stored->node_kind == SXML_NODE_KIND_TEXT) {
+            const uint32_t parent = (stored->flags & SXML_ARENA_NODE_HAS_PARENT) != 0 ? stored->parent : UINT32_MAX;
+            *result = sxml_arena_tree_find_cdata(arena_tree->cdata, node.node_index.index, parent);
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
+size_t sxml_node_leading_empty_cdata_count(sxml_node_reference node) {
+    const sxml_arena_tree *arena_tree = sxml_arena_tree_with_cdata(node);
+    if (arena_tree == NULL) {
+        return 0;
+    }
+    const sxml_arena_node *stored = sxml_arena_tree_get_node(arena_tree, node.node_index.index);
+    if (stored->node_kind == SXML_NODE_KIND_TEXT || (stored->flags & SXML_ARENA_NODE_HAS_PARENT) == 0) {
+        return 0;
+    }
+    return sxml_arena_tree_find_cdata(arena_tree->cdata, node.node_index.index, stored->parent).count;
+}
+
+size_t sxml_node_trailing_empty_cdata_count(sxml_node_reference parent) {
+    const sxml_arena_tree *arena_tree = sxml_arena_tree_with_cdata(parent);
+    if (arena_tree == NULL) {
+        return 0;
+    }
+    const sxml_arena_node *stored = sxml_arena_tree_get_node(arena_tree, parent.node_index.index);
+    return sxml_arena_tree_find_cdata(arena_tree->cdata, stored->last_descendant + 1, parent.node_index.index).count;
+}
+
 static bool sxml_arena_tree_has_only_xml_binding(const sxml_arena_node *node) {
     return node->namespace_bindings.namespace_binding_count == 1 &&
            node->namespace_bindings.namespace_bindings[0].namespace_uri.index == SXML_NAMESPACE_XML;
@@ -2374,6 +2537,18 @@ sxml_status sxml_arena_tree_try_copy_element(sxml_tree_builder builder,
     const sxml_arena_element_span span = {.tree = source, .first = first, .last = root->last_descendant};
     if (root->node_kind != SXML_NODE_KIND_ELEMENT || !sxml_arena_tree_can_relocate(span, request)) {
         return SXML_STATUS_OK;
+    }
+    if (source->cdata != NULL) {
+        /* Use the event copy for an annotated subtree. At its final gap
+           only the root or one of its descendants can own its sections. */
+        const size_t index = sxml_arena_tree_lower_bound_cdata(source->cdata, first + 1, UINT32_MAX);
+        if (index < source->cdata->run_count) {
+            const sxml_arena_cdata_run *run = &source->cdata->runs[index];
+            if (run->node_number <= span.last ||
+                (run->node_number == span.last + 1 && run->parent >= first)) {
+                return SXML_STATUS_OK;
+            }
+        }
     }
     sxml_status status = sxml_arena_tree_prepare_content(target);
     if (status != SXML_STATUS_OK) {

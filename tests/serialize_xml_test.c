@@ -11,6 +11,7 @@
  * test sets where those decide the form. An expected text "!CODE" means
  * the serialization raises CODE.
  */
+#include "serialize_edit.h"
 #include "sxml/serialize.h"
 
 #include "sxml/name.h"
@@ -216,6 +217,7 @@ static sxml_name_identifier intern_name(fixture *test_fixture, const char *names
 /* Serializes value (borrowed) and compares the bytes with expected, or
    the error code with the code after "!" in expected. */
 typedef struct serialization_case {
+    bool is_edited_xml;
     sxml_sequence value;
     sxml_serialization_parameters parameters;
 } serialization_case;
@@ -224,12 +226,13 @@ static bool serialization_gives(fixture *test_fixture, const serialization_case 
                                 sxml_byte_view expected) {
     sxml_output_buffer_clear(test_fixture->output_buffer);
     sxml_error_record error_record = {.value = NULL};
-    const sxml_status status = sxml_serialize_sequence(
-        test_fixture->item_heap,
-        &(sxml_serialization_request){.value = test_case->value,
-                                      .serialization_parameters = test_case->parameters,
-                                      .error_record = &error_record},
-        sxml_output_buffer_as_output_stream(test_fixture->output_buffer));
+    const sxml_serialization_request request = {.value = test_case->value,
+                                                .serialization_parameters = test_case->parameters,
+                                                .error_record = &error_record};
+    const sxml_output_stream output = sxml_output_buffer_as_output_stream(test_fixture->output_buffer);
+    const sxml_status status = test_case->is_edited_xml
+                                   ? sxml_serialize_edited_xml(test_fixture->item_heap, &request, output)
+                                   : sxml_serialize_sequence(test_fixture->item_heap, &request, output);
     const sxml_byte_view bytes = sxml_output_buffer_get_bytes(test_fixture->output_buffer);
     if (expected.byte_count > 0 && expected.bytes[0] == '!') {
         const sxml_byte_view code = {.bytes = expected.bytes + 1,
@@ -595,6 +598,28 @@ static void test_cdata_sections(sxml_test_state *state) {
                                                             .parameters = ascii},
                                            "<a><b><![CDATA[bold]]>&#xA0;<![CDATA[as]]></b></a>"));
     SXML_TEST_EXPECT(state, fixture_destroy(&test_fixture));
+}
+
+static void test_edited_cdata_sections(sxml_test_state *state) {
+    fixture current;
+    SXML_TEST_REQUIRE(state, fixture_create(0, &current) == SXML_STATUS_OK);
+    const char *source = "<r><![CDATA[]]><a><![CDATA[]]></a><![CDATA[]]><?p d?>"
+                         "x<![CDATA[<&]]><![CDATA[]]><![CDATA[y]]>z<b/><![CDATA[]]></r>";
+    sxml_item document;
+    SXML_TEST_REQUIRE(state, parse_document(&current, source, &document) == SXML_STATUS_OK);
+    serialization_case output = {.value = sxml_sequence_from_item(document),
+                                 .parameters = {XML_METHOD},
+                                 .is_edited_xml = true};
+    SXML_TEST_EXPECT(state, serialization_gives(&current, &output, text_view(source)));
+    output.parameters.canonical = SXML_SERIALIZATION_FLAG_YES;
+    SXML_TEST_EXPECT(state, serialization_gives(
+        &current, &output, text_view("<r><a></a><?p d?>x&lt;&amp;yz<b></b></r>")));
+    output.parameters.canonical = SXML_SERIALIZATION_FLAG_NO;
+    output.is_edited_xml = false;
+    SXML_TEST_EXPECT(state, serialization_gives(
+        &current, &output, text_view("<r><a/><?p d?>x&lt;&amp;yz<b/></r>")));
+    sxml_item_release(document);
+    SXML_TEST_EXPECT(state, fixture_destroy(&current));
 }
 
 /* ---------------------------------------- Disabled output escaping */
@@ -1187,6 +1212,7 @@ static const sxml_test_case serialize_xml_test_cases[] = {
     {.name = "line_endings", .function = test_line_endings},
     {.name = "indentation", .function = test_indentation},
     {.name = "cdata_sections", .function = test_cdata_sections},
+    {.name = "edited_cdata_sections", .function = test_edited_cdata_sections},
     {.name = "disabled_output_escaping", .function = test_disabled_output_escaping},
     {.name = "declarations", .function = test_declarations},
     {.name = "namespaces", .function = test_namespaces},

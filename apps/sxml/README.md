@@ -429,6 +429,7 @@ serialization. The default method is xml.
 | `--context-item=FILE` | Parse FILE and make it the context item |
 | `--expression=TEXT` | The query text, instead of QUERY-FILE |
 | `--param=NAME=VALUE` | Bind the external variable `$NAME`, if the query declares it, to `xs:untypedAtomic(VALUE)`. Repeatable. |
+| `--preserve-cdata` | Keep source CDATA sections in XML results. Updating queries do this by default. |
 | `--method=METHOD` | Replace the serialization method of the query: `adaptive`, `xml`, `xhtml`, `html`, `text`, `json` or `csv` |
 | `--locations=WHEN` | Source locations of the documents read, as for [sxml xpath](#sxml-xpath); `automatic` also keeps them for a query that imports a schema |
 | `--input-format=FORMAT` | Format of the `--context-item` document, as for [sxml xpath](#sxml-xpath) |
@@ -450,7 +451,10 @@ serialization. The default method is xml.
 - An updating query (the XQuery Update Facility 3.0: insert, delete,
   replace, rename, updating functions) writes the context item's document
   as its updates left it, in place of its value, which is empty. The file
-  itself is not changed; copy-modify and transform-with work in any query.
+  itself is unchanged unless explicitly overwritten. XML output
+  of an updating query keeps source CDATA section boundaries in text that
+  survives the edit. Use `--preserve-cdata` to request the same behavior
+  for a non-updating query, including copy-modify and transform-with.
 - XQuery Full Text 3.0 is part of the language: `contains text` with
   `ftand`, `ftor`, `ftnot`, phrases, distances, windows, wildcards,
   stemming (Snowball stemmers for en, de, fr, it, es and nl, chosen by
@@ -460,7 +464,10 @@ serialization. The default method is xml.
   serializes the node, with the parameters of fn:put's third argument, to
   the local file that `$uri` names. A relative `$uri` is a file in the
   working directory; a URI with another scheme than `file:` is an error
-  (exit 3). Without `--allow-put`, fn:put raises `err:FOUP0002`.
+  (exit 3). With default parameters, the XML file keeps source CDATA sections.
+  Use `--preserve-cdata` to keep them when supplying compatible parameters,
+  such as indentation. Canonical XML always writes ordinary character data.
+  Without `--allow-put`, fn:put raises `err:FOUP0002`.
 - Files are written only when the whole query succeeds: the `--output`
   file and every fn:put file, or none of them.
 - An error is reported on standard error as
@@ -655,6 +662,7 @@ method. A FILE that is not well-formed is reported on standard error as
 | Option | Description |
 | --- | --- |
 | `--indent` | Indent the output |
+| `--preserve-cdata` | Keep source CDATA sections in XML output. |
 | `--method=METHOD` | Serialization method: `xml` (default), `adaptive`, `xhtml`, `html`, `text`, `json` or `csv` |
 | `--output=FILE`, `-o FILE` | Write the document to FILE instead of standard output |
 | `--force` | Let `--output` replace a file that exists, FILE itself included |

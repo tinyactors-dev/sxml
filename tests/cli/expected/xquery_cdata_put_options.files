@@ -1,0 +1,2 @@
+== edited.xml
+<?xml-stylesheet href="theme.xsl"?><r rev="1">a<![CDATA[b&<]]><![CDATA[]]><![CDATA[c]]>d<gap><![CDATA[]]><child/><![CDATA[]]></gap></r><?done yes?>

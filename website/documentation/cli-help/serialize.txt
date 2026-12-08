@@ -1,6 +1,6 @@
 sxml serialize - Parse an XML document and write it out again
 
-Usage: sxml serialize [--indent] [--method=METHOD] [--output=FILE] [--force] FILE
+Usage: sxml serialize [--indent] [--method=METHOD] [--preserve-cdata] [--output=FILE] [--force] FILE
 
 Parses FILE and writes the document to standard output with the
 Serialization 4.0 method that --method names (xml by default) and the
@@ -17,11 +17,12 @@ Exit status: 0 on success, 1 when FILE is not well-formed or cannot be
 serialized, 3 when a file cannot be read or written.
 
 Options:
-  -h, --help           Show this help and exit
-      --indent         Indent the output
-      --method=METHOD  Serialization method (one of: adaptive, xml, xhtml, html, text, json, csv; default: xml)
-  -o, --output=FILE    Write the result to FILE instead of standard output
-      --force          Replace files that exist instead of refusing
+  -h, --help            Show this help and exit
+      --indent          Indent the output
+      --method=METHOD   Serialization method (one of: adaptive, xml, xhtml, html, text, json, csv; default: xml)
+      --preserve-cdata  Keep source CDATA sections in XML output
+  -o, --output=FILE     Write the result to FILE instead of standard output
+      --force           Replace files that exist instead of refusing
 
 Arguments:
   FILE  XML document to write; - reads standard input

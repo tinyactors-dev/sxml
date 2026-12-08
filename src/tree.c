@@ -695,6 +695,66 @@ static sxml_status sxml_node_copy_start_element(
     return status;
 }
 
+sxml_status sxml_tree_builder_add_empty_cdata(sxml_tree_builder builder, size_t count) {
+    if (!sxml_tree_builder_preserves_cdata(builder)) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_text_event empty = {0};
+    for (size_t index = 0; index < count; ++index) {
+        const sxml_status status = sxml_tree_builder_add_cdata_section(builder, &empty);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
+/* Deliver ordinary text in one event to a host's builder. When both ends
+   preserve lexical information, replay the original section boundaries. */
+sxml_status sxml_tree_builder_copy_text(sxml_tree_builder builder,
+                                        sxml_node_reference node, sxml_text_event event) {
+    sxml_cdata_section_view view = {0};
+    if (sxml_tree_builder_preserves_cdata(builder)) {
+        const sxml_status status = sxml_node_get_cdata_sections(node, &view);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    if (view.count == 0) {
+        return builder.operations->add_text(builder.state, &event);
+    }
+    const sxml_byte_view content = event.text;
+    size_t offset = 0;
+    for (size_t index = 0; index < view.count; ++index) {
+        const sxml_cdata_section section = view.sections[index];
+        if (section.offset < offset || section.offset > content.byte_count ||
+            section.length > content.byte_count - section.offset) {
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+        if (section.offset > offset) {
+            event.text = (sxml_byte_view){.bytes = content.bytes + offset,
+                                         .byte_count = section.offset - offset};
+            const sxml_status status = builder.operations->add_text(builder.state, &event);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+        }
+        event.text = (sxml_byte_view){.bytes = content.bytes + section.offset,
+                                     .byte_count = section.length};
+        const sxml_status status = sxml_tree_builder_add_cdata_section(builder, &event);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        offset = section.offset + section.length;
+    }
+    if (offset == content.byte_count) {
+        return SXML_STATUS_OK;
+    }
+    event.text = (sxml_byte_view){.bytes = content.bytes + offset,
+                                 .byte_count = content.byte_count - offset};
+    return builder.operations->add_text(builder.state, &event);
+}
+
 /* Sends a text, comment or processing-instruction node. */
 static sxml_status sxml_node_copy_send_leaf(
     const sxml_node_copy *copy, uint32_t node_number,
@@ -709,9 +769,9 @@ static sxml_status sxml_node_copy_send_leaf(
     const sxml_tree_builder_operations *operations = copy->builder.operations;
     switch (description->node_kind) {
     case SXML_NODE_KIND_TEXT:
-        return operations->add_text(
-            copy->builder.state,
-            &(sxml_text_event){.text = content,
+        return sxml_tree_builder_copy_text(
+            copy->builder, sxml_node_copy_reference(copy, node_number),
+            (sxml_text_event){.text = content,
                                .location = location,
                                .is_cdata_section = description->is_cdata_section,
                                .disables_output_escaping =
@@ -768,8 +828,11 @@ static sxml_status sxml_node_copy_end_elements(const sxml_node_copy *copy,
             return status;
         }
         if (description.node_kind == SXML_NODE_KIND_ELEMENT) {
-            status =
-                copy->builder.operations->end_element(copy->builder.state);
+            status = sxml_tree_builder_add_empty_cdata(copy->builder,
+                sxml_node_trailing_empty_cdata_count(sxml_node_copy_reference(copy, node_number)));
+            if (status == SXML_STATUS_OK) {
+                status = copy->builder.operations->end_element(copy->builder.state);
+            }
             if (status != SXML_STATUS_OK) {
                 return status;
             }
@@ -824,6 +887,10 @@ static sxml_status sxml_node_copy_send_content(
                 copy, (sxml_node_number_range){
                           .from_node_number = previous_number,
                           .until_node_number = description.parent.index});
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_tree_builder_add_empty_cdata(copy->builder,
+                sxml_node_leading_empty_cdata_count(sxml_node_copy_reference(copy, node_number)));
         }
         if (status == SXML_STATUS_OK) {
             status =
@@ -1000,6 +1067,10 @@ sxml_status sxml_tree_builder_copy_node(sxml_tree_builder builder,
                        .is_top_element = true});
         if (status == SXML_STATUS_OK) {
             status = sxml_node_copy_send_content(&copy, root_number, &root);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_tree_builder_add_empty_cdata(builder,
+                sxml_node_trailing_empty_cdata_count(request->node));
         }
         if (status == SXML_STATUS_OK) {
             status = builder.operations->end_element(builder.state);

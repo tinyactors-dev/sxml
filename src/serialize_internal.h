@@ -157,6 +157,7 @@ typedef struct sxml_serializer {
        sections of adjacent text nodes join (D274), and the "]" it ends
        with (up to 2). Closed by any other output and by
        sxml_serializer_flush. */
+    bool preserves_source_cdata;
     bool is_cdata_section_open;
     size_t cdata_bracket_count;
     /* ---- The adaptive method. */
@@ -176,6 +177,10 @@ typedef struct sxml_serializer_setup {
     sxml_output_stream output_stream;
     sxml_error_record *error_record;
 } sxml_serializer_setup;
+
+/* Writes one retained CDATA section, including its boundaries. */
+SXML_NODISCARD sxml_status sxml_serializer_write_source_cdata(sxml_serializer *serializer,
+                                                              sxml_byte_view content);
 
 SXML_NODISCARD sxml_status sxml_serializer_start(const sxml_serializer_setup *setup,
                                                  sxml_serializer *serializer);

@@ -55,6 +55,7 @@
 #include "sxml/schema.h"
 #include "sxml/tree.h"
 #include "sxml/types.h"
+#include "tree_internal.h"
 #include "xdm_internal.h"
 
 #include <stdalign.h>
@@ -1087,9 +1088,12 @@ static sxml_status start_element(const rebuild *state, described_node node, bool
 /* Ends an open element or document: its insertInto and insertIntoAsLast
    content, then the end event. */
 static sxml_status close_node(const rebuild *state, sxml_node_index node, sxml_node_kind kind) {
-    sxml_status status = send_primitive_content(
-        state,
-        (content_request){.node = node, .primitive_kind = SXML_XQUERY_UPDATE_PRIMITIVE_INSERT_INTO});
+    sxml_status status = sxml_tree_builder_add_empty_cdata(state->builder,
+        sxml_node_trailing_empty_cdata_count(old_node(state, node)));
+    if (status == SXML_STATUS_OK) {
+        status = send_primitive_content(state, (content_request){.node = node,
+            .primitive_kind = SXML_XQUERY_UPDATE_PRIMITIVE_INSERT_INTO});
+    }
     if (status == SXML_STATUS_OK) {
         status = send_primitive_content(
             state, (content_request){.node = node,
@@ -1114,11 +1118,14 @@ static sxml_status send_leaf(const rebuild *state, sxml_node_index leaf,
     }
     const sxml_tree_builder builder = state->builder;
     switch (description->node_kind) {
-    case SXML_NODE_KIND_TEXT:
-        return builder.operations->add_text(
-            builder.state, &(sxml_text_event){.text = value,
-                                              .location = no_location,
-                                              .is_cdata_section = description->is_cdata_section});
+    case SXML_NODE_KIND_TEXT: {
+        const sxml_text_event event = {.text = value, .location = no_location,
+                                       .is_cdata_section = description->is_cdata_section};
+        if (find_primitive(state, leaf, SXML_XQUERY_UPDATE_PRIMITIVE_REPLACE_VALUE) != NULL) {
+            return builder.operations->add_text(builder.state, &event);
+        }
+        return sxml_tree_builder_copy_text(builder, old_node(state, leaf), event);
+    }
     case SXML_NODE_KIND_COMMENT:
         return builder.operations->add_comment(
             builder.state, &(sxml_comment_event){.comment = value, .location = no_location});
@@ -1198,9 +1205,12 @@ static sxml_status send_child(rebuild *state, described_node node, bool *is_open
     const sxml_node_index child = node.index;
     const sxml_node_description *description = node.description;
     *is_opened = false;
-    sxml_status status = send_primitive_content(
-        state, (content_request){.node = child,
-                                 .primitive_kind = SXML_XQUERY_UPDATE_PRIMITIVE_INSERT_BEFORE});
+    sxml_status status = sxml_tree_builder_add_empty_cdata(state->builder,
+        sxml_node_leading_empty_cdata_count(old_node(state, child)));
+    if (status == SXML_STATUS_OK) {
+        status = send_primitive_content(state, (content_request){.node = child,
+            .primitive_kind = SXML_XQUERY_UPDATE_PRIMITIVE_INSERT_BEFORE});
+    }
     const sxml_xquery_update_primitive *replacement =
         find_primitive(state, child, SXML_XQUERY_UPDATE_PRIMITIVE_REPLACE_NODE);
     const bool is_deleted =

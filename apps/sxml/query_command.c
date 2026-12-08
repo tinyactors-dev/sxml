@@ -9,6 +9,7 @@
  * /usr/share/zoneinfo (D209).
  */
 #include "query_command.h"
+#include "../../src/serialize_edit.h"
 
 #include "cli_arguments.h"
 #include "cldr_data.h"
@@ -505,7 +506,8 @@ sxml_output_stream sxml_query_run_output_stream(sxml_query_run *run) {
 
 sxml_status sxml_query_run_write(const sxml_query_run *run, const sxml_query_output *output) {
     sxml_cli_writer *writer = run->result_writer;
-    sxml_status status = sxml_serialize_sequence(
+    sxml_status status = (output->preserves_cdata_sections
+                              ? sxml_serialize_edited_xml : sxml_serialize_sequence)(
         sxml_processor_get_item_heap(run->processor),
         &(sxml_serialization_request){.value = output->result,
                                       .serialization_parameters =

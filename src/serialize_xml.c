@@ -20,6 +20,7 @@
 #include "sxml/name.h"
 #include "sxml/string.h"
 #include "sxml/tree.h"
+#include "tree_internal.h"
 #include "unicode_internal.h"
 #include "xml_internal.h"
 
@@ -241,6 +242,15 @@ static sxml_status sxml_xml_writer_markup(sxml_xml_writer *writer, sxml_byte_vie
     return sxml_serializer_write_markup(writer->serializer, markup);
 }
 
+
+/* Empty sections between markup children do not have a text node in XDM. */
+static sxml_status sxml_xml_writer_write_empty_sections(sxml_xml_writer *writer, size_t count) {
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t index = 0; status == SXML_STATUS_OK && index < count; ++index) {
+        status = sxml_xml_writer_markup(writer, SXML_BYTE_VIEW_FROM_LITERAL("<![CDATA[]]>"));
+    }
+    return status;
+}
 
 /* A newline and depth indent units (Serialization 4.0, 5.1.4, 5.1.5). */
 static sxml_status sxml_xml_writer_indent(sxml_xml_writer *writer, size_t depth) {
@@ -966,7 +976,9 @@ static sxml_status sxml_element_has_element_child(sxml_node_reference element,
 static sxml_status sxml_xml_writer_survey_children(const sxml_xml_writer *writer,
                                                    const sxml_element_facts *facts,
                                                    sxml_children_survey *survey) {
-    *survey = (sxml_children_survey){.has_markup_child = false};
+    *survey = (sxml_children_survey){.has_text_content =
+        writer->serializer->preserves_source_cdata &&
+        sxml_node_trailing_empty_cdata_count(facts->element) != 0};
     bool has_child = facts->description.has_children;
     sxml_node_index child = facts->description.first_child;
     while (has_child) {
@@ -984,8 +996,20 @@ static sxml_status sxml_xml_writer_survey_children(const sxml_xml_writer *writer
                 return status;
             }
             survey->has_text_content = survey->has_text_content || !sxml_xml_text_is_whitespace(content);
+            if (!survey->has_text_content && writer->serializer->preserves_source_cdata) {
+                sxml_cdata_section_view sections = {0};
+                status = sxml_node_get_cdata_sections(reference, &sections);
+                if (status != SXML_STATUS_OK) {
+                    return status;
+                }
+                survey->has_text_content = sections.count != 0;
+            }
         } else {
             survey->has_markup_child = true;
+            if (writer->serializer->preserves_source_cdata &&
+                sxml_node_leading_empty_cdata_count(reference) != 0) {
+                survey->has_text_content = true;
+            }
         }
         if (description.node_kind == SXML_NODE_KIND_ELEMENT) {
             survey->has_element_child = true;
@@ -1436,7 +1460,9 @@ static sxml_status sxml_xml_writer_open_element(sxml_xml_writer *writer,
         return status == SXML_STATUS_OK && !is_void ? sxml_xml_writer_write_end_tag(writer, &facts)
                                                     : status;
     }
-    if (!facts.description.has_children && !facts.has_content_type_meta) {
+    const bool has_trailing_cdata = writer->serializer->preserves_source_cdata &&
+                                    sxml_node_trailing_empty_cdata_count(element) != 0;
+    if (!facts.description.has_children && !facts.has_content_type_meta && !has_trailing_cdata) {
         writer->binding_count = binding_mark;
         if (sxml_xml_writer_minimizes(writer, &facts)) {
             return sxml_xml_writer_markup(
@@ -1502,7 +1528,11 @@ static sxml_status sxml_xml_writer_close_top(sxml_xml_writer *writer, sxml_tree 
     writer->open_element_count -= 1;
     writer->binding_count = open.binding_mark;
     sxml_status status = SXML_STATUS_OK;
-    if (open.is_indenting && open.has_written_child) {
+    if (writer->serializer->preserves_source_cdata) {
+        const sxml_node_reference element = {.tree = tree, .node_index = open.element};
+        status = sxml_xml_writer_write_empty_sections(writer, sxml_node_trailing_empty_cdata_count(element));
+    }
+    if (status == SXML_STATUS_OK && open.is_indenting && open.has_written_child) {
         status = sxml_xml_writer_indent(writer, open.depth);
     }
     sxml_element_facts facts;
@@ -1585,6 +1615,34 @@ static sxml_status sxml_xml_writer_write_text(sxml_xml_writer *writer, sxml_xml_
         &(sxml_character_data){.text = text.content, .character_context = character_context});
 }
 
+/* Splits a coalesced XDM text node at the retained input boundaries. */
+static sxml_status sxml_xml_writer_write_source_text(sxml_xml_writer *writer, sxml_byte_view content,
+                                                     sxml_cdata_section_view sections) {
+    size_t offset = 0;
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t index = 0; status == SXML_STATUS_OK && index < sections.count; ++index) {
+        const sxml_cdata_section section = sections.sections[index];
+        if (section.offset < offset || section.offset > content.byte_count ||
+            section.length > content.byte_count - section.offset) {
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+        if (section.offset > offset) {
+            status = sxml_xml_writer_write_text(writer, (sxml_xml_text){
+                .content = {.bytes = content.bytes + offset, .byte_count = section.offset - offset}});
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_serializer_write_source_cdata(writer->serializer, (sxml_byte_view){
+                .bytes = content.bytes + section.offset, .byte_count = section.length});
+        }
+        offset = section.offset + section.length;
+    }
+    if (status == SXML_STATUS_OK && offset < content.byte_count) {
+        status = sxml_xml_writer_write_text(writer, (sxml_xml_text){
+            .content = {.bytes = content.bytes + offset, .byte_count = content.byte_count - offset}});
+    }
+    return status;
+}
+
 /* Writes a comment. */
 static sxml_status sxml_xml_writer_write_comment(sxml_xml_writer *writer, sxml_byte_view content) {
     sxml_status status = SXML_STATUS_OK;
@@ -1644,6 +1702,18 @@ static sxml_status sxml_xml_writer_write_leaf(sxml_xml_writer *writer, sxml_node
         return status;
     }
     if (description->node_kind == SXML_NODE_KIND_TEXT) {
+        const sxml_xml_open_element *parent = sxml_xml_writer_top(writer);
+        if (writer->serializer->preserves_source_cdata && !description->is_cdata_section &&
+            !description->disables_output_escaping && parent != NULL && !parent->is_cdata_parent) {
+            sxml_cdata_section_view sections = {0};
+            status = sxml_node_get_cdata_sections(node, &sections);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            if (sections.count != 0) {
+                return sxml_xml_writer_write_source_text(writer, content, sections);
+            }
+        }
         return sxml_xml_writer_write_text(
             writer, (sxml_xml_text){.content = content,
                                     .is_cdata_section = description->is_cdata_section,
@@ -1713,7 +1783,10 @@ static sxml_status sxml_xml_writer_write_subtree(sxml_xml_writer *writer,
         const bool is_markup = kind == SXML_NODE_KIND_ELEMENT || kind == SXML_NODE_KIND_COMMENT ||
                                kind == SXML_NODE_KIND_PROCESSING_INSTRUCTION;
         if (status == SXML_STATUS_OK && is_markup && parent != NULL) {
-            if (parent->is_indenting) {
+            if (writer->serializer->preserves_source_cdata) {
+                status = sxml_xml_writer_write_empty_sections(writer, sxml_node_leading_empty_cdata_count(current));
+            }
+            if (status == SXML_STATUS_OK && parent->is_indenting) {
                 status = sxml_xml_writer_indent(writer, parent->depth + 1);
             }
             parent->has_written_child = true;

@@ -454,6 +454,7 @@ sxml_cli_exit_code sxml_query_run_fail(const sxml_query_run *run,
    --output file), followed by a line feed when it is not empty (and the
    method is not csv, whose records end with one). */
 typedef struct sxml_query_output {
+    bool preserves_cdata_sections;
     sxml_sequence result;
     sxml_serialization_parameters serialization_parameters;
     sxml_error_record *error_record;
