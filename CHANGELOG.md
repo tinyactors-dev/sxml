@@ -9,6 +9,22 @@ release are in `docs/RELEASE.md`.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-09
+
+The XP40 suite passed 32,805 of 32,841 cases run (99.9%), including 39
+cases counted as passes with a different error code. All 198 cases in the
+XPath torture slice passed.
+
+### Fixed
+
+- Editing an XML document with an updating `sxml xquery` command now keeps the
+  CDATA boundaries in surviving text, including adjacent and empty sections.
+  XPath still sees the same text nodes. `fn:put` with default serialization
+  parameters also preserves the sections in its XML output.
+- `sxml xquery --preserve-cdata` preserves CDATA for copy-modify and other
+  non-updating XML results. `sxml serialize --preserve-cdata` also supports
+  reading and writing a document with its CDATA sections intact.
+
 ## [0.5.0] - 2026-12-03
 
 sxml 0.5.0 adds host-controlled streaming and snapshot storage for C
@@ -505,7 +521,8 @@ installs with mise (`mise use -g github:tinyactors-dev/sxml`).
 - Conformance: the W3C QT4 test suite runs through `sxml-qt4`, and the
   latest results are in `docs/CONFORMANCE.md`.
 
-[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.5.1
 [0.5.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.3.0
