@@ -57,7 +57,35 @@ typedef enum sxml_kotlin_handle_kind {
     SXML_KOTLIN_HANDLE_KIND_QUERY = 2,
     SXML_KOTLIN_HANDLE_KIND_STYLESHEET = 3,
     SXML_KOTLIN_HANDLE_KIND_SCHEMA = 4,
+    SXML_KOTLIN_HANDLE_KIND_SCHEMATRON = 5,
 } sxml_kotlin_handle_kind;
+
+/* Bit positions of ExiRequest.flags (must match Exi.kt). */
+typedef enum sxml_kotlin_exi_flag {
+    SXML_KOTLIN_EXI_PRESERVE_COMMENTS = 1 << 0,
+    SXML_KOTLIN_EXI_PRESERVE_PI = 1 << 1,
+    SXML_KOTLIN_EXI_PRESERVE_DTD = 1 << 2,
+    SXML_KOTLIN_EXI_PRESERVE_PREFIXES = 1 << 3,
+    SXML_KOTLIN_EXI_PRESERVE_LEXICAL_VALUES = 1 << 4,
+    SXML_KOTLIN_EXI_IS_FRAGMENT = 1 << 5,
+    SXML_KOTLIN_EXI_IS_STRICT = 1 << 6,
+    SXML_KOTLIN_EXI_ALLOWS_SELF_CONTAINED = 1 << 7,
+    SXML_KOTLIN_EXI_HAS_BLOCK_SIZE = 1 << 8,
+    SXML_KOTLIN_EXI_HAS_VALUE_MAX_LENGTH = 1 << 9,
+    SXML_KOTLIN_EXI_HAS_VALUE_PARTITION_CAPACITY = 1 << 10,
+    SXML_KOTLIN_EXI_INCLUDES_COOKIE = 1 << 11,
+    SXML_KOTLIN_EXI_INCLUDES_OPTIONS = 1 << 12,
+    SXML_KOTLIN_EXI_IS_CANONICAL = 1 << 13,
+    SXML_KOTLIN_EXI_INCLUDES_SCHEMA_ID = 1 << 14,
+    SXML_KOTLIN_EXI_OMITS_OPTIONS_DOCUMENT = 1 << 15,
+    SXML_KOTLIN_EXI_USES_UTC_TIME = 1 << 16,
+} sxml_kotlin_exi_flag;
+
+/* Bit positions of SchematronValidateRequest.flags (must match Schematron.kt). */
+typedef enum sxml_kotlin_schematron_flag {
+    SXML_KOTLIN_SCHEMATRON_FIRED_RULES = 1 << 0,
+    SXML_KOTLIN_SCHEMATRON_SVRL = 1 << 1,
+} sxml_kotlin_schematron_flag;
 
 /* ------------------------------------------------------------ Field table */
 
@@ -84,6 +112,8 @@ typedef struct sxml_kotlin_error_fields {
 typedef struct sxml_kotlin_processor_fields {
     jfieldID failing_allocation_number;
     jfieldID feature_mask;
+    jfieldID locations;
+    jfieldID step_limit;
     jfieldID state;
     jfieldID allocation_count;
 } sxml_kotlin_processor_fields;
@@ -196,6 +226,45 @@ typedef struct sxml_kotlin_validate_fields {
     jfieldID validity;
 } sxml_kotlin_validate_fields;
 
+/* ExiRequest. */
+typedef struct sxml_kotlin_exi_fields {
+    jfieldID node;
+    jfieldID data;
+    jfieldID uri;
+    jfieldID alignment;
+    jfieldID flags;
+    jfieldID block_size;
+    jfieldID value_max_length;
+    jfieldID value_partition_capacity;
+    jfieldID schema;
+    jfieldID self_contained_names;
+    jfieldID output;
+} sxml_kotlin_exi_fields;
+
+/* SchematronCompileRequest. */
+typedef struct sxml_kotlin_schematron_compile_fields {
+    jfieldID text;
+    jfieldID uri;
+    jfieldID base_uri;
+    jfieldID phase;
+    jfieldID parameters;
+    jfieldID title;
+    jfieldID schema_version;
+    jfieldID schematron_edition;
+    jfieldID query_binding;
+    jfieldID effective_phase;
+} sxml_kotlin_schematron_compile_fields;
+
+/* SchematronValidateRequest. */
+typedef struct sxml_kotlin_schematron_validate_fields {
+    jfieldID schematron;
+    jfieldID node;
+    jfieldID text;
+    jfieldID document_uri;
+    jfieldID flags;
+    jfieldID output;
+} sxml_kotlin_schematron_validate_fields;
+
 /* ProcessorState: the resolver bridge. */
 typedef struct sxml_kotlin_state_members {
     jmethodID resolve;
@@ -220,6 +289,9 @@ typedef struct sxml_kotlin_field_table {
     sxml_kotlin_transform_fields transform;
     sxml_kotlin_schema_compile_fields schema_compile;
     sxml_kotlin_validate_fields validate;
+    sxml_kotlin_exi_fields exi;
+    sxml_kotlin_schematron_compile_fields schematron_compile;
+    sxml_kotlin_schematron_validate_fields schematron_validate;
     sxml_kotlin_state_members state;
 } sxml_kotlin_field_table;
 
@@ -283,6 +355,8 @@ static bool sxml_kotlin_look_up(JNIEnv *environment, sxml_kotlin_field_table *ta
          &table->processor.failing_allocation_number},
         {SXML_KOTLIN_CLASS("ProcessorRequest"), "featureMask", "I",
          &table->processor.feature_mask},
+        {SXML_KOTLIN_CLASS("ProcessorRequest"), "locations", "I", &table->processor.locations},
+        {SXML_KOTLIN_CLASS("ProcessorRequest"), "stepLimit", "J", &table->processor.step_limit},
         {SXML_KOTLIN_CLASS("ProcessorRequest"), "state", "L" SXML_KOTLIN_CLASS("ProcessorState;"),
          &table->processor.state},
         {SXML_KOTLIN_CLASS("ProcessorRequest"), "allocationCount", "I",
@@ -374,6 +448,51 @@ static bool sxml_kotlin_look_up(JNIEnv *environment, sxml_kotlin_field_table *ta
         {SXML_KOTLIN_CLASS("ValidateRequest"), "governingType", SXML_KOTLIN_TEXTS,
          &table->validate.governing_type},
         {SXML_KOTLIN_CLASS("ValidateRequest"), "validity", "I", &table->validate.validity},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "node", "J", &table->exi.node},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "data", SXML_KOTLIN_BYTES, &table->exi.data},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "uri", SXML_KOTLIN_BYTES, &table->exi.uri},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "alignment", "I", &table->exi.alignment},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "flags", "I", &table->exi.flags},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "blockSize", "I", &table->exi.block_size},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "valueMaxLength", "I", &table->exi.value_max_length},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "valuePartitionCapacity", "I",
+         &table->exi.value_partition_capacity},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "schema", "J", &table->exi.schema},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "selfContainedNames", SXML_KOTLIN_TEXTS,
+         &table->exi.self_contained_names},
+        {SXML_KOTLIN_CLASS("ExiRequest"), "output", SXML_KOTLIN_BYTES, &table->exi.output},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "text", SXML_KOTLIN_BYTES,
+         &table->schematron_compile.text},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "uri", SXML_KOTLIN_BYTES,
+         &table->schematron_compile.uri},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "baseUri", SXML_KOTLIN_BYTES,
+         &table->schematron_compile.base_uri},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "phase", SXML_KOTLIN_BYTES,
+         &table->schematron_compile.phase},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "parameters", SXML_KOTLIN_TEXTS,
+         &table->schematron_compile.parameters},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "title", SXML_KOTLIN_BYTES,
+         &table->schematron_compile.title},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "schemaVersion", SXML_KOTLIN_BYTES,
+         &table->schematron_compile.schema_version},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "schematronEdition", SXML_KOTLIN_BYTES,
+         &table->schematron_compile.schematron_edition},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "queryBinding", SXML_KOTLIN_BYTES,
+         &table->schematron_compile.query_binding},
+        {SXML_KOTLIN_CLASS("SchematronCompileRequest"), "effectivePhase", SXML_KOTLIN_BYTES,
+         &table->schematron_compile.effective_phase},
+        {SXML_KOTLIN_CLASS("SchematronValidateRequest"), "schematron", "J",
+         &table->schematron_validate.schematron},
+        {SXML_KOTLIN_CLASS("SchematronValidateRequest"), "node", "J",
+         &table->schematron_validate.node},
+        {SXML_KOTLIN_CLASS("SchematronValidateRequest"), "text", SXML_KOTLIN_BYTES,
+         &table->schematron_validate.text},
+        {SXML_KOTLIN_CLASS("SchematronValidateRequest"), "documentUri", SXML_KOTLIN_BYTES,
+         &table->schematron_validate.document_uri},
+        {SXML_KOTLIN_CLASS("SchematronValidateRequest"), "flags", "I",
+         &table->schematron_validate.flags},
+        {SXML_KOTLIN_CLASS("SchematronValidateRequest"), "output", SXML_KOTLIN_BYTES,
+         &table->schematron_validate.output},
         {SXML_KOTLIN_CLASS("ProcessorState"), "resolverAnswer", SXML_KOTLIN_BYTES,
          &table->state.resolver_answer},
     };
@@ -804,6 +923,16 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schemaCompile(JNIEnv *env
 JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schemaValidate(JNIEnv *environment,
                                                                       jclass owner,
                                                                       jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_exiEncode(JNIEnv *environment, jclass owner,
+                                                                 jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_exiParse(JNIEnv *environment, jclass owner,
+                                                                jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schematronCompile(JNIEnv *environment,
+                                                                         jclass owner,
+                                                                         jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schematronValidate(JNIEnv *environment,
+                                                                          jclass owner,
+                                                                          jobject request);
 /* NOLINTEND(readability-identifier-naming) */
 
 /* The JNI version the glue needs; JNI 1.6 is what Android supports. */
@@ -889,11 +1018,16 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_processorCreate(JNIEnv *e
     glue->state = state == NULL ? NULL : (*environment)->NewGlobalRef(environment, state);
     (*environment)->DeleteLocalRef(environment, state);
     if (glue->state != NULL) {
+        const jlong step_limit =
+            (*environment)->GetLongField(environment, request, table.processor.step_limit);
         glue->processor = sxml_host_processor_create(&(sxml_host_processor_configuration){
             .failing_allocation_number = (uint32_t)(*environment)->GetIntField(
                 environment, request, table.processor.failing_allocation_number),
             .feature_mask =
                 (uint32_t)(*environment)->GetIntField(environment, request, table.processor.feature_mask),
+            .source_location_policy = (sxml_source_location_policy)(*environment)->GetIntField(
+                environment, request, table.processor.locations),
+            .maximum_evaluation_step_count = step_limit > 0 ? (uint64_t)step_limit : 0,
             .resolver = {.state = glue, .resolve = sxml_kotlin_resolve}});
     }
     if (glue->processor == NULL) {
@@ -1707,10 +1841,287 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schemaValidate(JNIEnv *en
     (*environment)->DeleteLocalRef(environment, type.texts);
 }
 
+/* --------------------------------------------------------------------- EXI */
+
+/* Reads sxml_host_exi_options from an ExiRequest. */
+static sxml_host_exi_options sxml_kotlin_exi_options_of(const sxml_kotlin_call *call,
+                                                        uint32_t flags) {
+    JNIEnv *environment = call->environment;
+    jobject request = call->request;
+    const sxml_kotlin_exi_fields *fields = &call->glue->table.exi;
+    return (sxml_host_exi_options){
+        .alignment = (uint32_t)(*environment)->GetIntField(environment, request, fields->alignment),
+        .preserves_comments = (flags & SXML_KOTLIN_EXI_PRESERVE_COMMENTS) != 0 ? 1U : 0U,
+        .preserves_processing_instructions = (flags & SXML_KOTLIN_EXI_PRESERVE_PI) != 0 ? 1U : 0U,
+        .preserves_dtd = (flags & SXML_KOTLIN_EXI_PRESERVE_DTD) != 0 ? 1U : 0U,
+        .preserves_prefixes = (flags & SXML_KOTLIN_EXI_PRESERVE_PREFIXES) != 0 ? 1U : 0U,
+        .preserves_lexical_values =
+            (flags & SXML_KOTLIN_EXI_PRESERVE_LEXICAL_VALUES) != 0 ? 1U : 0U,
+        .is_fragment = (flags & SXML_KOTLIN_EXI_IS_FRAGMENT) != 0 ? 1U : 0U,
+        .is_strict = (flags & SXML_KOTLIN_EXI_IS_STRICT) != 0 ? 1U : 0U,
+        .allows_self_contained = (flags & SXML_KOTLIN_EXI_ALLOWS_SELF_CONTAINED) != 0 ? 1U : 0U,
+        .has_block_size = (flags & SXML_KOTLIN_EXI_HAS_BLOCK_SIZE) != 0 ? 1U : 0U,
+        .block_size =
+            (uint32_t)(*environment)->GetIntField(environment, request, fields->block_size),
+        .has_value_max_length = (flags & SXML_KOTLIN_EXI_HAS_VALUE_MAX_LENGTH) != 0 ? 1U : 0U,
+        .value_max_length =
+            (uint32_t)(*environment)->GetIntField(environment, request, fields->value_max_length),
+        .has_value_partition_capacity =
+            (flags & SXML_KOTLIN_EXI_HAS_VALUE_PARTITION_CAPACITY) != 0 ? 1U : 0U,
+        .value_partition_capacity = (uint32_t)(*environment)->GetIntField(
+            environment, request, fields->value_partition_capacity),
+        .schema = sxml_kotlin_pointer_of(environment, request, fields->schema)};
+}
+
+/* ExiRequest: encodes a document or element node as an EXI byte stream
+   (sxml_host_exi_encode) and writes the bytes to output. */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_exiEncode(JNIEnv *environment, jclass owner,
+                                                                 jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    const sxml_kotlin_call call = {.environment = environment, .glue = glue, .request = request};
+    const sxml_kotlin_exi_fields *fields = &glue->table.exi;
+    const uint32_t flags =
+        (uint32_t)(*environment)->GetIntField(environment, request, fields->flags);
+    jobjectArray names =
+        (*environment)->GetObjectField(environment, request, fields->self_contained_names);
+    const size_t name_count =
+        names == NULL ? 0 : (size_t)(*environment)->GetArrayLength(environment, names);
+    size_t name_bytes = sxml_kotlin_rounded(name_count * sizeof(sxml_byte_view));
+    for (size_t name_index = 0; name_index < name_count; name_index += 1) {
+        jbyteArray item =
+            (*environment)->GetObjectArrayElement(environment, names, (jsize)name_index);
+        name_bytes += sxml_kotlin_measure(environment, item);
+        (*environment)->DeleteLocalRef(environment, item);
+    }
+    sxml_kotlin_block block = {.memory = NULL, .byte_count = name_bytes, .used_byte_count = 0};
+    if (!sxml_kotlin_block_allocate(&call, &block)) {
+        sxml_kotlin_write_out_of_memory(environment, request, &glue->table);
+    } else {
+        sxml_byte_view *name_views =
+            sxml_kotlin_block_take(&block, name_count * sizeof(sxml_byte_view));
+        for (size_t name_index = 0; name_index < name_count; name_index += 1) {
+            jbyteArray item =
+                (*environment)->GetObjectArrayElement(environment, names, (jsize)name_index);
+            name_views[name_index] = sxml_kotlin_block_copy(environment, &block, item);
+            (*environment)->DeleteLocalRef(environment, item);
+        }
+        const sxml_host_exi_encode_request encode_request = {
+            .node = sxml_kotlin_pointer_of(environment, request, fields->node),
+            .options = sxml_kotlin_exi_options_of(&call, flags),
+            .includes_cookie = (flags & SXML_KOTLIN_EXI_INCLUDES_COOKIE) != 0 ? 1U : 0U,
+            .includes_options = (flags & SXML_KOTLIN_EXI_INCLUDES_OPTIONS) != 0 ? 1U : 0U,
+            .is_canonical = (flags & SXML_KOTLIN_EXI_IS_CANONICAL) != 0 ? 1U : 0U,
+            .includes_schema_identifier =
+                (flags & SXML_KOTLIN_EXI_INCLUDES_SCHEMA_ID) != 0 ? 1U : 0U,
+            .omits_options_document =
+                (flags & SXML_KOTLIN_EXI_OMITS_OPTIONS_DOCUMENT) != 0 ? 1U : 0U,
+            .uses_utc_time = (flags & SXML_KOTLIN_EXI_USES_UTC_TIME) != 0 ? 1U : 0U,
+            .self_contained_names = name_views,
+            .self_contained_name_count = (uint32_t)name_count};
+        if (sxml_host_exi_encode(glue->processor, &encode_request) != SXML_STATUS_OK) {
+            sxml_kotlin_write_error(&call);
+        } else {
+            sxml_kotlin_set_bytes(environment,
+                                  (sxml_kotlin_byte_field){.owner = request, .field = fields->output},
+                                  *sxml_host_output_of(glue->processor));
+        }
+    }
+    sxml_host_release(glue->processor, block.memory);
+    (*environment)->DeleteLocalRef(environment, names);
+}
+
+/* ExiRequest: decodes an EXI byte stream (sxml_host_exi_parse) and returns
+   its document node in handle. */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_exiParse(JNIEnv *environment, jclass owner,
+                                                                jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    const sxml_kotlin_call call = {.environment = environment, .glue = glue, .request = request};
+    const sxml_kotlin_exi_fields *fields = &glue->table.exi;
+    const uint32_t flags =
+        (uint32_t)(*environment)->GetIntField(environment, request, fields->flags);
+    jbyteArray data = (*environment)->GetObjectField(environment, request, fields->data);
+    jbyteArray uri = (*environment)->GetObjectField(environment, request, fields->uri);
+    sxml_kotlin_block block = {.memory = NULL,
+                               .byte_count = sxml_kotlin_measure(environment, data) +
+                                             sxml_kotlin_measure(environment, uri),
+                               .used_byte_count = 0};
+    if (!sxml_kotlin_block_allocate(&call, &block)) {
+        sxml_kotlin_write_out_of_memory(environment, request, &glue->table);
+    } else {
+        const sxml_host_exi_parse_request parse_request = {
+            .input = sxml_kotlin_block_copy(environment, &block, data),
+            .document_uri = sxml_kotlin_block_copy(environment, &block, uri),
+            .options = sxml_kotlin_exi_options_of(&call, flags)};
+        sxml_host_value *result = sxml_host_exi_parse(glue->processor, &parse_request);
+        if (!sxml_kotlin_finish(&call, result)) {
+            sxml_host_value_release(result);
+        }
+    }
+    sxml_host_release(glue->processor, block.memory);
+    (*environment)->DeleteLocalRef(environment, data);
+    (*environment)->DeleteLocalRef(environment, uri);
+}
+
+/* -------------------------------------------------------------- Schematron */
+
+/* Compiles a Schematron schema, writes its description fields on success,
+   and writes the handle or error and side results. */
+static void sxml_kotlin_schematron_compile_copied(
+    const sxml_kotlin_call *call, sxml_host_schematron *schematron,
+    sxml_host_schematron_compile_request *compile_request) {
+    JNIEnv *environment = call->environment;
+    const uint32_t status = sxml_host_schematron_compile(schematron, compile_request);
+    const sxml_host_schematron *handle = status == SXML_STATUS_OK ? schematron : NULL;
+    if (handle != NULL && !(*environment)->ExceptionCheck(environment)) {
+        sxml_host_schematron_description description;
+        memset(&description, 0, sizeof(description));
+        sxml_host_schematron_describe(schematron, &description);
+        const sxml_kotlin_schematron_compile_fields *fields =
+            &call->glue->table.schematron_compile;
+        sxml_kotlin_set_bytes(environment,
+                              (sxml_kotlin_byte_field){.owner = call->request, .field = fields->title},
+                              description.title);
+        sxml_kotlin_set_bytes(
+            environment,
+            (sxml_kotlin_byte_field){.owner = call->request, .field = fields->schema_version},
+            description.schema_version);
+        sxml_kotlin_set_bytes(
+            environment,
+            (sxml_kotlin_byte_field){.owner = call->request, .field = fields->schematron_edition},
+            description.schematron_edition);
+        sxml_kotlin_set_bytes(
+            environment,
+            (sxml_kotlin_byte_field){.owner = call->request, .field = fields->query_binding},
+            description.query_binding);
+        sxml_kotlin_set_bytes(
+            environment,
+            (sxml_kotlin_byte_field){.owner = call->request, .field = fields->effective_phase},
+            description.phase);
+    }
+    const bool is_kept =
+        sxml_kotlin_finish_with_side_results(call, handle, compile_request->side_results);
+    if (handle == NULL || !is_kept) {
+        sxml_host_schematron_destroy(schematron);
+    }
+}
+
+/* SchematronCompileRequest: creates and compiles an ISO Schematron schema
+   (sxml_host_schematron_compile) and writes its metadata and compile
+   reports. */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schematronCompile(JNIEnv *environment,
+                                                                         jclass owner,
+                                                                         jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    const sxml_kotlin_call call = {.environment = environment, .glue = glue, .request = request};
+    const sxml_kotlin_schematron_compile_fields *fields = &glue->table.schematron_compile;
+    jbyteArray text = (*environment)->GetObjectField(environment, request, fields->text);
+    jbyteArray uri = (*environment)->GetObjectField(environment, request, fields->uri);
+    jbyteArray base_uri = (*environment)->GetObjectField(environment, request, fields->base_uri);
+    jbyteArray phase = (*environment)->GetObjectField(environment, request, fields->phase);
+    const sxml_kotlin_text_pairs parameters = sxml_kotlin_pairs_of(&call, fields->parameters);
+    _Static_assert(sizeof(sxml_host_schematron_parameter) == 2 * sizeof(sxml_byte_view),
+                   "schematron parameter: 2 views");
+    const size_t parameter_byte_count =
+        parameters.pair_count * sizeof(sxml_host_schematron_parameter);
+    sxml_kotlin_block block = {
+        .memory = NULL,
+        .byte_count = sxml_kotlin_rounded(parameter_byte_count) +
+                      sxml_kotlin_measure_pairs(environment, parameters) +
+                      sxml_kotlin_measure(environment, text) +
+                      sxml_kotlin_measure(environment, uri) +
+                      sxml_kotlin_measure(environment, base_uri) +
+                      sxml_kotlin_measure(environment, phase),
+        .used_byte_count = 0};
+    sxml_host_schematron *schematron = sxml_host_schematron_create(glue->processor);
+    if (schematron == NULL || !sxml_kotlin_block_allocate(&call, &block)) {
+        sxml_host_schematron_destroy(schematron);
+        sxml_kotlin_write_out_of_memory(environment, request, &glue->table);
+    } else {
+        sxml_host_schematron_parameter *parameter_list =
+            sxml_kotlin_block_take(&block, parameter_byte_count);
+        sxml_kotlin_copy_pairs(
+            environment, parameters,
+            (sxml_kotlin_pair_target){.block = &block, .views = (sxml_byte_view *)parameter_list});
+        sxml_host_schematron_compile_request compile_request = {
+            .text = sxml_kotlin_block_copy(environment, &block, text),
+            .uri = sxml_kotlin_block_copy(environment, &block, uri),
+            .base_uri = sxml_kotlin_block_copy(environment, &block, base_uri),
+            .phase = sxml_kotlin_block_copy(environment, &block, phase),
+            .parameters = parameter_list,
+            .parameter_count = parameters.pair_count,
+            .side_results = {.side_results = NULL, .side_result_count = 0}};
+        sxml_kotlin_schematron_compile_copied(&call, schematron, &compile_request);
+    }
+    sxml_host_release(glue->processor, block.memory);
+    (*environment)->DeleteLocalRef(environment, text);
+    (*environment)->DeleteLocalRef(environment, uri);
+    (*environment)->DeleteLocalRef(environment, base_uri);
+    (*environment)->DeleteLocalRef(environment, phase);
+    (*environment)->DeleteLocalRef(environment, parameters.texts);
+}
+
+/* SchematronValidateRequest: validates a node or XML text against a
+   compiled Schematron schema (sxml_host_schematron_validate) and writes
+   the JSON result to output. */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schematronValidate(JNIEnv *environment,
+                                                                          jclass owner,
+                                                                          jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    const sxml_kotlin_call call = {.environment = environment, .glue = glue, .request = request};
+    const sxml_kotlin_schematron_validate_fields *fields = &glue->table.schematron_validate;
+    jbyteArray text = (*environment)->GetObjectField(environment, request, fields->text);
+    jbyteArray document_uri =
+        (*environment)->GetObjectField(environment, request, fields->document_uri);
+    const uint32_t flags =
+        (uint32_t)(*environment)->GetIntField(environment, request, fields->flags);
+    sxml_kotlin_block block = {.memory = NULL,
+                               .byte_count = sxml_kotlin_measure(environment, text) +
+                                             sxml_kotlin_measure(environment, document_uri),
+                               .used_byte_count = 0};
+    if (!sxml_kotlin_block_allocate(&call, &block)) {
+        sxml_kotlin_write_out_of_memory(environment, request, &glue->table);
+    } else {
+        const sxml_host_schematron_validate_request validate_request = {
+            .node = sxml_kotlin_pointer_of(environment, request, fields->node),
+            .text = sxml_kotlin_block_copy(environment, &block, text),
+            .document_uri = sxml_kotlin_block_copy(environment, &block, document_uri),
+            .reports_fired_rules = (flags & SXML_KOTLIN_SCHEMATRON_FIRED_RULES) != 0 ? 1U : 0U,
+            .writes_svrl = (flags & SXML_KOTLIN_SCHEMATRON_SVRL) != 0 ? 1U : 0U};
+        sxml_host_schematron *schematron =
+            sxml_kotlin_pointer_of(environment, request, fields->schematron);
+        if (sxml_host_schematron_validate(schematron, &validate_request) != SXML_STATUS_OK) {
+            sxml_kotlin_write_error(&call);
+        } else {
+            sxml_kotlin_set_bytes(environment,
+                                  (sxml_kotlin_byte_field){.owner = request, .field = fields->output},
+                                  *sxml_host_output_of(glue->processor));
+        }
+    }
+    sxml_host_release(glue->processor, block.memory);
+    (*environment)->DeleteLocalRef(environment, text);
+    (*environment)->DeleteLocalRef(environment, document_uri);
+}
+
 /* ------------------------------------------------------------------ Release */
 
 /* ReleaseRequest: releases a value or destroys an expression, a query, a
-   stylesheet or a schema. */
+   stylesheet, a schema or a Schematron schema. */
 JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_release(JNIEnv *environment, jclass owner,
                                                                jobject request) {
     (void)owner;
@@ -1736,6 +2147,9 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_release(JNIEnv *environme
         break;
     case SXML_KOTLIN_HANDLE_KIND_SCHEMA:
         sxml_host_schema_destroy(target);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_SCHEMATRON:
+        sxml_host_schematron_destroy(target);
         break;
     }
 }

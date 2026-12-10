@@ -69,6 +69,8 @@ internal class LibraryRequest : NativeRequest() {
 internal class ProcessorRequest(processor: Long = 0) : NativeRequest(processor) {
     @JvmField var failingAllocationNumber: Int = 0
     @JvmField var featureMask: Int = 0
+    @JvmField var locations: Int = 0
+    @JvmField var stepLimit: Long = 0
     /** The state whose resolve method the glue calls. */
     @JvmField var state: ProcessorState? = null
     /** Written: the live (or leaked) allocation count. */
@@ -201,6 +203,53 @@ internal class ValidateRequest(
     @JvmField var validity: Int = 1
 }
 
+/** exiEncode and exiParse: shares option fields for both directions. */
+internal class ExiRequest(
+    processor: Long,
+    @JvmField val node: Long,
+    @JvmField val data: ByteArray?,
+    @JvmField val uri: ByteArray,
+    @JvmField val alignment: Int,
+    @JvmField val flags: Int,
+    @JvmField val blockSize: Int,
+    @JvmField val valueMaxLength: Int,
+    @JvmField val valuePartitionCapacity: Int,
+    @JvmField val schema: Long,
+    @JvmField val selfContainedNames: Array<ByteArray>,
+) : NativeRequest(processor) {
+    /** Written by exiEncode. */
+    @JvmField var output: ByteArray? = null
+}
+
+/** schematronCompile: compiles a Schematron schema and fills its metadata. */
+internal class SchematronCompileRequest(
+    processor: Long,
+    @JvmField val text: ByteArray?,
+    @JvmField val uri: ByteArray,
+    @JvmField val baseUri: ByteArray,
+    @JvmField val phase: ByteArray,
+    @JvmField val parameters: Array<ByteArray>,
+) : SideResultRequest(processor) {
+    @JvmField var title: ByteArray? = null
+    @JvmField var schemaVersion: ByteArray? = null
+    @JvmField var schematronEdition: ByteArray? = null
+    @JvmField var queryBinding: ByteArray? = null
+    @JvmField var effectivePhase: ByteArray? = null
+}
+
+/** schematronValidate: validates a node or XML text and writes JSON to output. */
+internal class SchematronValidateRequest(
+    processor: Long,
+    @JvmField val schematron: Long,
+    @JvmField val node: Long,
+    @JvmField val text: ByteArray?,
+    @JvmField val documentUri: ByteArray,
+    @JvmField val flags: Int,
+) : NativeRequest(processor) {
+    /** Written: the JSON validation result. */
+    @JvmField var output: ByteArray? = null
+}
+
 /** The kinds of handle a processor makes (sxml_kotlin_handle_kind). */
 internal object HandleKind {
     const val VALUE = 0
@@ -208,6 +257,7 @@ internal object HandleKind {
     const val QUERY = 2
     const val STYLESHEET = 3
     const val SCHEMA = 4
+    const val SCHEMATRON = 5
 }
 
 /** The JNI entry points (sxml_kotlin_jni.c). */
@@ -254,6 +304,14 @@ internal object Native {
     @JvmStatic external fun schemaCompile(request: SchemaCompileRequest)
 
     @JvmStatic external fun schemaValidate(request: ValidateRequest)
+
+    @JvmStatic external fun exiEncode(request: ExiRequest)
+
+    @JvmStatic external fun exiParse(request: ExiRequest)
+
+    @JvmStatic external fun schematronCompile(request: SchematronCompileRequest)
+
+    @JvmStatic external fun schematronValidate(request: SchematronValidateRequest)
 }
 
 /**

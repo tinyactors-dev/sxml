@@ -96,6 +96,8 @@ class Schema internal constructor(val processor: Processor, handle: Long) : Auto
     /** Releases the schema. Idempotent. */
     override fun close() = native.close()
 
+    internal fun address(): Long = native.address()
+
     private class ValidationOptions(val mode: ValidationMode, val type: String?, val uri: String?)
 
     private fun validateInput(node: Value?, text: ByteArray?, options: ValidationOptions): ValidationResult =

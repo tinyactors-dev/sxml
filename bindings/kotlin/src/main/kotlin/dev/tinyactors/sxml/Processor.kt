@@ -26,6 +26,8 @@ class Processor(
     features: Set<String>? = null,
     collationData: CollationData = CollationData.Bundled,
     failingAllocationNumber: Int = 0,
+    locations: SourceLocationPolicy = SourceLocationPolicy.AUTOMATIC,
+    stepLimit: Long = 0,
 ) : AutoCloseable {
     internal val state: ProcessorState
     private val registration: NativeCleaner.Registration
@@ -45,6 +47,8 @@ class Processor(
         val request = ProcessorRequest()
         request.failingAllocationNumber = failingAllocationNumber
         request.featureMask = featureMask
+        request.locations = locations.ordinal
+        request.stepLimit = stepLimit
         request.state = state
         Native.processorCreate(request)
         if (request.processor == 0L) {
@@ -214,6 +218,44 @@ class Processor(
     /** Compiles a schema of one document's text, without a URI. */
     fun compileSchema(text: String, baseUri: String? = null): Schema =
         compileSchema(listOf(SchemaDocument.Text(text)), baseUri)
+
+    /** Encodes a document or element node as an EXI 1.0 byte stream. */
+    fun encodeExi(node: Value, options: ExiEncodeOptions = ExiEncodeOptions()): ByteArray =
+        encodeExiWith(this, node, options)
+
+    /** Encodes a document or element node as an EXI 1.0 byte stream using [options]. */
+    fun encodeExi(node: Value, options: ExiOptions): ByteArray =
+        encodeExiWith(this, node, ExiEncodeOptions(options = options))
+
+    /** Decodes an EXI 1.0 byte stream into a document node. */
+    fun parseExi(data: ByteArray, uri: String? = null, options: ExiOptions = ExiOptions()): Value =
+        parseExiWith(this, data, uri, options)
+
+    /** Compiles an ISO Schematron schema from XML text. */
+    fun compileSchematron(
+        text: String,
+        uri: String? = null,
+        baseUri: String? = null,
+        phase: String? = null,
+        parameters: Map<String, String> = emptyMap(),
+    ): Schematron = compileSchematronWith(this, text.encodeToByteArray(), uri, baseUri, phase, parameters)
+
+    /** Compiles an ISO Schematron schema from XML bytes in their declared encoding. */
+    fun compileSchematron(
+        bytes: ByteArray,
+        uri: String? = null,
+        baseUri: String? = null,
+        phase: String? = null,
+        parameters: Map<String, String> = emptyMap(),
+    ): Schematron = compileSchematronWith(this, bytes, uri, baseUri, phase, parameters)
+
+    /** Resolves and compiles an ISO Schematron schema by URI through the processor's resolver. */
+    fun compileSchematronFromUri(
+        uri: String,
+        baseUri: String? = null,
+        phase: String? = null,
+        parameters: Map<String, String> = emptyMap(),
+    ): Schematron = compileSchematronWith(this, null, uri, baseUri, phase, parameters)
 
     /**
      * Converts host data to a value: a [Value] of this processor as it is,
