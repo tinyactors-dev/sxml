@@ -23,6 +23,7 @@
 #include "sxml/xpath.h"
 
 #include "evaluator_internal.h"
+#include "program_internal.h"
 #include "xpath_api_internal.h"
 #include "format_internal.h"
 #include "name_internal.h"
@@ -688,4 +689,68 @@ sxml_status sxml_xpath_parse_sequence_type(const sxml_sequence_type_parse_reques
         *sequence_type = resolved;
     }
     return status;
+}
+
+/* ------------------------------------------- Precompiled program hooks */
+
+sxml_processor *sxml_xpath_expression_get_processor(const sxml_xpath_expression *expression) {
+    return expression != NULL ? expression->processor : NULL;
+}
+
+const sxml_ir_unit *sxml_xpath_expression_get_unit(const sxml_xpath_expression *expression) {
+    return expression != NULL ? expression->unit : NULL;
+}
+
+sxml_byte_view sxml_xpath_expression_get_static_base_uri(
+    const sxml_xpath_expression *expression) {
+    if (expression == NULL || expression->static_base_uri_bytes == NULL) {
+        return (sxml_byte_view){.bytes = NULL, .byte_count = 0};
+    }
+    return (sxml_byte_view){.bytes = expression->static_base_uri_bytes,
+                            .byte_count = expression->static_base_uri_byte_count};
+}
+
+sxml_status sxml_xpath_expression_create_from_unit(sxml_allocator allocator,
+                                                   const sxml_xpath_loaded_expression *loaded,
+                                                   sxml_xpath_expression **expression) {
+    if (loaded == NULL || loaded->processor == NULL || loaded->unit == NULL || expression == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    void *memory = NULL;
+    sxml_status status = sxml_allocator_allocate(
+        allocator,
+        (sxml_allocation_request){.byte_count = sizeof(sxml_xpath_expression),
+                                  .alignment = alignof(sxml_xpath_expression)},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    uint8_t *base_uri_copy = NULL;
+    if (loaded->static_base_uri.byte_count > 0) {
+        void *uri_memory = NULL;
+        status = sxml_allocator_allocate(
+            loaded->processor->allocator,
+            (sxml_allocation_request){.byte_count = loaded->static_base_uri.byte_count,
+                                      .alignment = 1},
+            &uri_memory);
+        if (status != SXML_STATUS_OK) {
+            sxml_allocator_release(allocator, memory);
+            return status;
+        }
+        base_uri_copy = (uint8_t *)uri_memory;
+        memcpy(base_uri_copy, loaded->static_base_uri.bytes, loaded->static_base_uri.byte_count);
+    }
+    sxml_xpath_expression *new_expression = (sxml_xpath_expression *)memory;
+    *new_expression = (sxml_xpath_expression){
+        .processor = loaded->processor,
+        .creating_allocator = allocator,
+        .unit = loaded->unit,
+        .static_base_uri_bytes = base_uri_copy,
+        .static_base_uri_byte_count = loaded->static_base_uri.byte_count,
+    };
+    sxml_processor_note_program(
+        loaded->processor,
+        sxml_processor_unit_reads_source_locations(loaded->processor, loaded->unit));
+    *expression = new_expression;
+    return SXML_STATUS_OK;
 }

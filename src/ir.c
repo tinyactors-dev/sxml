@@ -203,6 +203,7 @@ void sxml_ir_unit_finalize(sxml_ir_unit *unit) {
         sxml_allocator_release(allocator, unit->modules[module_number].namespace_memory);
     }
     sxml_allocator_release(allocator, unit->modules);
+    sxml_arena_destroy(unit->owned_text_arena);
     memset(unit, 0, sizeof(*unit));
 }
 
@@ -1762,6 +1763,63 @@ sxml_status sxml_ir_unit_set_static_namespaces(sxml_ir_unit *unit,
         return SXML_STATUS_OK;
     }
     return sxml_ir_unit_add_namespace_bindings(unit, bindings, &unit->static_namespaces);
+}
+
+sxml_status sxml_ir_unit_set_static_namespaces_list(sxml_ir_unit *unit,
+                                                    sxml_ir_namespace_binding_list list) {
+    if (unit == NULL || unit->is_sealed) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (list.namespace_binding_count == 0) {
+        unit->static_namespaces =
+            (sxml_ir_namespace_binding_list){.first_namespace_binding_index = 0,
+                                             .namespace_binding_count = 0};
+        return SXML_STATUS_OK;
+    }
+    if (list.first_namespace_binding_index == 0 ||
+        list.first_namespace_binding_index > unit->namespace_binding_count ||
+        list.namespace_binding_count >
+            unit->namespace_binding_count - list.first_namespace_binding_index) {
+        return SXML_STATUS_MALFORMED_INPUT;
+    }
+    unit->static_namespaces = list;
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_ir_unit_intern_text(sxml_ir_unit *unit, sxml_byte_view text,
+                                     sxml_byte_view *copied) {
+    if (unit == NULL || copied == NULL || unit->is_sealed) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (text.byte_count == 0) {
+        *copied = (sxml_byte_view){.bytes = NULL, .byte_count = 0};
+        return SXML_STATUS_OK;
+    }
+    if (text.bytes == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (unit->owned_text_arena == NULL) {
+        const sxml_status create_status = sxml_arena_create(
+            unit->allocator,
+            &(sxml_arena_configuration){.block_allocator = unit->allocator,
+                                        .block_byte_count = 4096U,
+                                        .maximum_block_byte_count = 0,
+                                        .initial_memory = {.bytes = NULL, .byte_count = 0}},
+            &unit->owned_text_arena);
+        if (create_status != SXML_STATUS_OK) {
+            return create_status;
+        }
+    }
+    void *memory = NULL;
+    const sxml_status status = sxml_arena_allocate(
+        unit->owned_text_arena,
+        (sxml_allocation_request){.byte_count = text.byte_count, .alignment = 1U}, &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    memcpy(memory, text.bytes, text.byte_count);
+    *copied = (sxml_byte_view){.bytes = (const uint8_t *)memory, .byte_count = text.byte_count};
+    return SXML_STATUS_OK;
 }
 
 

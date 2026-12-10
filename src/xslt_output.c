@@ -24,6 +24,7 @@
 #include "evaluator_internal.h"
 #include "function_library_core_internal.h"
 #include "processor_internal.h"
+#include "program_internal.h"
 #include "serialize_internal.h"
 #include "sort_internal.h"
 #include "sxml/tree.h"
@@ -4283,5 +4284,550 @@ sxml_status sxml_xslt_result_document_collector_get_result_document(
         .absolute_uri = document->absolute_uri,
         .value = document->value,
         .serialized_bytes = document->serialized_bytes};
+    return SXML_STATUS_OK;
+}
+
+/* ====================================== Precompiled outputs serialization */
+
+static sxml_status read_output_uint32(sxml_binary_reader *reader, uint32_t *value) {
+    uint64_t wide = 0;
+    const sxml_status status = sxml_binary_read_varuint(reader, &wide);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (wide > UINT32_MAX) {
+        return SXML_STATUS_MALFORMED_INPUT;
+    }
+    *value = (uint32_t)wide;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status copy_arena_text(sxml_arena *arena, sxml_byte_view source,
+                                   sxml_byte_view *copied) {
+    if (source.byte_count == 0) {
+        *copied = (sxml_byte_view){.bytes = NULL, .byte_count = 0};
+        return SXML_STATUS_OK;
+    }
+    void *memory = NULL;
+    const sxml_status status = sxml_arena_allocate(
+        arena, (sxml_allocation_request){.byte_count = source.byte_count, .alignment = 1}, &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    memcpy(memory, source.bytes, source.byte_count);
+    *copied = (sxml_byte_view){.bytes = (const uint8_t *)memory, .byte_count = source.byte_count};
+    return SXML_STATUS_OK;
+}
+
+static sxml_status encode_character_map_view(sxml_program_encoder *encoder,
+                                             sxml_character_map_view view) {
+    sxml_status status = sxml_binary_write_varuint(&encoder->body, view.character_mapping_count);
+    for (size_t mapping_index = 0;
+         status == SXML_STATUS_OK && mapping_index < view.character_mapping_count;
+         mapping_index += 1U) {
+        status = sxml_binary_write_varuint(&encoder->body,
+                                           view.character_mappings[mapping_index].codepoint);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_view(
+                &encoder->body, view.character_mappings[mapping_index].replacement_text);
+        }
+    }
+    return status;
+}
+
+static sxml_status decode_character_map_view(sxml_program_decoder *decoder, sxml_arena *arena,
+                                             sxml_character_map_view *view) {
+    *view = (sxml_character_map_view){.character_mappings = NULL, .character_mapping_count = 0};
+    uint64_t count = 0;
+    sxml_status status = sxml_binary_read_varuint(&decoder->reader, &count);
+    if (status != SXML_STATUS_OK || count == 0) {
+        return status;
+    }
+    if (count > 1000000U) {
+        return SXML_STATUS_MALFORMED_INPUT;
+    }
+    void *memory = NULL;
+    status = allocate_array(arena,
+                            (array_request){.element_count = (size_t)count,
+                                            .element_size = sizeof(sxml_character_mapping),
+                                            .alignment = alignof(sxml_character_mapping)},
+                            &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_character_mapping *mappings = (sxml_character_mapping *)memory;
+    for (size_t mapping_index = 0; status == SXML_STATUS_OK && mapping_index < (size_t)count;
+         mapping_index += 1U) {
+        sxml_byte_view text = {.bytes = NULL, .byte_count = 0};
+        status = read_output_uint32(&decoder->reader, &mappings[mapping_index].codepoint);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_read_view(&decoder->reader, &text);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = copy_arena_text(arena, text, &mappings[mapping_index].replacement_text);
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        *view = (sxml_character_map_view){.character_mappings = mappings,
+                                          .character_mapping_count = (size_t)count};
+    }
+    return status;
+}
+
+sxml_status sxml_xslt_outputs_encode(sxml_program_encoder *encoder,
+                                     const sxml_xslt_stylesheet_outputs *outputs) {
+    if (encoder == NULL || outputs == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    /* 1. Named character maps. */
+    sxml_status status = sxml_binary_write_varuint(&encoder->body, outputs->character_map_count);
+    for (size_t map_index = 0; status == SXML_STATUS_OK && map_index < outputs->character_map_count;
+         map_index += 1U) {
+        const named_character_map *map = &outputs->character_maps[map_index];
+        uint32_t name_id = 0;
+        status = sxml_program_encoder_intern_name(encoder, map->name, &name_id);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(&encoder->body, name_id);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(&encoder->body, map->package_module);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = encode_character_map_view(encoder, map->mappings);
+        }
+    }
+    /* 2. Output definitions. */
+    if (status == SXML_STATUS_OK) {
+        status = sxml_binary_write_varuint(&encoder->body, outputs->definition_count);
+    }
+    for (size_t def_index = 0; status == SXML_STATUS_OK && def_index < outputs->definition_count;
+         def_index += 1U) {
+        const compiled_definition *definition = &outputs->definitions[def_index];
+        uint32_t name_id = 0;
+        status = sxml_program_encoder_intern_name(encoder, definition->name, &name_id);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(&encoder->body, name_id);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(&encoder->body, definition->package_module);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(&encoder->body, definition->text_count);
+        }
+        for (size_t text_index = 0; status == SXML_STATUS_OK && text_index < definition->text_count;
+             text_index += 1U) {
+            const sxml_serialization_parameter_text text = definition->texts[text_index];
+            status = sxml_binary_write_view(&encoder->body, text.parameter_name);
+            if (status == SXML_STATUS_OK) {
+                status = sxml_binary_write_view(&encoder->body, text.parameter_value);
+            }
+            if (status == SXML_STATUS_OK) {
+                status =
+                    sxml_binary_write_uint8(&encoder->body, text.is_exi_parameter ? 1U : 0U);
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_uint8(&encoder->body,
+                                             definition->has_parameter_document ? 1U : 0U);
+        }
+        if (status == SXML_STATUS_OK && definition->has_parameter_document) {
+            status = sxml_program_encode_serialization_parameters(
+                encoder, &definition->document_parameters);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(&encoder->body, definition->document_name_count);
+        }
+        for (size_t doc_name_index = 0;
+             status == SXML_STATUS_OK && doc_name_index < definition->document_name_count;
+             doc_name_index += 1U) {
+            status = sxml_binary_write_view(&encoder->body,
+                                            definition->document_names[doc_name_index]);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = encode_character_map_view(encoder, definition->mappings);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_uint8(&encoder->body,
+                                             (uint8_t)definition->definition.build_tree);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_uint8(
+                &encoder->body, definition->definition.has_serialization_method ? 1U : 0U);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_program_encode_serialization_parameters(
+                encoder, &definition->definition.serialization_parameters);
+        }
+    }
+    /* 3. Compiled xsl:result-document instructions. */
+    if (status == SXML_STATUS_OK) {
+        status = sxml_binary_write_varuint(&encoder->body, outputs->instruction_count);
+    }
+    for (size_t inst_index = 0; status == SXML_STATUS_OK && inst_index < outputs->instruction_count;
+         inst_index += 1U) {
+        const compiled_instruction *instruction = &outputs->instructions[inst_index];
+        status = sxml_binary_write_varuint(&encoder->body, instruction->node.value);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(&encoder->body, instruction->package_module);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(&encoder->body, instruction->attribute_count);
+        }
+        for (uint32_t attr_index = 0;
+             status == SXML_STATUS_OK && attr_index < instruction->attribute_count;
+             attr_index += 1U) {
+            status = sxml_binary_write_uint8(&encoder->body,
+                                             instruction->attribute_numbers[attr_index]);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(
+                &encoder->body, instruction->namespace_bindings.namespace_binding_count);
+        }
+        for (size_t binding_index = 0;
+             status == SXML_STATUS_OK &&
+             binding_index < instruction->namespace_bindings.namespace_binding_count;
+             binding_index += 1U) {
+            const sxml_namespace_binding binding =
+                instruction->namespace_bindings.namespace_bindings[binding_index];
+            uint32_t prefix_id = 0;
+            uint32_t uri_id = 0;
+            status =
+                sxml_program_encoder_intern_prefix(encoder, binding.namespace_prefix, &prefix_id);
+            if (status == SXML_STATUS_OK) {
+                status = sxml_program_encoder_intern_uri(encoder, binding.namespace_uri, &uri_id);
+            }
+            if (status == SXML_STATUS_OK) {
+                status = sxml_binary_write_varuint(&encoder->body, prefix_id);
+            }
+            if (status == SXML_STATUS_OK) {
+                status = sxml_binary_write_varuint(&encoder->body, uri_id);
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_view(&encoder->body, instruction->static_base_uri);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = encode_character_map_view(encoder, instruction->mappings);
+        }
+    }
+    return status;
+}
+
+sxml_status sxml_xslt_outputs_decode(sxml_program_decoder *decoder,
+                                     sxml_xslt_stylesheet_outputs **outputs) {
+    if (decoder == NULL || outputs == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_processor *processor = decoder->processor;
+    void *memory = NULL;
+    sxml_status status = sxml_allocator_allocate(
+        processor->allocator,
+        (sxml_allocation_request){.byte_count = sizeof(sxml_xslt_stylesheet_outputs),
+                                  .alignment = alignof(sxml_xslt_stylesheet_outputs)},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_xslt_stylesheet_outputs *made = (sxml_xslt_stylesheet_outputs *)memory;
+    memset(made, 0, sizeof(*made));
+    made->creating_allocator = processor->allocator;
+    made->processor = processor;
+    status = sxml_arena_create(
+        processor->allocator,
+        &(sxml_arena_configuration){.block_allocator = processor->allocator,
+                                    .block_byte_count = 4096,
+                                    .maximum_block_byte_count = 0,
+                                    .initial_memory = {.bytes = NULL, .byte_count = 0}},
+        &made->arena);
+    if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(processor->allocator, made);
+        return status;
+    }
+
+    /* 1. Named character maps. */
+    uint64_t map_count = 0;
+    status = sxml_binary_read_varuint(&decoder->reader, &map_count);
+    if (status == SXML_STATUS_OK && map_count > 1000000U) {
+        status = SXML_STATUS_MALFORMED_INPUT;
+    }
+    if (status == SXML_STATUS_OK && map_count > 0) {
+        void *maps_memory = NULL;
+        status = allocate_array(made->arena,
+                                (array_request){.element_count = (size_t)map_count,
+                                                .element_size = sizeof(named_character_map),
+                                                .alignment = alignof(named_character_map)},
+                                &maps_memory);
+        if (status == SXML_STATUS_OK) {
+            made->character_maps = (named_character_map *)maps_memory;
+            memset(made->character_maps, 0, (size_t)map_count * sizeof(named_character_map));
+            made->character_map_count = (size_t)map_count;
+            for (size_t map_index = 0; status == SXML_STATUS_OK && map_index < (size_t)map_count;
+                 map_index += 1U) {
+                uint32_t name_id = 0;
+                status = read_output_uint32(&decoder->reader, &name_id);
+                if (status == SXML_STATUS_OK) {
+                    status = sxml_program_decoder_resolve_name(
+                        decoder, name_id, &made->character_maps[map_index].name);
+                }
+                if (status == SXML_STATUS_OK) {
+                    status = read_output_uint32(&decoder->reader,
+                                                &made->character_maps[map_index].package_module);
+                }
+                if (status == SXML_STATUS_OK) {
+                    made->character_maps[map_index].expansion_state = 2U;
+                    status = decode_character_map_view(decoder, made->arena,
+                                                       &made->character_maps[map_index].mappings);
+                }
+            }
+        }
+    }
+
+    /* 2. Output definitions. */
+    uint64_t def_count = 0;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_binary_read_varuint(&decoder->reader, &def_count);
+    }
+    if (status == SXML_STATUS_OK && (def_count == 0 || def_count > 1000000U)) {
+        status = SXML_STATUS_MALFORMED_INPUT;
+    }
+    if (status == SXML_STATUS_OK) {
+        void *defs_memory = NULL;
+        status = allocate_array(made->arena,
+                                (array_request){.element_count = (size_t)def_count,
+                                                .element_size = sizeof(compiled_definition),
+                                                .alignment = alignof(compiled_definition)},
+                                &defs_memory);
+        if (status == SXML_STATUS_OK) {
+            made->definitions = (compiled_definition *)defs_memory;
+            memset(made->definitions, 0, (size_t)def_count * sizeof(compiled_definition));
+            made->definition_count = (size_t)def_count;
+        }
+    }
+    for (size_t def_index = 0; status == SXML_STATUS_OK && def_index < made->definition_count;
+         def_index += 1U) {
+        compiled_definition *definition = &made->definitions[def_index];
+        uint32_t name_id = 0;
+        uint64_t text_count = 0;
+        uint8_t has_doc_byte = 0;
+        uint64_t doc_name_count = 0;
+        uint8_t build_tree_byte = 0;
+        uint8_t has_method_byte = 0;
+        status = read_output_uint32(&decoder->reader, &name_id);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_program_decoder_resolve_name(decoder, name_id, &definition->name);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = read_output_uint32(&decoder->reader, &definition->package_module);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_read_varuint(&decoder->reader, &text_count);
+        }
+        if (status == SXML_STATUS_OK && text_count > 1000000U) {
+            status = SXML_STATUS_MALFORMED_INPUT;
+        }
+        if (status == SXML_STATUS_OK && text_count > 0) {
+            void *texts_memory = NULL;
+            status = allocate_array(
+                made->arena,
+                (array_request){.element_count = (size_t)text_count,
+                                .element_size = sizeof(sxml_serialization_parameter_text),
+                                .alignment = alignof(sxml_serialization_parameter_text)},
+                &texts_memory);
+            if (status == SXML_STATUS_OK) {
+                definition->texts = (sxml_serialization_parameter_text *)texts_memory;
+                definition->text_count = (size_t)text_count;
+                for (size_t text_index = 0;
+                     status == SXML_STATUS_OK && text_index < (size_t)text_count;
+                     text_index += 1U) {
+                    sxml_byte_view param_name = {.bytes = NULL, .byte_count = 0};
+                    sxml_byte_view param_value = {.bytes = NULL, .byte_count = 0};
+                    uint8_t is_exi_byte = 0;
+                    status = sxml_binary_read_view(&decoder->reader, &param_name);
+                    if (status == SXML_STATUS_OK) {
+                        status = sxml_binary_read_view(&decoder->reader, &param_value);
+                    }
+                    if (status == SXML_STATUS_OK) {
+                        status = sxml_binary_read_uint8(&decoder->reader, &is_exi_byte);
+                    }
+                    if (status == SXML_STATUS_OK) {
+                        status = copy_arena_text(made->arena, param_name,
+                                                 &definition->texts[text_index].parameter_name);
+                    }
+                    if (status == SXML_STATUS_OK) {
+                        status = copy_arena_text(made->arena, param_value,
+                                                 &definition->texts[text_index].parameter_value);
+                    }
+                    definition->texts[text_index].is_exi_parameter = is_exi_byte != 0;
+                }
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_read_uint8(&decoder->reader, &has_doc_byte);
+        }
+        definition->has_parameter_document = has_doc_byte != 0;
+        if (status == SXML_STATUS_OK && definition->has_parameter_document) {
+            status = make_reader(processor, &definition->document_reader);
+            if (status == SXML_STATUS_OK) {
+                status = sxml_program_decode_serialization_parameters(
+                    decoder, definition->document_reader, &definition->document_parameters);
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_read_varuint(&decoder->reader, &doc_name_count);
+        }
+        if (status == SXML_STATUS_OK && doc_name_count > 1000000U) {
+            status = SXML_STATUS_MALFORMED_INPUT;
+        }
+        if (status == SXML_STATUS_OK && doc_name_count > 0) {
+            void *names_memory = NULL;
+            status = allocate_array(made->arena,
+                                    (array_request){.element_count = (size_t)doc_name_count,
+                                                    .element_size = sizeof(sxml_byte_view),
+                                                    .alignment = alignof(sxml_byte_view)},
+                                    &names_memory);
+            if (status == SXML_STATUS_OK) {
+                definition->document_names = (sxml_byte_view *)names_memory;
+                definition->document_name_count = (size_t)doc_name_count;
+                for (size_t doc_name_index = 0;
+                     status == SXML_STATUS_OK && doc_name_index < (size_t)doc_name_count;
+                     doc_name_index += 1U) {
+                    sxml_byte_view name_text = {.bytes = NULL, .byte_count = 0};
+                    status = sxml_binary_read_view(&decoder->reader, &name_text);
+                    if (status == SXML_STATUS_OK) {
+                        status = copy_arena_text(made->arena, name_text,
+                                                 &definition->document_names[doc_name_index]);
+                    }
+                }
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = decode_character_map_view(decoder, made->arena, &definition->mappings);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_read_uint8(&decoder->reader, &build_tree_byte);
+        }
+        if (status == SXML_STATUS_OK && build_tree_byte > (uint8_t)SXML_SERIALIZATION_FLAG_YES) {
+            status = SXML_STATUS_MALFORMED_INPUT;
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_read_uint8(&decoder->reader, &has_method_byte);
+        }
+        definition->definition.build_tree = (sxml_serialization_flag)build_tree_byte;
+        definition->definition.has_serialization_method = has_method_byte != 0;
+        if (status == SXML_STATUS_OK) {
+            status = make_reader(processor, &definition->reader);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_program_decode_serialization_parameters(
+                decoder, definition->reader, &definition->definition.serialization_parameters);
+        }
+    }
+
+    /* 3. Compiled xsl:result-document instructions. */
+    uint64_t inst_count = 0;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_binary_read_varuint(&decoder->reader, &inst_count);
+    }
+    if (status == SXML_STATUS_OK && inst_count > 1000000U) {
+        status = SXML_STATUS_MALFORMED_INPUT;
+    }
+    if (status == SXML_STATUS_OK && inst_count > 0) {
+        void *insts_memory = NULL;
+        status = allocate_array(made->arena,
+                                (array_request){.element_count = (size_t)inst_count,
+                                                .element_size = sizeof(compiled_instruction),
+                                                .alignment = alignof(compiled_instruction)},
+                                &insts_memory);
+        if (status == SXML_STATUS_OK) {
+            made->instructions = (compiled_instruction *)insts_memory;
+            memset(made->instructions, 0, (size_t)inst_count * sizeof(compiled_instruction));
+            made->instruction_count = (size_t)inst_count;
+        }
+    }
+    for (size_t inst_index = 0; status == SXML_STATUS_OK && inst_index < made->instruction_count;
+         inst_index += 1U) {
+        compiled_instruction *instruction = &made->instructions[inst_index];
+        uint64_t binding_count = 0;
+        sxml_byte_view base_uri = {.bytes = NULL, .byte_count = 0};
+        status = read_output_uint32(&decoder->reader, &instruction->node.value);
+        if (status == SXML_STATUS_OK && inst_index > 0 &&
+            instruction->node.value <= made->instructions[inst_index - 1U].node.value) {
+            status = SXML_STATUS_MALFORMED_INPUT;
+        }
+        if (status == SXML_STATUS_OK) {
+            status = read_output_uint32(&decoder->reader, &instruction->package_module);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = read_output_uint32(&decoder->reader, &instruction->attribute_count);
+        }
+        if (status == SXML_STATUS_OK && instruction->attribute_count > SERIALIZATION_ATTRIBUTE_COUNT) {
+            status = SXML_STATUS_MALFORMED_INPUT;
+        }
+        for (uint32_t attr_index = 0;
+             status == SXML_STATUS_OK && attr_index < instruction->attribute_count;
+             attr_index += 1U) {
+            status = sxml_binary_read_uint8(&decoder->reader,
+                                            &instruction->attribute_numbers[attr_index]);
+            if (status == SXML_STATUS_OK &&
+                instruction->attribute_numbers[attr_index] >= SERIALIZATION_ATTRIBUTE_COUNT) {
+                status = SXML_STATUS_MALFORMED_INPUT;
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_read_varuint(&decoder->reader, &binding_count);
+        }
+        if (status == SXML_STATUS_OK && binding_count > 1000000U) {
+            status = SXML_STATUS_MALFORMED_INPUT;
+        }
+        if (status == SXML_STATUS_OK && binding_count > 0) {
+            void *bindings_memory = NULL;
+            status = allocate_array(made->arena,
+                                    (array_request){.element_count = (size_t)binding_count,
+                                                    .element_size = sizeof(sxml_namespace_binding),
+                                                    .alignment = alignof(sxml_namespace_binding)},
+                                    &bindings_memory);
+            if (status == SXML_STATUS_OK) {
+                sxml_namespace_binding *bindings = (sxml_namespace_binding *)bindings_memory;
+                for (size_t binding_index = 0;
+                     status == SXML_STATUS_OK && binding_index < (size_t)binding_count;
+                     binding_index += 1U) {
+                    uint32_t prefix_id = 0;
+                    uint32_t uri_id = 0;
+                    status = read_output_uint32(&decoder->reader, &prefix_id);
+                    if (status == SXML_STATUS_OK) {
+                        status = read_output_uint32(&decoder->reader, &uri_id);
+                    }
+                    if (status == SXML_STATUS_OK) {
+                        status = sxml_program_decoder_resolve_prefix(
+                            decoder, prefix_id, &bindings[binding_index].namespace_prefix);
+                    }
+                    if (status == SXML_STATUS_OK) {
+                        status = sxml_program_decoder_resolve_uri(
+                            decoder, uri_id, &bindings[binding_index].namespace_uri);
+                    }
+                }
+                if (status == SXML_STATUS_OK) {
+                    instruction->namespace_bindings = (sxml_namespace_binding_view){
+                        .namespace_bindings = bindings,
+                        .namespace_binding_count = (size_t)binding_count};
+                }
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_read_view(&decoder->reader, &base_uri);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = copy_arena_text(made->arena, base_uri, &instruction->static_base_uri);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = decode_character_map_view(decoder, made->arena, &instruction->mappings);
+        }
+    }
+
+    if (status != SXML_STATUS_OK) {
+        sxml_xslt_stylesheet_outputs_destroy(made);
+        return status;
+    }
+    *outputs = made;
     return SXML_STATUS_OK;
 }

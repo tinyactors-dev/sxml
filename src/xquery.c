@@ -32,6 +32,7 @@
 #include "sxml/xquery.h"
 
 #include "processor_internal.h"
+#include "program_internal.h"
 #include "serialize_internal.h"
 #include "xpath_api_internal.h"
 #include "xpath_ast_internal.h"
@@ -736,4 +737,68 @@ sxml_xquery_query_get_serialization_parameters(const sxml_xquery_query *query) {
         parameters.version = SXML_BYTE_VIEW_FROM_LITERAL("1.1");
     }
     return parameters;
+}
+
+/* ------------------------------------------- Precompiled program hooks */
+
+sxml_processor *sxml_xquery_query_get_processor(const sxml_xquery_query *query) {
+    return query != NULL ? query->processor : NULL;
+}
+
+const sxml_ir_unit *sxml_xquery_query_get_unit(const sxml_xquery_query *query) {
+    return query != NULL ? query->unit : NULL;
+}
+
+sxml_xquery_revalidation_mode
+sxml_xquery_query_get_revalidation_mode(const sxml_xquery_query *query) {
+    return query != NULL ? query->revalidation_mode : SXML_XQUERY_REVALIDATION_SKIP;
+}
+
+bool sxml_xquery_query_has_serialization_parameters(const sxml_xquery_query *query) {
+    return query != NULL && query->parameter_reader != NULL;
+}
+
+sxml_status sxml_xquery_query_create_from_unit(sxml_allocator allocator,
+                                               const sxml_xquery_loaded_query *loaded,
+                                               sxml_xquery_query **query) {
+    if (loaded == NULL || loaded->processor == NULL || loaded->unit == NULL || query == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_processor *processor = loaded->processor;
+    void *memory = NULL;
+    sxml_status status = sxml_allocator_allocate(
+        allocator,
+        (sxml_allocation_request){.byte_count = sizeof(sxml_xquery_query),
+                                  .alignment = alignof(sxml_xquery_query)},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_xquery_function_table functions = {.host_table = {.state = NULL, .operations = NULL},
+                                            .library = NULL};
+    status = sxml_xquery_function_table_initialize(
+        &functions, &(sxml_xpath_static_context){
+                        .item_heap = processor->item_heap,
+                        .allocator = processor->allocator,
+                        .function_table = sxml_processor_get_function_table(processor)});
+    if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(allocator, memory);
+        return status;
+    }
+    sxml_xquery_query *new_query = (sxml_xquery_query *)memory;
+    *new_query = (sxml_xquery_query){
+        .processor = processor,
+        .creating_allocator = allocator,
+        .unit = loaded->unit,
+        .parameter_reader = loaded->parameter_reader,
+        .serialization_parameters = loaded->serialization_parameters,
+        .functions = functions,
+        .function_table = {.state = NULL, .operations = NULL},
+        .revalidation_mode = loaded->revalidation_mode,
+    };
+    new_query->function_table = sxml_xquery_function_table_as_table(&new_query->functions);
+    sxml_processor_note_program(processor,
+                                sxml_processor_unit_reads_source_locations(processor, loaded->unit));
+    *query = new_query;
+    return SXML_STATUS_OK;
 }

@@ -1831,6 +1831,9 @@ struct sxml_ir_unit {
     sxml_ir_module *modules;
     uint32_t module_count;
     uint32_t module_capacity;
+    /* Arena owning strings decoded from binary containers (such as RAISE
+       error codes and descriptions); NULL for freshly compiled units. */
+    sxml_arena *owned_text_arena;
 
     /* All zero: what the accessors return for index 0 or an index out of
        range, so they need no array (arrays are allocated on first add). */
@@ -1962,6 +1965,18 @@ SXML_NODISCARD sxml_status sxml_ir_unit_add_constant(
    none: call once, before sealing). */
 SXML_NODISCARD sxml_status sxml_ir_unit_set_static_namespaces(
     sxml_ir_unit *unit, sxml_namespace_binding_view bindings);
+
+/* Sets unit->static_namespaces directly to an existing slice of
+   unit->namespace_bindings (used when loading a serialized unit whose
+   namespace_bindings array was restored whole). */
+SXML_NODISCARD sxml_status sxml_ir_unit_set_static_namespaces_list(
+    sxml_ir_unit *unit, sxml_ir_namespace_binding_list list);
+
+/* Copies text into unit->owned_text_arena (allocated lazily) so decoded
+   static-string views (such as RAISE error codes and descriptions) live
+   until sxml_ir_unit_finalize. */
+SXML_NODISCARD sxml_status sxml_ir_unit_intern_text(sxml_ir_unit *unit, sxml_byte_view text,
+                                                    sxml_byte_view *copied);
 
 /* Copies context's views (names, property texts and URIs) into the unit
    as the decimal formats and collations of its static context. Call at

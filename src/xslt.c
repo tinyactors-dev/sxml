@@ -43,6 +43,7 @@
 #include "memory_internal.h"
 #include "function_library_parts_internal.h"
 #include "processor_internal.h"
+#include "program_internal.h"
 #include "xdm_internal.h"
 #include "xpath_api_internal.h"
 #include "xslt_ast_internal.h"
@@ -1508,4 +1509,70 @@ bool sxml_xslt_stylesheet_holds_text(const sxml_xslt_stylesheet *stylesheet, sxm
         }
     }
     return false;
+}
+
+/* ------------------------------------------- Precompiled program hooks */
+
+void sxml_xslt_stylesheet_get_snapshot(const sxml_xslt_stylesheet *stylesheet,
+                                       sxml_xslt_stylesheet_snapshot *snapshot) {
+    if (stylesheet == NULL || snapshot == NULL) {
+        return;
+    }
+    *snapshot = (sxml_xslt_stylesheet_snapshot){
+        .processor = stylesheet->processor,
+        .unit = stylesheet->unit,
+        .manifest = &stylesheet->manifest,
+        .outputs = stylesheet->outputs,
+        .static_parameters = stylesheet->static_parameters,
+        .static_parameter_count = stylesheet->static_parameter_count,
+        .whitespace_rules = &stylesheet->whitespace_rules,
+        .prefers_xml_for_xhtml = stylesheet->prefers_xml_for_xhtml,
+    };
+}
+
+sxml_status sxml_xslt_stylesheet_create_from_loaded(sxml_allocator allocator,
+                                                    sxml_xslt_loaded_stylesheet *loaded,
+                                                    sxml_xslt_stylesheet **stylesheet) {
+    if (loaded == NULL || loaded->processor == NULL || loaded->unit == NULL ||
+        loaded->outputs == NULL || stylesheet == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_processor *processor = loaded->processor;
+    void *memory = NULL;
+    sxml_status status = sxml_allocator_allocate(
+        allocator,
+        (sxml_allocation_request){.byte_count = sizeof(sxml_xslt_stylesheet),
+                                  .alignment = alignof(sxml_xslt_stylesheet)},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_function_library *function_library = NULL;
+    status = sxml_function_library_create(
+        processor->allocator,
+        &(sxml_function_library_configuration){
+            .allocator = processor->allocator,
+            .item_heap = processor->item_heap,
+            .parts = *sxml_function_library_xslt_parts()},
+        &function_library);
+    if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(allocator, memory);
+        return status;
+    }
+    const sxml_xslt_stylesheet assembled = {
+        .processor = processor,
+        .creating_allocator = allocator,
+        .unit = loaded->unit,
+        .manifest = loaded->manifest,
+        .outputs = loaded->outputs,
+        .function_library = function_library,
+        .static_parameters = loaded->static_parameters,
+        .static_parameter_count = loaded->static_parameter_count,
+        .whitespace_rules = loaded->whitespace_rules,
+        .prefers_xml_for_xhtml = loaded->prefers_xml_for_xhtml,
+    };
+    *stylesheet = sxml_stylesheet_place(
+        (sxml_memory_view){.bytes = memory, .byte_count = sizeof(sxml_xslt_stylesheet)},
+        &assembled);
+    return SXML_STATUS_OK;
 }
