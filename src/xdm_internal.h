@@ -698,7 +698,7 @@ typedef struct sxml_string_slice_request {
     size_t byte_offset;
     size_t byte_count;
     bool has_codepoint_count;
-    uint64_t codepoint_count;
+    size_t codepoint_count;
     bool is_ascii;
 } sxml_string_slice_request;
 

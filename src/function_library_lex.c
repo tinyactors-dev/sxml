@@ -722,7 +722,7 @@ typedef struct lex_slice_span {
     size_t start_byte;
     size_t end_byte;
     bool has_codepoint_count;
-    uint64_t codepoint_count;
+    size_t codepoint_count;
 } lex_slice_span;
 
 static sxml_status lex_make_text_slice(sxml_item_heap *item_heap,
@@ -1010,7 +1010,7 @@ static sxml_status lex_execute_tokenize_xml(
         const sxml_byte_view matched_bytes = {
             .bytes = utf8.bytes + byte_offset,
             .byte_count = match.end_byte_offset - byte_offset};
-        const uint64_t token_codepoints =
+        const size_t token_codepoints =
             request->text_string.is_ascii
                 ? matched_bytes.byte_count
                 : lex_count_codepoints(matched_bytes);
@@ -1186,7 +1186,7 @@ static sxml_status lex_execute_tokenize(const sxml_function_call *call,
         const sxml_byte_view matched_bytes = {
             .bytes = utf8.bytes + byte_offset,
             .byte_count = match.end_byte_offset - byte_offset};
-        const uint64_t token_codepoints =
+        const size_t token_codepoints =
             request->text_string.is_ascii
                 ? matched_bytes.byte_count
                 : lex_count_codepoints(matched_bytes);
@@ -1329,7 +1329,7 @@ static sxml_status lex_execute_next(const sxml_function_call *call,
         const sxml_byte_view matched_bytes = {
             .bytes = utf8.bytes + byte_offset,
             .byte_count = match.end_byte_offset - byte_offset};
-        const uint64_t token_codepoints =
+        const size_t token_codepoints =
             request->text_string.is_ascii
                 ? matched_bytes.byte_count
                 : lex_count_codepoints(matched_bytes);
@@ -1649,7 +1649,7 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
     size_t byte_offset = start_byte;
     size_t contiguous_start = start_byte;
     bool used_buffer = false;
-    uint64_t codepoint_offset =
+    size_t codepoint_offset =
         start_byte >= utf8.byte_count ? request->text_string.codepoint_count + 1U
                                       : request->start_codepoint;
     uint32_t current_mode = request->start_mode_index;
@@ -1661,8 +1661,8 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
     const sxml_lex_compiled_rule *trigger_rule = NULL;
     size_t trigger_start_byte = 0;
     size_t trigger_end_byte = 0;
-    uint64_t trigger_start_cp = 0;
-    uint64_t trigger_end_cp = 0;
+    size_t trigger_start_cp = 0;
+    size_t trigger_end_cp = 0;
     uint64_t tokens_since_charge = 0;
 
     while (status == SXML_STATUS_OK && byte_offset < utf8.byte_count) {
@@ -1689,7 +1689,7 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
         const sxml_byte_view matched_bytes = {
             .bytes = utf8.bytes + byte_offset,
             .byte_count = match.end_byte_offset - byte_offset};
-        const uint64_t token_codepoints =
+        const size_t token_codepoints =
             request->text_string.is_ascii
                 ? matched_bytes.byte_count
                 : lex_count_codepoints(matched_bytes);
@@ -1791,7 +1791,7 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
             if (status == SXML_STATUS_OK) {
                 const sxml_byte_view view = {.bytes = buffer.bytes,
                                              .byte_count = buffer.byte_count};
-                const uint64_t codepoint_count =
+                const size_t codepoint_count =
                     buffer.is_ascii ? buffer.byte_count
                                     : lex_count_codepoints(view);
                 status = sxml_atomic_item_make_validated_string(

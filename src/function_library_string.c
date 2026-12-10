@@ -500,7 +500,7 @@ static sxml_status call_substring(const sxml_function_call *call,
                                      .byte_offset = start_byte,
                                      .byte_count = end_byte - start_byte,
                                      .has_codepoint_count = true,
-                                     .codepoint_count = end_index - positions.first_index,
+                                     .codepoint_count = (size_t)(end_index - positions.first_index),
                                      .is_ascii = value.is_ascii},
         &sliced);
     if (status == SXML_STATUS_OK) {

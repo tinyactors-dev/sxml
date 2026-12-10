@@ -1170,7 +1170,7 @@ static sxml_status sxml_atomic_item_make_string(
 
 /* Computes codepoint_count and is_ascii for already-validated UTF-8 bytes. */
 static sxml_string sxml_validated_utf8_metrics(sxml_byte_view utf8) {
-    uint64_t codepoint_count = 0;
+    size_t codepoint_count = 0;
     uint8_t high_bits = 0;
     for (size_t byte_index = 0; byte_index < utf8.byte_count; byte_index += 1) {
         const uint8_t byte = utf8.bytes[byte_index];
