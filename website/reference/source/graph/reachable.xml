@@ -1,11 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="graph:reachable">
   <summary>Returns every vertex reachable from one or more root vertices in a directed adjacency map, in deterministic traversal order.</summary>
   <usage>Use it for dead-code elimination from entry points, reverse-postorder basic block scheduling (`order: "rpo"`), postorder traversal (`order: "postorder"`), or strict transitive closure (`include-roots: false()`).</usage>
   <example>
     <title>Reachable functions in reverse postorder</title>
     <expression>graph:reachable({ "entry": ("then", "else"), "then": "merge", "else": "merge", "dead": "merge" }, "entry", { "order": "rpo" })</expression>
-    <result>("entry", "then", "else", "merge")</result>
+    <result>("entry", "else", "then", "merge")</result>
   </example>
   <example>
     <title>Excluding the starting roots</title>

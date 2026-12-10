@@ -309,7 +309,7 @@ typedef struct sxml_query_run {
     /* The prefixes of the optional features' functions, in scope for
        every query: bin, file, sxml and tree-sitter (D198, D200, D285,
        D307). */
-    sxml_namespace_binding feature_namespaces[5];
+    sxml_namespace_binding feature_namespaces[8];
     size_t feature_namespace_count;
     /* The working directory's file URI, file:///DIRECTORY/, owned; empty
        when the working directory is unknown (packet 7.10b). */

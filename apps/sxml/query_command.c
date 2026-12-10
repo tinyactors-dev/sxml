@@ -1127,7 +1127,7 @@ static sxml_source_location_policy sxml_query_location_policy(
 
 /* The most optional features a run names: every feature of
    sxml_all_optional_features and EXPath File. */
-#define SXML_QUERY_FEATURE_CAPACITY ((size_t)16)
+#define SXML_QUERY_FEATURE_CAPACITY ((size_t)24)
 
 /* Whether the command was given --allow-file-access (false for a command
    without the option). */
@@ -1196,6 +1196,15 @@ static sxml_status sxml_query_bind_feature_namespaces(sxml_query_run *run) {
                 .namespace_prefix = prefix,
                 .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_EXI)};
             run->feature_namespace_count = 5;
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_name_pool_intern_namespace_prefix(name_pool, SXML_TEXT("graph"), &prefix);
+        if (status == SXML_STATUS_OK) {
+            run->feature_namespaces[5] = (sxml_namespace_binding){
+                .namespace_prefix = prefix,
+                .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_GRAPH)};
+            run->feature_namespace_count = 6;
         }
     }
     return status;

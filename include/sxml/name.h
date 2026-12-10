@@ -120,8 +120,14 @@ typedef enum sxml_well_known_namespace {
        EXI datatypes (EXI 1.0, section 7.4, Appendix C; D333). Added after
        the freeze (D99). */
     SXML_NAMESPACE_EXI_FORMAT = 19,
+    /* urn:sxml:graph, "graph": deterministic graph and dataflow functions
+       (graph:transpose, graph:reachable, graph:topological-sort,
+       graph:scc, graph:dominators, graph:dominates, graph:shortest-path,
+       graph:fixpoint) and their errors (D338). Added after the freeze
+       (D99). */
+    SXML_NAMESPACE_GRAPH = 20,
     /* One more than the largest well-known namespace. */
-    SXML_NAMESPACE_WELL_KNOWN_COUNT = 20,
+    SXML_NAMESPACE_WELL_KNOWN_COUNT = 21,
 } sxml_well_known_namespace;
 
 /*

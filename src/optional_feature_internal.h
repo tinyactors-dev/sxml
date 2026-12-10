@@ -115,6 +115,9 @@ typedef enum sxml_optional_feature_kind {
        schemas of sxml_processor_exi_schema_resolver as its state;
        operations is that view. */
     SXML_OPTIONAL_FEATURE_KIND_EXI,
+    /* sxml_graph_feature: graph:* functions in urn:sxml:graph
+       (src/function_library_graph.c, D338); operations is that view. */
+    SXML_OPTIONAL_FEATURE_KIND_GRAPH,
     SXML_OPTIONAL_FEATURE_KIND_COUNT,
 } sxml_optional_feature_kind;
 
@@ -289,3 +292,5 @@ extern const sxml_optional_feature_definition sxml_builtin_schemas_feature_defin
 extern const sxml_optional_feature_definition sxml_source_code_feature_definition;
 /* EXI (src/function_library_exi.c). */
 extern const sxml_optional_feature_definition sxml_exi_feature_definition;
+/* Graph algorithms (src/function_library_graph.c, D338). */
+extern const sxml_optional_feature_definition sxml_graph_feature_definition;

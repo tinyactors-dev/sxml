@@ -34,7 +34,7 @@ static const sxml_byte_view sxml_qt4_empty_text = {.bytes = NULL,
 
 /* The most optional features a test's processor names: every feature of
    sxml_all_optional_features and EXPath File for a sandpit (D200). */
-#define SXML_QT4_FEATURE_CAPACITY ((size_t)16)
+#define SXML_QT4_FEATURE_CAPACITY ((size_t)24)
 
 /* As sxml check and sxml xpath: entity expansion is bounded. */
 enum { SXML_QT4_MAXIMUM_EXPANSION_BYTE_COUNT = 4 * 1024 * 1024 };

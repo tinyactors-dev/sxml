@@ -736,6 +736,14 @@ SXML_EXPORT sxml_optional_feature sxml_expath_binary_feature(void);
 SXML_EXPORT sxml_optional_feature sxml_exi_feature(void);
 
 /*
+ * Graph algorithms in urn:sxml:graph: graph:transpose, graph:reachable,
+ * graph:topological-sort, graph:scc, graph:dominators, graph:dominates,
+ * graph:shortest-path, and graph:fixpoint. Without it the functions are
+ * absent (XPST0017). Its name is "graph" (D338).
+ */
+SXML_EXPORT sxml_optional_feature sxml_graph_feature(void);
+
+/*
  * The HTML parser (HTML Living Standard, 13.2): fn:parse-html and
  * fn:html-doc (F&O 4.0, 17.3), which build trees in the XHTML, SVG and
  * MathML namespaces. Without it both functions are absent (XPST0017).
