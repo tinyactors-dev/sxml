@@ -13,28 +13,8 @@ sealed class SchemaDocument {
     class Resolved(val uri: String) : SchemaDocument()
 }
 
-/** How the validation root is assessed (XSD 1.1 Part 1, 5.2): [STRICT]
- *  needs a global declaration for it; [LAX] does not. In the order of
- *  sxml_validation_mode. */
-enum class ValidationMode {
-    STRICT,
-    LAX,
-}
-
-/** The validity of the validation root (Part 1, 3.3.5.1), in the order of
- *  sxml_validity. */
-enum class Validity {
-    VALID,
-    INVALID,
-    NOT_KNOWN,
-    ;
-
-    internal companion object {
-        fun of(number: Int): Validity = entries.getOrElse(number) { INVALID }
-    }
-}
-
 /** One error of a compilation or validation (XSD 1.1 Part 1, appendix C).
+ *  [ValidationMode] and [Validity] are generated in Generated.kt.
  *
  * @property code the constraint name, such as `cvc-complex-type.2.4`.
  * @property sourceName the schema document's URI, or the instance's. */

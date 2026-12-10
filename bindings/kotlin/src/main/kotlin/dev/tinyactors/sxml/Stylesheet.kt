@@ -1,15 +1,7 @@
 package dev.tinyactors.sxml
 
-/** How a result reaches you (XSLT 4.0, 2.4.6): [SERIALIZED] as a string,
- *  [RAW] as the value the stylesheet made, [TREE] as one document node.
- *  The numbers are sxml_xslt_result_delivery's. */
-enum class ResultDelivery(internal val number: Int) {
-    SERIALIZED(3),
-    RAW(1),
-    TREE(2),
-}
-
-/** The initial mode of a transformation (XSLT 4.0, 2.4.3). */
+/** The initial mode of a transformation (XSLT 4.0, 2.4.3).
+ *  [ResultDelivery] is generated in Generated.kt from bindings/host/api.xml. */
 sealed class InitialMode {
     /** A mode by NCName or Q{uri}local. */
     class Named(val name: String) : InitialMode()

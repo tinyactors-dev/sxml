@@ -1,35 +1,6 @@
 // The errors of the Swift package (D238): SxmlError for a failure in sxml,
-// SxmlUsageError for a misuse of the package. Golden:
-// bindings/javascript/src/index.ts, "Errors".
-
-/// The status of a failure (include/sxml/status.h), by the names of
-/// `sxml_status` without the `SXML_STATUS_` prefix.
-public enum Status: String, Sendable, CaseIterable {
-    case ok = "OK"
-    case invalidArgument = "INVALID_ARGUMENT"
-    case insufficientMemory = "INSUFFICIENT_MEMORY"
-    case misalignedMemory = "MISALIGNED_MEMORY"
-    case capacityExceeded = "CAPACITY_EXCEEDED"
-    case limitExceeded = "LIMIT_EXCEEDED"
-    case outOfMemory = "OUT_OF_MEMORY"
-    case arithmeticOverflow = "ARITHMETIC_OVERFLOW"
-    case indexOutOfRange = "INDEX_OUT_OF_RANGE"
-    case unexpectedEndOfInput = "UNEXPECTED_END_OF_INPUT"
-    case malformedInput = "MALFORMED_INPUT"
-    case invalidUTF8 = "INVALID_UTF8"
-    case unsupportedFeature = "UNSUPPORTED_FEATURE"
-    case inputOutputFailed = "INPUT_OUTPUT_FAILED"
-    case staticError = "STATIC_ERROR"
-    case dynamicError = "DYNAMIC_ERROR"
-    case typeError = "TYPE_ERROR"
-    /// A name this package does not know (the set is closed; it cannot
-    /// happen unless the library is newer than the package).
-    case unknown = "UNKNOWN"
-
-    /// The name as `sxml_status_name` gives it without its prefix, such
-    /// as "DYNAMIC_ERROR".
-    public var name: String { rawValue }
-}
+// SxmlUsageError for a misuse of the package. Status is generated in
+// Generated.swift from bindings/host/api.xml.
 
 /// A failure in sxml: a static, dynamic or type error of an expression
 /// (with its error code), a document that is not well-formed, a limit, or

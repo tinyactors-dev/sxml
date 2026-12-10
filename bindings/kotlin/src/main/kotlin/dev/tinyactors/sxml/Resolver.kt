@@ -1,34 +1,7 @@
 package dev.tinyactors.sxml
 
-/**
- * What a resource request is for: `sxml_resource_kind`
- * (include/sxml/processor.h), in its order. The JavaScript package's
- * `ResourceKind` names the same kinds (`'xml-document'` is [XML_DOCUMENT]).
- */
-enum class ResourceKind {
-    XML_DOCUMENT,
-    TEXT,
-    BINARY,
-    COLLECTION,
-    URI_COLLECTION,
-    XQUERY_MODULE,
-    XSLT_MODULE,
-    XSLT_PACKAGE,
-    SCHEMA_DOCUMENT,
-    EXTERNAL_ENTITY,
-    TIMEZONE_DATA,
-    COLLATION_DATA,
-    LOCALE_DATA,
-    FULL_TEXT_STOP_WORDS,
-    FULL_TEXT_THESAURUS,
-    ;
-
-    internal companion object {
-        fun of(number: Int): ResourceKind = entries.getOrElse(number) { XML_DOCUMENT }
-    }
-}
-
-/** A resource sxml asks for: fn:doc, fn:unparsed-text, a module, data. */
+/** A resource sxml asks for: fn:doc, fn:unparsed-text, a module, data.
+ *  [ResourceKind] is generated in Generated.kt from bindings/host/api.xml. */
 data class ResourceRequest(
     val kind: ResourceKind,
     /** The URI reference as written, before resolution. */

@@ -46,12 +46,12 @@ internal class SideResult(
     }
 
     companion object {
-        /** sxml_host_side_result_kind. */
-        const val UPDATED_TREE = 0
-        const val PUT_DOCUMENT = 1
-        const val RESULT_DOCUMENT = 2
-        const val MESSAGE = 3
-        const val SCHEMA_REPORT = 4
+        /** sxml_host_side_result_kind (generated in Generated.kt). */
+        const val UPDATED_TREE = SideResultKind.UPDATED_TREE
+        const val PUT_DOCUMENT = SideResultKind.PUT_DOCUMENT
+        const val RESULT_DOCUMENT = SideResultKind.RESULT_DOCUMENT
+        const val MESSAGE = SideResultKind.MESSAGE
+        const val SCHEMA_REPORT = SideResultKind.SCHEMA_REPORT
     }
 }
 

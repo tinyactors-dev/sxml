@@ -1,17 +1,6 @@
-// XSLT 4.0 (include/sxml/xslt.h; D216, D238). Golden:
-// bindings/javascript/src/index.ts (compileStylesheet, Stylesheet).
+// XSLT 4.0 (include/sxml/xslt.h; D216, D238). ResultDelivery is generated
+// in Generated.swift from bindings/host/api.xml.
 internal import CSxmlHost
-
-/// How a result reaches you (XSLT 4.0, 2.4.6), by the values of
-/// `sxml_xslt_result_delivery`.
-public enum ResultDelivery: UInt32, Sendable, CaseIterable {
-    /// As the value the stylesheet made.
-    case raw = 1
-    /// As one document node.
-    case tree = 2
-    /// As text, by the output definition.
-    case serialized = 3
-}
 
 /// The initial mode of a transformation (XSLT 4.0, 2.4.3): a mode by
 /// NCName or Q{uri}local, or the unnamed mode. A string literal names a

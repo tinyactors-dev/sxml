@@ -107,6 +107,16 @@ try {
         `--param=js_described=${jsonPaths['sxml_javascript.api.json']}`,
       ],
     },
+    {
+      name: 'kotlin',
+      path: 'bindings/kotlin/src/main/kotlin/dev/tinyactors/sxml/Generated.kt',
+      extra: [],
+    },
+    {
+      name: 'swift',
+      path: 'bindings/swift/Sources/Sxml/Generated.swift',
+      extra: [],
+    },
   ];
 
   let stale = 0;

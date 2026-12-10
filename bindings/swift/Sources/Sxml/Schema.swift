@@ -31,23 +31,8 @@ public struct SchemaError: Error, CustomStringConvertible, Sendable {
     public var description: String { error.message }
 }
 
-/// How the validation root is validated (XSD 1.1 Part 1, 5.2), by the
-/// values of `sxml_validation_mode`.
-public enum ValidationMode: UInt32, Sendable, CaseIterable {
-    /// The root needs a global declaration.
-    case strict = 0
-    case lax = 1
-}
-
-/// The validity of the validation root (Part 1, 3.3.5.1), by the names of
-/// the JavaScript package.
-public enum Validity: String, Sendable, CaseIterable {
-    case valid = "valid"
-    case invalid = "invalid"
-    case notKnown = "not-known"
-}
-
-/// What a validation found.
+/// What a validation found. ValidationMode and Validity are generated in
+/// Generated.swift from bindings/host/api.xml.
 public struct ValidationResult {
     public let validity: Validity
     /// Every error found, in order; empty when valid.
