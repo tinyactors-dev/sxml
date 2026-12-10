@@ -2037,7 +2037,7 @@ static const sxml_function_parameter emptiness_parameters[] = {
     SXML_REQUIRED_PARAMETER("value", "item()*"),
 };
 
-static const sxml_native_function vacuous_function = {
+const sxml_native_function sxml_xslt_vacuous_function = {
     .function_namespace = SXML_NAMESPACE_NONE,
     .properties = 0,
     .local_name = SXML_BYTE_VIEW_INITIALIZER("vacuous"),
@@ -2046,7 +2046,7 @@ static const sxml_native_function vacuous_function = {
     .call = call_vacuous,
     .resumable_body = NULL};
 
-static const sxml_native_function remove_deemed_empty_function = {
+const sxml_native_function sxml_xslt_remove_deemed_empty_function = {
     .function_namespace = SXML_NAMESPACE_NONE,
     .properties = 0,
     .local_name = SXML_BYTE_VIEW_INITIALIZER("remove-deemed-empty"),
@@ -2078,7 +2078,7 @@ static sxml_status continue_where_populated(sxml_xpath_lowering_machine *machine
     const sxml_status status =
         bind_native(machine->state,
                     (native_request){.block = frame->block,
-                                     .native_function = &remove_deemed_empty_function,
+                                     .native_function = &sxml_xslt_remove_deemed_empty_function,
                                      .argument = locals->value},
                     &populated);
     if (status != SXML_STATUS_OK) {
@@ -2162,7 +2162,7 @@ static sxml_status start_conditional_content(sxml_xpath_lowering_machine *machin
     if (status == SXML_STATUS_OK) {
         status = bind_native(lowerer,
                              (native_request){.block = frame->block,
-                                              .native_function = &vacuous_function,
+                                              .native_function = &sxml_xslt_vacuous_function,
                                               .argument = locals->ordinary},
                              &locals->is_vacuous);
     }
@@ -2742,7 +2742,7 @@ static const sxml_function_parameter message_parameters[] = {
     SXML_REQUIRED_PARAMETER("code", "item()*"),
 };
 
-static const sxml_native_function error_code_function = {
+const sxml_native_function sxml_xslt_error_code_function = {
     .function_namespace = SXML_NAMESPACE_NONE,
     .properties = 0,
     .local_name = SXML_BYTE_VIEW_INITIALIZER("error-code"),
@@ -2764,7 +2764,7 @@ static sxml_status call_assertions_enabled(const sxml_function_call *call,
     return SXML_STATUS_OK;
 }
 
-static const sxml_native_function assertions_enabled_function = {
+const sxml_native_function sxml_xslt_assertions_enabled_function = {
     .function_namespace = SXML_NAMESPACE_NONE,
     /* Reads the unit evaluation's extension: never folded. */
     .properties = SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT,
@@ -2774,7 +2774,7 @@ static const sxml_native_function assertions_enabled_function = {
     .call = call_assertions_enabled,
     .resumable_body = NULL};
 
-static const sxml_native_function xslt_message_function = {
+const sxml_native_function sxml_xslt_message_function = {
     .function_namespace = SXML_NAMESPACE_NONE,
     .properties = 0,
     .local_name = SXML_BYTE_VIEW_INITIALIZER("xslt-message"),
@@ -2952,7 +2952,7 @@ static sxml_status bind_computed_error_code(sxml_xpath_lowerer *lowerer,
     }
     return bind_native_call(lowerer,
                             (native_call_request){.block = message_block(frame),
-                                                  .native_function = &error_code_function,
+                                                  .native_function = &sxml_xslt_error_code_function,
                                                   .arguments = arguments},
                             &locals->error_code);
 }
@@ -3103,7 +3103,7 @@ static sxml_status bind_message_call(sxml_xpath_lowerer *lowerer, message_call c
     const sxml_ir_atom arguments[3] = {call.body, call.terminating, call.locals->error_code};
     return bind_native_call(lowerer,
                             (native_call_request){.block = call.block,
-                                                  .native_function = &xslt_message_function,
+                                                  .native_function = &sxml_xslt_message_function,
                                                   .arguments = arguments},
                             sent);
 }
@@ -3218,7 +3218,7 @@ static sxml_status finish_message(sxml_xpath_lowering_machine *machine,
                                                        .target = {.target_kind =
                                                                       SXML_IR_FUNCTION_TARGET_KIND_NATIVE,
                                                                   .native_function =
-                                                                      &assertions_enabled_function},
+                                                                      &sxml_xslt_assertions_enabled_function},
                                                        .arguments = {.first_atom_index = 0,
                                                                      .atom_count = 0}}}},
                           &enabled);

@@ -3605,7 +3605,7 @@ static const sxml_function_parameter close_parameters[] = {
 
 /* Both read and change the transformation: no pass may evaluate or drop
    them. */
-static const sxml_native_function result_document_open_function = {
+const sxml_native_function sxml_xslt_result_document_open_function = {
     .function_namespace = SXML_NAMESPACE_NONE,
     .properties = (uint32_t)SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT |
                   (uint32_t)SXML_NATIVE_FUNCTION_IS_NONDETERMINISTIC,
@@ -3615,7 +3615,7 @@ static const sxml_native_function result_document_open_function = {
     .call = call_result_document_open,
     .resumable_body = NULL};
 
-static const sxml_native_function result_document_close_function = {
+const sxml_native_function sxml_xslt_result_document_close_function = {
     .function_namespace = SXML_NAMESPACE_NONE,
     .properties = (uint32_t)SXML_NATIVE_FUNCTION_USES_DYNAMIC_CONTEXT |
                   (uint32_t)SXML_NATIVE_FUNCTION_IS_NONDETERMINISTIC,
@@ -3818,7 +3818,7 @@ static sxml_status bind_open(sxml_xpath_lowering_machine *machine,
     const sxml_ir_atom arguments[3] = {instruction, values, temporary};
     return bind_row_call(lowerer,
                          (row_call){.block = frame->block,
-                                    .native_function = &result_document_open_function,
+                                    .native_function = &sxml_xslt_result_document_open_function,
                                     .arguments = {.atoms = arguments, .atom_count = 3}},
                          &locals->opened);
 }
@@ -3996,7 +3996,7 @@ static sxml_status continue_result_document(sxml_xpath_lowering_machine *machine
     sxml_ir_atom closed = {0};
     status = bind_row_call(machine->state,
                            (row_call){.block = frame->block,
-                                      .native_function = &result_document_close_function,
+                                      .native_function = &sxml_xslt_result_document_close_function,
                                       .arguments = {.atoms = arguments, .atom_count = 2}},
                            &closed);
     sxml_ir_expression_index result = {0};

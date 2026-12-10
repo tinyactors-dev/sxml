@@ -449,12 +449,21 @@ static const sxml_full_text_operations full_text_operations = {
     .call_for_score = sxml_xquery_call_full_text_for_score,
 };
 
+static const sxml_native_function *const full_text_internal_functions[] = {
+    &sxml_full_text_contains_function,
+    &sxml_full_text_score_contains_function,
+    &sxml_full_text_score_function,
+};
+
 const sxml_optional_feature_definition sxml_full_text_feature_definition = {
     .feature_kind = SXML_OPTIONAL_FEATURE_KIND_FULL_TEXT,
     .feature_name = SXML_BYTE_VIEW_INITIALIZER("full-text"),
     .operations = &full_text_operations,
     .finalize_state = NULL,
     .library_functions = NULL,
+    .internal_functions = {.native_functions = full_text_internal_functions,
+                           .native_function_count = sizeof(full_text_internal_functions) /
+                                                    sizeof(full_text_internal_functions[0])},
 };
 
 sxml_optional_feature sxml_full_text_feature(void) {

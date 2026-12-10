@@ -453,6 +453,14 @@ extern const sxml_native_function sxml_xslt_merge_text_nodes_function;
  */
 extern const sxml_native_function sxml_xslt_cached_call_function;
 
+/* Internal native rows emitted by XSLT control instructions
+   (src/xslt_lower_control.c), exposed for native symbol serialization. */
+extern const sxml_native_function sxml_xslt_vacuous_function;
+extern const sxml_native_function sxml_xslt_remove_deemed_empty_function;
+extern const sxml_native_function sxml_xslt_error_code_function;
+extern const sxml_native_function sxml_xslt_assertions_enabled_function;
+extern const sxml_native_function sxml_xslt_message_function;
+
 /* -------------------------------------------------------------- Copies */
 
 /* The deep copies of value's items (11.9.2), as xsl:copy-of makes them

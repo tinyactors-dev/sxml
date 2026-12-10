@@ -124,6 +124,13 @@ typedef enum sxml_optional_feature_kind {
     SXML_OPTIONAL_FEATURE_KIND_COUNT,
 } sxml_optional_feature_kind;
 
+/* A list of pointers to static native function rows (for compiler-internal
+   rows that are not in a contiguous array). */
+typedef struct sxml_native_function_pointer_view {
+    const struct sxml_native_function *const *native_functions;
+    size_t native_function_count;
+} sxml_native_function_pointer_view;
+
 struct sxml_optional_feature_definition {
     sxml_optional_feature_kind feature_kind;
     /* ASCII, static: what sxml_optional_feature_get_name returns. */
@@ -142,6 +149,9 @@ struct sxml_optional_feature_definition {
        functions are absent (XPST0017, their D162 place) and their rows
        are not linked (D191). */
     const struct sxml_native_function_view *library_functions;
+    /* Compiler-internal native function rows owned by the feature (such as
+       Full Text's contains/score rows), or empty when none. */
+    sxml_native_function_pointer_view internal_functions;
     /* Conventional namespace prefix bindings for XPath and XQuery, as
        static data, or empty when the feature defines none. */
     sxml_optional_feature_namespace_binding_view namespace_bindings;

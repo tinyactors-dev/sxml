@@ -315,3 +315,8 @@ bool sxml_xslt_result_writer_has_principal_document(const sxml_xslt_result_write
 
 /* The writer of the transformation a call runs in: NULL outside one. */
 sxml_xslt_result_writer *sxml_xslt_result_writer_from_call(const sxml_function_call *call);
+
+/* Internal native rows emitted by xsl:result-document (src/xslt_output.c),
+   exposed for native symbol serialization. */
+extern const struct sxml_native_function sxml_xslt_result_document_open_function;
+extern const struct sxml_native_function sxml_xslt_result_document_close_function;
