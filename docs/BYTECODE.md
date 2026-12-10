@@ -349,3 +349,32 @@ suite green under ASan/UBSan and `-Werror`.
    - Switch the `.sxmlc` container's code section to linear register bytecode and simplify/retire the ANF tree-walking paths in `src/evaluator.c`.
 6. **Task 6 — Benchmarks and bootstrap verification**
    - Measure cold startup (`instruction_compile`), warm execution (`instruction_bench`), and `spikes/c-bootstrap` end-to-end compile times before and after each milestone under Callgrind (`docs/PERFORMANCE.md`).
+
+## Measured results
+
+Measured on 2026-12-10 with Clang 22.1.8 (`-O3 -DNDEBUG`, x86_64 Linux) under Valgrind Callgrind 3.28.0 (`valgrind --tool=callgrind`), comparing `3b8338c3c` (pre-bytecode ANF IR evaluator + format-1 `.sxmlc`) against `ee02c3069` (linear register bytecode VM + format-2 `.sxmlc` with zero `unit->expressions[]` allocated on load).
+
+### Cold compile vs format-2 `.sxmlc` load (isolated `*_create` vs `*_load`)
+
+| Workload | Source size | `.sxmlc` size | Source compile (Ir) | Format-2 `.sxmlc` load (Ir) | Ratio |
+|---|---:|---:|---:|---:|---:|
+| XPath (`invoice-check.xpath` over `en16931-invoice.xml`) | 424 B | 2.4 KB | 1,284,653 | 164,832 | 7.8× fewer |
+| XQuery (`make-function-compile.xq` with `$count=500`) | 30 KB | 51 KB | 81,282,780 | 2,874,652 | 28.3× fewer |
+| XSLT (`tests/bench/xpath-parse.xsl`, 250 EN 16931-shaped rules) | 145 KB | 1.1 MB | 476,971,041 | 39,238,197 | 12.2× fewer |
+
+### Format-1 (IR) vs format-2 (linear bytecode) `.sxmlc` load
+
+| Workload | Format-1 size | Format-2 size | Format-1 load (Ir) | Format-2 load (Ir) | Ratio |
+|---|---:|---:|---:|---:|---:|
+| XQuery 500 functions | 51 KB | 51 KB | 4,381,677 | 2,874,652 | 1.52× fewer |
+| XSLT 250 rules (`xpath-parse.xsl`) | 1.3 MB | 1.1 MB | 113,073,758 | 39,238,141 | 2.88× fewer |
+
+### Warm execution (ANF IR `3b8338c3c` vs linear bytecode VM `ee02c3069`)
+
+| Workload | Pre-bytecode ANF IR (Ir) | Linear bytecode VM (Ir) | Delta |
+|---|---:|---:|---:|
+| FLWOR map/filter/sort over 400 orders (`sxml_xquery_query_evaluate`) | 4,098,289 | 3,455,609 | -15.7% |
+| XSLT 200-entry ledger transform (`sxml_xslt_stylesheet_transform`) | 3,226,954 | 3,108,115 | -3.7% |
+| XSLT 250-rule transform (`xpath-parse.xsl`, `sxml_xslt_stylesheet_transform`) | 11,322,049 | 10,957,802 | -3.2% |
+| Tail-recursive loop, 5,000 iterations (scalar plan, `sxml_xquery_query_evaluate`) | 1,708,389 | 1,708,489 | +0.0% (parity) |
+
