@@ -39,6 +39,32 @@ typedef struct sxml_decimal_contents {
     bool equals_double;
 } sxml_decimal_contents;
 
+/* A lazily built offset_checkpoint table for a large non-ASCII string cell
+   (D339): entry checkpoint_index holds the UTF-8 byte offset of codepoint
+   checkpoint_index * SXML_STRING_CHECKPOINT_STRIDE. */
+#define SXML_STRING_CHECKPOINT_STRIDE 512U
+#define SXML_STRING_CHECKPOINT_MINIMUM_BYTES 1024U
+#define SXML_STRING_SLICE_MINIMUM_BYTES 256U
+#define SXML_STRING_SLICE_MAXIMUM_RETENTION_RATIO 8U
+
+typedef struct sxml_string_checkpoints {
+    size_t entry_count;
+    size_t allocation_byte_count;
+    uint32_t byte_offsets[];
+} sxml_string_checkpoints;
+
+typedef struct sxml_string_contents {
+    /* Bytes stored in trailing_bytes, or inside slice_owner's
+       trailing_bytes when slice_owner is non-NULL (string_slice_cell). */
+    sxml_string string;
+    /* Retained root sxml_atomic_cell owning the backing UTF-8 bytes, or
+       NULL when this cell owns its bytes directly. */
+    sxml_cell *slice_owner;
+    /* Lazily allocated offset_checkpoint table on non-ASCII strings, or
+       NULL. Owned by this cell and released through cell->item_heap. */
+    sxml_string_checkpoints *checkpoints;
+} sxml_string_contents;
+
 typedef struct sxml_atomic_cell {
     sxml_cell cell;
     /* SXML_DATUM_KIND_DECIMAL, _STRING, _DATE_TIME, _DURATION or
@@ -46,8 +72,8 @@ typedef struct sxml_atomic_cell {
     sxml_datum_kind datum_kind;
     union {
         sxml_decimal_contents decimal;
-        /* Bytes stored after the cell. */
-        sxml_string string;
+        /* Bytes stored after the cell, or in slice_owner. */
+        sxml_string_contents string_storage;
         sxml_date_time date_time;
         sxml_duration duration;
         /* Octets stored after the cell. */
@@ -61,6 +87,19 @@ static void sxml_atomic_cell_release_contents(sxml_cell *cell) {
     sxml_atomic_cell *atomic_cell = (sxml_atomic_cell *)cell;
     if (atomic_cell->datum_kind == SXML_DATUM_KIND_DECIMAL) {
         sxml_decimal_finalize(&atomic_cell->contents.decimal.decimal);
+    } else if (atomic_cell->datum_kind == SXML_DATUM_KIND_STRING) {
+        sxml_string_contents *storage = &atomic_cell->contents.string_storage;
+        if (storage->checkpoints != NULL && cell->item_heap != NULL) {
+            sxml_item_heap_release_bytes(
+                cell->item_heap,
+                (sxml_heap_bytes){.memory = storage->checkpoints,
+                                  .byte_count = storage->checkpoints->allocation_byte_count});
+            storage->checkpoints = NULL;
+        }
+        if (storage->slice_owner != NULL) {
+            sxml_cell_release(storage->slice_owner);
+            storage->slice_owner = NULL;
+        }
     }
 }
 
@@ -1122,10 +1161,221 @@ static sxml_status sxml_atomic_item_make_string(
         string.utf8.bytes = NULL;
     }
     atomic_cell->datum_kind = SXML_DATUM_KIND_STRING;
-    atomic_cell->contents.string = string;
+    atomic_cell->contents.string_storage = (sxml_string_contents){
+        .string = string, .slice_owner = NULL, .checkpoints = NULL};
     *item = sxml_atomic_cell_item(atomic_cell, request->type,
                                   facts.primitive_type);
     return SXML_STATUS_OK;
+}
+
+/* Computes codepoint_count and is_ascii for already-validated UTF-8 bytes. */
+static sxml_string sxml_validated_utf8_metrics(sxml_byte_view utf8) {
+    uint64_t codepoint_count = 0;
+    uint8_t high_bits = 0;
+    for (size_t byte_index = 0; byte_index < utf8.byte_count; byte_index += 1) {
+        const uint8_t byte = utf8.bytes[byte_index];
+        high_bits |= byte;
+        if ((byte & 0xC0U) != 0x80U) {
+            codepoint_count += 1;
+        }
+    }
+    return (sxml_string){
+        .utf8 = utf8,
+        .codepoint_count = codepoint_count,
+        .is_ascii = (high_bits & 0x80U) == 0,
+    };
+}
+
+sxml_status sxml_atomic_item_make_validated_string(sxml_item_heap *item_heap,
+                                                   sxml_string string,
+                                                   sxml_item *item) {
+    if (item_heap == NULL || item == NULL ||
+        (string.utf8.bytes == NULL && string.utf8.byte_count != 0)) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_atomic_cell *atomic_cell = NULL;
+    const sxml_status status =
+        sxml_atomic_cell_allocate(item_heap, string.utf8.byte_count, &atomic_cell);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (string.utf8.byte_count != 0) {
+        memcpy(atomic_cell->trailing_bytes, string.utf8.bytes, string.utf8.byte_count);
+        string.utf8.bytes = atomic_cell->trailing_bytes;
+    } else {
+        string.utf8.bytes = NULL;
+    }
+    atomic_cell->datum_kind = SXML_DATUM_KIND_STRING;
+    atomic_cell->contents.string_storage = (sxml_string_contents){
+        .string = string, .slice_owner = NULL, .checkpoints = NULL};
+    *item = sxml_atomic_cell_item(atomic_cell,
+                                  sxml_builtin_type_identifier(SXML_TYPE_XS_STRING),
+                                  SXML_TYPE_XS_STRING);
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_atomic_item_make_string_slice(
+    sxml_item_heap *item_heap, const sxml_string_slice_request *request,
+    sxml_item *item) {
+    if (item_heap == NULL || request == NULL || item == NULL ||
+        request->byte_offset > request->source_string.utf8.byte_count ||
+        request->byte_count > request->source_string.utf8.byte_count - request->byte_offset) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    const sxml_byte_view slice_bytes =
+        request->byte_count == 0
+            ? (sxml_byte_view){.bytes = NULL, .byte_count = 0}
+            : (sxml_byte_view){.bytes = request->source_string.utf8.bytes + request->byte_offset,
+                               .byte_count = request->byte_count};
+    sxml_string slice_string;
+    if (request->is_ascii) {
+        slice_string = (sxml_string){
+            .utf8 = slice_bytes,
+            .codepoint_count = request->byte_count,
+            .is_ascii = true,
+        };
+    } else if (request->has_codepoint_count) {
+        slice_string = (sxml_string){
+            .utf8 = slice_bytes,
+            .codepoint_count = request->codepoint_count,
+            .is_ascii = request->codepoint_count == request->byte_count,
+        };
+    } else {
+        slice_string = sxml_validated_utf8_metrics(slice_bytes);
+    }
+
+    sxml_cell *root_owner = NULL;
+    size_t root_byte_count = 0;
+    if (request->byte_count >= SXML_STRING_SLICE_MINIMUM_BYTES &&
+        request->source_item.representation == SXML_ITEM_REPRESENTATION_ATOMIC_CELL) {
+        const sxml_atomic_cell *source_cell = sxml_atomic_cell_of(request->source_item);
+        if (source_cell->datum_kind == SXML_DATUM_KIND_STRING &&
+            source_cell->contents.string_storage.string.utf8.bytes ==
+                request->source_string.utf8.bytes &&
+            source_cell->contents.string_storage.string.utf8.byte_count ==
+                request->source_string.utf8.byte_count) {
+            if (source_cell->contents.string_storage.slice_owner != NULL) {
+                root_owner = source_cell->contents.string_storage.slice_owner;
+                const sxml_atomic_cell *root_cell = (const sxml_atomic_cell *)root_owner;
+                root_byte_count = root_cell->contents.string_storage.string.utf8.byte_count;
+            } else {
+                root_owner = sxml_item_get_cell(request->source_item);
+                root_byte_count = source_cell->contents.string_storage.string.utf8.byte_count;
+            }
+        }
+    }
+    if (root_owner != NULL &&
+        request->byte_count <= SIZE_MAX / SXML_STRING_SLICE_MAXIMUM_RETENTION_RATIO &&
+        request->byte_count * SXML_STRING_SLICE_MAXIMUM_RETENTION_RATIO >= root_byte_count) {
+        sxml_atomic_cell *slice_cell = NULL;
+        const sxml_status status = sxml_atomic_cell_allocate(item_heap, 0, &slice_cell);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        sxml_cell_retain(root_owner);
+        slice_cell->datum_kind = SXML_DATUM_KIND_STRING;
+        slice_cell->contents.string_storage = (sxml_string_contents){
+            .string = slice_string, .slice_owner = root_owner, .checkpoints = NULL};
+        *item = sxml_atomic_cell_item(slice_cell,
+                                      sxml_builtin_type_identifier(SXML_TYPE_XS_STRING),
+                                      SXML_TYPE_XS_STRING);
+        return SXML_STATUS_OK;
+    }
+    return sxml_atomic_item_make_validated_string(item_heap, slice_string, item);
+}
+
+/* Builds an offset_checkpoint table for atomic_cell (a non-ASCII string).
+   Leaves checkpoints NULL on allocation failure so lookup degrades safely. */
+static void sxml_string_build_checkpoints(sxml_item_heap *item_heap,
+                                          sxml_atomic_cell *atomic_cell) {
+    const sxml_string string = atomic_cell->contents.string_storage.string;
+    if (item_heap == NULL || string.is_ascii ||
+        string.utf8.byte_count < SXML_STRING_CHECKPOINT_MINIMUM_BYTES ||
+        string.utf8.byte_count > UINT32_MAX) {
+        return;
+    }
+    const size_t entry_count = (size_t)(string.codepoint_count / SXML_STRING_CHECKPOINT_STRIDE) + 1;
+    size_t table_bytes = 0;
+    size_t total_bytes = 0;
+    if (sxml_size_multiply(entry_count, sizeof(uint32_t), &table_bytes) != SXML_STATUS_OK ||
+        sxml_size_add(sizeof(sxml_string_checkpoints), table_bytes, &total_bytes) !=
+            SXML_STATUS_OK) {
+        return;
+    }
+    void *memory = NULL;
+    if (sxml_item_heap_allocate_bytes(
+            item_heap,
+            (sxml_allocation_request){.byte_count = total_bytes,
+                                      .alignment = alignof(sxml_string_checkpoints)},
+            &memory) != SXML_STATUS_OK) {
+        return;
+    }
+    sxml_string_checkpoints *table = memory;
+    table->entry_count = entry_count;
+    table->allocation_byte_count = total_bytes;
+    table->byte_offsets[0] = 0;
+    size_t next_entry = 1;
+    size_t codepoint_index = 0;
+    for (size_t byte_index = 0; byte_index < string.utf8.byte_count && next_entry < entry_count;
+         byte_index += 1) {
+        if ((string.utf8.bytes[byte_index] & 0xC0U) != 0x80U) {
+            if (codepoint_index == next_entry * SXML_STRING_CHECKPOINT_STRIDE) {
+                table->byte_offsets[next_entry] = (uint32_t)byte_index;
+                next_entry += 1;
+            }
+            codepoint_index += 1;
+        }
+    }
+    while (next_entry < entry_count) {
+        table->byte_offsets[next_entry] = (uint32_t)string.utf8.byte_count;
+        next_entry += 1;
+    }
+    atomic_cell->contents.string_storage.checkpoints = table;
+}
+
+size_t sxml_string_byte_offset_at(sxml_item_heap *item_heap,
+                                  const sxml_codepoint_offset_request *request) {
+    const sxml_string string = request->source_string;
+    if (request->codepoint_index >= string.codepoint_count) {
+        return string.utf8.byte_count;
+    }
+    if (string.is_ascii) {
+        return request->codepoint_index;
+    }
+    size_t start_byte = 0;
+    size_t remaining = request->codepoint_index;
+    if (request->source_item.representation == SXML_ITEM_REPRESENTATION_ATOMIC_CELL &&
+        string.utf8.byte_count >= SXML_STRING_CHECKPOINT_MINIMUM_BYTES) {
+        sxml_atomic_cell *atomic_cell =
+            (sxml_atomic_cell *)sxml_item_get_cell(request->source_item);
+        if (atomic_cell->datum_kind == SXML_DATUM_KIND_STRING &&
+            atomic_cell->contents.string_storage.string.utf8.bytes == string.utf8.bytes &&
+            atomic_cell->contents.string_storage.string.utf8.byte_count ==
+                string.utf8.byte_count) {
+            if (atomic_cell->contents.string_storage.checkpoints == NULL &&
+                atomic_cell->cell.item_heap != NULL) {
+                (void)item_heap;
+                sxml_string_build_checkpoints(atomic_cell->cell.item_heap, atomic_cell);
+            }
+            const sxml_string_checkpoints *table =
+                atomic_cell->contents.string_storage.checkpoints;
+            if (table != NULL) {
+                const size_t checkpoint_index = remaining / SXML_STRING_CHECKPOINT_STRIDE;
+                if (checkpoint_index < table->entry_count) {
+                    start_byte = table->byte_offsets[checkpoint_index];
+                    remaining -= checkpoint_index * SXML_STRING_CHECKPOINT_STRIDE;
+                }
+            }
+        }
+    }
+    sxml_codepoint_iterator iterator = {.string = string, .byte_offset = start_byte};
+    uint32_t codepoint = 0;
+    for (size_t step_index = 0; step_index < remaining; step_index += 1) {
+        if (!sxml_codepoint_iterator_next(&iterator, &codepoint)) {
+            break;
+        }
+    }
+    return iterator.byte_offset;
 }
 
 static sxml_status sxml_atomic_item_make_binary(
@@ -1328,7 +1578,7 @@ sxml_status sxml_atomic_item_get_datum(sxml_item item,
                 atomic_cell->contents.decimal.canonical_text;
             break;
         case SXML_DATUM_KIND_STRING:
-            cell_datum.datum_details.string = atomic_cell->contents.string;
+            cell_datum.datum_details.string = atomic_cell->contents.string_storage.string;
             break;
         case SXML_DATUM_KIND_DATE_TIME:
             cell_datum.datum_details.date_time =
@@ -1763,7 +2013,7 @@ static sxml_ordering sxml_durations_compare(const sxml_duration *first,
 /* ------------------------------------------------- Equality and hashing */
 
 static sxml_byte_view sxml_atomic_item_text(sxml_item item) {
-    return sxml_atomic_cell_of(item)->contents.string.utf8;
+    return sxml_atomic_cell_of(item)->contents.string_storage.string.utf8;
 }
 
 static sxml_byte_view sxml_atomic_item_octets(sxml_item item) {

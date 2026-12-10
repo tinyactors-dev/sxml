@@ -1400,6 +1400,9 @@ static void test_string_padding_and_positions(sxml_test_state *state) {
         {"index-of-substring('banana', 'x'), index-of-substring('', 'a')", ""},
         {"index-of-substring(codepoints-to-string((128512, 97, 128512, 97)), 'a')", "2 4"},
         {"index-of-substring('ABC', 'b')", ""},
+        {"index-of-substring(string-join((1 to 400) ! 'a', '') || 'needle' || string-join((1 to 400) ! 'b', ''), 'needle')", "401"},
+        {"let $s := string-join((1 to 500) ! 'abcd', '') return string-length(substring($s, 101, 500)) || ':' || substring(substring($s, 101, 500), 1, 8)", "\"500:abcdabcd\""},
+        {"let $u := string-join((1 to 600) ! 'aé☃😀', '') return substring($u, 2049, 4)", "\"aé☃😀\""},
     };
     expect_all(state, cases, SXML_TEST_COUNT(cases));
 }

@@ -420,19 +420,41 @@ static sxml_status call_string_to_codepoints(const sxml_function_call *call,
 
 /* ------------------------------------------------------------ Substrings */
 
-/* The byte offset of codepoint position (from 0) codepoint_index. */
-static size_t byte_offset_of(sxml_string string, size_t codepoint_index) {
-    if (string.is_ascii) {
-        return codepoint_index;
+/* Reads argument_index as an optional string item plus its sxml_string
+   (empty string with NONE item when the argument is the empty sequence). */
+typedef struct string_argument {
+    sxml_item item;
+    sxml_string string;
+} string_argument;
+
+static sxml_status read_string_item_argument(const sxml_function_call *call,
+                                             size_t argument_index,
+                                             string_argument *argument) {
+    sxml_optional_item optional_item;
+    sxml_status status =
+        sxml_function_library_read_optional_item(call, argument_index, &optional_item);
+    if (status != SXML_STATUS_OK) {
+        return status;
     }
-    sxml_codepoint_iterator iterator = {.string = string, .byte_offset = 0};
-    uint32_t codepoint = 0;
-    for (size_t index = 0; index < codepoint_index; index += 1) {
-        if (!sxml_codepoint_iterator_next(&iterator, &codepoint)) {
-            break;
-        }
+    if (!optional_item.has_item) {
+        *argument = (string_argument){
+            .item = {.representation = SXML_ITEM_REPRESENTATION_NONE},
+            .string = {.utf8 = {.bytes = NULL, .byte_count = 0},
+                       .codepoint_count = 0,
+                       .is_ascii = true}};
+        return SXML_STATUS_OK;
     }
-    return iterator.byte_offset;
+    sxml_atomic_datum datum;
+    status = sxml_atomic_item_get_datum(optional_item.item, &datum);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (datum.datum_kind != SXML_DATUM_KIND_STRING) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    *argument = (string_argument){.item = optional_item.item,
+                                  .string = datum.datum_details.string};
+    return SXML_STATUS_OK;
 }
 
 /* fn:substring($value, $start, $length := ()) (F&O 4.0, section 5.4.3):
@@ -440,8 +462,8 @@ static size_t byte_offset_of(sxml_string string, size_t codepoint_index) {
    round($length); $start and $length are xs:numeric (integers exact). */
 static sxml_status call_substring(const sxml_function_call *call,
                                   sxml_sequence *result) {
-    sxml_string value;
-    sxml_status status = sxml_function_library_read_string_argument(call, 0, &value);
+    string_argument source;
+    sxml_status status = read_string_item_argument(call, 0, &source);
     sxml_position_span positions = {.is_empty = true};
     if (status == SXML_STATUS_OK) {
         status = sxml_function_library_read_position_span(
@@ -451,6 +473,7 @@ static sxml_status call_substring(const sxml_function_call *call,
     if (status != SXML_STATUS_OK) {
         return status;
     }
+    const sxml_string value = source.string;
     const uint64_t codepoint_count = value.codepoint_count;
     const uint64_t end_index =
         positions.has_end && positions.end_index < codepoint_count ? positions.end_index
@@ -459,13 +482,31 @@ static sxml_status call_substring(const sxml_function_call *call,
         return sxml_function_library_make_string(
             call->item_heap, (sxml_byte_view){.bytes = NULL, .byte_count = 0}, result);
     }
-    const size_t start_byte = byte_offset_of(value, (size_t)positions.first_index);
-    const size_t end_byte = byte_offset_of(value, (size_t)end_index);
-    return sxml_function_library_make_string(
+    const size_t start_byte = sxml_string_byte_offset_at(
         call->item_heap,
-        slice_of(value.utf8,
-                 (byte_part){.byte_offset = start_byte, .byte_count = end_byte - start_byte}),
-        result);
+        &(sxml_codepoint_offset_request){.source_item = source.item,
+                                         .source_string = value,
+                                         .codepoint_index = (size_t)positions.first_index});
+    const size_t end_byte = sxml_string_byte_offset_at(
+        call->item_heap,
+        &(sxml_codepoint_offset_request){.source_item = source.item,
+                                         .source_string = value,
+                                         .codepoint_index = (size_t)end_index});
+    sxml_item sliced = {.representation = SXML_ITEM_REPRESENTATION_NONE};
+    status = sxml_atomic_item_make_string_slice(
+        call->item_heap,
+        &(sxml_string_slice_request){.source_item = source.item,
+                                     .source_string = value,
+                                     .byte_offset = start_byte,
+                                     .byte_count = end_byte - start_byte,
+                                     .has_codepoint_count = true,
+                                     .codepoint_count = end_index - positions.first_index,
+                                     .is_ascii = value.is_ascii},
+        &sliced);
+    if (status == SXML_STATUS_OK) {
+        *result = sxml_sequence_from_item(sliced);
+    }
+    return status;
 }
 
 /* The argument of fn:string-length or fn:normalize-space, an
@@ -734,8 +775,13 @@ static sxml_status append_padding(sxml_library_text *text, padding_run run) {
         status = sxml_function_library_text_append(
             text, slice_of(run.padding.utf8,
                            (byte_part){.byte_offset = 0,
-                                       .byte_count = byte_offset_of(run.padding,
-                                                                    (size_t)remaining)}));
+                                       .byte_count = sxml_string_byte_offset_at(
+                                           NULL,
+                                           &(sxml_codepoint_offset_request){
+                                               .source_item = {.representation =
+                                                                   SXML_ITEM_REPRESENTATION_NONE},
+                                               .source_string = run.padding,
+                                               .codepoint_index = (size_t)remaining})}));
     }
     return status;
 }
@@ -863,24 +909,58 @@ static sxml_status call_index_of_substring(const sxml_function_call *call,
             sxml_item_heap_as_allocator(call->item_heap),
             &(sxml_sequence_builder_configuration){.item_heap = call->item_heap}, &builder);
     }
-    sxml_codepoint_iterator iterator = {.string = value, .byte_offset = 0};
-    int64_t position = 1;
-    while (status == SXML_STATUS_OK) {
-        const size_t byte_offset = iterator.byte_offset;
-        if (value.utf8.byte_count - byte_offset < substring.utf8.byte_count) {
-            break;
+    if (status == SXML_STATUS_OK) {
+        if (substring.utf8.byte_count == 0) {
+            sxml_codepoint_iterator iterator = {.string = value, .byte_offset = 0};
+            int64_t position = 1;
+            uint32_t codepoint = 0;
+            while (status == SXML_STATUS_OK) {
+                status = sxml_sequence_builder_append_item(
+                    builder, sxml_atomic_item_from_integer(position));
+                if (!sxml_codepoint_iterator_next(&iterator, &codepoint)) {
+                    break;
+                }
+                position += 1;
+            }
+        } else if (substring.utf8.byte_count <= value.utf8.byte_count) {
+            /* memchr fast path over UTF-8 bytes (D339): a UTF-8 lead byte
+               never occurs as a continuation byte, so matching the needle
+               bytes always aligns on a codepoint boundary. */
+            const uint8_t *haystack = value.utf8.bytes;
+            const size_t haystack_count = value.utf8.byte_count;
+            const uint8_t *needle = substring.utf8.bytes;
+            const size_t needle_count = substring.utf8.byte_count;
+            const size_t last_start = haystack_count - needle_count;
+            size_t search_offset = 0;
+            size_t counted_offset = 0;
+            int64_t position = 1;
+            while (status == SXML_STATUS_OK && search_offset <= last_start) {
+                const uint8_t *found =
+                    memchr(haystack + search_offset, needle[0],
+                           last_start - search_offset + 1);
+                if (found == NULL) {
+                    break;
+                }
+                const size_t found_offset = (size_t)(found - haystack);
+                if (needle_count == 1 ||
+                    memcmp(found + 1, needle + 1, needle_count - 1) == 0) {
+                    if (value.is_ascii) {
+                        position = (int64_t)found_offset + 1;
+                    } else {
+                        for (size_t byte_index = counted_offset; byte_index < found_offset;
+                             byte_index += 1) {
+                            if ((haystack[byte_index] & 0xC0U) != 0x80U) {
+                                position += 1;
+                            }
+                        }
+                        counted_offset = found_offset;
+                    }
+                    status = sxml_sequence_builder_append_item(
+                        builder, sxml_atomic_item_from_integer(position));
+                }
+                search_offset = found_offset + 1;
+            }
         }
-        if (substring.utf8.byte_count == 0 ||
-            memcmp(value.utf8.bytes + byte_offset, substring.utf8.bytes,
-                   substring.utf8.byte_count) == 0) {
-            status = sxml_sequence_builder_append_item(builder,
-                                                       sxml_atomic_item_from_integer(position));
-        }
-        uint32_t codepoint = 0;
-        if (!sxml_codepoint_iterator_next(&iterator, &codepoint)) {
-            break;
-        }
-        position += 1;
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_sequence_builder_finish(builder, result);
@@ -1138,16 +1218,17 @@ static sxml_collation_match_kind match_kind_of(substring_question question) {
 static sxml_status call_substring_question(const sxml_function_call *call,
                                            substring_question question,
                                            sxml_sequence *result) {
-    sxml_string value;
+    string_argument source;
     sxml_string substring;
     sxml_collation collation;
-    sxml_status status = sxml_function_library_read_string_argument(call, 0, &value);
+    sxml_status status = read_string_item_argument(call, 0, &source);
     if (status == SXML_STATUS_OK) {
         status = sxml_function_library_read_string_argument(call, 1, &substring);
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_function_library_resolve_collation(call, 2, &collation);
     }
+    const sxml_string value = source.string;
     sxml_collation_match match = {.is_found = false, .byte_offset = 0, .byte_count = 0};
     if (status == SXML_STATUS_OK) {
         status = sxml_collation_find_match(
@@ -1176,17 +1257,30 @@ static sxml_status call_substring_question(const sxml_function_call *call,
     case SXML_SUBSTRING_QUESTION_AFTER_LAST:
         break;
     }
-    sxml_byte_view part = {.bytes = NULL, .byte_count = 0};
-    if (match.is_found) {
-        const size_t match_end = match.byte_offset + match.byte_count;
-        part = question == SXML_SUBSTRING_QUESTION_BEFORE ||
-                       question == SXML_SUBSTRING_QUESTION_BEFORE_LAST
-                   ? slice_of(haystack, (byte_part){.byte_offset = 0,
-                                                    .byte_count = match.byte_offset})
-                   : slice_of(haystack, (byte_part){.byte_offset = match_end,
-                                                    .byte_count = haystack.byte_count - match_end});
+    if (!match.is_found) {
+        return sxml_function_library_make_string(
+            call->item_heap, (sxml_byte_view){.bytes = NULL, .byte_count = 0}, result);
     }
-    return sxml_function_library_make_string(call->item_heap, part, result);
+    const bool takes_before = question == SXML_SUBSTRING_QUESTION_BEFORE ||
+                              question == SXML_SUBSTRING_QUESTION_BEFORE_LAST;
+    const size_t match_end = match.byte_offset + match.byte_count;
+    const size_t part_offset = takes_before ? 0 : match_end;
+    const size_t part_count = takes_before ? match.byte_offset : haystack.byte_count - match_end;
+    sxml_item sliced = {.representation = SXML_ITEM_REPRESENTATION_NONE};
+    status = sxml_atomic_item_make_string_slice(
+        call->item_heap,
+        &(sxml_string_slice_request){.source_item = source.item,
+                                     .source_string = value,
+                                     .byte_offset = part_offset,
+                                     .byte_count = part_count,
+                                     .has_codepoint_count = false,
+                                     .codepoint_count = 0,
+                                     .is_ascii = value.is_ascii},
+        &sliced);
+    if (status == SXML_STATUS_OK) {
+        *result = sxml_sequence_from_item(sliced);
+    }
+    return status;
 }
 
 static sxml_status call_contains(const sxml_function_call *call, sxml_sequence *result) {

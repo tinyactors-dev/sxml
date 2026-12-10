@@ -686,6 +686,56 @@ SXML_NODISCARD sxml_status sxml_atomic_item_make_taking_decimal(
     sxml_item *item);
 
 /*
+ * A validated byte subrange of a string item (glossary `string_slice_cell`,
+ * D339). byte_offset and byte_offset + byte_count must fall on UTF-8
+ * codepoint boundaries within source's text; when has_codepoint_count is
+ * false, the count is computed from the bytes (or taken directly as
+ * byte_count when is_ascii is true).
+ */
+typedef struct sxml_string_slice_request {
+    sxml_item source_item;
+    sxml_string source_string;
+    size_t byte_offset;
+    size_t byte_count;
+    bool has_codepoint_count;
+    uint64_t codepoint_count;
+    bool is_ascii;
+} sxml_string_slice_request;
+
+/*
+ * Makes an xs:string item for a validated byte subrange of an existing
+ * string item (D339): shares the root string cell when the slice is large
+ * enough and retains at most 8x its own size, otherwise copies without
+ * re-validating UTF-8. Writes the item, owned, to *item.
+ */
+SXML_NODISCARD sxml_status sxml_atomic_item_make_string_slice(
+    sxml_item_heap *item_heap, const sxml_string_slice_request *request,
+    sxml_item *item);
+
+/*
+ * Makes an xs:string item from UTF-8 bytes the caller already validated
+ * (e.g. a subrange of an existing sxml_string) without re-validating UTF-8.
+ * Writes the item, owned, to *item.
+ */
+SXML_NODISCARD sxml_status sxml_atomic_item_make_validated_string(
+    sxml_item_heap *item_heap, sxml_string string, sxml_item *item);
+
+/* A lookup of the UTF-8 byte offset of a 0-based codepoint index. */
+typedef struct sxml_codepoint_offset_request {
+    sxml_item source_item;
+    sxml_string source_string;
+    size_t codepoint_index;
+} sxml_codepoint_offset_request;
+
+/*
+ * Returns the UTF-8 byte offset of request->codepoint_index (clamped to
+ * source_string.utf8.byte_count). O(1) for ASCII and for large non-ASCII
+ * string cells via a lazily built offset_checkpoint table (D339).
+ */
+size_t sxml_string_byte_offset_at(sxml_item_heap *item_heap,
+                                  const sxml_codepoint_offset_request *request);
+
+/*
  * sxml_atomic_item_compare with the name pool of item_heap, which orders
  * xs:QName and xs:NOTATION items by namespace URI, then local name, in
  * codepoint order (F&O 4.0, fn:compare). item_heap may be NULL: then QNames

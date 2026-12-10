@@ -1167,6 +1167,255 @@ static void test_making_survives_every_allocation_failure(
     SXML_TEST_EXPECT(state, failing_allocation_number > 5);
 }
 
+static void test_string_slices_and_checkpoints(sxml_test_state *state) {
+    atomic_fixture fixture;
+    SXML_TEST_REQUIRE(state, atomic_fixture_create(&fixture) == SXML_STATUS_OK);
+
+    /* Large ASCII string: verify slice sharing (>= 256 bytes and >= 1/8 root),
+       slice-of-slice flattening, retention bound copy for small slices, and
+       exact equality/hash with freshly materialized strings. */
+    char ascii_buffer[2048];
+    for (size_t index = 0; index < sizeof(ascii_buffer); index += 1) {
+        ascii_buffer[index] = (char)('a' + (index % 26U));
+    }
+    sxml_item root_item = {.representation = SXML_ITEM_REPRESENTATION_NONE};
+    SXML_TEST_REQUIRE(
+        state,
+        make_item(
+            &fixture,
+            (make_request){
+                SXML_TYPE_XS_STRING,
+                string_datum((sxml_byte_view){
+                    .bytes = (const uint8_t *)ascii_buffer,
+                    .byte_count = sizeof(ascii_buffer)})},
+            &root_item) == SXML_STATUS_OK);
+
+    sxml_atomic_datum root_datum = {.datum_kind = SXML_DATUM_KIND_BOOLEAN};
+    SXML_TEST_REQUIRE(
+        state,
+        sxml_atomic_item_get_datum(root_item, &root_datum) == SXML_STATUS_OK);
+
+    sxml_item large_slice = {.representation = SXML_ITEM_REPRESENTATION_NONE};
+    SXML_TEST_REQUIRE(
+        state,
+        sxml_atomic_item_make_string_slice(
+            fixture.item_heap,
+            &(sxml_string_slice_request){
+                .source_item = root_item,
+                .source_string = root_datum.datum_details.string,
+                .byte_offset = 100,
+                .byte_count = 600,
+                .codepoint_count = 600,
+                .has_codepoint_count = true,
+                .is_ascii = true,
+            },
+            &large_slice) == SXML_STATUS_OK);
+
+    sxml_atomic_datum large_datum = {.datum_kind = SXML_DATUM_KIND_BOOLEAN};
+    SXML_TEST_REQUIRE(
+        state,
+        sxml_atomic_item_get_datum(large_slice, &large_datum) ==
+            SXML_STATUS_OK);
+
+    sxml_item nested_slice = {.representation = SXML_ITEM_REPRESENTATION_NONE};
+    SXML_TEST_REQUIRE(
+        state,
+        sxml_atomic_item_make_string_slice(
+            fixture.item_heap,
+            &(sxml_string_slice_request){
+                .source_item = large_slice,
+                .source_string = large_datum.datum_details.string,
+                .byte_offset = 50,
+                .byte_count = 300,
+                .codepoint_count = 300,
+                .has_codepoint_count = true,
+                .is_ascii = true,
+            },
+            &nested_slice) == SXML_STATUS_OK);
+
+    /* Release parent slice and root; nested slice keeps the root buffer alive. */
+    sxml_item_release(large_slice);
+    sxml_item_release(root_item);
+
+    sxml_atomic_datum nested_datum = {.datum_kind = SXML_DATUM_KIND_BOOLEAN};
+    SXML_TEST_REQUIRE(state,
+                      sxml_atomic_item_get_datum(nested_slice, &nested_datum) ==
+                          SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, nested_datum.datum_kind == SXML_DATUM_KIND_STRING);
+    SXML_TEST_EXPECT(
+        state, nested_datum.datum_details.string.utf8.byte_count == 300);
+    SXML_TEST_EXPECT(
+        state,
+        memcmp(nested_datum.datum_details.string.utf8.bytes, ascii_buffer + 150,
+               300) == 0);
+
+    sxml_item copy_item = {.representation = SXML_ITEM_REPRESENTATION_NONE};
+    SXML_TEST_REQUIRE(
+        state,
+        make_item(
+            &fixture,
+            (make_request){
+                SXML_TYPE_XS_STRING,
+                string_datum((sxml_byte_view){
+                    .bytes = (const uint8_t *)(ascii_buffer + 150),
+                    .byte_count = 300})},
+            &copy_item) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state,
+                     are_equal_with_equal_hashes(nested_slice, copy_item));
+
+    /* Small slice (< 256 bytes) copies instead of retaining the large root. */
+    sxml_item small_slice = {.representation = SXML_ITEM_REPRESENTATION_NONE};
+    SXML_TEST_REQUIRE(
+        state,
+        sxml_atomic_item_make_string_slice(
+            fixture.item_heap,
+            &(sxml_string_slice_request){
+                .source_item = nested_slice,
+                .source_string = nested_datum.datum_details.string,
+                .byte_offset = 10,
+                .byte_count = 20,
+                .codepoint_count = 20,
+                .has_codepoint_count = true,
+                .is_ascii = true,
+            },
+            &small_slice) == SXML_STATUS_OK);
+    sxml_item_release(nested_slice);
+    sxml_item_release(copy_item);
+
+    sxml_atomic_datum small_datum = {.datum_kind = SXML_DATUM_KIND_BOOLEAN};
+    SXML_TEST_REQUIRE(state,
+                      sxml_atomic_item_get_datum(small_slice, &small_datum) ==
+                          SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state,
+                     small_datum.datum_details.string.utf8.byte_count == 20);
+    SXML_TEST_EXPECT(
+        state,
+        memcmp(small_datum.datum_details.string.utf8.bytes, ascii_buffer + 160,
+               20) == 0);
+    sxml_item_release(small_slice);
+
+    /* Non-ASCII string > 1024 bytes with mixed 1/2/3/4-byte UTF-8 codepoints:
+       verify lazy offset_checkpoint table matches exact UTF-8 boundaries. */
+    uint8_t utf8_buffer[4096];
+    size_t byte_offsets[1400];
+    size_t codepoint_count = 0;
+    size_t byte_length = 0;
+    while (codepoint_count < 1300) {
+        byte_offsets[codepoint_count] = byte_length;
+        const size_t pattern = codepoint_count % 4U;
+        if (pattern == 0) {
+            utf8_buffer[byte_length++] = 'x';
+        } else if (pattern == 1) {
+            /* U+00E9 (é), 2 bytes */
+            utf8_buffer[byte_length++] = 0xC3;
+            utf8_buffer[byte_length++] = 0xA9;
+        } else if (pattern == 2) {
+            /* U+2603 (☃), 3 bytes */
+            utf8_buffer[byte_length++] = 0xE2;
+            utf8_buffer[byte_length++] = 0x98;
+            utf8_buffer[byte_length++] = 0x83;
+        } else {
+            /* U+1F600 (😀), 4 bytes */
+            utf8_buffer[byte_length++] = 0xF0;
+            utf8_buffer[byte_length++] = 0x9F;
+            utf8_buffer[byte_length++] = 0x98;
+            utf8_buffer[byte_length++] = 0x80;
+        }
+        codepoint_count += 1;
+    }
+    byte_offsets[codepoint_count] = byte_length;
+
+    sxml_item unicode_item = {.representation = SXML_ITEM_REPRESENTATION_NONE};
+    SXML_TEST_REQUIRE(
+        state,
+        make_item(
+            &fixture,
+            (make_request){
+                SXML_TYPE_XS_STRING,
+                string_datum((sxml_byte_view){.bytes = utf8_buffer,
+                                              .byte_count = byte_length})},
+            &unicode_item) == SXML_STATUS_OK);
+
+    sxml_atomic_datum unicode_datum = {.datum_kind = SXML_DATUM_KIND_BOOLEAN};
+    SXML_TEST_REQUIRE(
+        state,
+        sxml_atomic_item_get_datum(unicode_item, &unicode_datum) ==
+            SXML_STATUS_OK);
+
+    static const size_t probes[] = {0,   1,    17,   511,  512,  513,
+                                    700, 1023, 1024, 1025, 1299, 1300};
+    for (size_t probe_index = 0; probe_index < SXML_TEST_COUNT(probes);
+         probe_index += 1) {
+        const size_t codepoint_offset = probes[probe_index];
+        SXML_TEST_EXPECT(
+            state,
+            sxml_string_byte_offset_at(
+                fixture.item_heap,
+                &(sxml_codepoint_offset_request){
+                    .source_item = unicode_item,
+                    .source_string = unicode_datum.datum_details.string,
+                    .codepoint_index = codepoint_offset,
+                }) == byte_offsets[codepoint_offset]);
+    }
+    SXML_TEST_EXPECT(
+        state,
+        sxml_string_byte_offset_at(
+            fixture.item_heap,
+            &(sxml_codepoint_offset_request){
+                .source_item = unicode_item,
+                .source_string = unicode_datum.datum_details.string,
+                .codepoint_index = 9999,
+            }) == byte_length);
+
+    /* Slice of the non-ASCII string uses the root's checkpoint table too. */
+    const size_t slice_start_codepoint = 300;
+    const size_t slice_codepoint_count = 700;
+    const size_t slice_byte_start = byte_offsets[slice_start_codepoint];
+    const size_t slice_byte_end =
+        byte_offsets[slice_start_codepoint + slice_codepoint_count];
+    sxml_item unicode_slice = {.representation = SXML_ITEM_REPRESENTATION_NONE};
+    SXML_TEST_REQUIRE(
+        state,
+        sxml_atomic_item_make_string_slice(
+            fixture.item_heap,
+            &(sxml_string_slice_request){
+                .source_item = unicode_item,
+                .source_string = unicode_datum.datum_details.string,
+                .byte_offset = slice_byte_start,
+                .byte_count = slice_byte_end - slice_byte_start,
+                .codepoint_count = slice_codepoint_count,
+                .has_codepoint_count = true,
+                .is_ascii = false,
+            },
+            &unicode_slice) == SXML_STATUS_OK);
+    sxml_atomic_datum slice_datum = {.datum_kind = SXML_DATUM_KIND_BOOLEAN};
+    SXML_TEST_REQUIRE(
+        state,
+        sxml_atomic_item_get_datum(unicode_slice, &slice_datum) ==
+            SXML_STATUS_OK);
+    static const size_t slice_probes[] = {0, 10, 212, 512, 699, 700};
+    for (size_t probe_index = 0; probe_index < SXML_TEST_COUNT(slice_probes);
+         probe_index += 1) {
+        const size_t local_offset = slice_probes[probe_index];
+        const size_t expected_byte =
+            byte_offsets[slice_start_codepoint + local_offset] -
+            slice_byte_start;
+        SXML_TEST_EXPECT(
+            state,
+            sxml_string_byte_offset_at(
+                fixture.item_heap,
+                &(sxml_codepoint_offset_request){
+                    .source_item = unicode_slice,
+                    .source_string = slice_datum.datum_details.string,
+                    .codepoint_index = local_offset,
+                }) == expected_byte);
+    }
+
+    sxml_item_release(unicode_slice);
+    sxml_item_release(unicode_item);
+    atomic_fixture_destroy(&fixture);
+}
+
 static const sxml_test_case xdm_atomic_test_cases[] = {
     {.name = "inline_items_read_back",
      .function = test_inline_items_read_back},
@@ -1198,6 +1447,8 @@ static const sxml_test_case xdm_atomic_test_cases[] = {
      .function = test_qnames_order_by_uri_then_local_name},
     {.name = "making_survives_every_allocation_failure",
      .function = test_making_survives_every_allocation_failure},
+    {.name = "string_slices_and_checkpoints",
+     .function = test_string_slices_and_checkpoints},
 };
 
 int main(int argument_count, char **arguments) {

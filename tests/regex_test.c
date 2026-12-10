@@ -2306,6 +2306,61 @@ static void test_boolean_search_agrees_with_capture_search(sxml_test_state *stat
     SXML_TEST_EXPECT(state, test_release(&compilation));
 }
 
+static void test_alternation_dispatch(sxml_test_state *state) {
+    static const struct {
+        test_search search;
+        const char *expected;
+    } cases[] = {
+        /* Multi-branch lexer-style alternation: branch order and priority */
+        {{"//[^\\n]*|/\\*[^*]*\\*/|[0-9]+|[A-Za-z_][A-Za-z0-9_]*|\"[^\"]*\"|==|!=|<=|>=|[+\\-*/=(){};,]",
+          "", "int x = 42;"},
+         "[int]"},
+        {{"//[^\\n]*|/\\*[^*]*\\*/|[0-9]+|[A-Za-z_][A-Za-z0-9_]*|\"[^\"]*\"|==|!=|<=|>=|[+\\-*/=(){};,]",
+          "", "/*hi*/x"},
+         "[/*hi*/]"},
+        {{"//[^\\n]*|/\\*[^*]*\\*/|[0-9]+|[A-Za-z_][A-Za-z0-9_]*|\"[^\"]*\"|==|!=|<=|>=|[+\\-*/=(){};,]",
+          "", "   ==y"},
+         "[==]"},
+        {{"//[^\\n]*|/\\*[^*]*\\*/|[0-9]+|[A-Za-z_][A-Za-z0-9_]*|\"[^\"]*\"|==|!=|<=|>=|[+\\-*/=(){};,]",
+          "", "   \"hello\""},
+         "[\"hello\"]"},
+        /* Left-to-right branch preference when two branches share first byte */
+        {{"if|identifier|int", "", "identifier"}, "[identifier]"},
+        {{"if|ifx", "", "ifx"}, "[if]"},
+        /* Nullable branch and non-ASCII branch preserve exact match behavior */
+        {{"a|b|\xC3\xA9", "", "zz\xC3\xA9"}, "[\xC3\xA9]"},
+        {{"^#define|foo|bar", "", "x#define foo"}, "[foo]"},
+        {{"^#define|foo|bar", "", "#define foo"}, "[#define]"},
+        {{"a|b|", "", "xyz"}, "[]"},
+    };
+    for (size_t case_index = 0; case_index < SXML_TEST_COUNT(cases);
+         case_index += 1) {
+        SXML_TEST_EXPECT(state, test_first_match_is(cases[case_index].search,
+                                                    cases[case_index].expected));
+    }
+    /* Verify step count stays low on a 12-branch alternation because
+       alternation_dispatch skips non-matching branches in O(1). */
+    test_compilation compilation = {
+        .regex_text = "alpha|beta|gamma|delta|epsilon|zeta|eta|theta|iota|kappa|lambda|mu",
+        .flags_text = "",
+    };
+    test_compile(&compilation);
+    SXML_TEST_REQUIRE(state, compilation.status == SXML_STATUS_OK);
+    sxml_regex_search_result result = {.is_found = false};
+    SXML_TEST_EXPECT(
+        state,
+        sxml_regex_matcher_find(
+            compilation.matcher,
+            &(sxml_regex_search_request){.regex_input = test_string("mu"),
+                                         .start_byte_offset = 0},
+            &result) == SXML_STATUS_OK &&
+            result.is_found && result.matching_segment.byte_offset == 0 &&
+            result.matching_segment.byte_count == 2);
+    SXML_TEST_EXPECT(state,
+                     sxml_regex_matcher_get_step_count(compilation.matcher) < 10);
+    SXML_TEST_EXPECT(state, test_release(&compilation));
+}
+
 static const sxml_test_case regex_test_cases[] = {
     {.name = "boolean_search_agrees_with_capture_search", .function = test_boolean_search_agrees_with_capture_search},
     {.name = "flags_are_read", .function = test_flags_are_read},
@@ -2379,6 +2434,7 @@ static const sxml_test_case regex_test_cases[] = {
      .function = test_required_literal_skips_positions},
     {.name = "character_repetitions", .function = test_character_repetitions},
     {.name = "matcher_reset", .function = test_matcher_reset},
+    {.name = "alternation_dispatch", .function = test_alternation_dispatch},
 };
 
 int main(int argument_count, char **arguments) {

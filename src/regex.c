@@ -330,9 +330,28 @@ typedef struct sxml_regex_required_literal {
     bool prefix_reads_anything;
 } sxml_regex_required_literal;
 
+/* Maximum branches in a top-level alternation dispatch table (D339). */
+#define SXML_REGEX_ALTERNATION_DISPATCH_LIMIT 64U
+
+/*
+ * First-byte dispatch for a top-level alternation B_0 | B_1 | ... | B_{k-1}
+ * (D339): for each ASCII start byte (and for non-ASCII, input start, and
+ * end-of-input), a bitmask of the branches that may succeed there.
+ */
+typedef struct sxml_regex_alternation_dispatch {
+    bool is_used;
+    uint32_t branch_count;
+    uint32_t branch_targets[SXML_REGEX_ALTERNATION_DISPATCH_LIMIT];
+    uint64_t ascii_masks[SXML_REGEX_ASCII_LIMIT];
+    uint64_t non_ascii_mask;
+    uint64_t end_mask;
+    uint64_t start_of_input_mask;
+} sxml_regex_alternation_dispatch;
+
 struct sxml_regex {
     sxml_regex_flags flags;
     sxml_regex_start_filter start_filter;
+    sxml_regex_alternation_dispatch *alternation_dispatch;
     sxml_regex_required_literal required_literal;
     uint32_t group_count;
     /* Two slots per group, group 0 included, then one per progress
@@ -370,6 +389,7 @@ typedef struct sxml_regex_counts {
     uint32_t group_count;
     uint32_t register_count;
     uint32_t group_name_byte_count;
+    bool has_top_level_alternation;
 } sxml_regex_counts;
 
 /* ------------------------------------------------------------- Compiler */
@@ -2684,6 +2704,9 @@ static sxml_status sxml_regex_compiler_parse_step(
         return sxml_regex_compiler_end_atom(compiler, &closed_frame.atom_start);
     }
     if (codepoint == '|') {
+        if (compiler->frame_count == 1) {
+            compiler->counts.has_top_level_alternation = true;
+        }
         return sxml_regex_compiler_start_next_branch(compiler);
     }
     if ((codepoint == '^' || codepoint == '$') &&
@@ -2815,6 +2838,7 @@ static sxml_status sxml_regex_compile(
 
 static void sxml_regex_find_ascii_members(sxml_regex *regex);
 static void sxml_regex_find_start_filter(sxml_regex *regex);
+static void sxml_regex_find_alternation_dispatch(sxml_regex *regex);
 static void sxml_regex_find_required_literal(sxml_regex *regex);
 
 /* Where the parts of a compiled regex go in its one block. */
@@ -2826,6 +2850,7 @@ typedef struct sxml_regex_layout {
     size_t counted_loops_offset;
     size_t groups_offset;
     size_t group_names_offset;
+    size_t alternation_dispatch_offset;
 } sxml_regex_layout;
 
 /* Lays out the header and the six arrays for counts. */
@@ -2910,6 +2935,14 @@ static sxml_status sxml_regex_compute_layout(sxml_regex_counts counts,
             (sxml_memory_requirements){
                 .byte_count = counts.group_name_byte_count, .alignment = 1},
             &new_layout.group_names_offset);
+    }
+    if (status == SXML_STATUS_OK && counts.has_top_level_alternation) {
+        status = sxml_memory_requirements_append(
+            &new_layout.requirements,
+            (sxml_memory_requirements){
+                .byte_count = sizeof(sxml_regex_alternation_dispatch),
+                .alignment = alignof(sxml_regex_alternation_dispatch)},
+            &new_layout.alternation_dispatch_offset);
     }
     if (status != SXML_STATUS_OK) {
         return status;
@@ -3001,6 +3034,10 @@ sxml_status sxml_regex_initialize(sxml_memory_view memory,
                                       (size_t)counts.group_count + 1),
         .group_names = sxml_regex_array_at(memory, layout.group_names_offset,
                                            counts.group_name_byte_count),
+        .alternation_dispatch = counts.has_top_level_alternation
+                                    ? (sxml_regex_alternation_dispatch *)sxml_regex_array_at(
+                                          memory, layout.alternation_dispatch_offset, 1)
+                                    : NULL,
         .owning_allocator = {.state = NULL, .operations = NULL},
     };
     new_regex->groups[0] = (sxml_regex_group){.name_offset = 0,
@@ -3016,6 +3053,7 @@ sxml_status sxml_regex_initialize(sxml_memory_view memory,
     }
     sxml_regex_find_ascii_members(new_regex);
     sxml_regex_find_start_filter(new_regex);
+    sxml_regex_find_alternation_dispatch(new_regex);
     sxml_regex_find_required_literal(new_regex);
     *regex = new_regex;
     return SXML_STATUS_OK;
@@ -3806,16 +3844,20 @@ static bool sxml_regex_read_set_contains(const sxml_regex_read_set *read_set,
  * instructions on a fixed stack and stops after a fixed number of visits
  * (no recursion, D71; loops are cut by the visit bound).
  */
-static void sxml_regex_find_start_filter(sxml_regex *regex) {
+/* Computes the start filter of instructions reachable from start_index
+   (shared by sxml_regex_find_start_filter and alternation dispatch). */
+static void sxml_regex_find_start_filter_from(
+    const sxml_regex *regex, uint32_t start_index,
+    sxml_regex_start_filter *result_filter) {
     sxml_regex_start_filter filter = {
         .is_used = true,
         .may_start_at_input_start = false,
         .first_characters = {.ascii_members = {.words = {0}},
                              .accepts_non_ascii = false}};
-    regex->start_filter = (sxml_regex_start_filter){.is_used = false};
+    *result_filter = (sxml_regex_start_filter){.is_used = false};
     uint32_t pending[SXML_REGEX_START_WALK_STACK_COUNT];
     size_t pending_count = 0;
-    pending[pending_count++] = 0;
+    pending[pending_count++] = start_index;
     for (uint32_t visit_count = 0; pending_count != 0; visit_count++) {
         if (visit_count == SXML_REGEX_START_WALK_VISIT_COUNT) {
             return;
@@ -3880,7 +3922,81 @@ static void sxml_regex_find_start_filter(sxml_regex *regex) {
             pending[pending_count++] = next_indexes[next_index];
         }
     }
-    regex->start_filter = filter;
+    *result_filter = filter;
+}
+
+static void sxml_regex_find_start_filter(sxml_regex *regex) {
+    sxml_regex_find_start_filter_from(regex, 0, &regex->start_filter);
+}
+
+/* Builds regex->alternation_dispatch (D339) when instruction 0 begins a
+   SPLIT_NEXT_FIRST chain of 2..64 top-level branches. */
+static void sxml_regex_find_alternation_dispatch(sxml_regex *regex) {
+    if (regex->alternation_dispatch == NULL) {
+        return;
+    }
+    memset(regex->alternation_dispatch, 0, sizeof(*regex->alternation_dispatch));
+    if (regex->instruction_count < 2 ||
+        regex->instructions[0].operation != SXML_REGEX_OPERATION_SPLIT_NEXT_FIRST) {
+        return;
+    }
+    uint32_t branch_targets[SXML_REGEX_ALTERNATION_DISPATCH_LIMIT];
+    uint32_t branch_count = 0;
+    uint32_t current_index = 0;
+    while (current_index < regex->instruction_count &&
+           regex->instructions[current_index].operation ==
+               SXML_REGEX_OPERATION_SPLIT_NEXT_FIRST) {
+        const uint32_t next_branch = regex->instructions[current_index].operand;
+        if (next_branch <= current_index ||
+            branch_count + 1 >= SXML_REGEX_ALTERNATION_DISPATCH_LIMIT) {
+            return;
+        }
+        branch_targets[branch_count] = current_index + 1;
+        branch_count += 1;
+        current_index = next_branch;
+    }
+    if (current_index >= regex->instruction_count || branch_count == 0) {
+        return;
+    }
+    branch_targets[branch_count] = current_index;
+    branch_count += 1;
+
+    sxml_regex_alternation_dispatch dispatch;
+    memset(&dispatch, 0, sizeof(dispatch));
+    dispatch.branch_count = branch_count;
+    bool has_filtering_branch = false;
+    for (uint32_t branch_index = 0; branch_index < branch_count; branch_index += 1) {
+        dispatch.branch_targets[branch_index] = branch_targets[branch_index];
+        const uint64_t branch_bit = UINT64_C(1) << branch_index;
+        sxml_regex_start_filter branch_filter = {.is_used = false};
+        sxml_regex_find_start_filter_from(regex, branch_targets[branch_index], &branch_filter);
+        if (!branch_filter.is_used) {
+            for (uint32_t ascii_byte = 0; ascii_byte < SXML_REGEX_ASCII_LIMIT; ascii_byte += 1) {
+                dispatch.ascii_masks[ascii_byte] |= branch_bit;
+            }
+            dispatch.non_ascii_mask |= branch_bit;
+            dispatch.end_mask |= branch_bit;
+            dispatch.start_of_input_mask |= branch_bit;
+            continue;
+        }
+        has_filtering_branch = true;
+        for (uint32_t ascii_byte = 0; ascii_byte < SXML_REGEX_ASCII_LIMIT; ascii_byte += 1) {
+            if ((branch_filter.first_characters.ascii_members.words[ascii_byte / 32U] &
+                 ((uint32_t)1 << (ascii_byte % 32U))) != 0) {
+                dispatch.ascii_masks[ascii_byte] |= branch_bit;
+            }
+        }
+        if (branch_filter.first_characters.accepts_non_ascii) {
+            dispatch.non_ascii_mask |= branch_bit;
+        }
+        if (branch_filter.may_start_at_input_start) {
+            dispatch.start_of_input_mask |= branch_bit;
+        }
+    }
+    if (has_filtering_branch) {
+        dispatch.is_used = true;
+        *regex->alternation_dispatch = dispatch;
+    }
 }
 
 /* Bounds of the required literal's analysis (D311): a regex of more
@@ -4750,7 +4866,62 @@ static sxml_status sxml_regex_matcher_attempt(
         matcher->slots[slot_index] = SXML_REGEX_UNSET_SLOT;
     }
     matcher->entry_count = 0;
-    sxml_regex_thread thread = {.instruction_index = 0,
+    uint32_t initial_instruction = 0;
+    const sxml_regex_alternation_dispatch *dispatch =
+        matcher->regex->alternation_dispatch;
+    if (dispatch != NULL && dispatch->is_used) {
+        const sxml_byte_view input = matcher->regex_input.utf8;
+        uint64_t candidates = 0;
+        if (start_byte_offset >= input.byte_count) {
+            candidates = dispatch->end_mask;
+        } else {
+            const uint8_t first_byte = input.bytes[start_byte_offset];
+            candidates = first_byte < SXML_REGEX_ASCII_LIMIT
+                             ? dispatch->ascii_masks[first_byte]
+                             : dispatch->non_ascii_mask;
+        }
+        if (start_byte_offset == 0) {
+            candidates |= dispatch->start_of_input_mask;
+        }
+        if (candidates == 0) {
+            if (matcher->step_count >= matcher->maximum_step_count) {
+                return SXML_STATUS_LIMIT_EXCEEDED;
+            }
+            matcher->step_count += 1;
+            *result = sxml_regex_nothing_found;
+            return SXML_STATUS_OK;
+        }
+        uint32_t selected[SXML_REGEX_ALTERNATION_DISPATCH_LIMIT];
+        uint32_t selected_count = 0;
+        while (candidates != 0) {
+            const uint64_t lowest_bit = candidates & (0ULL - candidates);
+            uint32_t branch_index = 0;
+#if defined(__GNUC__) || defined(__clang__)
+            branch_index = (uint32_t)__builtin_ctzll(candidates);
+#else
+            while (((UINT64_C(1) << branch_index) & lowest_bit) == 0) {
+                branch_index += 1;
+            }
+#endif
+            selected[selected_count] = dispatch->branch_targets[branch_index];
+            selected_count += 1;
+            candidates ^= lowest_bit;
+        }
+        initial_instruction = selected[0];
+        for (uint32_t reverse_index = selected_count; reverse_index > 1;
+             reverse_index -= 1) {
+            const sxml_status push_status = sxml_regex_matcher_push(
+                matcher,
+                (sxml_regex_backtrack_entry){
+                    .kind = SXML_REGEX_BACKTRACK_KIND_RESUME,
+                    .index = selected[reverse_index - 1],
+                    .byte_offset = start_byte_offset});
+            if (push_status != SXML_STATUS_OK) {
+                return push_status;
+            }
+        }
+    }
+    sxml_regex_thread thread = {.instruction_index = initial_instruction,
                                 .byte_offset = start_byte_offset,
                                 .has_failed = false};
     for (;;) {
