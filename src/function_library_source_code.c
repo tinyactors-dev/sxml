@@ -344,12 +344,22 @@ const sxml_native_function_view sxml_source_code_library_functions = {
     .native_function_count = sizeof(source_code_functions) / sizeof(source_code_functions[0]),
 };
 
+static const sxml_optional_feature_namespace_binding source_code_namespace_bindings[] = {
+    {.namespace_prefix = SXML_BYTE_VIEW_INITIALIZER("sxml"),
+     .namespace_uri = SXML_BYTE_VIEW_INITIALIZER("urn:sxml")},
+    {.namespace_prefix = SXML_BYTE_VIEW_INITIALIZER("tree-sitter"),
+     .namespace_uri = SXML_BYTE_VIEW_INITIALIZER("urn:sxml:tree-sitter")},
+};
+
 const sxml_optional_feature_definition sxml_source_code_feature_definition = {
     .feature_kind = SXML_OPTIONAL_FEATURE_KIND_SOURCE_CODE,
     .feature_name = SXML_BYTE_VIEW_INITIALIZER("source-code"),
     .operations = &sxml_source_code_library_functions,
     .finalize_state = NULL,
     .library_functions = &sxml_source_code_library_functions,
+    .namespace_bindings = {.bindings = source_code_namespace_bindings,
+                           .binding_count = sizeof(source_code_namespace_bindings) /
+                                            sizeof(source_code_namespace_bindings[0])},
 };
 
 sxml_optional_feature sxml_source_code_feature(void) {

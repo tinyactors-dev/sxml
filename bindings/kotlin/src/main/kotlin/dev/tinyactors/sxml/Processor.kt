@@ -41,7 +41,7 @@ class Processor(
                 { -> bytes }
             }
         }
-        state = ProcessorState(resolver, collationBytes, selected)
+        state = ProcessorState(resolver, collationBytes)
         val request = ProcessorRequest()
         request.failingAllocationNumber = failingAllocationNumber
         request.featureMask = featureMask
@@ -394,11 +394,11 @@ class Processor(
         return request.handle
     }
 
-    /** The namespaces of a compilation, prefix and URI in pairs: the
-     *  features' prefixes, then the caller's, which may rebind them. */
+    /** The caller's namespaces, prefix and URI in pairs; the host shim
+     *  merges the selected optional features' conventional prefixes. */
     private fun namespaceTexts(namespaces: Map<String, String>): Array<ByteArray> {
         val texts = ArrayList<ByteArray>()
-        for ((prefix, uri) in state.featureNamespaces + namespaces) {
+        for ((prefix, uri) in namespaces) {
             texts.add(prefix.encodeToByteArray())
             texts.add(uri.encodeToByteArray())
         }

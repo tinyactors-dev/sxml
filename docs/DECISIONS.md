@@ -19358,33 +19358,38 @@ inert-span skipping.
 - **Layer B (`lex_feature` in `urn:sxml:lex`)**:
 
   - Namespace `urn:sxml:lex`, conventional prefix `lex` (`SXML_NAMESPACE_LEX`
-    in `name.h`, pre-bound in the CLI; `sxml_lex_feature()` in
-    `sxml_all_optional_features()` per D272). Errors live in `urn:sxml:lex`:
-    `lex:invalid-spec`, `lex:non-regular-pattern`, `lex:unknown-mode`,
-    `lex:pattern-too-complex`, `lex:unmatched`.
-  - `lex:compile($spec as map(*)) as map(xs:string, item()*)` compiles one or
-    more named lexical modes (`modes` map or single-mode `rules` array; each
+    in `name.h`, pre-bound from the optional feature definition in the CLI and
+    host bindings; `sxml_lex_feature()` in `sxml_all_optional_features()` per
+    D272). Errors live in `urn:sxml:lex`: `lex:invalid-spec`,
+    `lex:non-regular-pattern`, `lex:unknown-mode`, `lex:pattern-too-complex`,
+    `lex:unmatched`.
+  - `lex:compile($spec as map(*)) as map(xs:string, function(*))` compiles one
+    or more named lexical modes (`modes` map or single-mode `rules` array; each
     rule has `kind`, `pattern`, and optional `skip`, `emit`, `bol`, and mode
     transition `goto`/`push`/`pop`) into a reference-counted `compiled_lexer`
     (Thompson NFA to byte-equivalence-class DFA, maximal munch, first-rule
     tie-breaking, zero C recursion per D71).
-  - The returned record exposes three function items sharing the compiled DFA:
+  - The returned record exposes three default-option function items sharing the
+    compiled DFA, mirroring the four module functions:
 
     - `tokenize($text as xs:string, $options as map(*)? := {}) as item()*`:
       batch-lexes into compact token records (`kind`, `value`, optional
       `offset`, `line`, `column` when `positions` is true) or an arena XML tree
-      (`format: "xml"`), supporting `start`, `mode`, and `stop-kind`.
-    - `next($text as xs:string, $offset as xs:integer, $mode as xs:string? :=
-      "default") as map(*)?`: anchored single-token DFA match at 1-based
-      codepoint `$offset` returning `kind`, `value`, `offset`, `next-offset`,
-      and `mode`, or `()` at EOF.
+      (`format: "xml"`), supporting `start`, `mode`, `mode-stack`, and
+      `stop-kind`.
+    - `next($text as xs:string, $offset as xs:integer, $options as map(*)? :=
+      {}) as map(*)?`: anchored single-token DFA match at 1-based codepoint
+      `$offset` accepting `mode` or `mode-stack` and returning `kind`, `value`,
+      `offset`, `next-offset`, `mode`, and `mode-stack` (array of mode names,
+      bottom to top), or `()` at EOF.
     - `scan-until($text as xs:string, $offset as xs:integer, $triggers as
       map(*), $options as map(*)? := {}) as map(*)`: advances the DFA at native
       byte speed, applying `skip`/`emit` rules and coalescing non-trigger
       tokens into a single `passthrough` string until hitting a trigger (`kind
       -> true()` or `kind -> map(*)` probed via zero-allocation
-      `sxml_map_has_string_key`) or EOF, with `mode` and `collect` (default
-      `true()`) options.
+      `sxml_map_has_string_key`) or EOF, accepting `mode`, `mode-stack`, and
+      `collect` (default `true()`), and returning `passthrough`, `token`,
+      `next-offset`, `mode`, and `mode-stack`.
 
 ## Proposed
 

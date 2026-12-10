@@ -217,6 +217,7 @@ sxml_host_processor *sxml_host_processor_create(
     }
     memset(processor, 0, sizeof(*processor));
     processor->resolver = configuration->resolver;
+    processor->feature_mask = configuration->feature_mask;
     sxml_status status = sxml_counting_allocator_create(
         default_allocator,
         &(sxml_counting_allocator_configuration){
@@ -398,31 +399,119 @@ void sxml_host_expression_destroy(sxml_host_expression *expression) {
     sxml_allocator_release(expression->owner->allocator, expression);
 }
 
-/* The static context's namespaces and variables, in allocator memory. */
-typedef struct sxml_host_static_names {
-    sxml_namespace_binding *namespace_bindings;
-    sxml_variable_declaration *declarations;
-} sxml_host_static_names;
-
-/* Interns the namespaces and variable names of request into names and
-   expression->variable_names. */
-static sxml_status sxml_host_intern_static_names(
-    sxml_host_expression *expression, const sxml_host_compile_request *request,
-    sxml_host_static_names *names) {
-    sxml_name_pool *name_pool = sxml_processor_get_name_pool(expression->owner->processor);
-    sxml_status status = SXML_STATUS_OK;
-    for (size_t namespace_index = 0;
-         status == SXML_STATUS_OK && namespace_index < request->namespace_count;
-         namespace_index += 1) {
-        const sxml_host_namespace *source = &request->namespaces[namespace_index];
-        sxml_namespace_binding *binding = &names->namespace_bindings[namespace_index];
-        status = sxml_name_pool_intern_namespace_prefix(name_pool, source->namespace_prefix,
-                                                        &binding->namespace_prefix);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_name_pool_intern_namespace_uri(name_pool, source->namespace_uri,
-                                                         &binding->namespace_uri);
+static bool sxml_host_caller_has_prefix(sxml_host_namespace_input input,
+                                        sxml_byte_view prefix) {
+    for (size_t index = 0; index < input.namespace_count; index += 1) {
+        const sxml_byte_view candidate = input.namespaces[index].namespace_prefix;
+        if (candidate.byte_count == prefix.byte_count &&
+            (prefix.byte_count == 0 ||
+             memcmp(candidate.bytes, prefix.bytes, prefix.byte_count) == 0)) {
+            return true;
         }
     }
+    return false;
+}
+
+sxml_status sxml_host_build_namespace_bindings(
+    sxml_host_processor *processor, sxml_host_namespace_input input,
+    sxml_host_interned_namespaces *output) {
+    *output = (sxml_host_interned_namespaces){.bindings = NULL, .binding_count = 0};
+    sxml_optional_feature selected_features[SXML_HOST_MAXIMUM_FEATURE_COUNT];
+    const sxml_optional_feature_view features =
+        sxml_host_select_features(processor->feature_mask, selected_features);
+
+    size_t feature_binding_count = 0;
+    for (size_t feature_index = 0; feature_index < features.optional_feature_count;
+         feature_index += 1) {
+        const sxml_optional_feature_namespace_binding_view view =
+            sxml_optional_feature_get_namespace_bindings(
+                features.optional_features[feature_index]);
+        for (size_t entry_index = 0; entry_index < view.binding_count; entry_index += 1) {
+            if (!sxml_host_caller_has_prefix(input,
+                                             view.bindings[entry_index].namespace_prefix)) {
+                feature_binding_count += 1;
+            }
+        }
+    }
+
+    size_t total_count = 0;
+    sxml_status status =
+        sxml_size_add(feature_binding_count, input.namespace_count, &total_count);
+    if (status != SXML_STATUS_OK || total_count == 0) {
+        return status;
+    }
+
+    void *memory = NULL;
+    status = sxml_host_allocate_array(
+        processor->allocator,
+        (sxml_host_array_request){
+            .element = {.byte_count = sizeof(sxml_namespace_binding),
+                        .alignment = alignof(sxml_namespace_binding)},
+            .element_count = total_count},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_namespace_binding *bindings = memory;
+    sxml_name_pool *name_pool = sxml_processor_get_name_pool(processor->processor);
+    size_t write_index = 0;
+
+    for (size_t feature_index = 0;
+         status == SXML_STATUS_OK && feature_index < features.optional_feature_count;
+         feature_index += 1) {
+        const sxml_optional_feature_namespace_binding_view view =
+            sxml_optional_feature_get_namespace_bindings(
+                features.optional_features[feature_index]);
+        for (size_t entry_index = 0;
+             status == SXML_STATUS_OK && entry_index < view.binding_count;
+             entry_index += 1) {
+            const sxml_optional_feature_namespace_binding source = view.bindings[entry_index];
+            if (sxml_host_caller_has_prefix(input, source.namespace_prefix)) {
+                continue;
+            }
+            status = sxml_name_pool_intern_namespace_prefix(
+                name_pool, source.namespace_prefix,
+                &bindings[write_index].namespace_prefix);
+            if (status == SXML_STATUS_OK) {
+                status = sxml_name_pool_intern_namespace_uri(
+                    name_pool, source.namespace_uri,
+                    &bindings[write_index].namespace_uri);
+            }
+            write_index += 1;
+        }
+    }
+
+    for (size_t namespace_index = 0;
+         status == SXML_STATUS_OK && namespace_index < input.namespace_count;
+         namespace_index += 1) {
+        const sxml_host_namespace *source = &input.namespaces[namespace_index];
+        status = sxml_name_pool_intern_namespace_prefix(
+            name_pool, source->namespace_prefix,
+            &bindings[write_index].namespace_prefix);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_name_pool_intern_namespace_uri(
+                name_pool, source->namespace_uri,
+                &bindings[write_index].namespace_uri);
+        }
+        write_index += 1;
+    }
+
+    if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(processor->allocator, bindings);
+        return status;
+    }
+    output->bindings = bindings;
+    output->binding_count = write_index;
+    return SXML_STATUS_OK;
+}
+
+/* Interns the variable names of request into declarations and
+   expression->variable_names. */
+static sxml_status sxml_host_intern_variable_names(
+    sxml_host_expression *expression, const sxml_host_compile_request *request,
+    sxml_variable_declaration *declarations) {
+    sxml_name_pool *name_pool = sxml_processor_get_name_pool(expression->owner->processor);
+    sxml_status status = SXML_STATUS_OK;
     for (size_t variable_index = 0;
          status == SXML_STATUS_OK && variable_index < request->variable_count;
          variable_index += 1) {
@@ -438,7 +527,7 @@ static sxml_status sxml_host_intern_static_names(
                                      .local_name = source->local_name},
                 &name);
         }
-        names->declarations[variable_index] = (sxml_variable_declaration){
+        declarations[variable_index] = (sxml_variable_declaration){
             .variable_name = name,
             .declared_type = {.item_type = sxml_builtin_type_identifier(SXML_TYPE_ITEM),
                               .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE}};
@@ -468,15 +557,14 @@ sxml_host_expression *sxml_host_compile(
                                                .variable_names = NULL,
                                                .bindings = NULL,
                                                .variable_count = request->variable_count};
-    sxml_host_static_names names = {.namespace_bindings = NULL, .declarations = NULL};
+    sxml_host_interned_namespaces interned_namespaces = {.bindings = NULL, .binding_count = 0};
+    sxml_variable_declaration *declarations = NULL;
     void *memory = NULL;
-    sxml_status status = sxml_host_allocate_array(
-        allocator,
-        (sxml_host_array_request){
-            .element = {.byte_count = sizeof(sxml_namespace_binding), .alignment = alignof(sxml_namespace_binding)},
-            .element_count = request->namespace_count},
-        &memory);
-    names.namespace_bindings = memory;
+    sxml_status status = sxml_host_build_namespace_bindings(
+        processor,
+        (sxml_host_namespace_input){.namespaces = request->namespaces,
+                                    .namespace_count = request->namespace_count},
+        &interned_namespaces);
     if (status == SXML_STATUS_OK) {
         status = sxml_host_allocate_array(
             allocator,
@@ -485,7 +573,7 @@ sxml_host_expression *sxml_host_compile(
                             .alignment = alignof(sxml_variable_declaration)},
                 .element_count = request->variable_count},
             &memory);
-        names.declarations = memory;
+        declarations = memory;
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_host_allocate_array(
@@ -508,7 +596,7 @@ sxml_host_expression *sxml_host_compile(
         expression->variable_names = memory;
     }
     if (status == SXML_STATUS_OK) {
-        status = sxml_host_intern_static_names(expression, request, &names);
+        status = sxml_host_intern_variable_names(expression, request, declarations);
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_xpath_expression_create(
@@ -518,19 +606,19 @@ sxml_host_expression *sxml_host_compile(
                 .expression_text = request->expression_text,
                 .source_name = SXML_BYTE_VIEW_FROM_LITERAL("expression"),
                 .static_context = {.namespace_bindings = {.namespace_bindings =
-                                                              names.namespace_bindings,
+                                                              interned_namespaces.bindings,
                                                           .namespace_binding_count =
-                                                              request->namespace_count},
+                                                              interned_namespaces.binding_count},
                                    .static_base_uri = request->static_base_uri,
                                    .variable_declarations = {.variable_declarations =
-                                                                 names.declarations,
+                                                                 declarations,
                                                              .variable_declaration_count =
                                                                  request->variable_count}},
                 .error_record = &processor->error_record},
             &expression->expression);
     }
-    sxml_allocator_release(allocator, names.namespace_bindings);
-    sxml_allocator_release(allocator, names.declarations);
+    sxml_allocator_release(allocator, interned_namespaces.bindings);
+    sxml_allocator_release(allocator, declarations);
     if (status != SXML_STATUS_OK) {
         sxml_host_expression_destroy(expression);
         sxml_host_fail(processor, status);

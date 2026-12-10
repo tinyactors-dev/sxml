@@ -304,6 +304,52 @@ static void test_read_data_returns_the_readers_failure(sxml_test_state *state) {
     sxml_counting_allocator_destroy(counting_allocator);
 }
 
+static void test_feature_namespace_bindings(sxml_test_state *state) {
+    const sxml_optional_feature_namespace_binding_view null_view =
+        sxml_optional_feature_get_namespace_bindings((sxml_optional_feature){.definition = NULL});
+    SXML_TEST_EXPECT(state, null_view.binding_count == 0);
+    SXML_TEST_EXPECT(state, null_view.bindings == NULL);
+
+    const sxml_optional_feature_namespace_binding_view html_view =
+        sxml_optional_feature_get_namespace_bindings(sxml_html_parser_feature());
+    SXML_TEST_EXPECT(state, html_view.binding_count == 0);
+
+    const struct {
+        sxml_optional_feature feature;
+        const char *prefix;
+        const char *uri;
+    } expected[] = {
+        {sxml_expath_binary_feature(), "bin", "http://expath.org/ns/binary"},
+        {sxml_expath_file_feature(), "file", "http://expath.org/ns/file"},
+        {sxml_exi_feature(), "exi", "urn:sxml:exi"},
+        {sxml_graph_feature(), "graph", "urn:sxml:graph"},
+        {sxml_lex_feature(), "lex", "urn:sxml:lex"},
+    };
+    for (size_t index = 0; index < SXML_TEST_COUNT(expected); index += 1) {
+        const sxml_optional_feature_namespace_binding_view view =
+            sxml_optional_feature_get_namespace_bindings(expected[index].feature);
+        SXML_TEST_REQUIRE(state, view.binding_count == 1);
+        SXML_TEST_EXPECT(
+            state, sxml_byte_view_equals(view.bindings[0].namespace_prefix,
+                                         sxml_byte_view_from_c_string(expected[index].prefix)));
+        SXML_TEST_EXPECT(
+            state, sxml_byte_view_equals(view.bindings[0].namespace_uri,
+                                         sxml_byte_view_from_c_string(expected[index].uri)));
+    }
+
+    const sxml_optional_feature_namespace_binding_view source_code_view =
+        sxml_optional_feature_get_namespace_bindings(sxml_source_code_feature());
+    SXML_TEST_REQUIRE(state, source_code_view.binding_count == 2);
+    SXML_TEST_EXPECT(
+        state, sxml_byte_view_equals(source_code_view.bindings[0].namespace_prefix, TEXT("sxml")));
+    SXML_TEST_EXPECT(
+        state, sxml_byte_view_equals(source_code_view.bindings[0].namespace_uri, TEXT("urn:sxml")));
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(source_code_view.bindings[1].namespace_prefix,
+                                                  TEXT("tree-sitter")));
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(source_code_view.bindings[1].namespace_uri,
+                                                  TEXT("urn:sxml:tree-sitter")));
+}
+
 static const sxml_test_case optional_feature_test_cases[] = {
     {.name = "test_feature_has_its_name", .function = test_test_feature_has_its_name},
     {.name = "all_features_lists_every_kind_once",
@@ -320,6 +366,7 @@ static const sxml_test_case optional_feature_test_cases[] = {
      .function = test_feature_data_survives_every_allocation_failure},
     {.name = "read_data_returns_the_readers_failure",
      .function = test_read_data_returns_the_readers_failure},
+    {.name = "feature_namespace_bindings", .function = test_feature_namespace_bindings},
 };
 
 int main(int argument_count, char **arguments) {

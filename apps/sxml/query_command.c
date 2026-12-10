@@ -1141,82 +1141,52 @@ static bool sxml_query_allows_file_access(const sxml_cli_invocation *invocation)
            match.is_present;
 }
 
-/* Binds the conventional prefixes of the optional features' namespaces
-   (EXPath Binary 4.0, 1.5; EXPath File 4.0, 1.7): bin and file; without
-   --allow-file-access the file: functions are absent (XPST0017). Also
-   tree-sitter, the namespace of tree-sitter:parse and
-   tree-sitter:languages, and sxml, the namespace of the sxml:token and
-   sxml:node elements of its documents (packets 7.22 and 7.26, D285,
-   D307); and exi, the namespace of exi:serialize, exi:parse and the
-   output method exi:exi (D333). */
-static sxml_status sxml_query_bind_feature_namespaces(sxml_query_run *run) {
+static sxml_status sxml_query_append_feature_namespaces(
+    sxml_query_run *run, sxml_optional_feature feature) {
     sxml_name_pool *name_pool = sxml_processor_get_name_pool(run->processor);
+    const sxml_optional_feature_namespace_binding_view bindings =
+        sxml_optional_feature_get_namespace_bindings(feature);
+    const size_t capacity =
+        sizeof(run->feature_namespaces) / sizeof(run->feature_namespaces[0]);
+    for (size_t index = 0; index < bindings.binding_count; index += 1) {
+        if (run->feature_namespace_count >= capacity) {
+            return SXML_STATUS_LIMIT_EXCEEDED;
+        }
+        const sxml_optional_feature_namespace_binding entry = bindings.bindings[index];
+        sxml_namespace_prefix_identifier prefix = {.index = 0};
+        sxml_namespace_uri_identifier uri = {.index = 0};
+        sxml_status status = sxml_name_pool_intern_namespace_prefix(
+            name_pool, entry.namespace_prefix, &prefix);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_name_pool_intern_namespace_uri(
+                name_pool, entry.namespace_uri, &uri);
+        }
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        run->feature_namespaces[run->feature_namespace_count] =
+            (sxml_namespace_binding){.namespace_prefix = prefix,
+                                     .namespace_uri = uri};
+        run->feature_namespace_count += 1;
+    }
+    return SXML_STATUS_OK;
+}
+
+/* Binds the conventional prefixes of the optional features' namespaces
+   (sxml_optional_feature_get_namespace_bindings), including file: even
+   without --allow-file-access so calling file:* raises XPST0017 rather
+   than XPST0081. */
+static sxml_status sxml_query_bind_feature_namespaces(sxml_query_run *run) {
     run->feature_namespace_count = 0;
-    sxml_namespace_prefix_identifier prefix = {.index = 0};
-    sxml_status status = sxml_name_pool_intern_namespace_prefix(name_pool, SXML_TEXT("bin"),
-                                                                &prefix);
-    if (status == SXML_STATUS_OK) {
-        run->feature_namespaces[0] = (sxml_namespace_binding){
-            .namespace_prefix = prefix,
-            .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_EXPATH_BINARY)};
-        run->feature_namespace_count = 1;
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_name_pool_intern_namespace_prefix(name_pool, SXML_TEXT("file"), &prefix);
-        if (status == SXML_STATUS_OK) {
-            run->feature_namespaces[1] = (sxml_namespace_binding){
-                .namespace_prefix = prefix,
-                .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_EXPATH_FILE)};
-            run->feature_namespace_count = 2;
+    const sxml_optional_feature_view all_features = sxml_all_optional_features();
+    for (size_t index = 0; index < all_features.optional_feature_count; index += 1) {
+        const sxml_status status = sxml_query_append_feature_namespaces(
+            run, all_features.optional_features[index]);
+        if (status != SXML_STATUS_OK) {
+            return status;
         }
     }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_name_pool_intern_namespace_prefix(name_pool, SXML_TEXT("sxml"), &prefix);
-        if (status == SXML_STATUS_OK) {
-            run->feature_namespaces[2] = (sxml_namespace_binding){
-                .namespace_prefix = prefix,
-                .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_SXML)};
-            run->feature_namespace_count = 3;
-        }
-    }
-    if (status == SXML_STATUS_OK) {
-        status =
-            sxml_name_pool_intern_namespace_prefix(name_pool, SXML_TEXT("tree-sitter"), &prefix);
-        if (status == SXML_STATUS_OK) {
-            run->feature_namespaces[3] = (sxml_namespace_binding){
-                .namespace_prefix = prefix,
-                .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_TREE_SITTER)};
-            run->feature_namespace_count = 4;
-        }
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_name_pool_intern_namespace_prefix(name_pool, SXML_TEXT("exi"), &prefix);
-        if (status == SXML_STATUS_OK) {
-            run->feature_namespaces[4] = (sxml_namespace_binding){
-                .namespace_prefix = prefix,
-                .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_EXI)};
-            run->feature_namespace_count = 5;
-        }
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_name_pool_intern_namespace_prefix(name_pool, SXML_TEXT("graph"), &prefix);
-        if (status == SXML_STATUS_OK) {
-            run->feature_namespaces[5] = (sxml_namespace_binding){
-                .namespace_prefix = prefix,
-                .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_GRAPH)};
-            run->feature_namespace_count = 6;
-        }
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_name_pool_intern_namespace_prefix(name_pool, SXML_TEXT("lex"), &prefix);
-        if (status == SXML_STATUS_OK) {
-            run->feature_namespaces[6] = (sxml_namespace_binding){
-                .namespace_prefix = prefix,
-                .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_LEX)};
-            run->feature_namespace_count = 7;
-        }
-    }
-    return status;
+    return sxml_query_append_feature_namespaces(run, sxml_expath_file_feature());
 }
 
 /* Reads --collection=DIR[?PARAMETERS] into the resolver's default

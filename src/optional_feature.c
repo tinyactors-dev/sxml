@@ -65,6 +65,15 @@ sxml_byte_view sxml_optional_feature_get_name(sxml_optional_feature feature) {
     return feature.definition->feature_name;
 }
 
+sxml_optional_feature_namespace_binding_view
+sxml_optional_feature_get_namespace_bindings(sxml_optional_feature feature) {
+    if (feature.definition == NULL) {
+        return (sxml_optional_feature_namespace_binding_view){.bindings = NULL,
+                                                              .binding_count = 0};
+    }
+    return feature.definition->namespace_bindings;
+}
+
 /* ------------------------------------------------------- A processor's */
 
 /* The slot of kind in processor, or NULL for no processor or a kind out of

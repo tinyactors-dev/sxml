@@ -11002,7 +11002,7 @@ return ($step?passthrough, $step?token?value)</expression>
       <parameter name="lexer" type="map(*)" required="true" />
       <parameter name="text" type="xs:string" required="true" />
       <parameter name="offset" type="xs:integer" required="true" />
-      <parameter name="mode" type="xs:string?" required="false" />
+      <parameter name="options" type="map(*)?" required="false" />
       <result type="map(*)?" />
     </signature>
     <implementation registered="true" source="feature:lex" />
@@ -11020,6 +11020,39 @@ let $second := lex:next($lexer, "foo 99", $first?next-offset)
 return ($first?value, $second?value)</expression>
       <output>"foo"
 "99"</output>
+    </example>
+    <example verdict="pass">
+      <expression>let $lexer := lex:compile({
+  "modes": {
+    "default": [
+      { "kind": "str-open", "pattern": """", "push": "string" },
+      { "kind": "ident", "pattern": "[a-z]+" }
+    ],
+    "string": [
+      { "kind": "interp-open", "pattern": "\$\{", "push": "interp" },
+      { "kind": "str-close", "pattern": """", "pop": true() },
+      { "kind": "text", "pattern": "[^""$]+" }
+    ],
+    "interp": [
+      { "kind": "interp-close", "pattern": "\}", "pop": true() },
+      { "kind": "ident", "pattern": "[a-z]+" }
+    ]
+  }
+})
+let $text := """hi ${x}!"""
+let $s1 := lex:next($lexer, $text, 1)
+let $s2 := lex:next($lexer, $text, $s1?next-offset, { "mode-stack": $s1?mode-stack })
+let $s3 := lex:next($lexer, $text, $s2?next-offset, { "mode-stack": $s2?mode-stack })
+let $s4 := lex:next($lexer, $text, $s3?next-offset, { "mode-stack": $s3?mode-stack })
+let $s5 := lex:next($lexer, $text, $s4?next-offset, { "mode-stack": $s4?mode-stack })
+let $s6 := lex:next($lexer, $text, $s5?next-offset, { "mode-stack": $s5?mode-stack })
+return ($s3?mode-stack?*, "-&gt;", $s5?mode, $s6?value)</expression>
+      <output>"default"
+"string"
+"interp"
+"-&gt;"
+"string"
+"!"</output>
     </example>
   </function>
   <function id="lex:scan-until" namespace="urn:sxml:lex" name="scan-until" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/lex/scan-until">

@@ -142,6 +142,9 @@ struct sxml_optional_feature_definition {
        functions are absent (XPST0017, their D162 place) and their rows
        are not linked (D191). */
     const struct sxml_native_function_view *library_functions;
+    /* Conventional namespace prefix bindings for XPath and XQuery, as
+       static data, or empty when the feature defines none. */
+    sxml_optional_feature_namespace_binding_view namespace_bindings;
 };
 
 /* A processor's record of one kind (src/processor_internal.h). */

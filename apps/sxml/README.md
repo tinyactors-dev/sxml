@@ -307,7 +307,7 @@ adaptive output method writes the result, one item on each line.
   `graph:fixpoint` (priority-worklist iterative fixpoint with `equal`,
   `seeds`, and `max-iterations`).
 - `lex:compile(SPEC)`, `lex:tokenize(LEXER, TEXT, OPTIONS?)`,
-  `lex:next(LEXER, TEXT, OFFSET, MODE?)`, and
+  `lex:next(LEXER, TEXT, OFFSET, OPTIONS?)`, and
   `lex:scan-until(LEXER, TEXT, OFFSET, TRIGGERS, OPTIONS?)`
   (`urn:sxml:lex`, prefix `lex`) compile one or more named lexical
   modes (`modes` map or single-mode `rules` array; each rule has
@@ -316,7 +316,10 @@ adaptive output method writes the result, one item on each line.
   default-option shorthands `?tokenize($text)`, `?next($text,
   $offset)`, and `?scan-until($text, $offset, $triggers)`
   (native-speed scanning that coalesces non-trigger tokens into a
-  single passthrough string until a trigger kind or map key is hit).
+  single passthrough string until a trigger kind or map key is hit;
+  all three accept `mode` or `mode-stack` options, and `next` and
+  `scan-until` return both `mode` and `mode-stack` so nested modes
+  round-trip across calls).
 - `fn:invisible-xml` compiles an Invisible XML grammar (ixml notation,
   or its XML form as an `ixml` element) and returns a function that
   parses strings with it into documents; a string the grammar does not

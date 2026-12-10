@@ -20,13 +20,13 @@ lex:next(
   $lexer as map(*),
   $text as xs:string,
   $offset as xs:integer,
-  $mode as xs:string?
+  $options as map(*)?
 ) as map(*)?
 ```
 
 ## When to use it
 
-Use `lex:next` for streaming or parser-driven cursor stepping where each step inspects the token and advances to `?next-offset` in `?mode`. For the initial mode, `$lexer?next($text, $offset)` is an equivalent shorthand.
+Use `lex:next` for streaming or parser-driven cursor stepping where each step inspects the token and advances to `?next-offset` with `{ "mode-stack": ?mode-stack }` (or `?mode` for single-mode lexers). For default options, `$lexer?next($text, $offset)` is an equivalent shorthand.
 
 ## Examples
 
@@ -52,9 +52,50 @@ sxml prints:
 "99"
 ```
 
+### Preserving a nested mode stack across steps
+
+```xquery
+let $lexer := lex:compile({
+  "modes": {
+    "default": [
+      { "kind": "str-open", "pattern": """", "push": "string" },
+      { "kind": "ident", "pattern": "[a-z]+" }
+    ],
+    "string": [
+      { "kind": "interp-open", "pattern": "\$\{", "push": "interp" },
+      { "kind": "str-close", "pattern": """", "pop": true() },
+      { "kind": "text", "pattern": "[^""$]+" }
+    ],
+    "interp": [
+      { "kind": "interp-close", "pattern": "\}", "pop": true() },
+      { "kind": "ident", "pattern": "[a-z]+" }
+    ]
+  }
+})
+let $text := """hi ${x}!"""
+let $s1 := lex:next($lexer, $text, 1)
+let $s2 := lex:next($lexer, $text, $s1?next-offset, { "mode-stack": $s1?mode-stack })
+let $s3 := lex:next($lexer, $text, $s2?next-offset, { "mode-stack": $s2?mode-stack })
+let $s4 := lex:next($lexer, $text, $s3?next-offset, { "mode-stack": $s3?mode-stack })
+let $s5 := lex:next($lexer, $text, $s4?next-offset, { "mode-stack": $s4?mode-stack })
+let $s6 := lex:next($lexer, $text, $s5?next-offset, { "mode-stack": $s5?mode-stack })
+return ($s3?mode-stack?*, "->", $s5?mode, $s6?value)
+```
+
+sxml prints:
+
+```text
+"default"
+"string"
+"interp"
+"->"
+"string"
+"!"
+```
+
 ## Notes
 
-- Returns a record with `kind`, `value`, `offset`, `next-offset`, and `mode`, or `()` when `$offset` is at or past end of input (or only skipped tokens remain).
+- Options: `mode` (initial mode name) or `mode-stack` (array or non-empty sequence of mode names, bottom to top; mutually exclusive with `mode`). Returns a record with `kind`, `value`, `offset`, `next-offset`, `mode`, and `mode-stack` (`array(xs:string)`), or `()` when `$offset` is at or past end of input (or only skipped tokens remain).
 
 ## Conformance
 

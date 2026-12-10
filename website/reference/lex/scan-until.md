@@ -75,7 +75,7 @@ sxml prints:
 
 ## Notes
 
-- Each entry in `$triggers` maps a token kind to `true()` (always stop) or a `map(*)` (stop when the token value is a key in that map, probed without allocating strings). Options: `mode` and `collect` (default `true()`).
+- Each entry in `$triggers` maps a token kind to `true()` (always stop) or a `map(*)` (stop when the token value is a key in that map, probed without allocating strings). Options: `mode` or `mode-stack` (array or non-empty sequence of mode names, bottom to top; mutually exclusive with `mode`) and `collect` (default `true()`). Returns a record with `passthrough`, `token`, `next-offset`, `mode`, and `mode-stack` (`array(xs:string)`).
 
 ## Conformance
 

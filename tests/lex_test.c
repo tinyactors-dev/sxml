@@ -435,19 +435,89 @@ static void test_next_cursor_and_modes(sxml_test_state *state) {
                     "}) "
                     "let $s := '  ab [42]  ' "
                     "let $t1 := $lexer?next($s, 1) "
-                    "let $t2 := lex:next($lexer, $s, $t1?next-offset, $t1?mode) "
-                    "let $t3 := lex:next($lexer, $s, $t2?next-offset, $t2?mode) "
-                    "let $t4 := lex:next($lexer, $s, $t3?next-offset, $t3?mode) "
-                    "let $t5 := lex:next($lexer, $s, $t4?next-offset, $t4?mode) "
+                    "let $t2 := lex:next($lexer, $s, $t1?next-offset, { 'mode-stack': $t1?mode-stack }) "
+                    "let $t3 := lex:next($lexer, $s, $t2?next-offset, { 'mode-stack': $t2?mode-stack }) "
+                    "let $t4 := lex:next($lexer, $s, $t3?next-offset, { 'mode-stack': $t3?mode-stack }) "
+                    "let $t5 := lex:next($lexer, $s, $t4?next-offset, { 'mode-stack': $t4?mode-stack }) "
                     "return string-join(("
                     "  $t1?kind || ':' || $t1?value || ':' || $t1?offset || '->' || $t1?next-offset || ':' || $t1?mode,"
-                    "  $t2?kind || ':' || $t2?value || ':' || $t2?mode,"
-                    "  $t3?kind || ':' || $t3?value || ':' || $t3?mode,"
-                    "  $t4?kind || ':' || $t4?value || ':' || $t4?mode,"
+                    "  $t2?kind || ':' || $t2?value || ':' || $t2?mode || ':' || string-join($t2?mode-stack?*, '/'),"
+                    "  $t3?kind || ':' || $t3?value || ':' || $t3?mode || ':' || string-join($t3?mode-stack?*, '/'),"
+                    "  $t4?kind || ':' || $t4?value || ':' || $t4?mode || ':' || string-join($t4?mode-stack?*, '/'),"
                     "  if (empty($t5)) then 'EOF' else 'MORE'"
                     "), '|')",
                 .expected_output =
-                    "id:ab:3->5:default|open:[:inner|num:42:inner|close:]:default|EOF"}));
+                    "id:ab:3->5:default|open:[:inner:default/inner|num:42:inner:default/inner|close:]:default:default|EOF"}));
+    SXML_TEST_EXPECT(state, fixture_destroy(&fixture));
+}
+
+static void test_mode_stack_across_next_and_scan_until(sxml_test_state *state) {
+    lex_fixture fixture = {0};
+    SXML_TEST_EXPECT(
+        state, fixture_create(&(fixture_options){.enables_feature = true},
+                              &fixture) == SXML_STATUS_OK);
+    /* Nested template interpolation (`a ${`b ${x}`} c`) stepped across
+       lex:scan-until AND lex:next with mode-stack, plus goto preserving
+       parent frames and lex:tokenize starting from a mid-nesting mode-stack. */
+    SXML_TEST_EXPECT(
+        state,
+        expect_output(
+            &fixture,
+            (query_expectation){
+                .query_text =
+                    PROLOG
+                    "let $lexer := lex:compile({ "
+                    "  'initial': 'code', "
+                    "  'modes': { "
+                    "    'code': [ "
+                    "      { 'kind': 'tpl_open', 'pattern': '`', 'push': 'tpl' }, "
+                    "      { 'kind': 'brace_close', 'pattern': '\\}', 'pop': true() }, "
+                    "      { 'kind': 'id', 'pattern': '[a-z]+' }, "
+                    "      { 'kind': 'other', 'pattern': '[^`\\}a-z]+' } "
+                    "    ], "
+                    "    'tpl': [ "
+                    "      { 'kind': 'interp', 'pattern': '\\$\\{', 'push': 'code' }, "
+                    "      { 'kind': 'tpl_mid', 'pattern': ':', 'goto': 'tpl_tail' }, "
+                    "      { 'kind': 'tpl_close', 'pattern': '`', 'pop': true() }, "
+                    "      { 'kind': 'text', 'pattern': '[^`$:\\\\]+|.' } "
+                    "    ], "
+                    "    'tpl_tail': [ "
+                    "      { 'kind': 'tpl_close', 'pattern': '`', 'pop': true() }, "
+                    "      { 'kind': 'text', 'pattern': '[^`]+' } "
+                    "    ] "
+                    "  } "
+                    "}) "
+                    "let $src := '`hi ${`nested ${x}`} end` ok' "
+                    "let $triggers := { 'tpl_open': true(), 'interp': true(), 'brace_close': true(), 'tpl_close': true() } "
+                    "let $s1 := lex:scan-until($lexer, $src, 1, $triggers) "
+                    "let $s2 := lex:scan-until($lexer, $src, $s1?next-offset, $triggers, { 'mode-stack': $s1?mode-stack }) "
+                    "let $s3 := lex:scan-until($lexer, $src, $s2?next-offset, $triggers, { 'mode-stack': $s2?mode-stack }) "
+                    "let $s4 := lex:scan-until($lexer, $src, $s3?next-offset, $triggers, { 'mode-stack': $s3?mode-stack }) "
+                    "let $s5 := lex:scan-until($lexer, $src, $s4?next-offset, $triggers, { 'mode-stack': $s4?mode-stack }) "
+                    "let $s6 := lex:scan-until($lexer, $src, $s5?next-offset, $triggers, { 'mode-stack': $s5?mode-stack }) "
+                    "let $s7 := lex:scan-until($lexer, $src, $s6?next-offset, $triggers, { 'mode-stack': $s6?mode-stack }) "
+                    "let $s8 := lex:scan-until($lexer, $src, $s7?next-offset, $triggers, { 'mode-stack': $s7?mode-stack }) "
+                    "let $s9 := lex:scan-until($lexer, $src, $s8?next-offset, $triggers, { 'mode-stack': $s8?mode-stack }) "
+                    "let $goto_res := lex:tokenize($lexer, '`a:b`z', {}) ! (?kind || ':' || ?value) "
+                    "let $mid_tok := lex:tokenize($lexer, 'tail`done', { 'mode-stack': ['code', 'tpl'] }) ! (?kind || ':' || ?value) "
+                    "return string-join(("
+                    "  string-join($s1?mode-stack?*, '/'),"
+                    "  $s2?passthrough || '@' || string-join($s2?mode-stack?*, '/'),"
+                    "  string-join($s3?mode-stack?*, '/'),"
+                    "  $s4?passthrough || '@' || string-join($s4?mode-stack?*, '/'),"
+                    "  $s5?passthrough || '@' || string-join($s5?mode-stack?*, '/'),"
+                    "  string-join($s6?mode-stack?*, '/'),"
+                    "  string-join($s7?mode-stack?*, '/'),"
+                    "  $s8?passthrough || '@' || string-join($s8?mode-stack?*, '/'),"
+                    "  $s9?passthrough,"
+                    "  string-join($goto_res, ','),"
+                    "  string-join($mid_tok, ',')"
+                    "), '|')",
+                .expected_output =
+                    "code/tpl|hi @code/tpl/code|code/tpl/code/tpl|nested @code/tpl/code/tpl/code|"
+                    "x@code/tpl/code/tpl|code/tpl/code|code/tpl| end@code| ok|"
+                    "tpl_open:`,text:a,tpl_mid::,text:b,tpl_close:`,id:z|"
+                    "text:tail,tpl_close:`,id:done"}));
     SXML_TEST_EXPECT(state, fixture_destroy(&fixture));
 }
 
@@ -524,8 +594,17 @@ static void test_error_codes(sxml_test_state *state) {
         {PROLOG "lex:compile({ 'modes': { 'default': [ { 'kind': 'k', 'pattern': 'a', 'goto': 'nope' } ] } })",
          "urn:sxml:lex", "unknown-mode"},
         {PROLOG "let $l := lex:compile({ 'rules': [ { 'kind': 'k', 'pattern': 'a' } ] }) "
-                "return lex:next($l, 'a', 1, 'nope')",
+                "return lex:next($l, 'a', 1, { 'mode': 'nope' })",
          "urn:sxml:lex", "unknown-mode"},
+        {PROLOG "let $l := lex:compile({ 'rules': [ { 'kind': 'k', 'pattern': 'a' } ] }) "
+                "return lex:next($l, 'a', 1, { 'mode-stack': ['default', 'nope'] })",
+         "urn:sxml:lex", "unknown-mode"},
+        {PROLOG "let $l := lex:compile({ 'rules': [ { 'kind': 'k', 'pattern': 'a' } ] }) "
+                "return lex:next($l, 'a', 1, { 'mode-stack': [] })",
+         "urn:sxml:lex", "invalid-spec"},
+        {PROLOG "let $l := lex:compile({ 'rules': [ { 'kind': 'k', 'pattern': 'a' } ] }) "
+                "return lex:scan-until($l, 'a', 1, {}, { 'mode': 'default', 'mode-stack': ['default'] })",
+         "urn:sxml:lex", "invalid-spec"},
         {PROLOG "let $l := lex:compile({ 'rules': [ { 'kind': 'a', 'pattern': 'a+' } ] }) "
                 "return $l?tokenize('aa!')",
          "urn:sxml:lex", "unmatched"},
@@ -694,6 +773,8 @@ static const sxml_test_case lex_test_cases[] = {
     {.name = "tokenize_options_and_xml_format",
      .function = test_tokenize_options_and_xml_format},
     {.name = "next_cursor_and_modes", .function = test_next_cursor_and_modes},
+    {.name = "mode_stack_across_next_and_scan_until",
+     .function = test_mode_stack_across_next_and_scan_until},
     {.name = "scan_until_contiguous_spliced_and_maps",
      .function = test_scan_until_contiguous_spliced_and_maps},
     {.name = "error_codes", .function = test_error_codes},

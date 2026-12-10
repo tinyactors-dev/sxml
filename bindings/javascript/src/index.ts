@@ -770,20 +770,6 @@ interface Held {
 
 /** A processor's C side and the handles made with it, so that destroying
  *  it releases them first (they could not outlive it in C). */
-/** The conventional prefixes of the optional features' namespaces, bound
- *  for XPath and XQuery wherever the feature is present, as the sxml
- *  command binds them (EXPath Binary 4.0, 1.5; EXPath File 4.0, 1.7;
- *  D235; tree-sitter for tree-sitter:parse and sxml for the elements of
- *  its documents, D307; exi for exi:serialize, exi:parse and the output
- *  method exi:exi, D333): feature name, prefix, namespace URI. */
-const featurePrefixes: readonly (readonly [string, string, string])[] = [
-  ['expath-binary', 'bin', 'http://expath.org/ns/binary'],
-  ['source-code', 'sxml', 'urn:sxml'],
-  ['source-code', 'tree-sitter', 'urn:sxml:tree-sitter'],
-  ['expath-file', 'file', 'http://expath.org/ns/file'],
-  ['exi', 'exi', 'urn:sxml:exi'],
-];
-
 class ProcessorState {
   readonly module: Sxml;
   address: number;
@@ -809,26 +795,17 @@ class ProcessorState {
   /** The processor's sxml_source_code_language_view and its array, made
    *  with malloc, which must outlive it; 0 for none. */
   codeLanguageView = 0;
-  /** The prefixes of the processor's features' namespaces (D235). */
-  readonly featureNamespaces: Readonly<Record<string, string>>;
 
-  constructor(module: Sxml, address: number, resolver: Resolver | undefined, features: readonly string[]) {
+  constructor(module: Sxml, address: number, resolver: Resolver | undefined) {
     this.module = module;
     this.address = address;
     this.resolver = resolver;
-    const namespaces: Record<string, string> = {};
-    for (const [feature, prefix, uri] of featurePrefixes) {
-      if (features.includes(feature)) {
-        namespaces[prefix] = uri;
-      }
-    }
-    this.featureNamespaces = Object.freeze(namespaces);
   }
 
-  /** The namespaces of a compilation: the features' prefixes, then the
-   *  caller's, which may rebind them. */
+  /** The caller's namespace bindings; the host shim merges the processor's
+   *  selected optional features' conventional prefixes automatically. */
   staticNamespaces(namespaces: Record<string, string> | undefined): [string, string][] {
-    return Object.entries({ ...this.featureNamespaces, ...(namespaces ?? {}) });
+    return Object.entries(namespaces ?? {});
   }
 
   releaseHandle(kind: HandleKind, address: number): void {
@@ -1103,7 +1080,7 @@ export class Sxml {
       }
       throw outOfMemory();
     }
-    const state = new ProcessorState(this, address, options.resolver, options.features ?? this.features);
+    const state = new ProcessorState(this, address, options.resolver);
     state.codeLanguageView = codeLanguageView;
     this.exports.sxml_javascript_set_byte_reader(address);
     if (options.outputChunkByteCount !== undefined) {

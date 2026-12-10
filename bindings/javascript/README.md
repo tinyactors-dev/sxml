@@ -72,6 +72,9 @@ not exist (`err:XPST0017`), or the specification's fallback applies.
 | `dtd-validation` | The `dtd-validation` option of `fn:doc` and `fn:parse-xml` |
 | `builtin-schemas` | The schemas that `fn:json-to-xml` with `validate`, the typed results of `fn:analyze-string`, and lax validation without an in-scope schema use |
 | `source-code` | `tree-sitter:parse` and `tree-sitter:languages` (namespace `urn:sxml:tree-sitter`, prefix `tree-sitter`): source code in JSON, JavaScript, TypeScript, TSX, Python, C, CSS, HTML, Go or Markdown as a document of its syntax tree, with highlights and code inside code, and any other tree-sitter language from its WebAssembly file (see [Code languages](#code-languages)) |
+| `exi` | `exi:serialize` and `exi:parse` (namespace `urn:sxml:exi`, prefix `exi`), plus the `exi:exi` serialization method |
+| `graph` | Directed graph analysis (`urn:sxml:graph`, prefix `graph`): `transpose`, `reachable`, `topological-sort`, `scc`, `dominators`, `dominates`, `shortest-path`, and `fixpoint` |
+| `lex` | Compiled multi-mode DFA lexical scanner (`urn:sxml:lex`, prefix `lex`): `compile`, `tokenize`, `next`, and `scan-until` |
 | `uca-collation` | UCA collation URIs (Unicode Collation Algorithm 16.0) over the DUCET, which the package ships; the CLDR root collation and the CLDR tailorings by language when the resolver gives their files (resource kind `'collation-data'`) |
 | `timezone-database` | IANA time zone names in `fn:civil-timezone` and in the `$place` argument of `fn:format-dateTime` (resource kind `'timezone-data'`) |
 | `localization` | Month and day names, calendars and number words in other languages in `fn:format-date`, `fn:format-integer` and `xsl:number` (resource kind `'locale-data'`) |

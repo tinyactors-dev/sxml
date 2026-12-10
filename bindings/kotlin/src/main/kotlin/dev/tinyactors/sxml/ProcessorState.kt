@@ -13,7 +13,6 @@ package dev.tinyactors.sxml
 internal class ProcessorState(
     private val resolver: Resolver?,
     private val collationData: () -> ByteArray?,
-    features: Collection<String>,
 ) {
     /** The glue's processor (sxml_kotlin_processor); 0 once destroyed. */
     var processor: Long = 0
@@ -33,17 +32,6 @@ internal class ProcessorState(
 
     /** What processorDestroy found still allocated. */
     var leakedAllocationCount = 0
-
-    /** The conventional prefixes of the features' namespaces, as the sxml
-     *  command binds them (EXPath Binary 4.0, 1.5; EXPath File 4.0, 1.7;
-     *  D235). */
-    val featureNamespaces: Map<String, String> = buildMap {
-        for ((feature, prefix, uri) in featurePrefixes) {
-            if (feature in features) {
-                put(prefix, uri)
-            }
-        }
-    }
 
     val isClosed: Boolean get() = processor == 0L
 
@@ -140,10 +128,5 @@ internal class ProcessorState(
 
         /** The URI the uca-collation feature asks for its DUCET by. */
         private const val DUCET_URI = "http://www.unicode.org/Public/UCA/16.0.0/allkeys.txt"
-
-        private val featurePrefixes = listOf(
-            Triple("expath-binary", "bin", "http://expath.org/ns/binary"),
-            Triple("expath-file", "file", "http://expath.org/ns/file"),
-        )
     }
 }

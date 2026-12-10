@@ -26,14 +26,6 @@ public enum Sxml {
     }
 }
 
-/// The conventional prefixes of the optional features' namespaces, bound
-/// for XPath wherever the feature is present, as the sxml command binds
-/// them (EXPath Binary 4.0, 1.5; EXPath File 4.0, 1.7; D235).
-private let featurePrefixes: [(feature: String, prefix: String, uri: String)] = [
-    ("expath-binary", "bin", "http://expath.org/ns/binary"),
-    ("expath-file", "file", "http://expath.org/ns/file"),
-]
-
 /// What the resolver function needs, apart from the Processor object (the
 /// shim's state pointer is set before the processor exists).
 final class ProcessorState {
@@ -55,8 +47,6 @@ final class ProcessorState {
 public final class Processor {
     let handle: OpaquePointer
     let state: ProcessorState
-    /// The namespaces of the processor's features (D235).
-    private let featureNamespaces: [(prefix: String, uri: String)]
     /// parse-json($json), compiled when first needed.
     private var jsonExpression: OpaquePointer?
     /// For tests: told the allocations left when the processor is
@@ -94,8 +84,6 @@ public final class Processor {
             throw SxmlError.outOfMemory
         }
         self.handle = handle
-        featureNamespaces = featurePrefixes.filter { selected.contains($0.feature) }
-            .map { (prefix: $0.prefix, uri: $0.uri) }
     }
 
     deinit {
@@ -363,14 +351,10 @@ public final class Processor {
         return try adopt(sxml_host_string(handle, &view))
     }
 
-    /// The namespaces of a compilation: the features' prefixes, then the
-    /// caller's, which may rebind them.
+    /// The caller's namespaces; the host shim merges the selected optional
+    /// features' conventional prefixes automatically.
     private func staticNamespaces(_ namespaces: [String: String]) -> [(String, String)] {
-        var merged: [(String, String)] = featureNamespaces
-            .filter { namespaces[$0.prefix] == nil }
-            .map { ($0.prefix, $0.uri) }
-        merged.append(contentsOf: namespaces.sorted { $0.key < $1.key }.map { ($0.key, $0.value) })
-        return merged
+        return namespaces.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }
     }
 }
 

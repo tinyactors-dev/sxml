@@ -1630,12 +1630,20 @@ static const sxml_native_function graph_functions[] = {
 static const sxml_native_function_view graph_library_functions =
     SXML_LIBRARY_PART(graph_functions);
 
+static const sxml_optional_feature_namespace_binding graph_namespace_bindings[] = {
+    {.namespace_prefix = SXML_BYTE_VIEW_INITIALIZER("graph"),
+     .namespace_uri = SXML_BYTE_VIEW_INITIALIZER("urn:sxml:graph")},
+};
+
 const sxml_optional_feature_definition sxml_graph_feature_definition = {
     .feature_kind = SXML_OPTIONAL_FEATURE_KIND_GRAPH,
     .feature_name = SXML_BYTE_VIEW_INITIALIZER("graph"),
     .operations = &graph_library_functions,
     .finalize_state = NULL,
     .library_functions = &graph_library_functions,
+    .namespace_bindings = {.bindings = graph_namespace_bindings,
+                           .binding_count = sizeof(graph_namespace_bindings) /
+                                            sizeof(graph_namespace_bindings[0])},
 };
 
 sxml_optional_feature sxml_graph_feature(void) {

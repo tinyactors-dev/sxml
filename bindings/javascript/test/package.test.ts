@@ -81,6 +81,37 @@ describe('optional features', () => {
     }
   });
 
+  test('graph and lex are bound wherever the processor has their features', () => {
+    const hasGraph = expectedFeatures.includes('graph');
+    const hasLex = expectedFeatures.includes('lex');
+    for (const features of [undefined, []]) {
+      const processor = sxml.createProcessor({ features });
+      if (hasGraph && features === undefined) {
+        const result = processor.evaluate('graph:topological-sort({ "a": "b", "b": () }) => string-join(",")');
+        assert.equal(result.toString(), '"a,b"');
+        result.dispose();
+      } else {
+        assert.throws(
+          () => processor.evaluate('graph:topological-sort({ "a": () })'),
+          (error: unknown) => error instanceof SxmlError && error.code === 'err:XPST0081',
+        );
+      }
+      if (hasLex && features === undefined) {
+        const result = processor.evaluate(
+          'let $l := lex:compile({ "rules": [{ "kind": "w", "pattern": "[a-z]+" }] }) return $l?tokenize("hi")?value',
+        );
+        assert.equal(result.toString(), '"hi"');
+        result.dispose();
+      } else {
+        assert.throws(
+          () => processor.evaluate('lex:compile({})'),
+          (error: unknown) => error instanceof SxmlError && error.code === 'err:XPST0081',
+        );
+      }
+      disposeChecked(processor);
+    }
+  });
+
   test('a feature the module does not have is refused', () => {
     assert.throws(() => sxml.createProcessor({ features: ['no-such-feature'] }), /no optional feature/);
   });

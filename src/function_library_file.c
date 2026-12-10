@@ -3138,12 +3138,20 @@ static const sxml_native_function_view file_library_functions = SXML_LIBRARY_PAR
 
 /* --------------------------------------------------------------- Feature */
 
+static const sxml_optional_feature_namespace_binding file_namespace_bindings[] = {
+    {.namespace_prefix = SXML_BYTE_VIEW_INITIALIZER("file"),
+     .namespace_uri = SXML_BYTE_VIEW_INITIALIZER("http://expath.org/ns/file")},
+};
+
 static const sxml_optional_feature_definition sxml_expath_file_feature_definition = {
     .feature_kind = SXML_OPTIONAL_FEATURE_KIND_EXPATH_FILE,
     .feature_name = SXML_BYTE_VIEW_INITIALIZER("expath-file"),
     .operations = &file_library_functions,
     .finalize_state = NULL,
     .library_functions = &file_library_functions,
+    .namespace_bindings = {.bindings = file_namespace_bindings,
+                           .binding_count = sizeof(file_namespace_bindings) /
+                                            sizeof(file_namespace_bindings[0])},
 };
 
 sxml_optional_feature sxml_expath_file_feature(void) {

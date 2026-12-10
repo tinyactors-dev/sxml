@@ -714,6 +714,96 @@ static void test_xpath_under_every_allocation_failure(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, succeeded);
 }
 
+static void test_feature_namespace_bindings_in_host_shim(sxml_test_state *state) {
+    uint32_t graph_and_lex_mask = 0;
+    const uint32_t feature_count = sxml_host_feature_count();
+    for (uint32_t index = 0; index < feature_count; index += 1) {
+        const sxml_byte_view name = {.bytes = sxml_host_feature_name_bytes(index),
+                                     .byte_count = sxml_host_feature_name_byte_count(index)};
+        if (sxml_byte_view_equals(name, TEXT("graph")) ||
+            sxml_byte_view_equals(name, TEXT("lex"))) {
+            graph_and_lex_mask |= UINT32_C(1) << index;
+        }
+    }
+    SXML_TEST_REQUIRE(state, graph_and_lex_mask != 0);
+
+    sxml_host_processor *processor = sxml_host_processor_create(
+        &(sxml_host_processor_configuration){.failing_allocation_number = 0,
+                                             .feature_mask = graph_and_lex_mask,
+                                             .resolver = {.state = NULL, .resolve = NULL}});
+    SXML_TEST_REQUIRE(state, processor != NULL);
+
+    /* XPath gets graph: and lex: automatically without caller bindings. */
+    sxml_host_expression *xpath_expression = compile_plain(
+        processor,
+        TEXT("string-join(graph:topological-sort(map{'a':'b','b':()}), ',') || ':' || "
+             "lex:compile(map{'rules':array{map{'kind':'w','pattern':'[a-z]+'}}})?tokenize('hi')?value"));
+    SXML_TEST_REQUIRE(state, xpath_expression != NULL);
+    sxml_host_value *xpath_result = evaluate_plain(xpath_expression, NULL);
+    SXML_TEST_REQUIRE(state, xpath_result != NULL);
+    SXML_TEST_EXPECT(state, sxml_host_serialize(processor, &(sxml_host_serialize_request){
+                                                               .value = xpath_result,
+                                                               .options = NULL}) ==
+                                SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(processor, "\"a,b:hi\""));
+    sxml_host_value_release(xpath_result);
+    sxml_host_expression_destroy(xpath_expression);
+
+    /* XQuery also gets graph: and lex: automatically. */
+    sxml_host_query *xquery = sxml_host_query_compile(
+        processor,
+        &(sxml_host_query_compile_request){
+            .query_text = TEXT("count(graph:scc(map{'a':'b','b':'a'}))"),
+            .static_base_uri = TEXT(""),
+            .namespaces = NULL,
+            .namespace_count = 0});
+    SXML_TEST_REQUIRE(state, xquery != NULL);
+    sxml_host_query_evaluate_request query_request = {
+        .context_value = NULL,
+        .variables = {.bindings = NULL, .binding_count = 0},
+        .accepts_put_documents = 0,
+        .side_results = {.side_results = NULL, .side_result_count = 0}};
+    sxml_host_value *xquery_result = sxml_host_query_evaluate(xquery, &query_request);
+    SXML_TEST_REQUIRE(state, xquery_result != NULL);
+    SXML_TEST_EXPECT(state, sxml_host_serialize(processor, &(sxml_host_serialize_request){
+                                                               .value = xquery_result,
+                                                               .options = NULL}) ==
+                                SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(processor, "1"));
+    sxml_host_value_release(xquery_result);
+    sxml_host_query_destroy(xquery);
+
+    /* A caller binding for the same prefix wins over the feature's default. */
+    const sxml_host_namespace override_binding = {
+        .namespace_prefix = TEXT("graph"), .namespace_uri = TEXT("urn:example:override")};
+    sxml_host_expression *override_expression = sxml_host_compile(
+        processor,
+        &(sxml_host_compile_request){
+            .expression_text = TEXT("namespace-uri-from-QName(xs:QName('graph:x'))"),
+            .static_base_uri = TEXT(""),
+            .namespaces = &override_binding,
+            .namespace_count = 1,
+            .variables = NULL,
+            .variable_count = 0});
+    SXML_TEST_REQUIRE(state, override_expression != NULL);
+    sxml_host_value *override_result = evaluate_plain(override_expression, NULL);
+    SXML_TEST_REQUIRE(state, override_result != NULL);
+    SXML_TEST_EXPECT(state, sxml_host_serialize(processor, &(sxml_host_serialize_request){
+                                                               .value = override_result,
+                                                               .options = NULL}) ==
+                                SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, output_is(processor, "\"urn:example:override\""));
+    sxml_host_value_release(override_result);
+    sxml_host_expression_destroy(override_expression);
+
+    /* Unselected features do not leak their prefixes (bin: is not bound). */
+    sxml_host_expression *missing_prefix = compile_plain(processor, TEXT("bin:hex('00')"));
+    SXML_TEST_EXPECT(state, missing_prefix == NULL);
+    SXML_TEST_EXPECT(state, error_code_is(processor, "XPST0081"));
+
+    SXML_TEST_EXPECT(state, sxml_host_processor_destroy(processor) == 0);
+}
+
 static const sxml_test_case host_shim_test_cases[] = {
     {.name = "xpath_through_a_resolver", .function = test_xpath_through_a_resolver},
     {.name = "resolver_failure_stops_the_call",
@@ -723,6 +813,8 @@ static const sxml_test_case host_shim_test_cases[] = {
      .function = test_no_resolver_function_has_no_resources},
     {.name = "features_are_those_of_the_full_link",
      .function = test_features_are_those_of_the_full_link},
+    {.name = "feature_namespace_bindings_in_host_shim",
+     .function = test_feature_namespace_bindings_in_host_shim},
     {.name = "xquery_compile_evaluate_serialize",
      .function = test_xquery_compile_evaluate_serialize},
     {.name = "string_refuses_characters_xml_does_not_allow",

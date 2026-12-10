@@ -2074,12 +2074,20 @@ static const sxml_native_function_view binary_library_functions = SXML_LIBRARY_P
 
 /* --------------------------------------------------------------- Feature */
 
+static const sxml_optional_feature_namespace_binding binary_namespace_bindings[] = {
+    {.namespace_prefix = SXML_BYTE_VIEW_INITIALIZER("bin"),
+     .namespace_uri = SXML_BYTE_VIEW_INITIALIZER("http://expath.org/ns/binary")},
+};
+
 const sxml_optional_feature_definition sxml_expath_binary_feature_definition = {
     .feature_kind = SXML_OPTIONAL_FEATURE_KIND_EXPATH_BINARY,
     .feature_name = SXML_BYTE_VIEW_INITIALIZER("expath-binary"),
     .operations = &binary_library_functions,
     .finalize_state = NULL,
     .library_functions = &binary_library_functions,
+    .namespace_bindings = {.bindings = binary_namespace_bindings,
+                           .binding_count = sizeof(binary_namespace_bindings) /
+                                            sizeof(binary_namespace_bindings[0])},
 };
 
 sxml_optional_feature sxml_expath_binary_feature(void) {

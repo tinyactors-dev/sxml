@@ -238,22 +238,24 @@ static void lex_advance_position(lex_line_position *position,
     }
 }
 
-/* ------------------------------------------- Mode stack helper */
+/* ------------------------------------------- Mode stack & cursor */
 
 typedef struct lex_mode_stack {
     sxml_allocator allocator;
-    uint32_t initial_mode;
     uint32_t inline_modes[32];
     uint32_t *heap_modes;
     size_t count;
     size_t capacity;
 } lex_mode_stack;
 
+typedef struct lex_initial_modes {
+    const uint32_t *modes;
+    size_t count;
+} lex_initial_modes;
+
 static void lex_mode_stack_initialize(lex_mode_stack *stack,
-                                      sxml_allocator allocator,
-                                      uint32_t initial_mode) {
+                                      sxml_allocator allocator) {
     stack->allocator = allocator;
-    stack->initial_mode = initial_mode;
     stack->heap_modes = NULL;
     stack->count = 0;
     stack->capacity = 32U;
@@ -265,55 +267,286 @@ static void lex_mode_stack_release(lex_mode_stack *stack) {
     stack->count = 0;
 }
 
-static sxml_status lex_mode_stack_apply(lex_mode_stack *stack,
-                                        const sxml_lex_compiled_rule *rule,
-                                        uint32_t *current_mode) {
-    if (rule->action == SXML_LEX_MODE_ACTION_NONE) {
-        return SXML_STATUS_OK;
-    }
-    if (rule->action == SXML_LEX_MODE_ACTION_GOTO) {
-        *current_mode = rule->target_mode_index;
-        return SXML_STATUS_OK;
-    }
-    if (rule->action == SXML_LEX_MODE_ACTION_POP) {
-        if (stack->count > 0) {
-            stack->count -= 1U;
-            const uint32_t *storage = stack->heap_modes != NULL
-                                          ? stack->heap_modes
-                                          : stack->inline_modes;
-            *current_mode = storage[stack->count];
-        } else {
-            *current_mode = stack->initial_mode;
-        }
-        return SXML_STATUS_OK;
-    }
-    /* SXML_LEX_MODE_ACTION_PUSH */
+static const uint32_t *lex_mode_stack_data(const lex_mode_stack *stack) {
+    return stack->heap_modes != NULL ? stack->heap_modes : stack->inline_modes;
+}
+
+static uint32_t *lex_mode_stack_mutable_data(lex_mode_stack *stack) {
+    return stack->heap_modes != NULL ? stack->heap_modes : stack->inline_modes;
+}
+
+static uint32_t lex_mode_stack_current(const lex_mode_stack *stack) {
+    return lex_mode_stack_data(stack)[stack->count - 1U];
+}
+
+static sxml_status lex_mode_stack_push(lex_mode_stack *stack,
+                                       uint32_t mode_index) {
     if (stack->count == stack->capacity) {
-        const size_t new_capacity = stack->capacity * 2U;
+        size_t new_capacity = 0;
+        size_t byte_count = 0;
+        sxml_status status = sxml_size_multiply(stack->capacity, 2U, &new_capacity);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_size_multiply(new_capacity, sizeof(uint32_t), &byte_count);
+        }
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
         void *memory = NULL;
-        const sxml_status status = sxml_allocator_allocate(
+        status = sxml_allocator_allocate(
             stack->allocator,
-            (sxml_allocation_request){
-                .byte_count = new_capacity * sizeof(uint32_t),
-                .alignment = alignof(uint32_t)},
+            (sxml_allocation_request){.byte_count = byte_count,
+                                      .alignment = alignof(uint32_t)},
             &memory);
         if (status != SXML_STATUS_OK) {
             return status;
         }
-        const uint32_t *previous = stack->heap_modes != NULL
-                                       ? stack->heap_modes
-                                       : stack->inline_modes;
-        memcpy(memory, previous, stack->count * sizeof(uint32_t));
+        memcpy(memory, lex_mode_stack_data(stack),
+               stack->count * sizeof(uint32_t));
         sxml_allocator_release(stack->allocator, stack->heap_modes);
         stack->heap_modes = memory;
         stack->capacity = new_capacity;
     }
-    uint32_t *storage =
-        stack->heap_modes != NULL ? stack->heap_modes : stack->inline_modes;
-    storage[stack->count] = *current_mode;
+    lex_mode_stack_mutable_data(stack)[stack->count] = mode_index;
     stack->count += 1U;
-    *current_mode = rule->target_mode_index;
     return SXML_STATUS_OK;
+}
+
+static sxml_status lex_mode_stack_apply(lex_mode_stack *stack,
+                                        const sxml_lex_compiled_rule *rule) {
+    if (rule->action == SXML_LEX_MODE_ACTION_NONE) {
+        return SXML_STATUS_OK;
+    }
+    if (rule->action == SXML_LEX_MODE_ACTION_GOTO) {
+        lex_mode_stack_mutable_data(stack)[stack->count - 1U] =
+            rule->target_mode_index;
+        return SXML_STATUS_OK;
+    }
+    if (rule->action == SXML_LEX_MODE_ACTION_POP) {
+        if (stack->count > 1U) {
+            stack->count -= 1U;
+        }
+        return SXML_STATUS_OK;
+    }
+    return lex_mode_stack_push(stack, rule->target_mode_index);
+}
+
+typedef struct lex_mode_stack_export {
+    const sxml_compiled_lexer *lexer;
+    const lex_mode_stack *stack;
+} lex_mode_stack_export;
+
+static sxml_status lex_mode_stack_make_array(sxml_item_heap *item_heap,
+                                             lex_mode_stack_export source,
+                                             sxml_item *array_out) {
+    const size_t depth = source.stack->count;
+    const uint32_t *modes = lex_mode_stack_data(source.stack);
+    sxml_sequence inline_members[32];
+    sxml_sequence *members = inline_members;
+    void *heap_members = NULL;
+    if (depth > 32U) {
+        size_t byte_count = 0;
+        sxml_status status =
+            sxml_size_multiply(depth, sizeof(sxml_sequence), &byte_count);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        status = sxml_allocator_allocate(
+            source.stack->allocator,
+            (sxml_allocation_request){.byte_count = byte_count,
+                                      .alignment = alignof(sxml_sequence)},
+            &heap_members);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        members = heap_members;
+    }
+
+    size_t built = 0;
+    sxml_status status = SXML_STATUS_OK;
+    for (size_t index = 0; index < depth; index += 1U) {
+        const sxml_lex_compiled_mode *mode = &source.lexer->modes[modes[index]];
+        sxml_item mode_item = {0};
+        status = lex_make_string_item(
+            item_heap,
+            (sxml_byte_view){.bytes = mode->name_bytes,
+                             .byte_count = mode->name_length},
+            &mode_item);
+        if (status != SXML_STATUS_OK) {
+            break;
+        }
+        members[index] = sxml_sequence_from_item(mode_item);
+        built = index + 1U;
+    }
+
+    if (status == SXML_STATUS_OK) {
+        status = sxml_array_make(
+            item_heap,
+            (sxml_sequence_view){.sequences = members, .sequence_count = depth},
+            array_out);
+    }
+    for (size_t index = 0; index < built; index += 1U) {
+        sxml_sequence_release(members[index]);
+    }
+    sxml_allocator_release(source.stack->allocator, heap_members);
+    return status;
+}
+
+typedef struct lex_cursor_init {
+    const sxml_compiled_lexer *lexer;
+    sxml_item text_item;
+    sxml_string text_string;
+    size_t start_codepoint;
+    lex_initial_modes initial_modes;
+    bool tracks_positions;
+} lex_cursor_init;
+
+typedef struct lex_cursor {
+    const sxml_compiled_lexer *lexer;
+    sxml_byte_view utf8;
+    bool is_ascii;
+    bool tracks_positions;
+    size_t start_byte;
+    size_t byte_offset;
+    size_t codepoint_offset;
+    bool is_at_line_start;
+    lex_line_position line_position;
+    lex_mode_stack mode_stack;
+    uint64_t tokens_since_charge;
+} lex_cursor;
+
+typedef struct lex_step_token {
+    bool has_token;
+    uint32_t mode_index;
+    uint32_t rule_index;
+    const sxml_lex_compiled_rule *rule;
+    size_t start_byte;
+    size_t end_byte;
+    size_t start_codepoint;
+    size_t codepoint_count;
+    lex_line_position start_position;
+} lex_step_token;
+
+static sxml_status lex_cursor_initialize(sxml_allocator allocator,
+                                         const lex_cursor_init *init,
+                                         lex_cursor *cursor) {
+    memset(cursor, 0, sizeof(*cursor));
+    cursor->lexer = init->lexer;
+    cursor->utf8 = init->text_string.utf8;
+    cursor->is_ascii = init->text_string.is_ascii;
+    cursor->tracks_positions = init->tracks_positions;
+    lex_mode_stack_initialize(&cursor->mode_stack, allocator);
+
+    sxml_status status = SXML_STATUS_OK;
+    if (init->initial_modes.count > 0) {
+        for (size_t index = 0; index < init->initial_modes.count; index += 1U) {
+            status = lex_mode_stack_push(&cursor->mode_stack,
+                                         init->initial_modes.modes[index]);
+            if (status != SXML_STATUS_OK) {
+                lex_mode_stack_release(&cursor->mode_stack);
+                return status;
+            }
+        }
+    } else {
+        status = lex_mode_stack_push(&cursor->mode_stack,
+                                     init->lexer->initial_mode_index);
+        if (status != SXML_STATUS_OK) {
+            lex_mode_stack_release(&cursor->mode_stack);
+            return status;
+        }
+    }
+
+    const size_t start_cp_zero = init->start_codepoint - 1U;
+    cursor->start_byte = sxml_string_byte_offset_at(
+        &(sxml_codepoint_offset_request){
+            .source_item = init->text_item,
+            .source_string = init->text_string,
+            .codepoint_index = start_cp_zero});
+    cursor->byte_offset = cursor->start_byte;
+    cursor->codepoint_offset =
+        cursor->start_byte >= cursor->utf8.byte_count
+            ? init->text_string.codepoint_count + 1U
+            : init->start_codepoint;
+    cursor->line_position = (lex_line_position){.line = 1U, .column = 1U};
+    if (cursor->tracks_positions && cursor->start_byte > 0) {
+        lex_advance_position(
+            &cursor->line_position,
+            (sxml_byte_view){.bytes = cursor->utf8.bytes,
+                             .byte_count = cursor->start_byte});
+    }
+    cursor->is_at_line_start =
+        cursor->byte_offset == 0 ||
+        cursor->utf8.bytes[cursor->byte_offset - 1U] == '\n' ||
+        cursor->utf8.bytes[cursor->byte_offset - 1U] == '\r';
+    return SXML_STATUS_OK;
+}
+
+static void lex_cursor_release(lex_cursor *cursor) {
+    lex_mode_stack_release(&cursor->mode_stack);
+}
+
+static sxml_status lex_cursor_step(const sxml_function_call *call,
+                                   lex_cursor *cursor,
+                                   lex_step_token *token_out) {
+    memset(token_out, 0, sizeof(*token_out));
+    if (cursor->byte_offset >= cursor->utf8.byte_count) {
+        return SXML_STATUS_OK;
+    }
+
+    const uint32_t mode_index = lex_mode_stack_current(&cursor->mode_stack);
+    sxml_lex_match_result match = {0};
+    if (!sxml_compiled_lexer_match(
+            cursor->lexer,
+            (sxml_lex_match_request){
+                .text = cursor->utf8,
+                .byte_offset = cursor->byte_offset,
+                .mode_index = mode_index,
+                .is_at_line_start = cursor->is_at_line_start},
+            &match)) {
+        return lex_report_error(
+            call,
+            (lex_error_text){
+                .local_name = SXML_BYTE_VIEW_FROM_LITERAL("unmatched"),
+                .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "No lexer rule matched the input at the current offset")});
+    }
+
+    const sxml_lex_compiled_rule *rule =
+        &cursor->lexer->modes[mode_index].rules[match.rule_index];
+    const sxml_byte_view matched_bytes = {
+        .bytes = cursor->utf8.bytes + cursor->byte_offset,
+        .byte_count = match.end_byte_offset - cursor->byte_offset};
+    const size_t token_codepoints =
+        cursor->is_ascii ? matched_bytes.byte_count
+                         : lex_count_codepoints(matched_bytes);
+
+    token_out->has_token = true;
+    token_out->mode_index = mode_index;
+    token_out->rule_index = match.rule_index;
+    token_out->rule = rule;
+    token_out->start_byte = cursor->byte_offset;
+    token_out->end_byte = match.end_byte_offset;
+    token_out->start_codepoint = cursor->codepoint_offset;
+    token_out->codepoint_count = token_codepoints;
+    token_out->start_position = cursor->line_position;
+
+    if (cursor->tracks_positions) {
+        lex_advance_position(&cursor->line_position, matched_bytes);
+    }
+    cursor->codepoint_offset += token_codepoints;
+    cursor->byte_offset = match.end_byte_offset;
+    cursor->is_at_line_start =
+        cursor->utf8.bytes[cursor->byte_offset - 1U] == '\n' ||
+        cursor->utf8.bytes[cursor->byte_offset - 1U] == '\r';
+
+    sxml_status status = lex_mode_stack_apply(&cursor->mode_stack, rule);
+    if (status == SXML_STATUS_OK) {
+        cursor->tokens_since_charge += 1U;
+        if (cursor->tokens_since_charge >= 64U) {
+            status = sxml_function_library_charge_steps(call, 1U);
+            cursor->tokens_since_charge = 0;
+        }
+    }
+    return status;
 }
 
 /* ------------------------------------------- Structural record types */
@@ -384,7 +617,10 @@ static sxml_status lex_next_record_type(sxml_item_heap *item_heap,
     const sxml_sequence_type integer_type = {
         .item_type = sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER),
         .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
-    const sxml_record_field fields[5] = {
+    const sxml_sequence_type array_type = {
+        .item_type = sxml_builtin_type_identifier(SXML_TYPE_ARRAY),
+        .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
+    const sxml_record_field fields[6] = {
         {.field_name = SXML_BYTE_VIEW_FROM_LITERAL("kind"),
          .field_type = string_type},
         {.field_name = SXML_BYTE_VIEW_FROM_LITERAL("value"),
@@ -395,11 +631,13 @@ static sxml_status lex_next_record_type(sxml_item_heap *item_heap,
          .field_type = integer_type},
         {.field_name = SXML_BYTE_VIEW_FROM_LITERAL("mode"),
          .field_type = string_type},
+        {.field_name = SXML_BYTE_VIEW_FROM_LITERAL("mode-stack"),
+         .field_type = array_type},
     };
     return lex_register_record_type(
         item_heap,
         (sxml_record_field_view){.record_fields = fields,
-                                 .record_field_count = 5U},
+                                 .record_field_count = 6U},
         type_out);
 }
 
@@ -439,7 +677,10 @@ static sxml_status lex_scan_until_record_type(sxml_item_heap *item_heap,
     const sxml_sequence_type optional_map_type = {
         .item_type = sxml_builtin_type_identifier(SXML_TYPE_MAP),
         .occurrence = SXML_OCCURRENCE_ZERO_OR_ONE};
-    const sxml_record_field fields[4] = {
+    const sxml_sequence_type array_type = {
+        .item_type = sxml_builtin_type_identifier(SXML_TYPE_ARRAY),
+        .occurrence = SXML_OCCURRENCE_EXACTLY_ONE};
+    const sxml_record_field fields[5] = {
         {.field_name = SXML_BYTE_VIEW_FROM_LITERAL("passthrough"),
          .field_type = string_type},
         {.field_name = SXML_BYTE_VIEW_FROM_LITERAL("token"),
@@ -448,11 +689,13 @@ static sxml_status lex_scan_until_record_type(sxml_item_heap *item_heap,
          .field_type = integer_type},
         {.field_name = SXML_BYTE_VIEW_FROM_LITERAL("mode"),
          .field_type = string_type},
+        {.field_name = SXML_BYTE_VIEW_FROM_LITERAL("mode-stack"),
+         .field_type = array_type},
     };
     return lex_register_record_type(
         item_heap,
         (sxml_record_field_view){.record_fields = fields,
-                                 .record_field_count = 4U},
+                                 .record_field_count = 5U},
         type_out);
 }
 
@@ -462,7 +705,7 @@ typedef struct lex_tokenize_request {
     const sxml_compiled_lexer *lexer;
     sxml_item text_item;
     sxml_string text_string;
-    uint32_t start_mode_index;
+    lex_initial_modes initial_modes;
     size_t start_codepoint;
     bool includes_positions;
     bool outputs_xml;
@@ -475,7 +718,7 @@ typedef struct lex_next_request {
     sxml_item text_item;
     sxml_string text_string;
     size_t start_codepoint;
-    uint32_t start_mode_index;
+    lex_initial_modes initial_modes;
 } lex_next_request;
 
 typedef struct lex_scan_until_request {
@@ -484,7 +727,7 @@ typedef struct lex_scan_until_request {
     sxml_string text_string;
     size_t start_codepoint;
     sxml_item triggers_map;
-    uint32_t start_mode_index;
+    lex_initial_modes initial_modes;
     bool collects_passthrough;
 } lex_scan_until_request;
 
@@ -534,7 +777,7 @@ static sxml_status lex_bound_tokenize(void *state,
             .lexer = lexer,
             .text_item = text_argument.item,
             .text_string = text_string,
-            .start_mode_index = lexer->initial_mode_index,
+            .initial_modes = {.modes = NULL, .count = 0},
             .start_codepoint = 1U,
             .includes_positions = false,
             .outputs_xml = false,
@@ -578,7 +821,7 @@ static sxml_status lex_bound_next(void *state, const sxml_function_call *call,
             .text_item = text_argument.item,
             .text_string = text_string,
             .start_codepoint = (size_t)offset_value,
-            .start_mode_index = lexer->initial_mode_index},
+            .initial_modes = {.modes = NULL, .count = 0}},
         result);
 }
 
@@ -628,7 +871,7 @@ static sxml_status lex_bound_scan_until(void *state,
             .text_string = text_string,
             .start_codepoint = (size_t)offset_value,
             .triggers_map = triggers_argument.item,
-            .start_mode_index = lexer->initial_mode_index,
+            .initial_modes = {.modes = NULL, .count = 0},
             .collects_passthrough = true},
         result);
 }
@@ -951,9 +1194,21 @@ static sxml_status lex_execute_tokenize_xml(
     }
 
     const sxml_tree_builder builder = sxml_arena_tree_as_tree_builder(arena_tree);
-    lex_mode_stack mode_stack;
-    lex_mode_stack_initialize(&mode_stack, lex_call_allocator(call),
-                              request->lexer->initial_mode_index);
+    lex_cursor cursor;
+    status = lex_cursor_initialize(
+        lex_call_allocator(call),
+        &(lex_cursor_init){
+            .lexer = request->lexer,
+            .text_item = request->text_item,
+            .text_string = request->text_string,
+            .start_codepoint = request->start_codepoint,
+            .initial_modes = request->initial_modes,
+            .tracks_positions = request->includes_positions},
+        &cursor);
+    if (status != SXML_STATUS_OK) {
+        sxml_arena_tree_destroy(arena_tree);
+        return status;
+    }
 
     status = builder.operations->start_document(
         builder.state, &(sxml_document_start_event){0});
@@ -965,56 +1220,13 @@ static sxml_status lex_execute_tokenize_xml(
                 .type_annotation = {.index = SXML_TYPE_NONE}});
     }
 
-    const sxml_byte_view utf8 = request->text_string.utf8;
-    const size_t start_cp_zero = request->start_codepoint - 1U;
-    size_t byte_offset = sxml_string_byte_offset_at(
-        call->item_heap,
-        &(sxml_codepoint_offset_request){
-            .source_item = request->text_item,
-            .source_string = request->text_string,
-            .codepoint_index = start_cp_zero});
-    uint64_t codepoint_offset = request->start_codepoint;
-    lex_line_position line_position = {.line = 1U, .column = 1U};
-    if (request->includes_positions && byte_offset > 0) {
-        lex_advance_position(
-            &line_position,
-            (sxml_byte_view){.bytes = utf8.bytes, .byte_count = byte_offset});
-    }
-    bool is_at_line_start =
-        byte_offset == 0 || utf8.bytes[byte_offset - 1U] == '\n' ||
-        utf8.bytes[byte_offset - 1U] == '\r';
-    uint32_t current_mode = request->start_mode_index;
-    uint64_t tokens_since_charge = 0;
-
-    while (status == SXML_STATUS_OK && byte_offset < utf8.byte_count) {
-        sxml_lex_match_result match = {0};
-        if (!sxml_compiled_lexer_match(
-                request->lexer,
-                (sxml_lex_match_request){
-                    .text = utf8,
-                    .byte_offset = byte_offset,
-                    .mode_index = current_mode,
-                    .is_at_line_start = is_at_line_start},
-                &match)) {
-            status = lex_report_error(
-                call,
-                (lex_error_text){
-                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("unmatched"),
-                    .description = SXML_BYTE_VIEW_FROM_LITERAL(
-                        "No lexer rule matched the input at the current "
-                        "offset")});
+    while (status == SXML_STATUS_OK) {
+        lex_step_token token;
+        status = lex_cursor_step(call, &cursor, &token);
+        if (status != SXML_STATUS_OK || !token.has_token) {
             break;
         }
-        const sxml_lex_compiled_rule *rule =
-            &request->lexer->modes[current_mode].rules[match.rule_index];
-        const sxml_byte_view matched_bytes = {
-            .bytes = utf8.bytes + byte_offset,
-            .byte_count = match.end_byte_offset - byte_offset};
-        const size_t token_codepoints =
-            request->text_string.is_ascii
-                ? matched_bytes.byte_count
-                : lex_count_codepoints(matched_bytes);
-
+        const sxml_lex_compiled_rule *rule = token.rule;
         if (!rule->skip) {
             status = builder.operations->start_element(
                 builder.state,
@@ -1032,21 +1244,24 @@ static sxml_status lex_execute_tokenize_xml(
             }
             if (status == SXML_STATUS_OK && request->includes_positions) {
                 status = lex_emit_integer_attribute(builder, names.offset_name,
-                                                    codepoint_offset);
+                                                    token.start_codepoint);
                 if (status == SXML_STATUS_OK) {
-                    status = lex_emit_integer_attribute(builder, names.line_name,
-                                                        line_position.line);
+                    status = lex_emit_integer_attribute(
+                        builder, names.line_name, token.start_position.line);
                 }
                 if (status == SXML_STATUS_OK) {
                     status = lex_emit_integer_attribute(
-                        builder, names.column_name, line_position.column);
+                        builder, names.column_name,
+                        token.start_position.column);
                 }
             }
             const sxml_byte_view emitted_text =
                 rule->has_emit
                     ? (sxml_byte_view){.bytes = rule->emit_bytes,
                                        .byte_count = rule->emit_length}
-                    : matched_bytes;
+                    : (sxml_byte_view){
+                          .bytes = cursor.utf8.bytes + token.start_byte,
+                          .byte_count = token.end_byte - token.start_byte};
             if (status == SXML_STATUS_OK && emitted_text.byte_count > 0) {
                 status = builder.operations->add_text(
                     builder.state, &(sxml_text_event){.text = emitted_text});
@@ -1054,23 +1269,6 @@ static sxml_status lex_execute_tokenize_xml(
             if (status == SXML_STATUS_OK) {
                 status = builder.operations->end_element(builder.state);
             }
-        }
-
-        if (status == SXML_STATUS_OK && request->includes_positions) {
-            lex_advance_position(&line_position, matched_bytes);
-        }
-        codepoint_offset += token_codepoints;
-        byte_offset = match.end_byte_offset;
-        is_at_line_start = utf8.bytes[byte_offset - 1U] == '\n' ||
-                           utf8.bytes[byte_offset - 1U] == '\r';
-
-        if (status == SXML_STATUS_OK) {
-            status = lex_mode_stack_apply(&mode_stack, rule, &current_mode);
-        }
-        tokens_since_charge += 1U;
-        if (status == SXML_STATUS_OK && tokens_since_charge >= 64U) {
-            status = sxml_function_library_charge_steps(call, 1U);
-            tokens_since_charge = 0;
         }
         if (status == SXML_STATUS_OK && request->has_stop_kind &&
             lex_bytes_equal(
@@ -1081,7 +1279,7 @@ static sxml_status lex_execute_tokenize_xml(
         }
     }
 
-    lex_mode_stack_release(&mode_stack);
+    lex_cursor_release(&cursor);
     if (status == SXML_STATUS_OK) {
         status = builder.operations->end_element(builder.state);
     }
@@ -1137,60 +1335,30 @@ static sxml_status lex_execute_tokenize(const sxml_function_call *call,
         return status;
     }
 
-    lex_mode_stack mode_stack;
-    lex_mode_stack_initialize(&mode_stack, allocator,
-                              request->lexer->initial_mode_index);
-
-    const sxml_byte_view utf8 = request->text_string.utf8;
-    const size_t start_cp_zero = request->start_codepoint - 1U;
-    size_t byte_offset = sxml_string_byte_offset_at(
-        call->item_heap,
-        &(sxml_codepoint_offset_request){
-            .source_item = request->text_item,
-            .source_string = request->text_string,
-            .codepoint_index = start_cp_zero});
-    uint64_t codepoint_offset = request->start_codepoint;
-    lex_line_position line_position = {.line = 1U, .column = 1U};
-    if (request->includes_positions && byte_offset > 0) {
-        lex_advance_position(
-            &line_position,
-            (sxml_byte_view){.bytes = utf8.bytes, .byte_count = byte_offset});
+    lex_cursor cursor;
+    status = lex_cursor_initialize(
+        allocator,
+        &(lex_cursor_init){
+            .lexer = request->lexer,
+            .text_item = request->text_item,
+            .text_string = request->text_string,
+            .start_codepoint = request->start_codepoint,
+            .initial_modes = request->initial_modes,
+            .tracks_positions = request->includes_positions},
+        &cursor);
+    if (status != SXML_STATUS_OK) {
+        sxml_sequence_builder_destroy(builder);
+        lex_kind_cache_release(&kind_cache);
+        return status;
     }
-    bool is_at_line_start =
-        byte_offset == 0 || utf8.bytes[byte_offset - 1U] == '\n' ||
-        utf8.bytes[byte_offset - 1U] == '\r';
-    uint32_t current_mode = request->start_mode_index;
-    uint64_t tokens_since_charge = 0;
 
-    while (status == SXML_STATUS_OK && byte_offset < utf8.byte_count) {
-        sxml_lex_match_result match = {0};
-        if (!sxml_compiled_lexer_match(
-                request->lexer,
-                (sxml_lex_match_request){
-                    .text = utf8,
-                    .byte_offset = byte_offset,
-                    .mode_index = current_mode,
-                    .is_at_line_start = is_at_line_start},
-                &match)) {
-            status = lex_report_error(
-                call,
-                (lex_error_text){
-                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("unmatched"),
-                    .description = SXML_BYTE_VIEW_FROM_LITERAL(
-                        "No lexer rule matched the input at the current "
-                        "offset")});
+    while (status == SXML_STATUS_OK) {
+        lex_step_token token;
+        status = lex_cursor_step(call, &cursor, &token);
+        if (status != SXML_STATUS_OK || !token.has_token) {
             break;
         }
-        const sxml_lex_compiled_rule *rule =
-            &request->lexer->modes[current_mode].rules[match.rule_index];
-        const sxml_byte_view matched_bytes = {
-            .bytes = utf8.bytes + byte_offset,
-            .byte_count = match.end_byte_offset - byte_offset};
-        const size_t token_codepoints =
-            request->text_string.is_ascii
-                ? matched_bytes.byte_count
-                : lex_count_codepoints(matched_bytes);
-
+        const sxml_lex_compiled_rule *rule = token.rule;
         if (!rule->skip) {
             sxml_item value_item = {0};
             status = lex_make_rule_value(
@@ -1199,15 +1367,15 @@ static sxml_status lex_execute_tokenize(const sxml_function_call *call,
                     .rule = rule,
                     .span = {.text_item = request->text_item,
                              .text_string = request->text_string,
-                             .start_byte = byte_offset,
-                             .end_byte = match.end_byte_offset,
+                             .start_byte = token.start_byte,
+                             .end_byte = token.end_byte,
                              .has_codepoint_count = true,
-                             .codepoint_count = token_codepoints}},
+                             .codepoint_count = token.codepoint_count}},
                 &value_item);
             if (status == SXML_STATUS_OK) {
                 const sxml_item kind_item =
-                    kind_cache.kind_items[kind_cache.mode_offsets[current_mode] +
-                                          match.rule_index];
+                    kind_cache.kind_items[kind_cache.mode_offsets[token.mode_index] +
+                                          token.rule_index];
                 sxml_sequence fields[5];
                 fields[0] = sxml_sequence_from_item(kind_item);
                 fields[1] = sxml_sequence_from_item(value_item);
@@ -1215,13 +1383,13 @@ static sxml_status lex_execute_tokenize(const sxml_function_call *call,
                 if (request->includes_positions) {
                     fields[2] = sxml_sequence_from_item(
                         sxml_atomic_item_from_integer(
-                            (int64_t)codepoint_offset));
+                            (int64_t)token.start_codepoint));
                     fields[3] = sxml_sequence_from_item(
                         sxml_atomic_item_from_integer(
-                            (int64_t)line_position.line));
+                            (int64_t)token.start_position.line));
                     fields[4] = sxml_sequence_from_item(
                         sxml_atomic_item_from_integer(
-                            (int64_t)line_position.column));
+                            (int64_t)token.start_position.column));
                     field_count = 5U;
                 }
                 sxml_item record_item = {0};
@@ -1240,23 +1408,6 @@ static sxml_status lex_execute_tokenize(const sxml_function_call *call,
                 }
             }
         }
-
-        if (status == SXML_STATUS_OK && request->includes_positions) {
-            lex_advance_position(&line_position, matched_bytes);
-        }
-        codepoint_offset += token_codepoints;
-        byte_offset = match.end_byte_offset;
-        is_at_line_start = utf8.bytes[byte_offset - 1U] == '\n' ||
-                           utf8.bytes[byte_offset - 1U] == '\r';
-
-        if (status == SXML_STATUS_OK) {
-            status = lex_mode_stack_apply(&mode_stack, rule, &current_mode);
-        }
-        tokens_since_charge += 1U;
-        if (status == SXML_STATUS_OK && tokens_since_charge >= 64U) {
-            status = sxml_function_library_charge_steps(call, 1U);
-            tokens_since_charge = 0;
-        }
         if (status == SXML_STATUS_OK && request->has_stop_kind &&
             lex_bytes_equal(
                 (sxml_byte_view){.bytes = rule->kind_bytes,
@@ -1266,7 +1417,7 @@ static sxml_status lex_execute_tokenize(const sxml_function_call *call,
         }
     }
 
-    lex_mode_stack_release(&mode_stack);
+    lex_cursor_release(&cursor);
     lex_kind_cache_release(&kind_cache);
     if (status == SXML_STATUS_OK) {
         status = sxml_sequence_builder_finish(builder, result);
@@ -1280,151 +1431,107 @@ static sxml_status lex_execute_tokenize(const sxml_function_call *call,
 static sxml_status lex_execute_next(const sxml_function_call *call,
                                     const lex_next_request *request,
                                     sxml_sequence *result) {
-    const sxml_byte_view utf8 = request->text_string.utf8;
-    const size_t start_cp_zero = request->start_codepoint - 1U;
-    size_t byte_offset = sxml_string_byte_offset_at(
-        call->item_heap,
-        &(sxml_codepoint_offset_request){
-            .source_item = request->text_item,
-            .source_string = request->text_string,
-            .codepoint_index = start_cp_zero});
-    if (byte_offset >= utf8.byte_count) {
-        *result = sxml_sequence_empty();
-        return SXML_STATUS_OK;
-    }
-
-    lex_mode_stack mode_stack;
-    lex_mode_stack_initialize(&mode_stack, lex_call_allocator(call),
-                              request->lexer->initial_mode_index);
-    uint32_t current_mode = request->start_mode_index;
-    uint64_t codepoint_offset = request->start_codepoint;
-    bool is_at_line_start =
-        byte_offset == 0 || utf8.bytes[byte_offset - 1U] == '\n' ||
-        utf8.bytes[byte_offset - 1U] == '\r';
-
-    sxml_status status = SXML_STATUS_OK;
-    uint64_t tokens_since_charge = 0;
-
-    while (byte_offset < utf8.byte_count) {
-        sxml_lex_match_result match = {0};
-        if (!sxml_compiled_lexer_match(
-                request->lexer,
-                (sxml_lex_match_request){
-                    .text = utf8,
-                    .byte_offset = byte_offset,
-                    .mode_index = current_mode,
-                    .is_at_line_start = is_at_line_start},
-                &match)) {
-            lex_mode_stack_release(&mode_stack);
-            return lex_report_error(
-                call,
-                (lex_error_text){
-                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("unmatched"),
-                    .description = SXML_BYTE_VIEW_FROM_LITERAL(
-                        "No lexer rule matched the input at the current "
-                        "offset")});
-        }
-        const sxml_lex_compiled_rule *rule =
-            &request->lexer->modes[current_mode].rules[match.rule_index];
-        const sxml_byte_view matched_bytes = {
-            .bytes = utf8.bytes + byte_offset,
-            .byte_count = match.end_byte_offset - byte_offset};
-        const size_t token_codepoints =
-            request->text_string.is_ascii
-                ? matched_bytes.byte_count
-                : lex_count_codepoints(matched_bytes);
-
-        const uint64_t token_start_cp = codepoint_offset;
-        const uint64_t token_end_cp = codepoint_offset + token_codepoints;
-        uint32_t next_mode = current_mode;
-        status = lex_mode_stack_apply(&mode_stack, rule, &next_mode);
-        if (status != SXML_STATUS_OK) {
-            lex_mode_stack_release(&mode_stack);
-            return status;
-        }
-        if (rule->skip) {
-            codepoint_offset = token_end_cp;
-            byte_offset = match.end_byte_offset;
-            is_at_line_start = utf8.bytes[byte_offset - 1U] == '\n' ||
-                               utf8.bytes[byte_offset - 1U] == '\r';
-            current_mode = next_mode;
-            tokens_since_charge += 1U;
-            if (tokens_since_charge >= 64U) {
-                status = sxml_function_library_charge_steps(call, 1U);
-                if (status != SXML_STATUS_OK) {
-                    lex_mode_stack_release(&mode_stack);
-                    return status;
-                }
-                tokens_since_charge = 0;
-            }
-            continue;
-        }
-
-        sxml_type_identifier record_type = {.index = SXML_TYPE_NONE};
-        status = lex_next_record_type(call->item_heap, &record_type);
-        sxml_item kind_item = {0};
-        sxml_item value_item = {0};
-        sxml_item mode_item = {0};
-        if (status == SXML_STATUS_OK) {
-            status = lex_make_string_item(
-                call->item_heap,
-                (sxml_byte_view){.bytes = rule->kind_bytes,
-                                 .byte_count = rule->kind_length},
-                &kind_item);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = lex_make_rule_value(
-                call->item_heap,
-                &(lex_rule_value_request){
-                    .rule = rule,
-                    .span = {.text_item = request->text_item,
-                             .text_string = request->text_string,
-                             .start_byte = byte_offset,
-                             .end_byte = match.end_byte_offset,
-                             .has_codepoint_count = true,
-                             .codepoint_count = token_codepoints}},
-                &value_item);
-        }
-        if (status == SXML_STATUS_OK) {
-            const sxml_lex_compiled_mode *target_mode =
-                &request->lexer->modes[next_mode];
-            status = lex_make_string_item(
-                call->item_heap,
-                (sxml_byte_view){.bytes = target_mode->name_bytes,
-                                 .byte_count = target_mode->name_length},
-                &mode_item);
-        }
-        if (status == SXML_STATUS_OK) {
-            sxml_sequence fields[5] = {
-                sxml_sequence_from_item(kind_item),
-                sxml_sequence_from_item(value_item),
-                sxml_sequence_from_item(
-                    sxml_atomic_item_from_integer((int64_t)token_start_cp)),
-                sxml_sequence_from_item(
-                    sxml_atomic_item_from_integer((int64_t)token_end_cp)),
-                sxml_sequence_from_item(mode_item),
-            };
-            sxml_item record_item = {0};
-            status = sxml_record_make(
-                call->item_heap,
-                &(sxml_record_request){
-                    .record_type = record_type,
-                    .field_values = {.sequences = fields, .sequence_count = 5U}},
-                &record_item);
-            if (status == SXML_STATUS_OK) {
-                *result = sxml_sequence_from_item(record_item);
-            }
-        }
-        sxml_item_release(kind_item);
-        sxml_item_release(value_item);
-        sxml_item_release(mode_item);
-        lex_mode_stack_release(&mode_stack);
+    lex_cursor cursor;
+    sxml_status status = lex_cursor_initialize(
+        lex_call_allocator(call),
+        &(lex_cursor_init){
+            .lexer = request->lexer,
+            .text_item = request->text_item,
+            .text_string = request->text_string,
+            .start_codepoint = request->start_codepoint,
+            .initial_modes = request->initial_modes,
+            .tracks_positions = false},
+        &cursor);
+    if (status != SXML_STATUS_OK) {
         return status;
     }
 
-    lex_mode_stack_release(&mode_stack);
-    *result = sxml_sequence_empty();
-    return SXML_STATUS_OK;
+    lex_step_token token = {0};
+    while (status == SXML_STATUS_OK) {
+        status = lex_cursor_step(call, &cursor, &token);
+        if (status != SXML_STATUS_OK || !token.has_token || !token.rule->skip) {
+            break;
+        }
+    }
+    if (status != SXML_STATUS_OK || !token.has_token) {
+        lex_cursor_release(&cursor);
+        if (status == SXML_STATUS_OK) {
+            *result = sxml_sequence_empty();
+        }
+        return status;
+    }
+
+    sxml_type_identifier record_type = {.index = SXML_TYPE_NONE};
+    status = lex_next_record_type(call->item_heap, &record_type);
+    sxml_item kind_item = {0};
+    sxml_item value_item = {0};
+    sxml_item mode_item = {0};
+    sxml_item stack_item = {0};
+    if (status == SXML_STATUS_OK) {
+        status = lex_make_string_item(
+            call->item_heap,
+            (sxml_byte_view){.bytes = token.rule->kind_bytes,
+                             .byte_count = token.rule->kind_length},
+            &kind_item);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = lex_make_rule_value(
+            call->item_heap,
+            &(lex_rule_value_request){
+                .rule = token.rule,
+                .span = {.text_item = request->text_item,
+                         .text_string = request->text_string,
+                         .start_byte = token.start_byte,
+                         .end_byte = token.end_byte,
+                         .has_codepoint_count = true,
+                         .codepoint_count = token.codepoint_count}},
+            &value_item);
+    }
+    if (status == SXML_STATUS_OK) {
+        const uint32_t next_mode = lex_mode_stack_current(&cursor.mode_stack);
+        const sxml_lex_compiled_mode *target_mode =
+            &request->lexer->modes[next_mode];
+        status = lex_make_string_item(
+            call->item_heap,
+            (sxml_byte_view){.bytes = target_mode->name_bytes,
+                             .byte_count = target_mode->name_length},
+            &mode_item);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = lex_mode_stack_make_array(
+            call->item_heap,
+            (lex_mode_stack_export){.lexer = request->lexer,
+                                    .stack = &cursor.mode_stack},
+            &stack_item);
+    }
+    if (status == SXML_STATUS_OK) {
+        sxml_sequence fields[6] = {
+            sxml_sequence_from_item(kind_item),
+            sxml_sequence_from_item(value_item),
+            sxml_sequence_from_item(
+                sxml_atomic_item_from_integer((int64_t)token.start_codepoint)),
+            sxml_sequence_from_item(
+                sxml_atomic_item_from_integer((int64_t)cursor.codepoint_offset)),
+            sxml_sequence_from_item(mode_item),
+            sxml_sequence_from_item(stack_item),
+        };
+        sxml_item record_item = {0};
+        status = sxml_record_make(
+            call->item_heap,
+            &(sxml_record_request){
+                .record_type = record_type,
+                .field_values = {.sequences = fields, .sequence_count = 6U}},
+            &record_item);
+        if (status == SXML_STATUS_OK) {
+            *result = sxml_sequence_from_item(record_item);
+        }
+    }
+    sxml_item_release(kind_item);
+    sxml_item_release(value_item);
+    sxml_item_release(mode_item);
+    sxml_item_release(stack_item);
+    lex_cursor_release(&cursor);
+    return status;
 }
 
 /* ------------------------------------------- scan-until implementation */
@@ -1633,70 +1740,39 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
     }
 
     const sxml_allocator allocator = lex_call_allocator(call);
-    lex_mode_stack mode_stack;
-    lex_mode_stack_initialize(&mode_stack, allocator,
-                              request->lexer->initial_mode_index);
+    lex_cursor cursor;
+    status = lex_cursor_initialize(
+        allocator,
+        &(lex_cursor_init){
+            .lexer = request->lexer,
+            .text_item = request->text_item,
+            .text_string = request->text_string,
+            .start_codepoint = request->start_codepoint,
+            .initial_modes = request->initial_modes,
+            .tracks_positions = false},
+        &cursor);
+    if (status != SXML_STATUS_OK) {
+        lex_trigger_table_release(&triggers);
+        return status;
+    }
     lex_byte_accumulator buffer = {.allocator = allocator, .is_ascii = true};
 
-    const sxml_byte_view utf8 = request->text_string.utf8;
-    const size_t start_cp_zero = request->start_codepoint - 1U;
-    size_t start_byte = sxml_string_byte_offset_at(
-        call->item_heap,
-        &(sxml_codepoint_offset_request){
-            .source_item = request->text_item,
-            .source_string = request->text_string,
-            .codepoint_index = start_cp_zero});
-    size_t byte_offset = start_byte;
+    const sxml_byte_view utf8 = cursor.utf8;
+    const size_t start_byte = cursor.start_byte;
     size_t contiguous_start = start_byte;
     bool used_buffer = false;
-    size_t codepoint_offset =
-        start_byte >= utf8.byte_count ? request->text_string.codepoint_count + 1U
-                                      : request->start_codepoint;
-    uint32_t current_mode = request->start_mode_index;
-    bool is_at_line_start =
-        byte_offset == 0 || utf8.bytes[byte_offset - 1U] == '\n' ||
-        utf8.bytes[byte_offset - 1U] == '\r';
+    lex_step_token trigger_token = {0};
 
-    bool found_trigger = false;
-    const sxml_lex_compiled_rule *trigger_rule = NULL;
-    size_t trigger_start_byte = 0;
-    size_t trigger_end_byte = 0;
-    size_t trigger_start_cp = 0;
-    size_t trigger_end_cp = 0;
-    uint64_t tokens_since_charge = 0;
-
-    while (status == SXML_STATUS_OK && byte_offset < utf8.byte_count) {
-        sxml_lex_match_result match = {0};
-        if (!sxml_compiled_lexer_match(
-                request->lexer,
-                (sxml_lex_match_request){
-                    .text = utf8,
-                    .byte_offset = byte_offset,
-                    .mode_index = current_mode,
-                    .is_at_line_start = is_at_line_start},
-                &match)) {
-            status = lex_report_error(
-                call,
-                (lex_error_text){
-                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("unmatched"),
-                    .description = SXML_BYTE_VIEW_FROM_LITERAL(
-                        "No lexer rule matched the input at the current "
-                        "offset")});
+    while (status == SXML_STATUS_OK) {
+        lex_step_token token;
+        status = lex_cursor_step(call, &cursor, &token);
+        if (status != SXML_STATUS_OK || !token.has_token) {
             break;
         }
-        const sxml_lex_compiled_rule *rule =
-            &request->lexer->modes[current_mode].rules[match.rule_index];
-        const sxml_byte_view matched_bytes = {
-            .bytes = utf8.bytes + byte_offset,
-            .byte_count = match.end_byte_offset - byte_offset};
-        const size_t token_codepoints =
-            request->text_string.is_ascii
-                ? matched_bytes.byte_count
-                : lex_count_codepoints(matched_bytes);
-
+        const sxml_lex_compiled_rule *rule = token.rule;
         const lex_rule_trigger rule_trigger =
-            triggers.entries[triggers.mode_offsets[current_mode] +
-                             match.rule_index];
+            triggers.entries[triggers.mode_offsets[token.mode_index] +
+                             token.rule_index];
         bool is_triggered = false;
         if (rule_trigger.kind == LEX_TRIGGER_ALWAYS) {
             is_triggered = true;
@@ -1705,7 +1781,9 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
                 rule->has_emit
                     ? (sxml_byte_view){.bytes = rule->emit_bytes,
                                        .byte_count = rule->emit_length}
-                    : matched_bytes;
+                    : (sxml_byte_view){
+                          .bytes = utf8.bytes + token.start_byte,
+                          .byte_count = token.end_byte - token.start_byte};
             sxml_map_string_lookup lookup = {.is_found = false};
             status = sxml_map_has_string_key(rule_trigger.value_map,
                                              probe_bytes, &lookup);
@@ -1716,53 +1794,35 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
         }
 
         if (is_triggered) {
-            found_trigger = true;
-            trigger_rule = rule;
-            trigger_start_byte = byte_offset;
-            trigger_end_byte = match.end_byte_offset;
-            trigger_start_cp = codepoint_offset;
-            trigger_end_cp = codepoint_offset + token_codepoints;
-            status = lex_mode_stack_apply(&mode_stack, rule, &current_mode);
-            codepoint_offset = trigger_end_cp;
+            trigger_token = token;
             break;
         }
 
         if (request->collects_passthrough && (rule->skip || rule->has_emit)) {
             used_buffer = true;
-            if (byte_offset > contiguous_start) {
+            if (token.start_byte > contiguous_start) {
                 status = lex_byte_accumulator_append(
                     &buffer,
-                    (sxml_byte_view){.bytes = utf8.bytes + contiguous_start,
-                                     .byte_count =
-                                         byte_offset - contiguous_start});
+                    (sxml_byte_view){
+                        .bytes = utf8.bytes + contiguous_start,
+                        .byte_count = token.start_byte - contiguous_start});
             }
             if (status == SXML_STATUS_OK && !rule->skip && rule->has_emit) {
                 status = lex_byte_accumulator_append(
                     &buffer, (sxml_byte_view){.bytes = rule->emit_bytes,
                                               .byte_count = rule->emit_length});
             }
-            contiguous_start = match.end_byte_offset;
-        }
-
-        codepoint_offset += token_codepoints;
-        byte_offset = match.end_byte_offset;
-        is_at_line_start = utf8.bytes[byte_offset - 1U] == '\n' ||
-                           utf8.bytes[byte_offset - 1U] == '\r';
-        if (status == SXML_STATUS_OK) {
-            status = lex_mode_stack_apply(&mode_stack, rule, &current_mode);
-        }
-        tokens_since_charge += 1U;
-        if (status == SXML_STATUS_OK && tokens_since_charge >= 64U) {
-            status = sxml_function_library_charge_steps(call, 1U);
-            tokens_since_charge = 0;
+            contiguous_start = token.end_byte;
         }
     }
 
     sxml_item passthrough_item = {0};
     sxml_item token_item = {0};
     sxml_item mode_item = {0};
+    sxml_item stack_item = {0};
+    const bool found_trigger = trigger_token.has_token;
     const size_t passthrough_end_byte =
-        found_trigger ? trigger_start_byte : utf8.byte_count;
+        found_trigger ? trigger_token.start_byte : utf8.byte_count;
 
     if (status == SXML_STATUS_OK) {
         if (!request->collects_passthrough ||
@@ -1772,21 +1832,27 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
                 (sxml_byte_view){.bytes = NULL, .byte_count = 0},
                 &passthrough_item);
         } else if (!used_buffer) {
+            const size_t passthrough_end_cp =
+                found_trigger ? trigger_token.start_codepoint
+                              : cursor.codepoint_offset;
             status = lex_make_text_slice(
                 call->item_heap,
-                (lex_slice_span){.text_item = request->text_item,
-                                 .text_string = request->text_string,
-                                 .start_byte = start_byte,
-                                 .end_byte = passthrough_end_byte,
-                                 .has_codepoint_count = false},
+                (lex_slice_span){
+                    .text_item = request->text_item,
+                    .text_string = request->text_string,
+                    .start_byte = start_byte,
+                    .end_byte = passthrough_end_byte,
+                    .has_codepoint_count = true,
+                    .codepoint_count =
+                        passthrough_end_cp - request->start_codepoint},
                 &passthrough_item);
         } else {
             if (passthrough_end_byte > contiguous_start) {
                 status = lex_byte_accumulator_append(
                     &buffer,
-                    (sxml_byte_view){.bytes = utf8.bytes + contiguous_start,
-                                     .byte_count =
-                                         passthrough_end_byte - contiguous_start});
+                    (sxml_byte_view){
+                        .bytes = utf8.bytes + contiguous_start,
+                        .byte_count = passthrough_end_byte - contiguous_start});
             }
             if (status == SXML_STATUS_OK) {
                 const sxml_byte_view view = {.bytes = buffer.bytes,
@@ -1809,29 +1875,30 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
         sxml_item value_item = {0};
         status = lex_make_string_item(
             call->item_heap,
-            (sxml_byte_view){.bytes = trigger_rule->kind_bytes,
-                             .byte_count = trigger_rule->kind_length},
+            (sxml_byte_view){.bytes = trigger_token.rule->kind_bytes,
+                             .byte_count = trigger_token.rule->kind_length},
             &kind_item);
         if (status == SXML_STATUS_OK) {
             status = lex_make_rule_value(
                 call->item_heap,
                 &(lex_rule_value_request){
-                    .rule = trigger_rule,
+                    .rule = trigger_token.rule,
                     .span = {.text_item = request->text_item,
                              .text_string = request->text_string,
-                             .start_byte = trigger_start_byte,
-                             .end_byte = trigger_end_byte,
+                             .start_byte = trigger_token.start_byte,
+                             .end_byte = trigger_token.end_byte,
                              .has_codepoint_count = true,
-                             .codepoint_count =
-                                 trigger_end_cp - trigger_start_cp}},
+                             .codepoint_count = trigger_token.codepoint_count}},
                 &value_item);
         }
         if (status == SXML_STATUS_OK) {
+            const size_t trigger_end_cp =
+                trigger_token.start_codepoint + trigger_token.codepoint_count;
             sxml_sequence token_fields[4] = {
                 sxml_sequence_from_item(kind_item),
                 sxml_sequence_from_item(value_item),
-                sxml_sequence_from_item(
-                    sxml_atomic_item_from_integer((int64_t)trigger_start_cp)),
+                sxml_sequence_from_item(sxml_atomic_item_from_integer(
+                    (int64_t)trigger_token.start_codepoint)),
                 sxml_sequence_from_item(
                     sxml_atomic_item_from_integer((int64_t)trigger_end_cp)),
             };
@@ -1848,8 +1915,9 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
     }
 
     if (status == SXML_STATUS_OK) {
+        const uint32_t active_mode = lex_mode_stack_current(&cursor.mode_stack);
         const sxml_lex_compiled_mode *mode =
-            &request->lexer->modes[current_mode];
+            &request->lexer->modes[active_mode];
         status = lex_make_string_item(
             call->item_heap,
             (sxml_byte_view){.bytes = mode->name_bytes,
@@ -1858,13 +1926,22 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
     }
 
     if (status == SXML_STATUS_OK) {
-        sxml_sequence result_fields[4] = {
+        status = lex_mode_stack_make_array(
+            call->item_heap,
+            (lex_mode_stack_export){.lexer = request->lexer,
+                                    .stack = &cursor.mode_stack},
+            &stack_item);
+    }
+
+    if (status == SXML_STATUS_OK) {
+        sxml_sequence result_fields[5] = {
             sxml_sequence_from_item(passthrough_item),
             found_trigger ? sxml_sequence_from_item(token_item)
                           : sxml_sequence_empty(),
             sxml_sequence_from_item(
-                sxml_atomic_item_from_integer((int64_t)codepoint_offset)),
+                sxml_atomic_item_from_integer((int64_t)cursor.codepoint_offset)),
             sxml_sequence_from_item(mode_item),
+            sxml_sequence_from_item(stack_item),
         };
         sxml_item record_item = {0};
         status = sxml_record_make(
@@ -1872,7 +1949,7 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
             &(sxml_record_request){
                 .record_type = result_record_type,
                 .field_values = {.sequences = result_fields,
-                                 .sequence_count = 4U}},
+                                 .sequence_count = 5U}},
             &record_item);
         if (status == SXML_STATUS_OK) {
             *result = sxml_sequence_from_item(record_item);
@@ -1882,8 +1959,9 @@ static sxml_status lex_execute_scan_until(const sxml_function_call *call,
     sxml_item_release(passthrough_item);
     sxml_item_release(token_item);
     sxml_item_release(mode_item);
+    sxml_item_release(stack_item);
     lex_byte_accumulator_release(&buffer);
-    lex_mode_stack_release(&mode_stack);
+    lex_cursor_release(&cursor);
     lex_trigger_table_release(&triggers);
     return status;
 }
@@ -2503,6 +2581,208 @@ static sxml_status call_compile(const sxml_function_call *call,
     return status;
 }
 
+/* ------------------------------------------- Shared mode option parser */
+
+typedef struct lex_mode_option_input {
+    const sxml_compiled_lexer *lexer;
+    sxml_byte_view key;
+    sxml_sequence value;
+} lex_mode_option_input;
+
+typedef struct lex_mode_option_state {
+    lex_mode_stack stack;
+    bool has_mode;
+    bool has_mode_stack;
+    bool handled;
+} lex_mode_option_state;
+
+typedef struct lex_mode_push_context {
+    const sxml_compiled_lexer *lexer;
+    sxml_item item;
+} lex_mode_push_context;
+
+static sxml_status lex_push_mode_from_item(const sxml_function_call *call,
+                                           lex_mode_push_context context,
+                                           lex_mode_stack *stack) {
+    sxml_byte_view mode_name = {0};
+    if (!lex_item_as_string_bytes(context.item, &mode_name)) {
+        return lex_report_error(
+            call,
+            (lex_error_text){
+                .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "Mode names in options must be strings")});
+    }
+    uint32_t mode_index = 0;
+    if (!sxml_compiled_lexer_find_mode(context.lexer, mode_name, &mode_index)) {
+        return lex_report_error(
+            call,
+            (lex_error_text){
+                .local_name = SXML_BYTE_VIEW_FROM_LITERAL("unknown-mode"),
+                .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "Unknown lexical mode in options")});
+    }
+    return lex_mode_stack_push(stack, mode_index);
+}
+
+static sxml_status lex_parse_mode_option(const sxml_function_call *call,
+                                         lex_mode_option_input input,
+                                         lex_mode_option_state *state) {
+    state->handled = false;
+    if (lex_bytes_equal(input.key, SXML_BYTE_VIEW_FROM_LITERAL("mode"))) {
+        state->handled = true;
+        if (state->has_mode_stack) {
+            return lex_report_error(
+                call,
+                (lex_error_text){
+                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                    .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                        "Cannot specify both 'mode' and 'mode-stack'")});
+        }
+        lex_single_item_result value = {0};
+        const sxml_status status = lex_read_single_item(call, input.value, &value);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (!value.is_present) {
+            return SXML_STATUS_OK;
+        }
+        if (value.is_multiple) {
+            return lex_report_error(
+                call,
+                (lex_error_text){
+                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                    .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                        "Option 'mode' must be a single string")});
+        }
+        state->stack.count = 0;
+        const sxml_status push_status = lex_push_mode_from_item(
+            call,
+            (lex_mode_push_context){.lexer = input.lexer, .item = value.item},
+            &state->stack);
+        if (push_status == SXML_STATUS_OK) {
+            state->has_mode = true;
+        }
+        return push_status;
+    }
+
+    if (!lex_bytes_equal(input.key,
+                         SXML_BYTE_VIEW_FROM_LITERAL("mode-stack"))) {
+        return SXML_STATUS_OK;
+    }
+
+    state->handled = true;
+    if (state->has_mode) {
+        return lex_report_error(
+            call,
+            (lex_error_text){
+                .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "Cannot specify both 'mode' and 'mode-stack'")});
+    }
+
+    state->stack.count = 0;
+    sxml_sequence_iterator iterator = sxml_sequence_iterator_start(input.value);
+    sxml_iteration_step first = {0};
+    sxml_status status =
+        sxml_sequence_iterator_next(&iterator, call->error_record, &first);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (!first.has_item) {
+        return lex_report_error(
+            call,
+            (lex_error_text){
+                .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "Option 'mode-stack' must be non-empty")});
+    }
+
+    if (sxml_item_get_kind(first.item) == SXML_ITEM_KIND_ARRAY) {
+        sxml_iteration_step extra = {0};
+        status =
+            sxml_sequence_iterator_next(&iterator, call->error_record, &extra);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (extra.has_item) {
+            return lex_report_error(
+                call,
+                (lex_error_text){
+                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                    .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                        "Option 'mode-stack' must be a single array or "
+                        "sequence of strings")});
+        }
+        size_t member_count = 0;
+        status = sxml_array_get_size(first.item, &member_count);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (member_count == 0) {
+            return lex_report_error(
+                call,
+                (lex_error_text){
+                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                    .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                        "Option 'mode-stack' must be non-empty")});
+        }
+        for (size_t index = 0; index < member_count; index += 1U) {
+            sxml_sequence member = sxml_sequence_empty();
+            status = sxml_array_get_member(first.item, index, &member);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            lex_single_item_result entry = {0};
+            status = lex_read_single_item(call, member, &entry);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            if (!entry.is_present || entry.is_multiple) {
+                return lex_report_error(
+                    call,
+                    (lex_error_text){
+                        .local_name =
+                            SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                        .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                            "Each entry in 'mode-stack' must be a single "
+                            "mode name string")});
+            }
+            status = lex_push_mode_from_item(
+                call,
+                (lex_mode_push_context){.lexer = input.lexer,
+                                        .item = entry.item},
+                &state->stack);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+        }
+        state->has_mode_stack = true;
+        return SXML_STATUS_OK;
+    }
+
+    status = lex_push_mode_from_item(
+        call,
+        (lex_mode_push_context){.lexer = input.lexer, .item = first.item},
+        &state->stack);
+    while (status == SXML_STATUS_OK) {
+        sxml_iteration_step step = {0};
+        status =
+            sxml_sequence_iterator_next(&iterator, call->error_record, &step);
+        if (status != SXML_STATUS_OK || !step.has_item) {
+            break;
+        }
+        status = lex_push_mode_from_item(
+            call,
+            (lex_mode_push_context){.lexer = input.lexer, .item = step.item},
+            &state->stack);
+    }
+    if (status == SXML_STATUS_OK) {
+        state->has_mode_stack = true;
+    }
+    return status;
+}
+
 /* ------------------------------------------- Named module functions */
 
 static sxml_status call_tokenize(const sxml_function_call *call,
@@ -2534,11 +2814,14 @@ static sxml_status call_tokenize(const sxml_function_call *call,
                     "lex:tokenize expects a string input")});
     }
 
+    lex_mode_option_state mode_state = {0};
+    lex_mode_stack_initialize(&mode_state.stack, lex_call_allocator(call));
+
     lex_tokenize_request request = {
         .lexer = lexer,
         .text_item = text_arg.item,
         .text_string = text_string,
-        .start_mode_index = lexer->initial_mode_index,
+        .initial_modes = {.modes = NULL, .count = 0},
         .start_codepoint = 1U,
         .includes_positions = false,
         .outputs_xml = false,
@@ -2548,12 +2831,9 @@ static sxml_status call_tokenize(const sxml_function_call *call,
     lex_single_item_result options_arg = {0};
     status =
         lex_read_single_item(call, lex_call_argument(call, 2), &options_arg);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    if (options_arg.is_present) {
+    if (status == SXML_STATUS_OK && options_arg.is_present) {
         if (sxml_item_get_kind(options_arg.item) != SXML_ITEM_KIND_MAP) {
-            return lex_report_error(
+            status = lex_report_error(
                 call,
                 (lex_error_text){
                     .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
@@ -2561,85 +2841,83 @@ static sxml_status call_tokenize(const sxml_function_call *call,
                         "lex:tokenize options must be a map")});
         }
         size_t option_count = 0;
-        status = sxml_map_get_size(options_arg.item, &option_count);
-        if (status != SXML_STATUS_OK) {
-            return status;
+        if (status == SXML_STATUS_OK) {
+            status = sxml_map_get_size(options_arg.item, &option_count);
         }
-        for (size_t index = 0; index < option_count; index += 1U) {
+        for (size_t index = 0; status == SXML_STATUS_OK && index < option_count;
+             index += 1U) {
             sxml_map_entry entry = {0};
             status = sxml_map_get_entry(options_arg.item, index, &entry);
             if (status != SXML_STATUS_OK) {
-                return status;
+                break;
             }
             sxml_byte_view key = {0};
             if (!lex_item_as_string_bytes(entry.key, &key)) {
-                return lex_report_error(
+                status = lex_report_error(
                     call,
                     (lex_error_text){
                         .local_name =
                             SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                         .description = SXML_BYTE_VIEW_FROM_LITERAL(
                             "Option keys must be strings")});
+                break;
+            }
+            status = lex_parse_mode_option(
+                call,
+                (lex_mode_option_input){
+                    .lexer = lexer, .key = key, .value = entry.value},
+                &mode_state);
+            if (status != SXML_STATUS_OK || mode_state.handled) {
+                continue;
             }
             lex_single_item_result value = {0};
             status = lex_read_single_item(call, entry.value, &value);
             if (status != SXML_STATUS_OK) {
-                return status;
+                break;
             }
             if (!value.is_present || value.is_multiple) {
                 continue;
             }
-            if (lex_bytes_equal(key, SXML_BYTE_VIEW_FROM_LITERAL("mode"))) {
-                sxml_byte_view mode_name = {0};
-                if (!lex_item_as_string_bytes(value.item, &mode_name) ||
-                    !sxml_compiled_lexer_find_mode(
-                        lexer, mode_name, &request.start_mode_index)) {
-                    return lex_report_error(
-                        call,
-                        (lex_error_text){
-                            .local_name =
-                                SXML_BYTE_VIEW_FROM_LITERAL("unknown-mode"),
-                            .description = SXML_BYTE_VIEW_FROM_LITERAL(
-                                "Unknown lexical mode in tokenize options")});
-                }
-            } else if (lex_bytes_equal(key,
-                                       SXML_BYTE_VIEW_FROM_LITERAL("start"))) {
+            if (lex_bytes_equal(key, SXML_BYTE_VIEW_FROM_LITERAL("start"))) {
                 int64_t start_value = 0;
                 if (!lex_item_as_integer(value.item, &start_value) ||
                     start_value < 1) {
-                    return lex_report_error(
+                    status = lex_report_error(
                         call,
                         (lex_error_text){
                             .local_name =
                                 SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                             .description = SXML_BYTE_VIEW_FROM_LITERAL(
                                 "Option 'start' must be an integer >= 1")});
+                    break;
                 }
                 request.start_codepoint = (size_t)start_value;
             } else if (lex_bytes_equal(
                            key, SXML_BYTE_VIEW_FROM_LITERAL("positions"))) {
                 lex_boolean_value parsed = {0};
                 if (!lex_item_as_boolean(value.item, &parsed)) {
-                    return lex_report_error(
+                    status = lex_report_error(
                         call,
                         (lex_error_text){
                             .local_name =
                                 SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                             .description = SXML_BYTE_VIEW_FROM_LITERAL(
                                 "Option 'positions' must be xs:boolean")});
+                    break;
                 }
                 request.includes_positions = parsed.flag;
             } else if (lex_bytes_equal(key,
                                        SXML_BYTE_VIEW_FROM_LITERAL("format"))) {
                 sxml_byte_view format = {0};
                 if (!lex_item_as_string_bytes(value.item, &format)) {
-                    return lex_report_error(
+                    status = lex_report_error(
                         call,
                         (lex_error_text){
                             .local_name =
                                 SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                             .description = SXML_BYTE_VIEW_FROM_LITERAL(
                                 "Option 'format' must be 'records' or 'xml'")});
+                    break;
                 }
                 if (lex_bytes_equal(format,
                                     SXML_BYTE_VIEW_FROM_LITERAL("xml"))) {
@@ -2649,38 +2927,48 @@ static sxml_status call_tokenize(const sxml_function_call *call,
                                SXML_BYTE_VIEW_FROM_LITERAL("records"))) {
                     request.outputs_xml = false;
                 } else {
-                    return lex_report_error(
+                    status = lex_report_error(
                         call,
                         (lex_error_text){
                             .local_name =
                                 SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                             .description = SXML_BYTE_VIEW_FROM_LITERAL(
                                 "Option 'format' must be 'records' or 'xml'")});
+                    break;
                 }
             } else if (lex_bytes_equal(
                            key, SXML_BYTE_VIEW_FROM_LITERAL("stop-kind"))) {
                 if (!lex_item_as_string_bytes(value.item, &request.stop_kind)) {
-                    return lex_report_error(
+                    status = lex_report_error(
                         call,
                         (lex_error_text){
                             .local_name =
                                 SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                             .description = SXML_BYTE_VIEW_FROM_LITERAL(
                                 "Option 'stop-kind' must be xs:string")});
+                    break;
                 }
                 request.has_stop_kind = true;
             } else {
-                return lex_report_error(
+                status = lex_report_error(
                     call,
                     (lex_error_text){
                         .local_name =
                             SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                         .description = SXML_BYTE_VIEW_FROM_LITERAL(
                             "Unknown option in lex:tokenize")});
+                break;
             }
         }
     }
-    return lex_execute_tokenize(call, &request, result);
+    if (status == SXML_STATUS_OK) {
+        request.initial_modes = (lex_initial_modes){
+            .modes = lex_mode_stack_data(&mode_state.stack),
+            .count = mode_state.stack.count};
+        status = lex_execute_tokenize(call, &request, result);
+    }
+    lex_mode_stack_release(&mode_state.stack);
+    return status;
 }
 
 static sxml_status call_next(const sxml_function_call *call,
@@ -2723,35 +3011,74 @@ static sxml_status call_next(const sxml_function_call *call,
                     "lex:next expects a string and a 1-based offset")});
     }
 
-    uint32_t start_mode_index = lexer->initial_mode_index;
-    lex_single_item_result mode_arg = {0};
-    status = lex_read_single_item(call, lex_call_argument(call, 3), &mode_arg);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    if (mode_arg.is_present) {
-        sxml_byte_view mode_name = {0};
-        if (!lex_item_as_string_bytes(mode_arg.item, &mode_name) ||
-            !sxml_compiled_lexer_find_mode(lexer, mode_name,
-                                           &start_mode_index)) {
-            return lex_report_error(
+    lex_mode_option_state mode_state = {0};
+    lex_mode_stack_initialize(&mode_state.stack, lex_call_allocator(call));
+
+    lex_single_item_result options_arg = {0};
+    status =
+        lex_read_single_item(call, lex_call_argument(call, 3), &options_arg);
+    if (status == SXML_STATUS_OK && options_arg.is_present) {
+        if (sxml_item_get_kind(options_arg.item) != SXML_ITEM_KIND_MAP) {
+            status = lex_report_error(
                 call,
                 (lex_error_text){
-                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("unknown-mode"),
+                    .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                     .description = SXML_BYTE_VIEW_FROM_LITERAL(
-                        "Unknown lexical mode in lex:next")});
+                        "lex:next options must be a map")});
+        }
+        size_t option_count = 0;
+        if (status == SXML_STATUS_OK) {
+            status = sxml_map_get_size(options_arg.item, &option_count);
+        }
+        for (size_t index = 0; status == SXML_STATUS_OK && index < option_count;
+             index += 1U) {
+            sxml_map_entry entry = {0};
+            status = sxml_map_get_entry(options_arg.item, index, &entry);
+            if (status != SXML_STATUS_OK) {
+                break;
+            }
+            sxml_byte_view key = {0};
+            if (!lex_item_as_string_bytes(entry.key, &key)) {
+                status = lex_report_error(
+                    call,
+                    (lex_error_text){
+                        .local_name =
+                            SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                        .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                            "Option keys must be strings")});
+                break;
+            }
+            status = lex_parse_mode_option(
+                call,
+                (lex_mode_option_input){
+                    .lexer = lexer, .key = key, .value = entry.value},
+                &mode_state);
+            if (status == SXML_STATUS_OK && !mode_state.handled) {
+                status = lex_report_error(
+                    call,
+                    (lex_error_text){
+                        .local_name =
+                            SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
+                        .description = SXML_BYTE_VIEW_FROM_LITERAL(
+                            "Unknown option in lex:next")});
+            }
         }
     }
 
-    return lex_execute_next(
-        call,
-        &(lex_next_request){
-            .lexer = lexer,
-            .text_item = text_arg.item,
-            .text_string = text_string,
-            .start_codepoint = (size_t)offset_value,
-            .start_mode_index = start_mode_index},
-        result);
+    if (status == SXML_STATUS_OK) {
+        status = lex_execute_next(
+            call,
+            &(lex_next_request){
+                .lexer = lexer,
+                .text_item = text_arg.item,
+                .text_string = text_string,
+                .start_codepoint = (size_t)offset_value,
+                .initial_modes = {.modes = lex_mode_stack_data(&mode_state.stack),
+                                  .count = mode_state.stack.count}},
+            result);
+    }
+    lex_mode_stack_release(&mode_state.stack);
+    return status;
 }
 
 static sxml_status call_scan_until(const sxml_function_call *call,
@@ -2803,25 +3130,25 @@ static sxml_status call_scan_until(const sxml_function_call *call,
                     "and triggers map")});
     }
 
+    lex_mode_option_state mode_state = {0};
+    lex_mode_stack_initialize(&mode_state.stack, lex_call_allocator(call));
+
     lex_scan_until_request request = {
         .lexer = lexer,
         .text_item = text_arg.item,
         .text_string = text_string,
         .start_codepoint = (size_t)offset_value,
         .triggers_map = triggers_arg.item,
-        .start_mode_index = lexer->initial_mode_index,
+        .initial_modes = {.modes = NULL, .count = 0},
         .collects_passthrough = true,
     };
 
     lex_single_item_result options_arg = {0};
     status =
         lex_read_single_item(call, lex_call_argument(call, 4), &options_arg);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    if (options_arg.is_present) {
+    if (status == SXML_STATUS_OK && options_arg.is_present) {
         if (sxml_item_get_kind(options_arg.item) != SXML_ITEM_KIND_MAP) {
-            return lex_report_error(
+            status = lex_report_error(
                 call,
                 (lex_error_text){
                     .local_name = SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
@@ -2829,73 +3156,77 @@ static sxml_status call_scan_until(const sxml_function_call *call,
                         "lex:scan-until options must be a map")});
         }
         size_t option_count = 0;
-        status = sxml_map_get_size(options_arg.item, &option_count);
-        if (status != SXML_STATUS_OK) {
-            return status;
+        if (status == SXML_STATUS_OK) {
+            status = sxml_map_get_size(options_arg.item, &option_count);
         }
-        for (size_t index = 0; index < option_count; index += 1U) {
+        for (size_t index = 0; status == SXML_STATUS_OK && index < option_count;
+             index += 1U) {
             sxml_map_entry entry = {0};
             status = sxml_map_get_entry(options_arg.item, index, &entry);
             if (status != SXML_STATUS_OK) {
-                return status;
+                break;
             }
             sxml_byte_view key = {0};
             if (!lex_item_as_string_bytes(entry.key, &key)) {
-                return lex_report_error(
+                status = lex_report_error(
                     call,
                     (lex_error_text){
                         .local_name =
                             SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                         .description = SXML_BYTE_VIEW_FROM_LITERAL(
                             "Option keys must be strings")});
+                break;
+            }
+            status = lex_parse_mode_option(
+                call,
+                (lex_mode_option_input){
+                    .lexer = lexer, .key = key, .value = entry.value},
+                &mode_state);
+            if (status != SXML_STATUS_OK || mode_state.handled) {
+                continue;
             }
             lex_single_item_result value = {0};
             status = lex_read_single_item(call, entry.value, &value);
             if (status != SXML_STATUS_OK) {
-                return status;
+                break;
             }
             if (!value.is_present || value.is_multiple) {
                 continue;
             }
-            if (lex_bytes_equal(key, SXML_BYTE_VIEW_FROM_LITERAL("mode"))) {
-                sxml_byte_view mode_name = {0};
-                if (!lex_item_as_string_bytes(value.item, &mode_name) ||
-                    !sxml_compiled_lexer_find_mode(
-                        lexer, mode_name, &request.start_mode_index)) {
-                    return lex_report_error(
-                        call,
-                        (lex_error_text){
-                            .local_name =
-                                SXML_BYTE_VIEW_FROM_LITERAL("unknown-mode"),
-                            .description = SXML_BYTE_VIEW_FROM_LITERAL(
-                                "Unknown lexical mode in scan-until options")});
-                }
-            } else if (lex_bytes_equal(
-                           key, SXML_BYTE_VIEW_FROM_LITERAL("collect"))) {
+            if (lex_bytes_equal(key, SXML_BYTE_VIEW_FROM_LITERAL("collect"))) {
                 lex_boolean_value parsed = {0};
                 if (!lex_item_as_boolean(value.item, &parsed)) {
-                    return lex_report_error(
+                    status = lex_report_error(
                         call,
                         (lex_error_text){
                             .local_name =
                                 SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                             .description = SXML_BYTE_VIEW_FROM_LITERAL(
                                 "Option 'collect' must be xs:boolean")});
+                    break;
                 }
                 request.collects_passthrough = parsed.flag;
             } else {
-                return lex_report_error(
+                status = lex_report_error(
                     call,
                     (lex_error_text){
                         .local_name =
                             SXML_BYTE_VIEW_FROM_LITERAL("invalid-spec"),
                         .description = SXML_BYTE_VIEW_FROM_LITERAL(
                             "Unknown option in lex:scan-until")});
+                break;
             }
         }
     }
 
-    return lex_execute_scan_until(call, &request, result);
+    if (status == SXML_STATUS_OK) {
+        request.initial_modes = (lex_initial_modes){
+            .modes = lex_mode_stack_data(&mode_state.stack),
+            .count = mode_state.stack.count};
+        status = lex_execute_scan_until(call, &request, result);
+    }
+    lex_mode_stack_release(&mode_state.stack);
+    return status;
 }
 
 /* ------------------------------------------- Function table & feature */
@@ -2914,7 +3245,7 @@ static const sxml_function_parameter next_parameters[] = {
     SXML_REQUIRED_PARAMETER("lexer", "map(*)"),
     SXML_REQUIRED_PARAMETER("text", "xs:string"),
     SXML_REQUIRED_PARAMETER("offset", "xs:integer"),
-    SXML_OPTIONAL_PARAMETER("mode", "xs:string?"),
+    SXML_OPTIONAL_PARAMETER("options", "map(*)?"),
 };
 
 static const sxml_function_parameter scan_until_parameters[] = {
@@ -2950,12 +3281,20 @@ static const sxml_native_function lex_functions[] = {
 static const sxml_native_function_view lex_library_functions =
     SXML_LIBRARY_PART(lex_functions);
 
+static const sxml_optional_feature_namespace_binding lex_namespace_bindings[] = {
+    {.namespace_prefix = SXML_BYTE_VIEW_INITIALIZER("lex"),
+     .namespace_uri = SXML_BYTE_VIEW_INITIALIZER("urn:sxml:lex")},
+};
+
 const sxml_optional_feature_definition sxml_lex_feature_definition = {
     .feature_kind = SXML_OPTIONAL_FEATURE_KIND_LEX,
     .feature_name = SXML_BYTE_VIEW_INITIALIZER("lex"),
     .operations = &lex_library_functions,
     .finalize_state = NULL,
     .library_functions = &lex_library_functions,
+    .namespace_bindings = {.bindings = lex_namespace_bindings,
+                           .binding_count = sizeof(lex_namespace_bindings) /
+                                            sizeof(lex_namespace_bindings[0])},
 };
 
 sxml_optional_feature sxml_lex_feature(void) {

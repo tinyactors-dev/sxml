@@ -66,7 +66,7 @@ sxml prints:
 
 ## Notes
 
-- Options: `mode` (initial mode name), `start` (1-based codepoint offset, default `1`), `positions` (adds `offset`, `line`, `column`, default `false()`), `format` (`"records"` or `"xml"`, default `"records"`), and `stop-kind` (stops after matching the given token kind).
+- Options: `mode` (initial mode name) or `mode-stack` (array or non-empty sequence of mode names, bottom to top; mutually exclusive with `mode`), `start` (1-based codepoint offset, default `1`), `positions` (adds `offset`, `line`, `column`, default `false()`), `format` (`"records"` or `"xml"`, default `"records"`), and `stop-kind` (stops after matching the given token kind).
 
 ## Conformance
 

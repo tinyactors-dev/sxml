@@ -74,7 +74,7 @@ sxml prints:
 ## Notes
 
 - Each rule accepts `kind`, `pattern`, and optional `skip`, `emit`, `bol` (beginning-of-line), and one mode transition (`goto`, `push`, or `pop`). Matching uses maximal munch with first-rule tie-breaking.
-- `tokenize` accepts `start`, `mode`, `stop-kind`, `positions` (adds `offset`, `line`, `column`), and `format` (`"records"` or `"xml"`). `scan-until` accepts `mode` and `collect` (`false()` skips regions without building `passthrough`).
+- `tokenize` accepts `start`, `mode` or `mode-stack`, `stop-kind`, `positions` (adds `offset`, `line`, `column`), and `format` (`"records"` or `"xml"`). `next` accepts `mode` or `mode-stack`, and `scan-until` accepts `mode` or `mode-stack` and `collect` (`false()` skips regions without building `passthrough`). Both `next` and `scan-until` return the active `mode` and full `mode-stack` (bottom to top) so nested `push`/`pop` states carry across calls.
 - In a stylesheet, declare `xmlns:lex="urn:sxml:lex"`.
 
 ## Conformance

@@ -71,7 +71,7 @@ if(SXML_BUILD_TESTS AND SXML_NODE_EXECUTABLE)
             "${CMAKE_CURRENT_SOURCE_DIR}/test/package.test.ts"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
     set_tests_properties(javascript/package PROPERTIES
-        ENVIRONMENT "SXML_WASM_PATH=$<TARGET_FILE:sxml_javascript_module>;SXML_WASM_FEATURES=test,expath-binary,html,xslt-transform,timezone-database,dtd-validation,uca-collation,full-text,invisible-xml,localization,builtin-schemas,source-code,exi")
+        ENVIRONMENT "SXML_WASM_PATH=$<TARGET_FILE:sxml_javascript_module>;SXML_WASM_FEATURES=test,expath-binary,html,xslt-transform,timezone-database,dtd-validation,uca-collation,full-text,invisible-xml,localization,builtin-schemas,source-code,exi,graph,lex")
     # XQuery, XSLT and XSD (test/full.test.ts).
     add_test(NAME javascript/languages
         COMMAND "${SXML_NODE_EXECUTABLE}" --expose-gc --test --test-reporter=dot
@@ -164,6 +164,10 @@ if(SXML_BUILD_TESTS AND SXML_NODE_EXECUTABLE)
     # 16,500,000 / 3,000,000 and the module's 14,500,000 / 2,800,000 (D333).
     # SXML 0.5.0 measured 16,139,710 / 3,048,182 for the CLI and
     # 14,511,251 / 2,752,729 for the module with WASI SDK 34.
+    # D338 (graph:*) and D339 (lex:* and core scanning optimizations) added
+    # ~119 KB stripped (+44 KB gzipped) to sxml.wasm, measuring
+    # 16,258,733 / 3,088,995 for the CLI and 14,630,138 / 2,796,435 for the
+    # module: raise budgets to 16,700,000 / 3,150,000 and 14,800,000 / 2,850,000.
     # test/size-baseline/sxml.txt is the module's code and data per object
     # at the last audit or budget raise (D225, D272): the test prints the
     # largest growths since then, and names twenty when the module is over
@@ -171,7 +175,7 @@ if(SXML_BUILD_TESTS AND SXML_NODE_EXECUTABLE)
     if(TARGET sxml_cli)
         add_test(NAME javascript/size_budget
             COMMAND "${SXML_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test/size-budget.mjs"
-                "$<TARGET_FILE:sxml_cli>" 16500000 3100000
-                "$<TARGET_FILE:sxml_javascript_module>" 14600000 2800000)
+                "$<TARGET_FILE:sxml_cli>" 16700000 3150000
+                "$<TARGET_FILE:sxml_javascript_module>" 14800000 2850000)
     endif()
 endif()

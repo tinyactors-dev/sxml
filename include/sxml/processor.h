@@ -855,6 +855,25 @@ SXML_EXPORT sxml_optional_feature_view sxml_all_optional_features(void);
    definition is NULL. */
 SXML_EXPORT sxml_byte_view sxml_optional_feature_get_name(sxml_optional_feature feature);
 
+/* A conventional namespace prefix binding an optional feature defines for
+   XPath and XQuery (for example "bin" -> "http://expath.org/ns/binary"). */
+typedef struct sxml_optional_feature_namespace_binding {
+    sxml_byte_view namespace_prefix;
+    sxml_byte_view namespace_uri;
+} sxml_optional_feature_namespace_binding;
+
+/* A borrowed slice of conventional namespace bindings returned by
+   sxml_optional_feature_get_namespace_bindings. */
+typedef struct sxml_optional_feature_namespace_binding_view {
+    const sxml_optional_feature_namespace_binding *bindings;
+    size_t binding_count;
+} sxml_optional_feature_namespace_binding_view;
+
+/* The conventional namespace prefix bindings of feature, as static data.
+   Empty when feature defines none or its definition is NULL. */
+SXML_EXPORT sxml_optional_feature_namespace_binding_view
+sxml_optional_feature_get_namespace_bindings(sxml_optional_feature feature);
+
 /* ------------------------------------------------- Source code languages */
 
 /*

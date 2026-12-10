@@ -714,12 +714,20 @@ static const sxml_native_function exi_functions[] = {
 /* Not named sxml_function_library_<part>: not a registered part (D191). */
 static const sxml_native_function_view exi_library_functions = SXML_LIBRARY_PART(exi_functions);
 
+static const sxml_optional_feature_namespace_binding exi_namespace_bindings[] = {
+    {.namespace_prefix = SXML_BYTE_VIEW_INITIALIZER("exi"),
+     .namespace_uri = SXML_BYTE_VIEW_INITIALIZER("urn:sxml:exi")},
+};
+
 const sxml_optional_feature_definition sxml_exi_feature_definition = {
     .feature_kind = SXML_OPTIONAL_FEATURE_KIND_EXI,
     .feature_name = SXML_BYTE_VIEW_INITIALIZER("exi"),
     .operations = &exi_library_functions,
     .finalize_state = finalize_feature_state,
     .library_functions = &exi_library_functions,
+    .namespace_bindings = {.bindings = exi_namespace_bindings,
+                           .binding_count = sizeof(exi_namespace_bindings) /
+                                            sizeof(exi_namespace_bindings[0])},
 };
 
 sxml_optional_feature sxml_exi_feature(void) {

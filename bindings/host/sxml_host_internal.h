@@ -39,6 +39,8 @@ struct sxml_host_processor {
     sxml_serialization_parameter_reader *parameter_reader;
     /* The host's resolver, asked by the processor's resource resolver. */
     sxml_host_resolver resolver;
+    /* Selected optional feature bitmask over sxml_host_features(). */
+    uint32_t feature_mask;
     sxml_error_record error_record;
     sxml_host_error error;
     /* The bytes of the last serialization, in output_buffer. */
@@ -151,6 +153,25 @@ static inline sxml_status sxml_host_allocate_array(sxml_allocator allocator,
     }
     return status;
 }
+
+/* A caller's namespace bindings before merging optional feature prefixes. */
+typedef struct sxml_host_namespace_input {
+    const sxml_host_namespace *namespaces;
+    size_t namespace_count;
+} sxml_host_namespace_input;
+
+/* Interned namespace bindings owned by the processor's allocator. */
+typedef struct sxml_host_interned_namespaces {
+    sxml_namespace_binding *bindings;
+    size_t binding_count;
+} sxml_host_interned_namespaces;
+
+/* Interns the selected optional features' conventional namespace prefixes
+   (unless overridden by input) together with input's caller bindings into
+   output. Caller releases output->bindings with processor->allocator. */
+sxml_status sxml_host_build_namespace_bindings(
+    sxml_host_processor *processor, sxml_host_namespace_input input,
+    sxml_host_interned_namespaces *output);
 
 /* ---------------------------------------------------------------- Streams */
 

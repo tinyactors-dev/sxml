@@ -1,4 +1,9 @@
-<function xmlns="urn:sxml:reference:entry" name="lex:scan-until"><summary>Advances a compiled lexer at native speed, coalescing non-trigger tokens into a single passthrough string until a trigger token or end of input.</summary><usage>Use `lex:scan-until` for template engines, macro expanders, and text rewriters that pass large inert regions through unchanged and only enter XQuery on directives or known symbols. Pass `collect: false()` to skip ignored regions (such as disabled conditional blocks) without allocating passthrough text.</usage><example><title>Stopping on a symbol from a macro table</title><expression>let $lexer := lex:compile({
+<function xmlns="urn:sxml:reference:entry" name="lex:scan-until">
+  <summary>Advances a compiled lexer at native speed, coalescing non-trigger tokens into a single passthrough string until a trigger token or end of input.</summary>
+  <usage>Use `lex:scan-until` for template engines, macro expanders, and text rewriters that pass large inert regions through unchanged and only enter XQuery on directives or known symbols. Pass `collect: false()` to skip ignored regions (such as disabled conditional blocks) without allocating passthrough text.</usage>
+  <example>
+    <title>Stopping on a symbol from a macro table</title>
+    <expression>let $lexer := lex:compile({
   "rules": [
     { "kind": "comment", "pattern": "/\*[^*]*\*+(?:[^/*][^*]*\*+)*/", "emit": " " },
     { "kind": "string", "pattern": """(?:[^""\\]|\\.)*""" },
@@ -7,11 +12,22 @@
   ]
 })
 let $step := lex:scan-until($lexer, "int/*c*/x = MAX;", 1, { "ident": { "MAX": 128 } })
-return ($step?passthrough, $step?token?value)</expression><result>("int x = ", "MAX")</result></example><example><title>Skipping inert text without building passthrough</title><expression>let $lexer := lex:compile({
+return ($step?passthrough, $step?token?value)</expression>
+    <result>("int x = ", "MAX")</result>
+  </example>
+  <example>
+    <title>Skipping inert text without building passthrough</title>
+    <expression>let $lexer := lex:compile({
   "rules": [
     { "kind": "ident", "pattern": "[A-Za-z_]+" },
     { "kind": "other", "pattern": "[^A-Za-z_]+" }
   ]
 })
 let $step := lex:scan-until($lexer, "ignore all until STOP", 1, { "ident": { "STOP": true() } }, { "collect": false() })
-return ($step?passthrough, $step?token?value)</expression><result>("", "STOP")</result></example><note>Each entry in `$triggers` maps a token kind to `true()` (always stop) or a `map(*)` (stop when the token value is a key in that map, probed without allocating strings). Options: `mode` and `collect` (default `true()`).</note><see-also>lex:compile lex:tokenize lex:next</see-also><extension title="sxml: lexical scanning" url="/book/lex"/></function>
+return ($step?passthrough, $step?token?value)</expression>
+    <result>("", "STOP")</result>
+  </example>
+  <note>Each entry in `$triggers` maps a token kind to `true()` (always stop) or a `map(*)` (stop when the token value is a key in that map, probed without allocating strings). Options: `mode` or `mode-stack` (array or non-empty sequence of mode names, bottom to top; mutually exclusive with `mode`) and `collect` (default `true()`). Returns a record with `passthrough`, `token`, `next-offset`, `mode`, and `mode-stack` (`array(xs:string)`).</note>
+  <see-also>lex:compile lex:tokenize lex:next</see-also>
+  <extension title="sxml: lexical scanning" url="/book/lex"/>
+</function>

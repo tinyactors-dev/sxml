@@ -50,35 +50,6 @@ void sxml_host_query_destroy(sxml_host_query *query) {
     sxml_allocator_release(query->owner->allocator, query);
 }
 
-/* Interns request's namespaces into an array the caller releases. */
-static sxml_status sxml_host_query_namespaces(
-    sxml_host_processor *processor, const sxml_host_query_compile_request *request,
-    sxml_namespace_binding **namespace_bindings) {
-    void *memory = NULL;
-    sxml_status status = sxml_host_allocate_array(
-        processor->allocator,
-        (sxml_host_array_request){
-            .element = {.byte_count = sizeof(sxml_namespace_binding),
-                        .alignment = alignof(sxml_namespace_binding)},
-            .element_count = request->namespace_count},
-        &memory);
-    sxml_namespace_binding *bindings = memory;
-    sxml_name_pool *name_pool = sxml_processor_get_name_pool(processor->processor);
-    for (size_t namespace_index = 0;
-         status == SXML_STATUS_OK && namespace_index < request->namespace_count;
-         namespace_index += 1) {
-        const sxml_host_namespace *source = &request->namespaces[namespace_index];
-        status = sxml_name_pool_intern_namespace_prefix(name_pool, source->namespace_prefix,
-                                                        &bindings[namespace_index].namespace_prefix);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_name_pool_intern_namespace_uri(name_pool, source->namespace_uri,
-                                                         &bindings[namespace_index].namespace_uri);
-        }
-    }
-    *namespace_bindings = bindings;
-    return status;
-}
-
 /*
  * Compiles an XQuery 4.0 main module with the namespaces of request, and
  * returns it, or NULL with the processor's error set (a static or type
@@ -97,8 +68,12 @@ sxml_host_query *sxml_host_query_compile(
         .owner = processor,
         .query = NULL,
         .side_results = {.side_results = NULL, .side_result_count = 0, .side_result_capacity = 0}};
-    sxml_namespace_binding *namespace_bindings = NULL;
-    sxml_status status = sxml_host_query_namespaces(processor, request, &namespace_bindings);
+    sxml_host_interned_namespaces interned_namespaces = {.bindings = NULL, .binding_count = 0};
+    sxml_status status = sxml_host_build_namespace_bindings(
+        processor,
+        (sxml_host_namespace_input){.namespaces = request->namespaces,
+                                    .namespace_count = request->namespace_count},
+        &interned_namespaces);
     if (status == SXML_STATUS_OK) {
         status = sxml_xquery_query_create(
             processor->allocator,
@@ -106,14 +81,15 @@ sxml_host_query *sxml_host_query_compile(
                 .processor = processor->processor,
                 .expression_text = request->query_text,
                 .source_name = SXML_BYTE_VIEW_FROM_LITERAL("query"),
-                .static_context = {.namespace_bindings = {.namespace_bindings = namespace_bindings,
+                .static_context = {.namespace_bindings = {.namespace_bindings =
+                                                              interned_namespaces.bindings,
                                                           .namespace_binding_count =
-                                                              request->namespace_count},
+                                                              interned_namespaces.binding_count},
                                    .static_base_uri = request->static_base_uri},
                 .error_record = &processor->error_record},
             &query->query);
     }
-    sxml_allocator_release(processor->allocator, namespace_bindings);
+    sxml_allocator_release(processor->allocator, interned_namespaces.bindings);
     if (status != SXML_STATUS_OK) {
         sxml_host_query_destroy(query);
         sxml_host_fail(processor, status);
