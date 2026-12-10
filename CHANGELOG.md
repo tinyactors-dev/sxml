@@ -7,7 +7,56 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before
 decision record (`docs/DECISIONS.md`) always says so. The steps for a
 release are in `docs/RELEASE.md`.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-10
+
+sxml 0.6.0 adds the `graph:*` graph analysis module, the `lex:*` compiled
+multi-mode DFA lexer module, string-scanning optimizations, spec-driven
+host bindings, and Kotlin/Swift feature parity. `SXML_API_VERSION` is now
+0.6.0.
+
+The XP40 suite passed 32,805 of 32,841 cases run (99.9%), including 39
+cases counted as passes with a different error code. All 198 cases in the
+XPath torture slice passed.
+
+### Added
+
+- **Graph analysis (`graph:*`, `urn:sxml:graph`)**: optional feature
+  (`sxml_feature_graph`) providing directed graph algorithms over XDM maps
+  and arrays: strongly connected components (`graph:scc`), topological sort
+  (`graph:topological-sort`), reachability and paths (`graph:reachable`,
+  `graph:shortest-path`), dominators and dominance frontiers
+  (`graph:dominators`, `graph:dominance-frontiers`, `graph:dominates`),
+  breadth-first/depth-first traversals, and worklist fixpoint iteration
+  (`graph:fixpoint`).
+- **Compiled multi-mode DFA lexer (`lex:*`, `urn:sxml:lex`)**: optional
+  feature (`sxml_feature_lex`) compiling rule tables into single-pass DFAs
+  with push/pop mode stacks (`lex:compile`, `lex:tokenize`, `lex:scan`,
+  `lex:next`).
+- **String-scanning and regex performance**: zero-copy XDM string slices,
+  UTF-8 byte-offset checkpoints for O(1) indexed character access,
+  `memchr`-accelerated substring search, and first-byte alternation
+  dispatch in the regex engine.
+- **Spec-driven host ABI (`bindings/host/api.xml`)**: XSD 1.1 schema,
+  XQuery linter, Clang-backed `c-api/1` header verifier (`host_api_check`),
+  and generated enums, constants, and wasm32 struct layouts for
+  JavaScript, Kotlin, and Swift.
+- **Kotlin and Swift binding parity**: added `SourceLocationPolicy`,
+  `stepLimit`, EXI 1.0 encoding/decoding, ISO Schematron compilation and
+  validation, and shared `bindings/host/api.json` conformance scenario
+  tests in both Kotlin and Swift, plus pinned local Java, Kotlin, and Swift
+  toolchains in `mise.toml`.
+- **Website documentation**: generated function reference pages for
+  `graph:*` and `lex:*`, a Concepts & Host API guide generated from
+  `bindings/host/api.xml` with handle ownership diagram and struct tables,
+  and on-site source viewers for `sxml_host.h` and `api.xml`.
+
+### Fixed
+
+- Fixed 32-bit WebAssembly `size_t` codepoint count sizing for string
+  slices and lexer offsets.
+- Bound optional feature namespace prefixes consistently across host
+  bindings and forwarded `source_location_policy` in Swift's
+  `Processor.init`.
 
 ## [0.5.1] - 2026-12-09
 
@@ -521,7 +570,8 @@ installs with mise (`mise use -g github:tinyactors-dev/sxml`).
 - Conformance: the W3C QT4 test suite runs through `sxml-qt4`, and the
   latest results are in `docs/CONFORMANCE.md`.
 
-[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.6.0
 [0.5.1]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.5.1
 [0.5.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.5.0
 [0.4.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.4.0
