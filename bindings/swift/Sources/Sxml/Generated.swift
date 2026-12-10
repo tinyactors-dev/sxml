@@ -74,3 +74,20 @@ public enum ResultDelivery: UInt32, Sendable, CaseIterable {
     case serialized = 3
 }
 
+/// How EXI events and values are laid out (EXI 1.0, 5.4), by the
+/// values of `sxml_exi_alignment`.
+public enum ExiAlignment: UInt32, Sendable, CaseIterable {
+    case bitPacked = 0
+    case byteAlignment = 1
+    case preCompression = 2
+    case compression = 3
+}
+
+/// Whether parsed nodes retain line and column numbers, by the values
+/// of `sxml_source_location_policy`.
+public enum SourceLocationPolicy: UInt32, Sendable, CaseIterable {
+    case automatic = 0
+    case always = 1
+    case never = 2
+}
+

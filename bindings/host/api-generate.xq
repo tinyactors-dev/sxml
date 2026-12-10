@@ -362,6 +362,12 @@ declare function local:emit-kotlin($api as element(api:api)) as xs:string {
     $delivery-entries,
     "}",
     "",
+    "/** How EXI events and values are laid out: `sxml_exi_alignment` in order. */",
+    $kt-enum($enum("sxml_exi_alignment"), "ExiAlignment", ()),
+    "",
+    "/** Whether parsed nodes retain line and column numbers: `sxml_source_location_policy` in order. */",
+    $kt-enum($enum("sxml_source_location_policy"), "SourceLocationPolicy", ()),
+    "",
     "/** Values of `sxml_host_side_result_kind`. */",
     "internal object SideResultKind {",
     $side-consts,
@@ -410,6 +416,20 @@ declare function local:emit-swift($api as element(api:api)) as xs:string {
     return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
     $nl
   )
+  let $exi := $enum("sxml_exi_alignment")
+  let $exi-cases := string-join(
+    for $c in $exi/api:constant
+    let $short := local:strip-prefix(string($c/@name), string($exi/@strip-prefix))
+    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    $nl
+  )
+  let $loc := $enum("sxml_source_location_policy")
+  let $loc-cases := string-join(
+    for $c in $loc/api:constant
+    let $short := local:strip-prefix(string($c/@name), string($loc/@strip-prefix))
+    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    $nl
+  )
   return string-join((
     "// Generated from bindings/host/api.xml by bindings/host/api-generate.xq.",
     "// Do not edit by hand; regenerate via bindings/host/check-api.mjs --update.",
@@ -449,6 +469,18 @@ declare function local:emit-swift($api as element(api:api)) as xs:string {
     "/// `sxml_xslt_result_delivery`.",
     "public enum ResultDelivery: UInt32, Sendable, CaseIterable {",
     $del-cases,
+    "}",
+    "",
+    "/// How EXI events and values are laid out (EXI 1.0, 5.4), by the",
+    "/// values of `sxml_exi_alignment`.",
+    "public enum ExiAlignment: UInt32, Sendable, CaseIterable {",
+    $exi-cases,
+    "}",
+    "",
+    "/// Whether parsed nodes retain line and column numbers, by the values",
+    "/// of `sxml_source_location_policy`.",
+    "public enum SourceLocationPolicy: UInt32, Sendable, CaseIterable {",
+    $loc-cases,
     "}",
     ""
   ), $nl)

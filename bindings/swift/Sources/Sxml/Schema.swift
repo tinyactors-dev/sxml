@@ -102,7 +102,7 @@ extension Processor {
 }
 
 /// The SCHEMA_REPORT side results as reports.
-private func schemaReports(_ results: [SideResult]) -> [SchemaReport] {
+func schemaReports(_ results: [SideResult]) -> [SchemaReport] {
     results.filter { $0.kind == SideResult.schemaReport }.map {
         SchemaReport(
             code: $0.code, description: $0.text, sourceName: $0.uri, lineNumber: $0.lineNumber,
@@ -114,7 +114,7 @@ private func schemaReports(_ results: [SideResult]) -> [SchemaReport] {
 /// processor alive.
 public final class Schema {
     public let processor: Processor
-    private let handle: OpaquePointer
+    let handle: OpaquePointer
 
     init(processor: Processor, handle: OpaquePointer) {
         self.processor = processor

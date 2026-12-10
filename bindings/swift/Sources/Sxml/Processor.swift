@@ -60,10 +60,15 @@ public final class Processor {
     ///   - features: the optional features the processor may use, by name,
     ///     each one of `Sxml.features`; nil: every one.
     ///   - collationData: the DUCET for the uca-collation feature.
+    ///   - locations: whether parsed nodes retain line and column numbers.
+    ///   - stepLimit: maximum evaluation steps per call (0 for unlimited).
     ///   - failingAllocationNumber: for tests, fails this allocation
     ///     (counted from 1) with out of memory; 0 fails none.
     public init(resolver: Resolver? = nil, features: Set<String>? = nil,
-                collationData: CollationData = .bundled, failingAllocationNumber: Int = 0) throws {
+                collationData: CollationData = .bundled,
+                locations: SourceLocationPolicy = .automatic,
+                stepLimit: UInt64 = 0,
+                failingAllocationNumber: Int = 0) throws {
         var featureMask: UInt32 = 0
         let selected = features ?? Set(Sxml.features)
         for name in selected {
@@ -79,8 +84,8 @@ public final class Processor {
             resolver: sxml_host_resolver(
                 state: Unmanaged.passUnretained(state).toOpaque(), resolve: resolveResource),
             source_code_languages: sxml_source_code_language_view(languages: nil, language_count: 0),
-            maximum_evaluation_step_count: 0,
-            source_location_policy: SXML_SOURCE_LOCATION_POLICY_AUTOMATIC)
+            maximum_evaluation_step_count: stepLimit,
+            source_location_policy: sxml_source_location_policy(rawValue: locations.rawValue))
         guard let handle = sxml_host_processor_create(&configuration) else {
             throw SxmlError.outOfMemory
         }
@@ -311,6 +316,15 @@ public final class Processor {
     /// The bytes of the processor's last serialization, as text.
     func output() -> String {
         text(of: sxml_host_output_of(handle).pointee)
+    }
+
+    /// A copy of the bytes of the processor's last serialization or EXI encode.
+    func outputBytes() -> [UInt8] {
+        let view = sxml_host_output_of(handle).pointee
+        guard let bytes = view.bytes, view.byte_count > 0 else {
+            return []
+        }
+        return Array(UnsafeBufferPointer(start: bytes, count: view.byte_count))
     }
 
     /// Whether the last operation failed: the resolver threw, or the

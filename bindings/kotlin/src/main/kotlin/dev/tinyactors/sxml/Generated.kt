@@ -78,6 +78,21 @@ enum class ResultDelivery(internal val number: Int) {
     TREE(2),
 }
 
+/** How EXI events and values are laid out: `sxml_exi_alignment` in order. */
+enum class ExiAlignment {
+    BIT_PACKED,
+    BYTE_ALIGNMENT,
+    PRE_COMPRESSION,
+    COMPRESSION,
+}
+
+/** Whether parsed nodes retain line and column numbers: `sxml_source_location_policy` in order. */
+enum class SourceLocationPolicy {
+    AUTOMATIC,
+    ALWAYS,
+    NEVER,
+}
+
 /** Values of `sxml_host_side_result_kind`. */
 internal object SideResultKind {
     const val UPDATED_TREE = 0
