@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "bytecode_internal.h"
 #include "evaluator_internal.h"
 #include "function_library_internal.h"
 #include "function_library_parts_internal.h"
@@ -222,9 +223,12 @@ struct sxml_evaluator_task {
        owns (RETURN); NULL for a call from outside an evaluation. */
     const sxml_ir_function *function;
     size_t frame_base;
-    /* EXPRESSION and PART: what it evaluates; others: where they come
-       from, for error locations (0 when unknown). */
-    sxml_ir_expression_index expression;
+    /* Current bytecode instruction PC inside function->unit->bytecode
+       (0 when outside bytecode). */
+    uint32_t pc;
+    /* True when a non-tail suspending opcode pushed this child task to run
+       just the instruction at pc and finish with its value. */
+    bool runs_single_instruction;
     /* The runtime item demand of a deferred input (zero for all). */
     uint64_t item_demand;
     /* An independent predicate evaluated before requesting the input. */
@@ -313,15 +317,15 @@ sxml_evaluator_part_step_function sxml_evaluator_find_kind_handler(
 sxml_evaluator_task *sxml_evaluator_machine_top(
     sxml_dynamic_context *dynamic_context);
 
-/* Pushes an EXPRESSION task for expression of the top task's function, in
+/* Pushes a bytecode task starting at pc of the top task's function, in
    its frame. Returns the allocator's failures. */
-SXML_NODISCARD sxml_status sxml_evaluator_machine_push_expression(
-    sxml_dynamic_context *dynamic_context, sxml_ir_expression_index expression);
+SXML_NODISCARD sxml_status sxml_evaluator_machine_push_bytecode(
+    sxml_dynamic_context *dynamic_context, uint32_t pc);
 
-/* As sxml_evaluator_machine_push_expression, as a delivering task: the
+/* As sxml_evaluator_machine_push_bytecode, as a delivering task: the
    top task must be a receiving task or a delivering one. */
-SXML_NODISCARD sxml_status sxml_evaluator_machine_push_content(
-    sxml_dynamic_context *dynamic_context, sxml_ir_expression_index expression);
+SXML_NODISCARD sxml_status sxml_evaluator_machine_push_bytecode_content(
+    sxml_dynamic_context *dynamic_context, uint32_t pc);
 
 /* The part state of the receiving task the top task delivers into, or
    NULL when the top task is not a delivering task. */
@@ -403,8 +407,8 @@ SXML_NODISCARD sxml_status sxml_evaluator_machine_test_predicate(
 
 /* A FILTER with a filter index (D224) and its input. */
 typedef struct sxml_filter_index_request {
-    /* In its unit: the memo keeps the FILTER's index under its address. */
-    const sxml_ir_filter *filter;
+    /* In its unit's bytecode: the memo keeps the FILTER's index under its address. */
+    const sxml_bytecode_filter *filter;
     /* Borrowed; the task retains it. */
     sxml_sequence input;
 } sxml_filter_index_request;

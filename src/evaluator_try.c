@@ -120,10 +120,11 @@ static sxml_try_state *sxml_try_get_state(sxml_dynamic_context *dynamic_context)
 }
 
 /* The TRY_CATCH payload of the task on top. */
-static const sxml_ir_try_catch *sxml_try_get_expression(
+static const sxml_bytecode_try_catch *sxml_try_get_expression(
     sxml_dynamic_context *dynamic_context) {
     const sxml_evaluator_task *task = sxml_evaluator_machine_top(dynamic_context);
-    return &sxml_ir_unit_get_expression(task->function->unit, task->expression)->try_catch;
+    const sxml_bytecode_program *bytecode = task->function->unit->bytecode;
+    return &bytecode->try_catches[bytecode->instructions[task->pc].operand];
 }
 
 /* ------------------------------------------------------- Error details */
@@ -421,20 +422,21 @@ static bool sxml_try_name_test_matches(const sxml_name_pool *name_pool,
 /* Where catch clauses are looked for: the TRY_CATCH and its unit. */
 typedef struct sxml_try_clause_search {
     const sxml_ir_unit *unit;
-    const sxml_ir_try_catch *try_catch;
+    const sxml_bytecode_try_catch *try_catch;
 } sxml_try_clause_search;
 
 /* The first catch clause whose error tests match code (XQuery 4.0,
    "Try/Catch Expressions": "the first catch clause that matches"); NULL
    when none does. */
-static const sxml_ir_catch_clause *sxml_try_find_clause(
+static const sxml_bytecode_catch_clause *sxml_try_find_clause(
     const sxml_try_clause_search *search, const sxml_name_pool *name_pool,
     const sxml_error_code *code) {
-    const sxml_ir_catch_clause_view clauses =
-        sxml_ir_unit_get_catch_clauses(search->unit, search->try_catch->catch_clauses);
-    for (size_t clause_index = 0; clause_index < clauses.catch_clause_count;
+    const sxml_bytecode_program *bytecode = search->unit->bytecode;
+    const sxml_bytecode_catch_clause *clauses =
+        &bytecode->catch_clauses[search->try_catch->first_catch_clause_index];
+    for (uint32_t clause_index = 0; clause_index < search->try_catch->catch_clause_count;
          clause_index += 1) {
-        const sxml_ir_catch_clause *clause = &clauses.catch_clauses[clause_index];
+        const sxml_bytecode_catch_clause *clause = &clauses[clause_index];
         const sxml_ir_name_test_view tests =
             sxml_ir_unit_get_name_tests(search->unit, clause->error_tests);
         for (size_t test_index = 0; test_index < tests.name_test_count; test_index += 1) {
@@ -470,17 +472,17 @@ static sxml_status sxml_try_complete_value(sxml_dynamic_context *dynamic_context
 /* After the try and catch clauses: runs the finally clause, or hands the
    result down when there is none. */
 static sxml_status sxml_try_start_finally(sxml_dynamic_context *dynamic_context) {
-    const sxml_ir_try_catch *try_catch = sxml_try_get_expression(dynamic_context);
+    const sxml_bytecode_try_catch *try_catch = sxml_try_get_expression(dynamic_context);
     sxml_evaluator_task *task = sxml_evaluator_machine_top(dynamic_context);
     task->catches_errors = false;
-    if (try_catch->finally_body.value == 0) {
+    if (try_catch->finally_pc == SXML_BYTECODE_PC_NONE) {
         sxml_try_state *state = task->details.part.state;
         const sxml_sequence result = state->result;
         state->result = sxml_sequence_empty();
         return sxml_evaluator_machine_finish(dynamic_context, result);
     }
     task->phase = SXML_TRY_PHASE_FINALLY;
-    return sxml_evaluator_machine_push_expression(dynamic_context, try_catch->finally_body);
+    return sxml_evaluator_machine_push_bytecode(dynamic_context, try_catch->finally_pc);
 }
 
 /* Keeps a caught error for the finally clause to raise again once it
@@ -506,12 +508,12 @@ static sxml_status sxml_try_handle_error(sxml_dynamic_context *dynamic_context,
                                          sxml_status error_status) {
     sxml_evaluator_task *task = sxml_evaluator_machine_top(dynamic_context);
     task->catches_errors = false;
-    const sxml_ir_try_catch *try_catch = sxml_try_get_expression(dynamic_context);
+    const sxml_bytecode_try_catch *try_catch = sxml_try_get_expression(dynamic_context);
     const sxml_error_code code = sxml_try_read_error_code(dynamic_context->error_record);
-    const sxml_ir_catch_clause *clause = sxml_try_find_clause(
+    const sxml_bytecode_catch_clause *clause = sxml_try_find_clause(
         &(sxml_try_clause_search){.unit = task->function->unit, .try_catch = try_catch},
         sxml_item_heap_get_name_pool(dynamic_context->item_heap), &code);
-    const bool has_finally = try_catch->finally_body.value != 0;
+    const bool has_finally = try_catch->finally_pc != SXML_BYTECODE_PC_NONE;
     if (clause == NULL) {
         if (!has_finally) {
             /* The error record still holds the error. */
@@ -537,7 +539,7 @@ static sxml_status sxml_try_handle_error(sxml_dynamic_context *dynamic_context,
     task = sxml_evaluator_machine_top(dynamic_context);
     task->catches_errors = has_finally;
     task->phase = SXML_TRY_PHASE_HANDLER;
-    return sxml_evaluator_machine_push_expression(dynamic_context, clause->handler);
+    return sxml_evaluator_machine_push_bytecode(dynamic_context, clause->handler_pc);
 }
 
 static sxml_status sxml_try_start(sxml_dynamic_context *dynamic_context,
@@ -566,8 +568,8 @@ static sxml_status sxml_try_start(sxml_dynamic_context *dynamic_context,
     }
     task->catches_errors = true;
     task->phase = SXML_TRY_PHASE_BODY;
-    return sxml_evaluator_machine_push_expression(
-        dynamic_context, sxml_try_get_expression(dynamic_context)->body);
+    return sxml_evaluator_machine_push_bytecode(
+        dynamic_context, sxml_try_get_expression(dynamic_context)->body_pc);
 }
 
 /* The try clause ended, with a value or a caught error. */
@@ -601,7 +603,8 @@ static sxml_status sxml_try_after_handler(sxml_dynamic_context *dynamic_context)
             return sxml_try_start_finally(dynamic_context);
         }
     }
-    const bool has_finally = sxml_try_get_expression(dynamic_context)->finally_body.value != 0;
+    const bool has_finally =
+        sxml_try_get_expression(dynamic_context)->finally_pc != SXML_BYTECODE_PC_NONE;
     if (!sxml_try_is_catchable(caught_status) || !has_finally) {
         return caught_status;
     }

@@ -1785,8 +1785,11 @@ static bool has_register_consumer(const sxml_ir_unit *unit) {
 
 sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
     sxml_status status = sxml_compile_scalar_functions(unit);
-    if (status != SXML_STATUS_OK || !has_register_consumer(unit)) {
+    if (status != SXML_STATUS_OK) {
         return status;
+    }
+    if (!has_register_consumer(unit)) {
+        return sxml_ir_unit_compile_bytecode(unit);
     }
     /* Walk supported value regions of all functions. Keep updating and
        stream regions in the semantic evaluator. */
@@ -1871,6 +1874,9 @@ sxml_status sxml_ir_compile_register_plan(sxml_ir_unit *unit) {
     }
     sxml_allocator_release(unit->allocator, seen);
     sxml_allocator_release(unit->allocator, work);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_ir_unit_compile_bytecode(unit);
+    }
     return status;
 }
 

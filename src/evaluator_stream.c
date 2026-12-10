@@ -1493,6 +1493,7 @@ typedef enum sxml_stream_candidate_source {
 } sxml_stream_candidate_source;
 
 typedef struct sxml_stream_state {
+    const sxml_bytecode_stream *bytecode_stream;
     const sxml_ir_stream *stream;
     sxml_stream_test test;
     /* The streamed document of an event STREAM, owned when owns_document
@@ -1578,8 +1579,9 @@ static sxml_stream_document *sxml_stream_find_document(const sxml_dynamic_contex
     return NULL;
 }
 
-static const sxml_ir_stream *sxml_stream_get_expression(const sxml_evaluator_task *task) {
-    return &sxml_ir_unit_get_expression(task->function->unit, task->expression)->stream;
+static const sxml_bytecode_stream *sxml_stream_get_expression(const sxml_evaluator_task *task) {
+    const sxml_bytecode_program *bytecode = task->function->unit->bytecode;
+    return &bytecode->streams[bytecode->instructions[task->pc].operand];
 }
 
 /* ------------------------------------------------------ Accumulators */
@@ -1710,7 +1712,7 @@ static sxml_status sxml_stream_push_accumulation(sxml_dynamic_context *dynamic_c
     /* 19.5: an error is raised when a value it leaves out is read. */
     task->catches_errors = true;
     /* The task pointer is invalid after the push. */
-    status = sxml_evaluator_machine_push_expression(dynamic_context, task->expression);
+    status = sxml_evaluator_machine_push_bytecode(dynamic_context, task->pc);
     if (status != SXML_STATUS_OK) {
         sxml_evaluator_machine_top(dynamic_context)->catches_errors = false;
         for (size_t argument_index = 0; argument_index < argument_count; argument_index += 1) {
@@ -2222,7 +2224,7 @@ static sxml_status sxml_stream_finish(sxml_dynamic_context *dynamic_context,
 /* Binds the focus to the candidate at position and pushes expression
    (the predicate, or the body, which delivers when the task does). */
 typedef struct sxml_stream_push {
-    sxml_ir_expression_index expression;
+    uint32_t target_pc;
     uint64_t position;
     sxml_stream_phase phase;
 } sxml_stream_push;
@@ -2245,9 +2247,9 @@ static sxml_status sxml_stream_push_focused(sxml_dynamic_context *dynamic_contex
     /* A folded body's value is the fold's, never content (D223, D302). */
     if (push.phase == SXML_STREAM_PHASE_BODY && task->delivers_content &&
         state->stream->fold.value == 0) {
-        return sxml_evaluator_machine_push_content(dynamic_context, push.expression);
+        return sxml_evaluator_machine_push_bytecode_content(dynamic_context, push.target_pc);
     }
-    return sxml_evaluator_machine_push_expression(dynamic_context, push.expression);
+    return sxml_evaluator_machine_push_bytecode(dynamic_context, push.target_pc);
 }
 
 /* The position the body sees: the next of the path's counter, or of the
@@ -2288,7 +2290,7 @@ static sxml_status sxml_stream_select_body(sxml_dynamic_context *dynamic_context
         return status;
     }
     return sxml_stream_push_focused(dynamic_context, state,
-                                    (sxml_stream_push){.expression = state->stream->body,
+                                    (sxml_stream_push){.target_pc = state->bytecode_stream->body_pc,
                                                        .position = position,
                                                        .phase = SXML_STREAM_PHASE_BODY});
 }
@@ -2331,11 +2333,12 @@ static sxml_status sxml_stream_select(sxml_dynamic_context *dynamic_context,
 static sxml_status sxml_stream_consider(sxml_dynamic_context *dynamic_context,
                                         sxml_stream_state *state) {
     state->step_position += 1;
-    if (state->stream->predicate.value != 0) {
-        return sxml_stream_push_focused(dynamic_context, state,
-                                        (sxml_stream_push){.expression = state->stream->predicate,
-                                                           .position = state->step_position,
-                                                           .phase = SXML_STREAM_PHASE_PREDICATE});
+    if (state->bytecode_stream->predicate_pc != SXML_BYTECODE_PC_NONE) {
+        return sxml_stream_push_focused(
+            dynamic_context, state,
+            (sxml_stream_push){.target_pc = state->bytecode_stream->predicate_pc,
+                               .position = state->step_position,
+                               .phase = SXML_STREAM_PHASE_PREDICATE});
     }
     return sxml_stream_select(dynamic_context, state);
 }
@@ -2700,7 +2703,8 @@ static sxml_status sxml_stream_allocate_state(sxml_dynamic_context *dynamic_cont
     }
     sxml_stream_state *new_state = memory;
     memset(new_state, 0, sizeof(*new_state));
-    new_state->stream = sxml_stream_get_expression(task);
+    new_state->bytecode_stream = sxml_stream_get_expression(task);
+    new_state->stream = &new_state->bytecode_stream->stream;
     new_state->origin = (sxml_item){.representation = 0};
     new_state->tree_window = (sxml_item){.representation = 0};
     new_state->candidate = (sxml_item){.representation = 0};
@@ -2734,7 +2738,7 @@ static sxml_status sxml_stream_read_origin(sxml_dynamic_context *dynamic_context
 static sxml_status sxml_stream_push_document_body(sxml_dynamic_context *dynamic_context,
                                                   sxml_stream_state *state) {
     return sxml_stream_push_focused(dynamic_context, state,
-                                    (sxml_stream_push){.expression = state->stream->body,
+                                    (sxml_stream_push){.target_pc = state->bytecode_stream->body_pc,
                                                        .position = 1,
                                                        .phase = SXML_STREAM_PHASE_BODY});
 }
@@ -2886,9 +2890,10 @@ static sxml_status sxml_stream_push_grounding_body(sxml_dynamic_context *dynamic
     sxml_evaluator_task *task = sxml_evaluator_machine_top(dynamic_context);
     task->phase = (uint32_t)SXML_STREAM_PHASE_BODY;
     if (task->delivers_content) {
-        return sxml_evaluator_machine_push_content(dynamic_context, state->stream->body);
+        return sxml_evaluator_machine_push_bytecode_content(dynamic_context,
+                                                            state->bytecode_stream->body_pc);
     }
-    return sxml_evaluator_machine_push_expression(dynamic_context, state->stream->body);
+    return sxml_evaluator_machine_push_bytecode(dynamic_context, state->bytecode_stream->body_pc);
 }
 
 /* A grounding stream (axis SELF, D228): the body once, in the focus of
@@ -3173,6 +3178,7 @@ typedef struct sxml_merge_source {
     const sxml_ir_stream *steps[MERGE_MAXIMUM_STEP_COUNT];
     sxml_stream_test tests[MERGE_MAXIMUM_STEP_COUNT];
     size_t step_count;
+    uint32_t last_body_pc;
 } sxml_merge_source;
 
 /* One cursor: of the grounded tuples, or of one anchor document. */
@@ -3215,7 +3221,7 @@ typedef enum sxml_merge_phase {
 } sxml_merge_phase;
 
 typedef struct sxml_merge_state {
-    const sxml_ir_merge *merge;
+    const sxml_bytecode_merge *merge;
     sxml_merge_source *sources;
     size_t source_count;
     sxml_merge_cursor *cursors;
@@ -3297,31 +3303,30 @@ static sxml_status sxml_merge_allocate(const sxml_dynamic_context *dynamic_conte
     return status;
 }
 
-/* Reads the merge stream's chain into source (src/ir_internal.h,
-   sxml_ir_merge_stream). */
+/* Reads the merge stream's bytecode chain into source. */
 typedef struct sxml_merge_source_reading {
-    const sxml_ir_unit *unit;
-    sxml_ir_expression_index stream;
+    const sxml_bytecode_program *bytecode;
+    uint32_t stream_index;
 } sxml_merge_source_reading;
 
 static sxml_status sxml_merge_read_source(const sxml_dynamic_context *dynamic_context,
                                           sxml_merge_source_reading reading,
                                           sxml_merge_source *source) {
-    const sxml_ir_expression *document = sxml_ir_unit_get_expression(reading.unit, reading.stream);
-    if (document->expression_kind != SXML_IR_EXPRESSION_KIND_STREAM ||
-        (document->stream.flags & (uint32_t)SXML_IR_STREAM_OPENS_DOCUMENT) == 0) {
+    if (reading.stream_index == 0 || reading.stream_index >= reading.bytecode->stream_count) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    const sxml_bytecode_stream *document = &reading.bytecode->streams[reading.stream_index];
+    if ((document->stream.flags & (uint32_t)SXML_IR_STREAM_OPENS_DOCUMENT) == 0) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     source->document_stream = &document->stream;
     source->step_count = 0;
-    sxml_ir_expression_index next = document->stream.body;
-    for (;;) {
-        const sxml_ir_expression *step = sxml_ir_unit_get_expression(reading.unit, next);
-        if (step->expression_kind != SXML_IR_EXPRESSION_KIND_STREAM) {
-            break;
-        }
+    source->last_body_pc = SXML_BYTECODE_PC_NONE;
+    uint32_t next_index = document->child_stream_index;
+    while (next_index != 0) {
+        const sxml_bytecode_stream *step = &reading.bytecode->streams[next_index];
         if (source->step_count == MERGE_MAXIMUM_STEP_COUNT || step->stream.axis != SXML_AXIS_CHILD ||
-            step->stream.predicate.value != 0) {
+            step->predicate_pc != SXML_BYTECODE_PC_NONE) {
             return SXML_STATUS_INVALID_ARGUMENT;
         }
         const sxml_status status = sxml_stream_resolve_test(
@@ -3331,13 +3336,16 @@ static sxml_status sxml_merge_read_source(const sxml_dynamic_context *dynamic_co
         }
         source->steps[source->step_count] = &step->stream;
         source->step_count += 1;
+        source->last_body_pc = step->body_pc;
         if ((step->stream.flags & (uint32_t)SXML_IR_STREAM_SHALLOW_WINDOWS) == 0) {
             /* The last step's body is the tuple. */
             break;
         }
-        next = step->stream.body;
+        next_index = step->child_stream_index;
     }
-    return source->step_count == 0 ? SXML_STATUS_INVALID_ARGUMENT : SXML_STATUS_OK;
+    return source->step_count == 0 || source->last_body_pc == SXML_BYTECODE_PC_NONE
+               ? SXML_STATUS_INVALID_ARGUMENT
+               : SXML_STATUS_OK;
 }
 
 /* Opens the cursor's document from uri (an xs:string item), bound to the
@@ -3582,7 +3590,7 @@ static sxml_status sxml_merge_push_tuple(sxml_dynamic_context *dynamic_context,
     sxml_evaluator_machine_bind_slot(dynamic_context, last->focus.context_value,
                                      sxml_sequence_from_item(request.node));
     sxml_evaluator_machine_top(dynamic_context)->phase = (uint32_t)SXML_MERGE_PHASE_TUPLE;
-    return sxml_evaluator_machine_push_expression(dynamic_context, last->body);
+    return sxml_evaluator_machine_push_bytecode(dynamic_context, source->last_body_pc);
 }
 
 static sxml_status sxml_merge_order(sxml_dynamic_context *dynamic_context,
@@ -3696,7 +3704,7 @@ static sxml_status sxml_merge_order(sxml_dynamic_context *dynamic_context,
     }
     sxml_evaluator_machine_bind_slot(dynamic_context, state->merge->heads, value);
     sxml_evaluator_machine_top(dynamic_context)->phase = (uint32_t)SXML_MERGE_PHASE_ORDERED;
-    return sxml_evaluator_machine_push_expression(dynamic_context, state->merge->order);
+    return sxml_evaluator_machine_push_bytecode(dynamic_context, state->merge->order_pc);
 }
 
 /* The integer member at member_index of tuple; 0 when it is none. */
@@ -3832,9 +3840,9 @@ static sxml_status sxml_merge_push_body(sxml_dynamic_context *dynamic_context,
     sxml_evaluator_task *task = sxml_evaluator_machine_top(dynamic_context);
     task->phase = (uint32_t)SXML_MERGE_PHASE_BODY;
     if (task->delivers_content) {
-        return sxml_evaluator_machine_push_content(dynamic_context, state->merge->body);
+        return sxml_evaluator_machine_push_bytecode_content(dynamic_context, state->merge->body_pc);
     }
-    return sxml_evaluator_machine_push_expression(dynamic_context, state->merge->body);
+    return sxml_evaluator_machine_push_bytecode(dynamic_context, state->merge->body_pc);
 }
 
 /* The order ended with the first group of the heads, [tuples, key]: it
@@ -3929,9 +3937,11 @@ static sxml_status sxml_merge_take_body(sxml_dynamic_context *dynamic_context,
    one cursor per anchor and has every cursor move to its first tuple. */
 static sxml_status sxml_merge_start(sxml_dynamic_context *dynamic_context,
                                     sxml_evaluator_task *task) {
-    const sxml_ir_unit *unit = task->function->unit;
-    const sxml_ir_merge *merge = &sxml_ir_unit_get_expression(unit, task->expression)->merge;
-    const sxml_ir_merge_stream_view streams = sxml_ir_unit_get_merge_streams(unit, merge->streams);
+    const sxml_bytecode_program *bytecode = task->function->unit->bytecode;
+    const sxml_bytecode_merge *merge = &bytecode->merges[bytecode->instructions[task->pc].operand];
+    const sxml_bytecode_merge_stream *merge_streams =
+        &bytecode->merge_streams[merge->first_merge_stream_index];
+    const size_t merge_stream_count = merge->merge_stream_count;
     void *memory = NULL;
     sxml_status status = sxml_merge_allocate(
         dynamic_context,
@@ -3956,12 +3966,12 @@ static sxml_status sxml_merge_start(sxml_dynamic_context *dynamic_context,
     state->grounded_iterator = sxml_sequence_iterator_start(state->grounded);
     /* One cursor per anchor, after the grounded one. */
     size_t cursor_count = 1;
-    for (size_t stream_index = 0; status == SXML_STATUS_OK && stream_index < streams.merge_stream_count;
+    for (size_t stream_index = 0; status == SXML_STATUS_OK && stream_index < merge_stream_count;
          stream_index += 1) {
         sxml_sequence anchors = sxml_sequence_empty();
         uint64_t anchor_count = 0;
         status = sxml_evaluator_machine_read_atom(
-            dynamic_context, streams.merge_streams[stream_index].anchors, &anchors);
+            dynamic_context, merge_streams[stream_index].anchors, &anchors);
         if (status == SXML_STATUS_OK) {
             status = sxml_sequence_count(anchors, dynamic_context->error_record, &anchor_count);
         }
@@ -3970,7 +3980,7 @@ static sxml_status sxml_merge_start(sxml_dynamic_context *dynamic_context,
     if (status == SXML_STATUS_OK) {
         status = sxml_merge_allocate(
             dynamic_context,
-            (sxml_merge_array_request){.element_count = streams.merge_stream_count,
+            (sxml_merge_array_request){.element_count = merge_stream_count,
                                        .element_size = sizeof(sxml_merge_source)},
             &memory);
         state->sources = memory;
@@ -3995,19 +4005,19 @@ static sxml_status sxml_merge_start(sxml_dynamic_context *dynamic_context,
     }
     state->cursors[0] = (sxml_merge_cursor){.is_grounded = true};
     state->cursor_count = 1;
-    for (size_t stream_index = 0; status == SXML_STATUS_OK && stream_index < streams.merge_stream_count;
+    for (size_t stream_index = 0; status == SXML_STATUS_OK && stream_index < merge_stream_count;
          stream_index += 1) {
         sxml_merge_source *source = &state->sources[stream_index];
         status = sxml_merge_read_source(
             dynamic_context,
-            (sxml_merge_source_reading){.unit = unit,
-                                        .stream = streams.merge_streams[stream_index].stream},
+            (sxml_merge_source_reading){.bytecode = bytecode,
+                                        .stream_index = merge_streams[stream_index].stream_index},
             source);
         state->source_count = stream_index + 1U;
         sxml_sequence anchors = sxml_sequence_empty();
         if (status == SXML_STATUS_OK) {
             status = sxml_evaluator_machine_read_atom(
-                dynamic_context, streams.merge_streams[stream_index].anchors, &anchors);
+                dynamic_context, merge_streams[stream_index].anchors, &anchors);
         }
         sxml_sequence_iterator iterator = sxml_sequence_iterator_start(anchors);
         uint64_t anchor_position = 0;

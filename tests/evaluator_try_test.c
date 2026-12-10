@@ -670,6 +670,12 @@ static sxml_status finish_unit(unit_builder *builder, sxml_ir_expression_index b
         return builder->status;
     }
     sxml_ir_unit_seal(builder->unit);
+    const sxml_status bytecode_status = sxml_ir_unit_compile_bytecode(builder->unit);
+    if (bytecode_status != SXML_STATUS_OK) {
+        sxml_ir_unit_release(builder->unit);
+        builder->unit = NULL;
+        return bytecode_status;
+    }
     return SXML_STATUS_OK;
 }
 

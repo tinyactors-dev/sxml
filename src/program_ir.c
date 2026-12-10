@@ -3053,13 +3053,13 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
         }
     }
     if (status == SXML_STATUS_OK) {
+        sxml_ir_unit_seal(new_unit);
         status = sxml_ir_compile_register_plan(new_unit);
     }
     if (status != SXML_STATUS_OK) {
         sxml_ir_unit_release(new_unit);
         return status;
     }
-    sxml_ir_unit_seal(new_unit);
     *unit = new_unit;
     return SXML_STATUS_OK;
 }

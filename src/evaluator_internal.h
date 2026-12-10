@@ -98,7 +98,8 @@ typedef enum sxml_evaluator_slot_state {
 typedef struct sxml_evaluator_slot {
     sxml_sequence value;
     sxml_evaluator_slot_state slot_state;
-    sxml_ir_expression_index deferred_expression;
+    /* Index into unit->bytecode->defers when slot_state is DEFERRED. */
+    uint32_t deferred_index;
 } sxml_evaluator_slot;
 
 typedef struct sxml_evaluator_slot_view {

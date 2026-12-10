@@ -425,6 +425,11 @@ static sxml_status program_write(const fixture *test_fixture, program_writer wri
         return writer.status;
     }
     sxml_ir_unit_seal(writer.unit);
+    const sxml_status bytecode_status = sxml_ir_unit_compile_bytecode(writer.unit);
+    if (bytecode_status != SXML_STATUS_OK) {
+        sxml_ir_unit_release(writer.unit);
+        return bytecode_status;
+    }
     *unit = writer.unit;
     return SXML_STATUS_OK;
 }

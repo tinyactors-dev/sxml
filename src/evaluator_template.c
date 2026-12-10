@@ -166,7 +166,8 @@ static void sxml_template_release_state(sxml_dynamic_context *dynamic_context, v
 /* The APPLY_TEMPLATES payload of the task. */
 static const sxml_ir_apply_templates *sxml_template_get_expression(
     const sxml_evaluator_task *task) {
-    return &sxml_ir_unit_get_expression(task->function->unit, task->expression)->apply_templates;
+    const sxml_bytecode_program *bytecode = task->function->unit->bytecode;
+    return &bytecode->apply_templates[bytecode->instructions[task->pc].operand];
 }
 
 /* -------------------------------------------------------------- Start */
@@ -372,7 +373,7 @@ static sxml_status sxml_template_push_call(sxml_dynamic_context *dynamic_context
         task->delivers_content && call.phase == SXML_TEMPLATE_PHASE_CALLED;
     /* The task pointer is invalid after the push. */
     const sxml_status status =
-        sxml_evaluator_machine_push_expression(dynamic_context, task->expression);
+        sxml_evaluator_machine_push_bytecode(dynamic_context, task->pc);
     if (status != SXML_STATUS_OK) {
         for (size_t argument_index = 0; argument_index < call.argument_count;
              argument_index += 1) {

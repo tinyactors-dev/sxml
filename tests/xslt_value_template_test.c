@@ -290,6 +290,9 @@ static bool has_effective_value(sxml_processor *processor,
     sxml_dynamic_context *dynamic_context = NULL;
     if (status == SXML_STATUS_OK) {
         sxml_ir_unit_seal(unit);
+        status = sxml_ir_unit_compile_bytecode(unit);
+    }
+    if (status == SXML_STATUS_OK) {
         status = sxml_dynamic_context_create(
             sxml_default_allocator(),
             &(sxml_evaluator_configuration){

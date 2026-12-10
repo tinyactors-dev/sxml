@@ -263,7 +263,12 @@ static sxml_status build_unit(const fixture *test_fixture, const unit_request *r
         return status;
     }
     sxml_ir_unit_seal(*unit);
-    return SXML_STATUS_OK;
+    status = sxml_ir_unit_compile_bytecode(*unit);
+    if (status != SXML_STATUS_OK) {
+        sxml_ir_unit_release(*unit);
+        *unit = NULL;
+    }
+    return status;
 }
 
 /* Evaluates a unit built from request and writes its status. */

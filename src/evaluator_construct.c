@@ -705,8 +705,9 @@ static sxml_status sxml_construct_name_from_eqname(sxml_dynamic_context *context
 static sxml_namespace_binding_view sxml_construct_name_namespaces(sxml_dynamic_context *context) {
     const sxml_evaluator_task *top = sxml_evaluator_machine_top(context);
     const sxml_ir_unit *unit = top->function->unit;
+    const sxml_bytecode_program *bytecode = unit->bytecode;
     const sxml_ir_namespace_binding_list list =
-        sxml_ir_unit_get_expression(unit, top->expression)->node_construction.name_namespaces;
+        bytecode->nodes[bytecode->instructions[top->pc].operand].node_construction.name_namespaces;
     if (list.namespace_binding_count == 0) {
         return sxml_ir_unit_get_static_namespaces(unit);
     }
@@ -1015,8 +1016,9 @@ typedef struct sxml_construction {
    (0 for the kinds that have none). */
 static uint32_t sxml_construct_top_flags(sxml_dynamic_context *context) {
     const sxml_evaluator_task *top = sxml_evaluator_machine_top(context);
-    return sxml_ir_unit_get_expression(top->function->unit, top->expression)
-        ->node_construction.construction_flags;
+    const sxml_bytecode_program *bytecode = top->function->unit->bytecode;
+    return bytecode->nodes[bytecode->instructions[top->pc].operand]
+        .node_construction.construction_flags;
 }
 
 /* How a construction starts. */
@@ -1670,35 +1672,16 @@ static sxml_status sxml_construction_add_enclosed(sxml_construction *constructio
 
 /* ------------------------------------------------------ Kind helpers */
 
-static const sxml_ir_expression *sxml_construct_expression(const sxml_evaluator_task *task) {
-    return sxml_ir_unit_get_expression(task->function->unit, task->expression);
+static const sxml_bytecode_node *sxml_construct_expression(const sxml_evaluator_task *task) {
+    const sxml_bytecode_program *bytecode = task->function->unit->bytecode;
+    return &bytecode->nodes[bytecode->instructions[task->pc].operand];
 }
 
-/* True for a content expression whose atoms are the enclosed
-   expressions (see the convention in sxml_construction_add_atom_list). */
-static bool sxml_construct_content_is_enclosed_list(const sxml_evaluator_task *task,
-                                                    sxml_ir_expression_index content) {
-    return content.value != 0 &&
-           sxml_ir_unit_get_expression(task->function->unit, content)->expression_kind ==
-               SXML_IR_EXPRESSION_KIND_SEQUENCE;
-}
-
-/*
- * Adds the atoms of an enclosed-list content expression of the
- * constructor on top of the task stack. The IR convention (D110): a
- * content expression of kind SEQUENCE lists the enclosed expressions and
- * literal text of a direct constructor, one atom each, which are not
- * evaluated as one value: atomic items are joined by spaces only within
- * one atom. Any other content expression is one enclosed expression (a
- * computed constructor, xsl:copy, a literal result element whose block
- * has LETs), whose value is delivered (D166).
- */
 static sxml_status sxml_construction_add_atom_list(sxml_construction *construction,
-                                                   sxml_ir_expression_index content) {
+                                                   sxml_ir_atom_list content_atoms) {
     sxml_dynamic_context *context = construction->dynamic_context;
     const sxml_evaluator_task *task = sxml_evaluator_machine_top(context);
-    const sxml_ir_atom_view atoms = sxml_ir_unit_get_atoms(
-        task->function->unit, sxml_ir_unit_get_expression(task->function->unit, content)->sequence);
+    const sxml_ir_atom_view atoms = sxml_ir_unit_get_atoms(task->function->unit, content_atoms);
     for (size_t atom_index = 0; atom_index < atoms.atom_count; atom_index += 1) {
         sxml_sequence value = sxml_sequence_empty();
         sxml_status status =
@@ -1797,21 +1780,21 @@ typedef struct sxml_construct_content_start {
  * every value is added as it is made.
  */
 static sxml_status sxml_construct_start_content(sxml_construction *construction,
-                                                sxml_ir_expression_index content,
+                                                const sxml_bytecode_node *node,
                                                 sxml_construct_content_start *start) {
     sxml_dynamic_context *context = construction->dynamic_context;
     sxml_evaluator_task *task = sxml_evaluator_machine_top(context);
     start->has_pushed = false;
-    if (content.value == 0) {
+    if (node->content_pc == SXML_BYTECODE_PC_NONE) {
         return SXML_STATUS_OK;
     }
-    if (sxml_construct_content_is_enclosed_list(task, content)) {
-        return sxml_construction_add_atom_list(construction, content);
+    if (node->content_is_sequence) {
+        return sxml_construction_add_atom_list(construction, node->content_atoms);
     }
     task->phase = 1;
     task->details.part.receive = sxml_construction_receive;
     start->has_pushed = true;
-    return sxml_evaluator_machine_push_content(context, content);
+    return sxml_evaluator_machine_push_bytecode_content(context, node->content_pc);
 }
 
 /* The end of a document or element construction: its end event, then its
@@ -1904,8 +1887,7 @@ static sxml_status sxml_construct_step_document(sxml_dynamic_context *dynamic_co
     if (task->phase != 0) {
         return sxml_construct_finish_content(dynamic_context);
     }
-    const sxml_ir_expression_index content =
-        sxml_construct_expression(task)->node_construction.content;
+    const sxml_bytecode_node *node = sxml_construct_expression(task);
     sxml_construction *construction = NULL;
     sxml_status status = sxml_construct_allocate(dynamic_context, &construction);
     const sxml_evaluation_environment *principal =
@@ -1927,7 +1909,7 @@ static sxml_status sxml_construct_step_document(sxml_dynamic_context *dynamic_co
     }
     sxml_construct_content_start start = {.has_pushed = false};
     if (status == SXML_STATUS_OK) {
-        status = sxml_construct_start_content(construction, content, &start);
+        status = sxml_construct_start_content(construction, node, &start);
     }
     return sxml_construct_continue(construction, status, start);
 }
@@ -1989,7 +1971,7 @@ static sxml_status sxml_construction_start_element(sxml_construction *constructi
    say, and starts its content. */
 typedef struct sxml_construct_element_request {
     sxml_construct_element_start start;
-    sxml_ir_expression_index content;
+    const sxml_bytecode_node *node;
     sxml_construct_rules rules;
     /* The element SHALLOW_COPY copies; NULL for a constructor. */
     const sxml_node_reference *copied_element;
@@ -2016,7 +1998,7 @@ static sxml_status sxml_construct_open_element(sxml_dynamic_context *context,
     }
     sxml_construct_content_start start = {.has_pushed = false};
     if (status == SXML_STATUS_OK) {
-        status = sxml_construct_start_content(construction, request->content, &start);
+        status = sxml_construct_start_content(construction, request->node, &start);
     }
     if (construction == NULL) {
         return status;
@@ -2030,14 +2012,14 @@ static sxml_status sxml_construct_step_element(sxml_dynamic_context *dynamic_con
     if (task->phase != 0) {
         return sxml_construct_finish_content(dynamic_context);
     }
-    const sxml_ir_node_construction *construction =
-        &sxml_construct_expression(task)->node_construction;
+    const sxml_bytecode_node *node = sxml_construct_expression(task);
+    const sxml_ir_node_construction *construction = &node->node_construction;
     sxml_construct_element_request request = {
         .start = {.name = {.expanded_name = {.index = 0}, .namespace_prefix = {.index = 0}},
                   .bindings = sxml_ir_unit_get_namespace_bindings(
                       task->function->unit, construction->namespace_bindings),
                   .type_annotation = sxml_construct_element_type(construction)},
-        .content = construction->content,
+        .node = node,
         .rules = SXML_CONSTRUCT_RULES_XQUERY};
     sxml_status status = sxml_construct_read_name(
         dynamic_context,
@@ -2208,7 +2190,7 @@ static sxml_status sxml_construct_build_leaf(sxml_dynamic_context *context,
 static sxml_status sxml_construct_read_joined_value(sxml_dynamic_context *context,
                                                     sxml_construct_text_buffer *buffer,
                                                     sxml_construct_join_result *result) {
-    const sxml_ir_expression *expression =
+    const sxml_bytecode_node *expression =
         sxml_construct_expression(sxml_evaluator_machine_top(context));
     sxml_sequence value = sxml_sequence_empty();
     const sxml_status status = sxml_evaluator_machine_read_atom(
@@ -2481,7 +2463,7 @@ static sxml_status sxml_construct_read_copied_item(sxml_dynamic_context *context
                                            .has_item = false,
                                            .item = {.representation = 0},
                                            .is_node = false};
-    const sxml_ir_expression *expression =
+    const sxml_bytecode_node *expression =
         sxml_construct_expression(sxml_evaluator_machine_top(context));
     sxml_sequence value = sxml_sequence_empty();
     sxml_status status =
@@ -2571,8 +2553,8 @@ static sxml_status sxml_construct_copy_whole(sxml_dynamic_context *context,
    opens it and starts its content. */
 static sxml_status sxml_construct_copy_with_content(sxml_dynamic_context *context,
                                                     const sxml_construct_copied_item *copied) {
-    const sxml_ir_expression_index content =
-        sxml_construct_expression(sxml_evaluator_machine_top(context))->node_construction.content;
+    const sxml_bytecode_node *node =
+        sxml_construct_expression(sxml_evaluator_machine_top(context));
     if (copied->description.node_kind == SXML_NODE_KIND_ELEMENT) {
         const uint32_t flags = sxml_construct_top_flags(context);
         sxml_namespace_binding_view bindings = {.namespace_bindings = NULL,
@@ -2594,7 +2576,7 @@ static sxml_status sxml_construct_copy_with_content(sxml_dynamic_context *contex
                               (flags & (uint32_t)SXML_IR_CONSTRUCTION_PRESERVES_TYPES) != 0
                                   ? copied->description.type_annotation
                                   : (sxml_type_identifier){.index = SXML_TYPE_NONE}},
-                .content = content,
+                .node = node,
                 .rules = SXML_CONSTRUCT_RULES_XSLT,
                 .copied_element = &copied->node});
     }
@@ -2620,7 +2602,7 @@ static sxml_status sxml_construct_copy_with_content(sxml_dynamic_context *contex
     }
     sxml_construct_content_start start = {.has_pushed = false};
     if (status == SXML_STATUS_OK) {
-        status = sxml_construct_start_content(construction, content, &start);
+        status = sxml_construct_start_content(construction, node, &start);
     }
     return sxml_construct_continue(construction, status, start);
 }
@@ -2805,8 +2787,8 @@ static sxml_status sxml_construct_start_jnode_copy(sxml_dynamic_context *context
         return status;
     }
     sxml_evaluator_task *task = sxml_evaluator_machine_top(context);
-    const sxml_ir_expression_index content = sxml_construct_expression(task)->node_construction.content;
-    if (content.value == 0) {
+    const uint32_t content_pc = sxml_construct_expression(task)->content_pc;
+    if (content_pc == SXML_BYTECODE_PC_NONE) {
         /* No content: the copy the built-in rules make of an item that
            is not an element or document (src/xslt_lower_template.c),
            which for a JNode is the JNode as it is (6.10.2, 6.10.3: the
@@ -2817,7 +2799,7 @@ static sxml_status sxml_construct_start_jnode_copy(sxml_dynamic_context *context
     if (found.has_container) {
         /* The task pointer is invalid after the push. */
         task->phase = SXML_CONSTRUCT_PHASE_JNODE_CONTENT;
-        return sxml_evaluator_machine_push_expression(context, content);
+        return sxml_evaluator_machine_push_bytecode(context, content_pc);
     }
     sxml_sequence result = sxml_sequence_empty();
     sxml_item container = {.representation = 0};

@@ -8,6 +8,7 @@
  * to initialize; every array grows through the configuration's allocator,
  * geometrically, by allocating anew and copying (D22).
  */
+#include "bytecode_internal.h"
 #include "ir_internal.h"
 #include "memory_internal.h"
 #include "ir_pass_internal.h"
@@ -203,6 +204,7 @@ void sxml_ir_unit_finalize(sxml_ir_unit *unit) {
         sxml_allocator_release(allocator, unit->modules[module_number].namespace_memory);
     }
     sxml_allocator_release(allocator, unit->modules);
+    sxml_bytecode_program_destroy(unit->bytecode);
     sxml_arena_destroy(unit->owned_text_arena);
     memset(unit, 0, sizeof(*unit));
 }
@@ -1146,6 +1148,28 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
         function->accepts_unconstrained_arguments = has_unconstrained_parameters(registry, function);
     }
     unit->is_sealed = true;
+}
+
+sxml_status sxml_ir_unit_compile_bytecode(sxml_ir_unit *unit) {
+    if (unit == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (unit->function_count <= 1) {
+        unit->bytecode_status = SXML_STATUS_OK;
+        return SXML_STATUS_OK;
+    }
+    sxml_bytecode_program *compiled = NULL;
+    const sxml_status status = sxml_bytecode_compile(unit, &compiled);
+    if (status != SXML_STATUS_OK) {
+        unit->bytecode_status = status;
+        return status;
+    }
+    if (unit->bytecode != NULL) {
+        sxml_bytecode_program_destroy(unit->bytecode);
+    }
+    unit->bytecode = compiled;
+    unit->bytecode_status = SXML_STATUS_OK;
+    return SXML_STATUS_OK;
 }
 
 /* --------------------------------------------------------------- Arrays */

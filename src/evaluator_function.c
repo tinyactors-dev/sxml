@@ -3934,43 +3934,51 @@ sxml_status sxml_evaluator_test_fixpoint(sxml_dynamic_context *dynamic_context,
         return SXML_STATUS_OK;
     }
     const sxml_ir_unit *unit = function->unit;
-    const sxml_ir_expression *body = sxml_ir_unit_get_expression(unit, function->body);
-    if (body->expression_kind != SXML_IR_EXPRESSION_KIND_LET) {
+    const sxml_bytecode_program *bytecode = unit->bytecode;
+    if (bytecode == NULL) {
         return SXML_STATUS_OK;
     }
-    const sxml_ir_expression *condition =
-        sxml_ir_unit_get_expression(unit, body->let.bound_expression);
-    const sxml_ir_expression *choice = sxml_ir_unit_get_expression(unit, body->let.body);
+    const uint32_t function_index = (uint32_t)(function - unit->functions);
+    if (function_index == 0 || function_index >= bytecode->function_count) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_bytecode_function bc_function = bytecode->functions[function_index];
+    if (bc_function.instruction_count < 3U) {
+        return SXML_STATUS_OK;
+    }
+    const uint32_t first_pc = bc_function.entry_pc;
+    const sxml_bytecode_instruction binary_instruction = bytecode->instructions[first_pc];
+    const sxml_bytecode_instruction branch_instruction = bytecode->instructions[first_pc + 1U];
     const sxml_ir_slot accumulator_slot = {.value = (uint32_t)question->accumulator_index + 1};
-    if (condition->expression_kind != SXML_IR_EXPRESSION_KIND_BINARY ||
-        choice->expression_kind != SXML_IR_EXPRESSION_KIND_CONDITIONAL ||
-        choice->conditional.condition.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
-        choice->conditional.condition.slot.value != body->let.variable.value) {
+    if (binary_instruction.opcode != SXML_BYTECODE_BINARY || binary_instruction.destination == 0 ||
+        branch_instruction.opcode != SXML_BYTECODE_JUMP_IF_FALSE_SLOT ||
+        branch_instruction.destination != binary_instruction.destination) {
         return SXML_STATUS_OK;
     }
+    const sxml_ir_binary *condition_binary = &bytecode->binaries[binary_instruction.operand];
     /* Which branch returns the accumulator as it is. */
-    const sxml_ir_expression *branches[2] = {
-        sxml_ir_unit_get_expression(unit, choice->conditional.then_branch),
-        sxml_ir_unit_get_expression(unit, choice->conditional.else_branch)};
+    const uint32_t branch_pcs[2] = {first_pc + 2U, branch_instruction.operand};
     int returning_branch = -1;
     for (int branch_index = 0; branch_index < 2; branch_index += 1) {
-        const sxml_ir_expression *branch = branches[branch_index];
-        if (branch->expression_kind == SXML_IR_EXPRESSION_KIND_ATOM &&
-            branch->atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
-            branch->atom.slot.value == accumulator_slot.value) {
-            returning_branch = branch_index;
+        const sxml_bytecode_instruction branch_inst = bytecode->instructions[branch_pcs[branch_index]];
+        if (branch_inst.opcode == SXML_BYTECODE_LOAD_ATOM && branch_inst.destination == 0) {
+            const sxml_ir_atom atom = sxml_bytecode_unpack_atom(branch_inst.operand);
+            if (atom.atom_kind == SXML_IR_ATOM_KIND_SLOT &&
+                atom.slot.value == accumulator_slot.value) {
+                returning_branch = branch_index;
+            }
         }
     }
     const sxml_fixpoint_comparison comparison =
-        sxml_fixpoint_comparison_of(condition->binary.operator);
+        sxml_fixpoint_comparison_of(condition_binary->operator);
     const sxml_fixpoint_operand operand = {.function = function,
                                            .description = &description,
                                            .accumulator_slot = accumulator_slot,
                                            .accumulator = question->accumulator};
     sxml_sequence operands[2] = {sxml_sequence_empty(), sxml_sequence_empty()};
     if (returning_branch < 0 || !comparison.is_comparison ||
-        !sxml_fixpoint_read_operand(&operand, condition->binary.left_operand, &operands[0]) ||
-        !sxml_fixpoint_read_operand(&operand, condition->binary.right_operand, &operands[1])) {
+        !sxml_fixpoint_read_operand(&operand, condition_binary->left_operand, &operands[0]) ||
+        !sxml_fixpoint_read_operand(&operand, condition_binary->right_operand, &operands[1])) {
         return SXML_STATUS_OK;
     }
     answer->can_have_fixpoint = true;

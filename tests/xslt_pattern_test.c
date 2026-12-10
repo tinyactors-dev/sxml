@@ -379,6 +379,13 @@ static sxml_status compile_pattern(const fixture *test_fixture, sxml_byte_view t
     }
     if (status == SXML_STATUS_OK) {
         sxml_ir_unit_seal(unit);
+        status = sxml_ir_unit_compile_bytecode(unit);
+        if (status != SXML_STATUS_OK) {
+            sxml_ir_unit_release(unit);
+            unit = NULL;
+        }
+    }
+    if (status == SXML_STATUS_OK) {
         compiled->unit = unit;
     }
     return status;

@@ -215,7 +215,7 @@ static sxml_status step_computation(sxml_dynamic_context *context, sxml_evaluato
     /* The task pointer is invalid after the push. */
     task->phase = 1;
     const sxml_status status =
-        sxml_evaluator_machine_push_expression(context, task->expression);
+        sxml_evaluator_machine_push_bytecode(context, task->pc);
     if (status != SXML_STATUS_OK) {
         return status;
     }

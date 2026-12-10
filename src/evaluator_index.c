@@ -121,7 +121,7 @@ typedef enum key_class {
 } key_class;
 
 typedef struct filter_index_state {
-    const sxml_ir_filter *filter;
+    const sxml_bytecode_filter *filter;
     /* Owned. */
     sxml_sequence input;
     sxml_sequence_iterator iterator;
@@ -305,7 +305,7 @@ static key_class value_class(sxml_ir_binary_operator key_operator, sxml_item ite
 
 /* The memo key of a FILTER: one entry per FILTER, holding the last input
    it saw (the subject is the same for all). */
-static sxml_evaluation_memo_key memo_key_of(const sxml_ir_filter *filter) {
+static sxml_evaluation_memo_key memo_key_of(const sxml_bytecode_filter *filter) {
     return (sxml_evaluation_memo_key){.computation = filter,
                                       .computation_number = 0,
                                       .subject = sxml_atomic_item_from_integer(0)};
@@ -495,7 +495,7 @@ static sxml_status next_key(sxml_dynamic_context *dynamic_context, sxml_evaluato
    state->position. */
 static sxml_status add_key_values(sxml_dynamic_context *dynamic_context,
                                   filter_index_state *state, sxml_sequence key) {
-    const sxml_ir_binary_operator key_operator = state->filter->index.key_operator;
+    const sxml_ir_binary_operator key_operator = state->filter->index_key_operator;
     sxml_sequence values = sxml_sequence_empty();
     sxml_status status = comparison_values(
         dynamic_context, (operand_value){.key_operator = key_operator, .value = key}, &values);
@@ -708,7 +708,7 @@ static sxml_status start_probe(sxml_dynamic_context *dynamic_context, sxml_evalu
     const filter_index_state *state = state_of(task);
     task->phase = SXML_FILTER_INDEX_PHASE_PROBE;
     task->catches_errors = true;
-    return sxml_evaluator_machine_push_expression(dynamic_context, state->filter->index.probe);
+    return sxml_evaluator_machine_push_bytecode(dynamic_context, state->filter->index_probe_pc);
 }
 
 static sxml_status next_key(sxml_dynamic_context *dynamic_context, sxml_evaluator_task *task) {
@@ -736,7 +736,7 @@ static sxml_status next_key(sxml_dynamic_context *dynamic_context, sxml_evaluato
                                      sxml_sequence_from_item(step.item));
     task->phase = SXML_FILTER_INDEX_PHASE_KEY;
     task->catches_errors = true;
-    return sxml_evaluator_machine_push_expression(dynamic_context, state->filter->index.key);
+    return sxml_evaluator_machine_push_bytecode(dynamic_context, state->filter->index_key_pc);
 }
 
 /* Starts building the index of the input. */
@@ -745,7 +745,7 @@ static sxml_status start_building(sxml_dynamic_context *dynamic_context,
     filter_index_state *state = state_of(task);
     bool is_codepoint = false;
     sxml_status status = SXML_STATUS_OK;
-    if (state->filter->index.key_operator != SXML_IR_BINARY_OPERATOR_IS) {
+    if (state->filter->index_key_operator != SXML_IR_BINARY_OPERATOR_IS) {
         status = uses_codepoint_collation(dynamic_context, &is_codepoint);
         if (status != SXML_STATUS_OK) {
             return status;
@@ -1011,7 +1011,7 @@ static key_class index_key_class(const filter_index_state *state) {
                                &first_key) != SXML_STATUS_OK) {
         return SXML_KEY_CLASS_NONE;
     }
-    return value_class(state->filter->index.key_operator, first_key);
+    return value_class(state->filter->index_key_operator, first_key);
 }
 
 static index_view index_view_of(const filter_index_state *state, size_t keys_member) {
@@ -1191,7 +1191,7 @@ typedef struct probe_plan {
 static sxml_status plan_probe_value(sxml_dynamic_context *dynamic_context,
                                     filter_index_state *state, probe_plan *plan) {
     const sxml_item value = plan->lookup.value;
-    const sxml_ir_binary_operator key_operator = state->filter->index.key_operator;
+    const sxml_ir_binary_operator key_operator = state->filter->index_key_operator;
     const key_class index_class = index_key_class(state);
     const key_class probe_class = value_class(key_operator, value);
     *plan = (probe_plan){
@@ -1242,7 +1242,7 @@ static sxml_status plan_probe_value(sxml_dynamic_context *dynamic_context,
    candidates, or with the input when the index cannot answer. */
 static sxml_status answer_probe(sxml_dynamic_context *dynamic_context, filter_index_state *state,
                                 sxml_sequence probe) {
-    const sxml_ir_binary_operator key_operator = state->filter->index.key_operator;
+    const sxml_ir_binary_operator key_operator = state->filter->index_key_operator;
     sxml_sequence values = sxml_sequence_empty();
     sxml_status status = comparison_values(
         dynamic_context, (operand_value){.key_operator = key_operator, .value = probe}, &values);

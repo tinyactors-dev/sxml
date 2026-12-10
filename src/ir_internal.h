@@ -285,6 +285,7 @@
 
 /* A compiled unit; defined below. */
 typedef struct sxml_ir_unit sxml_ir_unit;
+typedef struct sxml_bytecode_program sxml_bytecode_program;
 
 /* ----------------------------------------------------------- Identifiers */
 
@@ -1835,6 +1836,11 @@ struct sxml_ir_unit {
        error codes and descriptions); NULL for freshly compiled units. */
     sxml_arena *owned_text_arena;
 
+    /* Linear register bytecode compiled from this unit's IR at seal time,
+       or loaded directly from a format-2 .sxmlc container (docs/BYTECODE.md). */
+    sxml_bytecode_program *bytecode;
+    sxml_status bytecode_status;
+
     /* All zero: what the accessors return for index 0 or an index out of
        range, so they need no array (arrays are allocated on first add). */
     sxml_ir_expression no_expression;
@@ -1882,6 +1888,11 @@ void sxml_ir_unit_release(sxml_ir_unit *unit);
 /* Ends building: no array may grow afterwards, so pointers into the unit
    stay valid for its lifetime. Passes run before. */
 void sxml_ir_unit_seal(sxml_ir_unit *unit);
+
+/* Compiles the sealed unit's functions to linear register bytecode and
+   verifies the result. Safe to call again after register-plan passes attach
+   physical plans. */
+SXML_NODISCARD sxml_status sxml_ir_unit_compile_bytecode(sxml_ir_unit *unit);
 
 SXML_NODISCARD sxml_status sxml_ir_unit_add_expression(
     sxml_ir_unit *unit, const sxml_ir_expression *expression,
