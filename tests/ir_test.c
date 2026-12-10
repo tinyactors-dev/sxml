@@ -2088,8 +2088,206 @@ static void test_register_plan_verification(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, !sxml_register_plan_verify(&plan));
 }
 
+typedef enum untrusted_breakage {
+    SXML_TEST_UNTRUSTED_MERGE_ORIGIN_OUT_OF_RANGE = 0,
+    SXML_TEST_UNTRUSTED_STREAM_UNBOUND_POSITION,
+    SXML_TEST_UNTRUSTED_STREAM_BAD_ACCUMULATOR_ARITY,
+    SXML_TEST_UNTRUSTED_APPLY_TEMPLATES_UNBOUND_FOCUS,
+    SXML_TEST_UNTRUSTED_STATIC_CALL_BAD_NAMESPACES,
+    SXML_TEST_UNTRUSTED_FUNCTION_REFERENCE_BAD_SIGNATURE,
+    SXML_TEST_UNTRUSTED_MODULE_NUMBER_OUT_OF_RANGE,
+    SXML_TEST_UNTRUSTED_MAIN_DEFINING_FUNCTION,
+    SXML_TEST_UNTRUSTED_MODE_BAD_BUILT_IN_RULE,
+    SXML_TEST_UNTRUSTED_STATIC_NAMESPACES_OUT_OF_RANGE,
+} untrusted_breakage;
+
+static sxml_status apply_untrusted_breakage(const example_unit *example,
+                                            untrusted_breakage kind) {
+    sxml_ir_unit *unit = example->unit;
+    sxml_ir_expression_replacement replacement = {
+        .index = example->dynamic_call,
+        .expression = *sxml_ir_unit_get_expression(unit, example->dynamic_call)};
+    sxml_ir_function_replacement function_replacement = {
+        .index = {.value = 1},
+        .function = *sxml_ir_unit_get_function(unit, (sxml_ir_function_index){.value = 1})};
+    const sxml_ir_atom constant_atom = {.atom_kind = SXML_IR_ATOM_KIND_CONSTANT,
+                                        .constant = {.value = 1}};
+    switch (kind) {
+    case SXML_TEST_UNTRUSTED_MERGE_ORIGIN_OUT_OF_RANGE: {
+        sxml_ir_expression_index leaf = {0};
+        sxml_ir_expression_index stream_index = {0};
+        sxml_ir_expression_index order_index = {0};
+        sxml_ir_expression_index body_index = {0};
+        sxml_ir_merge_stream_list stream_list = {0};
+        sxml_status status = sxml_ir_unit_add_expression(
+            unit,
+            &(sxml_ir_expression){.expression_kind = SXML_IR_EXPRESSION_KIND_ATOM,
+                                  .atom = constant_atom},
+            &leaf);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_ir_unit_add_expression(
+                unit,
+                &(sxml_ir_expression){
+                    .expression_kind = SXML_IR_EXPRESSION_KIND_STREAM,
+                    .stream = {.origin = {.atom_kind = SXML_IR_ATOM_KIND_SLOT,
+                                          .slot = {.value = 999}},
+                               .axis = SXML_AXIS_CHILD,
+                               .node_test = sxml_builtin_type_identifier(SXML_TYPE_NODE),
+                               .flags = SXML_IR_STREAM_OPENS_DOCUMENT,
+                               .body = leaf}},
+                &stream_index);
+        }
+        if (status == SXML_STATUS_OK) {
+            const sxml_ir_merge_stream merge_stream = {.anchors = constant_atom,
+                                                       .stream = stream_index};
+            status = sxml_ir_unit_add_merge_streams(
+                unit,
+                (sxml_ir_merge_stream_view){.merge_streams = &merge_stream,
+                                            .merge_stream_count = 1},
+                &stream_list);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_ir_unit_add_expression(
+                unit,
+                &(sxml_ir_expression){.expression_kind = SXML_IR_EXPRESSION_KIND_ATOM,
+                                      .atom = constant_atom},
+                &order_index);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_ir_unit_add_expression(
+                unit,
+                &(sxml_ir_expression){.expression_kind = SXML_IR_EXPRESSION_KIND_ATOM,
+                                      .atom = constant_atom},
+                &body_index);
+        }
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        replacement.expression = (sxml_ir_expression){
+            .expression_kind = SXML_IR_EXPRESSION_KIND_MERGE,
+            .merge = {.streams = stream_list, .order = order_index, .body = body_index}};
+        return sxml_ir_unit_replace_expression(unit, &replacement);
+    }
+    case SXML_TEST_UNTRUSTED_STREAM_UNBOUND_POSITION: {
+        sxml_ir_expression_index body_index = {0};
+        sxml_status status = sxml_ir_unit_add_expression(
+            unit,
+            &(sxml_ir_expression){.expression_kind = SXML_IR_EXPRESSION_KIND_ATOM,
+                                  .atom = constant_atom},
+            &body_index);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        replacement.expression = (sxml_ir_expression){
+            .expression_kind = SXML_IR_EXPRESSION_KIND_STREAM,
+            .stream = {.origin = constant_atom,
+                       .axis = SXML_AXIS_CHILD,
+                       .node_test = sxml_builtin_type_identifier(SXML_TYPE_NODE),
+                       .position_counter = {.value = 2},
+                       .body = body_index}};
+        return sxml_ir_unit_replace_expression(unit, &replacement);
+    }
+    case SXML_TEST_UNTRUSTED_STREAM_BAD_ACCUMULATOR_ARITY: {
+        sxml_ir_expression_index body_index = {0};
+        sxml_status status = sxml_ir_unit_add_expression(
+            unit,
+            &(sxml_ir_expression){.expression_kind = SXML_IR_EXPRESSION_KIND_ATOM,
+                                  .atom = constant_atom},
+            &body_index);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        /* Main function has arity 0, but stream accumulator initial requires arity 1. */
+        replacement.expression = (sxml_ir_expression){
+            .expression_kind = SXML_IR_EXPRESSION_KIND_STREAM,
+            .stream = {.origin = constant_atom,
+                       .axis = SXML_AXIS_CHILD,
+                       .node_test = sxml_builtin_type_identifier(SXML_TYPE_NODE),
+                       .flags = SXML_IR_STREAM_OPENS_DOCUMENT,
+                       .accumulators = {.initial = {.value = 1}},
+                       .body = body_index}};
+        return sxml_ir_unit_replace_expression(unit, &replacement);
+    }
+    case SXML_TEST_UNTRUSTED_APPLY_TEMPLATES_UNBOUND_FOCUS:
+        replacement.expression = (sxml_ir_expression){
+            .expression_kind = SXML_IR_EXPRESSION_KIND_APPLY_TEMPLATES,
+            .apply_templates = {.select = {.atom_kind = SXML_IR_ATOM_KIND_NONE},
+                                .focus = {.context_value = {.value = 2}}}};
+        return sxml_ir_unit_replace_expression(unit, &replacement);
+    case SXML_TEST_UNTRUSTED_STATIC_CALL_BAD_NAMESPACES:
+        replacement.expression = (sxml_ir_expression){
+            .expression_kind = SXML_IR_EXPRESSION_KIND_STATIC_CALL,
+            .static_call = {.target = {.target_kind = SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION,
+                                       .function = {.value = 1}},
+                            .namespace_bindings = {.first_namespace_binding_index = 10,
+                                                   .namespace_binding_count = 1}}};
+        return sxml_ir_unit_replace_expression(unit, &replacement);
+    case SXML_TEST_UNTRUSTED_FUNCTION_REFERENCE_BAD_SIGNATURE:
+        replacement.expression = (sxml_ir_expression){
+            .expression_kind = SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE,
+            .function_reference = {.arity = 0,
+                                   .signature = sxml_builtin_type_identifier(SXML_TYPE_XS_INTEGER)}};
+        return sxml_ir_unit_replace_expression(unit, &replacement);
+    case SXML_TEST_UNTRUSTED_MODULE_NUMBER_OUT_OF_RANGE:
+        function_replacement.function.module_number = 5;
+        return sxml_ir_unit_replace_function(unit, &function_replacement);
+    case SXML_TEST_UNTRUSTED_MAIN_DEFINING_FUNCTION:
+        function_replacement.function.defining_function = example->inner_function;
+        return sxml_ir_unit_replace_function(unit, &function_replacement);
+    case SXML_TEST_UNTRUSTED_MODE_BAD_BUILT_IN_RULE: {
+        const sxml_ir_mode bad_mode = {.built_in_rule = (sxml_ir_built_in_rule)99};
+        sxml_ir_mode_index mode_index = {0};
+        return sxml_ir_unit_add_modes(
+            unit, (sxml_ir_mode_view){.modes = &bad_mode, .mode_count = 1}, &mode_index);
+    }
+    case SXML_TEST_UNTRUSTED_STATIC_NAMESPACES_OUT_OF_RANGE:
+        unit->static_namespaces = (sxml_ir_namespace_binding_list){
+            .first_namespace_binding_index = 42, .namespace_binding_count = 1};
+        return SXML_STATUS_OK;
+    }
+    return SXML_STATUS_INVALID_ARGUMENT;
+}
+
+static void test_verifier_rejects_untrusted_bounds_and_arities(sxml_test_state *state) {
+    static const untrusted_breakage breakages[] = {
+        SXML_TEST_UNTRUSTED_MERGE_ORIGIN_OUT_OF_RANGE,
+        SXML_TEST_UNTRUSTED_STREAM_UNBOUND_POSITION,
+        SXML_TEST_UNTRUSTED_STREAM_BAD_ACCUMULATOR_ARITY,
+        SXML_TEST_UNTRUSTED_APPLY_TEMPLATES_UNBOUND_FOCUS,
+        SXML_TEST_UNTRUSTED_STATIC_CALL_BAD_NAMESPACES,
+        SXML_TEST_UNTRUSTED_FUNCTION_REFERENCE_BAD_SIGNATURE,
+        SXML_TEST_UNTRUSTED_MODULE_NUMBER_OUT_OF_RANGE,
+        SXML_TEST_UNTRUSTED_MAIN_DEFINING_FUNCTION,
+        SXML_TEST_UNTRUSTED_MODE_BAD_BUILT_IN_RULE,
+        SXML_TEST_UNTRUSTED_STATIC_NAMESPACES_OUT_OF_RANGE,
+    };
+    for (size_t breakage_index = 0;
+         breakage_index < sizeof(breakages) / sizeof(breakages[0]);
+         breakage_index += 1) {
+        fixture test_fixture;
+        SXML_TEST_REQUIRE(state, fixture_create(0, &test_fixture) == SXML_STATUS_OK);
+        example_unit example = {0};
+        SXML_TEST_REQUIRE(state,
+                          build_example_unit(&test_fixture, &example) == SXML_STATUS_OK);
+        SXML_TEST_REQUIRE(
+            state, apply_untrusted_breakage(&example, breakages[breakage_index]) == SXML_STATUS_OK);
+        sxml_diagnostic diagnostic = {0};
+        const sxml_status status = verify(&test_fixture, example.unit, &diagnostic);
+        SXML_TEST_EXPECT(state, status == SXML_STATUS_INVALID_ARGUMENT);
+        SXML_TEST_EXPECT(state, diagnostic.description.byte_count > 0);
+        if (status != SXML_STATUS_INVALID_ARGUMENT) {
+            (void)fprintf(stderr, "untrusted breakage %zu not rejected\n", breakage_index);
+        }
+        sxml_ir_unit_release(example.unit);
+        SXML_TEST_EXPECT(state, live_allocations(&test_fixture) == 0);
+        fixture_destroy(&test_fixture);
+    }
+}
+
 static const sxml_test_case ir_test_cases[] = {
     {.name = "register_plan_verification", .function = test_register_plan_verification},
+    {.name = "verifier_rejects_untrusted_bounds_and_arities",
+     .function = test_verifier_rejects_untrusted_bounds_and_arities},
     {.name = "unit_initializes_in_caller_memory_and_copies_source_name",
      .function = test_unit_initializes_in_caller_memory_and_copies_source_name},
     {.name = "unit_rejects_invalid_configuration",

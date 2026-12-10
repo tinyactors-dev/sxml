@@ -515,6 +515,13 @@ static sxml_status check_node_construction(verifier *checker,
 }
 
 /* Checks the payload of one expression and pushes its nested parts. */
+/* True when function is in unit and has arity parameters. */
+static bool is_function_of_arity(const sxml_ir_unit *unit, sxml_ir_function_index function,
+                                 uint32_t arity) {
+    return function.value != 0 && function.value < unit->function_count &&
+           sxml_ir_unit_get_function(unit, function)->parameter_count == arity;
+}
+
 /* APPLY_TEMPLATES (D144): a unit with modes, a mode in range (0 is the
    current mode), the function's focus when select is NONE, optional
    atoms for the parameters and the separator. */
@@ -543,6 +550,13 @@ static sxml_status check_apply_templates(const verifier *checker,
         return report(checker, "an apply-templates focus is beyond the function's slots, "
                                "has a size or comes with a select");
     }
+    if ((apply->focus.context_value.value != 0 &&
+         !checker->is_bound[apply->focus.context_value.value]) ||
+        (apply->focus.context_position.value != 0 &&
+         (apply->focus.context_value.value == 0 ||
+          !checker->is_bound[apply->focus.context_position.value]))) {
+        return report(checker, "an apply-templates focus reads an unbound slot");
+    }
     const sxml_ir_atom optional_atoms[] = {apply->select, apply->parameters,
                                            apply->tunnel_parameters, apply->separator};
     for (size_t atom_index = 0;
@@ -568,6 +582,10 @@ static sxml_status check_stream(verifier *checker, const sxml_ir_stream *stream)
         stream->axis != SXML_AXIS_DESCENDANT && stream->axis != SXML_AXIS_SELF) {
         return report(checker, "a stream has an axis other than child, descendant or self");
     }
+    if (!opens_document && stream->axis != SXML_AXIS_SELF &&
+        !type_is_registered(checker, stream->node_test)) {
+        return report(checker, "a stream's node test is not registered");
+    }
     if (!opens_document && stream->axis == SXML_AXIS_SELF &&
         (stream->flags != 0 || stream->predicate.value != 0 ||
          stream->position_counter.value != 0 || stream->fold.value != 0 ||
@@ -587,24 +605,34 @@ static sxml_status check_stream(verifier *checker, const sxml_ir_stream *stream)
         stream->fold.value > current_function(checker)->slot_count) {
         return report(checker, "a stream counter or fold is beyond the function's slots");
     }
+    if ((stream->position_counter.value != 0 &&
+         !checker->is_bound[stream->position_counter.value]) ||
+        (stream->fold.value != 0 && !checker->is_bound[stream->fold.value])) {
+        return report(checker, "a stream counter or fold slot is not bound");
+    }
     /* D231: the accumulator functions of a streamed document, all or none. */
     const sxml_ir_stream_accumulators *accumulators = &stream->accumulators;
     const sxml_ir_function_index functions[] = {accumulators->initial, accumulators->start,
                                                 accumulators->end, accumulators->descend};
+    const uint32_t expected_arities[] = {1U, 3U, 3U, 3U};
     const bool has_accumulators = functions[0].value != 0;
     for (size_t function_index = 0; function_index < sizeof(functions) / sizeof(functions[0]);
          function_index += 1) {
         const uint32_t number = functions[function_index].value;
         if ((number != 0) != has_accumulators || number >= checker->unit->function_count ||
-            (number != 0 && !opens_document)) {
+            (number != 0 && !opens_document) ||
+            (number != 0 &&
+             !is_function_of_arity(checker->unit, functions[function_index],
+                                   expected_arities[function_index]))) {
             return report(checker, "a stream has accumulator functions that are not all there, "
-                                   "out of range, or not of a document");
+                                   "out of range, wrong arity, or not of a document");
         }
     }
     if (accumulators->capture.value >= checker->unit->function_count ||
-        (accumulators->capture.value != 0 && !has_accumulators)) {
-        return report(checker, "a stream has a capture function out of range or without "
-                               "accumulators");
+        (accumulators->capture.value != 0 &&
+         (!has_accumulators || !is_function_of_arity(checker->unit, accumulators->capture, 1U)))) {
+        return report(checker, "a stream has a capture function out of range, wrong arity, or "
+                               "without accumulators");
     }
     sxml_status status = check_required_atom(checker, stream->origin);
     if (status == SXML_STATUS_OK) {
@@ -652,9 +680,11 @@ static sxml_status check_merge(verifier *checker, const sxml_ir_merge *merge) {
         if (status == SXML_STATUS_OK &&
             (expression->expression_kind != SXML_IR_EXPRESSION_KIND_STREAM ||
              (expression->stream.flags & (uint32_t)SXML_IR_STREAM_OPENS_DOCUMENT) == 0 ||
-             expression->stream.origin.atom_kind != SXML_IR_ATOM_KIND_SLOT)) {
+             expression->stream.origin.atom_kind != SXML_IR_ATOM_KIND_SLOT ||
+             expression->stream.origin.slot.value == 0 ||
+             expression->stream.origin.slot.value > current_function(checker)->slot_count)) {
             status = report(checker, "a merge stream is not a STREAM that opens a document from "
-                                     "a slot");
+                                     "a slot in range");
         }
         if (status == SXML_STATUS_OK) {
             status = push_scoped_visit(
@@ -786,15 +816,22 @@ static sxml_status visit_expression(verifier *checker,
         return check_required_atom(checker, expression->unary.operand);
     case SXML_IR_EXPRESSION_KIND_FUNCTION_DEFINITION:
         return check_definition(checker, expression->function_definition);
-    case SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE:
-        if (!type_is_registered(checker,
-                                expression->function_reference.signature)) {
-            return report(checker, "a function reference has no signature");
+    case SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE: {
+        sxml_type_description signature = {0};
+        if (sxml_type_registry_describe_type(
+                checker->request->type_registry,
+                expression->function_reference.signature, &signature) != SXML_STATUS_OK ||
+            signature.variety != SXML_TYPE_VARIETY_FUNCTION ||
+            (!signature.variety_details.function_type.is_any_function &&
+             signature.variety_details.function_type.parameter_types
+                     .sequence_type_count != expression->function_reference.arity)) {
+            return report(checker, "a function reference has an invalid signature");
         }
         return check_function_target(
             checker,
             (target_check){.target = expression->function_reference.target,
                            .arity = expression->function_reference.arity});
+    }
     case SXML_IR_EXPRESSION_KIND_STATIC_CALL:
         status = check_function_target(
             checker,
@@ -803,6 +840,11 @@ static sxml_status visit_expression(verifier *checker,
                 .arity = expression->static_call.arguments.atom_count});
         if (status == SXML_STATUS_OK) {
             status = check_atom_list(checker, expression->static_call.arguments);
+        }
+        if (status == SXML_STATUS_OK &&
+            !binding_list_is_in_range(checker,
+                                      expression->static_call.namespace_bindings)) {
+            return report(checker, "a call's namespace bindings are out of range");
         }
         if (status == SXML_STATUS_OK &&
             expression->static_call.module_number >= checker->unit->module_count &&
@@ -1050,8 +1092,13 @@ static sxml_status check_function_header(verifier *checker) {
                       "arity");
     }
     if (function->defining_function.value >= checker->unit->function_count ||
-        function->defining_function.value == checker->function_number) {
+        function->defining_function.value == checker->function_number ||
+        (checker->function_number == 1 && function->defining_function.value != 0)) {
         return report(checker, "a function's defining function is invalid");
+    }
+    if (function->module_number != 0 &&
+        function->module_number >= checker->unit->module_count) {
+        return report(checker, "a function names a module the unit does not have");
     }
     const sxml_ir_atom_list captures = function->captured_variables;
     if (sxml_ir_unit_get_atoms(checker->unit, captures).atom_count !=
@@ -1149,12 +1196,6 @@ static sxml_status verify_globals(verifier *checker) {
 /* The parameter count of a template function (D144). */
 #define TEMPLATE_FUNCTION_PARAMETER_COUNT 5U
 
-static bool is_function_of_arity(const sxml_ir_unit *unit, sxml_ir_function_index function,
-                                 uint32_t arity) {
-    return function.value != 0 && function.value < unit->function_count &&
-           sxml_ir_unit_get_function(unit, function)->parameter_count == arity;
-}
-
 /* True when first comes before second in a mode's rule buckets: by item
    category, then name. */
 static bool bucket_comes_before(const sxml_ir_rule_bucket *first,
@@ -1232,6 +1273,9 @@ static sxml_status verify_modes(verifier *checker) {
              mode->template_rules.first_template_rule_index == 0)) {
             return report(checker, "a mode's template rules are out of range");
         }
+        if ((uint32_t)mode->built_in_rule > (uint32_t)SXML_IR_BUILT_IN_RULE_FAIL) {
+            return report(checker, "a mode has an unknown built-in rule");
+        }
         if (!is_function_of_arity(unit, mode->built_in_template,
                                   TEMPLATE_FUNCTION_PARAMETER_COUNT)) {
             return report(checker, "a mode's built-in template is not a template function");
@@ -1257,6 +1301,9 @@ static sxml_status verify_unit(verifier *checker) {
     const sxml_ir_unit *unit = checker->unit;
     if (unit->function_count < 2) {
         return report(checker, "the unit has no main function");
+    }
+    if (!binding_list_is_in_range(checker, unit->static_namespaces)) {
+        return report(checker, "the unit's static namespaces are out of range");
     }
     sxml_status status = verify_globals(checker);
     if (status == SXML_STATUS_OK) {
