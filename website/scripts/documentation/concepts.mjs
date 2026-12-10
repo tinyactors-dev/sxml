@@ -62,16 +62,16 @@ function renderOwnershipDiagram(hostApi) {
     const x = Math.round(22 + i * 153.5)
     const sub = COMPILED_SUBTITLE[obj.name] ?? obj.type.replace('sxml_host_', '')
     return [
-      `<rect x="${x}" y="244" width="142" height="62" rx="7" class="ad-node ad-node--slate"/>`,
-      `<text x="${x + 12}" y="265" class="ad-title">${escapeHtml(titleCase(obj.name))}</text>`,
-      `<text x="${x + 12}" y="282" class="ad-sub">${escapeHtml(sub)}</text>`,
-      `<text x="${x + 12}" y="297" class="ad-edge-lbl">reusable · serialized</text>`,
+      `<rect x="${x}" y="264" width="142" height="62" rx="7" class="ad-node ad-node--slate"/>`,
+      `<text x="${x + 12}" y="285" class="ad-title">${escapeHtml(titleCase(obj.name))}</text>`,
+      `<text x="${x + 12}" y="302" class="ad-sub">${escapeHtml(sub)}</text>`,
+      `<text x="${x + 12}" y="317" class="ad-edge-lbl">reusable · serialized</text>`,
     ].join('\n    ')
   }).join('\n    ')
 
   return `<figure class="api-diagram" aria-label="SXML handle ownership and lifecycle graph">
   <figcaption class="api-diagram__cap">Handle ownership and lifetimes across every binding (${hostApi.objects.length} handles · ${coreCount} core / ${lowCount} low-level ops). Every handle is owned by one Processor and must be released before it.</figcaption>
-  <svg class="api-diagram__svg" viewBox="0 0 800 326" role="img" aria-label="Processor outlives Value and five compiled program handles: Expression, Query, Stylesheet, Schema, and Schematron. Synchronous Resolver and Streaming callbacks attach to Processor.">
+  <svg class="api-diagram__svg" viewBox="0 0 800 346" role="img" aria-label="Processor outlives Value and five compiled program handles: Expression, Query, Stylesheet, Schema, and Schematron. Synchronous Resolver and Streaming callbacks attach to Processor.">
     <rect x="8" y="8" width="784" height="106" rx="10" class="ad-zone ad-zone--run"/>
     <text x="22" y="26" class="ad-zone-lbl ad-zone-lbl--pine">ROOT RUNTIME HANDLE · ONE THREAD AT A TIME (SERIALIZED)</text>
     <rect x="22" y="36" width="468" height="64" rx="8" class="ad-node ad-node--pine"/>
@@ -95,10 +95,11 @@ function renderOwnershipDiagram(hostApi) {
     <text x="90" y="166" class="ad-sub">sxml_host_value</text>
     <text x="764" y="166" text-anchor="end" class="ad-edge-lbl">sxml_host_value_release</text>
     <text x="36" y="184" class="ad-sub">Owned XDM 4.0 document, node, atomic value, map, array, or sequence</text>
-    <path d="M400 202 V213" class="ad-arrow ad-arrow--dash"/>
-    <polygon points="396,212 400,218 404,212" class="ad-head"/>
-    <rect x="8" y="218" width="784" height="100" rx="10" class="ad-zone ad-zone--build"/>
-    <text x="22" y="235" class="ad-zone-lbl">COMPILED PROGRAM HANDLES · COMPILE ONCE, REUSE MANY TIMES (${compiledHandles.length} HANDLES)</text>
+    <path d="M256 202 V231" class="ad-arrow ad-arrow--pine ad-arrow--dash"/>
+    <polygon points="252,230 256,237 260,230" class="ad-head ad-head--pine"/>
+    <text x="266" y="223" class="ad-edge-lbl">passed into &amp; returned by compiled handles</text>
+    <rect x="8" y="238" width="784" height="100" rx="10" class="ad-zone ad-zone--build"/>
+    <text x="22" y="255" class="ad-zone-lbl">COMPILED PROGRAM HANDLES · COMPILE ONCE, REUSE MANY TIMES (${compiledHandles.length} HANDLES)</text>
     ${compiledBoxes}
   </svg>
 </figure>`
@@ -186,6 +187,16 @@ function renderOperationGroups(hostApi) {
       const detailsHtml = op.details.length > 0
         ? op.details.map(d => `<p class="api-op-card__detail">${escapeHtml(d)}</p>`).join('')
         : ''
+      const paramsHtml = op.params.length > 0
+        ? `<dl class="api-op-card__params">${op.params.map(p => {
+          const recordName = p.type.match(/\bsxml_host_[a-z_]+\b/)?.[0]
+          const isRecord = recordName && hostApi.records.some(r => r.name === recordName)
+          const typeHtml = isRecord
+            ? `<a href="#struct-${escapeHtml(recordName)}"><code>${escapeHtml(p.type)}</code></a>`
+            : `<code>${escapeHtml(p.type)}</code>`
+          return `<div><dt><code>${escapeHtml(p.name)}</code> ${typeHtml}</dt><dd>${escapeHtml(p.summary)}</dd></div>`
+        }).join('')}</dl>`
+        : ''
       const receiverPill = op.receiver
         ? `<a class="api-thread-pill api-thread-pill--receiver" href="#obj-${escapeHtml(op.receiver)}">${escapeHtml(op.receiver)}</a>`
         : ''
@@ -198,6 +209,7 @@ function renderOperationGroups(hostApi) {
         `  </header>`,
         `  <p class="api-op-card__summary">${escapeHtml(op.summary)}</p>`,
         `  <pre class="api-op-card__sig"><code>${escapeHtml(sig)}</code></pre>`,
+        ...(paramsHtml ? [`  ${paramsHtml}`] : []),
         ...(detailsHtml ? [`  ${detailsHtml}`] : []),
         `</article>`,
       ]
@@ -247,8 +259,58 @@ function renderScenarios(hostApi) {
   ].join('\n')
 }
 
-export function renderConceptsPage(hostApi, { repository, commit }) {
-  const specUrl = `${repository}/blob/${commit}/bindings/host/api.xml`
+function renderRecords(hostApi) {
+  return hostApi.records.map(rec => {
+    const rows = rec.fields.map(f =>
+      `| \`${f.name}\` | \`${f.type.replaceAll('|', '\\|')}\` | ${f.summary.replaceAll('|', '\\|')} |`,
+    )
+    return [
+      `### \`${rec.name}\` {#struct-${rec.name}}`,
+      '',
+      rec.summary || `Host ABI struct \`${rec.name}\`.`,
+      '',
+      '| Field | C type | Meaning |',
+      '| --- | --- | --- |',
+      ...rows,
+    ].join('\n')
+  }).join('\n\n')
+}
+
+export function renderHostSourcePages({ headerSource, specSource }) {
+  const tick = String.fromCharCode(96)
+  const fence = tick.repeat(3)
+  const headerPage = [
+    '---',
+    'aside: false',
+    '---',
+    '',
+    '# Host C Header (`sxml_host.h`)',
+    '',
+    'Complete source of `bindings/host/sxml_host.h`, browsable directly on-site. Return to [Concepts & Host API](/guide/concepts) or inspect the [Host API XML spec](/guide/host-spec) and [machine-readable JSON](/api/host.json).',
+    '',
+    `${fence}c`,
+    headerSource.trimEnd(),
+    fence,
+    '',
+  ].join('\n')
+  const specPage = [
+    '---',
+    'aside: false',
+    '---',
+    '',
+    '# Host API Specification (`api.xml`)',
+    '',
+    'Canonical XML specification (`bindings/host/api.xml`) checked against the C headers on every build and used to generate TypeScript, Kotlin, and Swift bindings. Return to [Concepts & Host API](/guide/concepts) or inspect [`sxml_host.h`](/guide/host-header) and [machine-readable JSON](/api/host.json).',
+    '',
+    `${fence}xml`,
+    specSource.trimEnd(),
+    fence,
+    '',
+  ].join('\n')
+  return { headerPage, specPage }
+}
+
+export function renderConceptsPage(hostApi) {
   const bindingRows = BINDING_MAP.map(
     row => `<tr><td><strong>${escapeHtml(row.concept)}</strong></td><td><code>${escapeHtml(row.c)}</code></td><td><code>${escapeHtml(row.binding)}</code></td><td>${escapeHtml(row.notes)}</td></tr>`,
   ).join('\n')
@@ -256,9 +318,9 @@ export function renderConceptsPage(hostApi, { repository, commit }) {
   const markdown = [
     '# Concepts & Host API',
     '',
-    'Every binding of `sxml` — JavaScript/WebAssembly, Kotlin/JVM, Swift, and custom C hosts — exposes the same seven processor-owned handles, synchronous resolver and streaming hooks, side-result pipeline, and shared enumerations. This page is generated directly from [`bindings/host/api.xml`](' + specUrl + '), which is checked against the C headers on every build.',
+    'Every binding of `sxml` — JavaScript/WebAssembly, Kotlin/JVM, Swift, and custom C hosts — exposes the same seven processor-owned handles, synchronous resolver and streaming hooks, side-result pipeline, and shared enumerations. This page is generated directly from [`bindings/host/api.xml`](/guide/host-spec), which is checked against [`bindings/host/sxml_host.h`](/guide/host-header) on every build.',
     '',
-    'See also: [Public C API](/reference/c/) · [JavaScript API](/reference/javascript/) · [Host services and limits](/guide/hosts) · [Machine-readable host spec](/api/host.json)',
+    'Browse on-site: [Public C API](/reference/c/) · [JavaScript API](/reference/javascript/) · [Host C header (`sxml_host.h`)](/guide/host-header) · [Host XML spec (`api.xml`)](/guide/host-spec) · [Machine-readable JSON](/api/host.json)',
     '',
     '## Handles & ownership {#objects}',
     '',
@@ -282,19 +344,25 @@ export function renderConceptsPage(hostApi, { repository, commit }) {
     '',
     '## Host operations {#operations}',
     '',
-    `${hostApi.operations.length} operations across ${GROUP_META.length} functional groups, all defined in \`bindings/host/sxml_host.h\`.`,
+    `${hostApi.operations.length} operations across ${GROUP_META.length} functional groups, all defined in [\`bindings/host/sxml_host.h\`](/guide/host-header). Click any struct type in a parameter list to jump to its field table below.`,
     '',
     renderOperationGroups(hostApi),
     '',
+    '## Host structs {#structs}',
+    '',
+    `${hostApi.records.length} request, configuration, and result structs from [\`bindings/host/sxml_host.h\`](/guide/host-header) with every field documented.`,
+    '',
+    renderRecords(hostApi),
+    '',
     '## Shared enumerations {#enums}',
     '',
-    'These enumerations are defined once in `bindings/host/api.xml`, checked against `include/sxml/*.h` and `bindings/host/sxml_host.h`, and generated into TypeScript (`generated.ts`), Kotlin (`Generated.kt`), and Swift (`Generated.swift`).',
+    'These enumerations are defined once in [`bindings/host/api.xml`](/guide/host-spec), checked against `include/sxml/*.h` and [`bindings/host/sxml_host.h`](/guide/host-header), and generated into TypeScript (`generated.ts`), Kotlin (`Generated.kt`), and Swift (`Generated.swift`).',
     '',
     renderEnums(hostApi),
     '',
     '## Shared conformance scenarios {#scenarios}',
     '',
-    `${hostApi.scenarios.length} declarative scenarios in \`bindings/host/api.xml\` (exported to \`bindings/host/api.json\`) verify consistent behavior across bindings.`,
+    `${hostApi.scenarios.length} declarative scenarios in [\`bindings/host/api.xml\`](/guide/host-spec) (exported to [\`/api/host.json\`](/api/host.json)) verify consistent behavior across JavaScript, Kotlin, and Swift.`,
     '',
     renderScenarios(hostApi),
     '',

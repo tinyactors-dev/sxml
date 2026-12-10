@@ -35,6 +35,21 @@ map {
       }
     }
   },
+  "records": array {
+    for $r in /api:api/api:types/api:record
+    return map {
+      "name": string($r/@name),
+      "summary": normalize-space(string($r/api:summary)),
+      "fields": array {
+        for $f in $r/api:field
+        return map {
+          "name": string($f/@name),
+          "type": string($f/@type),
+          "summary": normalize-space(string($f))
+        }
+      }
+    }
+  },
   "operations": array {
     for $op in /api:api/api:operations/api:operation
     return map {
@@ -50,7 +65,8 @@ map {
         return map {
           "name": string($p/@name),
           "type": string($p/@type),
-          "direction": string($p/@direction)
+          "direction": string($p/@direction),
+          "summary": normalize-space(string($p))
         }
       }
     }

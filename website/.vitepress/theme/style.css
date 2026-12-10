@@ -121,12 +121,13 @@
 .api-diagram__svg .ad-title{font:600 13.5px var(--font-sans);fill:var(--fg-1)}
 .api-diagram__svg .ad-sub{font:400 10.5px var(--font-mono);fill:var(--fg-2)}
 .api-diagram__svg .ad-edge-lbl{font:500 9.5px var(--font-mono);fill:var(--fg-3)}
-.api-diagram__svg .ad-arrow{fill:none;stroke:var(--fg-3);stroke-width:1.75}
+.api-diagram__svg .ad-arrow{fill:none;stroke:var(--fg-2);stroke-width:1.75}
 .api-diagram__svg .ad-arrow--pine{stroke:var(--accent)}
 .api-diagram__svg .ad-arrow--amber{stroke:#B88224}
 .dark .api-diagram__svg .ad-arrow--amber{stroke:#E8BA62}
-.api-diagram__svg .ad-arrow--dash{stroke-dasharray:3 3}
-.api-diagram__svg .ad-head{fill:var(--fg-3)}
+.api-diagram__svg .ad-arrow--dash{stroke-dasharray:4 3}
+.api-diagram__svg .ad-head{fill:var(--fg-2)}
+.dark .api-diagram__svg .ad-head{fill:var(--fg-1)}
 .api-diagram__svg .ad-head--pine{fill:var(--accent)}
 .api-diagram__svg .ad-head--amber{fill:#B88224}
 .dark .api-diagram__svg .ad-head--amber{fill:#E8BA62}
@@ -169,6 +170,11 @@
 .api-op-card__head h4{margin:0!important;padding:0!important;border:0!important;font-size:14.5px!important}
 .api-op-card__summary{margin:0 0 8px!important;font-size:13.5px;line-height:1.5;color:var(--fg-1)}
 .api-op-card__sig{margin:0!important;padding:8px 10px!important;border-radius:6px;background:var(--surface-code)!important;border:1px solid var(--border-1);overflow-x:auto;font-size:12px!important;line-height:1.45!important}
-.api-op-card__sig code{background:transparent!important;padding:0!important;color:var(--code-fg)!important;white-space:pre}
+.api-op-card__sig code{background:transparent!important;padding:0!important;color:var(--code-fg)!important;white-space:pre-wrap;overflow-wrap:anywhere}
+.api-op-card__params{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--border-1);display:flex;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.45}
+.api-op-card__params>div{display:grid;grid-template-columns:minmax(180px,auto) 1fr;gap:4px 12px;align-items:baseline}
+@media (max-width:640px){.api-op-card__params>div{grid-template-columns:1fr}}
+.api-op-card__params dt{margin:0;color:var(--fg-2)}
+.api-op-card__params dd{margin:0;color:var(--fg-2)}
 .api-op-card__detail{margin:8px 0 0!important;padding-top:8px;border-top:1px dashed var(--border-1);font-size:13px;line-height:1.5;color:var(--fg-2)}
 

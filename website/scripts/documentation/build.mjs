@@ -3,7 +3,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { load } from '@tinyactors/sxml'
 import { readC } from './c-api.mjs'
-import { renderConceptsPage } from './concepts.mjs'
+import { renderConceptsPage, renderHostSourcePages } from './concepts.mjs'
 import { readJavaScript } from './js-api.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -368,8 +368,14 @@ const guideSidebar = [
   { text: 'Documentation', link: '/guide/' },
   { text: 'Concepts & Host API', link: '/guide/concepts' },
 ]
-const { markdown: conceptsPage, agentMarkdown: conceptsAgentPage } = renderConceptsPage(hostApi, { repository, commit })
+const { markdown: conceptsPage, agentMarkdown: conceptsAgentPage } = renderConceptsPage(hostApi)
+const { headerPage, specPage } = renderHostSourcePages({
+  headerSource: read(join(root, 'bindings/host/sxml_host.h')),
+  specSource: read(join(root, 'bindings/host/api.xml')),
+})
 write('guide/concepts.md', conceptsPage)
+write('guide/host-header.md', headerPage)
+write('guide/host-spec.md', specPage)
 write('public/api/guides/concepts.md', conceptsAgentPage)
 write('public/api/host.json', read(join(root, 'bindings/host/api.json')))
 const glossaryIds = new Set()
