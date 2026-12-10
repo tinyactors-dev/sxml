@@ -14,6 +14,9 @@ ninja = "1.13.1"
 zig = "0.15.2"
 node = "22.22.0"
 "github:WebAssembly/wasi-sdk" = "wasi-sdk-34"
+java = "temurin-21.0.13.1+2.0.LTS"
+kotlin = "2.4.21"
+swift = "6.4.3"
 
 [tasks.dist]
 description = "Build the sxml archives of every target, then SHA256SUMS"

@@ -49,7 +49,7 @@ let expectedFeatures: [String] = (ProcessInfo.processInfo.environment["SXML_HOST
 struct ModuleTests {
     @Test("reports the release version, that of the package")
     func version() throws {
-        #expect(Sxml.version == "0.2.0")
+        #expect(Sxml.version == "0.5.1")
         let packageJSON = try Data(contentsOf: repositoryRoot.appendingPathComponent("bindings/javascript/package.json"))
         let package = try JSONSerialization.jsonObject(with: packageJSON) as? [String: Any]
         #expect(package?["version"] as? String == Sxml.version)
