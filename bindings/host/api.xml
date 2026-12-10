@@ -1,0 +1,643 @@
+<api:api xmlns="https://www.tinyactors.dev/ns/sxml/api" xmlns:h="http://www.w3.org/1999/xhtml" xmlns:api="https://www.tinyactors.dev/ns/sxml/api">
+  <summary>The binding host contract of bindings/host/sxml_host.h and its shared public enums: seven processor-owned handles, flat request and side-result structs, synchronous resolver and streaming callbacks, and language-agnostic conformance scenarios. Checked against Clang AST descriptions by bindings/host/api-lint.xq and lowered to JavaScript, Kotlin, Swift, and documentation artifacts by bindings/host/api-generate.xq.</summary>
+  <headers>
+    <header path="bindings/host/sxml_host.h" prefix="sxml_host_" scope="full"/>
+    <header path="include/sxml/status.h" prefix="sxml_" scope="enums"/>
+    <header path="include/sxml/processor.h" prefix="sxml_" scope="enums"/>
+    <header path="include/sxml/xslt.h" prefix="sxml_" scope="enums"/>
+    <header path="include/sxml/schema.h" prefix="sxml_" scope="enums"/>
+    <header path="include/sxml/exi.h" prefix="sxml_" scope="enums"/>
+  </headers>
+  <objects>
+    <object name="processor" type="sxml_host_processor" threading="serialized" opens="sxml_host_processor_create" closes="sxml_host_processor_destroy" outlived-by="value expression query stylesheet schema schematron" phase="runtime">The root runtime handle owning the counting allocator, name pool, item heap, optional features, resolver, streaming callbacks, and last error and output buffers. One call at a time; every other handle belongs to one processor and must be released before it.</object>
+    <object name="value" type="sxml_host_value" threading="serialized" opens="sxml_host_parse sxml_host_string sxml_host_evaluate sxml_host_query_evaluate sxml_host_stylesheet_transform sxml_host_schema_validate sxml_host_exi_parse" closes="sxml_host_value_release" phase="runtime">An owned XDM 4.0 sequence or node handle (document, element, atomic value, map, array, or function) bound to its creating processor.</object>
+    <object name="expression" type="sxml_host_expression" threading="serialized" opens="sxml_host_compile" closes="sxml_host_expression_destroy" phase="build-time">A compiled XPath 4.0 expression with fixed static namespaces and external variable declarations, reusable across many context values and bindings on its processor.</object>
+    <object name="query" type="sxml_host_query" threading="serialized" opens="sxml_host_query_compile" closes="sxml_host_query_destroy" phase="build-time">A compiled XQuery 4.0 main module (query or updating expression) holding its prolog output declarations and reusable across evaluations on its processor.</object>
+    <object name="stylesheet" type="sxml_host_stylesheet" threading="serialized" opens="sxml_host_stylesheet_compile" closes="sxml_host_stylesheet_destroy" phase="build-time">A compiled XSLT 4.0 stylesheet with resolved includes, imports, packages, and static parameters, reusable across transformations on its processor.</object>
+    <object name="schema" type="sxml_host_schema" threading="serialized" opens="sxml_host_schema_create" closes="sxml_host_schema_destroy" phase="build-time">A compiled XSD 1.1 schema used for document validation and schema-informed EXI encoding or decoding on its processor.</object>
+    <object name="schematron" type="sxml_host_schematron" threading="serialized" opens="sxml_host_schematron_create" closes="sxml_host_schematron_destroy" phase="build-time">A compiled ISO Schematron 2025 rule set bound to a phase and schema parameters, producing structured JSON findings and optional SVRL reports.</object>
+  </objects>
+  <types>
+    <api:opaque name="sxml_host_expression"/>
+    <api:opaque name="sxml_host_processor"/>
+    <api:opaque name="sxml_host_query"/>
+    <api:opaque name="sxml_host_schema"/>
+    <api:opaque name="sxml_host_schematron"/>
+    <api:opaque name="sxml_host_stylesheet"/>
+    <api:opaque name="sxml_host_value"/>
+    <api:enum name="sxml_status" strip-prefix="SXML_STATUS_" header="include/sxml/status.h">
+      <api:constant name="SXML_STATUS_OK" value="0" label="ok">The operation succeeded.</api:constant>
+      <api:constant name="SXML_STATUS_INVALID_ARGUMENT" value="1" label="invalid-argument">An argument violated the function's preconditions.</api:constant>
+      <api:constant name="SXML_STATUS_INSUFFICIENT_MEMORY" value="2" label="insufficient-memory">Caller-provided memory is smaller than required.</api:constant>
+      <api:constant name="SXML_STATUS_MISALIGNED_MEMORY" value="3" label="misaligned-memory">Caller-provided memory does not meet alignment requirements.</api:constant>
+      <api:constant name="SXML_STATUS_CAPACITY_EXCEEDED" value="4" label="capacity-exceeded">A fixed-capacity buffer or table was exhausted.</api:constant>
+      <api:constant name="SXML_STATUS_LIMIT_EXCEEDED" value="5" label="limit-exceeded">A configured safety limit (such as evaluation step count or nesting depth) was reached.</api:constant>
+      <api:constant name="SXML_STATUS_OUT_OF_MEMORY" value="6" label="out-of-memory">The processor's allocator could not satisfy an allocation.</api:constant>
+      <api:constant name="SXML_STATUS_ARITHMETIC_OVERFLOW" value="7" label="arithmetic-overflow">A size calculation overflowed.</api:constant>
+      <api:constant name="SXML_STATUS_INDEX_OUT_OF_RANGE" value="8" label="index-out-of-range">An index exceeded the valid range.</api:constant>
+      <api:constant name="SXML_STATUS_UNEXPECTED_END_OF_INPUT" value="9" label="unexpected-end-of-input">Input ended before a construct was complete.</api:constant>
+      <api:constant name="SXML_STATUS_MALFORMED_INPUT" value="10" label="malformed-input">Input was not well-formed XML, EXI, or schema syntax.</api:constant>
+      <api:constant name="SXML_STATUS_INVALID_UTF8" value="11" label="invalid-utf8">Input bytes were not valid UTF-8.</api:constant>
+      <api:constant name="SXML_STATUS_UNSUPPORTED_FEATURE" value="12" label="unsupported-feature">The operation needs an optional feature or schema that is not enabled.</api:constant>
+      <api:constant name="SXML_STATUS_INPUT_OUTPUT_FAILED" value="13" label="input-output-failed">A host resolver, output writer, or byte reader reported failure or threw an exception.</api:constant>
+      <api:constant name="SXML_STATUS_STATIC_ERROR" value="14" label="static-error">A static compilation error occurred in XPath, XQuery, XSLT, XSD, or Schematron.</api:constant>
+      <api:constant name="SXML_STATUS_DYNAMIC_ERROR" value="15" label="dynamic-error">A dynamic runtime error occurred during evaluation or transformation.</api:constant>
+      <api:constant name="SXML_STATUS_TYPE_ERROR" value="16" label="type-error">A static or dynamic XDM type mismatch occurred.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_resource_kind" strip-prefix="SXML_RESOURCE_KIND_" header="include/sxml/processor.h">
+      <api:constant name="SXML_RESOURCE_KIND_XML_DOCUMENT" value="0" label="xml-document">An XML document for fn:doc, fn:doc-available, fn:document, xsl:source-document, or Schematron includes.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_TEXT" value="1" label="text">A text resource for fn:unparsed-text, fn:unparsed-text-lines, or fn:json-doc.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_BINARY" value="2" label="binary">A binary resource for fn:unparsed-binary.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_COLLECTION" value="3" label="collection">A document or item collection for fn:collection.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_URI_COLLECTION" value="4" label="uri-collection">A sequence of URIs for fn:uri-collection.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_XQUERY_MODULE" value="5" label="xquery-module">An XQuery library module resolved for import module.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_XSLT_MODULE" value="6" label="xslt-module">An XSLT stylesheet module resolved for xsl:include or xsl:import.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_XSLT_PACKAGE" value="7" label="xslt-package">An XSLT package resolved for xsl:use-package.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_SCHEMA_DOCUMENT" value="8" label="schema-document">An XSD schema document resolved for xs:include, xs:import, or import schema.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_EXTERNAL_ENTITY" value="9" label="external-entity">An external DTD subset or external entity referenced by an XML document.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_TIMEZONE_DATA" value="10" label="timezone-data">An IANA TZif zone file or zone table under urn:sxml:timezone-data:.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_COLLATION_DATA" value="11" label="collation-data">The Unicode DUCET or CLDR collation table for UCA collations.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_LOCALE_DATA" value="12" label="locale-data">A Unicode CLDR locale or RBNF file under urn:sxml:locale-data:.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_FULL_TEXT_STOP_WORDS" value="13" label="full-text-stop-words">A stop-word list resolved for XQuery Full Text.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_FULL_TEXT_THESAURUS" value="14" label="full-text-thesaurus">A thesaurus document resolved for XQuery Full Text.</api:constant>
+      <api:constant name="SXML_RESOURCE_KIND_EXI_SCHEMA" value="15" label="exi-schema">An XML Schema document identified by an EXI stream's schemaId.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_resource_form" strip-prefix="SXML_RESOURCE_FORM_" header="include/sxml/processor.h">
+      <api:constant name="SXML_RESOURCE_FORM_NONE" value="0" label="none">The resource is not available.</api:constant>
+      <api:constant name="SXML_RESOURCE_FORM_BYTES" value="1" label="bytes">The resource is supplied whole as bytes allocated on the requesting processor.</api:constant>
+      <api:constant name="SXML_RESOURCE_FORM_DOCUMENT_NODE" value="2" label="document-node">The resource is a pre-parsed document node (C API only).</api:constant>
+      <api:constant name="SXML_RESOURCE_FORM_SEQUENCE" value="3" label="sequence">The resource is an XDM sequence (C API only).</api:constant>
+      <api:constant name="SXML_RESOURCE_FORM_BYTE_READER" value="4" label="byte-reader">The XML document is delivered incrementally through the processor's byte reader.</api:constant>
+      <api:constant name="SXML_RESOURCE_FORM_COLLECTION_MEMBERS" value="5" label="collection-members">The resource is a list of collection members (C API only).</api:constant>
+    </api:enum>
+    <api:enum name="sxml_source_location_policy" strip-prefix="SXML_SOURCE_LOCATION_POLICY_" header="include/sxml/processor.h">
+      <api:constant name="SXML_SOURCE_LOCATION_POLICY_AUTOMATIC" value="0" label="automatic">Keep source locations when features such as Schematron or validation need them.</api:constant>
+      <api:constant name="SXML_SOURCE_LOCATION_POLICY_ALWAYS" value="1" label="always">Always record line and column numbers on parsed nodes.</api:constant>
+      <api:constant name="SXML_SOURCE_LOCATION_POLICY_NEVER" value="2" label="never">Never record line and column numbers on parsed nodes.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_xslt_invocation_kind" strip-prefix="SXML_XSLT_INVOCATION_KIND_" header="include/sxml/xslt.h">
+      <api:constant name="SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES" value="0" label="apply-templates">Invoke the stylesheet by applying templates to the initial match selection or streamed source.</api:constant>
+      <api:constant name="SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE" value="1" label="call-template">Invoke a named initial template (or xsl:initial-template).</api:constant>
+      <api:constant name="SXML_XSLT_INVOCATION_KIND_CALL_FUNCTION" value="2" label="call-function">Invoke a public stylesheet function with positional arguments.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_xslt_result_delivery" strip-prefix="SXML_XSLT_RESULT_DELIVERY_" header="include/sxml/xslt.h">
+      <api:constant name="SXML_XSLT_RESULT_DELIVERY_DEFAULT" value="0" label="default">Deliver serialized output when applying templates or calling a template, raw value for functions.</api:constant>
+      <api:constant name="SXML_XSLT_RESULT_DELIVERY_RAW" value="1" label="raw">Return the raw XDM result sequence without wrapping in a document node.</api:constant>
+      <api:constant name="SXML_XSLT_RESULT_DELIVERY_TREE" value="2" label="tree">Return the result as a constructed XDM document node.</api:constant>
+      <api:constant name="SXML_XSLT_RESULT_DELIVERY_SERIALIZED" value="3" label="serialized">Serialize the result into the processor output buffer or configured output writer.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_validation_mode" strip-prefix="SXML_VALIDATION_MODE_" header="include/sxml/schema.h">
+      <api:constant name="SXML_VALIDATION_MODE_STRICT" value="0" label="strict">Require a matching global element declaration or governing type.</api:constant>
+      <api:constant name="SXML_VALIDATION_MODE_LAX" value="1" label="lax">Validate when a declaration is found; otherwise mark validity not-known.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_validity" strip-prefix="SXML_VALIDITY_" header="include/sxml/schema.h">
+      <api:constant name="SXML_VALIDITY_VALID" value="0" label="valid">The document or node satisfied the schema.</api:constant>
+      <api:constant name="SXML_VALIDITY_INVALID" value="1" label="invalid">The document or node violated one or more schema constraints.</api:constant>
+      <api:constant name="SXML_VALIDITY_NOT_KNOWN" value="2" label="not-known">No declaration governed the root in lax mode.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_exi_alignment" strip-prefix="SXML_EXI_ALIGNMENT_" header="include/sxml/exi.h">
+      <api:constant name="SXML_EXI_ALIGNMENT_BIT_PACKED" value="0" label="bit-packed">Pack events at bit granularity for compact streams.</api:constant>
+      <api:constant name="SXML_EXI_ALIGNMENT_BYTE_ALIGNMENT" value="1" label="byte-alignment">Align each event to a byte boundary.</api:constant>
+      <api:constant name="SXML_EXI_ALIGNMENT_PRE_COMPRESSION" value="2" label="pre-compression">Reorder channels for external compression without applying DEFLATE.</api:constant>
+      <api:constant name="SXML_EXI_ALIGNMENT_COMPRESSION" value="3" label="compression">Apply EXI channel reordering and DEFLATE compression.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_host_output_event_kind" strip-prefix="SXML_HOST_OUTPUT_EVENT_KIND_">
+      <api:constant name="SXML_HOST_OUTPUT_EVENT_KIND_BYTES" value="0" label="bytes">A chunk of bytes belonging to the current principal output or open result document.</api:constant>
+      <api:constant name="SXML_HOST_OUTPUT_EVENT_KIND_RESULT_DOCUMENT_OPENED" value="1" label="result-document-opened">A serialized xsl:result-document begins; bytes holds its absolute URI.</api:constant>
+      <api:constant name="SXML_HOST_OUTPUT_EVENT_KIND_RESULT_DOCUMENT_CLOSED" value="2" label="result-document-closed">The current xsl:result-document ended; is_abandoned is nonzero if the transform failed.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_host_side_result_kind" strip-prefix="SXML_HOST_SIDE_RESULT_KIND_">
+      <api:constant name="SXML_HOST_SIDE_RESULT_KIND_UPDATED_TREE" value="0" label="updated-tree">An original root and updated root produced by an XQuery Update expression.</api:constant>
+      <api:constant name="SXML_HOST_SIDE_RESULT_KIND_PUT_DOCUMENT" value="1" label="put-document">A document and optional serialization parameters produced by fn:put.</api:constant>
+      <api:constant name="SXML_HOST_SIDE_RESULT_KIND_RESULT_DOCUMENT" value="2" label="result-document">A secondary document produced by xsl:result-document.</api:constant>
+      <api:constant name="SXML_HOST_SIDE_RESULT_KIND_MESSAGE" value="3" label="message">A diagnostic from xsl:message, xsl:assert, fn:message, or fn:trace.</api:constant>
+      <api:constant name="SXML_HOST_SIDE_RESULT_KIND_SCHEMA_REPORT" value="4" label="schema-report">A compile or validation diagnostic from XSD, XSLT, or Schematron.</api:constant>
+    </api:enum>
+    <api:record name="sxml_host_binding" kind="struct">
+      <api:field name="name" type="sxml_host_name">name (sxml_host_name).</api:field>
+      <api:field name="value" type="const sxml_host_value *">value (const sxml_host_value *).</api:field>
+    </api:record>
+    <api:record name="sxml_host_binding_list" kind="struct">
+      <api:field name="bindings" type="const sxml_host_binding *">bindings (const sxml_host_binding *).</api:field>
+      <api:field name="binding_count" type="size_t">binding_count (size_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_byte_reader" kind="struct">
+      <api:field name="state" type="void *">state (void *).</api:field>
+      <api:field name="read" type="uint32_t (*)(void *, sxml_host_read_request *)">read (uint32_t (*)(void *, sxml_host_read_request *)).</api:field>
+      <api:field name="release" type="void (*)(void *, uint32_t)">release (void (*)(void *, uint32_t)).</api:field>
+    </api:record>
+    <api:record name="sxml_host_compile_request" kind="struct">
+      <api:field name="expression_text" type="sxml_byte_view">expression_text (sxml_byte_view).</api:field>
+      <api:field name="static_base_uri" type="sxml_byte_view">static_base_uri (sxml_byte_view).</api:field>
+      <api:field name="namespaces" type="const sxml_host_namespace *">namespaces (const sxml_host_namespace *).</api:field>
+      <api:field name="namespace_count" type="size_t">namespace_count (size_t).</api:field>
+      <api:field name="variables" type="const sxml_host_variable *">variables (const sxml_host_variable *).</api:field>
+      <api:field name="variable_count" type="size_t">variable_count (size_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_error" kind="struct">
+      <api:field name="status" type="uint32_t" enum="sxml_status">status (uint32_t).</api:field>
+      <api:field name="status_name" type="sxml_byte_view" lifetime="until-next-processor-call">status_name (sxml_byte_view).</api:field>
+      <api:field name="code_namespace_uri" type="sxml_byte_view" lifetime="until-next-processor-call">code_namespace_uri (sxml_byte_view).</api:field>
+      <api:field name="code_local_name" type="sxml_byte_view" lifetime="until-next-processor-call">code_local_name (sxml_byte_view).</api:field>
+      <api:field name="code_namespace_prefix" type="sxml_byte_view" lifetime="until-next-processor-call">code_namespace_prefix (sxml_byte_view).</api:field>
+      <api:field name="description" type="sxml_byte_view" lifetime="until-next-processor-call">description (sxml_byte_view).</api:field>
+      <api:field name="source_name" type="sxml_byte_view" lifetime="until-next-processor-call">source_name (sxml_byte_view).</api:field>
+      <api:field name="line_number" type="uint32_t">line_number (uint32_t).</api:field>
+      <api:field name="column_number" type="uint32_t">column_number (uint32_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_evaluate_request" kind="struct">
+      <api:field name="context_value" type="const sxml_host_value *">context_value (const sxml_host_value *).</api:field>
+      <api:field name="variable_values" type="const sxml_host_value *const *">variable_values (const sxml_host_value *const *).</api:field>
+      <api:field name="variable_value_count" type="size_t">variable_value_count (size_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_exi_encode_request" kind="struct">
+      <api:field name="node" type="const sxml_host_value *">node (const sxml_host_value *).</api:field>
+      <api:field name="options" type="sxml_host_exi_options">options (sxml_host_exi_options).</api:field>
+      <api:field name="includes_cookie" type="uint32_t">includes_cookie (uint32_t).</api:field>
+      <api:field name="includes_options" type="uint32_t">includes_options (uint32_t).</api:field>
+      <api:field name="is_canonical" type="uint32_t">is_canonical (uint32_t).</api:field>
+      <api:field name="includes_schema_identifier" type="uint32_t">includes_schema_identifier (uint32_t).</api:field>
+      <api:field name="omits_options_document" type="uint32_t">omits_options_document (uint32_t).</api:field>
+      <api:field name="uses_utc_time" type="uint32_t">uses_utc_time (uint32_t).</api:field>
+      <api:field name="self_contained_names" type="const sxml_byte_view *">self_contained_names (const sxml_byte_view *).</api:field>
+      <api:field name="self_contained_name_count" type="uint32_t">self_contained_name_count (uint32_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_exi_options" kind="struct">
+      <api:field name="alignment" type="uint32_t" enum="sxml_exi_alignment">alignment (uint32_t).</api:field>
+      <api:field name="preserves_comments" type="uint32_t">preserves_comments (uint32_t).</api:field>
+      <api:field name="preserves_processing_instructions" type="uint32_t">preserves_processing_instructions (uint32_t).</api:field>
+      <api:field name="preserves_dtd" type="uint32_t">preserves_dtd (uint32_t).</api:field>
+      <api:field name="preserves_prefixes" type="uint32_t">preserves_prefixes (uint32_t).</api:field>
+      <api:field name="preserves_lexical_values" type="uint32_t">preserves_lexical_values (uint32_t).</api:field>
+      <api:field name="is_fragment" type="uint32_t">is_fragment (uint32_t).</api:field>
+      <api:field name="is_strict" type="uint32_t">is_strict (uint32_t).</api:field>
+      <api:field name="allows_self_contained" type="uint32_t">allows_self_contained (uint32_t).</api:field>
+      <api:field name="has_block_size" type="uint32_t">has_block_size (uint32_t).</api:field>
+      <api:field name="block_size" type="uint32_t">block_size (uint32_t).</api:field>
+      <api:field name="has_value_max_length" type="uint32_t">has_value_max_length (uint32_t).</api:field>
+      <api:field name="value_max_length" type="uint32_t">value_max_length (uint32_t).</api:field>
+      <api:field name="has_value_partition_capacity" type="uint32_t">has_value_partition_capacity (uint32_t).</api:field>
+      <api:field name="value_partition_capacity" type="uint32_t">value_partition_capacity (uint32_t).</api:field>
+      <api:field name="schema" type="const sxml_host_schema *">schema (const sxml_host_schema *).</api:field>
+    </api:record>
+    <api:record name="sxml_host_exi_parse_request" kind="struct">
+      <api:field name="input" type="sxml_byte_view">input (sxml_byte_view).</api:field>
+      <api:field name="document_uri" type="sxml_byte_view">document_uri (sxml_byte_view).</api:field>
+      <api:field name="options" type="sxml_host_exi_options">options (sxml_host_exi_options).</api:field>
+    </api:record>
+    <api:record name="sxml_host_name" kind="struct">
+      <api:field name="namespace_uri" type="sxml_byte_view">namespace_uri (sxml_byte_view).</api:field>
+      <api:field name="local_name" type="sxml_byte_view">local_name (sxml_byte_view).</api:field>
+    </api:record>
+    <api:record name="sxml_host_namespace" kind="struct">
+      <api:field name="namespace_prefix" type="sxml_byte_view">namespace_prefix (sxml_byte_view).</api:field>
+      <api:field name="namespace_uri" type="sxml_byte_view">namespace_uri (sxml_byte_view).</api:field>
+    </api:record>
+    <api:record name="sxml_host_output_configuration" kind="struct">
+      <api:field name="writer" type="sxml_host_output_writer">writer (sxml_host_output_writer).</api:field>
+      <api:field name="chunk_byte_count" type="uint32_t">chunk_byte_count (uint32_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_output_event" kind="struct">
+      <api:field name="output_event_kind" type="uint32_t" enum="sxml_host_output_event_kind">output_event_kind (uint32_t).</api:field>
+      <api:field name="bytes" type="sxml_byte_view">bytes (sxml_byte_view).</api:field>
+      <api:field name="is_abandoned" type="uint32_t">is_abandoned (uint32_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_output_writer" kind="struct">
+      <api:field name="state" type="void *">state (void *).</api:field>
+      <api:field name="write" type="uint32_t (*)(void *, const sxml_host_output_event *)">write (uint32_t (*)(void *, const sxml_host_output_event *)).</api:field>
+    </api:record>
+    <api:record name="sxml_host_parse_request" kind="struct">
+      <api:field name="input" type="sxml_byte_view">input (sxml_byte_view).</api:field>
+      <api:field name="document_uri" type="sxml_byte_view">document_uri (sxml_byte_view).</api:field>
+    </api:record>
+    <api:record name="sxml_host_processor_configuration" kind="struct">
+      <api:field name="failing_allocation_number" type="uint32_t">failing_allocation_number (uint32_t).</api:field>
+      <api:field name="feature_mask" type="uint32_t">feature_mask (uint32_t).</api:field>
+      <api:field name="resolver" type="sxml_host_resolver">resolver (sxml_host_resolver).</api:field>
+      <api:field name="source_code_languages" type="sxml_source_code_language_view">source_code_languages (sxml_source_code_language_view).</api:field>
+      <api:field name="maximum_evaluation_step_count" type="uint64_t">maximum_evaluation_step_count (uint64_t).</api:field>
+      <api:field name="source_location_policy" type="sxml_source_location_policy">source_location_policy (sxml_source_location_policy).</api:field>
+    </api:record>
+    <api:record name="sxml_host_query_compile_request" kind="struct">
+      <api:field name="query_text" type="sxml_byte_view">query_text (sxml_byte_view).</api:field>
+      <api:field name="static_base_uri" type="sxml_byte_view">static_base_uri (sxml_byte_view).</api:field>
+      <api:field name="namespaces" type="const sxml_host_namespace *">namespaces (const sxml_host_namespace *).</api:field>
+      <api:field name="namespace_count" type="size_t">namespace_count (size_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_query_evaluate_request" kind="struct">
+      <api:field name="context_value" type="const sxml_host_value *">context_value (const sxml_host_value *).</api:field>
+      <api:field name="variables" type="sxml_host_binding_list">variables (sxml_host_binding_list).</api:field>
+      <api:field name="accepts_put_documents" type="uint32_t">accepts_put_documents (uint32_t).</api:field>
+      <api:field name="side_results" type="sxml_host_side_result_list">side_results (sxml_host_side_result_list).</api:field>
+    </api:record>
+    <api:record name="sxml_host_read_request" kind="struct">
+      <api:field name="reader_identifier" type="uint32_t">reader_identifier (uint32_t).</api:field>
+      <api:field name="buffer" type="sxml_memory_view">buffer (sxml_memory_view).</api:field>
+      <api:field name="byte_count" type="uint32_t">byte_count (uint32_t).</api:field>
+      <api:field name="is_end" type="uint32_t">is_end (uint32_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_resolver" kind="struct">
+      <api:field name="state" type="void *">state (void *).</api:field>
+      <api:field name="resolve" type="uint32_t (*)(void *, const sxml_host_resource_request *, sxml_host_resource *)">resolve (uint32_t (*)(void *, const sxml_host_resource_request *, sxml_host_resource *)).</api:field>
+    </api:record>
+    <api:record name="sxml_host_resource" kind="struct">
+      <api:field name="resource_form" type="uint32_t" enum="sxml_resource_form">resource_form (uint32_t).</api:field>
+      <api:field name="content" type="sxml_byte_view" lifetime="owned">content (sxml_byte_view).</api:field>
+      <api:field name="reader_identifier" type="uint32_t">reader_identifier (uint32_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_resource_request" kind="struct">
+      <api:field name="resource_kind" type="uint32_t" enum="sxml_resource_kind">resource_kind (uint32_t).</api:field>
+      <api:field name="uri_reference" type="sxml_byte_view">uri_reference (sxml_byte_view).</api:field>
+      <api:field name="absolute_uri" type="sxml_byte_view">absolute_uri (sxml_byte_view).</api:field>
+      <api:field name="processor" type="sxml_host_processor *">processor (sxml_host_processor *).</api:field>
+    </api:record>
+    <api:record name="sxml_host_schema_compile_request" kind="struct">
+      <api:field name="documents" type="const sxml_host_schema_document *">documents (const sxml_host_schema_document *).</api:field>
+      <api:field name="document_count" type="size_t">document_count (size_t).</api:field>
+      <api:field name="base_uri" type="sxml_byte_view">base_uri (sxml_byte_view).</api:field>
+      <api:field name="side_results" type="sxml_host_side_result_list">side_results (sxml_host_side_result_list).</api:field>
+    </api:record>
+    <api:record name="sxml_host_schema_document" kind="struct">
+      <api:field name="text" type="sxml_byte_view">text (sxml_byte_view).</api:field>
+      <api:field name="uri" type="sxml_byte_view">uri (sxml_byte_view).</api:field>
+    </api:record>
+    <api:record name="sxml_host_schematron_compile_request" kind="struct">
+      <api:field name="text" type="sxml_byte_view">text (sxml_byte_view).</api:field>
+      <api:field name="uri" type="sxml_byte_view">uri (sxml_byte_view).</api:field>
+      <api:field name="base_uri" type="sxml_byte_view">base_uri (sxml_byte_view).</api:field>
+      <api:field name="phase" type="sxml_byte_view">phase (sxml_byte_view).</api:field>
+      <api:field name="parameters" type="const sxml_host_schematron_parameter *">parameters (const sxml_host_schematron_parameter *).</api:field>
+      <api:field name="parameter_count" type="size_t">parameter_count (size_t).</api:field>
+      <api:field name="side_results" type="sxml_host_side_result_list">side_results (sxml_host_side_result_list).</api:field>
+    </api:record>
+    <api:record name="sxml_host_schematron_description" kind="struct">
+      <api:field name="title" type="sxml_byte_view" lifetime="for-owner-life">title (sxml_byte_view).</api:field>
+      <api:field name="schema_version" type="sxml_byte_view" lifetime="for-owner-life">schema_version (sxml_byte_view).</api:field>
+      <api:field name="schematron_edition" type="sxml_byte_view" lifetime="for-owner-life">schematron_edition (sxml_byte_view).</api:field>
+      <api:field name="query_binding" type="sxml_byte_view" lifetime="for-owner-life">query_binding (sxml_byte_view).</api:field>
+      <api:field name="phase" type="sxml_byte_view" lifetime="for-owner-life">phase (sxml_byte_view).</api:field>
+    </api:record>
+    <api:record name="sxml_host_schematron_parameter" kind="struct">
+      <api:field name="name" type="sxml_byte_view">name (sxml_byte_view).</api:field>
+      <api:field name="value" type="sxml_byte_view">value (sxml_byte_view).</api:field>
+    </api:record>
+    <api:record name="sxml_host_schematron_validate_request" kind="struct">
+      <api:field name="node" type="const sxml_host_value *">node (const sxml_host_value *).</api:field>
+      <api:field name="text" type="sxml_byte_view">text (sxml_byte_view).</api:field>
+      <api:field name="document_uri" type="sxml_byte_view">document_uri (sxml_byte_view).</api:field>
+      <api:field name="reports_fired_rules" type="uint32_t">reports_fired_rules (uint32_t).</api:field>
+      <api:field name="writes_svrl" type="uint32_t">writes_svrl (uint32_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_serialize_request" kind="struct">
+      <api:field name="value" type="const sxml_host_value *">value (const sxml_host_value *).</api:field>
+      <api:field name="options" type="const sxml_host_value *">options (const sxml_host_value *).</api:field>
+    </api:record>
+    <api:record name="sxml_host_side_result" kind="struct">
+      <api:field name="side_result_kind" type="uint32_t" enum="sxml_host_side_result_kind">side_result_kind (uint32_t).</api:field>
+      <api:field name="uri" type="sxml_byte_view" lifetime="until-next-processor-call">uri (sxml_byte_view).</api:field>
+      <api:field name="text" type="sxml_byte_view" lifetime="until-next-processor-call">text (sxml_byte_view).</api:field>
+      <api:field name="code" type="sxml_byte_view" lifetime="until-next-processor-call">code (sxml_byte_view).</api:field>
+      <api:field name="first_value" type="sxml_host_value *" lifetime="owned">first_value (sxml_host_value *).</api:field>
+      <api:field name="second_value" type="sxml_host_value *" lifetime="owned">second_value (sxml_host_value *).</api:field>
+      <api:field name="line_number" type="uint32_t">line_number (uint32_t).</api:field>
+      <api:field name="column_number" type="uint32_t">column_number (uint32_t).</api:field>
+      <api:field name="is_terminating" type="uint32_t">is_terminating (uint32_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_side_result_list" kind="struct">
+      <api:field name="side_results" type="const sxml_host_side_result *">side_results (const sxml_host_side_result *).</api:field>
+      <api:field name="side_result_count" type="size_t">side_result_count (size_t).</api:field>
+    </api:record>
+    <api:record name="sxml_host_stylesheet_compile_request" kind="struct">
+      <api:field name="stylesheet_text" type="sxml_byte_view">stylesheet_text (sxml_byte_view).</api:field>
+      <api:field name="static_base_uri" type="sxml_byte_view">static_base_uri (sxml_byte_view).</api:field>
+      <api:field name="static_parameters" type="sxml_host_binding_list">static_parameters (sxml_host_binding_list).</api:field>
+    </api:record>
+    <api:record name="sxml_host_transform_request" kind="struct">
+      <api:field name="global_context_item" type="const sxml_host_value *">global_context_item (const sxml_host_value *).</api:field>
+      <api:field name="initial_match_selection" type="const sxml_host_value *">initial_match_selection (const sxml_host_value *).</api:field>
+      <api:field name="stylesheet_parameters" type="sxml_host_binding_list">stylesheet_parameters (sxml_host_binding_list).</api:field>
+      <api:field name="template_parameters" type="sxml_host_binding_list">template_parameters (sxml_host_binding_list).</api:field>
+      <api:field name="tunnel_parameters" type="sxml_host_binding_list">tunnel_parameters (sxml_host_binding_list).</api:field>
+      <api:field name="function_arguments" type="const sxml_host_value *const *">function_arguments (const sxml_host_value *const *).</api:field>
+      <api:field name="function_argument_count" type="size_t">function_argument_count (size_t).</api:field>
+      <api:field name="base_output_uri" type="sxml_byte_view">base_output_uri (sxml_byte_view).</api:field>
+      <api:field name="serialization_options" type="const sxml_host_value *">serialization_options (const sxml_host_value *).</api:field>
+      <api:field name="initial_mode" type="sxml_host_name">initial_mode (sxml_host_name).</api:field>
+      <api:field name="initial_template" type="sxml_host_name">initial_template (sxml_host_name).</api:field>
+      <api:field name="initial_function" type="sxml_host_name">initial_function (sxml_host_name).</api:field>
+      <api:field name="invocation_kind" type="uint32_t" enum="sxml_xslt_invocation_kind">invocation_kind (uint32_t).</api:field>
+      <api:field name="result_delivery" type="uint32_t" enum="sxml_xslt_result_delivery">result_delivery (uint32_t).</api:field>
+      <api:field name="result_document_delivery" type="uint32_t" enum="sxml_xslt_result_delivery">result_document_delivery (uint32_t).</api:field>
+      <api:field name="selects_unnamed_mode" type="uint32_t">selects_unnamed_mode (uint32_t).</api:field>
+      <api:field name="side_results" type="sxml_host_side_result_list">side_results (sxml_host_side_result_list).</api:field>
+      <api:field name="streamed_source_uri" type="sxml_byte_view">streamed_source_uri (sxml_byte_view).</api:field>
+    </api:record>
+    <api:record name="sxml_host_validate_request" kind="struct">
+      <api:field name="node" type="const sxml_host_value *">node (const sxml_host_value *).</api:field>
+      <api:field name="text" type="sxml_byte_view">text (sxml_byte_view).</api:field>
+      <api:field name="document_uri" type="sxml_byte_view">document_uri (sxml_byte_view).</api:field>
+      <api:field name="validation_mode" type="uint32_t" enum="sxml_validation_mode">validation_mode (uint32_t).</api:field>
+      <api:field name="governing_type" type="sxml_host_name">governing_type (sxml_host_name).</api:field>
+      <api:field name="validity" type="uint32_t" enum="sxml_validity">validity (uint32_t).</api:field>
+      <api:field name="side_results" type="sxml_host_side_result_list">side_results (sxml_host_side_result_list).</api:field>
+    </api:record>
+    <api:record name="sxml_host_variable" kind="struct">
+      <api:field name="namespace_uri" type="sxml_byte_view">namespace_uri (sxml_byte_view).</api:field>
+      <api:field name="local_name" type="sxml_byte_view">local_name (sxml_byte_view).</api:field>
+    </api:record>
+  </types>
+  <operations>
+    <api:operation name="sxml_host_allocate" returns="void *" tier="c-low-level" group="memory" receiver="processor">
+      <summary>Allocate aligned scratch or resolver-response bytes from the processor's counting allocator.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="byte_count" type="size_t" direction="in">byte_count (size_t).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_compile" returns="sxml_host_expression *" tier="core" group="xpath" receiver="processor">
+      <summary>Compile an XPath 4.0 expression with static namespaces (merged with enabled feature defaults) and declared external variables.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="request" type="const sxml_host_compile_request *" direction="in">request (const sxml_host_compile_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_compile_reports_of" returns="const sxml_host_side_result_list *" tier="core" group="xslt" receiver="processor">
+      <summary>Return every diagnostic report collected during the most recent stylesheet compilation.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_error_of" returns="const sxml_host_error *" tier="core" group="lifecycle" receiver="processor">
+      <summary>Return the flat error record from the processor's most recent failed operation; valid until the next call.</summary>
+      <api:param name="processor" type="const sxml_host_processor *" direction="in">processor (const sxml_host_processor *).</api:param>
+      <api:details>
+        <h:p>Every pointer inside the returned sxml_host_error points into the processor's error scratch area and remains valid only until the next call on the same processor.</h:p>
+      </api:details>
+    </api:operation>
+    <api:operation name="sxml_host_evaluate" returns="sxml_host_value *" tier="core" group="xpath" receiver="expression">
+      <summary>Evaluate a compiled XPath 4.0 expression against an optional context value and positional variable values.</summary>
+      <api:param name="expression" type="sxml_host_expression *" direction="in">expression (sxml_host_expression *).</api:param>
+      <api:param name="request" type="const sxml_host_evaluate_request *" direction="in">request (const sxml_host_evaluate_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_exi_encode" returns="uint32_t" tier="core" group="exi" receiver="processor">
+      <summary>Encode an XML document or element node as an EXI 1.0 stream into processor output.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="request" type="const sxml_host_exi_encode_request *" direction="in">request (const sxml_host_exi_encode_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_exi_parse" returns="sxml_host_value *" tier="core" group="exi" receiver="processor">
+      <summary>Decode an EXI 1.0 stream into an owned document-node value handle.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="request" type="const sxml_host_exi_parse_request *" direction="in">request (const sxml_host_exi_parse_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_expression_destroy" returns="void" tier="core" group="xpath" receiver="expression">
+      <summary>Destroy a compiled XPath 4.0 expression handle.</summary>
+      <api:param name="expression" type="sxml_host_expression *" direction="in">expression (sxml_host_expression *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_feature_count" returns="uint32_t" tier="core" group="lifecycle">
+      <summary>Return the number of optional features linked into this host build.</summary>
+    </api:operation>
+    <api:operation name="sxml_host_feature_name_byte_count" returns="uint32_t" tier="core" group="lifecycle">
+      <summary>Return the byte length of an optional feature's name by index.</summary>
+      <api:param name="feature_index" type="uint32_t" direction="in">feature_index (uint32_t).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_feature_name_bytes" returns="const uint8_t *" tier="core" group="lifecycle">
+      <summary>Return the ASCII name bytes of an optional feature by index.</summary>
+      <api:param name="feature_index" type="uint32_t" direction="in">feature_index (uint32_t).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_features" returns="sxml_optional_feature_view" tier="c-low-level" group="lifecycle">
+      <summary>Return the static view of optional features linked into this host build.</summary>
+    </api:operation>
+    <api:operation name="sxml_host_live_allocation_count" returns="uint32_t" tier="c-low-level" group="memory" receiver="processor">
+      <summary>Return the number of live allocations currently held by the processor's allocator.</summary>
+      <api:param name="processor" type="const sxml_host_processor *" direction="in">processor (const sxml_host_processor *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_output_of" returns="const sxml_byte_view *" tier="core" group="values" receiver="processor">
+      <summary>Return the serialized byte view from the processor's most recent serialization or EXI encode; valid until the next call.</summary>
+      <api:param name="processor" type="const sxml_host_processor *" direction="in">processor (const sxml_host_processor *).</api:param>
+      <api:details>
+        <h:p>The returned byte slice is borrowed from the processor's output buffer and is overwritten by the next serialization, EXI encode, or Schematron validation on the same processor.</h:p>
+      </api:details>
+    </api:operation>
+    <api:operation name="sxml_host_parse" returns="sxml_host_value *" tier="core" group="values" receiver="processor">
+      <summary>Parse an XML document into an owned document-node value handle.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="request" type="const sxml_host_parse_request *" direction="in">request (const sxml_host_parse_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_processor_create" returns="sxml_host_processor *" tier="core" group="lifecycle">
+      <summary>Create a processor handle with the configured optional features, resolver, limits, and location policy.</summary>
+      <api:param name="configuration" type="const sxml_host_processor_configuration *" direction="in">configuration (const sxml_host_processor_configuration *).</api:param>
+      <api:details>
+        <h:p>A processor starts with zero live allocations beyond its own arena. Optional features (such as graph, lex, exi, or full-text) must be enabled by name in configuration-&gt;optional_features; enabling a feature automatically binds its default namespace prefixes in XPath, XQuery, and XSLT unless overridden.</h:p>
+      </api:details>
+    </api:operation>
+    <api:operation name="sxml_host_processor_destroy" returns="uint32_t" tier="core" group="lifecycle" receiver="processor">
+      <summary>Destroy a processor handle and return the count of any still-live allocations (0 when leak-free).</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:details>
+        <h:p>Release every value, expression, query, stylesheet, schema, and schematron handle created on this processor before calling destroy. The return value reports how many allocations remained live (0 when every handle was released cleanly).</h:p>
+      </api:details>
+    </api:operation>
+    <api:operation name="sxml_host_query_compile" returns="sxml_host_query *" tier="core" group="xquery" receiver="processor">
+      <summary>Compile an XQuery 4.0 main module, importing library modules through the processor's resolver.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="request" type="const sxml_host_query_compile_request *" direction="in">request (const sxml_host_query_compile_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_query_destroy" returns="void" tier="core" group="xquery" receiver="query">
+      <summary>Destroy a compiled XQuery 4.0 handle and its retained side results.</summary>
+      <api:param name="query" type="sxml_host_query *" direction="in">query (sxml_host_query *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_query_evaluate" returns="sxml_host_value *" tier="core" group="xquery" receiver="query">
+      <summary>Evaluate a compiled XQuery 4.0 query, returning the result value and populating side results (updates, fn:put documents, messages).</summary>
+      <api:param name="query" type="sxml_host_query *" direction="in">query (sxml_host_query *).</api:param>
+      <api:param name="request" type="sxml_host_query_evaluate_request *" direction="out">request (sxml_host_query_evaluate_request *).</api:param>
+      <api:details>
+        <h:p>Side results (updated trees from XQuery Update, fn:put documents, and fn:message/fn:trace diagnostics) are written into the request's side_results array; any non-null first_value or second_value handles are owned by the caller and must be released with sxml_host_value_release.</h:p>
+      </api:details>
+    </api:operation>
+    <api:operation name="sxml_host_query_is_updating" returns="uint32_t" tier="core" group="xquery" receiver="query">
+      <summary>Return 1 when the compiled query body is an XQuery Update expression, or 0 otherwise.</summary>
+      <api:param name="query" type="const sxml_host_query *" direction="in">query (const sxml_host_query *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_query_serialize" returns="uint32_t" tier="core" group="xquery" receiver="query">
+      <summary>Serialize a query result using the query's prolog output declarations into processor output.</summary>
+      <api:param name="query" type="sxml_host_query *" direction="in">query (sxml_host_query *).</api:param>
+      <api:param name="value" type="const sxml_host_value *" direction="in">value (const sxml_host_value *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_release" returns="void" tier="c-low-level" group="memory" receiver="processor">
+      <summary>Release memory previously allocated with sxml_host_allocate on this processor.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="memory" type="void *" direction="in">memory (void *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schema_compile" returns="uint32_t" tier="core" group="xsd" receiver="schema">
+      <summary>Compile one or more schema documents into the schema handle, recording every diagnostic as a side result.</summary>
+      <api:param name="schema" type="sxml_host_schema *" direction="in">schema (sxml_host_schema *).</api:param>
+      <api:param name="request" type="sxml_host_schema_compile_request *" direction="out">request (sxml_host_schema_compile_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schema_create" returns="sxml_host_schema *" tier="core" group="xsd" receiver="processor">
+      <summary>Create an uncompiled XSD 1.1 schema handle owned by the processor.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schema_destroy" returns="void" tier="core" group="xsd" receiver="schema">
+      <summary>Destroy an XSD 1.1 schema handle and its retained reports.</summary>
+      <api:param name="schema" type="sxml_host_schema *" direction="in">schema (sxml_host_schema *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schema_validate" returns="sxml_host_value *" tier="core" group="xsd" receiver="schema">
+      <summary>Validate an XML node or raw XML text against the compiled schema, returning the typed document copy, validity, and reports.</summary>
+      <api:param name="schema" type="sxml_host_schema *" direction="in">schema (sxml_host_schema *).</api:param>
+      <api:param name="request" type="sxml_host_validate_request *" direction="out">request (sxml_host_validate_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schematron_compile" returns="uint32_t" tier="core" group="schematron" receiver="schematron">
+      <summary>Compile an ISO Schematron schema for a phase and parameters, recording every compile error as a side result.</summary>
+      <api:param name="schematron" type="sxml_host_schematron *" direction="in">schematron (sxml_host_schematron *).</api:param>
+      <api:param name="request" type="sxml_host_schematron_compile_request *" direction="out">request (sxml_host_schematron_compile_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schematron_create" returns="sxml_host_schematron *" tier="core" group="schematron" receiver="processor">
+      <summary>Create an uncompiled ISO Schematron handle owned by the processor.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schematron_describe" returns="void" tier="core" group="schematron" receiver="schematron">
+      <summary>Populate borrowed views describing the compiled Schematron schema's title, edition, query binding, and active phase.</summary>
+      <api:param name="schematron" type="const sxml_host_schematron *" direction="in">schematron (const sxml_host_schematron *).</api:param>
+      <api:param name="description" type="sxml_host_schematron_description *" direction="out">description (sxml_host_schematron_description *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schematron_destroy" returns="void" tier="core" group="schematron" receiver="schematron">
+      <summary>Destroy an ISO Schematron handle.</summary>
+      <api:param name="schematron" type="sxml_host_schematron *" direction="in">schematron (sxml_host_schematron *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schematron_validate" returns="uint32_t" tier="core" group="schematron" receiver="schematron">
+      <summary>Validate a node or XML text with the compiled Schematron schema, writing the JSON findings report into processor output.</summary>
+      <api:param name="schematron" type="sxml_host_schematron *" direction="in">schematron (sxml_host_schematron *).</api:param>
+      <api:param name="request" type="const sxml_host_schematron_validate_request *" direction="in">request (const sxml_host_schematron_validate_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_serialize" returns="uint32_t" tier="core" group="values" receiver="processor">
+      <summary>Serialize a value handle using adaptive defaults or an fn:serialize options map into processor output.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="request" type="const sxml_host_serialize_request *" direction="in">request (const sxml_host_serialize_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_set_byte_reader" returns="uint32_t" tier="core" group="streaming" receiver="processor">
+      <summary>Install or clear a chunked byte reader used when the resolver answers with SXML_RESOURCE_FORM_BYTE_READER.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="reader" type="const sxml_host_byte_reader *" direction="in">reader (const sxml_host_byte_reader *).</api:param>
+      <api:details>
+        <h:p>When the resolver answers a resource request with SXML_RESOURCE_FORM_BYTE_READER, the processor pulls UTF-8 chunks through this callback until it receives zero bytes (EOF) or a failure status.</h:p>
+      </api:details>
+    </api:operation>
+    <api:operation name="sxml_host_set_output" returns="uint32_t" tier="core" group="streaming" receiver="processor">
+      <summary>Install or clear a chunked output writer for subsequent serializations and streamed XSLT result documents.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="configuration" type="const sxml_host_output_configuration *" direction="in">configuration (const sxml_host_output_configuration *).</api:param>
+      <api:details>
+        <h:p>When a chunked output writer is installed, serialization and streamed XSLT result documents deliver SXML_HOST_OUTPUT_EVENT_KIND_* events directly to the host instead of buffering the entire serialized output in memory.</h:p>
+      </api:details>
+    </api:operation>
+    <api:operation name="sxml_host_string" returns="sxml_host_value *" tier="core" group="values" receiver="processor">
+      <summary>Create an owned xs:string value handle after validating UTF-8 and XML 1.1 Char rules.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="text" type="const sxml_byte_view *" direction="in">text (const sxml_byte_view *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_stylesheet_compile" returns="sxml_host_stylesheet *" tier="core" group="xslt" receiver="processor">
+      <summary>Compile an XSLT 4.0 stylesheet with optional static parameters, resolving includes, imports, and packages through the resolver.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">processor (sxml_host_processor *).</api:param>
+      <api:param name="request" type="const sxml_host_stylesheet_compile_request *" direction="in">request (const sxml_host_stylesheet_compile_request *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_stylesheet_destroy" returns="void" tier="core" group="xslt" receiver="stylesheet">
+      <summary>Destroy a compiled XSLT 4.0 stylesheet handle.</summary>
+      <api:param name="stylesheet" type="sxml_host_stylesheet *" direction="in">stylesheet (sxml_host_stylesheet *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_stylesheet_transform" returns="sxml_host_value *" tier="core" group="xslt" receiver="stylesheet">
+      <summary>Run an XSLT 4.0 transformation (apply-templates, call-template, or call-function), returning the principal value and populating side results.</summary>
+      <api:param name="stylesheet" type="sxml_host_stylesheet *" direction="in">stylesheet (sxml_host_stylesheet *).</api:param>
+      <api:param name="request" type="sxml_host_transform_request *" direction="out">request (sxml_host_transform_request *).</api:param>
+      <api:details>
+        <h:p>Secondary documents produced by xsl:result-document, xsl:message diagnostics, and schema reports arrive as side_results unless streamed via sxml_host_set_output. Caller owns every returned value handle.</h:p>
+      </api:details>
+    </api:operation>
+    <api:operation name="sxml_host_value_release" returns="void" tier="core" group="values" receiver="value">
+      <summary>Release an owned XDM value handle.</summary>
+      <api:param name="value" type="sxml_host_value *" direction="in">value (sxml_host_value *).</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_version_text" returns="const char *" tier="core" group="lifecycle">
+      <summary>Return the NUL-terminated library version string.</summary>
+    </api:operation>
+  </operations>
+  <scenarios>
+    <scenario id="xpath-select-text">
+      <summary>Evaluate an XPath 4.0 path expression against a parsed document.</summary>
+      <document uri="http://example.org/order.xml">&lt;order id="42"&gt;&lt;item qty="2"&gt;bolt&lt;/item&gt;&lt;item qty="3"&gt;nut&lt;/item&gt;&lt;/order&gt;</document>
+      <xpath>sum(/order/item/@qty)</xpath>
+      <expect status="SXML_STATUS_OK" output="5"/>
+    </scenario>
+    <scenario id="xpath-static-error">
+      <summary>Report XPST0003 on malformed XPath syntax.</summary>
+      <xpath>1 +</xpath>
+      <expect status="SXML_STATUS_STATIC_ERROR" code="err:XPST0003"/>
+    </scenario>
+    <scenario id="xquery-flwor-map">
+      <summary>Evaluate an XQuery 4.0 FLWOR expression returning text.</summary>
+      <document uri="http://example.org/jobs.xml">&lt;jobs&gt;&lt;job status="done"&gt;a&lt;/job&gt;&lt;job status="queued"&gt;b&lt;/job&gt;&lt;job status="queued"&gt;c&lt;/job&gt;&lt;/jobs&gt;</document>
+      <xquery>declare option output:method "text"; string-join(for $j in /jobs/job[@status = "queued"] order by $j return string($j), ",")</xquery>
+      <expect status="SXML_STATUS_OK" output="b,c"/>
+    </scenario>
+    <scenario id="xquery-graph-toposort" features="graph">
+      <summary>Pre-bound graph: prefix runs graph:topological-sort without explicit namespace declarations.</summary>
+      <xquery>declare option output:method "text"; string-join(graph:topological-sort({"a": ("b", "c"), "b": "d", "c": "d", "d": ()}), "-")</xquery>
+      <expect status="SXML_STATUS_OK" output="a-b-c-d"/>
+    </scenario>
+    <scenario id="xquery-lex-mode-stack" features="lex">
+      <summary>Pre-bound lex: prefix preserves nested mode stacks across lex:next steps.</summary>
+      <xquery>declare option output:method "text";
+let $lexer := lex:compile({
+  "modes": {
+    "default": [{ "kind": "open", "pattern": """", "push": "str" }, { "kind": "id", "pattern": "[a-z]+" }],
+    "str": [{ "kind": "close", "pattern": """", "pop": true() }, { "kind": "ch", "pattern": "[^""]+" }]
+  }
+})
+let $s1 := lex:next($lexer, """hi""", 1)
+let $s2 := lex:next($lexer, """hi""", $s1?next-offset, { "mode-stack": $s1?mode-stack })
+let $s3 := lex:next($lexer, """hi""", $s2?next-offset, { "mode-stack": $s2?mode-stack })
+return string-join(($s1?mode-stack?*, "|", $s2?value, "|", $s3?mode), "")</xquery>
+      <expect status="SXML_STATUS_OK" output="defaultstr|hi|default"/>
+    </scenario>
+    <scenario id="xquery-resolver-doc">
+      <summary>Resolve fn:doc through the host resolver with kind xml-document.</summary>
+      <resource kind="xml-document" uri="http://example.org/note.xml">&lt;note&gt;hello&lt;/note&gt;</resource>
+      <xquery base-uri="http://example.org/">declare option output:method "text"; string(doc("note.xml")/note)</xquery>
+      <expect status="SXML_STATUS_OK" output="hello"/>
+    </scenario>
+    <scenario id="xquery-resolver-text">
+      <summary>Resolve fn:unparsed-text through the host resolver with kind text.</summary>
+      <resource kind="text" uri="http://example.org/greeting.txt">hello world</resource>
+      <xquery base-uri="http://example.org/">declare option output:method "text"; upper-case(unparsed-text("greeting.txt"))</xquery>
+      <expect status="SXML_STATUS_OK" output="HELLO WORLD"/>
+    </scenario>
+    <scenario id="xquery-missing-doc-fodc0002">
+      <summary>Raise FODC0002 when the host resolver returns not-available for fn:doc.</summary>
+      <xquery base-uri="http://example.org/">doc("missing.xml")</xquery>
+      <expect status="SXML_STATUS_DYNAMIC_ERROR" code="err:FODC0002"/>
+    </scenario>
+    <scenario id="xslt-transform-text">
+      <summary>Transform a document with an XSLT 4.0 stylesheet serialized as text.</summary>
+      <document uri="http://example.org/items.xml">&lt;items&gt;&lt;item&gt;x&lt;/item&gt;&lt;item&gt;y&lt;/item&gt;&lt;/items&gt;</document>
+      <transform>&lt;xsl:stylesheet version="4.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform"&gt;&lt;xsl:output method="text"/&gt;&lt;xsl:template match="/items"&gt;&lt;xsl:value-of select="item" separator=":"/&gt;&lt;/xsl:template&gt;&lt;/xsl:stylesheet&gt;</transform>
+      <expect status="SXML_STATUS_OK" output="x:y"/>
+    </scenario>
+    <scenario id="xsd-validate-valid">
+      <summary>Validate a conforming document against an XSD 1.1 schema.</summary>
+      <document uri="http://example.org/count.xml">&lt;count&gt;7&lt;/count&gt;</document>
+      <validate mode="strict">&lt;xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"&gt;&lt;xs:element name="count" type="xs:integer"/&gt;&lt;/xs:schema&gt;</validate>
+      <expect status="SXML_STATUS_OK" validity="valid"/>
+    </scenario>
+    <scenario id="xsd-validate-invalid">
+      <summary>Report invalid when a document violates an XSD 1.1 datatype.</summary>
+      <document uri="http://example.org/count.xml">&lt;count&gt;abc&lt;/count&gt;</document>
+      <validate mode="strict">&lt;xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"&gt;&lt;xs:element name="count" type="xs:integer"/&gt;&lt;/xs:schema&gt;</validate>
+      <expect status="SXML_STATUS_OK" validity="invalid"/>
+    </scenario>
+    <scenario id="schematron-validate-failed-assert">
+      <summary>Report valid=false when an ISO Schematron assertion fails.</summary>
+      <document uri="http://example.org/invoice.xml">&lt;invoice total="10"&gt;&lt;line amount="4"/&gt;&lt;line amount="3"/&gt;&lt;/invoice&gt;</document>
+      <schematron>&lt;sch:schema xmlns:sch="http://purl.oclc.org/dsdl/schematron"&gt;&lt;sch:pattern&gt;&lt;sch:rule context="invoice"&gt;&lt;sch:assert test="xs:integer(@total) = sum(line/@amount)" id="sum"&gt;Total must match lines.&lt;/sch:assert&gt;&lt;/sch:rule&gt;&lt;/sch:pattern&gt;&lt;/sch:schema&gt;</schematron>
+      <expect status="SXML_STATUS_OK" valid="false"/>
+    </scenario>
+    <scenario id="exi-roundtrip-bit-packed" features="exi">
+      <summary>Round-trip an XML document through bit-packed EXI encoding and parsing.</summary>
+      <document uri="http://example.org/msg.xml">&lt;msg kind="ok"&gt;ping&lt;/msg&gt;</document>
+      <exi-roundtrip alignment="bit-packed"/>
+      <expect status="SXML_STATUS_OK" output="&lt;msg kind=&quot;ok&quot;>ping&lt;/msg>"/>
+    </scenario>
+  </scenarios>
+</api:api>

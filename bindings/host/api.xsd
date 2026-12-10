@@ -1,0 +1,337 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="https://www.tinyactors.dev/ns/sxml/api" xmlns:h="http://www.w3.org/1999/xhtml" targetNamespace="https://www.tinyactors.dev/ns/sxml/api" elementFormDefault="qualified" xpathDefaultNamespace="##targetNamespace" version="1.1">
+  <xs:import namespace="http://www.w3.org/1999/xhtml" schemaLocation="xhtml.xsd"/>
+  <xs:simpleType name="text">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="c-name">
+    <xs:restriction base="xs:token">
+      <xs:pattern value="[A-Za-z_][A-Za-z0-9_]*"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="lifetime">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="for-call"/>
+      <xs:enumeration value="until-next-processor-call"/>
+      <xs:enumeration value="for-owner-life"/>
+      <xs:enumeration value="owned"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="tier">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="core"/>
+      <xs:enumeration value="c-low-level"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:complexType name="rich-text" mixed="true">
+    <xs:group ref="h:inline" minOccurs="0" maxOccurs="unbounded"/>
+  </xs:complexType>
+  <xs:simpleType name="operation-group">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="lifecycle"/>
+      <xs:enumeration value="values"/>
+      <xs:enumeration value="xpath"/>
+      <xs:enumeration value="xquery"/>
+      <xs:enumeration value="xslt"/>
+      <xs:enumeration value="xsd"/>
+      <xs:enumeration value="schematron"/>
+      <xs:enumeration value="exi"/>
+      <xs:enumeration value="streaming"/>
+      <xs:enumeration value="memory"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:element name="api">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="summary" type="text"/>
+        <xs:element ref="headers"/>
+        <xs:element ref="objects"/>
+        <xs:element ref="types"/>
+        <xs:element ref="operations"/>
+        <xs:element ref="scenarios"/>
+      </xs:sequence>
+      <xs:assert test="count((types/*, operations/operation)/@name) = count(distinct-values((types/*, operations/operation)/@name))"/>
+      <xs:assert test="every $o in objects/object satisfies ($o/@type = types/opaque/@name and (every $op in ($o/@opens, $o/@closes) ! tokenize(.) satisfies $op = operations/operation/@name))"/>
+      <xs:assert test="every $r in operations/operation/@receiver satisfies $r = objects/object/@name"/>
+      <xs:assert test="every $h in (operations/operation/@header, types/*/@header) satisfies $h = headers/header/@path"/>
+      <xs:assert test="every $e in types/record/field/@enum satisfies $e = types/enum/@name"/>
+      <xs:assert test="count(scenarios/scenario/@id) = count(distinct-values(scenarios/scenario/@id))"/>
+      <xs:assert test="every $c in .//h:code[matches(., '^sxml_host_\w+$')] satisfies $c = (types/*/@name, operations/operation/@name)"/>
+      <xs:assert test="every $s in operations/operation/details/status/@code satisfies $s = types/enum[@name = 'sxml_status']/constant/@name"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="headers">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="header" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:attribute name="path" type="xs:token" use="required"/>
+            <xs:attribute name="prefix" type="c-name" use="required"/>
+            <xs:attribute name="scope" default="full">
+              <xs:simpleType>
+                <xs:restriction base="xs:token">
+                  <xs:enumeration value="full"/>
+                  <xs:enumeration value="enums"/>
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:attribute>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="objects">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="object" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:complexContent>
+              <xs:extension base="rich-text">
+                <xs:attribute name="name" type="xs:NCName" use="required"/>
+                <xs:attribute name="type" type="c-name" use="required"/>
+                <xs:attribute name="threading" use="required">
+                  <xs:simpleType>
+                    <xs:restriction base="xs:token">
+                      <xs:enumeration value="single-caller"/>
+                      <xs:enumeration value="shared"/>
+                      <xs:enumeration value="serialized"/>
+                    </xs:restriction>
+                  </xs:simpleType>
+                </xs:attribute>
+                <xs:attribute name="opens" type="xs:string" use="required"/>
+                <xs:attribute name="closes" type="xs:string"/>
+                <xs:attribute name="outlived-by" type="xs:string"/>
+                <xs:attribute name="phase">
+                  <xs:simpleType>
+                    <xs:restriction base="xs:token">
+                      <xs:enumeration value="build-time"/>
+                      <xs:enumeration value="runtime"/>
+                    </xs:restriction>
+                  </xs:simpleType>
+                </xs:attribute>
+                <xs:assert test="normalize-space(.)"/>
+              </xs:extension>
+            </xs:complexContent>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="types">
+    <xs:complexType>
+      <xs:choice maxOccurs="unbounded">
+        <xs:element ref="opaque"/>
+        <xs:element ref="alias"/>
+        <xs:element ref="enum"/>
+        <xs:element ref="record"/>
+      </xs:choice>
+    </xs:complexType>
+  </xs:element>
+  <xs:attributeGroup name="declared">
+    <xs:attribute name="name" type="c-name" use="required"/>
+    <xs:attribute name="header" type="xs:token"/>
+  </xs:attributeGroup>
+  <xs:element name="opaque">
+    <xs:complexType>
+      <xs:attributeGroup ref="declared"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="alias">
+    <xs:complexType>
+      <xs:attributeGroup ref="declared"/>
+      <xs:attribute name="type" type="xs:string" use="required"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="enum">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="constant" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:complexContent>
+              <xs:extension base="rich-text">
+                <xs:attribute name="name" type="c-name" use="required"/>
+                <xs:attribute name="value" type="xs:integer" use="required"/>
+                <xs:attribute name="label" type="xs:token"/>
+              </xs:extension>
+            </xs:complexContent>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attributeGroup ref="declared"/>
+      <xs:attribute name="strip-prefix" type="c-name"/>
+      <xs:assert test="count(constant/@name) = count(distinct-values(constant/@name))"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="record">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="field" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:complexContent>
+              <xs:extension base="rich-text">
+                <xs:attribute name="name" type="xs:string" use="required"/>
+                <xs:attribute name="type" type="xs:string" use="required"/>
+                <xs:attribute name="lifetime" type="lifetime"/>
+                <xs:attribute name="enum" type="c-name"/>
+              </xs:extension>
+            </xs:complexContent>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attributeGroup ref="declared"/>
+      <xs:attribute name="kind" use="required">
+        <xs:simpleType>
+          <xs:restriction base="xs:token">
+            <xs:enumeration value="struct"/>
+            <xs:enumeration value="union"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="operations">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="operation" maxOccurs="unbounded"/>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="operation">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="summary" type="rich-text"/>
+        <xs:element name="param" minOccurs="0" maxOccurs="3">
+          <xs:complexType mixed="true">
+            <xs:group ref="h:inline" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:attribute name="name" type="xs:string" use="required"/>
+            <xs:attribute name="type" type="xs:string" use="required"/>
+            <xs:attribute name="direction" default="in">
+              <xs:simpleType>
+                <xs:restriction base="xs:token">
+                  <xs:enumeration value="in"/>
+                  <xs:enumeration value="out"/>
+                </xs:restriction>
+              </xs:simpleType>
+            </xs:attribute>
+            <xs:attribute name="lifetime" type="lifetime" default="for-call"/>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="details" minOccurs="0">
+          <xs:complexType>
+            <xs:choice maxOccurs="unbounded">
+              <xs:group ref="h:block"/>
+              <xs:element name="status">
+                <xs:complexType mixed="true">
+                  <xs:group ref="h:inline" minOccurs="0" maxOccurs="unbounded"/>
+                  <xs:attribute name="code" type="c-name" use="required"/>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="note" type="rich-text"/>
+            </xs:choice>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attributeGroup ref="declared"/>
+      <xs:attribute name="returns" type="xs:string" use="required"/>
+      <xs:attribute name="tier" type="tier" use="required"/>
+      <xs:attribute name="group" type="operation-group"/>
+      <xs:attribute name="receiver" type="xs:NCName"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:element name="scenarios">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="scenario" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="summary" type="text"/>
+              <xs:element name="document" minOccurs="0">
+                <xs:complexType>
+                  <xs:simpleContent>
+                    <xs:extension base="text">
+                      <xs:attribute name="uri" type="xs:anyURI"/>
+                    </xs:extension>
+                  </xs:simpleContent>
+                </xs:complexType>
+              </xs:element>
+              <xs:element name="resource" minOccurs="0" maxOccurs="unbounded">
+                <xs:complexType>
+                  <xs:simpleContent>
+                    <xs:extension base="text">
+                      <xs:attribute name="kind" type="xs:token" use="required"/>
+                      <xs:attribute name="uri" type="xs:anyURI" use="required"/>
+                    </xs:extension>
+                  </xs:simpleContent>
+                </xs:complexType>
+              </xs:element>
+              <xs:choice>
+                <xs:element name="xpath">
+                  <xs:complexType>
+                    <xs:simpleContent>
+                      <xs:extension base="text">
+                        <xs:attribute name="base-uri" type="xs:anyURI"/>
+                      </xs:extension>
+                    </xs:simpleContent>
+                  </xs:complexType>
+                </xs:element>
+                <xs:element name="xquery">
+                  <xs:complexType>
+                    <xs:simpleContent>
+                      <xs:extension base="text">
+                        <xs:attribute name="base-uri" type="xs:anyURI"/>
+                      </xs:extension>
+                    </xs:simpleContent>
+                  </xs:complexType>
+                </xs:element>
+                <xs:element name="transform">
+                  <xs:complexType>
+                    <xs:simpleContent>
+                      <xs:extension base="text">
+                        <xs:attribute name="base-uri" type="xs:anyURI"/>
+                      </xs:extension>
+                    </xs:simpleContent>
+                  </xs:complexType>
+                </xs:element>
+                <xs:element name="validate">
+                  <xs:complexType>
+                    <xs:simpleContent>
+                      <xs:extension base="text">
+                        <xs:attribute name="mode" type="xs:token" default="strict"/>
+                      </xs:extension>
+                    </xs:simpleContent>
+                  </xs:complexType>
+                </xs:element>
+                <xs:element name="schematron">
+                  <xs:complexType>
+                    <xs:simpleContent>
+                      <xs:extension base="text">
+                        <xs:attribute name="phase" type="xs:token"/>
+                      </xs:extension>
+                    </xs:simpleContent>
+                  </xs:complexType>
+                </xs:element>
+                <xs:element name="exi-roundtrip">
+                  <xs:complexType>
+                    <xs:attribute name="alignment" type="xs:token" default="bit-packed"/>
+                  </xs:complexType>
+                </xs:element>
+              </xs:choice>
+              <xs:element name="expect">
+                <xs:complexType>
+                  <xs:attribute name="status" type="c-name" default="SXML_STATUS_OK"/>
+                  <xs:attribute name="output" type="xs:string"/>
+                  <xs:attribute name="code" type="xs:token"/>
+                  <xs:attribute name="validity" type="xs:token"/>
+                  <xs:attribute name="valid" type="xs:boolean"/>
+                </xs:complexType>
+              </xs:element>
+            </xs:sequence>
+            <xs:attribute name="id" type="xs:NCName" use="required"/>
+            <xs:attribute name="features" type="xs:string"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>
