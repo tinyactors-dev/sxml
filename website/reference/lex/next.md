@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Matches a single non-skipped token at a 1-based codepoint offset using a compiled lexer from `lex:compile`, returning `()` at end of input.
 
-- **Defined by:** [sxml: lexical scanning](https://sxml.tinyactors.dev/book/lex.html) (an sxml extension)
+- **Defined by:** [sxml: lexical scanning](/book/lex) (an sxml extension)
 - **Namespace:** `urn:sxml:lex`
 - **Available in:** XPath, XQuery, XSLT
 

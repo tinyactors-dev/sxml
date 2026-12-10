@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Orders the vertices of an acyclic directed graph so that `u` precedes `v` for every edge `u -> v`, raising `graph:cycle` if any cycle exists.
 
-- **Defined by:** [sxml: graph analysis](https://sxml.tinyactors.dev/book/graph.html) (an sxml extension)
+- **Defined by:** [sxml: graph analysis](/book/graph) (an sxml extension)
 - **Namespace:** `urn:sxml:graph`
 - **Available in:** XPath, XQuery, XSLT
 

@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Returns a shortest unweighted vertex path from any start vertex in `$from` to any target vertex in `$to`, or the empty sequence if none exists.
 
-- **Defined by:** [sxml: graph analysis](https://sxml.tinyactors.dev/book/graph.html) (an sxml extension)
+- **Defined by:** [sxml: graph analysis](/book/graph) (an sxml extension)
 - **Namespace:** `urn:sxml:graph`
 - **Available in:** XPath, XQuery, XSLT
 

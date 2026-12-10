@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Partitions a directed graph into strongly connected components, returned as a sequence of non-empty arrays in topological order of the condensation DAG.
 
-- **Defined by:** [sxml: graph analysis](https://sxml.tinyactors.dev/book/graph.html) (an sxml extension)
+- **Defined by:** [sxml: graph analysis](/book/graph) (an sxml extension)
 - **Namespace:** `urn:sxml:graph`
 - **Available in:** XPath, XQuery, XSLT
 

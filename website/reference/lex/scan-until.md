@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Advances a compiled lexer at native speed, coalescing non-trigger tokens into a single passthrough string until a trigger token or end of input.
 
-- **Defined by:** [sxml: lexical scanning](https://sxml.tinyactors.dev/book/lex.html) (an sxml extension)
+- **Defined by:** [sxml: lexical scanning](/book/lex) (an sxml extension)
 - **Namespace:** `urn:sxml:lex`
 - **Available in:** XPath, XQuery, XSLT
 
@@ -27,7 +27,7 @@ lex:scan-until(
 
 ## When to use it
 
-Use `lex:scan-until` for macro expanders, C preprocessors, and template engines that pass large inert regions through unchanged and only enter XQuery on directives or known symbols. Pass `collect: false()` to skip dead regions (such as `#if 0`) without allocating passthrough text.
+Use `lex:scan-until` for template engines, macro expanders, and text rewriters that pass large inert regions through unchanged and only enter XQuery on directives or known symbols. Pass `collect: false()` to skip ignored regions (such as disabled conditional blocks) without allocating passthrough text.
 
 ## Examples
 

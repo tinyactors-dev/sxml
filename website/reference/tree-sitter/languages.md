@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Returns the names of the programming languages `tree-sitter:parse` can read, sorted and each once: the grammars built into sxml and any added when sxml runs.
 
-- **Defined by:** [sxml: source code as XML](https://sxml.tinyactors.dev/book/source-code.html) (an sxml extension)
+- **Defined by:** [sxml: source code as XML](/book/source-code) (an sxml extension)
 - **Namespace:** `urn:sxml:tree-sitter`
 - **Available in:** XPath, XQuery, XSLT
 

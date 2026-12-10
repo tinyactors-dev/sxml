@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Returns true if vertex `$a` dominates vertex `$b` according to an immediate-dominator map or a `graph:dominators` result.
 
-- **Defined by:** [sxml: graph analysis](https://sxml.tinyactors.dev/book/graph.html) (an sxml extension)
+- **Defined by:** [sxml: graph analysis](/book/graph) (an sxml extension)
 - **Namespace:** `urn:sxml:graph`
 - **Available in:** XPath, XQuery, XSLT
 

@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="exi:serialize">
   <summary>Encodes a document or element as an EXI stream, the W3C's compact
     binary form of XML, and returns its octets as an `xs:base64Binary`.</summary>
@@ -45,5 +44,5 @@ return exi:serialize(<order><!-- rush --></order>, { "options": $options, "inclu
     element raises `unrepresentable`, since a stream holds one element. In a stylesheet, declare
     `xmlns:exi="urn:sxml:exi"`.</note>
   <see-also>exi:parse fn:serialize bin:length</see-also>
-  <extension title="sxml: compact XML with EXI" url="https://sxml.tinyactors.dev/book/exi.html"/>
+  <extension title="sxml: compact XML with EXI" url="/book/exi"/>
 </function>

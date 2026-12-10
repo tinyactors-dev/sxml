@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Compiles declarative multi-mode regular expression rules into a byte-equivalence-class DFA lexer record with `tokenize`, `next`, and `scan-until` functions.
 
-- **Defined by:** [sxml: lexical scanning](https://sxml.tinyactors.dev/book/lex.html) (an sxml extension)
+- **Defined by:** [sxml: lexical scanning](/book/lex) (an sxml extension)
 - **Namespace:** `urn:sxml:lex`
 - **Available in:** XPath, XQuery, XSLT
 
@@ -21,7 +21,7 @@ lex:compile($spec as map(*)) as map(xs:string, function(*))
 
 ## When to use it
 
-Use it for C preprocessors, custom language lexers, template engines, and symbol rewriters where backtracking regex alternations or character-by-character XQuery scanning are slow. Compile once and reuse across many inputs.
+Use it for custom language lexers, template engines, macro expanders, and symbol rewriters where backtracking regex alternations or character-by-character XQuery scanning are slow. Compile once and reuse across many inputs.
 
 ## Examples
 
@@ -49,7 +49,7 @@ sxml prints:
 "ident:y"
 ```
 
-### Skipping inert text until a macro or directive trigger
+### Skipping inert text until a trigger token
 
 ```xquery
 let $lexer := lex:compile({

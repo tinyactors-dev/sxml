@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Runs a priority-worklist iterative fixpoint over a directed graph until every vertex value stabilizes, returning the converged map.
 
-- **Defined by:** [sxml: graph analysis](https://sxml.tinyactors.dev/book/graph.html) (an sxml extension)
+- **Defined by:** [sxml: graph analysis](/book/graph) (an sxml extension)
 - **Namespace:** `urn:sxml:graph`
 - **Available in:** XPath, XQuery, XSLT
 

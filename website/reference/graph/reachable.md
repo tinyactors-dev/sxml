@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Returns every vertex reachable from one or more root vertices in a directed adjacency map, in deterministic traversal order.
 
-- **Defined by:** [sxml: graph analysis](https://sxml.tinyactors.dev/book/graph.html) (an sxml extension)
+- **Defined by:** [sxml: graph analysis](/book/graph) (an sxml extension)
 - **Namespace:** `urn:sxml:graph`
 - **Available in:** XPath, XQuery, XSLT
 

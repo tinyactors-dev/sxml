@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Batch-tokenizes a string with a compiled lexer from `lex:compile`, supporting options for mode, starting offset, positions, stop-kind, and XML output.
 
-- **Defined by:** [sxml: lexical scanning](https://sxml.tinyactors.dev/book/lex.html) (an sxml extension)
+- **Defined by:** [sxml: lexical scanning](/book/lex) (an sxml extension)
 - **Namespace:** `urn:sxml:lex`
 - **Available in:** XPath, XQuery, XSLT
 

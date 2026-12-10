@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="graph:dominators">
   <summary>Computes Lengauer-Tarjan immediate dominators, the dominator tree, dominance frontiers, and reverse postorder from an entry vertex.</summary>
   <usage>Use it to place SSA phi nodes (via `frontiers`), walk the dominator tree during SSA renaming (via `children`), or detect natural loops together with `graph:dominates`.</usage>
@@ -11,5 +10,5 @@ return { "idom": $dom?idom, "frontiers": $dom?frontiers }</expression>
   <note>The result is a pure-data map with four entries: `idom` (`$entry` mapped to `()`), `children`, `frontiers`, and `rpo`. Vertices unreachable from `$entry` are omitted.</note>
   <note>Compute post-dominators by calling `graph:dominators(graph:transpose($cfg), $exit)`.</note>
   <see-also>graph:dominates graph:transpose graph:fixpoint</see-also>
-  <extension title="sxml: graph analysis" url="https://sxml.tinyactors.dev/book/graph.html"/>
+  <extension title="sxml: graph analysis" url="/book/graph"/>
 </function>

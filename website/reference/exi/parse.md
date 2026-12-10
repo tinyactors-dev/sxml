@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Decodes an EXI stream, the W3C's compact binary form of XML, into a document node.
 
-- **Defined by:** [sxml: compact XML with EXI](https://sxml.tinyactors.dev/book/exi.html) (an sxml extension)
+- **Defined by:** [sxml: compact XML with EXI](/book/exi) (an sxml extension)
 - **Namespace:** `urn:sxml:exi`
 - **Available in:** XPath, XQuery, XSLT
 

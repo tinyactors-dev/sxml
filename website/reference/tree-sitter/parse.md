@@ -9,7 +9,7 @@ outline: [2, 3]
 
 Parses program source code with a tree-sitter grammar and returns its syntax tree as an XML document: one element per named node, the tokens and spaces as text, so the string value is the source itself.
 
-- **Defined by:** [sxml: source code as XML](https://sxml.tinyactors.dev/book/source-code.html) (an sxml extension)
+- **Defined by:** [sxml: source code as XML](/book/source-code) (an sxml extension)
 - **Namespace:** `urn:sxml:tree-sitter`
 - **Available in:** XPath, XQuery, XSLT
 

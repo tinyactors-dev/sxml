@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="tree-sitter:languages">
   <summary>Returns the names of the programming languages `tree-sitter:parse`
     can read, sorted and each once: the grammars built into sxml and any
@@ -23,5 +22,5 @@
     `--code-language` option) is listed too, so the list depends on how sxml
     was started.</note>
   <see-also>tree-sitter:parse</see-also>
-  <extension title="sxml: source code as XML" url="https://sxml.tinyactors.dev/book/source-code.html"/>
+  <extension title="sxml: source code as XML" url="/book/source-code"/>
 </function>

@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="graph:transpose">
   <summary>Reverses every directed edge in an adjacency map, returning a map whose keys include every source and sink vertex.</summary>
   <usage>Use it to build predecessor maps from a control-flow graph, reverse a call graph to find callers, compute post-dominators with `graph:dominators`, or run backward dataflow with `graph:fixpoint`.</usage>
@@ -10,5 +9,5 @@
   <note>Every edge `u -&gt; v` becomes `v -&gt; u`. Sources with no incoming edges remain keys mapped to `()`, and implicit sinks become keys mapped to their predecessors.</note>
   <note>Adjacency values may be sequences or single arrays of atomic vertex keys. In a stylesheet, declare `xmlns:graph="urn:sxml:graph"`.</note>
   <see-also>graph:dominators graph:fixpoint graph:reachable</see-also>
-  <extension title="sxml: graph analysis" url="https://sxml.tinyactors.dev/book/graph.html"/>
+  <extension title="sxml: graph analysis" url="/book/graph"/>
 </function>

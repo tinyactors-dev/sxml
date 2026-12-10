@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="tree-sitter:parse">
   <summary>Parses program source code with a tree-sitter grammar and returns
     its syntax tree as an XML document: one element per named node, the
@@ -43,5 +42,5 @@
   <note>The empty sequence as `$source` gives the empty sequence. An XSLT
     stylesheet declares `xmlns:tree-sitter="urn:sxml:tree-sitter"`.</note>
   <see-also>tree-sitter:languages fn:unparsed-text fn:parse-xml</see-also>
-  <extension title="sxml: source code as XML" url="https://sxml.tinyactors.dev/book/source-code.html"/>
+  <extension title="sxml: source code as XML" url="/book/source-code"/>
 </function>
