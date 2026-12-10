@@ -75,7 +75,9 @@ struct sxml_xslt_stylesheet {
        D145); names and values retained, in the processor's allocator. */
     sxml_variable_binding *static_parameters;
     size_t static_parameter_count;
-    /* Over ast; its address is the document preparation's state. */
+    /* Compiled whitespace and type-annotation stripping rules. */
+    sxml_xslt_whitespace_rules whitespace_rules;
+    /* Over whitespace_rules; its address is the document preparation's state. */
     sxml_xslt_whitespace_stripping stripping;
     /* The principal module's version is 1.0 (26.1.2). */
     bool prefers_xml_for_xhtml;
@@ -343,6 +345,7 @@ static void sxml_stylesheet_release(sxml_xslt_stylesheet *stylesheet) {
     stylesheet->function_library = NULL;
     sxml_xslt_stylesheet_outputs_destroy(stylesheet->outputs);
     stylesheet->outputs = NULL;
+    sxml_xslt_whitespace_rules_release(&stylesheet->whitespace_rules);
     sxml_ir_unit_release(stylesheet->unit);
     stylesheet->unit = NULL;
     sxml_xslt_ast_destroy(stylesheet->ast);
@@ -448,6 +451,10 @@ static sxml_status sxml_xslt_compile_ast(const sxml_ast_compilation *compilation
     if (status == SXML_STATUS_OK) {
         status = sxml_static_parameters_keep(processor, compilation->static_parameters,
                                              compiled);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xslt_whitespace_rules_compile(processor->allocator, compiled->ast,
+                                                    &compiled->whitespace_rules);
     }
     if (status == SXML_STATUS_OK) {
         const sxml_xslt_ast_node *root = sxml_xslt_ast_get_node(
@@ -579,7 +586,7 @@ static sxml_xslt_stylesheet *sxml_stylesheet_place(sxml_memory_view memory,
     *new_stylesheet = *compiled;
     /* The stripping's address is the document preparation's state. */
     new_stylesheet->stripping = (sxml_xslt_whitespace_stripping){
-        .ast = new_stylesheet->ast, .processor = new_stylesheet->processor};
+        .rules = &new_stylesheet->whitespace_rules, .processor = new_stylesheet->processor};
     sxml_processor_note_program(
         new_stylesheet->processor,
         sxml_processor_unit_reads_source_locations(new_stylesheet->processor,
@@ -950,7 +957,8 @@ static sxml_status sxml_transformation_prime_documents(sxml_transformation *tran
     const sxml_available_document_view available =
         transformation->request->dynamic_context.available_documents;
     const sxml_xslt_stylesheet *stylesheet = transformation->stylesheet;
-    if (available.available_document_count == 0 || !sxml_xslt_prepares_documents(stylesheet->ast)) {
+    if (available.available_document_count == 0 ||
+        !sxml_xslt_whitespace_rules_prepares_documents(&stylesheet->whitespace_rules)) {
         return SXML_STATUS_OK;
     }
     void *memory = NULL;
@@ -1271,7 +1279,7 @@ static void sxml_transformation_describe(const sxml_transformation *transformati
     *extension = (sxml_unit_evaluation_extension){
         .function_table = sxml_function_library_as_table(stylesheet->function_library),
         .document_preparation =
-            sxml_xslt_prepares_documents(stylesheet->ast)
+            sxml_xslt_whitespace_rules_prepares_documents(&stylesheet->whitespace_rules)
                 ? sxml_xslt_whitespace_stripping_as_document_preparation(&stylesheet->stripping)
                 : (sxml_document_preparation){.state = NULL, .operations = NULL},
         .result_writer = transformation->writer,

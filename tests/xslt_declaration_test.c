@@ -123,10 +123,17 @@ static sxml_status evaluate_unit(unit_evaluation evaluation, transform_outcome *
         &document);
     if (status == SXML_STATUS_OK) {
         /* 4.2: the host strips the global context item's document. */
+        sxml_xslt_whitespace_rules whitespace_rules = {0};
+        status = sxml_xslt_whitespace_rules_compile(processor->allocator, evaluation.ast,
+                                                    &whitespace_rules);
         sxml_item stripped = {.representation = 0};
-        status = sxml_xslt_strip_document(
-            &(sxml_xslt_whitespace_stripping){.ast = evaluation.ast, .processor = processor},
-            document, &stripped);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_xslt_strip_document(
+                &(sxml_xslt_whitespace_stripping){.rules = &whitespace_rules,
+                                                  .processor = processor},
+                document, &stripped);
+        }
+        sxml_xslt_whitespace_rules_release(&whitespace_rules);
         sxml_item_release(document);
         document = status == SXML_STATUS_OK ? stripped : (sxml_item){.representation = 0};
     }

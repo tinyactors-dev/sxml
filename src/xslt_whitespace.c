@@ -18,18 +18,6 @@
 #include <stdalign.h>
 #include <string.h>
 
-/* One name test of an xsl:strip-space or xsl:preserve-space. */
-typedef struct space_rule {
-    sxml_xslt_ast_name_token name_test;
-    bool preserves;
-    uint32_t import_precedence;
-    /* The default priority (6.4) as a rank: 0 for "*", 1 for "p:*" and
-       "*:n", 2 for a name. */
-    uint32_t priority_rank;
-    /* Declaration order: later wins a tie. */
-    uint32_t rule_order;
-} space_rule;
-
 /* One open element of the copy. */
 typedef struct open_element {
     /* The declarations keep its whitespace text children. */
@@ -45,7 +33,7 @@ typedef struct stripping_filter {
     sxml_name_pool *name_pool;
     /* For the type annotations of the elements copied. */
     const sxml_type_registry *type_registry;
-    space_rule *rules;
+    const sxml_xslt_whitespace_rule *rules;
     size_t rule_count;
     open_element *elements;
     size_t element_count;
@@ -202,70 +190,21 @@ sxml_status sxml_xslt_check_space_declarations(const sxml_xslt_ast *ast,
     return SXML_STATUS_OK;
 }
 
-/* Collects every name test of the stylesheet's declarations into
-   filter->rules (allocated; the caller releases them). */
-static sxml_status collect_rules(const sxml_xslt_ast *ast, stripping_filter *filter) {
-    size_t rule_count = 0;
-    for (uint32_t order = 1; sxml_xslt_ast_get_declaration(ast, order).value != 0; order += 1) {
-        const sxml_xslt_ast_node_index node = sxml_xslt_ast_get_declaration(ast, order);
-        if (is_space_declaration(ast, node) &&
-            sxml_xslt_package_top_module(ast, node).value == filter->package_module) {
-            rule_count += tests_of(ast, node).name_token_count;
-        }
-    }
-    void *memory = NULL;
-    sxml_status status = sxml_allocator_allocate(
-        filter->allocator,
-        (sxml_allocation_request){.byte_count = (rule_count + 1) * sizeof(space_rule),
-                                  .alignment = alignof(space_rule)},
-        &memory);
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
-    filter->rules = memory;
-    for (uint32_t order = 1; sxml_xslt_ast_get_declaration(ast, order).value != 0; order += 1) {
-        const sxml_xslt_ast_node_index node = sxml_xslt_ast_get_declaration(ast, order);
-        if (!is_space_declaration(ast, node) ||
-            sxml_xslt_package_top_module(ast, node).value != filter->package_module) {
-            continue;
-        }
-        const sxml_xslt_ast_name_token_view tests = tests_of(ast, node);
-        for (size_t test_index = 0; test_index < tests.name_token_count; test_index += 1) {
-            filter->rules[filter->rule_count] = (space_rule){
-                .name_test = tests.name_tokens[test_index],
-                .preserves = sxml_xslt_ast_get_node(ast, node)->kind ==
-                             SXML_XSLT_AST_KIND_PRESERVE_SPACE,
-                .import_precedence = precedence_of(ast, node),
-                .priority_rank = rank_of(tests.name_tokens[test_index].kind),
-                .rule_order = order};
-            filter->rule_count += 1;
-        }
-    }
-    return SXML_STATUS_OK;
-}
-
-/* Whether rule's name test matches an element name. */
-typedef struct element_name {
-    sxml_name_identifier name;
-    sxml_name_parts parts;
-} element_name;
-
-static bool rule_matches(const stripping_filter *filter, const space_rule *rule,
-                         const element_name *element) {
-    switch (rule->name_test.kind) {
+static bool convert_token_kind(sxml_xslt_ast_name_token_kind kind,
+                               sxml_xslt_whitespace_rule_kind *rule_kind) {
+    switch (kind) {
     case SXML_XSLT_AST_NAME_TOKEN_KIND_ANY_NAME:
+        *rule_kind = SXML_XSLT_WHITESPACE_RULE_ANY_NAME;
         return true;
     case SXML_XSLT_AST_NAME_TOKEN_KIND_NAME:
-        return rule->name_test.name.index == element->name.index;
+        *rule_kind = SXML_XSLT_WHITESPACE_RULE_NAME;
+        return true;
     case SXML_XSLT_AST_NAME_TOKEN_KIND_NAMESPACE_WILDCARD:
-        return rule->name_test.namespace_uri.index == element->parts.namespace_uri.index;
-    case SXML_XSLT_AST_NAME_TOKEN_KIND_LOCAL_NAME_WILDCARD: {
-        sxml_name_parts parts = {.namespace_uri = {.index = 0},
-                                 .local_name = {.bytes = NULL, .byte_count = 0}};
-        return sxml_name_pool_get_name_parts(filter->name_pool, rule->name_test.name, &parts) ==
-                   SXML_STATUS_OK &&
-               sxml_byte_view_equals(parts.local_name, element->parts.local_name);
-    }
+        *rule_kind = SXML_XSLT_WHITESPACE_RULE_NAMESPACE_WILDCARD;
+        return true;
+    case SXML_XSLT_AST_NAME_TOKEN_KIND_LOCAL_NAME_WILDCARD:
+        *rule_kind = SXML_XSLT_WHITESPACE_RULE_LOCAL_NAME_WILDCARD;
+        return true;
     case SXML_XSLT_AST_NAME_TOKEN_KIND_NONE:
     case SXML_XSLT_AST_NAME_TOKEN_KIND_DEFAULT:
     case SXML_XSLT_AST_NAME_TOKEN_KIND_UNNAMED:
@@ -276,7 +215,119 @@ static bool rule_matches(const stripping_filter *filter, const space_rule *rule,
     return false;
 }
 
-static bool comes_after(const space_rule *candidate, const space_rule *best) {
+sxml_status sxml_xslt_whitespace_rules_compile(sxml_allocator allocator, const sxml_xslt_ast *ast,
+                                               sxml_xslt_whitespace_rules *rules) {
+    if (ast == NULL || rules == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    *rules = (sxml_xslt_whitespace_rules){
+        .allocator = allocator,
+        .rules = NULL,
+        .rule_count = 0,
+        .strips_whitespace = sxml_xslt_strips_whitespace(ast),
+        .strips_type_annotations = sxml_xslt_strips_type_annotations(ast),
+    };
+    size_t rule_count = 0;
+    for (uint32_t order = 1; sxml_xslt_ast_get_declaration(ast, order).value != 0; order += 1) {
+        const sxml_xslt_ast_node_index node = sxml_xslt_ast_get_declaration(ast, order);
+        if (is_space_declaration(ast, node)) {
+            const sxml_xslt_ast_name_token_view tests = tests_of(ast, node);
+            for (size_t test_index = 0; test_index < tests.name_token_count; test_index += 1) {
+                sxml_xslt_whitespace_rule_kind rule_kind = SXML_XSLT_WHITESPACE_RULE_ANY_NAME;
+                if (convert_token_kind(tests.name_tokens[test_index].kind, &rule_kind)) {
+                    rule_count += 1;
+                }
+            }
+        }
+    }
+    if (rule_count == 0) {
+        return SXML_STATUS_OK;
+    }
+    void *memory = NULL;
+    size_t byte_count = 0;
+    sxml_status status = sxml_size_multiply(rule_count, sizeof(sxml_xslt_whitespace_rule), &byte_count);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_allocator_allocate(
+            allocator,
+            (sxml_allocation_request){.byte_count = byte_count,
+                                      .alignment = alignof(sxml_xslt_whitespace_rule)},
+            &memory);
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    rules->rules = memory;
+    for (uint32_t order = 1; sxml_xslt_ast_get_declaration(ast, order).value != 0; order += 1) {
+        const sxml_xslt_ast_node_index node = sxml_xslt_ast_get_declaration(ast, order);
+        if (!is_space_declaration(ast, node)) {
+            continue;
+        }
+        const uint32_t package_module = sxml_xslt_package_top_module(ast, node).value;
+        const bool preserves =
+            sxml_xslt_ast_get_node(ast, node)->kind == SXML_XSLT_AST_KIND_PRESERVE_SPACE;
+        const uint32_t import_precedence = precedence_of(ast, node);
+        const sxml_xslt_ast_name_token_view tests = tests_of(ast, node);
+        for (size_t test_index = 0; test_index < tests.name_token_count; test_index += 1) {
+            const sxml_xslt_ast_name_token token = tests.name_tokens[test_index];
+            sxml_xslt_whitespace_rule_kind rule_kind = SXML_XSLT_WHITESPACE_RULE_ANY_NAME;
+            if (!convert_token_kind(token.kind, &rule_kind)) {
+                continue;
+            }
+            rules->rules[rules->rule_count] = (sxml_xslt_whitespace_rule){
+                .kind = rule_kind,
+                .name = token.name,
+                .namespace_uri = token.namespace_uri,
+                .package_module = package_module,
+                .preserves = preserves,
+                .import_precedence = import_precedence,
+                .priority_rank = rank_of(token.kind),
+                .rule_order = order};
+            rules->rule_count += 1;
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
+void sxml_xslt_whitespace_rules_release(sxml_xslt_whitespace_rules *rules) {
+    if (rules == NULL) {
+        return;
+    }
+    sxml_allocator_release(rules->allocator, rules->rules);
+    memset(rules, 0, sizeof(*rules));
+}
+
+bool sxml_xslt_whitespace_rules_prepares_documents(const sxml_xslt_whitespace_rules *rules) {
+    return rules != NULL && (rules->strips_whitespace || rules->strips_type_annotations);
+}
+
+/* Whether rule's name test matches an element name. */
+typedef struct element_name {
+    sxml_name_identifier name;
+    sxml_name_parts parts;
+} element_name;
+
+static bool rule_matches(const stripping_filter *filter, const sxml_xslt_whitespace_rule *rule,
+                         const element_name *element) {
+    switch (rule->kind) {
+    case SXML_XSLT_WHITESPACE_RULE_ANY_NAME:
+        return true;
+    case SXML_XSLT_WHITESPACE_RULE_NAME:
+        return rule->name.index == element->name.index;
+    case SXML_XSLT_WHITESPACE_RULE_NAMESPACE_WILDCARD:
+        return rule->namespace_uri.index == element->parts.namespace_uri.index;
+    case SXML_XSLT_WHITESPACE_RULE_LOCAL_NAME_WILDCARD: {
+        sxml_name_parts parts = {.namespace_uri = {.index = 0},
+                                 .local_name = {.bytes = NULL, .byte_count = 0}};
+        return sxml_name_pool_get_name_parts(filter->name_pool, rule->name, &parts) ==
+                   SXML_STATUS_OK &&
+               sxml_byte_view_equals(parts.local_name, element->parts.local_name);
+    }
+    }
+    return false;
+}
+
+static bool comes_after(const sxml_xslt_whitespace_rule *candidate,
+                        const sxml_xslt_whitespace_rule *best) {
     if (candidate->import_precedence != best->import_precedence) {
         return candidate->import_precedence > best->import_precedence;
     }
@@ -295,10 +346,11 @@ static bool preserves_element(const stripping_filter *filter, sxml_name_identifi
     if (sxml_name_pool_get_name_parts(filter->name_pool, name, &element.parts) != SXML_STATUS_OK) {
         return true;
     }
-    const space_rule *best = NULL;
+    const sxml_xslt_whitespace_rule *best = NULL;
     for (size_t rule_index = 0; rule_index < filter->rule_count; rule_index += 1) {
-        const space_rule *rule = &filter->rules[rule_index];
-        if (rule_matches(filter, rule, &element) && (best == NULL || comes_after(rule, best))) {
+        const sxml_xslt_whitespace_rule *rule = &filter->rules[rule_index];
+        if (rule->package_module == filter->package_module &&
+            rule_matches(filter, rule, &element) && (best == NULL || comes_after(rule, best))) {
             best = rule;
         }
     }
@@ -495,9 +547,11 @@ sxml_status sxml_xslt_strip_document(const sxml_xslt_whitespace_stripping *strip
 static sxml_status strip_package_document(package_stripping request, sxml_item document_node,
                                           sxml_item *stripped) {
     const sxml_xslt_whitespace_stripping *stripping = request.stripping;
+    const sxml_xslt_whitespace_rules *rules = stripping->rules;
     sxml_node_reference node = {.tree = NULL, .node_index = {.index = 0}, .namespace_number = 0};
-    const bool strips_annotations = sxml_xslt_strips_type_annotations(stripping->ast);
-    if (!sxml_xslt_prepares_documents(stripping->ast) || !is_document_node(document_node, &node)) {
+    const bool strips_annotations = rules != NULL && rules->strips_type_annotations;
+    if (!sxml_xslt_whitespace_rules_prepares_documents(rules) ||
+        !is_document_node(document_node, &node)) {
         sxml_item_retain(document_node);
         *stripped = document_node;
         return SXML_STATUS_OK;
@@ -508,8 +562,8 @@ static sxml_status strip_package_document(package_stripping request, sxml_item d
                                .name_pool = processor->name_pool,
                                .type_registry =
                                    sxml_item_heap_get_type_registry(processor->item_heap),
-                               .rules = NULL,
-                               .rule_count = 0,
+                               .rules = rules->rules,
+                               .rule_count = rules->rule_count,
                                .elements = NULL,
                                .element_count = 0,
                                .element_capacity = 0,
@@ -521,7 +575,7 @@ static sxml_status strip_package_document(package_stripping request, sxml_item d
         &(sxml_name_request){.namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_XML),
                              .local_name = SXML_BYTE_VIEW_FROM_LITERAL("space")},
         &filter.space_attribute_name);
-    sxml_status status = collect_rules(stripping->ast, &filter);
+    sxml_status status = SXML_STATUS_OK;
     /* The stripped copy keeps the source locations the document kept
        (the copy carries them, D318), so fn:location answers for a
        stylesheet's input. */
@@ -558,7 +612,6 @@ static sxml_status strip_package_document(package_stripping request, sxml_item d
                                  /* 4.1: xs:untyped and xs:untypedAtomic. */
                                  .preserves_type_annotations = !strips_annotations});
     }
-    sxml_allocator_release(processor->allocator, filter.rules);
     sxml_allocator_release(processor->allocator, filter.elements);
     sxml_tree *tree = NULL;
     if (status == SXML_STATUS_OK) {
