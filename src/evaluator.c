@@ -1791,11 +1791,11 @@ static sxml_status sxml_machine_call_at_place(sxml_dynamic_context *context,
     }
     const sxml_ir_function *place = closure->body.state;
     const sxml_item inner = captured.sequences[0].content;
-    const int64_t expression_number = captured.sequences[1].content.payload.integer;
+    const int64_t pc_number = captured.sequences[1].content.payload.integer;
     sxml_function_item_description inner_description;
     sxml_status status = sxml_function_item_describe(inner, &inner_description);
-    if (status != SXML_STATUS_OK || expression_number <= 0 ||
-        expression_number >= (int64_t)place->unit->expression_count) {
+    if (status != SXML_STATUS_OK || place->unit->bytecode == NULL || pc_number <= 0 ||
+        pc_number >= (int64_t)place->unit->bytecode->instruction_count) {
         return status != SXML_STATUS_OK ? status : SXML_STATUS_INVALID_ARGUMENT;
     }
     const bool is_native = inner_description.body.operations == &sxml_native_function_body_operations;
@@ -1833,7 +1833,7 @@ static sxml_status sxml_machine_call_at_place(sxml_dynamic_context *context,
     const sxml_item closure_item = task->details.call.function_item;
     task->details.call.function_item = inner;
     task->function = place;
-    task->pc = (uint32_t)expression_number;
+    task->pc = (uint32_t)pc_number;
     /* Released last: it keeps the place and the wrapped item alive. */
     sxml_item_release(closure_item);
     if (!is_native) {

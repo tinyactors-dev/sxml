@@ -1343,14 +1343,6 @@ typedef struct sxml_ir_attribute_lookup {
     bool selects_descendants;
 } sxml_ir_attribute_lookup;
 
-typedef enum sxml_frame_opcode {
-    SXML_FRAME_ORDINARY,
-    SXML_FRAME_VALUE,
-    SXML_FRAME_NATIVE,
-    SXML_FRAME_AXIS,
-    SXML_FRAME_BRANCH,
-} sxml_frame_opcode;
-
 /* One expression: its kind, where it comes from, and the payload its kind
    names. */
 typedef struct sxml_ir_expression {
@@ -1370,8 +1362,6 @@ typedef struct sxml_ir_expression {
     sxml_ir_slot deferred_input;
     /* A FILTER whose deferred input always returns at least one item. */
     bool has_nonempty_deferred_input;
-    /* A binding or branch that can execute against its current frame registers. */
-    uint8_t frame_opcode;
     union {
         sxml_ir_atom atom;
         sxml_ir_let let;
@@ -1888,6 +1878,11 @@ void sxml_ir_unit_release(sxml_ir_unit *unit);
 /* Ends building: no array may grow afterwards, so pointers into the unit
    stay valid for its lifetime. Passes run before. */
 void sxml_ir_unit_seal(sxml_ir_unit *unit);
+
+/* Seals a unit loaded directly from format-2 linear bytecode (with zero
+   unit->expressions[] allocated): computes bytecode coercion type guards and
+   function parameter unconstrained flags, then marks unit sealed. */
+void sxml_ir_unit_seal_bytecode(sxml_ir_unit *unit);
 
 /* Compiles the sealed unit's functions to linear register bytecode and
    verifies the result. Safe to call again after register-plan passes attach

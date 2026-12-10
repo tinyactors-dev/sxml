@@ -474,7 +474,7 @@ sxml_status sxml_xslt_stylesheet_save(const sxml_xslt_stylesheet *stylesheet,
                             ? SXML_PROGRAM_FLAG_READS_SOURCE_LOCATIONS
                             : 0U));
         status = sxml_program_encoder_finish(
-            &encoder, &(sxml_program_finish_request){.code_format = SXML_PROGRAM_CODE_FORMAT_IR,
+            &encoder, &(sxml_program_finish_request){.code_format = SXML_PROGRAM_CODE_FORMAT_BYTECODE,
                                                      .flags = flags,
                                                      .output_stream = output_stream});
     }
@@ -500,7 +500,7 @@ sxml_status sxml_xslt_stylesheet_load(sxml_allocator allocator,
     if (status != SXML_STATUS_OK) {
         return status;
     }
-    if (decoder.header.code_format != SXML_PROGRAM_CODE_FORMAT_IR) {
+    if (decoder.header.code_format != SXML_PROGRAM_CODE_FORMAT_BYTECODE) {
         sxml_program_decoder_release(&decoder);
         return SXML_STATUS_UNSUPPORTED_FEATURE;
     }

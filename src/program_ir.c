@@ -6,24 +6,24 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "ir_pass_internal.h"
+#include "bytecode_internal.h"
 #include "processor_internal.h"
-#include "register_plan_internal.h"
 #include "sxml/name.h"
 #include "sxml/types.h"
 
 /*
- * IR unit codec for .sxmlc containers (code format 1; docs/BYTECODE.md,
- * Task 4). Encodes every semantic field of sxml_ir_unit and restores it
- * with post-relocation rule-bucket re-sorting, sxml_ir_verify, register
- * plan compilation, and sxml_ir_unit_seal.
+ * Program unit codec for .sxmlc containers (code format 2; docs/BYTECODE.md,
+ * Task 5b). Encodes the unit's shared metadata tables plus its compiled
+ * sxml_bytecode_program with zero unit->expressions[] serialized or allocated
+ * on load. Restores with post-relocation rule-bucket and switch-case
+ * re-sorting, sxml_bytecode_verify, and sxml_ir_unit_seal_bytecode.
  */
 
 enum {
     SXML_PROGRAM_IR_MAX_ITEMS = 2000000U,
 };
 
-static sxml_status read_uint32_var(sxml_binary_reader *reader, uint32_t *value) {
+sxml_status sxml_program_read_uint32_var(sxml_binary_reader *reader, uint32_t *value) {
     uint64_t wide = 0;
     const sxml_status status = sxml_binary_read_varuint(reader, &wide);
     if (status != SXML_STATUS_OK) {
@@ -51,7 +51,7 @@ static sxml_status read_int32_var(sxml_binary_reader *reader, int32_t *value) {
 
 /* ----------------------------------------------------- Shared helpers */
 
-static sxml_status encode_source_span(sxml_binary_writer *writer, sxml_ir_source_span span) {
+sxml_status sxml_program_encode_source_span(sxml_binary_writer *writer, sxml_ir_source_span span) {
     sxml_status status = sxml_binary_write_varuint(writer, span.byte_offset);
     if (status == SXML_STATUS_OK) {
         status = sxml_binary_write_varuint(writer, span.byte_count);
@@ -65,21 +65,21 @@ static sxml_status encode_source_span(sxml_binary_writer *writer, sxml_ir_source
     return status;
 }
 
-static sxml_status decode_source_span(sxml_binary_reader *reader, sxml_ir_source_span *span) {
-    sxml_status status = read_uint32_var(reader, &span->byte_offset);
+sxml_status sxml_program_decode_source_span(sxml_binary_reader *reader, sxml_ir_source_span *span) {
+    sxml_status status = sxml_program_read_uint32_var(reader, &span->byte_offset);
     if (status == SXML_STATUS_OK) {
-        status = read_uint32_var(reader, &span->byte_count);
+        status = sxml_program_read_uint32_var(reader, &span->byte_count);
     }
     if (status == SXML_STATUS_OK) {
-        status = read_uint32_var(reader, &span->line_number);
+        status = sxml_program_read_uint32_var(reader, &span->line_number);
     }
     if (status == SXML_STATUS_OK) {
-        status = read_uint32_var(reader, &span->column_number);
+        status = sxml_program_read_uint32_var(reader, &span->column_number);
     }
     return status;
 }
 
-static sxml_status encode_atom(sxml_binary_writer *writer, sxml_ir_atom atom) {
+sxml_status sxml_program_encode_atom(sxml_binary_writer *writer, sxml_ir_atom atom) {
     sxml_status status = sxml_binary_write_uint8(writer, (uint8_t)atom.atom_kind);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -97,7 +97,7 @@ static sxml_status encode_atom(sxml_binary_writer *writer, sxml_ir_atom atom) {
     return SXML_STATUS_INVALID_ARGUMENT;
 }
 
-static sxml_status decode_atom(sxml_binary_reader *reader, sxml_ir_atom *atom) {
+sxml_status sxml_program_decode_atom(sxml_binary_reader *reader, sxml_ir_atom *atom) {
     uint8_t kind_byte = 0;
     sxml_status status = sxml_binary_read_uint8(reader, &kind_byte);
     if (status != SXML_STATUS_OK) {
@@ -112,16 +112,16 @@ static sxml_status decode_atom(sxml_binary_reader *reader, sxml_ir_atom *atom) {
     case SXML_IR_ATOM_KIND_NONE:
         return SXML_STATUS_OK;
     case SXML_IR_ATOM_KIND_CONSTANT:
-        return read_uint32_var(reader, &atom->constant.value);
+        return sxml_program_read_uint32_var(reader, &atom->constant.value);
     case SXML_IR_ATOM_KIND_SLOT:
-        return read_uint32_var(reader, &atom->slot.value);
+        return sxml_program_read_uint32_var(reader, &atom->slot.value);
     case SXML_IR_ATOM_KIND_GLOBAL_VARIABLE:
-        return read_uint32_var(reader, &atom->global_variable.value);
+        return sxml_program_read_uint32_var(reader, &atom->global_variable.value);
     }
     return SXML_STATUS_MALFORMED_INPUT;
 }
 
-static sxml_status encode_focus(sxml_binary_writer *writer, sxml_ir_focus focus) {
+sxml_status sxml_program_encode_focus(sxml_binary_writer *writer, sxml_ir_focus focus) {
     sxml_status status = sxml_binary_write_varuint(writer, focus.context_value.value);
     if (status == SXML_STATUS_OK) {
         status = sxml_binary_write_varuint(writer, focus.context_position.value);
@@ -132,19 +132,19 @@ static sxml_status encode_focus(sxml_binary_writer *writer, sxml_ir_focus focus)
     return status;
 }
 
-static sxml_status decode_focus(sxml_binary_reader *reader, sxml_ir_focus *focus) {
-    sxml_status status = read_uint32_var(reader, &focus->context_value.value);
+sxml_status sxml_program_decode_focus(sxml_binary_reader *reader, sxml_ir_focus *focus) {
+    sxml_status status = sxml_program_read_uint32_var(reader, &focus->context_value.value);
     if (status == SXML_STATUS_OK) {
-        status = read_uint32_var(reader, &focus->context_position.value);
+        status = sxml_program_read_uint32_var(reader, &focus->context_position.value);
     }
     if (status == SXML_STATUS_OK) {
-        status = read_uint32_var(reader, &focus->context_size.value);
+        status = sxml_program_read_uint32_var(reader, &focus->context_size.value);
     }
     return status;
 }
 
-static sxml_status encode_sequence_type(sxml_program_encoder *encoder,
-                                        sxml_sequence_type sequence_type) {
+sxml_status sxml_program_encode_sequence_type(sxml_program_encoder *encoder,
+                                              sxml_sequence_type sequence_type) {
     uint32_t type_id = 0;
     sxml_status status = sxml_program_encoder_intern_type(encoder, sequence_type.item_type, &type_id);
     if (status == SXML_STATUS_OK) {
@@ -156,11 +156,11 @@ static sxml_status encode_sequence_type(sxml_program_encoder *encoder,
     return status;
 }
 
-static sxml_status decode_sequence_type(sxml_program_decoder *decoder,
-                                        sxml_sequence_type *sequence_type) {
+sxml_status sxml_program_decode_sequence_type(sxml_program_decoder *decoder,
+                                              sxml_sequence_type *sequence_type) {
     uint32_t type_id = 0;
     uint8_t occurrence_byte = 0;
-    sxml_status status = read_uint32_var(&decoder->reader, &type_id);
+    sxml_status status = sxml_program_read_uint32_var(&decoder->reader, &type_id);
     if (status == SXML_STATUS_OK) {
         status = sxml_binary_read_uint8(&decoder->reader, &occurrence_byte);
     }
@@ -176,8 +176,8 @@ static sxml_status decode_sequence_type(sxml_program_decoder *decoder,
     return status;
 }
 
-static sxml_status encode_function_target(sxml_program_encoder *encoder,
-                                          sxml_ir_function_target target) {
+sxml_status sxml_program_encode_function_target(sxml_program_encoder *encoder,
+                                                sxml_ir_function_target target) {
     sxml_status status = sxml_binary_write_uint8(&encoder->body, (uint8_t)target.target_kind);
     if (status != SXML_STATUS_OK) {
         return status;
@@ -207,8 +207,8 @@ static sxml_status encode_function_target(sxml_program_encoder *encoder,
     return SXML_STATUS_INVALID_ARGUMENT;
 }
 
-static sxml_status decode_function_target(sxml_program_decoder *decoder,
-                                          sxml_ir_function_target *target) {
+sxml_status sxml_program_decode_function_target(sxml_program_decoder *decoder,
+                                                sxml_ir_function_target *target) {
     uint8_t kind_byte = 0;
     sxml_status status = sxml_binary_read_uint8(&decoder->reader, &kind_byte);
     if (status != SXML_STATUS_OK) {
@@ -224,7 +224,7 @@ static sxml_status decode_function_target(sxml_program_decoder *decoder,
         return SXML_STATUS_OK;
     case SXML_IR_FUNCTION_TARGET_KIND_NATIVE: {
         uint32_t symbol_id = 0;
-        status = read_uint32_var(&decoder->reader, &symbol_id);
+        status = sxml_program_read_uint32_var(&decoder->reader, &symbol_id);
         if (status == SXML_STATUS_OK) {
             status =
                 sxml_program_decoder_resolve_native(decoder, symbol_id, &target->native_function);
@@ -232,10 +232,10 @@ static sxml_status decode_function_target(sxml_program_decoder *decoder,
         return status;
     }
     case SXML_IR_FUNCTION_TARGET_KIND_IR_FUNCTION:
-        return read_uint32_var(&decoder->reader, &target->function.value);
+        return sxml_program_read_uint32_var(&decoder->reader, &target->function.value);
     case SXML_IR_FUNCTION_TARGET_KIND_CONSTRUCTOR: {
         uint32_t type_id = 0;
-        status = read_uint32_var(&decoder->reader, &type_id);
+        status = sxml_program_read_uint32_var(&decoder->reader, &type_id);
         if (status == SXML_STATUS_OK) {
             status =
                 sxml_program_decoder_resolve_type(decoder, type_id, &target->constructor_type);
@@ -292,7 +292,7 @@ static sxml_status decode_name_test(sxml_program_decoder *decoder, sxml_name_tes
         return SXML_STATUS_OK;
     case SXML_NAME_TEST_KIND_EXPANDED_NAME: {
         uint32_t name_id = 0;
-        status = read_uint32_var(&decoder->reader, &name_id);
+        status = sxml_program_read_uint32_var(&decoder->reader, &name_id);
         if (status == SXML_STATUS_OK) {
             status = sxml_program_decoder_resolve_name(decoder, name_id, &test->expanded_name);
         }
@@ -300,7 +300,7 @@ static sxml_status decode_name_test(sxml_program_decoder *decoder, sxml_name_tes
     }
     case SXML_NAME_TEST_KIND_NAMESPACE_WILDCARD: {
         uint32_t uri_id = 0;
-        status = read_uint32_var(&decoder->reader, &uri_id);
+        status = sxml_program_read_uint32_var(&decoder->reader, &uri_id);
         if (status == SXML_STATUS_OK) {
             status = sxml_program_decoder_resolve_uri(decoder, uri_id, &test->namespace_uri);
         }
@@ -334,9 +334,9 @@ static sxml_status decode_namespace_binding(sxml_program_decoder *decoder,
                                             sxml_namespace_binding *binding) {
     uint32_t prefix_id = 0;
     uint32_t uri_id = 0;
-    sxml_status status = read_uint32_var(&decoder->reader, &prefix_id);
+    sxml_status status = sxml_program_read_uint32_var(&decoder->reader, &prefix_id);
     if (status == SXML_STATUS_OK) {
-        status = read_uint32_var(&decoder->reader, &uri_id);
+        status = sxml_program_read_uint32_var(&decoder->reader, &uri_id);
     }
     if (status == SXML_STATUS_OK) {
         status =
@@ -560,7 +560,7 @@ static sxml_status decode_static_context(static_context_decode_context decode_co
              status == SXML_STATUS_OK && format_index < (size_t)format_count; format_index += 1U) {
             uint32_t name_id = 0;
             uint64_t prop_count = 0;
-            status = read_uint32_var(&decoder->reader, &name_id);
+            status = sxml_program_read_uint32_var(&decoder->reader, &name_id);
             if (status == SXML_STATUS_OK) {
                 status = sxml_program_decoder_resolve_name(
                     decoder, name_id, &storage->formats[format_index].format_name);
@@ -648,7 +648,7 @@ static sxml_status decode_static_context(static_context_decode_context decode_co
         }
     }
     if (status == SXML_STATUS_OK) {
-        status = read_uint32_var(&decoder->reader, &context->package_number);
+        status = sxml_program_read_uint32_var(&decoder->reader, &context->package_number);
     }
     if (status != SXML_STATUS_OK) {
         release_static_context_storage(decoder->allocator, storage);
@@ -658,497 +658,7 @@ static sxml_status decode_static_context(static_context_decode_context decode_co
 
 /* ----------------------------------------------------- IR unit encoder */
 
-static sxml_status encode_expression(sxml_program_encoder *encoder,
-                                     const sxml_ir_expression *expression) {
-    sxml_status status =
-        sxml_binary_write_uint8(&encoder->body, (uint8_t)expression->expression_kind);
-    if (status == SXML_STATUS_OK) {
-        status = encode_source_span(&encoder->body, expression->source_span);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_varuint(&encoder->body, expression->item_demand);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_varuint(&encoder->body, expression->deferred_input.value);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_uint8(&encoder->body,
-                                         expression->has_nonempty_deferred_input ? 1U : 0U);
-    }
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
 
-    switch (expression->expression_kind) {
-    case SXML_IR_EXPRESSION_KIND_NONE:
-    case SXML_IR_EXPRESSION_KIND_COUNT:
-        return SXML_STATUS_INVALID_ARGUMENT;
-    case SXML_IR_EXPRESSION_KIND_ATOM:
-        return encode_atom(&encoder->body, expression->atom);
-    case SXML_IR_EXPRESSION_KIND_LET: {
-        const sxml_ir_let *let = &expression->let;
-        const uint8_t flags =
-            (uint8_t)((let->is_content ? 1U : 0U) | (let->is_deferred ? 2U : 0U) |
-                      (let->has_single_reader ? 4U : 0U) |
-                      (let->named_dispatch != NULL ? 8U : 0U));
-        status = sxml_binary_write_varuint(&encoder->body, let->variable.value);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, let->bound_expression.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, let->body.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_uint8(&encoder->body, flags);
-        }
-        if (status == SXML_STATUS_OK && let->named_dispatch != NULL) {
-            const sxml_ir_named_dispatch *dispatch = let->named_dispatch;
-            status = encode_atom(&encoder->body, dispatch->input);
-            if (status == SXML_STATUS_OK) {
-                status = sxml_binary_write_varuint(&encoder->body, dispatch->default_branch.value);
-            }
-            if (status == SXML_STATUS_OK) {
-                status = sxml_binary_write_varuint(&encoder->body, dispatch->case_count);
-            }
-            for (size_t case_index = 0;
-                 status == SXML_STATUS_OK && case_index < dispatch->case_count; case_index += 1U) {
-                uint32_t name_id = 0;
-                status = sxml_program_encoder_intern_name(encoder, dispatch->cases[case_index].name,
-                                                          &name_id);
-                if (status == SXML_STATUS_OK) {
-                    status = sxml_binary_write_varuint(&encoder->body, name_id);
-                }
-                if (status == SXML_STATUS_OK) {
-                    status = sxml_binary_write_varuint(&encoder->body,
-                                                       dispatch->cases[case_index].branch.value);
-                }
-            }
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_SEQUENCE:
-        status = sxml_binary_write_varuint(&encoder->body, expression->sequence.first_atom_index);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->sequence.atom_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_CONDITIONAL:
-        status = encode_atom(&encoder->body, expression->conditional.condition);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->conditional.then_branch.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->conditional.else_branch.value);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_BINARY:
-        status = sxml_binary_write_uint8(&encoder->body, (uint8_t)expression->binary.operator);
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, expression->binary.left_operand);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, expression->binary.right_operand);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body, expression->binary.namespace_bindings.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body, expression->binary.namespace_bindings.namespace_binding_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->binary.module_number);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_UNARY:
-        status = sxml_binary_write_uint8(&encoder->body, (uint8_t)expression->unary.operator);
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, expression->unary.operand);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_FUNCTION_DEFINITION:
-        return sxml_binary_write_varuint(&encoder->body,
-                                         expression->function_definition.function.value);
-    case SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE: {
-        uint32_t signature_id = 0;
-        status = encode_function_target(encoder, expression->function_reference.target);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->function_reference.arity);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_program_encoder_intern_type(
-                encoder, expression->function_reference.signature, &signature_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, signature_id);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_STATIC_CALL:
-        status = encode_function_target(encoder, expression->static_call.target);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->static_call.arguments.first_atom_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->static_call.arguments.atom_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_binary_write_varuint(&encoder->body, expression->static_call.module_number);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body,
-                expression->static_call.namespace_bindings.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body, expression->static_call.namespace_bindings.namespace_binding_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_DYNAMIC_CALL:
-        status = encode_atom(&encoder->body, expression->dynamic_call.function_item);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->dynamic_call.arguments.first_atom_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->dynamic_call.arguments.atom_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_LOOKUP:
-        status = encode_atom(&encoder->body, expression->lookup.value);
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, expression->lookup.key);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_MAP:
-        status = encode_atom(&encoder->body, expression->map.input);
-        if (status == SXML_STATUS_OK) {
-            status = encode_focus(&encoder->body, expression->map.focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->map.body.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->map.flags);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_FILTER:
-        status = encode_atom(&encoder->body, expression->filter.input);
-        if (status == SXML_STATUS_OK) {
-            status = encode_focus(&encoder->body, expression->filter.focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->filter.predicate.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->filter.index.key.value);
-        }
-        if (status == SXML_STATUS_OK && expression->filter.index.key.value != 0) {
-            status =
-                sxml_binary_write_varuint(&encoder->body, expression->filter.index.probe.value);
-            if (status == SXML_STATUS_OK) {
-                status = sxml_binary_write_uint8(&encoder->body,
-                                                 (uint8_t)expression->filter.index.key_operator);
-            }
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_QUANTIFIED:
-        status = sxml_binary_write_uint8(&encoder->body, (uint8_t)expression->quantified.quantifier);
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, expression->quantified.input);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_binary_write_varuint(&encoder->body, expression->quantified.variable.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_binary_write_varuint(&encoder->body, expression->quantified.condition.value);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_SORT:
-        status = encode_atom(&encoder->body, expression->sort.input);
-        if (status == SXML_STATUS_OK) {
-            status = encode_focus(&encoder->body, expression->sort.focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->sort.keys.first_sort_key_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_binary_write_varuint(&encoder->body, expression->sort.keys.sort_key_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_STEP: {
-        uint32_t node_test_id = 0;
-        const uint8_t flags = (uint8_t)((expression->step.has_qualified_name_test ? 1U : 0U) |
-                                        (expression->step.is_xnode_type_test ? 2U : 0U));
-        status = encode_atom(&encoder->body, expression->step.origin);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_uint8(&encoder->body, (uint8_t)expression->step.axis);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_program_encoder_intern_type(encoder, expression->step.node_test, &node_test_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, node_test_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_uint8(&encoder->body, flags);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER:
-        return encode_atom(&encoder->body, expression->document_order.input);
-    case SXML_IR_EXPRESSION_KIND_CAST:
-    case SXML_IR_EXPRESSION_KIND_CASTABLE: {
-        uint32_t target_id = 0;
-        status = encode_atom(&encoder->body, expression->cast.value);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_program_encoder_intern_type(encoder, expression->cast.target_type,
-                                                      &target_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, target_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_uint8(&encoder->body, expression->cast.allows_empty ? 1U : 0U);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body, expression->cast.namespace_bindings.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body, expression->cast.namespace_bindings.namespace_binding_count);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_INSTANCE_OF:
-    case SXML_IR_EXPRESSION_KIND_TREAT:
-        status = encode_atom(&encoder->body, expression->type_test.value);
-        if (status == SXML_STATUS_OK) {
-            status = encode_sequence_type(encoder, expression->type_test.sequence_type);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_COERCE:
-        status = encode_atom(&encoder->body, expression->coercion.value);
-        if (status == SXML_STATUS_OK) {
-            status = encode_sequence_type(encoder, expression->coercion.sequence_type);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_uint8(&encoder->body, (uint8_t)expression->coercion.role);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_binary_write_uint8(&encoder->body, expression->coercion.is_identity ? 1U : 0U);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_MAP_CONSTRUCTOR:
-        status = sxml_binary_write_varuint(
-            &encoder->body, expression->map_constructor.entries.first_map_entry_index);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->map_constructor.entries.map_entry_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR:
-        status = sxml_binary_write_uint8(&encoder->body,
-                                         (uint8_t)expression->array_constructor.array_form);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body, expression->array_constructor.members.first_atom_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->array_constructor.members.atom_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_RAISE:
-        status = sxml_binary_write_varuint(&encoder->body, (uint64_t)expression->raise.error_status);
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_binary_write_view(&encoder->body, expression->raise.error_code.namespace_uri);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_view(&encoder->body, expression->raise.error_code.local_name);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_view(&encoder->body,
-                                            expression->raise.error_code.namespace_prefix);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_view(&encoder->body, expression->raise.description);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_TRY_CATCH:
-        status = sxml_binary_write_varuint(&encoder->body, expression->try_catch.body.value);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body, expression->try_catch.catch_clauses.first_catch_clause_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body, expression->try_catch.catch_clauses.catch_clause_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_binary_write_varuint(&encoder->body, expression->try_catch.finally_body.value);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_DOCUMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_ATTRIBUTE_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_NAMESPACE_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_TEXT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_COMMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_PROCESSING_INSTRUCTION_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_SHALLOW_COPY: {
-        const sxml_ir_node_construction *node = &expression->node_construction;
-        status = encode_atom(&encoder->body, node->name);
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, node->value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, node->content.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(
-                &encoder->body, node->namespace_bindings.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               node->namespace_bindings.namespace_binding_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               node->name_namespaces.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               node->name_namespaces.namespace_binding_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, node->construction_flags);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, node->module_number);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_APPLY_TEMPLATES: {
-        const sxml_ir_apply_templates *apply = &expression->apply_templates;
-        status = encode_atom(&encoder->body, apply->select);
-        if (status == SXML_STATUS_OK) {
-            status = encode_focus(&encoder->body, apply->focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, apply->mode.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_uint8(&encoder->body, (uint8_t)apply->rule_search);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, apply->parameters);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, apply->tunnel_parameters);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, apply->separator);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_STREAM: {
-        const sxml_ir_stream *stream = &expression->stream;
-        uint32_t node_test_id = 0;
-        status = encode_atom(&encoder->body, stream->origin);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_uint8(&encoder->body, (uint8_t)stream->axis);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_program_encoder_intern_type(encoder, stream->node_test, &node_test_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, node_test_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->predicate.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = encode_focus(&encoder->body, stream->focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->position_counter.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->body.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->flags);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->fold.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->accumulators.initial.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->accumulators.start.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->accumulators.end.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->accumulators.descend.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, stream->accumulators.capture.value);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_GLOBAL_READ:
-        status = sxml_binary_write_varuint(&encoder->body, expression->global_read.global.value);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->global_read.body.value);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_MERGE:
-        status = encode_atom(&encoder->body, expression->merge.tuples);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->merge.streams.first_merge_stream_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body,
-                                               expression->merge.streams.merge_stream_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->merge.heads.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->merge.order.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = encode_focus(&encoder->body, expression->merge.focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, expression->merge.body.value);
-        }
-        return status;
-    }
-    return SXML_STATUS_INVALID_ARGUMENT;
-}
 
 sxml_status sxml_program_encode_ir_unit(sxml_program_encoder *encoder, const sxml_ir_unit *unit) {
     if (encoder == NULL || unit == NULL) {
@@ -1219,7 +729,7 @@ sxml_status sxml_program_encode_ir_unit(sxml_program_encoder *encoder, const sxm
     }
     for (uint32_t atom_index = 1U; status == SXML_STATUS_OK && atom_index < unit->atom_count;
          atom_index += 1U) {
-        status = encode_atom(&encoder->body, unit->atoms[atom_index]);
+        status = sxml_program_encode_atom(&encoder->body, unit->atoms[atom_index]);
     }
 
     const uint32_t map_entry_entries = unit->map_entry_count > 1U ? unit->map_entry_count - 1U : 0U;
@@ -1228,32 +738,9 @@ sxml_status sxml_program_encode_ir_unit(sxml_program_encoder *encoder, const sxm
     }
     for (uint32_t entry_index = 1U; status == SXML_STATUS_OK && entry_index < unit->map_entry_count;
          entry_index += 1U) {
-        status = encode_atom(&encoder->body, unit->map_entries[entry_index].key);
+        status = sxml_program_encode_atom(&encoder->body, unit->map_entries[entry_index].key);
         if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, unit->map_entries[entry_index].value);
-        }
-    }
-
-    const uint32_t sort_key_entries = unit->sort_key_count > 1U ? unit->sort_key_count - 1U : 0U;
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_varuint(&encoder->body, sort_key_entries);
-    }
-    for (uint32_t key_index = 1U; status == SXML_STATUS_OK && key_index < unit->sort_key_count;
-         key_index += 1U) {
-        const sxml_ir_sort_key key = unit->sort_keys[key_index];
-        const uint8_t key_flags =
-            (uint8_t)(((key.direction == SXML_IR_SORT_DIRECTION_DESCENDING) ? 1U : 0U) |
-                      ((key.empty_order == SXML_IR_EMPTY_ORDER_GREATEST) ? 2U : 0U) |
-                      (key.is_composite ? 4U : 0U));
-        status = sxml_binary_write_varuint(&encoder->body, key.key.value);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_uint8(&encoder->body, key_flags);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, key.collation);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = encode_atom(&encoder->body, key.order);
+            status = sxml_program_encode_atom(&encoder->body, unit->map_entries[entry_index].value);
         }
     }
 
@@ -1264,40 +751,6 @@ sxml_status sxml_program_encode_ir_unit(sxml_program_encoder *encoder, const sxm
     for (uint32_t test_index = 1U; status == SXML_STATUS_OK && test_index < unit->name_test_count;
          test_index += 1U) {
         status = encode_name_test(encoder, unit->name_tests[test_index]);
-    }
-
-    const uint32_t catch_entries =
-        unit->catch_clause_count > 1U ? unit->catch_clause_count - 1U : 0U;
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_varuint(&encoder->body, catch_entries);
-    }
-    for (uint32_t clause_index = 1U;
-         status == SXML_STATUS_OK && clause_index < unit->catch_clause_count; clause_index += 1U) {
-        const sxml_ir_catch_clause clause = unit->catch_clauses[clause_index];
-        status = sxml_binary_write_varuint(&encoder->body, clause.error_tests.first_name_test_index);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, clause.error_tests.name_test_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, clause.error_details.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, clause.handler.value);
-        }
-    }
-
-    const uint32_t merge_entries =
-        unit->merge_stream_count > 1U ? unit->merge_stream_count - 1U : 0U;
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_varuint(&encoder->body, merge_entries);
-    }
-    for (uint32_t merge_index = 1U;
-         status == SXML_STATUS_OK && merge_index < unit->merge_stream_count; merge_index += 1U) {
-        status = encode_atom(&encoder->body, unit->merge_streams[merge_index].anchors);
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_binary_write_varuint(&encoder->body, unit->merge_streams[merge_index].stream.value);
-        }
     }
 
     const uint32_t ns_entries =
@@ -1434,7 +887,7 @@ sxml_status sxml_program_encode_ir_unit(sxml_program_encoder *encoder, const sxm
             status = sxml_binary_write_varuint(&encoder->body, name_id);
         }
         if (status == SXML_STATUS_OK) {
-            status = encode_sequence_type(encoder, global.declared_type);
+            status = sxml_program_encode_sequence_type(encoder, global.declared_type);
         }
         if (status == SXML_STATUS_OK) {
             status = sxml_binary_write_varuint(&encoder->body, global.initializer.value);
@@ -1482,13 +935,10 @@ sxml_status sxml_program_encode_ir_unit(sxml_program_encoder *encoder, const sxm
             status = sxml_binary_write_varuint(&encoder->body, function->slot_count);
         }
         if (status == SXML_STATUS_OK) {
-            status = encode_focus(&encoder->body, function->focus);
+            status = sxml_program_encode_focus(&encoder->body, function->focus);
         }
         if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder->body, function->body.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = encode_source_span(&encoder->body, function->source_span);
+            status = sxml_program_encode_source_span(&encoder->body, function->source_span);
         }
         if (status == SXML_STATUS_OK) {
             status = sxml_binary_write_varuint(&encoder->body, function->module_number);
@@ -1524,16 +974,9 @@ sxml_status sxml_program_encode_ir_unit(sxml_program_encoder *encoder, const sxm
         }
     }
 
-    /* Expressions (1-based). */
-    const uint32_t expression_entries =
-        unit->expression_count > 1U ? unit->expression_count - 1U : 0U;
+    /* Section 3: Linear register bytecode (format 2; zero IR expressions). */
     if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_varuint(&encoder->body, expression_entries);
-    }
-    for (uint32_t expression_index = 1U;
-         status == SXML_STATUS_OK && expression_index < unit->expression_count;
-         expression_index += 1U) {
-        status = encode_expression(encoder, &unit->expressions[expression_index]);
+        status = sxml_program_encode_bytecode(encoder, unit->bytecode);
     }
 
     return status;
@@ -1597,616 +1040,9 @@ static sxml_status sort_mode_rule_buckets(sxml_ir_unit *unit) {
     return SXML_STATUS_OK;
 }
 
-static sxml_status decode_expression(sxml_program_decoder *decoder, sxml_ir_unit *unit,
-                                     sxml_ir_expression *expression) {
-    memset(expression, 0, sizeof(*expression));
-    uint8_t kind_byte = 0;
-    uint8_t nonempty_deferred = 0;
-    sxml_status status = sxml_binary_read_uint8(&decoder->reader, &kind_byte);
-    if (status == SXML_STATUS_OK &&
-        (kind_byte == 0U || kind_byte >= (uint8_t)SXML_IR_EXPRESSION_KIND_COUNT)) {
-        return SXML_STATUS_MALFORMED_INPUT;
-    }
-    expression->expression_kind = (sxml_ir_expression_kind)kind_byte;
-    if (status == SXML_STATUS_OK) {
-        status = decode_source_span(&decoder->reader, &expression->source_span);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = read_uint32_var(&decoder->reader, &expression->item_demand);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = read_uint32_var(&decoder->reader, &expression->deferred_input.value);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_read_uint8(&decoder->reader, &nonempty_deferred);
-    }
-    expression->has_nonempty_deferred_input = nonempty_deferred != 0;
-    if (status != SXML_STATUS_OK) {
-        return status;
-    }
 
-    switch (expression->expression_kind) {
-    case SXML_IR_EXPRESSION_KIND_NONE:
-    case SXML_IR_EXPRESSION_KIND_COUNT:
-        return SXML_STATUS_MALFORMED_INPUT;
-    case SXML_IR_EXPRESSION_KIND_ATOM:
-        return decode_atom(&decoder->reader, &expression->atom);
-    case SXML_IR_EXPRESSION_KIND_LET: {
-        uint8_t flags = 0;
-        status = read_uint32_var(&decoder->reader, &expression->let.variable.value);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->let.bound_expression.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->let.body.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_uint8(&decoder->reader, &flags);
-        }
-        expression->let.is_content = (flags & 1U) != 0;
-        expression->let.is_deferred = (flags & 2U) != 0;
-        expression->let.has_single_reader = (flags & 4U) != 0;
-        if (status == SXML_STATUS_OK && (flags & 8U) != 0) {
-            sxml_ir_atom input = {.atom_kind = SXML_IR_ATOM_KIND_NONE};
-            uint32_t default_branch = 0;
-            uint64_t case_count = 0;
-            status = decode_atom(&decoder->reader, &input);
-            if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader, &default_branch);
-            }
-            if (status == SXML_STATUS_OK) {
-                status = sxml_binary_read_varuint(&decoder->reader, &case_count);
-            }
-            if (status == SXML_STATUS_OK &&
-                (case_count == 0 || case_count > SXML_PROGRAM_IR_MAX_ITEMS)) {
-                return SXML_STATUS_MALFORMED_INPUT;
-            }
-            if (status == SXML_STATUS_OK) {
-                const size_t total_bytes =
-                    sizeof(sxml_ir_named_dispatch) + (size_t)case_count * sizeof(sxml_ir_named_case);
-                void *memory = NULL;
-                status = sxml_allocator_allocate(
-                    unit->allocator,
-                    (sxml_allocation_request){.byte_count = total_bytes,
-                                              .alignment = alignof(sxml_ir_named_dispatch)},
-                    &memory);
-                if (status == SXML_STATUS_OK) {
-                    sxml_ir_named_dispatch *dispatch = (sxml_ir_named_dispatch *)memory;
-                    *dispatch = (sxml_ir_named_dispatch){
-                        .next = unit->named_dispatches,
-                        .input = input,
-                        .default_branch = {.value = default_branch},
-                        .case_count = (size_t)case_count,
-                    };
-                    unit->named_dispatches = dispatch;
-                    expression->let.named_dispatch = dispatch;
-                    for (size_t case_index = 0;
-                         status == SXML_STATUS_OK && case_index < (size_t)case_count;
-                         case_index += 1U) {
-                        uint32_t name_id = 0;
-                        status = read_uint32_var(&decoder->reader, &name_id);
-                        if (status == SXML_STATUS_OK) {
-                            status = sxml_program_decoder_resolve_name(
-                                decoder, name_id, &dispatch->cases[case_index].name);
-                        }
-                        if (status == SXML_STATUS_OK) {
-                            status = read_uint32_var(&decoder->reader,
-                                                     &dispatch->cases[case_index].branch.value);
-                        }
-                    }
-                }
-            }
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_SEQUENCE:
-        status = read_uint32_var(&decoder->reader, &expression->sequence.first_atom_index);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->sequence.atom_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_CONDITIONAL:
-        status = decode_atom(&decoder->reader, &expression->conditional.condition);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->conditional.then_branch.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->conditional.else_branch.value);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_BINARY: {
-        uint8_t operator_byte = 0;
-        status = sxml_binary_read_uint8(&decoder->reader, &operator_byte);
-        if (status == SXML_STATUS_OK &&
-            operator_byte > (uint8_t)SXML_IR_BINARY_OPERATOR_CONCATENATE) {
-            return SXML_STATUS_MALFORMED_INPUT;
-        }
-        expression->binary.operator = (sxml_ir_binary_operator)operator_byte;
-        if (status == SXML_STATUS_OK) {
-            status = decode_atom(&decoder->reader, &expression->binary.left_operand);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = decode_atom(&decoder->reader, &expression->binary.right_operand);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(
-                &decoder->reader,
-                &expression->binary.namespace_bindings.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(
-                &decoder->reader, &expression->binary.namespace_bindings.namespace_binding_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->binary.module_number);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_UNARY: {
-        uint8_t operator_byte = 0;
-        status = sxml_binary_read_uint8(&decoder->reader, &operator_byte);
-        if (status == SXML_STATUS_OK && operator_byte > (uint8_t)SXML_IR_UNARY_OPERATOR_MINUS) {
-            return SXML_STATUS_MALFORMED_INPUT;
-        }
-        expression->unary.operator = (sxml_ir_unary_operator)operator_byte;
-        if (status == SXML_STATUS_OK) {
-            status = decode_atom(&decoder->reader, &expression->unary.operand);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_FUNCTION_DEFINITION:
-        return read_uint32_var(&decoder->reader, &expression->function_definition.function.value);
-    case SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE: {
-        uint32_t signature_id = 0;
-        status = decode_function_target(decoder, &expression->function_reference.target);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->function_reference.arity);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &signature_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_program_decoder_resolve_type(decoder, signature_id,
-                                                       &expression->function_reference.signature);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_STATIC_CALL:
-        status = decode_function_target(decoder, &expression->static_call.target);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &expression->static_call.arguments.first_atom_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                read_uint32_var(&decoder->reader, &expression->static_call.arguments.atom_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->static_call.module_number);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(
-                &decoder->reader,
-                &expression->static_call.namespace_bindings.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(
-                &decoder->reader,
-                &expression->static_call.namespace_bindings.namespace_binding_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_DYNAMIC_CALL:
-        status = decode_atom(&decoder->reader, &expression->dynamic_call.function_item);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &expression->dynamic_call.arguments.first_atom_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                read_uint32_var(&decoder->reader, &expression->dynamic_call.arguments.atom_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_LOOKUP:
-        status = decode_atom(&decoder->reader, &expression->lookup.value);
-        if (status == SXML_STATUS_OK) {
-            status = decode_atom(&decoder->reader, &expression->lookup.key);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_MAP:
-        status = decode_atom(&decoder->reader, &expression->map.input);
-        if (status == SXML_STATUS_OK) {
-            status = decode_focus(&decoder->reader, &expression->map.focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->map.body.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->map.flags);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_FILTER:
-        status = decode_atom(&decoder->reader, &expression->filter.input);
-        if (status == SXML_STATUS_OK) {
-            status = decode_focus(&decoder->reader, &expression->filter.focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->filter.predicate.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->filter.index.key.value);
-        }
-        if (status == SXML_STATUS_OK && expression->filter.index.key.value != 0) {
-            uint8_t operator_byte = 0;
-            status = read_uint32_var(&decoder->reader, &expression->filter.index.probe.value);
-            if (status == SXML_STATUS_OK) {
-                status = sxml_binary_read_uint8(&decoder->reader, &operator_byte);
-            }
-            if (status == SXML_STATUS_OK &&
-                operator_byte > (uint8_t)SXML_IR_BINARY_OPERATOR_CONCATENATE) {
-                return SXML_STATUS_MALFORMED_INPUT;
-            }
-            expression->filter.index.key_operator = (sxml_ir_binary_operator)operator_byte;
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_QUANTIFIED: {
-        uint8_t quantifier_byte = 0;
-        status = sxml_binary_read_uint8(&decoder->reader, &quantifier_byte);
-        if (status == SXML_STATUS_OK && quantifier_byte > (uint8_t)SXML_IR_QUANTIFIER_EVERY) {
-            return SXML_STATUS_MALFORMED_INPUT;
-        }
-        expression->quantified.quantifier = (sxml_ir_quantifier)quantifier_byte;
-        if (status == SXML_STATUS_OK) {
-            status = decode_atom(&decoder->reader, &expression->quantified.input);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->quantified.variable.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->quantified.condition.value);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_SORT:
-        status = decode_atom(&decoder->reader, &expression->sort.input);
-        if (status == SXML_STATUS_OK) {
-            status = decode_focus(&decoder->reader, &expression->sort.focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->sort.keys.first_sort_key_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->sort.keys.sort_key_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_STEP: {
-        uint8_t axis_byte = 0;
-        uint32_t node_test_id = 0;
-        uint8_t flags = 0;
-        status = decode_atom(&decoder->reader, &expression->step.origin);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_uint8(&decoder->reader, &axis_byte);
-        }
-        if (status == SXML_STATUS_OK && axis_byte > (uint8_t)SXML_AXIS_PRECEDING_OR_SELF) {
-            return SXML_STATUS_MALFORMED_INPUT;
-        }
-        expression->step.axis = (sxml_axis)axis_byte;
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &node_test_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_program_decoder_resolve_type(decoder, node_test_id,
-                                                       &expression->step.node_test);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_uint8(&decoder->reader, &flags);
-        }
-        expression->step.has_qualified_name_test = (flags & 1U) != 0;
-        expression->step.is_xnode_type_test = (flags & 2U) != 0;
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER:
-        return decode_atom(&decoder->reader, &expression->document_order.input);
-    case SXML_IR_EXPRESSION_KIND_CAST:
-    case SXML_IR_EXPRESSION_KIND_CASTABLE: {
-        uint32_t target_id = 0;
-        uint8_t allows_empty_byte = 0;
-        status = decode_atom(&decoder->reader, &expression->cast.value);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &target_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_program_decoder_resolve_type(decoder, target_id,
-                                                       &expression->cast.target_type);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_uint8(&decoder->reader, &allows_empty_byte);
-        }
-        expression->cast.allows_empty = allows_empty_byte != 0;
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(
-                &decoder->reader,
-                &expression->cast.namespace_bindings.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(
-                &decoder->reader, &expression->cast.namespace_bindings.namespace_binding_count);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_INSTANCE_OF:
-    case SXML_IR_EXPRESSION_KIND_TREAT:
-        status = decode_atom(&decoder->reader, &expression->type_test.value);
-        if (status == SXML_STATUS_OK) {
-            status = decode_sequence_type(decoder, &expression->type_test.sequence_type);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_COERCE: {
-        uint8_t role_byte = 0;
-        uint8_t is_identity_byte = 0;
-        status = decode_atom(&decoder->reader, &expression->coercion.value);
-        if (status == SXML_STATUS_OK) {
-            status = decode_sequence_type(decoder, &expression->coercion.sequence_type);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_uint8(&decoder->reader, &role_byte);
-        }
-        if (status == SXML_STATUS_OK && role_byte > (uint8_t)SXML_IR_COERCION_ROLE_XSLT_BINDING) {
-            return SXML_STATUS_MALFORMED_INPUT;
-        }
-        expression->coercion.role = (sxml_ir_coercion_role)role_byte;
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_uint8(&decoder->reader, &is_identity_byte);
-        }
-        expression->coercion.is_identity = is_identity_byte != 0;
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_MAP_CONSTRUCTOR:
-        status = read_uint32_var(&decoder->reader,
-                                 &expression->map_constructor.entries.first_map_entry_index);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &expression->map_constructor.entries.map_entry_count);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR: {
-        uint8_t form_byte = 0;
-        status = sxml_binary_read_uint8(&decoder->reader, &form_byte);
-        if (status == SXML_STATUS_OK && form_byte > (uint8_t)SXML_IR_ARRAY_FORM_CURLY) {
-            return SXML_STATUS_MALFORMED_INPUT;
-        }
-        expression->array_constructor.array_form = (sxml_ir_array_form)form_byte;
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &expression->array_constructor.members.first_atom_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &expression->array_constructor.members.atom_count);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_RAISE: {
-        uint32_t error_status_value = 0;
-        sxml_byte_view uri_view = {.bytes = NULL, .byte_count = 0};
-        sxml_byte_view local_view = {.bytes = NULL, .byte_count = 0};
-        sxml_byte_view prefix_view = {.bytes = NULL, .byte_count = 0};
-        sxml_byte_view description_view = {.bytes = NULL, .byte_count = 0};
-        status = read_uint32_var(&decoder->reader, &error_status_value);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_view(&decoder->reader, &uri_view);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_view(&decoder->reader, &local_view);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_view(&decoder->reader, &prefix_view);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_view(&decoder->reader, &description_view);
-        }
-        expression->raise.error_status = (sxml_status)error_status_value;
-        if (status == SXML_STATUS_OK) {
-            status = sxml_ir_unit_intern_text(unit, uri_view,
-                                              &expression->raise.error_code.namespace_uri);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_ir_unit_intern_text(unit, local_view,
-                                              &expression->raise.error_code.local_name);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_ir_unit_intern_text(unit, prefix_view,
-                                              &expression->raise.error_code.namespace_prefix);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                sxml_ir_unit_intern_text(unit, description_view, &expression->raise.description);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_TRY_CATCH:
-        status = read_uint32_var(&decoder->reader, &expression->try_catch.body.value);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &expression->try_catch.catch_clauses.first_catch_clause_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &expression->try_catch.catch_clauses.catch_clause_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->try_catch.finally_body.value);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_DOCUMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_ATTRIBUTE_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_NAMESPACE_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_TEXT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_COMMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_PROCESSING_INSTRUCTION_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_SHALLOW_COPY: {
-        sxml_ir_node_construction *node = &expression->node_construction;
-        status = decode_atom(&decoder->reader, &node->name);
-        if (status == SXML_STATUS_OK) {
-            status = decode_atom(&decoder->reader, &node->value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &node->content.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &node->namespace_bindings.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &node->namespace_bindings.namespace_binding_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &node->name_namespaces.first_namespace_binding_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                read_uint32_var(&decoder->reader, &node->name_namespaces.namespace_binding_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &node->construction_flags);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &node->module_number);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_APPLY_TEMPLATES: {
-        sxml_ir_apply_templates *apply = &expression->apply_templates;
-        uint8_t search_byte = 0;
-        status = decode_atom(&decoder->reader, &apply->select);
-        if (status == SXML_STATUS_OK) {
-            status = decode_focus(&decoder->reader, &apply->focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &apply->mode.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_uint8(&decoder->reader, &search_byte);
-        }
-        if (status == SXML_STATUS_OK && search_byte > (uint8_t)SXML_IR_RULE_SEARCH_IMPORTED_ONLY) {
-            return SXML_STATUS_MALFORMED_INPUT;
-        }
-        apply->rule_search = (sxml_ir_rule_search)search_byte;
-        if (status == SXML_STATUS_OK) {
-            status = decode_atom(&decoder->reader, &apply->parameters);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = decode_atom(&decoder->reader, &apply->tunnel_parameters);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = decode_atom(&decoder->reader, &apply->separator);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_STREAM: {
-        sxml_ir_stream *stream = &expression->stream;
-        uint8_t axis_byte = 0;
-        uint32_t node_test_id = 0;
-        status = decode_atom(&decoder->reader, &stream->origin);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_read_uint8(&decoder->reader, &axis_byte);
-        }
-        if (status == SXML_STATUS_OK && axis_byte > (uint8_t)SXML_AXIS_PRECEDING_OR_SELF) {
-            return SXML_STATUS_MALFORMED_INPUT;
-        }
-        stream->axis = (sxml_axis)axis_byte;
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &node_test_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_program_decoder_resolve_type(decoder, node_test_id, &stream->node_test);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->predicate.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = decode_focus(&decoder->reader, &stream->focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->position_counter.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->body.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->flags);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->fold.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->accumulators.initial.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->accumulators.start.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->accumulators.end.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->accumulators.descend.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &stream->accumulators.capture.value);
-        }
-        return status;
-    }
-    case SXML_IR_EXPRESSION_KIND_GLOBAL_READ:
-        status = read_uint32_var(&decoder->reader, &expression->global_read.global.value);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->global_read.body.value);
-        }
-        return status;
-    case SXML_IR_EXPRESSION_KIND_MERGE:
-        status = decode_atom(&decoder->reader, &expression->merge.tuples);
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
-                                     &expression->merge.streams.first_merge_stream_index);
-        }
-        if (status == SXML_STATUS_OK) {
-            status =
-                read_uint32_var(&decoder->reader, &expression->merge.streams.merge_stream_count);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->merge.heads.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->merge.order.value);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = decode_focus(&decoder->reader, &expression->merge.focus);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &expression->merge.body.value);
-        }
-        return status;
-    }
-    return SXML_STATUS_MALFORMED_INPUT;
-}
 
-static sxml_status validate_named_dispatches(const sxml_ir_unit *unit) {
-    for (const sxml_ir_named_dispatch *dispatch = unit->named_dispatches; dispatch != NULL;
-         dispatch = dispatch->next) {
-        if (dispatch->default_branch.value == 0 ||
-            dispatch->default_branch.value >= unit->expression_count) {
-            return SXML_STATUS_MALFORMED_INPUT;
-        }
-        for (size_t case_index = 0; case_index < dispatch->case_count; case_index += 1U) {
-            if (dispatch->cases[case_index].branch.value == 0 ||
-                dispatch->cases[case_index].branch.value >= unit->expression_count) {
-                return SXML_STATUS_MALFORMED_INPUT;
-            }
-        }
-    }
-    return SXML_STATUS_OK;
-}
+
 
 static sxml_status decode_function_annotations(sxml_program_decoder *decoder, sxml_ir_unit *unit,
                                                sxml_function_annotation_view *result) {
@@ -2244,7 +1080,7 @@ static sxml_status decode_function_annotations(sxml_program_decoder *decoder, sx
          status == SXML_STATUS_OK && annotation_index < (size_t)count; annotation_index += 1U) {
         uint32_t name_id = 0;
         uint64_t value_count = 0;
-        status = read_uint32_var(&decoder->reader, &name_id);
+        status = sxml_program_read_uint32_var(&decoder->reader, &name_id);
         if (status == SXML_STATUS_OK) {
             status = sxml_program_decoder_resolve_name(
                 decoder, name_id, &annotations[annotation_index].annotation_name);
@@ -2456,7 +1292,7 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
         sxml_ir_atom *atoms = (sxml_ir_atom *)memory;
         for (size_t atom_index = 0; status == SXML_STATUS_OK && atom_index < (size_t)atom_entries;
              atom_index += 1U) {
-            status = decode_atom(&decoder->reader, &atoms[atom_index]);
+            status = sxml_program_decode_atom(&decoder->reader, &atoms[atom_index]);
         }
         if (status == SXML_STATUS_OK) {
             sxml_ir_atom_list list = {0};
@@ -2487,9 +1323,9 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
         for (size_t entry_index = 0;
              status == SXML_STATUS_OK && entry_index < (size_t)map_entry_entries;
              entry_index += 1U) {
-            status = decode_atom(&decoder->reader, &entries[entry_index].key);
+            status = sxml_program_decode_atom(&decoder->reader, &entries[entry_index].key);
             if (status == SXML_STATUS_OK) {
-                status = decode_atom(&decoder->reader, &entries[entry_index].value);
+                status = sxml_program_decode_atom(&decoder->reader, &entries[entry_index].value);
             }
         }
         if (status == SXML_STATUS_OK) {
@@ -2501,54 +1337,6 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
                 &list);
         }
         sxml_allocator_release(decoder->allocator, entries);
-    }
-
-    /* Sort keys. */
-    uint64_t sort_key_entries = 0;
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_read_varuint(&decoder->reader, &sort_key_entries);
-    }
-    if (status == SXML_STATUS_OK && sort_key_entries > SXML_PROGRAM_IR_MAX_ITEMS) {
-        status = SXML_STATUS_MALFORMED_INPUT;
-    }
-    if (status == SXML_STATUS_OK && sort_key_entries > 0) {
-        void *memory = NULL;
-        status = sxml_allocator_allocate(
-            decoder->allocator,
-            (sxml_allocation_request){.byte_count = (size_t)sort_key_entries *
-                                                    sizeof(sxml_ir_sort_key),
-                                      .alignment = alignof(sxml_ir_sort_key)},
-            &memory);
-        sxml_ir_sort_key *keys = (sxml_ir_sort_key *)memory;
-        for (size_t key_index = 0;
-             status == SXML_STATUS_OK && key_index < (size_t)sort_key_entries; key_index += 1U) {
-            uint8_t key_flags = 0;
-            memset(&keys[key_index], 0, sizeof(keys[key_index]));
-            status = read_uint32_var(&decoder->reader, &keys[key_index].key.value);
-            if (status == SXML_STATUS_OK) {
-                status = sxml_binary_read_uint8(&decoder->reader, &key_flags);
-            }
-            keys[key_index].direction = (key_flags & 1U) != 0 ? SXML_IR_SORT_DIRECTION_DESCENDING
-                                                              : SXML_IR_SORT_DIRECTION_ASCENDING;
-            keys[key_index].empty_order =
-                (key_flags & 2U) != 0 ? SXML_IR_EMPTY_ORDER_GREATEST : SXML_IR_EMPTY_ORDER_LEAST;
-            keys[key_index].is_composite = (key_flags & 4U) != 0;
-            if (status == SXML_STATUS_OK) {
-                status = decode_atom(&decoder->reader, &keys[key_index].collation);
-            }
-            if (status == SXML_STATUS_OK) {
-                status = decode_atom(&decoder->reader, &keys[key_index].order);
-            }
-        }
-        if (status == SXML_STATUS_OK) {
-            sxml_ir_sort_key_list list = {0};
-            status = sxml_ir_unit_add_sort_keys(
-                new_unit,
-                (sxml_ir_sort_key_view){.sort_keys = keys,
-                                        .sort_key_count = (size_t)sort_key_entries},
-                &list);
-        }
-        sxml_allocator_release(decoder->allocator, keys);
     }
 
     /* Name tests. */
@@ -2586,85 +1374,6 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
         sxml_allocator_release(decoder->allocator, tests);
     }
 
-    /* Catch clauses. */
-    uint64_t catch_entries = 0;
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_read_varuint(&decoder->reader, &catch_entries);
-    }
-    if (status == SXML_STATUS_OK && catch_entries > SXML_PROGRAM_IR_MAX_ITEMS) {
-        status = SXML_STATUS_MALFORMED_INPUT;
-    }
-    if (status == SXML_STATUS_OK && catch_entries > 0) {
-        void *memory = NULL;
-        status = sxml_allocator_allocate(
-            decoder->allocator,
-            (sxml_allocation_request){.byte_count = (size_t)catch_entries *
-                                                    sizeof(sxml_ir_catch_clause),
-                                      .alignment = alignof(sxml_ir_catch_clause)},
-            &memory);
-        sxml_ir_catch_clause *clauses = (sxml_ir_catch_clause *)memory;
-        for (size_t clause_index = 0;
-             status == SXML_STATUS_OK && clause_index < (size_t)catch_entries; clause_index += 1U) {
-            status = read_uint32_var(&decoder->reader,
-                                     &clauses[clause_index].error_tests.first_name_test_index);
-            if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader,
-                                         &clauses[clause_index].error_tests.name_test_count);
-            }
-            if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader,
-                                         &clauses[clause_index].error_details.value);
-            }
-            if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader, &clauses[clause_index].handler.value);
-            }
-        }
-        if (status == SXML_STATUS_OK) {
-            sxml_ir_catch_clause_list list = {0};
-            status = sxml_ir_unit_add_catch_clauses(
-                new_unit,
-                (sxml_ir_catch_clause_view){.catch_clauses = clauses,
-                                            .catch_clause_count = (size_t)catch_entries},
-                &list);
-        }
-        sxml_allocator_release(decoder->allocator, clauses);
-    }
-
-    /* Merge streams. */
-    uint64_t merge_entries = 0;
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_read_varuint(&decoder->reader, &merge_entries);
-    }
-    if (status == SXML_STATUS_OK && merge_entries > SXML_PROGRAM_IR_MAX_ITEMS) {
-        status = SXML_STATUS_MALFORMED_INPUT;
-    }
-    if (status == SXML_STATUS_OK && merge_entries > 0) {
-        void *memory = NULL;
-        status = sxml_allocator_allocate(
-            decoder->allocator,
-            (sxml_allocation_request){.byte_count = (size_t)merge_entries *
-                                                    sizeof(sxml_ir_merge_stream),
-                                      .alignment = alignof(sxml_ir_merge_stream)},
-            &memory);
-        sxml_ir_merge_stream *streams = (sxml_ir_merge_stream *)memory;
-        for (size_t merge_index = 0;
-             status == SXML_STATUS_OK && merge_index < (size_t)merge_entries; merge_index += 1U) {
-            status = decode_atom(&decoder->reader, &streams[merge_index].anchors);
-            if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader, &streams[merge_index].stream.value);
-            }
-        }
-        if (status == SXML_STATUS_OK) {
-            sxml_ir_merge_stream_list list = {0};
-            status = sxml_ir_unit_add_merge_streams(
-                new_unit,
-                (sxml_ir_merge_stream_view){.merge_streams = streams,
-                                            .merge_stream_count = (size_t)merge_entries},
-                &list);
-        }
-        sxml_allocator_release(decoder->allocator, streams);
-    }
-
     /* Namespace bindings + unit->static_namespaces slice. */
     uint64_t ns_entries = 0;
     if (status == SXML_STATUS_OK) {
@@ -2698,9 +1407,9 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
     }
     if (status == SXML_STATUS_OK) {
         sxml_ir_namespace_binding_list static_ns = {0};
-        status = read_uint32_var(&decoder->reader, &static_ns.first_namespace_binding_index);
+        status = sxml_program_read_uint32_var(&decoder->reader, &static_ns.first_namespace_binding_index);
         if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &static_ns.namespace_binding_count);
+            status = sxml_program_read_uint32_var(&decoder->reader, &static_ns.namespace_binding_count);
         }
         if (status == SXML_STATUS_OK && static_ns.namespace_binding_count > 0) {
             status = sxml_ir_unit_set_static_namespaces_list(new_unit, static_ns);
@@ -2729,10 +1438,10 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
         sxml_ir_template_rule *rules = (sxml_ir_template_rule *)memory;
         for (size_t rule_index = 0;
              status == SXML_STATUS_OK && rule_index < (size_t)rule_entries; rule_index += 1U) {
-            status = read_uint32_var(&decoder->reader, &rules[rule_index].match_function.value);
+            status = sxml_program_read_uint32_var(&decoder->reader, &rules[rule_index].match_function.value);
             if (status == SXML_STATUS_OK) {
                 status =
-                    read_uint32_var(&decoder->reader, &rules[rule_index].template_function.value);
+                    sxml_program_read_uint32_var(&decoder->reader, &rules[rule_index].template_function.value);
             }
             if (status == SXML_STATUS_OK) {
                 status = sxml_binary_read_double(&decoder->reader, &rules[rule_index].priority);
@@ -2745,7 +1454,7 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
                                         &rules[rule_index].lowest_imported_precedence);
             }
             if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader, &rules[rule_index].declaration_order);
+                status = sxml_program_read_uint32_var(&decoder->reader, &rules[rule_index].declaration_order);
             }
         }
         if (status == SXML_STATUS_OK) {
@@ -2778,7 +1487,7 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
         for (size_t number_index = 0;
              status == SXML_STATUS_OK && number_index < (size_t)rule_number_entries;
              number_index += 1U) {
-            status = read_uint32_var(&decoder->reader, &numbers[number_index]);
+            status = sxml_program_read_uint32_var(&decoder->reader, &numbers[number_index]);
         }
         if (status == SXML_STATUS_OK) {
             sxml_ir_rule_number_list list = {0};
@@ -2819,18 +1528,18 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
             }
             if (status == SXML_STATUS_OK) {
                 buckets[bucket_index].item_category = (sxml_ir_item_category)category_byte;
-                status = read_uint32_var(&decoder->reader, &name_id);
+                status = sxml_program_read_uint32_var(&decoder->reader, &name_id);
             }
             if (status == SXML_STATUS_OK) {
                 status = sxml_program_decoder_resolve_name(decoder, name_id,
                                                            &buckets[bucket_index].node_name);
             }
             if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader,
+                status = sxml_program_read_uint32_var(&decoder->reader,
                                          &buckets[bucket_index].rules.first_rule_number_index);
             }
             if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader,
+                status = sxml_program_read_uint32_var(&decoder->reader,
                                          &buckets[bucket_index].rules.rule_number_count);
             }
         }
@@ -2867,25 +1576,25 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
             uint8_t built_in_byte = 0;
             uint8_t fails_byte = 0;
             memset(&modes[mode_index], 0, sizeof(modes[mode_index]));
-            status = read_uint32_var(&decoder->reader, &name_id);
+            status = sxml_program_read_uint32_var(&decoder->reader, &name_id);
             if (status == SXML_STATUS_OK) {
                 status = sxml_program_decoder_resolve_name(decoder, name_id,
                                                            &modes[mode_index].mode_name);
             }
             if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(
+                status = sxml_program_read_uint32_var(
                     &decoder->reader, &modes[mode_index].template_rules.first_template_rule_index);
             }
             if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader,
+                status = sxml_program_read_uint32_var(&decoder->reader,
                                          &modes[mode_index].template_rules.template_rule_count);
             }
             if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader,
+                status = sxml_program_read_uint32_var(&decoder->reader,
                                          &modes[mode_index].rule_buckets.first_rule_bucket_index);
             }
             if (status == SXML_STATUS_OK) {
-                status = read_uint32_var(&decoder->reader,
+                status = sxml_program_read_uint32_var(&decoder->reader,
                                          &modes[mode_index].rule_buckets.rule_bucket_count);
             }
             if (status == SXML_STATUS_OK) {
@@ -2897,7 +1606,7 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
             modes[mode_index].built_in_rule = (sxml_ir_built_in_rule)built_in_byte;
             if (status == SXML_STATUS_OK) {
                 status =
-                    read_uint32_var(&decoder->reader, &modes[mode_index].built_in_template.value);
+                    sxml_program_read_uint32_var(&decoder->reader, &modes[mode_index].built_in_template.value);
             }
             if (status == SXML_STATUS_OK) {
                 status = sxml_binary_read_uint8(&decoder->reader, &fails_byte);
@@ -2927,15 +1636,15 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
         memset(&global, 0, sizeof(global));
         uint32_t name_id = 0;
         uint8_t global_flags = 0;
-        status = read_uint32_var(&decoder->reader, &name_id);
+        status = sxml_program_read_uint32_var(&decoder->reader, &name_id);
         if (status == SXML_STATUS_OK) {
             status = sxml_program_decoder_resolve_name(decoder, name_id, &global.variable_name);
         }
         if (status == SXML_STATUS_OK) {
-            status = decode_sequence_type(decoder, &global.declared_type);
+            status = sxml_program_decode_sequence_type(decoder, &global.declared_type);
         }
         if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &global.initializer.value);
+            status = sxml_program_read_uint32_var(&decoder->reader, &global.initializer.value);
         }
         if (status == SXML_STATUS_OK) {
             status = sxml_binary_read_uint8(&decoder->reader, &global_flags);
@@ -2963,9 +1672,9 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
         uint32_t name_id = 0;
         uint32_t signature_id = 0;
         uint8_t private_byte = 0;
-        status = read_uint32_var(&decoder->reader, &name_id);
+        status = sxml_program_read_uint32_var(&decoder->reader, &name_id);
         if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &signature_id);
+            status = sxml_program_read_uint32_var(&decoder->reader, &signature_id);
         }
         if (status == SXML_STATUS_OK) {
             status = sxml_program_decoder_resolve_name(decoder, name_id, &function.function_name);
@@ -2974,32 +1683,29 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
             status = sxml_program_decoder_resolve_type(decoder, signature_id, &function.signature);
         }
         if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &function.parameter_count);
+            status = sxml_program_read_uint32_var(&decoder->reader, &function.parameter_count);
         }
         if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader,
+            status = sxml_program_read_uint32_var(&decoder->reader,
                                      &function.captured_variables.first_atom_index);
         }
         if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &function.captured_variables.atom_count);
+            status = sxml_program_read_uint32_var(&decoder->reader, &function.captured_variables.atom_count);
         }
         if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &function.defining_function.value);
+            status = sxml_program_read_uint32_var(&decoder->reader, &function.defining_function.value);
         }
         if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &function.slot_count);
+            status = sxml_program_read_uint32_var(&decoder->reader, &function.slot_count);
         }
         if (status == SXML_STATUS_OK) {
-            status = decode_focus(&decoder->reader, &function.focus);
+            status = sxml_program_decode_focus(&decoder->reader, &function.focus);
         }
         if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &function.body.value);
+            status = sxml_program_decode_source_span(&decoder->reader, &function.source_span);
         }
         if (status == SXML_STATUS_OK) {
-            status = decode_source_span(&decoder->reader, &function.source_span);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = read_uint32_var(&decoder->reader, &function.module_number);
+            status = sxml_program_read_uint32_var(&decoder->reader, &function.module_number);
         }
         if (status == SXML_STATUS_OK) {
             status = sxml_binary_read_uint8(&decoder->reader, &private_byte);
@@ -3015,46 +1721,25 @@ sxml_status sxml_program_decode_ir_unit(sxml_program_decoder *decoder,
         }
     }
 
-    /* Expressions. */
-    uint64_t expression_entries = 0;
+    /* Linear register bytecode (format 2; zero unit->expressions[] allocated). */
     if (status == SXML_STATUS_OK) {
-        status = sxml_binary_read_varuint(&decoder->reader, &expression_entries);
-    }
-    if (status == SXML_STATUS_OK && expression_entries > SXML_PROGRAM_IR_MAX_ITEMS) {
-        status = SXML_STATUS_MALFORMED_INPUT;
-    }
-    for (uint64_t expression_index = 0;
-         status == SXML_STATUS_OK && expression_index < expression_entries;
-         expression_index += 1U) {
-        sxml_ir_expression expression;
-        status = decode_expression(decoder, new_unit, &expression);
-        if (status == SXML_STATUS_OK) {
-            sxml_ir_expression_index added = {.value = 0};
-            status = sxml_ir_unit_add_expression(new_unit, &expression, &added);
-        }
+        status = sxml_program_decode_bytecode(decoder, new_unit, &new_unit->bytecode);
     }
 
-    /* Post-relocation rule-bucket sort + named-dispatch check + IR verifier. */
+    /* Post-relocation rule-bucket sort + bytecode verifier + lightweight seal. */
     if (status == SXML_STATUS_OK) {
         status = sort_mode_rule_buckets(new_unit);
     }
-    if (status == SXML_STATUS_OK) {
-        status = validate_named_dispatches(new_unit);
-    }
-    if (status == SXML_STATUS_OK) {
-        sxml_diagnostic diagnostic;
-        memset(&diagnostic, 0, sizeof(diagnostic));
-        status = sxml_ir_verify(&(sxml_ir_pass_request){
-            .unit = new_unit,
-            .type_registry = decoder->processor->type_registry,
-            .diagnostic = &diagnostic});
+    if (status == SXML_STATUS_OK && new_unit->bytecode != NULL) {
+        status = sxml_bytecode_verify(new_unit, new_unit->bytecode);
         if (status == SXML_STATUS_INVALID_ARGUMENT) {
             status = SXML_STATUS_MALFORMED_INPUT;
         }
+    } else if (status == SXML_STATUS_OK && new_unit->function_count > 1U) {
+        status = SXML_STATUS_MALFORMED_INPUT;
     }
     if (status == SXML_STATUS_OK) {
-        sxml_ir_unit_seal(new_unit);
-        status = sxml_ir_compile_register_plan(new_unit);
+        sxml_ir_unit_seal_bytecode(new_unit);
     }
     if (status != SXML_STATUS_OK) {
         sxml_ir_unit_release(new_unit);

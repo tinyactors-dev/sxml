@@ -996,65 +996,6 @@ static bool has_unconstrained_parameters(const sxml_type_registry *registry, con
     return true;
 }
 
-static sxml_frame_opcode compile_frame_binding(const sxml_ir_unit *unit, const sxml_ir_let *binding) {
-    if (binding->is_content || binding->is_deferred || binding->returns_bound_value ||
-        binding->named_dispatch != NULL) {
-        return SXML_FRAME_ORDINARY;
-    }
-    const sxml_ir_expression *operand = sxml_ir_unit_get_expression(unit, binding->bound_expression);
-    if (operand->deferred_input.value != 0 || operand->item_demand != 0) {
-        return SXML_FRAME_ORDINARY;
-    }
-    switch (operand->expression_kind) {
-    case SXML_IR_EXPRESSION_KIND_ATOM:
-    case SXML_IR_EXPRESSION_KIND_BINARY:
-    case SXML_IR_EXPRESSION_KIND_UNARY:
-    case SXML_IR_EXPRESSION_KIND_LOOKUP:
-    case SXML_IR_EXPRESSION_KIND_STEP:
-    case SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER:
-    case SXML_IR_EXPRESSION_KIND_CAST:
-    case SXML_IR_EXPRESSION_KIND_CASTABLE:
-    case SXML_IR_EXPRESSION_KIND_COERCE:
-    case SXML_IR_EXPRESSION_KIND_INSTANCE_OF:
-    case SXML_IR_EXPRESSION_KIND_TREAT:
-    case SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_MAP_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_SEQUENCE:
-        return SXML_FRAME_VALUE;
-    case SXML_IR_EXPRESSION_KIND_STATIC_CALL:
-        return sxml_ir_call_is_frame_local(&operand->static_call) ? SXML_FRAME_NATIVE : SXML_FRAME_ORDINARY;
-    case SXML_IR_EXPRESSION_KIND_MAP:
-        return sxml_ir_map_is_axis_step(&operand->map, sxml_ir_unit_get_expression(unit, operand->map.body))
-            ? SXML_FRAME_AXIS : SXML_FRAME_ORDINARY;
-    case SXML_IR_EXPRESSION_KIND_NONE:
-    case SXML_IR_EXPRESSION_KIND_LET:
-    case SXML_IR_EXPRESSION_KIND_CONDITIONAL:
-    case SXML_IR_EXPRESSION_KIND_FUNCTION_DEFINITION:
-    case SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE:
-    case SXML_IR_EXPRESSION_KIND_DYNAMIC_CALL:
-    case SXML_IR_EXPRESSION_KIND_FILTER:
-    case SXML_IR_EXPRESSION_KIND_QUANTIFIED:
-    case SXML_IR_EXPRESSION_KIND_SORT:
-    case SXML_IR_EXPRESSION_KIND_RAISE:
-    case SXML_IR_EXPRESSION_KIND_TRY_CATCH:
-    case SXML_IR_EXPRESSION_KIND_DOCUMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_ATTRIBUTE_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_NAMESPACE_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_TEXT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_COMMENT_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_PROCESSING_INSTRUCTION_CONSTRUCTOR:
-    case SXML_IR_EXPRESSION_KIND_SHALLOW_COPY:
-    case SXML_IR_EXPRESSION_KIND_APPLY_TEMPLATES:
-    case SXML_IR_EXPRESSION_KIND_STREAM:
-    case SXML_IR_EXPRESSION_KIND_GLOBAL_READ:
-    case SXML_IR_EXPRESSION_KIND_MERGE:
-    case SXML_IR_EXPRESSION_KIND_COUNT:
-        return SXML_FRAME_ORDINARY;
-    }
-    return SXML_FRAME_ORDINARY;
-}
-
 static sxml_ir_type_guard compile_type_guard(const sxml_type_registry *registry, const sxml_ir_coercion *coercion) {
     const sxml_type_identifier type = coercion->sequence_type.item_type;
     if (coercion->is_identity || (coercion->sequence_type.occurrence & SXML_OCCURRENCE_EXACTLY_ONE) == 0) {
@@ -1106,10 +1047,6 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE) {
             expression->coercion.guard = compile_type_guard(registry, &expression->coercion);
         }
-        if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_CONDITIONAL &&
-            expression->deferred_input.value == 0) {
-            expression->frame_opcode = SXML_FRAME_BRANCH;
-        }
         if (expression->expression_kind == SXML_IR_EXPRESSION_KIND_STATIC_CALL) {
             sxml_forward_path path;
             if (compile_helper_path(unit, NULL, expression, &path)) {
@@ -1129,7 +1066,6 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
                 (body->expression_kind == SXML_IR_EXPRESSION_KIND_COERCE && body->coercion.is_identity &&
                  atom_reads_slot(body->coercion.value, expression->let.variable));
             compile_attribute_lookup(unit, expression);
-            expression->frame_opcode = (uint8_t)compile_frame_binding(unit, &expression->let);
         }
         const sxml_ir_atom input = forward_path_input(unit, expression);
         sxml_forward_path path = {.input = input};
@@ -1144,6 +1080,25 @@ void sxml_ir_unit_seal(sxml_ir_unit *unit) {
         expression->forward_path = store_forward_path(unit, path);
     }
     for (uint32_t number = 1; number < unit->function_count; ++number) {
+        sxml_ir_function *function = &unit->functions[number];
+        function->accepts_unconstrained_arguments = has_unconstrained_parameters(registry, function);
+    }
+    unit->is_sealed = true;
+}
+
+void sxml_ir_unit_seal_bytecode(sxml_ir_unit *unit) {
+    if (unit == NULL || unit->is_sealed) {
+        return;
+    }
+    const sxml_type_registry *registry = sxml_item_heap_get_type_registry(unit->item_heap);
+    if (unit->bytecode != NULL) {
+        for (uint32_t coercion_index = 0; coercion_index < unit->bytecode->coercion_count;
+             coercion_index += 1U) {
+            sxml_ir_coercion *coercion = &unit->bytecode->coercions[coercion_index];
+            coercion->guard = compile_type_guard(registry, coercion);
+        }
+    }
+    for (uint32_t number = 1U; number < unit->function_count; number += 1U) {
         sxml_ir_function *function = &unit->functions[number];
         function->accepts_unconstrained_arguments = has_unconstrained_parameters(registry, function);
     }

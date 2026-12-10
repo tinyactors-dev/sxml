@@ -1,3 +1,4 @@
+#include "program_internal.h"
 #include "sxml/memory.h"
 #include "sxml/name.h"
 #include "sxml/processor.h"
@@ -168,7 +169,7 @@ static void check_xpath_round_trip(sxml_test_state *state, const xpath_round_tri
     memset(&header_info, 0, sizeof(header_info));
     SXML_TEST_EXPECT(state, sxml_program_image_inspect(image_bytes, &header_info) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, header_info.language == SXML_PROGRAM_LANGUAGE_XPATH);
-    SXML_TEST_EXPECT(state, header_info.code_format == SXML_PROGRAM_CODE_FORMAT_IR);
+    SXML_TEST_EXPECT(state, header_info.code_format == SXML_PROGRAM_CODE_FORMAT_BYTECODE);
     SXML_TEST_EXPECT(state, header_info.format_version == 1U);
 
     sxml_xpath_expression *loaded = NULL;
@@ -178,6 +179,10 @@ static void check_xpath_round_trip(sxml_test_state *state, const xpath_round_tri
                          &(sxml_program_load_request){.processor = loader_processor,
                                                       .image_bytes = image_bytes},
                          &loaded) == SXML_STATUS_OK);
+    const sxml_ir_unit *loaded_unit = sxml_xpath_expression_get_unit(loaded);
+    SXML_TEST_EXPECT(state, loaded_unit != NULL && loaded_unit->bytecode != NULL &&
+                                loaded_unit->expressions == NULL &&
+                                loaded_unit->expression_count == 0U);
 
     sxml_item compiler_root = {.representation = 0};
     sxml_item loader_root = {.representation = 0};
@@ -313,6 +318,7 @@ static void test_xquery_round_trip(sxml_test_state *state) {
     memset(&header_info, 0, sizeof(header_info));
     SXML_TEST_EXPECT(state, sxml_program_image_inspect(image_bytes, &header_info) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, header_info.language == SXML_PROGRAM_LANGUAGE_XQUERY);
+    SXML_TEST_EXPECT(state, header_info.code_format == SXML_PROGRAM_CODE_FORMAT_BYTECODE);
 
     /* Loading an XQuery image as XPath must fail cleanly. */
     sxml_xpath_expression *wrong_xpath = NULL;
@@ -331,6 +337,10 @@ static void test_xquery_round_trip(sxml_test_state *state) {
                    &(sxml_program_load_request){.processor = loader_processor,
                                                 .image_bytes = image_bytes},
                    &loaded) == SXML_STATUS_OK);
+    const sxml_ir_unit *loaded_unit = sxml_xquery_query_get_unit(loaded);
+    SXML_TEST_EXPECT(state, loaded_unit != NULL && loaded_unit->bytecode != NULL &&
+                                loaded_unit->expressions == NULL &&
+                                loaded_unit->expression_count == 0U);
 
     /* Verify serialization parameters survived round-trip. */
     const sxml_serialization_parameters loaded_params =
@@ -529,6 +539,7 @@ static void test_xslt_round_trip(sxml_test_state *state) {
     memset(&header_info, 0, sizeof(header_info));
     SXML_TEST_EXPECT(state, sxml_program_image_inspect(image_bytes, &header_info) == SXML_STATUS_OK);
     SXML_TEST_EXPECT(state, header_info.language == SXML_PROGRAM_LANGUAGE_XSLT);
+    SXML_TEST_EXPECT(state, header_info.code_format == SXML_PROGRAM_CODE_FORMAT_BYTECODE);
 
     sxml_xslt_stylesheet *loaded = NULL;
     SXML_TEST_EXPECT(
@@ -537,6 +548,12 @@ static void test_xslt_round_trip(sxml_test_state *state) {
                    &(sxml_program_load_request){.processor = loader_processor,
                                                 .image_bytes = image_bytes},
                    &loaded) == SXML_STATUS_OK);
+    sxml_xslt_stylesheet_snapshot loaded_snapshot = {0};
+    sxml_xslt_stylesheet_get_snapshot(loaded, &loaded_snapshot);
+    SXML_TEST_EXPECT(state, loaded_snapshot.unit != NULL &&
+                                loaded_snapshot.unit->bytecode != NULL &&
+                                loaded_snapshot.unit->expressions == NULL &&
+                                loaded_snapshot.unit->expression_count == 0U);
 
     /* 1. Default match invocation + secondary result document. */
     sxml_item compiler_root = parse_xml_document(state, compiler_processor, invoice_xml);

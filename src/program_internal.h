@@ -220,6 +220,33 @@ SXML_NODISCARD sxml_status sxml_program_decode_serialization_parameters(
 
 /* --------------------------------------------------------- IR unit codec */
 
+SXML_NODISCARD sxml_status sxml_program_read_uint32_var(sxml_binary_reader *reader,
+                                                        uint32_t *value);
+SXML_NODISCARD sxml_status sxml_program_encode_source_span(sxml_binary_writer *writer,
+                                                           sxml_ir_source_span span);
+SXML_NODISCARD sxml_status sxml_program_decode_source_span(sxml_binary_reader *reader,
+                                                           sxml_ir_source_span *span);
+SXML_NODISCARD sxml_status sxml_program_encode_atom(sxml_binary_writer *writer, sxml_ir_atom atom);
+SXML_NODISCARD sxml_status sxml_program_decode_atom(sxml_binary_reader *reader, sxml_ir_atom *atom);
+SXML_NODISCARD sxml_status sxml_program_encode_focus(sxml_binary_writer *writer,
+                                                     sxml_ir_focus focus);
+SXML_NODISCARD sxml_status sxml_program_decode_focus(sxml_binary_reader *reader,
+                                                     sxml_ir_focus *focus);
+SXML_NODISCARD sxml_status sxml_program_encode_sequence_type(sxml_program_encoder *encoder,
+                                                             sxml_sequence_type sequence_type);
+SXML_NODISCARD sxml_status sxml_program_decode_sequence_type(sxml_program_decoder *decoder,
+                                                             sxml_sequence_type *sequence_type);
+SXML_NODISCARD sxml_status sxml_program_encode_function_target(sxml_program_encoder *encoder,
+                                                               sxml_ir_function_target target);
+SXML_NODISCARD sxml_status sxml_program_decode_function_target(sxml_program_decoder *decoder,
+                                                               sxml_ir_function_target *target);
+
+SXML_NODISCARD sxml_status sxml_program_encode_bytecode(sxml_program_encoder *encoder,
+                                                        const struct sxml_bytecode_program *program);
+SXML_NODISCARD sxml_status sxml_program_decode_bytecode(sxml_program_decoder *decoder,
+                                                        sxml_ir_unit *unit,
+                                                        struct sxml_bytecode_program **program);
+
 SXML_NODISCARD sxml_status sxml_program_encode_ir_unit(sxml_program_encoder *encoder,
                                                        const sxml_ir_unit *unit);
 

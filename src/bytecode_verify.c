@@ -95,6 +95,76 @@ static bool function_target_is_valid(const sxml_ir_unit *unit, sxml_ir_function_
     return false;
 }
 
+static bool optional_function_is_valid(const sxml_ir_unit *unit, sxml_ir_function_index function) {
+    return function.value == 0 || function.value < unit->function_count;
+}
+
+static bool namespace_list_is_valid(const sxml_ir_unit *unit, sxml_ir_namespace_binding_list list) {
+    if (list.namespace_binding_count == 0) {
+        return true;
+    }
+    return list.first_namespace_binding_index != 0 &&
+           list.first_namespace_binding_index < unit->namespace_binding_count &&
+           list.namespace_binding_count <=
+               unit->namespace_binding_count - list.first_namespace_binding_index;
+}
+
+static bool name_test_list_is_valid(const sxml_ir_unit *unit, sxml_ir_name_test_list list) {
+    if (list.name_test_count == 0) {
+        return true;
+    }
+    return list.first_name_test_index != 0 && list.first_name_test_index < unit->name_test_count &&
+           list.name_test_count <= unit->name_test_count - list.first_name_test_index;
+}
+
+static bool node_kind_is_valid(sxml_ir_expression_kind node_kind) {
+    switch (node_kind) {
+    case SXML_IR_EXPRESSION_KIND_DOCUMENT_CONSTRUCTOR:
+    case SXML_IR_EXPRESSION_KIND_ELEMENT_CONSTRUCTOR:
+    case SXML_IR_EXPRESSION_KIND_ATTRIBUTE_CONSTRUCTOR:
+    case SXML_IR_EXPRESSION_KIND_NAMESPACE_CONSTRUCTOR:
+    case SXML_IR_EXPRESSION_KIND_TEXT_CONSTRUCTOR:
+    case SXML_IR_EXPRESSION_KIND_COMMENT_CONSTRUCTOR:
+    case SXML_IR_EXPRESSION_KIND_PROCESSING_INSTRUCTION_CONSTRUCTOR:
+    case SXML_IR_EXPRESSION_KIND_SHALLOW_COPY:
+        return true;
+    case SXML_IR_EXPRESSION_KIND_NONE:
+    case SXML_IR_EXPRESSION_KIND_ATOM:
+    case SXML_IR_EXPRESSION_KIND_LET:
+    case SXML_IR_EXPRESSION_KIND_SEQUENCE:
+    case SXML_IR_EXPRESSION_KIND_CONDITIONAL:
+    case SXML_IR_EXPRESSION_KIND_BINARY:
+    case SXML_IR_EXPRESSION_KIND_UNARY:
+    case SXML_IR_EXPRESSION_KIND_FUNCTION_DEFINITION:
+    case SXML_IR_EXPRESSION_KIND_FUNCTION_REFERENCE:
+    case SXML_IR_EXPRESSION_KIND_STATIC_CALL:
+    case SXML_IR_EXPRESSION_KIND_DYNAMIC_CALL:
+    case SXML_IR_EXPRESSION_KIND_LOOKUP:
+    case SXML_IR_EXPRESSION_KIND_MAP:
+    case SXML_IR_EXPRESSION_KIND_FILTER:
+    case SXML_IR_EXPRESSION_KIND_QUANTIFIED:
+    case SXML_IR_EXPRESSION_KIND_SORT:
+    case SXML_IR_EXPRESSION_KIND_STEP:
+    case SXML_IR_EXPRESSION_KIND_DOCUMENT_ORDER:
+    case SXML_IR_EXPRESSION_KIND_CAST:
+    case SXML_IR_EXPRESSION_KIND_CASTABLE:
+    case SXML_IR_EXPRESSION_KIND_INSTANCE_OF:
+    case SXML_IR_EXPRESSION_KIND_TREAT:
+    case SXML_IR_EXPRESSION_KIND_COERCE:
+    case SXML_IR_EXPRESSION_KIND_MAP_CONSTRUCTOR:
+    case SXML_IR_EXPRESSION_KIND_ARRAY_CONSTRUCTOR:
+    case SXML_IR_EXPRESSION_KIND_RAISE:
+    case SXML_IR_EXPRESSION_KIND_TRY_CATCH:
+    case SXML_IR_EXPRESSION_KIND_APPLY_TEMPLATES:
+    case SXML_IR_EXPRESSION_KIND_STREAM:
+    case SXML_IR_EXPRESSION_KIND_GLOBAL_READ:
+    case SXML_IR_EXPRESSION_KIND_MERGE:
+    case SXML_IR_EXPRESSION_KIND_COUNT:
+        return false;
+    }
+    return false;
+}
+
 static bool verify_stream_chain(const verify_scope *scope, uint32_t root_stream_index) {
     if (root_stream_index == 0 || root_stream_index >= scope->program->stream_count) {
         return false;
@@ -109,6 +179,11 @@ static bool verify_stream_chain(const verify_scope *scope, uint32_t root_stream_
             !focus_is_valid(scope, entry->stream.focus) ||
             !optional_slot_in_scope(scope, entry->stream.position_counter) ||
             !optional_slot_in_scope(scope, entry->stream.fold) ||
+            !optional_function_is_valid(scope->unit, entry->stream.accumulators.initial) ||
+            !optional_function_is_valid(scope->unit, entry->stream.accumulators.start) ||
+            !optional_function_is_valid(scope->unit, entry->stream.accumulators.end) ||
+            !optional_function_is_valid(scope->unit, entry->stream.accumulators.descend) ||
+            !optional_function_is_valid(scope->unit, entry->stream.accumulators.capture) ||
             !optional_pc_in_scope(scope, entry->predicate_pc) ||
             !optional_pc_in_scope(scope, entry->body_pc)) {
             return false;
@@ -215,8 +290,14 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
             return false;
         }
         for (uint32_t offset = 0; offset < entry->case_count; offset += 1U) {
-            if (!forward_pc_in_scope(
-                    scope, pc, program->switch_cases[entry->first_case_index + offset].target_pc)) {
+            const sxml_bytecode_switch_case switch_case =
+                program->switch_cases[entry->first_case_index + offset];
+            if (!forward_pc_in_scope(scope, pc, switch_case.target_pc)) {
+                return false;
+            }
+            if (offset > 0 &&
+                program->switch_cases[entry->first_case_index + offset - 1U].name.index >=
+                    switch_case.name.index) {
                 return false;
             }
         }
@@ -403,9 +484,15 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
             return false;
         }
         const sxml_bytecode_map *entry = &program->maps[instruction.operand];
-        return required_atom_is_valid(scope, entry->input) &&
-               focus_is_valid(scope, entry->focus) && pc_in_scope(scope, entry->body_pc) &&
-               entry->body_end_pc > entry->body_pc && entry->body_end_pc <= scope->end_pc;
+        if (!required_atom_is_valid(scope, entry->input) || !focus_is_valid(scope, entry->focus) ||
+            !pc_in_scope(scope, entry->body_pc) || entry->body_end_pc <= entry->body_pc ||
+            entry->body_end_pc > scope->end_pc) {
+            return false;
+        }
+        if (entry->has_direct_step && !required_atom_is_valid(scope, entry->direct_step.origin)) {
+            return false;
+        }
+        return true;
     }
 
     case SXML_BYTECODE_FILTER: {
@@ -470,7 +557,8 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
         for (uint32_t offset = 0; offset < entry->catch_clause_count; offset += 1U) {
             const sxml_bytecode_catch_clause *clause =
                 &program->catch_clauses[entry->first_catch_clause_index + offset];
-            if (!optional_slot_in_scope(scope, clause->error_details) ||
+            if (!name_test_list_is_valid(unit, clause->error_tests) ||
+                !optional_slot_in_scope(scope, clause->error_details) ||
                 !pc_in_scope(scope, clause->handler_pc)) {
                 return false;
             }
@@ -484,8 +572,12 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
             return false;
         }
         const sxml_bytecode_node *entry = &program->nodes[instruction.operand];
-        if (!atom_is_valid(scope, entry->node_construction.name) ||
+        if (!node_kind_is_valid(entry->node_kind) ||
+            !atom_is_valid(scope, entry->node_construction.name) ||
             !atom_is_valid(scope, entry->node_construction.value) ||
+            !namespace_list_is_valid(unit, entry->node_construction.namespace_bindings) ||
+            !namespace_list_is_valid(unit, entry->node_construction.name_namespaces) ||
+            (unit->module_count > 0 && entry->node_construction.module_number >= unit->module_count) ||
             !optional_pc_in_scope(scope, entry->content_pc)) {
             return false;
         }
@@ -501,7 +593,8 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
             return false;
         }
         const sxml_ir_apply_templates *apply = &program->apply_templates[instruction.operand];
-        return atom_is_valid(scope, apply->select) && focus_is_valid(scope, apply->focus) &&
+        return (apply->mode.value == 0 || apply->mode.value < unit->mode_count) &&
+               atom_is_valid(scope, apply->select) && focus_is_valid(scope, apply->focus) &&
                atom_is_valid(scope, apply->parameters) &&
                atom_is_valid(scope, apply->tunnel_parameters) &&
                atom_is_valid(scope, apply->separator);
@@ -542,8 +635,103 @@ static bool verify_instruction(const verify_scope *scope, uint32_t pc,
     return false;
 }
 
+static bool verify_unit_metadata(const sxml_ir_unit *unit) {
+    if (!namespace_list_is_valid(unit, unit->static_namespaces)) {
+        return false;
+    }
+    for (uint32_t global_index = 1U; global_index < unit->global_variable_count; global_index += 1U) {
+        if (!optional_function_is_valid(unit, unit->global_variables[global_index].initializer)) {
+            return false;
+        }
+    }
+    for (uint32_t rule_index = 1U; rule_index < unit->template_rule_count; rule_index += 1U) {
+        const sxml_ir_template_rule rule = unit->template_rules[rule_index];
+        if (!optional_function_is_valid(unit, rule.match_function) ||
+            !optional_function_is_valid(unit, rule.template_function)) {
+            return false;
+        }
+    }
+    for (uint32_t bucket_index = 1U; bucket_index < unit->rule_bucket_count; bucket_index += 1U) {
+        const sxml_ir_rule_bucket bucket = unit->rule_buckets[bucket_index];
+        if (bucket.rules.rule_number_count != 0 &&
+            (bucket.rules.first_rule_number_index == 0 ||
+             bucket.rules.first_rule_number_index >= unit->rule_number_count ||
+             bucket.rules.rule_number_count >
+                 unit->rule_number_count - bucket.rules.first_rule_number_index)) {
+            return false;
+        }
+    }
+    for (uint32_t mode_index = 1U; mode_index < unit->mode_count; mode_index += 1U) {
+        const sxml_ir_mode mode = unit->modes[mode_index];
+        if (!optional_function_is_valid(unit, mode.built_in_template)) {
+            return false;
+        }
+        if (mode.template_rules.template_rule_count != 0 &&
+            (mode.template_rules.first_template_rule_index == 0 ||
+             mode.template_rules.first_template_rule_index >= unit->template_rule_count ||
+             mode.template_rules.template_rule_count >
+                 unit->template_rule_count - mode.template_rules.first_template_rule_index)) {
+            return false;
+        }
+        if (mode.rule_buckets.rule_bucket_count != 0 &&
+            (mode.rule_buckets.first_rule_bucket_index == 0 ||
+             mode.rule_buckets.first_rule_bucket_index >= unit->rule_bucket_count ||
+             mode.rule_buckets.rule_bucket_count >
+                 unit->rule_bucket_count - mode.rule_buckets.first_rule_bucket_index)) {
+            return false;
+        }
+        const uint32_t first_rule = mode.template_rules.first_template_rule_index;
+        const uint32_t end_rule = first_rule + mode.template_rules.template_rule_count;
+        for (uint32_t bucket_offset = 0; bucket_offset < mode.rule_buckets.rule_bucket_count;
+             bucket_offset += 1U) {
+            const sxml_ir_rule_bucket bucket =
+                unit->rule_buckets[mode.rule_buckets.first_rule_bucket_index + bucket_offset];
+            uint32_t previous_rule = 0;
+            for (uint32_t number_offset = 0; number_offset < bucket.rules.rule_number_count;
+                 number_offset += 1U) {
+                const uint32_t rule_number =
+                    unit->rule_numbers[bucket.rules.first_rule_number_index + number_offset];
+                if (rule_number < first_rule || rule_number >= end_rule ||
+                    (number_offset > 0 && rule_number <= previous_rule)) {
+                    return false;
+                }
+                previous_rule = rule_number;
+            }
+        }
+    }
+    for (uint32_t function_index = 1U; function_index < unit->function_count; function_index += 1U) {
+        const sxml_ir_function *function = &unit->functions[function_index];
+        if (function->parameter_count > function->slot_count ||
+            !optional_function_is_valid(unit, function->defining_function) ||
+            (unit->module_count > 0 && function->module_number >= unit->module_count)) {
+            return false;
+        }
+        if (function->captured_variables.atom_count != 0) {
+            if (function->captured_variables.first_atom_index == 0 ||
+                function->captured_variables.first_atom_index >= unit->atom_count ||
+                function->captured_variables.atom_count >
+                    unit->atom_count - function->captured_variables.first_atom_index) {
+                return false;
+            }
+            if (function->parameter_count + function->captured_variables.atom_count >
+                function->slot_count) {
+                return false;
+            }
+        }
+        if (function->focus.context_value.value > function->slot_count ||
+            function->focus.context_position.value > function->slot_count ||
+            function->focus.context_size.value > function->slot_count) {
+            return false;
+        }
+    }
+    return true;
+}
+
 sxml_status sxml_bytecode_verify(const sxml_ir_unit *unit, const sxml_bytecode_program *program) {
     if (unit == NULL || program == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (!verify_unit_metadata(unit)) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     if (program->instruction_count < 1U || program->instructions == NULL ||
