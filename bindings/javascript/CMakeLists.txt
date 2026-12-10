@@ -128,6 +128,13 @@ if(SXML_BUILD_TESTS AND SXML_NODE_EXECUTABLE)
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
     set_tests_properties(javascript/streams PROPERTIES
         ENVIRONMENT "SXML_WASM_PATH=$<TARGET_FILE:sxml_javascript_module>")
+    # Host API contract and shared scenarios (bindings/host/api.json).
+    add_test(NAME javascript/api_scenarios
+        COMMAND "${SXML_NODE_EXECUTABLE}" --expose-gc --test --test-reporter=dot
+            "${CMAKE_CURRENT_SOURCE_DIR}/test/api-scenarios.test.ts"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_tests_properties(javascript/api_scenarios PROPERTIES
+        ENVIRONMENT "SXML_WASM_PATH=$<TARGET_FILE:sxml_javascript_module>")
     # The TypeScript compiler's checks, when `npm ci` has installed it here.
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/node_modules/typescript/bin/tsc")
         add_test(NAME javascript/typecheck

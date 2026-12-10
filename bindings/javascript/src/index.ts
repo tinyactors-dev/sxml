@@ -19,6 +19,24 @@
 // garbage collected (FinalizationRegistry). The C side is the shim in
 // ../sxml_javascript.c; the word offsets below follow its structs.
 
+import {
+  EXI_ALIGNMENTS,
+  type ExiAlignment,
+  RESOURCE_KINDS,
+  RESULT_DELIVERIES,
+  type ResourceKind,
+  type ResultDelivery,
+  SOURCE_LOCATION_POLICIES,
+  type SourceLocationPolicy,
+  SXML_HOST_SIDE_RESULT_KIND,
+  SXML_RESOURCE_FORM,
+  SXML_STATUS,
+  SXML_XSLT_INVOCATION_KIND,
+  VALIDITIES,
+  type ValidationMode,
+  type Validity,
+  WASM32_LAYOUT,
+} from './generated.ts';
 import { linkLanguageModule } from './linker.ts';
 import {
   type ChunkSource,
@@ -29,6 +47,15 @@ import {
   readWhole,
 } from './stream.ts';
 import { wasiImports } from './wasi.ts';
+
+export type {
+  ExiAlignment,
+  ResourceKind,
+  ResultDelivery,
+  SourceLocationPolicy,
+  ValidationMode,
+  Validity,
+} from './generated.ts';
 
 export {
   type ChunkSource,
@@ -67,35 +94,7 @@ export interface LoadOptions {
 }
 
 /** What a resolver is asked for (include/sxml/processor.h, "Resource
- *  resolver"). */
-export type ResourceKind =
-  | 'xml-document'
-  | 'text'
-  | 'binary'
-  | 'collection'
-  | 'uri-collection'
-  | 'xquery-module'
-  | 'xslt-module'
-  | 'xslt-package'
-  | 'schema-document'
-  | 'external-entity'
-  /** A file of the IANA Time Zone Database for the
-   *  timezone-database feature: absoluteUri is 'urn:sxml:timezone-data:'
-   *  and a zoneinfo path, a zone name ('Europe/Paris', a TZif file) or
-   *  'zone1970.tab'. Answer with the file's bytes. */
-  | 'timezone-data'
-  /** The DUCET for the uca-collation feature: absoluteUri
-   *  is 'http://www.unicode.org/Public/UCA/16.0.0/allkeys.txt'. Answer
-   *  with the file's text, or leave it to LoadOptions.collationData. */
-  | 'collation-data'
-  /** A CLDR file for the localization feature: absoluteUri
-   *  is 'urn:sxml:locale-data:' and a path below CLDR's common/
-   *  directory ('main/de.xml', 'rbnf/de.xml',
-   *  'supplemental/supplementalData.xml', 'supplemental/ordinals.xml').
-   *  Answer with the file's bytes; without them dates are English with
-   *  '[Language: en]'. */
-  | 'locale-data';
-
+ *  resolver"), generated from bindings/host/api.xml. */
 export interface ResourceRequest {
   kind: ResourceKind;
   /** The URI as the expression wrote it, such as fn:doc's argument. */
@@ -141,7 +140,7 @@ export interface ProcessorOptions {
    *  the documents of a program that can ask (it calls fn:location, can
    *  look up functions or validates); 'always'; 'never'. They cost 32
    *  bytes a node. */
-  locations?: 'automatic' | 'always' | 'never';
+  locations?: SourceLocationPolicy;
   /** For tests: fail this allocation (counted from 1) with out of memory. */
   failingAllocationNumber?: number;
 }
@@ -284,8 +283,8 @@ export interface StylesheetCompileOptions {
 }
 
 /** How a result reaches you (XSLT 4.0, 2.4.6): 'serialized' as a string,
- *  'raw' as the value the stylesheet made, 'tree' as one document node. */
-export type ResultDelivery = 'serialized' | 'raw' | 'tree';
+ *  'raw' as the value the stylesheet made, 'tree' as one document node.
+ *  Exported from ./generated.ts. */
 
 export interface TransformOptions {
   /** The global context item (XSLT 4.0, 2.4.2): its document is the
@@ -385,16 +384,13 @@ export interface SchemaReport {
 
 export interface ValidateOptions {
   /** 'strict' (default): the root needs a global declaration; 'lax'. */
-  mode?: 'strict' | 'lax';
+  mode?: ValidationMode;
   /** Validate the root against this type of the schema instead, by NCName
    *  or Q{uri}local. */
   type?: string;
   /** The document URI of text input. */
   uri?: string;
 }
-
-/** The validity of the validation root (Part 1, 3.3.5.1). */
-export type Validity = 'valid' | 'invalid' | 'not-known';
 
 export interface ValidationResult {
   validity: Validity;
@@ -497,7 +493,7 @@ export interface ExiOptions {
    *  (default), 'byte-alignment', 'pre-compression' (values in channels,
    *  not compressed) or 'compression' (the channels compressed with
    *  DEFLATE). */
-  alignment?: 'bit-packed' | 'byte-alignment' | 'pre-compression' | 'compression';
+  alignment?: ExiAlignment;
   /** The fidelity options (EXI 1.0, 6.3): what the stream keeps besides
    *  elements, attributes and text. 'dtd' writes nothing from a tree,
    *  which has no document type declaration; without 'prefixes' a decoder
@@ -547,7 +543,7 @@ export interface ExiOptions {
 }
 
 /** The alignments of ExiOptions, in sxml_exi_alignment's order. */
-const exi_alignments: readonly string[] = ['bit-packed', 'byte-alignment', 'pre-compression', 'compression'];
+const exi_alignments: readonly string[] = EXI_ALIGNMENTS;
 /** The items of ExiOptions.preserve, in the order of the words of
  *  sxml_host_exi_options. */
 const exi_preserved_items: readonly string[] = ['comments', 'pis', 'dtd', 'prefixes', 'lexical-values'];
@@ -731,25 +727,11 @@ interface Exports {
 }
 
 // sxml_status values the package itself returns from the resolver import.
-const status_ok = 0;
-const status_out_of_memory = 6;
-const status_input_output_failed = 13;
+const status_ok: number = SXML_STATUS.OK;
+const status_out_of_memory: number = SXML_STATUS.OUT_OF_MEMORY;
+const status_input_output_failed: number = SXML_STATUS.INPUT_OUTPUT_FAILED;
 
-const resource_kinds: ResourceKind[] = [
-  'xml-document',
-  'text',
-  'binary',
-  'collection',
-  'uri-collection',
-  'xquery-module',
-  'xslt-module',
-  'xslt-package',
-  'schema-document',
-  'external-entity',
-  'timezone-data',
-  'collation-data',
-  'locale-data',
-];
+const resource_kinds: readonly ResourceKind[] = RESOURCE_KINDS;
 
 /** The URI the uca-collation feature asks for its DUCET by. */
 const ducet_uri = 'http://www.unicode.org/Public/UCA/16.0.0/allkeys.txt';
@@ -925,21 +907,21 @@ function disposed(what: string): Error {
   return new Error(`sxml: this ${what} has been disposed`);
 }
 
-/** sxml_javascript_side_result_kind. */
-const side_result_updated_tree = 0;
-const side_result_put_document = 1;
-const side_result_result_document = 2;
-const side_result_message = 3;
-const side_result_schema_report = 4;
+/** sxml_host_side_result_kind. */
+const side_result_updated_tree: number = SXML_HOST_SIDE_RESULT_KIND.UPDATED_TREE;
+const side_result_put_document: number = SXML_HOST_SIDE_RESULT_KIND.PUT_DOCUMENT;
+const side_result_result_document: number = SXML_HOST_SIDE_RESULT_KIND.RESULT_DOCUMENT;
+const side_result_message: number = SXML_HOST_SIDE_RESULT_KIND.MESSAGE;
+const side_result_schema_report: number = SXML_HOST_SIDE_RESULT_KIND.SCHEMA_REPORT;
 
 /** sxml_xslt_invocation_kind and sxml_xslt_result_delivery. */
-const invocation_apply_templates = 0;
-const invocation_call_template = 1;
-const invocation_call_function = 2;
-const result_deliveries: Record<ResultDelivery, number> = { raw: 1, tree: 2, serialized: 3 };
+const invocation_apply_templates: number = SXML_XSLT_INVOCATION_KIND.APPLY_TEMPLATES;
+const invocation_call_template: number = SXML_XSLT_INVOCATION_KIND.CALL_TEMPLATE;
+const invocation_call_function: number = SXML_XSLT_INVOCATION_KIND.CALL_FUNCTION;
+const result_deliveries: Readonly<Record<ResultDelivery, number>> = RESULT_DELIVERIES;
 
 /** sxml_validity. */
-const validities: Validity[] = ['valid', 'invalid', 'not-known'];
+const validities: readonly Validity[] = VALIDITIES;
 
 /** A side result as read from the module (sxml_javascript_side_result). */
 interface SideResult {
@@ -1333,16 +1315,16 @@ export class Sxml {
 const default_output_chunk_byte_count = 65536;
 
 /** SXML_RESOURCE_FORM_BYTE_READER (include/sxml/processor.h). */
-const resource_form_byte_reader = 4;
+const resource_form_byte_reader = SXML_RESOURCE_FORM.BYTE_READER;
 
 /** The size of sxml_source_code_language in sxml.wasm (checked by the
  *  shim, sxml_javascript_exports.c). */
 const code_language_byte_count = 44;
 /** sizeof(sxml_javascript_processor_request) on wasm32 (D295). */
-const processor_request_byte_count = 24;
+const processor_request_byte_count = WASM32_LAYOUT.sxml_javascript_processor_request.bytes;
 /** The values of ProcessorOptions.locations, in the order of the C
  *  enumeration sxml_source_location_policy. */
-const locationPolicies = ['automatic', 'always', 'never'];
+const locationPolicies: readonly string[] = SOURCE_LOCATION_POLICIES;
 
 /** sxml_source_code_language_problem, as the sxml command words it
  *  (apps/sxml/code_languages.c). */
@@ -2068,24 +2050,27 @@ export class Processor {
   sideResults(at: number): SideResult[] {
     const module = this.state.module;
     const list = module.words();
-    const first = (list[at] ?? 0) / 4;
-    const count = list[at + 1] ?? 0;
-    const words = module.words().slice(first, first + count * 12);
+    const listFields = WASM32_LAYOUT.sxml_host_side_result_list.fieldWords;
+    const first = (list[at + listFields.side_results] ?? 0) / 4;
+    const count = list[at + listFields.side_result_count] ?? 0;
+    const stride = WASM32_LAYOUT.sxml_host_side_result.words;
+    const f = WASM32_LAYOUT.sxml_host_side_result.fieldWords;
+    const words = module.words().slice(first, first + count * stride);
     const results: SideResult[] = [];
     for (let index = 0; index < count; index += 1) {
-      const word = (offset: number): number => words[index * 12 + offset] ?? 0;
+      const word = (offset: number): number => words[index * stride + offset] ?? 0;
       const text = (offset: number): string => module.text(word(offset), word(offset + 1));
       results.push({
-        kind: word(0),
-        uri: text(1),
-        text: text(3),
-        code: text(5),
+        kind: word(f.side_result_kind),
+        uri: text(f.uri),
+        text: text(f.text),
+        code: text(f.code),
         // Every value is the package's now (sxml_javascript.h).
-        first: this.adoptOptional(word(7)),
-        second: this.adoptOptional(word(8)),
-        lineNumber: word(9),
-        columnNumber: word(10),
-        isTerminating: word(11) !== 0,
+        first: this.adoptOptional(word(f.first_value)),
+        second: this.adoptOptional(word(f.second_value)),
+        lineNumber: word(f.line_number),
+        columnNumber: word(f.column_number),
+        isTerminating: word(f.is_terminating) !== 0,
       });
     }
     return results;
@@ -2244,7 +2229,7 @@ export class XQuery {
       result = exports.sxml_javascript_query_evaluate(address, request);
       // Read before a callback can use the processor.
       failure = result === 0 ? processor.failure() : undefined;
-      sideResults = processor.sideResults(request / 4 + 4);
+      sideResults = processor.sideResults(request / 4 + WASM32_LAYOUT.sxml_host_query_evaluate_request.fieldWords.side_results);
     } finally {
       scratch.release();
       for (const value of made) {
@@ -2468,7 +2453,7 @@ export class Stylesheet {
       if (result !== 0 && delivery === 'serialized' && options.output === undefined) {
         output = streams ? router.principalOutput() : processor.output();
       }
-      sideResults = processor.sideResults(request / 4 + 29);
+      sideResults = processor.sideResults(request / 4 + WASM32_LAYOUT.sxml_host_transform_request.fieldWords.side_results);
     } finally {
       scratch.release();
       for (const value of made) {
@@ -2583,8 +2568,13 @@ export class Schema {
       ]);
       result = exports.sxml_javascript_schema_validate(address, request);
       failure = result === 0 && processor.hasFailed() ? processor.failure() : undefined;
-      validity = validities[state.module.words()[request / 4 + 10] ?? 1] ?? 'invalid';
-      reports = schemaReports(processor.sideResults(request / 4 + 11));
+      validity =
+        validities[
+          state.module.words()[request / 4 + WASM32_LAYOUT.sxml_host_validate_request.fieldWords.validity] ?? 1
+        ] ?? 'invalid';
+      reports = schemaReports(
+        processor.sideResults(request / 4 + WASM32_LAYOUT.sxml_host_validate_request.fieldWords.side_results),
+      );
     } finally {
       scratch.release();
     }

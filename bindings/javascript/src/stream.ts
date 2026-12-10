@@ -1,3 +1,5 @@
+import { SXML_HOST_OUTPUT_EVENT_KIND } from './generated.ts';
+
 // Streamed output and input of the JavaScript package (D294): sinks that
 // receive serialized output a chunk at a time, adapters to WHATWG and
 // Node.js streams, and the router that hands the shim's output events
@@ -141,8 +143,8 @@ export function endSink(sink: OutputSink, failed: boolean, reason?: unknown): vo
 }
 
 /** sxml_host_output_event_kind. */
-const output_event_bytes = 0;
-const output_event_result_document_opened = 1;
+const output_event_bytes = SXML_HOST_OUTPUT_EVENT_KIND.BYTES;
+const output_event_result_document_opened = SXML_HOST_OUTPUT_EVENT_KIND.RESULT_DOCUMENT_OPENED;
 
 /** A serialized result document whose bytes were gathered as text, for a
  *  transformation without a sink for it. @internal */
