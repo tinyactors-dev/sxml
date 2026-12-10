@@ -642,7 +642,8 @@ sxml_cli_exit_code sxml_query_run_fail(const sxml_query_run *run,
         sxml_cli_writer_write_decimal(error, node_location.column_number);
         sxml_cli_writer_write(error, SXML_TEXT(": the node the error names\n"));
     }
-    if (sxml_status_has_error_record(status) || status == SXML_STATUS_UNSUPPORTED_FEATURE) {
+    if (sxml_status_has_error_record(status) || status == SXML_STATUS_UNSUPPORTED_FEATURE ||
+        status == SXML_STATUS_MALFORMED_INPUT || status == SXML_STATUS_UNEXPECTED_END_OF_INPUT) {
         return SXML_CLI_EXIT_OPERATION_FAILED;
     }
     return SXML_CLI_EXIT_INTERNAL_ERROR;

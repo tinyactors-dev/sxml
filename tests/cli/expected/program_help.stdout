@@ -17,6 +17,7 @@ written; 4 for an internal error or an exceeded limit.
 Commands:
   help       Show help for the program or for one command
   check      Check that XML documents are well-formed
+  compile    Precompile XPath, XQuery or XSLT to a .sxmlc container or C source
   decode     Write an EXI stream as an XML document
   encode     Write an XML document as an EXI stream
   serialize  Parse an XML document and write it out again

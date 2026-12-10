@@ -30,6 +30,7 @@
 #include "cli_arguments.h"
 #include "program.h"
 #include "query_command.h"
+#include "sxml/program.h"
 #include "sxml/serialize.h"
 #include "sxml/xdm.h"
 #include "sxml/xpath.h"
@@ -71,6 +72,8 @@ static const sxml_cli_option sxml_xpath_options[] = {
         .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
         .summary = SXML_BYTE_VIEW_INITIALIZER("Serialization method of the result"),
     },
+    SXML_QUERY_FLAG_OPTION("compiled",
+                           "Load EXPRESSION as a precompiled .sxmlc file; - reads standard input"),
     SXML_QUERY_LOCATIONS_OPTION,
     SXML_QUERY_INPUT_FORMAT_OPTION,
     SXML_QUERY_FLAG_OPTION("direct-xml", "Use the experimental direct XML context reader"),
@@ -97,23 +100,51 @@ static const sxml_byte_view sxml_xpath_examples[] = {
     SXML_BYTE_VIEW_INITIALIZER("sxml xpath --context-item=draft.xml --output=anchors.txt '//t/@anchor/string()'"),
 };
 
-/* Compiles the expression, then reads --context-item (so that the
+/* Compiles or loads the expression, then reads --context-item (so that the
    expression decides whether it keeps locations, D313), evaluates and
    writes it. */
 static sxml_cli_exit_code sxml_xpath_evaluate(sxml_query_run *run, sxml_byte_view text) {
     const sxml_cli_invocation *invocation = run->invocation;
+    const bool is_compiled = sxml_query_has_option(invocation, SXML_TEXT("compiled"));
+    sxml_byte_view source_name = is_compiled ? text : SXML_TEXT("expression");
+    sxml_byte_view image_bytes = {.bytes = NULL, .byte_count = 0};
+    if (is_compiled) {
+        const sxml_status read_status = sxml_cli_file_reader_read(
+            invocation->file_reader,
+            &(sxml_cli_file_read_request){.path = text, .allocator = invocation->allocator},
+            &image_bytes);
+        if (read_status != SXML_STATUS_OK) {
+            sxml_cli_writer *error = invocation->standard_error;
+            sxml_cli_writer_write(error, invocation->program->name);
+            sxml_cli_writer_write(error, SXML_TEXT(" xpath: cannot read "));
+            sxml_cli_writer_write_quoted(error, text);
+            sxml_cli_writer_write_byte(error, '\n');
+            return read_status == SXML_STATUS_INPUT_OUTPUT_FAILED ? SXML_CLI_EXIT_INPUT_OUTPUT_ERROR
+                                                                  : SXML_CLI_EXIT_INTERNAL_ERROR;
+        }
+    }
     sxml_error_record error_record;
     memset(&error_record, 0, sizeof(error_record));
     sxml_xpath_expression *expression = NULL;
-    sxml_status status = sxml_xpath_expression_create(
-        invocation->allocator,
-        &(sxml_xpath_expression_configuration){
-            .processor = run->processor,
-            .expression_text = text,
-            .source_name = SXML_TEXT("expression"),
-            .static_context = sxml_query_run_static_context(run),
-            .error_record = &error_record},
-        &expression);
+    sxml_status status =
+        is_compiled
+            ? sxml_xpath_expression_load(
+                  invocation->allocator,
+                  &(sxml_program_load_request){.processor = run->processor,
+                                               .image_bytes = image_bytes},
+                  &expression)
+            : sxml_xpath_expression_create(
+                  invocation->allocator,
+                  &(sxml_xpath_expression_configuration){
+                      .processor = run->processor,
+                      .expression_text = text,
+                      .source_name = source_name,
+                      .static_context = sxml_query_run_static_context(run),
+                      .error_record = &error_record},
+                  &expression);
+    if (is_compiled) {
+        sxml_allocator_release(invocation->allocator, (void *)image_bytes.bytes);
+    }
     if (status == SXML_STATUS_OK) {
         const sxml_cli_exit_code context_exit_code = sxml_query_run_read_context_item(run);
         if (context_exit_code != SXML_CLI_EXIT_SUCCESS) {
@@ -145,7 +176,7 @@ static sxml_cli_exit_code sxml_xpath_evaluate(sxml_query_run *run, sxml_byte_vie
     if (status == SXML_STATUS_OK) {
         return SXML_CLI_EXIT_SUCCESS;
     }
-    return sxml_query_run_fail(run, &(sxml_query_failure){.source_name = SXML_TEXT("expression"),
+    return sxml_query_run_fail(run, &(sxml_query_failure){.source_name = source_name,
                                                           .error_record = &error_record,
                                                           .status = status});
 }

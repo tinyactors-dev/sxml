@@ -16,6 +16,9 @@ const sxml_cli_program *sxml_program(void);
 /* The "check" command (command_check.c). */
 extern const sxml_cli_command sxml_check_command;
 
+/* The "compile" command (command_compile.c). */
+extern const sxml_cli_command sxml_compile_command;
+
 /* The "decode" command (command_decode.c). */
 extern const sxml_cli_command sxml_decode_command;
 

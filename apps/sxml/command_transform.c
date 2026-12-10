@@ -53,6 +53,7 @@
 #include "query_command.h"
 #include "sxml/memory.h"
 #include "sxml/name.h"
+#include "sxml/program.h"
 #include "sxml/serialize.h"
 #include "sxml/xdm.h"
 #include "sxml/xslt.h"
@@ -689,21 +690,28 @@ static sxml_cli_exit_code sxml_transform_run(sxml_query_run *run, sxml_transform
     const sxml_dynamic_context_configuration parameters = sxml_query_run_dynamic_context(run);
     sxml_transform_compile_errors compile_errors = {.run = run, .plan = plan, .error_count = 0};
     sxml_xslt_stylesheet *stylesheet = NULL;
-    sxml_status status = sxml_xslt_stylesheet_create(
-        invocation->allocator,
-        &(sxml_xslt_stylesheet_configuration){
-            .processor = run->processor,
-            .principal_module_text = plan->stylesheet_text,
-            .source_name = plan->stylesheet_file,
-            /* Static parameters among the --param bindings (9.6); the
-               others are ignored here and bound when priming. */
-            .static_parameters = parameters.variable_bindings,
-            .static_context = {.static_base_uri = plan->stylesheet_uri},
-            .principal_module_source = SXML_XSLT_PRINCIPAL_MODULE_SOURCE_TEXT,
-            .error_record = &error_record,
-            .report_sink = {.state = &compile_errors,
-                            .operations = &sxml_transform_compile_error_operations}},
-        &stylesheet);
+    sxml_status status =
+        sxml_program_image_has_magic(plan->stylesheet_text)
+            ? sxml_xslt_stylesheet_load(
+                  invocation->allocator,
+                  &(sxml_program_load_request){.processor = run->processor,
+                                               .image_bytes = plan->stylesheet_text},
+                  &stylesheet)
+            : sxml_xslt_stylesheet_create(
+                  invocation->allocator,
+                  &(sxml_xslt_stylesheet_configuration){
+                      .processor = run->processor,
+                      .principal_module_text = plan->stylesheet_text,
+                      .source_name = plan->stylesheet_file,
+                      /* Static parameters among the --param bindings (9.6); the
+                         others are ignored here and bound when priming. */
+                      .static_parameters = parameters.variable_bindings,
+                      .static_context = {.static_base_uri = plan->stylesheet_uri},
+                      .principal_module_source = SXML_XSLT_PRINCIPAL_MODULE_SOURCE_TEXT,
+                      .error_record = &error_record,
+                      .report_sink = {.state = &compile_errors,
+                                      .operations = &sxml_transform_compile_error_operations}},
+                  &stylesheet);
     if (status != SXML_STATUS_OK && compile_errors.error_count > 0) {
         /* Every compile error is on standard error already. */
         return SXML_CLI_EXIT_OPERATION_FAILED;

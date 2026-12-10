@@ -7,6 +7,7 @@
 
 static const sxml_cli_command *const sxml_program_commands[] = {
     &sxml_check_command,
+    &sxml_compile_command,
     &sxml_decode_command,
     &sxml_encode_command,
     &sxml_serialize_command,

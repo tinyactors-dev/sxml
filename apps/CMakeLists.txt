@@ -61,6 +61,7 @@ add_library(sxml_program STATIC
     "${SXML_CLDR_DATA_SOURCE}"
     sxml/code_languages.c
     sxml/command_check.c
+    sxml/command_compile.c
     sxml/command_decode.c
     sxml/command_encode.c
     sxml/command_serialize.c

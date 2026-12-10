@@ -38,6 +38,7 @@
 #include "query_command.h"
 #include "../../src/serialize_edit.h"
 #include "sxml/memory.h"
+#include "sxml/program.h"
 #include "sxml/serialize.h"
 #include "sxml/xdm.h"
 #include "sxml/xquery.h"
@@ -353,14 +354,22 @@ static sxml_cli_exit_code sxml_xquery_evaluate(sxml_query_run *run,
     sxml_error_record error_record;
     memset(&error_record, 0, sizeof(error_record));
     sxml_xquery_query *query = NULL;
-    sxml_status status = sxml_xquery_query_create(
-        invocation->allocator,
-        &(sxml_xquery_query_configuration){.processor = run->processor,
-                                           .expression_text = query_text->text,
-                                           .source_name = query_text->source_name,
-                                           .static_context = sxml_query_run_static_context(run),
-                                           .error_record = &error_record},
-        &query);
+    sxml_status status =
+        sxml_program_image_has_magic(query_text->text)
+            ? sxml_xquery_query_load(
+                  invocation->allocator,
+                  &(sxml_program_load_request){.processor = run->processor,
+                                               .image_bytes = query_text->text},
+                  &query)
+            : sxml_xquery_query_create(
+                  invocation->allocator,
+                  &(sxml_xquery_query_configuration){
+                      .processor = run->processor,
+                      .expression_text = query_text->text,
+                      .source_name = query_text->source_name,
+                      .static_context = sxml_query_run_static_context(run),
+                      .error_record = &error_record},
+                  &query);
     if (status == SXML_STATUS_OK && sxml_query_has_option(invocation, SXML_TEXT("explain"))) {
         status = sxml_xquery_explain(invocation, query);
         sxml_xquery_query_destroy(query);

@@ -16,6 +16,9 @@ if(NOT CMAKE_CROSSCOMPILING)
         add_test(NAME cli/indexed_pages
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/indexed-pages.py"
                 $<TARGET_FILE:sxml_cli> $<TARGET_FILE:sxml_osm_projection> $<TARGET_FILE:sxml_osm_query>)
+        add_test(NAME cli/compile_round_trip
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/compile-round-trip.py"
+                $<TARGET_FILE:sxml_cli>)
     endif()
 endif()
 
