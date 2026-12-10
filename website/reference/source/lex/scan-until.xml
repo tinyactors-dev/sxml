@@ -1,0 +1,17 @@
+<function xmlns="urn:sxml:reference:entry" name="lex:scan-until"><summary>Advances a compiled lexer at native speed, coalescing non-trigger tokens into a single passthrough string until a trigger token or end of input.</summary><usage>Use `lex:scan-until` for macro expanders, C preprocessors, and template engines that pass large inert regions through unchanged and only enter XQuery on directives or known symbols. Pass `collect: false()` to skip dead regions (such as `#if 0`) without allocating passthrough text.</usage><example><title>Stopping on a symbol from a macro table</title><expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "comment", "pattern": "/\*[^*]*\*+(?:[^/*][^*]*\*+)*/", "emit": " " },
+    { "kind": "string", "pattern": """(?:[^""\\]|\\.)*""" },
+    { "kind": "ident", "pattern": "[A-Za-z_][A-Za-z0-9_]*" },
+    { "kind": "other", "pattern": "[^A-Za-z_""/]+|." }
+  ]
+})
+let $step := lex:scan-until($lexer, "int/*c*/x = MAX;", 1, { "ident": { "MAX": 128 } })
+return ($step?passthrough, $step?token?value)</expression><result>("int x = ", "MAX")</result></example><example><title>Skipping inert text without building passthrough</title><expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ident", "pattern": "[A-Za-z_]+" },
+    { "kind": "other", "pattern": "[^A-Za-z_]+" }
+  ]
+})
+let $step := lex:scan-until($lexer, "ignore all until STOP", 1, { "ident": { "STOP": true() } }, { "collect": false() })
+return ($step?passthrough, $step?token?value)</expression><result>("", "STOP")</result></example><note>Each entry in `$triggers` maps a token kind to `true()` (always stop) or a `map(*)` (stop when the token value is a key in that map, probed without allocating strings). Options: `mode` and `collect` (default `true()`).</note><see-also>lex:compile lex:tokenize lex:next</see-also><extension title="sxml: lexical scanning" url="https://sxml.tinyactors.dev/book/lex.html"/></function>

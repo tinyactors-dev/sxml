@@ -1,0 +1,10 @@
+<function xmlns="urn:sxml:reference:entry" name="lex:next"><summary>Matches a single non-skipped token at a 1-based codepoint offset using a compiled lexer from `lex:compile`, returning `()` at end of input.</summary><usage>Use `lex:next` for streaming or parser-driven cursor stepping where each step inspects the token and advances to `?next-offset` in `?mode`. For the initial mode, `$lexer?next($text, $offset)` is an equivalent shorthand.</usage><example><title>Stepping through tokens with an explicit cursor</title><expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ws", "pattern": "[ \t]+", "skip": true() },
+    { "kind": "ident", "pattern": "[A-Za-z_]+" },
+    { "kind": "num", "pattern": "[0-9]+" }
+  ]
+})
+let $first := lex:next($lexer, "foo 99", 1)
+let $second := lex:next($lexer, "foo 99", $first?next-offset)
+return ($first?value, $second?value)</expression><result>("foo", "99")</result></example><note>Returns a record with `kind`, `value`, `offset`, `next-offset`, and `mode`, or `()` when `$offset` is at or past end of input (or only skipped tokens remain).</note><see-also>lex:compile lex:tokenize lex:scan-until</see-also><extension title="sxml: lexical scanning" url="https://sxml.tinyactors.dev/book/lex.html"/></function>

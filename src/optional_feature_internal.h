@@ -118,6 +118,9 @@ typedef enum sxml_optional_feature_kind {
     /* sxml_graph_feature: graph:* functions in urn:sxml:graph
        (src/function_library_graph.c, D338); operations is that view. */
     SXML_OPTIONAL_FEATURE_KIND_GRAPH,
+    /* sxml_lex_feature: lex:* functions in urn:sxml:lex
+       (src/function_library_lex.c, D339); operations is that view. */
+    SXML_OPTIONAL_FEATURE_KIND_LEX,
     SXML_OPTIONAL_FEATURE_KIND_COUNT,
 } sxml_optional_feature_kind;
 
@@ -294,3 +297,5 @@ extern const sxml_optional_feature_definition sxml_source_code_feature_definitio
 extern const sxml_optional_feature_definition sxml_exi_feature_definition;
 /* Graph algorithms (src/function_library_graph.c, D338). */
 extern const sxml_optional_feature_definition sxml_graph_feature_definition;
+/* Compiled DFA lexer (src/function_library_lex.c, D339). */
+extern const sxml_optional_feature_definition sxml_lex_feature_definition;

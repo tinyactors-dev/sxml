@@ -306,16 +306,17 @@ adaptive output method writes the result, one item on each line.
   `rpo`), `graph:dominates`, `graph:shortest-path`, and
   `graph:fixpoint` (priority-worklist iterative fixpoint with `equal`,
   `seeds`, and `max-iterations`).
-- `lex:compile(SPEC)` (`urn:sxml:lex`, prefix `lex`) compiles one or
-  more named lexical modes (`modes` map or single-mode `rules` array;
-  each rule has `kind`, `pattern`, and optional `skip`, `emit`, `bol`,
-  and `goto`/`push`/`pop`) into a multi-mode DFA record exposing
-  `?tokenize($text, $options)` (`start`, `mode`, `stop-kind`,
-  `positions`, `format`: `"records"` or `"xml"`), `?next($text,
-  $offset, $mode)`, and `?scan-until($text, $offset, $triggers,
-  $options)` (native-speed scanning that coalesces non-trigger tokens
-  into a single passthrough string until a trigger kind or map key is
-  hit).
+- `lex:compile(SPEC)`, `lex:tokenize(LEXER, TEXT, OPTIONS?)`,
+  `lex:next(LEXER, TEXT, OFFSET, MODE?)`, and
+  `lex:scan-until(LEXER, TEXT, OFFSET, TRIGGERS, OPTIONS?)`
+  (`urn:sxml:lex`, prefix `lex`) compile one or more named lexical
+  modes (`modes` map or single-mode `rules` array; each rule has
+  `kind`, `pattern`, and optional `skip`, `emit`, `bol`, and
+  `goto`/`push`/`pop`) into a multi-mode DFA record with
+  default-option shorthands `?tokenize($text)`, `?next($text,
+  $offset)`, and `?scan-until($text, $offset, $triggers)`
+  (native-speed scanning that coalesces non-trigger tokens into a
+  single passthrough string until a trigger kind or map key is hit).
 - `fn:invisible-xml` compiles an Invisible XML grammar (ixml notation,
   or its XML form as an `ixml` element) and returns a function that
   parses strings with it into documents; a string the grammar does not

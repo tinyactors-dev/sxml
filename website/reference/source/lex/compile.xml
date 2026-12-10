@@ -1,4 +1,3 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <function xmlns="urn:sxml:reference:entry" name="lex:compile">
   <summary>Compiles declarative multi-mode regular expression rules into a byte-equivalence-class DFA lexer record with `tokenize`, `next`, and `scan-until` functions.</summary>
   <usage>Use it for C preprocessors, custom language lexers, template engines, and symbol rewriters where backtracking regex alternations or character-by-character XQuery scanning are slow. Compile once and reuse across many inputs.</usage>
@@ -32,6 +31,6 @@ return ($step?passthrough, $step?token?value)</expression>
   <note>Each rule accepts `kind`, `pattern`, and optional `skip`, `emit`, `bol` (beginning-of-line), and one mode transition (`goto`, `push`, or `pop`). Matching uses maximal munch with first-rule tie-breaking.</note>
   <note>`tokenize` accepts `start`, `mode`, `stop-kind`, `positions` (adds `offset`, `line`, `column`), and `format` (`"records"` or `"xml"`). `scan-until` accepts `mode` and `collect` (`false()` skips regions without building `passthrough`).</note>
   <note>In a stylesheet, declare `xmlns:lex="urn:sxml:lex"`.</note>
-  <see-also>fn:regex fn:matching-segments tree-sitter:parse</see-also>
+  <see-also>lex:tokenize lex:next lex:scan-until fn:regex tree-sitter:parse</see-also>
   <extension title="sxml: lexical scanning" url="https://sxml.tinyactors.dev/book/lex.html"/>
 </function>

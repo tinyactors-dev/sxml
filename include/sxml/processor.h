@@ -744,6 +744,13 @@ SXML_EXPORT sxml_optional_feature sxml_exi_feature(void);
 SXML_EXPORT sxml_optional_feature sxml_graph_feature(void);
 
 /*
+ * Compiled multi-mode DFA lexical scanner in urn:sxml:lex: lex:compile,
+ * lex:tokenize, lex:next, and lex:scan-until. Without it the functions are
+ * absent (XPST0017). Its name is "lex" (D339).
+ */
+SXML_EXPORT sxml_optional_feature sxml_lex_feature(void);
+
+/*
  * The HTML parser (HTML Living Standard, 13.2): fn:parse-html and
  * fn:html-doc (F&O 4.0, 17.3), which build trees in the XHTML, SVG and
  * MathML namespaces. Without it both functions are absent (XPST0017).

@@ -15,6 +15,16 @@
 SXML_NODISCARD sxml_status sxml_map_has_key(sxml_item map, sxml_item key,
                                             bool *found);
 
+/* Result of a zero-allocation UTF-8 string key probe (D339). */
+typedef struct sxml_map_string_lookup {
+    bool is_found;
+} sxml_map_string_lookup;
+
+/* Tests whether map contains a string-family key whose UTF-8 bytes equal
+   utf8, without allocating an XDM string item (D339). */
+SXML_NODISCARD sxml_status sxml_map_has_string_key(
+    sxml_item map, sxml_byte_view utf8, sxml_map_string_lookup *lookup);
+
 typedef struct sxml_integer_key_marks {
     uint64_t *words;
     size_t key_limit;

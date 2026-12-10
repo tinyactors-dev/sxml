@@ -2071,6 +2071,18 @@ bool sxml_atomic_item_is_atomic_equal(sxml_item first, sxml_item second) {
     return false;
 }
 
+uint64_t sxml_atomic_string_hash(sxml_byte_view utf8) {
+    return sxml_hash_bytes(SXML_ATOMIC_FAMILY_STRING, utf8);
+}
+
+bool sxml_atomic_item_equals_string_bytes(sxml_item item, sxml_byte_view utf8) {
+    if (!sxml_item_is_atomic(item) ||
+        sxml_atomic_item_family(item) != SXML_ATOMIC_FAMILY_STRING) {
+        return false;
+    }
+    return sxml_byte_view_equals(sxml_atomic_item_text(item), utf8);
+}
+
 uint64_t sxml_atomic_item_hash(sxml_item item) {
     if (!sxml_item_is_atomic(item)) {
         return 0;

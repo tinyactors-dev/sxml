@@ -19331,10 +19331,11 @@ included in `sxml_all_optional_features()` per D272).
 
 ### D339. Compiled DFA lexer module (lex:\* in urn:sxml:lex) and core string/regex scanning optimizations (owner)
 
-**Summary**: sxml adds the lex_feature serving lex:compile in urn:sxml:lex
-(tokenize, next, scan-until over a compiled multi-mode byte-equivalence-class
-DFA) alongside core shared string slices, non-ASCII offset checkpoints, memchr
-substring search, and regex alternation first-byte dispatch.
+**Summary**: sxml adds the lex_feature serving lex:compile, lex:tokenize,
+lex:next, and lex:scan-until in urn:sxml:lex (over a compiled multi-mode
+byte-equivalence-class DFA) alongside core shared string slices, non-ASCII
+offset checkpoints, memchr substring search, and regex alternation first-byte
+dispatch.
 
 Recorded 2026-12-10, after D71, D99, D272, D307, D308, D333.
 

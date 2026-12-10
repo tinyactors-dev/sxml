@@ -1,0 +1,14 @@
+<function xmlns="urn:sxml:reference:entry" name="lex:tokenize"><summary>Batch-tokenizes a string with a compiled lexer from `lex:compile`, supporting options for mode, starting offset, positions, stop-kind, and XML output.</summary><usage>Use `lex:tokenize` when you need optional settings such as `positions: true()`, `format: "xml"`, `start`, `mode`, or `stop-kind`. For default options, `$lexer?tokenize($text)` is an equivalent shorthand.</usage><example><title>Tokenizing with 1-based positions</title><expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ws", "pattern": "[ \t\r\n]+", "skip": true() },
+    { "kind": "ident", "pattern": "[A-Za-z_][A-Za-z0-9_]*" },
+    { "kind": "num", "pattern": "[0-9]+" }
+  ]
+})
+return lex:tokenize($lexer, "x 42", { "positions": true() }) ! (?kind || "@" || ?line || ":" || ?column)</expression><result>("ident@1:1", "num@1:3")</result></example><example><title>Emitting tokens as an XML document</title><expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ws", "pattern": " +", "skip": true() },
+    { "kind": "word", "pattern": "[a-z]+" }
+  ]
+})
+return lex:tokenize($lexer, "one two", { "format": "xml" })/tokens/token/string()</expression><result>("one", "two")</result></example><note>Options: `mode` (initial mode name), `start` (1-based codepoint offset, default `1`), `positions` (adds `offset`, `line`, `column`, default `false()`), `format` (`"records"` or `"xml"`, default `"records"`), and `stop-kind` (stops after matching the given token kind).</note><see-also>lex:compile lex:next lex:scan-until</see-also><extension title="sxml: lexical scanning" url="https://sxml.tinyactors.dev/book/lex.html"/></function>

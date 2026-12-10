@@ -126,8 +126,12 @@ typedef enum sxml_well_known_namespace {
        graph:fixpoint) and their errors (D338). Added after the freeze
        (D99). */
     SXML_NAMESPACE_GRAPH = 20,
+    /* urn:sxml:lex, "lex": compiled multi-mode DFA lexical scanner
+       (lex:compile, lex:tokenize, lex:next, lex:scan-until) and its
+       errors (D339). Added after the freeze (D99). */
+    SXML_NAMESPACE_LEX = 21,
     /* One more than the largest well-known namespace. */
-    SXML_NAMESPACE_WELL_KNOWN_COUNT = 21,
+    SXML_NAMESPACE_WELL_KNOWN_COUNT = 22,
 } sxml_well_known_namespace;
 
 /*

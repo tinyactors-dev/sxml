@@ -736,6 +736,19 @@ size_t sxml_string_byte_offset_at(sxml_item_heap *item_heap,
                                   const sxml_codepoint_offset_request *request);
 
 /*
+ * Hashes raw UTF-8 bytes with the exact same hash sxml_atomic_item_hash
+ * computes for any string-family atomic item (D339).
+ */
+uint64_t sxml_atomic_string_hash(sxml_byte_view utf8);
+
+/*
+ * True when item is a string-family atomic item (xs:string,
+ * xs:untypedAtomic, xs:anyURI, or derived string type) whose UTF-8 bytes
+ * equal utf8. Zero allocation (D339).
+ */
+bool sxml_atomic_item_equals_string_bytes(sxml_item item, sxml_byte_view utf8);
+
+/*
  * sxml_atomic_item_compare with the name pool of item_heap, which orders
  * xs:QName and xs:NOTATION items by namespace URI, then local name, in
  * codepoint order (F&O 4.0, fn:compare). item_heap may be NULL: then QNames

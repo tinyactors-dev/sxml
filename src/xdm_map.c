@@ -2124,6 +2124,134 @@ sxml_status sxml_map_find(sxml_item map, sxml_item key,
     return SXML_STATUS_INVALID_ARGUMENT;
 }
 
+typedef struct sxml_string_key_search {
+    sxml_byte_view utf8;
+    uint64_t key_hash;
+} sxml_string_key_search;
+
+static bool sxml_entry_block_find_string(const sxml_entry_block *block,
+                                         const sxml_string_key_search *search,
+                                         size_t *entry_index) {
+    if (block->hash_slots == NULL) {
+        for (size_t index = 0; index < block->entry_count; index += 1) {
+            if (sxml_atomic_item_equals_string_bytes(
+                    block->entries[index].key, search->utf8)) {
+                *entry_index = index;
+                return true;
+            }
+        }
+        return false;
+    }
+    const size_t slot_mask = block->hash_slot_count - 1U;
+    for (size_t slot_index = (size_t)search->key_hash & slot_mask;;
+         slot_index = (slot_index + 1U) & slot_mask) {
+        const sxml_hash_slot *slot = &block->hash_slots[slot_index];
+        if (slot->entry_number == 0) {
+            return false;
+        }
+        const size_t candidate = slot->entry_number - 1U;
+        if (slot->key_hash == search->key_hash &&
+            sxml_atomic_item_equals_string_bytes(block->entries[candidate].key,
+                                                 search->utf8)) {
+            *entry_index = candidate;
+            return true;
+        }
+    }
+}
+
+static bool sxml_key_tree_has_string(const sxml_map_node *root,
+                                     const sxml_string_key_search *search) {
+    const sxml_map_node *pending_subtrees[SXML_MAP_TREE_PATH_CAPACITY];
+    size_t pending_subtree_count = 0;
+    const sxml_map_node *node = root;
+    for (;;) {
+        if (node == NULL) {
+            if (pending_subtree_count == 0) {
+                return false;
+            }
+            pending_subtree_count -= 1U;
+            node = pending_subtrees[pending_subtree_count];
+        } else if (search->key_hash < node->key_hash) {
+            node = node->left;
+        } else if (search->key_hash > node->key_hash) {
+            node = node->right;
+        } else if (sxml_atomic_item_equals_string_bytes(node->entry.key,
+                                                        search->utf8)) {
+            return true;
+        } else if (pending_subtree_count == SXML_MAP_TREE_PATH_CAPACITY) {
+            return false;
+        } else {
+            pending_subtrees[pending_subtree_count] = node->right;
+            pending_subtree_count += 1U;
+            node = node->left;
+        }
+    }
+}
+
+sxml_status sxml_map_has_string_key(sxml_item map, sxml_byte_view utf8,
+                                    sxml_map_string_lookup *lookup) {
+    *lookup = (sxml_map_string_lookup){.is_found = false};
+    const sxml_map_variety variety = sxml_map_get_variety(map);
+    switch (variety) {
+    case SXML_MAP_VARIETY_ENTRY_BLOCK: {
+        const sxml_entry_block *block = sxml_entry_block_of(map);
+        sxml_string_key_search search = {.utf8 = utf8, .key_hash = 0};
+        if (block->hash_slots != NULL) {
+            search.key_hash = sxml_atomic_string_hash(utf8);
+        }
+        size_t entry_index = 0;
+        lookup->is_found =
+            sxml_entry_block_find_string(block, &search, &entry_index);
+        return SXML_STATUS_OK;
+    }
+    case SXML_MAP_VARIETY_EDITED_BLOCK: {
+        const sxml_map_block_edits *edited = sxml_edited_block_of(map);
+        const sxml_string_key_search search = {
+            .utf8 = utf8, .key_hash = sxml_atomic_string_hash(utf8)};
+        size_t base_index = 0;
+        if (!sxml_entry_block_find_string(edited->base, &search, &base_index)) {
+            return SXML_STATUS_OK;
+        }
+        for (size_t edit_index = 0;
+             edit_index < edited->count &&
+             edited->edits[edit_index].index <= base_index;
+             edit_index += 1) {
+            if (edited->edits[edit_index].index == base_index) {
+                lookup->is_found = !edited->edits[edit_index].is_removal;
+                return SXML_STATUS_OK;
+            }
+        }
+        lookup->is_found = true;
+        return SXML_STATUS_OK;
+    }
+    case SXML_MAP_VARIETY_PERSISTENT_MAP: {
+        const sxml_persistent_map *stored = sxml_persistent_map_of(map);
+        const sxml_string_key_search search = {
+            .utf8 = utf8, .key_hash = sxml_atomic_string_hash(utf8)};
+        size_t entry_index = 0;
+        lookup->is_found =
+            sxml_key_tree_has_string(stored->key_root, &search) ||
+            (stored->prefix != NULL &&
+             sxml_entry_block_find_string(stored->prefix, &search,
+                                          &entry_index));
+        return SXML_STATUS_OK;
+    }
+    case SXML_MAP_VARIETY_RECORD: {
+        const sxml_record_cell *record = sxml_record_cell_of(map);
+        size_t field_index = 0;
+        lookup->is_found = sxml_type_registry_find_record_field(
+            sxml_item_heap_get_type_registry(record->cell.item_heap),
+            (sxml_record_field_query){.record_type = record->record_type,
+                                      .field_name = utf8},
+            &field_index);
+        return SXML_STATUS_OK;
+    }
+    case SXML_MAP_VARIETY_NOT_A_MAP:
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return SXML_STATUS_INVALID_ARGUMENT;
+}
+
 sxml_status sxml_map_has_key(sxml_item map, sxml_item key, bool *found) {
     if (sxml_map_get_variety(map) == SXML_MAP_VARIETY_PERSISTENT_MAP) {
         const sxml_persistent_map *stored = sxml_persistent_map_of(map);

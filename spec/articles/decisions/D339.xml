@@ -1,6 +1,6 @@
 <decision id="D339" status="accepted">
   <title>Compiled DFA lexer module (lex:* in urn:sxml:lex) and core string/regex scanning optimizations (owner)</title>
-  <summary>sxml adds the lex_feature serving lex:compile in urn:sxml:lex (tokenize, next, scan-until over a compiled multi-mode byte-equivalence-class DFA) alongside core shared string slices, non-ASCII offset checkpoints, memchr substring search, and regex alternation first-byte dispatch.</summary>
+  <summary>sxml adds the lex_feature serving lex:compile, lex:tokenize, lex:next, and lex:scan-until in urn:sxml:lex (over a compiled multi-mode byte-equivalence-class DFA) alongside core shared string slices, non-ASCII offset checkpoints, memchr substring search, and regex alternation first-byte dispatch.</summary>
   <body>
     <p><recorded date="2026-12-10"/>, after <ref kind="decision" to="D71"/>, <ref kind="decision" to="D99"/>, <ref kind="decision" to="D272"/>, <ref kind="decision" to="D307"/>, <ref kind="decision" to="D308"/>, <ref kind="decision" to="D333"/>.</p>
     <p>Token-stream, macro-expansion, template, and scanner workloads (such as a C preprocessor written in XQuery over large <code>.inc</code> and C files) hit two classes of bottlenecks: O(N^2) string slicing/indexing and backtracking regex alternations in core, and the lack of a linear-time multi-mode lexer with inert-span skipping.</p>

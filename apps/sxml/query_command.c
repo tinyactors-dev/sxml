@@ -1207,6 +1207,15 @@ static sxml_status sxml_query_bind_feature_namespaces(sxml_query_run *run) {
             run->feature_namespace_count = 6;
         }
     }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_name_pool_intern_namespace_prefix(name_pool, SXML_TEXT("lex"), &prefix);
+        if (status == SXML_STATUS_OK) {
+            run->feature_namespaces[6] = (sxml_namespace_binding){
+                .namespace_prefix = prefix,
+                .namespace_uri = sxml_well_known_namespace_identifier(SXML_NAMESPACE_LEX)};
+            run->feature_namespace_count = 7;
+        }
+    }
     return status;
 }
 
