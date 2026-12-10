@@ -1,0 +1,2833 @@
+{
+  "format": "sxml-host-api\/1",
+  "summary": "The binding host contract of bindings\/host\/sxml_host.h and its shared public enums: seven processor-owned handles, flat request and side-result structs, synchronous resolver and streaming callbacks, and language-agnostic conformance scenarios. Checked against Clang AST descriptions by bindings\/host\/api-lint.xq and lowered to JavaScript, Kotlin, Swift, and documentation artifacts by bindings\/host\/api-generate.xq.",
+  "constants": {
+    "SXML_STATUS_OK": 0,
+    "SXML_STATUS_INVALID_ARGUMENT": 1,
+    "SXML_STATUS_INSUFFICIENT_MEMORY": 2,
+    "SXML_STATUS_MISALIGNED_MEMORY": 3,
+    "SXML_STATUS_CAPACITY_EXCEEDED": 4,
+    "SXML_STATUS_LIMIT_EXCEEDED": 5,
+    "SXML_STATUS_OUT_OF_MEMORY": 6,
+    "SXML_STATUS_ARITHMETIC_OVERFLOW": 7,
+    "SXML_STATUS_INDEX_OUT_OF_RANGE": 8,
+    "SXML_STATUS_UNEXPECTED_END_OF_INPUT": 9,
+    "SXML_STATUS_MALFORMED_INPUT": 10,
+    "SXML_STATUS_INVALID_UTF8": 11,
+    "SXML_STATUS_UNSUPPORTED_FEATURE": 12,
+    "SXML_STATUS_INPUT_OUTPUT_FAILED": 13,
+    "SXML_STATUS_STATIC_ERROR": 14,
+    "SXML_STATUS_DYNAMIC_ERROR": 15,
+    "SXML_STATUS_TYPE_ERROR": 16,
+    "SXML_RESOURCE_KIND_XML_DOCUMENT": 0,
+    "SXML_RESOURCE_KIND_TEXT": 1,
+    "SXML_RESOURCE_KIND_BINARY": 2,
+    "SXML_RESOURCE_KIND_COLLECTION": 3,
+    "SXML_RESOURCE_KIND_URI_COLLECTION": 4,
+    "SXML_RESOURCE_KIND_XQUERY_MODULE": 5,
+    "SXML_RESOURCE_KIND_XSLT_MODULE": 6,
+    "SXML_RESOURCE_KIND_XSLT_PACKAGE": 7,
+    "SXML_RESOURCE_KIND_SCHEMA_DOCUMENT": 8,
+    "SXML_RESOURCE_KIND_EXTERNAL_ENTITY": 9,
+    "SXML_RESOURCE_KIND_TIMEZONE_DATA": 10,
+    "SXML_RESOURCE_KIND_COLLATION_DATA": 11,
+    "SXML_RESOURCE_KIND_LOCALE_DATA": 12,
+    "SXML_RESOURCE_KIND_FULL_TEXT_STOP_WORDS": 13,
+    "SXML_RESOURCE_KIND_FULL_TEXT_THESAURUS": 14,
+    "SXML_RESOURCE_KIND_EXI_SCHEMA": 15,
+    "SXML_RESOURCE_FORM_NONE": 0,
+    "SXML_RESOURCE_FORM_BYTES": 1,
+    "SXML_RESOURCE_FORM_DOCUMENT_NODE": 2,
+    "SXML_RESOURCE_FORM_SEQUENCE": 3,
+    "SXML_RESOURCE_FORM_BYTE_READER": 4,
+    "SXML_RESOURCE_FORM_COLLECTION_MEMBERS": 5,
+    "SXML_SOURCE_LOCATION_POLICY_AUTOMATIC": 0,
+    "SXML_SOURCE_LOCATION_POLICY_ALWAYS": 1,
+    "SXML_SOURCE_LOCATION_POLICY_NEVER": 2,
+    "SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES": 0,
+    "SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE": 1,
+    "SXML_XSLT_INVOCATION_KIND_CALL_FUNCTION": 2,
+    "SXML_XSLT_RESULT_DELIVERY_DEFAULT": 0,
+    "SXML_XSLT_RESULT_DELIVERY_RAW": 1,
+    "SXML_XSLT_RESULT_DELIVERY_TREE": 2,
+    "SXML_XSLT_RESULT_DELIVERY_SERIALIZED": 3,
+    "SXML_VALIDATION_MODE_STRICT": 0,
+    "SXML_VALIDATION_MODE_LAX": 1,
+    "SXML_VALIDITY_VALID": 0,
+    "SXML_VALIDITY_INVALID": 1,
+    "SXML_VALIDITY_NOT_KNOWN": 2,
+    "SXML_EXI_ALIGNMENT_BIT_PACKED": 0,
+    "SXML_EXI_ALIGNMENT_BYTE_ALIGNMENT": 1,
+    "SXML_EXI_ALIGNMENT_PRE_COMPRESSION": 2,
+    "SXML_EXI_ALIGNMENT_COMPRESSION": 3,
+    "SXML_HOST_OUTPUT_EVENT_KIND_BYTES": 0,
+    "SXML_HOST_OUTPUT_EVENT_KIND_RESULT_DOCUMENT_OPENED": 1,
+    "SXML_HOST_OUTPUT_EVENT_KIND_RESULT_DOCUMENT_CLOSED": 2,
+    "SXML_HOST_SIDE_RESULT_KIND_UPDATED_TREE": 0,
+    "SXML_HOST_SIDE_RESULT_KIND_PUT_DOCUMENT": 1,
+    "SXML_HOST_SIDE_RESULT_KIND_RESULT_DOCUMENT": 2,
+    "SXML_HOST_SIDE_RESULT_KIND_MESSAGE": 3,
+    "SXML_HOST_SIDE_RESULT_KIND_SCHEMA_REPORT": 4
+  },
+  "enums": {
+    "sxml_status": {
+      "stripPrefix": "SXML_STATUS_",
+      "values": [
+        {
+          "name": "SXML_STATUS_OK",
+          "shortName": "OK",
+          "label": "ok",
+          "value": 0,
+          "summary": "The operation succeeded."
+        },
+        {
+          "name": "SXML_STATUS_INVALID_ARGUMENT",
+          "shortName": "INVALID_ARGUMENT",
+          "label": "invalid-argument",
+          "value": 1,
+          "summary": "An argument violated the function's preconditions."
+        },
+        {
+          "name": "SXML_STATUS_INSUFFICIENT_MEMORY",
+          "shortName": "INSUFFICIENT_MEMORY",
+          "label": "insufficient-memory",
+          "value": 2,
+          "summary": "Caller-provided memory is smaller than required."
+        },
+        {
+          "name": "SXML_STATUS_MISALIGNED_MEMORY",
+          "shortName": "MISALIGNED_MEMORY",
+          "label": "misaligned-memory",
+          "value": 3,
+          "summary": "Caller-provided memory does not meet alignment requirements."
+        },
+        {
+          "name": "SXML_STATUS_CAPACITY_EXCEEDED",
+          "shortName": "CAPACITY_EXCEEDED",
+          "label": "capacity-exceeded",
+          "value": 4,
+          "summary": "A fixed-capacity buffer or table was exhausted."
+        },
+        {
+          "name": "SXML_STATUS_LIMIT_EXCEEDED",
+          "shortName": "LIMIT_EXCEEDED",
+          "label": "limit-exceeded",
+          "value": 5,
+          "summary": "A configured safety limit (such as evaluation step count or nesting depth) was reached."
+        },
+        {
+          "name": "SXML_STATUS_OUT_OF_MEMORY",
+          "shortName": "OUT_OF_MEMORY",
+          "label": "out-of-memory",
+          "value": 6,
+          "summary": "The processor's allocator could not satisfy an allocation."
+        },
+        {
+          "name": "SXML_STATUS_ARITHMETIC_OVERFLOW",
+          "shortName": "ARITHMETIC_OVERFLOW",
+          "label": "arithmetic-overflow",
+          "value": 7,
+          "summary": "A size calculation overflowed."
+        },
+        {
+          "name": "SXML_STATUS_INDEX_OUT_OF_RANGE",
+          "shortName": "INDEX_OUT_OF_RANGE",
+          "label": "index-out-of-range",
+          "value": 8,
+          "summary": "An index exceeded the valid range."
+        },
+        {
+          "name": "SXML_STATUS_UNEXPECTED_END_OF_INPUT",
+          "shortName": "UNEXPECTED_END_OF_INPUT",
+          "label": "unexpected-end-of-input",
+          "value": 9,
+          "summary": "Input ended before a construct was complete."
+        },
+        {
+          "name": "SXML_STATUS_MALFORMED_INPUT",
+          "shortName": "MALFORMED_INPUT",
+          "label": "malformed-input",
+          "value": 10,
+          "summary": "Input was not well-formed XML, EXI, or schema syntax."
+        },
+        {
+          "name": "SXML_STATUS_INVALID_UTF8",
+          "shortName": "INVALID_UTF8",
+          "label": "invalid-utf8",
+          "value": 11,
+          "summary": "Input bytes were not valid UTF-8."
+        },
+        {
+          "name": "SXML_STATUS_UNSUPPORTED_FEATURE",
+          "shortName": "UNSUPPORTED_FEATURE",
+          "label": "unsupported-feature",
+          "value": 12,
+          "summary": "The operation needs an optional feature or schema that is not enabled."
+        },
+        {
+          "name": "SXML_STATUS_INPUT_OUTPUT_FAILED",
+          "shortName": "INPUT_OUTPUT_FAILED",
+          "label": "input-output-failed",
+          "value": 13,
+          "summary": "A host resolver, output writer, or byte reader reported failure or threw an exception."
+        },
+        {
+          "name": "SXML_STATUS_STATIC_ERROR",
+          "shortName": "STATIC_ERROR",
+          "label": "static-error",
+          "value": 14,
+          "summary": "A static compilation error occurred in XPath, XQuery, XSLT, XSD, or Schematron."
+        },
+        {
+          "name": "SXML_STATUS_DYNAMIC_ERROR",
+          "shortName": "DYNAMIC_ERROR",
+          "label": "dynamic-error",
+          "value": 15,
+          "summary": "A dynamic runtime error occurred during evaluation or transformation."
+        },
+        {
+          "name": "SXML_STATUS_TYPE_ERROR",
+          "shortName": "TYPE_ERROR",
+          "label": "type-error",
+          "value": 16,
+          "summary": "A static or dynamic XDM type mismatch occurred."
+        }
+      ]
+    },
+    "sxml_resource_kind": {
+      "stripPrefix": "SXML_RESOURCE_KIND_",
+      "values": [
+        {
+          "name": "SXML_RESOURCE_KIND_XML_DOCUMENT",
+          "shortName": "XML_DOCUMENT",
+          "label": "xml-document",
+          "value": 0,
+          "summary": "An XML document for fn:doc, fn:doc-available, fn:document, xsl:source-document, or Schematron includes."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_TEXT",
+          "shortName": "TEXT",
+          "label": "text",
+          "value": 1,
+          "summary": "A text resource for fn:unparsed-text, fn:unparsed-text-lines, or fn:json-doc."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_BINARY",
+          "shortName": "BINARY",
+          "label": "binary",
+          "value": 2,
+          "summary": "A binary resource for fn:unparsed-binary."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_COLLECTION",
+          "shortName": "COLLECTION",
+          "label": "collection",
+          "value": 3,
+          "summary": "A document or item collection for fn:collection."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_URI_COLLECTION",
+          "shortName": "URI_COLLECTION",
+          "label": "uri-collection",
+          "value": 4,
+          "summary": "A sequence of URIs for fn:uri-collection."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_XQUERY_MODULE",
+          "shortName": "XQUERY_MODULE",
+          "label": "xquery-module",
+          "value": 5,
+          "summary": "An XQuery library module resolved for import module."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_XSLT_MODULE",
+          "shortName": "XSLT_MODULE",
+          "label": "xslt-module",
+          "value": 6,
+          "summary": "An XSLT stylesheet module resolved for xsl:include or xsl:import."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_XSLT_PACKAGE",
+          "shortName": "XSLT_PACKAGE",
+          "label": "xslt-package",
+          "value": 7,
+          "summary": "An XSLT package resolved for xsl:use-package."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_SCHEMA_DOCUMENT",
+          "shortName": "SCHEMA_DOCUMENT",
+          "label": "schema-document",
+          "value": 8,
+          "summary": "An XSD schema document resolved for xs:include, xs:import, or import schema."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_EXTERNAL_ENTITY",
+          "shortName": "EXTERNAL_ENTITY",
+          "label": "external-entity",
+          "value": 9,
+          "summary": "An external DTD subset or external entity referenced by an XML document."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_TIMEZONE_DATA",
+          "shortName": "TIMEZONE_DATA",
+          "label": "timezone-data",
+          "value": 10,
+          "summary": "An IANA TZif zone file or zone table under urn:sxml:timezone-data:."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_COLLATION_DATA",
+          "shortName": "COLLATION_DATA",
+          "label": "collation-data",
+          "value": 11,
+          "summary": "The Unicode DUCET or CLDR collation table for UCA collations."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_LOCALE_DATA",
+          "shortName": "LOCALE_DATA",
+          "label": "locale-data",
+          "value": 12,
+          "summary": "A Unicode CLDR locale or RBNF file under urn:sxml:locale-data:."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_FULL_TEXT_STOP_WORDS",
+          "shortName": "FULL_TEXT_STOP_WORDS",
+          "label": "full-text-stop-words",
+          "value": 13,
+          "summary": "A stop-word list resolved for XQuery Full Text."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_FULL_TEXT_THESAURUS",
+          "shortName": "FULL_TEXT_THESAURUS",
+          "label": "full-text-thesaurus",
+          "value": 14,
+          "summary": "A thesaurus document resolved for XQuery Full Text."
+        },
+        {
+          "name": "SXML_RESOURCE_KIND_EXI_SCHEMA",
+          "shortName": "EXI_SCHEMA",
+          "label": "exi-schema",
+          "value": 15,
+          "summary": "An XML Schema document identified by an EXI stream's schemaId."
+        }
+      ]
+    },
+    "sxml_resource_form": {
+      "stripPrefix": "SXML_RESOURCE_FORM_",
+      "values": [
+        {
+          "name": "SXML_RESOURCE_FORM_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "The resource is not available."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_BYTES",
+          "shortName": "BYTES",
+          "label": "bytes",
+          "value": 1,
+          "summary": "The resource is supplied whole as bytes allocated on the requesting processor."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_DOCUMENT_NODE",
+          "shortName": "DOCUMENT_NODE",
+          "label": "document-node",
+          "value": 2,
+          "summary": "The resource is a pre-parsed document node (C API only)."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_SEQUENCE",
+          "shortName": "SEQUENCE",
+          "label": "sequence",
+          "value": 3,
+          "summary": "The resource is an XDM sequence (C API only)."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_BYTE_READER",
+          "shortName": "BYTE_READER",
+          "label": "byte-reader",
+          "value": 4,
+          "summary": "The XML document is delivered incrementally through the processor's byte reader."
+        },
+        {
+          "name": "SXML_RESOURCE_FORM_COLLECTION_MEMBERS",
+          "shortName": "COLLECTION_MEMBERS",
+          "label": "collection-members",
+          "value": 5,
+          "summary": "The resource is a list of collection members (C API only)."
+        }
+      ]
+    },
+    "sxml_source_location_policy": {
+      "stripPrefix": "SXML_SOURCE_LOCATION_POLICY_",
+      "values": [
+        {
+          "name": "SXML_SOURCE_LOCATION_POLICY_AUTOMATIC",
+          "shortName": "AUTOMATIC",
+          "label": "automatic",
+          "value": 0,
+          "summary": "Keep source locations when features such as Schematron or validation need them."
+        },
+        {
+          "name": "SXML_SOURCE_LOCATION_POLICY_ALWAYS",
+          "shortName": "ALWAYS",
+          "label": "always",
+          "value": 1,
+          "summary": "Always record line and column numbers on parsed nodes."
+        },
+        {
+          "name": "SXML_SOURCE_LOCATION_POLICY_NEVER",
+          "shortName": "NEVER",
+          "label": "never",
+          "value": 2,
+          "summary": "Never record line and column numbers on parsed nodes."
+        }
+      ]
+    },
+    "sxml_xslt_invocation_kind": {
+      "stripPrefix": "SXML_XSLT_INVOCATION_KIND_",
+      "values": [
+        {
+          "name": "SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES",
+          "shortName": "APPLY_TEMPLATES",
+          "label": "apply-templates",
+          "value": 0,
+          "summary": "Invoke the stylesheet by applying templates to the initial match selection or streamed source."
+        },
+        {
+          "name": "SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE",
+          "shortName": "CALL_TEMPLATE",
+          "label": "call-template",
+          "value": 1,
+          "summary": "Invoke a named initial template (or xsl:initial-template)."
+        },
+        {
+          "name": "SXML_XSLT_INVOCATION_KIND_CALL_FUNCTION",
+          "shortName": "CALL_FUNCTION",
+          "label": "call-function",
+          "value": 2,
+          "summary": "Invoke a public stylesheet function with positional arguments."
+        }
+      ]
+    },
+    "sxml_xslt_result_delivery": {
+      "stripPrefix": "SXML_XSLT_RESULT_DELIVERY_",
+      "values": [
+        {
+          "name": "SXML_XSLT_RESULT_DELIVERY_DEFAULT",
+          "shortName": "DEFAULT",
+          "label": "default",
+          "value": 0,
+          "summary": "Deliver serialized output when applying templates or calling a template, raw value for functions."
+        },
+        {
+          "name": "SXML_XSLT_RESULT_DELIVERY_RAW",
+          "shortName": "RAW",
+          "label": "raw",
+          "value": 1,
+          "summary": "Return the raw XDM result sequence without wrapping in a document node."
+        },
+        {
+          "name": "SXML_XSLT_RESULT_DELIVERY_TREE",
+          "shortName": "TREE",
+          "label": "tree",
+          "value": 2,
+          "summary": "Return the result as a constructed XDM document node."
+        },
+        {
+          "name": "SXML_XSLT_RESULT_DELIVERY_SERIALIZED",
+          "shortName": "SERIALIZED",
+          "label": "serialized",
+          "value": 3,
+          "summary": "Serialize the result into the processor output buffer or configured output writer."
+        }
+      ]
+    },
+    "sxml_validation_mode": {
+      "stripPrefix": "SXML_VALIDATION_MODE_",
+      "values": [
+        {
+          "name": "SXML_VALIDATION_MODE_STRICT",
+          "shortName": "STRICT",
+          "label": "strict",
+          "value": 0,
+          "summary": "Require a matching global element declaration or governing type."
+        },
+        {
+          "name": "SXML_VALIDATION_MODE_LAX",
+          "shortName": "LAX",
+          "label": "lax",
+          "value": 1,
+          "summary": "Validate when a declaration is found; otherwise mark validity not-known."
+        }
+      ]
+    },
+    "sxml_validity": {
+      "stripPrefix": "SXML_VALIDITY_",
+      "values": [
+        {
+          "name": "SXML_VALIDITY_VALID",
+          "shortName": "VALID",
+          "label": "valid",
+          "value": 0,
+          "summary": "The document or node satisfied the schema."
+        },
+        {
+          "name": "SXML_VALIDITY_INVALID",
+          "shortName": "INVALID",
+          "label": "invalid",
+          "value": 1,
+          "summary": "The document or node violated one or more schema constraints."
+        },
+        {
+          "name": "SXML_VALIDITY_NOT_KNOWN",
+          "shortName": "NOT_KNOWN",
+          "label": "not-known",
+          "value": 2,
+          "summary": "No declaration governed the root in lax mode."
+        }
+      ]
+    },
+    "sxml_exi_alignment": {
+      "stripPrefix": "SXML_EXI_ALIGNMENT_",
+      "values": [
+        {
+          "name": "SXML_EXI_ALIGNMENT_BIT_PACKED",
+          "shortName": "BIT_PACKED",
+          "label": "bit-packed",
+          "value": 0,
+          "summary": "Pack events at bit granularity for compact streams."
+        },
+        {
+          "name": "SXML_EXI_ALIGNMENT_BYTE_ALIGNMENT",
+          "shortName": "BYTE_ALIGNMENT",
+          "label": "byte-alignment",
+          "value": 1,
+          "summary": "Align each event to a byte boundary."
+        },
+        {
+          "name": "SXML_EXI_ALIGNMENT_PRE_COMPRESSION",
+          "shortName": "PRE_COMPRESSION",
+          "label": "pre-compression",
+          "value": 2,
+          "summary": "Reorder channels for external compression without applying DEFLATE."
+        },
+        {
+          "name": "SXML_EXI_ALIGNMENT_COMPRESSION",
+          "shortName": "COMPRESSION",
+          "label": "compression",
+          "value": 3,
+          "summary": "Apply EXI channel reordering and DEFLATE compression."
+        }
+      ]
+    },
+    "sxml_host_output_event_kind": {
+      "stripPrefix": "SXML_HOST_OUTPUT_EVENT_KIND_",
+      "values": [
+        {
+          "name": "SXML_HOST_OUTPUT_EVENT_KIND_BYTES",
+          "shortName": "BYTES",
+          "label": "bytes",
+          "value": 0,
+          "summary": "A chunk of bytes belonging to the current principal output or open result document."
+        },
+        {
+          "name": "SXML_HOST_OUTPUT_EVENT_KIND_RESULT_DOCUMENT_OPENED",
+          "shortName": "RESULT_DOCUMENT_OPENED",
+          "label": "result-document-opened",
+          "value": 1,
+          "summary": "A serialized xsl:result-document begins; bytes holds its absolute URI."
+        },
+        {
+          "name": "SXML_HOST_OUTPUT_EVENT_KIND_RESULT_DOCUMENT_CLOSED",
+          "shortName": "RESULT_DOCUMENT_CLOSED",
+          "label": "result-document-closed",
+          "value": 2,
+          "summary": "The current xsl:result-document ended; is_abandoned is nonzero if the transform failed."
+        }
+      ]
+    },
+    "sxml_host_side_result_kind": {
+      "stripPrefix": "SXML_HOST_SIDE_RESULT_KIND_",
+      "values": [
+        {
+          "name": "SXML_HOST_SIDE_RESULT_KIND_UPDATED_TREE",
+          "shortName": "UPDATED_TREE",
+          "label": "updated-tree",
+          "value": 0,
+          "summary": "An original root and updated root produced by an XQuery Update expression."
+        },
+        {
+          "name": "SXML_HOST_SIDE_RESULT_KIND_PUT_DOCUMENT",
+          "shortName": "PUT_DOCUMENT",
+          "label": "put-document",
+          "value": 1,
+          "summary": "A document and optional serialization parameters produced by fn:put."
+        },
+        {
+          "name": "SXML_HOST_SIDE_RESULT_KIND_RESULT_DOCUMENT",
+          "shortName": "RESULT_DOCUMENT",
+          "label": "result-document",
+          "value": 2,
+          "summary": "A secondary document produced by xsl:result-document."
+        },
+        {
+          "name": "SXML_HOST_SIDE_RESULT_KIND_MESSAGE",
+          "shortName": "MESSAGE",
+          "label": "message",
+          "value": 3,
+          "summary": "A diagnostic from xsl:message, xsl:assert, fn:message, or fn:trace."
+        },
+        {
+          "name": "SXML_HOST_SIDE_RESULT_KIND_SCHEMA_REPORT",
+          "shortName": "SCHEMA_REPORT",
+          "label": "schema-report",
+          "value": 4,
+          "summary": "A compile or validation diagnostic from XSD, XSLT, or Schematron."
+        }
+      ]
+    }
+  },
+  "objects": [
+    {
+      "name": "processor",
+      "type": "sxml_host_processor",
+      "threading": "serialized",
+      "phase": "runtime",
+      "opens": [
+        "sxml_host_processor_create"
+      ],
+      "closes": "sxml_host_processor_destroy",
+      "outlivedBy": [
+        "value",
+        "expression",
+        "query",
+        "stylesheet",
+        "schema",
+        "schematron"
+      ],
+      "summary": "The root runtime handle owning the counting allocator, name pool, item heap, optional features, resolver, streaming callbacks, and last error and output buffers. One call at a time; every other handle belongs to one processor and must be released before it."
+    },
+    {
+      "name": "value",
+      "type": "sxml_host_value",
+      "threading": "serialized",
+      "phase": "runtime",
+      "opens": [
+        "sxml_host_parse",
+        "sxml_host_string",
+        "sxml_host_evaluate",
+        "sxml_host_query_evaluate",
+        "sxml_host_stylesheet_transform",
+        "sxml_host_schema_validate",
+        "sxml_host_exi_parse"
+      ],
+      "closes": "sxml_host_value_release",
+      "outlivedBy": [],
+      "summary": "An owned XDM 4.0 sequence or node handle (document, element, atomic value, map, array, or function) bound to its creating processor."
+    },
+    {
+      "name": "expression",
+      "type": "sxml_host_expression",
+      "threading": "serialized",
+      "phase": "build-time",
+      "opens": [
+        "sxml_host_compile"
+      ],
+      "closes": "sxml_host_expression_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled XPath 4.0 expression with fixed static namespaces and external variable declarations, reusable across many context values and bindings on its processor."
+    },
+    {
+      "name": "query",
+      "type": "sxml_host_query",
+      "threading": "serialized",
+      "phase": "build-time",
+      "opens": [
+        "sxml_host_query_compile"
+      ],
+      "closes": "sxml_host_query_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled XQuery 4.0 main module (query or updating expression) holding its prolog output declarations and reusable across evaluations on its processor."
+    },
+    {
+      "name": "stylesheet",
+      "type": "sxml_host_stylesheet",
+      "threading": "serialized",
+      "phase": "build-time",
+      "opens": [
+        "sxml_host_stylesheet_compile"
+      ],
+      "closes": "sxml_host_stylesheet_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled XSLT 4.0 stylesheet with resolved includes, imports, packages, and static parameters, reusable across transformations on its processor."
+    },
+    {
+      "name": "schema",
+      "type": "sxml_host_schema",
+      "threading": "serialized",
+      "phase": "build-time",
+      "opens": [
+        "sxml_host_schema_create"
+      ],
+      "closes": "sxml_host_schema_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled XSD 1.1 schema used for document validation and schema-informed EXI encoding or decoding on its processor."
+    },
+    {
+      "name": "schematron",
+      "type": "sxml_host_schematron",
+      "threading": "serialized",
+      "phase": "build-time",
+      "opens": [
+        "sxml_host_schematron_create"
+      ],
+      "closes": "sxml_host_schematron_destroy",
+      "outlivedBy": [],
+      "summary": "A compiled ISO Schematron 2025 rule set bound to a phase and schema parameters, producing structured JSON findings and optional SVRL reports."
+    }
+  ],
+  "operations": [
+    {
+      "name": "sxml_host_allocate",
+      "returns": "void *",
+      "tier": "c-low-level",
+      "group": "memory",
+      "receiver": "processor",
+      "summary": "Allocate aligned scratch or resolver-response bytes from the processor's counting allocator.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "byte_count",
+          "type": "size_t",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_compile",
+      "returns": "sxml_host_expression *",
+      "tier": "core",
+      "group": "xpath",
+      "receiver": "processor",
+      "summary": "Compile an XPath 4.0 expression with static namespaces (merged with enabled feature defaults) and declared external variables.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_compile_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_compile_reports_of",
+      "returns": "const sxml_host_side_result_list *",
+      "tier": "core",
+      "group": "xslt",
+      "receiver": "processor",
+      "summary": "Return every diagnostic report collected during the most recent stylesheet compilation.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_error_of",
+      "returns": "const sxml_host_error *",
+      "tier": "core",
+      "group": "lifecycle",
+      "receiver": "processor",
+      "summary": "Return the flat error record from the processor's most recent failed operation; valid until the next call.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "const sxml_host_processor *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_evaluate",
+      "returns": "sxml_host_value *",
+      "tier": "core",
+      "group": "xpath",
+      "receiver": "expression",
+      "summary": "Evaluate a compiled XPath 4.0 expression against an optional context value and positional variable values.",
+      "params": [
+        {
+          "name": "expression",
+          "type": "sxml_host_expression *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_evaluate_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_exi_encode",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "exi",
+      "receiver": "processor",
+      "summary": "Encode an XML document or element node as an EXI 1.0 stream into processor output.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_exi_encode_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_exi_parse",
+      "returns": "sxml_host_value *",
+      "tier": "core",
+      "group": "exi",
+      "receiver": "processor",
+      "summary": "Decode an EXI 1.0 stream into an owned document-node value handle.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_exi_parse_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_expression_destroy",
+      "returns": "void",
+      "tier": "core",
+      "group": "xpath",
+      "receiver": "expression",
+      "summary": "Destroy a compiled XPath 4.0 expression handle.",
+      "params": [
+        {
+          "name": "expression",
+          "type": "sxml_host_expression *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_feature_count",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "summary": "Return the number of optional features linked into this host build.",
+      "params": []
+    },
+    {
+      "name": "sxml_host_feature_name_byte_count",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "summary": "Return the byte length of an optional feature's name by index.",
+      "params": [
+        {
+          "name": "feature_index",
+          "type": "uint32_t",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_feature_name_bytes",
+      "returns": "const uint8_t *",
+      "tier": "core",
+      "group": "lifecycle",
+      "summary": "Return the ASCII name bytes of an optional feature by index.",
+      "params": [
+        {
+          "name": "feature_index",
+          "type": "uint32_t",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_features",
+      "returns": "sxml_optional_feature_view",
+      "tier": "c-low-level",
+      "group": "lifecycle",
+      "summary": "Return the static view of optional features linked into this host build.",
+      "params": []
+    },
+    {
+      "name": "sxml_host_live_allocation_count",
+      "returns": "uint32_t",
+      "tier": "c-low-level",
+      "group": "memory",
+      "receiver": "processor",
+      "summary": "Return the number of live allocations currently held by the processor's allocator.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "const sxml_host_processor *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_output_of",
+      "returns": "const sxml_byte_view *",
+      "tier": "core",
+      "group": "values",
+      "receiver": "processor",
+      "summary": "Return the serialized byte view from the processor's most recent serialization or EXI encode; valid until the next call.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "const sxml_host_processor *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_parse",
+      "returns": "sxml_host_value *",
+      "tier": "core",
+      "group": "values",
+      "receiver": "processor",
+      "summary": "Parse an XML document into an owned document-node value handle.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_parse_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_processor_create",
+      "returns": "sxml_host_processor *",
+      "tier": "core",
+      "group": "lifecycle",
+      "summary": "Create a processor handle with the configured optional features, resolver, limits, and location policy.",
+      "params": [
+        {
+          "name": "configuration",
+          "type": "const sxml_host_processor_configuration *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_processor_destroy",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "receiver": "processor",
+      "summary": "Destroy a processor handle and return the count of any still-live allocations (0 when leak-free).",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_query_compile",
+      "returns": "sxml_host_query *",
+      "tier": "core",
+      "group": "xquery",
+      "receiver": "processor",
+      "summary": "Compile an XQuery 4.0 main module, importing library modules through the processor's resolver.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_query_compile_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_query_destroy",
+      "returns": "void",
+      "tier": "core",
+      "group": "xquery",
+      "receiver": "query",
+      "summary": "Destroy a compiled XQuery 4.0 handle and its retained side results.",
+      "params": [
+        {
+          "name": "query",
+          "type": "sxml_host_query *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_query_evaluate",
+      "returns": "sxml_host_value *",
+      "tier": "core",
+      "group": "xquery",
+      "receiver": "query",
+      "summary": "Evaluate a compiled XQuery 4.0 query, returning the result value and populating side results (updates, fn:put documents, messages).",
+      "params": [
+        {
+          "name": "query",
+          "type": "sxml_host_query *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "sxml_host_query_evaluate_request *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_query_is_updating",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "xquery",
+      "receiver": "query",
+      "summary": "Return 1 when the compiled query body is an XQuery Update expression, or 0 otherwise.",
+      "params": [
+        {
+          "name": "query",
+          "type": "const sxml_host_query *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_query_serialize",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "xquery",
+      "receiver": "query",
+      "summary": "Serialize a query result using the query's prolog output declarations into processor output.",
+      "params": [
+        {
+          "name": "query",
+          "type": "sxml_host_query *",
+          "direction": "in"
+        },
+        {
+          "name": "value",
+          "type": "const sxml_host_value *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_release",
+      "returns": "void",
+      "tier": "c-low-level",
+      "group": "memory",
+      "receiver": "processor",
+      "summary": "Release memory previously allocated with sxml_host_allocate on this processor.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "memory",
+          "type": "void *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schema_compile",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "xsd",
+      "receiver": "schema",
+      "summary": "Compile one or more schema documents into the schema handle, recording every diagnostic as a side result.",
+      "params": [
+        {
+          "name": "schema",
+          "type": "sxml_host_schema *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "sxml_host_schema_compile_request *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schema_create",
+      "returns": "sxml_host_schema *",
+      "tier": "core",
+      "group": "xsd",
+      "receiver": "processor",
+      "summary": "Create an uncompiled XSD 1.1 schema handle owned by the processor.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schema_destroy",
+      "returns": "void",
+      "tier": "core",
+      "group": "xsd",
+      "receiver": "schema",
+      "summary": "Destroy an XSD 1.1 schema handle and its retained reports.",
+      "params": [
+        {
+          "name": "schema",
+          "type": "sxml_host_schema *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schema_validate",
+      "returns": "sxml_host_value *",
+      "tier": "core",
+      "group": "xsd",
+      "receiver": "schema",
+      "summary": "Validate an XML node or raw XML text against the compiled schema, returning the typed document copy, validity, and reports.",
+      "params": [
+        {
+          "name": "schema",
+          "type": "sxml_host_schema *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "sxml_host_validate_request *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schematron_compile",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "schematron",
+      "receiver": "schematron",
+      "summary": "Compile an ISO Schematron schema for a phase and parameters, recording every compile error as a side result.",
+      "params": [
+        {
+          "name": "schematron",
+          "type": "sxml_host_schematron *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "sxml_host_schematron_compile_request *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schematron_create",
+      "returns": "sxml_host_schematron *",
+      "tier": "core",
+      "group": "schematron",
+      "receiver": "processor",
+      "summary": "Create an uncompiled ISO Schematron handle owned by the processor.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schematron_describe",
+      "returns": "void",
+      "tier": "core",
+      "group": "schematron",
+      "receiver": "schematron",
+      "summary": "Populate borrowed views describing the compiled Schematron schema's title, edition, query binding, and active phase.",
+      "params": [
+        {
+          "name": "schematron",
+          "type": "const sxml_host_schematron *",
+          "direction": "in"
+        },
+        {
+          "name": "description",
+          "type": "sxml_host_schematron_description *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schematron_destroy",
+      "returns": "void",
+      "tier": "core",
+      "group": "schematron",
+      "receiver": "schematron",
+      "summary": "Destroy an ISO Schematron handle.",
+      "params": [
+        {
+          "name": "schematron",
+          "type": "sxml_host_schematron *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schematron_validate",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "schematron",
+      "receiver": "schematron",
+      "summary": "Validate a node or XML text with the compiled Schematron schema, writing the JSON findings report into processor output.",
+      "params": [
+        {
+          "name": "schematron",
+          "type": "sxml_host_schematron *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_schematron_validate_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_serialize",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "values",
+      "receiver": "processor",
+      "summary": "Serialize a value handle using adaptive defaults or an fn:serialize options map into processor output.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_serialize_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_set_byte_reader",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "streaming",
+      "receiver": "processor",
+      "summary": "Install or clear a chunked byte reader used when the resolver answers with SXML_RESOURCE_FORM_BYTE_READER.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "reader",
+          "type": "const sxml_host_byte_reader *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_set_output",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "streaming",
+      "receiver": "processor",
+      "summary": "Install or clear a chunked output writer for subsequent serializations and streamed XSLT result documents.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "configuration",
+          "type": "const sxml_host_output_configuration *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_string",
+      "returns": "sxml_host_value *",
+      "tier": "core",
+      "group": "values",
+      "receiver": "processor",
+      "summary": "Create an owned xs:string value handle after validating UTF-8 and XML 1.1 Char rules.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "text",
+          "type": "const sxml_byte_view *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_stylesheet_compile",
+      "returns": "sxml_host_stylesheet *",
+      "tier": "core",
+      "group": "xslt",
+      "receiver": "processor",
+      "summary": "Compile an XSLT 4.0 stylesheet with optional static parameters, resolving includes, imports, and packages through the resolver.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_stylesheet_compile_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_stylesheet_destroy",
+      "returns": "void",
+      "tier": "core",
+      "group": "xslt",
+      "receiver": "stylesheet",
+      "summary": "Destroy a compiled XSLT 4.0 stylesheet handle.",
+      "params": [
+        {
+          "name": "stylesheet",
+          "type": "sxml_host_stylesheet *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_stylesheet_transform",
+      "returns": "sxml_host_value *",
+      "tier": "core",
+      "group": "xslt",
+      "receiver": "stylesheet",
+      "summary": "Run an XSLT 4.0 transformation (apply-templates, call-template, or call-function), returning the principal value and populating side results.",
+      "params": [
+        {
+          "name": "stylesheet",
+          "type": "sxml_host_stylesheet *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "sxml_host_transform_request *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_value_release",
+      "returns": "void",
+      "tier": "core",
+      "group": "values",
+      "receiver": "value",
+      "summary": "Release an owned XDM value handle.",
+      "params": [
+        {
+          "name": "value",
+          "type": "sxml_host_value *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_version_text",
+      "returns": "const char *",
+      "tier": "core",
+      "group": "lifecycle",
+      "summary": "Return the NUL-terminated library version string.",
+      "params": []
+    }
+  ],
+  "layouts": {
+    "sxml_host_binding": {
+      "x86_64": {
+        "size": 40,
+        "align": 8,
+        "offsets": {
+          "name": 0,
+          "value": 32
+        }
+      },
+      "aarch64": {
+        "size": 40,
+        "align": 8,
+        "offsets": {
+          "name": 0,
+          "value": 32
+        }
+      },
+      "wasm32": {
+        "size": 20,
+        "align": 4,
+        "offsets": {
+          "name": 0,
+          "value": 16
+        }
+      }
+    },
+    "sxml_host_binding_list": {
+      "x86_64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "bindings": 0,
+          "binding_count": 8
+        }
+      },
+      "aarch64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "bindings": 0,
+          "binding_count": 8
+        }
+      },
+      "wasm32": {
+        "size": 8,
+        "align": 4,
+        "offsets": {
+          "bindings": 0,
+          "binding_count": 4
+        }
+      }
+    },
+    "sxml_host_byte_reader": {
+      "x86_64": {
+        "size": 24,
+        "align": 8,
+        "offsets": {
+          "state": 0,
+          "read": 8,
+          "release": 16
+        }
+      },
+      "aarch64": {
+        "size": 24,
+        "align": 8,
+        "offsets": {
+          "state": 0,
+          "read": 8,
+          "release": 16
+        }
+      },
+      "wasm32": {
+        "size": 12,
+        "align": 4,
+        "offsets": {
+          "state": 0,
+          "read": 4,
+          "release": 8
+        }
+      }
+    },
+    "sxml_host_compile_request": {
+      "x86_64": {
+        "size": 64,
+        "align": 8,
+        "offsets": {
+          "expression_text": 0,
+          "static_base_uri": 16,
+          "namespaces": 32,
+          "namespace_count": 40,
+          "variables": 48,
+          "variable_count": 56
+        }
+      },
+      "aarch64": {
+        "size": 64,
+        "align": 8,
+        "offsets": {
+          "expression_text": 0,
+          "static_base_uri": 16,
+          "namespaces": 32,
+          "namespace_count": 40,
+          "variables": 48,
+          "variable_count": 56
+        }
+      },
+      "wasm32": {
+        "size": 32,
+        "align": 4,
+        "offsets": {
+          "expression_text": 0,
+          "static_base_uri": 8,
+          "namespaces": 16,
+          "namespace_count": 20,
+          "variables": 24,
+          "variable_count": 28
+        }
+      }
+    },
+    "sxml_host_error": {
+      "x86_64": {
+        "size": 112,
+        "align": 8,
+        "offsets": {
+          "status": 0,
+          "status_name": 8,
+          "code_namespace_uri": 24,
+          "code_local_name": 40,
+          "code_namespace_prefix": 56,
+          "description": 72,
+          "source_name": 88,
+          "line_number": 104,
+          "column_number": 108
+        }
+      },
+      "aarch64": {
+        "size": 112,
+        "align": 8,
+        "offsets": {
+          "status": 0,
+          "status_name": 8,
+          "code_namespace_uri": 24,
+          "code_local_name": 40,
+          "code_namespace_prefix": 56,
+          "description": 72,
+          "source_name": 88,
+          "line_number": 104,
+          "column_number": 108
+        }
+      },
+      "wasm32": {
+        "size": 60,
+        "align": 4,
+        "offsets": {
+          "status": 0,
+          "status_name": 4,
+          "code_namespace_uri": 12,
+          "code_local_name": 20,
+          "code_namespace_prefix": 28,
+          "description": 36,
+          "source_name": 44,
+          "line_number": 52,
+          "column_number": 56
+        }
+      }
+    },
+    "sxml_host_evaluate_request": {
+      "x86_64": {
+        "size": 24,
+        "align": 8,
+        "offsets": {
+          "context_value": 0,
+          "variable_values": 8,
+          "variable_value_count": 16
+        }
+      },
+      "aarch64": {
+        "size": 24,
+        "align": 8,
+        "offsets": {
+          "context_value": 0,
+          "variable_values": 8,
+          "variable_value_count": 16
+        }
+      },
+      "wasm32": {
+        "size": 12,
+        "align": 4,
+        "offsets": {
+          "context_value": 0,
+          "variable_values": 4,
+          "variable_value_count": 8
+        }
+      }
+    },
+    "sxml_host_exi_encode_request": {
+      "x86_64": {
+        "size": 120,
+        "align": 8,
+        "offsets": {
+          "node": 0,
+          "options": 8,
+          "includes_cookie": 80,
+          "includes_options": 84,
+          "is_canonical": 88,
+          "includes_schema_identifier": 92,
+          "omits_options_document": 96,
+          "uses_utc_time": 100,
+          "self_contained_names": 104,
+          "self_contained_name_count": 112
+        }
+      },
+      "aarch64": {
+        "size": 120,
+        "align": 8,
+        "offsets": {
+          "node": 0,
+          "options": 8,
+          "includes_cookie": 80,
+          "includes_options": 84,
+          "is_canonical": 88,
+          "includes_schema_identifier": 92,
+          "omits_options_document": 96,
+          "uses_utc_time": 100,
+          "self_contained_names": 104,
+          "self_contained_name_count": 112
+        }
+      },
+      "wasm32": {
+        "size": 100,
+        "align": 4,
+        "offsets": {
+          "node": 0,
+          "options": 4,
+          "includes_cookie": 68,
+          "includes_options": 72,
+          "is_canonical": 76,
+          "includes_schema_identifier": 80,
+          "omits_options_document": 84,
+          "uses_utc_time": 88,
+          "self_contained_names": 92,
+          "self_contained_name_count": 96
+        }
+      }
+    },
+    "sxml_host_exi_options": {
+      "x86_64": {
+        "size": 72,
+        "align": 8,
+        "offsets": {
+          "alignment": 0,
+          "preserves_comments": 4,
+          "preserves_processing_instructions": 8,
+          "preserves_dtd": 12,
+          "preserves_prefixes": 16,
+          "preserves_lexical_values": 20,
+          "is_fragment": 24,
+          "is_strict": 28,
+          "allows_self_contained": 32,
+          "has_block_size": 36,
+          "block_size": 40,
+          "has_value_max_length": 44,
+          "value_max_length": 48,
+          "has_value_partition_capacity": 52,
+          "value_partition_capacity": 56,
+          "schema": 64
+        }
+      },
+      "aarch64": {
+        "size": 72,
+        "align": 8,
+        "offsets": {
+          "alignment": 0,
+          "preserves_comments": 4,
+          "preserves_processing_instructions": 8,
+          "preserves_dtd": 12,
+          "preserves_prefixes": 16,
+          "preserves_lexical_values": 20,
+          "is_fragment": 24,
+          "is_strict": 28,
+          "allows_self_contained": 32,
+          "has_block_size": 36,
+          "block_size": 40,
+          "has_value_max_length": 44,
+          "value_max_length": 48,
+          "has_value_partition_capacity": 52,
+          "value_partition_capacity": 56,
+          "schema": 64
+        }
+      },
+      "wasm32": {
+        "size": 64,
+        "align": 4,
+        "offsets": {
+          "alignment": 0,
+          "preserves_comments": 4,
+          "preserves_processing_instructions": 8,
+          "preserves_dtd": 12,
+          "preserves_prefixes": 16,
+          "preserves_lexical_values": 20,
+          "is_fragment": 24,
+          "is_strict": 28,
+          "allows_self_contained": 32,
+          "has_block_size": 36,
+          "block_size": 40,
+          "has_value_max_length": 44,
+          "value_max_length": 48,
+          "has_value_partition_capacity": 52,
+          "value_partition_capacity": 56,
+          "schema": 60
+        }
+      }
+    },
+    "sxml_host_exi_parse_request": {
+      "x86_64": {
+        "size": 104,
+        "align": 8,
+        "offsets": {
+          "input": 0,
+          "document_uri": 16,
+          "options": 32
+        }
+      },
+      "aarch64": {
+        "size": 104,
+        "align": 8,
+        "offsets": {
+          "input": 0,
+          "document_uri": 16,
+          "options": 32
+        }
+      },
+      "wasm32": {
+        "size": 80,
+        "align": 4,
+        "offsets": {
+          "input": 0,
+          "document_uri": 8,
+          "options": 16
+        }
+      }
+    },
+    "sxml_host_name": {
+      "x86_64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "namespace_uri": 0,
+          "local_name": 16
+        }
+      },
+      "aarch64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "namespace_uri": 0,
+          "local_name": 16
+        }
+      },
+      "wasm32": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "namespace_uri": 0,
+          "local_name": 8
+        }
+      }
+    },
+    "sxml_host_namespace": {
+      "x86_64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "namespace_prefix": 0,
+          "namespace_uri": 16
+        }
+      },
+      "aarch64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "namespace_prefix": 0,
+          "namespace_uri": 16
+        }
+      },
+      "wasm32": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "namespace_prefix": 0,
+          "namespace_uri": 8
+        }
+      }
+    },
+    "sxml_host_output_configuration": {
+      "x86_64": {
+        "size": 24,
+        "align": 8,
+        "offsets": {
+          "writer": 0,
+          "chunk_byte_count": 16
+        }
+      },
+      "aarch64": {
+        "size": 24,
+        "align": 8,
+        "offsets": {
+          "writer": 0,
+          "chunk_byte_count": 16
+        }
+      },
+      "wasm32": {
+        "size": 12,
+        "align": 4,
+        "offsets": {
+          "writer": 0,
+          "chunk_byte_count": 8
+        }
+      }
+    },
+    "sxml_host_output_event": {
+      "x86_64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "output_event_kind": 0,
+          "bytes": 8,
+          "is_abandoned": 24
+        }
+      },
+      "aarch64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "output_event_kind": 0,
+          "bytes": 8,
+          "is_abandoned": 24
+        }
+      },
+      "wasm32": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "output_event_kind": 0,
+          "bytes": 4,
+          "is_abandoned": 12
+        }
+      }
+    },
+    "sxml_host_output_writer": {
+      "x86_64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "state": 0,
+          "write": 8
+        }
+      },
+      "aarch64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "state": 0,
+          "write": 8
+        }
+      },
+      "wasm32": {
+        "size": 8,
+        "align": 4,
+        "offsets": {
+          "state": 0,
+          "write": 4
+        }
+      }
+    },
+    "sxml_host_parse_request": {
+      "x86_64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "input": 0,
+          "document_uri": 16
+        }
+      },
+      "aarch64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "input": 0,
+          "document_uri": 16
+        }
+      },
+      "wasm32": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "input": 0,
+          "document_uri": 8
+        }
+      }
+    },
+    "sxml_host_processor_configuration": {
+      "x86_64": {
+        "size": 56,
+        "align": 8,
+        "offsets": {
+          "failing_allocation_number": 0,
+          "feature_mask": 4,
+          "resolver": 8,
+          "source_code_languages": 24,
+          "maximum_evaluation_step_count": 40,
+          "source_location_policy": 48
+        }
+      },
+      "aarch64": {
+        "size": 56,
+        "align": 8,
+        "offsets": {
+          "failing_allocation_number": 0,
+          "feature_mask": 4,
+          "resolver": 8,
+          "source_code_languages": 24,
+          "maximum_evaluation_step_count": 40,
+          "source_location_policy": 48
+        }
+      },
+      "wasm32": {
+        "size": 40,
+        "align": 8,
+        "offsets": {
+          "failing_allocation_number": 0,
+          "feature_mask": 4,
+          "resolver": 8,
+          "source_code_languages": 16,
+          "maximum_evaluation_step_count": 24,
+          "source_location_policy": 32
+        }
+      }
+    },
+    "sxml_host_query_compile_request": {
+      "x86_64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "query_text": 0,
+          "static_base_uri": 16,
+          "namespaces": 32,
+          "namespace_count": 40
+        }
+      },
+      "aarch64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "query_text": 0,
+          "static_base_uri": 16,
+          "namespaces": 32,
+          "namespace_count": 40
+        }
+      },
+      "wasm32": {
+        "size": 24,
+        "align": 4,
+        "offsets": {
+          "query_text": 0,
+          "static_base_uri": 8,
+          "namespaces": 16,
+          "namespace_count": 20
+        }
+      }
+    },
+    "sxml_host_query_evaluate_request": {
+      "x86_64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "context_value": 0,
+          "variables": 8,
+          "accepts_put_documents": 24,
+          "side_results": 32
+        }
+      },
+      "aarch64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "context_value": 0,
+          "variables": 8,
+          "accepts_put_documents": 24,
+          "side_results": 32
+        }
+      },
+      "wasm32": {
+        "size": 24,
+        "align": 4,
+        "offsets": {
+          "context_value": 0,
+          "variables": 4,
+          "accepts_put_documents": 12,
+          "side_results": 16
+        }
+      }
+    },
+    "sxml_host_read_request": {
+      "x86_64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "reader_identifier": 0,
+          "buffer": 8,
+          "byte_count": 24,
+          "is_end": 28
+        }
+      },
+      "aarch64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "reader_identifier": 0,
+          "buffer": 8,
+          "byte_count": 24,
+          "is_end": 28
+        }
+      },
+      "wasm32": {
+        "size": 20,
+        "align": 4,
+        "offsets": {
+          "reader_identifier": 0,
+          "buffer": 4,
+          "byte_count": 12,
+          "is_end": 16
+        }
+      }
+    },
+    "sxml_host_resolver": {
+      "x86_64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "state": 0,
+          "resolve": 8
+        }
+      },
+      "aarch64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "state": 0,
+          "resolve": 8
+        }
+      },
+      "wasm32": {
+        "size": 8,
+        "align": 4,
+        "offsets": {
+          "state": 0,
+          "resolve": 4
+        }
+      }
+    },
+    "sxml_host_resource": {
+      "x86_64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "resource_form": 0,
+          "content": 8,
+          "reader_identifier": 24
+        }
+      },
+      "aarch64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "resource_form": 0,
+          "content": 8,
+          "reader_identifier": 24
+        }
+      },
+      "wasm32": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "resource_form": 0,
+          "content": 4,
+          "reader_identifier": 12
+        }
+      }
+    },
+    "sxml_host_resource_request": {
+      "x86_64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "resource_kind": 0,
+          "uri_reference": 8,
+          "absolute_uri": 24,
+          "processor": 40
+        }
+      },
+      "aarch64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "resource_kind": 0,
+          "uri_reference": 8,
+          "absolute_uri": 24,
+          "processor": 40
+        }
+      },
+      "wasm32": {
+        "size": 24,
+        "align": 4,
+        "offsets": {
+          "resource_kind": 0,
+          "uri_reference": 4,
+          "absolute_uri": 12,
+          "processor": 20
+        }
+      }
+    },
+    "sxml_host_schema_compile_request": {
+      "x86_64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "documents": 0,
+          "document_count": 8,
+          "base_uri": 16,
+          "side_results": 32
+        }
+      },
+      "aarch64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "documents": 0,
+          "document_count": 8,
+          "base_uri": 16,
+          "side_results": 32
+        }
+      },
+      "wasm32": {
+        "size": 24,
+        "align": 4,
+        "offsets": {
+          "documents": 0,
+          "document_count": 4,
+          "base_uri": 8,
+          "side_results": 16
+        }
+      }
+    },
+    "sxml_host_schema_document": {
+      "x86_64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "text": 0,
+          "uri": 16
+        }
+      },
+      "aarch64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "text": 0,
+          "uri": 16
+        }
+      },
+      "wasm32": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "text": 0,
+          "uri": 8
+        }
+      }
+    },
+    "sxml_host_schematron_compile_request": {
+      "x86_64": {
+        "size": 96,
+        "align": 8,
+        "offsets": {
+          "text": 0,
+          "uri": 16,
+          "base_uri": 32,
+          "phase": 48,
+          "parameters": 64,
+          "parameter_count": 72,
+          "side_results": 80
+        }
+      },
+      "aarch64": {
+        "size": 96,
+        "align": 8,
+        "offsets": {
+          "text": 0,
+          "uri": 16,
+          "base_uri": 32,
+          "phase": 48,
+          "parameters": 64,
+          "parameter_count": 72,
+          "side_results": 80
+        }
+      },
+      "wasm32": {
+        "size": 48,
+        "align": 4,
+        "offsets": {
+          "text": 0,
+          "uri": 8,
+          "base_uri": 16,
+          "phase": 24,
+          "parameters": 32,
+          "parameter_count": 36,
+          "side_results": 40
+        }
+      }
+    },
+    "sxml_host_schematron_description": {
+      "x86_64": {
+        "size": 80,
+        "align": 8,
+        "offsets": {
+          "title": 0,
+          "schema_version": 16,
+          "schematron_edition": 32,
+          "query_binding": 48,
+          "phase": 64
+        }
+      },
+      "aarch64": {
+        "size": 80,
+        "align": 8,
+        "offsets": {
+          "title": 0,
+          "schema_version": 16,
+          "schematron_edition": 32,
+          "query_binding": 48,
+          "phase": 64
+        }
+      },
+      "wasm32": {
+        "size": 40,
+        "align": 4,
+        "offsets": {
+          "title": 0,
+          "schema_version": 8,
+          "schematron_edition": 16,
+          "query_binding": 24,
+          "phase": 32
+        }
+      }
+    },
+    "sxml_host_schematron_parameter": {
+      "x86_64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "name": 0,
+          "value": 16
+        }
+      },
+      "aarch64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "name": 0,
+          "value": 16
+        }
+      },
+      "wasm32": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "name": 0,
+          "value": 8
+        }
+      }
+    },
+    "sxml_host_schematron_validate_request": {
+      "x86_64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "node": 0,
+          "text": 8,
+          "document_uri": 24,
+          "reports_fired_rules": 40,
+          "writes_svrl": 44
+        }
+      },
+      "aarch64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "node": 0,
+          "text": 8,
+          "document_uri": 24,
+          "reports_fired_rules": 40,
+          "writes_svrl": 44
+        }
+      },
+      "wasm32": {
+        "size": 28,
+        "align": 4,
+        "offsets": {
+          "node": 0,
+          "text": 4,
+          "document_uri": 12,
+          "reports_fired_rules": 20,
+          "writes_svrl": 24
+        }
+      }
+    },
+    "sxml_host_serialize_request": {
+      "x86_64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "value": 0,
+          "options": 8
+        }
+      },
+      "aarch64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "value": 0,
+          "options": 8
+        }
+      },
+      "wasm32": {
+        "size": 8,
+        "align": 4,
+        "offsets": {
+          "value": 0,
+          "options": 4
+        }
+      }
+    },
+    "sxml_host_side_result": {
+      "x86_64": {
+        "size": 88,
+        "align": 8,
+        "offsets": {
+          "side_result_kind": 0,
+          "uri": 8,
+          "text": 24,
+          "code": 40,
+          "first_value": 56,
+          "second_value": 64,
+          "line_number": 72,
+          "column_number": 76,
+          "is_terminating": 80
+        }
+      },
+      "aarch64": {
+        "size": 88,
+        "align": 8,
+        "offsets": {
+          "side_result_kind": 0,
+          "uri": 8,
+          "text": 24,
+          "code": 40,
+          "first_value": 56,
+          "second_value": 64,
+          "line_number": 72,
+          "column_number": 76,
+          "is_terminating": 80
+        }
+      },
+      "wasm32": {
+        "size": 48,
+        "align": 4,
+        "offsets": {
+          "side_result_kind": 0,
+          "uri": 4,
+          "text": 12,
+          "code": 20,
+          "first_value": 28,
+          "second_value": 32,
+          "line_number": 36,
+          "column_number": 40,
+          "is_terminating": 44
+        }
+      }
+    },
+    "sxml_host_side_result_list": {
+      "x86_64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "side_results": 0,
+          "side_result_count": 8
+        }
+      },
+      "aarch64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "side_results": 0,
+          "side_result_count": 8
+        }
+      },
+      "wasm32": {
+        "size": 8,
+        "align": 4,
+        "offsets": {
+          "side_results": 0,
+          "side_result_count": 4
+        }
+      }
+    },
+    "sxml_host_stylesheet_compile_request": {
+      "x86_64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "stylesheet_text": 0,
+          "static_base_uri": 16,
+          "static_parameters": 32
+        }
+      },
+      "aarch64": {
+        "size": 48,
+        "align": 8,
+        "offsets": {
+          "stylesheet_text": 0,
+          "static_base_uri": 16,
+          "static_parameters": 32
+        }
+      },
+      "wasm32": {
+        "size": 24,
+        "align": 4,
+        "offsets": {
+          "stylesheet_text": 0,
+          "static_base_uri": 8,
+          "static_parameters": 16
+        }
+      }
+    },
+    "sxml_host_transform_request": {
+      "x86_64": {
+        "size": 248,
+        "align": 8,
+        "offsets": {
+          "global_context_item": 0,
+          "initial_match_selection": 8,
+          "stylesheet_parameters": 16,
+          "template_parameters": 32,
+          "tunnel_parameters": 48,
+          "function_arguments": 64,
+          "function_argument_count": 72,
+          "base_output_uri": 80,
+          "serialization_options": 96,
+          "initial_mode": 104,
+          "initial_template": 136,
+          "initial_function": 168,
+          "invocation_kind": 200,
+          "result_delivery": 204,
+          "result_document_delivery": 208,
+          "selects_unnamed_mode": 212,
+          "side_results": 216,
+          "streamed_source_uri": 232
+        }
+      },
+      "aarch64": {
+        "size": 248,
+        "align": 8,
+        "offsets": {
+          "global_context_item": 0,
+          "initial_match_selection": 8,
+          "stylesheet_parameters": 16,
+          "template_parameters": 32,
+          "tunnel_parameters": 48,
+          "function_arguments": 64,
+          "function_argument_count": 72,
+          "base_output_uri": 80,
+          "serialization_options": 96,
+          "initial_mode": 104,
+          "initial_template": 136,
+          "initial_function": 168,
+          "invocation_kind": 200,
+          "result_delivery": 204,
+          "result_document_delivery": 208,
+          "selects_unnamed_mode": 212,
+          "side_results": 216,
+          "streamed_source_uri": 232
+        }
+      },
+      "wasm32": {
+        "size": 132,
+        "align": 4,
+        "offsets": {
+          "global_context_item": 0,
+          "initial_match_selection": 4,
+          "stylesheet_parameters": 8,
+          "template_parameters": 16,
+          "tunnel_parameters": 24,
+          "function_arguments": 32,
+          "function_argument_count": 36,
+          "base_output_uri": 40,
+          "serialization_options": 48,
+          "initial_mode": 52,
+          "initial_template": 68,
+          "initial_function": 84,
+          "invocation_kind": 100,
+          "result_delivery": 104,
+          "result_document_delivery": 108,
+          "selects_unnamed_mode": 112,
+          "side_results": 116,
+          "streamed_source_uri": 124
+        }
+      }
+    },
+    "sxml_host_validate_request": {
+      "x86_64": {
+        "size": 104,
+        "align": 8,
+        "offsets": {
+          "node": 0,
+          "text": 8,
+          "document_uri": 24,
+          "validation_mode": 40,
+          "governing_type": 48,
+          "validity": 80,
+          "side_results": 88
+        }
+      },
+      "aarch64": {
+        "size": 104,
+        "align": 8,
+        "offsets": {
+          "node": 0,
+          "text": 8,
+          "document_uri": 24,
+          "validation_mode": 40,
+          "governing_type": 48,
+          "validity": 80,
+          "side_results": 88
+        }
+      },
+      "wasm32": {
+        "size": 52,
+        "align": 4,
+        "offsets": {
+          "node": 0,
+          "text": 4,
+          "document_uri": 12,
+          "validation_mode": 20,
+          "governing_type": 24,
+          "validity": 40,
+          "side_results": 44
+        }
+      }
+    },
+    "sxml_host_variable": {
+      "x86_64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "namespace_uri": 0,
+          "local_name": 16
+        }
+      },
+      "aarch64": {
+        "size": 32,
+        "align": 8,
+        "offsets": {
+          "namespace_uri": 0,
+          "local_name": 16
+        }
+      },
+      "wasm32": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "namespace_uri": 0,
+          "local_name": 8
+        }
+      }
+    }
+  },
+  "scenarios": [
+    {
+      "id": "xpath-select-text",
+      "summary": "Evaluate an XPath 4.0 path expression against a parsed document.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/order.xml",
+          "text": "<order id=\"42\"><item qty=\"2\">bolt<\/item><item qty=\"3\">nut<\/item><\/order>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "xpath",
+        "text": "sum(\/order\/item\/@qty)"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "5"
+      }
+    },
+    {
+      "id": "xpath-static-error",
+      "summary": "Report XPST0003 on malformed XPath syntax.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xpath",
+        "text": "1 +"
+      },
+      "expect": {
+        "status": "SXML_STATUS_STATIC_ERROR",
+        "code": "err:XPST0003"
+      }
+    },
+    {
+      "id": "xquery-flwor-map",
+      "summary": "Evaluate an XQuery 4.0 FLWOR expression returning text.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/jobs.xml",
+          "text": "<jobs><job status=\"done\">a<\/job><job status=\"queued\">b<\/job><job status=\"queued\">c<\/job><\/jobs>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; string-join(for $j in \/jobs\/job[@status = \"queued\"] order by $j return string($j), \",\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "b,c"
+      }
+    },
+    {
+      "id": "xquery-graph-toposort",
+      "summary": "Pre-bound graph: prefix runs graph:topological-sort without explicit namespace declarations.",
+      "features": [
+        "graph"
+      ],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; string-join(graph:topological-sort({\"a\": (\"b\", \"c\"), \"b\": \"d\", \"c\": \"d\", \"d\": ()}), \"-\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "a-b-c-d"
+      }
+    },
+    {
+      "id": "xquery-lex-mode-stack",
+      "summary": "Pre-bound lex: prefix preserves nested mode stacks across lex:next steps.",
+      "features": [
+        "lex"
+      ],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\";\nlet $lexer := lex:compile({\n  \"modes\": {\n    \"default\": [{ \"kind\": \"open\", \"pattern\": \"\"\"\", \"push\": \"str\" }, { \"kind\": \"id\", \"pattern\": \"[a-z]+\" }],\n    \"str\": [{ \"kind\": \"close\", \"pattern\": \"\"\"\", \"pop\": true() }, { \"kind\": \"ch\", \"pattern\": \"[^\"\"]+\" }]\n  }\n})\nlet $s1 := lex:next($lexer, \"\"\"hi\"\"\", 1)\nlet $s2 := lex:next($lexer, \"\"\"hi\"\"\", $s1?next-offset, { \"mode-stack\": $s1?mode-stack })\nlet $s3 := lex:next($lexer, \"\"\"hi\"\"\", $s2?next-offset, { \"mode-stack\": $s2?mode-stack })\nreturn string-join(($s1?mode-stack?*, \"|\", $s2?value, \"|\", $s3?mode), \"\")"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "defaultstr|hi|default"
+      }
+    },
+    {
+      "id": "xquery-resolver-doc",
+      "summary": "Resolve fn:doc through the host resolver with kind xml-document.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "xml-document",
+          "uri": "http:\/\/example.org\/note.xml",
+          "text": "<note>hello<\/note>"
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; string(doc(\"note.xml\")\/note)",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "hello"
+      }
+    },
+    {
+      "id": "xquery-resolver-text",
+      "summary": "Resolve fn:unparsed-text through the host resolver with kind text.",
+      "features": [],
+      "documents": [],
+      "resources": [
+        {
+          "kind": "text",
+          "uri": "http:\/\/example.org\/greeting.txt",
+          "text": "hello world"
+        }
+      ],
+      "step": {
+        "kind": "xquery",
+        "text": "declare option output:method \"text\"; upper-case(unparsed-text(\"greeting.txt\"))",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "HELLO WORLD"
+      }
+    },
+    {
+      "id": "xquery-missing-doc-fodc0002",
+      "summary": "Raise FODC0002 when the host resolver returns not-available for fn:doc.",
+      "features": [],
+      "documents": [],
+      "resources": [],
+      "step": {
+        "kind": "xquery",
+        "text": "doc(\"missing.xml\")",
+        "baseUri": "http:\/\/example.org\/"
+      },
+      "expect": {
+        "status": "SXML_STATUS_DYNAMIC_ERROR",
+        "code": "err:FODC0002"
+      }
+    },
+    {
+      "id": "xslt-transform-text",
+      "summary": "Transform a document with an XSLT 4.0 stylesheet serialized as text.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/items.xml",
+          "text": "<items><item>x<\/item><item>y<\/item><\/items>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "transform",
+        "text": "<xsl:stylesheet version=\"4.0\" xmlns:xsl=\"http:\/\/www.w3.org\/1999\/XSL\/Transform\"><xsl:output method=\"text\"\/><xsl:template match=\"\/items\"><xsl:value-of select=\"item\" separator=\":\"\/><\/xsl:template><\/xsl:stylesheet>"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "x:y"
+      }
+    },
+    {
+      "id": "xsd-validate-valid",
+      "summary": "Validate a conforming document against an XSD 1.1 schema.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/count.xml",
+          "text": "<count>7<\/count>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "validate",
+        "text": "<xs:schema xmlns:xs=\"http:\/\/www.w3.org\/2001\/XMLSchema\"><xs:element name=\"count\" type=\"xs:integer\"\/><\/xs:schema>",
+        "mode": "strict"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "validity": "valid"
+      }
+    },
+    {
+      "id": "xsd-validate-invalid",
+      "summary": "Report invalid when a document violates an XSD 1.1 datatype.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/count.xml",
+          "text": "<count>abc<\/count>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "validate",
+        "text": "<xs:schema xmlns:xs=\"http:\/\/www.w3.org\/2001\/XMLSchema\"><xs:element name=\"count\" type=\"xs:integer\"\/><\/xs:schema>",
+        "mode": "strict"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "validity": "invalid"
+      }
+    },
+    {
+      "id": "schematron-validate-failed-assert",
+      "summary": "Report valid=false when an ISO Schematron assertion fails.",
+      "features": [],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/invoice.xml",
+          "text": "<invoice total=\"10\"><line amount=\"4\"\/><line amount=\"3\"\/><\/invoice>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "schematron",
+        "text": "<sch:schema xmlns:sch=\"http:\/\/purl.oclc.org\/dsdl\/schematron\"><sch:pattern><sch:rule context=\"invoice\"><sch:assert test=\"xs:integer(@total) = sum(line\/@amount)\" id=\"sum\">Total must match lines.<\/sch:assert><\/sch:rule><\/sch:pattern><\/sch:schema>"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "valid": false
+      }
+    },
+    {
+      "id": "exi-roundtrip-bit-packed",
+      "summary": "Round-trip an XML document through bit-packed EXI encoding and parsing.",
+      "features": [
+        "exi"
+      ],
+      "documents": [
+        {
+          "uri": "http:\/\/example.org\/msg.xml",
+          "text": "<msg kind=\"ok\">ping<\/msg>"
+        }
+      ],
+      "resources": [],
+      "step": {
+        "kind": "exi-roundtrip",
+        "text": "",
+        "alignment": "bit-packed"
+      },
+      "expect": {
+        "status": "SXML_STATUS_OK",
+        "output": "<msg kind=\"ok\">ping<\/msg>"
+      }
+    }
+  ]
+}
+
