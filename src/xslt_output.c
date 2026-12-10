@@ -424,10 +424,10 @@ typedef struct compiled_definition {
        the parameters the parameter document gives; in the arena. */
     sxml_serialization_parameter_text *texts;
     size_t text_count;
-    /* Owned: the parameter document's document node, and its element. */
+    /* Pre-extracted parameters from parameter-document (no live XML DOM). */
     bool has_parameter_document;
-    sxml_item parameter_document;
-    sxml_node_reference parameter_element;
+    sxml_serialization_parameter_reader *document_reader;
+    sxml_serialization_parameters document_parameters;
     /* The names of the parameters the document gives. */
     sxml_byte_view *document_names;
     size_t document_name_count;
@@ -1312,8 +1312,9 @@ static sxml_status read_definition(const output_compilation *compilation,
         status = sxml_serialization_parameter_reader_read_texts(
             definition->reader,
             &(sxml_serialization_parameter_text_request){
-                .has_parameter_document = definition->has_parameter_document,
-                .parameter_document = definition->parameter_element,
+                .has_parameter_document = false,
+                .base_parameters =
+                    definition->has_parameter_document ? &definition->document_parameters : NULL,
                 .parameter_texts = {.parameter_texts = definition->texts,
                                     .parameter_text_count = definition->text_count},
                 .namespace_bindings = {.namespace_bindings = NULL, .namespace_binding_count = 0},
@@ -1359,6 +1360,7 @@ static sxml_status compile_definition(const output_compilation *compilation,
     definition->text_count = 0;
     bool builds_tree = false;
     bool gives_build_tree = false;
+    document_names names = {.names = NULL, .name_count = 0};
     for (size_t attribute_index = 0;
          status == SXML_STATUS_OK && attribute_index < SERIALIZATION_ATTRIBUTE_COUNT;
          attribute_index += 1) {
@@ -1391,7 +1393,8 @@ static sxml_status compile_definition(const output_compilation *compilation,
             continue;
         case SXML_ATTRIBUTE_ROLE_PARAMETER_DOCUMENT: {
             /* 26.1.5: a document that cannot be read, or has no
-               element, is ignored. */
+               element, is ignored. Pre-extract its parameters now so the
+               compiled stylesheet retains no XML DOM. */
             sxml_processor_document_loader loader_memory;
             sxml_processor_document_loader *loader = NULL;
             status = sxml_processor_compile_document_loader_initialize(
@@ -1414,12 +1417,36 @@ static sxml_status compile_definition(const output_compilation *compilation,
                 sxml_processor_document_loader_finalize(loader);
             }
             if (status == SXML_STATUS_OK && loaded.has_document_element) {
-                definition->has_parameter_document = true;
-                definition->parameter_document = loaded.document_node;
-                definition->parameter_element = loaded.document_element;
-            } else {
-                sxml_parameter_document_release(&loaded);
+                status = collect_document_names(
+                    &(document_names_request){.arena = outputs->arena,
+                                              .name_pool = compilation->processor->name_pool,
+                                              .element = loaded.document_element},
+                    &names);
+                if (status == SXML_STATUS_OK) {
+                    status = make_reader(compilation->processor, &definition->document_reader);
+                }
+                if (status == SXML_STATUS_OK) {
+                    status = sxml_serialization_parameter_reader_read_texts(
+                        definition->document_reader,
+                        &(sxml_serialization_parameter_text_request){
+                            .has_parameter_document = true,
+                            .parameter_document = loaded.document_element,
+                            .parameter_texts = {.parameter_texts = NULL,
+                                                .parameter_text_count = 0},
+                            .namespace_bindings = {.namespace_bindings = NULL,
+                                                   .namespace_binding_count = 0},
+                            .error_record = compilation->error_record,
+                            .failed_text_index = NULL},
+                        &definition->document_parameters);
+                    if (status == SXML_STATUS_DYNAMIC_ERROR) {
+                        status = report_as_static(compilation, definition->node);
+                    }
+                }
+                if (status == SXML_STATUS_OK) {
+                    definition->has_parameter_document = true;
+                }
             }
+            sxml_parameter_document_release(&loaded);
             continue;
         }
         case SXML_ATTRIBUTE_ROLE_ABSENT_WHEN_EMPTY:
@@ -1441,14 +1468,6 @@ static sxml_status compile_definition(const output_compilation *compilation,
         definition->texts[definition->text_count] = (sxml_serialization_parameter_text){
             .parameter_name = attribute->parameter_name, .parameter_value = kept};
         definition->text_count += 1;
-    }
-    document_names names = {.names = NULL, .name_count = 0};
-    if (status == SXML_STATUS_OK && definition->has_parameter_document) {
-        status = collect_document_names(
-            &(document_names_request){.arena = outputs->arena,
-                                      .name_pool = compilation->processor->name_pool,
-                                      .element = definition->parameter_element},
-            &names);
     }
     if (status == SXML_STATUS_OK) {
         /* 26.1.5: the document's parameters win over the attributes. */
@@ -1674,9 +1693,7 @@ static void release_outputs(sxml_xslt_stylesheet_outputs *outputs) {
          definition_index += 1) {
         compiled_definition *definition = &outputs->definitions[definition_index];
         sxml_serialization_parameter_reader_destroy(definition->reader);
-        if (definition->has_parameter_document) {
-            sxml_item_release(definition->parameter_document);
-        }
+        sxml_serialization_parameter_reader_destroy(definition->document_reader);
     }
     outputs->definition_count = 0;
     sxml_arena_destroy(outputs->arena);
@@ -3280,13 +3297,14 @@ static sxml_status make_effective_definition(sxml_xslt_result_writer *writer,
     sxml_serialization_parameters parameters;
     memset(&parameters, 0, sizeof(parameters));
     if (status == SXML_STATUS_OK) {
-        const bool has_document = loaded.has_document_element || base->has_parameter_document;
         status = sxml_serialization_parameter_reader_read_texts(
             document->reader,
             &(sxml_serialization_parameter_text_request){
-                .has_parameter_document = has_document,
-                .parameter_document =
-                    loaded.has_document_element ? loaded.document_element : base->parameter_element,
+                .has_parameter_document = loaded.has_document_element,
+                .parameter_document = loaded.document_element,
+                .base_parameters = (!loaded.has_document_element && base->has_parameter_document)
+                                       ? &base->document_parameters
+                                       : NULL,
                 .parameter_texts = {.parameter_texts = list.texts,
                                     .parameter_text_count = list.text_count},
                 .namespace_bindings = instruction->namespace_bindings,

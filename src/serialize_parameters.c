@@ -2136,6 +2136,159 @@ sxml_status sxml_serialization_parameter_reader_read(
     return SXML_STATUS_OK;
 }
 
+static sxml_status sxml_parameter_copy_element_names(sxml_parameter_reading *reading,
+                                                     sxml_element_name_view source,
+                                                     sxml_element_name_view *copy) {
+    if (source.element_name_count == 0) {
+        *copy = (sxml_element_name_view){.element_names = NULL, .element_name_count = 0};
+        return SXML_STATUS_OK;
+    }
+    size_t byte_count = 0;
+    sxml_status status =
+        sxml_size_multiply(source.element_name_count, sizeof(sxml_name_identifier), &byte_count);
+    void *memory = NULL;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_arena_allocate(
+            reading->arena,
+            (sxml_allocation_request){.byte_count = byte_count,
+                                      .alignment = alignof(sxml_name_identifier)},
+            &memory);
+    }
+    if (status == SXML_STATUS_OK) {
+        memcpy(memory, source.element_names, byte_count);
+        *copy = (sxml_element_name_view){.element_names = memory,
+                                         .element_name_count = source.element_name_count};
+    }
+    return status;
+}
+
+static sxml_status sxml_parameter_copy_character_maps(sxml_parameter_reading *reading,
+                                                      sxml_character_map_view source,
+                                                      sxml_character_map_view *copy) {
+    if (source.character_mapping_count == 0) {
+        *copy = (sxml_character_map_view){.character_mappings = NULL,
+                                          .character_mapping_count = 0};
+        return SXML_STATUS_OK;
+    }
+    size_t byte_count = 0;
+    sxml_status status = sxml_size_multiply(source.character_mapping_count,
+                                            sizeof(sxml_character_mapping), &byte_count);
+    void *memory = NULL;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_arena_allocate(
+            reading->arena,
+            (sxml_allocation_request){.byte_count = byte_count,
+                                      .alignment = alignof(sxml_character_mapping)},
+            &memory);
+    }
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_character_mapping *mappings = memory;
+    for (size_t mapping_index = 0;
+         status == SXML_STATUS_OK && mapping_index < source.character_mapping_count;
+         mapping_index += 1) {
+        mappings[mapping_index].codepoint = source.character_mappings[mapping_index].codepoint;
+        status = sxml_parameter_copy_text(
+            reading, source.character_mappings[mapping_index].replacement_text,
+            &mappings[mapping_index].replacement_text);
+    }
+    if (status == SXML_STATUS_OK) {
+        *copy = (sxml_character_map_view){
+            .character_mappings = mappings,
+            .character_mapping_count = source.character_mapping_count};
+    }
+    return status;
+}
+
+static sxml_status sxml_parameter_seed_exi(sxml_parameter_reading *reading,
+                                           const sxml_exi_serialization_parameters *base_exi) {
+    reading->has_exi_parameters = true;
+    reading->exi_parameters = *base_exi;
+    sxml_status status = SXML_STATUS_OK;
+    if (base_exi->options.schema_identifier.schema_identifier_kind ==
+        SXML_EXI_SCHEMA_IDENTIFIER_TEXT) {
+        status = sxml_parameter_copy_text(reading, base_exi->options.schema_identifier.text,
+                                          &reading->exi_parameters.options.schema_identifier.text);
+    }
+    if (status == SXML_STATUS_OK &&
+        base_exi->options.datatype_representation_map.datatype_representation_count > 0) {
+        const sxml_exi_datatype_representation_view source_map =
+            base_exi->options.datatype_representation_map;
+        size_t byte_count = 0;
+        status = sxml_size_multiply(source_map.datatype_representation_count,
+                                    sizeof(sxml_exi_datatype_representation), &byte_count);
+        void *memory = NULL;
+        if (status == SXML_STATUS_OK) {
+            status = sxml_arena_allocate(
+                reading->arena,
+                (sxml_allocation_request){.byte_count = byte_count,
+                                          .alignment = alignof(sxml_exi_datatype_representation)},
+                &memory);
+        }
+        if (status == SXML_STATUS_OK) {
+            memcpy(memory, source_map.datatype_representations, byte_count);
+            reading->exi_parameters.options.datatype_representation_map =
+                (sxml_exi_datatype_representation_view){
+                    .datatype_representations = memory,
+                    .datatype_representation_count = source_map.datatype_representation_count};
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_parameter_copy_element_names(
+            reading, base_exi->self_contained_elements,
+            &reading->exi_parameters.self_contained_elements);
+    }
+    return status;
+}
+
+static sxml_status sxml_parameter_seed_base(sxml_parameter_reading *reading,
+                                            const sxml_serialization_parameters *base) {
+    reading->parameters = *base;
+    reading->parameters.exi_parameters = NULL;
+    sxml_status status = sxml_parameter_copy_element_names(
+        reading, base->cdata_section_elements, &reading->parameters.cdata_section_elements);
+    if (status == SXML_STATUS_OK && base->has_doctype_public) {
+        status = sxml_parameter_copy_text(reading, base->doctype_public,
+                                          &reading->parameters.doctype_public);
+    }
+    if (status == SXML_STATUS_OK && base->has_doctype_system) {
+        status = sxml_parameter_copy_text(reading, base->doctype_system,
+                                          &reading->parameters.doctype_system);
+    }
+    if (status == SXML_STATUS_OK && base->has_html_version) {
+        status = sxml_parameter_copy_text(reading, base->html_version,
+                                          &reading->parameters.html_version);
+    }
+    if (status == SXML_STATUS_OK && base->has_indent_unit) {
+        status = sxml_parameter_copy_text(reading, base->indent_unit,
+                                          &reading->parameters.indent_unit);
+    }
+    if (status == SXML_STATUS_OK && base->has_item_separator) {
+        status = sxml_parameter_copy_text(reading, base->item_separator,
+                                          &reading->parameters.item_separator);
+    }
+    if (status == SXML_STATUS_OK && base->has_media_type) {
+        status = sxml_parameter_copy_text(reading, base->media_type,
+                                          &reading->parameters.media_type);
+    }
+    if (status == SXML_STATUS_OK && base->has_version) {
+        status = sxml_parameter_copy_text(reading, base->version, &reading->parameters.version);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_parameter_copy_element_names(
+            reading, base->suppress_indentation, &reading->parameters.suppress_indentation);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_parameter_copy_character_maps(
+            reading, base->use_character_maps, &reading->parameters.use_character_maps);
+    }
+    if (status == SXML_STATUS_OK && base->exi_parameters != NULL) {
+        status = sxml_parameter_seed_exi(reading, base->exi_parameters);
+    }
+    return status;
+}
+
 /* Reads the parameter document, then the texts over it. */
 static sxml_status sxml_parameter_read_texts(sxml_parameter_reading *reading,
                                              const sxml_serialization_parameter_text_request *request) {
@@ -2163,6 +2316,8 @@ static sxml_status sxml_parameter_read_texts(sxml_parameter_reading *reading,
                          : sxml_parameter_raise_document(reading, SXML_DOCUMENT_ERROR_SEPM0017);
         }
         reading->is_document = false;
+    } else if (request->base_parameters != NULL) {
+        status = sxml_parameter_seed_base(reading, request->base_parameters);
     }
     const sxml_serialization_parameter_text_view texts = request->parameter_texts;
     for (size_t text_index = 0; status == SXML_STATUS_OK && text_index < texts.parameter_text_count;

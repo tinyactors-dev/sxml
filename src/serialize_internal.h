@@ -523,6 +523,10 @@ typedef struct sxml_serialization_parameter_text_request {
        (SEPM0017 to SEPM0019, SEPM0017 also for another element). */
     bool has_parameter_document;
     sxml_node_reference parameter_document;
+    /* Optional pre-parsed base parameters used when has_parameter_document
+       is false; deep-copied into the reader's arena before parameter_texts
+       are applied on top. */
+    const sxml_serialization_parameters *base_parameters;
     /* Read after the document, each replacing its value; distinct names
        (the caller checks, XQST0110). */
     sxml_serialization_parameter_text_view parameter_texts;
