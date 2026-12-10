@@ -1,6 +1,7 @@
 // Generated from bindings/host/api.xml by bindings/host/api-generate.xq.
 // Do not edit by hand; regenerate via bindings/host/check-api.mjs --update.
 
+/** What a resolver is asked for (sxml_resource_kind). */
 export type ResourceKind =
   | 'xml-document'
   | 'text'
@@ -38,6 +39,7 @@ export const RESOURCE_KINDS: readonly ResourceKind[] = [
   'exi-schema',
 ];
 
+/** The validity of a schema validation root (sxml_validity). */
 export type Validity =
   | 'valid'
   | 'invalid'
@@ -49,10 +51,12 @@ export const VALIDITIES: readonly Validity[] = [
   'not-known',
 ];
 
+/** How a schema validation root is assessed (sxml_validation_mode). */
 export type ValidationMode =
   | 'strict'
   | 'lax';
 
+/** How an XSLT transformation result is delivered (sxml_xslt_result_delivery). */
 export type ResultDelivery =
   | 'raw'
   | 'tree'
@@ -64,6 +68,7 @@ export const RESULT_DELIVERIES: Readonly<Record<ResultDelivery, number>> = {
   'serialized': 3,
 };
 
+/** How EXI events and values are laid out (sxml_exi_alignment). */
 export type ExiAlignment =
   | 'bit-packed'
   | 'byte-alignment'
@@ -77,6 +82,7 @@ export const EXI_ALIGNMENTS: readonly ExiAlignment[] = [
   'compression',
 ];
 
+/** Whether parsed nodes retain line and column numbers (sxml_source_location_policy). */
 export type SourceLocationPolicy =
   | 'automatic'
   | 'always'

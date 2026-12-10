@@ -184,7 +184,8 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
   let $host-wasm := local:wasm32-layouts($host_described)
   let $js-wasm := local:wasm32-layouts($js_described)
   let $enum := function($name as xs:string) as element(api:enum) { $api/api:types/api:enum[@name = $name] }
-  let $union-type := function($e as element(api:enum), $ts-name as xs:string, $exclude as xs:string*) as xs:string {
+  let $union-type := function($e as element(api:enum), $ts-name as xs:string, $doc as xs:string, $exclude as xs:string*) as xs:string {
+    "/** " || $doc || " */" || $nl ||
     "export type " || $ts-name || " =" || $nl ||
     string-join(
       for $c in $e/api:constant
@@ -259,17 +260,17 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
     "// Generated from bindings/host/api.xml by bindings/host/api-generate.xq.",
     "// Do not edit by hand; regenerate via bindings/host/check-api.mjs --update.",
     "",
-    $union-type($enum("sxml_resource_kind"), "ResourceKind", ()),
+    $union-type($enum("sxml_resource_kind"), "ResourceKind", "What a resolver is asked for (sxml_resource_kind).", ()),
     "",
     $label-array($enum("sxml_resource_kind"), "RESOURCE_KINDS", "ResourceKind", ()),
     "",
-    $union-type($enum("sxml_validity"), "Validity", ()),
+    $union-type($enum("sxml_validity"), "Validity", "The validity of a schema validation root (sxml_validity).", ()),
     "",
     $label-array($enum("sxml_validity"), "VALIDITIES", "Validity", ()),
     "",
-    $union-type($enum("sxml_validation_mode"), "ValidationMode", ()),
+    $union-type($enum("sxml_validation_mode"), "ValidationMode", "How a schema validation root is assessed (sxml_validation_mode).", ()),
     "",
-    $union-type($enum("sxml_xslt_result_delivery"), "ResultDelivery", ("default")),
+    $union-type($enum("sxml_xslt_result_delivery"), "ResultDelivery", "How an XSLT transformation result is delivered (sxml_xslt_result_delivery).", ("default")),
     "",
     "export const RESULT_DELIVERIES: Readonly<Record<ResultDelivery, number>> = {",
     string-join(
@@ -281,11 +282,11 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
     ),
     "};",
     "",
-    $union-type($enum("sxml_exi_alignment"), "ExiAlignment", ()),
+    $union-type($enum("sxml_exi_alignment"), "ExiAlignment", "How EXI events and values are laid out (sxml_exi_alignment).", ()),
     "",
     $label-array($enum("sxml_exi_alignment"), "EXI_ALIGNMENTS", "ExiAlignment", ()),
     "",
-    $union-type($enum("sxml_source_location_policy"), "SourceLocationPolicy", ()),
+    $union-type($enum("sxml_source_location_policy"), "SourceLocationPolicy", "Whether parsed nodes retain line and column numbers (sxml_source_location_policy).", ()),
     "",
     $label-array($enum("sxml_source_location_policy"), "SOURCE_LOCATION_POLICIES", "SourceLocationPolicy", ()),
     "",

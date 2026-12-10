@@ -13,6 +13,7 @@
     <section title="Follow the data"><![CDATA[
 [Explore the architecture map](/reference/architecture/). It follows input from readers and parsers, through compilation and execution, to serialized output.
 
+- [Concepts & Host API](/guide/concepts) covers the seven processor-owned handles, threading and lifetime rules, and the shared contract across bindings.
 - [Execution and XDM](/guide/execution) explains what you can bind, reuse, and return.
 - [Streaming](/guide/streaming) explains when to work a chunk at a time.
 - [Snapshot storage](/guide/storage) covers reusable, indexed projections.

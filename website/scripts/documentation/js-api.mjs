@@ -27,7 +27,7 @@ function signature(node, source) {
 
 export function readJavaScript(root, typeDirectory) {
   const entry = join(root, sourceDirectory, 'index.ts')
-  const sources = ['index.ts', 'linker.ts', 'stream.ts', 'wasi.ts'].map(name => join(root, sourceDirectory, name))
+  const sources = ['generated.ts', 'index.ts', 'linker.ts', 'stream.ts', 'wasi.ts'].map(name => join(root, sourceDirectory, name))
   const program = ts.createProgram(sources, {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.NodeNext,

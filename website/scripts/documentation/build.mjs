@@ -3,6 +3,7 @@ import { basename, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { load } from '@tinyactors/sxml'
 import { readC } from './c-api.mjs'
+import { renderConceptsPage } from './concepts.mjs'
 import { readJavaScript } from './js-api.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -53,6 +54,13 @@ const { notes } = catalog('notes.xml')
 const { glossary } = catalog('glossary.xml')
 const { notes: javascriptNotes } = catalog("javascript-notes.xml")
 catalogQuery.dispose()
+const hostApiQuery = processor.compileQuery(read(join(authoring, 'host-api.xq')))
+const hostApiDoc = processor.parse(read(join(root, 'bindings/host/api.xml')))
+const hostApiResult = hostApiQuery.evaluate({ context: hostApiDoc })
+const hostApi = JSON.parse(hostApiResult.serialize({ method: 'json' }))
+hostApiResult.dispose()
+hostApiDoc.dispose()
+hostApiQuery.dispose()
 processor.dispose()
 const pageIds = new Set(pages.map(page => page.id))
 if (pageIds.size !== pages.length) throw new Error('Duplicate guide route')
@@ -99,7 +107,7 @@ const references = new Map([...c, ...js].map(entry => [entry.name, entry.url]))
 for (const entry of c) {
   for (const field of entry.fields) references.set(entry.name + '.' + field.name, entry.url + '-' + field.name)
 }
-for (const namespace of ['array', 'bin', 'data', 'exi', 'exsl', 'file', 'fn', 'map', 'math', 'tree-sitter']) {
+for (const namespace of ['array', 'bin', 'data', 'exi', 'exsl', 'file', 'fn', 'graph', 'lex', 'map', 'math', 'tree-sitter']) {
   for (const file of readdirSync(join(site, 'reference', namespace))) {
     if (file.endsWith('.md') && file !== 'index.md') {
       const name = basename(file, '.md')
@@ -356,7 +364,14 @@ for (const name of readdirSync(exampleDirectory)) {
   write('public/api/examples/' + name, read(join(exampleDirectory, name)))
 }
 const exampleLanguages = { '.c': 'c', '.xq': 'xquery', '.mjs': 'js', '.html': 'html', '.txt': 'cmake' }
-const guideSidebar = [{ text: 'Documentation', link: '/guide/' }]
+const guideSidebar = [
+  { text: 'Documentation', link: '/guide/' },
+  { text: 'Concepts & Host API', link: '/guide/concepts' },
+]
+const { markdown: conceptsPage, agentMarkdown: conceptsAgentPage } = renderConceptsPage(hostApi, { repository, commit })
+write('guide/concepts.md', conceptsPage)
+write('public/api/guides/concepts.md', conceptsAgentPage)
+write('public/api/host.json', read(join(root, 'bindings/host/api.json')))
 const glossaryIds = new Set()
 const glossaryAliases = new Set()
 for (const term of glossary) {
@@ -420,6 +435,7 @@ for (const title of recipeNames) {
 write('guide/javascript-recipes.md', body(...recipeParts))
 guideSidebar.push({ text: 'JavaScript binding recipes', link: '/guide/javascript-recipes' })
 guideSidebar.push({ text: 'Glossary', link: '/guide/glossary' })
+agentTopics.unshift('- [Concepts & Host API](' + domain + '/api/guides/concepts.md) · Seven processor-owned handles, threading and lifetime contracts, host operations, and shared enumerations.')
 agentTopics.unshift('- [Glossary](' + domain + '/api/guides/glossary.md) · Plain-language definitions of terms used in the guides.')
 
 write('guide/sidebar.json', JSON.stringify({ guide: guideSidebar, c: cSidebar, javascript: jsSidebar, cli: cliSidebar }, null, 2))
