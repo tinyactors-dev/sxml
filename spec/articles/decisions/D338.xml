@@ -1,0 +1,48 @@
+<decision id="D338" status="accepted">
+  <title>Graph algorithms module: graph:* in urn:sxml:graph (owner)</title>
+  <summary>sxml provides an optional graph_feature serving eight deterministic graph functions (transpose, reachable, topological-sort, scc, dominators, dominates, shortest-path, fixpoint) in urn:sxml:graph over XDM adjacency maps.</summary>
+  <body>
+    <p><recorded date="2026-12-10"/>, after <ref kind="decision" to="D71"/>, <ref kind="decision" to="D99"/>, <ref kind="decision" to="D272"/>, <ref kind="decision" to="D307"/>, <ref kind="decision" to="D333"/>.</p>
+    <p>Neither BaseX, EXPath, nor QT4CG defines a standard graph module (<code>fn:transitive-closure</code> is restricted to XNodes and JNodes). To support compiler passes and dataflow workloads (call graphs, SCC/recursion detection, topological ordering, CFG dominators and dominance frontiers for SSA, reachability, and iterative worklist fixpoints) cleanly without brittle XQuery persistent-map loops, sxml adds the <term name="graph_feature"/> (<code>sxml_graph_feature()</code>, included in <code>sxml_all_optional_features()</code> per <ref kind="decision" to="D272"/>).</p>
+    <list>
+      <item>
+        <p><strong>Namespace and prefix</strong>: <code>urn:sxml:graph</code>, conventional prefix <code>graph</code> (<code>SXML_NAMESPACE_GRAPH</code> in <code>name.h</code>, additive after <ref kind="decision" to="D99"/> as <ref kind="decision" to="D307"/> and <ref kind="decision" to="D333"/>; pre-bound in the CLI alongside <code>bin</code>, <code>file</code>, <code>sxml</code>, <code>tree-sitter</code>, and <code>exi</code>). Errors live in <code>urn:sxml:graph</code>: <code>graph:cycle</code>, <code>graph:invalid-graph</code>, and <code>graph:limit-exceeded</code>.</p>
+      </item>
+      <item>
+        <p><strong>Representation and invariants</strong>: An <term name="adjacency_graph"/> is an XDM <code>map(*)</code> from atomic vertex keys (compared by XDM map key equality) to either a sequence of atomic successor keys or a single <code>array(*)</code> of atomic successor keys. Target vertices absent as keys are implicit sinks with out-degree zero; missing root or entry keys are treated as isolated vertices. Every edge <code>u -&gt; v</code> uniformly means <code>u</code> precedes <code>v</code> (control or data flows from <code>u</code> to <code>v</code>). Vertex and adjacency ordering are deterministic, preserving map entry order and first-seen sink order; parallel edges are deduplicated while self-loops are preserved.</p>
+      </item>
+      <item>
+        <p><strong>Functions</strong>:</p>
+        <list>
+          <item>
+            <p><code>graph:transpose($graph as map(*)) as map(*)</code>: reverses all edges <code>u -&gt; v</code> to <code>v -&gt; u</code>, keeping every vertex as a key.</p>
+          </item>
+          <item>
+            <p><code>graph:reachable($graph as map(*), $roots as xs:anyAtomicType*, $options as map(*)? := {}) as xs:anyAtomicType*</code>: reachable vertices in <code>order</code> (<code>"bfs"</code> default, <code>"preorder"</code>, <code>"postorder"</code>, or <code>"rpo"</code>), with <code>include-roots</code> (default <code>true()</code>).</p>
+          </item>
+          <item>
+            <p><code>graph:topological-sort($graph as map(*)) as xs:anyAtomicType*</code>: Kahn topological order with deterministic min-heap tie-breaking by input order; raises <code>graph:cycle</code> on any cycle or self-loop.</p>
+          </item>
+          <item>
+            <p><code>graph:scc($graph as map(*)) as array(xs:anyAtomicType+)*</code>: iterative Tarjan SCCs emitted in topological order of the condensation DAG (so <code>fn:reverse</code> gives bottom-up order).</p>
+          </item>
+          <item>
+            <p><code>graph:dominators($graph as map(*), $entry as xs:anyAtomicType) as map(xs:string, item()*)</code>: iterative Lengauer-Tarjan dominators and Cytron et al. dominance frontiers over vertices reachable from <code>$entry</code>, returning a pure-data map with <code>idom</code>, <code>children</code>, <code>frontiers</code>, and <code>rpo</code>.</p>
+          </item>
+          <item>
+            <p><code>graph:dominates($idom as map(*), $a as xs:anyAtomicType, $b as xs:anyAtomicType) as xs:boolean</code>: tests dominance from an <code>idom</code> map or a <code>graph:dominators</code> result.</p>
+          </item>
+          <item>
+            <p><code>graph:shortest-path($graph as map(*), $from as xs:anyAtomicType*, $to as xs:anyAtomicType*) as xs:anyAtomicType*</code>: shortest unweighted path from any vertex in <code>$from</code> to any vertex in <code>$to</code>, or <code>()</code>.</p>
+          </item>
+          <item>
+            <p><code>graph:fixpoint($graph as map(*), $initial as map(*), $step as fn(xs:anyAtomicType, item()*, map(*)) as item()*, $options as map(*)? := {}) as map(*)</code>: priority-worklist iterative fixpoint over dense C state using a resumable native body (<code>D71</code>), scheduling dirty vertices by RPO/topological rank, passing predecessor value maps <code>map { $pred: $state($pred) }</code>, checking convergence via <code>fn:deep-equal</code> or <code>$options?equal</code>, with <code>seeds</code> and <code>max-iterations</code> options.</p>
+          </item>
+        </list>
+      </item>
+      <item>
+        <p><strong>Implementation</strong>: All algorithms intern vertices once into dense CSR arrays in allocator memory with explicit stacks (no C recursion, <ref kind="decision" to="D71"/>) and charge work to the evaluation step meter.</p>
+      </item>
+    </list>
+  </body>
+</decision>

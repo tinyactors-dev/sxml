@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="graph:dominates">
+  <summary>Returns true if vertex `$a` dominates vertex `$b` according to an immediate-dominator map or a `graph:dominators` result.</summary>
+  <usage>Use it to detect natural-loop back-edges (`graph:dominates($dom, $target, $source)`), check dominance before code motion, or guard SSA use-def checks.</usage>
+  <example>
+    <title>Checking dominance on a loop CFG</title>
+    <expression>let $dom := graph:dominators({ "entry": "head", "head": ("body", "exit"), "body": "head" }, "entry")
+return (graph:dominates($dom, "head", "body"), graph:dominates($dom, "body", "exit"))</expression>
+    <result>(true(), false())</result>
+  </example>
+  <note>Dominance is reflexive for reachable vertices (`graph:dominates($dom, $v, $v)` is `true()`). Unreachable vertices are dominated by nothing.</note>
+  <see-also>graph:dominators graph:transpose</see-also>
+  <extension title="sxml: graph analysis" url="https://sxml.tinyactors.dev/book/graph.html"/>
+</function>

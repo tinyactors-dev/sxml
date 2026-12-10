@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="graph:fixpoint">
+  <summary>Runs a priority-worklist iterative fixpoint over a directed graph until every vertex value stabilizes, returning the converged map.</summary>
+  <usage>Use it for forward and backward dataflow analyses (reaching definitions, liveness via `graph:transpose`, constant propagation, type or purity summaries). Dirty vertices run in RPO/topological priority order so acyclic graphs converge in one pass.</usage>
+  <example>
+    <title>Propagating reachability sets around a loop</title>
+    <expression>let $cfg := { "entry": "loop", "loop": ("body", "exit"), "body": "loop" }
+let $gen := { "entry": "x", "body": "y" }
+return graph:fixpoint(
+  $cfg,
+  {},
+  fn($vertex, $current, $inputs) {
+    distinct-values(($gen($vertex), $inputs?*)) =&gt; sort()
+  }
+)</expression>
+    <result>{ "entry": "x", "loop": ("x", "y"), "body": ("x", "y"), "exit": ("x", "y") }</result>
+  </example>
+  <note>The step function receives `($vertex, $current, $inputs)` where `$inputs` is a map `{ $pred: $state($pred) }` for every edge `$pred -&gt; $vertex`. Whenever the new value differs from `$current`, every successor in `$graph($vertex)` is re-enqueued.</note>
+  <note>Options: `equal` (custom equality function `fn(item()*, item()*) as xs:boolean`, default `fn:deep-equal`), `seeds` (initial worklist vertices), and `max-iterations` (raises `graph:limit-exceeded` if exceeded).</note>
+  <see-also>graph:transpose graph:dominators fn:while-do</see-also>
+  <extension title="sxml: graph analysis" url="https://sxml.tinyactors.dev/book/graph.html"/>
+</function>

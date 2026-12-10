@@ -17,6 +17,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `accumulator_scope` | The xslt accumulators applicable to one tree when they are restricted: for the initial match selection, those use-accumulators of the initial mode names; kept in the evaluation memo (XSLT 4.0, 19.2; D155) |
 | `accumulator_values` | The map of one xslt accumulator for one tree, from each node's generate-id to its pre- and post-descent values, built once per evaluation and kept in the evaluation memo (D155) |
 | `active_pattern` | A schematron pattern the phase in force includes; only patterns that the compiled phase can make active are compiled (D315) |
+| `adjacency_graph` | A directed graph passed as an XDM `map(*)` from atomic vertex keys to sequences or arrays of atomic successor keys, interned into a dense CSR representation for linear-time traversal. |
 | `adoption_agency` | The algorithm that closes misnested formatting elements by moving nodes already built (13.2.6.4.7, "the adoption agency algorithm") |
 | `alignment` | A power of two that an address must be a multiple of |
 | `all_matches` | The set of matches a full-text selection gives over the tokens of a node, with their positions (XQuery and XPath Full Text 3.0, "AllMatches") |
@@ -159,6 +160,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `compatibility_warning` | A report of a Schematron compile report sink with the code `schematron:compatibility`: a known deviation of real rule sets from ISO/IEC 19757-3:2025 that sxml reads as its authors mean it (a parameter named twice in one pattern instance, a pattern variable read outside its pattern, a rule's let after its assertions), with the clause it deviates from; no error, never in the error record (D331) |
 | `compile_report_sink` | The schema report sink of a compilation (`sxml_schema_report_sink`): receives every static and type error of an XSD schema, an XSLT stylesheet or a Schematron schema, in the order found, while compilation goes on; the null sink stops at the first error (D315, D320) |
 | `compile_stage` | One step of schema compilation, a function of its own file: read, resolve, simple types, complex types, identity constraints, assertions (D167) |
+| `compiled_lexer` | An immutable, reference-counted multi-mode byte-equivalence-class DFA produced by `lex:compile`, exposed as a record with `tokenize`, `next`, and `scan-until` function items. |
 | `component` | A stylesheet function, named template, attribute set, global variable or parameter, mode, or named item or record type, as packages bind references to it (XSLT 4.0, 3.4.5) |
 | `component_instance` | One component as one package contains it, with its visibility there: declared in the package, accepted from a used package, or overriding one (XSLT 4.0, 3.4.5, the "containing package") |
 | `component_lowering` | The stylesheet functions and attribute sets of one stylesheet lowering, with the function table each static context gets (D150) |
@@ -407,6 +409,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `governing_type` | The type a validation root is assessed against when the caller names one (XQuery `validate type`, XSLT `type`); otherwise the declaration of its name decides (XSD 1.1 Part 1, "governing type definition", 3.3.4) |
 | `grammar` | A tree-sitter grammar under `grammars/<language>/`, and the parser generated from it |
 | `grammar_of_grammars` | The iXML grammar of iXML grammars, compiled into sxml as a constant table of its XML form; a grammar in ixml notation is parsed with it (D215) |
+| `graph_feature` | The optional feature `sxml_graph_feature()` that serves the `graph:*` functions in `urn:sxml:graph`. |
 | `grapheme_break` | The Grapheme_Cluster_Break property value of a codepoint (CR, LF, Extend, ZWJ, L, V, ...; UAX #29, section 3.1) |
 | `grapheme_cluster` | An extended grapheme cluster of UAX #29: one user-perceived character, one item of `fn:graphemes` |
 | `gregorian_value` | A value of one of the eight Gregorian types: xs:dateTime, xs:date, xs:time, xs:gYear, xs:gYearMonth, xs:gMonth, xs:gMonthDay, xs:gDay (F&O 4.0, section 9.3) |
@@ -523,6 +526,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `leading_step` | A step of an XNode pattern that is not on the right of `/` or `//`; it is matched on the axes child-or-top, attribute-or-top or namespace-or-top (XSLT 4.0, 6.3.2.2) |
 | `leaf_in_place` | An operand task (a MAP's body, a predicate, a LET's bound expression, a quantified condition, a sort key) whose expression is a leaf in the pushing task's own frame, computed when it would be pushed instead of in a task of its own, charged the step its task would have taken (internal, `src/evaluator.c`, D229) |
 | `leo_item` | Leo's transitive item: for an item set and a nonterminal that exactly one item there waits for, as its last symbol, the topmost item that completing the nonterminal reaches up the right recursion, so the chain completes in one step; the items in between are made only for the parse tree (D283) |
+| `lex_feature` | The optional feature `sxml_lex_feature()` that serves `lex:compile` in `urn:sxml:lex`. |
 | `lexical_form` | A string in the lexical space of a type (XSD 1.1 Part 2): what a cast from `xs:string` parses |
 | `library_module` | An XQuery module that starts with a module declaration and is reached by `import module` |
 | `library_part` | The native functions of one `src/function_library_<part>.c` file: one `sxml_native_function_view`, named in a function library's configuration |
@@ -626,6 +630,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `number_view` | The second order of a filter index whose keys are all xs:untypedAtomic: the keys cast as "=" casts them against a number, by nearest double, made at the first numeric probe value (internal, `src/evaluator_index.c`, D259) |
 | `numbering_kind` | How a primary format token numbers: digits, letters, Roman numerals or words, or an unsupported token formatted as `1` |
 | `occurrence` | How many items a sequence type allows: zero, one, zero or one, zero or more, one or more |
+| `offset_checkpoint` | A lazily built table mapping fixed byte-stride intervals of a non-ASCII string cell to cumulative codepoint counts, giving O(1) codepoint-to-byte offset lookup. |
 | `open_content` | Elements a complex type allows besides its particle, matched by a schema wildcard, anywhere (interleave) or after the content (suffix) (XSD 1.1 Part 1, 3.4.1) |
 | `open_elements` | The HTML parser's stack of open elements, the current node last (HTML Living Standard, 13.2.4.2) |
 | `open_node` | The element (or document node) of a shallow stream window whose content has not been read yet: a STREAM whose origin it is reads that content from the events (D219) |
@@ -926,6 +931,7 @@ One spelling per concept. Identifiers use these words exactly. Add a term
 | `streaming_parameter` | The first parameter of a declared-streamable stylesheet function (XSLT 4.0, 19.8.5) |
 | `string` | `sxml_string`: well-formed UTF-8 bytes with codepoint count and ASCII flag |
 | `string_constructor` | XQuery ``` ``[text `{expression}`]`` ``` |
+| `string_slice_cell` | An `sxml_atomic_cell` variant that references a byte subrange of a parent UTF-8 string cell without copying or re-validating its bytes. |
 | `string_template` | XPath 4.0 `` `text {expression}` `` |
 | `string_value` | `dm:string-value` of a node |
 | `structural_record_type` | A record type matched by its fields (`record(a as xs:int)`) |

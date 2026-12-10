@@ -1,0 +1,4 @@
+<term id="offset_checkpoint">
+  <name>offset_checkpoint</name>
+  <definition>A lazily built table mapping fixed byte-stride intervals of a non-ASCII string cell to cumulative codepoint counts, giving O(1) codepoint-to-byte offset lookup.</definition>
+</term>

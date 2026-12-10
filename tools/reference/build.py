@@ -123,10 +123,12 @@ NAMESPACES = {
     "exsl": "http://exslt.org/common",
     "tree-sitter": "urn:sxml:tree-sitter",
     "exi": "urn:sxml:exi",
+    "graph": "urn:sxml:graph",
+    "lex": "urn:sxml:lex",
 }
 PREFIX_OF = {uri: prefix for prefix, uri in NAMESPACES.items()}
 # The order of the namespaces in the table of contents.
-PREFIX_ORDER = ["fn", "map", "array", "math", "bin", "file", "exsl", "tree-sitter", "exi"]
+PREFIX_ORDER = ["fn", "map", "array", "math", "bin", "file", "exsl", "tree-sitter", "exi", "graph", "lex"]
 
 # A summary must be short: the page is for developers, who read the
 # specification for the rules.

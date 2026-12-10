@@ -1,0 +1,4 @@
+<term id="adjacency_graph">
+  <name>adjacency_graph</name>
+  <definition>A directed graph passed as an XDM <code>map(*)</code> from atomic vertex keys to sequences or arrays of atomic successor keys, interned into a dense CSR representation for linear-time traversal.</definition>
+</term>

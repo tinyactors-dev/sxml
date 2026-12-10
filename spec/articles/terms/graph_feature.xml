@@ -1,0 +1,4 @@
+<term id="graph_feature">
+  <name>graph_feature</name>
+  <definition>The optional feature <code>sxml_graph_feature()</code> that serves the <code>graph:*</code> functions in <code>urn:sxml:graph</code>.</definition>
+</term>

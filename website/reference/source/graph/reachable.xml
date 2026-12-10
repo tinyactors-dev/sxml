@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="graph:reachable">
+  <summary>Returns every vertex reachable from one or more root vertices in a directed adjacency map, in deterministic traversal order.</summary>
+  <usage>Use it for dead-code elimination from entry points, reverse-postorder basic block scheduling (`order: "rpo"`), postorder traversal (`order: "postorder"`), or strict transitive closure (`include-roots: false()`).</usage>
+  <example>
+    <title>Reachable functions in reverse postorder</title>
+    <expression>graph:reachable({ "entry": ("then", "else"), "then": "merge", "else": "merge", "dead": "merge" }, "entry", { "order": "rpo" })</expression>
+    <result>("entry", "then", "else", "merge")</result>
+  </example>
+  <example>
+    <title>Excluding the starting roots</title>
+    <expression>graph:reachable({ "a": "b", "b": "c" }, "a", { "include-roots": false() })</expression>
+    <result>("b", "c")</result>
+  </example>
+  <note>The `order` option accepts `"bfs"` (the default), `"preorder"`, `"postorder"`, and `"rpo"`. The `include-roots` option defaults to `true()`.</note>
+  <note>A root absent from the graph is treated as an isolated vertex with out-degree zero.</note>
+  <see-also>graph:topological-sort graph:shortest-path graph:transpose</see-also>
+  <extension title="sxml: graph analysis" url="https://sxml.tinyactors.dev/book/graph.html"/>
+</function>

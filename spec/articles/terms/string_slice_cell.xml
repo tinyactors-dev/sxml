@@ -1,0 +1,4 @@
+<term id="string_slice_cell">
+  <name>string_slice_cell</name>
+  <definition>An <code>sxml_atomic_cell</code> variant that references a byte subrange of a parent UTF-8 string cell without copying or re-validating its bytes.</definition>
+</term>

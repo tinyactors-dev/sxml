@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="graph:topological-sort">
+  <summary>Orders the vertices of an acyclic directed graph so that `u` precedes `v` for every edge `u -&gt; v`, raising `graph:cycle` if any cycle exists.</summary>
+  <usage>Use it to schedule compiler passes, order struct or type definitions without cycles, or check that a dependency graph is acyclic. Ties break deterministically by input vertex order.</usage>
+  <example>
+    <title>Ordering a dependency DAG</title>
+    <expression>graph:topological-sort({ "lex": "parse", "parse": ("check", "lower"), "check": "emit", "lower": "emit" })</expression>
+    <result>("lex", "parse", "check", "lower", "emit")</result>
+  </example>
+  <example>
+    <title>A cycle raises graph:cycle</title>
+    <expression>graph:topological-sort({ "a": "b", "b": "a" })</expression>
+    <error code="cycle"/>
+  </example>
+  <note>Every edge `u -&gt; v` places `u` before `v`. When edges point from dependent to dependency, pass `graph:transpose($g)` or reverse the result.</note>
+  <note>For graphs that may contain cycles, such as recursive call graphs, use `graph:scc`.</note>
+  <see-also>graph:scc graph:transpose graph:reachable</see-also>
+  <extension title="sxml: graph analysis" url="https://sxml.tinyactors.dev/book/graph.html"/>
+</function>

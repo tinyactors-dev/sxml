@@ -1,0 +1,4 @@
+<term id="compiled_lexer">
+  <name>compiled_lexer</name>
+  <definition>An immutable, reference-counted multi-mode byte-equivalence-class DFA produced by <code>lex:compile</code>, exposed as a record with <code>tokenize</code>, <code>next</code>, and <code>scan-until</code> function items.</definition>
+</term>

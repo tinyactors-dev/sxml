@@ -13,8 +13,8 @@ says now. Add one with tools/spec/spec add fact.
 | `budget/cli/gzipped` | Size budget of the sxml command's WebAssembly module, bytes gzipped (javascript/size_budget) | 3,100,000 | `bindings/javascript/CMakeLists.txt` |
 | `budget/javascript/bytes` | Size budget of the JavaScript package's sxml.wasm, bytes stripped (javascript/size_budget) | 14,600,000 | `bindings/javascript/CMakeLists.txt` |
 | `budget/javascript/gzipped` | Size budget of the JavaScript package's sxml.wasm, bytes gzipped (javascript/size_budget) | 2,800,000 | `bindings/javascript/CMakeLists.txt` |
-| `conformance/commit` | The commit the conformance report measured | 317f086365bf | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
-| `conformance/date` | The date of the commit the conformance report measured | 2026-12-03 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/commit` | The commit the conformance report measured | 9d0693c78d0f | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
+| `conformance/date` | The date of the commit the conformance report measured | 2026-12-09 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/torture-slice` | The torture slice's result in the conformance report | 198/198 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XP40/cases` | XP40 test cases | 47,313 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/XP40/errors` | XP40 test cases ending in an error | 0 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |

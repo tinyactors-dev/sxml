@@ -1,0 +1,4 @@
+<term id="lex_feature">
+  <name>lex_feature</name>
+  <definition>The optional feature <code>sxml_lex_feature()</code> that serves <code>lex:compile</code> in <code>urn:sxml:lex</code>.</definition>
+</term>

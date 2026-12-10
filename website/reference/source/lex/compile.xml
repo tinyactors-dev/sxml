@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="lex:compile">
+  <summary>Compiles declarative multi-mode regular expression rules into a byte-equivalence-class DFA lexer record with `tokenize`, `next`, and `scan-until` functions.</summary>
+  <usage>Use it for C preprocessors, custom language lexers, template engines, and symbol rewriters where backtracking regex alternations or character-by-character XQuery scanning are slow. Compile once and reuse across many inputs.</usage>
+  <example>
+    <title>Tokenizing identifiers and numbers</title>
+    <expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ws", "pattern": "[ \t\r\n]+", "skip": true() },
+    { "kind": "ident", "pattern": "[A-Za-z_][A-Za-z0-9_]*" },
+    { "kind": "num", "pattern": "[0-9]+" },
+    { "kind": "op", "pattern": "[+=-]" }
+  ]
+})
+return $lexer?tokenize("x = 42 + y") ! (?kind || ":" || ?value)</expression>
+    <result>("ident:x", "op:=", "num:42", "op:+", "ident:y")</result>
+  </example>
+  <example>
+    <title>Skipping inert text until a macro or directive trigger</title>
+    <expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "comment", "pattern": "/\*[^*]*\*+(?:[^/*][^*]*\*+)*/", "emit": " " },
+    { "kind": "string", "pattern": """(?:[^""\\]|\\.)*""" },
+    { "kind": "ident", "pattern": "[A-Za-z_][A-Za-z0-9_]*" },
+    { "kind": "other", "pattern": "[^A-Za-z_""/]+|." }
+  ]
+})
+let $step := $lexer?scan-until("int/*c*/a = ""MAX""; int b = MAX;", 1, { "ident": { "MAX": true() } })
+return ($step?passthrough, $step?token?value)</expression>
+    <result>("int a = ""MAX""; int b = ", "MAX")</result>
+  </example>
+  <note>Each rule accepts `kind`, `pattern`, and optional `skip`, `emit`, `bol` (beginning-of-line), and one mode transition (`goto`, `push`, or `pop`). Matching uses maximal munch with first-rule tie-breaking.</note>
+  <note>`tokenize` accepts `start`, `mode`, `stop-kind`, `positions` (adds `offset`, `line`, `column`), and `format` (`"records"` or `"xml"`). `scan-until` accepts `mode` and `collect` (`false()` skips regions without building `passthrough`).</note>
+  <note>In a stylesheet, declare `xmlns:lex="urn:sxml:lex"`.</note>
+  <see-also>fn:regex fn:matching-segments tree-sitter:parse</see-also>
+  <extension title="sxml: lexical scanning" url="https://sxml.tinyactors.dev/book/lex.html"/>
+</function>

@@ -12,8 +12,8 @@ Numbers are release-build passes from `docs/CONFORMANCE.md`.
   7.11's gate (all 12 XT40 transform cases) is open: 10 pass; transform-004
   needs a suspendable compiler (D71), transform-401 waits on 4.22's
   newest-draft patterns (D249).
-- Passes (release, whole suites, `docs/CONFORMANCE.md` at 317f086365bf of
-  2026-12-03): XP40 32,805 (36 failed, 0 errors), XQ40 46,153 (79, 0), XT40
+- Passes (release, whole suites, `docs/CONFORMANCE.md` at 9d0693c78d0f of
+  2026-12-09): XP40 32,805 (36 failed, 0 errors), XQ40 46,153 (79, 0), XT40
   12,283 (235, 0), XSD11 41,599 of 41,610 run (11, 0). Gate rates: XP40 99.8 %,
   XQ40 99.8 %, XT40 96.8 %, XSD 100.0 %. `tools/conformance-report.py` has no
   iXML or tree-sitter sections yet: the iXML suite passed 886 of 907 (21 not

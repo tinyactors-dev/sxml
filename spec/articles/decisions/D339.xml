@@ -1,0 +1,52 @@
+<decision id="D339" status="accepted">
+  <title>Compiled DFA lexer module (lex:* in urn:sxml:lex) and core string/regex scanning optimizations (owner)</title>
+  <summary>sxml adds the lex_feature serving lex:compile in urn:sxml:lex (tokenize, next, scan-until over a compiled multi-mode byte-equivalence-class DFA) alongside core shared string slices, non-ASCII offset checkpoints, memchr substring search, and regex alternation first-byte dispatch.</summary>
+  <body>
+    <p><recorded date="2026-12-10"/>, after <ref kind="decision" to="D71"/>, <ref kind="decision" to="D99"/>, <ref kind="decision" to="D272"/>, <ref kind="decision" to="D307"/>, <ref kind="decision" to="D308"/>, <ref kind="decision" to="D333"/>.</p>
+    <p>Token-stream, macro-expansion, template, and scanner workloads (such as a C preprocessor written in XQuery over large <code>.inc</code> and C files) hit two classes of bottlenecks: O(N^2) string slicing/indexing and backtracking regex alternations in core, and the lack of a linear-time multi-mode lexer with inert-span skipping.</p>
+    <list>
+      <item>
+        <p><strong>Layer A (core runtime improvements, no API change)</strong>:</p>
+        <list>
+          <item>
+            <p><term name="string_slice_cell"/> in <code>xdm_atomic.c</code>: substrings of large valid UTF-8 strings reference the parent string cell instead of copying and re-validating bytes.</p>
+          </item>
+          <item>
+            <p>Lazy <term name="offset_checkpoint"/> tables on large non-ASCII string cells so codepoint-to-byte lookup is O(1) rather than linear from byte zero.</p>
+          </item>
+          <item>
+            <p><code>memchr</code> fast path in <code>fn:index-of-substring</code>.</p>
+          </item>
+          <item>
+            <p>256-entry ASCII first-byte dispatch bitmask for top-level alternations in <code>regex.c</code>.</p>
+          </item>
+        </list>
+      </item>
+      <item>
+        <p><strong>Layer B (<term name="lex_feature"/> in <code>urn:sxml:lex</code>)</strong>:</p>
+        <list>
+          <item>
+            <p>Namespace <code>urn:sxml:lex</code>, conventional prefix <code>lex</code> (<code>SXML_NAMESPACE_LEX</code> in <code>name.h</code>, pre-bound in the CLI; <code>sxml_lex_feature()</code> in <code>sxml_all_optional_features()</code> per <ref kind="decision" to="D272"/>). Errors live in <code>urn:sxml:lex</code>: <code>lex:invalid-spec</code>, <code>lex:non-regular-pattern</code>, <code>lex:unknown-mode</code>, <code>lex:pattern-too-complex</code>, <code>lex:unmatched</code>.</p>
+          </item>
+          <item>
+            <p><code>lex:compile($spec as map(*)) as map(xs:string, item()*)</code> compiles one or more named lexical modes (<code>modes</code> map or single-mode <code>rules</code> array; each rule has <code>kind</code>, <term name="pattern"/>, and optional <code>skip</code>, <code>emit</code>, <code>bol</code>, and mode transition <code>goto</code>/<code>push</code>/<code>pop</code>) into a reference-counted <term name="compiled_lexer"/> (Thompson NFA to byte-equivalence-class DFA, maximal munch, first-rule tie-breaking, zero C recursion per <ref kind="decision" to="D71"/>).</p>
+          </item>
+          <item>
+            <p>The returned record exposes three function items sharing the compiled DFA:</p>
+            <list>
+              <item>
+                <p><code>tokenize($text as xs:string, $options as map(*)? := {}) as item()*</code>: batch-lexes into compact token records (<code>kind</code>, <code>value</code>, optional <code>offset</code>, <code>line</code>, <code>column</code> when <code>positions</code> is true) or an arena XML tree (<code>format: "xml"</code>), supporting <code>start</code>, <term name="mode"/>, and <code>stop-kind</code>.</p>
+              </item>
+              <item>
+                <p><code>next($text as xs:string, $offset as xs:integer, $mode as xs:string? := "default") as map(*)?</code>: anchored single-token DFA match at 1-based codepoint <code>$offset</code> returning <code>kind</code>, <code>value</code>, <code>offset</code>, <code>next-offset</code>, and <term name="mode"/>, or <code>()</code> at EOF.</p>
+              </item>
+              <item>
+                <p><code>scan-until($text as xs:string, $offset as xs:integer, $triggers as map(*), $options as map(*)? := {}) as map(*)</code>: advances the DFA at native byte speed, applying <code>skip</code>/<code>emit</code> rules and coalescing non-trigger tokens into a single <code>passthrough</code> string until hitting a trigger (<code>kind -&gt; true()</code> or <code>kind -&gt; map(*)</code> probed via zero-allocation <code>sxml_map_has_string_key</code>) or EOF, with <term name="mode"/> and <code>collect</code> (default <code>true()</code>) options.</p>
+              </item>
+            </list>
+          </item>
+        </list>
+      </item>
+    </list>
+  </body>
+</decision>

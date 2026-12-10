@@ -19263,6 +19263,128 @@ continue to choose the storage layout and supply the I/O callbacks.
 ceilings (`bindings/javascript/test/size-budget.mjs`, wasm build, at
 47ff1fa6c).
 
+### D338. Graph algorithms module: graph:\* in urn:sxml:graph (owner)
+
+**Summary**: sxml provides an optional graph_feature serving eight
+deterministic graph functions (transpose, reachable, topological-sort, scc,
+dominators, dominates, shortest-path, fixpoint) in urn:sxml:graph over XDM
+adjacency maps.
+
+Recorded 2026-12-10, after D71, D99, D272, D307, D333.
+
+Neither BaseX, EXPath, nor QT4CG defines a standard graph module
+(`fn:transitive-closure` is restricted to XNodes and JNodes). To support
+compiler passes and dataflow workloads (call graphs, SCC/recursion detection,
+topological ordering, CFG dominators and dominance frontiers for SSA,
+reachability, and iterative worklist fixpoints) cleanly without brittle XQuery
+persistent-map loops, sxml adds the `graph_feature` (`sxml_graph_feature()`,
+included in `sxml_all_optional_features()` per D272).
+
+- **Namespace and prefix**: `urn:sxml:graph`, conventional prefix `graph`
+  (`SXML_NAMESPACE_GRAPH` in `name.h`, additive after D99 as D307 and D333;
+  pre-bound in the CLI alongside `bin`, `file`, `sxml`, `tree-sitter`, and
+  `exi`). Errors live in `urn:sxml:graph`: `graph:cycle`,
+  `graph:invalid-graph`, and `graph:limit-exceeded`.
+- **Representation and invariants**: An `adjacency_graph` is an XDM `map(*)`
+  from atomic vertex keys (compared by XDM map key equality) to either a
+  sequence of atomic successor keys or a single `array(*)` of atomic successor
+  keys. Target vertices absent as keys are implicit sinks with out-degree zero;
+  missing root or entry keys are treated as isolated vertices. Every edge `u ->
+  v` uniformly means `u` precedes `v` (control or data flows from `u` to `v`).
+  Vertex and adjacency ordering are deterministic, preserving map entry order
+  and first-seen sink order; parallel edges are deduplicated while self-loops
+  are preserved.
+- **Functions**:
+
+  - `graph:transpose($graph as map(*)) as map(*)`: reverses all edges `u -> v`
+    to `v -> u`, keeping every vertex as a key.
+  - `graph:reachable($graph as map(*), $roots as xs:anyAtomicType*, $options as
+    map(*)? := {}) as xs:anyAtomicType*`: reachable vertices in `order`
+    (`"bfs"` default, `"preorder"`, `"postorder"`, or `"rpo"`), with
+    `include-roots` (default `true()`).
+  - `graph:topological-sort($graph as map(*)) as xs:anyAtomicType*`: Kahn
+    topological order with deterministic min-heap tie-breaking by input order;
+    raises `graph:cycle` on any cycle or self-loop.
+  - `graph:scc($graph as map(*)) as array(xs:anyAtomicType+)*`: iterative
+    Tarjan SCCs emitted in topological order of the condensation DAG (so
+    `fn:reverse` gives bottom-up order).
+  - `graph:dominators($graph as map(*), $entry as xs:anyAtomicType) as
+    map(xs:string, item()*)`: iterative Lengauer-Tarjan dominators and Cytron
+    et al. dominance frontiers over vertices reachable from `$entry`, returning
+    a pure-data map with `idom`, `children`, `frontiers`, and `rpo`.
+  - `graph:dominates($idom as map(*), $a as xs:anyAtomicType, $b as
+    xs:anyAtomicType) as xs:boolean`: tests dominance from an `idom` map or a
+    `graph:dominators` result.
+  - `graph:shortest-path($graph as map(*), $from as xs:anyAtomicType*, $to as
+    xs:anyAtomicType*) as xs:anyAtomicType*`: shortest unweighted path from any
+    vertex in `$from` to any vertex in `$to`, or `()`.
+  - `graph:fixpoint($graph as map(*), $initial as map(*), $step as
+    fn(xs:anyAtomicType, item()*, map(*)) as item()*, $options as map(*)? :=
+    {}) as map(*)`: priority-worklist iterative fixpoint over dense C state
+    using a resumable native body (`D71`), scheduling dirty vertices by
+    RPO/topological rank, passing predecessor value maps `map { $pred:
+    $state($pred) }`, checking convergence via `fn:deep-equal` or
+    `$options?equal`, with `seeds` and `max-iterations` options.
+- **Implementation**: All algorithms intern vertices once into dense CSR arrays
+  in allocator memory with explicit stacks (no C recursion, D71) and charge
+  work to the evaluation step meter.
+
+### D339. Compiled DFA lexer module (lex:\* in urn:sxml:lex) and core string/regex scanning optimizations (owner)
+
+**Summary**: sxml adds the lex_feature serving lex:compile in urn:sxml:lex
+(tokenize, next, scan-until over a compiled multi-mode byte-equivalence-class
+DFA) alongside core shared string slices, non-ASCII offset checkpoints, memchr
+substring search, and regex alternation first-byte dispatch.
+
+Recorded 2026-12-10, after D71, D99, D272, D307, D308, D333.
+
+Token-stream, macro-expansion, template, and scanner workloads (such as a C
+preprocessor written in XQuery over large `.inc` and C files) hit two classes
+of bottlenecks: O(N^2) string slicing/indexing and backtracking regex
+alternations in core, and the lack of a linear-time multi-mode lexer with
+inert-span skipping.
+
+- **Layer A (core runtime improvements, no API change)**:
+
+  - `string_slice_cell` in `xdm_atomic.c`: substrings of large valid UTF-8
+    strings reference the parent string cell instead of copying and
+    re-validating bytes.
+  - Lazy `offset_checkpoint` tables on large non-ASCII string cells so
+    codepoint-to-byte lookup is O(1) rather than linear from byte zero.
+  - `memchr` fast path in `fn:index-of-substring`.
+  - 256-entry ASCII first-byte dispatch bitmask for top-level alternations in
+    `regex.c`.
+- **Layer B (`lex_feature` in `urn:sxml:lex`)**:
+
+  - Namespace `urn:sxml:lex`, conventional prefix `lex` (`SXML_NAMESPACE_LEX`
+    in `name.h`, pre-bound in the CLI; `sxml_lex_feature()` in
+    `sxml_all_optional_features()` per D272). Errors live in `urn:sxml:lex`:
+    `lex:invalid-spec`, `lex:non-regular-pattern`, `lex:unknown-mode`,
+    `lex:pattern-too-complex`, `lex:unmatched`.
+  - `lex:compile($spec as map(*)) as map(xs:string, item()*)` compiles one or
+    more named lexical modes (`modes` map or single-mode `rules` array; each
+    rule has `kind`, `pattern`, and optional `skip`, `emit`, `bol`, and mode
+    transition `goto`/`push`/`pop`) into a reference-counted `compiled_lexer`
+    (Thompson NFA to byte-equivalence-class DFA, maximal munch, first-rule
+    tie-breaking, zero C recursion per D71).
+  - The returned record exposes three function items sharing the compiled DFA:
+
+    - `tokenize($text as xs:string, $options as map(*)? := {}) as item()*`:
+      batch-lexes into compact token records (`kind`, `value`, optional
+      `offset`, `line`, `column` when `positions` is true) or an arena XML tree
+      (`format: "xml"`), supporting `start`, `mode`, and `stop-kind`.
+    - `next($text as xs:string, $offset as xs:integer, $mode as xs:string? :=
+      "default") as map(*)?`: anchored single-token DFA match at 1-based
+      codepoint `$offset` returning `kind`, `value`, `offset`, `next-offset`,
+      and `mode`, or `()` at EOF.
+    - `scan-until($text as xs:string, $offset as xs:integer, $triggers as
+      map(*), $options as map(*)? := {}) as map(*)`: advances the DFA at native
+      byte speed, applying `skip`/`emit` rules and coalescing non-trigger
+      tokens into a single `passthrough` string until hitting a trigger (`kind
+      -> true()` or `kind -> map(*)` probed via zero-allocation
+      `sxml_map_has_string_key`) or EOF, with `mode` and `collect` (default
+      `true()`) options.
+
 ## Proposed
 
 - **Cheaper atomic string cells** (D322, perf-11; for a later perf packet

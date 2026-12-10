@@ -295,6 +295,27 @@ adaptive output method writes the result, one item on each line.
   The output method `exi:exi` writes the result as EXI to `--output`
   (`declare option output:method 'exi:exi';`, `<xsl:output
   method="exi:exi"/>`). The prefix `exi` is bound to `urn:sxml:exi`.
+- `graph:*` (`urn:sxml:graph`, prefix `graph`) runs deterministic graph
+  and dataflow algorithms over adjacency maps (`map(*)` from atomic
+  vertex keys to sequences or arrays of atomic successor keys, where
+  each edge `u -> v` means `u` precedes `v`): `graph:transpose`,
+  `graph:reachable` (`order`: `"bfs"`, `"preorder"`, `"postorder"`,
+  `"rpo"`; `include-roots`), `graph:topological-sort` (`graph:cycle` on
+  cycles), `graph:scc` (condensation DAG in topological order),
+  `graph:dominators` (returning `idom`, `children`, `frontiers`, and
+  `rpo`), `graph:dominates`, `graph:shortest-path`, and
+  `graph:fixpoint` (priority-worklist iterative fixpoint with `equal`,
+  `seeds`, and `max-iterations`).
+- `lex:compile(SPEC)` (`urn:sxml:lex`, prefix `lex`) compiles one or
+  more named lexical modes (`modes` map or single-mode `rules` array;
+  each rule has `kind`, `pattern`, and optional `skip`, `emit`, `bol`,
+  and `goto`/`push`/`pop`) into a multi-mode DFA record exposing
+  `?tokenize($text, $options)` (`start`, `mode`, `stop-kind`,
+  `positions`, `format`: `"records"` or `"xml"`), `?next($text,
+  $offset, $mode)`, and `?scan-until($text, $offset, $triggers,
+  $options)` (native-speed scanning that coalesces non-trigger tokens
+  into a single passthrough string until a trigger kind or map key is
+  hit).
 - `fn:invisible-xml` compiles an Invisible XML grammar (ixml notation,
   or its XML form as an `ixml` element) and returns a function that
   parses strings with it into documents; a string the grammar does not

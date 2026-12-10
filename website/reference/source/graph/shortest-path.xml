@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<function xmlns="urn:sxml:reference:entry" name="graph:shortest-path">
+  <summary>Returns a shortest unweighted vertex path from any start vertex in `$from` to any target vertex in `$to`, or the empty sequence if none exists.</summary>
+  <usage>Use it to report include chains, call paths from an entry point to a forbidden helper, or minimal cycle witnesses paired with `graph:scc` (`($v, graph:shortest-path($g, $g($v), $v))`).</usage>
+  <example>
+    <title>Finding a shortest call chain</title>
+    <expression>graph:shortest-path({ "main": ("init", "run"), "init": "alloc", "run": "step", "step": "alloc" }, "main", "alloc")</expression>
+    <result>("main", "init", "alloc")</result>
+  </example>
+  <example>
+    <title>Unreachable target</title>
+    <expression>graph:shortest-path({ "a": "b", "c": "d" }, "a", "d")</expression>
+    <result>()</result>
+  </example>
+  <note>When `$from` and `$to` share a vertex `$v`, the shortest path is the single-vertex sequence `($v)`.</note>
+  <see-also>graph:reachable graph:scc</see-also>
+  <extension title="sxml: graph analysis" url="https://sxml.tinyactors.dev/book/graph.html"/>
+</function>

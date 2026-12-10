@@ -959,4 +959,6 @@ int main(void) {
     <p>Efficient XML Interchange encodes an XML document as a compact binary stream. sxml can read and write the stream through the CLI and the EXI functions.</p>
     <p>See <link href="/reference/exi/parse">exi:parse</link> and <link href="/reference/exi/serialize">exi:serialize</link> for signatures and examples.</p>
   </chapter>
+  <chapter id="graph" title="Graph analysis" appendix="true"><p>The <code>graph:*</code> extension module runs deterministic graph and dataflow algorithms over XDM adjacency maps: transposition, reachability and traversals, topological sorting, strongly connected components, Lengauer-Tarjan dominators and dominance frontiers, shortest paths, and worklist fixpoints.</p><p>See the <link href="/reference/graph/scc">function reference</link> for signatures and examples.</p></chapter>
+  <chapter id="lex" title="Lexical scanning" appendix="true"><p>The <code>lex:compile</code> extension compiles declarative multi-mode regular expression rules into a byte-equivalence-class DFA scanner supporting batch tokenization, anchored cursor steps, and trigger-filtered passthrough scanning.</p><p>See <link href="/reference/lex/compile">lex:compile</link> for signatures and examples.</p></chapter>
 </book>
