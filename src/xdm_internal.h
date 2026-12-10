@@ -732,8 +732,7 @@ typedef struct sxml_codepoint_offset_request {
  * source_string.utf8.byte_count). O(1) for ASCII and for large non-ASCII
  * string cells via a lazily built offset_checkpoint table (D339).
  */
-size_t sxml_string_byte_offset_at(sxml_item_heap *item_heap,
-                                  const sxml_codepoint_offset_request *request);
+size_t sxml_string_byte_offset_at(const sxml_codepoint_offset_request *request);
 
 /*
  * Hashes raw UTF-8 bytes with the exact same hash sxml_atomic_item_hash

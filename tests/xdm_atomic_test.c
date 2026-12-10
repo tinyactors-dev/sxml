@@ -1350,7 +1350,6 @@ static void test_string_slices_and_checkpoints(sxml_test_state *state) {
         SXML_TEST_EXPECT(
             state,
             sxml_string_byte_offset_at(
-                fixture.item_heap,
                 &(sxml_codepoint_offset_request){
                     .source_item = unicode_item,
                     .source_string = unicode_datum.datum_details.string,
@@ -1360,7 +1359,6 @@ static void test_string_slices_and_checkpoints(sxml_test_state *state) {
     SXML_TEST_EXPECT(
         state,
         sxml_string_byte_offset_at(
-            fixture.item_heap,
             &(sxml_codepoint_offset_request){
                 .source_item = unicode_item,
                 .source_string = unicode_datum.datum_details.string,
@@ -1403,7 +1401,6 @@ static void test_string_slices_and_checkpoints(sxml_test_state *state) {
         SXML_TEST_EXPECT(
             state,
             sxml_string_byte_offset_at(
-                fixture.item_heap,
                 &(sxml_codepoint_offset_request){
                     .source_item = unicode_slice,
                     .source_string = slice_datum.datum_details.string,

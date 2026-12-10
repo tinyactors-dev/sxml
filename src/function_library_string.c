@@ -483,12 +483,10 @@ static sxml_status call_substring(const sxml_function_call *call,
             call->item_heap, (sxml_byte_view){.bytes = NULL, .byte_count = 0}, result);
     }
     const size_t start_byte = sxml_string_byte_offset_at(
-        call->item_heap,
         &(sxml_codepoint_offset_request){.source_item = source.item,
                                          .source_string = value,
                                          .codepoint_index = (size_t)positions.first_index});
     const size_t end_byte = sxml_string_byte_offset_at(
-        call->item_heap,
         &(sxml_codepoint_offset_request){.source_item = source.item,
                                          .source_string = value,
                                          .codepoint_index = (size_t)end_index});
@@ -776,7 +774,6 @@ static sxml_status append_padding(sxml_library_text *text, padding_run run) {
             text, slice_of(run.padding.utf8,
                            (byte_part){.byte_offset = 0,
                                        .byte_count = sxml_string_byte_offset_at(
-                                           NULL,
                                            &(sxml_codepoint_offset_request){
                                                .source_item = {.representation =
                                                                    SXML_ITEM_REPRESENTATION_NONE},

@@ -1333,8 +1333,7 @@ static void sxml_string_build_checkpoints(sxml_item_heap *item_heap,
     atomic_cell->contents.string_storage.checkpoints = table;
 }
 
-size_t sxml_string_byte_offset_at(sxml_item_heap *item_heap,
-                                  const sxml_codepoint_offset_request *request) {
+size_t sxml_string_byte_offset_at(const sxml_codepoint_offset_request *request) {
     const sxml_string string = request->source_string;
     if (request->codepoint_index >= string.codepoint_count) {
         return string.utf8.byte_count;
@@ -1354,7 +1353,6 @@ size_t sxml_string_byte_offset_at(sxml_item_heap *item_heap,
                 string.utf8.byte_count) {
             if (atomic_cell->contents.string_storage.checkpoints == NULL &&
                 atomic_cell->cell.item_heap != NULL) {
-                (void)item_heap;
                 sxml_string_build_checkpoints(atomic_cell->cell.item_heap, atomic_cell);
             }
             const sxml_string_checkpoints *table =
