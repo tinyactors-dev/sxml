@@ -4,12 +4,12 @@
   <evidence-run spec="XQ40" commit="877dab1466dd26964cee4d0add09102a708c2936" date="2026-11-30" />
   <evidence-run spec="XT40" commit="877dab1466dd26964cee4d0add09102a708c2936" date="2026-11-30" />
   <totals>
-    <group name="all" functions="408" implemented="408" complete="408" partial="0" missing="0" documented="408" />
+    <group name="all" functions="420" implemented="420" complete="420" partial="0" missing="0" documented="420" />
     <group name="F&amp;O 4.0" functions="305" implemented="305" complete="305" partial="0" missing="0" documented="305" />
     <group name="XSLT 4.0" functions="26" implemented="26" complete="26" partial="0" missing="0" documented="26" />
     <group name="EXPath Binary 4.0" functions="33" implemented="33" complete="33" partial="0" missing="0" documented="33" />
     <group name="EXPath File 4.0" functions="38" implemented="38" complete="38" partial="0" missing="0" documented="38" />
-    <group name="sxml extensions" functions="6" implemented="6" complete="6" partial="0" missing="0" documented="6" />
+    <group name="sxml extensions" functions="18" implemented="18" complete="18" partial="0" missing="0" documented="18" />
   </totals>
   <function id="fn:empty" namespace="http://www.w3.org/2005/xpath-functions" name="empty" status="complete" documented="true" spec="xpath-functions-40" anchor="https://qt4cg.org/specifications/xpath-functions-40/Overview.html#func-empty" section="General functions on sequences" languages="xpath xquery xslt" page="/reference/fn/empty">
     <signature arity-min="1" arity-max="1">
@@ -10816,6 +10816,281 @@ return exi:serialize(&lt;order&gt;&lt;!-- rush --&gt;&lt;/order&gt;, { "options"
       <expression>exi:serialize(&lt;a x="1" y="2"/&gt;, { "canonical": true() })
   eq exi:serialize(&lt;a y="2" x="1"/&gt;, { "canonical": true() })</expression>
       <output>true()</output>
+    </example>
+  </function>
+  <function id="graph:dominates" namespace="urn:sxml:graph" name="dominates" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/graph/dominates">
+    <signature arity-min="3" arity-max="3">
+      <parameter name="idom" type="map(*)" required="true" />
+      <parameter name="a" type="xs:anyAtomicType" required="true" />
+      <parameter name="b" type="xs:anyAtomicType" required="true" />
+      <result type="xs:boolean" />
+    </signature>
+    <implementation registered="true" source="feature:graph" />
+    <summary>Returns true if vertex `$a` dominates vertex `$b` according to an immediate-dominator map or a `graph:dominators` result.</summary>
+    <example verdict="pass">
+      <expression>let $dom := graph:dominators({ "entry": "head", "head": ("body", "exit"), "body": "head" }, "entry")
+return (graph:dominates($dom, "head", "body"), graph:dominates($dom, "body", "exit"))</expression>
+      <output>true()
+false()</output>
+    </example>
+  </function>
+  <function id="graph:dominators" namespace="urn:sxml:graph" name="dominators" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/graph/dominators">
+    <signature arity-min="2" arity-max="2">
+      <parameter name="graph" type="map(*)" required="true" />
+      <parameter name="entry" type="xs:anyAtomicType" required="true" />
+      <result type="map(xs:string, item()*)" />
+    </signature>
+    <implementation registered="true" source="feature:graph" />
+    <summary>Computes Lengauer-Tarjan immediate dominators, the dominator tree, dominance frontiers, and reverse postorder from an entry vertex.</summary>
+    <example verdict="pass">
+      <expression>let $dom := graph:dominators({ "entry": ("then", "else"), "then": "merge", "else": "merge", "merge": () }, "entry")
+return { "idom": $dom?idom, "frontiers": $dom?frontiers }</expression>
+      <output>{"idom":{"entry":(),"else":"entry","then":"entry","merge":"entry"},"frontiers":{"entry":(),"else":"merge","then":"merge","merge":()}}</output>
+    </example>
+  </function>
+  <function id="graph:fixpoint" namespace="urn:sxml:graph" name="fixpoint" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/graph/fixpoint">
+    <signature arity-min="3" arity-max="4">
+      <parameter name="graph" type="map(*)" required="true" />
+      <parameter name="initial" type="map(*)" required="true" />
+      <parameter name="step" type="fn(xs:anyAtomicType, item()*, map(*)) as item()*" required="true" />
+      <parameter name="options" type="map(*)?" required="false" />
+      <result type="map(*)" />
+    </signature>
+    <implementation registered="true" source="feature:graph" />
+    <summary>Runs a priority-worklist iterative fixpoint over a directed graph until every vertex value stabilizes, returning the converged map.</summary>
+    <example verdict="pass">
+      <expression>let $cfg := { "entry": "loop", "loop": ("body", "exit"), "body": "loop" }
+let $gen := { "entry": "x", "body": "y" }
+return graph:fixpoint(
+  $cfg,
+  {},
+  fn($vertex, $current, $inputs) {
+    distinct-values(($gen($vertex), $inputs?*)) =&gt; sort()
+  }
+)</expression>
+      <output>{"entry":"x","loop":("x","y"),"body":("x","y"),"exit":("x","y")}</output>
+    </example>
+  </function>
+  <function id="graph:reachable" namespace="urn:sxml:graph" name="reachable" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/graph/reachable">
+    <signature arity-min="2" arity-max="3">
+      <parameter name="graph" type="map(*)" required="true" />
+      <parameter name="roots" type="xs:anyAtomicType*" required="true" />
+      <parameter name="options" type="map(*)?" required="false" />
+      <result type="xs:anyAtomicType*" />
+    </signature>
+    <implementation registered="true" source="feature:graph" />
+    <summary>Returns every vertex reachable from one or more root vertices in a directed adjacency map, in deterministic traversal order.</summary>
+    <example verdict="pass">
+      <expression>graph:reachable({ "entry": ("then", "else"), "then": "merge", "else": "merge", "dead": "merge" }, "entry", { "order": "rpo" })</expression>
+      <output>"entry"
+"else"
+"then"
+"merge"</output>
+    </example>
+    <example verdict="pass">
+      <expression>graph:reachable({ "a": "b", "b": "c" }, "a", { "include-roots": false() })</expression>
+      <output>"b"
+"c"</output>
+    </example>
+  </function>
+  <function id="graph:scc" namespace="urn:sxml:graph" name="scc" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/graph/scc">
+    <signature arity-min="1" arity-max="1">
+      <parameter name="graph" type="map(*)" required="true" />
+      <result type="array(xs:anyAtomicType+)*" />
+    </signature>
+    <implementation registered="true" source="feature:graph" />
+    <summary>Partitions a directed graph into strongly connected components, returned as a sequence of non-empty arrays in topological order of the condensation DAG.</summary>
+    <example verdict="pass">
+      <expression>graph:scc({ "main": "even", "even": "odd", "odd": ("even", "print") })</expression>
+      <output>["main"]
+["even","odd"]
+["print"]</output>
+    </example>
+  </function>
+  <function id="graph:shortest-path" namespace="urn:sxml:graph" name="shortest-path" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/graph/shortest-path">
+    <signature arity-min="3" arity-max="3">
+      <parameter name="graph" type="map(*)" required="true" />
+      <parameter name="from" type="xs:anyAtomicType*" required="true" />
+      <parameter name="to" type="xs:anyAtomicType*" required="true" />
+      <result type="xs:anyAtomicType*" />
+    </signature>
+    <implementation registered="true" source="feature:graph" />
+    <summary>Returns a shortest unweighted vertex path from any start vertex in `$from` to any target vertex in `$to`, or the empty sequence if none exists.</summary>
+    <example verdict="pass">
+      <expression>graph:shortest-path({ "main": ("init", "run"), "init": "alloc", "run": "step", "step": "alloc" }, "main", "alloc")</expression>
+      <output>"main"
+"init"
+"alloc"</output>
+    </example>
+    <example verdict="pass">
+      <expression>graph:shortest-path({ "a": "b", "c": "d" }, "a", "d")</expression>
+      <output />
+    </example>
+  </function>
+  <function id="graph:topological-sort" namespace="urn:sxml:graph" name="topological-sort" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/graph/topological-sort">
+    <signature arity-min="1" arity-max="1">
+      <parameter name="graph" type="map(*)" required="true" />
+      <result type="xs:anyAtomicType*" />
+    </signature>
+    <implementation registered="true" source="feature:graph" />
+    <summary>Orders the vertices of an acyclic directed graph so that `u` precedes `v` for every edge `u -&gt; v`, raising `graph:cycle` if any cycle exists.</summary>
+    <example verdict="pass">
+      <expression>graph:topological-sort({ "lex": "parse", "parse": ("check", "lower"), "check": "emit", "lower": "emit" })</expression>
+      <output>"lex"
+"parse"
+"check"
+"lower"
+"emit"</output>
+    </example>
+    <example verdict="pass">
+      <expression>graph:topological-sort({ "a": "b", "b": "a" })</expression>
+      <error code="cycle" />
+    </example>
+  </function>
+  <function id="graph:transpose" namespace="urn:sxml:graph" name="transpose" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/graph/transpose">
+    <signature arity-min="1" arity-max="1">
+      <parameter name="graph" type="map(*)" required="true" />
+      <result type="map(*)" />
+    </signature>
+    <implementation registered="true" source="feature:graph" />
+    <summary>Reverses every directed edge in an adjacency map, returning a map whose keys include every source and sink vertex.</summary>
+    <example verdict="pass">
+      <expression>graph:transpose({ "main": ("parse", "emit"), "parse": "lex" })</expression>
+      <output>{"main":(),"parse":"main","emit":"main","lex":"parse"}</output>
+    </example>
+  </function>
+  <function id="lex:compile" namespace="urn:sxml:lex" name="compile" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/lex/compile">
+    <signature arity-min="1" arity-max="1">
+      <parameter name="spec" type="map(*)" required="true" />
+      <result type="map(xs:string, function(*))" />
+    </signature>
+    <implementation registered="true" source="feature:lex" />
+    <summary>Compiles declarative multi-mode regular expression rules into a byte-equivalence-class DFA lexer record with `tokenize`, `next`, and `scan-until` functions.</summary>
+    <example verdict="pass">
+      <expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ws", "pattern": "[ \t\r\n]+", "skip": true() },
+    { "kind": "ident", "pattern": "[A-Za-z_][A-Za-z0-9_]*" },
+    { "kind": "num", "pattern": "[0-9]+" },
+    { "kind": "op", "pattern": "[+=-]" }
+  ]
+})
+return $lexer?tokenize("x = 42 + y") ! (?kind || ":" || ?value)</expression>
+      <output>"ident:x"
+"op:="
+"num:42"
+"op:+"
+"ident:y"</output>
+    </example>
+    <example verdict="pass">
+      <expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "comment", "pattern": "/\*[^*]*\*+(?:[^/*][^*]*\*+)*/", "emit": " " },
+    { "kind": "string", "pattern": """(?:[^""\\]|\\.)*""" },
+    { "kind": "ident", "pattern": "[A-Za-z_][A-Za-z0-9_]*" },
+    { "kind": "other", "pattern": "[^A-Za-z_""/]+|." }
+  ]
+})
+let $step := $lexer?scan-until("int/*c*/a = ""MAX""; int b = MAX;", 1, { "ident": { "MAX": true() } })
+return ($step?passthrough, $step?token?value)</expression>
+      <output>"int a = ""MAX""; int b = "
+"MAX"</output>
+    </example>
+  </function>
+  <function id="lex:next" namespace="urn:sxml:lex" name="next" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/lex/next">
+    <signature arity-min="3" arity-max="4">
+      <parameter name="lexer" type="map(*)" required="true" />
+      <parameter name="text" type="xs:string" required="true" />
+      <parameter name="offset" type="xs:integer" required="true" />
+      <parameter name="mode" type="xs:string?" required="false" />
+      <result type="map(*)?" />
+    </signature>
+    <implementation registered="true" source="feature:lex" />
+    <summary>Matches a single non-skipped token at a 1-based codepoint offset using a compiled lexer from `lex:compile`, returning `()` at end of input.</summary>
+    <example verdict="pass">
+      <expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ws", "pattern": "[ \t]+", "skip": true() },
+    { "kind": "ident", "pattern": "[A-Za-z_]+" },
+    { "kind": "num", "pattern": "[0-9]+" }
+  ]
+})
+let $first := lex:next($lexer, "foo 99", 1)
+let $second := lex:next($lexer, "foo 99", $first?next-offset)
+return ($first?value, $second?value)</expression>
+      <output>"foo"
+"99"</output>
+    </example>
+  </function>
+  <function id="lex:scan-until" namespace="urn:sxml:lex" name="scan-until" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/lex/scan-until">
+    <signature arity-min="4" arity-max="5">
+      <parameter name="lexer" type="map(*)" required="true" />
+      <parameter name="text" type="xs:string" required="true" />
+      <parameter name="offset" type="xs:integer" required="true" />
+      <parameter name="triggers" type="map(*)" required="true" />
+      <parameter name="options" type="map(*)?" required="false" />
+      <result type="map(*)" />
+    </signature>
+    <implementation registered="true" source="feature:lex" />
+    <summary>Advances a compiled lexer at native speed, coalescing non-trigger tokens into a single passthrough string until a trigger token or end of input.</summary>
+    <example verdict="pass">
+      <expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "comment", "pattern": "/\*[^*]*\*+(?:[^/*][^*]*\*+)*/", "emit": " " },
+    { "kind": "string", "pattern": """(?:[^""\\]|\\.)*""" },
+    { "kind": "ident", "pattern": "[A-Za-z_][A-Za-z0-9_]*" },
+    { "kind": "other", "pattern": "[^A-Za-z_""/]+|." }
+  ]
+})
+let $step := lex:scan-until($lexer, "int/*c*/x = MAX;", 1, { "ident": { "MAX": 128 } })
+return ($step?passthrough, $step?token?value)</expression>
+      <output>"int x = "
+"MAX"</output>
+    </example>
+    <example verdict="pass">
+      <expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ident", "pattern": "[A-Za-z_]+" },
+    { "kind": "other", "pattern": "[^A-Za-z_]+" }
+  ]
+})
+let $step := lex:scan-until($lexer, "ignore all until STOP", 1, { "ident": { "STOP": true() } }, { "collect": false() })
+return ($step?passthrough, $step?token?value)</expression>
+      <output>""
+"STOP"</output>
+    </example>
+  </function>
+  <function id="lex:tokenize" namespace="urn:sxml:lex" name="tokenize" status="complete" documented="true" languages="xpath xquery xslt" page="/reference/lex/tokenize">
+    <signature arity-min="2" arity-max="3">
+      <parameter name="lexer" type="map(*)" required="true" />
+      <parameter name="text" type="xs:string" required="true" />
+      <parameter name="options" type="map(*)?" required="false" />
+      <result type="item()*" />
+    </signature>
+    <implementation registered="true" source="feature:lex" />
+    <summary>Batch-tokenizes a string with a compiled lexer from `lex:compile`, supporting options for mode, starting offset, positions, stop-kind, and XML output.</summary>
+    <example verdict="pass">
+      <expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ws", "pattern": "[ \t\r\n]+", "skip": true() },
+    { "kind": "ident", "pattern": "[A-Za-z_][A-Za-z0-9_]*" },
+    { "kind": "num", "pattern": "[0-9]+" }
+  ]
+})
+return lex:tokenize($lexer, "x 42", { "positions": true() }) ! (?kind || "@" || ?line || ":" || ?column)</expression>
+      <output>"ident@1:1"
+"num@1:3"</output>
+    </example>
+    <example verdict="pass">
+      <expression>let $lexer := lex:compile({
+  "rules": [
+    { "kind": "ws", "pattern": " +", "skip": true() },
+    { "kind": "word", "pattern": "[a-z]+" }
+  ]
+})
+return lex:tokenize($lexer, "one two", { "format": "xml" })/tokens/token/string()</expression>
+      <output>"one"
+"two"</output>
     </example>
   </function>
 </reference>

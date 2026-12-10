@@ -1898,5 +1898,65 @@
     "link": "/reference/exi/serialize"
    }
   ]
+ },
+ {
+  "text": "sxml extensions: graph: urn:sxml:graph",
+  "collapsed": true,
+  "items": [
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>graph:dominates",
+    "link": "/reference/graph/dominates"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>graph:dominators",
+    "link": "/reference/graph/dominators"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>graph:fixpoint",
+    "link": "/reference/graph/fixpoint"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>graph:reachable",
+    "link": "/reference/graph/reachable"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>graph:scc",
+    "link": "/reference/graph/scc"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>graph:shortest-path",
+    "link": "/reference/graph/shortest-path"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>graph:topological-sort",
+    "link": "/reference/graph/topological-sort"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>graph:transpose",
+    "link": "/reference/graph/transpose"
+   }
+  ]
+ },
+ {
+  "text": "sxml extensions: lex: urn:sxml:lex",
+  "collapsed": true,
+  "items": [
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>lex:compile",
+    "link": "/reference/lex/compile"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>lex:next",
+    "link": "/reference/lex/next"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>lex:scan-until",
+    "link": "/reference/lex/scan-until"
+   },
+   {
+    "text": "<span class=\"ref-dot ref-dot-complete\"></span>lex:tokenize",
+    "link": "/reference/lex/tokenize"
+   }
+  ]
  }
 ]

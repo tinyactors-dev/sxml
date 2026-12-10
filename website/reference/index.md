@@ -24,9 +24,9 @@ Try a runnable example and look up the syntax you need.
 
 In the table of contents, a dot's colour is the status: <span class="ref-dot ref-dot-complete"></span>complete, <span class="ref-dot ref-dot-partial"></span>partial, <span class="ref-dot ref-dot-missing"></span>not implemented; a hollow dot (<span class="ref-dot ref-dot-complete ref-dot-undocumented"></span>) is a function not documented yet.
 
-- **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
-- **Complete** (matching signature and no implementation failures in the evidence): <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
-- **Documented:** <span class="ref-bar"><span style="width: 100%"></span></span> 408 / 408 (100 %)
+- **Implemented:** <span class="ref-bar"><span style="width: 100%"></span></span> 420 / 420 (100 %)
+- **Complete** (matching signature and no implementation failures in the evidence): <span class="ref-bar"><span style="width: 100%"></span></span> 420 / 420 (100 %)
+- **Documented:** <span class="ref-bar"><span style="width: 100%"></span></span> 420 / 420 (100 %)
 
 Status considers every run. Function pages show counts from the broadest run of each test set and explain each audited discrepancy excluded from the implementation status.
 
@@ -36,8 +36,8 @@ Status considers every run. Function pages show counts from the broadest run of 
 | XSLT 4.0 | 26 | 26 | 26 | 0 | 0 | 26 |
 | EXPath Binary 4.0 | 33 | 33 | 33 | 0 | 0 | 33 |
 | EXPath File 4.0 | 38 | 38 | 38 | 0 | 0 | 38 |
-| sxml extensions | 6 | 6 | 6 | 0 | 0 | 6 |
-| **All** | **408** | **408** | **408** | **0** | **0** | **408** |
+| sxml extensions | 18 | 18 | 18 | 0 | 0 | 18 |
+| **All** | **420** | **420** | **420** | **0** | **0** | **420** |
 
 QT4 evidence: XP40 at commit `877dab1466dd` of 2026-11-30; XQ40 at commit `877dab1466dd` of 2026-11-30; XT40 at commit `877dab1466dd` of 2026-11-30. Specifications: qt4cg/qtspecs at `87d8fcce665d`.
 
@@ -45,6 +45,7 @@ QT4 evidence: XP40 at commit `877dab1466dd` of 2026-11-30; XQ40 at commit `877da
 
 | Date | Functions | Implemented | Complete | Documented |
 |---|--:|--:|--:|--:|
+| 2026-12-10 | 420 | 420 | 420 | 420 |
 | 2026-11-30 | 408 | 408 | 408 | 408 |
 | 2026-11-30 | 408 | 408 | 382 | 408 |
 | 2026-11-30 | 408 | 408 | 380 | 408 |
@@ -497,3 +498,15 @@ QT4 evidence: XP40 at commit `877dab1466dd` of 2026-11-30; XQ40 at commit `877da
 | [tree-sitter:parse](/reference/tree-sitter/parse) | <span class="ref-badge ref-complete">Complete</span> | yes | Parses program source code with a tree-sitter grammar and returns its syntax tree as an XML document: one element … |
 | [exi:parse](/reference/exi/parse) | <span class="ref-badge ref-complete">Complete</span> | yes | Decodes an EXI stream, the W3C's compact binary form of XML, into a document node. |
 | [exi:serialize](/reference/exi/serialize) | <span class="ref-badge ref-complete">Complete</span> | yes | Encodes a document or element as an EXI stream, the W3C's compact binary form of XML, and returns its octets as an … |
+| [graph:dominates](/reference/graph/dominates) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns true if vertex `$a` dominates vertex `$b` according to an immediate-dominator map or a `graph:dominators` … |
+| [graph:dominators](/reference/graph/dominators) | <span class="ref-badge ref-complete">Complete</span> | yes | Computes Lengauer-Tarjan immediate dominators, the dominator tree, dominance frontiers, and reverse postorder from … |
+| [graph:fixpoint](/reference/graph/fixpoint) | <span class="ref-badge ref-complete">Complete</span> | yes | Runs a priority-worklist iterative fixpoint over a directed graph until every vertex value stabilizes, returning the … |
+| [graph:reachable](/reference/graph/reachable) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns every vertex reachable from one or more root vertices in a directed adjacency map, in deterministic … |
+| [graph:scc](/reference/graph/scc) | <span class="ref-badge ref-complete">Complete</span> | yes | Partitions a directed graph into strongly connected components, returned as a sequence of non-empty arrays in … |
+| [graph:shortest-path](/reference/graph/shortest-path) | <span class="ref-badge ref-complete">Complete</span> | yes | Returns a shortest unweighted vertex path from any start vertex in `$from` to any target vertex in `$to`, or the … |
+| [graph:topological-sort](/reference/graph/topological-sort) | <span class="ref-badge ref-complete">Complete</span> | yes | Orders the vertices of an acyclic directed graph so that `u` precedes `v` for every edge `u -> v`, raising … |
+| [graph:transpose](/reference/graph/transpose) | <span class="ref-badge ref-complete">Complete</span> | yes | Reverses every directed edge in an adjacency map, returning a map whose keys include every source and sink vertex. |
+| [lex:compile](/reference/lex/compile) | <span class="ref-badge ref-complete">Complete</span> | yes | Compiles declarative multi-mode regular expression rules into a byte-equivalence-class DFA lexer record with … |
+| [lex:next](/reference/lex/next) | <span class="ref-badge ref-complete">Complete</span> | yes | Matches a single non-skipped token at a 1-based codepoint offset using a compiled lexer from `lex:compile`, … |
+| [lex:scan-until](/reference/lex/scan-until) | <span class="ref-badge ref-complete">Complete</span> | yes | Advances a compiled lexer at native speed, coalescing non-trigger tokens into a single passthrough string until a … |
+| [lex:tokenize](/reference/lex/tokenize) | <span class="ref-badge ref-complete">Complete</span> | yes | Batch-tokenizes a string with a compiled lexer from `lex:compile`, supporting options for mode, starting offset, … |
