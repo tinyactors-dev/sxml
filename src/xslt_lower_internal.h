@@ -141,6 +141,8 @@ typedef struct sxml_xslt_lowering {
     struct sxml_xslt_stream_plan *stream_plan;
     /* NULL, or the errors to collect (sxml_xslt_lowering_request). */
     sxml_xslt_error_collector *error_collector;
+    /* NULL, or the multi-entry invocation manifest being lowered. */
+    const struct sxml_xslt_invocation_manifest *manifest;
 } sxml_xslt_lowering;
 
 /* ASTs a lowering keeps until it ends (glossary `kept_ast`). */
@@ -930,6 +932,10 @@ typedef struct sxml_xslt_invocation {
     /* The initial template asked for does not exist: the main function
        raises XTDE0040 (2.4.4). */
     bool is_unknown_template;
+    /* The initial mode asked for is not eligible: raises XTDE0045 (2.4.3). */
+    bool is_unknown_mode;
+    /* The initial function asked for does not exist: raises XTDE0041 (2.4.5). */
+    bool is_unknown_function;
     /* What the host supplies at run time, read from globals of the unit
        (src/xslt.c binds them by the names below; packet 4.15, D157); an
        atom of kind NONE is the default: the global context item as the
@@ -1192,7 +1198,81 @@ typedef struct sxml_xslt_lowering_request {
        variable goes to the sink while lowering goes on with the next;
        nothing is made when one was reported. */
     sxml_xslt_error_collector *error_collector;
+    /* NULL for single-entry lowering (function 1 only); non-NULL to lower
+       every eligible mode, public/final named template, public/final
+       function, and error entry into one unit and fill *manifest. */
+    struct sxml_xslt_invocation_manifest *manifest;
 } sxml_xslt_lowering_request;
+
+/* Entry functions for one eligible initial mode of a compiled stylesheet. */
+typedef struct sxml_xslt_invocation_mode_entry {
+    /* 0 for the unnamed mode. */
+    sxml_name_identifier mode_name;
+    sxml_ir_function_index focused_entry;
+    sxml_ir_function_index selection_entry;
+    sxml_ir_function_index streamed_source_entry;
+    sxml_ir_function_index streamed_result_entry;
+    /* True when sxml_xslt_stylesheet_streams_source returns true for this mode. */
+    bool streams_source;
+} sxml_xslt_invocation_mode_entry;
+
+/* Entry function for one public or final named template of the top-level package. */
+typedef struct sxml_xslt_invocation_template_entry {
+    sxml_name_identifier template_name;
+    sxml_ir_function_index entry_function;
+} sxml_xslt_invocation_template_entry;
+
+/* Entry function for one public or final stylesheet function of the top-level package. */
+typedef struct sxml_xslt_invocation_function_entry {
+    sxml_name_identifier function_name;
+    uint32_t arity;
+    sxml_ir_function_index entry_function;
+} sxml_xslt_invocation_function_entry;
+
+/* Compiled invocation dispatch table of an XSLT stylesheet: every valid
+   invocation maps to a pre-lowered entry function in the stylesheet's unit,
+   so runtime transformations need no AST. */
+typedef struct sxml_xslt_invocation_manifest {
+    sxml_allocator allocator;
+    sxml_xslt_invocation_mode_entry default_mode;
+    sxml_xslt_invocation_mode_entry unnamed_mode;
+    sxml_xslt_invocation_mode_entry *named_modes;
+    size_t named_mode_count;
+    sxml_xslt_invocation_template_entry *templates;
+    size_t template_count;
+    sxml_xslt_invocation_function_entry *functions;
+    size_t function_count;
+    sxml_ir_function_index unknown_template_entry;
+    sxml_ir_function_index unknown_mode_entry;
+    sxml_ir_function_index unknown_function_entry;
+} sxml_xslt_invocation_manifest;
+
+/* Releases the arrays owned by manifest and zeroes it. Safe on a zeroed value. */
+void sxml_xslt_invocation_manifest_release(sxml_xslt_invocation_manifest *manifest);
+
+/* True when named mode is eligible as an initial mode of the top-level package. */
+bool sxml_xslt_lowering_is_eligible_initial_mode(const sxml_xslt_lowering *lowering,
+                                                 sxml_name_identifier mode_name);
+
+/* True when the principal module's default mode is the unnamed mode; otherwise
+   writes the default mode's name to *default_mode_name (when non-NULL). */
+bool sxml_xslt_lowering_default_mode_is_unnamed(const sxml_xslt_lowering *lowering,
+                                                sxml_name_identifier *default_mode_name);
+
+typedef struct sxml_xslt_mode_streaming_verdict {
+    bool streams_source;
+} sxml_xslt_mode_streaming_verdict;
+
+/* Writes whether the initial mode of invocation streams its principal source. */
+SXML_NODISCARD sxml_status sxml_xslt_lowering_mode_streams_source(
+    const sxml_xslt_lowering *lowering, const sxml_xslt_invocation *invocation,
+    sxml_xslt_mode_streaming_verdict *verdict);
+
+enum { SXML_INITIAL_FUNCTION_MAXIMUM_ARITY = 32 };
+
+/* True when an xsl:function of function_name is public or final in the top-level package. */
+bool sxml_xslt_lowering_is_public_function(const sxml_xslt_lowering *lowering,
+                                           sxml_name_identifier function_name);
 
 /*
  * Lowers the stylesheet's templates and modes and, as the main function of

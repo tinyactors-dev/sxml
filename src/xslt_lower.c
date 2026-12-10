@@ -2341,15 +2341,19 @@ static invocation_choice choose_invocation(const sxml_xslt_lowering_request *req
     return choice;
 }
 
-/* Lowers the invocation as the main function. */
+/* Lowers one invocation as an entry function (function 1 when target_function
+   is 0 and reuse_main is true, else a newly added function). */
 typedef struct main_request {
     const sxml_xslt_lowering *lowering;
     sxml_xslt_invocation invocation;
+    sxml_ir_function_index target_function;
+    uint32_t module_number;
     bool builds_result_document;
     bool streams_result_document;
 } main_request;
 
-static sxml_status lower_main_function(sxml_xpath_lowerer *lowerer, const main_request *request) {
+static sxml_status lower_entry_function(sxml_xpath_lowerer *lowerer, const main_request *request,
+                                        sxml_ir_function_index *entry_function) {
     sxml_type_identifier signature = {0};
     sxml_status status = sxml_xpath_lowerer_register_signature(
         lowerer,
@@ -2358,20 +2362,29 @@ static sxml_status lower_main_function(sxml_xpath_lowerer *lowerer, const main_r
             .result_type = {.item_type = sxml_builtin_type_identifier(SXML_TYPE_ITEM),
                             .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE}},
         &signature);
-    sxml_ir_function_index main_function = {.value = 1};
+    sxml_ir_function_index target = request->target_function;
     if (status == SXML_STATUS_OK) {
-        /* Function 1 was added before the templates (the main function). */
-        sxml_ir_function_replacement replacement = {
-            .index = main_function,
-            .function = *sxml_ir_unit_get_function(lowerer->unit, main_function)};
-        replacement.function.signature = signature;
-        status = sxml_ir_unit_replace_function(lowerer->unit, &replacement);
+        if (target.value == 0) {
+            status = sxml_ir_unit_add_function(
+                lowerer->unit,
+                &(sxml_ir_function){.signature = signature,
+                                    .parameter_count = 0,
+                                    .module_number = request->module_number},
+                &target);
+        } else {
+            sxml_ir_function_replacement replacement = {
+                .index = target,
+                .function = *sxml_ir_unit_get_function(lowerer->unit, target)};
+            replacement.function.signature = signature;
+            replacement.function.module_number = request->module_number;
+            status = sxml_ir_unit_replace_function(lowerer->unit, &replacement);
+        }
     }
     if (status != SXML_STATUS_OK) {
         return status;
     }
     sxml_xpath_lowering_function_frame function_frame = {
-        .function = {.function_index = main_function,
+        .function = {.function_index = target,
                      .function_level = 0,
                      .slot_count = 0,
                      .captures = NULL,
@@ -2446,12 +2459,15 @@ static sxml_status lower_main_function(sxml_xpath_lowerer *lowerer, const main_r
         return status;
     }
     sxml_ir_function_replacement replacement = {
-        .index = main_function,
-        .function = *sxml_ir_unit_get_function(lowerer->unit, main_function)};
+        .index = target, .function = *sxml_ir_unit_get_function(lowerer->unit, target)};
     replacement.function.body = body;
     replacement.function.slot_count = function_frame.function.slot_count;
     replacement.function.focus = function_frame.focus.slots;
-    return sxml_ir_unit_replace_function(lowerer->unit, &replacement);
+    status = sxml_ir_unit_replace_function(lowerer->unit, &replacement);
+    if (status == SXML_STATUS_OK && entry_function != NULL) {
+        *entry_function = target;
+    }
+    return status;
 }
 
 /* ------------------------------------------------ Invocation globals */
@@ -2466,7 +2482,7 @@ static sxml_status lower_main_function(sxml_xpath_lowerer *lowerer, const main_r
  * an initial function (no default), and the URI of a streamed principal
  * source (D228).
  */
-enum { SXML_INVOCATION_GLOBAL_MAXIMUM_COUNT = 4 };
+enum { SXML_INVOCATION_GLOBAL_MAXIMUM_COUNT = 5 };
 
 typedef struct invocation_globals {
     sxml_name_identifier names[SXML_INVOCATION_GLOBAL_MAXIMUM_COUNT];
@@ -2645,6 +2661,534 @@ static sxml_status add_invocation_globals(sxml_xpath_lowerer *lowerer,
     return status;
 }
 
+void sxml_xslt_invocation_manifest_release(sxml_xslt_invocation_manifest *manifest) {
+    if (manifest == NULL) {
+        return;
+    }
+    sxml_allocator_release(manifest->allocator, manifest->named_modes);
+    sxml_allocator_release(manifest->allocator, manifest->templates);
+    sxml_allocator_release(manifest->allocator, manifest->functions);
+    memset(manifest, 0, sizeof(*manifest));
+}
+
+typedef struct manifest_atoms {
+    sxml_ir_atom template_parameters;
+    sxml_ir_atom tunnel_parameters;
+    sxml_ir_atom initial_match_selection;
+    sxml_ir_atom streamed_source;
+    sxml_ir_atom function_arguments;
+} manifest_atoms;
+
+static sxml_status plan_manifest_globals(const sxml_xslt_lowering *lowering,
+                                         invocation_globals *globals, manifest_atoms *atoms) {
+    sxml_xpath_lowerer *lowerer = lowering->lowerer;
+    const size_t stylesheet_global_count = lowering->global_count;
+    globals->global_count = 0;
+    globals->first_number =
+        (uint32_t)(stylesheet_global_count > 0 ? stylesheet_global_count + 2U : 1U);
+    sxml_status status = plan_invocation_global(
+        (invocation_global_request){.lowerer = lowerer,
+                                    .local_name = SXML_XSLT_INVOCATION_TEMPLATE_PARAMETERS,
+                                    .has_empty_map_default = true},
+        globals, &atoms->template_parameters);
+    if (status == SXML_STATUS_OK) {
+        status = plan_invocation_global(
+            (invocation_global_request){.lowerer = lowerer,
+                                        .local_name = SXML_XSLT_INVOCATION_TUNNEL_PARAMETERS,
+                                        .has_empty_map_default = true},
+            globals, &atoms->tunnel_parameters);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = plan_invocation_global(
+            (invocation_global_request){.lowerer = lowerer,
+                                        .local_name = SXML_XSLT_INVOCATION_INITIAL_MATCH_SELECTION,
+                                        .has_empty_map_default = false},
+            globals, &atoms->initial_match_selection);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = plan_invocation_global(
+            (invocation_global_request){.lowerer = lowerer,
+                                        .local_name = SXML_XSLT_INVOCATION_STREAMED_SOURCE,
+                                        .has_empty_map_default = false},
+            globals, &atoms->streamed_source);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = plan_invocation_global(
+            (invocation_global_request){.lowerer = lowerer,
+                                        .local_name = SXML_XSLT_INVOCATION_FUNCTION_ARGUMENTS,
+                                        .has_empty_map_default = false},
+            globals, &atoms->function_arguments);
+    }
+    return status;
+}
+
+typedef struct mode_lowering_request {
+    const sxml_xslt_lowering *lowering;
+    const manifest_atoms *atoms;
+    sxml_name_identifier mode_name;
+    sxml_ir_function_index focused_target;
+    bool selects_unnamed_mode;
+} mode_lowering_request;
+
+static sxml_status lower_mode_entry(sxml_xpath_lowerer *lowerer,
+                                    const mode_lowering_request *request,
+                                    sxml_xslt_invocation_mode_entry *entry) {
+    memset(entry, 0, sizeof(*entry));
+    entry->mode_name = request->mode_name;
+    const sxml_xslt_invocation focused = {
+        .initial_mode = request->mode_name,
+        .selects_unnamed_mode = request->selects_unnamed_mode,
+        .template_parameters = request->atoms->template_parameters,
+        .tunnel_parameters = request->atoms->tunnel_parameters};
+    sxml_xslt_mode_streaming_verdict verdict = {.streams_source = false};
+    sxml_status status =
+        sxml_xslt_lowering_mode_streams_source(request->lowering, &focused, &verdict);
+    entry->streams_source = verdict.streams_source;
+    if (status == SXML_STATUS_OK) {
+        status = lower_entry_function(lowerer,
+                                      &(main_request){.lowering = request->lowering,
+                                                      .invocation = focused,
+                                                      .target_function = request->focused_target},
+                                      &entry->focused_entry);
+    }
+    if (status == SXML_STATUS_OK) {
+        sxml_xslt_invocation selection = focused;
+        selection.initial_match_selection = request->atoms->initial_match_selection;
+        status = lower_entry_function(
+            lowerer, &(main_request){.lowering = request->lowering, .invocation = selection},
+            &entry->selection_entry);
+    }
+    if (status == SXML_STATUS_OK) {
+        sxml_xslt_invocation streamed = focused;
+        streamed.streamed_source = request->atoms->streamed_source;
+        status = lower_entry_function(
+            lowerer, &(main_request){.lowering = request->lowering, .invocation = streamed},
+            &entry->streamed_source_entry);
+    }
+    if (status == SXML_STATUS_OK) {
+        sxml_xslt_invocation streamed_result = focused;
+        streamed_result.streamed_source = request->atoms->streamed_source;
+        status = lower_entry_function(lowerer,
+                                      &(main_request){.lowering = request->lowering,
+                                                      .invocation = streamed_result,
+                                                      .streams_result_document = true},
+                                      &entry->streamed_result_entry);
+    }
+    return status;
+}
+
+typedef struct name_collector {
+    sxml_allocator allocator;
+    sxml_name_identifier *names;
+    size_t count;
+    size_t capacity;
+} name_collector;
+
+static sxml_status append_unique_name(name_collector *collector, sxml_name_identifier name) {
+    if (name.index == 0) {
+        return SXML_STATUS_OK;
+    }
+    for (size_t name_index = 0; name_index < collector->count; name_index += 1) {
+        if (collector->names[name_index].index == name.index) {
+            return SXML_STATUS_OK;
+        }
+    }
+    if (collector->count == collector->capacity) {
+        const size_t next_capacity = collector->capacity == 0 ? 8U : collector->capacity * 2U;
+        void *memory = NULL;
+        const sxml_status status = sxml_allocator_allocate_array(
+            collector->allocator,
+            (sxml_array_allocation_request){.element_count = next_capacity,
+                                            .element_size = sizeof(sxml_name_identifier),
+                                            .element_alignment = alignof(sxml_name_identifier)},
+            &memory);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (collector->count > 0) {
+            memcpy(memory, collector->names, collector->count * sizeof(sxml_name_identifier));
+        }
+        sxml_allocator_release(collector->allocator, collector->names);
+        collector->names = memory;
+        collector->capacity = next_capacity;
+    }
+    collector->names[collector->count] = name;
+    collector->count += 1;
+    return SXML_STATUS_OK;
+}
+
+typedef struct function_signature_key {
+    sxml_name_identifier name;
+    uint32_t arity;
+} function_signature_key;
+
+typedef struct function_collector {
+    sxml_allocator allocator;
+    function_signature_key *keys;
+    size_t count;
+    size_t capacity;
+} function_collector;
+
+static sxml_status append_unique_function(function_collector *collector,
+                                          function_signature_key key) {
+    if (key.name.index == 0 || key.arity > SXML_INITIAL_FUNCTION_MAXIMUM_ARITY) {
+        return SXML_STATUS_OK;
+    }
+    for (size_t key_index = 0; key_index < collector->count; key_index += 1) {
+        if (collector->keys[key_index].name.index == key.name.index &&
+            collector->keys[key_index].arity == key.arity) {
+            return SXML_STATUS_OK;
+        }
+    }
+    if (collector->count == collector->capacity) {
+        const size_t next_capacity = collector->capacity == 0 ? 8U : collector->capacity * 2U;
+        void *memory = NULL;
+        const sxml_status status = sxml_allocator_allocate_array(
+            collector->allocator,
+            (sxml_array_allocation_request){.element_count = next_capacity,
+                                            .element_size = sizeof(function_signature_key),
+                                            .element_alignment = alignof(function_signature_key)},
+            &memory);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (collector->count > 0) {
+            memcpy(memory, collector->keys, collector->count * sizeof(function_signature_key));
+        }
+        sxml_allocator_release(collector->allocator, collector->keys);
+        collector->keys = memory;
+        collector->capacity = next_capacity;
+    }
+    collector->keys[collector->count] = key;
+    collector->count += 1;
+    return SXML_STATUS_OK;
+}
+
+typedef struct manifest_lowering_request {
+    const sxml_xslt_lowering *lowering;
+    const manifest_atoms *atoms;
+} manifest_lowering_request;
+
+static sxml_status lower_manifest_named_modes(sxml_xpath_lowerer *lowerer,
+                                              const manifest_lowering_request *request,
+                                              sxml_xslt_invocation_manifest *manifest) {
+    const sxml_xslt_lowering *lowering = request->lowering;
+    const sxml_xslt_ast *ast = lowering->ast;
+    sxml_name_identifier default_mode_name = {.index = 0};
+    const bool default_is_unnamed =
+        sxml_xslt_lowering_default_mode_is_unnamed(lowering, &default_mode_name);
+    name_collector candidates = {.allocator = lowerer->allocator};
+    sxml_status status = SXML_STATUS_OK;
+    if (!default_is_unnamed &&
+        sxml_xslt_lowering_is_eligible_initial_mode(lowering, default_mode_name)) {
+        status = append_unique_name(&candidates, default_mode_name);
+    }
+    for (uint32_t node_number = 1; status == SXML_STATUS_OK && node_number < ast->node_count;
+         node_number += 1) {
+        const sxml_xslt_ast_node_index node_index = {.value = node_number};
+        const sxml_xslt_ast_kind kind = sxml_xslt_ast_get_node(ast, node_index)->kind;
+        if (kind == SXML_XSLT_AST_KIND_MODE) {
+            const sxml_xslt_ast_attribute *name = sxml_xslt_ast_get_attribute(
+                ast, sxml_xslt_ast_find_attribute(
+                         ast, (sxml_xslt_ast_attribute_query){
+                                  .node = node_index, .kind = SXML_XSLT_AST_ATTRIBUTE_NAME}));
+            if (name->value.kind == SXML_XSLT_AST_VALUE_KIND_NAME &&
+                sxml_xslt_lowering_is_eligible_initial_mode(lowering, name->value.payload.name)) {
+                status = append_unique_name(&candidates, name->value.payload.name);
+            }
+        } else if (kind == SXML_XSLT_AST_KIND_TEMPLATE) {
+            const sxml_xslt_ast_attribute *mode = sxml_xslt_ast_get_attribute(
+                ast, sxml_xslt_ast_find_attribute(
+                         ast, (sxml_xslt_ast_attribute_query){
+                                  .node = node_index, .kind = SXML_XSLT_AST_ATTRIBUTE_MODE}));
+            if (mode->value.kind == SXML_XSLT_AST_VALUE_KIND_NAME_LIST) {
+                const sxml_xslt_ast_name_token_view tokens =
+                    sxml_xslt_ast_get_name_tokens(ast, mode->value.payload.name_tokens);
+                for (size_t token_index = 0;
+                     status == SXML_STATUS_OK && token_index < tokens.name_token_count;
+                     token_index += 1) {
+                    const sxml_xslt_ast_name_token token = tokens.name_tokens[token_index];
+                    if (token.kind == SXML_XSLT_AST_NAME_TOKEN_KIND_NAME &&
+                        sxml_xslt_lowering_is_eligible_initial_mode(lowering, token.name)) {
+                        status = append_unique_name(&candidates, token.name);
+                    }
+                }
+            }
+        }
+    }
+    if (status == SXML_STATUS_OK && candidates.count > 0) {
+        void *memory = NULL;
+        status = sxml_allocator_allocate_array(
+            manifest->allocator,
+            (sxml_array_allocation_request){
+                .element_count = candidates.count,
+                .element_size = sizeof(sxml_xslt_invocation_mode_entry),
+                .element_alignment = alignof(sxml_xslt_invocation_mode_entry)},
+            &memory);
+        if (status == SXML_STATUS_OK) {
+            manifest->named_modes = memory;
+            manifest->named_mode_count = candidates.count;
+            for (size_t mode_index = 0;
+                 status == SXML_STATUS_OK && mode_index < candidates.count; mode_index += 1) {
+                const sxml_name_identifier mode_name = candidates.names[mode_index];
+                if (!default_is_unnamed && mode_name.index == default_mode_name.index) {
+                    manifest->named_modes[mode_index] = manifest->default_mode;
+                    manifest->named_modes[mode_index].mode_name = mode_name;
+                } else {
+                    status = lower_mode_entry(lowerer,
+                                              &(mode_lowering_request){
+                                                  .lowering = lowering,
+                                                  .atoms = request->atoms,
+                                                  .mode_name = mode_name,
+                                                  .focused_target = {0},
+                                                  .selects_unnamed_mode = false},
+                                              &manifest->named_modes[mode_index]);
+                }
+            }
+        }
+    }
+    sxml_allocator_release(lowerer->allocator, candidates.names);
+    return status;
+}
+
+static sxml_status lower_manifest_templates(sxml_xpath_lowerer *lowerer,
+                                            const manifest_lowering_request *request,
+                                            sxml_xslt_invocation_manifest *manifest) {
+    const sxml_xslt_lowering *lowering = request->lowering;
+    const sxml_xslt_ast *ast = lowering->ast;
+    name_collector candidates = {.allocator = lowerer->allocator};
+    sxml_status status = SXML_STATUS_OK;
+    for (uint32_t node_number = 1; status == SXML_STATUS_OK && node_number < ast->node_count;
+         node_number += 1) {
+        const sxml_xslt_ast_node_index node_index = {.value = node_number};
+        if (sxml_xslt_ast_get_node(ast, node_index)->kind != SXML_XSLT_AST_KIND_TEMPLATE) {
+            continue;
+        }
+        const sxml_xslt_ast_attribute *name = sxml_xslt_ast_get_attribute(
+            ast, sxml_xslt_ast_find_attribute(
+                     ast, (sxml_xslt_ast_attribute_query){.node = node_index,
+                                                          .kind = SXML_XSLT_AST_ATTRIBUTE_NAME}));
+        if (name->value.kind != SXML_XSLT_AST_VALUE_KIND_NAME) {
+            continue;
+        }
+        const sxml_xslt_component_reference reference = {
+            .component_kind = SXML_XSLT_COMPONENT_KIND_TEMPLATE,
+            .component_name = name->value.payload.name,
+            .arity = 0,
+            .package = 1};
+        const sxml_xslt_visibility visibility =
+            sxml_xslt_package_get_reference_visibility(lowering, &reference);
+        const sxml_xslt_component_binding binding = sxml_xslt_package_bind(lowering, &reference);
+        if (binding.declaration.value != 0 &&
+            (visibility == SXML_XSLT_VISIBILITY_PUBLIC ||
+             visibility == SXML_XSLT_VISIBILITY_FINAL)) {
+            status = append_unique_name(&candidates, name->value.payload.name);
+        }
+    }
+    if (status == SXML_STATUS_OK && candidates.count > 0) {
+        void *memory = NULL;
+        status = sxml_allocator_allocate_array(
+            manifest->allocator,
+            (sxml_array_allocation_request){
+                .element_count = candidates.count,
+                .element_size = sizeof(sxml_xslt_invocation_template_entry),
+                .element_alignment = alignof(sxml_xslt_invocation_template_entry)},
+            &memory);
+        if (status == SXML_STATUS_OK) {
+            manifest->templates = memory;
+            manifest->template_count = candidates.count;
+            for (size_t template_index = 0;
+                 status == SXML_STATUS_OK && template_index < candidates.count;
+                 template_index += 1) {
+                const sxml_name_identifier template_name = candidates.names[template_index];
+                const sxml_xslt_component_binding binding = sxml_xslt_package_bind(
+                    lowering, &(sxml_xslt_component_reference){
+                                  .component_kind = SXML_XSLT_COMPONENT_KIND_TEMPLATE,
+                                  .component_name = template_name,
+                                  .arity = 0,
+                                  .package = 1});
+                manifest->templates[template_index].template_name = template_name;
+                status = lower_entry_function(
+                    lowerer,
+                    &(main_request){
+                        .lowering = lowering,
+                        .invocation = {.template_node = binding.declaration,
+                                       .template_parameters = request->atoms->template_parameters,
+                                       .tunnel_parameters = request->atoms->tunnel_parameters},
+                        .target_function = {0},
+                        .module_number =
+                            sxml_xslt_lowering_module_of_node(lowering, binding.declaration)},
+                    &manifest->templates[template_index].entry_function);
+            }
+        }
+    }
+    sxml_allocator_release(lowerer->allocator, candidates.names);
+    return status;
+}
+
+static sxml_status lower_manifest_functions(sxml_xpath_lowerer *lowerer,
+                                            const manifest_lowering_request *request,
+                                            sxml_xslt_invocation_manifest *manifest) {
+    const sxml_xslt_lowering *lowering = request->lowering;
+    const sxml_xslt_ast *ast = lowering->ast;
+    const sxml_xslt_ast_node *root = sxml_xslt_ast_get_node(
+        ast, sxml_xslt_ast_get_module(ast, (sxml_xslt_ast_module_index){.value = 1})->root);
+    if (root->static_context.value >= lowering->static_context_count) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_function_table root_table =
+        lowering->static_contexts[root->static_context.value].function_table;
+    function_collector candidates = {.allocator = lowerer->allocator};
+    sxml_status status = SXML_STATUS_OK;
+    for (uint32_t node_number = 1; status == SXML_STATUS_OK && node_number < ast->node_count;
+         node_number += 1) {
+        const sxml_xslt_ast_node_index node_index = {.value = node_number};
+        const sxml_xslt_ast_node *node = sxml_xslt_ast_get_node(ast, node_index);
+        if (node->kind != SXML_XSLT_AST_KIND_FUNCTION) {
+            continue;
+        }
+        const sxml_xslt_ast_attribute *name = sxml_xslt_ast_get_attribute(
+            ast, sxml_xslt_ast_find_attribute(
+                     ast, (sxml_xslt_ast_attribute_query){.node = node_index,
+                                                          .kind = SXML_XSLT_AST_ATTRIBUTE_NAME}));
+        if (name->value.kind != SXML_XSLT_AST_VALUE_KIND_NAME ||
+            !sxml_xslt_lowering_is_public_function(lowering, name->value.payload.name)) {
+            continue;
+        }
+        uint32_t minimum_arity = 0;
+        uint32_t maximum_arity = 0;
+        for (sxml_xslt_ast_node_index child = node->first_child; child.value != 0;
+             child = sxml_xslt_ast_get_node(ast, child)->next_sibling) {
+            if (sxml_xslt_ast_get_node(ast, child)->kind != SXML_XSLT_AST_KIND_PARAM) {
+                continue;
+            }
+            const sxml_xslt_ast_attribute *required = sxml_xslt_ast_get_attribute(
+                ast, sxml_xslt_ast_find_attribute(
+                         ast, (sxml_xslt_ast_attribute_query){
+                                  .node = child, .kind = SXML_XSLT_AST_ATTRIBUTE_REQUIRED}));
+            const bool is_required = required->value.kind != SXML_XSLT_AST_VALUE_KIND_BOOLEAN ||
+                                     required->value.payload.is_true;
+            minimum_arity += is_required ? 1U : 0U;
+            maximum_arity += 1U;
+        }
+        for (uint32_t arity = minimum_arity;
+             status == SXML_STATUS_OK && arity <= maximum_arity &&
+             arity <= SXML_INITIAL_FUNCTION_MAXIMUM_ARITY;
+             arity += 1) {
+            sxml_function_entry found = {.entry_kind = SXML_FUNCTION_ENTRY_KIND_NONE};
+            status = sxml_xpath_find_function(
+                root_table,
+                &(sxml_function_query){.function_name = name->value.payload.name, .arity = arity},
+                &found);
+            if (status == SXML_STATUS_OK &&
+                found.entry_kind == SXML_FUNCTION_ENTRY_KIND_IR_FUNCTION) {
+                status = append_unique_function(
+                    &candidates,
+                    (function_signature_key){.name = name->value.payload.name, .arity = arity});
+            }
+        }
+    }
+    if (status == SXML_STATUS_OK && candidates.count > 0) {
+        void *memory = NULL;
+        status = sxml_allocator_allocate_array(
+            manifest->allocator,
+            (sxml_array_allocation_request){
+                .element_count = candidates.count,
+                .element_size = sizeof(sxml_xslt_invocation_function_entry),
+                .element_alignment = alignof(sxml_xslt_invocation_function_entry)},
+            &memory);
+        if (status == SXML_STATUS_OK) {
+            manifest->functions = memory;
+            manifest->function_count = candidates.count;
+            for (size_t function_index = 0;
+                 status == SXML_STATUS_OK && function_index < candidates.count;
+                 function_index += 1) {
+                const function_signature_key key = candidates.keys[function_index];
+                manifest->functions[function_index].function_name = key.name;
+                manifest->functions[function_index].arity = key.arity;
+                status = lower_entry_function(
+                    lowerer,
+                    &(main_request){
+                        .lowering = lowering,
+                        .invocation = {.initial_function = key.name,
+                                       .function_arity = key.arity,
+                                       .function_arguments = request->atoms->function_arguments},
+                        .target_function = {0}},
+                    &manifest->functions[function_index].entry_function);
+            }
+        }
+    }
+    sxml_allocator_release(lowerer->allocator, candidates.keys);
+    return status;
+}
+
+static sxml_status lower_manifest_entries(sxml_xpath_lowerer *lowerer,
+                                          const manifest_lowering_request *request,
+                                          sxml_xslt_invocation_manifest *manifest) {
+    memset(manifest, 0, sizeof(*manifest));
+    manifest->allocator = lowerer->allocator;
+    const sxml_xslt_lowering *lowering = request->lowering;
+    sxml_status status = lower_mode_entry(lowerer,
+                                          &(mode_lowering_request){
+                                              .lowering = lowering,
+                                              .atoms = request->atoms,
+                                              .mode_name = {.index = 0},
+                                              .focused_target = {.value = 1},
+                                              .selects_unnamed_mode = false},
+                                          &manifest->default_mode);
+    if (status == SXML_STATUS_OK) {
+        if (sxml_xslt_lowering_default_mode_is_unnamed(lowering, NULL)) {
+            manifest->unnamed_mode = manifest->default_mode;
+        } else {
+            status = lower_mode_entry(lowerer,
+                                      &(mode_lowering_request){
+                                          .lowering = lowering,
+                                          .atoms = request->atoms,
+                                          .mode_name = {.index = 0},
+                                          .focused_target = {0},
+                                          .selects_unnamed_mode = true},
+                                      &manifest->unnamed_mode);
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = lower_manifest_named_modes(lowerer, request, manifest);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = lower_manifest_templates(lowerer, request, manifest);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = lower_manifest_functions(lowerer, request, manifest);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = lower_entry_function(
+            lowerer,
+            &(main_request){.lowering = lowering,
+                            .invocation = {.is_unknown_template = true},
+                            .target_function = {0}},
+            &manifest->unknown_template_entry);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = lower_entry_function(
+            lowerer,
+            &(main_request){.lowering = lowering,
+                            .invocation = {.is_unknown_mode = true},
+                            .target_function = {0}},
+            &manifest->unknown_mode_entry);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = lower_entry_function(
+            lowerer,
+            &(main_request){.lowering = lowering,
+                            .invocation = {.is_unknown_function = true},
+                            .target_function = {0}},
+            &manifest->unknown_function_entry);
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_xslt_invocation_manifest_release(manifest);
+    }
+    return status;
+}
+
 /* Lowers into new_unit with a lowerer in caller memory. */
 /* 2.4.4 with packages (3.4.5): the initial template is the named template
    the top-level package binds the name to, when it is public or final
@@ -2723,7 +3267,8 @@ static sxml_status lower_into_unit(const unit_lowering *work) {
                                    .kept_asts = NULL,
                                    .packages = NULL,
                                    .stream_plan = NULL,
-                                   .error_collector = request->error_collector};
+                                   .error_collector = request->error_collector,
+                                   .manifest = request->manifest};
     sxml_xslt_kept_asts kept_asts = {
         .allocator = lowerer->allocator, .asts = NULL, .ast_count = 0, .ast_capacity = 0};
     lowering.kept_asts = &kept_asts;
@@ -2784,20 +3329,37 @@ static sxml_status lower_into_unit(const unit_lowering *work) {
         status = sxml_xslt_lower_components(&lowering);
     }
     sxml_xslt_invocation invocation = work->invocation;
-    if (status == SXML_STATUS_OK) {
-        bind_initial_template(&lowering, request, &invocation);
-    }
     invocation_globals globals = {.global_count = 0, .first_number = 0};
-    if (status == SXML_STATUS_OK) {
-        status = plan_invocation_globals(
-            &(invocation_plan){.lowering = &lowering, .request = request}, &invocation, &globals);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = lower_main_function(
-            lowerer, &(main_request){.lowering = &lowering,
-                                     .invocation = invocation,
-                                     .builds_result_document = request->builds_result_document,
-                                     .streams_result_document = request->streams_result_document});
+    if (request->manifest != NULL) {
+        manifest_atoms atoms;
+        memset(&atoms, 0, sizeof(atoms));
+        if (status == SXML_STATUS_OK) {
+            status = plan_manifest_globals(&lowering, &globals, &atoms);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = lower_manifest_entries(
+                lowerer, &(manifest_lowering_request){.lowering = &lowering, .atoms = &atoms},
+                request->manifest);
+        }
+    } else {
+        if (status == SXML_STATUS_OK) {
+            bind_initial_template(&lowering, request, &invocation);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = plan_invocation_globals(
+                &(invocation_plan){.lowering = &lowering, .request = request}, &invocation,
+                &globals);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = lower_entry_function(
+                lowerer,
+                &(main_request){.lowering = &lowering,
+                                .invocation = invocation,
+                                .target_function = {.value = 1},
+                                .builds_result_document = request->builds_result_document,
+                                .streams_result_document = request->streams_result_document},
+                NULL);
+        }
     }
     if (status == SXML_STATUS_OK) {
         /* While the templates are there (a key's sequence constructor may
@@ -2920,12 +3482,14 @@ sxml_status sxml_xslt_lower_initial_template(const sxml_xslt_lowering_request *r
         }
     }
     if (status != SXML_STATUS_OK) {
+        sxml_xslt_invocation_manifest_release(request->manifest);
         sxml_ir_unit_release(new_unit);
         return status;
     }
     sxml_ir_unit_seal(new_unit);
     status = sxml_ir_compile_register_plan(new_unit);
     if (status != SXML_STATUS_OK) {
+        sxml_xslt_invocation_manifest_release(request->manifest);
         sxml_ir_unit_release(new_unit);
         return status;
     }

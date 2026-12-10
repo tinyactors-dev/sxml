@@ -62,10 +62,10 @@ struct sxml_xslt_stylesheet {
     /* The allocator of sxml_xslt_stylesheet_create, which destroy frees the
        stylesheet with; the null allocator after initialize. */
     sxml_allocator creating_allocator;
-    /* Sealed; owned. Kept for invocations the compiled unit is not. */
-    sxml_xslt_ast *ast;
-    /* Sealed; one reference: apply-templates in the default mode. */
+    /* Sealed; one reference holding every entry function of manifest. */
     sxml_ir_unit *unit;
+    /* Compiled invocation dispatch table (zero AST retained at runtime). */
+    sxml_xslt_invocation_manifest manifest;
     /* Owned (D156). */
     sxml_xslt_stylesheet_outputs *outputs;
     /* The XSLT library parts, the dynamic context's function table. */
@@ -243,24 +243,6 @@ static sxml_status sxml_principal_module_find(
 /* --------------------------------------------------------------- Lowering */
 
 /* An invocation of a transformation, as the lowering takes it. */
-typedef struct sxml_unit_invocation {
-    const sxml_xslt_stylesheet *stylesheet;
-    sxml_name_identifier initial_template;
-    sxml_name_identifier initial_mode;
-    sxml_name_identifier initial_function;
-    uint32_t initial_function_arity;
-    bool applies_templates;
-    bool selects_unnamed_mode;
-    bool has_initial_match_selection;
-    /* D228: the initial match selection is a streamed principal source. */
-    bool has_streamed_source;
-    /* D231: the principal result goes to the principal stream. */
-    bool streams_result_document;
-    sxml_error_record *error_record;
-    /* NULL, or the errors a compilation collects (D320). */
-    sxml_xslt_error_collector *error_collector;
-} sxml_unit_invocation;
-
 /* xsl:initial-template, interned (2.4.4: the default initial template). */
 static sxml_status sxml_initial_template_name(sxml_processor *processor,
                                               sxml_name_identifier *name) {
@@ -270,35 +252,6 @@ static sxml_status sxml_initial_template_name(sxml_processor *processor,
                                  sxml_well_known_namespace_identifier(SXML_NAMESPACE_XSLT),
                              .local_name = SXML_BYTE_VIEW_FROM_LITERAL("initial-template")},
         name);
-}
-
-/* Lowers the stylesheet for one invocation into a sealed unit, owned. The
-   main function returns the raw result: the result writer delivers it. */
-static sxml_status sxml_xslt_lower_invocation(const sxml_unit_invocation *invocation,
-                                              sxml_ir_unit **unit) {
-    const sxml_xslt_stylesheet *stylesheet = invocation->stylesheet;
-    return sxml_xslt_lower_initial_template(
-        &(sxml_xslt_lowering_request){.ast = stylesheet->ast,
-                                      .processor = stylesheet->processor,
-                                      .template_node = {.value = 0},
-                                      .initial_template = invocation->initial_template,
-                                      .applies_templates = invocation->applies_templates,
-                                      .initial_mode = invocation->initial_mode,
-                                      .selects_unnamed_mode = invocation->selects_unnamed_mode,
-                                      .initial_function = invocation->initial_function,
-                                      .initial_function_arity =
-                                          invocation->initial_function_arity,
-                                      .has_initial_match_selection =
-                                          invocation->has_initial_match_selection,
-                                      .has_streamed_source = invocation->has_streamed_source,
-                                      .reads_invocation_parameters = true,
-                                      .builds_result_document = false,
-                                      .streams_result_document =
-                                          invocation->streams_result_document,
-                                      .maximum_expression_count = 0,
-                                      .error_record = invocation->error_record,
-                                      .error_collector = invocation->error_collector},
-        unit);
 }
 
 /* ------------------------------------------------------------- Compiling */
@@ -346,10 +299,9 @@ static void sxml_stylesheet_release(sxml_xslt_stylesheet *stylesheet) {
     sxml_xslt_stylesheet_outputs_destroy(stylesheet->outputs);
     stylesheet->outputs = NULL;
     sxml_xslt_whitespace_rules_release(&stylesheet->whitespace_rules);
+    sxml_xslt_invocation_manifest_release(&stylesheet->manifest);
     sxml_ir_unit_release(stylesheet->unit);
     stylesheet->unit = NULL;
-    sxml_xslt_ast_destroy(stylesheet->ast);
-    stylesheet->ast = NULL;
 }
 
 /* 3.4.3: a principal module asked for as a package must be one: an
@@ -382,6 +334,8 @@ static sxml_status sxml_check_package(const sxml_xslt_stylesheet_configuration *
    everything a stylesheet's configuration gives besides its module. */
 typedef struct sxml_ast_compilation {
     sxml_processor *processor;
+    /* Sealed AST; borrowed for compilation and destroyed by the caller. */
+    sxml_xslt_ast *ast;
     /* The host's in-scope schemas (3.13; D179). */
     sxml_schema_view host_schemas;
     /* Retained by the compiled stylesheet. */
@@ -393,29 +347,28 @@ typedef struct sxml_ast_compilation {
     sxml_xslt_error_collector *error_collector;
 } sxml_ast_compilation;
 
-/* Compiles the sealed AST in compiled->ast: the in-scope schemas,
-   lowering, the outputs; on failure the caller releases compiled. */
+/* Compiles the sealed AST in compilation->ast: the in-scope schemas,
+   multi-entry lowering, outputs, and whitespace rules; on failure the
+   caller releases compiled and destroys the AST. */
 static sxml_status sxml_xslt_compile_ast(const sxml_ast_compilation *compilation,
                                          sxml_xslt_stylesheet *compiled) {
     sxml_processor *processor = compilation->processor;
+    sxml_xslt_ast *ast = compilation->ast;
     /* 3.13: the in-scope schemas, before anything resolves a type. */
     sxml_status status = sxml_xslt_import_schemas(&(sxml_xslt_schema_request){
-        .ast = compiled->ast,
+        .ast = ast,
         .processor = processor,
         .host_schemas = compilation->host_schemas,
         .error_record = compilation->error_record});
     if (status == SXML_STATUS_OK) {
-        status = sxml_xslt_lower_invocation(
-            &(sxml_unit_invocation){.stylesheet = compiled,
-                                    .initial_template = {.index = 0},
-                                    .initial_mode = {.index = 0},
-                                    .initial_function = {.index = 0},
-                                    .initial_function_arity = 0,
-                                    .applies_templates = true,
-                                    .selects_unnamed_mode = false,
-                                    .has_initial_match_selection = false,
-                                    .error_record = compilation->error_record,
-                                    .error_collector = compilation->error_collector},
+        status = sxml_xslt_lower_initial_template(
+            &(sxml_xslt_lowering_request){.ast = ast,
+                                          .processor = processor,
+                                          .applies_templates = true,
+                                          .reads_invocation_parameters = true,
+                                          .error_record = compilation->error_record,
+                                          .error_collector = compilation->error_collector,
+                                          .manifest = &compiled->manifest},
             &compiled->unit);
     }
     if (status == SXML_STATUS_OK && !compilation->falls_back_to_unstreamed) {
@@ -424,7 +377,7 @@ static sxml_status sxml_xslt_compile_ast(const sxml_ast_compilation *compilation
            static errors lowering finds, unless the user chose processing
            without streaming instead (D219). */
         status = sxml_xslt_check_streamability(&(sxml_xslt_streamability_request){
-            .ast = compiled->ast,
+            .ast = ast,
             .allocator = processor->allocator,
             .name_pool = sxml_item_heap_get_name_pool(processor->item_heap),
             .maximum_frame_count = 0,
@@ -434,7 +387,7 @@ static sxml_status sxml_xslt_compile_ast(const sxml_ast_compilation *compilation
         status = sxml_xslt_stylesheet_outputs_create(
             processor->allocator,
             &(sxml_xslt_stylesheet_outputs_configuration){
-                .ast = compiled->ast,
+                .ast = ast,
                 .processor = processor,
                 .error_record = compilation->error_record},
             &compiled->outputs);
@@ -453,17 +406,14 @@ static sxml_status sxml_xslt_compile_ast(const sxml_ast_compilation *compilation
                                              compiled);
     }
     if (status == SXML_STATUS_OK) {
-        status = sxml_xslt_whitespace_rules_compile(processor->allocator, compiled->ast,
+        status = sxml_xslt_whitespace_rules_compile(processor->allocator, ast,
                                                     &compiled->whitespace_rules);
     }
     if (status == SXML_STATUS_OK) {
         const sxml_xslt_ast_node *root = sxml_xslt_ast_get_node(
-            compiled->ast,
-            sxml_xslt_ast_get_module(compiled->ast, (sxml_xslt_ast_module_index){.value = 1})
-                ->root);
+            ast, sxml_xslt_ast_get_module(ast, (sxml_xslt_ast_module_index){.value = 1})->root);
         compiled->prefers_xml_for_xhtml =
-            sxml_xslt_ast_get_static_context(compiled->ast, root->static_context)->version <
-            2.0;
+            sxml_xslt_ast_get_static_context(ast, root->static_context)->version < 2.0;
     }
     return status;
 }
@@ -483,6 +433,7 @@ static sxml_status sxml_xslt_compile(const sxml_xslt_stylesheet_configuration *c
     sxml_error_record *error_record = collects ? &collector.current : configuration->error_record;
     sxml_principal_module module;
     memset(&module, 0, sizeof(module));
+    sxml_xslt_ast *ast = NULL;
     sxml_status status = sxml_principal_module_find(configuration, &module, error_record);
     if (status == SXML_STATUS_OK) {
         status = sxml_xslt_read_stylesheet(
@@ -495,17 +446,18 @@ static sxml_status sxml_xslt_compile(const sxml_xslt_stylesheet_configuration *c
                 .resource_resolver = {.state = NULL, .operations = NULL},
                 .error_record = error_record,
                 .error_collector = error_collector},
-            &compiled->ast);
+            &ast);
     }
     /* Nothing is lowered once reading reported an error: the collector
        ends the compilation with it. */
     if (status == SXML_STATUS_OK && collector.error_count == 0) {
-        status = sxml_check_package(configuration, compiled->ast, error_record);
+        status = sxml_check_package(configuration, ast, error_record);
     }
     if (status == SXML_STATUS_OK && collector.error_count == 0) {
         status = sxml_xslt_compile_ast(
             &(sxml_ast_compilation){
                 .processor = processor,
+                .ast = ast,
                 .host_schemas = configuration->static_context.in_scope_schemas,
                 .static_parameters = configuration->static_parameters,
                 .falls_back_to_unstreamed = configuration->falls_back_to_unstreamed,
@@ -525,6 +477,7 @@ static sxml_status sxml_xslt_compile(const sxml_xslt_stylesheet_configuration *c
             configuration->error_record);
         sxml_stylesheet_release(compiled);
     }
+    sxml_xslt_ast_destroy(ast);
     sxml_principal_module_release(processor, &module);
     return status;
 }
@@ -678,7 +631,6 @@ sxml_status sxml_xslt_stylesheet_create_from_ast(sxml_allocator allocator,
     sxml_xslt_stylesheet compiled;
     memset(&compiled, 0, sizeof(compiled));
     compiled.processor = request->processor;
-    compiled.ast = request->ast;
     sxml_xslt_error_collector collector;
     memset(&collector, 0, sizeof(collector));
     collector.report_sink = request->report_sink;
@@ -686,6 +638,7 @@ sxml_status sxml_xslt_stylesheet_create_from_ast(sxml_allocator allocator,
     sxml_status status = sxml_xslt_compile_ast(
         &(sxml_ast_compilation){
             .processor = request->processor,
+            .ast = request->ast,
             .host_schemas = {.schemas = NULL, .schema_count = 0},
             .static_parameters = {.variable_bindings = NULL, .variable_binding_count = 0},
             .falls_back_to_unstreamed = true,
@@ -698,13 +651,14 @@ sxml_status sxml_xslt_stylesheet_create_from_ast(sxml_allocator allocator,
         /* The AST and its module URIs go: a location naming one names
            the caller's source instead. */
         sxml_source_location *location = &request->error_record->diagnostic.location;
-        for (uint32_t module = 1; module < compiled.ast->module_count; module += 1) {
-            if (location->source_name.bytes == compiled.ast->modules[module].module_uri.bytes &&
+        for (uint32_t module = 1; module < request->ast->module_count; module += 1) {
+            if (location->source_name.bytes == request->ast->modules[module].module_uri.bytes &&
                 location->source_name.byte_count > 0) {
                 location->source_name = request->source_name;
             }
         }
     }
+    sxml_xslt_ast_destroy(request->ast);
     void *memory = NULL;
     if (status == SXML_STATUS_OK) {
         status = sxml_allocator_allocate(
@@ -816,10 +770,9 @@ enum { SXML_INVOCATION_VALUE_COUNT = 3 };
 typedef struct sxml_transformation {
     const sxml_xslt_stylesheet *stylesheet;
     const sxml_xslt_transformation_request *request;
-    /* The stylesheet's unit, or one lowered for this invocation (owned:
-       is_unit_owned). */
+    /* Borrowed from stylesheet->unit; entry_function selects the invocation. */
     sxml_ir_unit *unit;
-    bool is_unit_owned;
+    sxml_ir_function_index entry_function;
     /* The context value: the stripped global context item, or the initial
        match selection without one. Owned. */
     sxml_sequence context_value;
@@ -842,39 +795,7 @@ typedef struct sxml_transformation {
     bool streams_result_document;
 } sxml_transformation;
 
-/* The source name of an error's location in memory of the stylesheet:
-   a unit lowered for one invocation is released when the transformation
-   ends, and the error record must stay valid until the stylesheet is next
-   used (include/sxml/status.h, D21). Module URIs never move (D102). */
-static void sxml_transformation_keep_error_location(const sxml_transformation *transformation) {
-    sxml_error_record *record = transformation->request->error_record;
-    if (record == NULL || !transformation->is_unit_owned) {
-        return;
-    }
-    sxml_byte_view *source_name = &record->diagnostic.location.source_name;
-    if (source_name->byte_count == 0) {
-        return;
-    }
-    const sxml_xslt_stylesheet *stylesheet = transformation->stylesheet;
-    if (stylesheet->unit != NULL && sxml_byte_view_equals(*source_name, stylesheet->unit->source_name)) {
-        *source_name = stylesheet->unit->source_name;
-        return;
-    }
-    const sxml_xslt_ast *ast = stylesheet->ast;
-    for (uint32_t module_index = 1; module_index < ast->module_count; module_index += 1) {
-        const sxml_byte_view module_uri =
-            sxml_xslt_ast_get_module(ast, (sxml_xslt_ast_module_index){.value = module_index})
-                ->module_uri;
-        if (sxml_byte_view_equals(*source_name, module_uri)) {
-            *source_name = module_uri;
-            return;
-        }
-    }
-    *source_name = (sxml_byte_view){.bytes = NULL, .byte_count = 0};
-}
-
 static void sxml_transformation_release(sxml_transformation *transformation) {
-    sxml_transformation_keep_error_location(transformation);
     sxml_processor *processor = transformation->stylesheet->processor;
     sxml_xslt_result_writer_destroy(transformation->writer);
     transformation->writer = NULL;
@@ -889,10 +810,8 @@ static void sxml_transformation_release(sxml_transformation *transformation) {
         sxml_sequence_release(transformation->context_value);
         transformation->has_context_value = false;
     }
-    if (transformation->is_unit_owned) {
-        sxml_ir_unit_release(transformation->unit);
-    }
     transformation->unit = NULL;
+    transformation->entry_function = (sxml_ir_function_index){.value = 0};
     for (size_t document_index = 0; document_index < transformation->available_document_count;
          document_index += 1) {
         sxml_item_release(transformation->available_documents[document_index].document_node);
@@ -902,51 +821,87 @@ static void sxml_transformation_release(sxml_transformation *transformation) {
     transformation->available_document_count = 0;
 }
 
-/* The unit of the request's invocation: the compiled one for
-   apply-templates in the default mode, else one lowered now. */
+static const sxml_xslt_invocation_mode_entry *
+sxml_manifest_find_mode(const sxml_xslt_invocation_manifest *manifest,
+                        const sxml_xslt_transformation_request *request) {
+    if (request->selects_unnamed_mode) {
+        return &manifest->unnamed_mode;
+    }
+    if (request->initial_mode_name.index == 0) {
+        return &manifest->default_mode;
+    }
+    for (size_t mode_index = 0; mode_index < manifest->named_mode_count; mode_index += 1) {
+        if (manifest->named_modes[mode_index].mode_name.index ==
+            request->initial_mode_name.index) {
+            return &manifest->named_modes[mode_index];
+        }
+    }
+    return NULL;
+}
+
+/* Chooses the pre-lowered entry function of stylesheet->unit from
+   stylesheet->manifest (zero AST work at runtime). */
 static sxml_status sxml_transformation_choose_unit(sxml_transformation *transformation) {
     const sxml_xslt_transformation_request *request = transformation->request;
     const sxml_xslt_stylesheet *stylesheet = transformation->stylesheet;
-    const bool calls_function =
-        request->invocation_kind == SXML_XSLT_INVOCATION_KIND_CALL_FUNCTION;
-    const bool applies_templates =
-        request->invocation_kind == SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES;
-    const bool has_streamed_source = request->streamed_source_uri.byte_count > 0;
-    if (applies_templates && request->initial_mode_name.index == 0 &&
-        !request->selects_unnamed_mode && !request->has_initial_match_selection &&
-        !has_streamed_source) {
-        transformation->unit = stylesheet->unit;
+    const sxml_xslt_invocation_manifest *manifest = &stylesheet->manifest;
+    transformation->unit = stylesheet->unit;
+    switch (request->invocation_kind) {
+    case SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES: {
+        const sxml_xslt_invocation_mode_entry *mode = sxml_manifest_find_mode(manifest, request);
+        if (mode == NULL) {
+            transformation->entry_function = manifest->unknown_mode_entry;
+            return SXML_STATUS_OK;
+        }
+        if (request->streamed_source_uri.byte_count > 0) {
+            transformation->entry_function = transformation->streams_result_document
+                                                 ? mode->streamed_result_entry
+                                                 : mode->streamed_source_entry;
+        } else if (request->has_initial_match_selection) {
+            transformation->entry_function = mode->selection_entry;
+        } else {
+            transformation->entry_function = mode->focused_entry;
+        }
         return SXML_STATUS_OK;
     }
-    if (calls_function && request->function_arguments.sequence_count > UINT32_MAX) {
-        return SXML_STATUS_INVALID_ARGUMENT;
-    }
-    sxml_unit_invocation invocation = {
-        .stylesheet = stylesheet,
-        .initial_template = request->initial_template_name,
-        .initial_mode = request->initial_mode_name,
-        .initial_function = request->initial_function_name,
-        .initial_function_arity = (uint32_t)request->function_arguments.sequence_count,
-        /* A function call applies no templates, but chooses no initial
-           template either. */
-        .applies_templates = applies_templates || calls_function,
-        .selects_unnamed_mode = request->selects_unnamed_mode,
-        .has_initial_match_selection = request->has_initial_match_selection,
-        .has_streamed_source = has_streamed_source,
-        .streams_result_document = transformation->streams_result_document,
-        .error_record = request->error_record};
-    if (request->invocation_kind == SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE &&
-        invocation.initial_template.index == 0) {
-        /* 2.4.4: XTDE0040 when the stylesheet has no xsl:initial-template. */
-        const sxml_status status =
-            sxml_initial_template_name(stylesheet->processor, &invocation.initial_template);
-        if (status != SXML_STATUS_OK) {
-            return status;
+    case SXML_XSLT_INVOCATION_KIND_CALL_TEMPLATE: {
+        sxml_name_identifier template_name = request->initial_template_name;
+        if (template_name.index == 0) {
+            const sxml_status status =
+                sxml_initial_template_name(stylesheet->processor, &template_name);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
         }
+        for (size_t template_index = 0; template_index < manifest->template_count;
+             template_index += 1) {
+            if (manifest->templates[template_index].template_name.index == template_name.index) {
+                transformation->entry_function = manifest->templates[template_index].entry_function;
+                return SXML_STATUS_OK;
+            }
+        }
+        transformation->entry_function = manifest->unknown_template_entry;
+        return SXML_STATUS_OK;
     }
-    const sxml_status status = sxml_xslt_lower_invocation(&invocation, &transformation->unit);
-    transformation->is_unit_owned = status == SXML_STATUS_OK;
-    return status;
+    case SXML_XSLT_INVOCATION_KIND_CALL_FUNCTION: {
+        if (request->function_arguments.sequence_count > UINT32_MAX) {
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+        const uint32_t arity = (uint32_t)request->function_arguments.sequence_count;
+        for (size_t function_index = 0; function_index < manifest->function_count;
+             function_index += 1) {
+            if (manifest->functions[function_index].function_name.index ==
+                    request->initial_function_name.index &&
+                manifest->functions[function_index].arity == arity) {
+                transformation->entry_function = manifest->functions[function_index].entry_function;
+                return SXML_STATUS_OK;
+            }
+        }
+        transformation->entry_function = manifest->unknown_function_entry;
+        return SXML_STATUS_OK;
+    }
+    }
+    return SXML_STATUS_INVALID_ARGUMENT;
 }
 
 /* The available documents are source documents too (4.2.2: the
@@ -1316,6 +1271,7 @@ static sxml_status sxml_transformation_run(const sxml_transformation *transforma
     sxml_status status = sxml_evaluate_unit(
         &(sxml_unit_evaluation){.processor = transformation->stylesheet->processor,
                                 .unit = transformation->unit,
+                                .entry_function = transformation->entry_function,
                                 .static_base_uri = no_text,
                                 .dynamic_context = &context,
                                 .error_record = transformation->request->error_record,
@@ -1383,7 +1339,7 @@ static sxml_transformation sxml_transformation_start(
     return (sxml_transformation){.stylesheet = stylesheet,
                                  .request = request,
                                  .unit = NULL,
-                                 .is_unit_owned = false,
+                                 .entry_function = {.value = 0},
                                  .context_value = sxml_sequence_empty(),
                                  .has_context_value = false,
                                  .bindings = NULL,
@@ -1420,28 +1376,10 @@ sxml_status sxml_xslt_stylesheet_streams_source(const sxml_xslt_stylesheet *styl
     if (request->invocation_kind != SXML_XSLT_INVOCATION_KIND_APPLY_TEMPLATES) {
         return SXML_STATUS_OK;
     }
-    /* The initial mode as the lowering picks it (2.4.3), by name. */
-    sxml_processor *processor = stylesheet->processor;
-    bool reads_accumulators = false;
-    const sxml_status status = sxml_xslt_reads_accumulators(
-        &(sxml_xslt_accumulator_reading){
-            .ast = stylesheet->ast,
-            .allocator = processor->allocator,
-            .name_pool = sxml_item_heap_get_name_pool(processor->item_heap)},
-        &reads_accumulators);
-    if (status != SXML_STATUS_OK || reads_accumulators) {
-        return status;
-    }
-    return sxml_xslt_assess_mode(
-        &(sxml_xslt_mode_query){
-            .ast = stylesheet->ast,
-            .allocator = processor->allocator,
-            .name_pool = sxml_item_heap_get_name_pool(processor->item_heap),
-            .instruction = {.value = 0},
-            .mode_name = request->initial_mode_name,
-            .is_default_mode =
-                request->initial_mode_name.index == 0 && !request->selects_unnamed_mode},
-        streams);
+    const sxml_xslt_invocation_mode_entry *mode =
+        sxml_manifest_find_mode(&stylesheet->manifest, request);
+    *streams = mode != NULL && mode->streams_source;
+    return SXML_STATUS_OK;
 }
 
 /* ----------------------------------------- Transformation on the machine */
@@ -1510,6 +1448,7 @@ sxml_status sxml_xslt_machine_transformation_create(
     }
     running->evaluation = (sxml_evaluation_request){
         .unit = running->transformation.unit,
+        .entry_function = running->transformation.entry_function,
         .has_context_value = context.has_context_value,
         .context_value = context.context_value,
         .global_values = {.slots = running->global_slots,
@@ -1561,21 +1500,11 @@ bool sxml_xslt_stylesheet_holds_text(const sxml_xslt_stylesheet *stylesheet, sxm
         if (text.bytes == unit->source_name.bytes) {
             return true;
         }
-        /* Expression diagnostics may borrow the name from the IR
-           module, a separate copy of the URI held by the AST. */
+        /* Expression diagnostics may borrow the name from an IR module. */
         for (uint32_t module_index = 1; module_index < unit->module_count; module_index += 1) {
             if (text.bytes == unit->modules[module_index].source_name.bytes) {
                 return true;
             }
-        }
-    }
-    const sxml_xslt_ast *ast = stylesheet->ast;
-    for (uint32_t module_index = 1; ast != NULL && module_index < ast->module_count;
-         module_index += 1) {
-        if (text.bytes ==
-            sxml_xslt_ast_get_module(ast, (sxml_xslt_ast_module_index){.value = module_index})
-                ->module_uri.bytes) {
-            return true;
         }
     }
     return false;

@@ -45,6 +45,8 @@ typedef struct sxml_unit_evaluation {
     sxml_processor *processor;
     /* Sealed. */
     sxml_ir_unit *unit;
+    /* Optional entry function of unit; 0 means function 1 (the main function). */
+    sxml_ir_function_index entry_function;
     /* Used when the unit has none of its own; may be empty. */
     sxml_byte_view static_base_uri;
     /* Checked by the caller (sxml_dynamic_context_configuration_is_valid). */

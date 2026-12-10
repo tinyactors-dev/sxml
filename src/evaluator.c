@@ -8861,8 +8861,14 @@ static sxml_status sxml_add_global_table(sxml_dynamic_context *context,
 static sxml_status sxml_start_main_function(sxml_dynamic_context *context,
                                             const sxml_evaluation_request *request,
                                             size_t table_index) {
+    const sxml_ir_function_index entry_index =
+        request->entry_function.value != 0 ? request->entry_function
+                                           : (sxml_ir_function_index){.value = 1};
+    if (entry_index.value == 0 || entry_index.value >= request->unit->function_count) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
     const sxml_ir_function *main_function =
-        sxml_ir_unit_get_function(request->unit, (sxml_ir_function_index){.value = 1});
+        sxml_ir_unit_get_function(request->unit, entry_index);
     if (main_function->body.value == 0) {
         return SXML_STATUS_INVALID_ARGUMENT;
     }

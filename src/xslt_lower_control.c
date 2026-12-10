@@ -6332,10 +6332,13 @@ static bool is_bound_global(const sxml_xslt_lowering *lowering, size_t global_in
  * first, LET(s, $global:N, body), and the global-read pass makes the read
  * compute it (its initializer raises XTDE0050 when no value is bound).
  */
-static sxml_status read_required_parameters(const sxml_xslt_lowering *lowering) {
+static sxml_status read_required_parameters_in_function(const sxml_xslt_lowering *lowering,
+                                                        sxml_ir_function_index entry_index) {
+    if (entry_index.value == 0) {
+        return SXML_STATUS_OK;
+    }
     sxml_xpath_lowerer *lowerer = lowering->lowerer;
-    const sxml_ir_function_index main_index = {.value = 1};
-    sxml_ir_function main_function = *sxml_ir_unit_get_function(lowerer->unit, main_index);
+    sxml_ir_function entry_function = *sxml_ir_unit_get_function(lowerer->unit, entry_index);
     sxml_status status = SXML_STATUS_OK;
     for (size_t global_index = 0; status == SXML_STATUS_OK && global_index < lowering->global_count;
          global_index += 1) {
@@ -6345,7 +6348,7 @@ static sxml_status read_required_parameters(const sxml_xslt_lowering *lowering) 
         if (kind_of(lowering, node) != SXML_XSLT_AST_KIND_PARAM ||
             required->value.kind != SXML_XSLT_AST_VALUE_KIND_BOOLEAN ||
             !required->value.payload.is_true || !is_bound_global(lowering, global_index) ||
-            main_function.body.value == 0 || main_function.slot_count == UINT32_MAX) {
+            entry_function.body.value == 0 || entry_function.slot_count == UINT32_MAX) {
             continue;
         }
         sxml_ir_expression_index read = {0};
@@ -6355,27 +6358,83 @@ static sxml_status read_required_parameters(const sxml_xslt_lowering *lowering) 
                 .atom_kind = SXML_IR_ATOM_KIND_GLOBAL_VARIABLE,
                 .global_variable = {.value = (uint32_t)global_index + 1U}}),
             &read);
-        main_function.slot_count += 1;
+        entry_function.slot_count += 1;
         sxml_ir_expression_index let = {0};
         if (status == SXML_STATUS_OK) {
             status = sxml_xslt_lowering_add_expression(
                 lowerer,
                 (sxml_ir_expression){
                     .expression_kind = SXML_IR_EXPRESSION_KIND_LET,
-                    .let = {.variable = {.value = main_function.slot_count},
+                    .let = {.variable = {.value = entry_function.slot_count},
                             .bound_expression = read,
-                            .body = main_function.body,
+                            .body = entry_function.body,
                             .is_content = false}},
                 &let);
         }
-        main_function.body = let;
+        entry_function.body = let;
     }
     if (status != SXML_STATUS_OK) {
         return status;
     }
     return sxml_ir_unit_replace_function(
         lowerer->unit,
-        &(sxml_ir_function_replacement){.index = main_index, .function = main_function});
+        &(sxml_ir_function_replacement){.index = entry_index, .function = entry_function});
+}
+
+static sxml_status read_required_parameters_in_mode(const sxml_xslt_lowering *lowering,
+                                                    const sxml_xslt_invocation_mode_entry *entry) {
+    sxml_status status = read_required_parameters_in_function(lowering, entry->focused_entry);
+    if (status == SXML_STATUS_OK) {
+        status = read_required_parameters_in_function(lowering, entry->selection_entry);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = read_required_parameters_in_function(lowering, entry->streamed_source_entry);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = read_required_parameters_in_function(lowering, entry->streamed_result_entry);
+    }
+    return status;
+}
+
+static sxml_status read_required_parameters(const sxml_xslt_lowering *lowering) {
+    const sxml_xslt_invocation_manifest *manifest = lowering->manifest;
+    if (manifest == NULL) {
+        return read_required_parameters_in_function(lowering, (sxml_ir_function_index){.value = 1});
+    }
+    sxml_status status = read_required_parameters_in_mode(lowering, &manifest->default_mode);
+    if (status == SXML_STATUS_OK &&
+        manifest->unnamed_mode.focused_entry.value != manifest->default_mode.focused_entry.value) {
+        status = read_required_parameters_in_mode(lowering, &manifest->unnamed_mode);
+    }
+    for (size_t mode_index = 0; status == SXML_STATUS_OK && mode_index < manifest->named_mode_count;
+         mode_index += 1) {
+        const sxml_xslt_invocation_mode_entry *mode_entry = &manifest->named_modes[mode_index];
+        if (mode_entry->focused_entry.value != manifest->default_mode.focused_entry.value) {
+            status = read_required_parameters_in_mode(lowering, mode_entry);
+        }
+    }
+    for (size_t template_index = 0;
+         status == SXML_STATUS_OK && template_index < manifest->template_count;
+         template_index += 1) {
+        status = read_required_parameters_in_function(
+            lowering, manifest->templates[template_index].entry_function);
+    }
+    for (size_t function_index = 0;
+         status == SXML_STATUS_OK && function_index < manifest->function_count;
+         function_index += 1) {
+        status = read_required_parameters_in_function(
+            lowering, manifest->functions[function_index].entry_function);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = read_required_parameters_in_function(lowering, manifest->unknown_template_entry);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = read_required_parameters_in_function(lowering, manifest->unknown_mode_entry);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = read_required_parameters_in_function(lowering, manifest->unknown_function_entry);
+    }
+    return status;
 }
 
 sxml_status sxml_xslt_lowering_add_global_variables(const sxml_xslt_lowering *lowering) {

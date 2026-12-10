@@ -5142,10 +5142,34 @@ static bool is_eligible_initial_mode(const sxml_xslt_lowering *lowering,
     return !requires_declared_modes(lowering, root) && is_named_by_template_rule(lowering, name);
 }
 
+bool sxml_xslt_lowering_is_eligible_initial_mode(const sxml_xslt_lowering *lowering,
+                                                 sxml_name_identifier mode_name) {
+    if (!is_eligible_initial_mode(lowering, mode_name)) {
+        return false;
+    }
+    const sxml_xslt_ast_node_index root =
+        sxml_xslt_ast_get_module(lowering->ast, (sxml_xslt_ast_module_index){.value = 1})->root;
+    return find_mode(lowering->templates, named_mode(lowering, root, mode_name)).value != 0;
+}
+
+bool sxml_xslt_lowering_default_mode_is_unnamed(const sxml_xslt_lowering *lowering,
+                                                sxml_name_identifier *default_mode_name) {
+    const sxml_xslt_ast_node_index root =
+        sxml_xslt_ast_get_module(lowering->ast, (sxml_xslt_ast_module_index){.value = 1})->root;
+    const mode_reference reference = default_mode_of(lowering, root);
+    if (default_mode_name != NULL) {
+        *default_mode_name = reference.mode_name;
+    }
+    return reference.mode_name.index == 0;
+}
+
 /* The initial mode (2.4.3): the requested one, else the default mode of
    the principal module. */
 static sxml_ir_mode_index initial_mode_of(const sxml_xslt_lowering *lowering,
                                           const sxml_xslt_invocation *invocation) {
+    if (invocation->is_unknown_mode) {
+        return (sxml_ir_mode_index){.value = 0};
+    }
     const sxml_xslt_ast_node_index root =
         sxml_xslt_ast_get_module(lowering->ast, (sxml_xslt_ast_module_index){.value = 1})->root;
     if (invocation->selects_unnamed_mode) {
@@ -5160,6 +5184,22 @@ static sxml_ir_mode_index initial_mode_of(const sxml_xslt_lowering *lowering,
         return find_mode(lowering->templates, named_mode(lowering, root, invocation->initial_mode));
     }
     return find_mode(lowering->templates, default_mode_of(lowering, root));
+}
+
+sxml_status sxml_xslt_lowering_mode_streams_source(const sxml_xslt_lowering *lowering,
+                                                   const sxml_xslt_invocation *invocation,
+                                                   sxml_xslt_mode_streaming_verdict *verdict) {
+    verdict->streams_source = false;
+    const sxml_ir_mode_index mode = initial_mode_of(lowering, invocation);
+    if (mode.value == 0) {
+        return SXML_STATUS_OK;
+    }
+    bool is_streamed = false;
+    const sxml_status status = mode_is_streamed(lowering, mode.value - 1U, &is_streamed);
+    if (status == SXML_STATUS_OK) {
+        verdict->streams_source = is_streamed;
+    }
+    return status;
 }
 
 /* Templates applied to the focus (the global context item), checked. */
@@ -5183,7 +5223,8 @@ sxml_status sxml_xslt_lowering_bind_invocation(sxml_xpath_lowerer *lowerer,
                                                sxml_ir_atom *atom) {
     const sxml_xslt_lowering *lowering = request->lowering;
     const sxml_xslt_template_lowering *templates = lowering->templates;
-    if (request->invocation.initial_function.index != 0) {
+    if (request->invocation.is_unknown_function ||
+        request->invocation.initial_function.index != 0) {
         return bind_initial_function(lowerer, request, atom);
     }
     if (request->invocation.is_unknown_template) {
@@ -5435,8 +5476,6 @@ static sxml_status bind_focused_apply(sxml_xpath_lowerer *lowerer, const focused
 }
 
 /* The most arguments of an initial function. */
-enum { SXML_INITIAL_FUNCTION_MAXIMUM_ARITY = 32 };
-
 /* True when an xsl:function of the name is public or final (2.4.5: the
    functions of an xsl:stylesheet are private unless they say so). */
 static bool is_public_function(const sxml_xslt_lowering *lowering, sxml_name_identifier name) {
@@ -5483,6 +5522,11 @@ static bool is_public_function(const sxml_xslt_lowering *lowering, sxml_name_ide
     return false;
 }
 
+bool sxml_xslt_lowering_is_public_function(const sxml_xslt_lowering *lowering,
+                                           sxml_name_identifier function_name) {
+    return is_public_function(lowering, function_name);
+}
+
 /*
  * 2.4.5: the initial function called with the members of the arguments
  * array, each coerced to its parameter's type (XPTY0004); XTDE0041 when
@@ -5498,7 +5542,8 @@ static sxml_status bind_initial_function(sxml_xpath_lowerer *lowerer,
         sxml_xslt_ast_get_module(lowering->ast, (sxml_xslt_ast_module_index){.value = 1})->root);
     sxml_function_entry entry = {.entry_kind = SXML_FUNCTION_ENTRY_KIND_NONE};
     sxml_status status = SXML_STATUS_OK;
-    if (invocation->function_arity <= SXML_INITIAL_FUNCTION_MAXIMUM_ARITY &&
+    if (!invocation->is_unknown_function &&
+        invocation->function_arity <= SXML_INITIAL_FUNCTION_MAXIMUM_ARITY &&
         root->static_context.value < lowering->static_context_count &&
         is_public_function(lowering, invocation->initial_function)) {
         status = sxml_xpath_find_function(

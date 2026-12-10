@@ -612,6 +612,7 @@ sxml_status sxml_evaluate_unit(const sxml_unit_evaluation *evaluation, sxml_sequ
         resources.dynamic_context,
         &(sxml_evaluation_request){
             .unit = evaluation->unit,
+            .entry_function = evaluation->entry_function,
             .has_context_value = context->has_context_value,
             .context_value = context->context_value,
             .global_values = {.slots = resources.global_slots,

@@ -618,6 +618,8 @@ SXML_NODISCARD sxml_status sxml_dynamic_context_parse_document(
 typedef struct sxml_evaluation_request {
     /* Sealed. Retained for the evaluation. */
     sxml_ir_unit *unit;
+    /* Optional entry function of unit; 0 means function 1 (the main function). */
+    sxml_ir_function_index entry_function;
     /* The context value; when has_context_value is false, the main
        function's focus slots are absent. A value of one item is the
        context item; position and size are 1 (XPath 4.0, section 2.2.2). */
