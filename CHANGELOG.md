@@ -7,6 +7,43 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before
 decision record (`docs/DECISIONS.md`) always says so. The steps for a
 release are in `docs/RELEASE.md`.
 
+## [0.7.1] - 2026-12-11
+
+sxml 0.7.1 makes embedding sxml in C, Swift, and Kotlin drop-in simple through
+GitHub Releases with no CMake required, and adds Swift and Kotlin guides and
+API references to `sxml.tinyactors.dev`.
+
+### Added
+
+- **Drop-in C amalgamation and prebuilt C library archives**:
+  - Umbrella public header `include/sxml.h` covering the complete C17 API.
+  - `sxml-amalgamation-0.7.1.tar.gz` (`sxml.h` + `sxml.c`, SQLite-style) for
+    one-command `cc -std=c17 -O2 main.c sxml.c -lm`.
+  - Platform archives `sxml-lib-0.7.1-<target>.tar.gz`/`.zip` for Linux,
+    macOS, and Windows (`x86_64` and `aarch64`) shipping both merged static
+    (`libsxml.a`) and symbol-isolated shared (`libsxml.so` / `libsxml.dylib` /
+    `libsxml.dll`) libraries.
+- **Kotlin GitHub Release packages**:
+  - Self-loading JVM JAR (`sxml-0.7.1-jvm.jar`) bundling native JNI libraries
+    for Linux, macOS, and Windows (`x86_64` and `aarch64`) plus the UCA
+    collation table, extracted and loaded automatically with no
+    `-Djava.library.path`.
+  - Android library (`sxml-0.7.1.aar`) with 16 KB-aligned native libraries for
+    `arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`.
+- **Swift GitHub Release packages**:
+  - Apple package (`sxml-swift-0.7.1-apple.zip`) and standalone
+    `CSxmlHost-0.7.1.xcframework.zip` covering macOS (`arm64` + `x86_64`),
+    iOS (`arm64`), and iOS Simulator (`arm64` + `x86_64`).
+  - Linux host archives (`sxml-swift-0.7.1-x86_64-linux.tar.gz`,
+    `sxml-swift-0.7.1-aarch64-linux.tar.gz`) with merged `libsxml_host.a` and
+    a relocatable `sxml_host.pc` for zero-CMake SwiftPM builds.
+- **Website documentation and API references**:
+  - Rewrote `/guide/c` around the two-file amalgamation and prebuilt static and
+    shared library archives with automatic version expansion from `version.h`.
+  - Added `/guide/swift`, `/guide/kotlin`, `/reference/swift/`, and
+    `/reference/kotlin/`, and added **Swift API** and **Kotlin API** to the
+    `/reference/` sidebar.
+
 ## [0.7.0] - 2026-12-11
 
 sxml 0.7.0 adds portable linear register bytecode (`.sxmlc`) across XPath 4.0,
@@ -639,7 +676,8 @@ installs with mise (`mise use -g github:tinyactors-dev/sxml`).
 - Conformance: the W3C QT4 test suite runs through `sxml-qt4`, and the
   latest results are in `docs/CONFORMANCE.md`.
 
-[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.7.1
 [0.7.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.7.0
 [0.6.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.6.0
 [0.5.1]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.5.1

@@ -42,7 +42,7 @@ val sourceDirectory: File = File(System.getProperty("sxml.sourceDirectory") ?: "
 val packageSuites = listOf(
     describe("the module") {
         test("reports the release version, that of the package") {
-            assertEquals("0.7.0", Sxml.version)
+            assertEquals("0.7.1", Sxml.version)
         }
     },
 

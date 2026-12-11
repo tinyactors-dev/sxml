@@ -6,9 +6,9 @@
 static void test_version_text_matches_version_macros(sxml_test_state *state) {
     const char *version_text = sxml_version_text();
     SXML_TEST_REQUIRE(state, version_text != NULL);
-    SXML_TEST_EXPECT(state, strcmp(version_text, "0.7.0") == 0);
+    SXML_TEST_EXPECT(state, strcmp(version_text, "0.7.1") == 0);
     SXML_TEST_EXPECT(state, SXML_VERSION_MAJOR == 0);
-    SXML_TEST_EXPECT(state, SXML_VERSION_NUMBER == SXML_VERSION_ENCODE(0, 7, 0));
+    SXML_TEST_EXPECT(state, SXML_VERSION_NUMBER == SXML_VERSION_ENCODE(0, 7, 1));
     /* Release 0.7.0 adds precompiled bytecode (.sxmlc), disassembly, and .fast application bundles. */
     SXML_TEST_EXPECT(state, SXML_API_VERSION == SXML_VERSION_ENCODE(0, 7, 0));
 }

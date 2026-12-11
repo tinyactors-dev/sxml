@@ -20,7 +20,7 @@
 
 #define SXML_VERSION_MAJOR 0
 #define SXML_VERSION_MINOR 7
-#define SXML_VERSION_PATCH 0
+#define SXML_VERSION_PATCH 1
 
 /*
  * A version as one integer, for comparisons in #if: major * 1,000,000 +
