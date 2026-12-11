@@ -623,41 +623,61 @@ function exiOptionWords(options: ExiOptions, schemaAddress: number): number[] {
 
 // ----------------------------------------------------------------- Errors
 
-/** A failure in sxml: a static, dynamic or type error of the expression
- *  (with its error code), a document that is not well-formed, a limit, or
- *  out of memory. */
 /** Header metadata read from a precompiled `.sxmlc` container without loading it. */
 export interface ProgramInfo {
+  /** Source language of the compiled program (`xpath`, `xquery`, `xslt`, or `schematron`). */
   language: ProgramLanguage;
+  /** Encoded bytecode format recorded in the container header. */
   codeFormat: ProgramCodeFormat;
+  /** Container binary format version. */
   formatVersion: number;
+  /** Bitmask of optional features required to load and execute this program. */
   requiredOptionalFeaturesMask: number;
+  /** Byte length of the serialized bytecode payload following the header. */
   payloadByteCount: number;
+  /** Fingerprint of the runtime native-function table used at compile time. */
   nativeTableFingerprint: bigint;
+  /** Fingerprint of the enabled optional features at compile time. */
   featuresFingerprint: bigint;
 }
 
 /** Top-level metadata read from `fast.xml` inside a `.fast` bundle. */
 export interface BundleInfo {
+  /** Bundle name declared in `fast.xml`. */
   name: string;
+  /** Base URI against which relative entry URIs were resolved. */
   baseUri: string;
+  /** Default entry URI executed by `Processor.runBundle` and `sxml run`. */
   entrypointUri: string;
+  /** Language of the default entrypoint (`xpath`, `xquery`, `xslt`, `schematron`, or `none`). */
   entrypointLanguage: ProgramLanguage;
+  /** Bitmask of optional features required by entries in this bundle. */
   requiredOptionalFeaturesMask: number;
+  /** Manifest schema version (`1`). */
   formatVersion: number;
+  /** Number of entries declared in `fast.xml`. */
   entryCount: number;
+  /** True when the `.fast` archive was compressed. */
   isCompressed: boolean;
 }
 
 /** Metadata for one entry inside an SXML application bundle. */
 export interface BundleEntryInfo {
+  /** Internal archive path for this entry. */
   path: string;
+  /** Resolved logical URI used by `fn:doc`, `fn:transform`, and `Bundle.readEntry`. */
   uri: string;
+  /** Optional media type recorded in `fast.xml`. */
   mediaType: string;
+  /** Optional Schematron validation phase recorded in `fast.xml`. */
   phase: string;
+  /** Logical role of this entry (`xquery`, `xslt`, `xpath`, `schematron`, `xml`, `json`, etc.). */
   kind: BundleEntryKind;
+  /** Payload encoding (`raw`, `sxmlc`, or `exi`). */
   encoding: BundleEntryEncoding;
+  /** Byte length of the entry payload. */
   byteCount: number;
+  /** True when payload bytes were loaded into memory (false when opened via `inspectBundle`). */
   isLoaded: boolean;
 }
 
@@ -669,22 +689,35 @@ export interface BundleOpenOptions {
 
 /** One entry to package when writing an SXML application bundle. */
 export interface BundleWriteEntry {
+  /** Archive path recorded inside the bundle. */
   path: string;
+  /** Logical URI resolved against `BundleWriteRequest.baseUri`. */
   uri: string;
+  /** Logical role of the entry. */
   kind: BundleEntryKind;
+  /** Payload encoding (`raw` by default, `sxmlc`, or `exi`). */
   encoding?: BundleEntryEncoding;
+  /** Optional media type recorded in `fast.xml`. */
   mediaType?: string;
+  /** Optional Schematron phase recorded in `fast.xml`. */
   phase?: string;
+  /** Entry payload bytes or UTF-8 string. */
   content: Uint8Array | string;
 }
 
 /** Request to write a `.fast` SXML application bundle. */
 export interface BundleWriteRequest {
+  /** Compression mode (`gzip` by default, or `none` for uncompressed zero-copy bundles). */
   compression?: BundleCompression;
+  /** Bundle name recorded in `fast.xml`. */
   name?: string;
+  /** Base URI for relative entry URIs (conventionally `fast://<name>/`). */
   baseUri?: string;
+  /** Default entrypoint URI executed by `Processor.runBundle` and `sxml run`. */
   entrypointUri?: string;
+  /** Language of the default entrypoint. */
   entrypointLanguage?: ProgramLanguage;
+  /** Entries to write after `fast.xml`. */
   entries: readonly BundleWriteEntry[];
 }
 
@@ -693,9 +726,9 @@ export interface BundleRunOptions {
   /** Logical entry URI to execute; defaults to `bundle.info.entrypointUri`. */
   entryUri?: string;
   /** Context item (for XPath/XQuery) or source document / initial match selection (for XSLT). */
-  context?: XdmInput;
+  context?: Input;
   /** External variables (XPath/XQuery) or stylesheet parameters (XSLT). */
-  variables?: Record<string, XdmInput>;
+  variables?: Record<string, Input>;
 }
 
 /** Options for disassembling a compiled program's linear register bytecode. */
@@ -710,75 +743,131 @@ export interface DisassembleOptions {
   functionIndex?: number;
 }
 
+/** Source location attached to a disassembled function or instruction. */
 export interface ProgramDisassemblySource {
+  /** Source file or URI name. */
   name: string;
+  /** 1-based line number. */
   line: number;
+  /** 1-based column number. */
   column: number;
 }
 
+/** One entry in a disassembled program's constant pool. */
 export interface ProgramDisassemblyConstant {
+  /** Zero-based constant pool index. */
   index: number;
+  /** Human-readable preview of the constant value. */
   value: string;
 }
 
+/** One global variable or stylesheet parameter in a disassembled program. */
 export interface ProgramDisassemblyGlobal {
+  /** Zero-based global slot index. */
   index: number;
+  /** Namespace URI of the variable name (empty for no namespace). */
   namespace_uri: string;
+  /** Local name of the variable. */
   local_name: string;
+  /** True when the variable is declared external. */
   external: boolean;
+  /** True when the global is an XSLT stylesheet parameter. */
   stylesheet_parameter: boolean;
+  /** Function index that initializes this global, or 0 if none. */
   initializer_function: number;
 }
 
+/** One source module recorded in a disassembled program. */
 export interface ProgramDisassemblyModule {
+  /** Zero-based module index. */
   index: number;
+  /** Source name or URI of the module. */
   source_name: string;
+  /** Static base URI of the module. */
   static_base_uri: string;
 }
 
+/** One linear register VM instruction in a disassembled function. */
 export interface ProgramDisassemblyInstruction {
+  /** Zero-based instruction program counter. */
   pc: number;
+  /** Numeric opcode identifier. */
   opcode: number;
+  /** Symbolic instruction mnemonic. */
   mnemonic: string;
+  /** Instruction flag bits. */
   flags: number;
+  /** Destination register slot index. */
   destination: number;
+  /** Primary immediate or pool operand. */
   operand: number;
+  /** Branch target program counter, when applicable. */
   branch_target_pc: number;
+  /** Formatted operand list. */
   operands: string;
+  /** Complete formatted disassembly line for this instruction. */
   text: string;
+  /** Optional source location span for this instruction. */
   source?: ProgramDisassemblySource;
 }
 
+/** One compiled function in a disassembled program. */
 export interface ProgramDisassemblyFunction {
+  /** Zero-based function index. */
   index: number;
+  /** True for the program's main entrypoint function. */
   is_main: boolean;
+  /** Namespace URI of the function name (empty for anonymous/main). */
   namespace_uri: string;
+  /** Local name of the function. */
   local_name: string;
+  /** Number of parameters accepted by this function. */
   parameter_count: number;
+  /** Number of register frame slots required by this function. */
   slot_count: number;
+  /** Entry program counter. */
   entry_pc: number;
+  /** First instruction program counter. */
   first_pc: number;
+  /** Number of instructions in this function. */
   instruction_count: number;
+  /** Optional source location for the function definition. */
   source?: ProgramDisassemblySource;
+  /** Ordered register instructions belonging to this function. */
   instructions: ProgramDisassemblyInstruction[];
 }
 
 /** Structured bytecode disassembly returned by `inspectBytecode()`. */
 export interface ProgramDisassembly {
+  /** Source language of the disassembled program. */
   language: ProgramLanguage;
+  /** True when linear register bytecode IR is present. */
   has_ir: boolean;
+  /** Number of compiled functions. */
   function_count: number;
+  /** Total instruction count across all functions. */
   instruction_count: number;
+  /** Number of entries in the constant pool. */
   constant_count: number;
+  /** Number of global variables and parameters. */
   global_count: number;
+  /** Number of source modules. */
   module_count: number;
+  /** Number of source location spans. */
   span_count: number;
+  /** Constant pool table. */
   constants: ProgramDisassemblyConstant[];
+  /** Global variable declarations. */
   globals: ProgramDisassemblyGlobal[];
+  /** Source modules included in the program. */
   modules: ProgramDisassemblyModule[];
+  /** Disassembled functions and their instructions. */
   functions: ProgramDisassemblyFunction[];
 }
 
+/** A failure in sxml: a static, dynamic or type error of the expression
+ *  (with its error code), a document that is not well-formed, a limit, or
+ *  out of memory. */
 export class SxmlError extends Error {
   /** The status, such as 'DYNAMIC_ERROR' or 'MALFORMED_INPUT'. */
   readonly status: string;
@@ -2100,7 +2189,7 @@ export class Processor {
         throw new Error('sxml: bundle has no entrypoint URI; pass options.entryUri');
       }
       const entryIndex = opened.findUri(targetUri);
-      if (entryIndex < 0) {
+      if (entryIndex === null) {
         throw new RangeError(`sxml: bundle entry not found: ${targetUri}`);
       }
       const entry = opened.entries[entryIndex]!;
@@ -3634,7 +3723,9 @@ export class Value {
 
 /** An immutable multi-language SXML application bundle opened from `.fast`. */
 export class Bundle {
+  /** Top-level metadata read from `fast.xml`. */
   readonly info: BundleInfo;
+  /** Ordered entry metadata declared in `fast.xml`. */
   readonly entries: readonly BundleEntryInfo[];
   private readonly module: Sxml;
   private handle: number;
@@ -3689,6 +3780,7 @@ export class Bundle {
     return this.module.bytes().slice(view[0], view[0] + view[1]);
   }
 
+  /** Releases the native bundle handle and all loaded entry buffers. */
   dispose(): void {
     if (this.handle !== 0) {
       const address = this.handle;

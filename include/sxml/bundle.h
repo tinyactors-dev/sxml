@@ -29,7 +29,9 @@
 extern "C" {
 #endif
 
+/* An immutable multi-language SXML application bundle opened from a .fast stream. */
 typedef struct sxml_bundle sxml_bundle;
+/* An sxml_resource_resolver adapter backed by an opened sxml_bundle. */
 typedef struct sxml_bundle_resolver sxml_bundle_resolver;
 
 /* Logical role of an entry in a bundle (matches fast.xml @kind). */
@@ -126,13 +128,17 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_inspect(
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_open(
     const sxml_bundle_open_request *request, sxml_bundle **bundle);
 
+/* Releases an opened sxml_bundle and all owned payload buffers. */
 SXML_EXPORT void sxml_bundle_destroy(sxml_bundle *bundle);
 
+/* Writes the bundle's top-level fast.xml metadata into *info (views borrowed from bundle). */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_get_info(
     const sxml_bundle *bundle, sxml_bundle_info *info);
 
+/* Returns the number of entries declared in fast.xml. */
 SXML_EXPORT size_t sxml_bundle_entry_count(const sxml_bundle *bundle);
 
+/* Writes metadata for entry_index into *entry (views borrowed from bundle). */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_get_entry(
     const sxml_bundle *bundle, size_t entry_index, sxml_bundle_entry_info *entry);
 
@@ -148,6 +154,7 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_read_entry(
 
 /* ----------------------------------------------------- Resolver adapter */
 
+/* Configuration for creating an sxml_bundle_resolver over an opened bundle. */
 typedef struct sxml_bundle_resolver_configuration {
     sxml_allocator allocator;
     /* Borrowed: must outlive the bundle resolver. */
@@ -156,17 +163,21 @@ typedef struct sxml_bundle_resolver_configuration {
     sxml_resource_resolver fallback;
 } sxml_bundle_resolver_configuration;
 
+/* Creates a resource resolver backed by configuration->bundle (with optional fallback). */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_resolver_create(
     const sxml_bundle_resolver_configuration *configuration,
     sxml_bundle_resolver **resolver);
 
+/* Destroys an sxml_bundle_resolver created by sxml_bundle_resolver_create. */
 SXML_EXPORT void sxml_bundle_resolver_destroy(sxml_bundle_resolver *resolver);
 
+/* Returns an sxml_resource_resolver view bound to resolver for processor configuration. */
 SXML_EXPORT sxml_resource_resolver sxml_bundle_resolver_as_resource_resolver(
     sxml_bundle_resolver *resolver);
 
 /* ------------------------------------------------------- Streaming writer */
 
+/* One entry to write into a .fast bundle via sxml_bundle_write. */
 typedef struct sxml_bundle_write_entry {
     sxml_byte_view path;
     sxml_byte_view uri;
@@ -177,6 +188,7 @@ typedef struct sxml_bundle_write_entry {
     sxml_byte_view content;
 } sxml_bundle_write_entry;
 
+/* Parameters and entry list for streaming a .fast bundle with sxml_bundle_write. */
 typedef struct sxml_bundle_write_request {
     sxml_allocator allocator;
     sxml_output_stream output_stream;
