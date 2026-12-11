@@ -12,6 +12,14 @@
  * or XSLT (D227).
  */
 
+sxml_program_view sxml_xpath_expression_program(const sxml_xpath_expression *expression) {
+    if (expression == NULL) {
+        return (sxml_program_view){.language = SXML_PROGRAM_LANGUAGE_NONE, .internal_unit = NULL};
+    }
+    return (sxml_program_view){.language = SXML_PROGRAM_LANGUAGE_XPATH,
+                               .internal_unit = sxml_xpath_expression_get_unit(expression)};
+}
+
 sxml_status sxml_xpath_expression_save(const sxml_xpath_expression *expression,
                                        sxml_output_stream output_stream) {
     if (expression == NULL || output_stream.operations == NULL) {

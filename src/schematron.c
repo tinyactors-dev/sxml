@@ -15,6 +15,7 @@
 
 #include "memory_internal.h"
 #include "processor_internal.h"
+#include "program_internal.h"
 #include "xslt_transform_internal.h"
 
 #include <stdalign.h>
@@ -777,4 +778,53 @@ sxml_status sxml_schematron_validate_node(const sxml_schematron *schematron,
         *outcome = counts;
     }
     return status;
+}
+
+void sxml_schematron_get_snapshot(const sxml_schematron *schematron,
+                                  sxml_schematron_snapshot *snapshot) {
+    if (snapshot == NULL) {
+        return;
+    }
+    memset(snapshot, 0, sizeof(*snapshot));
+    if (schematron == NULL) {
+        return;
+    }
+    *snapshot = (sxml_schematron_snapshot){.processor = schematron->processor,
+                                           .stylesheet = schematron->stylesheet,
+                                           .table = &schematron->table,
+                                           .document_uris = schematron->document_uris,
+                                           .document_count = schematron->document_count,
+                                           .fired_rules_name = schematron->fired_rules_name};
+}
+
+sxml_status sxml_schematron_create_from_loaded(sxml_allocator allocator,
+                                               sxml_schematron_loaded *loaded,
+                                               sxml_schematron **schematron) {
+    if (loaded == NULL || loaded->processor == NULL || loaded->stylesheet == NULL ||
+        schematron == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    void *memory = NULL;
+    const sxml_status status = sxml_allocator_allocate(
+        allocator,
+        (sxml_allocation_request){.byte_count = sizeof(sxml_schematron),
+                                  .alignment = alignof(sxml_schematron)},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_schematron *new_schematron = (sxml_schematron *)memory;
+    *new_schematron = (sxml_schematron){.processor = loaded->processor,
+                                        .creating_allocator = allocator,
+                                        .stylesheet = loaded->stylesheet,
+                                        .table = loaded->table,
+                                        .document_uris = loaded->document_uris,
+                                        .document_count = loaded->document_count,
+                                        .fired_rules_name = loaded->fired_rules_name};
+    loaded->stylesheet = NULL;
+    memset(&loaded->table, 0, sizeof(loaded->table));
+    loaded->document_uris = NULL;
+    loaded->document_count = 0;
+    *schematron = new_schematron;
+    return SXML_STATUS_OK;
 }

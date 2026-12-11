@@ -267,6 +267,89 @@ static void test_xpath_round_trip(sxml_test_state *state) {
                 "return fn:fold-left(('paid', 'packed', 'shipped'), 'new', $acc)",
             .xml_text = NULL,
             .static_base_uri = NULL});
+
+    /* External variables survive save/load and are queryable via variable_count/get_variable. */
+    sxml_allocator allocator = sxml_default_allocator();
+    sxml_processor *compiler_processor = make_processor(state, allocator);
+    sxml_processor *loader_processor = make_processor(state, allocator);
+    shift_processor_identifiers(state, loader_processor);
+    sxml_name_identifier variable_a = {0};
+    sxml_name_identifier variable_b = {0};
+    SXML_TEST_EXPECT(
+        state, sxml_name_pool_intern_name(
+                   sxml_processor_get_name_pool(compiler_processor),
+                   &(sxml_name_request){.namespace_uri = {.index = 0},
+                                        .local_name = SXML_BYTE_VIEW_FROM_LITERAL("rate")},
+                   &variable_a) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(
+        state, sxml_name_pool_intern_name(
+                   sxml_processor_get_name_pool(compiler_processor),
+                   &(sxml_name_request){.namespace_uri = {.index = 0},
+                                        .local_name = SXML_BYTE_VIEW_FROM_LITERAL("qty")},
+                   &variable_b) == SXML_STATUS_OK);
+    const sxml_variable_declaration declarations[2] = {
+        {.variable_name = variable_a,
+         .declared_type = {.item_type = {.index = SXML_TYPE_ITEM},
+                           .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE}},
+        {.variable_name = variable_b,
+         .declared_type = {.item_type = {.index = SXML_TYPE_ITEM},
+                           .occurrence = SXML_OCCURRENCE_ZERO_OR_MORE}},
+    };
+    sxml_xpath_expression *original = NULL;
+    SXML_TEST_EXPECT(
+        state,
+        sxml_xpath_expression_create(
+            allocator,
+            &(sxml_xpath_expression_configuration){
+                .processor = compiler_processor,
+                .expression_text = SXML_BYTE_VIEW_FROM_LITERAL("$rate * $qty"),
+                .static_context = {.variable_declarations = {.variable_declarations = declarations,
+                                                             .variable_declaration_count = 2U}}},
+            &original) == SXML_STATUS_OK);
+    sxml_output_buffer *image_buffer = make_output_buffer(state, allocator);
+    SXML_TEST_EXPECT(state,
+                     sxml_xpath_expression_save(original,
+                                                sxml_output_buffer_as_output_stream(image_buffer)) ==
+                         SXML_STATUS_OK);
+    sxml_xpath_expression *loaded = NULL;
+    SXML_TEST_EXPECT(
+        state, sxml_xpath_expression_load(
+                   allocator,
+                   &(sxml_program_load_request){
+                       .processor = loader_processor,
+                       .image_bytes = sxml_output_buffer_get_bytes(image_buffer)},
+                   &loaded) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_xpath_expression_variable_count(loaded) == 2U);
+    sxml_variable_declaration first_variable;
+    sxml_variable_declaration second_variable;
+    SXML_TEST_EXPECT(state, sxml_xpath_expression_get_variable(loaded, 0, &first_variable) ==
+                                SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_xpath_expression_get_variable(loaded, 1, &second_variable) ==
+                                SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_xpath_expression_get_variable(loaded, 2, &second_variable) ==
+                                SXML_STATUS_INVALID_ARGUMENT);
+    sxml_name_parts first_parts;
+    sxml_name_parts second_parts;
+    SXML_TEST_EXPECT(
+        state, sxml_name_pool_get_name_parts(sxml_processor_get_name_pool(loader_processor),
+                                             first_variable.variable_name,
+                                             &first_parts) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(
+        state, sxml_name_pool_get_name_parts(sxml_processor_get_name_pool(loader_processor),
+                                             second_variable.variable_name,
+                                             &second_parts) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(first_parts.local_name,
+                                                  SXML_BYTE_VIEW_FROM_LITERAL("rate")));
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(second_parts.local_name,
+                                                  SXML_BYTE_VIEW_FROM_LITERAL("qty")));
+    const sxml_program_view view = sxml_xpath_expression_program(loaded);
+    SXML_TEST_EXPECT(state, view.language == SXML_PROGRAM_LANGUAGE_XPATH &&
+                                view.internal_unit != NULL);
+    sxml_xpath_expression_destroy(loaded);
+    sxml_xpath_expression_destroy(original);
+    sxml_output_buffer_destroy(image_buffer);
+    sxml_processor_destroy(loader_processor);
+    sxml_processor_destroy(compiler_processor);
 }
 
 /* ---------------------------------------------------- XQuery round-trip */
@@ -809,12 +892,149 @@ static void test_c_source_and_corrupt_containers(sxml_test_state *state) {
     sxml_processor_destroy(processor);
 }
 
+typedef struct schematron_finding_collector {
+    size_t failed_assert_count;
+    size_t successful_report_count;
+    size_t fired_rule_count;
+} schematron_finding_collector;
+
+static sxml_status collect_schematron_report(void *state, const sxml_schematron_report *report) {
+    schematron_finding_collector *collector = (schematron_finding_collector *)state;
+    switch (report->report_kind) {
+    case SXML_SCHEMATRON_REPORT_KIND_FAILED_ASSERT:
+        collector->failed_assert_count += 1U;
+        break;
+    case SXML_SCHEMATRON_REPORT_KIND_SUCCESSFUL_REPORT:
+        collector->successful_report_count += 1U;
+        break;
+    case SXML_SCHEMATRON_REPORT_KIND_FIRED_RULE:
+        collector->fired_rule_count += 1U;
+        break;
+    }
+    return SXML_STATUS_OK;
+}
+
+static const sxml_schematron_report_sink_operations collect_schematron_operations = {
+    .receive = collect_schematron_report};
+
+static void test_schematron_round_trip(sxml_test_state *state) {
+    const sxml_allocator allocator = sxml_default_allocator();
+    sxml_processor *compile_processor = make_processor(state, allocator);
+    sxml_processor *load_processor = make_processor(state, allocator);
+    shift_processor_identifiers(state, load_processor);
+
+    static const char schema_text[] =
+        "<sch:schema xmlns:sch='http://purl.oclc.org/dsdl/schematron'"
+        "            queryBinding='xpath4' schemaVersion='1.0'>"
+        "  <sch:title>Order Rules</sch:title>"
+        "  <sch:ns prefix='ord' uri='urn:orders'/>"
+        "  <sch:pattern id='amounts'>"
+        "    <sch:rule context='ord:order'>"
+        "      <sch:assert id='a1' role='error' test='xs:integer(@total) gt 0'>"
+        "        Total must be positive"
+        "      </sch:assert>"
+        "      <sch:report id='r1' role='info' test='@priority = \"high\"'>"
+        "        High priority order"
+        "      </sch:report>"
+        "    </sch:rule>"
+        "  </sch:pattern>"
+        "</sch:schema>";
+
+    sxml_schematron *original = NULL;
+    sxml_error_record error_record;
+    memset(&error_record, 0, sizeof(error_record));
+    SXML_TEST_EXPECT(
+        state,
+        sxml_schematron_create(
+            allocator,
+            &(sxml_schematron_configuration){
+                .processor = compile_processor,
+                .document_source = SXML_SCHEMATRON_DOCUMENT_SOURCE_TEXT,
+                .document_text = sxml_byte_view_from_c_string(schema_text),
+                .document_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:orders.sch"),
+                .error_record = &error_record},
+            &original) == SXML_STATUS_OK);
+
+    sxml_output_buffer *image_buffer = make_output_buffer(state, allocator);
+    SXML_TEST_EXPECT(state, sxml_schematron_save(original,
+                                                 sxml_output_buffer_as_output_stream(image_buffer)) ==
+                                SXML_STATUS_OK);
+    const sxml_byte_view image = sxml_output_buffer_get_bytes(image_buffer);
+    SXML_TEST_EXPECT(state, sxml_program_image_has_magic(image));
+
+    sxml_program_header_info header_info;
+    memset(&header_info, 0, sizeof(header_info));
+    SXML_TEST_EXPECT(state, sxml_program_image_inspect(image, &header_info) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, header_info.language == SXML_PROGRAM_LANGUAGE_SCHEMATRON);
+    SXML_TEST_EXPECT(state, header_info.code_format == SXML_PROGRAM_CODE_FORMAT_BYTECODE);
+
+    sxml_schematron *loaded = NULL;
+    SXML_TEST_EXPECT(
+        state,
+        sxml_schematron_load(
+            allocator,
+            &(sxml_program_load_request){.processor = load_processor, .image_bytes = image},
+            &loaded) == SXML_STATUS_OK);
+
+    sxml_schematron_description original_description;
+    sxml_schematron_description loaded_description;
+    sxml_schematron_describe(original, &original_description);
+    sxml_schematron_describe(loaded, &loaded_description);
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(original_description.title, loaded_description.title));
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(original_description.query_binding,
+                                                  loaded_description.query_binding));
+    SXML_TEST_EXPECT(state,
+                     sxml_byte_view_equals(original_description.phase_id, loaded_description.phase_id));
+
+    const sxml_program_view loaded_view = sxml_schematron_program(loaded);
+    SXML_TEST_EXPECT(state, loaded_view.language == SXML_PROGRAM_LANGUAGE_SCHEMATRON);
+    SXML_TEST_EXPECT(state, loaded_view.internal_unit != NULL);
+
+    static const char document_text[] =
+        "<ord:orders xmlns:ord='urn:orders'>"
+        "  <ord:order total='10' priority='high'/>"
+        "  <ord:order total='0' priority='low'/>"
+        "</ord:orders>";
+    const sxml_item document_node = parse_xml_document(state, load_processor, document_text);
+
+    schematron_finding_collector collector = {0};
+    sxml_output_buffer *svrl_buffer = make_output_buffer(state, allocator);
+    sxml_schematron_outcome outcome;
+    memset(&outcome, 0, sizeof(outcome));
+    SXML_TEST_EXPECT(
+        state,
+        sxml_schematron_validate_node(
+            loaded,
+            &(sxml_schematron_validation_request){
+                .node = document_node,
+                .reports_fired_rules = true,
+                .report_sink = {.state = &collector, .operations = &collect_schematron_operations},
+                .svrl_output_stream = sxml_output_buffer_as_output_stream(svrl_buffer),
+                .error_record = &error_record},
+            &outcome) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, outcome.finding_count == 2U);
+    SXML_TEST_EXPECT(state, outcome.error_finding_count == 1U);
+    SXML_TEST_EXPECT(state, collector.failed_assert_count == 1U);
+    SXML_TEST_EXPECT(state, collector.successful_report_count == 1U);
+    SXML_TEST_EXPECT(state, collector.fired_rule_count == 2U);
+    SXML_TEST_EXPECT(state, sxml_output_buffer_get_bytes(svrl_buffer).byte_count > 0U);
+
+    sxml_output_buffer_destroy(svrl_buffer);
+    sxml_item_release(document_node);
+    sxml_schematron_destroy(loaded);
+    sxml_schematron_destroy(original);
+    sxml_output_buffer_destroy(image_buffer);
+    sxml_processor_destroy(load_processor);
+    sxml_processor_destroy(compile_processor);
+}
+
 int main(int argument_count, char **arguments) {
     static const sxml_test_case tests[] = {
         {.name = "xpath_round_trip", .function = test_xpath_round_trip},
         {.name = "xquery_round_trip", .function = test_xquery_round_trip},
         {.name = "full_text_feature_gating", .function = test_full_text_feature_gating},
         {.name = "xslt_round_trip", .function = test_xslt_round_trip},
+        {.name = "schematron_round_trip", .function = test_schematron_round_trip},
         {.name = "c_source_and_corrupt_containers", .function = test_c_source_and_corrupt_containers},
     };
     return sxml_test_run_suite(

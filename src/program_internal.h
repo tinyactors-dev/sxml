@@ -6,6 +6,7 @@
 
 #include "ir_internal.h"
 #include "native_symbols_internal.h"
+#include "schematron_internal.h"
 #include "sxml/memory.h"
 #include "sxml/program.h"
 #include "sxml/serialize.h"
@@ -336,3 +337,39 @@ SXML_NODISCARD sxml_status sxml_xslt_outputs_encode(
     sxml_program_encoder *encoder, const struct sxml_xslt_stylesheet_outputs *outputs);
 SXML_NODISCARD sxml_status sxml_xslt_outputs_decode(
     sxml_program_decoder *decoder, struct sxml_xslt_stylesheet_outputs **outputs);
+
+/* Shared XSLT body codec reused by Schematron containers (defined in
+   src/program_xslt.c). */
+SXML_NODISCARD sxml_status sxml_program_encode_xslt_body(
+    sxml_program_encoder *encoder, const sxml_xslt_stylesheet_snapshot *snapshot);
+SXML_NODISCARD sxml_status sxml_program_decode_xslt_body(
+    sxml_program_decoder *decoder, sxml_xslt_loaded_stylesheet *loaded);
+void sxml_program_release_loaded_xslt(sxml_allocator allocator,
+                                      sxml_xslt_loaded_stylesheet *loaded);
+
+/* Schematron (defined in src/schematron.c). */
+typedef struct sxml_schematron_snapshot {
+    sxml_processor *processor;
+    const sxml_xslt_stylesheet *stylesheet;
+    const sxml_schematron_table *table;
+    const sxml_byte_view *document_uris;
+    size_t document_count;
+    sxml_name_identifier fired_rules_name;
+} sxml_schematron_snapshot;
+
+typedef struct sxml_schematron_loaded {
+    sxml_processor *processor;
+    /* Ownership of stylesheet, table, and document_uris transfers on
+       SXML_STATUS_OK. */
+    sxml_xslt_stylesheet *stylesheet;
+    sxml_schematron_table table;
+    sxml_byte_view *document_uris;
+    size_t document_count;
+    sxml_name_identifier fired_rules_name;
+} sxml_schematron_loaded;
+
+void sxml_schematron_get_snapshot(const sxml_schematron *schematron,
+                                  sxml_schematron_snapshot *snapshot);
+SXML_NODISCARD sxml_status sxml_schematron_create_from_loaded(
+    sxml_allocator allocator, sxml_schematron_loaded *loaded,
+    sxml_schematron **schematron);

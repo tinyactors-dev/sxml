@@ -7,6 +7,7 @@
 #include "sxml/export.h"
 #include "sxml/memory.h"
 #include "sxml/processor.h"
+#include "sxml/schematron.h"
 #include "sxml/serialize.h"
 #include "sxml/status.h"
 #include "sxml/view.h"
@@ -36,7 +37,16 @@ typedef enum sxml_program_language {
     SXML_PROGRAM_LANGUAGE_XPATH = 1,
     SXML_PROGRAM_LANGUAGE_XQUERY = 2,
     SXML_PROGRAM_LANGUAGE_XSLT = 3,
+    SXML_PROGRAM_LANGUAGE_SCHEMATRON = 4,
 } sxml_program_language;
+
+/* Borrowed read-only view of a compiled program's bytecode unit. Valid
+   while the owning XPath expression, XQuery query, XSLT stylesheet, or
+   Schematron schema stays alive. Never destroyed independently. */
+typedef struct sxml_program_view {
+    sxml_program_language language;
+    const void *internal_unit;
+} sxml_program_view;
 
 /* The executable representation stored inside a container's code section. */
 typedef enum sxml_program_code_format {
@@ -95,6 +105,10 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_image_write_c_source(
 
 /* ----------------------------------------------------------- XPath */
 
+/* Borrowed program view of expression (valid while expression lives). */
+SXML_EXPORT sxml_program_view sxml_xpath_expression_program(
+    const sxml_xpath_expression *expression);
+
 /* Serializes a compiled XPath expression into a .sxmlc container written to
    output_stream. */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_xpath_expression_save(
@@ -108,6 +122,10 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_xpath_expression_load(
     sxml_xpath_expression **expression);
 
 /* ----------------------------------------------------------- XQuery */
+
+/* Borrowed program view of query (valid while query lives). */
+SXML_EXPORT sxml_program_view sxml_xquery_query_program(
+    const sxml_xquery_query *query);
 
 /* Serializes a compiled XQuery query into a .sxmlc container written to
    output_stream. */
@@ -123,6 +141,10 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_xquery_query_load(
 
 /* ------------------------------------------------------------ XSLT */
 
+/* Borrowed program view of stylesheet (valid while stylesheet lives). */
+SXML_EXPORT sxml_program_view sxml_xslt_stylesheet_program(
+    const sxml_xslt_stylesheet *stylesheet);
+
 /* Serializes a compiled XSLT stylesheet into a .sxmlc container written to
    output_stream. */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_xslt_stylesheet_save(
@@ -134,3 +156,21 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_xslt_stylesheet_save(
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_xslt_stylesheet_load(
     sxml_allocator allocator, const sxml_program_load_request *request,
     sxml_xslt_stylesheet **stylesheet);
+
+/* ------------------------------------------------------ Schematron */
+
+/* Borrowed program view of schematron (valid while schematron lives). */
+SXML_EXPORT sxml_program_view sxml_schematron_program(
+    const sxml_schematron *schematron);
+
+/* Serializes a compiled Schematron schema into a .sxmlc container written
+   to output_stream. */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_schematron_save(
+    const sxml_schematron *schematron, sxml_output_stream output_stream);
+
+/* Loads a precompiled Schematron schema from a .sxmlc container into
+   request->processor. Destroy the returned schema with
+   sxml_schematron_destroy. */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_schematron_load(
+    sxml_allocator allocator, const sxml_program_load_request *request,
+    sxml_schematron **schematron);

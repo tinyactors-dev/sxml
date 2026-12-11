@@ -380,7 +380,7 @@ static sxml_status parse_header(sxml_byte_view image_bytes, sxml_program_header_
         return SXML_STATUS_UNSUPPORTED_FEATURE;
     }
     if (language_byte < (uint8_t)SXML_PROGRAM_LANGUAGE_XPATH ||
-        language_byte > (uint8_t)SXML_PROGRAM_LANGUAGE_XSLT) {
+        language_byte > (uint8_t)SXML_PROGRAM_LANGUAGE_SCHEMATRON) {
         return SXML_STATUS_MALFORMED_INPUT;
     }
     if (code_format_byte != (uint8_t)SXML_PROGRAM_CODE_FORMAT_IR &&

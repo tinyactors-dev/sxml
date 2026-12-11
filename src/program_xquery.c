@@ -13,6 +13,14 @@
  * or XSLT (D227).
  */
 
+sxml_program_view sxml_xquery_query_program(const sxml_xquery_query *query) {
+    if (query == NULL) {
+        return (sxml_program_view){.language = SXML_PROGRAM_LANGUAGE_NONE, .internal_unit = NULL};
+    }
+    return (sxml_program_view){.language = SXML_PROGRAM_LANGUAGE_XQUERY,
+                               .internal_unit = sxml_xquery_query_get_unit(query)};
+}
+
 sxml_status sxml_xquery_query_save(const sxml_xquery_query *query,
                                    sxml_output_stream output_stream) {
     if (query == NULL || output_stream.operations == NULL) {

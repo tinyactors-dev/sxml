@@ -754,3 +754,43 @@ sxml_status sxml_xpath_expression_create_from_unit(sxml_allocator allocator,
     *expression = new_expression;
     return SXML_STATUS_OK;
 }
+
+size_t sxml_xpath_expression_variable_count(const sxml_xpath_expression *expression) {
+    if (expression == NULL || expression->unit == NULL) {
+        return 0;
+    }
+    size_t count = 0;
+    for (uint32_t global_number = 1; global_number < expression->unit->global_variable_count;
+         global_number += 1U) {
+        const sxml_ir_global_variable *global = sxml_ir_unit_get_global_variable(
+            expression->unit, (sxml_ir_global_index){.value = global_number});
+        if (global->variable_name.index != 0) {
+            count += 1U;
+        }
+    }
+    return count;
+}
+
+sxml_status sxml_xpath_expression_get_variable(const sxml_xpath_expression *expression,
+                                               size_t variable_index,
+                                               sxml_variable_declaration *declaration) {
+    if (expression == NULL || expression->unit == NULL || declaration == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    size_t seen = 0;
+    for (uint32_t global_number = 1; global_number < expression->unit->global_variable_count;
+         global_number += 1U) {
+        const sxml_ir_global_variable *global = sxml_ir_unit_get_global_variable(
+            expression->unit, (sxml_ir_global_index){.value = global_number});
+        if (global->variable_name.index == 0) {
+            continue;
+        }
+        if (seen == variable_index) {
+            *declaration = (sxml_variable_declaration){.variable_name = global->variable_name,
+                                                       .declared_type = global->declared_type};
+            return SXML_STATUS_OK;
+        }
+        seen += 1U;
+    }
+    return SXML_STATUS_INVALID_ARGUMENT;
+}

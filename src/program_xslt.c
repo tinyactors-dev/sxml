@@ -418,6 +418,143 @@ static void release_static_parameters(sxml_allocator allocator, sxml_variable_bi
     sxml_allocator_release(allocator, parameters);
 }
 
+sxml_program_view sxml_xslt_stylesheet_program(const sxml_xslt_stylesheet *stylesheet) {
+    if (stylesheet == NULL) {
+        return (sxml_program_view){.language = SXML_PROGRAM_LANGUAGE_NONE, .internal_unit = NULL};
+    }
+    sxml_xslt_stylesheet_snapshot snapshot;
+    memset(&snapshot, 0, sizeof(snapshot));
+    sxml_xslt_stylesheet_get_snapshot(stylesheet, &snapshot);
+    return (sxml_program_view){.language = SXML_PROGRAM_LANGUAGE_XSLT,
+                               .internal_unit = snapshot.unit};
+}
+
+sxml_status sxml_program_encode_xslt_body(sxml_program_encoder *encoder,
+                                          const sxml_xslt_stylesheet_snapshot *snapshot) {
+    if (encoder == NULL || snapshot == NULL || snapshot->unit == NULL ||
+        snapshot->manifest == NULL || snapshot->outputs == NULL ||
+        snapshot->whitespace_rules == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_status status = sxml_program_encode_ir_unit(encoder, snapshot->unit);
+    if (status == SXML_STATUS_OK) {
+        status =
+            sxml_binary_write_uint8(&encoder->body, snapshot->prefers_xml_for_xhtml ? 1U : 0U);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = encode_manifest(encoder, snapshot->manifest);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = encode_whitespace_rules(encoder, snapshot->whitespace_rules);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_binary_write_varuint(&encoder->body, snapshot->static_parameter_count);
+    }
+    for (size_t parameter_index = 0;
+         status == SXML_STATUS_OK && parameter_index < snapshot->static_parameter_count;
+         parameter_index += 1U) {
+        uint32_t name_id = 0;
+        status = sxml_program_encoder_intern_name(
+            encoder, snapshot->static_parameters[parameter_index].variable_name, &name_id);
+        if (status == SXML_STATUS_OK) {
+            status = sxml_binary_write_varuint(&encoder->body, name_id);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_program_encode_sequence(
+                encoder, snapshot->static_parameters[parameter_index].value);
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xslt_outputs_encode(encoder, snapshot->outputs);
+    }
+    return status;
+}
+
+void sxml_program_release_loaded_xslt(sxml_allocator allocator,
+                                      sxml_xslt_loaded_stylesheet *loaded) {
+    if (loaded == NULL) {
+        return;
+    }
+    sxml_ir_unit_release(loaded->unit);
+    sxml_xslt_invocation_manifest_release(&loaded->manifest);
+    sxml_xslt_whitespace_rules_release(&loaded->whitespace_rules);
+    release_static_parameters(allocator, loaded->static_parameters, loaded->static_parameter_count);
+    sxml_xslt_stylesheet_outputs_destroy(loaded->outputs);
+    memset(loaded, 0, sizeof(*loaded));
+}
+
+sxml_status sxml_program_decode_xslt_body(sxml_program_decoder *decoder,
+                                          sxml_xslt_loaded_stylesheet *loaded) {
+    if (decoder == NULL || loaded == NULL || decoder->processor == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_processor *processor = decoder->processor;
+    memset(loaded, 0, sizeof(*loaded));
+    loaded->processor = processor;
+    uint8_t prefers_xml_byte = 0;
+    size_t decoded_parameter_count = 0;
+
+    sxml_status status = sxml_program_decode_ir_unit(
+        decoder,
+        &(sxml_program_ir_decode_options){
+            .evaluator_parts = sxml_evaluator_xslt_parts(),
+            .get_builtin_schema = sxml_processor_get_builtin_schema,
+            .get_function_namespace_schema = sxml_processor_get_function_namespace_schema},
+        &loaded->unit);
+    if (status == SXML_STATUS_OK) {
+        status = sxml_binary_read_uint8(&decoder->reader, &prefers_xml_byte);
+    }
+    loaded->prefers_xml_for_xhtml = prefers_xml_byte != 0;
+    if (status == SXML_STATUS_OK) {
+        status = decode_manifest(decoder, loaded->unit, &loaded->manifest);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = decode_whitespace_rules(decoder, &loaded->whitespace_rules);
+    }
+    if (status == SXML_STATUS_OK) {
+        uint64_t parameter_count = 0;
+        status = sxml_binary_read_varuint(&decoder->reader, &parameter_count);
+        if (status == SXML_STATUS_OK && parameter_count > SXML_PROGRAM_XSLT_MAX_ENTRIES) {
+            status = SXML_STATUS_MALFORMED_INPUT;
+        }
+        if (status == SXML_STATUS_OK && parameter_count > 0) {
+            void *memory = NULL;
+            status = sxml_allocator_allocate(
+                processor->allocator,
+                (sxml_allocation_request){.byte_count = (size_t)parameter_count *
+                                                        sizeof(sxml_variable_binding),
+                                          .alignment = alignof(sxml_variable_binding)},
+                &memory);
+            loaded->static_parameters = (sxml_variable_binding *)memory;
+            for (size_t parameter_index = 0;
+                 status == SXML_STATUS_OK && parameter_index < (size_t)parameter_count;
+                 parameter_index += 1U) {
+                uint32_t name_id = 0;
+                status = read_xslt_uint32(&decoder->reader, &name_id);
+                if (status == SXML_STATUS_OK) {
+                    status = sxml_program_decoder_resolve_name(
+                        decoder, name_id, &loaded->static_parameters[parameter_index].variable_name);
+                }
+                if (status == SXML_STATUS_OK) {
+                    status = sxml_program_decode_sequence(
+                        decoder, &loaded->static_parameters[parameter_index].value);
+                }
+                if (status == SXML_STATUS_OK) {
+                    decoded_parameter_count += 1U;
+                }
+            }
+            loaded->static_parameter_count = decoded_parameter_count;
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xslt_outputs_decode(decoder, &loaded->outputs);
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_program_release_loaded_xslt(processor->allocator, loaded);
+    }
+    return status;
+}
+
 sxml_status sxml_xslt_stylesheet_save(const sxml_xslt_stylesheet *stylesheet,
                                       sxml_output_stream output_stream) {
     if (stylesheet == NULL || output_stream.operations == NULL) {
@@ -437,36 +574,7 @@ sxml_status sxml_xslt_stylesheet_save(const sxml_xslt_stylesheet *stylesheet,
                       .processor = snapshot.processor,
                       .symbol_table = sxml_native_symbols_xslt(),
                       .language = SXML_PROGRAM_LANGUAGE_XSLT});
-    sxml_status status = sxml_program_encode_ir_unit(&encoder, snapshot.unit);
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_uint8(&encoder.body, snapshot.prefers_xml_for_xhtml ? 1U : 0U);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = encode_manifest(&encoder, snapshot.manifest);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = encode_whitespace_rules(&encoder, snapshot.whitespace_rules);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_write_varuint(&encoder.body, snapshot.static_parameter_count);
-    }
-    for (size_t param_index = 0;
-         status == SXML_STATUS_OK && param_index < snapshot.static_parameter_count;
-         param_index += 1U) {
-        uint32_t name_id = 0;
-        status = sxml_program_encoder_intern_name(
-            &encoder, snapshot.static_parameters[param_index].variable_name, &name_id);
-        if (status == SXML_STATUS_OK) {
-            status = sxml_binary_write_varuint(&encoder.body, name_id);
-        }
-        if (status == SXML_STATUS_OK) {
-            status = sxml_program_encode_sequence(&encoder,
-                                                  snapshot.static_parameters[param_index].value);
-        }
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_xslt_outputs_encode(&encoder, snapshot.outputs);
-    }
+    sxml_status status = sxml_program_encode_xslt_body(&encoder, &snapshot);
     if (status == SXML_STATUS_OK) {
         const uint16_t flags =
             (uint16_t)((snapshot.unit->is_untrusted ? SXML_PROGRAM_FLAG_UNTRUSTED : 0U) |
@@ -506,65 +614,7 @@ sxml_status sxml_xslt_stylesheet_load(sxml_allocator allocator,
     }
     sxml_xslt_loaded_stylesheet loaded;
     memset(&loaded, 0, sizeof(loaded));
-    loaded.processor = processor;
-    uint8_t prefers_xml_byte = 0;
-    size_t decoded_param_count = 0;
-
-    status = sxml_program_decode_ir_unit(
-        &decoder,
-        &(sxml_program_ir_decode_options){
-            .evaluator_parts = sxml_evaluator_xslt_parts(),
-            .get_builtin_schema = sxml_processor_get_builtin_schema,
-            .get_function_namespace_schema = sxml_processor_get_function_namespace_schema},
-        &loaded.unit);
-    if (status == SXML_STATUS_OK) {
-        status = sxml_binary_read_uint8(&decoder.reader, &prefers_xml_byte);
-    }
-    loaded.prefers_xml_for_xhtml = prefers_xml_byte != 0;
-    if (status == SXML_STATUS_OK) {
-        status = decode_manifest(&decoder, loaded.unit, &loaded.manifest);
-    }
-    if (status == SXML_STATUS_OK) {
-        status = decode_whitespace_rules(&decoder, &loaded.whitespace_rules);
-    }
-    if (status == SXML_STATUS_OK) {
-        uint64_t param_count = 0;
-        status = sxml_binary_read_varuint(&decoder.reader, &param_count);
-        if (status == SXML_STATUS_OK && param_count > SXML_PROGRAM_XSLT_MAX_ENTRIES) {
-            status = SXML_STATUS_MALFORMED_INPUT;
-        }
-        if (status == SXML_STATUS_OK && param_count > 0) {
-            void *memory = NULL;
-            status = sxml_allocator_allocate(
-                processor->allocator,
-                (sxml_allocation_request){.byte_count = (size_t)param_count *
-                                                        sizeof(sxml_variable_binding),
-                                          .alignment = alignof(sxml_variable_binding)},
-                &memory);
-            loaded.static_parameters = (sxml_variable_binding *)memory;
-            loaded.static_parameter_count = status == SXML_STATUS_OK ? (size_t)param_count : 0;
-            for (size_t param_index = 0;
-                 status == SXML_STATUS_OK && param_index < loaded.static_parameter_count;
-                 param_index += 1U) {
-                uint32_t name_id = 0;
-                status = read_xslt_uint32(&decoder.reader, &name_id);
-                if (status == SXML_STATUS_OK) {
-                    status = sxml_program_decoder_resolve_name(
-                        &decoder, name_id, &loaded.static_parameters[param_index].variable_name);
-                }
-                if (status == SXML_STATUS_OK) {
-                    status = sxml_program_decode_sequence(
-                        &decoder, &loaded.static_parameters[param_index].value);
-                }
-                if (status == SXML_STATUS_OK) {
-                    decoded_param_count += 1U;
-                }
-            }
-        }
-    }
-    if (status == SXML_STATUS_OK) {
-        status = sxml_xslt_outputs_decode(&decoder, &loaded.outputs);
-    }
+    status = sxml_program_decode_xslt_body(&decoder, &loaded);
     if (status == SXML_STATUS_OK && decoder.reader.offset != decoder.reader.byte_count) {
         status = SXML_STATUS_MALFORMED_INPUT;
     }
@@ -572,12 +622,7 @@ sxml_status sxml_xslt_stylesheet_load(sxml_allocator allocator,
         status = sxml_xslt_stylesheet_create_from_loaded(allocator, &loaded, stylesheet);
     }
     if (status != SXML_STATUS_OK) {
-        sxml_ir_unit_release(loaded.unit);
-        sxml_xslt_invocation_manifest_release(&loaded.manifest);
-        sxml_xslt_whitespace_rules_release(&loaded.whitespace_rules);
-        release_static_parameters(processor->allocator, loaded.static_parameters,
-                                  decoded_param_count);
-        sxml_xslt_stylesheet_outputs_destroy(loaded.outputs);
+        sxml_program_release_loaded_xslt(processor->allocator, &loaded);
     }
     sxml_program_decoder_release(&decoder);
     return status;

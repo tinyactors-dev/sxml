@@ -451,6 +451,19 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_xpath_expression_create(
 SXML_EXPORT void sxml_xpath_expression_destroy(
     sxml_xpath_expression *expression);
 
+/* The number of external variables declared in expression's static
+   context, in declaration order (0 when expression is NULL). */
+SXML_EXPORT size_t sxml_xpath_expression_variable_count(
+    const sxml_xpath_expression *expression);
+
+/* Writes the declared external variable at variable_index (0-based, in
+   declaration order) into *declaration. Returns
+   SXML_STATUS_INVALID_ARGUMENT when expression or declaration is NULL or
+   variable_index is out of range. */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_xpath_expression_get_variable(
+    const sxml_xpath_expression *expression, size_t variable_index,
+    sxml_variable_declaration *declaration);
+
 /* One evaluation of an expression. */
 typedef struct sxml_xpath_evaluation_request {
     sxml_dynamic_context_configuration dynamic_context;
