@@ -60,6 +60,18 @@ run = "tools/dist.sh lib aarch64-windows"
 description = "Drop-in two-file C17 source amalgamation (sxml.h + sxml.c)"
 run = "tools/dist.sh amalgamation"
 
+[tasks."dist:kotlin"]
+description = "Build the Kotlin JVM JAR (and Android AAR when ANDROID_NDK_HOME is set)"
+run = "tools/dist-kotlin.sh all"
+
+[tasks."dist:kotlin:jvm"]
+description = "Build the self-loading Kotlin JVM JAR (sxml-<version>-jvm.jar)"
+run = "tools/dist-kotlin.sh jvm"
+
+[tasks."dist:kotlin:android"]
+description = "Build the Kotlin Android AAR (sxml-<version>.aar, needs ANDROID_NDK_HOME)"
+run = "tools/dist-kotlin.sh android"
+
 [tasks."dist:x86_64-linux"]
 description = "sxml for Linux on x86_64: a static musl executable"
 run = "tools/dist.sh build x86_64-linux"

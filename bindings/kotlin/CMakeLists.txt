@@ -20,9 +20,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "WASI")
     return()
 endif()
 
+set(SXML_JNI_INCLUDE_DIRS "" CACHE STRING "Explicit JNI include directories for cross-compiling sxml_kotlin")
 set(sxml_kotlin_has_jni FALSE)
 if(ANDROID)
     # jni.h is in the NDK's sysroot.
+    set(sxml_kotlin_has_jni TRUE)
+elseif(NOT SXML_JNI_INCLUDE_DIRS STREQUAL "")
+    set(JNI_INCLUDE_DIRS ${SXML_JNI_INCLUDE_DIRS})
     set(sxml_kotlin_has_jni TRUE)
 else()
     find_package(JNI QUIET)
@@ -42,7 +46,7 @@ if(sxml_kotlin_has_jni)
     set_target_properties(sxml_kotlin PROPERTIES
         C_VISIBILITY_PRESET hidden
         LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sxml_kotlin.map")
-    if(NOT APPLE AND NOT MSVC)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR ANDROID)
         target_link_options(sxml_kotlin PRIVATE
             "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/sxml_kotlin.map")
     endif()

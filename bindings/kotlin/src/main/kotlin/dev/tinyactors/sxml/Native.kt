@@ -326,9 +326,51 @@ internal object Native {
         val path = System.getProperty("sxml.library.path")
         if (path != null) {
             System.load(path)
-        } else {
+        } else if (!loadBundledNativeLibrary()) {
             System.loadLibrary("sxml_kotlin")
         }
+    }
+
+    private fun loadBundledNativeLibrary(): Boolean {
+        val vmName = (System.getProperty("java.vm.name") ?: "").lowercase()
+        val vendor = (System.getProperty("java.vendor") ?: "").lowercase()
+        if (vmName.contains("dalvik") || vendor.contains("android")) {
+            return false
+        }
+        val osName = (System.getProperty("os.name") ?: "").lowercase()
+        val archName = (System.getProperty("os.arch") ?: "").lowercase()
+        val osKey = when {
+            osName.contains("linux") -> "linux"
+            osName.contains("mac") || osName.contains("darwin") -> "macos"
+            osName.contains("win") -> "windows"
+            else -> return false
+        }
+        val archKey = when (archName) {
+            "amd64", "x86_64" -> "x86_64"
+            "aarch64", "arm64" -> "aarch64"
+            else -> return false
+        }
+        val (fileName, suffix) = when (osKey) {
+            "macos" -> "libsxml_kotlin.dylib" to ".dylib"
+            "windows" -> "libsxml_kotlin.dll" to ".dll"
+            else -> "libsxml_kotlin.so" to ".so"
+        }
+        val resourcePath = "META-INF/native/$osKey-$archKey/$fileName"
+        val stream = Native::class.java.classLoader?.getResourceAsStream(resourcePath) ?: return false
+        val tempFile = java.io.File.createTempFile("libsxml_kotlin-", suffix)
+        tempFile.deleteOnExit()
+        stream.use { input ->
+            java.io.FileOutputStream(tempFile).use { output ->
+                val buffer = ByteArray(16384)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read <= 0) break
+                    output.write(buffer, 0, read)
+                }
+            }
+        }
+        System.load(tempFile.absolutePath)
+        return true
     }
 
     @JvmStatic external fun library(request: LibraryRequest)
