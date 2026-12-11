@@ -48,6 +48,7 @@
 #include "program.h"
 #include "query_command.h"
 #include "sxml/memory.h"
+#include "sxml/program.h"
 #include "sxml/schema.h"
 #include "sxml/schematron.h"
 #include "sxml/xml.h"
@@ -1281,21 +1282,35 @@ static bool sxml_validate_compile_schematron(sxml_validate_run *run) {
         diagnostic = &read_diagnostic;
     } else {
         rules->is_compiling = true;
-        status = sxml_schematron_create(
-            invocation->allocator,
-            &(sxml_schematron_configuration){
-                .processor = run->query.processor,
-                .document_source = SXML_SCHEMATRON_DOCUMENT_SOURCE_TEXT,
-                .document_text = rules->text,
-                .document_uri = rules->uri,
-                .phase_id = rules->phase_id,
-                .parameters = {.parameters = rules->parameters,
-                               .parameter_count = rules->parameter_count},
-                .report_sink = {.state = run, .operations = &sxml_validate_report_sink_operations},
-                .error_record = &error_record},
-            &rules->schematron);
-        if (status == SXML_STATUS_STATIC_ERROR) {
+        if (sxml_program_image_has_magic(rules->text)) {
+            status = sxml_schematron_load(
+                invocation->allocator,
+                &(sxml_program_load_request){
+                    .processor = run->query.processor,
+                    .image_bytes = rules->text,
+                    .diagnostic = &error_record.diagnostic},
+                &rules->schematron);
+        } else {
+            status = sxml_schematron_create(
+                invocation->allocator,
+                &(sxml_schematron_configuration){
+                    .processor = run->query.processor,
+                    .document_source = SXML_SCHEMATRON_DOCUMENT_SOURCE_TEXT,
+                    .document_text = rules->text,
+                    .document_uri = rules->uri,
+                    .phase_id = rules->phase_id,
+                    .parameters = {.parameters = rules->parameters,
+                                   .parameter_count = rules->parameter_count},
+                    .report_sink = {.state = run, .operations = &sxml_validate_report_sink_operations},
+                    .error_record = &error_record},
+                &rules->schematron);
+        }
+        if (status == SXML_STATUS_STATIC_ERROR || status == SXML_STATUS_MALFORMED_INPUT ||
+            status == SXML_STATUS_UNEXPECTED_END_OF_INPUT) {
             outcome = SXML_VALIDATE_OUTCOME_INVALID;
+            if (error_record.diagnostic.description.byte_count == 0) {
+                error_record.diagnostic.description = sxml_status_name(status);
+            }
             if (run->error_count == 0 &&
                 sxml_validate_receive_report(
                     run, &(sxml_schema_report){.code = error_record.code,

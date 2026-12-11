@@ -1,8 +1,10 @@
 """End-to-end CLI tests for `sxml compile` and `.sxmlc` execution."""
+import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 CLI = Path(sys.argv[1]).resolve()
 
@@ -129,7 +131,73 @@ def main():
             == b'<ledger currency="EUR"><entry id="ord-1"/><entry id="ord-3"/></ledger>\n'
         )
 
-        # 4. C source byte-array output (--format=c --symbol=...)
+        # 4. Schematron compile (extension inferred + --phase) -> sxml validate --schematron auto-detects .sxmlc
+        schematron_file = workspace / "orders.sch"
+        schematron_file.write_text(
+            "<schema xmlns='http://purl.oclc.org/dsdl/schematron' queryBinding='xslt3'>\n"
+            "  <phase id='paid-only'><active pattern='paid-check'/></phase>\n"
+            "  <pattern id='paid-check'>\n"
+            "    <rule context='order'>\n"
+            "      <assert test=\"@status = 'paid'\">order <value-of select='@id'/> must be paid</assert>\n"
+            "    </rule>\n"
+            "  </pattern>\n"
+            "</schema>\n",
+            encoding="utf-8",
+        )
+        schematron_bin = workspace / "orders.sxmlc"
+        run_cli("compile", "--phase=paid-only", f"--output={schematron_bin}", schematron_file)
+        assert schematron_bin.read_bytes().startswith(b"SXMLC\x00")
+        direct_sch = run_cli(
+            "validate",
+            f"--schematron={schematron_file}",
+            "--phase=paid-only",
+            "--format=svrl",
+            orders_xml,
+            expected_exit=1,
+        )
+        compiled_sch = run_cli(
+            "validate",
+            f"--schematron={schematron_bin}",
+            "--format=svrl",
+            orders_xml,
+            expected_exit=1,
+        )
+        assert direct_sch.stdout == compiled_sch.stdout
+        assert b"order ord-2 must be paid" in compiled_sch.stdout
+
+        # 5. Disassembly in text, JSON, and XML from both source and .sxmlc inputs
+        disasm_text = run_cli("compile", "--format=disasm", query_file).stdout.decode("utf-8")
+        assert "language=xquery" in disasm_text and "function #1" in disasm_text
+
+        source_json = json.loads(
+            run_cli("compile", "--format=json", query_file).stdout.decode("utf-8")
+        )
+        assert source_json["language"] == "xquery"
+        assert source_json["has_ir"] is True
+        assert source_json["function_count"] >= 1
+        assert len(source_json["functions"]) == source_json["function_count"]
+
+        for expected_language, bin_path in (
+            ("xpath", xpath_bin),
+            ("xquery", xquery_bin),
+            ("xslt", xslt_bin),
+            ("schematron", schematron_bin),
+        ):
+            loaded_json = json.loads(
+                run_cli("compile", "--format=json", bin_path).stdout.decode("utf-8")
+            )
+            assert loaded_json["language"] == expected_language
+            assert loaded_json["has_ir"] is False
+            assert loaded_json["instruction_count"] >= 1
+
+            loaded_xml = run_cli("compile", "--format=xml", bin_path).stdout.decode("utf-8")
+            root = ET.fromstring(loaded_xml)
+            assert root.tag == "sxml-program"
+            assert root.attrib["language"] == expected_language
+            assert root.attrib["has-ir"] == "false"
+            assert len(root.findall(".//instruction")) >= 1
+
+        # 6. C source byte-array output (--format=c --symbol=...)
         c_out = run_cli(
             "compile",
             "--format=c",
@@ -141,14 +209,16 @@ def main():
         assert "static const uint8_t invoice_program[] = {" in c_text
         assert "static const size_t invoice_program_byte_count = " in c_text
 
-        # 5. Error paths: wrong language, corrupt image, missing --language, bad --symbol
+        # 7. Error paths: wrong language, corrupt image, missing --language, bad --symbol
         run_cli("xpath", "--compiled", xquery_bin, expected_exit=1)
         run_cli("xquery", xslt_bin, expected_exit=1)
         run_cli("transform", xquery_bin, orders_xml, expected_exit=1)
+        run_cli("validate", f"--schematron={xquery_bin}", orders_xml, expected_exit=1)
 
         truncated = workspace / "truncated.sxmlc"
         truncated.write_bytes(xquery_bin.read_bytes()[:20])
         run_cli("xquery", truncated, expected_exit=1)
+        run_cli("compile", "--format=disasm", truncated, expected_exit=1)
 
         run_cli("compile", "--expression=1 + 2", expected_exit=2)
         run_cli(
