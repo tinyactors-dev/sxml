@@ -121,12 +121,30 @@ jobs:
       - uses: jdx/mise-action@v2
         with:
           install: true
-      - name: Build the archives
+      - name: Build CLI, C libraries, and amalgamation
         run: mise run dist
+      - name: Build Kotlin JVM JAR
+        run: mise run dist:kotlin:jvm
+      - name: Build Kotlin Android AAR
+        run: |
+          tools/fetch-binding-toolchains.sh "$RUNNER_TEMP/toolchains" ndk
+          ANDROID_NDK_HOME="$RUNNER_TEMP/toolchains/android-ndk-r28c" mise run dist:kotlin:android
+      - name: Build Linux Swift archives
+        run: mise run dist:swift:linux
+      - name: Compute SHA256SUMS
+        run: mise run dist:checksums
       - name: Attach the archives
         run: |
-          gh release upload "v$VERSION" --clobber build/dist/sxml-"$VERSION"-*.tar.gz \
-            build/dist/sxml-"$VERSION"-*.zip build/dist/SHA256SUMS
+          gh release upload "v$VERSION" --clobber \
+            build/dist/sxml-"$VERSION"-*.tar.gz \
+            build/dist/sxml-"$VERSION"-*.zip \
+            build/dist/sxml-lib-"$VERSION"-*.tar.gz \
+            build/dist/sxml-lib-"$VERSION"-*.zip \
+            build/dist/sxml-amalgamation-"$VERSION".tar.gz \
+            build/dist/sxml-"$VERSION"-jvm.jar \
+            build/dist/sxml-"$VERSION".aar \
+            build/dist/sxml-swift-"$VERSION"-*.tar.gz \
+            build/dist/SHA256SUMS
       - name: Summary
         run: |
           {
@@ -138,6 +156,36 @@ jobs:
             echo
             cat "$RUNNER_TEMP/notes.md"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  swift_apple:
+    name: Build Apple Swift XCFramework for ${{ needs.find.outputs.version }}
+    needs: [find, release]
+    if: needs.find.outputs.version != ''
+    runs-on: macos-15
+    env:
+      VERSION: ${{ needs.find.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.find.outputs.commit }}
+      - name: Install CMake and Ninja
+        run: brew install cmake ninja
+      - name: Build CSxmlHost XCFramework and Apple Swift package
+        run: tools/dist-swift.sh apple
+      - name: Attach Apple Swift archives and update SHA256SUMS
+        run: |
+          gh release upload "v$VERSION" --clobber \
+            build/dist/CSxmlHost-"$VERSION".xcframework.zip \
+            build/dist/CSxmlHost-"$VERSION".xcframework.zip.sha256 \
+            build/dist/sxml-swift-"$VERSION"-apple.zip
+          gh release download "v$VERSION" -p SHA256SUMS -O build/dist/SHA256SUMS.existing
+          (cd build/dist && shasum -a 256 \
+            CSxmlHost-"$VERSION".xcframework.zip \
+            sxml-swift-"$VERSION"-apple.zip) >> build/dist/SHA256SUMS.existing
+          LC_ALL=C sort -u -k2 build/dist/SHA256SUMS.existing > build/dist/SHA256SUMS
+          gh release upload "v$VERSION" --clobber build/dist/SHA256SUMS
 
   site:
     name: Publish the site of ${{ needs.find.outputs.version }}

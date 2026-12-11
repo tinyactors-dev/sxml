@@ -72,6 +72,14 @@ run = "tools/dist-kotlin.sh jvm"
 description = "Build the Kotlin Android AAR (sxml-<version>.aar, needs ANDROID_NDK_HOME)"
 run = "tools/dist-kotlin.sh android"
 
+[tasks."dist:swift:linux"]
+description = "Build the Linux Swift host library archives (x86_64-linux, aarch64-linux)"
+run = "tools/dist-swift.sh linux"
+
+[tasks."dist:swift:apple"]
+description = "Build CSxmlHost.xcframework and the Apple Swift package zip (macOS + Xcode required)"
+run = "tools/dist-swift.sh apple"
+
 [tasks."dist:x86_64-linux"]
 description = "sxml for Linux on x86_64: a static musl executable"
 run = "tools/dist.sh build x86_64-linux"

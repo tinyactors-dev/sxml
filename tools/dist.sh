@@ -363,14 +363,14 @@ build_amalgamation() {
 
 write_checksums() {
     cd "$dist_directory"
-    set -- sxml-*.tar.gz sxml-*.zip sxml-*.jar sxml-*.aar Sxml-*.xcframework.zip
+    set -- sxml-*.tar.gz sxml-*.zip sxml-*.jar sxml-*.aar CSxmlHost-*.xcframework.zip
     archives=""
     for archive in "$@"; do
         [ -f "$archive" ] && archives="$archives $archive"
     done
     [ -n "$archives" ] || fail "no archives in $dist_directory"
     # shellcheck disable=SC2086
-    sha256sum $archives >SHA256SUMS
+    sha256sum $archives | LC_ALL=C sort -k2 >SHA256SUMS
     cat SHA256SUMS
 }
 

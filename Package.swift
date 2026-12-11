@@ -18,24 +18,47 @@
 import PackageDescription
 
 let libraryPath = Context.environment["SXML_HOST_LIBRARY_PATH"] ?? ""
+let xcframeworkPath = Context.environment["SXML_XCFRAMEWORK_PATH"] ?? ""
 let includePath = Context.packageDirectory + "/include"
 
-// The C headers the module map's header includes (include/sxml/), and the
-// archive. Unsafe flags are allowed in a root package only; a package that
-// depends on this one uses the XCFramework (6.9).
+// Local development builds set SXML_HOST_LIBRARY_PATH (from CMake's
+// sxml_host_swift_library target) or SXML_XCFRAMEWORK_PATH (an unpacked
+// CSxmlHost.xcframework). External packages using the GitHub Release
+// Linux archive resolve libsxml_host.a via pkg-config (`sxml_host.pc`)
+// with no unsafe flags; Apple platforms use the prebuilt
+// sxml-swift-<version>-apple.zip package or CSxmlHost.xcframework.
+let useLocalStatic = !libraryPath.isEmpty
+let useLocalXCFramework = xcframeworkPath.isEmpty == false && !useLocalStatic
+
 let swiftSettings: [SwiftSetting] =
-    [.swiftLanguageMode(.v6)] + (libraryPath.isEmpty ? [] : [.unsafeFlags(["-Xcc", "-I" + includePath])])
-let linkerSettings: [LinkerSetting] = libraryPath.isEmpty ? [] : [.unsafeFlags(["-L" + libraryPath])]
+    [.swiftLanguageMode(.v6)] + (useLocalStatic ? [.unsafeFlags(["-Xcc", "-I" + includePath])] : [])
+let linkerSettings: [LinkerSetting] = useLocalStatic ? [.unsafeFlags(["-L" + libraryPath])] : []
+
+let cTarget: Target =
+    if useLocalXCFramework {
+        .binaryTarget(name: "CSxmlHost", path: xcframeworkPath)
+    } else if useLocalStatic {
+        .systemLibrary(
+            name: "CSxmlHost",
+            path: "bindings/swift/Sources/CSxmlHost")
+    } else {
+        .systemLibrary(
+            name: "CSxmlHost",
+            path: "bindings/swift/Sources/CSxmlHost",
+            pkgConfig: "sxml_host")
+    }
 
 let package = Package(
     name: "Sxml",
+    platforms: [
+        .macOS(.v13),
+        .iOS(.v16),
+    ],
     products: [
         .library(name: "Sxml", targets: ["Sxml"])
     ],
     targets: [
-        .systemLibrary(
-            name: "CSxmlHost",
-            path: "bindings/swift/Sources/CSxmlHost"),
+        cTarget,
         .target(
             name: "Sxml",
             dependencies: ["CSxmlHost"],
