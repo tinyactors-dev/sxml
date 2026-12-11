@@ -32,10 +32,10 @@ function(sxml_add_grammar language)
     add_library(${grammar_target} STATIC ${grammar_sources})
     target_include_directories(${grammar_target} PRIVATE "${grammar_source_directory}")
     target_link_libraries(${grammar_target} PUBLIC sxml_tree_sitter)
+    set_target_properties(${grammar_target} PROPERTIES C_VISIBILITY_PRESET hidden)
     if(ARGC GREATER 2)
         target_compile_definitions(${grammar_target} PRIVATE
             "tree_sitter_${language}=sxml_source_language_${language}")
-        set_target_properties(${grammar_target} PROPERTIES C_VISIBILITY_PRESET hidden)
         # Upstream scanners define their entry points with "()" rather than
         # "(void)", which Clang's -fsanitize=function reports when the
         # runtime calls them through its "(void)" pointers; the types are

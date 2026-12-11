@@ -2000,7 +2000,7 @@ static sxml_status step_transitive_closure(const sxml_native_step_request *reque
 /* ----------------------------------------------------------------- Sorts */
 
 void sxml_sort_release_state(void *state) {
-    sxml_sort_state *sort = state;
+    sxml_higher_order_sort_state *sort = state;
     if (sort->sorted_values != NULL) {
         release_call_arguments(sort->sorted_values, sort->sorted_value_count);
         sxml_allocator_release(sort->allocator, sort->sorted_values);
@@ -2039,7 +2039,7 @@ static bool sort_uses_key_records(sxml_sort_operation operation) {
 }
 
 /* Collects the items (as single-item sequences) or members, retained. */
-static sxml_status sort_collect_values(sxml_sort_state *state,
+static sxml_status sort_collect_values(sxml_higher_order_sort_state *state,
                                        const sxml_function_call *call) {
     const sxml_sequence input = call_argument(call, 0);
     uint64_t value_count = 0;
@@ -2180,7 +2180,7 @@ static sxml_status read_sort_key_record(const sxml_function_call *call,
 
 /* The sort key definitions: from records (sort-by), or one from the
    collation and key arguments. */
-static sxml_status sort_read_definitions(sxml_sort_state *state,
+static sxml_status sort_read_definitions(sxml_higher_order_sort_state *state,
                                          const sxml_function_call *call) {
     const sxml_sequence records = call_argument(call, 1);
     uint64_t definition_count = 1;
@@ -2261,7 +2261,7 @@ static sxml_status allocate_indices(sxml_allocator allocator, size_t count,
     return SXML_STATUS_OK;
 }
 
-static sxml_status sort_start(sxml_sort_state *state, const sxml_function_call *call,
+static sxml_status sort_start(sxml_higher_order_sort_state *state, const sxml_function_call *call,
                               sxml_sort_operation operation) {
     state->operation = operation;
     state->allocator = call_allocator(call);
@@ -2356,7 +2356,7 @@ static sxml_status cast_untyped_keys(const sxml_function_call *call, sxml_sequen
 }
 
 /* Stores the sort key value next_key_value_index (owned: taken). */
-static sxml_status sort_store_key(sxml_sort_state *state, const sxml_function_call *call,
+static sxml_status sort_store_key(sxml_higher_order_sort_state *state, const sxml_function_call *call,
                                   sxml_sequence key) {
     sxml_status status = SXML_STATUS_OK;
     if (state->operation == SXML_SORT_OPERATION_HIGHEST ||
@@ -2383,7 +2383,7 @@ typedef struct key_item_pair {
     const sxml_collation *collation;
 } key_item_pair;
 
-static sxml_status compare_key_items(const sxml_sort_state *state, key_item_pair pair,
+static sxml_status compare_key_items(const sxml_higher_order_sort_state *state, key_item_pair pair,
                                      sxml_ordering *ordering) {
     return sxml_function_library_compare_collated(
         state->item_heap,
@@ -2398,7 +2398,7 @@ static sxml_status compare_key_items(const sxml_sort_state *state, key_item_pair
         ordering);
 }
 
-static sxml_status compare_key_values(const sxml_sort_state *state, key_value_pair pair,
+static sxml_status compare_key_values(const sxml_higher_order_sort_state *state, key_value_pair pair,
                                       sxml_ordering *ordering) {
     sxml_sequence_iterator first_iterator = sxml_sequence_iterator_start(pair.first);
     sxml_sequence_iterator second_iterator = sxml_sequence_iterator_start(pair.second);
@@ -2436,7 +2436,7 @@ static sxml_status compare_key_values(const sxml_sort_state *state, key_value_pa
    direction (F&O 4.0, 2.5.18). */
 static sxml_status compare_key_rows(void *state, sxml_index_pair pair,
                                     sxml_ordering *ordering) {
-    const sxml_sort_state *sort = state;
+    const sxml_higher_order_sort_state *sort = state;
     const size_t definition_count = sort->key_definition_count;
     *ordering = SXML_ORDERING_EQUAL;
     for (size_t definition_index = 0; definition_index < definition_count;
@@ -2466,7 +2466,7 @@ static sxml_status compare_key_rows(void *state, sxml_index_pair pair,
 
 /* The sorted values in the order of indices: a sequence, or an array for
    the array: functions. */
-static sxml_status sort_make_result(const sxml_sort_state *state,
+static sxml_status sort_make_result(const sxml_higher_order_sort_state *state,
                                     const sxml_function_call *call,
                                     sxml_sequence *result) {
     if (!sort_is_over_array(state->operation)) {
@@ -2511,7 +2511,7 @@ static sxml_status sort_make_result(const sxml_sort_state *state,
 
 /* fn:highest and fn:lowest: the items whose key equals the extreme key,
    in input order (F&O 4.0, 2.5.10, 2.5.12). */
-static sxml_status select_extreme(sxml_sort_state *state, const sxml_function_call *call,
+static sxml_status select_extreme(sxml_higher_order_sort_state *state, const sxml_function_call *call,
                                   sxml_sequence *result) {
     const sxml_ordering wanted = state->operation == SXML_SORT_OPERATION_HIGHEST
                                      ? SXML_ORDERING_GREATER
@@ -2554,7 +2554,7 @@ static sxml_status select_extreme(sxml_sort_state *state, const sxml_function_ca
 
 /* Computes the remaining sort key values, asking for a call per key
    function; then sorts (or selects) and finishes. */
-static sxml_status sort_by_keys(sxml_sort_state *state, const sxml_function_call *call,
+static sxml_status sort_by_keys(sxml_higher_order_sort_state *state, const sxml_function_call *call,
                                 sxml_native_step *step) {
     const size_t definition_count = state->key_definition_count;
     const size_t key_value_count = state->sorted_value_count * definition_count;
@@ -2603,7 +2603,7 @@ static sxml_status sort_by_keys(sxml_sort_state *state, const sxml_function_call
 }
 
 /* Starts merging the two runs at left_start. */
-static void merge_set_runs(sxml_sort_state *state) {
+static void merge_set_runs(sxml_higher_order_sort_state *state) {
     const size_t count = state->sorted_value_count;
     const size_t middle = state->left_start + state->run_width;
     const size_t right_end = middle + state->run_width;
@@ -2615,20 +2615,20 @@ static void merge_set_runs(sxml_sort_state *state) {
 }
 
 /* Moves the head of the left or the right run to the output. */
-static void merge_take_left(sxml_sort_state *state) {
+static void merge_take_left(sxml_higher_order_sort_state *state) {
     state->scratch_indices[state->output_cursor] = state->indices[state->left_cursor];
     state->output_cursor += 1;
     state->left_cursor += 1;
 }
 
-static void merge_take_right(sxml_sort_state *state) {
+static void merge_take_right(sxml_higher_order_sort_state *state) {
     state->scratch_indices[state->output_cursor] = state->indices[state->right_cursor];
     state->output_cursor += 1;
     state->right_cursor += 1;
 }
 
 /* Asks for comparator comparator_index on the two run heads. */
-static sxml_status merge_request_comparison(sxml_sort_state *state,
+static sxml_status merge_request_comparison(sxml_higher_order_sort_state *state,
                                             const sxml_function_call *call,
                                             sxml_native_step *step) {
     sxml_item comparator = {.representation = 0};
@@ -2660,7 +2660,7 @@ typedef struct comparison_outcome {
     bool needs_next;
 } comparison_outcome;
 
-static sxml_status merge_take_comparison(sxml_sort_state *state,
+static sxml_status merge_take_comparison(sxml_higher_order_sort_state *state,
                                          const sxml_function_call *call,
                                          comparison_outcome *outcome) {
     const sxml_sequence comparison = outcome->comparison;
@@ -2698,7 +2698,7 @@ static sxml_status merge_take_comparison(sxml_sort_state *state,
 }
 
 /* fn:sort-with's bottom-up merge sort, one comparison per call. */
-static sxml_status sort_with_comparators(sxml_sort_state *state,
+static sxml_status sort_with_comparators(sxml_higher_order_sort_state *state,
                                          const sxml_function_call *call,
                                          sxml_native_step *step) {
     const size_t count = state->sorted_value_count;
@@ -2732,7 +2732,7 @@ static sxml_status sort_with_comparators(sxml_sort_state *state,
 
 sxml_status sxml_sort_step(const sxml_native_step_request *request,
                            sxml_native_step *step, sxml_sort_operation operation) {
-    sxml_sort_state *state = request->state;
+    sxml_higher_order_sort_state *state = request->state;
     const sxml_function_call *call = request->call;
     state->error_record = call->error_record;
     sxml_status status = SXML_STATUS_OK;

@@ -201,7 +201,7 @@ typedef struct sxml_sort_key_definition {
     sxml_collation collation;
 } sxml_sort_key_definition;
 
-typedef struct sxml_sort_state {
+typedef struct sxml_higher_order_sort_state {
     sxml_sort_operation operation;
     sxml_allocator allocator;
     sxml_item_heap *item_heap;
@@ -232,7 +232,7 @@ typedef struct sxml_sort_state {
        comparisons of sxml_evaluator_sort_indices). */
     sxml_error_record *error_record;
     sxml_sequence call_arguments[2];
-} sxml_sort_state;
+} sxml_higher_order_sort_state;
 
 SXML_NODISCARD sxml_status sxml_sort_step(const sxml_native_step_request *request,
                                          sxml_native_step *step,
@@ -345,5 +345,5 @@ SXML_NODISCARD sxml_status sxml_member_list_make_array(
                                   sxml_fold_release_state, operation)
 
 #define SXML_SORT_BODY(body_name, operation)                                   \
-    SXML_HIGHER_ORDER_ENGINE_BODY(body_name, sxml_sort_step, sxml_sort_state,  \
+    SXML_HIGHER_ORDER_ENGINE_BODY(body_name, sxml_sort_step, sxml_higher_order_sort_state,  \
                                   sxml_sort_release_state, operation)

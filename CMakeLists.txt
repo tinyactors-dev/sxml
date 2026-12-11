@@ -79,6 +79,19 @@ file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generated/function_library_up
 if(SXML_BUILD_SHARED)
     add_library(sxml SHARED ${SXML_SOURCES})
     target_compile_definitions(sxml PUBLIC SXML_SHARED)
+    set_target_properties(sxml PROPERTIES
+        VERSION "${PROJECT_VERSION}"
+        SOVERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}"
+        MACOSX_RPATH ON)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR CMAKE_SYSTEM_NAME STREQUAL "Android")
+        target_link_options(sxml PRIVATE
+            "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/sxml.map"
+            "-Wl,--exclude-libs,ALL")
+    elseif(APPLE)
+        target_link_options(sxml PRIVATE "-Wl,-exported_symbol,_sxml_*")
+    elseif(MINGW)
+        target_link_options(sxml PRIVATE "-Wl,--exclude-libs,ALL")
+    endif()
 else()
     add_library(sxml STATIC ${SXML_SOURCES})
 endif()
@@ -113,6 +126,10 @@ foreach(header_path IN LISTS SXML_PUBLIC_HEADERS)
         CONTENT "#include \"sxml/${header_name}.h\"\n#include \"sxml/${header_name}.h\"\n\n/* Keeps the unit non-empty for headers that only define macros. */\ntypedef int sxml_header_check_${header_name};\n")
     list(APPEND SXML_HEADER_CHECK_SOURCES "${check_source}")
 endforeach()
+set(umbrella_check_source "${CMAKE_CURRENT_BINARY_DIR}/header_check/sxml_umbrella.c")
+file(CONFIGURE OUTPUT "${umbrella_check_source}"
+    CONTENT "#include \"sxml.h\"\n#include \"sxml.h\"\n\ntypedef int sxml_header_check_sxml_umbrella;\n")
+list(APPEND SXML_HEADER_CHECK_SOURCES "${umbrella_check_source}")
 add_library(sxml_header_check OBJECT ${SXML_HEADER_CHECK_SOURCES})
 target_include_directories(sxml_header_check PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 sxml_apply_project_flags(sxml_header_check)
