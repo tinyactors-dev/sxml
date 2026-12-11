@@ -12,6 +12,15 @@
 #include "sxml/exi.h"
 #include "sxml/memory.h"
 #include "sxml/name.h"
+#include "sxml/processor.h"
+
+/* Operations table exposed via sxml_processor_find_optional_feature for
+   SXML_OPTIONAL_FEATURE_KIND_EXI (keeps D227 link isolation). */
+typedef struct sxml_exi_feature_operations {
+    sxml_status (*decode_document)(sxml_processor *processor,
+                                   const sxml_exi_decode_request *request,
+                                   sxml_item *document_node);
+} sxml_exi_feature_operations;
 
 /* The defaults of sxml_exi_limits fields that are 0. */
 enum {

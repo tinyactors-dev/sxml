@@ -41,6 +41,7 @@
 #include "system_property_internal.h"
 #include "sxml/memory.h"
 #include "sxml/name.h"
+#include "sxml/program.h"
 #include "sxml/serialize.h"
 #include "sxml/string.h"
 #include "sxml/xdm.h"
@@ -776,6 +777,62 @@ static sxml_status load_location(const sxml_function_call *call, sxml_byte_view 
     return status;
 }
 
+/* Attempts to load a precompiled SXMLC\0 stylesheet directly from the
+   processor's resource resolver (docs/BUNDLES.md). Sets *loaded = 1 when
+   handled; leaves *loaded = 0 when the resolver has no SXMLC\0 payload so
+   the normal XML-source compilation path runs unchanged. */
+static sxml_status try_load_precompiled_stylesheet(const sxml_function_call *call,
+                                                   transform_state *state,
+                                                   uint32_t *loaded) {
+    *loaded = 0U;
+    const sxml_resource_resolver resolver = state->processor->resource_resolver;
+    if (resolver.operations == NULL || resolver.operations->resolve == NULL) {
+        return SXML_STATUS_OK;
+    }
+    const transform_option location_option =
+        has_option(state, SXML_TRANSFORM_OPTION_STYLESHEET_LOCATION)
+            ? SXML_TRANSFORM_OPTION_STYLESHEET_LOCATION
+            : SXML_TRANSFORM_OPTION_PACKAGE_LOCATION;
+    const sxml_byte_view location = option_text(state, location_option);
+    sxml_uri_resolution resolved = {0};
+    sxml_status status = sxml_uri_resolve(
+        &(sxml_uri_resolution_request){
+            .base_uri = sxml_dynamic_context_get_static_base_uri(call->dynamic_context),
+            .reference = location,
+            .allocator = state->processor->allocator},
+        &resolved);
+    if (status != SXML_STATUS_OK) {
+        return SXML_STATUS_OK;
+    }
+    sxml_resource resource;
+    memset(&resource, 0, sizeof resource);
+    status = resolver.operations->resolve(
+        resolver.state,
+        &(sxml_resource_request){.resource_kind = SXML_RESOURCE_KIND_XSLT_MODULE,
+                                 .uri_reference = location,
+                                 .absolute_uri = resolved.uri,
+                                 .processor = state->processor},
+        &resource);
+    sxml_allocator_release(state->processor->allocator, resolved.memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (resource.resource_form == SXML_RESOURCE_FORM_BYTES &&
+        resource.content.byte_count >= 6U &&
+        memcmp(resource.content.bytes, "SXMLC\0", 6U) == 0) {
+        *loaded = 1U;
+        status = sxml_xslt_stylesheet_load(
+            state->processor->allocator,
+            &(sxml_program_load_request){.processor = state->processor,
+                                         .image_bytes = resource.content},
+            &state->stylesheet);
+    }
+    if (resolver.operations->release != NULL) {
+        resolver.operations->release(resolver.state, &resource);
+    }
+    return status;
+}
+
 /* Compiles the stylesheet the options name into state->stylesheet. */
 static sxml_status compile_stylesheet(const sxml_function_call *call, transform_state *state) {
     sxml_xslt_stylesheet_configuration configuration;
@@ -787,6 +844,23 @@ static sxml_status compile_stylesheet(const sxml_function_call *call, transform_
     configuration.static_parameters = (sxml_variable_binding_view){
         .variable_bindings = static_parameters->bindings,
         .variable_binding_count = static_parameters->binding_count};
+    if (!has_option(state, SXML_TRANSFORM_OPTION_PACKAGE_NAME) &&
+        !has_option(state, SXML_TRANSFORM_OPTION_STYLESHEET_TEXT) &&
+        !has_option(state, SXML_TRANSFORM_OPTION_PACKAGE_TEXT) &&
+        !has_option(state, SXML_TRANSFORM_OPTION_STYLESHEET_NODE) &&
+        !has_option(state, SXML_TRANSFORM_OPTION_PACKAGE_NODE) &&
+        static_parameters->binding_count == 0U) {
+        uint32_t precompiled_loaded = 0U;
+        const sxml_status precompiled_status =
+            try_load_precompiled_stylesheet(call, state, &precompiled_loaded);
+        if (precompiled_loaded != 0U) {
+            if (precompiled_status == SXML_STATUS_MALFORMED_INPUT ||
+                precompiled_status == SXML_STATUS_INVALID_UTF8) {
+                return sxml_function_library_report(call, &malformed_stylesheet_error);
+            }
+            return precompiled_status;
+        }
+    }
     sxml_status status = SXML_STATUS_OK;
     /* stylesheet-base-uri, else the node's or location's base URI, else
        the executable base URI (F&O 4.0, 18.3). */

@@ -19,6 +19,7 @@
  * of the call's processor); src/processor.c (sxml_processor_parse_document).
  */
 #include "evaluator_internal.h"
+#include "exi_internal.h"
 #include "function_library_core_internal.h"
 #include "memory_internal.h"
 #include "optional_feature_internal.h"
@@ -719,10 +720,14 @@ static const sxml_optional_feature_namespace_binding exi_namespace_bindings[] = 
      .namespace_uri = SXML_BYTE_VIEW_INITIALIZER("urn:sxml:exi")},
 };
 
+static const sxml_exi_feature_operations exi_feature_operations = {
+    .decode_document = sxml_processor_parse_exi_document,
+};
+
 const sxml_optional_feature_definition sxml_exi_feature_definition = {
     .feature_kind = SXML_OPTIONAL_FEATURE_KIND_EXI,
     .feature_name = SXML_BYTE_VIEW_INITIALIZER("exi"),
-    .operations = &exi_library_functions,
+    .operations = &exi_feature_operations,
     .finalize_state = finalize_feature_state,
     .library_functions = &exi_library_functions,
     .namespace_bindings = {.bindings = exi_namespace_bindings,

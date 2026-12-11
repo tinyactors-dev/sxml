@@ -15,6 +15,7 @@
 #include "calendar_internal.h"
 #include "cast_internal.h"
 #include "dtd_internal.h"
+#include "exi_internal.h"
 #include "function_library_parts_internal.h"
 #include "memory_internal.h"
 #include "schema_scope_internal.h"
@@ -1351,6 +1352,29 @@ static sxml_status sxml_loader_parse_resource(sxml_processor_document_loader *lo
     if (document_uri.byte_count == 0) {
         document_uri = exchange->absolute_uri.byte_count > 0 ? exchange->absolute_uri
                                                              : request->uri_reference;
+    }
+    /* Transparently decode EXI-encoded XML documents delivered by a bundle or
+       host resolver when the 4-byte EXI Cookie "$EXI" is present and the
+       processor has the optional EXI feature enabled (docs/BUNDLES.md). */
+    sxml_processor *processor = loader->configuration.evaluation_environment.processor;
+    if (resource->content.byte_count >= 4U && memcmp(resource->content.bytes, "$EXI", 4U) == 0) {
+        const sxml_exi_feature_operations *exi_operations =
+            sxml_processor_find_optional_feature(processor, SXML_OPTIONAL_FEATURE_KIND_EXI);
+        if (exi_operations != NULL && exi_operations->decode_document != NULL) {
+            const sxml_status exi_status = exi_operations->decode_document(
+                processor,
+                &(sxml_exi_decode_request){.input = resource->content,
+                                           .document_uri = document_uri,
+                                           .base_uri = document_uri},
+                document_node);
+            if (exi_status == SXML_STATUS_MALFORMED_INPUT ||
+                exi_status == SXML_STATUS_INVALID_UTF8 ||
+                exi_status == SXML_STATUS_UNSUPPORTED_FEATURE) {
+                return sxml_error_record_report(request->error_record,
+                                                &sxml_document_not_well_formed_error);
+            }
+            return exi_status;
+        }
     }
     const sxml_status status = sxml_loader_parse_with_dtd(
         &(sxml_loader_parse){
