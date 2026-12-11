@@ -624,3 +624,530 @@ sxml_status sxml_inflate(const sxml_inflate_request *request, sxml_inflate_resul
     *result = (sxml_inflate_result){.output = inflated, .consumed_byte_count = consumed_byte_count};
     return SXML_STATUS_OK;
 }
+
+/* ------------------------------------------- Incremental DEFLATE inflater */
+
+enum {
+    SXML_INFLATE_WINDOW_BYTE_COUNT = 32768U,
+    SXML_INFLATE_WINDOW_MASK = SXML_INFLATE_WINDOW_BYTE_COUNT - 1U,
+    SXML_INFLATE_MAX_TREE_SYMBOLS = 286U + 30U,
+};
+
+typedef enum sxml_inflate_phase {
+    SXML_INFLATE_PHASE_BLOCK_HEADER = 0,
+    SXML_INFLATE_PHASE_STORED_HEADER,
+    SXML_INFLATE_PHASE_STORED_DATA,
+    SXML_INFLATE_PHASE_DYNAMIC_COUNTS,
+    SXML_INFLATE_PHASE_DYNAMIC_CODE_LENGTHS,
+    SXML_INFLATE_PHASE_DYNAMIC_TREE_SYMBOL,
+    SXML_INFLATE_PHASE_DYNAMIC_TREE_EXTRA,
+    SXML_INFLATE_PHASE_HUFFMAN_SYMBOL,
+    SXML_INFLATE_PHASE_HUFFMAN_LENGTH_EXTRA,
+    SXML_INFLATE_PHASE_HUFFMAN_DISTANCE,
+    SXML_INFLATE_PHASE_HUFFMAN_DISTANCE_EXTRA,
+    SXML_INFLATE_PHASE_MATCH_COPY,
+    SXML_INFLATE_PHASE_DONE,
+} sxml_inflate_phase;
+
+struct sxml_inflater {
+    sxml_allocator allocator;
+    size_t maximum_output_byte_count;
+    size_t total_output_byte_count;
+    sxml_inflate_phase phase;
+    bool is_final_block;
+    uint64_t bit_buffer;
+    uint32_t bit_count;
+    size_t remaining_stored_byte_count;
+    uint32_t literal_length_count;
+    uint32_t distance_count;
+    uint32_t code_length_count;
+    uint32_t dynamic_code_length_index;
+    uint32_t dynamic_tree_filled;
+    uint32_t dynamic_tree_total;
+    uint32_t dynamic_pending_symbol;
+    uint32_t pending_length_code;
+    uint32_t pending_distance_code;
+    size_t pending_match_length;
+    size_t pending_match_distance;
+    uint8_t trailing_bytes[8];
+    size_t trailing_byte_count;
+    uint8_t dynamic_code_lengths[SXML_INFLATE_CODE_LENGTH_SYMBOL_COUNT];
+    uint8_t dynamic_tree_lengths[SXML_INFLATE_MAX_TREE_SYMBOLS];
+    huffman_code code_length_code;
+    huffman_code literal_length_code;
+    huffman_code distance_code;
+    uint32_t window_position;
+    uint8_t window[SXML_INFLATE_WINDOW_BYTE_COUNT];
+};
+
+static void sxml_inflater_build_fixed_codes(sxml_inflater *state) {
+    uint8_t literal_lengths[SXML_INFLATE_LITERAL_LENGTH_SYMBOL_COUNT];
+    for (size_t symbol = 0; symbol <= 143; symbol++) {
+        literal_lengths[symbol] = 8;
+    }
+    for (size_t symbol = 144; symbol <= 255; symbol++) {
+        literal_lengths[symbol] = 9;
+    }
+    for (size_t symbol = 256; symbol <= 279; symbol++) {
+        literal_lengths[symbol] = 7;
+    }
+    for (size_t symbol = 280; symbol <= 287; symbol++) {
+        literal_lengths[symbol] = 8;
+    }
+    (void)build_huffman_code(
+        &(code_lengths){.lengths = literal_lengths,
+                        .symbol_count = SXML_INFLATE_LITERAL_LENGTH_SYMBOL_COUNT,
+                        .allows_single_code = false},
+        &state->literal_length_code);
+    uint8_t distance_lengths[SXML_INFLATE_DISTANCE_SYMBOL_COUNT];
+    memset(distance_lengths, 5, sizeof distance_lengths);
+    (void)build_huffman_code(
+        &(code_lengths){.lengths = distance_lengths,
+                        .symbol_count = SXML_INFLATE_DISTANCE_SYMBOL_COUNT,
+                        .allows_single_code = true},
+        &state->distance_code);
+}
+
+static void sxml_inflater_finish_stream(sxml_inflater *state, bit_reader *reader) {
+    const uint32_t pad_bits = reader->bit_count & 7U;
+    reader->bit_buffer >>= pad_bits;
+    reader->bit_count -= pad_bits;
+    const size_t whole_bytes = reader->bit_count / 8U;
+    const size_t rewind_count =
+        whole_bytes <= reader->byte_position ? whole_bytes : reader->byte_position;
+    reader->byte_position -= rewind_count;
+    const size_t remaining_bytes = whole_bytes - rewind_count;
+    state->trailing_byte_count = remaining_bytes;
+    for (size_t byte_index = 0; byte_index < remaining_bytes; byte_index += 1) {
+        state->trailing_bytes[byte_index] = (uint8_t)(reader->bit_buffer & 0xFFU);
+        reader->bit_buffer >>= 8U;
+    }
+    reader->bit_buffer = 0;
+    reader->bit_count = 0;
+    state->phase = SXML_INFLATE_PHASE_DONE;
+}
+
+typedef struct sxml_inflate_step_cursor {
+    bit_reader reader;
+    uint8_t *output_bytes;
+    size_t output_capacity;
+    size_t output_position;
+} sxml_inflate_step_cursor;
+
+static sxml_status sxml_inflater_step_stored_data(sxml_inflater *state,
+                                                  sxml_inflate_step_cursor *cursor) {
+    while (state->remaining_stored_byte_count > 0 && cursor->output_position < cursor->output_capacity) {
+        uint8_t next_byte = 0;
+        if (cursor->reader.bit_count >= 8U) {
+            next_byte = (uint8_t)(cursor->reader.bit_buffer & 0xFFU);
+            cursor->reader.bit_buffer >>= 8U;
+            cursor->reader.bit_count -= 8U;
+        } else if (cursor->reader.byte_position < cursor->reader.input.byte_count) {
+            next_byte = cursor->reader.input.bytes[cursor->reader.byte_position];
+            cursor->reader.byte_position += 1;
+        } else {
+            return SXML_STATUS_UNEXPECTED_END_OF_INPUT;
+        }
+        if (state->total_output_byte_count >= state->maximum_output_byte_count) {
+            return SXML_STATUS_LIMIT_EXCEEDED;
+        }
+        cursor->output_bytes[cursor->output_position] = next_byte;
+        cursor->output_position += 1;
+        state->window[state->window_position] = next_byte;
+        state->window_position = (state->window_position + 1U) & SXML_INFLATE_WINDOW_MASK;
+        state->total_output_byte_count += 1;
+        state->remaining_stored_byte_count -= 1;
+    }
+    if (state->remaining_stored_byte_count == 0) {
+        if (state->is_final_block) {
+            sxml_inflater_finish_stream(state, &cursor->reader);
+        } else {
+            state->phase = SXML_INFLATE_PHASE_BLOCK_HEADER;
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_inflater_step_dynamic_tree(sxml_inflater *state, bit_reader *reader) {
+    while (state->dynamic_tree_filled < state->dynamic_tree_total) {
+        if (state->phase == SXML_INFLATE_PHASE_DYNAMIC_TREE_SYMBOL) {
+            uint32_t symbol = 0;
+            sxml_status status = decode_symbol(
+                reader, (symbol_request){.code = &state->code_length_code, .symbol = &symbol});
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            if (symbol < 16U) {
+                state->dynamic_tree_lengths[state->dynamic_tree_filled] = (uint8_t)symbol;
+                state->dynamic_tree_filled += 1;
+                continue;
+            }
+            if (symbol == 16U && state->dynamic_tree_filled == 0) {
+                return SXML_STATUS_MALFORMED_INPUT;
+            }
+            if (symbol > 18U) {
+                return SXML_STATUS_MALFORMED_INPUT;
+            }
+            state->dynamic_pending_symbol = symbol;
+            state->phase = SXML_INFLATE_PHASE_DYNAMIC_TREE_EXTRA;
+        }
+        if (state->phase == SXML_INFLATE_PHASE_DYNAMIC_TREE_EXTRA) {
+            uint32_t extra_bit_count = 7U;
+            uint32_t base_repeat = 11U;
+            uint8_t repeated_value = 0U;
+            if (state->dynamic_pending_symbol == 16U) {
+                extra_bit_count = 2U;
+                base_repeat = 3U;
+                repeated_value = state->dynamic_tree_lengths[state->dynamic_tree_filled - 1U];
+            } else if (state->dynamic_pending_symbol == 17U) {
+                extra_bit_count = 3U;
+                base_repeat = 3U;
+            }
+            uint32_t extra = 0;
+            sxml_status status =
+                read_bits(reader, (bit_request){.bit_count = extra_bit_count, .bits = &extra});
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+            const uint32_t repeat_count = base_repeat + extra;
+            if (repeat_count > state->dynamic_tree_total - state->dynamic_tree_filled) {
+                return SXML_STATUS_MALFORMED_INPUT;
+            }
+            memset(state->dynamic_tree_lengths + state->dynamic_tree_filled, repeated_value,
+                   repeat_count);
+            state->dynamic_tree_filled += repeat_count;
+            state->phase = SXML_INFLATE_PHASE_DYNAMIC_TREE_SYMBOL;
+        }
+    }
+    if (state->dynamic_tree_lengths[SXML_INFLATE_END_OF_BLOCK_SYMBOL] == 0) {
+        return SXML_STATUS_MALFORMED_INPUT;
+    }
+    sxml_status status = build_huffman_code(
+        &(code_lengths){.lengths = state->dynamic_tree_lengths,
+                        .symbol_count = state->literal_length_count,
+                        .allows_single_code = false},
+        &state->literal_length_code);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    status = build_huffman_code(
+        &(code_lengths){.lengths = state->dynamic_tree_lengths + state->literal_length_count,
+                        .symbol_count = state->distance_count,
+                        .allows_single_code = true},
+        &state->distance_code);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    state->phase = SXML_INFLATE_PHASE_HUFFMAN_SYMBOL;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status sxml_inflater_step_match_copy(sxml_inflater *state,
+                                                 sxml_inflate_step_cursor *cursor) {
+    while (state->pending_match_length > 0 && cursor->output_position < cursor->output_capacity) {
+        if (state->total_output_byte_count >= state->maximum_output_byte_count) {
+            return SXML_STATUS_LIMIT_EXCEEDED;
+        }
+        const uint32_t source_position =
+            (state->window_position - (uint32_t)state->pending_match_distance) &
+            SXML_INFLATE_WINDOW_MASK;
+        const uint8_t copied_byte = state->window[source_position];
+        cursor->output_bytes[cursor->output_position] = copied_byte;
+        cursor->output_position += 1;
+        state->window[state->window_position] = copied_byte;
+        state->window_position = (state->window_position + 1U) & SXML_INFLATE_WINDOW_MASK;
+        state->total_output_byte_count += 1;
+        state->pending_match_length -= 1;
+    }
+    if (state->pending_match_length == 0) {
+        state->phase = SXML_INFLATE_PHASE_HUFFMAN_SYMBOL;
+    }
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_inflater_create(const sxml_inflater_configuration *configuration,
+                                 sxml_inflater **out_inflater) {
+    if (configuration == NULL || out_inflater == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    *out_inflater = NULL;
+    void *memory = NULL;
+    sxml_status status = sxml_allocator_allocate(
+        configuration->allocator,
+        (sxml_allocation_request){.byte_count = sizeof(sxml_inflater),
+                                  .alignment = alignof(sxml_inflater)},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_inflater *state = memory;
+    memset(state, 0, sizeof *state);
+    state->allocator = configuration->allocator;
+    state->maximum_output_byte_count = configuration->maximum_output_byte_count == 0
+                                           ? SIZE_MAX
+                                           : configuration->maximum_output_byte_count;
+    state->phase = SXML_INFLATE_PHASE_BLOCK_HEADER;
+    *out_inflater = state;
+    return SXML_STATUS_OK;
+}
+
+void sxml_inflater_destroy(sxml_inflater *state) {
+    if (state == NULL) {
+        return;
+    }
+    const sxml_allocator allocator = state->allocator;
+    sxml_allocator_release(allocator, state);
+}
+
+sxml_byte_view sxml_inflater_unused_input(const sxml_inflater *state) {
+    if (state == NULL || state->trailing_byte_count == 0) {
+        return (sxml_byte_view){.bytes = NULL, .byte_count = 0};
+    }
+    return (sxml_byte_view){.bytes = state->trailing_bytes,
+                            .byte_count = state->trailing_byte_count};
+}
+
+sxml_status sxml_inflater_step(sxml_inflater *state, const sxml_inflate_step_request *request,
+                               sxml_inflate_step_result *result) {
+    if (state == NULL || request == NULL || result == NULL ||
+        (request->input.bytes == NULL && request->input.byte_count > 0) ||
+        (request->output.bytes == NULL && request->output.byte_count > 0)) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_inflate_step_cursor cursor = {
+        .reader = {.input = request->input,
+                   .byte_position = 0,
+                   .bit_buffer = state->bit_buffer,
+                   .bit_count = state->bit_count},
+        .output_bytes = request->output.bytes,
+        .output_capacity = request->output.byte_count,
+        .output_position = 0};
+    sxml_status status = SXML_STATUS_OK;
+    while (state->phase != SXML_INFLATE_PHASE_DONE) {
+        switch (state->phase) {
+        case SXML_INFLATE_PHASE_BLOCK_HEADER: {
+            uint32_t header = 0;
+            status = read_bits(&cursor.reader, (bit_request){.bit_count = 3U, .bits = &header});
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            state->is_final_block = (header & 1U) != 0;
+            const uint32_t block_type = header >> 1U;
+            if (block_type == 0U) {
+                const uint32_t pad_bits = cursor.reader.bit_count & 7U;
+                cursor.reader.bit_buffer >>= pad_bits;
+                cursor.reader.bit_count -= pad_bits;
+                state->phase = SXML_INFLATE_PHASE_STORED_HEADER;
+            } else if (block_type == 1U) {
+                sxml_inflater_build_fixed_codes(state);
+                state->phase = SXML_INFLATE_PHASE_HUFFMAN_SYMBOL;
+            } else if (block_type == 2U) {
+                state->phase = SXML_INFLATE_PHASE_DYNAMIC_COUNTS;
+            } else {
+                status = SXML_STATUS_MALFORMED_INPUT;
+                goto pause_or_fail;
+            }
+            break;
+        }
+        case SXML_INFLATE_PHASE_STORED_HEADER: {
+            if (cursor.reader.bit_count < 32U) {
+                fill_bit_buffer(&cursor.reader);
+                if (cursor.reader.bit_count < 32U) {
+                    status = SXML_STATUS_UNEXPECTED_END_OF_INPUT;
+                    goto pause_or_fail;
+                }
+            }
+            const uint16_t length = (uint16_t)(cursor.reader.bit_buffer & 0xFFFFU);
+            const uint16_t complement = (uint16_t)((cursor.reader.bit_buffer >> 16U) & 0xFFFFU);
+            cursor.reader.bit_buffer >>= 32U;
+            cursor.reader.bit_count -= 32U;
+            if (length != (uint16_t)~complement) {
+                status = SXML_STATUS_MALFORMED_INPUT;
+                goto pause_or_fail;
+            }
+            state->remaining_stored_byte_count = length;
+            if (length == 0U) {
+                if (state->is_final_block) {
+                    sxml_inflater_finish_stream(state, &cursor.reader);
+                } else {
+                    state->phase = SXML_INFLATE_PHASE_BLOCK_HEADER;
+                }
+            } else {
+                state->phase = SXML_INFLATE_PHASE_STORED_DATA;
+            }
+            break;
+        }
+        case SXML_INFLATE_PHASE_STORED_DATA: {
+            if (cursor.output_position == cursor.output_capacity) {
+                goto yield_output;
+            }
+            status = sxml_inflater_step_stored_data(state, &cursor);
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            break;
+        }
+        case SXML_INFLATE_PHASE_DYNAMIC_COUNTS: {
+            uint32_t counts = 0;
+            status = read_bits(&cursor.reader, (bit_request){.bit_count = 14U, .bits = &counts});
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            state->literal_length_count = (counts & 31U) + 257U;
+            state->distance_count = ((counts >> 5U) & 31U) + 1U;
+            state->code_length_count = (counts >> 10U) + 4U;
+            if (state->literal_length_count > 286U || state->distance_count > 30U) {
+                status = SXML_STATUS_MALFORMED_INPUT;
+                goto pause_or_fail;
+            }
+            state->dynamic_code_length_index = 0U;
+            memset(state->dynamic_code_lengths, 0, sizeof state->dynamic_code_lengths);
+            state->phase = SXML_INFLATE_PHASE_DYNAMIC_CODE_LENGTHS;
+            break;
+        }
+        case SXML_INFLATE_PHASE_DYNAMIC_CODE_LENGTHS: {
+            while (state->dynamic_code_length_index < state->code_length_count) {
+                uint32_t bits = 0;
+                status = read_bits(&cursor.reader, (bit_request){.bit_count = 3U, .bits = &bits});
+                if (status != SXML_STATUS_OK) {
+                    goto pause_or_fail;
+                }
+                state->dynamic_code_lengths[code_length_order[state->dynamic_code_length_index]] =
+                    (uint8_t)bits;
+                state->dynamic_code_length_index += 1U;
+            }
+            status = build_huffman_code(
+                &(code_lengths){.lengths = state->dynamic_code_lengths,
+                                .symbol_count = SXML_INFLATE_CODE_LENGTH_SYMBOL_COUNT,
+                                .allows_single_code = false},
+                &state->code_length_code);
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            state->dynamic_tree_filled = 0U;
+            state->dynamic_tree_total = state->literal_length_count + state->distance_count;
+            state->phase = SXML_INFLATE_PHASE_DYNAMIC_TREE_SYMBOL;
+            break;
+        }
+        case SXML_INFLATE_PHASE_DYNAMIC_TREE_SYMBOL:
+        case SXML_INFLATE_PHASE_DYNAMIC_TREE_EXTRA: {
+            status = sxml_inflater_step_dynamic_tree(state, &cursor.reader);
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            break;
+        }
+        case SXML_INFLATE_PHASE_HUFFMAN_SYMBOL: {
+            if (cursor.output_position == cursor.output_capacity) {
+                goto yield_output;
+            }
+            uint32_t symbol = 0;
+            status = decode_symbol(
+                &cursor.reader,
+                (symbol_request){.code = &state->literal_length_code, .symbol = &symbol});
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            if (symbol < SXML_INFLATE_END_OF_BLOCK_SYMBOL) {
+                if (state->total_output_byte_count >= state->maximum_output_byte_count) {
+                    status = SXML_STATUS_LIMIT_EXCEEDED;
+                    goto pause_or_fail;
+                }
+                const uint8_t literal = (uint8_t)symbol;
+                cursor.output_bytes[cursor.output_position] = literal;
+                cursor.output_position += 1;
+                state->window[state->window_position] = literal;
+                state->window_position = (state->window_position + 1U) & SXML_INFLATE_WINDOW_MASK;
+                state->total_output_byte_count += 1;
+            } else if (symbol == SXML_INFLATE_END_OF_BLOCK_SYMBOL) {
+                if (state->is_final_block) {
+                    sxml_inflater_finish_stream(state, &cursor.reader);
+                } else {
+                    state->phase = SXML_INFLATE_PHASE_BLOCK_HEADER;
+                }
+            } else {
+                const uint32_t length_code = symbol - SXML_INFLATE_FIRST_LENGTH_SYMBOL;
+                if (length_code >= SXML_INFLATE_LENGTH_CODE_COUNT) {
+                    status = SXML_STATUS_MALFORMED_INPUT;
+                    goto pause_or_fail;
+                }
+                state->pending_length_code = length_code;
+                state->phase = SXML_INFLATE_PHASE_HUFFMAN_LENGTH_EXTRA;
+            }
+            break;
+        }
+        case SXML_INFLATE_PHASE_HUFFMAN_LENGTH_EXTRA: {
+            const uint32_t code = state->pending_length_code;
+            status = read_extra(&cursor.reader,
+                                (extra_request){.base = length_bases[code],
+                                                .extra_bit_count = length_extra_bit_counts[code],
+                                                .value = &state->pending_match_length});
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            state->phase = SXML_INFLATE_PHASE_HUFFMAN_DISTANCE;
+            break;
+        }
+        case SXML_INFLATE_PHASE_HUFFMAN_DISTANCE: {
+            uint32_t distance_code = 0;
+            status = decode_symbol(
+                &cursor.reader,
+                (symbol_request){.code = &state->distance_code, .symbol = &distance_code});
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            if (distance_code >= SXML_INFLATE_DISTANCE_CODE_COUNT) {
+                status = SXML_STATUS_MALFORMED_INPUT;
+                goto pause_or_fail;
+            }
+            state->pending_distance_code = distance_code;
+            state->phase = SXML_INFLATE_PHASE_HUFFMAN_DISTANCE_EXTRA;
+            break;
+        }
+        case SXML_INFLATE_PHASE_HUFFMAN_DISTANCE_EXTRA: {
+            const uint32_t code = state->pending_distance_code;
+            status = read_extra(&cursor.reader,
+                                (extra_request){.base = distance_bases[code],
+                                                .extra_bit_count = distance_extra_bit_counts[code],
+                                                .value = &state->pending_match_distance});
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            if (state->pending_match_distance == 0 ||
+                state->pending_match_distance > state->total_output_byte_count ||
+                state->pending_match_distance > SXML_INFLATE_WINDOW_BYTE_COUNT) {
+                status = SXML_STATUS_MALFORMED_INPUT;
+                goto pause_or_fail;
+            }
+            state->phase = SXML_INFLATE_PHASE_MATCH_COPY;
+            break;
+        }
+        case SXML_INFLATE_PHASE_MATCH_COPY: {
+            if (cursor.output_position == cursor.output_capacity) {
+                goto yield_output;
+            }
+            status = sxml_inflater_step_match_copy(state, &cursor);
+            if (status != SXML_STATUS_OK) {
+                goto pause_or_fail;
+            }
+            break;
+        }
+        case SXML_INFLATE_PHASE_DONE:
+            break;
+        }
+    }
+
+yield_output:
+    status = SXML_STATUS_OK;
+pause_or_fail:
+    state->bit_buffer = cursor.reader.bit_buffer;
+    state->bit_count = cursor.reader.bit_count;
+    if (status == SXML_STATUS_UNEXPECTED_END_OF_INPUT && request->is_end_of_input == 0U) {
+        status = SXML_STATUS_OK;
+    }
+    *result = (sxml_inflate_step_result){
+        .consumed_byte_count = cursor.reader.byte_position,
+        .produced_byte_count = cursor.output_position,
+        .is_finished = state->phase == SXML_INFLATE_PHASE_DONE ? 1U : 0U};
+    return status;
+}

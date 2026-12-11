@@ -162,6 +162,52 @@ static void sxml_deflate_vectors_check_valid(sxml_deflate_vectors_run *run, cons
                                               result.consumed_byte_count == stream.byte_count - trailer});
         sxml_allocator_release(sxml_default_allocator(), result.output.bytes);
     }
+    /* Streaming incremental inflater: 3 bytes input, 7 bytes output at a time. */
+    {
+        sxml_inflater *inflater = NULL;
+        sxml_status stream_status = sxml_inflater_create(
+            &(sxml_inflater_configuration){.allocator = sxml_default_allocator()}, &inflater);
+        uint8_t *stream_output = expected.byte_count > 0 ? sxml_deflate_vectors_allocate(expected.byte_count) : NULL;
+        size_t out_offset = 0;
+        size_t in_offset = 0;
+        uint32_t finished = 0;
+        uint8_t scratch[7];
+        while (stream_status == SXML_STATUS_OK && finished == 0) {
+            const size_t remaining = stream.byte_count - in_offset;
+            const size_t take = remaining < 3U ? remaining : 3U;
+            sxml_inflate_step_result step = {0};
+            stream_status = sxml_inflater_step(
+                inflater,
+                &(sxml_inflate_step_request){
+                    .input = {.bytes = stream.bytes + in_offset, .byte_count = take},
+                    .output = {.bytes = scratch, .byte_count = sizeof scratch},
+                    .is_end_of_input = (in_offset + take == stream.byte_count) ? 1U : 0U},
+                &step);
+            if (stream_status != SXML_STATUS_OK) {
+                break;
+            }
+            in_offset += step.consumed_byte_count;
+            if (step.produced_byte_count > 0) {
+                if (out_offset + step.produced_byte_count <= expected.byte_count && stream_output != NULL) {
+                    memcpy(stream_output + out_offset, scratch, step.produced_byte_count);
+                }
+                out_offset += step.produced_byte_count;
+            }
+            finished = step.is_finished;
+        }
+        const size_t unused_count = sxml_inflater_unused_input(inflater).byte_count;
+        const size_t exact_consumed = in_offset - unused_count;
+        const bool bytes_ok =
+            stream_status == SXML_STATUS_OK && out_offset == expected.byte_count &&
+            (expected.byte_count == 0 || memcmp(stream_output, expected.bytes, expected.byte_count) == 0);
+        sxml_deflate_vectors_record(run, (sxml_deflate_vectors_check){vector->name, "streaming inflate matches .raw", bytes_ok});
+        sxml_deflate_vectors_record(
+            run, (sxml_deflate_vectors_check){vector->name, "streaming inflate consumes exact bytes",
+                                              stream_status == SXML_STATUS_OK &&
+                                                  exact_consumed == stream.byte_count - trailer});
+        sxml_inflater_destroy(inflater);
+        sxml_deflate_vectors_release(stream_output);
+    }
     if (expected.byte_count > 0) {
         sxml_inflate_result limited = {0};
         status = sxml_deflate_vectors_inflate(

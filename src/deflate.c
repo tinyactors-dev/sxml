@@ -123,6 +123,9 @@ typedef struct deflater {
     size_t stored_run_start;
     bool has_stored_run;
     bit_writer writer;
+    /* Optional streaming sink (NULL operations for whole-buffer sxml_deflate). */
+    sxml_output_stream downstream;
+    sxml_status downstream_status;
 } deflater;
 
 /* ------------------------------------------------------------ Bit writer */
@@ -606,10 +609,11 @@ static void flush_block(deflater *state, block_end end) {
             state->stored_run_start = state->block_start;
             state->has_stored_run = true;
         }
-        if (end.is_final) {
+        if (end.is_final || state->downstream.operations != NULL) {
             write_stored_run(state, (stored_run){.run_start = state->stored_run_start,
                                                  .run_end = state->covered,
-                                                 .is_final = true});
+                                                 .is_final = end.is_final});
+            state->has_stored_run = false;
         }
     } else {
         if (state->has_stored_run) {
@@ -635,13 +639,23 @@ static void flush_block(deflater *state, block_end end) {
     }
     state->block_start = state->covered;
     state->token_count = 0;
+    if (state->downstream.operations != NULL && state->writer.byte_count > 0) {
+        if (state->downstream_status == SXML_STATUS_OK) {
+            state->downstream_status = sxml_output_stream_write(
+                state->downstream, (sxml_byte_view){.bytes = state->writer.output.bytes,
+                                                    .byte_count = state->writer.byte_count});
+        }
+        state->writer.byte_count = 0;
+    }
 }
 
 static void add_token(deflater *state, token added) {
     state->tokens[state->token_count] = added;
     state->token_count++;
     state->covered += added.distance == 0 ? 1 : added.literal_or_length;
-    if (state->token_count == SXML_DEFLATE_BLOCK_TOKEN_CAPACITY) {
+    if (state->token_count == SXML_DEFLATE_BLOCK_TOKEN_CAPACITY ||
+        (state->downstream.operations != NULL &&
+         state->covered - state->block_start >= SXML_DEFLATE_WINDOW_BYTE_COUNT)) {
         flush_block(state, (block_end){.is_final = false});
     }
 }
@@ -862,4 +876,215 @@ sxml_status sxml_deflate(const sxml_deflate_request *request, sxml_memory_view *
     }
     sxml_allocator_release(request->allocator, working);
     return status;
+}
+
+/* ------------------------------------------- Incremental DEFLATE deflater */
+
+enum {
+    SXML_DEFLATER_BUFFER_BYTE_COUNT = 2U * SXML_DEFLATE_WINDOW_BYTE_COUNT,
+    SXML_DEFLATER_BLOCK_OUTPUT_CAPACITY = 70000U,
+};
+
+struct sxml_deflater {
+    sxml_allocator allocator;
+    bool is_finished;
+    size_t window_fill;
+    size_t cursor_position;
+    match pending_match;
+    bool has_pending_byte;
+    deflater core;
+    size_t hash_heads[SXML_DEFLATE_HASH_ENTRY_COUNT];
+    size_t previous_positions[SXML_DEFLATE_WINDOW_BYTE_COUNT];
+    token tokens[SXML_DEFLATE_BLOCK_TOKEN_CAPACITY];
+    uint8_t window[SXML_DEFLATER_BUFFER_BYTE_COUNT];
+    uint8_t block_output[SXML_DEFLATER_BLOCK_OUTPUT_CAPACITY];
+};
+
+static void sxml_deflater_slide_window(sxml_deflater *stream) {
+    const size_t shift = SXML_DEFLATE_WINDOW_BYTE_COUNT;
+    const size_t kept_byte_count = stream->window_fill - shift;
+    memmove(stream->window, stream->window + shift, kept_byte_count);
+    stream->window_fill = kept_byte_count;
+    stream->cursor_position -= shift;
+    stream->core.block_start -= shift;
+    stream->core.covered -= shift;
+    for (size_t hash_index = 0; hash_index < SXML_DEFLATE_HASH_ENTRY_COUNT; hash_index += 1) {
+        const size_t entry = stream->hash_heads[hash_index];
+        stream->hash_heads[hash_index] =
+            (entry != no_position && entry >= shift) ? entry - shift : no_position;
+    }
+    for (size_t window_index = 0; window_index < SXML_DEFLATE_WINDOW_BYTE_COUNT;
+         window_index += 1) {
+        const size_t entry = stream->previous_positions[window_index];
+        stream->previous_positions[window_index] =
+            (entry != no_position && entry >= shift) ? entry - shift : no_position;
+    }
+}
+
+typedef struct sxml_deflater_drain_mode {
+    bool is_final;
+} sxml_deflater_drain_mode;
+
+SXML_NODISCARD static sxml_status sxml_deflater_drain_window(sxml_deflater *stream,
+                                                             sxml_deflater_drain_mode mode) {
+    deflater *core = &stream->core;
+    core->input = (sxml_byte_view){.bytes = stream->window, .byte_count = stream->window_fill};
+    const size_t stop_position =
+        mode.is_final
+            ? stream->window_fill
+            : (stream->window_fill > SXML_DEFLATE_MAXIMUM_MATCH_LENGTH
+                   ? stream->window_fill - SXML_DEFLATE_MAXIMUM_MATCH_LENGTH
+                   : 0U);
+    while (stream->cursor_position < stop_position) {
+        if (core->downstream_status != SXML_STATUS_OK) {
+            return core->downstream_status;
+        }
+        match current = {.length = 0, .distance = 0};
+        if (stream->pending_match.length < SXML_DEFLATE_MAXIMUM_LAZY_LENGTH) {
+            const size_t chain_length =
+                stream->pending_match.length >= SXML_DEFLATE_GOOD_MATCH_LENGTH
+                    ? SXML_DEFLATE_MAXIMUM_CHAIN_LENGTH / 4U
+                    : SXML_DEFLATE_MAXIMUM_CHAIN_LENGTH;
+            current = find_longest_match(
+                core, (match_search){.position = stream->cursor_position,
+                                     .chain_length = chain_length});
+        }
+        insert_position(core, stream->cursor_position);
+        if (stream->pending_match.length >= SXML_DEFLATE_MINIMUM_MATCH_LENGTH &&
+            current.length <= stream->pending_match.length) {
+            const size_t match_end = stream->cursor_position - 1U + stream->pending_match.length;
+            add_match(core, stream->pending_match);
+            for (size_t inserted = stream->cursor_position + 1U; inserted < match_end;
+                 inserted += 1) {
+                insert_position(core, inserted);
+            }
+            stream->cursor_position = match_end;
+            stream->pending_match = (match){.length = 0, .distance = 0};
+            stream->has_pending_byte = false;
+            continue;
+        }
+        if (stream->has_pending_byte) {
+            add_literal(core, stream->window[stream->cursor_position - 1U]);
+        }
+        stream->has_pending_byte = true;
+        stream->pending_match = current;
+        stream->cursor_position += 1U;
+    }
+    if (mode.is_final) {
+        if (stream->has_pending_byte && core->downstream_status == SXML_STATUS_OK) {
+            add_literal(core, stream->window[stream->cursor_position - 1U]);
+            stream->has_pending_byte = false;
+            stream->pending_match = (match){.length = 0, .distance = 0};
+        }
+        if (core->downstream_status == SXML_STATUS_OK) {
+            flush_block(core, (block_end){.is_final = true});
+        }
+    } else if (stream->window_fill == SXML_DEFLATER_BUFFER_BYTE_COUNT) {
+        if (core->token_count > 0 && core->downstream_status == SXML_STATUS_OK) {
+            flush_block(core, (block_end){.is_final = false});
+        }
+        sxml_deflater_slide_window(stream);
+    }
+    if (core->writer.has_overflowed) {
+        return SXML_STATUS_CAPACITY_EXCEEDED;
+    }
+    return core->downstream_status;
+}
+
+sxml_status sxml_deflater_create(const sxml_deflater_configuration *configuration,
+                                 sxml_deflater **out_deflater) {
+    if (configuration == NULL || out_deflater == NULL ||
+        configuration->downstream.operations == NULL ||
+        configuration->downstream.operations->write == NULL) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    *out_deflater = NULL;
+    void *memory = NULL;
+    sxml_status status = sxml_allocator_allocate(
+        configuration->allocator,
+        (sxml_allocation_request){.byte_count = sizeof(sxml_deflater),
+                                  .alignment = alignof(sxml_deflater)},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_deflater *stream = memory;
+    stream->allocator = configuration->allocator;
+    stream->is_finished = false;
+    stream->window_fill = 0;
+    stream->cursor_position = 0;
+    stream->pending_match = (match){.length = 0, .distance = 0};
+    stream->has_pending_byte = false;
+    stream->core = (deflater){
+        .input = {.bytes = stream->window, .byte_count = 0},
+        .hash_heads = stream->hash_heads,
+        .previous_positions = stream->previous_positions,
+        .tokens = stream->tokens,
+        .writer = {.output = {.bytes = stream->block_output,
+                              .byte_count = sizeof stream->block_output}},
+        .downstream = configuration->downstream,
+        .downstream_status = SXML_STATUS_OK};
+    for (size_t hash_index = 0; hash_index < SXML_DEFLATE_HASH_ENTRY_COUNT; hash_index += 1) {
+        stream->hash_heads[hash_index] = no_position;
+    }
+    for (size_t window_index = 0; window_index < SXML_DEFLATE_WINDOW_BYTE_COUNT;
+         window_index += 1) {
+        stream->previous_positions[window_index] = no_position;
+    }
+    *out_deflater = stream;
+    return SXML_STATUS_OK;
+}
+
+void sxml_deflater_destroy(sxml_deflater *stream) {
+    if (stream == NULL) {
+        return;
+    }
+    const sxml_allocator allocator = stream->allocator;
+    sxml_allocator_release(allocator, stream);
+}
+
+sxml_status sxml_deflater_write(sxml_deflater *stream, sxml_byte_view bytes) {
+    if (stream == NULL || (bytes.bytes == NULL && bytes.byte_count > 0) || stream->is_finished) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    if (stream->core.downstream_status != SXML_STATUS_OK) {
+        return stream->core.downstream_status;
+    }
+    size_t offset = 0;
+    while (offset < bytes.byte_count) {
+        const size_t room = SXML_DEFLATER_BUFFER_BYTE_COUNT - stream->window_fill;
+        const size_t remaining = bytes.byte_count - offset;
+        const size_t chunk = remaining < room ? remaining : room;
+        memcpy(stream->window + stream->window_fill, bytes.bytes + offset, chunk);
+        stream->window_fill += chunk;
+        offset += chunk;
+        if (stream->window_fill == SXML_DEFLATER_BUFFER_BYTE_COUNT) {
+            sxml_status status =
+                sxml_deflater_drain_window(stream, (sxml_deflater_drain_mode){.is_final = false});
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+        }
+    }
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_deflater_finish(sxml_deflater *stream) {
+    if (stream == NULL || stream->is_finished) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    stream->is_finished = true;
+    return sxml_deflater_drain_window(stream, (sxml_deflater_drain_mode){.is_final = true});
+}
+
+static sxml_status sxml_deflater_stream_write(void *state, sxml_byte_view bytes) {
+    return sxml_deflater_write(state, bytes);
+}
+
+static const sxml_output_stream_operations sxml_deflater_stream_operations = {
+    .write = sxml_deflater_stream_write,
+};
+
+sxml_output_stream sxml_deflater_as_output_stream(sxml_deflater *stream) {
+    return (sxml_output_stream){.state = stream, .operations = &sxml_deflater_stream_operations};
 }
