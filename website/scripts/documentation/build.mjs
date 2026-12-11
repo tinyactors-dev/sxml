@@ -5,6 +5,8 @@ import { load } from '@tinyactors/sxml'
 import { readC } from './c-api.mjs'
 import { renderConceptsPage, renderHostSourcePages } from './concepts.mjs'
 import { readJavaScript } from './js-api.mjs'
+import { readKotlin } from './kotlin-api.mjs'
+import { readSwift } from './swift-api.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const site = join(root, 'website')
@@ -14,6 +16,16 @@ if (!/^[a-f0-9]{40}$/.test(commit ?? '')) throw new Error('Provide the documenta
 const repository = 'https://github.com/tinyactors-dev/sxml'
 const domain = 'https://sxml.tinyactors.dev'
 const read = file => readFileSync(file, 'utf8')
+function readSxmlVersion() {
+  const header = read(join(root, 'include/sxml/version.h'))
+  const part = name => {
+    const match = header.match(new RegExp(`^#define SXML_VERSION_${name} (\\d+)$`, 'm'))
+    if (!match) throw new Error(`Missing SXML_VERSION_${name} in include/sxml/version.h`)
+    return match[1]
+  }
+  return `${part('MAJOR')}.${part('MINOR')}.${part('PATCH')}`
+}
+const sxmlVersion = readSxmlVersion()
 function write(file, content) {
   const output = join(site, file)
   mkdirSync(dirname(output), { recursive: true })
@@ -162,7 +174,9 @@ function crosslink(markdown, { bare = false, strict = false } = {}) {
       if (index % 2 && part.startsWith(tick)) {
         const label = part.slice(1, -1)
         const target = targetFor(label)
-        if (!target && strict && /^(?:sxml_|[A-Z]\w+\.[a-z]+|(?:fn|tree-sitter):)/.test(label)) {
+        if (!target && strict &&
+            /^(?:sxml_|[A-Z]\w+\.[a-z]+|(?:fn|tree-sitter):)/.test(label) &&
+            !/\.(?:swift|xcframework|kt|kts|txt|jar|aar|zip|xml|json|c|h|md|pc)$/.test(label)) {
           throw new Error('Unresolved authoring reference ' + label)
         }
         return target ? markdownLink(part, target) : part
@@ -287,6 +301,83 @@ write('reference/javascript/index.md', body(
   typeDownloads,
 ))
 
+function buildBindingReference({ id, label, codeLanguage, guideUrl, intro, rawSymbols, primaryKinds }) {
+  const entries = sort(rawSymbols)
+  const primaryTypes = new Set(entries
+    .filter(entry => !entry.owner && (primaryKinds.includes(entry.kind) || entry.name === 'Sxml'))
+    .map(entry => entry.name))
+  for (const entry of entries) {
+    const family = entry.owner ?? entry.name
+    entry.module = primaryTypes.has(family) ? slug(family) : 'types'
+    entry.url = '/reference/' + id + '/' + entry.module + '#api-' + slug(entry.name)
+    entry.source = source(entry)
+  }
+  const byName = new Map(entries.map(entry => [entry.name, entry]))
+  const localRef = name => markdownLink(code(name), byName.get(name).url)
+  const groups = new Map([
+    ['types', 'Supporting types and enums'],
+    ...entries.filter(entry => !entry.owner && primaryTypes.has(entry.name)).map(entry => [entry.module, entry.name]),
+  ])
+  const sidebar = [{ text: label, link: '/reference/' + id + '/' }]
+  const renderEntry = (entry, level) => {
+    const members = entries.filter(other => other.owner === entry.name)
+    const relatedTypes = unique([
+      ...(entry.owner && byName.has(entry.owner) ? [entry.owner] : []),
+      ...words(entry.signature).filter(name => name !== entry.name && byName.has(name)).slice(0, 7),
+    ]).map(localRef)
+    return body(
+      heading(level, code(entry.name)) + ' {#api-' + slug(entry.name) + '}',
+      entry.prose && clean(entry.prose),
+      block(codeLanguage, entry.signature),
+      markdownLink('View on GitHub', entry.source),
+      related('See also', [markdownLink('Usage guide', guideUrl), ...relatedTypes]),
+      members.length && related('Members', members.map(tocLine)),
+      ...members.map(member => renderEntry(member, level + 1)),
+    ).trim()
+  }
+  for (const [groupId, title] of groups) {
+    const topEntries = entries.filter(entry => entry.module === groupId && !entry.owner)
+    if (!topEntries.length) continue
+    sidebar.push({ text: title, link: '/reference/' + id + '/' + groupId })
+    write('reference/' + id + '/' + groupId + '.md', body(
+      heading(1, title),
+      markdownLink(label.replace(/ API$/, ' guide'), guideUrl) + ' · ' + markdownLink('All ' + label + ' types', '/reference/' + id + '/'),
+      topEntries.length > 1 && topEntries.map(tocLine).join(' · '),
+      ...topEntries.map(entry => renderEntry(entry, 2)),
+    ))
+  }
+  write('reference/' + id + '/index.md', body(
+    heading(1, label),
+    intro,
+    markdownLink('Start with the ' + label.replace(/ API$/, '') + ' guide', guideUrl) +
+      ' · ' + markdownLink('Machine-readable API inventory', '/api/' + id + '.json'),
+    apiLookup(id),
+    '## API reference',
+    ...sidebar.slice(1).map(item => '- ' + markdownLink(item.text, item.link)),
+  ))
+  return { entries, sidebar }
+}
+
+const { entries: swift, sidebar: swiftSidebar } = buildBindingReference({
+  id: 'swift',
+  label: 'Swift API',
+  codeLanguage: 'swift',
+  guideUrl: '/guide/swift',
+  intro: 'The Sxml Swift 6 module wraps the native C host shim with ARC memory management, typed errors, and prebuilt GitHub Release archives for macOS, iOS, and Linux.',
+  rawSymbols: readSwift(root),
+  primaryKinds: ['class'],
+})
+
+const { entries: kotlin, sidebar: kotlinSidebar } = buildBindingReference({
+  id: 'kotlin',
+  label: 'Kotlin API',
+  codeLanguage: 'kotlin',
+  guideUrl: '/guide/kotlin',
+  intro: 'The dev.tinyactors.sxml package wraps the native C host shim via JNI with AutoCloseable handles and self-loading JVM JAR and Android AAR GitHub Releases.',
+  rawSymbols: readKotlin(root),
+  primaryKinds: ['class', 'object'],
+})
+
 function sections(markdown) {
   const headings = [...markdown.matchAll(/^## (.+)$/gm)]
   return new Map(headings.map((match, index) => [
@@ -363,7 +454,10 @@ const exampleDirectory = join(authoring, 'examples')
 for (const name of readdirSync(exampleDirectory)) {
   write('public/api/examples/' + name, read(join(exampleDirectory, name)))
 }
-const exampleLanguages = { '.c': 'c', '.xq': 'xquery', '.mjs': 'js', '.html': 'html', '.txt': 'cmake' }
+const exampleLanguages = {
+  '.c': 'c', '.xq': 'xquery', '.mjs': 'js', '.html': 'html',
+  '.txt': 'cmake', '.swift': 'swift', '.kt': 'kotlin',
+}
 const guideSidebar = [
   { text: 'Documentation', link: '/guide/' },
   { text: 'Concepts & Host API', link: '/guide/concepts' },
@@ -407,15 +501,33 @@ write('guide/glossary-data.json', JSON.stringify(glossary))
 write('public/api/guides/glossary.md', glossaryPage)
 write('public/api/glossary.json', JSON.stringify(glossary, null, 2))
 const agentTopics = []
+const swiftByName = new Map(swift.map(entry => [entry.name, entry.url]))
+const kotlinByName = new Map(kotlin.map(entry => [entry.name, entry.url]))
 for (const page of pages) {
   const path = page.id === 'index' ? '/guide/' : '/guide/' + page.id
   if (page.id !== 'index') guideSidebar.push({ text: page.title, link: path })
   const guide = [heading(1, page.title), page.summary]
   const agent = [...guide]
+  const pageExtraRefs = page.id === 'swift' ? swiftByName : page.id === 'kotlin' ? kotlinByName : undefined
   for (const section of page.sections) {
-    let details = crosslink(section.body, { strict: true }).replaceAll(
+    let sourceBody = section.body.replaceAll('{{version}}', sxmlVersion)
+    if (pageExtraRefs) {
+      for (const [k, v] of pageExtraRefs) {
+        if (!references.has(k)) references.set(k, v)
+      }
+    }
+    let details = crosslink(sourceBody, { strict: true }).replaceAll(
       repository + '/blob/main/', repository + '/blob/' + commit + '/',
     ).replaceAll(repository + '/tree/main/', repository + '/tree/' + commit + '/')
+    if (pageExtraRefs) {
+      // Rewrite language-specific links so Swift guide links point to /reference/swift/ and Kotlin to /reference/kotlin/.
+      for (const [k, v] of pageExtraRefs) {
+        const jsUrl = jsByName.get(k)?.url
+        if (jsUrl && jsUrl !== v) {
+          details = details.replaceAll('[' + code(k) + '](' + jsUrl + ')', '[' + code(k) + '](' + v + ')')
+        }
+      }
+    }
     details = details.replace(exampleFile, (_, file) =>
       block(exampleLanguages[extname(file)], read(join(exampleDirectory, file))))
     if (section.audience === 'agent') {
@@ -444,10 +556,19 @@ guideSidebar.push({ text: 'Glossary', link: '/guide/glossary' })
 agentTopics.unshift('- [Concepts & Host API](' + domain + '/api/guides/concepts.md) · Seven processor-owned handles, threading and lifetime contracts, host operations, and shared enumerations.')
 agentTopics.unshift('- [Glossary](' + domain + '/api/guides/glossary.md) · Plain-language definitions of terms used in the guides.')
 
-write('guide/sidebar.json', JSON.stringify({ guide: guideSidebar, c: cSidebar, javascript: jsSidebar, cli: cliSidebar }, null, 2))
+write('guide/sidebar.json', JSON.stringify({
+  guide: guideSidebar,
+  c: cSidebar,
+  javascript: jsSidebar,
+  swift: swiftSidebar,
+  kotlin: kotlinSidebar,
+  cli: cliSidebar,
+}, null, 2))
 write('public/api/c.json', JSON.stringify({ commit, modules, symbols: c }, null, 2))
 write('public/api/javascript.json', JSON.stringify({ commit, symbols: js }, null, 2))
-for (const [language, entries] of [['c', c], ['javascript', js]]) {
+write('public/api/swift.json', JSON.stringify({ commit, symbols: swift }, null, 2))
+write('public/api/kotlin.json', JSON.stringify({ commit, symbols: kotlin }, null, 2))
+for (const [language, entries] of [['c', c], ['javascript', js], ['swift', swift], ['kotlin', kotlin]]) {
   write('public/api/lookup-' + language + '.json',
     JSON.stringify(entries.map(({ name, kind, url }) => ({ name, kind, url }))))
 }
@@ -459,6 +580,8 @@ write('public/llms.txt', body('# SXML',
   '## References',
   '- [Public C API inventory](' + domain + '/api/c.json)\n' +
     '- [JavaScript API inventory](' + domain + '/api/javascript.json)\n' +
+    '- [Swift API inventory](' + domain + '/api/swift.json)\n' +
+    '- [Kotlin API inventory](' + domain + '/api/kotlin.json)\n' +
     '- [Complete CLI help](' + domain + '/api/cli.json)\n' +
     '- [Language and function references](' + domain + '/reference/)\n' +
     '- [Architecture map](' + domain + '/reference/architecture/)\n' +
@@ -466,11 +589,13 @@ write('public/llms.txt', body('# SXML',
   '## Downloads and version',
   [
     '- [Published documentation commit](' + domain + '/build.json)',
-    '- [Latest CLI release](' + repository + '/releases/latest)',
+    '- [Latest GitHub Release (CLI, C libraries, amalgamation, Swift, Kotlin)](' + repository + '/releases/latest)',
     ...definitions.map(name => '- ' + markdownLink('TypeScript ' + name, domain + '/api/javascript/types/' + name)),
   ].join('\n')))
 console.log('Public C API:', c.filter(entry => entry.kind === 'function').length, 'functions,',
   c.filter(entry => entry.kind === 'type').length, 'types')
 console.log('JavaScript API:', js.length, 'top-level and member declarations')
+console.log('Swift API:', swift.length, 'top-level and member declarations')
+console.log('Kotlin API:', kotlin.length, 'top-level and member declarations')
 console.log('CLI:', commands.length, 'subcommands,',
   Object.values(cliInventory).reduce((count, item) => count + item.options.length, 0), 'option entries')

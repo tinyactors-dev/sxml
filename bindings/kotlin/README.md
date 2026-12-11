@@ -38,10 +38,22 @@ Processor().use { processor ->
 
 ## The library
 
-The binding loads `libsxml_kotlin.so` the first time it is used, with
-`System.loadLibrary("sxml_kotlin")`, or with `System.load` of the path in
-the system property `sxml.library.path`. There is no `load()` to call.
-`Sxml.version` is the library's version (`"0.2.0"`).
+Kotlin releases are published on
+[GitHub Releases](https://github.com/tinyactors-dev/sxml/releases/latest):
+
+- **JVM (Linux, macOS, Windows):** download `sxml-<version>-jvm.jar` and
+  add it to your classpath (`implementation(files("libs/sxml-<version>-jvm.jar"))`).
+  The JAR bundles the UCA collation table and prebuilt native JNI
+  libraries for Linux, macOS, and Windows (`x86_64` and `aarch64`), which
+  `Native` extracts and loads automatically on first use.
+- **Android (API 24+, 16 KB page-aligned):** download `sxml-<version>.aar`
+  and add `implementation(files("libs/sxml-<version>.aar"))`.
+
+You can override the native library path with the system property
+`sxml.library.path`; otherwise the binding tries the bundled native
+library in the JAR and falls back to `System.loadLibrary("sxml_kotlin")`
+(used on Android). There is no `load()` to call. `Sxml.version` is the
+library's version.
 
 The library exports the JNI entry points only. Text crosses as UTF-8
 bytes, never as JNI's modified UTF-8, so U+0000 and supplementary

@@ -7,7 +7,7 @@ interface Entry {
   url: string
 }
 
-const props = defineProps<{ language: 'c' | 'javascript' }>()
+const props = defineProps<{ language: 'c' | 'javascript' | 'swift' | 'kotlin' }>()
 const needle = ref('')
 const inventory = ref<Entry[]>([])
 const failed = ref(false)

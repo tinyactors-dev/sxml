@@ -1,12 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <documentation>
   <page id="index" title="SXML documentation">
-    <summary>Query an XML file, run a transformation in the browser, or build SXML into an application. Start with the environment and workload you have.</summary>
+    <summary>Query an XML file, run a transformation in the browser, or embed SXML into a C, JavaScript, Swift, or Kotlin application. Start with the environment and workload you have.</summary>
     <section title="Choose how to run it">
 | I want to… | Start here |
 | --- | --- |
 | Inspect XML, run a stylesheet, or validate a file in a script | [CLI commands](/reference/cli/) |
 | Run a query in a browser, Node.js, or a worker | [JavaScript guide](/guide/javascript) |
-| Embed SXML and control allocation, I/O, and value lifetimes | [C guide](/guide/c) |
+| Embed SXML in C with two files or a prebuilt library | [C guide](/guide/c) |
+| Embed SXML in a macOS, iOS, or Linux Swift app | [Swift guide](/guide/swift) |
+| Embed SXML in a JVM or Android Kotlin app | [Kotlin guide](/guide/kotlin) |
 | Try a real dataset without installing anything | [Estonia map playground](/playground/) |
 | Build a compiler from a familiar input | [Let’s Build a Compiler](/book/) |
 </section>
@@ -27,37 +30,57 @@
     <section title="Find an API or language construct">
 Terms with a dotted underline open a short definition. You can also browse the [full glossary](/guide/glossary).
 
-[Public C API](/reference/c/) · [JavaScript and TypeScript API](/reference/javascript/) · [CLI](/reference/cli/) · [Language and function references](/reference/)
+[Public C API](/reference/c/) · [JavaScript and TypeScript API](/reference/javascript/) · [Swift API](/reference/swift/) · [Kotlin API](/reference/kotlin/) · [CLI](/reference/cli/) · [Language and function references](/reference/)
 
 The [documentation index for agents](/llms.txt) links to the API inventories, downloads, and implementation contracts. The View on GitHub links in the API references open the declaration in the commit that built the site.
 </section>
   </page>
   <page id="c" title="Embed SXML in C">
-    <summary>Use the C library when your application needs direct access to XDM values, control over resources, or a custom reader, storage source, or output sink.</summary>
-    <section title="Link the library">
-For a minimal native project, create a directory and vendor the source:
+    <summary>Drop two C17 files into your project like SQLite, or link a prebuilt static or shared library archive from GitHub Releases. No CMake or package manager required.</summary>
+    <section title="Option 1: Drop in the two-file amalgamation">
+Every GitHub Release ships `sxml-amalgamation-{{version}}.tar.gz` containing two self-contained C17 files: `sxml.h` and `sxml.c`. Copy them next to your source file and compile with your C compiler:
 
 ```sh
-mkdir sxml-demo
-cd sxml-demo
-git clone --depth 1 --branch v0.5.0 --recurse-submodules https://github.com/tinyactors-dev/sxml.git
+curl -fsSLO \
+  https://github.com/tinyactors-dev/sxml/releases/download/v{{version}}/sxml-amalgamation-{{version}}.tar.gz
+tar -xzf sxml-amalgamation-{{version}}.tar.gz
+cc -std=c17 -O2 c-quickstart.c \
+  sxml-amalgamation-{{version}}/sxml.c \
+  -I sxml-amalgamation-{{version}} -lm -o queued_jobs
+./queued_jobs
 ```
 
-Save the [CMakeLists.txt](/api/examples/CMakeLists.txt) and [c-quickstart.c](/api/examples/c-quickstart.c) files next to that checkout. The CMake file links the public target:
+The example prints `Queued jobs: 1`. The amalgamation includes XML, HTML, XPath 4.0, XQuery 4.0, XSLT 4.0, XSD 1.1, Schematron, EXI, iXML, and all built-in tree-sitter source grammars with zero external dependencies beyond the C17 standard library and `-lm`.
+</section>
+    <section title="Option 2: Link a prebuilt static or shared library">
+For faster incremental builds, download the platform archive `sxml-lib-{{version}}-&lt;target&gt;.tar.gz` (or `.zip` on Windows) from [GitHub Releases](https://github.com/tinyactors-dev/sxml/releases/tag/v{{version}}). Available targets are `x86_64-linux`, `aarch64-linux`, `x86_64-macos`, `aarch64-macos`, `x86_64-windows`, and `aarch64-windows`.
 
-{{example:CMakeLists.txt}}
+Each archive includes `include/sxml.h`, the individual `include/sxml/*.h` headers, a merged static archive (`lib/libsxml.a`), and a dynamic library (`lib/libsxml.so`, `lib/libsxml.dylib`, or `bin/libsxml.dll` with `lib/libsxml.dll.a`).
 
-Configure and build with CMake 3.24 or newer, a C17 compiler and Ninja. From a POSIX shell:
+Static link (Linux and macOS):
 
 ```sh
-cmake -S . -B build -G Ninja
-cmake --build build --target queued_jobs
-./build/queued_jobs
+tar -xzf sxml-lib-{{version}}-x86_64-linux.tar.gz
+cc -std=c17 -O2 c-quickstart.c \
+  -I sxml-lib-{{version}}-x86_64-linux/include \
+  sxml-lib-{{version}}-x86_64-linux/lib/libsxml.a -lm -o queued_jobs
+./queued_jobs
 ```
 
-The example prints `Queued jobs: 1`. On Windows, run the generated `queued_jobs.exe`. To build against another release or the development branch, change the checkout and use the matching API declarations.
+Dynamic link (Linux):
 
-Include the headers for the parts you use. Start with [processor and host services](/reference/c/processor), then add [XPath](/reference/c/xpath), [XQuery](/reference/c/xquery), or [XSLT](/reference/c/xslt). Use the [public API index](/reference/c/) to look up an identifier you encounter in an example.
+```sh
+cc -std=c17 -O2 -DSXML_SHARED c-quickstart.c \
+  -I sxml-lib-{{version}}-x86_64-linux/include \
+  -L sxml-lib-{{version}}-x86_64-linux/lib -lsxml \
+  -Wl,-rpath,'$ORIGIN/sxml-lib-{{version}}-x86_64-linux/lib' \
+  -o queued_jobs
+./queued_jobs
+```
+
+On macOS, replace the rpath flag with `-Wl,-rpath,@executable_path/sxml-lib-{{version}}-aarch64-macos/lib`. On Windows (MinGW or clang), link with `-DSXML_SHARED -L lib -lsxml` and keep `bin/libsxml.dll` beside the executable.
+
+Include `sxml.h` for the full public C surface, or include individual headers such as [processor and host services](/reference/c/processor), [XPath](/reference/c/xpath), [XQuery](/reference/c/xquery), or [XSLT](/reference/c/xslt). Use the [public API index](/reference/c/) to look up any symbol.
 
 The executable is also a reasonable boundary for a one-off native job. Choose the [CLI](/reference/cli/) when the inputs and outputs are already files or pipeline streams.
 </section>
@@ -75,6 +98,23 @@ For input bytes and query text, the examples use `SXML_BYTE_VIEW_FROM_LITERAL`. 
 - Use `sxml_error_record` for language errors and `sxml_diagnostic` for parser failures. Store the input or source name if the diagnostic should let a user navigate back to the original file.
 - Use `sxml_serialize_sequence` with an `sxml_output_stream` to send results to a host sink.
 - Use [streaming](/guide/streaming) for forward-only projections, [snapshot storage](/guide/storage) for prepared bytes, and [host policy](/guide/hosts) before exposing the evaluator to external inputs.
+</section>
+    <section title="Build from source with CMake (optional)" audience="agent">
+If you prefer to vendor the full repository and build from source with CMake 3.24+ and a C17 compiler:
+
+```sh
+git clone --depth 1 --branch v{{version}} --recurse-submodules https://github.com/tinyactors-dev/sxml.git
+```
+
+Save [CMakeLists.txt](/api/examples/CMakeLists.txt) and [c-quickstart.c](/api/examples/c-quickstart.c) next to that checkout:
+
+{{example:CMakeLists.txt}}
+
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build --target queued_jobs
+./build/queued_jobs
+```
 </section>
     <section title="Ownership and call boundaries" audience="agent">
 Record which handles are owned, borrowed for a call, or borrowed until an owner changes state. On failure unwind allocations acquired so far in reverse order. A value from one processor cannot serve as a variable, focus, or schema type in another. Maintain each processor and compiled program on its owning thread per the header contracts. Use native concurrency around separate processor instances and host state whose thread policy you control.
@@ -130,6 +170,110 @@ See the [complete JavaScript reference](/reference/javascript/) and its TypeScri
 </section>
     <section title="Worker integration contract" audience="agent">
 Initialize Wasm once per worker. Send operations as plain serializable messages with a request ID, expression and explicit input representation. Enforce an application input budget before copying to Wasm and a processor step limit after initialization. Send output and a sanitized diagnostic back with that request ID, then release transient handles. Terminating a worker is the host-level way to stop a synchronous call that cannot yield.
+</section>
+  </page>
+  <page id="swift" title="Embed SXML in Swift">
+    <summary>Add the Sxml Swift 6 package from GitHub Releases on macOS, iOS, and Linux with no CMake build step and no external package registry.</summary>
+    <section title="Install from GitHub Releases">
+Swift releases are published directly on [GitHub Releases](https://github.com/tinyactors-dev/sxml/releases/tag/v{{version}}).
+
+**macOS and iOS (Xcode and SwiftPM):** Download `sxml-swift-{{version}}-apple.zip`. It contains `Package.swift`, the Swift sources, the bundled UCA collation table, and a prebuilt `CSxmlHost.xcframework` covering macOS (`arm64` + `x86_64`), iOS (`arm64`), and iOS Simulator (`arm64` + `x86_64`).
+
+```sh
+curl -fsSLO https://github.com/tinyactors-dev/sxml/releases/download/v{{version}}/sxml-swift-{{version}}-apple.zip
+unzip sxml-swift-{{version}}-apple.zip -d vendor
+```
+
+Add the unpacked folder to your `Package.swift` (or choose **Add Package Dependencies… → Add Local…** in Xcode):
+
+```swift
+dependencies: [
+    .package(path: "vendor/sxml-swift-{{version}}-apple"),
+]
+```
+
+If you manage your own Swift wrapper or want a remote binary target, each release also publishes standalone `CSxmlHost-{{version}}.xcframework.zip` together with its checksum in `CSxmlHost-{{version}}.xcframework.zip.sha256` and `SHA256SUMS`.
+
+**Linux (SwiftPM):** Download `sxml-swift-{{version}}-x86_64-linux.tar.gz` (or `aarch64-linux`), which includes the merged `lib/libsxml_host.a`, headers, and a relocatable `lib/pkgconfig/sxml_host.pc`. Reference the GitHub repository in `Package.swift` and pass `PKG_CONFIG_PATH`:
+
+```sh
+curl -fsSLO https://github.com/tinyactors-dev/sxml/releases/download/v{{version}}/sxml-swift-{{version}}-x86_64-linux.tar.gz
+tar -xzf sxml-swift-{{version}}-x86_64-linux.tar.gz -C vendor
+PKG_CONFIG_PATH="$PWD/vendor/sxml-swift-{{version}}-x86_64-linux/lib/pkgconfig" swift build
+```
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/tinyactors-dev/sxml.git", from: "{{version}}"),
+]
+```
+</section>
+    <section title="Parse a document and evaluate XPath">
+Create a `Processor`, parse XML from a `String` or `[UInt8]`, compile an XPath expression once, and evaluate it with named parameters. Memory is managed by ARC: every value, expression, query, stylesheet, and schema retains its processor until released.
+
+{{example:swift-quickstart.swift}}
+
+The example prints `Queued jobs: 1`.
+</section>
+    <section title="Bundles and next steps">
+- Open and execute a [`.fast` application bundle](/guide/bundles) with `Sxml.openBundle` and `Processor.runBundle`, or mount its resources on a processor with `Processor.mountBundle`.
+- Compile XQuery 4.0 (`Processor.compileQuery`), XSLT 4.0 (`Processor.compileStylesheet`), XSD 1.1 (`Processor.compileSchema`), and Schematron (`Processor.compileSchematron`) on the same processor.
+- Browse the full [Swift API reference](/reference/swift/) for all types, methods, and error structures.
+</section>
+    <section title="Concurrency and lifetime rules" audience="agent">
+A `Processor` is single-threaded and intentionally not `Sendable`: Swift 6 strict concurrency rejects sharing one across isolation domains at compile time. Create one `Processor` per actor or task when running queries concurrently. Every child object retains its `Processor`, so destroying the processor is deferred until all derived values and compiled programs are released.
+</section>
+  </page>
+  <page id="kotlin" title="Embed SXML in Kotlin">
+    <summary>Drop one self-loading JAR into a JVM project or one AAR into an Android app directly from GitHub Releases, with no CMake, JNI path flags, or external repository setup.</summary>
+    <section title="Install from GitHub Releases">
+Kotlin releases are published directly on [GitHub Releases](https://github.com/tinyactors-dev/sxml/releases/tag/v{{version}}).
+
+**JVM (Linux, macOS, Windows):** Download `sxml-{{version}}-jvm.jar`. It bundles the compiled `dev.tinyactors.sxml` classes, the UCA collation table, and prebuilt JNI shared libraries for Linux, macOS, and Windows (`x86_64` and `aarch64`). On first use, the library extracts and loads the matching native binary automatically with no `-Djava.library.path` needed.
+
+```sh
+mkdir -p libs
+curl -fsSLo libs/sxml-{{version}}-jvm.jar \
+  https://github.com/tinyactors-dev/sxml/releases/download/v{{version}}/sxml-{{version}}-jvm.jar
+```
+
+Add it in Gradle (`build.gradle.kts`):
+
+```kotlin
+dependencies {
+    implementation(files("libs/sxml-{{version}}-jvm.jar"))
+}
+```
+
+Or compile and run directly from the command line:
+
+```sh
+kotlinc -cp libs/sxml-{{version}}-jvm.jar Main.kt -include-runtime -d app.jar
+java -cp app.jar:libs/sxml-{{version}}-jvm.jar MainKt
+```
+
+**Android (API 24+, 16 KB page-aligned):** Download `sxml-{{version}}.aar` (`arm64-v8a`, `armeabi-v7a`, `x86_64`, and `x86`), place it in `app/libs/`, and add it to `app/build.gradle.kts`:
+
+```kotlin
+dependencies {
+    implementation(files("libs/sxml-{{version}}.aar"))
+}
+```
+</section>
+    <section title="Parse a document and evaluate XPath">
+Open a `Processor` inside a `use` block (`AutoCloseable`), parse XML from a `String` or `ByteArray`, compile an XPath expression once, and evaluate it with bound variables:
+
+{{example:kotlin-quickstart.kt}}
+
+The example prints `Queued jobs: 1`.
+</section>
+    <section title="Bundles and next steps">
+- Open and execute a [`.fast` application bundle](/guide/bundles) with `Sxml.openBundle` and `Processor.runBundle`, or mount its resources on a processor with `Processor.mountBundle`.
+- Compile XQuery 4.0 (`Processor.compileQuery`), XSLT 4.0 (`Processor.compileStylesheet`), XSD 1.1 (`Processor.compileSchema`), and Schematron (`Processor.compileSchematron`) on the same processor.
+- Browse the full [Kotlin API reference](/reference/kotlin/) for all classes, extension functions, and exceptions.
+</section>
+    <section title="Resource cleanup and threading" audience="agent">
+`Processor`, `Value`, `XPathExpression`, `XQuery`, `Stylesheet`, `Schema`, `Schematron`, and `Bundle` implement `AutoCloseable`. Close short-lived results with `use { ... }` to release native memory promptly; unclosed handles are also freed by a `Cleaner` when unreachable. Calls on a single `Processor` synchronize internally, while separate `Processor` instances run concurrently without sharing state.
 </section>
   </page>
   <page id="execution" title="How queries and transformations work">
@@ -315,8 +459,8 @@ Report exact commits, data checksums, capability settings, query outputs, and co
 </section>
   </page>
   <page id="updates" title="Update a document with XQuery">
-  <summary>Use updating expressions to describe changes to a tree, then choose how the application receives and publishes the updated document.</summary>
-  <section title="Apply updates before publishing">
+    <summary>Use updating expressions to describe changes to a tree, then choose how the application receives and publishes the updated document.</summary>
+    <section title="Apply updates before publishing">
 Query an XML tree to locate a target, then use an updating expression such as `insert node`, `delete node`, or `replace value of node`. During evaluation the engine collects changes in a pending update list and applies them to produce a new tree. An ordinary query can return XDM results, while an updating query uses an update delivery path.
 
 ```xquery
@@ -325,14 +469,15 @@ replace value of node /jobs/job[@name = "build"]/@status with "done"
 
 Use [CLI XQuery](/reference/cli/xquery) to write the resulting context document to stdout or a separate output file. In JavaScript, check `XQuery.isUpdating` and supply `UpdateSink.updatedTree` to receive the new value and its original. C callers use the [XQuery C API](/reference/c/xquery) and a configured update sink.
 </section>
-  <section title="fn:put {#fn-put}">
+    <section title="fn:put {#fn-put}">
 The function schedules the storage of a document or element at a URI. The native application handles delivery through its put callback. The CLI exposes the explicit [allow-put option](/reference/cli/xquery#option-allow-put) and the JavaScript binding calls `UpdateSink.putDocument`. The update fails with `FOUP0002` when no destination is available. If an application needs multiple outputs to become visible as a unit, stage and coordinate publication in the host.
 
 See the [XQuery Update specification](https://www.w3.org/TR/xquery-update-30/#id-func-put) for argument constraints and the pending update list semantics.
 </section>
-</page>
-
-  <page id="bundles" title="Package and run .fast bundles"><summary>Compile multi-language SXML applications—XQuery, XSLT, XPath, Schematron, and data files—into one portable .fast bundle, an executable script, or a standalone native binary.</summary><section title="Package a directory or a single file">
+  </page>
+  <page id="bundles" title="Package and run .fast bundles">
+    <summary>Compile multi-language SXML applications—XQuery, XSLT, XPath, Schematron, and data files—into one portable .fast bundle, an executable script, or a standalone native binary.</summary>
+    <section title="Package a directory or a single file">
 Most SXML applications combine several languages and reference data files: an XQuery entrypoint that loads XML or JSON documents, calls an XSLT stylesheet with `fn:transform`, or validates records with Schematron. [CLI bundle](/reference/cli/bundle) compiles every program file to portable bytecode, optionally encodes XML data as EXI, and packages everything into a single `.fast` file.
 
 Point `sxml bundle` at a directory or a single source file:
@@ -359,7 +504,8 @@ Inspect a bundle's metadata without loading its payloads:
 sxml bundle inspect orders.fast
 sxml bundle inspect orders.fast --format=json
 ```
-</section><section title="Declare an explicit manifest with fast.xml">
+</section>
+    <section title="Declare an explicit manifest with fast.xml">
 Place a `fast.xml` file in the project directory (or pass its path directly to `sxml bundle`) whenever you want explicit control over entry URIs, EXI encoding, compression, or the default entrypoint:
 
 ```xml
@@ -381,7 +527,8 @@ sxml bundle orders/fast.xml -o dist/orders.fast
 ```
 
 CLI flags (`--name`, `--base-uri`, `--entrypoint`, `--exi`, `--uncompressed`, `--output`, `--force`) override values from `fast.xml`.
-</section><section title="Make a bundle directly executable">
+</section>
+    <section title="Make a bundle directly executable">
 Choose between a portable executable `.fast` file and a native standalone executable:
 
 | Mode | Command | Runtime dependency | Notes |
@@ -406,7 +553,8 @@ SXML_BE_SXML=1 ./dist/orders-full xpath '1 + 1'
 ```
 
 Use `--format=c-app` to emit the generated C source instead of invoking the system C compiler, or `--format=c` to emit only the embedded byte array.
-</section><section title="Run a .fast bundle from bindings and C">
+</section>
+    <section title="Run a .fast bundle from bindings and C">
 Every binding opens `.fast` bundles (including shebang-prefixed ones) directly from bytes.
 
 In JavaScript, pass raw `.fast` bytes or an opened `Bundle` to `Processor.runBundle`, or mount a `Bundle` persistently with `Processor.mountBundle`:
@@ -436,10 +584,13 @@ processor.dispose();
 ```
 
 In C, open the bundle with `sxml_bundle_open`, attach it as a resolver with `sxml_bundle_resolver_create`, and load precompiled entries with `sxml_xquery_query_load`, `sxml_xslt_stylesheet_load`, `sxml_xpath_expression_load`, or `sxml_schematron_load`. See the [bundle C API](/reference/c/bundle) and [program C API](/reference/c/program) references. Swift (`Processor.runBundle`, `Sxml.openBundle`) and Kotlin (`Processor.runBundle`, `Sxml.openBundle`) expose the same operations.
-</section><section title="Manifest and URI resolution contract" audience="agent">
+</section>
+    <section title="Manifest and URI resolution contract" audience="agent">
 Every `.fast` file carries `fast.xml` (namespace `urn:sxml:fast:1`, `version="1"`) as its first entry so streaming readers (`sxml_bundle_inspect`, `Sxml.inspectBundle`) can inspect metadata and required optional features without decoding the rest of the bundle.
 
 - Relative entry URIs resolve against `bundle/@base-uri` (conventionally `fast://&lt;name&gt;/`).
 - Mounted bundles serve `fn:doc`, `fn:doc-available`, `fn:json-doc`, `fn:unparsed-text`, `fn:uri-collection` (by URI prefix), XQuery module imports, and `fn:transform` stylesheets directly from the bundle, transparently loading precompiled bytecode and EXI entries.
 - Opening an uncompressed bundle (`--uncompressed`) from a borrowed buffer preserves zero-copy entry views; leading POSIX `#!...\n` lines (up to 512 bytes) are skipped automatically without invalidating offsets.
-</section></page></documentation>
+</section>
+  </page>
+</documentation>

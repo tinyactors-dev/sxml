@@ -35,22 +35,29 @@ print(result)
 
 ## Getting the package
 
-`Package.swift` is at the root of the sxml repository, and the product is
-the library `Sxml`. The package uses Swift 6 (tools version 6.0, Swift 6
-language mode).
+Swift releases are published directly on
+[GitHub Releases](https://github.com/tinyactors-dev/sxml/releases/latest)
+for Swift 6 (tools version 6.0, Swift 6 language mode).
 
-- **Linux**: the package links `libsxml_host.a`, which the sxml CMake build
-  makes. `SXML_HOST_LIBRARY_PATH` names its directory. Because the
-  manifest then uses unsafe flags, build in the sxml repository itself, as
-  the root package:
+- **macOS and iOS**: download `sxml-swift-<version>-apple.zip`, unpack it
+  (for example into `vendor/`), and add `.package(path: "vendor/sxml-swift-<version>-apple")`
+  to your `Package.swift` (or choose **Add Local…** in Xcode). It includes
+  `CSxmlHost.xcframework` for macOS (`arm64` + `x86_64`), iOS (`arm64`),
+  and iOS Simulator (`arm64` + `x86_64`). Standalone
+  `CSxmlHost-<version>.xcframework.zip` is also attached to each release.
+
+- **Linux**: download `sxml-swift-<version>-x86_64-linux.tar.gz` (or
+  `aarch64-linux`), reference `.package(url: "https://github.com/tinyactors-dev/sxml.git", from: "<version>")`,
+  and pass `PKG_CONFIG_PATH="$PWD/vendor/sxml-swift-<version>-x86_64-linux/lib/pkgconfig"`
+  to `swift build`.
+
+- **Local repository development (Linux)**: set `SXML_HOST_LIBRARY_PATH`
+  to the CMake-built static archive:
 
   ```sh
   cmake --preset release && cmake --build --preset release --target sxml_host_swift_library
   SXML_HOST_LIBRARY_PATH=$PWD/build/release/bindings/swift/lib swift build
   ```
-
-- **iOS and macOS**: the package will link `Sxml.xcframework`, which is not
-  built yet. Until then, the package builds only on Linux.
 
 ## Optional features
 

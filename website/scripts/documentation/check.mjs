@@ -37,7 +37,7 @@ for (const [route, terms] of [
     if (occurrences !== 1) throw new Error('Expected one glossary trigger for ' + term + ' on ' + route)
   }
 }
-for (const name of ['c', 'javascript']) {
+for (const name of ['c', 'javascript', 'swift', 'kotlin']) {
   const { commit, symbols } = api(name)
   for (const entry of symbols) {
     const html = checkAnchor(entry.url)
@@ -49,14 +49,14 @@ for (const name of ['c', 'javascript']) {
 for (const entry of Object.values(api('cli').commands)) {
   for (const option of entry.options) checkAnchor(entry.url + '#option-' + option.name)
 }
-for (const directory of ['guide', 'reference/c', 'reference/javascript', 'reference/cli', 'reference/architecture']) {
+for (const directory of ['guide', 'reference/c', 'reference/javascript', 'reference/swift', 'reference/kotlin', 'reference/cli', 'reference/architecture']) {
   for (const file of readdirSync(join(site, directory)).filter(name => name.endsWith('.html'))) {
     const route = '/' + directory + '/' + (file === 'index.html' ? '' : file.slice(0, -5))
     const content = page(route).split('<div class="vp-doc')[1]?.split('<!--after-content-->')[0] ?? page(route)
     for (const match of content.matchAll(/href="(\/(?:guide\/|reference\/|api\/)[^"]*)"/g)) {
       const href = match[1]
       if (!linkExists(href)) throw new Error('Missing built page or download ' + href + ' on ' + route)
-      if (href.includes('#') && /^\/(?:guide\/|reference\/(?:c|cli|javascript)\/)/.test(href)) checkAnchor(href)
+      if (href.includes('#') && /^\/(?:guide\/|reference\/(?:c|cli|javascript|swift|kotlin)\/)/.test(href)) checkAnchor(href)
     }
   }
 }

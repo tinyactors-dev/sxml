@@ -19,6 +19,8 @@ __pycache__/
 /website/guide/
 /website/reference/c/
 /website/reference/javascript/
+/website/reference/swift/
+/website/reference/kotlin/
 /website/reference/cli/
 /website/public/api/
 /website/public/llms.txt

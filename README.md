@@ -3,8 +3,8 @@
 sxml is an XML toolchain in portable C. It parses XML and HTML, validates
 documents against XSD 1.1 schemas and DTDs, and runs XPath 4.0, XQuery 4.0
 and XSLT 4.0, from one small library with no dependencies. Use it from C,
-from JavaScript in browsers and Node.js, from Swift, or as the `sxml`
-command.
+from JavaScript in browsers and Node.js, from Swift, from Kotlin, or as
+the `sxml` command.
 
 ```console
 $ sxml xpath --context-item=books.xml '//book[@year < 1980]/title/string()'
@@ -49,13 +49,11 @@ model (XDM 4.0) and one evaluator.
 
 | Target | What you get |
 | --- | --- |
-| Linux | The C library, static or shared, and the `sxml` command. Built and tested with Clang and GCC. |
-| macOS, Windows | The `sxml` command, cross-compiled from Linux for x86_64 and AArch64 ([Install](#install)); the same C17 code, with an MSVC build preset. The x86_64 Windows program runs under wine; neither platform has been run natively yet. |
-| Browsers and Node.js | The `@tinyactors/sxml` package: a TypeScript wrapper over two WebAssembly modules (below). |
-| WASI | The `sxml` command as a WebAssembly program. |
-| Kotlin on the JVM | The `dev.tinyactors.sxml` Kotlin binding over the native library (below). |
-| Swift on Linux | The `Sxml` Swift package over the native library (below). |
-| iOS, Android | Planned. The Swift package's iOS and macOS build and the Kotlin library for Android are not made yet. |
+| Linux, macOS, Windows (C) | The `sxml` command, platform-specific static + dynamic library archives (`sxml-lib-<version>-<target>`), and a drop-in two-file C17 amalgamation (`sxml.h` + `sxml.c`). |
+| Browsers and Node.js | The `@tinyactors/sxml` package on npm: a TypeScript wrapper over WebAssembly. |
+| WASI | The `sxml` command as a WebAssembly program (`sxml.wasm`). |
+| Kotlin (JVM & Android) | A self-loading JVM JAR (`sxml-<version>-jvm.jar` for Linux, macOS, Windows) and 16 KB-aligned Android AAR (`sxml-<version>.aar`) on GitHub Releases. |
+| Swift (macOS, iOS, Linux) | A prebuilt Apple Swift package (`sxml-swift-<version>-apple.zip` + `CSxmlHost-<version>.xcframework.zip`) and Linux host archives (`sxml-swift-<version>-<target>.tar.gz`) on GitHub Releases. |
 
 The WebAssembly modules, at commit `4f5a8bf` (stripped):
 
@@ -81,15 +79,20 @@ without `-g` the tool is installed for the current project only (in its
 
 ### Release archives
 
-Each release of the `sxml` command comes as one archive per platform,
-named `sxml-<version>-<target>`:
+Every [GitHub Release](https://github.com/tinyactors-dev/sxml/releases/latest)
+publishes the CLI, C libraries, amalgamation, Swift, and Kotlin artifacts
+together with `SHA256SUMS`:
 
-| Target | Archive | Program |
-| --- | --- | --- |
-| `x86_64-linux`, `aarch64-linux` | `.tar.gz` | `sxml`, a static executable that runs on any Linux distribution |
-| `x86_64-macos`, `aarch64-macos` | `.tar.gz` | `sxml`, for macOS 11 and later |
-| `x86_64-windows`, `aarch64-windows` | `.zip` | `sxml.exe`, for Windows 10 and later |
-| `wasm32-wasi` | `.tar.gz` | `sxml.wasm`, for any WASI preview 1 runtime |
+| Artifact | Contents |
+| --- | --- |
+| `sxml-<version>-<target>.tar.gz` / `.zip` | Prebuilt `sxml` CLI for Linux (`x86_64`, `aarch64`), macOS (`x86_64`, `aarch64`), Windows (`x86_64`, `aarch64`), and `wasm32-wasi` |
+| `sxml-amalgamation-<version>.tar.gz` | Drop-in two-file C17 amalgamation (`sxml.h` + `sxml.c`), SQLite-style |
+| `sxml-lib-<version>-<target>.tar.gz` / `.zip` | Prebuilt static (`libsxml.a`) and shared (`libsxml.so` / `.dylib` / `.dll`) C libraries plus `include/sxml.h` and `include/sxml/*.h` |
+| `sxml-<version>-jvm.jar` | Self-loading Kotlin/JVM JAR bundling native JNI libraries for Linux, macOS, and Windows (`x86_64` and `aarch64`) |
+| `sxml-<version>.aar` | Kotlin Android library (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`, API 24+, 16 KB page-aligned) |
+| `sxml-swift-<version>-apple.zip` | Ready-to-use SwiftPM/Xcode package with `CSxmlHost.xcframework` (macOS, iOS, iOS Simulator) |
+| `CSxmlHost-<version>.xcframework.zip` | Standalone Apple XCFramework (with `.sha256` checksum) |
+| `sxml-swift-<version>-<target>.tar.gz` | Linux Swift host library (`libsxml_host.a`, headers, relocatable `sxml_host.pc`) for `x86_64-linux` and `aarch64-linux` |
 
 Each archive holds one directory with the program, `LICENSE`, this
 `README.md` and `USAGE.md`, the command's manual. Check the archive
@@ -511,14 +514,19 @@ int main(void) {
 }
 ```
 
-Build it against sxml from your own `CMakeLists.txt`:
+Build it with no build system using the two-file amalgamation
+(`sxml-amalgamation-<version>.tar.gz` from GitHub Releases) or a prebuilt
+static/shared library archive (`sxml-lib-<version>-<target>`):
 
-```cmake
-set(SXML_BUILD_TESTS OFF)
-set(SXML_BUILD_APPS OFF)
-add_subdirectory(sxml)
-add_executable(books books.c)
-target_link_libraries(books PRIVATE sxml)
+```sh
+# Two-file amalgamation (sxml.h + sxml.c):
+cc -std=c17 -O2 books.c sxml.c -lm -o books
+
+# Or prebuilt static library:
+cc -std=c17 -O2 books.c -I include lib/libsxml.a -lm -o books
+
+# Or prebuilt dynamic library (Linux):
+cc -std=c17 -O2 -DSXML_SHARED books.c -I include -L lib -lsxml -Wl,-rpath,'$ORIGIN/lib' -o books
 ```
 
 ```
@@ -526,9 +534,10 @@ $ ./books
 "The Art of Computer Programming"
 ```
 
-XQuery (`sxml/xquery.h`), XSLT (`sxml/xslt.h`) and XSD (`sxml/schema.h`)
-follow the same pattern: compile once, run many times, with the same
-processor, contexts and serializer. To turn on optional features, list
+Include `"sxml.h"` for the full public API, or individual headers such as
+`sxml/xquery.h`, `sxml/xslt.h`, and `sxml/schema.h`. See the
+[C guide](https://sxml.tinyactors.dev/guide/c) for full embedding options
+(including optional CMake builds). To turn on optional features, list
 them in the processor configuration, for example
 `.optional_features = sxml_all_optional_features()`.
 
@@ -574,8 +583,10 @@ The package's [README](bindings/javascript/README.md) describes its API.
 
 The Kotlin binding `dev.tinyactors.sxml` in
 [`bindings/kotlin`](bindings/kotlin) has the same API in Kotlin's idiom,
-over one native library, `libsxml_kotlin.so`, with every language. It
-runs on the JVM now; the Android library is not made yet.
+shipped through [GitHub Releases](https://github.com/tinyactors-dev/sxml/releases/latest)
+as a self-loading JVM JAR (`sxml-<version>-jvm.jar` for Linux, macOS, and
+Windows) and an Android AAR (`sxml-<version>.aar`). No CMake or
+`-Djava.library.path` is required.
 
 ```kotlin
 import dev.tinyactors.sxml.Processor
@@ -594,15 +605,17 @@ Processor().use { processor ->
 }
 ```
 
-The binding's [README](bindings/kotlin/README.md) describes its API and
-how to build it.
+See the [Kotlin guide](https://sxml.tinyactors.dev/guide/kotlin) and
+[`bindings/kotlin/README.md`](bindings/kotlin/README.md).
 
 ## Use it from Swift
 
-The Swift package `Sxml` in [`bindings/swift`](bindings/swift), with
-`Package.swift` at the root of this repository, has the same API in
-Swift's idiom, over the native library with every language. It builds on
-Linux now; iOS and macOS wait for its XCFramework.
+The Swift 6 package `Sxml` in [`bindings/swift`](bindings/swift) ships on
+[GitHub Releases](https://github.com/tinyactors-dev/sxml/releases/latest)
+as a ready-to-use Apple package (`sxml-swift-<version>-apple.zip` with
+`CSxmlHost.xcframework` for macOS, iOS, and iOS Simulator) and prebuilt
+Linux host archives (`sxml-swift-<version>-<target>.tar.gz` with
+relocatable `pkg-config`).
 
 ```swift
 import Sxml

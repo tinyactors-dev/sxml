@@ -1,7 +1,7 @@
 #include <inttypes.h>
 #include <stdio.h>
 
-#include "sxml/xpath.h"
+#include "sxml.h"
 
 int main(void) {
     sxml_allocator allocator = sxml_default_allocator();
