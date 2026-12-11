@@ -160,6 +160,8 @@ class Stylesheet internal constructor(val processor: Processor, handle: Long) : 
     /** Releases the stylesheet. Idempotent. */
     override fun close() = native.close()
 
+    internal fun address(): Long = native.address()
+
     private companion object {
         /** sxml_xslt_invocation_kind. */
         const val INVOCATION_APPLY_TEMPLATES = 0

@@ -86,7 +86,7 @@ public final class XQuery {
     /// Whether its body is an updating expression (XQUF 3.0, 2.2): its
     /// result is then empty and its changes go to the update sink.
     public let isUpdating: Bool
-    private let handle: OpaquePointer
+    let handle: OpaquePointer
 
     init(processor: Processor, handle: OpaquePointer) {
         self.processor = processor

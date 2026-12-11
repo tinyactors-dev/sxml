@@ -512,6 +512,43 @@ typedef struct sxml_host_exi_parse_request {
     sxml_host_exi_options options;
 } sxml_host_exi_parse_request;
 
+/* ------------------------------------------------------ Precompiled code */
+
+/* Header metadata of a .sxmlc program container (include/sxml/program.h),
+   flattened to 32-bit words on wasm32. */
+typedef struct sxml_host_program_info {
+    /* sxml_program_language. */
+    uint32_t language;
+    /* sxml_program_code_format. */
+    uint32_t code_format;
+    uint32_t format_version;
+    uint32_t required_optional_features_mask;
+    uint32_t payload_byte_count;
+    uint32_t native_table_fingerprint_low;
+    uint32_t native_table_fingerprint_high;
+    uint32_t features_fingerprint_low;
+    uint32_t features_fingerprint_high;
+} sxml_host_program_info;
+
+/* Options for disassembling a compiled program into processor output. */
+typedef struct sxml_host_disassemble_request {
+    /* sxml_program_disassembly_format: 0 text, 1 JSON, 2 XML. */
+    uint32_t format;
+    /* Nonzero omits source file, line, and column annotations. */
+    uint32_t omit_source_locations;
+    /* Nonzero omits constant previews and constant table entries. */
+    uint32_t omit_constants;
+    /* Optional 1-based function index; 0 disassembles every function. */
+    uint32_t function_index;
+} sxml_host_disassemble_request;
+
+/* Declared external variables of a compiled or loaded XPath expression;
+   views borrow from the owning expression and processor name pool. */
+typedef struct sxml_host_expression_description {
+    const sxml_host_variable *variables;
+    size_t variable_count;
+} sxml_host_expression_description;
+
 /* ------------------------------------------------------------- Functions */
 
 /*
@@ -722,3 +759,70 @@ void sxml_host_schematron_describe(const sxml_host_schematron *schematron,
    well-formed, a limit. */
 uint32_t sxml_host_schematron_validate(sxml_host_schematron *schematron,
                                        const sxml_host_schematron_validate_request *request);
+
+/* ------------------------------------------- Precompiled programs & IR */
+
+/* Validates a .sxmlc container image header and CRC-32 checksum without a
+   processor and writes its metadata to *info. Returns sxml_status. */
+uint32_t sxml_host_program_inspect(const sxml_byte_view *image,
+                                   sxml_host_program_info *info);
+
+/* Serializes a compiled XPath expression into a .sxmlc container written to
+   the processor's output (or output writer). Returns the status. */
+uint32_t sxml_host_expression_save(sxml_host_expression *expression);
+
+/* Loads a precompiled XPath expression from a .sxmlc container image into
+   processor, or returns NULL with the processor's error set. */
+sxml_host_expression *sxml_host_expression_load(sxml_host_processor *processor,
+                                                const sxml_byte_view *image);
+
+/* Writes the declared external variables of expression into *description. */
+void sxml_host_expression_describe(const sxml_host_expression *expression,
+                                   sxml_host_expression_description *description);
+
+/* Streams a disassembly of expression (text, JSON, or XML) into the
+   processor's output (or output writer). Returns the status. */
+uint32_t sxml_host_expression_disassemble(sxml_host_expression *expression,
+                                          const sxml_host_disassemble_request *request);
+
+/* Serializes a compiled XQuery main module into a .sxmlc container written
+   to the processor's output (or output writer). Returns the status. */
+uint32_t sxml_host_query_save(sxml_host_query *query);
+
+/* Loads a precompiled XQuery main module from a .sxmlc container image into
+   processor, or returns NULL with the processor's error set. */
+sxml_host_query *sxml_host_query_load(sxml_host_processor *processor,
+                                      const sxml_byte_view *image);
+
+/* Streams a disassembly of query (text, JSON, or XML) into the processor's
+   output (or output writer). Returns the status. */
+uint32_t sxml_host_query_disassemble(sxml_host_query *query,
+                                     const sxml_host_disassemble_request *request);
+
+/* Serializes a compiled XSLT stylesheet into a .sxmlc container written to
+   the processor's output (or output writer). Returns the status. */
+uint32_t sxml_host_stylesheet_save(sxml_host_stylesheet *stylesheet);
+
+/* Loads a precompiled XSLT stylesheet from a .sxmlc container image into
+   processor, or returns NULL with the processor's error set. */
+sxml_host_stylesheet *sxml_host_stylesheet_load(sxml_host_processor *processor,
+                                                const sxml_byte_view *image);
+
+/* Streams a disassembly of stylesheet (text, JSON, or XML) into the
+   processor's output (or output writer). Returns the status. */
+uint32_t sxml_host_stylesheet_disassemble(sxml_host_stylesheet *stylesheet,
+                                          const sxml_host_disassemble_request *request);
+
+/* Serializes a compiled ISO Schematron schema into a .sxmlc container
+   written to the processor's output (or output writer). Returns the status. */
+uint32_t sxml_host_schematron_save(sxml_host_schematron *schematron);
+
+/* Loads a precompiled ISO Schematron schema from a .sxmlc container image
+   into processor, or returns NULL with the processor's error set. */
+sxml_host_schematron *sxml_host_schematron_load(sxml_host_processor *processor,
+                                                const sxml_byte_view *image);
+
+/* Streams a disassembly of schematron (text, JSON, or XML) into the
+   processor's output (or output writer). Returns the status. */
+uint32_t sxml_host_schematron_disassemble(sxml_host_schematron *schematron,
+                                          const sxml_host_disassemble_request *request);

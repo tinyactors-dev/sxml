@@ -93,6 +93,39 @@ enum class SourceLocationPolicy {
     NEVER,
 }
 
+/** Language stored in a precompiled .sxmlc container: `sxml_program_language` in order. */
+enum class ProgramLanguage {
+    NONE,
+    XPATH,
+    XQUERY,
+    XSLT,
+    SCHEMATRON,
+    ;
+
+    internal companion object {
+        fun of(number: Int): ProgramLanguage = entries.getOrElse(number) { NONE }
+    }
+}
+
+/** Executable code format in a .sxmlc container: `sxml_program_code_format` in order. */
+enum class ProgramCodeFormat {
+    NONE,
+    IR,
+    BYTECODE,
+    ;
+
+    internal companion object {
+        fun of(number: Int): ProgramCodeFormat = entries.getOrElse(number) { NONE }
+    }
+}
+
+/** Output format of bytecode disassembly: `sxml_program_disassembly_format` in order. */
+enum class ProgramDisassemblyFormat {
+    TEXT,
+    JSON,
+    XML,
+}
+
 /** Values of `sxml_host_side_result_kind`. */
 internal object SideResultKind {
     const val UPDATED_TREE = 0

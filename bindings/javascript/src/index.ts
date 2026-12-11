@@ -22,6 +22,12 @@
 import {
   EXI_ALIGNMENTS,
   type ExiAlignment,
+  PROGRAM_CODE_FORMATS,
+  PROGRAM_DISASSEMBLY_FORMATS,
+  PROGRAM_LANGUAGES,
+  type ProgramCodeFormat,
+  type ProgramDisassemblyFormat,
+  type ProgramLanguage,
   RESOURCE_KINDS,
   RESULT_DELIVERIES,
   type ResourceKind,
@@ -50,6 +56,9 @@ import { wasiImports } from './wasi.ts';
 
 export type {
   ExiAlignment,
+  ProgramCodeFormat,
+  ProgramDisassemblyFormat,
+  ProgramLanguage,
   ResourceKind,
   ResultDelivery,
   SourceLocationPolicy,
@@ -608,6 +617,98 @@ function exiOptionWords(options: ExiOptions, schemaAddress: number): number[] {
 /** A failure in sxml: a static, dynamic or type error of the expression
  *  (with its error code), a document that is not well-formed, a limit, or
  *  out of memory. */
+/** Header metadata read from a precompiled `.sxmlc` container without loading it. */
+export interface ProgramInfo {
+  language: ProgramLanguage;
+  codeFormat: ProgramCodeFormat;
+  formatVersion: number;
+  requiredOptionalFeaturesMask: number;
+  payloadByteCount: number;
+  nativeTableFingerprint: bigint;
+  featuresFingerprint: bigint;
+}
+
+/** Options for disassembling a compiled program's linear register bytecode. */
+export interface DisassembleOptions {
+  /** Output format: `'text'` (default), `'json'`, or `'xml'`. */
+  format?: ProgramDisassemblyFormat;
+  /** Omit source file, line, and column annotations. */
+  omitSourceLocations?: boolean;
+  /** Omit constant-pool previews and constant table entries. */
+  omitConstants?: boolean;
+  /** Optional 1-based function index; 0 or omitted disassembles every function. */
+  functionIndex?: number;
+}
+
+export interface ProgramDisassemblySource {
+  name: string;
+  line: number;
+  column: number;
+}
+
+export interface ProgramDisassemblyConstant {
+  index: number;
+  value: string;
+}
+
+export interface ProgramDisassemblyGlobal {
+  index: number;
+  namespace_uri: string;
+  local_name: string;
+  external: boolean;
+  stylesheet_parameter: boolean;
+  initializer_function: number;
+}
+
+export interface ProgramDisassemblyModule {
+  index: number;
+  source_name: string;
+  static_base_uri: string;
+}
+
+export interface ProgramDisassemblyInstruction {
+  pc: number;
+  opcode: number;
+  mnemonic: string;
+  flags: number;
+  destination: number;
+  operand: number;
+  branch_target_pc: number;
+  operands: string;
+  text: string;
+  source?: ProgramDisassemblySource;
+}
+
+export interface ProgramDisassemblyFunction {
+  index: number;
+  is_main: boolean;
+  namespace_uri: string;
+  local_name: string;
+  parameter_count: number;
+  slot_count: number;
+  entry_pc: number;
+  first_pc: number;
+  instruction_count: number;
+  source?: ProgramDisassemblySource;
+  instructions: ProgramDisassemblyInstruction[];
+}
+
+/** Structured bytecode disassembly returned by `inspectBytecode()`. */
+export interface ProgramDisassembly {
+  language: ProgramLanguage;
+  has_ir: boolean;
+  function_count: number;
+  instruction_count: number;
+  constant_count: number;
+  global_count: number;
+  module_count: number;
+  span_count: number;
+  constants: ProgramDisassemblyConstant[];
+  globals: ProgramDisassemblyGlobal[];
+  modules: ProgramDisassemblyModule[];
+  functions: ProgramDisassemblyFunction[];
+}
+
 export class SxmlError extends Error {
   /** The status, such as 'DYNAMIC_ERROR' or 'MALFORMED_INPUT'. */
   readonly status: string;
@@ -721,6 +822,21 @@ interface Exports {
   // EXI (D333).
   sxml_javascript_exi_encode(processor: number, request: number): number;
   sxml_javascript_exi_parse(processor: number, request: number): number;
+  // Precompiled programs & bytecode disassembly.
+  sxml_javascript_program_inspect(image: number, info: number): number;
+  sxml_javascript_expression_save(expression: number): number;
+  sxml_javascript_expression_load(processor: number, image: number): number;
+  sxml_javascript_expression_describe(expression: number, description: number): void;
+  sxml_javascript_expression_disassemble(expression: number, request: number): number;
+  sxml_javascript_query_save(query: number): number;
+  sxml_javascript_query_load(processor: number, image: number): number;
+  sxml_javascript_query_disassemble(query: number, request: number): number;
+  sxml_javascript_stylesheet_save(stylesheet: number): number;
+  sxml_javascript_stylesheet_load(processor: number, image: number): number;
+  sxml_javascript_stylesheet_disassemble(stylesheet: number, request: number): number;
+  sxml_javascript_schematron_save(schematron: number): number;
+  sxml_javascript_schematron_load(processor: number, image: number): number;
+  sxml_javascript_schematron_disassemble(schematron: number, request: number): number;
   // Streams (sxml_javascript_stream.c, D294).
   sxml_javascript_set_output(processor: number, chunkByteCount: number): number;
   sxml_javascript_set_byte_reader(processor: number): number;
@@ -1021,6 +1137,16 @@ export class Sxml {
   /** @internal */
   untrack(owner: object): void {
     this.registry.unregister(owner);
+  }
+
+  /** Validates a `.sxmlc` container header and CRC-32 checksum and returns its metadata. */
+  inspectProgram(image: Uint8Array): ProgramInfo {
+    const processor = this.createProcessor();
+    try {
+      return processor.inspectProgram(image);
+    } finally {
+      processor.dispose();
+    }
   }
 
   createProcessor(options: ProcessorOptions = {}): Processor {
@@ -1681,6 +1807,219 @@ export class Processor {
     return compiled;
   }
 
+  /** Validates a `.sxmlc` container header and CRC-32 checksum and returns its metadata. */
+  inspectProgram(image: Uint8Array): ProgramInfo {
+    if (!(image instanceof Uint8Array)) {
+      throw new TypeError('sxml: image must be a Uint8Array');
+    }
+    const state = this.enter();
+    const scratch = new Scratch(state);
+    try {
+      const view = scratch.words(scratch.view(image));
+      const layout = WASM32_LAYOUT.sxml_host_program_info;
+      const info = scratch.words(new Array<number>(layout.words).fill(0));
+      const status = state.module.exports.sxml_javascript_program_inspect(view, info);
+      if (status !== status_ok) {
+        const name =
+          Object.entries(SXML_STATUS).find(([, value]) => value === status)?.[0] ?? 'MALFORMED_INPUT';
+        throw new SxmlError({
+          status: name,
+          codeNamespaceUri: '',
+          codeLocalName: '',
+          codePrefix: '',
+          description: 'invalid or unsupported .sxmlc program container',
+          lineNumber: 0,
+          columnNumber: 0,
+        });
+      }
+      const words = state.module.words();
+      const base = info / 4;
+      const f = layout.fieldWords;
+      const lowNative = BigInt(words[base + f.native_table_fingerprint_low] ?? 0);
+      const highNative = BigInt(words[base + f.native_table_fingerprint_high] ?? 0);
+      const lowFeatures = BigInt(words[base + f.features_fingerprint_low] ?? 0);
+      const highFeatures = BigInt(words[base + f.features_fingerprint_high] ?? 0);
+      return {
+        language: PROGRAM_LANGUAGES[words[base + f.language] ?? 0] ?? 'none',
+        codeFormat: PROGRAM_CODE_FORMATS[words[base + f.code_format] ?? 0] ?? 'none',
+        formatVersion: words[base + f.format_version] ?? 0,
+        requiredOptionalFeaturesMask: words[base + f.required_optional_features_mask] ?? 0,
+        payloadByteCount: words[base + f.payload_byte_count] ?? 0,
+        nativeTableFingerprint: (highNative << 32n) | lowNative,
+        featuresFingerprint: (highFeatures << 32n) | lowFeatures,
+      };
+    } finally {
+      scratch.release();
+    }
+  }
+
+  /** Loads a precompiled XPath 4.0 expression from a `.sxmlc` container image. */
+  loadExpression(image: Uint8Array): XPathExpression {
+    if (!(image instanceof Uint8Array)) {
+      throw new TypeError('sxml: image must be a Uint8Array');
+    }
+    const state = this.enter();
+    const exports = state.module.exports;
+    const scratch = new Scratch(state);
+    try {
+      const view = scratch.words(scratch.view(image));
+      const address = exports.sxml_javascript_expression_load(state.address, view);
+      if (address === 0) {
+        throw this.failure();
+      }
+      const layout = WASM32_LAYOUT.sxml_host_expression_description;
+      const description = scratch.words(new Array<number>(layout.words).fill(0));
+      exports.sxml_javascript_expression_describe(address, description);
+      const words = state.module.words();
+      const base = description / 4;
+      const variablesAddress = words[base + layout.fieldWords.variables] ?? 0;
+      const variableCount = words[base + layout.fieldWords.variable_count] ?? 0;
+      const variables: string[] = [];
+      for (let index = 0; index < variableCount; index += 1) {
+        const entry = variablesAddress / 4 + index * 4;
+        const namespaceUri = state.module.text(words[entry] ?? 0, words[entry + 1] ?? 0);
+        const localName = state.module.text(words[entry + 2] ?? 0, words[entry + 3] ?? 0);
+        variables.push(namespaceUri === '' ? localName : `Q{${namespaceUri}}${localName}`);
+      }
+      const expression = new XPathExpression(this, address, variables);
+      this.track(expression, 'expression', address);
+      return expression;
+    } finally {
+      scratch.release();
+    }
+  }
+
+  /** Loads a precompiled XQuery 4.0 main module from a `.sxmlc` container image. */
+  loadQuery(image: Uint8Array): XQuery {
+    if (!(image instanceof Uint8Array)) {
+      throw new TypeError('sxml: image must be a Uint8Array');
+    }
+    const state = this.enter();
+    const exports = state.module.exports;
+    const scratch = new Scratch(state);
+    try {
+      const view = scratch.words(scratch.view(image));
+      const address = exports.sxml_javascript_query_load(state.address, view);
+      if (address === 0) {
+        throw this.failure();
+      }
+      const query = new XQuery(this, address, exports.sxml_javascript_query_is_updating(address) !== 0);
+      this.track(query, 'query', address);
+      return query;
+    } finally {
+      scratch.release();
+    }
+  }
+
+  /** Loads a precompiled XSLT 4.0 stylesheet from a `.sxmlc` container image. */
+  loadStylesheet(image: Uint8Array): Stylesheet {
+    if (!(image instanceof Uint8Array)) {
+      throw new TypeError('sxml: image must be a Uint8Array');
+    }
+    const state = this.enter();
+    const exports = state.module.exports;
+    const scratch = new Scratch(state);
+    try {
+      const view = scratch.words(scratch.view(image));
+      const address = exports.sxml_javascript_stylesheet_load(state.address, view);
+      if (address === 0) {
+        throw this.failure();
+      }
+      const stylesheet = new Stylesheet(this, address);
+      this.track(stylesheet, 'stylesheet', address);
+      return stylesheet;
+    } finally {
+      scratch.release();
+    }
+  }
+
+  /** Loads a precompiled ISO Schematron schema from a `.sxmlc` container image. */
+  loadSchematron(image: Uint8Array): Schematron {
+    if (!(image instanceof Uint8Array)) {
+      throw new TypeError('sxml: image must be a Uint8Array');
+    }
+    const state = this.enter();
+    const exports = state.module.exports;
+    const scratch = new Scratch(state);
+    try {
+      const view = scratch.words(scratch.view(image));
+      const address = exports.sxml_javascript_schematron_load(state.address, view);
+      if (address === 0) {
+        throw this.failure();
+      }
+      const loaded = new Schematron(this, address);
+      this.track(loaded, 'schematron', address);
+      const description = scratch.words([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+      exports.sxml_javascript_schematron_describe(address, description);
+      const words = state.module.words();
+      const field = (index: number): string =>
+        state.module.text(words[description / 4 + index * 2] ?? 0, words[description / 4 + index * 2 + 1] ?? 0);
+      loaded.describe({
+        title: field(0),
+        schemaVersion: field(1),
+        schematronEdition: field(2),
+        queryBinding: field(3),
+        phase: field(4),
+        warnings: [],
+      });
+      return loaded;
+    } finally {
+      scratch.release();
+    }
+  }
+
+  /** @internal */
+  saveProgram(call: () => number): Uint8Array;
+  /** @internal */
+  saveProgram(call: () => number, sink: OutputSink): void;
+  /** @internal */
+  saveProgram(call: () => number, sink?: OutputSink): Uint8Array | void {
+    this.enter();
+    const status = this.streaming(new OutputRouter(sink), sink !== undefined, call);
+    if (status !== status_ok) {
+      throw this.failure();
+    }
+    return sink === undefined ? this.outputBytes() : undefined;
+  }
+
+  /** @internal */
+  disassembleProgram(call: (request: number) => number, options?: DisassembleOptions): string;
+  /** @internal */
+  disassembleProgram(call: (request: number) => number, options: DisassembleOptions | undefined, sink: OutputSink): void;
+  /** @internal */
+  disassembleProgram(
+    call: (request: number) => number,
+    options: DisassembleOptions = {},
+    sink?: OutputSink,
+  ): string | void {
+    const formatName = options.format ?? 'text';
+    const formatNumber = PROGRAM_DISASSEMBLY_FORMATS.indexOf(formatName);
+    if (formatNumber < 0) {
+      throw new RangeError(`sxml: unknown disassembly format '${String(formatName)}'`);
+    }
+    const functionIndex = options.functionIndex ?? 0;
+    if (!Number.isInteger(functionIndex) || functionIndex < 0 || functionIndex > 0xffffffff) {
+      throw new RangeError('sxml: functionIndex must be a non-negative 32-bit integer');
+    }
+    const state = this.enter();
+    const scratch = new Scratch(state);
+    try {
+      const request = scratch.words([
+        formatNumber,
+        options.omitSourceLocations === true ? 1 : 0,
+        options.omitConstants === true ? 1 : 0,
+        functionIndex,
+      ]);
+      const status = this.streaming(new OutputRouter(sink), sink !== undefined, () => call(request));
+      if (status !== status_ok) {
+        throw this.failure();
+      }
+      return sink === undefined ? this.output() : undefined;
+    } finally {
+      scratch.release();
+    }
+  }
+
   /** Converts JSON-like data to a value (see JsonData). */
   value(data: Input): Value {
     if (data instanceof Value) {
@@ -2181,11 +2520,59 @@ export class XPathExpression {
     }
   }
 
+  /** Serializes this compiled XPath expression into a portable `.sxmlc` image. */
+  save(): Uint8Array {
+    const address = this.address();
+    return this.processor.saveProgram(() =>
+      this.processor.exports().sxml_javascript_expression_save(address),
+    );
+  }
+
+  /** Streams this compiled XPath expression's `.sxmlc` container to `sink`. */
+  saveTo(sink: OutputSink): void {
+    const address = this.address();
+    this.processor.saveProgram(
+      () => this.processor.exports().sxml_javascript_expression_save(address),
+      sink,
+    );
+  }
+
+  /** Disassembles this expression's linear register bytecode in text, JSON, or XML format. */
+  disassemble(options?: DisassembleOptions): string {
+    const address = this.address();
+    return this.processor.disassembleProgram(
+      (request) => this.processor.exports().sxml_javascript_expression_disassemble(address, request),
+      options,
+    );
+  }
+
+  /** Streams this expression's bytecode disassembly to `sink`. */
+  disassembleTo(sink: OutputSink, options?: DisassembleOptions): void {
+    const address = this.address();
+    this.processor.disassembleProgram(
+      (request) => this.processor.exports().sxml_javascript_expression_disassemble(address, request),
+      options,
+      sink,
+    );
+  }
+
+  /** Returns the structured bytecode disassembly (functions, instructions, constants, globals). */
+  inspectBytecode(options?: Omit<DisassembleOptions, 'format'>): ProgramDisassembly {
+    return JSON.parse(this.disassemble({ ...options, format: 'json' })) as ProgramDisassembly;
+  }
+
   dispose(): void {
     if (this.handle !== 0) {
       this.processor.releaseHandle(this, 'expression', this.handle);
       this.handle = 0;
     }
+  }
+
+  private address(): number {
+    if (this.handle === 0) {
+      throw disposed('expression');
+    }
+    return this.handle;
   }
 }
 
@@ -2292,6 +2679,47 @@ export class XQuery {
     if (status !== status_ok) {
       throw processor.failure();
     }
+  }
+
+  /** Serializes this compiled XQuery module into a portable `.sxmlc` image. */
+  save(): Uint8Array {
+    const address = this.address();
+    return this.processor.saveProgram(() =>
+      this.processor.exports().sxml_javascript_query_save(address),
+    );
+  }
+
+  /** Streams this compiled XQuery module's `.sxmlc` container to `sink`. */
+  saveTo(sink: OutputSink): void {
+    const address = this.address();
+    this.processor.saveProgram(
+      () => this.processor.exports().sxml_javascript_query_save(address),
+      sink,
+    );
+  }
+
+  /** Disassembles this query's linear register bytecode in text, JSON, or XML format. */
+  disassemble(options?: DisassembleOptions): string {
+    const address = this.address();
+    return this.processor.disassembleProgram(
+      (request) => this.processor.exports().sxml_javascript_query_disassemble(address, request),
+      options,
+    );
+  }
+
+  /** Streams this query's bytecode disassembly to `sink`. */
+  disassembleTo(sink: OutputSink, options?: DisassembleOptions): void {
+    const address = this.address();
+    this.processor.disassembleProgram(
+      (request) => this.processor.exports().sxml_javascript_query_disassemble(address, request),
+      options,
+      sink,
+    );
+  }
+
+  /** Returns the structured bytecode disassembly (functions, instructions, constants, globals). */
+  inspectBytecode(options?: Omit<DisassembleOptions, 'format'>): ProgramDisassembly {
+    return JSON.parse(this.disassemble({ ...options, format: 'json' })) as ProgramDisassembly;
   }
 
   dispose(): void {
@@ -2489,6 +2917,47 @@ export class Stylesheet {
     return { output: undefined, value, resultDocuments };
   }
 
+  /** Serializes this compiled XSLT stylesheet into a portable `.sxmlc` image. */
+  save(): Uint8Array {
+    const address = this.address();
+    return this.processor.saveProgram(() =>
+      this.processor.exports().sxml_javascript_stylesheet_save(address),
+    );
+  }
+
+  /** Streams this compiled XSLT stylesheet's `.sxmlc` container to `sink`. */
+  saveTo(sink: OutputSink): void {
+    const address = this.address();
+    this.processor.saveProgram(
+      () => this.processor.exports().sxml_javascript_stylesheet_save(address),
+      sink,
+    );
+  }
+
+  /** Disassembles this stylesheet's linear register bytecode in text, JSON, or XML format. */
+  disassemble(options?: DisassembleOptions): string {
+    const address = this.address();
+    return this.processor.disassembleProgram(
+      (request) => this.processor.exports().sxml_javascript_stylesheet_disassemble(address, request),
+      options,
+    );
+  }
+
+  /** Streams this stylesheet's bytecode disassembly to `sink`. */
+  disassembleTo(sink: OutputSink, options?: DisassembleOptions): void {
+    const address = this.address();
+    this.processor.disassembleProgram(
+      (request) => this.processor.exports().sxml_javascript_stylesheet_disassemble(address, request),
+      options,
+      sink,
+    );
+  }
+
+  /** Returns the structured bytecode disassembly (functions, instructions, constants, globals). */
+  inspectBytecode(options?: Omit<DisassembleOptions, 'format'>): ProgramDisassembly {
+    return JSON.parse(this.disassemble({ ...options, format: 'json' })) as ProgramDisassembly;
+  }
+
   dispose(): void {
     if (this.handle !== 0) {
       this.processor.releaseHandle(this, 'stylesheet', this.handle);
@@ -2675,6 +3144,47 @@ export class Schematron {
       throw processor.failure();
     }
     return JSON.parse(output) as SchematronResult;
+  }
+
+  /** Serializes this compiled ISO Schematron schema into a portable `.sxmlc` image. */
+  save(): Uint8Array {
+    const address = this.address();
+    return this.processor.saveProgram(() =>
+      this.processor.exports().sxml_javascript_schematron_save(address),
+    );
+  }
+
+  /** Streams this compiled ISO Schematron schema's `.sxmlc` container to `sink`. */
+  saveTo(sink: OutputSink): void {
+    const address = this.address();
+    this.processor.saveProgram(
+      () => this.processor.exports().sxml_javascript_schematron_save(address),
+      sink,
+    );
+  }
+
+  /** Disassembles this schema's linear register bytecode in text, JSON, or XML format. */
+  disassemble(options?: DisassembleOptions): string {
+    const address = this.address();
+    return this.processor.disassembleProgram(
+      (request) => this.processor.exports().sxml_javascript_schematron_disassemble(address, request),
+      options,
+    );
+  }
+
+  /** Streams this schema's bytecode disassembly to `sink`. */
+  disassembleTo(sink: OutputSink, options?: DisassembleOptions): void {
+    const address = this.address();
+    this.processor.disassembleProgram(
+      (request) => this.processor.exports().sxml_javascript_schematron_disassemble(address, request),
+      options,
+      sink,
+    );
+  }
+
+  /** Returns the structured bytecode disassembly (functions, instructions, constants, globals). */
+  inspectBytecode(options?: Omit<DisassembleOptions, 'format'>): ProgramDisassembly {
+    return JSON.parse(this.disassemble({ ...options, format: 'json' })) as ProgramDisassembly;
   }
 
   dispose(): void {

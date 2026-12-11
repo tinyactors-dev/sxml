@@ -258,3 +258,60 @@ uint32_t sxml_host_query_serialize(sxml_host_query *query,
     }
     return SXML_STATUS_OK;
 }
+
+uint32_t sxml_host_query_save(sxml_host_query *query) {
+    if (query == NULL) {
+        return (uint32_t)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_host_processor *processor = query->owner;
+    sxml_host_begin(processor);
+    sxml_output_stream output_stream;
+    sxml_status status = sxml_host_output_begin(processor, &output_stream);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+        return (uint32_t)status;
+    }
+    status = sxml_xquery_query_save(query->query, output_stream);
+    status = sxml_host_output_end(processor, status);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+    }
+    return (uint32_t)status;
+}
+
+sxml_host_query *sxml_host_query_load(sxml_host_processor *processor,
+                                      const sxml_byte_view *image) {
+    sxml_host_begin(processor);
+    if (image == NULL) {
+        sxml_host_fail(processor, SXML_STATUS_INVALID_ARGUMENT);
+        return NULL;
+    }
+    sxml_host_query *query = sxml_host_allocate_bytes(
+        processor->allocator, sizeof(sxml_host_query), alignof(sxml_host_query));
+    if (query == NULL) {
+        sxml_host_fail(processor, SXML_STATUS_OUT_OF_MEMORY);
+        return NULL;
+    }
+    *query = (sxml_host_query){.owner = processor};
+    const sxml_status status = sxml_xquery_query_load(
+        processor->allocator,
+        &(sxml_program_load_request){.processor = processor->processor,
+                                     .image_bytes = *image,
+                                     .diagnostic = &processor->error_record.diagnostic},
+        &query->query);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_query_destroy(query);
+        sxml_host_fail(processor, status);
+        return NULL;
+    }
+    return query;
+}
+
+uint32_t sxml_host_query_disassemble(sxml_host_query *query,
+                                     const sxml_host_disassemble_request *request) {
+    if (query == NULL) {
+        return (uint32_t)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return sxml_host_disassemble_program(query->owner, sxml_xquery_query_program(query->query),
+                                         request);
+}

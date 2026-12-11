@@ -83,7 +83,7 @@ extension Processor {
 /// processor alive.
 public final class Stylesheet {
     public let processor: Processor
-    private let handle: OpaquePointer
+    let handle: OpaquePointer
 
     init(processor: Processor, handle: OpaquePointer) {
         self.processor = processor

@@ -250,7 +250,10 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
     "sxml_host_query_evaluate_request",
     "sxml_host_exi_encode_request",
     "sxml_host_exi_parse_request",
-    "sxml_host_schematron_description"
+    "sxml_host_schematron_description",
+    "sxml_host_program_info",
+    "sxml_host_disassemble_request",
+    "sxml_host_expression_description"
   )
   let $layout-lines := (
     for $n in $wasm-structs return $layout-entry($host-wasm, $n),
@@ -289,6 +292,18 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
     $union-type($enum("sxml_source_location_policy"), "SourceLocationPolicy", "Whether parsed nodes retain line and column numbers (sxml_source_location_policy).", ()),
     "",
     $label-array($enum("sxml_source_location_policy"), "SOURCE_LOCATION_POLICIES", "SourceLocationPolicy", ()),
+    "",
+    $union-type($enum("sxml_program_language"), "ProgramLanguage", "Language stored in a precompiled .sxmlc container (sxml_program_language).", ()),
+    "",
+    $label-array($enum("sxml_program_language"), "PROGRAM_LANGUAGES", "ProgramLanguage", ()),
+    "",
+    $union-type($enum("sxml_program_code_format"), "ProgramCodeFormat", "Executable code format stored in a .sxmlc container (sxml_program_code_format).", ()),
+    "",
+    $label-array($enum("sxml_program_code_format"), "PROGRAM_CODE_FORMATS", "ProgramCodeFormat", ()),
+    "",
+    $union-type($enum("sxml_program_disassembly_format"), "ProgramDisassemblyFormat", "Output format of bytecode disassembly (sxml_program_disassembly_format).", ()),
+    "",
+    $label-array($enum("sxml_program_disassembly_format"), "PROGRAM_DISASSEMBLY_FORMATS", "ProgramDisassemblyFormat", ()),
     "",
     $const-object($enum("sxml_status"), "SXML_STATUS"),
     "",
@@ -368,6 +383,15 @@ declare function local:emit-kotlin($api as element(api:api)) as xs:string {
     "/** Whether parsed nodes retain line and column numbers: `sxml_source_location_policy` in order. */",
     $kt-enum($enum("sxml_source_location_policy"), "SourceLocationPolicy", ()),
     "",
+    "/** Language stored in a precompiled .sxmlc container: `sxml_program_language` in order. */",
+    $kt-enum($enum("sxml_program_language"), "ProgramLanguage", "NONE"),
+    "",
+    "/** Executable code format in a .sxmlc container: `sxml_program_code_format` in order. */",
+    $kt-enum($enum("sxml_program_code_format"), "ProgramCodeFormat", "NONE"),
+    "",
+    "/** Output format of bytecode disassembly: `sxml_program_disassembly_format` in order. */",
+    $kt-enum($enum("sxml_program_disassembly_format"), "ProgramDisassemblyFormat", ()),
+    "",
     "/** Values of `sxml_host_side_result_kind`. */",
     "internal object SideResultKind {",
     $side-consts,
@@ -420,6 +444,27 @@ declare function local:emit-swift($api as element(api:api)) as xs:string {
   let $exi-cases := string-join(
     for $c in $exi/api:constant
     let $short := local:strip-prefix(string($c/@name), string($exi/@strip-prefix))
+    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    $nl
+  )
+  let $pl := $enum("sxml_program_language")
+  let $pl-cases := string-join(
+    for $c in $pl/api:constant
+    let $short := local:strip-prefix(string($c/@name), string($pl/@strip-prefix))
+    return "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
+    $nl
+  )
+  let $pcf := $enum("sxml_program_code_format")
+  let $pcf-cases := string-join(
+    for $c in $pcf/api:constant
+    let $short := local:strip-prefix(string($c/@name), string($pcf/@strip-prefix))
+    return "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
+    $nl
+  )
+  let $pdf := $enum("sxml_program_disassembly_format")
+  let $pdf-cases := string-join(
+    for $c in $pdf/api:constant
+    let $short := local:strip-prefix(string($c/@name), string($pdf/@strip-prefix))
     return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
     $nl
   )
@@ -482,6 +527,21 @@ declare function local:emit-swift($api as element(api:api)) as xs:string {
     "public enum SourceLocationPolicy: UInt32, Sendable, CaseIterable {",
     $loc-cases,
     "}",
+    "",
+    "/// Language stored in a precompiled .sxmlc container (`sxml_program_language`).",
+    "public enum ProgramLanguage: String, Sendable, CaseIterable {",
+    $pl-cases,
+    "}",
+    "",
+    "/// Executable code format in a .sxmlc container (`sxml_program_code_format`).",
+    "public enum ProgramCodeFormat: String, Sendable, CaseIterable {",
+    $pcf-cases,
+    "}",
+    "",
+    "/// Output format of bytecode disassembly, by the values of `sxml_program_disassembly_format`.",
+    "public enum ProgramDisassemblyFormat: UInt32, Sendable, CaseIterable {",
+    $pdf-cases,
+    "}",
     ""
   ), $nl)
 };
@@ -494,3 +554,5 @@ return
     case "kotlin" return local:emit-kotlin($api)
     case "swift" return local:emit-swift($api)
     default return error(xs:QName("local:unknown-target"), "unknown api-generate target: " || $target)
+
+

@@ -175,6 +175,12 @@ if(SXML_BUILD_TESTS AND SXML_NODE_EXECUTABLE)
     # ~119 KB stripped (+44 KB gzipped) to sxml.wasm, measuring
     # 16,258,733 / 3,088,995 for the CLI and 14,630,138 / 2,796,435 for the
     # module: raise budgets to 16,700,000 / 3,150,000 and 14,800,000 / 2,850,000.
+    # Linear register bytecode VM, .sxmlc format-2 save/load across all 4
+    # languages (XPath, XQuery, XSLT, Schematron), and streaming text/JSON/XML
+    # disassembler added ~175 KB stripped (+59 KB gzipped) to sxml.wasm,
+    # measuring 16,441,948 / 3,154,139 for the CLI and 14,806,374 / 2,855,653
+    # for the module: raise budgets to 16,900,000 / 3,250,000 and
+    # 15,000,000 / 2,950,000.
     # test/size-baseline/sxml.txt is the module's code and data per object
     # at the last audit or budget raise (D225, D272): the test prints the
     # largest growths since then, and names twenty when the module is over
@@ -182,7 +188,7 @@ if(SXML_BUILD_TESTS AND SXML_NODE_EXECUTABLE)
     if(TARGET sxml_cli)
         add_test(NAME javascript/size_budget
             COMMAND "${SXML_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/test/size-budget.mjs"
-                "$<TARGET_FILE:sxml_cli>" 16700000 3150000
-                "$<TARGET_FILE:sxml_javascript_module>" 14800000 2850000)
+                "$<TARGET_FILE:sxml_cli>" 16900000 3250000
+                "$<TARGET_FILE:sxml_javascript_module>" 15000000 2950000)
     endif()
 endif()

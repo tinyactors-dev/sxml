@@ -91,3 +91,26 @@ public enum SourceLocationPolicy: UInt32, Sendable, CaseIterable {
     case never = 2
 }
 
+/// Language stored in a precompiled .sxmlc container (`sxml_program_language`).
+public enum ProgramLanguage: String, Sendable, CaseIterable {
+    case none = "none"
+    case xpath = "xpath"
+    case xquery = "xquery"
+    case xslt = "xslt"
+    case schematron = "schematron"
+}
+
+/// Executable code format in a .sxmlc container (`sxml_program_code_format`).
+public enum ProgramCodeFormat: String, Sendable, CaseIterable {
+    case none = "none"
+    case ir = "ir"
+    case bytecode = "bytecode"
+}
+
+/// Output format of bytecode disassembly, by the values of `sxml_program_disassembly_format`.
+public enum ProgramDisassemblyFormat: UInt32, Sendable, CaseIterable {
+    case text = 0
+    case json = 1
+    case xml = 2
+}
+

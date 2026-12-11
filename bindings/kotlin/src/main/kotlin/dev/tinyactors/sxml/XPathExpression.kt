@@ -40,4 +40,6 @@ class XPathExpression internal constructor(
 
     /** Releases the expression. Idempotent. */
     override fun close() = native.close()
+
+    internal fun address(): Long = native.address()
 }

@@ -82,6 +82,8 @@ class Schematron internal constructor(
     /** Releases the compiled Schematron schema. Idempotent. */
     override fun close() = native.close()
 
+    internal fun address(): Long = native.address()
+
     private fun validateInput(
         node: Value?,
         text: ByteArray?,

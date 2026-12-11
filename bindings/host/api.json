@@ -67,7 +67,18 @@
     "SXML_HOST_SIDE_RESULT_KIND_PUT_DOCUMENT": 1,
     "SXML_HOST_SIDE_RESULT_KIND_RESULT_DOCUMENT": 2,
     "SXML_HOST_SIDE_RESULT_KIND_MESSAGE": 3,
-    "SXML_HOST_SIDE_RESULT_KIND_SCHEMA_REPORT": 4
+    "SXML_HOST_SIDE_RESULT_KIND_SCHEMA_REPORT": 4,
+    "SXML_PROGRAM_LANGUAGE_NONE": 0,
+    "SXML_PROGRAM_LANGUAGE_XPATH": 1,
+    "SXML_PROGRAM_LANGUAGE_XQUERY": 2,
+    "SXML_PROGRAM_LANGUAGE_XSLT": 3,
+    "SXML_PROGRAM_LANGUAGE_SCHEMATRON": 4,
+    "SXML_PROGRAM_CODE_FORMAT_NONE": 0,
+    "SXML_PROGRAM_CODE_FORMAT_IR": 1,
+    "SXML_PROGRAM_CODE_FORMAT_BYTECODE": 2,
+    "SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT": 0,
+    "SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON": 1,
+    "SXML_PROGRAM_DISASSEMBLY_FORMAT_XML": 2
   },
   "enums": {
     "sxml_status": {
@@ -584,6 +595,98 @@
           "label": "schema-report",
           "value": 4,
           "summary": "A compile or validation diagnostic from XSD, XSLT, or Schematron."
+        }
+      ]
+    },
+    "sxml_program_language": {
+      "stripPrefix": "SXML_PROGRAM_LANGUAGE_",
+      "values": [
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "No language."
+        },
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_XPATH",
+          "shortName": "XPATH",
+          "label": "xpath",
+          "value": 1,
+          "summary": "Precompiled XPath 4.0 expression."
+        },
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_XQUERY",
+          "shortName": "XQUERY",
+          "label": "xquery",
+          "value": 2,
+          "summary": "Precompiled XQuery 4.0 main module."
+        },
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_XSLT",
+          "shortName": "XSLT",
+          "label": "xslt",
+          "value": 3,
+          "summary": "Precompiled XSLT 4.0 stylesheet."
+        },
+        {
+          "name": "SXML_PROGRAM_LANGUAGE_SCHEMATRON",
+          "shortName": "SCHEMATRON",
+          "label": "schematron",
+          "value": 4,
+          "summary": "Precompiled ISO Schematron schema."
+        }
+      ]
+    },
+    "sxml_program_code_format": {
+      "stripPrefix": "SXML_PROGRAM_CODE_FORMAT_",
+      "values": [
+        {
+          "name": "SXML_PROGRAM_CODE_FORMAT_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "No code format."
+        },
+        {
+          "name": "SXML_PROGRAM_CODE_FORMAT_IR",
+          "shortName": "IR",
+          "label": "ir",
+          "value": 1,
+          "summary": "Post-pass ANF IR container."
+        },
+        {
+          "name": "SXML_PROGRAM_CODE_FORMAT_BYTECODE",
+          "shortName": "BYTECODE",
+          "label": "bytecode",
+          "value": 2,
+          "summary": "Linear register bytecode container."
+        }
+      ]
+    },
+    "sxml_program_disassembly_format": {
+      "stripPrefix": "SXML_PROGRAM_DISASSEMBLY_FORMAT_",
+      "values": [
+        {
+          "name": "SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT",
+          "shortName": "TEXT",
+          "label": "text",
+          "value": 0,
+          "summary": "Human-readable instruction listing."
+        },
+        {
+          "name": "SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON",
+          "shortName": "JSON",
+          "label": "json",
+          "value": 1,
+          "summary": "Structured RFC 8259 JSON disassembly."
+        },
+        {
+          "name": "SXML_PROGRAM_DISASSEMBLY_FORMAT_XML",
+          "shortName": "XML",
+          "label": "xml",
+          "value": 2,
+          "summary": "Structured XML disassembly."
         }
       ]
     }
@@ -1383,6 +1486,265 @@
       "group": "lifecycle",
       "summary": "Return the NUL-terminated library version string.",
       "params": []
+    },
+    {
+      "name": "sxml_host_program_inspect",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "summary": "Validate a .sxmlc container header and checksum without a processor and return its metadata.",
+      "params": [
+        {
+          "name": "image",
+          "type": "const sxml_byte_view *",
+          "direction": "in"
+        },
+        {
+          "name": "info",
+          "type": "sxml_host_program_info *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_expression_save",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "xpath",
+      "receiver": "expression",
+      "summary": "Serialize a compiled XPath expression into a .sxmlc container written to processor output.",
+      "params": [
+        {
+          "name": "expression",
+          "type": "sxml_host_expression *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_expression_load",
+      "returns": "sxml_host_expression *",
+      "tier": "core",
+      "group": "xpath",
+      "receiver": "processor",
+      "summary": "Load a precompiled XPath expression from a .sxmlc container image into processor.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "image",
+          "type": "const sxml_byte_view *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_expression_describe",
+      "returns": "void",
+      "tier": "core",
+      "group": "xpath",
+      "receiver": "expression",
+      "summary": "Populate borrowed views describing the declared external variables of a compiled or loaded XPath expression.",
+      "params": [
+        {
+          "name": "expression",
+          "type": "const sxml_host_expression *",
+          "direction": "in"
+        },
+        {
+          "name": "description",
+          "type": "sxml_host_expression_description *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_expression_disassemble",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "xpath",
+      "receiver": "expression",
+      "summary": "Stream a bytecode disassembly of a compiled XPath expression in text, JSON, or XML format into processor output.",
+      "params": [
+        {
+          "name": "expression",
+          "type": "sxml_host_expression *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_disassemble_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_query_save",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "xquery",
+      "receiver": "query",
+      "summary": "Serialize a compiled XQuery main module into a .sxmlc container written to processor output.",
+      "params": [
+        {
+          "name": "query",
+          "type": "sxml_host_query *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_query_load",
+      "returns": "sxml_host_query *",
+      "tier": "core",
+      "group": "xquery",
+      "receiver": "processor",
+      "summary": "Load a precompiled XQuery main module from a .sxmlc container image into processor.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "image",
+          "type": "const sxml_byte_view *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_query_disassemble",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "xquery",
+      "receiver": "query",
+      "summary": "Stream a bytecode disassembly of a compiled XQuery main module in text, JSON, or XML format into processor output.",
+      "params": [
+        {
+          "name": "query",
+          "type": "sxml_host_query *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_disassemble_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_stylesheet_save",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "xslt",
+      "receiver": "stylesheet",
+      "summary": "Serialize a compiled XSLT stylesheet into a .sxmlc container written to processor output.",
+      "params": [
+        {
+          "name": "stylesheet",
+          "type": "sxml_host_stylesheet *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_stylesheet_load",
+      "returns": "sxml_host_stylesheet *",
+      "tier": "core",
+      "group": "xslt",
+      "receiver": "processor",
+      "summary": "Load a precompiled XSLT stylesheet from a .sxmlc container image into processor.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "image",
+          "type": "const sxml_byte_view *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_stylesheet_disassemble",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "xslt",
+      "receiver": "stylesheet",
+      "summary": "Stream a bytecode disassembly of a compiled XSLT stylesheet in text, JSON, or XML format into processor output.",
+      "params": [
+        {
+          "name": "stylesheet",
+          "type": "sxml_host_stylesheet *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_disassemble_request *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schematron_save",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "schematron",
+      "receiver": "schematron",
+      "summary": "Serialize a compiled ISO Schematron schema into a .sxmlc container written to processor output.",
+      "params": [
+        {
+          "name": "schematron",
+          "type": "sxml_host_schematron *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schematron_load",
+      "returns": "sxml_host_schematron *",
+      "tier": "core",
+      "group": "schematron",
+      "receiver": "processor",
+      "summary": "Load a precompiled ISO Schematron schema from a .sxmlc container image into processor.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "image",
+          "type": "const sxml_byte_view *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_schematron_disassemble",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "schematron",
+      "receiver": "schematron",
+      "summary": "Stream a bytecode disassembly of a compiled ISO Schematron schema in text, JSON, or XML format into processor output.",
+      "params": [
+        {
+          "name": "schematron",
+          "type": "sxml_host_schematron *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_disassemble_request *",
+          "direction": "in"
+        }
+      ]
     }
   ],
   "layouts": {
@@ -1502,6 +1864,38 @@
           "namespace_count": 20,
           "variables": 24,
           "variable_count": 28
+        }
+      }
+    },
+    "sxml_host_disassemble_request": {
+      "x86_64": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "format": 0,
+          "omit_source_locations": 4,
+          "omit_constants": 8,
+          "function_index": 12
+        }
+      },
+      "aarch64": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "format": 0,
+          "omit_source_locations": 4,
+          "omit_constants": 8,
+          "function_index": 12
+        }
+      },
+      "wasm32": {
+        "size": 16,
+        "align": 4,
+        "offsets": {
+          "format": 0,
+          "omit_source_locations": 4,
+          "omit_constants": 8,
+          "function_index": 12
         }
       }
     },
@@ -1728,6 +2122,32 @@
         }
       }
     },
+    "sxml_host_expression_description": {
+      "x86_64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "variables": 0,
+          "variable_count": 8
+        }
+      },
+      "aarch64": {
+        "size": 16,
+        "align": 8,
+        "offsets": {
+          "variables": 0,
+          "variable_count": 8
+        }
+      },
+      "wasm32": {
+        "size": 8,
+        "align": 4,
+        "offsets": {
+          "variables": 0,
+          "variable_count": 4
+        }
+      }
+    },
     "sxml_host_name": {
       "x86_64": {
         "size": 32,
@@ -1922,6 +2342,53 @@
           "source_code_languages": 16,
           "maximum_evaluation_step_count": 24,
           "source_location_policy": 32
+        }
+      }
+    },
+    "sxml_host_program_info": {
+      "x86_64": {
+        "size": 36,
+        "align": 4,
+        "offsets": {
+          "language": 0,
+          "code_format": 4,
+          "format_version": 8,
+          "required_optional_features_mask": 12,
+          "payload_byte_count": 16,
+          "native_table_fingerprint_low": 20,
+          "native_table_fingerprint_high": 24,
+          "features_fingerprint_low": 28,
+          "features_fingerprint_high": 32
+        }
+      },
+      "aarch64": {
+        "size": 36,
+        "align": 4,
+        "offsets": {
+          "language": 0,
+          "code_format": 4,
+          "format_version": 8,
+          "required_optional_features_mask": 12,
+          "payload_byte_count": 16,
+          "native_table_fingerprint_low": 20,
+          "native_table_fingerprint_high": 24,
+          "features_fingerprint_low": 28,
+          "features_fingerprint_high": 32
+        }
+      },
+      "wasm32": {
+        "size": 36,
+        "align": 4,
+        "offsets": {
+          "language": 0,
+          "code_format": 4,
+          "format_version": 8,
+          "required_optional_features_mask": 12,
+          "payload_byte_count": 16,
+          "native_table_fingerprint_low": 20,
+          "native_table_fingerprint_high": 24,
+          "features_fingerprint_low": 28,
+          "features_fingerprint_high": 32
         }
       }
     },

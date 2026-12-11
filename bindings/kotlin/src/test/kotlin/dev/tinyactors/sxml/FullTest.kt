@@ -518,5 +518,103 @@ val fullSuites = listOf(
                 failing += 1
             }
         }
+
+        test("precompiled .sxmlc round-trip and streaming disassembly across all 4 languages") {
+            val compiler = Processor()
+            val loader = Processor()
+            try {
+                // 1. XPath with local and namespaced variables
+                val expression = compiler.compile(
+                    "xs:integer(\$rate) * xs:integer(\$s:qty)",
+                    variables = listOf("rate", "Q{urn:shop}qty"),
+                    namespaces = mapOf("s" to "urn:shop"),
+                )
+                val xpathBytes = expression.save()
+                val xpathInfo = Sxml.inspectProgram(xpathBytes)
+                assertEquals(ProgramLanguage.XPATH, xpathInfo.language)
+                assertEquals(ProgramCodeFormat.BYTECODE, xpathInfo.codeFormat)
+                val loadedExpression = loader.loadExpression(xpathBytes)
+                assertEquals(listOf("rate", "Q{urn:shop}qty"), loadedExpression.variables)
+                val result = loadedExpression.evaluate(variables = mapOf("rate" to 6, "Q{urn:shop}qty" to 7))
+                assertEquals("42", result.serialize())
+                assertTrue(loadedExpression.disassemble().contains("language=xpath"))
+                assertTrue(
+                    loadedExpression.disassemble(DisassembleOptions(format = ProgramDisassemblyFormat.XML))
+                        .startsWith("<sxml-program language=\"xpath\""),
+                )
+                val xpathDisasm = loadedExpression.inspectBytecode()
+                assertEquals(ProgramLanguage.XPATH, xpathDisasm.language)
+                assertEquals(false, xpathDisasm.hasIr)
+                assertTrue(xpathDisasm.instructionCount >= 1)
+
+                // 2. XQuery
+                val query = compiler.compileQuery("<sum>{20 + 22}</sum>")
+                val queryBytes = query.save()
+                assertEquals(ProgramLanguage.XQUERY, Sxml.inspectProgram(queryBytes).language)
+                val loadedQuery = loader.loadQuery(queryBytes)
+                assertEquals("<sum>42</sum>", loadedQuery.evaluate().use { loadedQuery.serialize(it) })
+                assertEquals(ProgramLanguage.XQUERY, loadedQuery.inspectBytecode().language)
+
+                // 3. XSLT
+                val stylesheet = compiler.compileStylesheet(
+                    """
+                    <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                      <xsl:output method="xml" omit-xml-declaration="yes"/>
+                      <xsl:template match="/"><ok/></xsl:template>
+                    </xsl:stylesheet>
+                    """.trimIndent(),
+                )
+                val xsltBytes = stylesheet.save()
+                assertEquals(ProgramLanguage.XSLT, Sxml.inspectProgram(xsltBytes).language)
+                val loadedStylesheet = loader.loadStylesheet(xsltBytes)
+                val transformed = loadedStylesheet.transform(source = loader.parse("<root/>"))
+                assertEquals("<ok/>", transformed.output)
+                assertEquals(ProgramLanguage.XSLT, loadedStylesheet.inspectBytecode().language)
+
+                // 4. Schematron + streaming saveTo / disassembleTo (chunks + OutputStream)
+                val schematron = compiler.compileSchematron(
+                    """
+                    <schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt3">
+                      <title>Order checks</title>
+                      <pattern><rule context="order">
+                        <assert test="@total > 0">positive total</assert>
+                      </rule></pattern>
+                    </schema>
+                    """.trimIndent(),
+                )
+                val schBytes = schematron.save()
+                assertEquals(ProgramLanguage.SCHEMATRON, Sxml.inspectProgram(schBytes).language)
+                val streamedSave = java.io.ByteArrayOutputStream()
+                var saveChunks = 0
+                schematron.saveTo(chunkSize = 32) { chunk ->
+                    streamedSave.write(chunk)
+                    saveChunks += 1
+                }
+                assertTrue(saveChunks >= 2)
+                assertTrue(schBytes.contentEquals(streamedSave.toByteArray()))
+
+                val loadedSchematron = loader.loadSchematron(schBytes)
+                assertEquals("Order checks", loadedSchematron.title)
+                val validation = loadedSchematron.validate("<order total=\"0\"/>")
+                assertEquals(false, validation.valid)
+                assertEquals("failed-assert", validation.findings.firstOrNull()?.kind)
+                assertEquals("@total > 0", validation.findings.firstOrNull()?.test)
+                assertEquals(ProgramLanguage.SCHEMATRON, loadedSchematron.inspectBytecode().language)
+
+                val streamedDisasm = java.io.ByteArrayOutputStream()
+                loadedSchematron.disassembleTo(
+                    output = streamedDisasm,
+                    options = DisassembleOptions(format = ProgramDisassemblyFormat.XML),
+                    chunkSize = 32,
+                )
+                assertEquals(
+                    loadedSchematron.disassemble(DisassembleOptions(format = ProgramDisassemblyFormat.XML)),
+                    streamedDisasm.toByteArray().decodeToString(),
+                )
+            } finally {
+                closeChecked(loader)
+                closeChecked(compiler)
+            }
+        }
     },
 )

@@ -87,6 +87,8 @@ class XQuery internal constructor(
 
     /** Releases the query. Idempotent. */
     override fun close() = native.close()
+
+    internal fun address(): Long = native.address()
 }
 
 /**

@@ -82,6 +82,15 @@ sxml_host_value *sxml_javascript_evaluate(sxml_host_expression *expression,
                                           const sxml_host_evaluate_request *request);
 uint32_t sxml_javascript_serialize(sxml_host_processor *processor,
                                    const sxml_host_serialize_request *request);
+uint32_t sxml_javascript_program_inspect(const sxml_byte_view *image,
+                                         sxml_host_program_info *info);
+uint32_t sxml_javascript_expression_save(sxml_host_expression *expression);
+sxml_host_expression *sxml_javascript_expression_load(sxml_host_processor *processor,
+                                                      const sxml_byte_view *image);
+void sxml_javascript_expression_describe(const sxml_host_expression *expression,
+                                         sxml_host_expression_description *description);
+uint32_t sxml_javascript_expression_disassemble(sxml_host_expression *expression,
+                                                const sxml_host_disassemble_request *request);
 
 /* EXI (D333). */
 uint32_t sxml_javascript_exi_encode(sxml_host_processor *processor,
@@ -126,3 +135,18 @@ void sxml_javascript_schematron_describe(const sxml_host_schematron *schematron,
                                          sxml_host_schematron_description *description);
 uint32_t sxml_javascript_schematron_validate(
     sxml_host_schematron *schematron, const sxml_host_schematron_validate_request *request);
+uint32_t sxml_javascript_query_save(sxml_host_query *query);
+sxml_host_query *sxml_javascript_query_load(sxml_host_processor *processor,
+                                            const sxml_byte_view *image);
+uint32_t sxml_javascript_query_disassemble(sxml_host_query *query,
+                                           const sxml_host_disassemble_request *request);
+uint32_t sxml_javascript_stylesheet_save(sxml_host_stylesheet *stylesheet);
+sxml_host_stylesheet *sxml_javascript_stylesheet_load(sxml_host_processor *processor,
+                                                      const sxml_byte_view *image);
+uint32_t sxml_javascript_stylesheet_disassemble(sxml_host_stylesheet *stylesheet,
+                                                const sxml_host_disassemble_request *request);
+uint32_t sxml_javascript_schematron_save(sxml_host_schematron *schematron);
+sxml_host_schematron *sxml_javascript_schematron_load(sxml_host_processor *processor,
+                                                      const sxml_byte_view *image);
+uint32_t sxml_javascript_schematron_disassemble(sxml_host_schematron *schematron,
+                                                const sxml_host_disassemble_request *request);

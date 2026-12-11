@@ -144,3 +144,32 @@ uint32_t sxml_javascript_serialize(sxml_host_processor *processor,
                                    const sxml_host_serialize_request *request) {
     return sxml_host_serialize(processor, request);
 }
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_program_inspect")
+uint32_t sxml_javascript_program_inspect(const sxml_byte_view *image,
+                                         sxml_host_program_info *info) {
+    return sxml_host_program_inspect(image, info);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_expression_save")
+uint32_t sxml_javascript_expression_save(sxml_host_expression *expression) {
+    return sxml_host_expression_save(expression);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_expression_load")
+sxml_host_expression *sxml_javascript_expression_load(sxml_host_processor *processor,
+                                                      const sxml_byte_view *image) {
+    return sxml_host_expression_load(processor, image);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_expression_describe")
+void sxml_javascript_expression_describe(const sxml_host_expression *expression,
+                                         sxml_host_expression_description *description) {
+    sxml_host_expression_describe(expression, description);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_expression_disassemble")
+uint32_t sxml_javascript_expression_disassemble(sxml_host_expression *expression,
+                                                const sxml_host_disassemble_request *request) {
+    return sxml_host_expression_disassemble(expression, request);
+}

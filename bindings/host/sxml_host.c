@@ -74,6 +74,8 @@ struct sxml_host_expression {
     sxml_name_identifier *variable_names;
     /* Room for variable_count bindings: those of one evaluation. */
     sxml_variable_binding *bindings;
+    /* Borrowed namespace URI / local name views for sxml_host_expression_describe. */
+    sxml_host_variable *described_variables;
     size_t variable_count;
 };
 
@@ -396,7 +398,48 @@ void sxml_host_expression_destroy(sxml_host_expression *expression) {
     sxml_xpath_expression_destroy(expression->expression);
     sxml_allocator_release(expression->owner->allocator, expression->variable_names);
     sxml_allocator_release(expression->owner->allocator, expression->bindings);
+    sxml_allocator_release(expression->owner->allocator, expression->described_variables);
     sxml_allocator_release(expression->owner->allocator, expression);
+}
+
+static sxml_status sxml_host_populate_described_variables(sxml_host_expression *expression) {
+    if (expression->variable_count == 0) {
+        return SXML_STATUS_OK;
+    }
+    void *memory = NULL;
+    sxml_status status = sxml_host_allocate_array(
+        expression->owner->allocator,
+        (sxml_host_array_request){.element = {.byte_count = sizeof(sxml_host_variable),
+                                              .alignment = alignof(sxml_host_variable)},
+                                  .element_count = expression->variable_count},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    expression->described_variables = memory;
+    const sxml_name_pool *name_pool = sxml_processor_get_name_pool(expression->owner->processor);
+    for (size_t variable_index = 0; variable_index < expression->variable_count;
+         variable_index += 1U) {
+        sxml_name_parts parts = {0};
+        status = sxml_name_pool_get_name_parts(name_pool,
+                                               expression->variable_names[variable_index], &parts);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        sxml_byte_view namespace_uri = sxml_host_no_text;
+        if (parts.namespace_uri.index != SXML_NAMESPACE_NONE) {
+            status = sxml_name_pool_get_namespace_uri(name_pool, parts.namespace_uri,
+                                                      &namespace_uri);
+            if (status != SXML_STATUS_OK) {
+                return status;
+            }
+        }
+        expression->described_variables[variable_index] = (sxml_host_variable){
+            .namespace_uri = namespace_uri,
+            .local_name = parts.local_name,
+        };
+    }
+    return SXML_STATUS_OK;
 }
 
 static bool sxml_host_caller_has_prefix(sxml_host_namespace_input input,
@@ -616,6 +659,9 @@ sxml_host_expression *sxml_host_compile(
                                                                  request->variable_count}},
                 .error_record = &processor->error_record},
             &expression->expression);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_host_populate_described_variables(expression);
     }
     sxml_allocator_release(allocator, interned_namespaces.bindings);
     sxml_allocator_release(allocator, declarations);
@@ -909,6 +955,170 @@ void sxml_host_reader_release(sxml_host_processor *processor, const sxml_resourc
     sxml_allocator_release(processor->allocator, reader_state);
 }
 
+/* ---------------------------------------------- Precompiled programs & IR */
+
+uint32_t sxml_host_program_inspect(const sxml_byte_view *image, sxml_host_program_info *info) {
+    if (image == NULL || info == NULL) {
+        return (uint32_t)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    memset(info, 0, sizeof(*info));
+    sxml_program_header_info header = {0};
+    const sxml_status status = sxml_program_image_inspect(*image, &header);
+    if (status != SXML_STATUS_OK) {
+        return (uint32_t)status;
+    }
+    *info = (sxml_host_program_info){
+        .language = (uint32_t)header.language,
+        .code_format = (uint32_t)header.code_format,
+        .format_version = (uint32_t)header.format_version,
+        .required_optional_features_mask = header.required_optional_features_mask,
+        .payload_byte_count = header.payload_byte_count,
+        .native_table_fingerprint_low = (uint32_t)(header.native_table_fingerprint & 0xFFFFFFFFU),
+        .native_table_fingerprint_high = (uint32_t)(header.native_table_fingerprint >> 32U),
+        .features_fingerprint_low = (uint32_t)(header.features_fingerprint & 0xFFFFFFFFU),
+        .features_fingerprint_high = (uint32_t)(header.features_fingerprint >> 32U),
+    };
+    return (uint32_t)SXML_STATUS_OK;
+}
+
+uint32_t sxml_host_disassemble_program(sxml_host_processor *processor, sxml_program_view view,
+                                       const sxml_host_disassemble_request *request) {
+    sxml_host_begin(processor);
+    sxml_output_stream output_stream;
+    sxml_status status = sxml_host_output_begin(processor, &output_stream);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+        return (uint32_t)status;
+    }
+    sxml_program_disassembly_options options = {0};
+    if (request != NULL) {
+        if (request->format > (uint32_t)SXML_PROGRAM_DISASSEMBLY_FORMAT_XML) {
+            status = sxml_host_output_end(processor, SXML_STATUS_INVALID_ARGUMENT);
+            sxml_host_fail(processor, status);
+            return (uint32_t)status;
+        }
+        options.format = (sxml_program_disassembly_format)request->format;
+        options.omit_source_locations = request->omit_source_locations != 0;
+        options.omit_constants = request->omit_constants != 0;
+        options.function_index = request->function_index;
+    }
+    status = sxml_program_disassemble(view, &options, output_stream);
+    status = sxml_host_output_end(processor, status);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+    }
+    return (uint32_t)status;
+}
+
+uint32_t sxml_host_expression_save(sxml_host_expression *expression) {
+    if (expression == NULL) {
+        return (uint32_t)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_host_processor *processor = expression->owner;
+    sxml_host_begin(processor);
+    sxml_output_stream output_stream;
+    sxml_status status = sxml_host_output_begin(processor, &output_stream);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+        return (uint32_t)status;
+    }
+    status = sxml_xpath_expression_save(expression->expression, output_stream);
+    status = sxml_host_output_end(processor, status);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+    }
+    return (uint32_t)status;
+}
+
+sxml_host_expression *sxml_host_expression_load(sxml_host_processor *processor,
+                                                const sxml_byte_view *image) {
+    sxml_host_begin(processor);
+    if (image == NULL) {
+        sxml_host_fail(processor, SXML_STATUS_INVALID_ARGUMENT);
+        return NULL;
+    }
+    const sxml_allocator allocator = processor->allocator;
+    sxml_host_expression *expression = sxml_host_allocate_bytes(
+        allocator, sizeof(sxml_host_expression), alignof(sxml_host_expression));
+    if (expression == NULL) {
+        sxml_host_fail(processor, SXML_STATUS_OUT_OF_MEMORY);
+        return NULL;
+    }
+    *expression = (sxml_host_expression){.owner = processor};
+    sxml_status status = sxml_xpath_expression_load(
+        allocator,
+        &(sxml_program_load_request){.processor = processor->processor,
+                                     .image_bytes = *image,
+                                     .diagnostic = &processor->error_record.diagnostic},
+        &expression->expression);
+    if (status == SXML_STATUS_OK) {
+        const size_t variable_count = sxml_xpath_expression_variable_count(expression->expression);
+        expression->variable_count = variable_count;
+        void *names_memory = NULL;
+        void *bindings_memory = NULL;
+        status = sxml_host_allocate_array(
+            allocator,
+            (sxml_host_array_request){.element = {.byte_count = sizeof(sxml_name_identifier),
+                                                  .alignment = alignof(sxml_name_identifier)},
+                                      .element_count = variable_count},
+            &names_memory);
+        if (status == SXML_STATUS_OK) {
+            expression->variable_names = names_memory;
+            status = sxml_host_allocate_array(
+                allocator,
+                (sxml_host_array_request){.element = {.byte_count = sizeof(sxml_variable_binding),
+                                                      .alignment = alignof(sxml_variable_binding)},
+                                          .element_count = variable_count},
+                &bindings_memory);
+        }
+        if (status == SXML_STATUS_OK) {
+            expression->bindings = bindings_memory;
+            for (size_t variable_index = 0; variable_index < variable_count; variable_index += 1U) {
+                sxml_variable_declaration declaration = {0};
+                status = sxml_xpath_expression_get_variable(expression->expression, variable_index,
+                                                            &declaration);
+                if (status != SXML_STATUS_OK) {
+                    break;
+                }
+                expression->variable_names[variable_index] = declaration.variable_name;
+            }
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_host_populate_described_variables(expression);
+        }
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_host_expression_destroy(expression);
+        sxml_host_fail(processor, status);
+        return NULL;
+    }
+    return expression;
+}
+
+void sxml_host_expression_describe(const sxml_host_expression *expression,
+                                   sxml_host_expression_description *description) {
+    if (description == NULL) {
+        return;
+    }
+    if (expression == NULL) {
+        *description = (sxml_host_expression_description){.variables = NULL, .variable_count = 0};
+        return;
+    }
+    *description = (sxml_host_expression_description){
+        .variables = expression->described_variables,
+        .variable_count = expression->variable_count,
+    };
+}
+
+uint32_t sxml_host_expression_disassemble(sxml_host_expression *expression,
+                                          const sxml_host_disassemble_request *request) {
+    if (expression == NULL) {
+        return (uint32_t)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return sxml_host_disassemble_program(
+        expression->owner, sxml_xpath_expression_program(expression->expression), request);
+}
+
 /* ----------------------------------------------------------------- Layout */
 
 #if defined(__wasm32__)
@@ -927,4 +1137,7 @@ _Static_assert(sizeof(sxml_host_serialize_request) == 8, "serialize request: 2 w
 _Static_assert(sizeof(sxml_host_resource) == 16, "resource: 4 words");
 _Static_assert(sizeof(sxml_host_output_event) == 16, "output event: 4 words");
 _Static_assert(sizeof(sxml_host_read_request) == 20, "read request: 5 words");
+_Static_assert(sizeof(sxml_host_program_info) == 36, "program info: 9 words");
+_Static_assert(sizeof(sxml_host_disassemble_request) == 16, "disassemble request: 4 words");
+_Static_assert(sizeof(sxml_host_expression_description) == 8, "expression description: 2 words");
 #endif

@@ -13,6 +13,7 @@
 #include "sxml_host.h"
 
 #include "sxml/processor.h"
+#include "sxml/program.h"
 #include "sxml/status.h"
 #include "sxml/view.h"
 #include "test_runner.h"
@@ -804,6 +805,160 @@ static void test_feature_namespace_bindings_in_host_shim(sxml_test_state *state)
     SXML_TEST_EXPECT(state, sxml_host_processor_destroy(processor) == 0);
 }
 
+static void test_program_save_load_inspect_disassemble(sxml_test_state *state) {
+    sxml_host_processor_configuration configuration;
+    memset(&configuration, 0, sizeof(configuration));
+    sxml_host_processor *compiler = sxml_host_processor_create(&configuration);
+    sxml_host_processor *loader = sxml_host_processor_create(&configuration);
+    SXML_TEST_EXPECT(state, compiler != NULL && loader != NULL);
+
+    /* 1. XPath save -> inspect -> load -> describe variables -> evaluate -> disassemble (text/json/xml). */
+    const sxml_host_variable variables[2] = {
+        {.namespace_uri = {0}, .local_name = SXML_BYTE_VIEW_FROM_LITERAL("rate")},
+        {.namespace_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:shop"),
+         .local_name = SXML_BYTE_VIEW_FROM_LITERAL("qty")},
+    };
+    const sxml_host_namespace namespaces[1] = {
+        {.namespace_prefix = SXML_BYTE_VIEW_FROM_LITERAL("s"),
+         .namespace_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:shop")},
+    };
+    sxml_host_expression *expression = sxml_host_compile(
+        compiler, &(sxml_host_compile_request){
+                      .expression_text = SXML_BYTE_VIEW_FROM_LITERAL("$rate * $s:qty"),
+                      .namespaces = namespaces,
+                      .namespace_count = 1U,
+                      .variables = variables,
+                      .variable_count = 2U});
+    SXML_TEST_EXPECT(state, expression != NULL);
+    SXML_TEST_EXPECT(state, sxml_host_expression_save(expression) == SXML_STATUS_OK);
+    const sxml_byte_view xpath_bytes = *sxml_host_output_of(compiler);
+    SXML_TEST_EXPECT(state, xpath_bytes.byte_count > 32U);
+
+    sxml_host_program_info info;
+    memset(&info, 0, sizeof(info));
+    SXML_TEST_EXPECT(state, sxml_host_program_inspect(&xpath_bytes, &info) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, info.language == SXML_PROGRAM_LANGUAGE_XPATH);
+    SXML_TEST_EXPECT(state, info.code_format == SXML_PROGRAM_CODE_FORMAT_BYTECODE);
+    SXML_TEST_EXPECT(state, info.format_version >= 1U);
+
+    sxml_host_expression *loaded_expression = sxml_host_expression_load(loader, &xpath_bytes);
+    SXML_TEST_EXPECT(state, loaded_expression != NULL);
+    sxml_host_expression_description expr_description = {0};
+    sxml_host_expression_describe(loaded_expression, &expr_description);
+    SXML_TEST_EXPECT(state, expr_description.variable_count == 2U);
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(expr_description.variables[0].local_name,
+                                                  SXML_BYTE_VIEW_FROM_LITERAL("rate")));
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(expr_description.variables[1].namespace_uri,
+                                                  SXML_BYTE_VIEW_FROM_LITERAL("urn:shop")));
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(expr_description.variables[1].local_name,
+                                                  SXML_BYTE_VIEW_FROM_LITERAL("qty")));
+
+    for (uint32_t format = 0; format <= 2U; format += 1U) {
+        SXML_TEST_EXPECT(
+            state, sxml_host_expression_disassemble(
+                       loaded_expression,
+                       &(sxml_host_disassemble_request){.format = format}) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, sxml_host_output_of(loader)->byte_count > 16U);
+    }
+    sxml_host_expression_destroy(loaded_expression);
+    sxml_host_expression_destroy(expression);
+
+    /* 2. XQuery save -> inspect -> load -> evaluate -> disassemble. */
+    sxml_host_query *query = sxml_host_query_compile(
+        compiler, &(sxml_host_query_compile_request){
+                      .query_text = SXML_BYTE_VIEW_FROM_LITERAL("<sum>{20 + 22}</sum>")});
+    SXML_TEST_EXPECT(state, query != NULL);
+    SXML_TEST_EXPECT(state, sxml_host_query_save(query) == SXML_STATUS_OK);
+    const sxml_byte_view xquery_bytes = *sxml_host_output_of(compiler);
+    SXML_TEST_EXPECT(state, sxml_host_program_inspect(&xquery_bytes, &info) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, info.language == SXML_PROGRAM_LANGUAGE_XQUERY);
+    sxml_host_query *loaded_query = sxml_host_query_load(loader, &xquery_bytes);
+    SXML_TEST_EXPECT(state, loaded_query != NULL);
+    sxml_host_query_evaluate_request query_request;
+    memset(&query_request, 0, sizeof(query_request));
+    sxml_host_value *query_result = sxml_host_query_evaluate(loaded_query, &query_request);
+    SXML_TEST_EXPECT(state, query_result != NULL);
+    SXML_TEST_EXPECT(state, sxml_host_query_serialize(loaded_query, query_result) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(*sxml_host_output_of(loader),
+                                                  SXML_BYTE_VIEW_FROM_LITERAL("<sum>42</sum>")));
+    SXML_TEST_EXPECT(
+        state, sxml_host_query_disassemble(
+                   loaded_query,
+                   &(sxml_host_disassemble_request){.format = SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON}) ==
+                   SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_host_output_of(loader)->bytes[0] == '{');
+    sxml_host_value_release(query_result);
+    sxml_host_query_destroy(loaded_query);
+    sxml_host_query_destroy(query);
+
+    /* 3. XSLT save -> inspect -> load -> transform -> disassemble. */
+    sxml_host_stylesheet *stylesheet = sxml_host_stylesheet_compile(
+        compiler,
+        &(sxml_host_stylesheet_compile_request){
+            .stylesheet_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                "<xsl:stylesheet version='3.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+                "  <xsl:output method='xml' omit-xml-declaration='yes'/>"
+                "  <xsl:template match='/'><out/></xsl:template>"
+                "</xsl:stylesheet>")});
+    SXML_TEST_EXPECT(state, stylesheet != NULL);
+    SXML_TEST_EXPECT(state, sxml_host_stylesheet_save(stylesheet) == SXML_STATUS_OK);
+    const sxml_byte_view xslt_bytes = *sxml_host_output_of(compiler);
+    SXML_TEST_EXPECT(state, sxml_host_program_inspect(&xslt_bytes, &info) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, info.language == SXML_PROGRAM_LANGUAGE_XSLT);
+    sxml_host_stylesheet *loaded_stylesheet = sxml_host_stylesheet_load(loader, &xslt_bytes);
+    SXML_TEST_EXPECT(state, loaded_stylesheet != NULL);
+    SXML_TEST_EXPECT(
+        state, sxml_host_stylesheet_disassemble(
+                   loaded_stylesheet,
+                   &(sxml_host_disassemble_request){.format = SXML_PROGRAM_DISASSEMBLY_FORMAT_XML}) ==
+                   SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_host_output_of(loader)->bytes[0] == '<');
+    sxml_host_stylesheet_destroy(loaded_stylesheet);
+    sxml_host_stylesheet_destroy(stylesheet);
+
+    /* 4. Schematron save -> inspect -> load -> describe -> validate -> disassemble. */
+    sxml_host_schematron *schematron = sxml_host_schematron_create(compiler);
+    SXML_TEST_EXPECT(state, schematron != NULL);
+    sxml_host_schematron_compile_request sch_compile;
+    memset(&sch_compile, 0, sizeof(sch_compile));
+    sch_compile.text = SXML_BYTE_VIEW_FROM_LITERAL(
+        "<schema xmlns='http://purl.oclc.org/dsdl/schematron' queryBinding='xslt3'>"
+        "  <title>Order checks</title>"
+        "  <pattern><rule context='order'><assert test='@total > 0'>bad</assert></rule></pattern>"
+        "</schema>");
+    SXML_TEST_EXPECT(state, sxml_host_schematron_compile(schematron, &sch_compile) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_host_schematron_save(schematron) == SXML_STATUS_OK);
+    const sxml_byte_view sch_bytes = *sxml_host_output_of(compiler);
+    SXML_TEST_EXPECT(state, sxml_host_program_inspect(&sch_bytes, &info) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, info.language == SXML_PROGRAM_LANGUAGE_SCHEMATRON);
+
+    sxml_host_schematron *loaded_schematron = sxml_host_schematron_load(loader, &sch_bytes);
+    SXML_TEST_EXPECT(state, loaded_schematron != NULL);
+    sxml_host_schematron_description sch_desc;
+    memset(&sch_desc, 0, sizeof(sch_desc));
+    sxml_host_schematron_describe(loaded_schematron, &sch_desc);
+    SXML_TEST_EXPECT(state, sxml_byte_view_equals(sch_desc.title,
+                                                  SXML_BYTE_VIEW_FROM_LITERAL("Order checks")));
+    SXML_TEST_EXPECT(
+        state, sxml_host_schematron_validate(
+                   loaded_schematron,
+                   &(sxml_host_schematron_validate_request){
+                       .text = SXML_BYTE_VIEW_FROM_LITERAL("<order total='0'/>")}) ==
+                   SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_host_output_of(loader)->byte_count > 16U);
+    SXML_TEST_EXPECT(
+        state, sxml_host_schematron_disassemble(
+                   loaded_schematron,
+                   &(sxml_host_disassemble_request){.format = SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT}) ==
+                   SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_host_output_of(loader)->byte_count > 16U);
+    sxml_host_schematron_destroy(loaded_schematron);
+    sxml_host_schematron_destroy(schematron);
+
+    SXML_TEST_EXPECT(state, sxml_host_processor_destroy(loader) == 0U);
+    SXML_TEST_EXPECT(state, sxml_host_processor_destroy(compiler) == 0U);
+}
+
 static const sxml_test_case host_shim_test_cases[] = {
     {.name = "xpath_through_a_resolver", .function = test_xpath_through_a_resolver},
     {.name = "resolver_failure_stops_the_call",
@@ -829,6 +984,8 @@ static const sxml_test_case host_shim_test_cases[] = {
     {.name = "schematron_compile_describe_validate",
      .function = test_schematron_compile_describe_validate},
     {.name = "exi_encode_and_parse", .function = test_exi_encode_and_parse},
+    {.name = "program_save_load_inspect_disassemble",
+     .function = test_program_save_load_inspect_disassemble},
 };
 
 int main(int argument_count, char **arguments) {

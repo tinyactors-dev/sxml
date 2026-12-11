@@ -460,3 +460,60 @@ sxml_host_value *sxml_host_stylesheet_transform(
     }
     return sxml_host_value_make(processor, principal_result);
 }
+
+uint32_t sxml_host_stylesheet_save(sxml_host_stylesheet *stylesheet) {
+    if (stylesheet == NULL) {
+        return (uint32_t)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_host_processor *processor = stylesheet->owner;
+    sxml_host_begin(processor);
+    sxml_output_stream output_stream;
+    sxml_status status = sxml_host_output_begin(processor, &output_stream);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+        return (uint32_t)status;
+    }
+    status = sxml_xslt_stylesheet_save(stylesheet->stylesheet, output_stream);
+    status = sxml_host_output_end(processor, status);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+    }
+    return (uint32_t)status;
+}
+
+sxml_host_stylesheet *sxml_host_stylesheet_load(sxml_host_processor *processor,
+                                                const sxml_byte_view *image) {
+    sxml_host_begin(processor);
+    if (image == NULL) {
+        sxml_host_fail(processor, SXML_STATUS_INVALID_ARGUMENT);
+        return NULL;
+    }
+    sxml_host_stylesheet *stylesheet = sxml_host_allocate_bytes(
+        processor->allocator, sizeof(sxml_host_stylesheet), alignof(sxml_host_stylesheet));
+    if (stylesheet == NULL) {
+        sxml_host_fail(processor, SXML_STATUS_OUT_OF_MEMORY);
+        return NULL;
+    }
+    *stylesheet = (sxml_host_stylesheet){.owner = processor};
+    const sxml_status status = sxml_xslt_stylesheet_load(
+        processor->allocator,
+        &(sxml_program_load_request){.processor = processor->processor,
+                                     .image_bytes = *image,
+                                     .diagnostic = &processor->error_record.diagnostic},
+        &stylesheet->stylesheet);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_stylesheet_destroy(stylesheet);
+        sxml_host_fail(processor, status);
+        return NULL;
+    }
+    return stylesheet;
+}
+
+uint32_t sxml_host_stylesheet_disassemble(sxml_host_stylesheet *stylesheet,
+                                          const sxml_host_disassemble_request *request) {
+    if (stylesheet == NULL) {
+        return (uint32_t)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return sxml_host_disassemble_program(
+        stylesheet->owner, sxml_xslt_stylesheet_program(stylesheet->stylesheet), request);
+}

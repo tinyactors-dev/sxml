@@ -45,7 +45,7 @@ public final class XPathExpression {
     public let processor: Processor
     /// The external variables, in the order compile was given them.
     public let variables: [String]
-    private let handle: OpaquePointer
+    let handle: OpaquePointer
 
     init(processor: Processor, handle: OpaquePointer, variables: [String]) {
         self.processor = processor

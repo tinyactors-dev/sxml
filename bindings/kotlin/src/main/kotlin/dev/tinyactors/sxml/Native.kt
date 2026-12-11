@@ -250,6 +250,66 @@ internal class SchematronValidateRequest(
     @JvmField var output: ByteArray? = null
 }
 
+/** Receives output chunks pushed by the host shim during streaming save/disassemble. */
+internal fun interface ProgramChunkSink {
+    fun write(chunk: ByteArray)
+}
+
+/** programInspect: validates a .sxmlc header and CRC-32 without a processor. */
+internal class ProgramInspectRequest(
+    @JvmField val image: ByteArray,
+) {
+    @JvmField var status: Int = 0
+    @JvmField var language: Int = 0
+    @JvmField var codeFormat: Int = 0
+    @JvmField var formatVersion: Int = 0
+    @JvmField var requiredOptionalFeaturesMask: Int = 0
+    @JvmField var payloadByteCount: Int = 0
+    @JvmField var nativeTableFingerprint: Long = 0
+    @JvmField var featuresFingerprint: Long = 0
+}
+
+/** programLoad: loads a precompiled .sxmlc image for kind (EXPRESSION/QUERY/STYLESHEET/SCHEMATRON). */
+internal class ProgramLoadRequest(
+    processor: Long,
+    @JvmField val kind: Int,
+    @JvmField val image: ByteArray,
+) : NativeRequest(processor) {
+    @JvmField var isUpdating: Boolean = false
+    @JvmField var variables: Array<ByteArray>? = null
+    @JvmField var title: ByteArray? = null
+    @JvmField var schemaVersion: ByteArray? = null
+    @JvmField var schematronEdition: ByteArray? = null
+    @JvmField var queryBinding: ByteArray? = null
+    @JvmField var effectivePhase: ByteArray? = null
+}
+
+/** programSave: serializes a compiled program to .sxmlc (buffered or streamed to sink). */
+internal class ProgramSaveRequest(
+    processor: Long,
+    @JvmField val kind: Int,
+    @JvmField val target: Long,
+    @JvmField val sink: ProgramChunkSink?,
+    @JvmField val chunkSize: Int,
+) : NativeRequest(processor) {
+    @JvmField var output: ByteArray? = null
+}
+
+/** programDisassemble: disassembles a compiled program's bytecode (buffered or streamed to sink). */
+internal class ProgramDisassembleRequest(
+    processor: Long,
+    @JvmField val kind: Int,
+    @JvmField val target: Long,
+    @JvmField val format: Int,
+    @JvmField val omitSourceLocations: Boolean,
+    @JvmField val omitConstants: Boolean,
+    @JvmField val functionIndex: Int,
+    @JvmField val sink: ProgramChunkSink?,
+    @JvmField val chunkSize: Int,
+) : NativeRequest(processor) {
+    @JvmField var output: ByteArray? = null
+}
+
 /** The kinds of handle a processor makes (sxml_kotlin_handle_kind). */
 internal object HandleKind {
     const val VALUE = 0
@@ -312,6 +372,14 @@ internal object Native {
     @JvmStatic external fun schematronCompile(request: SchematronCompileRequest)
 
     @JvmStatic external fun schematronValidate(request: SchematronValidateRequest)
+
+    @JvmStatic external fun programInspect(request: ProgramInspectRequest)
+
+    @JvmStatic external fun programLoad(request: ProgramLoadRequest)
+
+    @JvmStatic external fun programSave(request: ProgramSaveRequest)
+
+    @JvmStatic external fun programDisassemble(request: ProgramDisassembleRequest)
 }
 
 /**

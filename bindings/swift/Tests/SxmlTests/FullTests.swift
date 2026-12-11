@@ -636,4 +636,90 @@ struct FullMemoryTests {
         #expect(report.leakedAllocationCount == 0, "leaked at allocation \(failingAllocationNumber)")
         return succeeded
     }
+
+    @Test func precompiledProgramsAndDisassembly() throws {
+        let compiler = try Processor()
+        let loader = try Processor()
+
+        // 1. XPath with namespaced + local variables
+        let expression = try compiler.compile(
+            "xs:integer($rate) * xs:integer($s:qty)",
+            variables: ["rate", "Q{urn:shop}qty"],
+            namespaces: ["s": "urn:shop"])
+        let xpathBytes = try expression.save()
+        let xpathInfo = try Sxml.inspectProgram(xpathBytes)
+        #expect(xpathInfo.language == .xpath)
+        #expect(xpathInfo.codeFormat == .bytecode)
+        let loadedExpression = try loader.loadExpression(xpathBytes)
+        #expect(loadedExpression.variables == ["rate", "Q{urn:shop}qty"])
+        let value = try loadedExpression.evaluate(variables: ["rate": 6, "Q{urn:shop}qty": 7])
+        #expect(value.description == "42")
+        #expect(try loadedExpression.disassemble().contains("language=xpath"))
+        #expect(try loadedExpression.disassemble(DisassembleOptions(format: .xml)).hasPrefix("<sxml-program language=\"xpath\""))
+        let xpathDisasm = try loadedExpression.inspectBytecode()
+        #expect(xpathDisasm.language == .xpath)
+        #expect(xpathDisasm.has_ir == false)
+        #expect(xpathDisasm.instruction_count >= 1)
+
+        // 2. XQuery
+        let query = try compiler.compileQuery("<sum>{20 + 22}</sum>")
+        let queryBytes = try query.save()
+        #expect(try Sxml.inspectProgram(queryBytes).language == .xquery)
+        let loadedQuery = try loader.loadQuery(queryBytes)
+        let queryResult = try loadedQuery.evaluate()
+        #expect(try loadedQuery.serialize(queryResult) == "<sum>42</sum>")
+        #expect(try loadedQuery.inspectBytecode().language == .xquery)
+
+        // 3. XSLT
+        let stylesheet = try compiler.compileStylesheet(
+            """
+            <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+              <xsl:output method="xml" omit-xml-declaration="yes"/>
+              <xsl:template match="/"><ok/></xsl:template>
+            </xsl:stylesheet>
+            """)
+        let xsltBytes = try stylesheet.save()
+        #expect(try Sxml.inspectProgram(xsltBytes).language == .xslt)
+        let loadedStylesheet = try loader.loadStylesheet(xsltBytes)
+        let transformed = try loadedStylesheet.transform(source: loader.parse("<root/>"))
+        #expect(transformed.output == "<ok/>")
+        #expect(try loadedStylesheet.inspectBytecode().language == .xslt)
+
+        // 4. Schematron
+        let schematron = try compiler.compileSchematron(
+            """
+            <schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt3">
+              <title>Order checks</title>
+              <pattern><rule context="order">
+                <assert test="@total > 0">positive total</assert>
+              </rule></pattern>
+            </schema>
+            """)
+        let schBytes = try schematron.save()
+        #expect(try Sxml.inspectProgram(schBytes).language == .schematron)
+        var streamedSave: [UInt8] = []
+        var saveChunkCount = 0
+        try schematron.save(chunkSize: 32) { chunk in
+            streamedSave.append(contentsOf: chunk)
+            saveChunkCount += 1
+        }
+        #expect(saveChunkCount >= 2)
+        #expect(streamedSave == schBytes)
+
+        let loadedSchematron = try loader.loadSchematron(schBytes)
+        #expect(loadedSchematron.title == "Order checks")
+        let validation = try loadedSchematron.validate("<order total=\"0\"/>")
+        #expect(validation.valid == false)
+        #expect(validation.findings.first?.message == "positive total")
+        #expect(try loadedSchematron.inspectBytecode().language == .schematron)
+
+        var streamedDisasm: [UInt8] = []
+        var disasmChunkCount = 0
+        try loadedSchematron.disassemble(DisassembleOptions(format: .xml), chunkSize: 32) { chunk in
+            streamedDisasm.append(contentsOf: chunk)
+            disasmChunkCount += 1
+        }
+        #expect(disasmChunkCount >= 2)
+        #expect(String(decoding: streamedDisasm, as: UTF8.self) == (try loadedSchematron.disassemble(DisassembleOptions(format: .xml))))
+    }
 }

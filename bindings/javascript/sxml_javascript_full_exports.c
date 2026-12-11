@@ -121,3 +121,54 @@ sxml_host_value *sxml_javascript_exi_parse(sxml_host_processor *processor,
                                            const sxml_host_exi_parse_request *request) {
     return sxml_host_exi_parse(processor, request);
 }
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_query_save")
+uint32_t sxml_javascript_query_save(sxml_host_query *query) {
+    return sxml_host_query_save(query);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_query_load")
+sxml_host_query *sxml_javascript_query_load(sxml_host_processor *processor,
+                                            const sxml_byte_view *image) {
+    return sxml_host_query_load(processor, image);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_query_disassemble")
+uint32_t sxml_javascript_query_disassemble(sxml_host_query *query,
+                                           const sxml_host_disassemble_request *request) {
+    return sxml_host_query_disassemble(query, request);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_stylesheet_save")
+uint32_t sxml_javascript_stylesheet_save(sxml_host_stylesheet *stylesheet) {
+    return sxml_host_stylesheet_save(stylesheet);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_stylesheet_load")
+sxml_host_stylesheet *sxml_javascript_stylesheet_load(sxml_host_processor *processor,
+                                                      const sxml_byte_view *image) {
+    return sxml_host_stylesheet_load(processor, image);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_stylesheet_disassemble")
+uint32_t sxml_javascript_stylesheet_disassemble(sxml_host_stylesheet *stylesheet,
+                                                const sxml_host_disassemble_request *request) {
+    return sxml_host_stylesheet_disassemble(stylesheet, request);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_schematron_save")
+uint32_t sxml_javascript_schematron_save(sxml_host_schematron *schematron) {
+    return sxml_host_schematron_save(schematron);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_schematron_load")
+sxml_host_schematron *sxml_javascript_schematron_load(sxml_host_processor *processor,
+                                                      const sxml_byte_view *image) {
+    return sxml_host_schematron_load(processor, image);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_schematron_disassemble")
+uint32_t sxml_javascript_schematron_disassemble(sxml_host_schematron *schematron,
+                                                const sxml_host_disassemble_request *request) {
+    return sxml_host_schematron_disassemble(schematron, request);
+}

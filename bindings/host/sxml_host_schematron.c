@@ -423,3 +423,60 @@ uint32_t sxml_host_schematron_validate(sxml_host_schematron *schematron,
     }
     return (uint32_t)status;
 }
+
+uint32_t sxml_host_schematron_save(sxml_host_schematron *schematron) {
+    if (schematron == NULL || schematron->schematron == NULL) {
+        return (uint32_t)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    sxml_host_processor *processor = schematron->owner;
+    sxml_host_begin(processor);
+    sxml_output_stream output_stream;
+    sxml_status status = sxml_host_output_begin(processor, &output_stream);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+        return (uint32_t)status;
+    }
+    status = sxml_schematron_save(schematron->schematron, output_stream);
+    status = sxml_host_output_end(processor, status);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_fail(processor, status);
+    }
+    return (uint32_t)status;
+}
+
+sxml_host_schematron *sxml_host_schematron_load(sxml_host_processor *processor,
+                                                const sxml_byte_view *image) {
+    sxml_host_begin(processor);
+    if (image == NULL) {
+        sxml_host_fail(processor, SXML_STATUS_INVALID_ARGUMENT);
+        return NULL;
+    }
+    sxml_host_schematron *schematron = sxml_host_allocate_bytes(
+        processor->allocator, sizeof(sxml_host_schematron), alignof(sxml_host_schematron));
+    if (schematron == NULL) {
+        sxml_host_fail(processor, SXML_STATUS_OUT_OF_MEMORY);
+        return NULL;
+    }
+    *schematron = (sxml_host_schematron){.owner = processor};
+    const sxml_status status = sxml_schematron_load(
+        processor->allocator,
+        &(sxml_program_load_request){.processor = processor->processor,
+                                     .image_bytes = *image,
+                                     .diagnostic = &processor->error_record.diagnostic},
+        &schematron->schematron);
+    if (status != SXML_STATUS_OK) {
+        sxml_host_schematron_destroy(schematron);
+        sxml_host_fail(processor, status);
+        return NULL;
+    }
+    return schematron;
+}
+
+uint32_t sxml_host_schematron_disassemble(sxml_host_schematron *schematron,
+                                          const sxml_host_disassemble_request *request) {
+    if (schematron == NULL || schematron->schematron == NULL) {
+        return (uint32_t)SXML_STATUS_INVALID_ARGUMENT;
+    }
+    return sxml_host_disassemble_program(
+        schematron->owner, sxml_schematron_program(schematron->schematron), request);
+}

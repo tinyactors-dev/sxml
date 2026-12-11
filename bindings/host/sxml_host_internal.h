@@ -17,6 +17,7 @@
 #include "sxml/memory.h"
 #include "sxml/name.h"
 #include "sxml/processor.h"
+#include "sxml/program.h"
 #include "sxml/schema.h"
 #include "sxml/serialize.h"
 #include "sxml/status.h"
@@ -208,6 +209,10 @@ sxml_status sxml_host_reader_resource(sxml_host_processor *processor,
 
 /* Releases what sxml_host_reader_resource made for resource. */
 void sxml_host_reader_release(sxml_host_processor *processor, const sxml_resource *resource);
+
+/* Streams disassembly of view into processor's output (or output writer). */
+uint32_t sxml_host_disassemble_program(sxml_host_processor *processor, sxml_program_view view,
+                                       const sxml_host_disassemble_request *request);
 
 /* -------------------------------------------- Full module: shared parts */
 

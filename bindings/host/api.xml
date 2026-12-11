@@ -7,6 +7,7 @@
     <header path="include/sxml/xslt.h" prefix="sxml_" scope="enums"/>
     <header path="include/sxml/schema.h" prefix="sxml_" scope="enums"/>
     <header path="include/sxml/exi.h" prefix="sxml_" scope="enums"/>
+    <header path="include/sxml/program.h" prefix="sxml_" scope="enums"/>
   </headers>
   <objects xmlns="https://www.tinyactors.dev/ns/sxml/api">
     <object name="processor" type="sxml_host_processor" threading="serialized" opens="sxml_host_processor_create" closes="sxml_host_processor_destroy" outlived-by="value expression query stylesheet schema schematron" phase="runtime">The root runtime handle owning the counting allocator, name pool, item heap, optional features, resolver, streaming callbacks, and last error and output buffers. One call at a time; every other handle belongs to one processor and must be released before it.</object>
@@ -112,6 +113,23 @@
       <api:constant name="SXML_HOST_SIDE_RESULT_KIND_RESULT_DOCUMENT" value="2" label="result-document">A secondary document produced by xsl:result-document.</api:constant>
       <api:constant name="SXML_HOST_SIDE_RESULT_KIND_MESSAGE" value="3" label="message">A diagnostic from xsl:message, xsl:assert, fn:message, or fn:trace.</api:constant>
       <api:constant name="SXML_HOST_SIDE_RESULT_KIND_SCHEMA_REPORT" value="4" label="schema-report">A compile or validation diagnostic from XSD, XSLT, or Schematron.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_program_language" strip-prefix="SXML_PROGRAM_LANGUAGE_" header="include/sxml/program.h">
+      <api:constant name="SXML_PROGRAM_LANGUAGE_NONE" value="0" label="none">No language.</api:constant>
+      <api:constant name="SXML_PROGRAM_LANGUAGE_XPATH" value="1" label="xpath">Precompiled XPath 4.0 expression.</api:constant>
+      <api:constant name="SXML_PROGRAM_LANGUAGE_XQUERY" value="2" label="xquery">Precompiled XQuery 4.0 main module.</api:constant>
+      <api:constant name="SXML_PROGRAM_LANGUAGE_XSLT" value="3" label="xslt">Precompiled XSLT 4.0 stylesheet.</api:constant>
+      <api:constant name="SXML_PROGRAM_LANGUAGE_SCHEMATRON" value="4" label="schematron">Precompiled ISO Schematron schema.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_program_code_format" strip-prefix="SXML_PROGRAM_CODE_FORMAT_" header="include/sxml/program.h">
+      <api:constant name="SXML_PROGRAM_CODE_FORMAT_NONE" value="0" label="none">No code format.</api:constant>
+      <api:constant name="SXML_PROGRAM_CODE_FORMAT_IR" value="1" label="ir">Post-pass ANF IR container.</api:constant>
+      <api:constant name="SXML_PROGRAM_CODE_FORMAT_BYTECODE" value="2" label="bytecode">Linear register bytecode container.</api:constant>
+    </api:enum>
+    <api:enum name="sxml_program_disassembly_format" strip-prefix="SXML_PROGRAM_DISASSEMBLY_FORMAT_" header="include/sxml/program.h">
+      <api:constant name="SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT" value="0" label="text">Human-readable instruction listing.</api:constant>
+      <api:constant name="SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON" value="1" label="json">Structured RFC 8259 JSON disassembly.</api:constant>
+      <api:constant name="SXML_PROGRAM_DISASSEMBLY_FORMAT_XML" value="2" label="xml">Structured XML disassembly.</api:constant>
     </api:enum>
     <api:record name="sxml_host_binding" kind="struct">
       <api:field name="name" type="sxml_host_name">Expanded name (namespace URI and local name) of the variable or parameter.</api:field>
@@ -345,6 +363,27 @@
       <api:field name="namespace_uri" type="sxml_byte_view">Namespace URI of the declared external variable, or empty for no namespace.</api:field>
       <api:field name="local_name" type="sxml_byte_view">Local NCName of the declared external variable.</api:field>
     </api:record>
+    <api:record name="sxml_host_disassemble_request" kind="struct">
+      <api:field name="format" type="uint32_t">Output format (sxml_program_disassembly_format: 0 text, 1 JSON, 2 XML).</api:field>
+      <api:field name="omit_source_locations" type="uint32_t">Nonzero omits source file, line, and column annotations.</api:field>
+      <api:field name="omit_constants" type="uint32_t">Nonzero omits constant previews and constant table entries.</api:field>
+      <api:field name="function_index" type="uint32_t">Optional 1-based function index; 0 disassembles every function.</api:field>
+    </api:record>
+    <api:record name="sxml_host_expression_description" kind="struct">
+      <api:field name="variables" type="const sxml_host_variable *" lifetime="for-owner-life">Borrowed array of declared external variables of the expression.</api:field>
+      <api:field name="variable_count" type="size_t">Number of entries in variables.</api:field>
+    </api:record>
+    <api:record name="sxml_host_program_info" kind="struct">
+      <api:field name="language" type="uint32_t">Program language (sxml_program_language).</api:field>
+      <api:field name="code_format" type="uint32_t">Container code format (sxml_program_code_format).</api:field>
+      <api:field name="format_version" type="uint32_t">Container binary format version.</api:field>
+      <api:field name="required_optional_features_mask" type="uint32_t">Bitmask of optional features required by this container.</api:field>
+      <api:field name="payload_byte_count" type="uint32_t">Length of the container payload in bytes.</api:field>
+      <api:field name="native_table_fingerprint_low" type="uint32_t">Low 32 bits of the native symbol table fingerprint.</api:field>
+      <api:field name="native_table_fingerprint_high" type="uint32_t">High 32 bits of the native symbol table fingerprint.</api:field>
+      <api:field name="features_fingerprint_low" type="uint32_t">Low 32 bits of the optional feature table fingerprint.</api:field>
+      <api:field name="features_fingerprint_high" type="uint32_t">High 32 bits of the optional feature table fingerprint.</api:field>
+    </api:record>
   </types>
   <operations xmlns="https://www.tinyactors.dev/ns/sxml/api">
     <api:operation name="sxml_host_allocate" returns="void *" tier="c-low-level" group="memory" receiver="processor">
@@ -552,6 +591,72 @@
     </api:operation>
     <api:operation name="sxml_host_version_text" returns="const char *" tier="core" group="lifecycle">
       <summary>Return the NUL-terminated library version string.</summary>
+    </api:operation>
+    <api:operation name="sxml_host_program_inspect" returns="uint32_t" tier="core" group="lifecycle">
+      <summary>Validate a .sxmlc container header and checksum without a processor and return its metadata.</summary>
+      <api:param name="image" type="const sxml_byte_view *" direction="in">Complete .sxmlc container bytes.</api:param>
+      <api:param name="info" type="sxml_host_program_info *" direction="out">Caller-supplied struct filled with header metadata on success.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_expression_save" returns="uint32_t" tier="core" group="xpath" receiver="expression">
+      <summary>Serialize a compiled XPath expression into a .sxmlc container written to processor output.</summary>
+      <api:param name="expression" type="sxml_host_expression *" direction="in">Compiled XPath expression to serialize.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_expression_load" returns="sxml_host_expression *" tier="core" group="xpath" receiver="processor">
+      <summary>Load a precompiled XPath expression from a .sxmlc container image into processor.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">Processor that owns the loaded XPath expression.</api:param>
+      <api:param name="image" type="const sxml_byte_view *" direction="in">Complete .sxmlc container bytes.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_expression_describe" returns="void" tier="core" group="xpath" receiver="expression">
+      <summary>Populate borrowed views describing the declared external variables of a compiled or loaded XPath expression.</summary>
+      <api:param name="expression" type="const sxml_host_expression *" direction="in">Compiled or loaded XPath expression to inspect.</api:param>
+      <api:param name="description" type="sxml_host_expression_description *" direction="out">Caller-supplied struct filled with borrowed variable views valid for the expression lifetime.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_expression_disassemble" returns="uint32_t" tier="core" group="xpath" receiver="expression">
+      <summary>Stream a bytecode disassembly of a compiled XPath expression in text, JSON, or XML format into processor output.</summary>
+      <api:param name="expression" type="sxml_host_expression *" direction="in">Compiled or loaded XPath expression to disassemble.</api:param>
+      <api:param name="request" type="const sxml_host_disassemble_request *" direction="in">Disassembly format and filter options, or NULL for text defaults.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_query_save" returns="uint32_t" tier="core" group="xquery" receiver="query">
+      <summary>Serialize a compiled XQuery main module into a .sxmlc container written to processor output.</summary>
+      <api:param name="query" type="sxml_host_query *" direction="in">Compiled XQuery main module to serialize.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_query_load" returns="sxml_host_query *" tier="core" group="xquery" receiver="processor">
+      <summary>Load a precompiled XQuery main module from a .sxmlc container image into processor.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">Processor that owns the loaded XQuery module.</api:param>
+      <api:param name="image" type="const sxml_byte_view *" direction="in">Complete .sxmlc container bytes.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_query_disassemble" returns="uint32_t" tier="core" group="xquery" receiver="query">
+      <summary>Stream a bytecode disassembly of a compiled XQuery main module in text, JSON, or XML format into processor output.</summary>
+      <api:param name="query" type="sxml_host_query *" direction="in">Compiled or loaded XQuery main module to disassemble.</api:param>
+      <api:param name="request" type="const sxml_host_disassemble_request *" direction="in">Disassembly format and filter options, or NULL for text defaults.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_stylesheet_save" returns="uint32_t" tier="core" group="xslt" receiver="stylesheet">
+      <summary>Serialize a compiled XSLT stylesheet into a .sxmlc container written to processor output.</summary>
+      <api:param name="stylesheet" type="sxml_host_stylesheet *" direction="in">Compiled XSLT stylesheet to serialize.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_stylesheet_load" returns="sxml_host_stylesheet *" tier="core" group="xslt" receiver="processor">
+      <summary>Load a precompiled XSLT stylesheet from a .sxmlc container image into processor.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">Processor that owns the loaded XSLT stylesheet.</api:param>
+      <api:param name="image" type="const sxml_byte_view *" direction="in">Complete .sxmlc container bytes.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_stylesheet_disassemble" returns="uint32_t" tier="core" group="xslt" receiver="stylesheet">
+      <summary>Stream a bytecode disassembly of a compiled XSLT stylesheet in text, JSON, or XML format into processor output.</summary>
+      <api:param name="stylesheet" type="sxml_host_stylesheet *" direction="in">Compiled or loaded XSLT stylesheet to disassemble.</api:param>
+      <api:param name="request" type="const sxml_host_disassemble_request *" direction="in">Disassembly format and filter options, or NULL for text defaults.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schematron_save" returns="uint32_t" tier="core" group="schematron" receiver="schematron">
+      <summary>Serialize a compiled ISO Schematron schema into a .sxmlc container written to processor output.</summary>
+      <api:param name="schematron" type="sxml_host_schematron *" direction="in">Compiled ISO Schematron handle to serialize.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schematron_load" returns="sxml_host_schematron *" tier="core" group="schematron" receiver="processor">
+      <summary>Load a precompiled ISO Schematron schema from a .sxmlc container image into processor.</summary>
+      <api:param name="processor" type="sxml_host_processor *" direction="in">Processor that owns the loaded ISO Schematron schema.</api:param>
+      <api:param name="image" type="const sxml_byte_view *" direction="in">Complete .sxmlc container bytes.</api:param>
+    </api:operation>
+    <api:operation name="sxml_host_schematron_disassemble" returns="uint32_t" tier="core" group="schematron" receiver="schematron">
+      <summary>Stream a bytecode disassembly of a compiled ISO Schematron schema in text, JSON, or XML format into processor output.</summary>
+      <api:param name="schematron" type="sxml_host_schematron *" direction="in">Compiled or loaded ISO Schematron handle to disassemble.</api:param>
+      <api:param name="request" type="const sxml_host_disassemble_request *" direction="in">Disassembly format and filter options, or NULL for text defaults.</api:param>
     </api:operation>
   </operations>
   <scenarios xmlns="https://www.tinyactors.dev/ns/sxml/api">

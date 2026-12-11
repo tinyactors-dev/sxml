@@ -94,6 +94,46 @@ export const SOURCE_LOCATION_POLICIES: readonly SourceLocationPolicy[] = [
   'never',
 ];
 
+/** Language stored in a precompiled .sxmlc container (sxml_program_language). */
+export type ProgramLanguage =
+  | 'none'
+  | 'xpath'
+  | 'xquery'
+  | 'xslt'
+  | 'schematron';
+
+export const PROGRAM_LANGUAGES: readonly ProgramLanguage[] = [
+  'none',
+  'xpath',
+  'xquery',
+  'xslt',
+  'schematron',
+];
+
+/** Executable code format stored in a .sxmlc container (sxml_program_code_format). */
+export type ProgramCodeFormat =
+  | 'none'
+  | 'ir'
+  | 'bytecode';
+
+export const PROGRAM_CODE_FORMATS: readonly ProgramCodeFormat[] = [
+  'none',
+  'ir',
+  'bytecode',
+];
+
+/** Output format of bytecode disassembly (sxml_program_disassembly_format). */
+export type ProgramDisassemblyFormat =
+  | 'text'
+  | 'json'
+  | 'xml';
+
+export const PROGRAM_DISASSEMBLY_FORMATS: readonly ProgramDisassemblyFormat[] = [
+  'text',
+  'json',
+  'xml',
+];
+
 export const SXML_STATUS = {
   OK: 0,
   INVALID_ARGUMENT: 1,
@@ -263,6 +303,39 @@ export const WASM32_LAYOUT = {
       schematron_edition: 4,
       query_binding: 6,
       phase: 8,
+    },
+  },
+  sxml_host_program_info: {
+    bytes: 36,
+    words: 9,
+    fieldWords: {
+      language: 0,
+      code_format: 1,
+      format_version: 2,
+      required_optional_features_mask: 3,
+      payload_byte_count: 4,
+      native_table_fingerprint_low: 5,
+      native_table_fingerprint_high: 6,
+      features_fingerprint_low: 7,
+      features_fingerprint_high: 8,
+    },
+  },
+  sxml_host_disassemble_request: {
+    bytes: 16,
+    words: 4,
+    fieldWords: {
+      format: 0,
+      omit_source_locations: 1,
+      omit_constants: 2,
+      function_index: 3,
+    },
+  },
+  sxml_host_expression_description: {
+    bytes: 8,
+    words: 2,
+    fieldWords: {
+      variables: 0,
+      variable_count: 1,
     },
   },
   sxml_javascript_processor_request: {

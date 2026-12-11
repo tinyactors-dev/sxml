@@ -265,6 +265,46 @@ typedef struct sxml_kotlin_schematron_validate_fields {
     jfieldID output;
 } sxml_kotlin_schematron_validate_fields;
 
+/* ProgramLoadRequest. */
+typedef struct sxml_kotlin_program_load_fields {
+    jfieldID kind;
+    jfieldID image;
+    jfieldID is_updating;
+    jfieldID variables;
+    jfieldID title;
+    jfieldID schema_version;
+    jfieldID schematron_edition;
+    jfieldID query_binding;
+    jfieldID effective_phase;
+} sxml_kotlin_program_load_fields;
+
+/* ProgramSaveRequest. */
+typedef struct sxml_kotlin_program_save_fields {
+    jfieldID kind;
+    jfieldID target;
+    jfieldID sink;
+    jfieldID chunk_size;
+    jfieldID output;
+} sxml_kotlin_program_save_fields;
+
+/* ProgramDisassembleRequest. */
+typedef struct sxml_kotlin_program_disassemble_fields {
+    jfieldID kind;
+    jfieldID target;
+    jfieldID format;
+    jfieldID omit_source_locations;
+    jfieldID omit_constants;
+    jfieldID function_index;
+    jfieldID sink;
+    jfieldID chunk_size;
+    jfieldID output;
+} sxml_kotlin_program_disassemble_fields;
+
+/* ProgramChunkSink. */
+typedef struct sxml_kotlin_program_sink_members {
+    jmethodID write;
+} sxml_kotlin_program_sink_members;
+
 /* ProcessorState: the resolver bridge. */
 typedef struct sxml_kotlin_state_members {
     jmethodID resolve;
@@ -292,6 +332,10 @@ typedef struct sxml_kotlin_field_table {
     sxml_kotlin_exi_fields exi;
     sxml_kotlin_schematron_compile_fields schematron_compile;
     sxml_kotlin_schematron_validate_fields schematron_validate;
+    sxml_kotlin_program_load_fields program_load;
+    sxml_kotlin_program_save_fields program_save;
+    sxml_kotlin_program_disassemble_fields program_disassemble;
+    sxml_kotlin_program_sink_members program_sink;
     sxml_kotlin_state_members state;
 } sxml_kotlin_field_table;
 
@@ -493,6 +537,49 @@ static bool sxml_kotlin_look_up(JNIEnv *environment, sxml_kotlin_field_table *ta
          &table->schematron_validate.flags},
         {SXML_KOTLIN_CLASS("SchematronValidateRequest"), "output", SXML_KOTLIN_BYTES,
          &table->schematron_validate.output},
+        {SXML_KOTLIN_CLASS("ProgramLoadRequest"), "kind", "I", &table->program_load.kind},
+        {SXML_KOTLIN_CLASS("ProgramLoadRequest"), "image", SXML_KOTLIN_BYTES,
+         &table->program_load.image},
+        {SXML_KOTLIN_CLASS("ProgramLoadRequest"), "isUpdating", "Z",
+         &table->program_load.is_updating},
+        {SXML_KOTLIN_CLASS("ProgramLoadRequest"), "variables", SXML_KOTLIN_TEXTS,
+         &table->program_load.variables},
+        {SXML_KOTLIN_CLASS("ProgramLoadRequest"), "title", SXML_KOTLIN_BYTES,
+         &table->program_load.title},
+        {SXML_KOTLIN_CLASS("ProgramLoadRequest"), "schemaVersion", SXML_KOTLIN_BYTES,
+         &table->program_load.schema_version},
+        {SXML_KOTLIN_CLASS("ProgramLoadRequest"), "schematronEdition", SXML_KOTLIN_BYTES,
+         &table->program_load.schematron_edition},
+        {SXML_KOTLIN_CLASS("ProgramLoadRequest"), "queryBinding", SXML_KOTLIN_BYTES,
+         &table->program_load.query_binding},
+        {SXML_KOTLIN_CLASS("ProgramLoadRequest"), "effectivePhase", SXML_KOTLIN_BYTES,
+         &table->program_load.effective_phase},
+        {SXML_KOTLIN_CLASS("ProgramSaveRequest"), "kind", "I", &table->program_save.kind},
+        {SXML_KOTLIN_CLASS("ProgramSaveRequest"), "target", "J", &table->program_save.target},
+        {SXML_KOTLIN_CLASS("ProgramSaveRequest"), "sink",
+         "L" SXML_KOTLIN_CLASS("ProgramChunkSink;"), &table->program_save.sink},
+        {SXML_KOTLIN_CLASS("ProgramSaveRequest"), "chunkSize", "I",
+         &table->program_save.chunk_size},
+        {SXML_KOTLIN_CLASS("ProgramSaveRequest"), "output", SXML_KOTLIN_BYTES,
+         &table->program_save.output},
+        {SXML_KOTLIN_CLASS("ProgramDisassembleRequest"), "kind", "I",
+         &table->program_disassemble.kind},
+        {SXML_KOTLIN_CLASS("ProgramDisassembleRequest"), "target", "J",
+         &table->program_disassemble.target},
+        {SXML_KOTLIN_CLASS("ProgramDisassembleRequest"), "format", "I",
+         &table->program_disassemble.format},
+        {SXML_KOTLIN_CLASS("ProgramDisassembleRequest"), "omitSourceLocations", "Z",
+         &table->program_disassemble.omit_source_locations},
+        {SXML_KOTLIN_CLASS("ProgramDisassembleRequest"), "omitConstants", "Z",
+         &table->program_disassemble.omit_constants},
+        {SXML_KOTLIN_CLASS("ProgramDisassembleRequest"), "functionIndex", "I",
+         &table->program_disassemble.function_index},
+        {SXML_KOTLIN_CLASS("ProgramDisassembleRequest"), "sink",
+         "L" SXML_KOTLIN_CLASS("ProgramChunkSink;"), &table->program_disassemble.sink},
+        {SXML_KOTLIN_CLASS("ProgramDisassembleRequest"), "chunkSize", "I",
+         &table->program_disassemble.chunk_size},
+        {SXML_KOTLIN_CLASS("ProgramDisassembleRequest"), "output", SXML_KOTLIN_BYTES,
+         &table->program_disassemble.output},
         {SXML_KOTLIN_CLASS("ProcessorState"), "resolverAnswer", SXML_KOTLIN_BYTES,
          &table->state.resolver_answer},
     };
@@ -508,6 +595,16 @@ static bool sxml_kotlin_look_up(JNIEnv *environment, sxml_kotlin_field_table *ta
         if (*name->field == NULL) {
             return false;
         }
+    }
+    jclass sink_class = (*environment)->FindClass(environment, SXML_KOTLIN_CLASS("ProgramChunkSink"));
+    if (sink_class == NULL) {
+        return false;
+    }
+    table->program_sink.write =
+        (*environment)->GetMethodID(environment, sink_class, "write", "([B)V");
+    (*environment)->DeleteLocalRef(environment, sink_class);
+    if (table->program_sink.write == NULL) {
+        return false;
     }
     jclass state_class = (*environment)->FindClass(environment, SXML_KOTLIN_CLASS("ProcessorState"));
     if (state_class == NULL) {
@@ -931,6 +1028,16 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schematronCompile(JNIEnv 
                                                                          jclass owner,
                                                                          jobject request);
 JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schematronValidate(JNIEnv *environment,
+                                                                          jclass owner,
+                                                                          jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programInspect(JNIEnv *environment,
+                                                                      jclass owner,
+                                                                      jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programLoad(JNIEnv *environment,
+                                                                   jclass owner, jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programSave(JNIEnv *environment,
+                                                                   jclass owner, jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programDisassemble(JNIEnv *environment,
                                                                           jclass owner,
                                                                           jobject request);
 /* NOLINTEND(readability-identifier-naming) */
@@ -2116,6 +2223,411 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_schematronValidate(JNIEnv
     sxml_host_release(glue->processor, block.memory);
     (*environment)->DeleteLocalRef(environment, text);
     (*environment)->DeleteLocalRef(environment, document_uri);
+}
+
+/* ------------------------------------------- Precompiled programs & disasm */
+
+typedef struct sxml_kotlin_program_stream {
+    JNIEnv *environment;
+    jobject sink;
+    jmethodID write_method;
+} sxml_kotlin_program_stream;
+
+static uint32_t sxml_kotlin_program_stream_write(void *state,
+                                                 const sxml_host_output_event *event) {
+    sxml_kotlin_program_stream *stream = state;
+    if (event->output_event_kind != SXML_HOST_OUTPUT_EVENT_KIND_BYTES) {
+        return SXML_STATUS_OK;
+    }
+    jbyteArray chunk = sxml_kotlin_new_bytes(stream->environment, event->bytes);
+    if (chunk == NULL) {
+        return SXML_STATUS_OUT_OF_MEMORY;
+    }
+    (*stream->environment)->CallVoidMethod(stream->environment, stream->sink, stream->write_method,
+                                           chunk);
+    (*stream->environment)->DeleteLocalRef(stream->environment, chunk);
+    if ((*stream->environment)->ExceptionCheck(stream->environment)) {
+        return SXML_STATUS_INPUT_OUTPUT_FAILED;
+    }
+    return SXML_STATUS_OK;
+}
+
+static void sxml_kotlin_program_load_variables(const sxml_kotlin_call *call,
+                                               const sxml_host_expression *expression) {
+    JNIEnv *environment = call->environment;
+    sxml_host_expression_description description;
+    memset(&description, 0, sizeof(description));
+    sxml_host_expression_describe(expression, &description);
+    jclass bytes_class = (*environment)->FindClass(environment, SXML_KOTLIN_BYTES);
+    if (bytes_class == NULL) {
+        return;
+    }
+    const jsize element_count = (jsize)(description.variable_count * 2U);
+    jobjectArray texts =
+        (*environment)->NewObjectArray(environment, element_count, bytes_class, NULL);
+    (*environment)->DeleteLocalRef(environment, bytes_class);
+    for (size_t variable_index = 0; texts != NULL && variable_index < description.variable_count;
+         variable_index += 1) {
+        const sxml_host_variable *entry = &description.variables[variable_index];
+        jbyteArray uri = sxml_kotlin_new_bytes(environment, entry->namespace_uri);
+        jbyteArray local = uri == NULL ? NULL : sxml_kotlin_new_bytes(environment, entry->local_name);
+        if (local == NULL) {
+            (*environment)->DeleteLocalRef(environment, uri);
+            break;
+        }
+        (*environment)->SetObjectArrayElement(environment, texts, (jsize)(variable_index * 2U), uri);
+        (*environment)->SetObjectArrayElement(environment, texts, (jsize)(variable_index * 2U + 1U),
+                                              local);
+        (*environment)->DeleteLocalRef(environment, uri);
+        (*environment)->DeleteLocalRef(environment, local);
+    }
+    if (texts != NULL && !(*environment)->ExceptionCheck(environment)) {
+        (*environment)->SetObjectField(environment, call->request,
+                                       call->glue->table.program_load.variables, texts);
+    }
+    (*environment)->DeleteLocalRef(environment, texts);
+}
+
+static void sxml_kotlin_program_load_schematron_metadata(const sxml_kotlin_call *call,
+                                                         const sxml_host_schematron *schematron) {
+    JNIEnv *environment = call->environment;
+    sxml_host_schematron_description description;
+    memset(&description, 0, sizeof(description));
+    sxml_host_schematron_describe(schematron, &description);
+    const sxml_kotlin_program_load_fields *fields = &call->glue->table.program_load;
+    sxml_kotlin_set_bytes(environment,
+                          (sxml_kotlin_byte_field){.owner = call->request, .field = fields->title},
+                          description.title);
+    sxml_kotlin_set_bytes(
+        environment,
+        (sxml_kotlin_byte_field){.owner = call->request, .field = fields->schema_version},
+        description.schema_version);
+    sxml_kotlin_set_bytes(
+        environment,
+        (sxml_kotlin_byte_field){.owner = call->request, .field = fields->schematron_edition},
+        description.schematron_edition);
+    sxml_kotlin_set_bytes(
+        environment,
+        (sxml_kotlin_byte_field){.owner = call->request, .field = fields->query_binding},
+        description.query_binding);
+    sxml_kotlin_set_bytes(
+        environment,
+        (sxml_kotlin_byte_field){.owner = call->request, .field = fields->effective_phase},
+        description.phase);
+}
+
+/* ProgramInspectRequest: validates a .sxmlc header and CRC-32 without a
+   processor (sxml_host_program_inspect). */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programInspect(JNIEnv *environment,
+                                                                      jclass owner,
+                                                                      jobject request) {
+    (void)owner;
+    jclass request_class = (*environment)->GetObjectClass(environment, request);
+    const jfieldID image_field =
+        (*environment)->GetFieldID(environment, request_class, "image", SXML_KOTLIN_BYTES);
+    const jfieldID status_field =
+        image_field == NULL ? NULL
+                            : (*environment)->GetFieldID(environment, request_class, "status", "I");
+    const jfieldID language_field =
+        status_field == NULL ? NULL
+                             : (*environment)->GetFieldID(environment, request_class, "language", "I");
+    const jfieldID code_format_field =
+        language_field == NULL
+            ? NULL
+            : (*environment)->GetFieldID(environment, request_class, "codeFormat", "I");
+    const jfieldID format_version_field =
+        code_format_field == NULL
+            ? NULL
+            : (*environment)->GetFieldID(environment, request_class, "formatVersion", "I");
+    const jfieldID features_mask_field =
+        format_version_field == NULL
+            ? NULL
+            : (*environment)->GetFieldID(environment, request_class, "requiredOptionalFeaturesMask",
+                                         "I");
+    const jfieldID payload_field =
+        features_mask_field == NULL
+            ? NULL
+            : (*environment)->GetFieldID(environment, request_class, "payloadByteCount", "I");
+    const jfieldID native_fp_field =
+        payload_field == NULL
+            ? NULL
+            : (*environment)->GetFieldID(environment, request_class, "nativeTableFingerprint", "J");
+    const jfieldID features_fp_field =
+        native_fp_field == NULL
+            ? NULL
+            : (*environment)->GetFieldID(environment, request_class, "featuresFingerprint", "J");
+    (*environment)->DeleteLocalRef(environment, request_class);
+    if (features_fp_field == NULL) {
+        return;
+    }
+    jbyteArray image = (*environment)->GetObjectField(environment, request, image_field);
+    jbyte *raw_bytes = NULL;
+    size_t byte_count = 0;
+    if (image != NULL) {
+        byte_count = (size_t)(*environment)->GetArrayLength(environment, image);
+        if (byte_count > 0) {
+            raw_bytes = (*environment)->GetByteArrayElements(environment, image, NULL);
+            if (raw_bytes == NULL) {
+                (*environment)->DeleteLocalRef(environment, image);
+                return;
+            }
+        }
+    }
+    const sxml_byte_view view = {.bytes = (const uint8_t *)raw_bytes, .byte_count = byte_count};
+    sxml_host_program_info info;
+    memset(&info, 0, sizeof(info));
+    const uint32_t status = sxml_host_program_inspect(&view, &info);
+    if (raw_bytes != NULL) {
+        (*environment)->ReleaseByteArrayElements(environment, image, raw_bytes, JNI_ABORT);
+    }
+    (*environment)->DeleteLocalRef(environment, image);
+    (*environment)->SetIntField(environment, request, status_field, (jint)status);
+    if (status == SXML_STATUS_OK) {
+        const uint64_t native_fingerprint =
+            ((uint64_t)info.native_table_fingerprint_high << 32U) |
+            (uint64_t)info.native_table_fingerprint_low;
+        const uint64_t features_fingerprint =
+            ((uint64_t)info.features_fingerprint_high << 32U) |
+            (uint64_t)info.features_fingerprint_low;
+        (*environment)->SetIntField(environment, request, language_field, (jint)info.language);
+        (*environment)->SetIntField(environment, request, code_format_field, (jint)info.code_format);
+        (*environment)->SetIntField(environment, request, format_version_field,
+                                    (jint)info.format_version);
+        (*environment)->SetIntField(environment, request, features_mask_field,
+                                    (jint)info.required_optional_features_mask);
+        (*environment)->SetIntField(environment, request, payload_field,
+                                    (jint)info.payload_byte_count);
+        (*environment)->SetLongField(environment, request, native_fp_field,
+                                     (jlong)native_fingerprint);
+        (*environment)->SetLongField(environment, request, features_fp_field,
+                                     (jlong)features_fingerprint);
+    }
+}
+
+/* ProgramLoadRequest: loads a precompiled .sxmlc image for XPath, XQuery,
+   XSLT, or Schematron. */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programLoad(JNIEnv *environment,
+                                                                   jclass owner, jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    const sxml_kotlin_call call = {.environment = environment, .glue = glue, .request = request};
+    const sxml_kotlin_program_load_fields *fields = &glue->table.program_load;
+    const jint kind = (*environment)->GetIntField(environment, request, fields->kind);
+    jbyteArray image = (*environment)->GetObjectField(environment, request, fields->image);
+    sxml_kotlin_block block = {.memory = NULL,
+                               .byte_count = sxml_kotlin_measure(environment, image),
+                               .used_byte_count = 0};
+    if (!sxml_kotlin_block_allocate(&call, &block)) {
+        sxml_kotlin_write_out_of_memory(environment, request, &glue->table);
+        (*environment)->DeleteLocalRef(environment, image);
+        return;
+    }
+    const sxml_byte_view image_view = sxml_kotlin_block_copy(environment, &block, image);
+    void *loaded = NULL;
+    switch ((sxml_kotlin_handle_kind)kind) {
+    case SXML_KOTLIN_HANDLE_KIND_EXPRESSION: {
+        sxml_host_expression *expression = sxml_host_expression_load(glue->processor, &image_view);
+        if (expression != NULL) {
+            sxml_kotlin_program_load_variables(&call, expression);
+        }
+        loaded = expression;
+        break;
+    }
+    case SXML_KOTLIN_HANDLE_KIND_QUERY: {
+        sxml_host_query *query = sxml_host_query_load(glue->processor, &image_view);
+        if (query != NULL) {
+            (*environment)->SetBooleanField(
+                environment, request, fields->is_updating,
+                sxml_host_query_is_updating(query) != 0 ? JNI_TRUE : JNI_FALSE);
+        }
+        loaded = query;
+        break;
+    }
+    case SXML_KOTLIN_HANDLE_KIND_STYLESHEET:
+        loaded = sxml_host_stylesheet_load(glue->processor, &image_view);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_SCHEMATRON: {
+        sxml_host_schematron *schematron = sxml_host_schematron_load(glue->processor, &image_view);
+        if (schematron != NULL) {
+            sxml_kotlin_program_load_schematron_metadata(&call, schematron);
+        }
+        loaded = schematron;
+        break;
+    }
+    case SXML_KOTLIN_HANDLE_KIND_VALUE:
+    case SXML_KOTLIN_HANDLE_KIND_SCHEMA:
+        break;
+    }
+    sxml_host_release(glue->processor, block.memory);
+    (*environment)->DeleteLocalRef(environment, image);
+    if (loaded == NULL) {
+        sxml_kotlin_write_error(&call);
+    } else if ((*environment)->ExceptionCheck(environment)) {
+        switch ((sxml_kotlin_handle_kind)kind) {
+        case SXML_KOTLIN_HANDLE_KIND_EXPRESSION:
+            sxml_host_expression_destroy(loaded);
+            break;
+        case SXML_KOTLIN_HANDLE_KIND_QUERY:
+            sxml_host_query_destroy(loaded);
+            break;
+        case SXML_KOTLIN_HANDLE_KIND_STYLESHEET:
+            sxml_host_stylesheet_destroy(loaded);
+            break;
+        case SXML_KOTLIN_HANDLE_KIND_SCHEMATRON:
+            sxml_host_schematron_destroy(loaded);
+            break;
+        case SXML_KOTLIN_HANDLE_KIND_VALUE:
+        case SXML_KOTLIN_HANDLE_KIND_SCHEMA:
+            break;
+        }
+    } else {
+        (*environment)->SetLongField(environment, request, glue->table.request.handle,
+                                     sxml_kotlin_handle_of(loaded));
+    }
+}
+
+/* ProgramSaveRequest: serializes a compiled program to .sxmlc (buffered or
+   streamed in chunks). */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programSave(JNIEnv *environment,
+                                                                   jclass owner, jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    const sxml_kotlin_call call = {.environment = environment, .glue = glue, .request = request};
+    const sxml_kotlin_program_save_fields *fields = &glue->table.program_save;
+    const jint kind = (*environment)->GetIntField(environment, request, fields->kind);
+    void *target = sxml_kotlin_pointer_of(environment, request, fields->target);
+    jobject sink = (*environment)->GetObjectField(environment, request, fields->sink);
+    const jint chunk_size = (*environment)->GetIntField(environment, request, fields->chunk_size);
+    sxml_kotlin_program_stream stream = {
+        .environment = environment, .sink = sink, .write_method = glue->table.program_sink.write};
+    if (sink != NULL) {
+        const sxml_host_output_configuration configuration = {
+            .writer = {.state = &stream, .write = sxml_kotlin_program_stream_write},
+            .chunk_byte_count = chunk_size > 0 ? (uint32_t)chunk_size : 0U};
+        (void)sxml_host_set_output(glue->processor, &configuration);
+    }
+    uint32_t status = SXML_STATUS_INVALID_ARGUMENT;
+    switch ((sxml_kotlin_handle_kind)kind) {
+    case SXML_KOTLIN_HANDLE_KIND_EXPRESSION:
+        status = sxml_host_expression_save(target);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_QUERY:
+        status = sxml_host_query_save(target);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_STYLESHEET:
+        status = sxml_host_stylesheet_save(target);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_SCHEMATRON:
+        status = sxml_host_schematron_save(target);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_VALUE:
+    case SXML_KOTLIN_HANDLE_KIND_SCHEMA:
+        break;
+    }
+    if (sink != NULL) {
+        const sxml_host_output_configuration reset = {.writer = {.state = NULL, .write = NULL},
+                                                      .chunk_byte_count = 0U};
+        (void)sxml_host_set_output(glue->processor, &reset);
+        (*environment)->DeleteLocalRef(environment, sink);
+        if ((*environment)->ExceptionCheck(environment)) {
+            return;
+        }
+        if (status != SXML_STATUS_OK) {
+            sxml_kotlin_write_error(&call);
+        }
+        return;
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_kotlin_write_error(&call);
+    } else {
+        sxml_kotlin_set_bytes(environment,
+                              (sxml_kotlin_byte_field){.owner = request, .field = fields->output},
+                              *sxml_host_output_of(glue->processor));
+    }
+}
+
+/* ProgramDisassembleRequest: disassembles a compiled program's bytecode in
+   text, JSON, or XML format (buffered or streamed in chunks). */
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programDisassemble(JNIEnv *environment,
+                                                                          jclass owner,
+                                                                          jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    const sxml_kotlin_call call = {.environment = environment, .glue = glue, .request = request};
+    const sxml_kotlin_program_disassemble_fields *fields = &glue->table.program_disassemble;
+    const jint kind = (*environment)->GetIntField(environment, request, fields->kind);
+    void *target = sxml_kotlin_pointer_of(environment, request, fields->target);
+    const sxml_host_disassemble_request disassemble_request = {
+        .format = (uint32_t)(*environment)->GetIntField(environment, request, fields->format),
+        .omit_source_locations =
+            (*environment)->GetBooleanField(environment, request, fields->omit_source_locations) !=
+                    JNI_FALSE
+                ? 1U
+                : 0U,
+        .omit_constants =
+            (*environment)->GetBooleanField(environment, request, fields->omit_constants) !=
+                    JNI_FALSE
+                ? 1U
+                : 0U,
+        .function_index =
+            (uint32_t)(*environment)->GetIntField(environment, request, fields->function_index)};
+    jobject sink = (*environment)->GetObjectField(environment, request, fields->sink);
+    const jint chunk_size = (*environment)->GetIntField(environment, request, fields->chunk_size);
+    sxml_kotlin_program_stream stream = {
+        .environment = environment, .sink = sink, .write_method = glue->table.program_sink.write};
+    if (sink != NULL) {
+        const sxml_host_output_configuration configuration = {
+            .writer = {.state = &stream, .write = sxml_kotlin_program_stream_write},
+            .chunk_byte_count = chunk_size > 0 ? (uint32_t)chunk_size : 0U};
+        (void)sxml_host_set_output(glue->processor, &configuration);
+    }
+    uint32_t status = SXML_STATUS_INVALID_ARGUMENT;
+    switch ((sxml_kotlin_handle_kind)kind) {
+    case SXML_KOTLIN_HANDLE_KIND_EXPRESSION:
+        status = sxml_host_expression_disassemble(target, &disassemble_request);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_QUERY:
+        status = sxml_host_query_disassemble(target, &disassemble_request);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_STYLESHEET:
+        status = sxml_host_stylesheet_disassemble(target, &disassemble_request);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_SCHEMATRON:
+        status = sxml_host_schematron_disassemble(target, &disassemble_request);
+        break;
+    case SXML_KOTLIN_HANDLE_KIND_VALUE:
+    case SXML_KOTLIN_HANDLE_KIND_SCHEMA:
+        break;
+    }
+    if (sink != NULL) {
+        const sxml_host_output_configuration reset = {.writer = {.state = NULL, .write = NULL},
+                                                      .chunk_byte_count = 0U};
+        (void)sxml_host_set_output(glue->processor, &reset);
+        (*environment)->DeleteLocalRef(environment, sink);
+        if ((*environment)->ExceptionCheck(environment)) {
+            return;
+        }
+        if (status != SXML_STATUS_OK) {
+            sxml_kotlin_write_error(&call);
+        }
+        return;
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_kotlin_write_error(&call);
+    } else {
+        sxml_kotlin_set_bytes(environment,
+                              (sxml_kotlin_byte_field){.owner = request, .field = fields->output},
+                              *sxml_host_output_of(glue->processor));
+    }
 }
 
 /* ------------------------------------------------------------------ Release */

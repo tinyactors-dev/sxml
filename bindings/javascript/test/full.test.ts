@@ -707,4 +707,109 @@ describe('Schematron', () => {
       );
     });
   });
+
+  test('precompiled .sxmlc round-trip and streaming disassembly across all four languages', () => {
+    withProcessor((compiler) => {
+      withProcessor((loader) => {
+        // 1. XPath with external variables (including namespaced) + saveTo + disassembleTo
+        const expr = compiler.compile('xs:integer($rate) * xs:integer($s:qty)', {
+          namespaces: { s: 'urn:shop' },
+          variables: ['rate', 'Q{urn:shop}qty'],
+        });
+        const exprBytes = expr.save();
+        const streamedChunks: Uint8Array[] = [];
+        expr.saveTo((chunk) => {
+          streamedChunks.push(chunk.slice());
+        });
+        const totalStreamed = streamedChunks.reduce((sum, chunk) => sum + chunk.length, 0);
+        assert.equal(totalStreamed, exprBytes.length);
+
+        const exprInfo = loader.inspectProgram(exprBytes);
+        assert.equal(exprInfo.language, 'xpath');
+        assert.equal(exprInfo.codeFormat, 'bytecode');
+        assert.ok(exprInfo.payloadByteCount > 0);
+        assert.equal(sxml.inspectProgram(exprBytes).language, 'xpath');
+
+        const loadedExpr = loader.loadExpression(exprBytes);
+        assert.deepEqual(loadedExpr.variables, ['rate', 'Q{urn:shop}qty']);
+        const exprResult = loadedExpr.evaluate({ variables: { rate: 6, 'Q{urn:shop}qty': 7 } });
+        assert.equal(exprResult.toString(), '42');
+        exprResult.dispose();
+
+        const exprText = loadedExpr.disassemble();
+        assert.match(exprText, /language=xpath/);
+        const exprXml = loadedExpr.disassemble({ format: 'xml' });
+        assert.match(exprXml, /^<sxml-program language="xpath"/);
+        const exprDisasm = loadedExpr.inspectBytecode();
+        assert.equal(exprDisasm.language, 'xpath');
+        assert.equal(exprDisasm.has_ir, false);
+        assert.ok(exprDisasm.instruction_count >= 1);
+
+        let streamedJson = '';
+        const decoder = new TextDecoder();
+        loadedExpr.disassembleTo((chunk) => {
+          streamedJson += decoder.decode(chunk, { stream: true });
+        }, { format: 'json', omitConstants: true });
+        streamedJson += decoder.decode();
+        assert.deepEqual(JSON.parse(streamedJson).constants, []);
+
+        loadedExpr.dispose();
+        expr.dispose();
+
+        // 2. XQuery
+        const query = compiler.compileQuery('<sum>{20 + 22}</sum>');
+        const queryBytes = query.save();
+        assert.equal(loader.inspectProgram(queryBytes).language, 'xquery');
+        const loadedQuery = loader.loadQuery(queryBytes);
+        const queryVal = loadedQuery.evaluate();
+        assert.equal(loadedQuery.serialize(queryVal), '<sum>42</sum>');
+        assert.equal(loadedQuery.inspectBytecode().language, 'xquery');
+        queryVal.dispose();
+        loadedQuery.dispose();
+        query.dispose();
+
+        // 3. XSLT
+        const sheet = compiler.compileStylesheet(
+          `<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+             <xsl:output method="xml" omit-xml-declaration="yes"/>
+             <xsl:template match="/"><ok/></xsl:template>
+           </xsl:stylesheet>`,
+        );
+        const sheetBytes = sheet.save();
+        assert.equal(loader.inspectProgram(sheetBytes).language, 'xslt');
+        const loadedSheet = loader.loadStylesheet(sheetBytes);
+        const doc = loader.parse('<root/>');
+        const transformed = loadedSheet.transform({ source: doc });
+        assert.equal(transformed.output, '<ok/>');
+        assert.equal(loadedSheet.inspectBytecode().language, 'xslt');
+        doc.dispose();
+        loadedSheet.dispose();
+        sheet.dispose();
+
+        // 4. Schematron
+        const sch = compiler.compileSchematron(
+          `<schema xmlns="http://purl.oclc.org/dsdl/schematron" queryBinding="xslt3">
+             <title>Order checks</title>
+             <pattern><rule context="order">
+               <assert test="@total > 0">positive total</assert>
+             </rule></pattern>
+           </schema>`,
+        );
+        const schBytes = sch.save();
+        assert.equal(loader.inspectProgram(schBytes).language, 'schematron');
+        const loadedSch = loader.loadSchematron(schBytes);
+        assert.equal(loadedSch.title, 'Order checks');
+        const schOutcome = loadedSch.validate('<order total="0"/>');
+        assert.equal(schOutcome.valid, false);
+        assert.equal(schOutcome.findings[0]?.message, 'positive total');
+        assert.equal(loadedSch.inspectBytecode().language, 'schematron');
+        loadedSch.dispose();
+        sch.dispose();
+
+        // 5. Wrong language & corrupt container errors
+        assert.throws(() => loader.loadQuery(exprBytes), SxmlError);
+        assert.throws(() => loader.inspectProgram(new Uint8Array([1, 2, 3])), SxmlError);
+      });
+    });
+  });
 });
