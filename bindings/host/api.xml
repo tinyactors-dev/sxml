@@ -18,7 +18,7 @@
     <object name="stylesheet" type="sxml_host_stylesheet" threading="serialized" opens="sxml_host_stylesheet_compile" closes="sxml_host_stylesheet_destroy" phase="build-time">A compiled XSLT 4.0 stylesheet with resolved includes, imports, packages, and static parameters, reusable across transformations on its processor.</object>
     <object name="schema" type="sxml_host_schema" threading="serialized" opens="sxml_host_schema_create" closes="sxml_host_schema_destroy" phase="build-time">A compiled XSD 1.1 schema used for document validation and schema-informed EXI encoding or decoding on its processor.</object>
     <object name="schematron" type="sxml_host_schematron" threading="serialized" opens="sxml_host_schematron_create" closes="sxml_host_schematron_destroy" phase="build-time">A compiled ISO Schematron 2025 rule set bound to a phase and schema parameters, producing structured JSON findings and optional SVRL reports.</object>
-    <object name="bundle" type="sxml_host_bundle" threading="shared" opens="sxml_host_bundle_open" closes="sxml_host_bundle_destroy" phase="runtime">An immutable multi-language SXML application bundle (.fast) whose first entry is sxml-bundle.xml. Safe to read and mount concurrently across processors.</object>
+    <object name="bundle" type="sxml_host_bundle" threading="shared" opens="sxml_host_bundle_open" closes="sxml_host_bundle_destroy" phase="runtime">An immutable multi-language SXML application bundle (.fast) whose first entry is fast.xml. Safe to read and mount concurrently across processors.</object>
   </objects>
   <types xmlns="https://www.tinyactors.dev/ns/sxml/api">
     <api:opaque name="sxml_host_expression"/>
@@ -413,17 +413,17 @@
       <api:field name="features_fingerprint_high" type="uint32_t">High 32 bits of the optional feature table fingerprint.</api:field>
     </api:record>
     <api:record name="sxml_host_bundle_open_options" kind="struct">
-      <api:field name="inspect_only" type="uint32_t">Nonzero reads only sxml-bundle.xml without loading payloads.</api:field>
+      <api:field name="inspect_only" type="uint32_t">Nonzero reads only fast.xml without loading payloads.</api:field>
       <api:field name="maximum_uncompressed_byte_count" type="uint32_t">Maximum uncompressed bytes accepted; 0 uses default (256 MiB).</api:field>
     </api:record>
     <api:record name="sxml_host_bundle_info" kind="struct">
-      <api:field name="name" type="sxml_byte_view" lifetime="for-owner-life">Bundle name from sxml-bundle.xml.</api:field>
+      <api:field name="name" type="sxml_byte_view" lifetime="for-owner-life">Bundle name from fast.xml.</api:field>
       <api:field name="base_uri" type="sxml_byte_view" lifetime="for-owner-life">Base URI for relative entry URIs.</api:field>
       <api:field name="entrypoint_uri" type="sxml_byte_view" lifetime="for-owner-life">Resolved default entrypoint URI.</api:field>
       <api:field name="entrypoint_language" type="uint32_t">Entrypoint language (sxml_program_language).</api:field>
       <api:field name="required_optional_features_mask" type="uint32_t">Bitmask of required optional features.</api:field>
       <api:field name="format_version" type="uint32_t">Bundle manifest format version.</api:field>
-      <api:field name="entry_count" type="uint32_t">Number of entries listed in sxml-bundle.xml.</api:field>
+      <api:field name="entry_count" type="uint32_t">Number of entries listed in fast.xml.</api:field>
       <api:field name="is_compressed" type="uint32_t">Nonzero when opened from a compressed .fast bundle.</api:field>
     </api:record>
     <api:record name="sxml_host_bundle_entry_info" kind="struct">
@@ -438,7 +438,7 @@
     </api:record>
     <api:record name="sxml_host_bundle_write_entry" kind="struct">
       <api:field name="path" type="sxml_byte_view">Archive path inside the tar stream.</api:field>
-      <api:field name="uri" type="sxml_byte_view">Logical URI recorded in sxml-bundle.xml.</api:field>
+      <api:field name="uri" type="sxml_byte_view">Logical URI recorded in fast.xml.</api:field>
       <api:field name="media_type" type="sxml_byte_view">Optional media type hint.</api:field>
       <api:field name="phase" type="sxml_byte_view">Optional Schematron phase.</api:field>
       <api:field name="kind" type="uint32_t">Entry kind (sxml_bundle_entry_kind).</api:field>
@@ -451,7 +451,7 @@
       <api:field name="base_uri" type="sxml_byte_view">Base URI for relative entry URIs.</api:field>
       <api:field name="entrypoint_uri" type="sxml_byte_view">Default entrypoint URI.</api:field>
       <api:field name="entrypoint_language" type="uint32_t">Entrypoint language (sxml_program_language).</api:field>
-      <api:field name="entries" type="const sxml_host_bundle_write_entry *">Entries to package after sxml-bundle.xml.</api:field>
+      <api:field name="entries" type="const sxml_host_bundle_write_entry *">Entries to package after fast.xml.</api:field>
       <api:field name="entry_count" type="size_t">Number of entries.</api:field>
     </api:record>
   </types>

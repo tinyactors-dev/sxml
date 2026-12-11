@@ -2,7 +2,7 @@ package dev.tinyactors.sxml
 
 import java.util.concurrent.atomic.AtomicLong
 
-/** Top-level metadata read from `sxml-bundle.xml` inside a `.fast` bundle. */
+/** Top-level metadata read from `fast.xml` inside a `.fast` bundle. */
 data class BundleInfo(
     val name: String,
     val baseUri: String,
@@ -194,7 +194,7 @@ private fun openBundleInternal(
     return Bundle(request.handle, info, entries)
 }
 
-/** Reads only `sxml-bundle.xml` from a `.fast` bundle without loading payloads. */
+/** Reads only `fast.xml` from a `.fast` bundle without loading payloads. */
 fun Sxml.inspectBundle(archive: ByteArray): Bundle = openBundleInternal(archive, true, 0)
 
 /** Opens a `.fast` SXML application bundle. */

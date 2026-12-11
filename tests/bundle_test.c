@@ -325,7 +325,7 @@ static void verify_bundle_execution(sxml_test_state *state, sxml_allocator alloc
     SXML_TEST_EXPECT(
         state,
         sxml_bundle_find_uri(bundle,
-                             SXML_BYTE_VIEW_FROM_LITERAL("sxml-bundle://invoice-pipeline/validate.sch"),
+                             SXML_BYTE_VIEW_FROM_LITERAL("fast://invoice-pipeline/validate.sch"),
                              &sch_index) == SXML_STATUS_OK);
     sxml_byte_view sch_bytes = {0};
     SXML_TEST_EXPECT(state, sxml_bundle_read_entry(bundle, sch_index, &sch_bytes) == SXML_STATUS_OK);
@@ -342,7 +342,7 @@ static void verify_bundle_execution(sxml_test_state *state, sxml_allocator alloc
     SXML_TEST_EXPECT(
         state,
         sxml_bundle_find_uri(bundle,
-                             SXML_BYTE_VIEW_FROM_LITERAL("sxml-bundle://invoice-pipeline/doc.xpath"),
+                             SXML_BYTE_VIEW_FROM_LITERAL("fast://invoice-pipeline/doc.xpath"),
                              &xp_index) == SXML_STATUS_OK);
     sxml_byte_view xp_bytes = {0};
     SXML_TEST_EXPECT(state, sxml_bundle_read_entry(bundle, xp_index, &xp_bytes) == SXML_STATUS_OK);
@@ -393,14 +393,14 @@ static void test_multilanguage_bundle_tar_and_gzip(sxml_test_state *state) {
 
     /* Compile XQuery entrypoint. */
     const sxml_byte_view xquery_source = SXML_BYTE_VIEW_FROM_LITERAL(
-        "let $doc := fn:doc('sxml-bundle://invoice-pipeline/data/order.xml')\n"
+        "let $doc := fn:doc('fast://invoice-pipeline/data/order.xml')\n"
         "let $fmt := fn:transform(map {\n"
-        "  'stylesheet-location': 'sxml-bundle://invoice-pipeline/format.xsl',\n"
+        "  'stylesheet-location': 'fast://invoice-pipeline/format.xsl',\n"
         "  'source-node': $doc\n"
         "})?output\n"
-        "let $rates := fn:json-doc('sxml-bundle://invoice-pipeline/data/rates.json')\n"
-        "let $hdr := fn:unparsed-text('sxml-bundle://invoice-pipeline/data/header.txt')\n"
-        "let $coll := fn:count(fn:uri-collection('sxml-bundle://invoice-pipeline/data/'))\n"
+        "let $rates := fn:json-doc('fast://invoice-pipeline/data/rates.json')\n"
+        "let $hdr := fn:unparsed-text('fast://invoice-pipeline/data/header.txt')\n"
+        "let $coll := fn:count(fn:uri-collection('fast://invoice-pipeline/data/'))\n"
         "let $ext := fn:unparsed-text('urn:external:note.txt')\n"
         "return string($fmt) || '|TAX=' || $rates?tax || '|HDR=' || $hdr || '|COLL=' || $coll || '|' || $ext");
     sxml_xquery_query *xq_mod = NULL;
@@ -481,7 +481,7 @@ static void test_multilanguage_bundle_tar_and_gzip(sxml_test_state *state) {
             &(sxml_xpath_expression_configuration){
                 .processor = compiler,
                 .expression_text = SXML_BYTE_VIEW_FROM_LITERAL(
-                    "fn:doc('sxml-bundle://invoice-pipeline/data/order.xml')"),
+                    "fn:doc('fast://invoice-pipeline/data/order.xml')"),
                 .error_record = &error_record},
             &xp) == SXML_STATUS_OK);
     sxml_output_buffer *xp_sxmlc = make_buffer(state, allocator);
@@ -583,7 +583,7 @@ static void test_multilanguage_bundle_tar_and_gzip(sxml_test_state *state) {
                 .output_stream = sxml_output_buffer_as_output_stream(targets[pass]),
                 .compression = compressions[pass],
                 .name = SXML_BYTE_VIEW_FROM_LITERAL("invoice-pipeline"),
-                .base_uri = SXML_BYTE_VIEW_FROM_LITERAL("sxml-bundle://invoice-pipeline/"),
+                .base_uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://invoice-pipeline/"),
                 .entrypoint_uri = SXML_BYTE_VIEW_FROM_LITERAL("main.xq"),
                 .entrypoint_language = SXML_PROGRAM_LANGUAGE_XQUERY,
                 .required_features = required_features,
@@ -681,7 +681,7 @@ static void test_fail_fast_inspect_and_limits(sxml_test_state *state) {
     const sxml_allocator allocator = sxml_default_allocator();
     /* Create a 128 KiB pseudo-random (incompressible) payload so the .tar.gz
        is genuinely large (>128 KiB compressed) and fail-fast inspect proves it
-       stops right after sxml-bundle.xml without reading the body. */
+       stops right after fast.xml without reading the body. */
     enum { payload_size = 128U * 1024U };
     void *blob_memory = NULL;
     SXML_TEST_EXPECT(
@@ -747,7 +747,7 @@ static void test_fail_fast_inspect_and_limits(sxml_test_state *state) {
                          &limited) == SXML_STATUS_LIMIT_EXCEEDED);
     SXML_TEST_EXPECT(state, limited == NULL);
 
-    /* Reject a tar archive whose first entry is NOT sxml-bundle.xml. */
+    /* Reject a tar archive whose first entry is NOT fast.xml. */
     sxml_output_buffer *bad_tar = make_buffer(state, allocator);
     sxml_tar_writer *writer = NULL;
     SXML_TEST_EXPECT(

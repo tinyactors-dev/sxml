@@ -26,9 +26,9 @@ enum {
     SXML_BUNDLE_READ_CHUNK_BYTES = 4096U,
 };
 
-static const sxml_byte_view sxml_bundle_manifest_path = SXML_BYTE_VIEW_INITIALIZER("sxml-bundle.xml");
+static const sxml_byte_view sxml_bundle_manifest_path = SXML_BYTE_VIEW_INITIALIZER("fast.xml");
 static const sxml_byte_view sxml_bundle_namespace_uri =
-    SXML_BYTE_VIEW_INITIALIZER("urn:sxml:bundle:1");
+    SXML_BYTE_VIEW_INITIALIZER("urn:sxml:fast:1");
 
 /* ----------------------------------------------------------- String helpers */
 
@@ -892,7 +892,7 @@ SXML_NODISCARD static sxml_status sxml_bundle_open_internal(
                 .upstream = sxml_auto_gzip_reader_as_byte_reader(auto_reader)},
             &tar_reader);
     }
-    /* Entry #1 MUST be sxml-bundle.xml for fail-fast streaming inspection. */
+    /* Entry #1 MUST be fast.xml for fail-fast streaming inspection. */
     sxml_tar_next_result first = {0};
     if (status == SXML_STATUS_OK) {
         status = sxml_tar_reader_next(tar_reader, &first);
@@ -1329,7 +1329,7 @@ SXML_NODISCARD static sxml_status sxml_bundle_format_manifest(
     const sxml_bundle_write_request *request, sxml_output_buffer *buffer) {
     const sxml_output_stream sink = sxml_output_buffer_as_output_stream(buffer);
     sxml_status status = sxml_output_stream_write(
-        sink, SXML_BYTE_VIEW_FROM_LITERAL("<bundle xmlns=\"urn:sxml:bundle:1\" version=\"1\""));
+        sink, SXML_BYTE_VIEW_FROM_LITERAL("<bundle xmlns=\"urn:sxml:fast:1\" version=\"1\""));
     if (status == SXML_STATUS_OK) {
         status = sxml_bundle_write_attribute(sink, SXML_BYTE_VIEW_FROM_LITERAL("name"),
                                              request->name);
@@ -1442,7 +1442,7 @@ sxml_status sxml_bundle_write(const sxml_bundle_write_request *request) {
                                              .downstream = tar_sink},
             &tar_writer);
     }
-    /* Write sxml-bundle.xml first so streaming readers can fail fast. */
+    /* Write fast.xml first so streaming readers can fail fast. */
     if (status == SXML_STATUS_OK) {
         status = sxml_tar_writer_write_entry(
             tar_writer,

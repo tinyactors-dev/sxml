@@ -824,12 +824,12 @@ describe('Schematron', () => {
       sheet.dispose();
 
       const mainQuery = compiler.compileQuery(
-        `let $doc := fn:doc('sxml-bundle://orders/data/order.xml')
+        `let $doc := fn:doc('fast://orders/data/order.xml')
          let $fmt := fn:transform(map {
-           'stylesheet-location': 'sxml-bundle://orders/format.xsl',
+           'stylesheet-location': 'fast://orders/format.xsl',
            'source-node': $doc
          })?output
-         let $rates := fn:json-doc('sxml-bundle://orders/data/rates.json')
+         let $rates := fn:json-doc('fast://orders/data/rates.json')
          return string($fmt) || '|TAX=' || $rates?tax`,
       );
       const xqBytes = mainQuery.save();
@@ -842,7 +842,7 @@ describe('Schematron', () => {
       const archive = compiler.writeBundle({
         compression: 'gzip',
         name: 'orders',
-        baseUri: 'sxml-bundle://orders/',
+        baseUri: 'fast://orders/',
         entrypointUri: 'main.xq',
         entrypointLanguage: 'xquery',
         entries: [
@@ -860,7 +860,7 @@ describe('Schematron', () => {
       try {
         assert.equal(inspected.info.name, 'orders');
         assert.equal(inspected.info.isCompressed, true);
-        assert.equal(inspected.info.entrypointUri, 'sxml-bundle://orders/main.xq');
+        assert.equal(inspected.info.entrypointUri, 'fast://orders/main.xq');
         assert.equal(inspected.info.entrypointLanguage, 'xquery');
         assert.equal(inspected.entries.length, 4);
         assert.equal(inspected.entries[0]?.isLoaded, false);
@@ -872,7 +872,7 @@ describe('Schematron', () => {
       // Open fully, mount on a fresh processor, load entrypoint .sxmlc, and execute!
       const bundle = sxml.openBundle(archive);
       try {
-        assert.equal(bundle.findUri('sxml-bundle://orders/main.xq'), 0);
+        assert.equal(bundle.findUri('fast://orders/main.xq'), 0);
         withProcessor((runtime) => {
           runtime.mountBundle(bundle);
           const loaded = runtime.loadQuery(bundle.readEntry(bundle.info.entrypointUri));

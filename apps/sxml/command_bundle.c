@@ -11,7 +11,7 @@
  *     `--uncompressed` is passed).
  *   - Inspect mode: `sxml bundle inspect app.fast [--format=text|json|xml]`
  *     or `sxml bundle --inspect app.fast [--format=text|json|xml]` streams
- *     ONLY `sxml-bundle.xml` without decompressing the rest of the bundle.
+ *     ONLY `fast.xml` without decompressing the rest of the bundle.
  */
 #include "cli_arguments.h"
 #include "program.h"
@@ -59,7 +59,7 @@ static const sxml_cli_option sxml_bundle_options[] = {
         .value_kind = SXML_CLI_VALUE_KIND_TEXT,
         .value_name = SXML_BYTE_VIEW_INITIALIZER("NAME"),
         .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
-        .summary = SXML_BYTE_VIEW_INITIALIZER("Bundle name recorded in sxml-bundle.xml"),
+        .summary = SXML_BYTE_VIEW_INITIALIZER("Bundle name recorded in fast.xml"),
     },
     {
         .long_name = SXML_BYTE_VIEW_INITIALIZER("base-uri"),
@@ -491,7 +491,7 @@ static sxml_status emit_inspect_report(const sxml_bundle *bundle, sxml_byte_view
     }
     if (bundle_views_equal(format, SXML_TEXT("xml"))) {
         status = sxml_output_stream_write(
-            sink, SXML_TEXT("<bundle xmlns=\"urn:sxml:bundle:1\" version=\"1\" name=\""));
+            sink, SXML_TEXT("<bundle xmlns=\"urn:sxml:fast:1\" version=\"1\" name=\""));
         if (status == SXML_STATUS_OK) {
             status = write_xml_escaped(sink, info.name);
         }

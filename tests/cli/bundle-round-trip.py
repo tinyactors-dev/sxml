@@ -27,12 +27,12 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="sxml-bundle-cli-") as tmp:
         root = pathlib.Path(tmp)
         (root / "main.xq").write_text(
-            "let $doc := fn:doc('sxml-bundle://orders/data/order.xml')\n"
+            "let $doc := fn:doc('fast://orders/data/order.xml')\n"
             "let $fmt := fn:transform(map {\n"
-            "  'stylesheet-location': 'sxml-bundle://orders/format.xsl',\n"
+            "  'stylesheet-location': 'fast://orders/format.xsl',\n"
             "  'source-node': $doc\n"
             "})?output\n"
-            "let $rates := fn:json-doc('sxml-bundle://orders/data/rates.json')\n"
+            "let $rates := fn:json-doc('fast://orders/data/rates.json')\n"
             "return string($fmt) || '|TAX=' || $rates?tax",
             encoding="utf-8",
         )
@@ -63,7 +63,7 @@ def main() -> int:
         run([
             sxml, "bundle",
             "--name=orders",
-            "--base-uri=sxml-bundle://orders/",
+            "--base-uri=fast://orders/",
             "--entrypoint=main.xq",
             "--exi",
             f"--entry=main.xq={root / 'main.xq'}",
@@ -77,13 +77,13 @@ def main() -> int:
         # Verify compressed default is a valid POSIX ustar+gzip container under the hood with manifest first!
         with tarfile.open(bundle_fast, mode="r:gz") as archive:
             names = archive.getnames()
-            assert names[0] == "sxml-bundle.xml", f"expected manifest first, got {names}"
+            assert names[0] == "fast.xml", f"expected manifest first, got {names}"
             assert len(names) == 6, f"expected 6 entries, got {names}"
 
         # Inspect in text, json, and xml formats.
         text_inspect = run([sxml, "bundle", "inspect", str(bundle_fast)]).stdout
         assert "bundle: orders (compressed)" in text_inspect
-        assert "sxml-bundle://orders/main.xq" in text_inspect
+        assert "fast://orders/main.xq" in text_inspect
 
         json_inspect = json.loads(
             run([sxml, "bundle", "inspect", str(bundle_fast), "--format=json"]).stdout
@@ -94,7 +94,7 @@ def main() -> int:
         assert len(json_inspect["entries"]) == 5
 
         xml_inspect = run([sxml, "bundle", "inspect", str(bundle_fast), "--format=xml"]).stdout
-        assert 'xmlns="urn:sxml:bundle:1"' in xml_inspect
+        assert 'xmlns="urn:sxml:fast:1"' in xml_inspect
 
         # Execute entrypoint via `sxml run`!
         run_out = run([sxml, "run", "--method=text", str(bundle_fast)]).stdout.strip()
@@ -103,7 +103,7 @@ def main() -> int:
         # Execute Schematron entry against external input XML via `sxml run --entry=...`!
         svrl_out = run([
             sxml, "run",
-            "--entry=sxml-bundle://orders/validate.sch",
+            "--entry=fast://orders/validate.sch",
             str(bundle_fast),
             str(order_path),
         ]).stdout
@@ -114,7 +114,7 @@ def main() -> int:
         run([
             sxml, "bundle",
             "--name=orders",
-            "--base-uri=sxml-bundle://orders/",
+            "--base-uri=fast://orders/",
             "--entrypoint=main.xq",
             "--uncompressed",
             f"--entry=main.xq={root / 'main.xq'}",
@@ -144,7 +144,7 @@ def main() -> int:
         run([
             sxml, "bundle",
             "--name=orders",
-            "--base-uri=sxml-bundle://orders/",
+            "--base-uri=fast://orders/",
             "--entrypoint=main.xq",
             "--exi",
             "--executable",
@@ -170,7 +170,7 @@ def main() -> int:
         c_app_vm = run([
             sxml, "bundle",
             "--name=orders",
-            "--base-uri=sxml-bundle://orders/",
+            "--base-uri=fast://orders/",
             "--entrypoint=main.xq",
             "--exi",
             "--format=c-app",
@@ -187,7 +187,7 @@ def main() -> int:
         c_app_full = run([
             sxml, "bundle",
             "--name=orders",
-            "--base-uri=sxml-bundle://orders/",
+            "--base-uri=fast://orders/",
             "--entrypoint=main.xq",
             "--exi",
             "--format=c-app",
@@ -207,7 +207,7 @@ def main() -> int:
             run([
                 sxml, "bundle",
                 "--name=orders",
-                "--base-uri=sxml-bundle://orders/",
+                "--base-uri=fast://orders/",
                 "--entrypoint=main.xq",
                 "--exi",
                 "--uncompressed",
@@ -225,7 +225,7 @@ def main() -> int:
             run([
                 sxml, "bundle",
                 "--name=orders",
-                "--base-uri=sxml-bundle://orders/",
+                "--base-uri=fast://orders/",
                 "--entrypoint=main.xq",
                 "--exi",
                 "--format=exe",

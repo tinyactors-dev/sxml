@@ -966,7 +966,7 @@
       ],
       "closes": "sxml_host_bundle_destroy",
       "outlivedBy": [],
-      "summary": "An immutable multi-language SXML application bundle (.fast) whose first entry is sxml-bundle.xml. Safe to read and mount concurrently across processors."
+      "summary": "An immutable multi-language SXML application bundle (.fast) whose first entry is fast.xml. Safe to read and mount concurrently across processors."
     }
   ],
   "operations": [

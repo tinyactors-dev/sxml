@@ -4,8 +4,8 @@
  * Multi-language SXML application bundles (docs/BUNDLES.md):
  *
  * A bundle is a standard POSIX ustar tar archive (optionally gzip-compressed,
- * auto-detected on read) whose first entry is `sxml-bundle.xml` (namespace
- * `urn:sxml:bundle:1`). It packages precompiled `.sxmlc` programs (XPath 4.0,
+ * auto-detected on read) whose first entry is `fast.xml` (namespace
+ * `urn:sxml:fast:1`). It packages precompiled `.sxmlc` programs (XPath 4.0,
  * XQuery 4.0, XSLT 4.0, ISO Schematron) alongside data documents (XML, EXI,
  * JSON, text, binary, schemas) keyed by logical URI, and mounts directly as an
  * `sxml_resource_resolver`.
@@ -32,7 +32,7 @@ extern "C" {
 typedef struct sxml_bundle sxml_bundle;
 typedef struct sxml_bundle_resolver sxml_bundle_resolver;
 
-/* Logical role of an entry in a bundle (matches sxml-bundle.xml @kind). */
+/* Logical role of an entry in a bundle (matches fast.xml @kind). */
 typedef enum sxml_bundle_entry_kind {
     SXML_BUNDLE_ENTRY_KIND_NONE = 0,
     SXML_BUNDLE_ENTRY_KIND_XPATH = 1,
@@ -50,7 +50,7 @@ typedef enum sxml_bundle_entry_kind {
     SXML_BUNDLE_ENTRY_KIND_LOCALE_DATA = 13,
 } sxml_bundle_entry_kind;
 
-/* Payload encoding of an entry (matches sxml-bundle.xml @encoding). */
+/* Payload encoding of an entry (matches fast.xml @encoding). */
 typedef enum sxml_bundle_entry_encoding {
     SXML_BUNDLE_ENTRY_ENCODING_RAW = 0,
     SXML_BUNDLE_ENTRY_ENCODING_SXMLC = 1,
@@ -76,7 +76,7 @@ typedef struct sxml_bundle_entry_info {
     uint32_t is_loaded;
 } sxml_bundle_entry_info;
 
-/* Top-level metadata read from `sxml-bundle.xml`. */
+/* Top-level metadata read from `fast.xml`. */
 typedef struct sxml_bundle_info {
     sxml_byte_view name;
     sxml_byte_view base_uri;
@@ -112,7 +112,7 @@ typedef struct sxml_bundle_open_request {
 } sxml_bundle_open_request;
 
 /*
- * Reads ONLY `sxml-bundle.xml` (the first entry of the tar / tar.gz stream)
+ * Reads ONLY `fast.xml` (the first entry of the tar / tar.gz stream)
  * and stops immediately without inflating or consuming the rest of the archive.
  * All entries in the returned bundle have `is_loaded == 0`.
  */
@@ -120,7 +120,7 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_inspect(
     const sxml_bundle_open_request *request, sxml_bundle **bundle);
 
 /*
- * Opens a `.tar` or `.tar.gz` bundle (auto-detected), parses `sxml-bundle.xml`,
+ * Opens a `.tar` or `.tar.gz` bundle (auto-detected), parses `fast.xml`,
  * and loads every entry accepted by request->filter (all entries when NULL).
  */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_open(
@@ -192,7 +192,7 @@ typedef struct sxml_bundle_write_request {
 } sxml_bundle_write_request;
 
 /*
- * Streams `sxml-bundle.xml` followed by each entry directly into
+ * Streams `fast.xml` followed by each entry directly into
  * request->output_stream as POSIX ustar tar (optionally gzip-compressed).
  */
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_bundle_write(

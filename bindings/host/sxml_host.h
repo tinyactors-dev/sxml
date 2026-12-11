@@ -832,7 +832,7 @@ uint32_t sxml_host_schematron_disassemble(sxml_host_schematron *schematron,
 typedef struct sxml_host_bundle sxml_host_bundle;
 
 typedef struct sxml_host_bundle_open_options {
-    /* Nonzero reads ONLY sxml-bundle.xml without inflating or loading payloads. */
+    /* Nonzero reads ONLY fast.xml without inflating or loading payloads. */
     uint32_t inspect_only;
     /* Maximum total uncompressed bytes; 0 uses the library default (256 MiB). */
     uint32_t maximum_uncompressed_byte_count;

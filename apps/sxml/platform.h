@@ -147,7 +147,7 @@ sxml_cli_process_runner sxml_platform_process_runner(void);
 
 /*
  * Returns 1 when path names a readable regular file whose leading bytes look
- * like a `.fast` bundle (shebang `#!`, gzip `0x1F 0x8B`, or `sxml-bundle.xml`
+ * like a `.fast` bundle (shebang `#!`, gzip `0x1F 0x8B`, or `fast.xml`
  * tar header), and 0 otherwise.
  */
 uint32_t sxml_platform_probe_bundle_file(sxml_byte_view path);

@@ -2,7 +2,7 @@
 import Foundation
 internal import CSxmlHost
 
-/// Top-level metadata read from `sxml-bundle.xml` inside a `.fast` bundle.
+/// Top-level metadata read from `fast.xml` inside a `.fast` bundle.
 public struct SxmlBundleInfo: Sendable, Equatable {
     public let name: String
     public let baseURI: String
@@ -194,7 +194,7 @@ public final class SxmlBundle: @unchecked Sendable {
 }
 
 extension Sxml {
-    /// Reads only `sxml-bundle.xml` from a `.fast` bundle without loading payloads.
+    /// Reads only `fast.xml` from a `.fast` bundle without loading payloads.
     public static func inspectBundle(_ archive: [UInt8]) throws -> SxmlBundle {
         try openBundleInternal(archive, inspectOnly: true, maximumUncompressedByteCount: 0)
     }

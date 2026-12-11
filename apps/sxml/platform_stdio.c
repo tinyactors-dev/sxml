@@ -302,8 +302,8 @@ uint32_t sxml_platform_probe_bundle_file(sxml_byte_view path) {
     if (read_count >= 2U && header[0] == 0x1FU && header[1] == 0x8BU) {
         return 1U;
     }
-    static const char manifest_prefix[] = "sxml-bundle.xml";
-    if (read_count >= 15U && memcmp(header, manifest_prefix, 15U) == 0) {
+    static const char manifest_prefix[9] = "fast.xml";
+    if (read_count >= 9U && memcmp(header, manifest_prefix, 9U) == 0) {
         return 1U;
     }
     return 0U;

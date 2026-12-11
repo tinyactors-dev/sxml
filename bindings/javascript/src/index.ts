@@ -637,7 +637,7 @@ export interface ProgramInfo {
   featuresFingerprint: bigint;
 }
 
-/** Top-level metadata read from `sxml-bundle.xml` inside a `.fast` bundle. */
+/** Top-level metadata read from `fast.xml` inside a `.fast` bundle. */
 export interface BundleInfo {
   name: string;
   baseUri: string;
@@ -1232,7 +1232,7 @@ export class Sxml {
     }
   }
 
-  /** Reads only `sxml-bundle.xml` from a `.fast` bundle without loading payloads. */
+  /** Reads only `fast.xml` from a `.fast` bundle without loading payloads. */
   inspectBundle(archive: Uint8Array): Bundle {
     const processor = this.createProcessor();
     try {
@@ -1956,7 +1956,7 @@ export class Processor {
     }
   }
 
-  /** Reads only `sxml-bundle.xml` from a `.fast` bundle without loading payloads. */
+  /** Reads only `fast.xml` from a `.fast` bundle without loading payloads. */
   inspectBundle(archive: Uint8Array): Bundle {
     return this.openBundleInternal(archive, true);
   }

@@ -8,7 +8,7 @@ portable, self-contained file.
 
 Under the hood, a `.fast` file is a POSIX `ustar` archive (gzip-compressed by
 default, or uncompressed when requested for zero-copy `mmap` or embedded C
-arrays) whose first entry is `sxml-bundle.xml` — much like `.jar` is a ZIP
+arrays) whose first entry is `fast.xml` — much like `.jar` is a ZIP
 archive under the hood. The underlying `tar` + `gzip` framing is an
 implementation detail and is not surfaced in the CLI or user-facing APIs.
 
@@ -40,8 +40,8 @@ static data assets:
    `.fast` is the default, giving cross-file DEFLATE compression across shared
    URIs, type names, and XML boilerplate; `--uncompressed` keeps every entry
    payload 512-byte aligned for zero-copy `mmap` and embedded C/WASM views.
-2. **Manifest first (`sxml-bundle.xml`).**
-   The first tar entry is always `sxml-bundle.xml`. Placing it first means a
+2. **Manifest first (`fast.xml`).**
+   The first tar entry is always `fast.xml`. Placing it first means a
    streaming reader sees the full URI map, entrypoint declaration, entry kinds,
    and required optional features after inflating only the first few kilobytes —
    enabling fail-fast compatibility checks, streaming inspection without reading
@@ -73,7 +73,7 @@ entries (manifest + .sxmlc + EXI/XML/JSON/text)
   -> sxml_output_stream     (file, stdout, memory buffer, WASM chunk callback, OutputStream)
 ```
 
-No seeking is required: `sxml_bundle_write` emits `sxml-bundle.xml` first, then
+No seeking is required: `sxml_bundle_write` emits `fast.xml` first, then
 each entry's header and payload bytes directly into the sink.
 
 ### Read pipeline (streaming pull over `sxml_byte_reader`)
@@ -82,8 +82,8 @@ each entry's header and payload bytes directly into the sink.
 sxml_byte_reader            (file, stdin, byte view, HTTP chunk stream, InputStream)
   -> sxml_auto_gzip_reader  (peeks 2 bytes: passes through raw .tar or wraps in sxml_gzip_reader)
   -> sxml_tar_reader        (yields {path, byte_count, entry_reader} one entry at a time)
-  -> sxml_bundle_inspect    (reads entry #1 sxml-bundle.xml and stops immediately)
-  -> sxml_bundle_open       (reads sxml-bundle.xml, retains kept entries, skips unwanted entries)
+  -> sxml_bundle_inspect    (reads entry #1 fast.xml and stops immediately)
+  -> sxml_bundle_open       (reads fast.xml, retains kept entries, skips unwanted entries)
 ```
 
 For an uncompressed `.tar` opened from a borrowed `sxml_byte_view`, `sxml_bundle`
@@ -151,13 +151,13 @@ Both the existing whole-buffer `sxml_inflate` and `sxml_deflate` remain intact
 for EXI and share the exact same Huffman/LZ77 tables and RFC 1951 validation
 rules.
 
-## Manifest format (`sxml-bundle.xml`)
+## Manifest format (`fast.xml`)
 
-Every bundle starts with a UTF-8 XML entry named `sxml-bundle.xml` in namespace
-`urn:sxml:bundle:1`:
+Every bundle starts with a UTF-8 XML entry named `fast.xml` in namespace
+`urn:sxml:fast:1`:
 
 ```xml
-<bundle xmlns="urn:sxml:bundle:1" version="1" name="orders-app" base-uri="urn:app:">
+<bundle xmlns="urn:sxml:fast:1" version="1" name="orders-app" base-uri="urn:app:">
   <entrypoint uri="urn:app:main.xq" language="xquery"/>
   <requires feature="xslt-transform"/>
   <requires feature="exi"/>
@@ -190,7 +190,7 @@ The same XML schema can also be used as an authoring input to `sxml bundle`:
 entries with `source="..."` point to source files on disk, and `sxml bundle`
 compiles `.xpath`/`.xq`/`.xsl`/`.sch` into `.sxmlc` (and optionally encodes
 `kind="xml"` entries to EXI when `--exi` or `encoding="exi"` is set), writes the
-rewritten `sxml-bundle.xml` first, and streams the compiled payloads into a
+rewritten `fast.xml` first, and streams the compiled payloads into a
 `.fast` file (compressed by default, or uncompressed with `--uncompressed`, or
 emitted as a C byte array with `--format=c`).
 
@@ -215,7 +215,7 @@ Because both hooks sit inside core's resolver intake, they work identically for
 
 ### C API (`include/sxml/bundle.h`)
 
-- `sxml_bundle_inspect(request, info)` — reads only `sxml-bundle.xml` from a
+- `sxml_bundle_inspect(request, info)` — reads only `fast.xml` from a
   `sxml_byte_view` or `sxml_byte_reader` (auto-detecting compressed vs
   uncompressed `.fast` streams)
   and stops immediately; returns bundle name, entrypoint URI/language, required
@@ -264,7 +264,7 @@ before the bundle stream and marks the output file `0755`:
 - **Direct kernel execution:** Running `./app.fast invoice.xml` invokes
   `sxml ./app.fast invoice.xml`. In `apps/sxml/main.c`, when `argv[1]` is not a
   built-in command or option and probes as a bundle file (leading `#!`, gzip
-  `0x1F 0x8B`, or `sxml-bundle.xml` header), `sxml` prepends `run` before CLI
+  `0x1F 0x8B`, or `fast.xml` header), `sxml` prepends `run` before CLI
   dispatch. This avoids GNU-only `env -S` and works identically on Linux,
   macOS, and BSD.
 - **Transparent to every reader:** `sxml_bundle_open` and `sxml_bundle_inspect`

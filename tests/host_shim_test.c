@@ -1000,7 +1000,7 @@ static void test_bundle_write_inspect_open_mount(sxml_test_state *state) {
             &(sxml_host_bundle_write_request){
                 .compression = SXML_BUNDLE_COMPRESSION_GZIP,
                 .name = SXML_BYTE_VIEW_FROM_LITERAL("host-app"),
-                .base_uri = SXML_BYTE_VIEW_FROM_LITERAL("sxml-bundle://host-app/"),
+                .base_uri = SXML_BYTE_VIEW_FROM_LITERAL("fast://host-app/"),
                 .entrypoint_uri = SXML_BYTE_VIEW_FROM_LITERAL("fmt.xsl"),
                 .entrypoint_language = SXML_PROGRAM_LANGUAGE_XSLT,
                 .entries = entries,
@@ -1038,8 +1038,8 @@ static void test_bundle_write_inspect_open_mount(sxml_test_state *state) {
         &(sxml_host_query_compile_request){
             .query_text = SXML_BYTE_VIEW_FROM_LITERAL(
                 "string(fn:transform(map {"
-                "  'stylesheet-location': 'sxml-bundle://host-app/fmt.xsl',"
-                "  'source-node': fn:doc('sxml-bundle://host-app/data/order.xml')"
+                "  'stylesheet-location': 'fast://host-app/fmt.xsl',"
+                "  'source-node': fn:doc('fast://host-app/data/order.xml')"
                 "})?output)")});
     SXML_TEST_EXPECT(state, query != NULL);
     sxml_host_value *result =

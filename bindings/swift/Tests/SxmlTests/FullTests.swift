@@ -736,12 +736,12 @@ struct FullMemoryTests {
 
         let mainQuery = try compiler.compileQuery(
             """
-            let $doc := fn:doc('sxml-bundle://orders/data/order.xml')
+            let $doc := fn:doc('fast://orders/data/order.xml')
             let $fmt := fn:transform(map {
-              'stylesheet-location': 'sxml-bundle://orders/format.xsl',
+              'stylesheet-location': 'fast://orders/format.xsl',
               'source-node': $doc
             })?output
-            let $rates := fn:json-doc('sxml-bundle://orders/data/rates.json')
+            let $rates := fn:json-doc('fast://orders/data/rates.json')
             return string($fmt) || '|TAX=' || $rates?tax
             """)
         let xqBytes = try mainQuery.save()
@@ -753,7 +753,7 @@ struct FullMemoryTests {
         let archive = try compiler.writeBundle(SxmlBundleWriteRequest(
             compression: .gzip,
             name: "orders",
-            baseURI: "sxml-bundle://orders/",
+            baseURI: "fast://orders/",
             entrypointURI: "main.xq",
             entrypointLanguage: .xquery,
             entries: [
@@ -768,14 +768,14 @@ struct FullMemoryTests {
         let inspected = try Sxml.inspectBundle(archive)
         #expect(inspected.info.name == "orders")
         #expect(inspected.info.isCompressed == true)
-        #expect(inspected.info.entrypointURI == "sxml-bundle://orders/main.xq")
+        #expect(inspected.info.entrypointURI == "fast://orders/main.xq")
         #expect(inspected.info.entrypointLanguage == .xquery)
         #expect(inspected.entries.count == 4)
         #expect(inspected.entries[0].isLoaded == false)
         #expect(throws: SxmlError.self) { _ = try inspected.readEntry(at: 0) }
 
         let bundle = try Sxml.openBundle(archive)
-        #expect(bundle.findURI("sxml-bundle://orders/main.xq") == 0)
+        #expect(bundle.findURI("fast://orders/main.xq") == 0)
 
         let runtime = try Processor()
         try runtime.mountBundle(bundle)
