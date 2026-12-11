@@ -881,6 +881,24 @@ describe('Schematron', () => {
           result.dispose();
           loaded.dispose();
           runtime.mountBundle(null);
+
+          // One-line runBundle on both an opened Bundle and raw .fast bytes (including explicit XSLT entry).
+          const viaBundle = runtime.runBundle(bundle);
+          assert.equal(viaBundle.serialize(), '"42:100|TAX=0.19"');
+          viaBundle.dispose();
+
+          const viaBytes = runtime.runBundle(archive);
+          assert.equal(viaBytes.serialize(), '"42:100|TAX=0.19"');
+          viaBytes.dispose();
+
+          const orderDoc = runtime.parse('<order id="9"><item price="55"/></order>');
+          const viaXslt = runtime.runBundle(bundle, {
+            entryUri: 'fast://orders/format.xsl',
+            context: orderDoc,
+          });
+          assert.equal(viaXslt.serialize(), '<out>9:55</out>');
+          viaXslt.dispose();
+          orderDoc.dispose();
         });
       } finally {
         bundle.dispose();

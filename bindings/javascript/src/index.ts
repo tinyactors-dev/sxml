@@ -688,6 +688,16 @@ export interface BundleWriteRequest {
   entries: readonly BundleWriteEntry[];
 }
 
+/** Options for executing an entry from a `.fast` SXML application bundle. */
+export interface BundleRunOptions {
+  /** Logical entry URI to execute; defaults to `bundle.info.entrypointUri`. */
+  entryUri?: string;
+  /** Context item (for XPath/XQuery) or source document / initial match selection (for XSLT). */
+  context?: XdmInput;
+  /** External variables (XPath/XQuery) or stylesheet parameters (XSLT). */
+  variables?: Record<string, XdmInput>;
+}
+
 /** Options for disassembling a compiled program's linear register bytecode. */
 export interface DisassembleOptions {
   /** Output format: `'text'` (default), `'json'`, or `'xml'`. */
@@ -2072,6 +2082,93 @@ export class Processor {
     const status = state.module.exports.sxml_javascript_processor_mount_bundle(state.address, handle);
     if (status !== status_ok) {
       throw this.failure();
+    }
+  }
+
+  /**
+   * Mounts `bundle` (or opens raw `.fast` bytes), executes its entrypoint (or
+   * `options.entryUri`), and returns the resulting XDM `Value`. Supports XPath,
+   * XQuery, and XSLT entrypoints; for Schematron validation, mount the bundle
+   * and call `loadSchematron(bundle.readEntry(uri))`.
+   */
+  runBundle(bundle: Bundle | Uint8Array, options: BundleRunOptions = {}): Value {
+    const owned = bundle instanceof Uint8Array;
+    const opened = owned ? this.openBundle(bundle) : bundle;
+    try {
+      const targetUri = options.entryUri ?? opened.info.entrypointUri;
+      if (targetUri.length === 0) {
+        throw new Error('sxml: bundle has no entrypoint URI; pass options.entryUri');
+      }
+      const entryIndex = opened.findUri(targetUri);
+      if (entryIndex < 0) {
+        throw new RangeError(`sxml: bundle entry not found: ${targetUri}`);
+      }
+      const entry = opened.entries[entryIndex]!;
+      const payload = opened.readEntry(entryIndex);
+      const language: ProgramLanguage =
+        options.entryUri === undefined && opened.info.entrypointLanguage !== 'none'
+          ? opened.info.entrypointLanguage
+          : entry.kind === 'xpath' || entry.kind === 'xquery' || entry.kind === 'xslt' || entry.kind === 'schematron'
+            ? entry.kind
+            : 'none';
+      this.mountBundle(opened);
+      try {
+        if (language === 'xquery') {
+          const query =
+            entry.encoding === 'sxmlc'
+              ? this.loadQuery(payload)
+              : this.compileQuery(decoder.decode(payload), { baseUri: entry.uri });
+          try {
+            return query.evaluate({ context: options.context, variables: options.variables });
+          } finally {
+            query.dispose();
+          }
+        }
+        if (language === 'xpath') {
+          const expression =
+            entry.encoding === 'sxmlc'
+              ? this.loadExpression(payload)
+              : this.compile(decoder.decode(payload), { baseUri: entry.uri });
+          try {
+            return expression.evaluate({ context: options.context, variables: options.variables });
+          } finally {
+            expression.dispose();
+          }
+        }
+        if (language === 'xslt') {
+          const stylesheet =
+            entry.encoding === 'sxmlc'
+              ? this.loadStylesheet(payload)
+              : this.compileStylesheet(payload, { baseUri: entry.uri });
+          try {
+            const transformed = stylesheet.transform({
+              source: options.context,
+              parameters: options.variables,
+              delivery: 'raw',
+            });
+            for (const doc of transformed.resultDocuments) {
+              doc.value?.dispose();
+            }
+            if (transformed.value !== undefined) {
+              return transformed.value;
+            }
+            return this.value([]);
+          } finally {
+            stylesheet.dispose();
+          }
+        }
+        throw new Error(
+          language === 'schematron'
+            ? 'sxml: Schematron bundle entries return a validation report; use mountBundle + loadSchematron'
+            : `sxml: bundle entry '${targetUri}' is not a runnable XPath, XQuery, or XSLT program`,
+        );
+      } finally {
+        this.mountBundle(null);
+      }
+    } finally {
+      if (owned) {
+        opened.dispose();
+      }
     }
   }
 

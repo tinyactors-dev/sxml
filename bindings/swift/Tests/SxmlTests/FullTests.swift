@@ -783,5 +783,15 @@ struct FullMemoryTests {
         let result = try loaded.evaluate()
         #expect(try result.serialize() == "\"42:100|TAX=0.19\"")
         try runtime.mountBundle(nil)
+
+        // One-line runBundle on both an opened SxmlBundle and raw .fast bytes.
+        let viaBundle = try runtime.runBundle(bundle)
+        #expect(try viaBundle.serialize() == "\"42:100|TAX=0.19\"")
+        let viaBytes = try runtime.runBundle(archive)
+        #expect(try viaBytes.serialize() == "\"42:100|TAX=0.19\"")
+        let xsltInputDoc = try runtime.parse("<order id=\"9\"><item price=\"55\"/></order>")
+        let viaXslt = try runtime.runBundle(
+            bundle, entryURI: "fast://orders/format.xsl", context: xsltInputDoc)
+        #expect(try viaXslt.serialize() == "<out>9:55</out>")
     }
 }

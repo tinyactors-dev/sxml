@@ -211,6 +211,124 @@ fun Processor.mountBundle(bundle: Bundle?): Unit = synchronized(state) {
     }
 }
 
+private fun bundleException(status: Status, description: String): SxmlException =
+    SxmlException(
+        status = status,
+        code = "",
+        codeNamespaceUri = "",
+        codeLocalName = "",
+        description = description,
+        sourceName = "",
+        lineNumber = 0,
+        columnNumber = 0,
+    )
+
+/**
+ * Mounts [bundle], runs its entrypoint (or [entryUri]), and returns the resulting XDM [Value].
+ * Supports XPath, XQuery, and XSLT entries; for Schematron validation, mount the bundle and
+ * call [loadSchematron].
+ */
+fun Processor.runBundle(
+    bundle: Bundle,
+    entryUri: String? = null,
+    context: Any? = null,
+    variables: Map<String, Any?> = emptyMap(),
+): Value {
+    val targetUri = entryUri ?: bundle.info.entrypointUri
+    if (targetUri.isEmpty()) {
+        throw bundleException(
+            Status.INVALID_ARGUMENT,
+            "bundle has no entrypoint URI; pass entryUri",
+        )
+    }
+    val index = bundle.findUri(targetUri)
+        ?: throw bundleException(
+            Status.INDEX_OUT_OF_RANGE,
+            "bundle URI not found: $targetUri",
+        )
+    val entry = bundle.entries[index]
+    val payload = bundle.readEntry(index)
+    val language =
+        if (entryUri == null && bundle.info.entrypointLanguage != ProgramLanguage.NONE) {
+            bundle.info.entrypointLanguage
+        } else {
+            when (entry.kind) {
+                BundleEntryKind.XPATH -> ProgramLanguage.XPATH
+                BundleEntryKind.XQUERY -> ProgramLanguage.XQUERY
+                BundleEntryKind.XSLT -> ProgramLanguage.XSLT
+                BundleEntryKind.SCHEMATRON -> ProgramLanguage.SCHEMATRON
+                else -> ProgramLanguage.NONE
+            }
+        }
+
+    mountBundle(bundle)
+    try {
+        return when (language) {
+            ProgramLanguage.XQUERY -> {
+                val query =
+                    if (entry.encoding == BundleEntryEncoding.SXMLC) {
+                        loadQuery(payload)
+                    } else {
+                        compileQuery(payload.decodeToString(), baseUri = entry.uri)
+                    }
+                query.use { it.evaluate(context = context, variables = variables) }
+            }
+            ProgramLanguage.XPATH -> {
+                val expression =
+                    if (entry.encoding == BundleEntryEncoding.SXMLC) {
+                        loadExpression(payload)
+                    } else {
+                        compile(payload.decodeToString(), baseUri = entry.uri)
+                    }
+                expression.use { it.evaluate(context = context, variables = variables) }
+            }
+            ProgramLanguage.XSLT -> {
+                val stylesheet =
+                    if (entry.encoding == BundleEntryEncoding.SXMLC) {
+                        loadStylesheet(payload)
+                    } else {
+                        compileStylesheet(payload, baseUri = entry.uri)
+                    }
+                stylesheet.use { sheet ->
+                    val transformed =
+                        sheet.transform(
+                            source = context,
+                            parameters = variables,
+                            delivery = ResultDelivery.RAW,
+                        )
+                    for (document in transformed.resultDocuments) {
+                        document.value?.close()
+                    }
+                    transformed.value ?: value(emptyList<Any?>())
+                }
+            }
+            ProgramLanguage.SCHEMATRON ->
+                throw bundleException(
+                    Status.INVALID_ARGUMENT,
+                    "Schematron bundle entries return a validation report; use mountBundle + loadSchematron",
+                )
+            ProgramLanguage.NONE ->
+                throw bundleException(
+                    Status.INVALID_ARGUMENT,
+                    "bundle entry '$targetUri' is not a runnable XPath, XQuery, or XSLT program",
+                )
+        }
+    } finally {
+        mountBundle(null)
+    }
+}
+
+/** Opens raw `.fast` bytes and runs the bundle's entrypoint (or [entryUri]). */
+fun Processor.runBundle(
+    archive: ByteArray,
+    entryUri: String? = null,
+    context: Any? = null,
+    variables: Map<String, Any?> = emptyMap(),
+): Value =
+    Sxml.openBundle(archive).use { bundle ->
+        runBundle(bundle, entryUri = entryUri, context = context, variables = variables)
+    }
+
 /** Packages entries into a `.fast` SXML application bundle. */
 fun Processor.writeBundle(request: BundleWriteRequest): ByteArray = synchronized(state) {
     state.enter()

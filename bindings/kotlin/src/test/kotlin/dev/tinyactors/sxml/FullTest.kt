@@ -705,6 +705,14 @@ val fullSuites = listOf(
                         val output = loadedMain.evaluate().use { loadedMain.serialize(it) }
                         assertEquals("<invoice total=\"42\"/>", output)
                         runner.mountBundle(null)
+
+                        // One-line runBundle on both an opened Bundle and raw .fast bytes.
+                        runner.runBundle(bundle).use { value ->
+                            assertEquals("<invoice total=\"42\"/>", value.serialize())
+                        }
+                        runner.runBundle(archive).use { value ->
+                            assertEquals("<invoice total=\"42\"/>", value.serialize())
+                        }
                     }
                 } finally {
                     closeChecked(runner)

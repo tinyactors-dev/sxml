@@ -235,6 +235,83 @@ extension Processor {
         }
     }
 
+    /// Mounts `bundle`, runs its entrypoint (or `entryURI`), and returns the resulting XDM `Value`.
+    /// Supports XPath, XQuery, and XSLT entries; for Schematron, call `mountBundle` + `loadSchematron`.
+    public func runBundle(_ bundle: SxmlBundle, entryURI: String? = nil,
+                          context: (any XdmInput)? = nil,
+                          variables: [String: (any XdmInput)?] = [:]) throws -> Value
+    {
+        let targetURI = entryURI ?? bundle.info.entrypointURI
+        guard !targetURI.isEmpty else {
+            throw bundleError(SXML_STATUS_INVALID_ARGUMENT.rawValue,
+                              "bundle has no entrypoint URI; pass entryURI")
+        }
+        guard let index = bundle.findURI(targetURI) else {
+            throw bundleError(SXML_STATUS_INDEX_OUT_OF_RANGE.rawValue,
+                              "bundle URI not found: \(targetURI)")
+        }
+        let entry = bundle.entries[index]
+        let payload = try bundle.readEntry(at: index)
+        let language: ProgramLanguage
+        if entryURI == nil && bundle.info.entrypointLanguage != .none {
+            language = bundle.info.entrypointLanguage
+        } else {
+            switch entry.kind {
+            case .xpath: language = .xpath
+            case .xquery: language = .xquery
+            case .xslt: language = .xslt
+            case .schematron: language = .schematron
+            default: language = .none
+            }
+        }
+
+        try mountBundle(bundle)
+        defer { try? mountBundle(nil) }
+
+        switch language {
+        case .xquery:
+            let query: XQuery =
+                entry.encoding == .sxmlc
+                ? try loadQuery(payload)
+                : try compileQuery(String(decoding: payload, as: UTF8.self), baseURI: entry.uri)
+            return try query.evaluate(context: context, variables: variables)
+        case .xpath:
+            let expression: XPathExpression =
+                entry.encoding == .sxmlc
+                ? try loadExpression(payload)
+                : try compile(String(decoding: payload, as: UTF8.self), baseURI: entry.uri)
+            return try expression.evaluate(context: context, variables: variables)
+        case .xslt:
+            let sheet: Stylesheet =
+                entry.encoding == .sxmlc
+                ? try loadStylesheet(payload)
+                : try compileStylesheet(payload, baseURI: entry.uri)
+            let transformed = try sheet.transform(
+                source: context, parameters: variables, delivery: .raw)
+            if let value = transformed.value {
+                return value
+            }
+            return try value([] as [(any XdmInput)?])
+        case .schematron:
+            throw bundleError(
+                SXML_STATUS_INVALID_ARGUMENT.rawValue,
+                "Schematron bundle entries return a validation report; use mountBundle + loadSchematron")
+        case .none:
+            throw bundleError(
+                SXML_STATUS_INVALID_ARGUMENT.rawValue,
+                "bundle entry '\(targetURI)' is not a runnable XPath, XQuery, or XSLT program")
+        }
+    }
+
+    /// Opens raw `.fast` bytes and runs the bundle's entrypoint (or `entryURI`).
+    public func runBundle(_ archive: [UInt8], entryURI: String? = nil,
+                          context: (any XdmInput)? = nil,
+                          variables: [String: (any XdmInput)?] = [:]) throws -> Value
+    {
+        let bundle = try Sxml.openBundle(archive)
+        return try runBundle(bundle, entryURI: entryURI, context: context, variables: variables)
+    }
+
     /// Packages entries into a `.fast` SXML application bundle.
     public func writeBundle(_ request: SxmlBundleWriteRequest) throws -> [UInt8] {
         try enter()
