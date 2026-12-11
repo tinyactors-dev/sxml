@@ -326,6 +326,31 @@ uint32_t sxml_platform_environment_flag(sxml_byte_view name) {
     return 1U;
 }
 
+sxml_status sxml_platform_make_executable(sxml_byte_view path) {
+    if (path.byte_count == 0U || path.byte_count >= SXML_PLATFORM_PATH_CAPACITY) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    char path_text[SXML_PLATFORM_PATH_CAPACITY];
+    memcpy(path_text, path.bytes, path.byte_count);
+    path_text[path.byte_count] = '\0';
+#if !defined(_WIN32) && !defined(__wasi__)
+    if (chmod(path_text, 0755) != 0) {
+        return SXML_STATUS_INPUT_OUTPUT_FAILED;
+    }
+#endif
+    return SXML_STATUS_OK;
+}
+
+sxml_status sxml_platform_remove_file(sxml_byte_view path) {
+    if (path.byte_count == 0U || path.byte_count >= SXML_PLATFORM_PATH_CAPACITY) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    char path_text[SXML_PLATFORM_PATH_CAPACITY];
+    memcpy(path_text, path.bytes, path.byte_count);
+    path_text[path.byte_count] = '\0';
+    return remove(path_text) == 0 ? SXML_STATUS_OK : SXML_STATUS_INPUT_OUTPUT_FAILED;
+}
+
 static sxml_status sxml_platform_op_make_executable(void *state, sxml_byte_view path) {
     (void)state;
     return sxml_platform_make_executable(path);

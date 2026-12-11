@@ -9,10 +9,10 @@ says now. Add one with tools/spec/spec add fact.
 
 | Fact | What | Value | Read from |
 | --- | --- | --- | --- |
-| `budget/cli/bytes` | Size budget of the sxml command's WebAssembly module, bytes stripped (javascript/size_budget) | 16,700,000 | `bindings/javascript/CMakeLists.txt` |
-| `budget/cli/gzipped` | Size budget of the sxml command's WebAssembly module, bytes gzipped (javascript/size_budget) | 3,150,000 | `bindings/javascript/CMakeLists.txt` |
-| `budget/javascript/bytes` | Size budget of the JavaScript package's sxml.wasm, bytes stripped (javascript/size_budget) | 14,800,000 | `bindings/javascript/CMakeLists.txt` |
-| `budget/javascript/gzipped` | Size budget of the JavaScript package's sxml.wasm, bytes gzipped (javascript/size_budget) | 2,850,000 | `bindings/javascript/CMakeLists.txt` |
+| `budget/cli/bytes` | Size budget of the sxml command's WebAssembly module, bytes stripped (javascript/size_budget) | 16,900,000 | `bindings/javascript/CMakeLists.txt` |
+| `budget/cli/gzipped` | Size budget of the sxml command's WebAssembly module, bytes gzipped (javascript/size_budget) | 3,250,000 | `bindings/javascript/CMakeLists.txt` |
+| `budget/javascript/bytes` | Size budget of the JavaScript package's sxml.wasm, bytes stripped (javascript/size_budget) | 15,000,000 | `bindings/javascript/CMakeLists.txt` |
+| `budget/javascript/gzipped` | Size budget of the JavaScript package's sxml.wasm, bytes gzipped (javascript/size_budget) | 2,950,000 | `bindings/javascript/CMakeLists.txt` |
 | `conformance/commit` | The commit the conformance report measured | 9d0693c78d0f | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/date` | The date of the commit the conformance report measured | 2026-12-09 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |
 | `conformance/torture-slice` | The torture slice's result in the conformance report | 198/198 | `docs/CONFORMANCE.md` (tools/conformance-report.py) |

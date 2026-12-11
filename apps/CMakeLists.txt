@@ -183,7 +183,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT WIN32 AND NOT SXML_BUILD_SHARED)
     endif()
     file(WRITE "${sxml_sdk_dir}/sxml-sdk.flags" "${sxml_sdk_flags_content}")
 
-    add_custom_target(sxml_sdk
+    add_custom_target(sxml_sdk ALL
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${sxml_sdk_dir}/include/sxml"
         COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/include/sxml"
             "${sxml_sdk_dir}/include/sxml"
