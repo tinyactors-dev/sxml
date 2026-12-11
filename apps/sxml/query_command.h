@@ -343,6 +343,9 @@ typedef struct sxml_query_run {
     /* When true, sxml_query_run_start leaves --output untouched (used by
        `sxml bundle --format=exe`, which passes --output to the C compiler). */
     bool skip_output_option;
+    /* Fallback output file path when --output is not passed on the CLI
+       (used by `sxml bundle SOURCE` to write <name>.fast or <name>.c). */
+    sxml_byte_view default_output_path;
 } sxml_query_run;
 
 /* Makes the processor (with --locations), reads --output and --force

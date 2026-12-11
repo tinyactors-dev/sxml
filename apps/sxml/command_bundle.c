@@ -179,23 +179,18 @@ static const sxml_cli_option sxml_bundle_options[] = {
 
 static const sxml_cli_positional sxml_bundle_positionals[] = {
     {
-        .name = SXML_BYTE_VIEW_INITIALIZER("INPUT"),
+        .name = SXML_BYTE_VIEW_INITIALIZER("SOURCE"),
         .multiplicity = SXML_CLI_POSITIONAL_ZERO_OR_MORE,
         .summary = SXML_BYTE_VIEW_INITIALIZER(
-            "Source manifest XML (build) or `inspect BUNDLE`"),
+            "Directory, fast.xml manifest, single source file, or `inspect BUNDLE`"),
     },
 };
 
 static const sxml_byte_view sxml_bundle_examples[] = {
-    SXML_BYTE_VIEW_INITIALIZER(
-        "sxml bundle --name=app --base-uri=urn:app/ --entrypoint=main.xq "
-        "--entry=main.xq=src/main.xq --entry=fmt.xsl=src/fmt.xsl --executable -o app.fast"),
-    SXML_BYTE_VIEW_INITIALIZER(
-        "sxml bundle --name=app --entrypoint=main.xq --entry=main.xq=src/main.xq "
-        "--format=exe -o app"),
-    SXML_BYTE_VIEW_INITIALIZER(
-        "sxml bundle --name=app --entrypoint=main.xq --entry=main.xq=src/main.xq "
-        "--format=exe --embed-sxml -o app-full"),
+    SXML_BYTE_VIEW_INITIALIZER("sxml bundle app/"),
+    SXML_BYTE_VIEW_INITIALIZER("sxml bundle report.xq --executable"),
+    SXML_BYTE_VIEW_INITIALIZER("sxml bundle app/ --format=exe"),
+    SXML_BYTE_VIEW_INITIALIZER("sxml bundle app/ --format=exe --embed-sxml -o app-full"),
     SXML_BYTE_VIEW_INITIALIZER("sxml bundle inspect app.fast --format=json"),
 };
 
@@ -305,6 +300,61 @@ static sxml_program_language bundle_parse_language(sxml_byte_view text) {
     return SXML_PROGRAM_LANGUAGE_NONE;
 }
 
+static sxml_bundle_entry_kind bundle_parse_kind(sxml_byte_view text) {
+    if (bundle_views_equal(text, SXML_TEXT("xpath"))) {
+        return SXML_BUNDLE_ENTRY_KIND_XPATH;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("xquery"))) {
+        return SXML_BUNDLE_ENTRY_KIND_XQUERY;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("xslt"))) {
+        return SXML_BUNDLE_ENTRY_KIND_XSLT;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("schematron"))) {
+        return SXML_BUNDLE_ENTRY_KIND_SCHEMATRON;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("xml"))) {
+        return SXML_BUNDLE_ENTRY_KIND_XML;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("json"))) {
+        return SXML_BUNDLE_ENTRY_KIND_JSON;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("text")) ||
+        bundle_views_equal(text, SXML_TEXT("xquery-module"))) {
+        return SXML_BUNDLE_ENTRY_KIND_TEXT;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("binary"))) {
+        return SXML_BUNDLE_ENTRY_KIND_BINARY;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("schema")) ||
+        bundle_views_equal(text, SXML_TEXT("xsd"))) {
+        return SXML_BUNDLE_ENTRY_KIND_SCHEMA;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("ixml"))) {
+        return SXML_BUNDLE_ENTRY_KIND_IXML;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("timezone-data"))) {
+        return SXML_BUNDLE_ENTRY_KIND_TIMEZONE_DATA;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("collation-data"))) {
+        return SXML_BUNDLE_ENTRY_KIND_COLLATION_DATA;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("locale-data"))) {
+        return SXML_BUNDLE_ENTRY_KIND_LOCALE_DATA;
+    }
+    return SXML_BUNDLE_ENTRY_KIND_NONE;
+}
+
+static sxml_bundle_entry_encoding bundle_parse_encoding(sxml_byte_view text) {
+    if (bundle_views_equal(text, SXML_TEXT("sxmlc"))) {
+        return SXML_BUNDLE_ENTRY_ENCODING_SXMLC;
+    }
+    if (bundle_views_equal(text, SXML_TEXT("exi"))) {
+        return SXML_BUNDLE_ENTRY_ENCODING_EXI;
+    }
+    return SXML_BUNDLE_ENTRY_ENCODING_RAW;
+}
+
 static sxml_bundle_entry_kind bundle_infer_kind(sxml_byte_view path) {
     if (bundle_ends_with_ci(path, SXML_TEXT(".xpath")) ||
         bundle_ends_with_ci(path, SXML_TEXT(".xp"))) {
@@ -314,6 +364,9 @@ static sxml_bundle_entry_kind bundle_infer_kind(sxml_byte_view path) {
         bundle_ends_with_ci(path, SXML_TEXT(".xqy")) ||
         bundle_ends_with_ci(path, SXML_TEXT(".xquery"))) {
         return SXML_BUNDLE_ENTRY_KIND_XQUERY;
+    }
+    if (bundle_ends_with_ci(path, SXML_TEXT(".xqm"))) {
+        return SXML_BUNDLE_ENTRY_KIND_TEXT;
     }
     if (bundle_ends_with_ci(path, SXML_TEXT(".xsl")) ||
         bundle_ends_with_ci(path, SXML_TEXT(".xslt"))) {
@@ -1613,9 +1666,742 @@ static sxml_cli_exit_code bundle_compile_executable(const bundle_exe_compile_req
     return SXML_CLI_EXIT_SUCCESS;
 }
 
+/* ----------------------------------------- Source discovery & fast.xml plan */
+
+typedef struct bundle_source_item {
+    sxml_byte_view uri;
+    sxml_byte_view file_path;
+    sxml_byte_view media_type;
+    sxml_byte_view phase;
+    sxml_bundle_entry_kind kind;
+    sxml_bundle_entry_encoding encoding;
+    uint32_t has_explicit_kind;
+    uint32_t has_explicit_encoding;
+} bundle_source_item;
+
+typedef struct bundle_build_plan {
+    sxml_allocator allocator;
+    sxml_byte_view name;
+    sxml_byte_view base_uri;
+    sxml_byte_view entrypoint_uri;
+    sxml_program_language entrypoint_language;
+    uint32_t manifest_sets_uncompressed;
+    uint32_t manifest_sets_exi;
+    bundle_source_item *items;
+    size_t item_count;
+    size_t item_capacity;
+} bundle_build_plan;
+
+static sxml_status bundle_copy_bytes(sxml_allocator allocator, sxml_byte_view source,
+                                     sxml_byte_view *out_copy) {
+    *out_copy = (sxml_byte_view){.bytes = NULL, .byte_count = 0U};
+    if (source.byte_count == 0U) {
+        return SXML_STATUS_OK;
+    }
+    void *memory = NULL;
+    const sxml_status status = sxml_allocator_allocate(
+        allocator, (sxml_allocation_request){.byte_count = source.byte_count, .alignment = 1U},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    memcpy(memory, source.bytes, source.byte_count);
+    *out_copy = (sxml_byte_view){.bytes = memory, .byte_count = source.byte_count};
+    return SXML_STATUS_OK;
+}
+
+typedef struct bundle_join_request {
+    sxml_allocator allocator;
+    sxml_byte_view left;
+    sxml_byte_view separator;
+    sxml_byte_view right;
+} bundle_join_request;
+
+static sxml_status bundle_join_views(const bundle_join_request *request, sxml_byte_view *out_view) {
+    const size_t total =
+        request->left.byte_count + request->separator.byte_count + request->right.byte_count;
+    *out_view = (sxml_byte_view){.bytes = NULL, .byte_count = 0U};
+    if (total == 0U) {
+        return SXML_STATUS_OK;
+    }
+    void *memory = NULL;
+    const sxml_status status = sxml_allocator_allocate(
+        request->allocator, (sxml_allocation_request){.byte_count = total, .alignment = 1U},
+        &memory);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    uint8_t *cursor = memory;
+    if (request->left.byte_count > 0U) {
+        memcpy(cursor, request->left.bytes, request->left.byte_count);
+        cursor += request->left.byte_count;
+    }
+    if (request->separator.byte_count > 0U) {
+        memcpy(cursor, request->separator.bytes, request->separator.byte_count);
+        cursor += request->separator.byte_count;
+    }
+    if (request->right.byte_count > 0U) {
+        memcpy(cursor, request->right.bytes, request->right.byte_count);
+    }
+    *out_view = (sxml_byte_view){.bytes = memory, .byte_count = total};
+    return SXML_STATUS_OK;
+}
+
+static sxml_byte_view bundle_trim_trailing_slashes(sxml_byte_view path) {
+    size_t count = path.byte_count;
+    while (count > 1U && (path.bytes[count - 1U] == '/' || path.bytes[count - 1U] == '\\')) {
+        count -= 1U;
+    }
+    return (sxml_byte_view){.bytes = path.bytes, .byte_count = count};
+}
+
+static sxml_byte_view bundle_path_basename(sxml_byte_view path) {
+    const sxml_byte_view trimmed = bundle_trim_trailing_slashes(path);
+    size_t last_separator = trimmed.byte_count;
+    for (size_t index = trimmed.byte_count; index > 0U; index -= 1U) {
+        const uint8_t ch = trimmed.bytes[index - 1U];
+        if (ch == '/' || ch == '\\') {
+            last_separator = index - 1U;
+            break;
+        }
+    }
+    if (last_separator == trimmed.byte_count) {
+        return trimmed;
+    }
+    return (sxml_byte_view){.bytes = trimmed.bytes + last_separator + 1U,
+                            .byte_count = trimmed.byte_count - last_separator - 1U};
+}
+
+static sxml_byte_view bundle_path_parent(sxml_byte_view path) {
+    const sxml_byte_view trimmed = bundle_trim_trailing_slashes(path);
+    for (size_t index = trimmed.byte_count; index > 0U; index -= 1U) {
+        const uint8_t ch = trimmed.bytes[index - 1U];
+        if (ch == '/' || ch == '\\') {
+            if (index == 1U) {
+                return (sxml_byte_view){.bytes = trimmed.bytes, .byte_count = 1U};
+            }
+            return (sxml_byte_view){.bytes = trimmed.bytes, .byte_count = index - 1U};
+        }
+    }
+    return SXML_TEXT("");
+}
+
+static sxml_byte_view bundle_path_stem(sxml_byte_view file_name) {
+    const sxml_byte_view base = bundle_path_basename(file_name);
+    for (size_t index = base.byte_count; index > 0U; index -= 1U) {
+        if (base.bytes[index - 1U] == '.') {
+            if (index == 1U) {
+                return base;
+            }
+            return (sxml_byte_view){.bytes = base.bytes, .byte_count = index - 1U};
+        }
+    }
+    return base;
+}
+
+static bool bundle_path_is_absolute(sxml_byte_view path) {
+    if (path.byte_count >= 1U && (path.bytes[0] == '/' || path.bytes[0] == '\\')) {
+        return true;
+    }
+    if (path.byte_count >= 3U && path.bytes[1] == ':' &&
+        (path.bytes[2] == '/' || path.bytes[2] == '\\')) {
+        return true;
+    }
+    return false;
+}
+
+static void bundle_release_source_item(sxml_allocator allocator, bundle_source_item *item) {
+    sxml_allocator_release(allocator, (void *)item->uri.bytes);
+    sxml_allocator_release(allocator, (void *)item->file_path.bytes);
+    sxml_allocator_release(allocator, (void *)item->media_type.bytes);
+    sxml_allocator_release(allocator, (void *)item->phase.bytes);
+    memset(item, 0, sizeof *item);
+}
+
+static void bundle_release_plan(bundle_build_plan *plan) {
+    const sxml_allocator allocator = plan->allocator;
+    sxml_allocator_release(allocator, (void *)plan->name.bytes);
+    sxml_allocator_release(allocator, (void *)plan->base_uri.bytes);
+    sxml_allocator_release(allocator, (void *)plan->entrypoint_uri.bytes);
+    for (size_t index = 0U; index < plan->item_count; index += 1U) {
+        bundle_release_source_item(allocator, &plan->items[index]);
+    }
+    sxml_allocator_release(allocator, plan->items);
+    memset(plan, 0, sizeof *plan);
+}
+
+static sxml_status bundle_plan_append_item(bundle_build_plan *plan, const bundle_source_item *item) {
+    if (plan->item_count == plan->item_capacity) {
+        const size_t next_capacity = plan->item_capacity == 0U ? 16U : plan->item_capacity * 2U;
+        void *memory = NULL;
+        const sxml_status status = sxml_allocator_allocate(
+            plan->allocator,
+            (sxml_allocation_request){.byte_count = next_capacity * sizeof(bundle_source_item),
+                                      .alignment = alignof(bundle_source_item)},
+            &memory);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (plan->item_count > 0U) {
+            memcpy(memory, plan->items, plan->item_count * sizeof(bundle_source_item));
+        }
+        sxml_allocator_release(plan->allocator, plan->items);
+        plan->items = memory;
+        plan->item_capacity = next_capacity;
+    }
+    plan->items[plan->item_count] = *item;
+    plan->item_count += 1U;
+    return SXML_STATUS_OK;
+}
+
+static int bundle_compare_views(sxml_byte_view left, sxml_byte_view right) {
+    const size_t min_count = left.byte_count < right.byte_count ? left.byte_count : right.byte_count;
+    if (min_count > 0U) {
+        const int diff = memcmp(left.bytes, right.bytes, min_count);
+        if (diff != 0) {
+            return diff;
+        }
+    }
+    if (left.byte_count < right.byte_count) {
+        return -1;
+    }
+    if (left.byte_count > right.byte_count) {
+        return 1;
+    }
+    return 0;
+}
+
+static void bundle_sort_plan_items(bundle_build_plan *plan) {
+    for (size_t outer = 1U; outer < plan->item_count; outer += 1U) {
+        const bundle_source_item key = plan->items[outer];
+        size_t inner = outer;
+        while (inner > 0U && bundle_compare_views(plan->items[inner - 1U].uri, key.uri) > 0) {
+            plan->items[inner] = plan->items[inner - 1U];
+            inner -= 1U;
+        }
+        plan->items[inner] = key;
+    }
+}
+
+/* ------------------------------------------- Source manifest (fast.xml) */
+
+typedef enum bundle_source_manifest_element {
+    BUNDLE_MANIFEST_ELEMENT_OTHER = 0,
+    BUNDLE_MANIFEST_ELEMENT_BUNDLE = 1,
+    BUNDLE_MANIFEST_ELEMENT_ENTRYPOINT = 2,
+    BUNDLE_MANIFEST_ELEMENT_ENTRY = 3,
+} bundle_source_manifest_element;
+
+typedef struct bundle_source_manifest_state {
+    bundle_build_plan *plan;
+    sxml_name_pool *name_pool;
+    sxml_byte_view base_directory;
+    size_t depth;
+    bundle_source_manifest_element current_element;
+    uint32_t saw_root;
+    uint32_t has_pending;
+    size_t pending_depth;
+    sxml_byte_view pending_source;
+    sxml_byte_view pending_path;
+    bundle_source_item pending;
+} bundle_source_manifest_state;
+
+static sxml_status source_manifest_start_document(void *raw_state,
+                                                  const sxml_document_start_event *event) {
+    (void)raw_state;
+    (void)event;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status source_manifest_end_document(void *raw_state) {
+    (void)raw_state;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status source_manifest_noop_namespace(void *raw_state,
+                                                  const sxml_namespace_binding *binding) {
+    (void)raw_state;
+    (void)binding;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status source_manifest_noop_text(void *raw_state, const sxml_text_event *event) {
+    (void)raw_state;
+    (void)event;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status source_manifest_noop_comment(void *raw_state, const sxml_comment_event *event) {
+    (void)raw_state;
+    (void)event;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status source_manifest_noop_pi(void *raw_state,
+                                           const sxml_processing_instruction_event *event) {
+    (void)raw_state;
+    (void)event;
+    return SXML_STATUS_OK;
+}
+
+static sxml_status source_manifest_noop_entity(void *raw_state,
+                                               const sxml_unparsed_entity *entity) {
+    (void)raw_state;
+    (void)entity;
+    return SXML_STATUS_OK;
+}
+
+static void source_manifest_clear_pending(bundle_source_manifest_state *state) {
+    const sxml_allocator allocator = state->plan->allocator;
+    sxml_allocator_release(allocator, (void *)state->pending_source.bytes);
+    sxml_allocator_release(allocator, (void *)state->pending_path.bytes);
+    state->pending_source = (sxml_byte_view){.bytes = NULL, .byte_count = 0U};
+    state->pending_path = (sxml_byte_view){.bytes = NULL, .byte_count = 0U};
+    bundle_release_source_item(allocator, &state->pending);
+    state->has_pending = 0U;
+}
+
+static sxml_status source_manifest_start_element(void *raw_state,
+                                                 const sxml_element_start_event *event) {
+    bundle_source_manifest_state *state = raw_state;
+    sxml_name_parts parts = {0};
+    sxml_status status =
+        sxml_name_pool_get_name_parts(state->name_pool, event->element_name, &parts);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    sxml_byte_view namespace_uri = {0};
+    if (parts.namespace_uri.index != 0U) {
+        status = sxml_name_pool_get_namespace_uri(state->name_pool, parts.namespace_uri,
+                                                  &namespace_uri);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    state->depth += 1U;
+    state->current_element = BUNDLE_MANIFEST_ELEMENT_OTHER;
+    const bool in_namespace =
+        namespace_uri.byte_count == 0U ||
+        bundle_views_equal(namespace_uri, SXML_TEXT("urn:sxml:fast:1"));
+    if (!in_namespace) {
+        return SXML_STATUS_OK;
+    }
+    if (state->depth == 1U && bundle_views_equal(parts.local_name, SXML_TEXT("bundle"))) {
+        state->saw_root = 1U;
+        state->current_element = BUNDLE_MANIFEST_ELEMENT_BUNDLE;
+    } else if (state->depth == 2U &&
+               bundle_views_equal(parts.local_name, SXML_TEXT("entrypoint"))) {
+        state->current_element = BUNDLE_MANIFEST_ELEMENT_ENTRYPOINT;
+    } else if ((state->depth == 2U || state->depth == 3U) &&
+               bundle_views_equal(parts.local_name, SXML_TEXT("entry"))) {
+        state->current_element = BUNDLE_MANIFEST_ELEMENT_ENTRY;
+        state->has_pending = 1U;
+        state->pending_depth = state->depth;
+        memset(&state->pending, 0, sizeof state->pending);
+        state->pending_source = (sxml_byte_view){.bytes = NULL, .byte_count = 0U};
+        state->pending_path = (sxml_byte_view){.bytes = NULL, .byte_count = 0U};
+    }
+    return SXML_STATUS_OK;
+}
+
+static sxml_status source_manifest_add_attribute(void *raw_state,
+                                                 const sxml_attribute_event *event) {
+    bundle_source_manifest_state *state = raw_state;
+    const sxml_allocator allocator = state->plan->allocator;
+    sxml_name_parts parts = {0};
+    const sxml_status status =
+        sxml_name_pool_get_name_parts(state->name_pool, event->attribute_name, &parts);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+    if (parts.namespace_uri.index != 0U) {
+        return SXML_STATUS_OK;
+    }
+    const sxml_byte_view value = event->attribute_value;
+    switch (state->current_element) {
+    case BUNDLE_MANIFEST_ELEMENT_BUNDLE:
+        if (bundle_views_equal(parts.local_name, SXML_TEXT("name"))) {
+            sxml_allocator_release(allocator, (void *)state->plan->name.bytes);
+            return bundle_copy_bytes(allocator, value, &state->plan->name);
+        }
+        if (bundle_views_equal(parts.local_name, SXML_TEXT("base-uri"))) {
+            sxml_allocator_release(allocator, (void *)state->plan->base_uri.bytes);
+            return bundle_copy_bytes(allocator, value, &state->plan->base_uri);
+        }
+        if (bundle_views_equal(parts.local_name, SXML_TEXT("compression"))) {
+            if (bundle_views_equal(value, SXML_TEXT("none")) ||
+                bundle_views_equal(value, SXML_TEXT("uncompressed"))) {
+                state->plan->manifest_sets_uncompressed = 1U;
+            }
+        } else if (bundle_views_equal(parts.local_name, SXML_TEXT("exi"))) {
+            if (bundle_views_equal(value, SXML_TEXT("true")) ||
+                bundle_views_equal(value, SXML_TEXT("yes")) ||
+                bundle_views_equal(value, SXML_TEXT("1"))) {
+                state->plan->manifest_sets_exi = 1U;
+            }
+        }
+        return SXML_STATUS_OK;
+    case BUNDLE_MANIFEST_ELEMENT_ENTRYPOINT:
+        if (bundle_views_equal(parts.local_name, SXML_TEXT("uri"))) {
+            sxml_allocator_release(allocator, (void *)state->plan->entrypoint_uri.bytes);
+            return bundle_copy_bytes(allocator, value, &state->plan->entrypoint_uri);
+        }
+        if (bundle_views_equal(parts.local_name, SXML_TEXT("language"))) {
+            state->plan->entrypoint_language = bundle_parse_language(value);
+        }
+        return SXML_STATUS_OK;
+    case BUNDLE_MANIFEST_ELEMENT_ENTRY:
+        if (bundle_views_equal(parts.local_name, SXML_TEXT("source"))) {
+            sxml_allocator_release(allocator, (void *)state->pending_source.bytes);
+            return bundle_copy_bytes(allocator, value, &state->pending_source);
+        }
+        if (bundle_views_equal(parts.local_name, SXML_TEXT("path"))) {
+            sxml_allocator_release(allocator, (void *)state->pending_path.bytes);
+            return bundle_copy_bytes(allocator, value, &state->pending_path);
+        }
+        if (bundle_views_equal(parts.local_name, SXML_TEXT("uri"))) {
+            sxml_allocator_release(allocator, (void *)state->pending.uri.bytes);
+            return bundle_copy_bytes(allocator, value, &state->pending.uri);
+        }
+        if (bundle_views_equal(parts.local_name, SXML_TEXT("kind"))) {
+            state->pending.kind = bundle_parse_kind(value);
+            state->pending.has_explicit_kind = 1U;
+        } else if (bundle_views_equal(parts.local_name, SXML_TEXT("encoding"))) {
+            state->pending.encoding = bundle_parse_encoding(value);
+            state->pending.has_explicit_encoding = 1U;
+        } else if (bundle_views_equal(parts.local_name, SXML_TEXT("media-type"))) {
+            sxml_allocator_release(allocator, (void *)state->pending.media_type.bytes);
+            return bundle_copy_bytes(allocator, value, &state->pending.media_type);
+        } else if (bundle_views_equal(parts.local_name, SXML_TEXT("phase"))) {
+            sxml_allocator_release(allocator, (void *)state->pending.phase.bytes);
+            return bundle_copy_bytes(allocator, value, &state->pending.phase);
+        }
+        return SXML_STATUS_OK;
+    case BUNDLE_MANIFEST_ELEMENT_OTHER:
+        return SXML_STATUS_OK;
+    }
+    return SXML_STATUS_OK;
+}
+
+static sxml_status source_manifest_end_element(void *raw_state) {
+    bundle_source_manifest_state *state = raw_state;
+    const sxml_allocator allocator = state->plan->allocator;
+    if (state->has_pending != 0U && state->depth == state->pending_depth) {
+        state->has_pending = 0U;
+        sxml_byte_view source_rel = state->pending_source;
+        if (source_rel.byte_count == 0U) {
+            source_rel = state->pending.uri.byte_count > 0U ? state->pending.uri
+                                                            : state->pending_path;
+        }
+        if (state->pending.uri.byte_count == 0U) {
+            const sxml_byte_view fallback_uri =
+                source_rel.byte_count > 0U ? source_rel : state->pending_path;
+            if (bundle_copy_bytes(allocator, fallback_uri, &state->pending.uri) != SXML_STATUS_OK) {
+                source_manifest_clear_pending(state);
+                return SXML_STATUS_OUT_OF_MEMORY;
+            }
+        }
+        if (source_rel.byte_count == 0U || state->pending.uri.byte_count == 0U) {
+            source_manifest_clear_pending(state);
+            return SXML_STATUS_MALFORMED_INPUT;
+        }
+        sxml_status path_status = SXML_STATUS_OK;
+        if (bundle_path_is_absolute(source_rel) || state->base_directory.byte_count == 0U) {
+            path_status = bundle_copy_bytes(allocator, source_rel, &state->pending.file_path);
+        } else {
+            path_status = bundle_join_views(
+                &(bundle_join_request){.allocator = allocator,
+                                       .left = bundle_trim_trailing_slashes(state->base_directory),
+                                       .separator = SXML_TEXT("/"),
+                                       .right = source_rel},
+                &state->pending.file_path);
+        }
+        sxml_allocator_release(allocator, (void *)state->pending_source.bytes);
+        sxml_allocator_release(allocator, (void *)state->pending_path.bytes);
+        state->pending_source = (sxml_byte_view){.bytes = NULL, .byte_count = 0U};
+        state->pending_path = (sxml_byte_view){.bytes = NULL, .byte_count = 0U};
+        if (path_status != SXML_STATUS_OK) {
+            bundle_release_source_item(allocator, &state->pending);
+            return path_status;
+        }
+        const sxml_status append_status = bundle_plan_append_item(state->plan, &state->pending);
+        if (append_status != SXML_STATUS_OK) {
+            bundle_release_source_item(allocator, &state->pending);
+            return append_status;
+        }
+        memset(&state->pending, 0, sizeof state->pending);
+    }
+    if (state->depth > 0U) {
+        state->depth -= 1U;
+    }
+    state->current_element = BUNDLE_MANIFEST_ELEMENT_OTHER;
+    return SXML_STATUS_OK;
+}
+
+static const sxml_tree_builder_operations source_manifest_builder_operations = {
+    .start_document = source_manifest_start_document,
+    .end_document = source_manifest_end_document,
+    .start_element = source_manifest_start_element,
+    .add_namespace_binding = source_manifest_noop_namespace,
+    .add_attribute = source_manifest_add_attribute,
+    .end_element = source_manifest_end_element,
+    .add_text = source_manifest_noop_text,
+    .add_comment = source_manifest_noop_comment,
+    .add_processing_instruction = source_manifest_noop_pi,
+    .add_unparsed_entity = source_manifest_noop_entity,
+    .set_element_identity = NULL,
+};
+
+typedef struct bundle_manifest_load_request {
+    const sxml_cli_invocation *invocation;
+    sxml_byte_view manifest_path;
+    sxml_byte_view base_directory;
+} bundle_manifest_load_request;
+
+static sxml_cli_exit_code bundle_load_manifest_plan(const bundle_manifest_load_request *request,
+                                                    bundle_build_plan *plan) {
+    const sxml_allocator allocator = request->invocation->allocator;
+    sxml_byte_view manifest_bytes = {0};
+    if (sxml_cli_file_reader_read(
+            request->invocation->file_reader,
+            &(sxml_cli_file_read_request){.allocator = allocator, .path = request->manifest_path},
+            &manifest_bytes) != SXML_STATUS_OK) {
+        return bundle_report_error(request->invocation, request->manifest_path,
+                                   SXML_TEXT("cannot read"));
+    }
+    sxml_name_pool *name_pool = NULL;
+    sxml_status status = sxml_name_pool_create(
+        allocator, &(sxml_name_pool_configuration){.allocator = allocator}, &name_pool);
+    sxml_xml_parser *parser = NULL;
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xml_parser_create(
+            allocator,
+            &(sxml_xml_parser_configuration){.allocator = allocator, .name_pool = name_pool},
+            &parser);
+    }
+    bundle_source_manifest_state parser_state = {
+        .plan = plan,
+        .name_pool = name_pool,
+        .base_directory = request->base_directory,
+        .depth = 0U,
+    };
+    if (status == SXML_STATUS_OK) {
+        status = sxml_xml_parser_parse(
+            parser,
+            &(sxml_xml_parse_request){.input = manifest_bytes,
+                                      .source_name = request->manifest_path},
+            (sxml_tree_builder){.state = &parser_state,
+                                .operations = &source_manifest_builder_operations});
+    }
+    if (parser_state.has_pending != 0U) {
+        source_manifest_clear_pending(&parser_state);
+    }
+    sxml_xml_parser_destroy(parser);
+    sxml_name_pool_destroy(name_pool);
+    sxml_allocator_release(allocator, (void *)manifest_bytes.bytes);
+    if (status != SXML_STATUS_OK || parser_state.saw_root == 0U) {
+        return bundle_report_error(request->invocation, request->manifest_path,
+                                   SXML_TEXT("invalid fast.xml manifest"));
+    }
+    return SXML_CLI_EXIT_SUCCESS;
+}
+
+/* ------------------------------------------- Recursive directory scanning */
+
+typedef struct bundle_directory_scan_state {
+    const sxml_cli_invocation *invocation;
+    bundle_build_plan *plan;
+    sxml_byte_view directory_path;
+    sxml_byte_view relative_prefix;
+    size_t depth;
+} bundle_directory_scan_state;
+
+static sxml_status bundle_scan_directory_recursive(const bundle_directory_scan_state *context);
+
+static sxml_status bundle_directory_entry_callback(void *raw_state, const sxml_file_entry *entry) {
+    const bundle_directory_scan_state *context = raw_state;
+    const sxml_allocator allocator = context->plan->allocator;
+    if (entry->name.byte_count == 0U || entry->name.bytes[0] == '.') {
+        return SXML_STATUS_OK;
+    }
+    if (entry->file_kind == SXML_FILE_KIND_FILE &&
+        (bundle_ends_with_ci(entry->name, SXML_TEXT(".fast")) ||
+         bundle_views_equal(entry->name, SXML_TEXT("fast.xml")))) {
+        return SXML_STATUS_OK;
+    }
+
+    sxml_byte_view child_path = {0};
+    sxml_status status = bundle_join_views(
+        &(bundle_join_request){.allocator = allocator,
+                               .left = bundle_trim_trailing_slashes(context->directory_path),
+                               .separator = SXML_TEXT("/"),
+                               .right = entry->name},
+        &child_path);
+    if (status != SXML_STATUS_OK) {
+        return status;
+    }
+
+    sxml_byte_view child_relative = {0};
+    if (context->relative_prefix.byte_count == 0U) {
+        status = bundle_copy_bytes(allocator, entry->name, &child_relative);
+    } else {
+        status = bundle_join_views(
+            &(bundle_join_request){.allocator = allocator,
+                                   .left = context->relative_prefix,
+                                   .separator = SXML_TEXT("/"),
+                                   .right = entry->name},
+            &child_relative);
+    }
+    if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(allocator, (void *)child_path.bytes);
+        return status;
+    }
+
+    if (entry->file_kind == SXML_FILE_KIND_DIRECTORY) {
+        if (context->depth < 32U) {
+            const bundle_directory_scan_state nested = {
+                .invocation = context->invocation,
+                .plan = context->plan,
+                .directory_path = child_path,
+                .relative_prefix = child_relative,
+                .depth = context->depth + 1U,
+            };
+            status = bundle_scan_directory_recursive(&nested);
+        }
+        sxml_allocator_release(allocator, (void *)child_path.bytes);
+        sxml_allocator_release(allocator, (void *)child_relative.bytes);
+        return status;
+    }
+
+    if (entry->file_kind != SXML_FILE_KIND_FILE) {
+        sxml_allocator_release(allocator, (void *)child_path.bytes);
+        sxml_allocator_release(allocator, (void *)child_relative.bytes);
+        return SXML_STATUS_OK;
+    }
+
+    const bundle_source_item item = {
+        .uri = child_relative,
+        .file_path = child_path,
+        .kind = bundle_infer_kind(child_relative),
+    };
+    status = bundle_plan_append_item(context->plan, &item);
+    if (status != SXML_STATUS_OK) {
+        sxml_allocator_release(allocator, (void *)child_path.bytes);
+        sxml_allocator_release(allocator, (void *)child_relative.bytes);
+    }
+    return status;
+}
+
+static sxml_status bundle_scan_directory_recursive(const bundle_directory_scan_state *context) {
+    const sxml_file_system file_system = context->invocation->file_system;
+    if (file_system.operations == NULL || file_system.operations->list == NULL) {
+        return SXML_STATUS_UNSUPPORTED_FEATURE;
+    }
+    return file_system.operations->list(
+        file_system.state,
+        &(sxml_file_list_request){
+            .path = context->directory_path,
+            .sink = {.state = (void *)context, .add = bundle_directory_entry_callback}});
+}
+
+static sxml_byte_view bundle_derive_directory_name(const sxml_cli_invocation *invocation,
+                                                   sxml_byte_view directory_path) {
+    const sxml_byte_view base = bundle_path_basename(directory_path);
+    if (base.byte_count > 0U && !bundle_views_equal(base, SXML_TEXT(".")) &&
+        !bundle_views_equal(base, SXML_TEXT("..")) && !bundle_views_equal(base, SXML_TEXT("/"))) {
+        return base;
+    }
+    if (invocation->working_directory.byte_count > 0U) {
+        const sxml_byte_view cwd_base = bundle_path_basename(invocation->working_directory);
+        if (cwd_base.byte_count > 0U && !bundle_views_equal(cwd_base, SXML_TEXT("/"))) {
+            return cwd_base;
+        }
+    }
+    return SXML_TEXT("app");
+}
+
+static bool bundle_is_top_level_named(sxml_byte_view uri, sxml_byte_view stem_name) {
+    if (memchr(uri.bytes, '/', uri.byte_count) != NULL) {
+        return false;
+    }
+    return bundle_views_equal(bundle_path_stem(uri), stem_name);
+}
+
+typedef struct bundle_entrypoint_choice {
+    sxml_byte_view uri;
+    sxml_program_language language;
+    size_t match_count;
+} bundle_entrypoint_choice;
+
+static void bundle_derive_entrypoint(const prepared_bundle_entry *entries, size_t count,
+                                     bundle_entrypoint_choice *choice) {
+    *choice = (bundle_entrypoint_choice){0};
+
+    /* 1. Top-level main.<prog-ext> */
+    size_t main_count = 0U;
+    size_t main_index = 0U;
+    for (size_t index = 0U; index < count; index += 1U) {
+        if (bundle_language_for_kind(entries[index].write_entry.kind) !=
+                SXML_PROGRAM_LANGUAGE_NONE &&
+            bundle_is_top_level_named(entries[index].write_entry.uri, SXML_TEXT("main"))) {
+            main_index = index;
+            main_count += 1U;
+        }
+    }
+    if (main_count == 1U) {
+        choice->uri = entries[main_index].write_entry.uri;
+        choice->language = bundle_language_for_kind(entries[main_index].write_entry.kind);
+        choice->match_count = 1U;
+        return;
+    }
+    if (main_count > 1U) {
+        choice->match_count = main_count;
+        return;
+    }
+
+    /* 2. Top-level index.<prog-ext> */
+    size_t index_count = 0U;
+    size_t index_entry = 0U;
+    for (size_t index = 0U; index < count; index += 1U) {
+        if (bundle_language_for_kind(entries[index].write_entry.kind) !=
+                SXML_PROGRAM_LANGUAGE_NONE &&
+            bundle_is_top_level_named(entries[index].write_entry.uri, SXML_TEXT("index"))) {
+            index_entry = index;
+            index_count += 1U;
+        }
+    }
+    if (index_count == 1U) {
+        choice->uri = entries[index_entry].write_entry.uri;
+        choice->language = bundle_language_for_kind(entries[index_entry].write_entry.kind);
+        choice->match_count = 1U;
+        return;
+    }
+    if (index_count > 1U) {
+        choice->match_count = index_count;
+        return;
+    }
+
+    /* 3. Exactly one runnable program anywhere in the bundle. */
+    size_t runnable_count = 0U;
+    size_t runnable_index = 0U;
+    for (size_t index = 0U; index < count; index += 1U) {
+        if (bundle_language_for_kind(entries[index].write_entry.kind) !=
+            SXML_PROGRAM_LANGUAGE_NONE) {
+            runnable_index = index;
+            runnable_count += 1U;
+        }
+    }
+    if (runnable_count == 1U) {
+        choice->uri = entries[runnable_index].write_entry.uri;
+        choice->language = bundle_language_for_kind(entries[runnable_index].write_entry.kind);
+        choice->match_count = 1U;
+        return;
+    }
+    choice->match_count = runnable_count;
+}
+
 static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation) {
     const sxml_allocator allocator = invocation->allocator;
-    const bool use_exi = sxml_query_has_option(invocation, SXML_TEXT("exi"));
     const bool make_executable = sxml_query_has_option(invocation, SXML_TEXT("executable"));
     const bool embed_sxml = sxml_query_has_option(invocation, SXML_TEXT("embed-sxml"));
     sxml_byte_view format = SXML_TEXT("fast");
@@ -1624,7 +2410,6 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
     if (has_format) {
         format = format_option;
     }
-    const bool use_gzip = !sxml_query_has_option(invocation, SXML_TEXT("uncompressed"));
     const bool format_is_fast = bundle_views_equal(format, SXML_TEXT("fast"));
     const bool format_is_c = bundle_views_equal(format, SXML_TEXT("c"));
     const bool format_is_c_app = bundle_views_equal(format, SXML_TEXT("c-app"));
@@ -1633,53 +2418,158 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
         return sxml_cli_invocation_report_usage_error(
             invocation, SXML_TEXT("build supports --format=fast, c, c-app or exe"));
     }
-    sxml_byte_view output_path = {0};
-    const bool has_output = bundle_find_option(invocation, SXML_TEXT("output"), &output_path);
-    if (format_is_exe && (!has_output || output_path.byte_count == 0U ||
-                          bundle_views_equal(output_path, SXML_TEXT("-")))) {
+
+    const size_t positional_count = sxml_cli_arguments_positional_count(invocation->arguments);
+    if (positional_count > 1U) {
         return sxml_cli_invocation_report_usage_error(
-            invocation, SXML_TEXT("--format=exe requires --output=FILE"));
+            invocation, SXML_TEXT("give at most one SOURCE (directory, fast.xml, or file)"));
     }
 
-    /* Count --entry=URI=FILE occurrences. */
+    bundle_build_plan plan = {.allocator = allocator};
+    bool has_source_positional = false;
+    if (positional_count == 1U) {
+        has_source_positional = true;
+        sxml_byte_view source_path = {0};
+        (void)sxml_cli_arguments_get_positional(invocation->arguments, 0U, &source_path);
+        sxml_file_description description = {.file_kind = SXML_FILE_KIND_NONE};
+        if (invocation->file_system.operations != NULL &&
+            invocation->file_system.operations->describe != NULL) {
+            (void)invocation->file_system.operations->describe(
+                invocation->file_system.state, source_path, &description);
+        } else if (invocation->file_writer.operations != NULL &&
+                   invocation->file_writer.operations->find_kind != NULL) {
+            sxml_cli_file_kind kind = SXML_CLI_FILE_KIND_NONE;
+            if (invocation->file_writer.operations->find_kind(invocation->file_writer.state,
+                                                              source_path, &kind) ==
+                SXML_STATUS_OK) {
+                if (kind == SXML_CLI_FILE_KIND_DIRECTORY) {
+                    description.file_kind = SXML_FILE_KIND_DIRECTORY;
+                } else if (kind == SXML_CLI_FILE_KIND_FILE) {
+                    description.file_kind = SXML_FILE_KIND_FILE;
+                }
+            }
+        }
+        if (description.file_kind == SXML_FILE_KIND_DIRECTORY) {
+            const sxml_byte_view derived_name =
+                bundle_derive_directory_name(invocation, source_path);
+            sxml_byte_view manifest_candidate = {0};
+            if (bundle_join_views(
+                    &(bundle_join_request){.allocator = allocator,
+                                           .left = bundle_trim_trailing_slashes(source_path),
+                                           .separator = SXML_TEXT("/"),
+                                           .right = SXML_TEXT("fast.xml")},
+                    &manifest_candidate) != SXML_STATUS_OK) {
+                bundle_release_plan(&plan);
+                return SXML_CLI_EXIT_INTERNAL_ERROR;
+            }
+            sxml_file_description manifest_description = {.file_kind = SXML_FILE_KIND_NONE};
+            if (invocation->file_system.operations != NULL &&
+                invocation->file_system.operations->describe != NULL) {
+                (void)invocation->file_system.operations->describe(
+                    invocation->file_system.state, manifest_candidate, &manifest_description);
+            }
+            if (manifest_description.file_kind == SXML_FILE_KIND_FILE) {
+                const sxml_cli_exit_code manifest_exit = bundle_load_manifest_plan(
+                    &(bundle_manifest_load_request){.invocation = invocation,
+                                                    .manifest_path = manifest_candidate,
+                                                    .base_directory = source_path},
+                    &plan);
+                sxml_allocator_release(allocator, (void *)manifest_candidate.bytes);
+                if (manifest_exit != SXML_CLI_EXIT_SUCCESS) {
+                    bundle_release_plan(&plan);
+                    return manifest_exit;
+                }
+            } else {
+                sxml_allocator_release(allocator, (void *)manifest_candidate.bytes);
+                const bundle_directory_scan_state scan_state = {
+                    .invocation = invocation,
+                    .plan = &plan,
+                    .directory_path = source_path,
+                    .relative_prefix = SXML_TEXT(""),
+                    .depth = 0U,
+                };
+                if (bundle_scan_directory_recursive(&scan_state) != SXML_STATUS_OK) {
+                    bundle_release_plan(&plan);
+                    return bundle_report_error(invocation, source_path,
+                                               SXML_TEXT("cannot read directory"));
+                }
+                bundle_sort_plan_items(&plan);
+            }
+            if (plan.name.byte_count == 0U &&
+                bundle_copy_bytes(allocator, derived_name, &plan.name) != SXML_STATUS_OK) {
+                bundle_release_plan(&plan);
+                return SXML_CLI_EXIT_INTERNAL_ERROR;
+            }
+        } else if (description.file_kind == SXML_FILE_KIND_FILE) {
+            const sxml_byte_view base_name = bundle_path_basename(source_path);
+            if (bundle_views_equal(base_name, SXML_TEXT("fast.xml"))) {
+                const sxml_byte_view parent = bundle_path_parent(source_path);
+                const sxml_cli_exit_code manifest_exit = bundle_load_manifest_plan(
+                    &(bundle_manifest_load_request){.invocation = invocation,
+                                                    .manifest_path = source_path,
+                                                    .base_directory = parent},
+                    &plan);
+                if (manifest_exit != SXML_CLI_EXIT_SUCCESS) {
+                    bundle_release_plan(&plan);
+                    return manifest_exit;
+                }
+                if (plan.name.byte_count == 0U) {
+                    const sxml_byte_view fallback_name =
+                        parent.byte_count > 0U ? bundle_derive_directory_name(invocation, parent)
+                                               : bundle_derive_directory_name(invocation, SXML_TEXT("."));
+                    if (bundle_copy_bytes(allocator, fallback_name, &plan.name) != SXML_STATUS_OK) {
+                        bundle_release_plan(&plan);
+                        return SXML_CLI_EXIT_INTERNAL_ERROR;
+                    }
+                }
+            } else {
+                const sxml_byte_view stem = bundle_path_stem(base_name);
+                bundle_source_item single = {0};
+                if (bundle_copy_bytes(allocator, stem, &plan.name) != SXML_STATUS_OK ||
+                    bundle_copy_bytes(allocator, base_name, &single.uri) != SXML_STATUS_OK ||
+                    bundle_copy_bytes(allocator, source_path, &single.file_path) !=
+                        SXML_STATUS_OK) {
+                    bundle_release_source_item(allocator, &single);
+                    bundle_release_plan(&plan);
+                    return SXML_CLI_EXIT_INTERNAL_ERROR;
+                }
+                single.kind = bundle_infer_kind(base_name);
+                if (bundle_plan_append_item(&plan, &single) != SXML_STATUS_OK) {
+                    bundle_release_source_item(allocator, &single);
+                    bundle_release_plan(&plan);
+                    return SXML_CLI_EXIT_INTERNAL_ERROR;
+                }
+            }
+        } else {
+            bundle_release_plan(&plan);
+            return bundle_report_error(invocation, source_path, SXML_TEXT("cannot read"));
+        }
+    }
+
+    /* Append any explicit --entry=URI=FILE flags. */
     sxml_cli_option_match first_entry = {0};
+    size_t cli_entry_count = 0U;
     if (sxml_cli_arguments_find_option(
             invocation->arguments,
             (sxml_cli_option_lookup){.long_name = SXML_TEXT("entry"), .occurrence_index = 0},
-            &first_entry) != SXML_STATUS_OK ||
-        first_entry.occurrence_count == 0U) {
-        return sxml_cli_invocation_report_usage_error(
-            invocation, SXML_TEXT("specify at least one --entry=URI=FILE (or `inspect BUNDLE`)"));
+            &first_entry) == SXML_STATUS_OK) {
+        cli_entry_count = first_entry.occurrence_count;
     }
-    const size_t entry_count = first_entry.occurrence_count;
-
-    void *entries_memory = NULL;
-    if (sxml_allocator_allocate(
-            allocator,
-            (sxml_allocation_request){.byte_count = entry_count * sizeof(prepared_bundle_entry),
-                                      .alignment = alignof(prepared_bundle_entry)},
-            &entries_memory) != SXML_STATUS_OK) {
-        return SXML_CLI_EXIT_INTERNAL_ERROR;
-    }
-    prepared_bundle_entry *entries = entries_memory;
-    memset(entries, 0, entry_count * sizeof *entries);
-
-    size_t filled = 0;
-    for (size_t index = 0; index < entry_count; index += 1U) {
+    for (size_t index = 0U; index < cli_entry_count; index += 1U) {
         sxml_cli_option_match match = {0};
         if (sxml_cli_arguments_find_option(
                 invocation->arguments,
                 (sxml_cli_option_lookup){.long_name = SXML_TEXT("entry"),
                                          .occurrence_index = index},
                 &match) != SXML_STATUS_OK) {
-            release_prepared_entries(allocator, entries, filled);
+            bundle_release_plan(&plan);
             return SXML_CLI_EXIT_INTERNAL_ERROR;
         }
         const sxml_byte_view spec = match.value;
         const uint8_t *equals = memchr(spec.bytes, '=', spec.byte_count);
         if (equals == NULL || equals == spec.bytes ||
             (size_t)(equals - spec.bytes) + 1U >= spec.byte_count) {
-            release_prepared_entries(allocator, entries, filled);
+            bundle_release_plan(&plan);
             return sxml_cli_invocation_report_usage_error(
                 invocation, SXML_TEXT("--entry requires URI=FILE"));
         }
@@ -1688,48 +2578,222 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
         const sxml_byte_view file_path = {
             .bytes = equals + 1,
             .byte_count = spec.byte_count - (size_t)(equals - spec.bytes) - 1U};
+        bundle_source_item item = {0};
+        if (bundle_copy_bytes(allocator, uri, &item.uri) != SXML_STATUS_OK ||
+            bundle_copy_bytes(allocator, file_path, &item.file_path) != SXML_STATUS_OK) {
+            bundle_release_source_item(allocator, &item);
+            bundle_release_plan(&plan);
+            return SXML_CLI_EXIT_INTERNAL_ERROR;
+        }
+        item.kind = bundle_infer_kind(file_path);
+        if (bundle_plan_append_item(&plan, &item) != SXML_STATUS_OK) {
+            bundle_release_source_item(allocator, &item);
+            bundle_release_plan(&plan);
+            return SXML_CLI_EXIT_INTERNAL_ERROR;
+        }
+    }
 
+    if (plan.item_count == 0U) {
+        bundle_release_plan(&plan);
+        return sxml_cli_invocation_report_usage_error(
+            invocation,
+            SXML_TEXT("specify a SOURCE (directory, fast.xml, or file) or --entry=URI=FILE"));
+    }
+
+    const bool use_exi =
+        sxml_query_has_option(invocation, SXML_TEXT("exi")) || plan.manifest_sets_exi != 0U;
+    const bool use_gzip = !sxml_query_has_option(invocation, SXML_TEXT("uncompressed")) &&
+                          plan.manifest_sets_uncompressed == 0U;
+
+    sxml_byte_view name = plan.name;
+    sxml_byte_view cli_name = {0};
+    if (bundle_find_option(invocation, SXML_TEXT("name"), &cli_name)) {
+        name = cli_name;
+    }
+
+    sxml_byte_view base_uri = plan.base_uri;
+    sxml_byte_view owned_default_base_uri = {0};
+    sxml_byte_view cli_base_uri = {0};
+    if (bundle_find_option(invocation, SXML_TEXT("base-uri"), &cli_base_uri)) {
+        base_uri = cli_base_uri;
+    } else if (base_uri.byte_count == 0U && has_source_positional && name.byte_count > 0U) {
+        sxml_byte_view prefix = {0};
+        if (bundle_join_views(
+                &(bundle_join_request){.allocator = allocator,
+                                       .left = SXML_TEXT("fast://"),
+                                       .separator = name,
+                                       .right = SXML_TEXT("/")},
+                &prefix) != SXML_STATUS_OK) {
+            bundle_release_plan(&plan);
+            return SXML_CLI_EXIT_INTERNAL_ERROR;
+        }
+        owned_default_base_uri = prefix;
+        base_uri = owned_default_base_uri;
+    }
+
+    sxml_byte_view output_path = {0};
+    sxml_byte_view owned_default_output = {0};
+    bool has_output = bundle_find_option(invocation, SXML_TEXT("output"), &output_path);
+    if (!has_output && has_source_positional && name.byte_count > 0U) {
+        sxml_byte_view extension = SXML_TEXT("");
+        if (format_is_fast) {
+            extension = SXML_TEXT(".fast");
+        } else if (format_is_c || format_is_c_app) {
+            extension = SXML_TEXT(".c");
+        } else if (format_is_exe) {
+#if defined(_WIN32)
+            extension = SXML_TEXT(".exe");
+#else
+            extension = SXML_TEXT("");
+#endif
+        }
+        if (bundle_join_views(
+                &(bundle_join_request){.allocator = allocator,
+                                       .left = name,
+                                       .separator = SXML_TEXT(""),
+                                       .right = extension},
+                &owned_default_output) != SXML_STATUS_OK) {
+            sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+            bundle_release_plan(&plan);
+            return SXML_CLI_EXIT_INTERNAL_ERROR;
+        }
+        output_path = owned_default_output;
+        has_output = true;
+    }
+    if (format_is_exe && (!has_output || output_path.byte_count == 0U ||
+                          bundle_views_equal(output_path, SXML_TEXT("-")))) {
+        sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+        sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+        bundle_release_plan(&plan);
+        return sxml_cli_invocation_report_usage_error(
+            invocation, SXML_TEXT("--format=exe requires --output=FILE or a SOURCE path"));
+    }
+    if (format_is_exe && invocation->file_system.operations != NULL &&
+        invocation->file_system.operations->describe != NULL) {
+        sxml_file_description out_description = {.file_kind = SXML_FILE_KIND_NONE};
+        (void)invocation->file_system.operations->describe(invocation->file_system.state,
+                                                           output_path, &out_description);
+        if (out_description.file_kind == SXML_FILE_KIND_DIRECTORY) {
+            const sxml_cli_exit_code dir_error = bundle_report_error(
+                invocation, output_path, SXML_TEXT("is a directory (pass --output=FILE)"));
+            sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+            sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+            bundle_release_plan(&plan);
+            return dir_error;
+        }
+    }
+
+    const size_t entry_count = plan.item_count;
+    void *entries_memory = NULL;
+    if (sxml_allocator_allocate(
+            allocator,
+            (sxml_allocation_request){.byte_count = entry_count * sizeof(prepared_bundle_entry),
+                                      .alignment = alignof(prepared_bundle_entry)},
+            &entries_memory) != SXML_STATUS_OK) {
+        sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+        sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+        bundle_release_plan(&plan);
+        return SXML_CLI_EXIT_INTERNAL_ERROR;
+    }
+    prepared_bundle_entry *entries = entries_memory;
+    memset(entries, 0, entry_count * sizeof *entries);
+
+    size_t filled = 0U;
+    for (size_t index = 0U; index < entry_count; index += 1U) {
+        const bundle_source_item *item = &plan.items[index];
         sxml_byte_view file_bytes = {0};
         if (sxml_cli_file_reader_read(
                 invocation->file_reader,
-                &(sxml_cli_file_read_request){.allocator = allocator, .path = file_path},
+                &(sxml_cli_file_read_request){.allocator = allocator, .path = item->file_path},
                 &file_bytes) != SXML_STATUS_OK) {
             release_prepared_entries(allocator, entries, filled);
-            (void)bundle_report_error(invocation, file_path, SXML_TEXT("cannot read"));
+            (void)bundle_report_error(invocation, item->file_path, SXML_TEXT("cannot read"));
+            sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+            sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+            bundle_release_plan(&plan);
             return SXML_CLI_EXIT_INPUT_OUTPUT_ERROR;
         }
-        const sxml_bundle_entry_kind kind = bundle_infer_kind(file_path);
+        const sxml_bundle_entry_kind kind =
+            (item->has_explicit_kind != 0U && item->kind != SXML_BUNDLE_ENTRY_KIND_NONE)
+                ? item->kind
+                : bundle_infer_kind(item->file_path);
         const sxml_program_language prog_lang = bundle_language_for_kind(kind);
         sxml_byte_view archive_suffix = SXML_TEXT("");
         sxml_bundle_entry_encoding encoding = SXML_BUNDLE_ENTRY_ENCODING_RAW;
-        if (prog_lang != SXML_PROGRAM_LANGUAGE_NONE) {
+        if (item->has_explicit_encoding != 0U) {
+            encoding = item->encoding;
+            if (encoding == SXML_BUNDLE_ENTRY_ENCODING_SXMLC) {
+                archive_suffix = SXML_TEXT(".sxmlc");
+            } else if (encoding == SXML_BUNDLE_ENTRY_ENCODING_EXI) {
+                archive_suffix = SXML_TEXT(".exi");
+            }
+        } else if (prog_lang != SXML_PROGRAM_LANGUAGE_NONE) {
             archive_suffix = SXML_TEXT(".sxmlc");
             encoding = SXML_BUNDLE_ENTRY_ENCODING_SXMLC;
         } else if (kind == SXML_BUNDLE_ENTRY_KIND_XML &&
-                   (use_exi || bundle_ends_with_ci(file_path, SXML_TEXT(".exi")))) {
+                   (use_exi || bundle_ends_with_ci(item->file_path, SXML_TEXT(".exi")))) {
             archive_suffix = SXML_TEXT(".exi");
             encoding = SXML_BUNDLE_ENTRY_ENCODING_EXI;
         }
         sxml_byte_view archive_path = {0};
         if (allocate_archive_path(
                 &(archive_path_request){
-                    .allocator = allocator, .uri = uri, .suffix = archive_suffix},
+                    .allocator = allocator, .uri = item->uri, .suffix = archive_suffix},
                 &archive_path) != SXML_STATUS_OK) {
             sxml_allocator_release(allocator, (void *)file_bytes.bytes);
             release_prepared_entries(allocator, entries, filled);
+            sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+            sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+            bundle_release_plan(&plan);
             return SXML_CLI_EXIT_INTERNAL_ERROR;
         }
         entries[filled] = (prepared_bundle_entry){
             .write_entry = {.path = archive_path,
-                            .uri = uri,
+                            .uri = item->uri,
                             .kind = kind,
                             .encoding = encoding,
+                            .media_type = item->media_type,
+                            .phase = item->phase,
                             .content = file_bytes},
-            .source_file = file_path,
+            .source_file = item->file_path,
             .owns_path = true,
             .owns_content = true,
         };
         filled += 1U;
+    }
+
+    sxml_byte_view entrypoint = plan.entrypoint_uri;
+    sxml_byte_view cli_entrypoint = {0};
+    if (bundle_find_option(invocation, SXML_TEXT("entrypoint"), &cli_entrypoint)) {
+        entrypoint = cli_entrypoint;
+    }
+    sxml_program_language entrypoint_language = plan.entrypoint_language;
+    sxml_byte_view lang_option = {0};
+    if (bundle_find_option(invocation, SXML_TEXT("language"), &lang_option)) {
+        entrypoint_language = bundle_parse_language(lang_option);
+    } else if (entrypoint.byte_count > 0U && entrypoint_language == SXML_PROGRAM_LANGUAGE_NONE) {
+        for (size_t index = 0U; index < filled; index += 1U) {
+            if (bundle_views_equal(entries[index].write_entry.uri, entrypoint)) {
+                entrypoint_language = bundle_language_for_kind(entries[index].write_entry.kind);
+                break;
+            }
+        }
+    } else if (entrypoint.byte_count == 0U && has_source_positional) {
+        bundle_entrypoint_choice derived = {0};
+        bundle_derive_entrypoint(entries, filled, &derived);
+        if (derived.match_count == 1U) {
+            entrypoint = derived.uri;
+            entrypoint_language = derived.language;
+        } else if (derived.match_count > 1U) {
+            release_prepared_entries(allocator, entries, filled);
+            sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+            sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+            bundle_release_plan(&plan);
+            return sxml_cli_invocation_report_usage_error(
+                invocation,
+                SXML_TEXT("multiple runnable programs found; name one main.* or pass "
+                          "--entrypoint=URI or add fast.xml"));
+        }
     }
 
     sxml_query_run run;
@@ -1738,14 +2802,18 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
     run.command_name = SXML_TEXT("bundle");
     run.parameter_binding = SXML_PARAMETER_BINDING_NONE;
     run.skip_output_option = format_is_exe;
+    run.default_output_path = owned_default_output;
     sxml_cli_exit_code exit_code = sxml_query_run_start(&run);
     if (exit_code != SXML_CLI_EXIT_SUCCESS) {
         release_prepared_entries(allocator, entries, filled);
+        sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+        sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+        bundle_release_plan(&plan);
         return sxml_query_run_finish(&run, exit_code);
     }
 
     sxml_error_record error_record = {0};
-    for (size_t index = 0; index < filled; index += 1U) {
+    for (size_t index = 0U; index < filled; index += 1U) {
         const sxml_status compile_status =
             compile_entry_payload(&run, &entries[index], &error_record);
         if (compile_status != SXML_STATUS_OK) {
@@ -1755,6 +2823,9 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
                                             .status = compile_status});
             exit_code = sxml_query_run_finish(&run, exit_code);
             release_prepared_entries(allocator, entries, filled);
+            sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+            sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+            bundle_release_plan(&plan);
             return exit_code;
         }
     }
@@ -1767,30 +2838,14 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
             &write_entries_memory) != SXML_STATUS_OK) {
         exit_code = sxml_query_run_finish(&run, SXML_CLI_EXIT_INTERNAL_ERROR);
         release_prepared_entries(allocator, entries, filled);
+        sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+        sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+        bundle_release_plan(&plan);
         return exit_code;
     }
     sxml_bundle_write_entry *write_entries = write_entries_memory;
-    for (size_t index = 0; index < filled; index += 1U) {
+    for (size_t index = 0U; index < filled; index += 1U) {
         write_entries[index] = entries[index].write_entry;
-    }
-
-    sxml_byte_view name = {0};
-    (void)bundle_find_option(invocation, SXML_TEXT("name"), &name);
-    sxml_byte_view base_uri = {0};
-    (void)bundle_find_option(invocation, SXML_TEXT("base-uri"), &base_uri);
-    sxml_byte_view entrypoint = {0};
-    (void)bundle_find_option(invocation, SXML_TEXT("entrypoint"), &entrypoint);
-    sxml_program_language entrypoint_language = SXML_PROGRAM_LANGUAGE_NONE;
-    sxml_byte_view lang_option = {0};
-    if (bundle_find_option(invocation, SXML_TEXT("language"), &lang_option)) {
-        entrypoint_language = bundle_parse_language(lang_option);
-    } else if (entrypoint.byte_count > 0U) {
-        for (size_t index = 0; index < filled; index += 1U) {
-            if (bundle_views_equal(entries[index].write_entry.uri, entrypoint)) {
-                entrypoint_language = bundle_language_for_kind(entries[index].write_entry.kind);
-                break;
-            }
-        }
     }
 
     const uint32_t required_features_mask = bundle_collect_required_features(entries, filled);
@@ -1810,6 +2865,9 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
         entrypoint_language == SXML_PROGRAM_LANGUAGE_NONE) {
         sxml_allocator_release(allocator, write_entries);
         release_prepared_entries(allocator, entries, filled);
+        sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+        sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+        bundle_release_plan(&plan);
         (void)sxml_query_run_finish(&run, SXML_CLI_EXIT_USAGE_ERROR);
         return sxml_cli_invocation_report_usage_error(
             invocation, SXML_TEXT("--format=c-app/exe requires --entrypoint=URI"));
@@ -1903,9 +2961,12 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
         invocation->process_runner.operations->make_executable != NULL) {
         if (invocation->process_runner.operations->make_executable(
                 invocation->process_runner.state, output_path) != SXML_STATUS_OK) {
-            return SXML_CLI_EXIT_INPUT_OUTPUT_ERROR;
+            exit_code = SXML_CLI_EXIT_INPUT_OUTPUT_ERROR;
         }
     }
+    sxml_allocator_release(allocator, (void *)owned_default_output.bytes);
+    sxml_allocator_release(allocator, (void *)owned_default_base_uri.bytes);
+    bundle_release_plan(&plan);
     return exit_code;
 }
 
@@ -1946,9 +3007,17 @@ const sxml_cli_command sxml_bundle_command = {
         ".fast application bundle (compressed by default; pass --uncompressed\n"
         "for zero-copy mmap or C embedding).\n"
         "\n"
+        "Pass a directory, a fast.xml manifest, or a single source file as\n"
+        "SOURCE: a directory with fast.xml builds from that manifest, while a\n"
+        "directory without one scans its files, derives fast://<name>/, picks\n"
+        "main.*, index.*, or the lone runnable program as the entrypoint, and\n"
+        "writes <name>.fast (or <name> for --format=exe) unless --output is\n"
+        "given. Pass --executable for a #!/usr/bin/env sxml bundle, or\n"
+        "--format=exe (optionally with --embed-sxml) for a native executable.\n"
+        "\n"
         "Use `sxml bundle inspect BUNDLE [--format=text|json|xml]` to read\n"
-        "only the manifest from the front of the bundle without loading the\n"
-        "rest of the payloads."),
+        "only fast.xml from the front of the bundle without loading the rest\n"
+        "of the payloads."),
     .options = sxml_bundle_options,
     .option_count = sizeof sxml_bundle_options / sizeof sxml_bundle_options[0],
     .positionals = sxml_bundle_positionals,

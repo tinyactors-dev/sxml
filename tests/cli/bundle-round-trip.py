@@ -12,9 +12,13 @@ import tempfile
 
 
 def run(
-    cmd: list[str], *, check: bool = True, env: dict[str, str] | None = None
+    cmd: list[str],
+    *,
+    check: bool = True,
+    env: dict[str, str] | None = None,
+    cwd: pathlib.Path | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    result = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=cwd)
     if check and result.returncode != 0:
         raise AssertionError(
             f"command failed ({result.returncode}): {cmd}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
@@ -245,6 +249,133 @@ def main() -> int:
             be_sxml_env["SXML_BE_SXML"] = "1"
             cli_out = run([str(full_exe), "xpath", "20 + 22"], env=be_sxml_env).stdout.strip()
             assert cli_out == "42", f"unexpected SXML_BE_SXML output: {cli_out!r}"
+
+        # ------------------------------------------------------------------
+        # Convention-over-configuration: single file, directory, and fast.xml
+        # ------------------------------------------------------------------
+        conv_dir = root / "conventions"
+        conv_dir.mkdir()
+
+        # 1. Single lone XQuery file: `sxml bundle calc.xq` -> `./calc.fast`
+        calc_xq = conv_dir / "calc.xq"
+        calc_xq.write_text(
+            "declare variable $x external := 6;\n"
+            "declare variable $y external := 7;\n"
+            "xs:integer($x) * xs:integer($y)\n",
+            encoding="utf-8",
+        )
+        run([sxml, "bundle", str(calc_xq)], cwd=conv_dir)
+        calc_fast = conv_dir / "calc.fast"
+        assert calc_fast.is_file(), "expected default output calc.fast"
+        calc_out = run([sxml, "run", str(calc_fast), "--param", "x=8", "--param", "y=9"]).stdout.strip()
+        assert calc_out == "72", f"unexpected single-file calc output: {calc_out!r}"
+
+        # Rebuilding without --force refuses to clobber calc.fast; with --executable --force succeeds!
+        clobber = run([sxml, "bundle", str(calc_xq)], cwd=conv_dir, check=False)
+        assert clobber.returncode != 0, "expected refusal without --force"
+        run([sxml, "bundle", str(calc_xq), "--executable", "--force"], cwd=conv_dir)
+        assert (calc_fast.stat().st_mode & 0o111) != 0
+        direct_calc = run([str(calc_fast), "--param", "x=3", "--param", "y=14"], env=shebang_env).stdout.strip()
+        assert direct_calc == "42", f"unexpected direct single-file exec output: {direct_calc!r}"
+
+        # 2. Directory without manifest, lone runnable .xq + data/ + dotfile skipped
+        solo_dir = conv_dir / "solo_app"
+        (solo_dir / "data").mkdir(parents=True)
+        (solo_dir / ".hidden").write_text("ignore me", encoding="utf-8")
+        (solo_dir / "data" / "info.json").write_text('{"greeting":"hello"}', encoding="utf-8")
+        (solo_dir / "report.xq").write_text(
+            "fn:json-doc('fast://solo_app/data/info.json')?greeting || '!'\n",
+            encoding="utf-8",
+        )
+        run([sxml, "bundle", str(solo_dir)], cwd=conv_dir)
+        solo_fast = conv_dir / "solo_app.fast"
+        assert solo_fast.is_file(), "expected solo_app.fast"
+        solo_info = json.loads(
+            run([sxml, "bundle", "inspect", str(solo_fast), "--format=json"]).stdout
+        )
+        assert solo_info["name"] == "solo_app"
+        assert solo_info["entrypointUri"] == "fast://solo_app/report.xq"
+        assert all(".hidden" not in e["uri"] for e in solo_info["entries"])
+        solo_out = run([sxml, "run", "--method=text", str(solo_fast)]).stdout.strip()
+        assert solo_out == "hello!", f"unexpected solo_app output: {solo_out!r}"
+
+        # 3. Directory without manifest, main.xq + helper format.xsl + data/order.xml
+        shop_dir = conv_dir / "shop"
+        (shop_dir / "data").mkdir(parents=True)
+        (shop_dir / "main.xq").write_text(
+            "let $doc := fn:doc('fast://shop/data/order.xml')\n"
+            "return string(fn:transform(map {\n"
+            "  'stylesheet-location': 'fast://shop/format.xsl',\n"
+            "  'source-node': $doc\n"
+            "})?output)\n",
+            encoding="utf-8",
+        )
+        (shop_dir / "format.xsl").write_text((root / "format.xsl").read_text(encoding="utf-8"), encoding="utf-8")
+        (shop_dir / "data" / "order.xml").write_text(order_path.read_text(encoding="utf-8"), encoding="utf-8")
+        run([sxml, "bundle", str(shop_dir)], cwd=conv_dir)
+        shop_fast = conv_dir / "shop.fast"
+        assert shop_fast.is_file(), "expected shop.fast"
+        shop_out = run([sxml, "run", "--method=text", str(shop_fast)]).stdout.strip()
+        assert shop_out == "ORDER#7:75", f"unexpected shop output: {shop_out!r}"
+
+        if sdk_dir.is_dir():
+            # Running in parent of shop/ gives a clear error when ./shop is a directory.
+            dir_clash = run([sxml, "bundle", str(shop_dir), "--format=exe"], cwd=conv_dir, check=False)
+            assert dir_clash.returncode != 0
+            assert "is a directory" in dir_clash.stderr
+            # Running from an output subdir writes ./shop with no -o flag!
+            out_dir = conv_dir / "dist"
+            out_dir.mkdir()
+            run([sxml, "bundle", str(shop_dir), "--format=exe"], cwd=out_dir)
+            shop_exe = out_dir / "shop"
+            assert shop_exe.is_file(), "expected default exe dist/shop"
+            shop_exe_out = run([str(shop_exe), "--method=text"]).stdout.strip()
+            assert shop_exe_out == "ORDER#7:75", f"unexpected shop exe output: {shop_exe_out!r}"
+
+        # 4. Ambiguous directory (two .xq files, no main.*, no fast.xml) -> usage error
+        ambig_dir = conv_dir / "ambig"
+        ambig_dir.mkdir()
+        (ambig_dir / "a.xq").write_text("1", encoding="utf-8")
+        (ambig_dir / "b.xq").write_text("2", encoding="utf-8")
+        ambig_res = run([sxml, "bundle", str(ambig_dir)], cwd=conv_dir, check=False)
+        assert ambig_res.returncode == 2, f"expected usage error (2), got {ambig_res.returncode}"
+        assert "fast.xml" in ambig_res.stderr or "--entrypoint" in ambig_res.stderr
+
+        # 5. Directory with fast.xml manifest (invoked by directory OR directly by fast.xml)
+        manifest_dir = conv_dir / "manifested"
+        (manifest_dir / "src").mkdir(parents=True)
+        (manifest_dir / "src" / "entry.xq").write_text(
+            "string(fn:doc('fast://custom/order.xml')/order/@id)\n", encoding="utf-8"
+        )
+        (manifest_dir / "src" / "order.xml").write_text("<order id='99'/>", encoding="utf-8")
+        (manifest_dir / "fast.xml").write_text(
+            '<bundle xmlns="urn:sxml:fast:1" version="1" name="custom" base-uri="fast://custom/" exi="true">\n'
+            '  <entrypoint uri="entry.xq" language="xquery"/>\n'
+            '  <entries>\n'
+            '    <entry source="src/entry.xq" uri="entry.xq"/>\n'
+            '    <entry source="src/order.xml" uri="order.xml"/>\n'
+            '  </entries>\n'
+            '</bundle>\n',
+            encoding="utf-8",
+        )
+        run([sxml, "bundle", str(manifest_dir)], cwd=conv_dir)
+        custom_fast = conv_dir / "custom.fast"
+        assert custom_fast.is_file(), "expected custom.fast from manifest name"
+        custom_info = json.loads(
+            run([sxml, "bundle", "inspect", str(custom_fast), "--format=json"]).stdout
+        )
+        assert custom_info["name"] == "custom"
+        assert custom_info["entrypointUri"] == "fast://custom/entry.xq"
+        order_entry = next(e for e in custom_info["entries"] if e["uri"].endswith("order.xml"))
+        assert order_entry["encoding"] == "exi", f"expected EXI from fast.xml, got {order_entry}"
+        custom_out = run([sxml, "run", "--method=text", str(custom_fast)]).stdout.strip()
+        assert custom_out == "99", f"unexpected manifest output: {custom_out!r}"
+
+        # Also invoke directly on fast.xml path!
+        manifest_out_fast = conv_dir / "direct-manifest.fast"
+        run([sxml, "bundle", str(manifest_dir / "fast.xml"), "-o", str(manifest_out_fast)])
+        direct_manifest_out = run([sxml, "run", "--method=text", str(manifest_out_fast)]).stdout.strip()
+        assert direct_manifest_out == "99"
 
     return 0
 

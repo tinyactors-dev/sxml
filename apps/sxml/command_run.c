@@ -61,6 +61,15 @@ static const sxml_cli_option sxml_run_options[] = {
         .summary = SXML_BYTE_VIEW_INITIALIZER("XML input document bound as context item"),
     },
     {
+        .long_name = SXML_BYTE_VIEW_INITIALIZER("param"),
+        .short_name = 0,
+        .value_kind = SXML_CLI_VALUE_KIND_TEXT,
+        .value_name = SXML_BYTE_VIEW_INITIALIZER("NAME=VALUE"),
+        .multiplicity = SXML_CLI_OPTION_REPEATABLE,
+        .summary = SXML_BYTE_VIEW_INITIALIZER(
+            "Bind external variable or stylesheet parameter $NAME to xs:untypedAtomic(VALUE)"),
+    },
+    {
         .long_name = SXML_BYTE_VIEW_INITIALIZER("method"),
         .short_name = 0,
         .value_kind = SXML_CLI_VALUE_KIND_CHOICE,
@@ -249,7 +258,10 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
                     .dynamic_context = {.has_context_value = has_input_doc,
                                         .context_value = has_input_doc
                                                              ? sxml_sequence_from_item(input_doc)
-                                                             : (sxml_sequence){0}},
+                                                             : (sxml_sequence){0},
+                                        .variable_bindings = {.variable_bindings = run->bindings,
+                                                              .variable_binding_count =
+                                                                  run->parameter_count}},
                     .error_record = &error_record},
                 &result);
         }
@@ -287,7 +299,10 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
                     .dynamic_context = {.has_context_value = has_input_doc,
                                         .context_value = has_input_doc
                                                              ? sxml_sequence_from_item(input_doc)
-                                                             : (sxml_sequence){0}},
+                                                             : (sxml_sequence){0},
+                                        .variable_bindings = {.variable_bindings = run->bindings,
+                                                              .variable_binding_count =
+                                                                  run->parameter_count}},
                     .error_record = &error_record},
                 &result);
         }
@@ -328,6 +343,9 @@ static sxml_cli_exit_code execute_bundle_entry(sxml_query_run *run, const sxml_b
             status = sxml_xslt_stylesheet_transform(
                 sheet,
                 &(sxml_xslt_transformation_request){
+                    .dynamic_context = {.variable_bindings = {.variable_bindings = run->bindings,
+                                                              .variable_binding_count =
+                                                                  run->parameter_count}},
                     .has_initial_match_selection = has_input_doc,
                     .initial_match_selection = has_input_doc ? sxml_sequence_from_item(input_doc)
                                                              : (sxml_sequence){0},
@@ -441,7 +459,7 @@ static sxml_cli_exit_code sxml_run_run_command(const sxml_cli_invocation *invoca
     memset(&run, 0, sizeof run);
     run.invocation = invocation;
     run.command_name = SXML_TEXT("run");
-    run.parameter_binding = SXML_PARAMETER_BINDING_NONE;
+    run.parameter_binding = SXML_PARAMETER_BINDING_BIND;
     run.bundle = bundle;
     sxml_cli_exit_code exit_code = sxml_query_run_start(&run);
     if (exit_code == SXML_CLI_EXIT_SUCCESS) {

@@ -1077,7 +1077,11 @@ static sxml_cli_exit_code sxml_query_read_output(sxml_query_run *run) {
     const sxml_cli_invocation *invocation = run->invocation;
     run->replaces_existing = sxml_query_has_option(invocation, SXML_TEXT("force"));
     sxml_byte_view path = {.bytes = NULL, .byte_count = 0};
-    const bool has_output = sxml_query_find_text_option(invocation, SXML_TEXT("output"), &path);
+    bool has_output = sxml_query_find_text_option(invocation, SXML_TEXT("output"), &path);
+    if (!has_output && run->default_output_path.byte_count > 0U) {
+        path = run->default_output_path;
+        has_output = true;
+    }
     if (run->replaces_existing && !has_output &&
         !sxml_query_has_option(invocation, SXML_TEXT("result-directory")) &&
         !sxml_query_has_option(invocation, SXML_TEXT("allow-put"))) {
