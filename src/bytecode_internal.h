@@ -325,104 +325,75 @@ typedef struct sxml_bytecode_plan_hook {
 typedef struct sxml_bytecode_program {
     sxml_allocator allocator;
 
-    /* Instruction stream (index 0 is a reserved NOP sentinel). */
+    /* Pointer fields grouped ahead of counts to eliminate inter-field padding. */
     sxml_bytecode_instruction *instructions;
-    uint32_t instruction_count;
-
-    /* Per-function PC bounds (length = unit->function_count, 1-based). */
     sxml_bytecode_function *functions;
-    uint32_t function_count;
-
-    /* Sorted out-of-band source spans (consulted only on error). */
     sxml_bytecode_span_entry *spans;
-    uint32_t span_count;
-
-    /* Compact descriptor tables (0-based unless noted). */
     sxml_bytecode_branch *branches;
-    uint32_t branch_count;
-
     sxml_bytecode_switch *switches;
-    uint32_t switch_count;
     sxml_bytecode_switch_case *switch_cases;
-    uint32_t switch_case_count;
-
     sxml_ir_atom_list *atom_lists;
-    uint32_t atom_list_count;
-
     sxml_ir_binary *binaries;
-    uint32_t binary_count;
-
     sxml_ir_lookup *lookups;
-    uint32_t lookup_count;
-
     sxml_ir_step *steps;
-    uint32_t step_count;
-
     sxml_ir_cast *casts;
-    uint32_t cast_count;
-
     sxml_ir_type_test *type_tests;
-    uint32_t type_test_count;
-
     sxml_ir_coercion *coercions;
-    uint32_t coercion_count;
-
     sxml_ir_map_entry_list *map_constructors;
-    uint32_t map_constructor_count;
-
     sxml_ir_array_constructor *array_constructors;
-    uint32_t array_constructor_count;
-
     sxml_ir_function_reference *function_references;
-    uint32_t function_reference_count;
-
     sxml_ir_raise *raises;
-    uint32_t raise_count;
-
     sxml_bytecode_static_call *static_calls;
-    uint32_t static_call_count;
-
     sxml_bytecode_dynamic_call *dynamic_calls;
-    uint32_t dynamic_call_count;
-
     sxml_bytecode_map *maps;
-    uint32_t map_count;
-
     sxml_bytecode_filter *filters;
-    uint32_t filter_count;
-
     sxml_bytecode_quantified *quantifieds;
-    uint32_t quantified_count;
-
     sxml_bytecode_sort *sorts;
-    uint32_t sort_count;
     sxml_bytecode_sort_key *sort_keys;
-    uint32_t sort_key_count;
-
     sxml_bytecode_try_catch *try_catches;
-    uint32_t try_catch_count;
     sxml_bytecode_catch_clause *catch_clauses;
-    uint32_t catch_clause_count;
-
     sxml_bytecode_node *nodes;
-    uint32_t node_count;
-
     sxml_ir_apply_templates *apply_templates;
-    uint32_t apply_template_count;
-
-    /* 1-based so index 0 means "no child stream". */
+    /* 1-based when non-empty so index 0 means "no child stream". */
     sxml_bytecode_stream *streams;
-    uint32_t stream_count;
-
     sxml_bytecode_merge *merges;
-    uint32_t merge_count;
     sxml_bytecode_merge_stream *merge_streams;
-    uint32_t merge_stream_count;
-
     sxml_bytecode_defer *defers;
-    uint32_t defer_count;
-
     sxml_bytecode_plan_hook *plan_hooks;
+
+    /* Element counts corresponding to the tables above. */
+    uint32_t instruction_count;
+    uint32_t function_count;
+    uint32_t span_count;
+    uint32_t branch_count;
+    uint32_t switch_count;
+    uint32_t switch_case_count;
+    uint32_t atom_list_count;
+    uint32_t binary_count;
+    uint32_t lookup_count;
+    uint32_t step_count;
+    uint32_t cast_count;
+    uint32_t type_test_count;
+    uint32_t coercion_count;
+    uint32_t map_constructor_count;
+    uint32_t array_constructor_count;
+    uint32_t function_reference_count;
+    uint32_t raise_count;
+    uint32_t static_call_count;
+    uint32_t dynamic_call_count;
+    uint32_t map_count;
+    uint32_t filter_count;
+    uint32_t quantified_count;
+    uint32_t sort_count;
+    uint32_t sort_key_count;
+    uint32_t try_catch_count;
+    uint32_t catch_clause_count;
+    uint32_t node_count;
+    uint32_t apply_template_count;
+    uint32_t stream_count;
+    uint32_t merge_count;
+    uint32_t merge_stream_count;
+    uint32_t defer_count;
     uint32_t plan_hook_count;
 } sxml_bytecode_program;
 

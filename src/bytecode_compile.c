@@ -38,7 +38,7 @@ static sxml_status grow_table(sxml_allocator allocator, const bytecode_array_gro
     if (current > UINT32_MAX / 2U) {
         return SXML_STATUS_LIMIT_EXCEEDED;
     }
-    const uint32_t next_capacity = current == 0 ? 16U : current * 2U;
+    const uint32_t next_capacity = current == 0 ? 1U : current * 2U;
     size_t byte_count = 0;
     sxml_status status = sxml_size_multiply(next_capacity, request->element_size, &byte_count);
     if (status != SXML_STATUS_OK) {
@@ -341,6 +341,15 @@ static sxml_status compile_stream_chain(bytecode_compiler *compiler,
             sxml_ir_unit_get_expression(compiler->unit, current_index);
         if (expression->expression_kind != SXML_IR_EXPRESSION_KIND_STREAM) {
             break;
+        }
+        /* Reserve stream index 0 as sentinel ("no child stream") lazily so
+           non-streaming units allocate no stream table. */
+        if (compiler->program->stream_count == 0) {
+            uint32_t sentinel_index = 0;
+            const sxml_bytecode_stream sentinel = {0};
+            SXML_BC_APPEND(compiler, streams, stream, sxml_bytecode_stream, sentinel,
+                           &sentinel_index);
+            (void)sentinel_index;
         }
         uint32_t stream_index = 0;
         const sxml_bytecode_stream descriptor = {.stream = expression->stream,
@@ -1698,24 +1707,6 @@ sxml_status sxml_bytecode_compile(const sxml_ir_unit *unit, sxml_bytecode_progra
     /* Reserve instruction index 0 as NOP sentinel (SXML_BYTECODE_PC_NONE). */
     status = emit_instruction(&compiler, (sxml_bytecode_instruction){.opcode = SXML_BYTECODE_NOP},
                               NULL);
-    /* Reserve stream index 0 as sentinel ("no child stream"). */
-    if (status == SXML_STATUS_OK) {
-        uint32_t ignored = 0;
-        const sxml_bytecode_stream sentinel = {0};
-        void *stream_storage = built->streams;
-        status = grow_table(allocator,
-                            &(bytecode_array_grow){.elements = &stream_storage,
-                                                   .element_count = built->stream_count,
-                                                   .element_capacity = &compiler.stream_capacity,
-                                                   .element_size = sizeof(sxml_bytecode_stream),
-                                                   .element_alignment = alignof(sxml_bytecode_stream)});
-        built->streams = (sxml_bytecode_stream *)stream_storage;
-        if (status == SXML_STATUS_OK) {
-            built->streams[0] = sentinel;
-            built->stream_count = 1U;
-            (void)ignored;
-        }
-    }
 
     /* Allocate 1-based function table. */
     if (status == SXML_STATUS_OK && unit->function_count > 0) {
