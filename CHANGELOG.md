@@ -7,6 +7,75 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before
 decision record (`docs/DECISIONS.md`) always says so. The steps for a
 release are in `docs/RELEASE.md`.
 
+## [0.7.0] - 2026-12-11
+
+sxml 0.7.0 adds portable linear register bytecode (`.sxmlc`) across XPath 4.0,
+XQuery 4.0, XSLT 4.0, and ISO Schematron, a streaming disassembler (text, JSON,
+and XML), and multi-language `.fast` application bundles with convention-based
+packaging, transparent POSIX shebang execution, standalone native binary
+compilation (VM-only and `--embed-sxml`), and one-call bundle execution across
+C, JavaScript/WASM, Swift, and Kotlin. `SXML_API_VERSION` is now 0.7.0.
+
+### Added
+
+- **Portable precompiled bytecode (`.sxmlc`, `include/sxml/program.h`)**:
+  linear register bytecode compiler, verifier, VM, and format-2 binary container
+  for XPath 4.0, XQuery 4.0, XSLT 4.0, and ISO Schematron (`*_save` / `*_load`
+  and `sxml_program_image_inspect`), eliminating source reparsing and lowering
+  at runtime.
+- **Bytecode inspection and streaming disassembler**: read-only `sxml_program_view`
+  getters and streaming `sxml_program_disassemble` emitting human-readable text,
+  JSON, or XML across C, CLI (`sxml compile --disassemble`), and the JavaScript,
+  Swift, and Kotlin bindings.
+- **Multi-language `.fast` application bundles (`include/sxml/bundle.h`)**:
+  streaming incremental DEFLATE/RFC 1952 gzip and POSIX `ustar` archive reader
+  and writer with `fast.xml` (`urn:sxml:fast:1`, `fast://`) manifest first for
+  fail-fast streaming inspection, selective entry loading, zero-copy uncompressed
+  views, and `sxml_bundle_resolver` mounting with runtime fast paths for
+  precompiled `.sxmlc` stylesheets (`fn:transform`) and `$EXI` XML documents
+  (`fn:doc`).
+- **CLI `sxml compile`, `sxml bundle`, and `sxml run`**:
+  - `sxml compile` precompiles programs to `.sxmlc` or C byte arrays and
+    disassembles compiled images.
+  - `sxml bundle [SOURCE]` packages a directory (reading `fast.xml` if present
+    or auto-discovering files and deriving `fast://NAME/` and entrypoint
+    `main.*` / `index.*` / lone program), a `fast.xml` manifest, a single source
+    file, or explicit `--entry=URI=FILE` flags, with `sxml bundle inspect`.
+  - `sxml run` executes a bundle's entrypoint (or `--entry=URI`) with `--param`,
+    and passing a `.fast` file directly to `sxml` dispatches implicitly to `run`.
+- **Executable `.fast` bundles**:
+  - `--executable` prepends `#!/usr/bin/env sxml` and marks `.fast` files
+    executable (`0755`); every C and binding reader transparently skips a leading
+    shebang line.
+  - `--format=c-app` and `--format=exe` generate and compile standalone native
+    executables in default VM-only mode (stripping unused optional features at
+    link time) or `--embed-sxml` mode (embedding the full SXML engine, compilers,
+    and a `SXML_BE_SXML=1` CLI escape hatch), backed by the staged `sxml_sdk`
+    target.
+- **Host ABI & language bindings (`bindings/host/api.xml`, JS/WASM, Swift, Kotlin)**:
+  exposed program save/load/inspect/disassemble, bundle inspect/open/mount/write,
+  and one-call `Processor.runBundle` across JavaScript, Swift, and Kotlin.
+- **User-facing documentation**: added the `/guide/bundles` website guide,
+  `program` and `bundle` C API reference modules, glossary entries, refreshed
+  CLI help snapshots (`compile`, `bundle`, `run`), CLI README sections, and
+  binding README recipes.
+
+### Changed
+
+- **XSLT runtime decoupling**: lowered all XSLT templates, functions, global
+  variables, whitespace-stripping rules, and parameter-document serialization
+  parameters into a single IR unit at compile time so loaded `.sxmlc`
+  stylesheets require no runtime AST.
+- **Optional-feature link isolation**: split `sxml_all_optional_features()` into
+  its own translation unit (`src/optional_feature_all.c`) so VM-only native
+  executables omit unreferenced optional features (CLDR, EXI, source-code,
+  full-text, XSLT) at link time.
+
+### Fixed
+
+- Eliminated per-unit bytecode table over-allocation in the register bytecode
+  compiler.
+
 ## [0.6.0] - 2026-12-10
 
 sxml 0.6.0 adds the `graph:*` graph analysis module, the `lex:*` compiled
@@ -570,7 +639,8 @@ installs with mise (`mise use -g github:tinyactors-dev/sxml`).
 - Conformance: the W3C QT4 test suite runs through `sxml-qt4`, and the
   latest results are in `docs/CONFORMANCE.md`.
 
-[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/tinyactors-dev/sxml/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.7.0
 [0.6.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.6.0
 [0.5.1]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.5.1
 [0.5.0]: https://github.com/tinyactors-dev/sxml/releases/tag/v0.5.0
