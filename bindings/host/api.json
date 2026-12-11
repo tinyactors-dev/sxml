@@ -846,14 +846,14 @@
           "shortName": "NONE",
           "label": "none",
           "value": 0,
-          "summary": "Uncompressed POSIX ustar tar."
+          "summary": "Uncompressed .fast bundle (zero-copy mmap \/ C embedding)."
         },
         {
           "name": "SXML_BUNDLE_COMPRESSION_GZIP",
           "shortName": "GZIP",
           "label": "gzip",
           "value": 1,
-          "summary": "Gzip-wrapped POSIX ustar tar (.tar.gz)."
+          "summary": "Compressed .fast bundle (RFC 1952 gzip, default)."
         }
       ]
     }
@@ -966,7 +966,7 @@
       ],
       "closes": "sxml_host_bundle_destroy",
       "outlivedBy": [],
-      "summary": "An immutable multi-language SXML application bundle opened from a POSIX ustar tar or tar.gz archive whose first entry is sxml-bundle.xml. Safe to read and mount concurrently across processors."
+      "summary": "An immutable multi-language SXML application bundle (.fast) whose first entry is sxml-bundle.xml. Safe to read and mount concurrently across processors."
     }
   ],
   "operations": [
@@ -1930,7 +1930,7 @@
       "returns": "uint32_t",
       "tier": "core",
       "group": "lifecycle",
-      "summary": "Open or inspect a .tar or .tar.gz SXML application bundle without a processor.",
+      "summary": "Open or inspect a .fast SXML application bundle without a processor.",
       "params": [
         {
           "name": "archive",
@@ -2085,7 +2085,7 @@
       "tier": "core",
       "group": "lifecycle",
       "receiver": "processor",
-      "summary": "Stream a .tar or .tar.gz SXML application bundle into processor output.",
+      "summary": "Stream a .fast SXML application bundle into processor output.",
       "params": [
         {
           "name": "processor",

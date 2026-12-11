@@ -55,61 +55,80 @@ def main() -> int:
         )
         (root / "rates.json").write_text('{"tax":0.21}', encoding="utf-8")
 
-        bundle_tgz = root / "orders.tar.gz"
+        bundle_fast = root / "orders.fast"
         run([
             sxml, "bundle",
             "--name=orders",
             "--base-uri=sxml-bundle://orders/",
             "--entrypoint=main.xq",
             "--exi",
-            "--gzip",
             f"--entry=main.xq={root / 'main.xq'}",
             f"--entry=format.xsl={root / 'format.xsl'}",
             f"--entry=validate.sch={root / 'validate.sch'}",
             f"--entry=data/order.xml={order_path}",
             f"--entry=data/rates.json={root / 'rates.json'}",
-            "--output", str(bundle_tgz),
+            "--output", str(bundle_fast),
         ])
 
-        # Verify standard Python tarfile (POSIX ustar + gzip) reads it and manifest is first!
-        with tarfile.open(bundle_tgz, mode="r:gz") as archive:
+        # Verify compressed default is a valid POSIX ustar+gzip container under the hood with manifest first!
+        with tarfile.open(bundle_fast, mode="r:gz") as archive:
             names = archive.getnames()
             assert names[0] == "sxml-bundle.xml", f"expected manifest first, got {names}"
             assert len(names) == 6, f"expected 6 entries, got {names}"
 
         # Inspect in text, json, and xml formats.
-        text_inspect = run([sxml, "bundle", "inspect", str(bundle_tgz)]).stdout
-        assert "bundle: orders (tar.gz)" in text_inspect
+        text_inspect = run([sxml, "bundle", "inspect", str(bundle_fast)]).stdout
+        assert "bundle: orders (compressed)" in text_inspect
         assert "sxml-bundle://orders/main.xq" in text_inspect
 
         json_inspect = json.loads(
-            run([sxml, "bundle", "inspect", str(bundle_tgz), "--format=json"]).stdout
+            run([sxml, "bundle", "inspect", str(bundle_fast), "--format=json"]).stdout
         )
         assert json_inspect["name"] == "orders"
         assert json_inspect["compressed"] is True
         assert json_inspect["entrypointLanguage"] == "xquery"
         assert len(json_inspect["entries"]) == 5
 
-        xml_inspect = run([sxml, "bundle", "inspect", str(bundle_tgz), "--format=xml"]).stdout
+        xml_inspect = run([sxml, "bundle", "inspect", str(bundle_fast), "--format=xml"]).stdout
         assert 'xmlns="urn:sxml:bundle:1"' in xml_inspect
 
         # Execute entrypoint via `sxml run`!
-        run_out = run([sxml, "run", "--method=text", str(bundle_tgz)]).stdout.strip()
+        run_out = run([sxml, "run", "--method=text", str(bundle_fast)]).stdout.strip()
         assert run_out == "ORDER#7:75|TAX=0.21", f"unexpected run output: {run_out!r}"
 
         # Execute Schematron entry against external input XML via `sxml run --entry=...`!
         svrl_out = run([
             sxml, "run",
             "--entry=sxml-bundle://orders/validate.sch",
-            str(bundle_tgz),
+            str(bundle_fast),
             str(order_path),
         ]).stdout
         assert "schematron-output" in svrl_out
+
+        # Uncompressed `.fast` bundle (for zero-copy mmap / embedded use).
+        bundle_raw = root / "orders-raw.fast"
+        run([
+            sxml, "bundle",
+            "--name=orders",
+            "--base-uri=sxml-bundle://orders/",
+            "--entrypoint=main.xq",
+            "--uncompressed",
+            f"--entry=main.xq={root / 'main.xq'}",
+            f"--entry=format.xsl={root / 'format.xsl'}",
+            f"--entry=data/order.xml={order_path}",
+            f"--entry=data/rates.json={root / 'rates.json'}",
+            "--output", str(bundle_raw),
+        ])
+        raw_inspect = run([sxml, "bundle", "inspect", str(bundle_raw)]).stdout
+        assert "bundle: orders (uncompressed)" in raw_inspect
+        raw_out = run([sxml, "run", "--method=text", str(bundle_raw)]).stdout.strip()
+        assert raw_out == "ORDER#7:75|TAX=0.21", f"unexpected uncompressed run output: {raw_out!r}"
 
         # Emit C byte array with `--format=c`.
         c_out = run([
             sxml, "bundle",
             "--name=orders",
+            "--uncompressed",
             "--format=c",
             "--symbol=orders_bundle",
             f"--entry=data/rates.json={root / 'rates.json'}",

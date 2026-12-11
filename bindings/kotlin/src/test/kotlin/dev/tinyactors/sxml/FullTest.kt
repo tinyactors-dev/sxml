@@ -617,7 +617,7 @@ val fullSuites = listOf(
             }
         }
 
-        test("application bundles: .tar.gz with SXMLC XQuery, XSLT, and EXI data") {
+        test("application bundles: .fast with SXMLC XQuery, XSLT, and EXI data") {
             val features = Sxml.features
             if ("xslt-transform" in features && "exi" in features) {
                 val builder = Processor()

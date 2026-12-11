@@ -1,17 +1,17 @@
 /*
  * sxml bundle [--name=NAME] [--base-uri=URI] [--entrypoint=URI]
- * [--language=xpath|xquery|xslt|schematron] [--entry=URI=FILE]... [--gzip]
- * [--exi] [--format=tar|tar.gz|c|text|json|xml] [--symbol=NAME] [--inspect]
+ * [--language=xpath|xquery|xslt|schematron] [--entry=URI=FILE]... [--uncompressed]
+ * [--exi] [--format=fast|c|text|json|xml] [--symbol=NAME] [--inspect]
  * [--allow-file-access] [--output=FILE] [--force] [INPUT]...
  *
- * Builds or inspects a multi-language SXML application bundle (docs/BUNDLES.md).
- *   - Build mode: `sxml bundle --entry=main.xq=src/main.xq ... -o app.tar.gz`
- *     or `sxml bundle sxml-bundle.xml -o app.tar.gz` (compiling XPath, XQuery,
- *     XSLT, and Schematron entries to `.sxmlc`, and XML entries to `$EXI` when
- *     `--exi` or `encoding="exi"` is set).
- *   - Inspect mode: `sxml bundle inspect app.tar.gz [--format=text|json|xml]`
- *     or `sxml bundle --inspect app.tar.gz [--format=text|json|xml]` streams
- *     ONLY `sxml-bundle.xml` without decompressing the rest of the archive.
+ * Builds or inspects a multi-language SXML application bundle (`.fast`, docs/BUNDLES.md).
+ *   - Build mode: `sxml bundle --entry=main.xq=src/main.xq ... -o app.fast`
+ *     (compiling XPath, XQuery, XSLT, and Schematron entries to `.sxmlc`, XML
+ *     entries to `$EXI` when `--exi` is set, and compressing by default unless
+ *     `--uncompressed` is passed).
+ *   - Inspect mode: `sxml bundle inspect app.fast [--format=text|json|xml]`
+ *     or `sxml bundle --inspect app.fast [--format=text|json|xml]` streams
+ *     ONLY `sxml-bundle.xml` without decompressing the rest of the bundle.
  */
 #include "cli_arguments.h"
 #include "program.h"
@@ -43,8 +43,7 @@ static const sxml_byte_view sxml_bundle_languages[] = {
 };
 
 static const sxml_byte_view sxml_bundle_formats[] = {
-    SXML_BYTE_VIEW_INITIALIZER("tar"),
-    SXML_BYTE_VIEW_INITIALIZER("tar.gz"),
+    SXML_BYTE_VIEW_INITIALIZER("fast"),
     SXML_BYTE_VIEW_INITIALIZER("c"),
     SXML_BYTE_VIEW_INITIALIZER("text"),
     SXML_BYTE_VIEW_INITIALIZER("json"),
@@ -95,11 +94,12 @@ static const sxml_cli_option sxml_bundle_options[] = {
         .summary = SXML_BYTE_VIEW_INITIALIZER("Add FILE to the bundle at logical URI (repeatable)"),
     },
     {
-        .long_name = SXML_BYTE_VIEW_INITIALIZER("gzip"),
-        .short_name = 'z',
+        .long_name = SXML_BYTE_VIEW_INITIALIZER("uncompressed"),
+        .short_name = 0,
         .value_kind = SXML_CLI_VALUE_KIND_NONE,
         .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
-        .summary = SXML_BYTE_VIEW_INITIALIZER("Wrap the tar archive in RFC 1952 gzip"),
+        .summary = SXML_BYTE_VIEW_INITIALIZER(
+            "Store entries uncompressed (for zero-copy mmap or C embedding)"),
     },
     {
         .long_name = SXML_BYTE_VIEW_INITIALIZER("exi"),
@@ -113,7 +113,7 @@ static const sxml_cli_option sxml_bundle_options[] = {
         .short_name = 0,
         .value_kind = SXML_CLI_VALUE_KIND_NONE,
         .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
-        .summary = SXML_BYTE_VIEW_INITIALIZER("Inspect an existing .tar or .tar.gz bundle manifest"),
+        .summary = SXML_BYTE_VIEW_INITIALIZER("Inspect an existing .fast bundle manifest"),
     },
     {
         .long_name = SXML_BYTE_VIEW_INITIALIZER("format"),
@@ -124,7 +124,7 @@ static const sxml_cli_option sxml_bundle_options[] = {
                     .text_count = sizeof sxml_bundle_formats / sizeof sxml_bundle_formats[0]},
         .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
         .summary = SXML_BYTE_VIEW_INITIALIZER(
-            "Output format: tar, tar.gz, c (build), or text, json, xml (inspect)"),
+            "Output format: fast, c (build), or text, json, xml (inspect)"),
     },
     {
         .long_name = SXML_BYTE_VIEW_INITIALIZER("symbol"),
@@ -153,9 +153,10 @@ static const sxml_cli_positional sxml_bundle_positionals[] = {
 static const sxml_byte_view sxml_bundle_examples[] = {
     SXML_BYTE_VIEW_INITIALIZER(
         "sxml bundle --name=app --base-uri=urn:app/ --entrypoint=main.xq "
-        "--entry=main.xq=src/main.xq --entry=fmt.xsl=src/fmt.xsl --gzip -o app.tar.gz"),
-    SXML_BYTE_VIEW_INITIALIZER("sxml bundle sxml-bundle.xml --gzip -o app.tar.gz"),
-    SXML_BYTE_VIEW_INITIALIZER("sxml bundle inspect app.tar.gz --format=json"),
+        "--entry=main.xq=src/main.xq --entry=fmt.xsl=src/fmt.xsl -o app.fast"),
+    SXML_BYTE_VIEW_INITIALIZER(
+        "sxml bundle --name=app --uncompressed --format=c --entry=main.xq=src/main.xq -o app_bundle.h"),
+    SXML_BYTE_VIEW_INITIALIZER("sxml bundle inspect app.fast --format=json"),
 };
 
 /* ----------------------------------------------------------- View helpers */
@@ -526,7 +527,8 @@ static sxml_status emit_inspect_report(const sxml_bundle *bundle, sxml_byte_view
     }
     if (status == SXML_STATUS_OK) {
         status = sxml_output_stream_write(
-            sink, info.is_compressed != 0U ? SXML_TEXT(" (tar.gz)\n") : SXML_TEXT(" (tar)\n"));
+            sink, info.is_compressed != 0U ? SXML_TEXT(" (compressed)\n")
+                                           : SXML_TEXT(" (uncompressed)\n"));
     }
     if (status == SXML_STATUS_OK && info.base_uri.byte_count > 0U) {
         status = sxml_output_stream_write(sink, SXML_TEXT("base-uri: "));
@@ -911,24 +913,17 @@ static sxml_status compile_entry_payload(sxml_query_run *run, prepared_bundle_en
 static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation) {
     const sxml_allocator allocator = invocation->allocator;
     const bool use_exi = sxml_query_has_option(invocation, SXML_TEXT("exi"));
-    sxml_byte_view format = SXML_TEXT("tar");
+    sxml_byte_view format = SXML_TEXT("fast");
     sxml_byte_view format_option = {0};
     const bool has_format = bundle_find_option(invocation, SXML_TEXT("format"), &format_option);
     if (has_format) {
         format = format_option;
     }
-    sxml_byte_view output_option = {0};
-    const bool has_output = bundle_find_option(invocation, SXML_TEXT("output"), &output_option);
-    const bool use_gzip = sxml_query_has_option(invocation, SXML_TEXT("gzip")) ||
-                          bundle_views_equal(format, SXML_TEXT("tar.gz")) ||
-                          (!has_format && has_output &&
-                           (bundle_ends_with_ci(output_option, SXML_TEXT(".tar.gz")) ||
-                            bundle_ends_with_ci(output_option, SXML_TEXT(".tgz"))));
+    const bool use_gzip = !sxml_query_has_option(invocation, SXML_TEXT("uncompressed"));
     const bool format_is_c = bundle_views_equal(format, SXML_TEXT("c"));
-    if (!format_is_c && !bundle_views_equal(format, SXML_TEXT("tar")) &&
-        !bundle_views_equal(format, SXML_TEXT("tar.gz"))) {
+    if (!format_is_c && !bundle_views_equal(format, SXML_TEXT("fast"))) {
         return sxml_cli_invocation_report_usage_error(
-            invocation, SXML_TEXT("build supports --format=tar, tar.gz or c"));
+            invocation, SXML_TEXT("build supports --format=fast or c"));
     }
 
     /* Count --entry=URI=FILE occurrences. */
@@ -1152,16 +1147,16 @@ static sxml_cli_exit_code sxml_run_bundle_command(const sxml_cli_invocation *inv
 const sxml_cli_command sxml_bundle_command = {
     .name = SXML_BYTE_VIEW_INITIALIZER("bundle"),
     .summary = SXML_BYTE_VIEW_INITIALIZER(
-        "Package or inspect a multi-language SXML application bundle (.tar / .tar.gz)"),
+        "Package or inspect a multi-language SXML application bundle (.fast)"),
     .description = SXML_BYTE_VIEW_INITIALIZER(
         "Packages precompiled XPath, XQuery, XSLT, and Schematron programs\n"
-        "alongside XML/EXI, JSON, text, and binary data into a POSIX ustar\n"
-        "tar archive (optionally gzip-compressed with --gzip) whose first\n"
-        "entry is sxml-bundle.xml.\n"
+        "alongside XML/EXI, JSON, text, and binary data into a self-contained\n"
+        ".fast application bundle (compressed by default; pass --uncompressed\n"
+        "for zero-copy mmap or C embedding).\n"
         "\n"
         "Use `sxml bundle inspect BUNDLE [--format=text|json|xml]` to read\n"
-        "only the manifest from the front of the stream without inflating\n"
-        "the rest of the archive."),
+        "only the manifest from the front of the bundle without loading the\n"
+        "rest of the payloads."),
     .options = sxml_bundle_options,
     .option_count = sizeof sxml_bundle_options / sizeof sxml_bundle_options[0],
     .positionals = sxml_bundle_positionals,

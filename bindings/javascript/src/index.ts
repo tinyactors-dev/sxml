@@ -637,7 +637,7 @@ export interface ProgramInfo {
   featuresFingerprint: bigint;
 }
 
-/** Top-level metadata read from `sxml-bundle.xml` inside a `.tar` or `.tar.gz` bundle. */
+/** Top-level metadata read from `sxml-bundle.xml` inside a `.fast` bundle. */
 export interface BundleInfo {
   name: string;
   baseUri: string;
@@ -678,7 +678,7 @@ export interface BundleWriteEntry {
   content: Uint8Array | string;
 }
 
-/** Request to write a `.tar` or `.tar.gz` SXML application bundle. */
+/** Request to write a `.fast` SXML application bundle. */
 export interface BundleWriteRequest {
   compression?: BundleCompression;
   name?: string;
@@ -1232,7 +1232,7 @@ export class Sxml {
     }
   }
 
-  /** Reads only `sxml-bundle.xml` from a `.tar` or `.tar.gz` bundle without loading payloads. */
+  /** Reads only `sxml-bundle.xml` from a `.fast` bundle without loading payloads. */
   inspectBundle(archive: Uint8Array): Bundle {
     const processor = this.createProcessor();
     try {
@@ -1242,7 +1242,7 @@ export class Sxml {
     }
   }
 
-  /** Opens a `.tar` or `.tar.gz` SXML application bundle. */
+  /** Opens a `.fast` SXML application bundle. */
   openBundle(archive: Uint8Array, options?: BundleOpenOptions): Bundle {
     const processor = this.createProcessor();
     try {
@@ -1956,12 +1956,12 @@ export class Processor {
     }
   }
 
-  /** Reads only `sxml-bundle.xml` from a `.tar` or `.tar.gz` bundle without loading payloads. */
+  /** Reads only `sxml-bundle.xml` from a `.fast` bundle without loading payloads. */
   inspectBundle(archive: Uint8Array): Bundle {
     return this.openBundleInternal(archive, true);
   }
 
-  /** Opens a `.tar` or `.tar.gz` SXML application bundle. */
+  /** Opens a `.fast` SXML application bundle. */
   openBundle(archive: Uint8Array, options?: BundleOpenOptions): Bundle {
     return this.openBundleInternal(archive, false, options);
   }
@@ -2075,7 +2075,7 @@ export class Processor {
     }
   }
 
-  /** Packages entries into a `.tar` or `.tar.gz` SXML application bundle. */
+  /** Packages entries into a `.fast` SXML application bundle. */
   writeBundle(request: BundleWriteRequest): Uint8Array {
     const state = this.enter();
     const exports = state.module.exports;
@@ -2113,7 +2113,7 @@ export class Processor {
       const reqLayout = WASM32_LAYOUT.sxml_host_bundle_write_request;
       const rfw = reqLayout.fieldWords;
       const reqWords = new Array<number>(reqLayout.words).fill(0);
-      const compIdx = BUNDLE_COMPRESSIONS.indexOf(request.compression ?? 'none');
+      const compIdx = BUNDLE_COMPRESSIONS.indexOf(request.compression ?? 'gzip');
       const langIdx = PROGRAM_LANGUAGES.indexOf(request.entrypointLanguage ?? 'none');
       const nameView = scratch.view(encoder.encode(request.name ?? ''));
       const baseUriView = scratch.view(encoder.encode(request.baseUri ?? ''));
@@ -3535,7 +3535,7 @@ export class Value {
   }
 }
 
-/** An immutable multi-language SXML application bundle opened from `.tar` or `.tar.gz`. */
+/** An immutable multi-language SXML application bundle opened from `.fast`. */
 export class Bundle {
   readonly info: BundleInfo;
   readonly entries: readonly BundleEntryInfo[];

@@ -3,7 +3,7 @@
  * [--context-item=FILE] [--allow-file-access] [--output=FILE] [--force]
  * BUNDLE [INPUT]
  *
- * Opens a `.tar` or `.tar.gz` SXML application bundle, mounts it as the
+ * Opens a `.fast` SXML application bundle, mounts it as the
  * processor's resource resolver, and executes its entrypoint (or --entry=URI)
  * directly from precompiled `.sxmlc` bytecode (docs/BUNDLES.md).
  */
@@ -79,7 +79,7 @@ static const sxml_cli_positional sxml_run_positionals[] = {
     {
         .name = SXML_BYTE_VIEW_INITIALIZER("BUNDLE"),
         .multiplicity = SXML_CLI_POSITIONAL_EXACTLY_ONE,
-        .summary = SXML_BYTE_VIEW_INITIALIZER("Bundle archive (.tar or .tar.gz, or - for stdin)"),
+        .summary = SXML_BYTE_VIEW_INITIALIZER("Application bundle (.fast, or - for stdin)"),
     },
     {
         .name = SXML_BYTE_VIEW_INITIALIZER("INPUT"),
@@ -89,9 +89,9 @@ static const sxml_cli_positional sxml_run_positionals[] = {
 };
 
 static const sxml_byte_view sxml_run_examples[] = {
-    SXML_BYTE_VIEW_INITIALIZER("sxml run app.tar.gz"),
-    SXML_BYTE_VIEW_INITIALIZER("sxml run app.tar.gz invoice.xml"),
-    SXML_BYTE_VIEW_INITIALIZER("sxml run --entry=urn:app/validate.sch app.tar.gz invoice.xml"),
+    SXML_BYTE_VIEW_INITIALIZER("sxml run app.fast"),
+    SXML_BYTE_VIEW_INITIALIZER("sxml run app.fast invoice.xml"),
+    SXML_BYTE_VIEW_INITIALIZER("sxml run --entry=urn:app/validate.sch app.fast invoice.xml"),
 };
 
 static bool run_views_equal(sxml_byte_view left, sxml_byte_view right) {
@@ -456,12 +456,12 @@ static sxml_cli_exit_code sxml_run_run_command(const sxml_cli_invocation *invoca
 const sxml_cli_command sxml_run_command = {
     .name = SXML_BYTE_VIEW_INITIALIZER("run"),
     .summary = SXML_BYTE_VIEW_INITIALIZER(
-        "Execute an entrypoint in an SXML application bundle (.tar / .tar.gz)"),
+        "Execute an entrypoint in an SXML application bundle (.fast)"),
     .description = SXML_BYTE_VIEW_INITIALIZER(
-        "Opens a `.tar` or `.tar.gz` SXML application bundle, mounts its\n"
-        "entries as the processor's resource resolver, and runs the bundle's\n"
-        "entrypoint (or --entry=URI) directly from precompiled `.sxmlc`\n"
-        "bytecode without reparsing source files."),
+        "Opens a `.fast` SXML application bundle, mounts its entries as\n"
+        "the processor's resource resolver, and runs the bundle's entrypoint\n"
+        "(or --entry=URI) directly from precompiled `.sxmlc` bytecode\n"
+        "without reparsing source files."),
     .options = sxml_run_options,
     .option_count = sizeof sxml_run_options / sizeof sxml_run_options[0],
     .positionals = sxml_run_positionals,

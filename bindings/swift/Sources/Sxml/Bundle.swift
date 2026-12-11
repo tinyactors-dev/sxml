@@ -2,7 +2,7 @@
 import Foundation
 internal import CSxmlHost
 
-/// Top-level metadata read from `sxml-bundle.xml` inside a `.tar` or `.tar.gz` bundle.
+/// Top-level metadata read from `sxml-bundle.xml` inside a `.fast` bundle.
 public struct SxmlBundleInfo: Sendable, Equatable {
     public let name: String
     public let baseURI: String
@@ -58,7 +58,7 @@ public struct SxmlBundleWriteEntry: Sendable {
     }
 }
 
-/// Request to write a `.tar` or `.tar.gz` SXML application bundle.
+/// Request to write a `.fast` SXML application bundle.
 public struct SxmlBundleWriteRequest: Sendable {
     public var compression: BundleCompression
     public var name: String
@@ -67,7 +67,7 @@ public struct SxmlBundleWriteRequest: Sendable {
     public var entrypointLanguage: ProgramLanguage
     public var entries: [SxmlBundleWriteEntry]
 
-    public init(compression: BundleCompression = .none, name: String = "", baseURI: String = "",
+    public init(compression: BundleCompression = .gzip, name: String = "", baseURI: String = "",
                 entrypointURI: String = "", entrypointLanguage: ProgramLanguage = .none,
                 entries: [SxmlBundleWriteEntry])
     {
@@ -95,7 +95,7 @@ private func bundleError(_ status: UInt32, _ description: String) -> SxmlError {
         description: description, sourceName: "", lineNumber: 0, columnNumber: 0)
 }
 
-/// An immutable multi-language SXML application bundle opened from `.tar` or `.tar.gz`.
+/// An immutable multi-language SXML application bundle opened from `.fast`.
 /// Safe to read and mount concurrently across processors.
 public final class SxmlBundle: @unchecked Sendable {
     public let info: SxmlBundleInfo
@@ -194,12 +194,12 @@ public final class SxmlBundle: @unchecked Sendable {
 }
 
 extension Sxml {
-    /// Reads only `sxml-bundle.xml` from a `.tar` or `.tar.gz` bundle without loading payloads.
+    /// Reads only `sxml-bundle.xml` from a `.fast` bundle without loading payloads.
     public static func inspectBundle(_ archive: [UInt8]) throws -> SxmlBundle {
         try openBundleInternal(archive, inspectOnly: true, maximumUncompressedByteCount: 0)
     }
 
-    /// Opens a `.tar` or `.tar.gz` SXML application bundle.
+    /// Opens a `.fast` SXML application bundle.
     public static func openBundle(_ archive: [UInt8],
                                   maximumUncompressedByteCount: UInt32 = 0) throws -> SxmlBundle
     {
@@ -235,7 +235,7 @@ extension Processor {
         }
     }
 
-    /// Packages entries into a `.tar` or `.tar.gz` SXML application bundle.
+    /// Packages entries into a `.fast` SXML application bundle.
     public func writeBundle(_ request: SxmlBundleWriteRequest) throws -> [UInt8] {
         try enter()
         let nameBytes = Array(request.name.utf8)

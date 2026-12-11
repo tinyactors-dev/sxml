@@ -18,7 +18,7 @@
     <object name="stylesheet" type="sxml_host_stylesheet" threading="serialized" opens="sxml_host_stylesheet_compile" closes="sxml_host_stylesheet_destroy" phase="build-time">A compiled XSLT 4.0 stylesheet with resolved includes, imports, packages, and static parameters, reusable across transformations on its processor.</object>
     <object name="schema" type="sxml_host_schema" threading="serialized" opens="sxml_host_schema_create" closes="sxml_host_schema_destroy" phase="build-time">A compiled XSD 1.1 schema used for document validation and schema-informed EXI encoding or decoding on its processor.</object>
     <object name="schematron" type="sxml_host_schematron" threading="serialized" opens="sxml_host_schematron_create" closes="sxml_host_schematron_destroy" phase="build-time">A compiled ISO Schematron 2025 rule set bound to a phase and schema parameters, producing structured JSON findings and optional SVRL reports.</object>
-    <object name="bundle" type="sxml_host_bundle" threading="shared" opens="sxml_host_bundle_open" closes="sxml_host_bundle_destroy" phase="runtime">An immutable multi-language SXML application bundle opened from a POSIX ustar tar or tar.gz archive whose first entry is sxml-bundle.xml. Safe to read and mount concurrently across processors.</object>
+    <object name="bundle" type="sxml_host_bundle" threading="shared" opens="sxml_host_bundle_open" closes="sxml_host_bundle_destroy" phase="runtime">An immutable multi-language SXML application bundle (.fast) whose first entry is sxml-bundle.xml. Safe to read and mount concurrently across processors.</object>
   </objects>
   <types xmlns="https://www.tinyactors.dev/ns/sxml/api">
     <api:opaque name="sxml_host_expression"/>
@@ -156,8 +156,8 @@
       <api:constant name="SXML_BUNDLE_ENTRY_ENCODING_EXI" value="2" label="exi">EXI 1.0 stream with $EXI cookie.</api:constant>
     </api:enum>
     <api:enum name="sxml_bundle_compression" strip-prefix="SXML_BUNDLE_COMPRESSION_" header="include/sxml/bundle.h">
-      <api:constant name="SXML_BUNDLE_COMPRESSION_NONE" value="0" label="none">Uncompressed POSIX ustar tar.</api:constant>
-      <api:constant name="SXML_BUNDLE_COMPRESSION_GZIP" value="1" label="gzip">Gzip-wrapped POSIX ustar tar (.tar.gz).</api:constant>
+      <api:constant name="SXML_BUNDLE_COMPRESSION_NONE" value="0" label="none">Uncompressed .fast bundle (zero-copy mmap / C embedding).</api:constant>
+      <api:constant name="SXML_BUNDLE_COMPRESSION_GZIP" value="1" label="gzip">Compressed .fast bundle (RFC 1952 gzip, default).</api:constant>
     </api:enum>
     <api:record name="sxml_host_binding" kind="struct">
       <api:field name="name" type="sxml_host_name">Expanded name (namespace URI and local name) of the variable or parameter.</api:field>
@@ -424,7 +424,7 @@
       <api:field name="required_optional_features_mask" type="uint32_t">Bitmask of required optional features.</api:field>
       <api:field name="format_version" type="uint32_t">Bundle manifest format version.</api:field>
       <api:field name="entry_count" type="uint32_t">Number of entries listed in sxml-bundle.xml.</api:field>
-      <api:field name="is_compressed" type="uint32_t">Nonzero when opened from a gzip-compressed .tar.gz archive.</api:field>
+      <api:field name="is_compressed" type="uint32_t">Nonzero when opened from a compressed .fast bundle.</api:field>
     </api:record>
     <api:record name="sxml_host_bundle_entry_info" kind="struct">
       <api:field name="path" type="sxml_byte_view" lifetime="for-owner-life">Archive member path inside the tar stream.</api:field>
@@ -729,8 +729,8 @@
       <api:param name="request" type="const sxml_host_disassemble_request *" direction="in">Disassembly format and filter options, or NULL for text defaults.</api:param>
     </api:operation>
     <api:operation name="sxml_host_bundle_open" returns="uint32_t" tier="core" group="lifecycle">
-      <summary>Open or inspect a .tar or .tar.gz SXML application bundle without a processor.</summary>
-      <api:param name="archive" type="const sxml_byte_view *" direction="in">Archive bytes (.tar or .tar.gz, auto-detected).</api:param>
+      <summary>Open or inspect a .fast SXML application bundle without a processor.</summary>
+      <api:param name="archive" type="const sxml_byte_view *" direction="in">Bundle bytes (.fast, compression auto-detected).</api:param>
       <api:param name="options" type="const sxml_host_bundle_open_options *" direction="in">Optional inspect-only and size-limit options, or NULL.</api:param>
       <api:param name="bundle" type="sxml_host_bundle **" direction="out">Receives the opened bundle handle on success.</api:param>
     </api:operation>
@@ -767,7 +767,7 @@
       <api:param name="bundle" type="const sxml_host_bundle *" direction="in">Opened bundle handle to mount, or NULL to unmount.</api:param>
     </api:operation>
     <api:operation name="sxml_host_bundle_write" returns="uint32_t" tier="core" group="lifecycle" receiver="processor">
-      <summary>Stream a .tar or .tar.gz SXML application bundle into processor output.</summary>
+      <summary>Stream a .fast SXML application bundle into processor output.</summary>
       <api:param name="processor" type="sxml_host_processor *" direction="in">Processor owning the output buffer or output writer.</api:param>
       <api:param name="request" type="const sxml_host_bundle_write_request *" direction="in">Manifest metadata, compression mode, and entries to write.</api:param>
     </api:operation>

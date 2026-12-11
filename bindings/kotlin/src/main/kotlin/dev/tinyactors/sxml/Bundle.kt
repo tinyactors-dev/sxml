@@ -2,7 +2,7 @@ package dev.tinyactors.sxml
 
 import java.util.concurrent.atomic.AtomicLong
 
-/** Top-level metadata read from `sxml-bundle.xml` inside a `.tar` or `.tar.gz` bundle. */
+/** Top-level metadata read from `sxml-bundle.xml` inside a `.fast` bundle. */
 data class BundleInfo(
     val name: String,
     val baseUri: String,
@@ -47,9 +47,9 @@ data class BundleWriteEntry(
     ) : this(path, uri, kind, encoding, mediaType, phase, text.encodeToByteArray())
 }
 
-/** Request to write a `.tar` or `.tar.gz` SXML application bundle. */
+/** Request to write a `.fast` SXML application bundle. */
 data class BundleWriteRequest(
-    val compression: BundleCompression = BundleCompression.NONE,
+    val compression: BundleCompression = BundleCompression.GZIP,
     val name: String = "",
     val baseUri: String = "",
     val entrypointUri: String = "",
@@ -57,7 +57,7 @@ data class BundleWriteRequest(
     val entries: List<BundleWriteEntry>,
 )
 
-/** An immutable multi-language SXML application bundle opened from `.tar` or `.tar.gz`. */
+/** An immutable multi-language SXML application bundle opened from `.fast`. */
 class Bundle internal constructor(
     handle: Long,
     val info: BundleInfo,
@@ -194,10 +194,10 @@ private fun openBundleInternal(
     return Bundle(request.handle, info, entries)
 }
 
-/** Reads only `sxml-bundle.xml` from a `.tar` or `.tar.gz` bundle without loading payloads. */
+/** Reads only `sxml-bundle.xml` from a `.fast` bundle without loading payloads. */
 fun Sxml.inspectBundle(archive: ByteArray): Bundle = openBundleInternal(archive, true, 0)
 
-/** Opens a `.tar` or `.tar.gz` SXML application bundle. */
+/** Opens a `.fast` SXML application bundle. */
 fun Sxml.openBundle(archive: ByteArray, maximumUncompressedByteCount: Int = 0): Bundle =
     openBundleInternal(archive, false, maximumUncompressedByteCount)
 
@@ -211,7 +211,7 @@ fun Processor.mountBundle(bundle: Bundle?): Unit = synchronized(state) {
     }
 }
 
-/** Packages entries into a `.tar` or `.tar.gz` SXML application bundle. */
+/** Packages entries into a `.fast` SXML application bundle. */
 fun Processor.writeBundle(request: BundleWriteRequest): ByteArray = synchronized(state) {
     state.enter()
     val n = request.entries.size

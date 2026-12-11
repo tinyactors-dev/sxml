@@ -880,7 +880,7 @@ typedef struct sxml_host_bundle_write_request {
     size_t entry_count;
 } sxml_host_bundle_write_request;
 
-/* Opens or inspects a .tar or .tar.gz bundle archive into *bundle.
+/* Opens or inspects a `.fast` application bundle into *bundle.
    archive is copied when needed, so the caller may release it after the call.
    Returns sxml_status. */
 uint32_t sxml_host_bundle_open(const sxml_byte_view *archive,
@@ -912,7 +912,7 @@ uint32_t sxml_host_bundle_read_entry(const sxml_host_bundle *bundle, uint32_t en
 uint32_t sxml_host_processor_mount_bundle(sxml_host_processor *processor,
                                           const sxml_host_bundle *bundle);
 
-/* Streams a .tar or .tar.gz bundle archive into processor's output (or
+/* Streams a `.fast` application bundle into processor's output (or
    output writer). Returns sxml_status. */
 uint32_t sxml_host_bundle_write(sxml_host_processor *processor,
                                 const sxml_host_bundle_write_request *request);

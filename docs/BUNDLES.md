@@ -1,9 +1,16 @@
-# Multi-language application bundles (`tar` + streaming `gzip` + `sxml-bundle.xml`)
+# Multi-language application bundles (`.fast`)
 
 This document describes the architecture for packaging, streaming, inspecting,
-mounting, and running multi-language SXML applications — combining precompiled
-`.sxmlc` programs (XPath 4.0, XQuery 4.0, XSLT 4.0, ISO Schematron) with data
-documents (XML, EXI, JSON, text, binary, schemas) in one portable archive.
+mounting, and running multi-language SXML applications as `.fast` bundles —
+combining precompiled `.sxmlc` programs (XPath 4.0, XQuery 4.0, XSLT 4.0, ISO
+Schematron) with data documents (XML, EXI, JSON, text, binary, schemas) in one
+portable, self-contained file.
+
+Under the hood, a `.fast` file is a POSIX `ustar` archive (gzip-compressed by
+default, or uncompressed when requested for zero-copy `mmap` or embedded C
+arrays) whose first entry is `sxml-bundle.xml` — much like `.jar` is a ZIP
+archive under the hood. The underlying `tar` + `gzip` framing is an
+implementation detail and is not surfaced in the CLI or user-facing APIs.
 
 ## Why
 
@@ -27,12 +34,12 @@ static data assets:
 
 ## Design principles
 
-1. **Standard `ustar` tar, optionally gzip-wrapped (`.tar` / `.tar.gz`).**
-   No bespoke outer container format: `tar tf`, `tar xf`, `git archive`, and
-   standard CI pipelines can inspect or assemble bundles directly. Uncompressed
-   `.tar` keeps every entry payload 512-byte aligned for zero-copy `mmap` and
-   WASM `Uint8Array` views; `.tar.gz` adds cross-file DEFLATE compression across
-   shared URIs, type names, and XML boilerplate.
+1. **Standard `ustar` tar + optional RFC 1952 gzip under the `.fast` extension.**
+   No bespoke outer container format: standard `tar` tooling can still inspect
+   or debug `.fast` files directly, while users only see `.fast`. Compressed
+   `.fast` is the default, giving cross-file DEFLATE compression across shared
+   URIs, type names, and XML boilerplate; `--uncompressed` keeps every entry
+   payload 512-byte aligned for zero-copy `mmap` and embedded C/WASM views.
 2. **Manifest first (`sxml-bundle.xml`).**
    The first tar entry is always `sxml-bundle.xml`. Placing it first means a
    streaming reader sees the full URI map, entrypoint declaration, entry kinds,
@@ -184,7 +191,8 @@ entries with `source="..."` point to source files on disk, and `sxml bundle`
 compiles `.xpath`/`.xq`/`.xsl`/`.sch` into `.sxmlc` (and optionally encodes
 `kind="xml"` entries to EXI when `--exi` or `encoding="exi"` is set), writes the
 rewritten `sxml-bundle.xml` first, and streams the compiled payloads into a
-`.tar` or `.tar.gz` (or `--format=c`).
+`.fast` file (compressed by default, or uncompressed with `--uncompressed`, or
+emitted as a C byte array with `--format=c`).
 
 ## Runtime fast paths (any resolver)
 
@@ -208,11 +216,12 @@ Because both hooks sit inside core's resolver intake, they work identically for
 ### C API (`include/sxml/bundle.h`)
 
 - `sxml_bundle_inspect(request, info)` — reads only `sxml-bundle.xml` from a
-  `sxml_byte_view` or `sxml_byte_reader` (auto-detecting `.tar` vs `.tar.gz`)
+  `sxml_byte_view` or `sxml_byte_reader` (auto-detecting compressed vs
+  uncompressed `.fast` streams)
   and stops immediately; returns bundle name, entrypoint URI/language, required
   features mask, and entry count/descriptors.
 - `sxml_bundle_open(request, &bundle)` — opens from a borrowed `sxml_byte_view`
-  (zero-copy for `.tar`) or streaming `sxml_byte_reader`, with an optional
+  (zero-copy when uncompressed) or streaming `sxml_byte_reader`, with an optional
   entry filter callback (`bool (*include)(void *state, const sxml_bundle_entry_info *entry)`)
   so unwanted entries are skipped during streaming decompression.
 - `sxml_bundle_destroy(bundle)` — releases bundle memory.
@@ -231,9 +240,9 @@ Because both hooks sit inside core's resolver intake, they work identically for
 
 ### CLI (`apps/sxml/`)
 
-- `sxml bundle <manifest.xml | dir> [-o out.tar | out.tar.gz] [--gzip | --no-gzip] [--exi] [--format=tar|c] [--symbol=NAME]`
-- `sxml bundle inspect <bundle.tar[.gz]> [--format=text|json|xml]`
-- `sxml run <bundle.tar[.gz]> [input.xml] [--entry=URI] [--param=NAME=VALUE]...`
+- `sxml bundle --entry=URI=FILE... [-o app.fast] [--uncompressed] [--exi] [--format=fast|c] [--symbol=NAME]`
+- `sxml bundle inspect <app.fast> [--format=text|json|xml]`
+- `sxml run <app.fast> [input.xml] [--entry=URI]`
 
 ### Host shim & bindings (`bindings/host/`, JS/WASM, Swift, Kotlin)
 
@@ -261,6 +270,6 @@ Because both hooks sit inside core's resolver intake, they work identically for
    fail-fast `inspect`, filtered streaming `open`, `sxml_bundle_write`, and
    `sxml_bundle_make_resolver`), and add `tests/bundle_test.c`.
 4. **Task 4 — CLI (`sxml bundle`, `sxml run`) + host shim & bindings:**
-   Add `sxml bundle` (compile + pack `.tar`/`.tar.gz`/C, `inspect`) and
+   Add `sxml bundle` (compile + pack `.fast` / C, `inspect`) and
    `sxml run`, then expose `Bundle` across `bindings/host/` (`api.xml`),
    JavaScript/WASM, Swift, and Kotlin with end-to-end tests.
