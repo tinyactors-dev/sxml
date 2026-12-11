@@ -292,6 +292,26 @@ The resolver runs during the call, on the calling thread, and must not
 use its processor (`IllegalStateException`). If it throws, the call stops
 and rethrows the same exception.
 
+## Application bundles
+
+A `.fast` bundle packages precompiled XQuery, XSLT, XPath, and Schematron programs alongside XML/EXI, JSON, and text data (build one with `sxml bundle app/`). Run a bundle in one call with `Processor.runBundle`, or open it once with `Sxml.openBundle` and reuse or mount it:
+
+```kotlin
+val bytes = java.io.File("orders.fast").readBytes()
+processor.runBundle(bytes, variables = mapOf("currency" to "EUR")).use { result ->
+    println(result.serialize())
+}
+
+// Open once and reuse across requests
+Sxml.openBundle(bytes).use { bundle ->
+    processor.runBundle(bundle, entryUri = "fast://orders/format.xsl", context = doc).use { value ->
+        println(value.serialize())
+    }
+}
+```
+
+Use `Sxml.inspectBundle` to read `fast.xml` metadata without loading entry payloads, or `Processor.mountBundle` when mounting a bundle persistently across multiple calls.
+
 ## Errors
 
 Failures throw an `SxmlException`. Its fields are `status`, a `Status`

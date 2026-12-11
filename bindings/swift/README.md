@@ -347,6 +347,23 @@ must not capture the processor strongly, which would also be a reference
 cycle. If the resolver throws, the call stops and rethrows the same
 error.
 
+## Application bundles
+
+A `.fast` bundle packages precompiled XQuery, XSLT, XPath, and Schematron programs alongside XML/EXI, JSON, and text data (build one with `sxml bundle app/`). Run a bundle in one call with `Processor.runBundle`, or open it once with `Sxml.openBundle` and reuse or mount it:
+
+```swift
+let bytes = Array(try Data(contentsOf: URL(fileURLWithPath: "orders.fast")))
+let result = try processor.runBundle(bytes, variables: ["currency": "EUR"])
+print(try result.serialize())
+
+// Open once and reuse across requests
+let bundle = try Sxml.openBundle(bytes)
+let second = try processor.runBundle(bundle, entryURI: "fast://orders/format.xsl", context: doc)
+print(try second.serialize())
+```
+
+Use `Sxml.inspectBundle` to read `fast.xml` metadata without loading entry payloads, or `Processor.mountBundle` when mounting a bundle persistently across multiple calls.
+
 ## Errors
 
 Failures throw an `SxmlError`. It has these fields:

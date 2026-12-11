@@ -509,6 +509,31 @@ The resolver is called synchronously during an evaluation. If it throws,
 the evaluation stops and the same exception is rethrown. For a large XML
 document, it may answer with an iterable of chunks (see Streaming).
 
+## Application bundles
+
+A `.fast` bundle packages precompiled XQuery, XSLT, XPath, and Schematron programs alongside XML/EXI, JSON, and text data under a `fast.xml` manifest (build one with `sxml bundle app/`). Run a bundle in one call with `Processor.runBundle` (accepting raw `.fast` bytes or a reusable `Bundle` opened with `Sxml.openBundle`):
+
+```js
+import { readFileSync } from 'node:fs';
+
+const bytes = readFileSync('orders.fast');
+const result = processor.runBundle(bytes, { variables: { currency: 'EUR' } });
+console.log(result.serialize());
+result.dispose();
+
+// Open once, reuse across requests, or mount persistently
+const bundle = sxml.openBundle(bytes);
+processor.mountBundle(bundle);
+const query = processor.loadQuery(bundle.readEntry(bundle.info.entrypointUri));
+const again = query.evaluate();
+again.dispose();
+query.dispose();
+processor.mountBundle(null);
+bundle.dispose();
+```
+
+Use `Sxml.inspectBundle` to read `fast.xml` metadata without decoding entry payloads. Shebang-prefixed (`--executable`) `.fast` files open transparently.
+
 ## Errors
 
 Failures throw an `SxmlError`. Its fields are `status`, for example

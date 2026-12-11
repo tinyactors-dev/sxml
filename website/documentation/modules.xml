@@ -17,6 +17,8 @@
   <module id="xpath" title="XPath compiler and evaluator" guide="execution">Compile against a static context, bind a dynamic context for each run, and release the owned result sequence after use.</module>
   <module id="xquery" title="XQuery modules and evaluation" guide="execution">Compile a main module and its dependencies, then supply context, variable values, and any update or output destinations required by the request.</module>
   <module id="xslt" title="XSLT and result documents" guide="execution">Compile stylesheets, invoke templates or functions, then route the principal result and any secondary result documents through host-provided destinations.</module>
+  <module id="program" title="Precompiled bytecode and disassembly" guide="bundles">Save compiled XPath, XQuery, XSLT, and Schematron programs to portable bytecode images, inspect headers, disassemble instructions, and load images directly into a processor without reparsing source text.</module>
+  <module id="bundle" title="Application bundles (.fast)" guide="bundles">Inspect, open, mount, and write multi-language .fast application bundles that package precompiled programs and data documents keyed by logical URI.</module>
   <module id="version" title="Version and build identity" guide="c">Compare the public version macros and runtime version when checking the library an application was built against.</module>
   <module id="export" title="Public ABI declarations" guide="c">The public headers apply compiler annotations and shared-library visibility through these definitions.</module>
 </documentation>

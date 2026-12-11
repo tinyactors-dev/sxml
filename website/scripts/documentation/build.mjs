@@ -432,7 +432,7 @@ for (const page of pages) {
 }
 const recipes = sections(read(join(root, 'bindings/javascript/README.md')))
 const recipeNames = ['Optional features', 'Output', 'Streaming', 'XQuery', 'XSLT', 'XSD validation',
-  'Schematron validation', 'EXI', 'Code languages', 'Resources', 'Errors', 'The step limit', 'Source locations', 'Memory']
+  'Schematron validation', 'EXI', 'Code languages', 'Resources', 'Application bundles', 'Errors', 'The step limit', 'Source locations', 'Memory']
 const recipeParts = ['# JavaScript binding recipes', '[JavaScript guide](/guide/javascript) · [JavaScript API](/reference/javascript/)']
 for (const title of recipeNames) {
   if (!recipes.has(title)) throw new Error('Missing binding README section ' + title)

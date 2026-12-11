@@ -130,4 +130,6 @@
     <alias>register VM</alias>
     <definition>The part of SXML that runs compiled instructions using numbered slots for temporary values. For example, one instruction can put a comparison result in a slot that another instruction uses to decide whether to keep an item.</definition>
   </term>
-</documentation>
+
+  <term id="fast-bundle" name=".fast bundle" guide="/guide/bundles" inline="yes"><alias>.fast bundle</alias><alias>application bundle</alias><definition>A self-contained file packaging precompiled XPath, XQuery, XSLT, and Schematron programs together with XML, EXI, JSON, and text data under a fast.xml manifest.</definition></term>
+  <term id="bytecode-image" name="Bytecode image" guide="/guide/bundles" inline="yes"><alias>bytecode image</alias><definition>A portable, precompiled representation of an XPath expression, XQuery query, XSLT stylesheet, or Schematron schema (.sxmlc) that loads directly into the register VM without reparsing source text.</definition></term></documentation>

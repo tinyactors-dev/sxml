@@ -1,7 +1,7 @@
 <documentation>
   <page id="index" title="SXML documentation">
     <summary>Query an XML file, run a transformation in the browser, or build SXML into an application. Start with the environment and workload you have.</summary>
-    <section title="Choose how to run it"><![CDATA[
+    <section title="Choose how to run it">
 | I want to… | Start here |
 | --- | --- |
 | Inspect XML, run a stylesheet, or validate a file in a script | [CLI commands](/reference/cli/) |
@@ -9,11 +9,11 @@
 | Embed SXML and control allocation, I/O, and value lifetimes | [C guide](/guide/c) |
 | Try a real dataset without installing anything | [Estonia map playground](/playground/) |
 | Build a compiler from a familiar input | [Let’s Build a Compiler](/book/) |
-]]></section>
-    <section title="Follow the data"><![CDATA[
+</section>
+    <section title="Follow the data">
 [Explore the architecture map](/reference/architecture/). It follows input from readers and parsers, through compilation and execution, to serialized output.
 
-- [Concepts & Host API](/guide/concepts) covers the seven processor-owned handles, threading and lifetime rules, and the shared contract across bindings.
+- [Concepts &amp; Host API](/guide/concepts) covers the seven processor-owned handles, threading and lifetime rules, and the shared contract across bindings.
 - [Execution and XDM](/guide/execution) explains what you can bind, reuse, and return.
 - [Streaming](/guide/streaming) explains when to work a chunk at a time.
 - [Snapshot storage](/guide/storage) covers reusable, indexed projections.
@@ -21,19 +21,20 @@
 - [Validation](/guide/validation) covers XSD, DTD, and Schematron.
 - [Formats and output](/guide/formats) covers EXI and XDM serialization.
 - [Hosts and resource policy](/guide/hosts) covers allocators, limits, and resolution.
+- [Application bundles (.fast)](/guide/bundles) packages precompiled programs and data into one portable or executable file.
 - [Workload recipes](/guide/workloads) brings the choices together.
-]]></section>
-    <section title="Find an API or language construct"><![CDATA[
+</section>
+    <section title="Find an API or language construct">
 Terms with a dotted underline open a short definition. You can also browse the [full glossary](/guide/glossary).
 
 [Public C API](/reference/c/) · [JavaScript and TypeScript API](/reference/javascript/) · [CLI](/reference/cli/) · [Language and function references](/reference/)
 
 The [documentation index for agents](/llms.txt) links to the API inventories, downloads, and implementation contracts. The View on GitHub links in the API references open the declaration in the commit that built the site.
-]]></section>
+</section>
   </page>
   <page id="c" title="Embed SXML in C">
     <summary>Use the C library when your application needs direct access to XDM values, control over resources, or a custom reader, storage source, or output sink.</summary>
-    <section title="Link the library"><![CDATA[
+    <section title="Link the library">
 For a minimal native project, create a directory and vendor the source:
 
 ```sh
@@ -59,8 +60,8 @@ The example prints `Queued jobs: 1`. On Windows, run the generated `queued_jobs.
 Include the headers for the parts you use. Start with [processor and host services](/reference/c/processor), then add [XPath](/reference/c/xpath), [XQuery](/reference/c/xquery), or [XSLT](/reference/c/xslt). Use the [public API index](/reference/c/) to look up an identifier you encounter in an example.
 
 The executable is also a reasonable boundary for a one-off native job. Choose the [CLI](/reference/cli/) when the inputs and outputs are already files or pipeline streams.
-]]></section>
-    <section title="Parse a document and evaluate XPath"><![CDATA[
+</section>
+    <section title="Parse a document and evaluate XPath">
 Create a processor with `sxml_processor_create`. Parse XML with `sxml_processor_parse_document`, compile once with `sxml_xpath_expression_create`, and pass a dynamic context to `sxml_xpath_expression_evaluate`. This example counts the selected nodes using `sxml_sequence_count`.
 
 {{example:c-quickstart.c}}
@@ -68,20 +69,20 @@ Create a processor with `sxml_processor_create`. Parse XML with `sxml_processor_
 An owned result can keep a document or compiled function alive. Release the sequence, expression, and document before calling `sxml_processor_destroy`. Functions that take a result out pointer generally document what happens to it on failure. Check the returned status before reading it.
 
 For input bytes and query text, the examples use `SXML_BYTE_VIEW_FROM_LITERAL`. At an I/O boundary, construct an `sxml_byte_view` with the actual byte count.
-]]></section>
-    <section title="Grow from a single query"><![CDATA[
+</section>
+    <section title="Grow from a single query">
 - Keep a compiled expression in the same processor for repeated inputs. Bind runtime values rather than interpolating them into the source text.
 - Use `sxml_error_record` for language errors and `sxml_diagnostic` for parser failures. Store the input or source name if the diagnostic should let a user navigate back to the original file.
 - Use `sxml_serialize_sequence` with an `sxml_output_stream` to send results to a host sink.
 - Use [streaming](/guide/streaming) for forward-only projections, [snapshot storage](/guide/storage) for prepared bytes, and [host policy](/guide/hosts) before exposing the evaluator to external inputs.
-]]></section>
-    <section title="Ownership and call boundaries" audience="agent"><![CDATA[
+</section>
+    <section title="Ownership and call boundaries" audience="agent">
 Record which handles are owned, borrowed for a call, or borrowed until an owner changes state. On failure unwind allocations acquired so far in reverse order. A value from one processor cannot serve as a variable, focus, or schema type in another. Maintain each processor and compiled program on its owning thread per the header contracts. Use native concurrency around separate processor instances and host state whose thread policy you control.
-]]></section>
+</section>
   </page>
   <page id="javascript" title="Use SXML from JavaScript">
     <summary>Run the same C engine in Node.js or the browser through a TypeScript wrapper over WebAssembly.</summary>
-    <section title="Install and run a query"><![CDATA[
+    <section title="Install and run a query">
 ```sh
 npm install @tinyactors/sxml
 ```
@@ -91,11 +92,11 @@ npm install @tinyactors/sxml
 {{example:javascript-quickstart.mjs}}
 
 Use `Value.serialize` with the method requested by the caller. An adaptive string representation is useful for inspecting mixed XDM values, while `json` produces JSON from suitable XDM values. Keep values within the processor that made them. Dispose of values and compiled objects explicitly when their lifetime ends and dispose of the processor last.
-]]></section>
-    <section title="Node, a browser, or a worker"><![CDATA[In Node.js 22.18 or newer, the default loader uses the package asset. In a browser, serve the Wasm asset with the `application/wasm` type.
+</section>
+    <section title="Node, a browser, or a worker">In Node.js 22.18 or newer, the default loader uses the package asset. In a browser, serve the Wasm asset with the `application/wasm` type.
 
 
-For a minimal Vite project, create a directory and install the dependencies. Save the <a href="/api/examples/browser-quickstart.html" download>browser starter</a> as `index.html` in that directory.
+For a minimal Vite project, create a directory and install the dependencies. Save the &lt;a href="/api/examples/browser-quickstart.html" download&gt;browser starter&lt;/a&gt; as `index.html` in that directory.
 
 ```sh
 npm init -y
@@ -114,8 +115,8 @@ The `?url` suffix asks Vite to emit the package asset and pass its served URL to
 The normal evaluate and compile methods are synchronous once the module is loaded. Put costly jobs in a worker and post input, settings, and serialized output across the message boundary. Create the processor inside that worker. Keep the module warm across jobs when startup would dominate small evaluations.
 
 Use `Processor.value` for structured JavaScript data. Plain objects become XDM maps, arrays become XDM arrays, a string becomes `xs:string`, and JavaScript numbers become `xs:double` through JSON conversion. An XML-looking string stays a string until parsing. For exact decimal or integer semantics, bind its lexical form as a string and cast in an expression.
-]]></section>
-    <section title="Choose a language or service"><![CDATA[
+</section>
+    <section title="Choose a language or service">
 | Need | Entry point |
 | --- | --- |
 | Inspect a context tree and bind a few values | `Processor.compile` or `Processor.evaluate` |
@@ -126,14 +127,14 @@ Use `Processor.value` for structured JavaScript data. Plain objects become XDM m
 | Inspect a failure | `SxmlError` and `SchemaError` |
 
 See the [complete JavaScript reference](/reference/javascript/) and its TypeScript downloads. The [binding recipes](/guide/javascript-recipes) show XQuery, XSLT, XSD, Schematron, EXI, and source-code calls in context.
-]]></section>
-    <section title="Worker integration contract" audience="agent"><![CDATA[
+</section>
+    <section title="Worker integration contract" audience="agent">
 Initialize Wasm once per worker. Send operations as plain serializable messages with a request ID, expression and explicit input representation. Enforce an application input budget before copying to Wasm and a processor step limit after initialization. Send output and a sanitized diagnostic back with that request ID, then release transient handles. Terminating a worker is the host-level way to stop a synchronous call that cannot yield.
-]]></section>
+</section>
   </page>
   <page id="execution" title="How queries and transformations work">
     <summary>Choose an expression or program, supply the data it runs against, and decide how to consume its result.</summary>
-    <section title="Choose a language"><![CDATA[
+    <section title="Choose a language">
 [XPath](/reference/xpath) finds or computes values. Use it to select every queued job in a document.
 
 [XQuery](/reference/xquery) can turn that selection into a report. A FLWOR expression lets you write the work in stages. This one loops over jobs, filters by status, sorts by name, and returns each name.
@@ -147,22 +148,22 @@ return string($job/@name)
 
 [XSLT](/reference/xslt) lets you write rules for reshaping a document. For the same jobs input, you could write a rule that turns every job element into an item in an HTML list.
 
-]]></section>
-    <section title="Understand what travels through a query"><![CDATA[
-An XML document becomes a tree of nodes. In `<jobs><job status="queued"/></jobs>`, the `jobs` element is the parent, `job` is its child, and `status` is an attribute on `job`. XDM is the shared data model that lets a query work with this tree alongside values like strings and numbers. An XDM sequence can contain nodes, atomic values, arrays, maps, or functions. A sequence of three integers is different from one array item that happens to contain three integers. Use `fn:parse-xml` or `fn:parse-json` when turning text into values inside an expression. Use [serialization](/guide/formats) to make output for a person or another process.
+</section>
+    <section title="Understand what travels through a query">
+An XML document becomes a tree of nodes. In `&lt;jobs&gt;&lt;job status="queued"/&gt;&lt;/jobs&gt;`, the `jobs` element is the parent, `job` is its child, and `status` is an attribute on `job`. XDM is the shared data model that lets a query work with this tree alongside values like strings and numbers. An XDM sequence can contain nodes, atomic values, arrays, maps, or functions. A sequence of three integers is different from one array item that happens to contain three integers. Use `fn:parse-xml` or `fn:parse-json` when turning text into values inside an expression. Use [serialization](/guide/formats) to make output for a person or another process.
 
 When you compile a query, its static context tells the compiler what prefixes and variable names mean. When you run it, its dynamic context supplies the document to search and the values for that run. The same compiled program can be evaluated against different trees with the same static context. Use [prepared values](/guide/storage) for an application-specific reusable projection.
-]]></section>
-    <section title="Follow the execution path"><![CDATA[
+</section>
+    <section title="Follow the execution path">
 Front ends lower language constructs to shared expression and execution representations. Planning uses facts such as types, cardinality, order and the demand of consumers. For example, `fn:exists` can stop after its first result, and a repeated lookup of a typed attribute may use a retained index. Supported regions can run on the register VM. Other constructs use the general evaluator. Inspect `sxml xquery --explain` when benchmarking a particular shape, and compare answer equality before interpreting its performance.
-]]></section>
-    <section title="Execution contract" audience="agent"><![CDATA[
+</section>
+    <section title="Execution contract" audience="agent">
 Resolve QNames and static types before sharing a plan. At runtime seed a dynamic frame with focus and externally bound values. A producer may yield a prefix only if the consumer permits it. Preserve result order, node identity, effective boolean value, and required observable error behavior across traversal and rewrite choices. Preserve the general evaluator as the semantic fallback and compare optimized and fallback outputs, including errors and empty inputs. Track parse, compile, evaluate, and serialize separately in measurements.
-]]></section>
+</section>
   </page>
   <page id="streaming" title="Process input as it arrives">
     <summary>Use events or chunked output when you can finish a unit of work before the entire input becomes available.</summary>
-    <section title="Three separate memory decisions"><![CDATA[
+    <section title="Three separate memory decisions">
 | Decision | Practical implication |
 | --- | --- |
 | How bytes enter | A sequential byte reader avoids requiring a complete input buffer in the host. |
@@ -170,26 +171,26 @@ Resolve QNames and static types before sharing a plan. At runtime seed a dynamic
 | How bytes leave | An output sink lets the serializer write chunks. The underlying query can still retain its input or result. |
 
 Streaming input alone does not bound total memory. A query that sorts all matches, asks for a future sibling, or returns a large constructed value may need buffering or a different plan. A streaming pipeline fits a forward projection, tabulation, or transformation with a clear working set. Retain the tree for arbitrary XPath and repeated navigation.
-]]></section>
-    <section title="Connect a reader, a builder, and a sink"><![CDATA[
+</section>
+    <section title="Connect a reader, a builder, and a sink">
 - In C, `sxml_xml_parser_parse_reader` takes an `sxml_byte_reader` and an `sxml_tree_builder`. Set `sxml_xml_parse_request.uses_direct_reader` for the direct reader and use the parse profile that its header supports. Null entity and validator hooks leave external entities unread and DTD validation disabled.
 - In the CLI, `sxml transform` streams the principal input when the selected stylesheet mode declares `streamable="yes"` and its rules are guaranteed streamable. Use `--initial-mode` to select a named mode. `sxml xquery --direct-xml` selects a reader and can still build a tree. The [transform command reference](/reference/cli/transform) covers its input modes.
 - In JavaScript, the [binding recipes](/guide/javascript-recipes#streaming) show the input and output contracts, including the distinction between synchronously available input and async browser I/O.
-]]></section>
-    <section title="Incremental processing contract" audience="agent"><![CDATA[
+</section>
+    <section title="Incremental processing contract" audience="agent">
 Read at most the capacity of the supplied buffer, report bytes written and mark EOF explicitly. Support tags, encodings and text that cross chunk boundaries. Consume borrowed event fields during the callback or copy what survives it. If the builder emits permanent effects, stage them until EOF and successful parsing, because a malformed final chunk can invalidate earlier output. Include parser, entity, builder and output buffering in the memory bound.
-]]></section>
+</section>
   </page>
   <page id="storage" title="Prepare data for repeated queries">
     <summary>If your app keeps asking the same questions about a large file, you can prepare the parts it needs once and reuse them. SXML calls each finished, fixed version of that prepared data a storage snapshot.</summary>
-    <section title="When prepared storage pays off"><![CDATA[
+    <section title="When prepared storage pays off">
 Imagine a map of Estonia. OpenStreetMap is a public map database built by volunteers. It contains information about roads, towns, and other features. When someone clicks a town in your app, you might need just its name and coordinates. Reading and parsing the whole map file for every click would repeat a lot of work.
 
 You can still start with the original file. If you only need one report, [process it in one pass](/guide/streaming). If you're exploring and expect your questions to change, [keep the document as a tree](/guide/execution) so each query can follow a different part of it. Prepared storage starts to make sense when you know what the app will ask for and expect it to ask often.
 
 [Explore the Estonia map](/playground/) to see the kind of questions you can ask of this data.
-]]></section>
-    <section title="Keep the fields your app needs"><![CDATA[
+</section>
+    <section title="Keep the fields your app needs">
 Suppose every click sends the town's identifier. When you import the map, copy its town identifiers, names, and coordinates into a smaller collection of records. This selection of fields is called a **projection**. Save a lookup that tells you where to find each town. That lookup is an **index**.
 
 | | What happens when someone clicks a town? |
@@ -198,31 +199,31 @@ Suppose every click sends the town's identifier. When you import the map, copy i
 | Prepare the records once | Look up where the town is stored, read that part of the prepared data, and return its name and coordinates. |
 
 The import takes time and creates extra data to store. The benefit comes from doing less work on each click. Keep the original file so you can answer new questions or rebuild the prepared records when the map changes.
-]]></section>
-    <section title="Give readers a stable version"><![CDATA[
+</section>
+    <section title="Give readers a stable version">
 Map updates can arrive while someone is using the app. Build the new records and index in a private location. Once both are ready, mark that version as current. A lookup already in progress can finish using the old version, and the next lookup can use the new one. Each complete version is a **snapshot**. A reader uses the index and records from the same snapshot, so the index always points into the data it was built for.
 
 The application chooses what to store, how to find a record, and where the bytes live. SXML's storage interface lets the program read part of a chosen snapshot and ask the application to make a completed version current. The bytes can be in memory or in a file.
-]]></section>
-    <section title="Read from a known generation"><![CDATA[
+</section>
+    <section title="Read from a known generation">
 In the C interface, a snapshot's version is called its **generation**. Describe the data and how to read it with `sxml_storage_source`. Use `sxml_storage_reader_begin` to request bytes at a particular offset, then `sxml_storage_reader_poll` to check whether they're ready. If a read is pending, wait for the application to signal progress before polling again. The returned bytes stay available until you call `sxml_storage_reader_clear` or `sxml_storage_reader_destroy`. Copy them before that if you need to keep them.
 
 For a file that stores a column of signed 64-bit little-endian integers, `sxml_storage_integer_import_create` and `sxml_storage_integer_import_poll` can turn that column into a sequence of integers for a query. You set how many bytes the importer reads at once. The finished sequence still needs room in memory.
 
 The [C storage examples](https://github.com/tinyactors-dev/sxml/blob/main/docs/STORAGE_INTERFACE.md#read-from-an-immutable-snapshot) show how to read a snapshot and publish a new one. The [complete indexed-pages example](https://github.com/tinyactors-dev/sxml/tree/main/examples/indexed-pages) starts with a small parts inventory and also includes an OpenStreetMap example.
-]]></section>
-    <section title="Publish from staging"><![CDATA[
+</section>
+    <section title="Publish from staging">
 Use `sxml_storage_writer_create` to give the writer a private place to build the new version. Write bytes through `sxml_storage_writer_output`. With `sxml_storage_writer_publish`, name the current version you expect and the new version to publish. The application can reject the change if another writer has published in the meantime. Close the writer with `sxml_storage_writer_destroy`. If you can't tell whether publication succeeded, check which version is current before retrying or deleting any files.
 
 See the [C storage reference](/reference/c/storage) for the read and publish contracts.
-]]></section>
-    <section title="Host implementation contract" audience="agent"><![CDATA[
+</section>
+    <section title="Host implementation contract" audience="agent">
 Pin the source generation and immutable extent on retain. Validate length, offset and budget, including overflow, before forwarding any request to the backing store. Define return and cancellation paths for both owned scratch buffers and loan tokens. Readers must continue seeing their old generation across a publication. Stage privately, then synchronize and compare the expected generation when changing the authoritative manifest. Decide durability in the host and test conflict, cancellation, short reads and ambiguous commit outcomes. Use versioned, endian-explicit byte layouts and validate offsets on every independent open before constructing query values from the selected records.
-]]></section>
+</section>
   </page>
   <page id="source-code" title="Parse source code with tree-sitter or iXML">
     <summary>Use tree-sitter to inspect existing programming languages. Use Invisible XML to define a grammar whose result already has the XML vocabulary your pipeline wants.</summary>
-    <section title="Choose the parser"><![CDATA[
+    <section title="Choose the parser">
 | Starting point | Choose |
 | --- | --- |
 | Source in C, JavaScript, Markdown, or another established grammar | [Tree-sitter functions](/reference/tree-sitter/parse) for a concrete syntax tree with source spans and grammar-defined captures. |
@@ -230,8 +231,8 @@ Pin the source generation and immutable extent on retain. Validate length, offse
 | Source already in XML | Parse XML and use XPath, XQuery or XSLT on its namespaces. |
 
 Tree-sitter is useful for source-aware reporting, extracting declarations, and finding embedded languages. Its syntax tree reflects grammar decisions, while binding, type checking and semantic normalization remain passes you define. The [book](/book/) shows how to move from this kind of parse result to a compiler.
-]]></section>
-    <section title="Query a syntax tree"><![CDATA[
+</section>
+    <section title="Query a syntax tree">
 Use `tree-sitter:languages` to see the registered language IDs. The packaged CLI includes common grammars such as C, JavaScript, JSON, Markdown, Python, and TypeScript.
 
 ```sh
@@ -244,30 +245,30 @@ This XQuery gets the name from a JavaScript variable declaration. Save it as `so
 {{example:source-code.xq}}
 
 The CLI supports `--code-language` for [XPath](/reference/cli/xpath#option-code-language), [XQuery](/reference/cli/xquery#option-code-language), and [transform](/reference/cli/transform#option-code-language). Native embedders use `sxml_source_code_language` registrations. JavaScript hosts can load supported Wasm grammars through the source-code feature. The [binding recipes](/guide/javascript-recipes#code-languages) include loading that asset.
-]]></section>
-    <section title="Grammar adapter contract" audience="agent"><![CDATA[
+</section>
+    <section title="Grammar adapter contract" audience="agent">
 Keep grammar identity and version with the projected tree. Preserve byte spans against the original encoding used by the parser, including multiline and multibyte input. Validate the grammar ABI and optional highlight, capture and injection queries at registration. Load grammars according to the host's trust policy. Keep a separate normalization pass so grammatical changes need only update the raw-tree adapter and fixtures.
-]]></section>
+</section>
   </page>
   <page id="hosts" title="Host services and limits">
     <summary>The native host chooses allocation, files, clocks, resolution and output. A browser or JavaScript host supplies a narrower set through the Wasm binding.</summary>
-    <section title="Decide which effects a program needs"><![CDATA[
+    <section title="Decide which effects a program needs">
 Use `sxml_processor_configuration` for native resource lookup, allocation, time and traces. Use `ProcessorOptions` and `Resolver` from JavaScript. Relevant functions include `fn:doc`, `fn:collection` and `fn:unparsed-text`. A stylesheet or module import can require resolution during compilation. A query can require it again at evaluation.
 
 Start with in-memory data for reproducibility. Resolve URIs from an application catalog where possible, and distinguish a resource absent under policy from transport errors. Grant write or collection access at the host boundary. The CLI explains [file access](/reference/cli/xquery#option-allow-file-access) and [update output](/reference/cli/xquery#option-allow-put) separately.
-]]></section>
-    <section title="Account for memory and time"><![CDATA[
+</section>
+    <section title="Account for memory and time">
 The processor allocates compiler and runtime state. An optional document allocator can isolate retained trees and associated storage. Native arena allocations group objects whose lifetimes match. Wasm incurs its own linear-memory and marshaling costs, and releasing an object makes its memory reusable within the module. Large synchronous browser calls belong in a worker.
 
 Set budgets at multiple boundaries. Parser limits account for expanded input and nesting. Runtime limits constrain work and depth. Buffers, callbacks and serialization also need budgets sized for the host environment.
-]]></section>
-    <section title="Resolver and memory contract" audience="agent"><![CDATA[
+</section>
+    <section title="Resolver and memory contract" audience="agent">
 Make operation kind, normalized URI and base URI explicit. Scope caches and credentials to the caller's authority. Apply the same decision to redirects and imports. Return resource bytes with an ownership and release policy matching the callback contract. Verify lifetimes of allocator state and its writable ranges. Measure source bytes, retained tree, item heap, staging and output separately before trading one memory policy for another.
-]]></section>
+</section>
   </page>
   <page id="validation" title="Validate XML and business rules">
     <summary>Separate parse errors, structural and datatype errors, and business-rule diagnostics so users can repair the right part of their input.</summary>
-    <section title="What can each layer check?"><![CDATA[
+    <section title="What can each layer check?">
 | Question | Tool |
 | --- | --- |
 | Is the XML well-formed? | [XML parser](/reference/c/xml) or [CLI check](/reference/cli/check). |
@@ -276,26 +277,26 @@ Make operation kind, normalized URI and base URI explicit. Scope caches and cred
 | Do domain rules hold in this context or across nodes? | [Schematron](/reference/c/schematron), [CLI validate](/reference/cli/validate), or the [JavaScript recipe](/guide/javascript-recipes#schematron-validation). |
 
 For an invoice, the parser catches missing closing tags, XSD can ensure dates and totals are of the right type, and Schematron can describe why the line items disagree with the total. XSD assertions can also express value relationships when you want those rules in the same schema.
-]]></section>
-    <section title="Validation pipeline contract" audience="agent"><![CDATA[
+</section>
+    <section title="Validation pipeline contract" audience="agent">
 Keep well-formedness failures distinct from invalid instances. Compile and cache schemas and rule sets under their resolution policy. Fix a governing type, declaration, or phase when the contract requires one. Decide whether callers need typed nodes, a boolean, diagnostics or SVRL before running. Tests should include invalid lexical values, absent required elements, out-of-order children, repeated keys, cross-field failures and unavailable dependencies.
-]]></section>
+</section>
   </page>
   <page id="formats" title="XML, EXI, and serialized results">
     <summary>Separate the internal XDM value from the bytes that carry it to another tool.</summary>
-    <section title="Choose an output method"><![CDATA[
+    <section title="Choose an output method">
 Use XML or HTML for document trees, JSON for a compatible item such as a map or array, CSV for compatible tabular values, text for plain string output, and adaptive for inspection of mixed XDM items. The [CLI serialize reference](/reference/cli/serialize) lists the controls for method, indentation, output and encoding. Use `fn:serialize` inside a query, `Value.serialize` in JavaScript, or `sxml_serialize_sequence` in C.
-]]></section>
-    <section title="Use EXI for XML interchange"><![CDATA[
+</section>
+    <section title="Use EXI for XML interchange">
 EXI encodes XML information compactly. The sender and receiver agree on fidelity, alignment, optional schema, and limits. [Encode](/reference/cli/encode) and [decode](/reference/cli/decode) preserve the semantics configured by those settings. For random application-specific byte ranges, choose a [prepared snapshot](/guide/storage) and keep EXI as an interchange option. For readable artifacts and easy diagnosis, use XML.
-]]></section>
-    <section title="Format adapter contract" audience="agent"><![CDATA[
+</section>
+    <section title="Format adapter contract" audience="agent">
 Select method and character encoding at the boundary. Decide how sequence separators, empty output, escaping, and incompatible value kinds are handled. For EXI check the header and schema identity before decoding payload and bound blocks and string tables. Compare round trips against the selected fidelity profile. Preserve a deterministic output fixture for every method you expose.
-]]></section>
+</section>
   </page>
   <page id="workloads" title="Choose a pipeline for your workload">
     <summary>Keep the flexibility you need at the stages that need it. Simplify the stages whose inputs, queries, or output are predictable.</summary>
-    <section title="Start with the dominant cost"><![CDATA[
+    <section title="Start with the dominant cost">
 | Workload | Start with | Measure |
 | --- | --- | --- |
 | One small query over a local file | [CLI XPath](/reference/cli/xpath) | Cold startup, parse, total elapsed time |
@@ -305,17 +306,17 @@ Select method and character encoding at the boundary. Decide how sequence separa
 | Large data with frequent lookups over a stable shape | [Prepared storage](/guide/storage) | Import cost and memory, query latency by shape, storage size |
 | Source analysis across many files | [Tree-sitter and XQuery](/guide/source-code) | Parse cache invalidation, grammar coverage, cross-file analysis cost |
 | Interactive browser tools | [Wasm in a worker](/guide/javascript) | Cold download, warm latency, main-thread responsiveness |
-]]></section>
-    <section title="Compare alternatives fairly"><![CDATA[
+</section>
+    <section title="Compare alternatives fairly">
 A relational database is useful when stable relational keys and managed persistence are central requirements. A retained XML tree is valuable for document order, mixed content, namespaces and exploratory requests. A prepared XML projection can satisfy a narrow lookup workload with range reads. Compare equivalent results and report cold import, retained footprint and warm queries separately. The [reproducible OSM benchmark](https://github.com/tinyactors-dev/sxml/tree/main/tests/bench/instructions/osm) covers indexed queries, SQLite, and streaming import. The [interactive dataset](/playground/) is a smaller way to examine the shape of the queries.
-]]></section>
-    <section title="Benchmark handoff" audience="agent"><![CDATA[
+</section>
+    <section title="Benchmark handoff" audience="agent">
 Report exact commits, data checksums, capability settings, query outputs, and cold or warm conditions. Include representative scans, selective lookups and empty results. Measure allocator and process memory at import and evaluation. Use instruction counts when isolating a change in evaluator work and wall time when testing an end-to-end cold or warm workload.
-]]></section>
+</section>
   </page>
   <page id="updates" title="Update a document with XQuery">
   <summary>Use updating expressions to describe changes to a tree, then choose how the application receives and publishes the updated document.</summary>
-  <section title="Apply updates before publishing"><![CDATA[
+  <section title="Apply updates before publishing">
 Query an XML tree to locate a target, then use an updating expression such as `insert node`, `delete node`, or `replace value of node`. During evaluation the engine collects changes in a pending update list and applies them to produce a new tree. An ordinary query can return XDM results, while an updating query uses an update delivery path.
 
 ```xquery
@@ -323,11 +324,122 @@ replace value of node /jobs/job[@name = "build"]/@status with "done"
 ```
 
 Use [CLI XQuery](/reference/cli/xquery) to write the resulting context document to stdout or a separate output file. In JavaScript, check `XQuery.isUpdating` and supply `UpdateSink.updatedTree` to receive the new value and its original. C callers use the [XQuery C API](/reference/c/xquery) and a configured update sink.
-]]></section>
-  <section title="fn:put {#fn-put}"><![CDATA[
+</section>
+  <section title="fn:put {#fn-put}">
 The function schedules the storage of a document or element at a URI. The native application handles delivery through its put callback. The CLI exposes the explicit [allow-put option](/reference/cli/xquery#option-allow-put) and the JavaScript binding calls `UpdateSink.putDocument`. The update fails with `FOUP0002` when no destination is available. If an application needs multiple outputs to become visible as a unit, stage and coordinate publication in the host.
 
 See the [XQuery Update specification](https://www.w3.org/TR/xquery-update-30/#id-func-put) for argument constraints and the pending update list semantics.
-]]></section>
+</section>
 </page>
-</documentation>
+
+  <page id="bundles" title="Package and run .fast bundles"><summary>Compile multi-language SXML applications—XQuery, XSLT, XPath, Schematron, and data files—into one portable .fast bundle, an executable script, or a standalone native binary.</summary><section title="Package a directory or a single file">
+Most SXML applications combine several languages and reference data files: an XQuery entrypoint that loads XML or JSON documents, calls an XSLT stylesheet with `fn:transform`, or validates records with Schematron. [CLI bundle](/reference/cli/bundle) compiles every program file to portable bytecode, optionally encodes XML data as EXI, and packages everything into a single `.fast` file.
+
+Point `sxml bundle` at a directory or a single source file:
+
+```sh
+sxml bundle orders/             # writes ./orders.fast
+sxml bundle report.xq           # writes ./report.fast
+sxml bundle orders/ --exi       # pre-encodes XML data entries as EXI
+```
+
+When the directory has no manifest, `sxml bundle` scans files recursively (skipping dotfiles and `*.fast`), derives `fast://&lt;name&gt;/` as the base URI, stores `.xqm` library modules as text, and selects `main.*`, `index.*`, or the sole runnable program as the entrypoint. If a directory contains multiple runnable programs with no `main.*` or `index.*`, pass `--entrypoint=URI` or add a `fast.xml` manifest.
+
+Run the bundle with [CLI run](/reference/cli/run) or pass the `.fast` file directly to `sxml`:
+
+```sh
+sxml run orders.fast --param currency=EUR
+sxml orders.fast invoice.xml
+sxml run --entry=fast://orders/validate.sch orders.fast invoice.xml
+```
+
+Inspect a bundle's metadata without loading its payloads:
+
+```sh
+sxml bundle inspect orders.fast
+sxml bundle inspect orders.fast --format=json
+```
+</section><section title="Declare an explicit manifest with fast.xml">
+Place a `fast.xml` file in the project directory (or pass its path directly to `sxml bundle`) whenever you want explicit control over entry URIs, EXI encoding, compression, or the default entrypoint:
+
+```xml
+&lt;bundle xmlns="urn:sxml:fast:1" version="1"
+        name="orders" base-uri="fast://orders/" exi="true"&gt;
+  &lt;entrypoint uri="main.xq" language="xquery"/&gt;
+  &lt;entries&gt;
+    &lt;entry source="src/main.xq" uri="main.xq"/&gt;
+    &lt;entry source="src/format.xsl" uri="format.xsl"/&gt;
+    &lt;entry source="data/order.xml" uri="data/order.xml"/&gt;
+    &lt;entry source="data/rates.json" uri="data/rates.json"/&gt;
+  &lt;/entries&gt;
+&lt;/bundle&gt;
+```
+
+```sh
+sxml bundle orders/
+sxml bundle orders/fast.xml -o dist/orders.fast
+```
+
+CLI flags (`--name`, `--base-uri`, `--entrypoint`, `--exi`, `--uncompressed`, `--output`, `--force`) override values from `fast.xml`.
+</section><section title="Make a bundle directly executable">
+Choose between a portable executable `.fast` file and a native standalone executable:
+
+| Mode | Command | Runtime dependency | Notes |
+| --- | --- | --- | --- |
+| Portable executable `.fast` | `sxml bundle app/ --executable` | `sxml` on `PATH` | Prepends `#!/usr/bin/env sxml`, marks `0755`, still opens in every reader and binding |
+| Minimal native binary | `sxml bundle app/ --format=exe -o dist/app` | None (`libc` + `libm`) | Embeds precompiled bytecode and links only the VM plus required optional features |
+| Full SXML native binary | `sxml bundle app/ --format=exe --embed-sxml -o dist/app` | None | Embeds the full SXML engine, compilers, and CLI (`SXML_BE_SXML=1` runs the embedded `sxml` CLI) |
+
+```sh
+# Portable shebang bundle
+sxml bundle report.xq --executable
+./report.fast --param year=2026
+
+# Standalone VM-only native binary
+sxml bundle orders/ --format=exe -o dist/orders
+./dist/orders invoice.xml
+
+# Standalone app + embedded SXML CLI escape hatch
+sxml bundle orders/ --format=exe --embed-sxml -o dist/orders-full
+./dist/orders-full invoice.xml
+SXML_BE_SXML=1 ./dist/orders-full xpath '1 + 1'
+```
+
+Use `--format=c-app` to emit the generated C source instead of invoking the system C compiler, or `--format=c` to emit only the embedded byte array.
+</section><section title="Run a .fast bundle from bindings and C">
+Every binding opens `.fast` bundles (including shebang-prefixed ones) directly from bytes.
+
+In JavaScript, pass raw `.fast` bytes or an opened `Bundle` to `Processor.runBundle`, or mount a `Bundle` persistently with `Processor.mountBundle`:
+
+```js
+import { readFileSync } from 'node:fs';
+import { loadSxml } from '@tinyactors/sxml';
+
+const sxml = await loadSxml();
+const processor = sxml.createProcessor();
+const bytes = readFileSync('orders.fast');
+
+// One-shot execution from raw bytes
+const result = processor.runBundle(bytes, { variables: { currency: 'EUR' } });
+console.log(result.serialize());
+result.dispose();
+
+// Or open once and reuse across many requests
+const bundle = sxml.openBundle(bytes);
+const second = processor.runBundle(bundle, {
+  entryUri: 'fast://orders/format.xsl',
+  context: processor.parse('&lt;order id="9"/&gt;'),
+});
+second.dispose();
+bundle.dispose();
+processor.dispose();
+```
+
+In C, open the bundle with `sxml_bundle_open`, attach it as a resolver with `sxml_bundle_resolver_create`, and load precompiled entries with `sxml_xquery_query_load`, `sxml_xslt_stylesheet_load`, `sxml_xpath_expression_load`, or `sxml_schematron_load`. See the [bundle C API](/reference/c/bundle) and [program C API](/reference/c/program) references. Swift (`Processor.runBundle`, `Sxml.openBundle`) and Kotlin (`Processor.runBundle`, `Sxml.openBundle`) expose the same operations.
+</section><section title="Manifest and URI resolution contract" audience="agent">
+Every `.fast` file carries `fast.xml` (namespace `urn:sxml:fast:1`, `version="1"`) as its first entry so streaming readers (`sxml_bundle_inspect`, `Sxml.inspectBundle`) can inspect metadata and required optional features without decoding the rest of the bundle.
+
+- Relative entry URIs resolve against `bundle/@base-uri` (conventionally `fast://&lt;name&gt;/`).
+- Mounted bundles serve `fn:doc`, `fn:doc-available`, `fn:json-doc`, `fn:unparsed-text`, `fn:uri-collection` (by URI prefix), XQuery module imports, and `fn:transform` stylesheets directly from the bundle, transparently loading precompiled bytecode and EXI entries.
+- Opening an uncompressed bundle (`--uncompressed`) from a borrowed buffer preserves zero-copy entry views; leading POSIX `#!...\n` lines (up to 512 bytes) are skipped automatically without invalidating offsets.
+</section></page></documentation>

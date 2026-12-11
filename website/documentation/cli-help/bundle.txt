@@ -9,9 +9,9 @@ for zero-copy mmap or C embedding).
 
 Pass a directory, a fast.xml manifest, or a single source file as
 SOURCE: a directory with fast.xml builds from that manifest, while a
-directory without one scans its files, derives fast://<name>/, picks
+directory without one scans its files, derives fast://NAME/, picks
 main.*, index.*, or the lone runnable program as the entrypoint, and
-writes <name>.fast (or <name> for --format=exe) unless --output is
+writes NAME.fast (or NAME for --format=exe) unless --output is
 given. Pass --executable for a #!/usr/bin/env sxml bundle, or
 --format=exe (optionally with --embed-sxml) for a native executable.
 

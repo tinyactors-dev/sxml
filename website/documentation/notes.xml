@@ -117,4 +117,6 @@
   <note names="sxml_xslt_result_document_collector">Collect or deliver result documents produced by a transformation without requiring an implicit filesystem.</note>
   <note names="sxml_xslt_result_document_collector_configuration">Choose allocation, a byte budget and how secondary result documents are delivered.</note>
   <note names="sxml_xslt_stylesheet">Hold a compiled stylesheet and its static context for repeated transformation requests.</note>
-</documentation>
+
+  <note names="sxml_bundle">An immutable multi-language SXML application bundle opened from a .fast stream. Safe to inspect, read, and mount concurrently across processors.</note>
+  <note names="sxml_bundle_resolver">An sxml_resource_resolver adapter backed by an opened sxml_bundle with an optional fallback resolver. Keep the underlying bundle alive while the resolver is mounted.</note></documentation>
