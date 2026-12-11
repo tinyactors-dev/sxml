@@ -1,0 +1,10 @@
+import{C as n,o,c as l,a2 as i,E as c,j as r,a as x}from"./chunks/framework.BQHtOixh.js";const u=JSON.parse('{"title":"xs:error","description":"","frontmatter":{"title":"xs:error"},"headers":[],"relativePath":"reference/xsd-reference/error.md","filePath":"reference/xsd-reference/error.md"}'),d={name:"reference/xsd-reference/error.md"},f=Object.assign(d,{setup(p){const t={engine:"xsd",program:`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="entry">
+    <xs:alternative test="@allowed = 'yes'">
+      <xs:complexType><xs:simpleContent><xs:extension base="xs:integer">
+        <xs:attribute name="allowed" type="xs:string"/>
+      </xs:extension></xs:simpleContent></xs:complexType>
+    </xs:alternative>
+    <xs:alternative type="xs:error"/>
+  </xs:element>
+</xs:schema>`,inputXml:'<entry allowed="yes">7</entry>',inlineResources:{}},a='<entry allowed="no">7</entry>';return(m,e)=>{const s=n("BookExercise");return o(),l("div",null,[e[0]||(e[0]=i('<h1 id="xs-error" tabindex="-1">xs:error <a class="header-anchor" href="#xs-error" aria-label="Permalink to &quot;xs:error&quot;">​</a></h1><p>Deliberately reject every value assigned to a type.</p><p><a href="/reference/xsd-reference/">XSD reference</a></p><h2 id="when-to-use-it" tabindex="-1">When to use it <a class="header-anchor" href="#when-to-use-it" aria-label="Permalink to &quot;When to use it&quot;">​</a></h2><p><code>xs:error</code> has an empty value space. Use it as a fallback in conditional type assignment to reject cases that match none of your accepted alternatives.</p><h2 id="try-it" tabindex="-1">Try it <a class="header-anchor" href="#try-it" aria-label="Permalink to &quot;Try it&quot;">​</a></h2><p>The true branch picks an integer. Changing the flag selects <code>xs:error</code> and rejects the same number.</p>',7)),c(s,{config:t,"alternate-xml":a,expanded:""}),e[1]||(e[1]=r("p",null,[x("W3C XSD 1.1 Structures · "),r("a",{href:"/reference/standards/xsd-1.1/structures#xsd-error"},"3.16.7.3 xs:error")],-1))])}}});export{u as __pageData,f as default};

@@ -1,0 +1,5 @@
+import{C as c,o as s,c as n,a2 as t,E as r}from"./chunks/framework.BQHtOixh.js";const u=JSON.parse('{"title":"xs:schema","description":"","frontmatter":{"title":"xs:schema"},"headers":[],"relativePath":"reference/xsd-reference/schema.md","filePath":"reference/xsd-reference/schema.md"}'),l={name:"reference/xsd-reference/schema.md"},p=Object.assign(l,{setup(i){const a={engine:"xsd",program:`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="urn:catalog" elementFormDefault="qualified">
+  <xs:element name="catalog"><xs:complexType><xs:sequence>
+    <xs:element name="item" type="xs:string"/>
+  </xs:sequence></xs:complexType></xs:element>
+</xs:schema>`,inputXml:'<catalog xmlns="urn:catalog"><item>Tea</item></catalog>',inlineResources:{}},d='<catalog xmlns="urn:catalog"><item xmlns="">Tea</item></catalog>';return(m,e)=>{const o=c("BookExercise");return s(),n("div",null,[e[0]||(e[0]=t("",7)),r(o,{config:a,"alternate-xml":d,expanded:""}),e[1]||(e[1]=t("",6))])}}});export{u as __pageData,p as default};

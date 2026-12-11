@@ -1,0 +1,3 @@
+import{C as n,o as s,c as d,a2 as a,E as i}from"./chunks/framework.BQHtOixh.js";const f=JSON.parse('{"title":"xs:boolean","description":"","frontmatter":{"title":"xs:boolean"},"headers":[],"relativePath":"reference/xsd-reference/boolean.md","filePath":"reference/xsd-reference/boolean.md"}'),c={name:"reference/xsd-reference/boolean.md"},u=Object.assign(c,{setup(l){const t={engine:"xsd",program:`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="paid" type="xs:boolean"/>
+</xs:schema>`,inputXml:"<paid>1</paid>",inlineResources:{}},r="<paid>True</paid>";return(p,e)=>{const o=n("BookExercise");return s(),d("div",null,[e[0]||(e[0]=a("",7)),i(o,{config:t,"alternate-xml":r,expanded:""}),e[1]||(e[1]=a("",5))])}}});export{f as __pageData,u as default};

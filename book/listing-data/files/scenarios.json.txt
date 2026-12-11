@@ -1,0 +1,8 @@
+[
+  {"name":"base-default","variant":"base","inputs":{}},
+  {"name":"base-no-extra","variant":"base","inputs":{"monthlyExtra":0}},
+  {"name":"base-zero-interest","variant":"base","inputs":{"principal":1000,"annualRate":0,"termMonths":12,"monthlyExtra":0}},
+  {"name":"base-final-partial","variant":"base","inputs":{"principal":1000,"annualRate":0.06,"termMonths":12,"monthlyExtra":80}},
+  {"name":"one-off-month-12","variant":"one-off","inputs":{}},
+  {"name":"one-off-month-1","variant":"one-off","inputs":{"extraMonth":1,"extraAmount":2500}}
+]

@@ -1,0 +1,3 @@
+import{C as s,o,c as i,a2 as a,E as c}from"./chunks/framework.BQHtOixh.js";const p=JSON.parse('{"title":"xs:gYear","description":"","frontmatter":{"title":"xs:gYear"},"headers":[],"relativePath":"reference/xsd-reference/gYear.md","filePath":"reference/xsd-reference/gYear.md"}'),d={name:"reference/xsd-reference/gYear.md"},x=Object.assign(d,{setup(l){const r={engine:"xsd",program:`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="value" type="xs:gYear"/>
+</xs:schema>`,inputXml:"<value>2026</value>",inlineResources:{}},t="<value>2026-11</value>";return(f,e)=>{const n=s("BookExercise");return o(),i("div",null,[e[0]||(e[0]=a("",7)),c(n,{config:r,"alternate-xml":t,expanded:""}),e[1]||(e[1]=a("",5))])}}});export{p as __pageData,x as default};

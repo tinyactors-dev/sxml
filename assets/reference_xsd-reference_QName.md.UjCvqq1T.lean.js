@@ -1,0 +1,3 @@
+import{C as s,o,c as d,a2 as a,E as i}from"./chunks/framework.BQHtOixh.js";const p=JSON.parse('{"title":"xs:QName","description":"","frontmatter":{"title":"xs:QName"},"headers":[],"relativePath":"reference/xsd-reference/QName.md","filePath":"reference/xsd-reference/QName.md"}'),c={name:"reference/xsd-reference/QName.md"},m=Object.assign(c,{setup(l){const t={engine:"xsd",program:`<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="value" type="xs:QName"/>
+</xs:schema>`,inputXml:"<value>xml:lang</value>",inlineResources:{}},r="<value>unbound:lang</value>";return(f,e)=>{const n=s("BookExercise");return o(),d("div",null,[e[0]||(e[0]=a("",7)),i(n,{config:t,"alternate-xml":r,expanded:""}),e[1]||(e[1]=a("",5))])}}});export{p as __pageData,m as default};

@@ -1,0 +1,44 @@
+# SXML
+
+> Portable XML, XPath, XQuery, XSLT, XSD and EXI toolchain for native and WebAssembly hosts.
+
+## Guides
+
+- [Glossary](https://sxml.tinyactors.dev/api/guides/glossary.md) · Plain-language definitions of terms used in the guides.
+- [Concepts & Host API](https://sxml.tinyactors.dev/api/guides/concepts.md) · Seven processor-owned handles, threading and lifetime contracts, host operations, and shared enumerations.
+- [SXML documentation](https://sxml.tinyactors.dev/api/guides/index.md) · Query an XML file, run a transformation in the browser, or embed SXML into a C, JavaScript, Swift, or Kotlin application. Start with the environment and workload you have.
+- [Embed SXML in C](https://sxml.tinyactors.dev/api/guides/c.md) · Drop two C17 files into your project like SQLite, or link a prebuilt static or shared library archive from GitHub Releases. No CMake or package manager required.
+- [Use SXML from JavaScript](https://sxml.tinyactors.dev/api/guides/javascript.md) · Run the same C engine in Node.js or the browser through a TypeScript wrapper over WebAssembly.
+- [Embed SXML in Swift](https://sxml.tinyactors.dev/api/guides/swift.md) · Add the Sxml Swift 6 package from GitHub Releases on macOS, iOS, and Linux with no CMake build step and no external package registry.
+- [Embed SXML in Kotlin](https://sxml.tinyactors.dev/api/guides/kotlin.md) · Drop one self-loading JAR into a JVM project or one AAR into an Android app directly from GitHub Releases, with no CMake, JNI path flags, or external repository setup.
+- [How queries and transformations work](https://sxml.tinyactors.dev/api/guides/execution.md) · Choose an expression or program, supply the data it runs against, and decide how to consume its result.
+- [Process input as it arrives](https://sxml.tinyactors.dev/api/guides/streaming.md) · Use events or chunked output when you can finish a unit of work before the entire input becomes available.
+- [Prepare data for repeated queries](https://sxml.tinyactors.dev/api/guides/storage.md) · If your app keeps asking the same questions about a large file, you can prepare the parts it needs once and reuse them. SXML calls each finished, fixed version of that prepared data a storage snapshot.
+- [Parse source code with tree-sitter or iXML](https://sxml.tinyactors.dev/api/guides/source-code.md) · Use tree-sitter to inspect existing programming languages. Use Invisible XML to define a grammar whose result already has the XML vocabulary your pipeline wants.
+- [Host services and limits](https://sxml.tinyactors.dev/api/guides/hosts.md) · The native host chooses allocation, files, clocks, resolution and output. A browser or JavaScript host supplies a narrower set through the Wasm binding.
+- [Validate XML and business rules](https://sxml.tinyactors.dev/api/guides/validation.md) · Separate parse errors, structural and datatype errors, and business-rule diagnostics so users can repair the right part of their input.
+- [XML, EXI, and serialized results](https://sxml.tinyactors.dev/api/guides/formats.md) · Separate the internal XDM value from the bytes that carry it to another tool.
+- [Choose a pipeline for your workload](https://sxml.tinyactors.dev/api/guides/workloads.md) · Keep the flexibility you need at the stages that need it. Simplify the stages whose inputs, queries, or output are predictable.
+- [Update a document with XQuery](https://sxml.tinyactors.dev/api/guides/updates.md) · Use updating expressions to describe changes to a tree, then choose how the application receives and publishes the updated document.
+- [Package and run .fast bundles](https://sxml.tinyactors.dev/api/guides/bundles.md) · Compile multi-language SXML applications—XQuery, XSLT, XPath, Schematron, and data files—into one portable .fast bundle, an executable script, or a standalone native binary.
+
+## References
+
+- [Public C API inventory](https://sxml.tinyactors.dev/api/c.json)
+- [JavaScript API inventory](https://sxml.tinyactors.dev/api/javascript.json)
+- [Swift API inventory](https://sxml.tinyactors.dev/api/swift.json)
+- [Kotlin API inventory](https://sxml.tinyactors.dev/api/kotlin.json)
+- [Complete CLI help](https://sxml.tinyactors.dev/api/cli.json)
+- [Language and function references](https://sxml.tinyactors.dev/reference/)
+- [Architecture map](https://sxml.tinyactors.dev/reference/architecture/)
+- [Compiler book](https://sxml.tinyactors.dev/book/)
+
+## Downloads and version
+
+- [Published documentation commit](https://sxml.tinyactors.dev/build.json)
+- [Latest GitHub Release (CLI, C libraries, amalgamation, Swift, Kotlin)](https://github.com/tinyactors-dev/sxml/releases/latest)
+- [TypeScript generated.d.ts](https://sxml.tinyactors.dev/api/javascript/types/generated.d.ts)
+- [TypeScript index.d.ts](https://sxml.tinyactors.dev/api/javascript/types/index.d.ts)
+- [TypeScript linker.d.ts](https://sxml.tinyactors.dev/api/javascript/types/linker.d.ts)
+- [TypeScript stream.d.ts](https://sxml.tinyactors.dev/api/javascript/types/stream.d.ts)
+- [TypeScript wasi.d.ts](https://sxml.tinyactors.dev/api/javascript/types/wasi.d.ts)

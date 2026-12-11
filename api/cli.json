@@ -1,0 +1,935 @@
+{
+  "commit": "40b1982cfb68bdfc03d502bf0b4a114ec7dc08d4",
+  "commands": {
+    "bundle": {
+      "description": "Package or inspect a multi-language SXML application bundle (.fast)",
+      "usage": "Usage: sxml bundle [--name=NAME] [--base-uri=URI] [--entrypoint=URI] [--language=LANGUAGE] [--entry=URI=FILE]... [--uncompressed] [--executable] [--embed-sxml] [--sdk=DIR] [--cc=COMPILER] [--exi] [--inspect] [--format=FORMAT] [--symbol=NAME] [--allow-file-access] [--code-language=LIBRARY]... [--output=FILE] [--force] [SOURCE...]",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "name",
+          "syntax": "--name=NAME",
+          "description": "Bundle name recorded in fast.xml"
+        },
+        {
+          "name": "base-uri",
+          "syntax": "--base-uri=URI",
+          "description": "Base URI for relative entry URIs"
+        },
+        {
+          "name": "entrypoint",
+          "syntax": "--entrypoint=URI",
+          "description": "Default entry URI executed by sxml run"
+        },
+        {
+          "name": "language",
+          "syntax": "-l, --language=LANGUAGE",
+          "description": "Entrypoint language: xpath, xquery, xslt or schematron (one of: xpath, xquery, xslt, schematron)"
+        },
+        {
+          "name": "entry",
+          "syntax": "-e, --entry=URI=FILE",
+          "description": "Add FILE to the bundle at logical URI (repeatable)"
+        },
+        {
+          "name": "uncompressed",
+          "syntax": "--uncompressed",
+          "description": "Store entries uncompressed (for zero-copy mmap or C embedding)"
+        },
+        {
+          "name": "executable",
+          "syntax": "--executable",
+          "description": "Prepend #!/usr/bin/env sxml and mark a .fast output executable"
+        },
+        {
+          "name": "embed-sxml",
+          "syntax": "--embed-sxml",
+          "description": "For c-app/exe: embed full SXML engine, compilers, and SXML_BE_SXML=1 CLI"
+        },
+        {
+          "name": "sdk",
+          "syntax": "--sdk=DIR",
+          "description": "SXML SDK directory (include/ and lib/) for --format=exe"
+        },
+        {
+          "name": "cc",
+          "syntax": "--cc=COMPILER",
+          "description": "C compiler command for --format=exe (default: $CC or cc)"
+        },
+        {
+          "name": "exi",
+          "syntax": "--exi",
+          "description": "Pre-encode XML data entries as EXI ($EXI)"
+        },
+        {
+          "name": "inspect",
+          "syntax": "--inspect",
+          "description": "Inspect an existing .fast bundle manifest"
+        },
+        {
+          "name": "format",
+          "syntax": "--format=FORMAT",
+          "description": "Output format: fast, c, c-app, exe (build), or text, json, xml (inspect) (one of: fast, c, c-app, exe, text, json, xml)"
+        },
+        {
+          "name": "symbol",
+          "syntax": "--symbol=NAME",
+          "description": "C identifier name for --format=c (default: sxml_bundle_image)"
+        },
+        {
+          "name": "allow-file-access",
+          "syntax": "--allow-file-access",
+          "description": "Let the query read and write files (EXPath File functions)"
+        },
+        {
+          "name": "code-language",
+          "syntax": "--code-language=LIBRARY",
+          "description": "Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)"
+        },
+        {
+          "name": "output",
+          "syntax": "-o, --output=FILE",
+          "description": "Write the result to FILE instead of standard output"
+        },
+        {
+          "name": "force",
+          "syntax": "--force",
+          "description": "Replace files that exist instead of refusing"
+        }
+      ],
+      "url": "/reference/cli/bundle",
+      "help": "sxml bundle - Package or inspect a multi-language SXML application bundle (.fast)\n\nUsage: sxml bundle [--name=NAME] [--base-uri=URI] [--entrypoint=URI] [--language=LANGUAGE] [--entry=URI=FILE]... [--uncompressed] [--executable] [--embed-sxml] [--sdk=DIR] [--cc=COMPILER] [--exi] [--inspect] [--format=FORMAT] [--symbol=NAME] [--allow-file-access] [--code-language=LIBRARY]... [--output=FILE] [--force] [SOURCE...]\n\nPackages precompiled XPath, XQuery, XSLT, and Schematron programs\nalongside XML/EXI, JSON, text, and binary data into a self-contained\n.fast application bundle (compressed by default; pass --uncompressed\nfor zero-copy mmap or C embedding).\n\nPass a directory, a fast.xml manifest, or a single source file as\nSOURCE: a directory with fast.xml builds from that manifest, while a\ndirectory without one scans its files, derives fast://NAME/, picks\nmain.*, index.*, or the lone runnable program as the entrypoint, and\nwrites NAME.fast (or NAME for --format=exe) unless --output is\ngiven. Pass --executable for a #!/usr/bin/env sxml bundle, or\n--format=exe (optionally with --embed-sxml) for a native executable.\n\nUse `sxml bundle inspect BUNDLE [--format=text|json|xml]` to read\nonly fast.xml from the front of the bundle without loading the rest\nof the payloads.\n\nOptions:\n  -h, --help                   Show this help and exit\n      --name=NAME              Bundle name recorded in fast.xml\n      --base-uri=URI           Base URI for relative entry URIs\n      --entrypoint=URI         Default entry URI executed by sxml run\n  -l, --language=LANGUAGE      Entrypoint language: xpath, xquery, xslt or schematron (one of: xpath, xquery, xslt, schematron)\n  -e, --entry=URI=FILE         Add FILE to the bundle at logical URI (repeatable)\n      --uncompressed           Store entries uncompressed (for zero-copy mmap or C embedding)\n      --executable             Prepend #!/usr/bin/env sxml and mark a .fast output executable\n      --embed-sxml             For c-app/exe: embed full SXML engine, compilers, and SXML_BE_SXML=1 CLI\n      --sdk=DIR                SXML SDK directory (include/ and lib/) for --format=exe\n      --cc=COMPILER            C compiler command for --format=exe (default: $CC or cc)\n      --exi                    Pre-encode XML data entries as EXI ($EXI)\n      --inspect                Inspect an existing .fast bundle manifest\n      --format=FORMAT          Output format: fast, c, c-app, exe (build), or text, json, xml (inspect) (one of: fast, c, c-app, exe, text, json, xml)\n      --symbol=NAME            C identifier name for --format=c (default: sxml_bundle_image)\n      --allow-file-access      Let the query read and write files (EXPath File functions)\n      --code-language=LIBRARY  Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)\n  -o, --output=FILE            Write the result to FILE instead of standard output\n      --force                  Replace files that exist instead of refusing\n\nArguments:\n  SOURCE  Directory, fast.xml manifest, single source file, or `inspect BUNDLE`\n\nExamples:\n  sxml bundle app/\n  sxml bundle report.xq --executable\n  sxml bundle app/ --format=exe\n  sxml bundle app/ --format=exe --embed-sxml -o app-full\n  sxml bundle inspect app.fast --format=json"
+    },
+    "check": {
+      "description": "Check that XML documents are well-formed",
+      "usage": "Usage: sxml check [--direct-xml] [--external-entities] [--validate-dtd] [--format=FORMAT] FILE...",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "direct-xml",
+          "syntax": "--direct-xml",
+          "description": "Use the experimental direct XML reader"
+        },
+        {
+          "name": "external-entities",
+          "syntax": "--external-entities",
+          "description": "Read the external DTD subset and external entities as local files"
+        },
+        {
+          "name": "validate-dtd",
+          "syntax": "--validate-dtd",
+          "description": "Also check that each FILE is valid against its DTD"
+        },
+        {
+          "name": "format",
+          "syntax": "--format=FORMAT",
+          "description": "Report format (one of: text, json; default: text)"
+        }
+      ],
+      "url": "/reference/cli/check",
+      "help": "sxml check - Check that XML documents are well-formed\n\nUsage: sxml check [--direct-xml] [--external-entities] [--validate-dtd] [--format=FORMAT] FILE...\n\nChecks that each FILE is a well-formed XML 1.0 or XML 1.1 document\n(by the version its XML declaration names) that also conforms to\nNamespaces in XML. No tree is built. The supported encodings are\nUTF-8, UTF-16, ISO-8859-1 and US-ASCII. The external DTD subset and\nexternal entities are read only with --external-entities, and then\nonly as local files, relative to the file that refers to them.\n\nWith --validate-dtd, each FILE must also be valid against its DTD\n(XML 1.0, section 5.1); the first error of each FILE is reported. A\nFILE without a document type declaration is not valid. An external\nDTD subset is part of the DTD only with --external-entities.\n\nPrints nothing when every FILE is well-formed (valid). Each problem is\nreported on standard error as\n  FILE:LINE:COLUMN: message\nWith --format=json, one JSON object on standard output lists every\nFILE with its \"status\".\n\nExit status: 0 when every FILE is well-formed (valid), 1 when one is\nnot, 3 when one cannot be read.\n\nOptions:\n  -h, --help               Show this help and exit\n      --direct-xml         Use the experimental direct XML reader\n      --external-entities  Read the external DTD subset and external entities as local files\n      --validate-dtd       Also check that each FILE is valid against its DTD\n      --format=FORMAT      Report format (one of: text, json; default: text)\n\nArguments:\n  FILE  XML document to check; - reads standard input\n\nExamples:\n  sxml check draft.xml\n  sxml check --format=json draft.xml broken.xml\n  sxml check --validate-dtd --external-entities article.xml"
+    },
+    "compile": {
+      "description": "Precompile or disassemble XPath, XQuery, XSLT or Schematron programs",
+      "usage": "Usage: sxml compile [--language=LANGUAGE] [--expression=TEXT] [--format=FORMAT] [--symbol=NAME] [--phase=PHASE] [--param=NAME=VALUE]... [--allow-file-access] [--code-language=LIBRARY]... [--output=FILE] [--force] [INPUT]",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "language",
+          "syntax": "-l, --language=LANGUAGE",
+          "description": "Source language: xpath, xquery, xslt or schematron (inferred when omitted) (one of: xpath, xquery, xslt, schematron)"
+        },
+        {
+          "name": "expression",
+          "syntax": "-e, --expression=TEXT",
+          "description": "Compile TEXT directly instead of reading INPUT"
+        },
+        {
+          "name": "format",
+          "syntax": "--format=FORMAT",
+          "description": "Output format: binary (.sxmlc), c (byte array), disasm, json or xml (one of: binary, c, disasm, json, xml; default: binary)"
+        },
+        {
+          "name": "symbol",
+          "syntax": "--symbol=NAME",
+          "description": "C identifier name for --format=c (default: sxml_program_image)"
+        },
+        {
+          "name": "phase",
+          "syntax": "--phase=PHASE",
+          "description": "Schematron phase: an id, #ALL, #ANY or #DEFAULT"
+        },
+        {
+          "name": "param",
+          "syntax": "--param=NAME=VALUE",
+          "description": "Declare external XPath variable $NAME or bind static XSLT parameter $NAME (repeatable)"
+        },
+        {
+          "name": "allow-file-access",
+          "syntax": "--allow-file-access",
+          "description": "Let the query read and write files (EXPath File functions)"
+        },
+        {
+          "name": "code-language",
+          "syntax": "--code-language=LIBRARY",
+          "description": "Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)"
+        },
+        {
+          "name": "output",
+          "syntax": "-o, --output=FILE",
+          "description": "Write the result to FILE instead of standard output"
+        },
+        {
+          "name": "force",
+          "syntax": "--force",
+          "description": "Replace files that exist instead of refusing"
+        }
+      ],
+      "url": "/reference/cli/compile",
+      "help": "sxml compile - Precompile or disassemble XPath, XQuery, XSLT or Schematron programs\n\nUsage: sxml compile [--language=LANGUAGE] [--expression=TEXT] [--format=FORMAT] [--symbol=NAME] [--phase=PHASE] [--param=NAME=VALUE]... [--allow-file-access] [--code-language=LIBRARY]... [--output=FILE] [--force] [INPUT]\n\nCompiles an XPath 4.0 expression, XQuery 4.0 main module, XSLT 4.0\nstylesheet or ISO Schematron schema into a portable .sxmlc binary\ncontainer (the default), a C source file holding a static const\nuint8_t byte array (--format=c), or a bytecode disassembly in text\n(--format=disasm), JSON (--format=json) or XML (--format=xml).\nWhen INPUT is already a .sxmlc container, sxml compile loads it\ndirectly without needing the original source.\n\nCompiled images can be loaded directly by sxml xpath --compiled,\nsxml xquery, sxml transform, sxml validate --schematron, or the\nsxml_*_load C APIs without reparsing or re-lowering the source.\n\n--language=xpath|xquery|xslt|schematron (-l) names the source\nlanguage; when omitted, it is inferred from INPUT's extension\n(.xpath, .xp, .xq, .xqy, .xquery, .xsl, .xslt, .sch, .schematron)\nor from an existing .sxmlc header. --expression=TEXT (-e) compiles\ninline text instead of reading a file. --phase=PHASE selects the\nSchematron phase. --symbol=NAME sets the C array name for --format=c\n(default sxml_program_image).\n\n--output=FILE (-o FILE) writes the output to FILE instead of standard\noutput, only when compilation succeeds; an existing file is replaced\nonly with --force.\n\nExit status: 0 on success, 1 on a compile error, 2 for a usage error,\n3 when a file cannot be read or written.\n\nOptions:\n  -h, --help                   Show this help and exit\n  -l, --language=LANGUAGE      Source language: xpath, xquery, xslt or schematron (inferred when omitted) (one of: xpath, xquery, xslt, schematron)\n  -e, --expression=TEXT        Compile TEXT directly instead of reading INPUT\n      --format=FORMAT          Output format: binary (.sxmlc), c (byte array), disasm, json or xml (one of: binary, c, disasm, json, xml; default: binary)\n      --symbol=NAME            C identifier name for --format=c (default: sxml_program_image)\n      --phase=PHASE            Schematron phase: an id, #ALL, #ANY or #DEFAULT\n      --param=NAME=VALUE       Declare external XPath variable $NAME or bind static XSLT parameter $NAME (repeatable)\n      --allow-file-access      Let the query read and write files (EXPath File functions)\n      --code-language=LIBRARY  Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)\n  -o, --output=FILE            Write the result to FILE instead of standard output\n      --force                  Replace files that exist instead of refusing\n\nArguments:\n  INPUT  Source or .sxmlc file (.xpath, .xq, .xsl, .sch, .sxmlc); - reads stdin\n\nExamples:\n  sxml compile --output=rules.sxmlc rules.xq\n  sxml compile --output=invoice.sxmlc invoice.xsl\n  sxml compile --output=checks.sxmlc checks.sch\n  sxml compile --language=xpath --expression='count(//order)' --format=disasm\n  sxml compile --format=json rules.sxmlc\n  sxml compile --format=c --symbol=invoice_stylesheet --output=invoice.h invoice.xsl"
+    },
+    "decode": {
+      "description": "Write an EXI stream as an XML document",
+      "usage": "Usage: sxml decode [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--output=FILE] [--force] INPUT",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "alignment",
+          "syntax": "--alignment=ALIGNMENT",
+          "description": "EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)"
+        },
+        {
+          "name": "preserve",
+          "syntax": "--preserve=LIST",
+          "description": "EXI fidelity: comments,pis,dtd,prefixes,lexical-values"
+        },
+        {
+          "name": "fragment",
+          "syntax": "--fragment",
+          "description": "The EXI stream is a fragment, not a document"
+        },
+        {
+          "name": "strict",
+          "syntax": "--strict",
+          "description": "Strict schema-informed EXI grammars"
+        },
+        {
+          "name": "self-contained",
+          "syntax": "--self-contained",
+          "description": "The EXI stream may hold self-contained elements"
+        },
+        {
+          "name": "block-size",
+          "syntax": "--block-size=N",
+          "description": "EXI values per compression block"
+        },
+        {
+          "name": "value-max-length",
+          "syntax": "--value-max-length=N",
+          "description": "Longest EXI value kept in the string table"
+        },
+        {
+          "name": "value-partition-capacity",
+          "syntax": "--value-partition-capacity=N",
+          "description": "Most EXI values in the string table"
+        },
+        {
+          "name": "schema",
+          "syntax": "--schema=FILE",
+          "description": "XSD of the stream's schema-informed grammars"
+        },
+        {
+          "name": "output",
+          "syntax": "-o, --output=FILE",
+          "description": "Write the result to FILE instead of standard output"
+        },
+        {
+          "name": "force",
+          "syntax": "--force",
+          "description": "Replace files that exist instead of refusing"
+        }
+      ],
+      "url": "/reference/cli/decode",
+      "help": "sxml decode - Write an EXI stream as an XML document\n\nUsage: sxml decode [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--output=FILE] [--force] INPUT\n\nReads INPUT as an EXI 1.0 stream (Efficient XML Interchange) and\nwrites the document to standard output as XML text, by the xml\nmethod with its default parameters.\n\nA stream whose header carries its options is read with them. One\nthat does not is read with the options its encoder was given, which\nthe flags repeat: --alignment, --preserve, --fragment, --strict,\n--block-size, --value-max-length and --value-partition-capacity, as\nfor sxml encode. --schema=FILE reads it with the schema-informed\ngrammars of the XSD in FILE. Without --preserve=prefixes the decoder\nmakes the prefixes up (ns0, ns1, ...).\n\n--output=FILE (-o FILE) writes the document to FILE instead, and only\nwhen the command succeeds; a FILE that exists is replaced only with\n--force.\n\nA stream that is not EXI, or not well-formed EXI, is reported on\nstandard error as\n  INPUT: byte N: message\n\nExit status: 0 on success, 1 when INPUT is not an EXI stream sxml can\nread, 2 for a bad option value, 3 when a file cannot be read or\nwritten.\n\nOptions:\n  -h, --help                        Show this help and exit\n      --alignment=ALIGNMENT         EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)\n      --preserve=LIST               EXI fidelity: comments,pis,dtd,prefixes,lexical-values\n      --fragment                    The EXI stream is a fragment, not a document\n      --strict                      Strict schema-informed EXI grammars\n      --self-contained              The EXI stream may hold self-contained elements\n      --block-size=N                EXI values per compression block\n      --value-max-length=N          Longest EXI value kept in the string table\n      --value-partition-capacity=N  Most EXI values in the string table\n      --schema=FILE                 XSD of the stream's schema-informed grammars\n  -o, --output=FILE                 Write the result to FILE instead of standard output\n      --force                       Replace files that exist instead of refusing\n\nArguments:\n  INPUT  EXI stream to decode; - reads standard input\n\nExamples:\n  sxml decode orders.exi\n  sxml decode --alignment=compression --output=orders.xml orders.exi"
+    },
+    "encode": {
+      "description": "Write an XML document as an EXI stream",
+      "usage": "Usage: sxml encode [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--include-cookie] [--include-options] [--include-schema-id] [--canonical] [--omit-options-document] [--utc-time] [--self-contained-element=NAME]... [--output=FILE] [--force] INPUT",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "alignment",
+          "syntax": "--alignment=ALIGNMENT",
+          "description": "EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)"
+        },
+        {
+          "name": "preserve",
+          "syntax": "--preserve=LIST",
+          "description": "EXI fidelity: comments,pis,dtd,prefixes,lexical-values"
+        },
+        {
+          "name": "fragment",
+          "syntax": "--fragment",
+          "description": "The EXI stream is a fragment, not a document"
+        },
+        {
+          "name": "strict",
+          "syntax": "--strict",
+          "description": "Strict schema-informed EXI grammars"
+        },
+        {
+          "name": "self-contained",
+          "syntax": "--self-contained",
+          "description": "The EXI stream may hold self-contained elements"
+        },
+        {
+          "name": "block-size",
+          "syntax": "--block-size=N",
+          "description": "EXI values per compression block"
+        },
+        {
+          "name": "value-max-length",
+          "syntax": "--value-max-length=N",
+          "description": "Longest EXI value kept in the string table"
+        },
+        {
+          "name": "value-partition-capacity",
+          "syntax": "--value-partition-capacity=N",
+          "description": "Most EXI values in the string table"
+        },
+        {
+          "name": "schema",
+          "syntax": "--schema=FILE",
+          "description": "XSD of the stream's schema-informed grammars"
+        },
+        {
+          "name": "include-cookie",
+          "syntax": "--include-cookie",
+          "description": "Begin the stream with the EXI cookie $EXI"
+        },
+        {
+          "name": "include-options",
+          "syntax": "--include-options",
+          "description": "Write the EXI options into the stream's header"
+        },
+        {
+          "name": "include-schema-id",
+          "syntax": "--include-schema-id",
+          "description": "Write the schemaId into the header's options"
+        },
+        {
+          "name": "canonical",
+          "syntax": "--canonical",
+          "description": "Write Canonical EXI"
+        },
+        {
+          "name": "omit-options-document",
+          "syntax": "--omit-options-document",
+          "description": "Canonical EXI without the options document in the header"
+        },
+        {
+          "name": "utc-time",
+          "syntax": "--utc-time",
+          "description": "Canonical EXI with date-times in UTC"
+        },
+        {
+          "name": "self-contained-element",
+          "syntax": "--self-contained-element=NAME",
+          "description": "An element to write self-contained, NCName or Q{uri}local (with --self-contained) (repeatable)"
+        },
+        {
+          "name": "output",
+          "syntax": "-o, --output=FILE",
+          "description": "Write the result to FILE instead of standard output"
+        },
+        {
+          "name": "force",
+          "syntax": "--force",
+          "description": "Replace files that exist instead of refusing"
+        }
+      ],
+      "url": "/reference/cli/encode",
+      "help": "sxml encode - Write an XML document as an EXI stream\n\nUsage: sxml encode [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--include-cookie] [--include-options] [--include-schema-id] [--canonical] [--omit-options-document] [--utc-time] [--self-contained-element=NAME]... [--output=FILE] [--force] INPUT\n\nParses INPUT as XML and writes it as an EXI 1.0 stream (Efficient XML\nInterchange) to standard output: bytes, with no line feed after them.\n\nThe EXI options say what the stream keeps and how it is laid out:\n--alignment=bit-packed (the default), byte-alignment, pre-compression\nor compression (DEFLATE); --preserve=LIST, a comma-separated list of\ncomments, pis, dtd, prefixes and lexical-values (none by default);\n--fragment for a stream of elements with no document around them;\n--strict; --block-size=N, --value-max-length=N and\n--value-partition-capacity=N. --schema=FILE encodes with the\nschema-informed grammars of the XSD in FILE.\n\nA decoder needs the options the stream was written with: give it the\nsame flags, or write them into the stream's header with\n--include-options (and the schemaId with --include-schema-id).\n--include-cookie begins the stream with \"$EXI\".\n\n--canonical writes Canonical EXI, one stream for one document and one\nset of options; --omit-options-document leaves its options document\nout of the header, --utc-time writes its date-times in UTC.\n--self-contained-element=NAME (repeatable, with --self-contained)\nwrites each element NAME so that it can be read on its own.\n\n--output=FILE (-o FILE) writes the stream to FILE instead, and only\nwhen the command succeeds; a FILE that exists is replaced only with\n--force.\n\nExit status: 0 on success, 1 when INPUT is not well-formed or the\noptions cannot represent it, 2 for a bad option value, 3 when a file\ncannot be read or written.\n\nOptions:\n  -h, --help                         Show this help and exit\n      --alignment=ALIGNMENT          EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)\n      --preserve=LIST                EXI fidelity: comments,pis,dtd,prefixes,lexical-values\n      --fragment                     The EXI stream is a fragment, not a document\n      --strict                       Strict schema-informed EXI grammars\n      --self-contained               The EXI stream may hold self-contained elements\n      --block-size=N                 EXI values per compression block\n      --value-max-length=N           Longest EXI value kept in the string table\n      --value-partition-capacity=N   Most EXI values in the string table\n      --schema=FILE                  XSD of the stream's schema-informed grammars\n      --include-cookie               Begin the stream with the EXI cookie $EXI\n      --include-options              Write the EXI options into the stream's header\n      --include-schema-id            Write the schemaId into the header's options\n      --canonical                    Write Canonical EXI\n      --omit-options-document        Canonical EXI without the options document in the header\n      --utc-time                     Canonical EXI with date-times in UTC\n      --self-contained-element=NAME  An element to write self-contained, NCName or Q{uri}local (with --self-contained) (repeatable)\n  -o, --output=FILE                  Write the result to FILE instead of standard output\n      --force                        Replace files that exist instead of refusing\n\nArguments:\n  INPUT  XML document to encode; - reads standard input\n\nExamples:\n  sxml encode --output=orders.exi orders.xml\n  sxml encode --alignment=compression --preserve=comments,prefixes --output=orders.exi orders.xml\n  sxml encode --include-options orders.xml | sxml decode -"
+    },
+    "help": {
+      "description": "Show help for the program or for one command",
+      "usage": "Usage: sxml help [COMMAND]",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        }
+      ],
+      "url": "/reference/cli/help",
+      "help": "sxml help - Show help for the program or for one command\n\nUsage: sxml help [COMMAND]\n\nWithout COMMAND, shows the list of commands. With COMMAND, shows the\nsame help as 'COMMAND --help'.\n\nOptions:\n  -h, --help  Show this help and exit\n\nArguments:\n  COMMAND  The command to show help for\n\nExamples:\n  sxml help\n  sxml help version"
+    },
+    "run": {
+      "description": "Execute an entrypoint in an SXML application bundle (.fast)",
+      "usage": "Usage: sxml run [--entry=URI] [--language=LANGUAGE] [--context-item=FILE] [--param=NAME=VALUE]... [--method=METHOD] [--allow-file-access] [--code-language=LIBRARY]... [--output=FILE] [--force] BUNDLE [INPUT]",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "entry",
+          "syntax": "-e, --entry=URI",
+          "description": "Logical entry URI to execute (defaults to bundle entrypoint)"
+        },
+        {
+          "name": "language",
+          "syntax": "-l, --language=LANGUAGE",
+          "description": "Override entrypoint language: xpath, xquery, xslt or schematron (one of: xpath, xquery, xslt, schematron)"
+        },
+        {
+          "name": "context-item",
+          "syntax": "-c, --context-item=FILE",
+          "description": "XML input document bound as context item"
+        },
+        {
+          "name": "param",
+          "syntax": "--param=NAME=VALUE",
+          "description": "Bind external variable or stylesheet parameter $NAME to xs:untypedAtomic(VALUE) (repeatable)"
+        },
+        {
+          "name": "method",
+          "syntax": "--method=METHOD",
+          "description": "Serialization method for the result (one of: adaptive, xml, xhtml, html, text, json, csv)"
+        },
+        {
+          "name": "allow-file-access",
+          "syntax": "--allow-file-access",
+          "description": "Let the query read and write files (EXPath File functions)"
+        },
+        {
+          "name": "code-language",
+          "syntax": "--code-language=LIBRARY",
+          "description": "Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)"
+        },
+        {
+          "name": "output",
+          "syntax": "-o, --output=FILE",
+          "description": "Write the result to FILE instead of standard output"
+        },
+        {
+          "name": "force",
+          "syntax": "--force",
+          "description": "Replace files that exist instead of refusing"
+        }
+      ],
+      "url": "/reference/cli/run",
+      "help": "sxml run - Execute an entrypoint in an SXML application bundle (.fast)\n\nUsage: sxml run [--entry=URI] [--language=LANGUAGE] [--context-item=FILE] [--param=NAME=VALUE]... [--method=METHOD] [--allow-file-access] [--code-language=LIBRARY]... [--output=FILE] [--force] BUNDLE [INPUT]\n\nOpens a `.fast` SXML application bundle, mounts its entries as\nthe processor's resource resolver, and runs the bundle's entrypoint\n(or --entry=URI) directly from precompiled `.sxmlc` bytecode\nwithout reparsing source files.\n\nOptions:\n  -h, --help                   Show this help and exit\n  -e, --entry=URI              Logical entry URI to execute (defaults to bundle entrypoint)\n  -l, --language=LANGUAGE      Override entrypoint language: xpath, xquery, xslt or schematron (one of: xpath, xquery, xslt, schematron)\n  -c, --context-item=FILE      XML input document bound as context item\n      --param=NAME=VALUE       Bind external variable or stylesheet parameter $NAME to xs:untypedAtomic(VALUE) (repeatable)\n      --method=METHOD          Serialization method for the result (one of: adaptive, xml, xhtml, html, text, json, csv)\n      --allow-file-access      Let the query read and write files (EXPath File functions)\n      --code-language=LIBRARY  Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)\n  -o, --output=FILE            Write the result to FILE instead of standard output\n      --force                  Replace files that exist instead of refusing\n\nArguments:\n  BUNDLE  Application bundle (.fast, or - for stdin)\n  INPUT   Optional input XML document (or - for stdin)\n\nExamples:\n  sxml run app.fast\n  sxml run app.fast invoice.xml\n  sxml run --entry=urn:app/validate.sch app.fast invoice.xml"
+    },
+    "serialize": {
+      "description": "Parse an XML document and write it out again",
+      "usage": "Usage: sxml serialize [--indent] [--method=METHOD] [--preserve-cdata] [--output=FILE] [--force] FILE",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "indent",
+          "syntax": "--indent",
+          "description": "Indent the output"
+        },
+        {
+          "name": "method",
+          "syntax": "--method=METHOD",
+          "description": "Serialization method (one of: adaptive, xml, xhtml, html, text, json, csv; default: xml)"
+        },
+        {
+          "name": "preserve-cdata",
+          "syntax": "--preserve-cdata",
+          "description": "Keep source CDATA sections in XML output"
+        },
+        {
+          "name": "output",
+          "syntax": "-o, --output=FILE",
+          "description": "Write the result to FILE instead of standard output"
+        },
+        {
+          "name": "force",
+          "syntax": "--force",
+          "description": "Replace files that exist instead of refusing"
+        }
+      ],
+      "url": "/reference/cli/serialize",
+      "help": "sxml serialize - Parse an XML document and write it out again\n\nUsage: sxml serialize [--indent] [--method=METHOD] [--preserve-cdata] [--output=FILE] [--force] FILE\n\nParses FILE and writes the document to standard output with the\nSerialization 4.0 method that --method names (xml by default) and the\nmethod's default parameters. --indent indents the output.\n\n--output=FILE (-o FILE) writes the document to FILE instead, and only\nwhen FILE (the input) is well-formed; a FILE that exists is replaced\nonly with --force, which may name the input itself.\n\nA FILE that is not well-formed is reported on standard error as\n  FILE:LINE:COLUMN: message\n\nExit status: 0 on success, 1 when FILE is not well-formed or cannot be\nserialized, 3 when a file cannot be read or written.\n\nOptions:\n  -h, --help            Show this help and exit\n      --indent          Indent the output\n      --method=METHOD   Serialization method (one of: adaptive, xml, xhtml, html, text, json, csv; default: xml)\n      --preserve-cdata  Keep source CDATA sections in XML output\n  -o, --output=FILE     Write the result to FILE instead of standard output\n      --force           Replace files that exist instead of refusing\n\nArguments:\n  FILE  XML document to write; - reads standard input\n\nExamples:\n  sxml serialize --indent draft.xml\n  sxml serialize --method=json draft.xml\n  sxml serialize --indent --force --output=draft.xml draft.xml"
+    },
+    "transform": {
+      "description": "Transform a document with an XSLT 4.0 stylesheet",
+      "usage": "Usage: sxml transform [--initial-mode=NAME] [--initial-template=NAME] [--method=METHOD] [--param=NAME=VALUE]... [--result-directory=DIR] [--collection=DIR] [--code-language=LIBRARY]... [--locations=WHEN] [--input-format=FORMAT] [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--direct-xml] [--output=FILE] [--force] STYLESHEET [INPUT]",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "initial-mode",
+          "syntax": "--initial-mode=NAME",
+          "description": "Mode whose template rules process INPUT, instead of the default mode"
+        },
+        {
+          "name": "initial-template",
+          "syntax": "--initial-template=NAME",
+          "description": "Named template to call, instead of applying templates to INPUT"
+        },
+        {
+          "name": "method",
+          "syntax": "--method=METHOD",
+          "description": "Serialization method of the result, replacing the stylesheet's (one of: adaptive, xml, xhtml, html, text, json, csv)"
+        },
+        {
+          "name": "param",
+          "syntax": "--param=NAME=VALUE",
+          "description": "Bind stylesheet parameter $NAME to xs:untypedAtomic(VALUE) (repeatable)"
+        },
+        {
+          "name": "result-directory",
+          "syntax": "--result-directory=DIR",
+          "description": "Write result documents with an href into the existing directory DIR"
+        },
+        {
+          "name": "collection",
+          "syntax": "--collection=DIR",
+          "description": "Directory whose XML files are the default collection"
+        },
+        {
+          "name": "code-language",
+          "syntax": "--code-language=LIBRARY",
+          "description": "Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)"
+        },
+        {
+          "name": "locations",
+          "syntax": "--locations=WHEN",
+          "description": "Keep the line and column of input nodes, for fn:location (one of: automatic, always, never; default: automatic)"
+        },
+        {
+          "name": "input-format",
+          "syntax": "--input-format=FORMAT",
+          "description": "Format of the input document: xml or exi (one of: xml, exi; default: xml)"
+        },
+        {
+          "name": "alignment",
+          "syntax": "--alignment=ALIGNMENT",
+          "description": "EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)"
+        },
+        {
+          "name": "preserve",
+          "syntax": "--preserve=LIST",
+          "description": "EXI fidelity: comments,pis,dtd,prefixes,lexical-values"
+        },
+        {
+          "name": "fragment",
+          "syntax": "--fragment",
+          "description": "The EXI stream is a fragment, not a document"
+        },
+        {
+          "name": "strict",
+          "syntax": "--strict",
+          "description": "Strict schema-informed EXI grammars"
+        },
+        {
+          "name": "self-contained",
+          "syntax": "--self-contained",
+          "description": "The EXI stream may hold self-contained elements"
+        },
+        {
+          "name": "block-size",
+          "syntax": "--block-size=N",
+          "description": "EXI values per compression block"
+        },
+        {
+          "name": "value-max-length",
+          "syntax": "--value-max-length=N",
+          "description": "Longest EXI value kept in the string table"
+        },
+        {
+          "name": "value-partition-capacity",
+          "syntax": "--value-partition-capacity=N",
+          "description": "Most EXI values in the string table"
+        },
+        {
+          "name": "schema",
+          "syntax": "--schema=FILE",
+          "description": "XSD of the stream's schema-informed grammars"
+        },
+        {
+          "name": "direct-xml",
+          "syntax": "--direct-xml",
+          "description": "Use the experimental direct XML reader for INPUT"
+        },
+        {
+          "name": "output",
+          "syntax": "-o, --output=FILE",
+          "description": "Write the result to FILE instead of standard output"
+        },
+        {
+          "name": "force",
+          "syntax": "--force",
+          "description": "Replace files that exist instead of refusing"
+        }
+      ],
+      "url": "/reference/cli/transform",
+      "help": "sxml transform - Transform a document with an XSLT 4.0 stylesheet\n\nUsage: sxml transform [--initial-mode=NAME] [--initial-template=NAME] [--method=METHOD] [--param=NAME=VALUE]... [--result-directory=DIR] [--collection=DIR] [--code-language=LIBRARY]... [--locations=WHEN] [--input-format=FORMAT] [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--direct-xml] [--output=FILE] [--force] STYLESHEET [INPUT]\n\nCompiles the XSLT 4.0 stylesheet STYLESHEET and runs it.\n\nWith INPUT, the document becomes the global context item. Templates\nare applied to it in the default mode, or in the mode that\n--initial-mode names; or the template that --initial-template names is\ncalled with INPUT as the context item. Without INPUT, the template\nthat --initial-template names, else xsl:initial-template, is called\nwithout a context item.\n\nWhen templates are applied to an INPUT file in a mode declared\nstreamable=\"yes\" whose template rules are all guaranteed-streamable,\nINPUT is streamed and is not the global context item.\n\nThe principal result goes to standard output, or to the file that\n--output names, serialized as the stylesheet's xsl:output says;\n--method replaces the method. xsl:message output goes to standard\nerror. --param=NAME=VALUE binds the stylesheet parameter $NAME to\nxs:untypedAtomic(VALUE). Included and imported modules and documents\nare read from local files.\n\nResult documents with an href are written only with\n--result-directory=DIR: DIR, which must exist, is the base output\nURI, so an href resolves against it, and a result document whose URI\nis not a file below DIR is an error. Directories below DIR are made\nas needed. Without the option each is reported on standard error\nand not written.\n\nFiles are written only when the transformation succeeds; one that\nexists is replaced only with --force.\n\n--locations=WHEN: whether INPUT and the documents read keep the line\nand column of each node, for fn:location: automatic (the default)\nwhen the stylesheet calls fn:location, can look up or evaluate\nfunctions or imports a schema, always, or never.\n\n--input-format=exi reads the INPUT document as an EXI stream, with the\nEXI options --alignment, --preserve, --fragment, --strict,\n--block-size, --value-max-length, --value-partition-capacity and\n--schema, as for sxml decode, when its header carries none.\n\nAn error is reported on standard error as\n  STYLESHEET:LINE:COLUMN: err:CODE: description\nand, when its value is a node whose document kept its locations,\n  FILE:LINE:COLUMN: the node the error names\n\nExit status: 0 on success, 1 for an error in the stylesheet or a\ndocument that is not well-formed, 3 when a file cannot be read or\nwritten.\n\nOptions:\n  -h, --help                        Show this help and exit\n      --initial-mode=NAME           Mode whose template rules process INPUT, instead of the default mode\n      --initial-template=NAME       Named template to call, instead of applying templates to INPUT\n      --method=METHOD               Serialization method of the result, replacing the stylesheet's (one of: adaptive, xml, xhtml, html, text, json, csv)\n      --param=NAME=VALUE            Bind stylesheet parameter $NAME to xs:untypedAtomic(VALUE) (repeatable)\n      --result-directory=DIR        Write result documents with an href into the existing directory DIR\n      --collection=DIR              Directory whose XML files are the default collection\n      --code-language=LIBRARY       Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)\n      --locations=WHEN              Keep the line and column of input nodes, for fn:location (one of: automatic, always, never; default: automatic)\n      --input-format=FORMAT         Format of the input document: xml or exi (one of: xml, exi; default: xml)\n      --alignment=ALIGNMENT         EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)\n      --preserve=LIST               EXI fidelity: comments,pis,dtd,prefixes,lexical-values\n      --fragment                    The EXI stream is a fragment, not a document\n      --strict                      Strict schema-informed EXI grammars\n      --self-contained              The EXI stream may hold self-contained elements\n      --block-size=N                EXI values per compression block\n      --value-max-length=N          Longest EXI value kept in the string table\n      --value-partition-capacity=N  Most EXI values in the string table\n      --schema=FILE                 XSD of the stream's schema-informed grammars\n      --direct-xml                  Use the experimental direct XML reader for INPUT\n  -o, --output=FILE                 Write the result to FILE instead of standard output\n      --force                       Replace files that exist instead of refusing\n\nArguments:\n  STYLESHEET  File holding the principal stylesheet module\n  INPUT       XML document to transform, the global context item; - reads standard input\n\nExamples:\n  sxml transform outline.xsl draft.xml\n  sxml transform --param='heading=Latch requirements' outline.xsl draft.xml\n  sxml transform hello.xsl\n  sxml transform --method=xml outline.xsl - < draft.xml\n  sxml transform --result-directory=site --output=site/index.html pages.xsl draft.xml"
+    },
+    "validate": {
+      "description": "Validate XML documents against an XSD 1.1 schema or Schematron rules",
+      "usage": "Usage: sxml validate [--schema=SCHEMA]... [--schematron=SCH] [--phase=PHASE] [--schematron-param=NAME=VALUE]... [--use-schema-location] [--mode=MODE] [--format=FORMAT] FILE...",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "schema",
+          "syntax": "--schema=SCHEMA",
+          "description": "XSD schema document; - reads standard input (repeatable)"
+        },
+        {
+          "name": "schematron",
+          "syntax": "--schematron=SCH",
+          "description": "Schematron schema; - reads standard input"
+        },
+        {
+          "name": "phase",
+          "syntax": "--phase=PHASE",
+          "description": "Schematron phase: an id, #ALL, #ANY or #DEFAULT (the default)"
+        },
+        {
+          "name": "schematron-param",
+          "syntax": "--schematron-param=NAME=VALUE",
+          "description": "Value of a Schematron schema parameter, a query fragment (repeatable)"
+        },
+        {
+          "name": "use-schema-location",
+          "syntax": "--use-schema-location",
+          "description": "Also read the schema documents a FILE's xsi:schemaLocation names"
+        },
+        {
+          "name": "mode",
+          "syntax": "--mode=MODE",
+          "description": "Assessment of the document element (one of: strict, lax; default: strict)"
+        },
+        {
+          "name": "format",
+          "syntax": "--format=FORMAT",
+          "description": "Report format (one of: text, json, svrl; default: text)"
+        }
+      ],
+      "url": "/reference/cli/validate",
+      "help": "sxml validate - Validate XML documents against an XSD 1.1 schema or Schematron rules\n\nUsage: sxml validate [--schema=SCHEMA]... [--schematron=SCH] [--phase=PHASE] [--schematron-param=NAME=VALUE]... [--use-schema-location] [--mode=MODE] [--format=FORMAT] FILE...\n\nValidates each FILE against the XSD 1.1 schema that the SCHEMA\ndocuments form, together with every document they include, import,\nredefine or override (local files, relative to the document that\nrefers to them). Each FILE is parsed and validated in one pass; no\ndocument is written.\n\nWith --use-schema-location, the schema documents that a FILE's\nxsi:schemaLocation and xsi:noNamespaceSchemaLocation attributes\nname (local files, relative to the FILE) join the SCHEMA documents\nin the schema of that FILE, for the namespaces those do not have;\n--schema may then be left out. Without it, such hints are not\nfollowed. Errors in a hinted document are reported for the FILE.\n\nThe schema is compiled first. Each of its errors is reported on\nstandard error as\n  SCHEMA:LINE:COLUMN: CONSTRAINT: description\nand then no FILE is read. Prints nothing when every FILE is valid.\nEach error in a FILE is reported as\n  FILE:LINE:COLUMN: CONSTRAINT: description\nevery error, not only the first. CONSTRAINT is the name XSD 1.1\ngives the rule, such as cvc-complex-type.2.4. A FILE that is not\nwell-formed is reported as 'sxml check' reports it.\n\nWith --mode=strict (the default) the document element of each FILE\nmust have a global declaration in the schema. With --mode=lax a\ndocument element without one is assessed laxly: what has a\ndeclaration is validated, and the validity of the FILE is \"not\nknown\": it is reported, but does not fail. With --format=json, one\nJSON object on standard output lists the schema and every FILE\nwith its \"status\" and \"errors\".\n\nWith --schematron, the Schematron schema SCH (ISO/IEC 19757-3:2025;\nquery bindings xslt, xslt2, xslt3, xslt4, xpath, xpath2, xpath3,\nxpath31 and xpath4) is compiled after the XSD schema, with the phase\n--phase names and the values --schematron-param gives its schema\nparameters; each of its errors is reported as\n  SCH:LINE:COLUMN: CODE: description\nand then no FILE is read. A deviation of real rule sets that sxml\nreads as meant (a parameter named twice in one pattern instance, a\npattern's let read by another pattern, a rule's let after its\nassertions) is reported as\n  SCH:LINE:COLUMN: warning: schematron:compatibility: description\nand is no error. With --schematron, --schema may be left out. The\nrules run over each FILE (over its validated copy when it is valid\nagainst the XSD schema); each finding is reported as\n  FILE:LINE:COLUMN: ID LEVEL: MESSAGE (SCH:LINE:COLUMN)\nwhere FILE is the document the finding is in (for a pattern with\ndocuments, the document it names), ID the assertion's id (else\nassert or report) and LEVEL its severity, else its flag, else its\nrole. A finding whose severity, else role or flag, is fatal or\nerror, or that has none of them, makes the FILE invalid. With\n--format=json each FILE also lists its \"findings\" and the \"phase\"\nin force; --format=svrl writes the SVRL report of the one FILE on\nstandard output.\n\nExit status: 0 when every FILE is valid (or not known, with\n--mode=lax); 1 when the schema, the Schematron schema or a FILE is\ninvalid or a FILE is not well-formed; 3 when a SCHEMA, the SCH or a\nFILE cannot be read; 4 when a limit is exceeded or validation needs a\nfeature sxml does not have yet.\n\nOptions:\n  -h, --help                         Show this help and exit\n      --schema=SCHEMA                XSD schema document; - reads standard input (repeatable)\n      --schematron=SCH               Schematron schema; - reads standard input\n      --phase=PHASE                  Schematron phase: an id, #ALL, #ANY or #DEFAULT (the default)\n      --schematron-param=NAME=VALUE  Value of a Schematron schema parameter, a query fragment (repeatable)\n      --use-schema-location          Also read the schema documents a FILE's xsi:schemaLocation names\n      --mode=MODE                    Assessment of the document element (one of: strict, lax; default: strict)\n      --format=FORMAT                Report format (one of: text, json, svrl; default: text)\n\nArguments:\n  FILE  XML document to validate; - reads standard input\n\nExamples:\n  sxml validate --schema=draft.xsd draft.xml\n  sxml validate --schema=draft.xsd invalid.xml\n  sxml validate --schema=draft.xsd --format=json draft.xml\n  sxml validate --use-schema-location hinted-draft.xml\n  sxml validate --schematron=rules.sch draft.xml\n  sxml validate --schema=draft.xsd --schematron=rules.sch --phase=#ANY --format=json draft.xml\n  sxml validate --schematron=rules.sch --format=svrl draft.xml"
+    },
+    "version": {
+      "description": "Print the sxml version",
+      "usage": "Usage: sxml version [--format=FORMAT]",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "format",
+          "syntax": "--format=FORMAT",
+          "description": "Output format (one of: text, json; default: text)"
+        }
+      ],
+      "url": "/reference/cli/version",
+      "help": "sxml version - Print the sxml version\n\nUsage: sxml version [--format=FORMAT]\n\nPrints the version of the sxml library, the same line as\n'sxml --version'. With --format=json, prints one JSON object with\nthe fields \"name\" and \"version\".\n\nOptions:\n  -h, --help           Show this help and exit\n      --format=FORMAT  Output format (one of: text, json; default: text)\n\nExamples:\n  sxml version\n  sxml version --format=json"
+    },
+    "xpath": {
+      "description": "Evaluate an XPath 4.0 expression",
+      "usage": "Usage: sxml xpath [--context-item=FILE] [--param=NAME=VALUE]... [--method=METHOD] [--compiled] [--locations=WHEN] [--input-format=FORMAT] [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--direct-xml] [--allow-file-access] [--collection=DIR] [--code-language=LIBRARY]... [--output=FILE] [--force] EXPRESSION",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "context-item",
+          "syntax": "--context-item=FILE",
+          "description": "XML document to use as the context item; - reads standard input"
+        },
+        {
+          "name": "param",
+          "syntax": "--param=NAME=VALUE",
+          "description": "Bind $NAME to xs:untypedAtomic(VALUE) (repeatable)"
+        },
+        {
+          "name": "method",
+          "syntax": "--method=METHOD",
+          "description": "Serialization method of the result (one of: adaptive, xml, xhtml, html, text, json, csv; default: adaptive)"
+        },
+        {
+          "name": "compiled",
+          "syntax": "--compiled",
+          "description": "Load EXPRESSION as a precompiled .sxmlc file; - reads standard input"
+        },
+        {
+          "name": "locations",
+          "syntax": "--locations=WHEN",
+          "description": "Keep the line and column of input nodes, for fn:location (one of: automatic, always, never; default: automatic)"
+        },
+        {
+          "name": "input-format",
+          "syntax": "--input-format=FORMAT",
+          "description": "Format of the input document: xml or exi (one of: xml, exi; default: xml)"
+        },
+        {
+          "name": "alignment",
+          "syntax": "--alignment=ALIGNMENT",
+          "description": "EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)"
+        },
+        {
+          "name": "preserve",
+          "syntax": "--preserve=LIST",
+          "description": "EXI fidelity: comments,pis,dtd,prefixes,lexical-values"
+        },
+        {
+          "name": "fragment",
+          "syntax": "--fragment",
+          "description": "The EXI stream is a fragment, not a document"
+        },
+        {
+          "name": "strict",
+          "syntax": "--strict",
+          "description": "Strict schema-informed EXI grammars"
+        },
+        {
+          "name": "self-contained",
+          "syntax": "--self-contained",
+          "description": "The EXI stream may hold self-contained elements"
+        },
+        {
+          "name": "block-size",
+          "syntax": "--block-size=N",
+          "description": "EXI values per compression block"
+        },
+        {
+          "name": "value-max-length",
+          "syntax": "--value-max-length=N",
+          "description": "Longest EXI value kept in the string table"
+        },
+        {
+          "name": "value-partition-capacity",
+          "syntax": "--value-partition-capacity=N",
+          "description": "Most EXI values in the string table"
+        },
+        {
+          "name": "schema",
+          "syntax": "--schema=FILE",
+          "description": "XSD of the stream's schema-informed grammars"
+        },
+        {
+          "name": "direct-xml",
+          "syntax": "--direct-xml",
+          "description": "Use the experimental direct XML context reader"
+        },
+        {
+          "name": "allow-file-access",
+          "syntax": "--allow-file-access",
+          "description": "Let the query read and write files (EXPath File functions)"
+        },
+        {
+          "name": "collection",
+          "syntax": "--collection=DIR",
+          "description": "Directory whose XML files are the default collection"
+        },
+        {
+          "name": "code-language",
+          "syntax": "--code-language=LIBRARY",
+          "description": "Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)"
+        },
+        {
+          "name": "output",
+          "syntax": "-o, --output=FILE",
+          "description": "Write the result to FILE instead of standard output"
+        },
+        {
+          "name": "force",
+          "syntax": "--force",
+          "description": "Replace files that exist instead of refusing"
+        }
+      ],
+      "url": "/reference/cli/xpath",
+      "help": "sxml xpath - Evaluate an XPath 4.0 expression\n\nUsage: sxml xpath [--context-item=FILE] [--param=NAME=VALUE]... [--method=METHOD] [--compiled] [--locations=WHEN] [--input-format=FORMAT] [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--direct-xml] [--allow-file-access] [--collection=DIR] [--code-language=LIBRARY]... [--output=FILE] [--force] EXPRESSION\n\nEvaluates EXPRESSION as XPath 4.0 and writes the result to standard\noutput, by the adaptive method with one item per line unless --method\nnames another.\n\n--context-item=FILE parses FILE and makes it the context item; without\nit there is no context item. --param=NAME=VALUE binds $NAME to\nxs:untypedAtomic(VALUE). fn:doc reads local files. --allow-file-access\nlets the expression read and write files with the EXPath File\nfunctions (namespace http://expath.org/ns/file); without it they do\nnot exist. An EXPRESSION that starts with - must follow --.\n\n--output=FILE (-o FILE) writes the result to FILE instead, and only\nwhen the command succeeds; a FILE that exists is replaced only with\n--force.\n\n--locations=WHEN: whether the documents read keep the line and column\nof each node, for fn:location: automatic (the default) when the\nexpression calls fn:location or can look up functions, always, or\nnever.\n\n--input-format=exi reads the --context-item document as an EXI stream, with the\nEXI options --alignment, --preserve, --fragment, --strict,\n--block-size, --value-max-length, --value-partition-capacity and\n--schema, as for sxml decode, when its header carries none.\n\nAn error is reported on standard error as\n  expression:LINE:COLUMN: err:CODE: description\nand, when its value is a node whose document kept its locations,\n  FILE:LINE:COLUMN: the node the error names\n\nExit status: 0 on success, 1 for an error in the expression or a\ncontext document that is not well-formed, 3 when a file cannot be\nread or written.\n\nOptions:\n  -h, --help                        Show this help and exit\n      --context-item=FILE           XML document to use as the context item; - reads standard input\n      --param=NAME=VALUE            Bind $NAME to xs:untypedAtomic(VALUE) (repeatable)\n      --method=METHOD               Serialization method of the result (one of: adaptive, xml, xhtml, html, text, json, csv; default: adaptive)\n      --compiled                    Load EXPRESSION as a precompiled .sxmlc file; - reads standard input\n      --locations=WHEN              Keep the line and column of input nodes, for fn:location (one of: automatic, always, never; default: automatic)\n      --input-format=FORMAT         Format of the input document: xml or exi (one of: xml, exi; default: xml)\n      --alignment=ALIGNMENT         EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)\n      --preserve=LIST               EXI fidelity: comments,pis,dtd,prefixes,lexical-values\n      --fragment                    The EXI stream is a fragment, not a document\n      --strict                      Strict schema-informed EXI grammars\n      --self-contained              The EXI stream may hold self-contained elements\n      --block-size=N                EXI values per compression block\n      --value-max-length=N          Longest EXI value kept in the string table\n      --value-partition-capacity=N  Most EXI values in the string table\n      --schema=FILE                 XSD of the stream's schema-informed grammars\n      --direct-xml                  Use the experimental direct XML context reader\n      --allow-file-access           Let the query read and write files (EXPath File functions)\n      --collection=DIR              Directory whose XML files are the default collection\n      --code-language=LIBRARY       Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)\n  -o, --output=FILE                 Write the result to FILE instead of standard output\n      --force                       Replace files that exist instead of refusing\n\nArguments:\n  EXPRESSION  XPath 4.0 expression to evaluate\n\nExamples:\n  sxml xpath '1 to 3'\n  sxml xpath --context-item=draft.xml '//t[bcp14 = \"MUST\"]/@anchor/string()'\n  sxml xpath --param=n=5 'xs:integer($n) * 2'\n  sxml xpath --method=json 'map { \"a\": [1, 2] }'\n  sxml xpath --context-item=draft.xml --output=anchors.txt '//t/@anchor/string()'"
+    },
+    "xquery": {
+      "description": "Run an XQuery 4.0 query",
+      "usage": "Usage: sxml xquery [--context-item=FILE] [--expression=TEXT] [--param=NAME=VALUE]... [--method=METHOD] [--explain] [--preserve-cdata] [--locations=WHEN] [--input-format=FORMAT] [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--direct-xml] [--allow-file-access] [--collection=DIR] [--allow-put] [--code-language=LIBRARY]... [--output=FILE] [--force] [QUERY-FILE]",
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "context-item",
+          "syntax": "--context-item=FILE",
+          "description": "XML document to use as the context item; - reads standard input"
+        },
+        {
+          "name": "expression",
+          "syntax": "--expression=TEXT",
+          "description": "The query itself, instead of QUERY-FILE"
+        },
+        {
+          "name": "param",
+          "syntax": "--param=NAME=VALUE",
+          "description": "Bind external variable $NAME to xs:untypedAtomic(VALUE) (repeatable)"
+        },
+        {
+          "name": "method",
+          "syntax": "--method=METHOD",
+          "description": "Serialization method of the result, replacing the query's (one of: adaptive, xml, xhtml, html, text, json, csv)"
+        },
+        {
+          "name": "explain",
+          "syntax": "--explain",
+          "description": "Print the compiled execution plan"
+        },
+        {
+          "name": "preserve-cdata",
+          "syntax": "--preserve-cdata",
+          "description": "Keep source CDATA sections in XML results"
+        },
+        {
+          "name": "locations",
+          "syntax": "--locations=WHEN",
+          "description": "Keep the line and column of input nodes, for fn:location (one of: automatic, always, never; default: automatic)"
+        },
+        {
+          "name": "input-format",
+          "syntax": "--input-format=FORMAT",
+          "description": "Format of the input document: xml or exi (one of: xml, exi; default: xml)"
+        },
+        {
+          "name": "alignment",
+          "syntax": "--alignment=ALIGNMENT",
+          "description": "EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)"
+        },
+        {
+          "name": "preserve",
+          "syntax": "--preserve=LIST",
+          "description": "EXI fidelity: comments,pis,dtd,prefixes,lexical-values"
+        },
+        {
+          "name": "fragment",
+          "syntax": "--fragment",
+          "description": "The EXI stream is a fragment, not a document"
+        },
+        {
+          "name": "strict",
+          "syntax": "--strict",
+          "description": "Strict schema-informed EXI grammars"
+        },
+        {
+          "name": "self-contained",
+          "syntax": "--self-contained",
+          "description": "The EXI stream may hold self-contained elements"
+        },
+        {
+          "name": "block-size",
+          "syntax": "--block-size=N",
+          "description": "EXI values per compression block"
+        },
+        {
+          "name": "value-max-length",
+          "syntax": "--value-max-length=N",
+          "description": "Longest EXI value kept in the string table"
+        },
+        {
+          "name": "value-partition-capacity",
+          "syntax": "--value-partition-capacity=N",
+          "description": "Most EXI values in the string table"
+        },
+        {
+          "name": "schema",
+          "syntax": "--schema=FILE",
+          "description": "XSD of the stream's schema-informed grammars"
+        },
+        {
+          "name": "direct-xml",
+          "syntax": "--direct-xml",
+          "description": "Use the experimental direct XML context reader"
+        },
+        {
+          "name": "allow-file-access",
+          "syntax": "--allow-file-access",
+          "description": "Let the query read and write files (EXPath File functions)"
+        },
+        {
+          "name": "collection",
+          "syntax": "--collection=DIR",
+          "description": "Directory whose XML files are the default collection"
+        },
+        {
+          "name": "allow-put",
+          "syntax": "--allow-put",
+          "description": "Let fn:put write the documents it stores to local files"
+        },
+        {
+          "name": "code-language",
+          "syntax": "--code-language=LIBRARY",
+          "description": "Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)"
+        },
+        {
+          "name": "output",
+          "syntax": "-o, --output=FILE",
+          "description": "Write the result to FILE instead of standard output"
+        },
+        {
+          "name": "force",
+          "syntax": "--force",
+          "description": "Replace files that exist instead of refusing"
+        }
+      ],
+      "url": "/reference/cli/xquery",
+      "help": "sxml xquery - Run an XQuery 4.0 query\n\nUsage: sxml xquery [--context-item=FILE] [--expression=TEXT] [--param=NAME=VALUE]... [--method=METHOD] [--explain] [--preserve-cdata] [--locations=WHEN] [--input-format=FORMAT] [--alignment=ALIGNMENT] [--preserve=LIST] [--fragment] [--strict] [--self-contained] [--block-size=N] [--value-max-length=N] [--value-partition-capacity=N] [--schema=FILE] [--direct-xml] [--allow-file-access] [--collection=DIR] [--allow-put] [--code-language=LIBRARY]... [--output=FILE] [--force] [QUERY-FILE]\n\nRuns the XQuery 4.0 main module in QUERY-FILE, or the query that\n--expression gives, and writes the result to standard output. The\nresult is serialized as the query's output declarations say (method\nxml unless they name another); --method replaces the method.\n\n--context-item=FILE parses FILE and makes it the context item.\n--param=NAME=VALUE binds the external variable $NAME, if the query\ndeclares it, to xs:untypedAtomic(VALUE). Library modules (import\nmodule ... at) are read from local files relative to the working\ndirectory; fn:doc reads local files. --allow-file-access lets the\nquery read and write files with the EXPath File functions\n(namespace http://expath.org/ns/file); without it they do not exist.\n\nAn updating query (the XQuery Update Facility 3.0) writes the\ncontext item's document as its updates left it; FILE itself is\nnot changed. fn:put stores documents only with --allow-put, which\nwrites each to the local file its URI names (relative URIs are in\nthe working directory); without it fn:put raises FOUP0002.\n\n--output=FILE (-o FILE) writes the result to FILE instead. Files are\nwritten only when the query succeeds; one that exists is replaced\nonly with --force.\n\n--locations=WHEN: whether the documents read keep the line and column\nof each node, for fn:location: automatic (the default) when the query\ncalls fn:location, can look up functions or imports a schema,\nalways, or never.\n\n--input-format=exi reads the --context-item document as an EXI stream, with the\nEXI options --alignment, --preserve, --fragment, --strict,\n--block-size, --value-max-length, --value-partition-capacity and\n--schema, as for sxml decode, when its header carries none.\n\nAn error is reported on standard error as\n  QUERY-FILE:LINE:COLUMN: err:CODE: description\nand, when its value is a node whose document kept its locations,\n  FILE:LINE:COLUMN: the node the error names\n\nExit status: 0 on success, 1 for an error in the query or a context\ndocument that is not well-formed, 3 when a file cannot be read or\nwritten.\n\nOptions:\n  -h, --help                        Show this help and exit\n      --context-item=FILE           XML document to use as the context item; - reads standard input\n      --expression=TEXT             The query itself, instead of QUERY-FILE\n      --param=NAME=VALUE            Bind external variable $NAME to xs:untypedAtomic(VALUE) (repeatable)\n      --method=METHOD               Serialization method of the result, replacing the query's (one of: adaptive, xml, xhtml, html, text, json, csv)\n      --explain                     Print the compiled execution plan\n      --preserve-cdata              Keep source CDATA sections in XML results\n      --locations=WHEN              Keep the line and column of input nodes, for fn:location (one of: automatic, always, never; default: automatic)\n      --input-format=FORMAT         Format of the input document: xml or exi (one of: xml, exi; default: xml)\n      --alignment=ALIGNMENT         EXI alignment of the stream (one of: bit-packed, byte-alignment, pre-compression, compression; default: bit-packed)\n      --preserve=LIST               EXI fidelity: comments,pis,dtd,prefixes,lexical-values\n      --fragment                    The EXI stream is a fragment, not a document\n      --strict                      Strict schema-informed EXI grammars\n      --self-contained              The EXI stream may hold self-contained elements\n      --block-size=N                EXI values per compression block\n      --value-max-length=N          Longest EXI value kept in the string table\n      --value-partition-capacity=N  Most EXI values in the string table\n      --schema=FILE                 XSD of the stream's schema-informed grammars\n      --direct-xml                  Use the experimental direct XML context reader\n      --allow-file-access           Let the query read and write files (EXPath File functions)\n      --collection=DIR              Directory whose XML files are the default collection\n      --allow-put                   Let fn:put write the documents it stores to local files\n      --code-language=LIBRARY       Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)\n  -o, --output=FILE                 Write the result to FILE instead of standard output\n      --force                       Replace files that exist instead of refusing\n\nArguments:\n  QUERY-FILE  File holding the XQuery 4.0 main module; - reads standard input\n\nExamples:\n  sxml xquery --context-item=draft.xml requirements.xq\n  sxml xquery --expression='for $i in 1 to 3 return <i>{$i}</i>'\n  sxml xquery --param=n=5 --expression='declare variable $n external; $n * 2'\n  sxml xquery --allow-put --context-item=draft.xml --expression='put(., \"copy.xml\")'"
+    },
+    "global": {
+      "options": [
+        {
+          "name": "help",
+          "syntax": "-h, --help",
+          "description": "Show this help and exit"
+        },
+        {
+          "name": "version",
+          "syntax": "--version",
+          "description": "Print the version and exit"
+        }
+      ],
+      "help": "sxml - check, validate, query, transform and encode XML documents\n\nUsage: sxml [--version] COMMAND [ARGUMENT...]\n\nsxml checks XML 1.0 and 1.1 documents, validates them against DTDs\nand XSD 1.1 schemas, evaluates XPath 4.0 expressions and XQuery 4.0\nqueries, runs XSLT 4.0 stylesheets, and writes and reads EXI 1.0\nstreams. Results go to standard output, errors to standard error.\nDocuments, schemas and modules are read from local files; sxml never\nuses the network. A FILE operand of - reads standard input.\n\nExit status: 0 on success; 1 when the operation fails (a document\nis not well-formed or not valid, a query or stylesheet raises an\nerror); 2 for a usage error; 3 when a file cannot be read or\nwritten; 4 for an internal error or an exceeded limit.\n\nCommands:\n  help       Show help for the program or for one command\n  bundle     Package or inspect a multi-language SXML application bundle (.fast)\n  check      Check that XML documents are well-formed\n  compile    Precompile or disassemble XPath, XQuery, XSLT or Schematron programs\n  decode     Write an EXI stream as an XML document\n  encode     Write an XML document as an EXI stream\n  run        Execute an entrypoint in an SXML application bundle (.fast)\n  serialize  Parse an XML document and write it out again\n  transform  Transform a document with an XSLT 4.0 stylesheet\n  validate   Validate XML documents against an XSD 1.1 schema or Schematron rules\n  version    Print the sxml version\n  xpath      Evaluate an XPath 4.0 expression\n  xquery     Run an XQuery 4.0 query\n\nOptions:\n  -h, --help     Show this help and exit\n      --version  Print the version and exit\n\nExamples:\n  sxml check draft.xml\n  sxml validate --schema=draft.xsd draft.xml\n  sxml xpath --context-item=draft.xml '//section/name/string()'\n  sxml xquery --context-item=draft.xml requirements.xq\n  sxml transform outline.xsl draft.xml\n  sxml encode --output=draft.exi draft.xml\n\nRun 'sxml help COMMAND' for help on one command.\nReport bugs at https://github.com/tinyactors-dev/sxml/issues\n",
+      "url": "/reference/cli/"
+    }
+  }
+}

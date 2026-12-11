@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>SXML browser quickstart</title>
+<pre id="result">Loading SXML…</pre>
+
+<script type="module">
+  import { load } from '@tinyactors/sxml'
+  import wasm from '@tinyactors/sxml/sxml.wasm?url'
+
+  const output = document.querySelector('#result')
+
+  async function main() {
+    const sxml = await load({ wasm })
+    const processor = sxml.createProcessor()
+
+    try {
+      const input = processor.parse('<jobs><job name="build"/></jobs>')
+      const result = processor.evaluate(
+        '/jobs/job/@name ! string()', { context: input },
+      )
+      output.textContent = result.serialize({ method: 'text' })
+      result.dispose()
+      input.dispose()
+    } finally {
+      processor.dispose()
+    }
+  }
+
+  main().catch(error => { output.textContent = error.message })
+</script>
+</html>
