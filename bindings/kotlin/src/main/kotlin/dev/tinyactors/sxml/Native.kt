@@ -380,6 +380,73 @@ internal object Native {
     @JvmStatic external fun programSave(request: ProgramSaveRequest)
 
     @JvmStatic external fun programDisassemble(request: ProgramDisassembleRequest)
+
+    @JvmStatic external fun bundleOpen(request: BundleOpenRequest)
+
+    @JvmStatic external fun bundleDestroy(handle: Long)
+
+    @JvmStatic external fun bundleReadEntry(request: BundleReadEntryRequest)
+
+    @JvmStatic external fun processorMountBundle(request: BundleMountRequest)
+
+    @JvmStatic external fun bundleWrite(request: BundleWriteRequestNative)
+}
+
+internal class BundleOpenRequest(
+    @JvmField val archive: ByteArray,
+    @JvmField val inspectOnly: Boolean,
+    @JvmField val maximumUncompressedByteCount: Int,
+) {
+    @JvmField var handle: Long = 0L
+    @JvmField var status: Int = 0
+    @JvmField var name: ByteArray? = null
+    @JvmField var baseUri: ByteArray? = null
+    @JvmField var entrypointUri: ByteArray? = null
+    @JvmField var entrypointLanguage: Int = 0
+    @JvmField var requiredOptionalFeaturesMask: Int = 0
+    @JvmField var formatVersion: Int = 0
+    @JvmField var isCompressed: Boolean = false
+    @JvmField var entryPaths: Array<ByteArray>? = null
+    @JvmField var entryUris: Array<ByteArray>? = null
+    @JvmField var entryMediaTypes: Array<ByteArray>? = null
+    @JvmField var entryPhases: Array<ByteArray>? = null
+    @JvmField var entryKinds: IntArray? = null
+    @JvmField var entryEncodings: IntArray? = null
+    @JvmField var entryByteCounts: IntArray? = null
+    @JvmField var entryLoaded: BooleanArray? = null
+}
+
+internal class BundleReadEntryRequest(
+    @JvmField val handle: Long,
+    @JvmField val entryIndex: Int,
+) {
+    @JvmField var status: Int = 0
+    @JvmField var bytes: ByteArray? = null
+}
+
+internal class BundleMountRequest(
+    processor: Long,
+    @JvmField val bundleHandle: Long,
+) : NativeRequest(processor) {
+    @JvmField var status: Int = 0
+}
+
+internal class BundleWriteRequestNative(
+    processor: Long,
+    @JvmField val compression: Int,
+    @JvmField val name: ByteArray,
+    @JvmField val baseUri: ByteArray,
+    @JvmField val entrypointUri: ByteArray,
+    @JvmField val entrypointLanguage: Int,
+    @JvmField val entryPaths: Array<ByteArray>,
+    @JvmField val entryUris: Array<ByteArray>,
+    @JvmField val entryMediaTypes: Array<ByteArray>,
+    @JvmField val entryPhases: Array<ByteArray>,
+    @JvmField val entryKinds: IntArray,
+    @JvmField val entryEncodings: IntArray,
+    @JvmField val entryContents: Array<ByteArray>,
+) : NativeRequest(processor) {
+    @JvmField var output: ByteArray? = null
 }
 
 /**

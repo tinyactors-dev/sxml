@@ -150,3 +150,19 @@ sxml_host_schematron *sxml_javascript_schematron_load(sxml_host_processor *proce
                                                       const sxml_byte_view *image);
 uint32_t sxml_javascript_schematron_disassemble(sxml_host_schematron *schematron,
                                                 const sxml_host_disassemble_request *request);
+uint32_t sxml_javascript_bundle_open(const sxml_byte_view *archive,
+                                     const sxml_host_bundle_open_options *options,
+                                     sxml_host_bundle **bundle);
+void sxml_javascript_bundle_destroy(sxml_host_bundle *bundle);
+uint32_t sxml_javascript_bundle_get_info(const sxml_host_bundle *bundle,
+                                         sxml_host_bundle_info *info);
+uint32_t sxml_javascript_bundle_get_entry(const sxml_host_bundle *bundle, uint32_t entry_index,
+                                          sxml_host_bundle_entry_info *entry);
+uint32_t sxml_javascript_bundle_find_uri(const sxml_host_bundle *bundle, const sxml_byte_view *uri,
+                                         uint32_t *entry_index);
+uint32_t sxml_javascript_bundle_read_entry(const sxml_host_bundle *bundle, uint32_t entry_index,
+                                           sxml_byte_view *bytes);
+uint32_t sxml_javascript_processor_mount_bundle(sxml_host_processor *processor,
+                                                const sxml_host_bundle *bundle);
+uint32_t sxml_javascript_bundle_write(sxml_host_processor *processor,
+                                      const sxml_host_bundle_write_request *request);

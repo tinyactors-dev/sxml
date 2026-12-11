@@ -78,7 +78,26 @@
     "SXML_PROGRAM_CODE_FORMAT_BYTECODE": 2,
     "SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT": 0,
     "SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON": 1,
-    "SXML_PROGRAM_DISASSEMBLY_FORMAT_XML": 2
+    "SXML_PROGRAM_DISASSEMBLY_FORMAT_XML": 2,
+    "SXML_BUNDLE_ENTRY_KIND_NONE": 0,
+    "SXML_BUNDLE_ENTRY_KIND_XPATH": 1,
+    "SXML_BUNDLE_ENTRY_KIND_XQUERY": 2,
+    "SXML_BUNDLE_ENTRY_KIND_XSLT": 3,
+    "SXML_BUNDLE_ENTRY_KIND_SCHEMATRON": 4,
+    "SXML_BUNDLE_ENTRY_KIND_XML": 5,
+    "SXML_BUNDLE_ENTRY_KIND_JSON": 6,
+    "SXML_BUNDLE_ENTRY_KIND_TEXT": 7,
+    "SXML_BUNDLE_ENTRY_KIND_BINARY": 8,
+    "SXML_BUNDLE_ENTRY_KIND_SCHEMA": 9,
+    "SXML_BUNDLE_ENTRY_KIND_IXML": 10,
+    "SXML_BUNDLE_ENTRY_KIND_TIMEZONE_DATA": 11,
+    "SXML_BUNDLE_ENTRY_KIND_COLLATION_DATA": 12,
+    "SXML_BUNDLE_ENTRY_KIND_LOCALE_DATA": 13,
+    "SXML_BUNDLE_ENTRY_ENCODING_RAW": 0,
+    "SXML_BUNDLE_ENTRY_ENCODING_SXMLC": 1,
+    "SXML_BUNDLE_ENTRY_ENCODING_EXI": 2,
+    "SXML_BUNDLE_COMPRESSION_NONE": 0,
+    "SXML_BUNDLE_COMPRESSION_GZIP": 1
   },
   "enums": {
     "sxml_status": {
@@ -689,6 +708,154 @@
           "summary": "Structured XML disassembly."
         }
       ]
+    },
+    "sxml_bundle_entry_kind": {
+      "stripPrefix": "SXML_BUNDLE_ENTRY_KIND_",
+      "values": [
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "Unrecognized entry kind."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_XPATH",
+          "shortName": "XPATH",
+          "label": "xpath",
+          "value": 1,
+          "summary": "XPath 4.0 expression."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_XQUERY",
+          "shortName": "XQUERY",
+          "label": "xquery",
+          "value": 2,
+          "summary": "XQuery 4.0 main module."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_XSLT",
+          "shortName": "XSLT",
+          "label": "xslt",
+          "value": 3,
+          "summary": "XSLT 4.0 stylesheet."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_SCHEMATRON",
+          "shortName": "SCHEMATRON",
+          "label": "schematron",
+          "value": 4,
+          "summary": "ISO Schematron schema."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_XML",
+          "shortName": "XML",
+          "label": "xml",
+          "value": 5,
+          "summary": "XML or EXI document."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_JSON",
+          "shortName": "JSON",
+          "label": "json",
+          "value": 6,
+          "summary": "JSON document."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_TEXT",
+          "shortName": "TEXT",
+          "label": "text",
+          "value": 7,
+          "summary": "Plain text resource."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_BINARY",
+          "shortName": "BINARY",
+          "label": "binary",
+          "value": 8,
+          "summary": "Binary resource."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_SCHEMA",
+          "shortName": "SCHEMA",
+          "label": "schema",
+          "value": 9,
+          "summary": "XSD 1.1 schema document."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_IXML",
+          "shortName": "IXML",
+          "label": "ixml",
+          "value": 10,
+          "summary": "Invisible XML grammar."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_TIMEZONE_DATA",
+          "shortName": "TIMEZONE_DATA",
+          "label": "timezone-data",
+          "value": 11,
+          "summary": "IANA timezone data."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_COLLATION_DATA",
+          "shortName": "COLLATION_DATA",
+          "label": "collation-data",
+          "value": 12,
+          "summary": "UCA collation data."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_KIND_LOCALE_DATA",
+          "shortName": "LOCALE_DATA",
+          "label": "locale-data",
+          "value": 13,
+          "summary": "CLDR locale data."
+        }
+      ]
+    },
+    "sxml_bundle_entry_encoding": {
+      "stripPrefix": "SXML_BUNDLE_ENTRY_ENCODING_",
+      "values": [
+        {
+          "name": "SXML_BUNDLE_ENTRY_ENCODING_RAW",
+          "shortName": "RAW",
+          "label": "raw",
+          "value": 0,
+          "summary": "Raw source or data bytes."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_ENCODING_SXMLC",
+          "shortName": "SXMLC",
+          "label": "sxmlc",
+          "value": 1,
+          "summary": "Precompiled .sxmlc bytecode container."
+        },
+        {
+          "name": "SXML_BUNDLE_ENTRY_ENCODING_EXI",
+          "shortName": "EXI",
+          "label": "exi",
+          "value": 2,
+          "summary": "EXI 1.0 stream with $EXI cookie."
+        }
+      ]
+    },
+    "sxml_bundle_compression": {
+      "stripPrefix": "SXML_BUNDLE_COMPRESSION_",
+      "values": [
+        {
+          "name": "SXML_BUNDLE_COMPRESSION_NONE",
+          "shortName": "NONE",
+          "label": "none",
+          "value": 0,
+          "summary": "Uncompressed POSIX ustar tar."
+        },
+        {
+          "name": "SXML_BUNDLE_COMPRESSION_GZIP",
+          "shortName": "GZIP",
+          "label": "gzip",
+          "value": 1,
+          "summary": "Gzip-wrapped POSIX ustar tar (.tar.gz)."
+        }
+      ]
     }
   },
   "objects": [
@@ -788,6 +955,18 @@
       "closes": "sxml_host_schematron_destroy",
       "outlivedBy": [],
       "summary": "A compiled ISO Schematron 2025 rule set bound to a phase and schema parameters, producing structured JSON findings and optional SVRL reports."
+    },
+    {
+      "name": "bundle",
+      "type": "sxml_host_bundle",
+      "threading": "shared",
+      "phase": "runtime",
+      "opens": [
+        "sxml_host_bundle_open"
+      ],
+      "closes": "sxml_host_bundle_destroy",
+      "outlivedBy": [],
+      "summary": "An immutable multi-language SXML application bundle opened from a POSIX ustar tar or tar.gz archive whose first entry is sxml-bundle.xml. Safe to read and mount concurrently across processors."
     }
   ],
   "operations": [
@@ -1745,6 +1924,180 @@
           "direction": "in"
         }
       ]
+    },
+    {
+      "name": "sxml_host_bundle_open",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "summary": "Open or inspect a .tar or .tar.gz SXML application bundle without a processor.",
+      "params": [
+        {
+          "name": "archive",
+          "type": "const sxml_byte_view *",
+          "direction": "in"
+        },
+        {
+          "name": "options",
+          "type": "const sxml_host_bundle_open_options *",
+          "direction": "in"
+        },
+        {
+          "name": "bundle",
+          "type": "sxml_host_bundle **",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_bundle_destroy",
+      "returns": "void",
+      "tier": "core",
+      "group": "lifecycle",
+      "receiver": "bundle",
+      "summary": "Release an opened bundle handle and all memory it owns.",
+      "params": [
+        {
+          "name": "bundle",
+          "type": "sxml_host_bundle *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_bundle_get_info",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "receiver": "bundle",
+      "summary": "Populate top-level bundle metadata borrowed from bundle.",
+      "params": [
+        {
+          "name": "bundle",
+          "type": "const sxml_host_bundle *",
+          "direction": "in"
+        },
+        {
+          "name": "info",
+          "type": "sxml_host_bundle_info *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_bundle_get_entry",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "receiver": "bundle",
+      "summary": "Populate entry metadata at entry_index borrowed from bundle.",
+      "params": [
+        {
+          "name": "bundle",
+          "type": "const sxml_host_bundle *",
+          "direction": "in"
+        },
+        {
+          "name": "entry_index",
+          "type": "uint32_t",
+          "direction": "in"
+        },
+        {
+          "name": "entry",
+          "type": "sxml_host_bundle_entry_info *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_bundle_find_uri",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "receiver": "bundle",
+      "summary": "Look up a logical URI in bundle and return its zero-based entry index.",
+      "params": [
+        {
+          "name": "bundle",
+          "type": "const sxml_host_bundle *",
+          "direction": "in"
+        },
+        {
+          "name": "uri",
+          "type": "const sxml_byte_view *",
+          "direction": "in"
+        },
+        {
+          "name": "entry_index",
+          "type": "uint32_t *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_bundle_read_entry",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "receiver": "bundle",
+      "summary": "Return a borrowed byte view of the loaded payload at entry_index.",
+      "params": [
+        {
+          "name": "bundle",
+          "type": "const sxml_host_bundle *",
+          "direction": "in"
+        },
+        {
+          "name": "entry_index",
+          "type": "uint32_t",
+          "direction": "in"
+        },
+        {
+          "name": "bytes",
+          "type": "sxml_byte_view *",
+          "direction": "out"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_processor_mount_bundle",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "receiver": "processor",
+      "summary": "Mount bundle as processor primary resource resolver, or unmount when NULL.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "bundle",
+          "type": "const sxml_host_bundle *",
+          "direction": "in"
+        }
+      ]
+    },
+    {
+      "name": "sxml_host_bundle_write",
+      "returns": "uint32_t",
+      "tier": "core",
+      "group": "lifecycle",
+      "receiver": "processor",
+      "summary": "Stream a .tar or .tar.gz SXML application bundle into processor output.",
+      "params": [
+        {
+          "name": "processor",
+          "type": "sxml_host_processor *",
+          "direction": "in"
+        },
+        {
+          "name": "request",
+          "type": "const sxml_host_bundle_write_request *",
+          "direction": "in"
+        }
+      ]
     }
   ],
   "layouts": {
@@ -1797,6 +2150,202 @@
         "offsets": {
           "bindings": 0,
           "binding_count": 4
+        }
+      }
+    },
+    "sxml_host_bundle_entry_info": {
+      "x86_64": {
+        "size": 80,
+        "align": 8,
+        "offsets": {
+          "path": 0,
+          "uri": 16,
+          "media_type": 32,
+          "phase": 48,
+          "kind": 64,
+          "encoding": 68,
+          "byte_count": 72,
+          "is_loaded": 76
+        }
+      },
+      "aarch64": {
+        "size": 80,
+        "align": 8,
+        "offsets": {
+          "path": 0,
+          "uri": 16,
+          "media_type": 32,
+          "phase": 48,
+          "kind": 64,
+          "encoding": 68,
+          "byte_count": 72,
+          "is_loaded": 76
+        }
+      },
+      "wasm32": {
+        "size": 48,
+        "align": 4,
+        "offsets": {
+          "path": 0,
+          "uri": 8,
+          "media_type": 16,
+          "phase": 24,
+          "kind": 32,
+          "encoding": 36,
+          "byte_count": 40,
+          "is_loaded": 44
+        }
+      }
+    },
+    "sxml_host_bundle_info": {
+      "x86_64": {
+        "size": 72,
+        "align": 8,
+        "offsets": {
+          "name": 0,
+          "base_uri": 16,
+          "entrypoint_uri": 32,
+          "entrypoint_language": 48,
+          "required_optional_features_mask": 52,
+          "format_version": 56,
+          "entry_count": 60,
+          "is_compressed": 64
+        }
+      },
+      "aarch64": {
+        "size": 72,
+        "align": 8,
+        "offsets": {
+          "name": 0,
+          "base_uri": 16,
+          "entrypoint_uri": 32,
+          "entrypoint_language": 48,
+          "required_optional_features_mask": 52,
+          "format_version": 56,
+          "entry_count": 60,
+          "is_compressed": 64
+        }
+      },
+      "wasm32": {
+        "size": 44,
+        "align": 4,
+        "offsets": {
+          "name": 0,
+          "base_uri": 8,
+          "entrypoint_uri": 16,
+          "entrypoint_language": 24,
+          "required_optional_features_mask": 28,
+          "format_version": 32,
+          "entry_count": 36,
+          "is_compressed": 40
+        }
+      }
+    },
+    "sxml_host_bundle_open_options": {
+      "x86_64": {
+        "size": 8,
+        "align": 4,
+        "offsets": {
+          "inspect_only": 0,
+          "maximum_uncompressed_byte_count": 4
+        }
+      },
+      "aarch64": {
+        "size": 8,
+        "align": 4,
+        "offsets": {
+          "inspect_only": 0,
+          "maximum_uncompressed_byte_count": 4
+        }
+      },
+      "wasm32": {
+        "size": 8,
+        "align": 4,
+        "offsets": {
+          "inspect_only": 0,
+          "maximum_uncompressed_byte_count": 4
+        }
+      }
+    },
+    "sxml_host_bundle_write_entry": {
+      "x86_64": {
+        "size": 88,
+        "align": 8,
+        "offsets": {
+          "path": 0,
+          "uri": 16,
+          "media_type": 32,
+          "phase": 48,
+          "kind": 64,
+          "encoding": 68,
+          "content": 72
+        }
+      },
+      "aarch64": {
+        "size": 88,
+        "align": 8,
+        "offsets": {
+          "path": 0,
+          "uri": 16,
+          "media_type": 32,
+          "phase": 48,
+          "kind": 64,
+          "encoding": 68,
+          "content": 72
+        }
+      },
+      "wasm32": {
+        "size": 48,
+        "align": 4,
+        "offsets": {
+          "path": 0,
+          "uri": 8,
+          "media_type": 16,
+          "phase": 24,
+          "kind": 32,
+          "encoding": 36,
+          "content": 40
+        }
+      }
+    },
+    "sxml_host_bundle_write_request": {
+      "x86_64": {
+        "size": 80,
+        "align": 8,
+        "offsets": {
+          "compression": 0,
+          "name": 8,
+          "base_uri": 24,
+          "entrypoint_uri": 40,
+          "entrypoint_language": 56,
+          "entries": 64,
+          "entry_count": 72
+        }
+      },
+      "aarch64": {
+        "size": 80,
+        "align": 8,
+        "offsets": {
+          "compression": 0,
+          "name": 8,
+          "base_uri": 24,
+          "entrypoint_uri": 40,
+          "entrypoint_language": 56,
+          "entries": 64,
+          "entry_count": 72
+        }
+      },
+      "wasm32": {
+        "size": 40,
+        "align": 4,
+        "offsets": {
+          "compression": 0,
+          "name": 4,
+          "base_uri": 12,
+          "entrypoint_uri": 20,
+          "entrypoint_language": 28,
+          "entries": 32,
+          "entry_count": 36
         }
       }
     },

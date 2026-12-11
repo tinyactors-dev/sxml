@@ -12,6 +12,7 @@
  */
 #include "sxml_host.h"
 
+#include "sxml/bundle.h"
 #include "sxml/processor.h"
 #include "sxml/program.h"
 #include "sxml/status.h"
@@ -959,6 +960,106 @@ static void test_program_save_load_inspect_disassemble(sxml_test_state *state) {
     SXML_TEST_EXPECT(state, sxml_host_processor_destroy(compiler) == 0U);
 }
 
+static void test_bundle_write_inspect_open_mount(sxml_test_state *state) {
+    sxml_host_processor *processor = sxml_host_processor_create(
+        &(sxml_host_processor_configuration){.feature_mask = 0xFFFFFFFFU});
+    SXML_TEST_EXPECT(state, processor != NULL);
+
+    /* Compile an XSLT stylesheet to .sxmlc bytes. */
+    sxml_host_stylesheet *sheet = sxml_host_stylesheet_compile(
+        processor,
+        &(sxml_host_stylesheet_compile_request){
+            .stylesheet_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                "<xsl:stylesheet version='3.0' xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+                "  <xsl:template match='/order'><ok><xsl:value-of select='@id'/></ok></xsl:template>"
+                "</xsl:stylesheet>")});
+    SXML_TEST_EXPECT(state, sheet != NULL);
+    SXML_TEST_EXPECT(state, sxml_host_stylesheet_save(sheet) == SXML_STATUS_OK);
+    const sxml_byte_view xsl_view = *sxml_host_output_of(processor);
+    void *xsl_copy = sxml_host_allocate(processor, xsl_view.byte_count);
+    SXML_TEST_EXPECT(state, xsl_copy != NULL);
+    memcpy(xsl_copy, xsl_view.bytes, xsl_view.byte_count);
+    sxml_host_stylesheet_destroy(sheet);
+
+    const sxml_host_bundle_write_entry entries[2] = {
+        {.path = SXML_BYTE_VIEW_FROM_LITERAL("programs/fmt.sxmlc"),
+         .uri = SXML_BYTE_VIEW_FROM_LITERAL("fmt.xsl"),
+         .kind = SXML_BUNDLE_ENTRY_KIND_XSLT,
+         .encoding = SXML_BUNDLE_ENTRY_ENCODING_SXMLC,
+         .content = {.bytes = xsl_copy, .byte_count = xsl_view.byte_count}},
+        {.path = SXML_BYTE_VIEW_FROM_LITERAL("data/order.xml"),
+         .uri = SXML_BYTE_VIEW_FROM_LITERAL("data/order.xml"),
+         .kind = SXML_BUNDLE_ENTRY_KIND_XML,
+         .encoding = SXML_BUNDLE_ENTRY_ENCODING_RAW,
+         .content = SXML_BYTE_VIEW_FROM_LITERAL("<order id='99'/>")},
+    };
+    SXML_TEST_EXPECT(
+        state,
+        sxml_host_bundle_write(
+            processor,
+            &(sxml_host_bundle_write_request){
+                .compression = SXML_BUNDLE_COMPRESSION_GZIP,
+                .name = SXML_BYTE_VIEW_FROM_LITERAL("host-app"),
+                .base_uri = SXML_BYTE_VIEW_FROM_LITERAL("sxml-bundle://host-app/"),
+                .entrypoint_uri = SXML_BYTE_VIEW_FROM_LITERAL("fmt.xsl"),
+                .entrypoint_language = SXML_PROGRAM_LANGUAGE_XSLT,
+                .entries = entries,
+                .entry_count = 2U}) == SXML_STATUS_OK);
+    sxml_host_release(processor, xsl_copy);
+
+    const sxml_byte_view archive = *sxml_host_output_of(processor);
+    SXML_TEST_EXPECT(state, archive.byte_count > 16U);
+
+    /* Inspect manifest only. */
+    sxml_host_bundle *inspected = NULL;
+    SXML_TEST_EXPECT(
+        state,
+        sxml_host_bundle_open(&archive, &(sxml_host_bundle_open_options){.inspect_only = 1U},
+                              &inspected) == SXML_STATUS_OK);
+    sxml_host_bundle_info info = {0};
+    SXML_TEST_EXPECT(state, sxml_host_bundle_get_info(inspected, &info) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, info.entry_count == 2U && info.is_compressed == 1U);
+    sxml_host_bundle_entry_info entry_info = {0};
+    SXML_TEST_EXPECT(state, sxml_host_bundle_get_entry(inspected, 0U, &entry_info) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, entry_info.is_loaded == 0U);
+    sxml_host_bundle_destroy(inspected);
+
+    /* Open fully, mount on a fresh processor, and run XQuery calling fn:transform + fn:doc! */
+    sxml_host_bundle *bundle = NULL;
+    SXML_TEST_EXPECT(state, sxml_host_bundle_open(&archive, NULL, &bundle) == SXML_STATUS_OK);
+
+    sxml_host_processor *runtime = sxml_host_processor_create(
+        &(sxml_host_processor_configuration){.feature_mask = 0xFFFFFFFFU});
+    SXML_TEST_EXPECT(state, runtime != NULL);
+    SXML_TEST_EXPECT(state, sxml_host_processor_mount_bundle(runtime, bundle) == SXML_STATUS_OK);
+
+    sxml_host_query *query = sxml_host_query_compile(
+        runtime,
+        &(sxml_host_query_compile_request){
+            .query_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                "string(fn:transform(map {"
+                "  'stylesheet-location': 'sxml-bundle://host-app/fmt.xsl',"
+                "  'source-node': fn:doc('sxml-bundle://host-app/data/order.xml')"
+                "})?output)")});
+    SXML_TEST_EXPECT(state, query != NULL);
+    sxml_host_value *result =
+        sxml_host_query_evaluate(query, &(sxml_host_query_evaluate_request){0});
+    SXML_TEST_EXPECT(state, result != NULL);
+    SXML_TEST_EXPECT(
+        state,
+        sxml_host_serialize(runtime, &(sxml_host_serialize_request){.value = result}) ==
+            SXML_STATUS_OK);
+    const sxml_byte_view out = *sxml_host_output_of(runtime);
+    SXML_TEST_EXPECT(state, out.byte_count == 4U && memcmp(out.bytes, "\"99\"", 4U) == 0);
+    sxml_host_value_release(result);
+    sxml_host_query_destroy(query);
+
+    SXML_TEST_EXPECT(state, sxml_host_processor_mount_bundle(runtime, NULL) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, sxml_host_processor_destroy(runtime) == 0U);
+    sxml_host_bundle_destroy(bundle);
+    SXML_TEST_EXPECT(state, sxml_host_processor_destroy(processor) == 0U);
+}
+
 static const sxml_test_case host_shim_test_cases[] = {
     {.name = "xpath_through_a_resolver", .function = test_xpath_through_a_resolver},
     {.name = "resolver_failure_stops_the_call",
@@ -986,6 +1087,8 @@ static const sxml_test_case host_shim_test_cases[] = {
     {.name = "exi_encode_and_parse", .function = test_exi_encode_and_parse},
     {.name = "program_save_load_inspect_disassemble",
      .function = test_program_save_load_inspect_disassemble},
+    {.name = "bundle_write_inspect_open_mount",
+     .function = test_bundle_write_inspect_open_mount},
 };
 
 int main(int argument_count, char **arguments) {

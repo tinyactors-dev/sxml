@@ -20,6 +20,12 @@
 // ../sxml_javascript.c; the word offsets below follow its structs.
 
 import {
+  BUNDLE_COMPRESSIONS,
+  BUNDLE_ENTRY_ENCODINGS,
+  BUNDLE_ENTRY_KINDS,
+  type BundleCompression,
+  type BundleEntryEncoding,
+  type BundleEntryKind,
   EXI_ALIGNMENTS,
   type ExiAlignment,
   PROGRAM_CODE_FORMATS,
@@ -55,6 +61,9 @@ import {
 import { wasiImports } from './wasi.ts';
 
 export type {
+  BundleCompression,
+  BundleEntryEncoding,
+  BundleEntryKind,
   ExiAlignment,
   ProgramCodeFormat,
   ProgramDisassemblyFormat,
@@ -628,6 +637,57 @@ export interface ProgramInfo {
   featuresFingerprint: bigint;
 }
 
+/** Top-level metadata read from `sxml-bundle.xml` inside a `.tar` or `.tar.gz` bundle. */
+export interface BundleInfo {
+  name: string;
+  baseUri: string;
+  entrypointUri: string;
+  entrypointLanguage: ProgramLanguage;
+  requiredOptionalFeaturesMask: number;
+  formatVersion: number;
+  entryCount: number;
+  isCompressed: boolean;
+}
+
+/** Metadata for one entry inside an SXML application bundle. */
+export interface BundleEntryInfo {
+  path: string;
+  uri: string;
+  mediaType: string;
+  phase: string;
+  kind: BundleEntryKind;
+  encoding: BundleEntryEncoding;
+  byteCount: number;
+  isLoaded: boolean;
+}
+
+/** Options for opening an SXML application bundle. */
+export interface BundleOpenOptions {
+  /** Maximum total uncompressed bytes accepted; 0 or omitted uses 256 MiB. */
+  maximumUncompressedByteCount?: number;
+}
+
+/** One entry to package when writing an SXML application bundle. */
+export interface BundleWriteEntry {
+  path: string;
+  uri: string;
+  kind: BundleEntryKind;
+  encoding?: BundleEntryEncoding;
+  mediaType?: string;
+  phase?: string;
+  content: Uint8Array | string;
+}
+
+/** Request to write a `.tar` or `.tar.gz` SXML application bundle. */
+export interface BundleWriteRequest {
+  compression?: BundleCompression;
+  name?: string;
+  baseUri?: string;
+  entrypointUri?: string;
+  entrypointLanguage?: ProgramLanguage;
+  entries: readonly BundleWriteEntry[];
+}
+
 /** Options for disassembling a compiled program's linear register bytecode. */
 export interface DisassembleOptions {
   /** Output format: `'text'` (default), `'json'`, or `'xml'`. */
@@ -837,6 +897,15 @@ interface Exports {
   sxml_javascript_schematron_save(schematron: number): number;
   sxml_javascript_schematron_load(processor: number, image: number): number;
   sxml_javascript_schematron_disassemble(schematron: number, request: number): number;
+  // Application bundles.
+  sxml_javascript_bundle_open(archive: number, options: number, bundleOut: number): number;
+  sxml_javascript_bundle_destroy(bundle: number): void;
+  sxml_javascript_bundle_get_info(bundle: number, info: number): number;
+  sxml_javascript_bundle_get_entry(bundle: number, entryIndex: number, entry: number): number;
+  sxml_javascript_bundle_find_uri(bundle: number, uri: number, entryIndexOut: number): number;
+  sxml_javascript_bundle_read_entry(bundle: number, entryIndex: number, bytesOut: number): number;
+  sxml_javascript_processor_mount_bundle(processor: number, bundle: number): number;
+  sxml_javascript_bundle_write(processor: number, request: number): number;
   // Streams (sxml_javascript_stream.c, D294).
   sxml_javascript_set_output(processor: number, chunkByteCount: number): number;
   sxml_javascript_set_byte_reader(processor: number): number;
@@ -1083,6 +1152,7 @@ export class Sxml {
   /** Processors by address, for the resolver import. @internal */
   readonly processors = new Map<number, ProcessorState>();
   private readonly registry: FinalizationRegistry<Held>;
+  private readonly bundleRegistry: FinalizationRegistry<number>;
 
   /** @internal Use load(). */
   constructor(exports: Exports) {
@@ -1093,6 +1163,9 @@ export class Sxml {
       } else {
         held.processor.releaseHandle(held.kind, held.address);
       }
+    });
+    this.bundleRegistry = new FinalizationRegistry((address: number) => {
+      exports.sxml_javascript_bundle_destroy(address);
     });
     const versionAddress = exports.sxml_javascript_version_text();
     const bytes = this.bytes();
@@ -1111,6 +1184,16 @@ export class Sxml {
       );
     }
     this.features = Object.freeze(features);
+  }
+
+  /** @internal Registers a bundle handle for GC fallback cleanup. */
+  registerBundle(bundle: Bundle, address: number): void {
+    this.bundleRegistry.register(bundle, address, bundle);
+  }
+
+  /** @internal Unregisters a bundle handle after explicit dispose(). */
+  unregisterBundle(bundle: Bundle): void {
+    this.bundleRegistry.unregister(bundle);
   }
 
   /** The module's memory as bytes; a new view after every call, since
@@ -1144,6 +1227,26 @@ export class Sxml {
     const processor = this.createProcessor();
     try {
       return processor.inspectProgram(image);
+    } finally {
+      processor.dispose();
+    }
+  }
+
+  /** Reads only `sxml-bundle.xml` from a `.tar` or `.tar.gz` bundle without loading payloads. */
+  inspectBundle(archive: Uint8Array): Bundle {
+    const processor = this.createProcessor();
+    try {
+      return processor.inspectBundle(archive);
+    } finally {
+      processor.dispose();
+    }
+  }
+
+  /** Opens a `.tar` or `.tar.gz` SXML application bundle. */
+  openBundle(archive: Uint8Array, options?: BundleOpenOptions): Bundle {
+    const processor = this.createProcessor();
+    try {
+      return processor.openBundle(archive, options);
     } finally {
       processor.dispose();
     }
@@ -1848,6 +1951,189 @@ export class Processor {
         nativeTableFingerprint: (highNative << 32n) | lowNative,
         featuresFingerprint: (highFeatures << 32n) | lowFeatures,
       };
+    } finally {
+      scratch.release();
+    }
+  }
+
+  /** Reads only `sxml-bundle.xml` from a `.tar` or `.tar.gz` bundle without loading payloads. */
+  inspectBundle(archive: Uint8Array): Bundle {
+    return this.openBundleInternal(archive, true);
+  }
+
+  /** Opens a `.tar` or `.tar.gz` SXML application bundle. */
+  openBundle(archive: Uint8Array, options?: BundleOpenOptions): Bundle {
+    return this.openBundleInternal(archive, false, options);
+  }
+
+  private openBundleInternal(
+    archive: Uint8Array,
+    inspectOnly: boolean,
+    options?: BundleOpenOptions,
+  ): Bundle {
+    if (!(archive instanceof Uint8Array)) {
+      throw new TypeError('sxml: archive must be a Uint8Array');
+    }
+    const state = this.enter();
+    const exports = state.module.exports;
+    const scratch = new Scratch(state);
+    try {
+      const archiveView = scratch.words(scratch.view(archive));
+      const optLayout = WASM32_LAYOUT.sxml_host_bundle_open_options;
+      const optWords = new Array<number>(optLayout.words).fill(0);
+      optWords[optLayout.fieldWords.inspect_only] = inspectOnly ? 1 : 0;
+      optWords[optLayout.fieldWords.maximum_uncompressed_byte_count] =
+        options?.maximumUncompressedByteCount ?? 0;
+      const optAddr = scratch.words(optWords);
+      const handleOut = scratch.words([0]);
+      const status = exports.sxml_javascript_bundle_open(archiveView, optAddr, handleOut);
+      if (status !== status_ok) {
+        const name =
+          Object.entries(SXML_STATUS).find(([, value]) => value === status)?.[0] ?? 'MALFORMED_INPUT';
+        throw new SxmlError({
+          status: name,
+          codeNamespaceUri: '',
+          codeLocalName: '',
+          codePrefix: '',
+          description: 'invalid or unsupported sxml bundle archive',
+          lineNumber: 0,
+          columnNumber: 0,
+        });
+      }
+      const handle = state.module.words()[handleOut / 4] ?? 0;
+      const infoLayout = WASM32_LAYOUT.sxml_host_bundle_info;
+      const infoAddr = scratch.words(new Array<number>(infoLayout.words).fill(0));
+      if (exports.sxml_javascript_bundle_get_info(handle, infoAddr) !== status_ok) {
+        exports.sxml_javascript_bundle_destroy(handle);
+        throw new Error('sxml: failed to read bundle metadata');
+      }
+      const words = state.module.words();
+      const ib = infoAddr / 4;
+      const ifw = infoLayout.fieldWords;
+      const info: BundleInfo = {
+        name: state.module.text(words[ib + ifw.name] ?? 0, words[ib + ifw.name + 1] ?? 0),
+        baseUri: state.module.text(words[ib + ifw.base_uri] ?? 0, words[ib + ifw.base_uri + 1] ?? 0),
+        entrypointUri: state.module.text(
+          words[ib + ifw.entrypoint_uri] ?? 0,
+          words[ib + ifw.entrypoint_uri + 1] ?? 0,
+        ),
+        entrypointLanguage: PROGRAM_LANGUAGES[words[ib + ifw.entrypoint_language] ?? 0] ?? 'none',
+        requiredOptionalFeaturesMask: words[ib + ifw.required_optional_features_mask] ?? 0,
+        formatVersion: words[ib + ifw.format_version] ?? 0,
+        entryCount: words[ib + ifw.entry_count] ?? 0,
+        isCompressed: (words[ib + ifw.is_compressed] ?? 0) !== 0,
+      };
+      const entryLayout = WASM32_LAYOUT.sxml_host_bundle_entry_info;
+      const entryAddr = scratch.words(new Array<number>(entryLayout.words).fill(0));
+      const payloadViewAddr = scratch.words([0, 0]);
+      const entries: BundleEntryInfo[] = [];
+      const payloads: Array<readonly [number, number] | null> = [];
+      const efw = entryLayout.fieldWords;
+      for (let index = 0; index < info.entryCount; index += 1) {
+        if (exports.sxml_javascript_bundle_get_entry(handle, index, entryAddr) !== status_ok) {
+          exports.sxml_javascript_bundle_destroy(handle);
+          throw new Error('sxml: failed to read bundle entry metadata');
+        }
+        const ew = state.module.words();
+        const eb = entryAddr / 4;
+        const isLoaded = (ew[eb + efw.is_loaded] ?? 0) !== 0;
+        entries.push({
+          path: state.module.text(ew[eb + efw.path] ?? 0, ew[eb + efw.path + 1] ?? 0),
+          uri: state.module.text(ew[eb + efw.uri] ?? 0, ew[eb + efw.uri + 1] ?? 0),
+          mediaType: state.module.text(ew[eb + efw.media_type] ?? 0, ew[eb + efw.media_type + 1] ?? 0),
+          phase: state.module.text(ew[eb + efw.phase] ?? 0, ew[eb + efw.phase + 1] ?? 0),
+          kind: BUNDLE_ENTRY_KINDS[ew[eb + efw.kind] ?? 0] ?? 'none',
+          encoding: BUNDLE_ENTRY_ENCODINGS[ew[eb + efw.encoding] ?? 0] ?? 'raw',
+          byteCount: ew[eb + efw.byte_count] ?? 0,
+          isLoaded,
+        });
+        if (isLoaded) {
+          if (exports.sxml_javascript_bundle_read_entry(handle, index, payloadViewAddr) !== status_ok) {
+            exports.sxml_javascript_bundle_destroy(handle);
+            throw new Error('sxml: failed to read bundle entry payload');
+          }
+          const pw = state.module.words();
+          const pb = payloadViewAddr / 4;
+          payloads.push([pw[pb] ?? 0, pw[pb + 1] ?? 0]);
+        } else {
+          payloads.push(null);
+        }
+      }
+      return new Bundle(state.module, handle, info, entries, payloads);
+    } finally {
+      scratch.release();
+    }
+  }
+
+  /** Mounts `bundle` as this processor's primary resource resolver, or unmounts with `null`. */
+  mountBundle(bundle: Bundle | null): void {
+    const state = this.enter();
+    const handle = bundle === null ? 0 : bundle.address();
+    const status = state.module.exports.sxml_javascript_processor_mount_bundle(state.address, handle);
+    if (status !== status_ok) {
+      throw this.failure();
+    }
+  }
+
+  /** Packages entries into a `.tar` or `.tar.gz` SXML application bundle. */
+  writeBundle(request: BundleWriteRequest): Uint8Array {
+    const state = this.enter();
+    const exports = state.module.exports;
+    const scratch = new Scratch(state);
+    try {
+      const entryLayout = WASM32_LAYOUT.sxml_host_bundle_write_entry;
+      const efw = entryLayout.fieldWords;
+      const allEntryWords = new Array<number>(request.entries.length * entryLayout.words).fill(0);
+      for (let index = 0; index < request.entries.length; index += 1) {
+        const entry = request.entries[index]!;
+        const base = index * entryLayout.words;
+        const pathView = scratch.view(encoder.encode(entry.path));
+        const uriView = scratch.view(encoder.encode(entry.uri));
+        const mediaView = scratch.view(encoder.encode(entry.mediaType ?? ''));
+        const phaseView = scratch.view(encoder.encode(entry.phase ?? ''));
+        const contentBytes =
+          typeof entry.content === 'string' ? encoder.encode(entry.content) : entry.content;
+        const contentView = scratch.view(contentBytes);
+        const kindIdx = BUNDLE_ENTRY_KINDS.indexOf(entry.kind);
+        const encIdx = BUNDLE_ENTRY_ENCODINGS.indexOf(entry.encoding ?? 'raw');
+        allEntryWords[base + efw.path] = pathView[0];
+        allEntryWords[base + efw.path + 1] = pathView[1];
+        allEntryWords[base + efw.uri] = uriView[0];
+        allEntryWords[base + efw.uri + 1] = uriView[1];
+        allEntryWords[base + efw.media_type] = mediaView[0];
+        allEntryWords[base + efw.media_type + 1] = mediaView[1];
+        allEntryWords[base + efw.phase] = phaseView[0];
+        allEntryWords[base + efw.phase + 1] = phaseView[1];
+        allEntryWords[base + efw.kind] = kindIdx >= 0 ? kindIdx : 0;
+        allEntryWords[base + efw.encoding] = encIdx >= 0 ? encIdx : 0;
+        allEntryWords[base + efw.content] = contentView[0];
+        allEntryWords[base + efw.content + 1] = contentView[1];
+      }
+      const entriesAddr = request.entries.length > 0 ? scratch.words(allEntryWords) : 0;
+      const reqLayout = WASM32_LAYOUT.sxml_host_bundle_write_request;
+      const rfw = reqLayout.fieldWords;
+      const reqWords = new Array<number>(reqLayout.words).fill(0);
+      const compIdx = BUNDLE_COMPRESSIONS.indexOf(request.compression ?? 'none');
+      const langIdx = PROGRAM_LANGUAGES.indexOf(request.entrypointLanguage ?? 'none');
+      const nameView = scratch.view(encoder.encode(request.name ?? ''));
+      const baseUriView = scratch.view(encoder.encode(request.baseUri ?? ''));
+      const epView = scratch.view(encoder.encode(request.entrypointUri ?? ''));
+      reqWords[rfw.compression] = compIdx >= 0 ? compIdx : 0;
+      reqWords[rfw.name] = nameView[0];
+      reqWords[rfw.name + 1] = nameView[1];
+      reqWords[rfw.base_uri] = baseUriView[0];
+      reqWords[rfw.base_uri + 1] = baseUriView[1];
+      reqWords[rfw.entrypoint_uri] = epView[0];
+      reqWords[rfw.entrypoint_uri + 1] = epView[1];
+      reqWords[rfw.entrypoint_language] = langIdx >= 0 ? langIdx : 0;
+      reqWords[rfw.entries] = entriesAddr;
+      reqWords[rfw.entry_count] = request.entries.length;
+      const reqAddr = scratch.words(reqWords);
+      const status = exports.sxml_javascript_bundle_write(state.address, reqAddr);
+      if (status !== status_ok) {
+        throw this.failure();
+      }
+      return this.outputBytes();
     } finally {
       scratch.release();
     }
@@ -3245,6 +3531,73 @@ export class Value {
     if (this.handle !== 0) {
       this.processor.releaseHandle(this, 'value', this.handle);
       this.handle = 0;
+    }
+  }
+}
+
+/** An immutable multi-language SXML application bundle opened from `.tar` or `.tar.gz`. */
+export class Bundle {
+  readonly info: BundleInfo;
+  readonly entries: readonly BundleEntryInfo[];
+  private readonly module: Sxml;
+  private handle: number;
+  private readonly uriIndex: Map<string, number>;
+  private readonly payloadViews: ReadonlyArray<readonly [number, number] | null>;
+
+  /** @internal */
+  constructor(
+    module: Sxml,
+    address: number,
+    info: BundleInfo,
+    entries: BundleEntryInfo[],
+    payloadViews: Array<readonly [number, number] | null>,
+  ) {
+    this.module = module;
+    this.handle = address;
+    this.info = Object.freeze({ ...info });
+    this.entries = Object.freeze(entries.map((entry) => Object.freeze({ ...entry })));
+    this.payloadViews = payloadViews;
+    this.uriIndex = new Map<string, number>();
+    for (let index = 0; index < entries.length; index += 1) {
+      this.uriIndex.set(entries[index]!.uri, index);
+    }
+    module.registerBundle(this, address);
+  }
+
+  /** @internal The native bundle handle, checked usable. */
+  address(): number {
+    if (this.handle === 0) {
+      throw disposed('bundle');
+    }
+    return this.handle;
+  }
+
+  /** Looks up a logical URI and returns its zero-based entry index, or `null` when absent. */
+  findUri(uri: string): number | null {
+    this.address();
+    return this.uriIndex.get(uri) ?? null;
+  }
+
+  /** Returns a copy of the loaded payload bytes for an entry index or logical URI. */
+  readEntry(indexOrUri: number | string): Uint8Array {
+    this.address();
+    const index = typeof indexOrUri === 'string' ? this.uriIndex.get(indexOrUri) : indexOrUri;
+    if (index === undefined || index < 0 || index >= this.payloadViews.length) {
+      throw new RangeError(`sxml: bundle entry not found: ${String(indexOrUri)}`);
+    }
+    const view = this.payloadViews[index];
+    if (view === null || view === undefined) {
+      throw new Error(`sxml: bundle entry ${index} was not loaded (opened in inspect-only mode)`);
+    }
+    return this.module.bytes().slice(view[0], view[0] + view[1]);
+  }
+
+  dispose(): void {
+    if (this.handle !== 0) {
+      const address = this.handle;
+      this.handle = 0;
+      this.module.unregisterBundle(this);
+      this.module.exports.sxml_javascript_bundle_destroy(address);
     }
   }
 }

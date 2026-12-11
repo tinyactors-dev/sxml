@@ -63,6 +63,7 @@ try {
     { out: 'schema.h.json', args: ['include/sxml/schema.h', 'sxml_', 'include'] },
     { out: 'exi.h.json', args: ['include/sxml/exi.h', 'sxml_', 'include'] },
     { out: 'program.h.json', args: ['include/sxml/program.h', 'sxml_', 'include'] },
+    { out: 'bundle.h.json', args: ['include/sxml/bundle.h', 'sxml_', 'include'] },
     { out: 'sxml_javascript.api.json', args: ['bindings/javascript/sxml_javascript.h', 'sxml_javascript_', 'include', 'bindings/host', '--layouts'] },
   ];
 
@@ -83,6 +84,7 @@ try {
     jsonPaths['schema.h.json'],
     jsonPaths['exi.h.json'],
     jsonPaths['program.h.json'],
+    jsonPaths['bundle.h.json'],
   ].join(' ');
 
   const lintOut = run(sxmlBin, [

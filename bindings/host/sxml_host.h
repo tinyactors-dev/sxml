@@ -826,3 +826,93 @@ sxml_host_schematron *sxml_host_schematron_load(sxml_host_processor *processor,
    processor's output (or output writer). Returns the status. */
 uint32_t sxml_host_schematron_disassemble(sxml_host_schematron *schematron,
                                           const sxml_host_disassemble_request *request);
+
+/* --------------------------------------------------- Application bundles */
+
+typedef struct sxml_host_bundle sxml_host_bundle;
+
+typedef struct sxml_host_bundle_open_options {
+    /* Nonzero reads ONLY sxml-bundle.xml without inflating or loading payloads. */
+    uint32_t inspect_only;
+    /* Maximum total uncompressed bytes; 0 uses the library default (256 MiB). */
+    uint32_t maximum_uncompressed_byte_count;
+} sxml_host_bundle_open_options;
+
+typedef struct sxml_host_bundle_info {
+    sxml_byte_view name;
+    sxml_byte_view base_uri;
+    sxml_byte_view entrypoint_uri;
+    uint32_t entrypoint_language;
+    uint32_t required_optional_features_mask;
+    uint32_t format_version;
+    uint32_t entry_count;
+    uint32_t is_compressed;
+} sxml_host_bundle_info;
+
+typedef struct sxml_host_bundle_entry_info {
+    sxml_byte_view path;
+    sxml_byte_view uri;
+    sxml_byte_view media_type;
+    sxml_byte_view phase;
+    uint32_t kind;
+    uint32_t encoding;
+    uint32_t byte_count;
+    uint32_t is_loaded;
+} sxml_host_bundle_entry_info;
+
+typedef struct sxml_host_bundle_write_entry {
+    sxml_byte_view path;
+    sxml_byte_view uri;
+    sxml_byte_view media_type;
+    sxml_byte_view phase;
+    uint32_t kind;
+    uint32_t encoding;
+    sxml_byte_view content;
+} sxml_host_bundle_write_entry;
+
+typedef struct sxml_host_bundle_write_request {
+    uint32_t compression;
+    sxml_byte_view name;
+    sxml_byte_view base_uri;
+    sxml_byte_view entrypoint_uri;
+    uint32_t entrypoint_language;
+    const sxml_host_bundle_write_entry *entries;
+    size_t entry_count;
+} sxml_host_bundle_write_request;
+
+/* Opens or inspects a .tar or .tar.gz bundle archive into *bundle.
+   archive is copied when needed, so the caller may release it after the call.
+   Returns sxml_status. */
+uint32_t sxml_host_bundle_open(const sxml_byte_view *archive,
+                               const sxml_host_bundle_open_options *options,
+                               sxml_host_bundle **bundle);
+
+/* Releases bundle and all owned memory. NULL does nothing. */
+void sxml_host_bundle_destroy(sxml_host_bundle *bundle);
+
+/* Writes bundle metadata (views borrowed from bundle) into *info. */
+uint32_t sxml_host_bundle_get_info(const sxml_host_bundle *bundle,
+                                   sxml_host_bundle_info *info);
+
+/* Writes metadata for entry_index (views borrowed from bundle) into *entry. */
+uint32_t sxml_host_bundle_get_entry(const sxml_host_bundle *bundle, uint32_t entry_index,
+                                    sxml_host_bundle_entry_info *entry);
+
+/* Looks up logical URI in bundle and writes its index to *entry_index. */
+uint32_t sxml_host_bundle_find_uri(const sxml_host_bundle *bundle, const sxml_byte_view *uri,
+                                   uint32_t *entry_index);
+
+/* Writes the borrowed payload bytes of entry_index into *bytes. */
+uint32_t sxml_host_bundle_read_entry(const sxml_host_bundle *bundle, uint32_t entry_index,
+                                     sxml_byte_view *bytes);
+
+/* Mounts bundle as processor's primary resource resolver (falling through to
+   processor's user resolver), or unmounts when bundle is NULL. bundle must
+   outlive being mounted. Returns sxml_status. */
+uint32_t sxml_host_processor_mount_bundle(sxml_host_processor *processor,
+                                          const sxml_host_bundle *bundle);
+
+/* Streams a .tar or .tar.gz bundle archive into processor's output (or
+   output writer). Returns sxml_status. */
+uint32_t sxml_host_bundle_write(sxml_host_processor *processor,
+                                const sxml_host_bundle_write_request *request);

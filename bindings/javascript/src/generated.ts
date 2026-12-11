@@ -134,6 +134,62 @@ export const PROGRAM_DISASSEMBLY_FORMATS: readonly ProgramDisassemblyFormat[] = 
   'xml',
 ];
 
+/** Logical role of a bundle entry (sxml_bundle_entry_kind). */
+export type BundleEntryKind =
+  | 'none'
+  | 'xpath'
+  | 'xquery'
+  | 'xslt'
+  | 'schematron'
+  | 'xml'
+  | 'json'
+  | 'text'
+  | 'binary'
+  | 'schema'
+  | 'ixml'
+  | 'timezone-data'
+  | 'collation-data'
+  | 'locale-data';
+
+export const BUNDLE_ENTRY_KINDS: readonly BundleEntryKind[] = [
+  'none',
+  'xpath',
+  'xquery',
+  'xslt',
+  'schematron',
+  'xml',
+  'json',
+  'text',
+  'binary',
+  'schema',
+  'ixml',
+  'timezone-data',
+  'collation-data',
+  'locale-data',
+];
+
+/** Payload encoding of a bundle entry (sxml_bundle_entry_encoding). */
+export type BundleEntryEncoding =
+  | 'raw'
+  | 'sxmlc'
+  | 'exi';
+
+export const BUNDLE_ENTRY_ENCODINGS: readonly BundleEntryEncoding[] = [
+  'raw',
+  'sxmlc',
+  'exi',
+];
+
+/** Outer archive compression when writing a bundle (sxml_bundle_compression). */
+export type BundleCompression =
+  | 'none'
+  | 'gzip';
+
+export const BUNDLE_COMPRESSIONS: readonly BundleCompression[] = [
+  'none',
+  'gzip',
+];
+
 export const SXML_STATUS = {
   OK: 0,
   INVALID_ARGUMENT: 1,
@@ -336,6 +392,68 @@ export const WASM32_LAYOUT = {
     fieldWords: {
       variables: 0,
       variable_count: 1,
+    },
+  },
+  sxml_host_bundle_open_options: {
+    bytes: 8,
+    words: 2,
+    fieldWords: {
+      inspect_only: 0,
+      maximum_uncompressed_byte_count: 1,
+    },
+  },
+  sxml_host_bundle_info: {
+    bytes: 44,
+    words: 11,
+    fieldWords: {
+      name: 0,
+      base_uri: 2,
+      entrypoint_uri: 4,
+      entrypoint_language: 6,
+      required_optional_features_mask: 7,
+      format_version: 8,
+      entry_count: 9,
+      is_compressed: 10,
+    },
+  },
+  sxml_host_bundle_entry_info: {
+    bytes: 48,
+    words: 12,
+    fieldWords: {
+      path: 0,
+      uri: 2,
+      media_type: 4,
+      phase: 6,
+      kind: 8,
+      encoding: 9,
+      byte_count: 10,
+      is_loaded: 11,
+    },
+  },
+  sxml_host_bundle_write_entry: {
+    bytes: 48,
+    words: 12,
+    fieldWords: {
+      path: 0,
+      uri: 2,
+      media_type: 4,
+      phase: 6,
+      kind: 8,
+      encoding: 9,
+      content: 10,
+    },
+  },
+  sxml_host_bundle_write_request: {
+    bytes: 40,
+    words: 10,
+    fieldWords: {
+      compression: 0,
+      name: 1,
+      base_uri: 3,
+      entrypoint_uri: 5,
+      entrypoint_language: 7,
+      entries: 8,
+      entry_count: 9,
     },
   },
   sxml_javascript_processor_request: {

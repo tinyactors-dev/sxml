@@ -616,5 +616,101 @@ val fullSuites = listOf(
                 closeChecked(compiler)
             }
         }
+
+        test("application bundles: .tar.gz with SXMLC XQuery, XSLT, and EXI data") {
+            val features = Sxml.features
+            if ("xslt-transform" in features && "exi" in features) {
+                val builder = Processor()
+                val runner = Processor()
+                try {
+                    val xslt = builder.compileStylesheet(
+                        """
+                        <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+                          <xsl:output method="xml" omit-xml-declaration="yes"/>
+                          <xsl:template match="order"><invoice total="{@total}"/></xsl:template>
+                        </xsl:stylesheet>
+                        """.trimIndent(),
+                    )
+                    val xsltBytes = xslt.save()
+
+                    val xquery = builder.compileQuery(
+                        """
+                        declare namespace output = "http://www.w3.org/2010/xslt-xquery-serialization";
+                        declare option output:omit-xml-declaration "yes";
+                        let ${'$'}doc := doc('urn:app:data/order.xml')
+                        let ${'$'}res := transform(map {
+                          'stylesheet-location': 'urn:app:xslt/invoice.xsl',
+                          'source-node': ${'$'}doc
+                        })
+                        return ${'$'}res?output
+                        """.trimIndent(),
+                    )
+                    val xqueryBytes = xquery.save()
+
+                    val orderExi = builder.encodeExi(
+                        builder.parse("<order total=\"42\"/>"),
+                        ExiEncodeOptions(cookie = true),
+                    )
+                    val archive = builder.writeBundle(
+                        BundleWriteRequest(
+                            compression = BundleCompression.GZIP,
+                            name = "kotlin-invoice-app",
+                            baseUri = "urn:app:",
+                            entrypointUri = "urn:app:main.xq",
+                            entrypointLanguage = ProgramLanguage.XQUERY,
+                            entries = listOf(
+                                BundleWriteEntry(
+                                    path = "main.sxmlc",
+                                    uri = "urn:app:main.xq",
+                                    kind = BundleEntryKind.XQUERY,
+                                    encoding = BundleEntryEncoding.SXMLC,
+                                    content = xqueryBytes,
+                                ),
+                                BundleWriteEntry(
+                                    path = "xslt/invoice.sxmlc",
+                                    uri = "urn:app:xslt/invoice.xsl",
+                                    kind = BundleEntryKind.XSLT,
+                                    encoding = BundleEntryEncoding.SXMLC,
+                                    content = xsltBytes,
+                                ),
+                                BundleWriteEntry(
+                                    path = "data/order.exi",
+                                    uri = "urn:app:data/order.xml",
+                                    kind = BundleEntryKind.XML,
+                                    encoding = BundleEntryEncoding.EXI,
+                                    mediaType = "application/exi",
+                                    content = orderExi,
+                                ),
+                            ),
+                        ),
+                    )
+                    assertTrue(archive.size > 2)
+                    assertEquals(0x1F.toByte(), archive[0])
+                    assertEquals(0x8B.toByte(), archive[1])
+
+                    Sxml.inspectBundle(archive).use { inspected ->
+                        assertEquals("kotlin-invoice-app", inspected.info.name)
+                        assertEquals("urn:app:main.xq", inspected.info.entrypointUri)
+                        assertEquals(ProgramLanguage.XQUERY, inspected.info.entrypointLanguage)
+                        assertEquals(true, inspected.info.isCompressed)
+                        assertEquals(3, inspected.entries.size)
+                        assertEquals(false, inspected.entries[0].isLoaded)
+                    }
+
+                    Sxml.openBundle(archive).use { bundle ->
+                        assertEquals(0, bundle.findUri("urn:app:main.xq"))
+                        assertEquals(true, bundle.entries[0].isLoaded)
+                        runner.mountBundle(bundle)
+                        val loadedMain = runner.loadQuery(bundle.readEntry("urn:app:main.xq"))
+                        val output = loadedMain.evaluate().use { loadedMain.serialize(it) }
+                        assertEquals("<invoice total=\"42\"/>", output)
+                        runner.mountBundle(null)
+                    }
+                } finally {
+                    closeChecked(runner)
+                    closeChecked(builder)
+                }
+            }
+        }
     },
 )

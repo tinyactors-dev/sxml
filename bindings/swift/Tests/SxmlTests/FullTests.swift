@@ -722,4 +722,66 @@ struct FullMemoryTests {
         #expect(disasmChunkCount >= 2)
         #expect(String(decoding: streamedDisasm, as: UTF8.self) == (try loadedSchematron.disassemble(DisassembleOptions(format: .xml))))
     }
+
+    @Test("Application bundle: write, inspect, open, mount, and execute multi-language app")
+    func applicationBundleRoundTrip() throws {
+        let compiler = try Processor()
+        let sheet = try compiler.compileStylesheet(
+            """
+            <xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+              <xsl:template match="/order"><out><xsl:value-of select="@id"/>:<xsl:value-of select="sum(item/@price)"/></out></xsl:template>
+            </xsl:stylesheet>
+            """)
+        let xslBytes = try sheet.save()
+
+        let mainQuery = try compiler.compileQuery(
+            """
+            let $doc := fn:doc('sxml-bundle://orders/data/order.xml')
+            let $fmt := fn:transform(map {
+              'stylesheet-location': 'sxml-bundle://orders/format.xsl',
+              'source-node': $doc
+            })?output
+            let $rates := fn:json-doc('sxml-bundle://orders/data/rates.json')
+            return string($fmt) || '|TAX=' || $rates?tax
+            """)
+        let xqBytes = try mainQuery.save()
+
+        let orderDoc = try compiler.parse("<order id='42'><item price='30'/><item price='70'/></order>")
+        let orderExi = try compiler.encodeExi(
+            orderDoc, options: ExiOptions(includeCookie: true, includeOptions: true))
+
+        let archive = try compiler.writeBundle(SxmlBundleWriteRequest(
+            compression: .gzip,
+            name: "orders",
+            baseURI: "sxml-bundle://orders/",
+            entrypointURI: "main.xq",
+            entrypointLanguage: .xquery,
+            entries: [
+                SxmlBundleWriteEntry(path: "programs/main.sxmlc", uri: "main.xq", kind: .xquery, encoding: .sxmlc, content: xqBytes),
+                SxmlBundleWriteEntry(path: "programs/format.sxmlc", uri: "format.xsl", kind: .xslt, encoding: .sxmlc, content: xslBytes),
+                SxmlBundleWriteEntry(path: "data/order.exi", uri: "data/order.xml", kind: .xml, encoding: .exi, content: orderExi),
+                SxmlBundleWriteEntry(path: "data/rates.json", uri: "data/rates.json", kind: .json, encoding: .raw, text: "{\"tax\":0.19}"),
+            ]))
+        #expect(archive.count > 16)
+        #expect(archive[0] == 0x1F && archive[1] == 0x8B)
+
+        let inspected = try Sxml.inspectBundle(archive)
+        #expect(inspected.info.name == "orders")
+        #expect(inspected.info.isCompressed == true)
+        #expect(inspected.info.entrypointURI == "sxml-bundle://orders/main.xq")
+        #expect(inspected.info.entrypointLanguage == .xquery)
+        #expect(inspected.entries.count == 4)
+        #expect(inspected.entries[0].isLoaded == false)
+        #expect(throws: SxmlError.self) { _ = try inspected.readEntry(at: 0) }
+
+        let bundle = try Sxml.openBundle(archive)
+        #expect(bundle.findURI("sxml-bundle://orders/main.xq") == 0)
+
+        let runtime = try Processor()
+        try runtime.mountBundle(bundle)
+        let loaded = try runtime.loadQuery(bundle.readEntry(uri: bundle.info.entrypointURI))
+        let result = try loaded.evaluate()
+        #expect(try result.serialize() == "\"42:100|TAX=0.19\"")
+        try runtime.mountBundle(nil)
+    }
 }

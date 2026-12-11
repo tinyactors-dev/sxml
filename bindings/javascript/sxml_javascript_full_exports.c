@@ -172,3 +172,51 @@ uint32_t sxml_javascript_schematron_disassemble(sxml_host_schematron *schematron
                                                 const sxml_host_disassemble_request *request) {
     return sxml_host_schematron_disassemble(schematron, request);
 }
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_bundle_open")
+uint32_t sxml_javascript_bundle_open(const sxml_byte_view *archive,
+                                     const sxml_host_bundle_open_options *options,
+                                     sxml_host_bundle **bundle) {
+    return sxml_host_bundle_open(archive, options, bundle);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_bundle_destroy")
+void sxml_javascript_bundle_destroy(sxml_host_bundle *bundle) {
+    sxml_host_bundle_destroy(bundle);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_bundle_get_info")
+uint32_t sxml_javascript_bundle_get_info(const sxml_host_bundle *bundle,
+                                         sxml_host_bundle_info *info) {
+    return sxml_host_bundle_get_info(bundle, info);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_bundle_get_entry")
+uint32_t sxml_javascript_bundle_get_entry(const sxml_host_bundle *bundle, uint32_t entry_index,
+                                          sxml_host_bundle_entry_info *entry) {
+    return sxml_host_bundle_get_entry(bundle, entry_index, entry);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_bundle_find_uri")
+uint32_t sxml_javascript_bundle_find_uri(const sxml_host_bundle *bundle, const sxml_byte_view *uri,
+                                         uint32_t *entry_index) {
+    return sxml_host_bundle_find_uri(bundle, uri, entry_index);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_bundle_read_entry")
+uint32_t sxml_javascript_bundle_read_entry(const sxml_host_bundle *bundle, uint32_t entry_index,
+                                           sxml_byte_view *bytes) {
+    return sxml_host_bundle_read_entry(bundle, entry_index, bytes);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_processor_mount_bundle")
+uint32_t sxml_javascript_processor_mount_bundle(sxml_host_processor *processor,
+                                                const sxml_host_bundle *bundle) {
+    return sxml_host_processor_mount_bundle(processor, bundle);
+}
+
+SXML_JAVASCRIPT_EXPORT("sxml_javascript_bundle_write")
+uint32_t sxml_javascript_bundle_write(sxml_host_processor *processor,
+                                      const sxml_host_bundle_write_request *request) {
+    return sxml_host_bundle_write(processor, request);
+}

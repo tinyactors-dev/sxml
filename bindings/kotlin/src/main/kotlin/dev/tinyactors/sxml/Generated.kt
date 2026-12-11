@@ -126,6 +126,42 @@ enum class ProgramDisassemblyFormat {
     XML,
 }
 
+/** Logical role of a bundle entry: `sxml_bundle_entry_kind` in order. */
+enum class BundleEntryKind {
+    NONE,
+    XPATH,
+    XQUERY,
+    XSLT,
+    SCHEMATRON,
+    XML,
+    JSON,
+    TEXT,
+    BINARY,
+    SCHEMA,
+    IXML,
+    TIMEZONE_DATA,
+    COLLATION_DATA,
+    LOCALE_DATA,
+    ;
+
+    internal companion object {
+        fun of(number: Int): BundleEntryKind = entries.getOrElse(number) { NONE }
+    }
+}
+
+/** Payload encoding of a bundle entry: `sxml_bundle_entry_encoding` in order. */
+enum class BundleEntryEncoding {
+    RAW,
+    SXMLC,
+    EXI,
+}
+
+/** Outer archive compression when writing a bundle: `sxml_bundle_compression` in order. */
+enum class BundleCompression {
+    NONE,
+    GZIP,
+}
+
 /** Values of `sxml_host_side_result_kind`. */
 internal object SideResultKind {
     const val UPDATED_TREE = 0

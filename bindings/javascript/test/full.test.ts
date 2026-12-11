@@ -812,4 +812,79 @@ describe('Schematron', () => {
       });
     });
   });
+
+  test('application bundle: write, inspect, open, mount, and execute multi-language app', () => {
+    withProcessor((compiler) => {
+      const sheet = compiler.compileStylesheet(
+        `<xsl:stylesheet version="3.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+           <xsl:template match="/order"><out><xsl:value-of select="@id"/>:<xsl:value-of select="sum(item/@price)"/></out></xsl:template>
+         </xsl:stylesheet>`,
+      );
+      const xslBytes = sheet.save();
+      sheet.dispose();
+
+      const mainQuery = compiler.compileQuery(
+        `let $doc := fn:doc('sxml-bundle://orders/data/order.xml')
+         let $fmt := fn:transform(map {
+           'stylesheet-location': 'sxml-bundle://orders/format.xsl',
+           'source-node': $doc
+         })?output
+         let $rates := fn:json-doc('sxml-bundle://orders/data/rates.json')
+         return string($fmt) || '|TAX=' || $rates?tax`,
+      );
+      const xqBytes = mainQuery.save();
+      mainQuery.dispose();
+
+      const orderDoc = compiler.parse('<order id="42"><item price="30"/><item price="70"/></order>');
+      const orderExi = compiler.encodeExi(orderDoc, { includeCookie: true, includeOptions: true });
+      orderDoc.dispose();
+
+      const archive = compiler.writeBundle({
+        compression: 'gzip',
+        name: 'orders',
+        baseUri: 'sxml-bundle://orders/',
+        entrypointUri: 'main.xq',
+        entrypointLanguage: 'xquery',
+        entries: [
+          { path: 'programs/main.sxmlc', uri: 'main.xq', kind: 'xquery', encoding: 'sxmlc', content: xqBytes },
+          { path: 'programs/format.sxmlc', uri: 'format.xsl', kind: 'xslt', encoding: 'sxmlc', content: xslBytes },
+          { path: 'data/order.exi', uri: 'data/order.xml', kind: 'xml', encoding: 'exi', content: orderExi },
+          { path: 'data/rates.json', uri: 'data/rates.json', kind: 'json', encoding: 'raw', content: '{"tax":0.19}' },
+        ],
+      });
+      assert.equal(archive[0], 0x1f);
+      assert.equal(archive[1], 0x8b);
+
+      // Inspect without loading payloads.
+      const inspected = sxml.inspectBundle(archive);
+      try {
+        assert.equal(inspected.info.name, 'orders');
+        assert.equal(inspected.info.isCompressed, true);
+        assert.equal(inspected.info.entrypointUri, 'sxml-bundle://orders/main.xq');
+        assert.equal(inspected.info.entrypointLanguage, 'xquery');
+        assert.equal(inspected.entries.length, 4);
+        assert.equal(inspected.entries[0]?.isLoaded, false);
+        assert.throws(() => inspected.readEntry(0));
+      } finally {
+        inspected.dispose();
+      }
+
+      // Open fully, mount on a fresh processor, load entrypoint .sxmlc, and execute!
+      const bundle = sxml.openBundle(archive);
+      try {
+        assert.equal(bundle.findUri('sxml-bundle://orders/main.xq'), 0);
+        withProcessor((runtime) => {
+          runtime.mountBundle(bundle);
+          const loaded = runtime.loadQuery(bundle.readEntry(bundle.info.entrypointUri));
+          const result = loaded.evaluate();
+          assert.equal(result.serialize(), '"42:100|TAX=0.19"');
+          result.dispose();
+          loaded.dispose();
+          runtime.mountBundle(null);
+        });
+      } finally {
+        bundle.dispose();
+      }
+    });
+  });
 });

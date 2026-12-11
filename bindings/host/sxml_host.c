@@ -84,6 +84,18 @@ struct sxml_host_expression {
 static sxml_status sxml_host_resolve(void *state, const sxml_resource_request *request,
                                      sxml_resource *resource) {
     sxml_host_processor *processor = state;
+    if (processor->bundle_resolver != NULL) {
+        const sxml_resource_resolver bundle_resolver =
+            sxml_bundle_resolver_as_resource_resolver(processor->bundle_resolver);
+        const sxml_status bundle_status =
+            bundle_resolver.operations->resolve(bundle_resolver.state, request, resource);
+        if (bundle_status != SXML_STATUS_OK) {
+            return bundle_status;
+        }
+        if (resource->resource_form != SXML_RESOURCE_FORM_NONE) {
+            return SXML_STATUS_OK;
+        }
+    }
     const sxml_host_resource_request host_request = {
         .resource_kind = (uint32_t)request->resource_kind,
         .uri_reference = request->uri_reference,
@@ -115,6 +127,16 @@ static sxml_status sxml_host_resolve(void *state, const sxml_resource_request *r
 
 static void sxml_host_release_resource(void *state, const sxml_resource *resource) {
     sxml_host_processor *processor = state;
+    if (processor->bundle_resolver != NULL &&
+        (resource->resource_form == SXML_RESOURCE_FORM_COLLECTION_MEMBERS ||
+         resource->resource_uri.byte_count > 0U)) {
+        const sxml_resource_resolver bundle_resolver =
+            sxml_bundle_resolver_as_resource_resolver(processor->bundle_resolver);
+        if (bundle_resolver.operations->release != NULL) {
+            bundle_resolver.operations->release(bundle_resolver.state, resource);
+        }
+        return;
+    }
     if (resource->resource_form == SXML_RESOURCE_FORM_BYTES) {
         sxml_allocator_release(processor->allocator, (void *)resource->content.bytes);
     } else if (resource->resource_form == SXML_RESOURCE_FORM_BYTE_READER) {
@@ -284,6 +306,7 @@ uint32_t sxml_host_processor_destroy(sxml_host_processor *processor) {
     sxml_serialization_parameter_reader_destroy(processor->parameter_reader);
     sxml_output_buffer_destroy(processor->output_buffer);
     sxml_processor_destroy(processor->processor);
+    sxml_bundle_resolver_destroy(processor->bundle_resolver);
     const uint32_t leaked_allocation_count = sxml_host_live_allocation_count(processor);
     sxml_counting_allocator_destroy(processor->counting_allocator);
     sxml_allocator_release(sxml_default_allocator(), processor);

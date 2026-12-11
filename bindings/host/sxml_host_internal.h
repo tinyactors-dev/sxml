@@ -14,6 +14,7 @@
  */
 #include "sxml_host.h"
 
+#include "sxml/bundle.h"
 #include "sxml/memory.h"
 #include "sxml/name.h"
 #include "sxml/processor.h"
@@ -40,6 +41,8 @@ struct sxml_host_processor {
     sxml_serialization_parameter_reader *parameter_reader;
     /* The host's resolver, asked by the processor's resource resolver. */
     sxml_host_resolver resolver;
+    /* Optional mounted application bundle resolver, tried before resolver. */
+    sxml_bundle_resolver *bundle_resolver;
     /* Selected optional feature bitmask over sxml_host_features(). */
     uint32_t feature_mask;
     sxml_error_record error_record;
@@ -113,7 +116,7 @@ static void *sxml_host_allocate_bytes(sxml_allocator allocator, size_t byte_coun
 
 /* Wraps sequence, owned, in a value; releases it and returns NULL when out
    of memory. */
-static sxml_host_value *sxml_host_value_make(
+static inline sxml_host_value *sxml_host_value_make(
     sxml_host_processor *processor, sxml_sequence sequence) {
     sxml_host_value *value = sxml_host_allocate_bytes(
         processor->allocator, sizeof(sxml_host_value), alignof(sxml_host_value));

@@ -1040,6 +1040,18 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programSave(JNIEnv *envir
 JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_programDisassemble(JNIEnv *environment,
                                                                           jclass owner,
                                                                           jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleOpen(JNIEnv *environment,
+                                                                  jclass owner, jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleDestroy(JNIEnv *environment,
+                                                                     jclass owner, jlong handle);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleReadEntry(JNIEnv *environment,
+                                                                       jclass owner,
+                                                                       jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_processorMountBundle(JNIEnv *environment,
+                                                                            jclass owner,
+                                                                            jobject request);
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleWrite(JNIEnv *environment,
+                                                                   jclass owner, jobject request);
 /* NOLINTEND(readability-identifier-naming) */
 
 /* The JNI version the glue needs; JNI 1.6 is what Android supports. */
@@ -2663,5 +2675,457 @@ JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_release(JNIEnv *environme
     case SXML_KOTLIN_HANDLE_KIND_SCHEMATRON:
         sxml_host_schematron_destroy(target);
         break;
+    }
+}
+
+/* ------------------------------------------------------ Application bundles */
+
+static jbyteArray sxml_kotlin_new_byte_array(JNIEnv *environment, sxml_byte_view view) {
+    jbyteArray array = (*environment)->NewByteArray(environment, (jsize)view.byte_count);
+    if (array == NULL) {
+        return NULL;
+    }
+    if (view.byte_count > 0U && view.bytes != NULL) {
+        (*environment)->SetByteArrayRegion(environment, array, 0, (jsize)view.byte_count,
+                                           (const jbyte *)view.bytes);
+    }
+    return array;
+}
+
+typedef struct sxml_kotlin_array_slot {
+    jobjectArray array;
+    jsize slot;
+} sxml_kotlin_array_slot;
+
+static void sxml_kotlin_set_bytes_slot(JNIEnv *environment, sxml_kotlin_array_slot target,
+                                       sxml_byte_view view) {
+    jbyteArray bytes = sxml_kotlin_new_byte_array(environment, view);
+    if (bytes == NULL) {
+        return;
+    }
+    (*environment)->SetObjectArrayElement(environment, target.array, target.slot, bytes);
+    (*environment)->DeleteLocalRef(environment, bytes);
+}
+
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleOpen(JNIEnv *environment,
+                                                                  jclass owner, jobject request) {
+    (void)owner;
+    jclass cls = (*environment)->GetObjectClass(environment, request);
+    const jfieldID archive_field = (*environment)->GetFieldID(environment, cls, "archive", SXML_KOTLIN_BYTES);
+    const jfieldID inspect_field = (*environment)->GetFieldID(environment, cls, "inspectOnly", "Z");
+    const jfieldID max_bytes_field =
+        (*environment)->GetFieldID(environment, cls, "maximumUncompressedByteCount", "I");
+    const jfieldID handle_field = (*environment)->GetFieldID(environment, cls, "handle", "J");
+    const jfieldID status_field = (*environment)->GetFieldID(environment, cls, "status", "I");
+    const jfieldID name_field = (*environment)->GetFieldID(environment, cls, "name", SXML_KOTLIN_BYTES);
+    const jfieldID base_uri_field =
+        (*environment)->GetFieldID(environment, cls, "baseUri", SXML_KOTLIN_BYTES);
+    const jfieldID ep_uri_field =
+        (*environment)->GetFieldID(environment, cls, "entrypointUri", SXML_KOTLIN_BYTES);
+    const jfieldID ep_lang_field =
+        (*environment)->GetFieldID(environment, cls, "entrypointLanguage", "I");
+    const jfieldID feat_mask_field =
+        (*environment)->GetFieldID(environment, cls, "requiredOptionalFeaturesMask", "I");
+    const jfieldID fmt_ver_field = (*environment)->GetFieldID(environment, cls, "formatVersion", "I");
+    const jfieldID compressed_field = (*environment)->GetFieldID(environment, cls, "isCompressed", "Z");
+    const jfieldID paths_field =
+        (*environment)->GetFieldID(environment, cls, "entryPaths", "[" SXML_KOTLIN_BYTES);
+    const jfieldID uris_field =
+        (*environment)->GetFieldID(environment, cls, "entryUris", "[" SXML_KOTLIN_BYTES);
+    const jfieldID media_field =
+        (*environment)->GetFieldID(environment, cls, "entryMediaTypes", "[" SXML_KOTLIN_BYTES);
+    const jfieldID phases_field =
+        (*environment)->GetFieldID(environment, cls, "entryPhases", "[" SXML_KOTLIN_BYTES);
+    const jfieldID kinds_field = (*environment)->GetFieldID(environment, cls, "entryKinds", "[I");
+    const jfieldID encodings_field =
+        (*environment)->GetFieldID(environment, cls, "entryEncodings", "[I");
+    const jfieldID counts_field =
+        (*environment)->GetFieldID(environment, cls, "entryByteCounts", "[I");
+    const jfieldID loaded_field =
+        (*environment)->GetFieldID(environment, cls, "entryLoaded", "[Z");
+    (*environment)->DeleteLocalRef(environment, cls);
+    if (loaded_field == NULL) {
+        return;
+    }
+
+    jbyteArray archive = (*environment)->GetObjectField(environment, request, archive_field);
+    jbyte *raw = NULL;
+    size_t count = 0;
+    if (archive != NULL) {
+        count = (size_t)(*environment)->GetArrayLength(environment, archive);
+        if (count > 0U) {
+            raw = (*environment)->GetByteArrayElements(environment, archive, NULL);
+            if (raw == NULL) {
+                (*environment)->DeleteLocalRef(environment, archive);
+                return;
+            }
+        }
+    }
+    const sxml_byte_view view = {.bytes = (const uint8_t *)raw, .byte_count = count};
+    const sxml_host_bundle_open_options options = {
+        .inspect_only = (*environment)->GetBooleanField(environment, request, inspect_field) != JNI_FALSE
+                            ? 1U
+                            : 0U,
+        .maximum_uncompressed_byte_count =
+            (uint32_t)(*environment)->GetIntField(environment, request, max_bytes_field),
+    };
+    sxml_host_bundle *bundle = NULL;
+    const uint32_t status = sxml_host_bundle_open(&view, &options, &bundle);
+    if (raw != NULL) {
+        (*environment)->ReleaseByteArrayElements(environment, archive, raw, JNI_ABORT);
+    }
+    (*environment)->DeleteLocalRef(environment, archive);
+    (*environment)->SetIntField(environment, request, status_field, (jint)status);
+    if (status != SXML_STATUS_OK || bundle == NULL) {
+        return;
+    }
+
+    sxml_host_bundle_info info;
+    memset(&info, 0, sizeof info);
+    if (sxml_host_bundle_get_info(bundle, &info) != SXML_STATUS_OK) {
+        sxml_host_bundle_destroy(bundle);
+        (*environment)->SetIntField(environment, request, status_field,
+                                    (jint)SXML_STATUS_MALFORMED_INPUT);
+        return;
+    }
+    (*environment)->SetLongField(environment, request, handle_field, (jlong)(uintptr_t)bundle);
+    sxml_kotlin_set_bytes(environment, (sxml_kotlin_byte_field){.owner = request, .field = name_field},
+                          info.name);
+    sxml_kotlin_set_bytes(environment,
+                          (sxml_kotlin_byte_field){.owner = request, .field = base_uri_field},
+                          info.base_uri);
+    sxml_kotlin_set_bytes(environment,
+                          (sxml_kotlin_byte_field){.owner = request, .field = ep_uri_field},
+                          info.entrypoint_uri);
+    (*environment)->SetIntField(environment, request, ep_lang_field, (jint)info.entrypoint_language);
+    (*environment)->SetIntField(environment, request, feat_mask_field,
+                                (jint)info.required_optional_features_mask);
+    (*environment)->SetIntField(environment, request, fmt_ver_field, (jint)info.format_version);
+    (*environment)->SetBooleanField(environment, request, compressed_field,
+                                    info.is_compressed != 0U ? JNI_TRUE : JNI_FALSE);
+
+    jclass bytes_cls = (*environment)->FindClass(environment, SXML_KOTLIN_BYTES);
+    if (bytes_cls == NULL) {
+        return;
+    }
+    const jsize entry_count = (jsize)info.entry_count;
+    jobjectArray paths =
+        (*environment)->NewObjectArray(environment, entry_count, bytes_cls, NULL);
+    jobjectArray uris = (*environment)->NewObjectArray(environment, entry_count, bytes_cls, NULL);
+    jobjectArray media =
+        (*environment)->NewObjectArray(environment, entry_count, bytes_cls, NULL);
+    jobjectArray phases =
+        (*environment)->NewObjectArray(environment, entry_count, bytes_cls, NULL);
+    (*environment)->DeleteLocalRef(environment, bytes_cls);
+    jintArray kinds = (*environment)->NewIntArray(environment, entry_count);
+    jintArray encodings = (*environment)->NewIntArray(environment, entry_count);
+    jintArray byte_counts = (*environment)->NewIntArray(environment, entry_count);
+    jbooleanArray loaded = (*environment)->NewBooleanArray(environment, entry_count);
+    if (paths == NULL || uris == NULL || media == NULL || phases == NULL || kinds == NULL ||
+        encodings == NULL || byte_counts == NULL || loaded == NULL) {
+        return;
+    }
+    for (uint32_t index = 0; index < info.entry_count; index += 1U) {
+        sxml_host_bundle_entry_info entry;
+        memset(&entry, 0, sizeof entry);
+        if (sxml_host_bundle_get_entry(bundle, index, &entry) != SXML_STATUS_OK) {
+            continue;
+        }
+        sxml_kotlin_set_bytes_slot(
+            environment, (sxml_kotlin_array_slot){.array = paths, .slot = (jsize)index},
+            entry.path);
+        sxml_kotlin_set_bytes_slot(
+            environment, (sxml_kotlin_array_slot){.array = uris, .slot = (jsize)index},
+            entry.uri);
+        sxml_kotlin_set_bytes_slot(
+            environment, (sxml_kotlin_array_slot){.array = media, .slot = (jsize)index},
+            entry.media_type);
+        sxml_kotlin_set_bytes_slot(
+            environment, (sxml_kotlin_array_slot){.array = phases, .slot = (jsize)index},
+            entry.phase);
+        const jint entry_kind = (jint)entry.kind;
+        const jint entry_encoding = (jint)entry.encoding;
+        const jint entry_byte_count = (jint)entry.byte_count;
+        const jboolean entry_loaded = entry.is_loaded != 0U ? JNI_TRUE : JNI_FALSE;
+        (*environment)->SetIntArrayRegion(environment, kinds, (jsize)index, 1, &entry_kind);
+        (*environment)->SetIntArrayRegion(environment, encodings, (jsize)index, 1, &entry_encoding);
+        (*environment)->SetIntArrayRegion(environment, byte_counts, (jsize)index, 1,
+                                          &entry_byte_count);
+        (*environment)->SetBooleanArrayRegion(environment, loaded, (jsize)index, 1, &entry_loaded);
+    }
+    (*environment)->SetObjectField(environment, request, paths_field, paths);
+    (*environment)->SetObjectField(environment, request, uris_field, uris);
+    (*environment)->SetObjectField(environment, request, media_field, media);
+    (*environment)->SetObjectField(environment, request, phases_field, phases);
+    (*environment)->SetObjectField(environment, request, kinds_field, kinds);
+    (*environment)->SetObjectField(environment, request, encodings_field, encodings);
+    (*environment)->SetObjectField(environment, request, counts_field, byte_counts);
+    (*environment)->SetObjectField(environment, request, loaded_field, loaded);
+    (*environment)->DeleteLocalRef(environment, paths);
+    (*environment)->DeleteLocalRef(environment, uris);
+    (*environment)->DeleteLocalRef(environment, media);
+    (*environment)->DeleteLocalRef(environment, phases);
+    (*environment)->DeleteLocalRef(environment, kinds);
+    (*environment)->DeleteLocalRef(environment, encodings);
+    (*environment)->DeleteLocalRef(environment, byte_counts);
+    (*environment)->DeleteLocalRef(environment, loaded);
+}
+
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleDestroy(JNIEnv *environment,
+                                                                     jclass owner, jlong handle) {
+    (void)environment;
+    (void)owner;
+    sxml_host_bundle_destroy((sxml_host_bundle *)(uintptr_t)handle);
+}
+
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleReadEntry(JNIEnv *environment,
+                                                                       jclass owner,
+                                                                       jobject request) {
+    (void)owner;
+    jclass cls = (*environment)->GetObjectClass(environment, request);
+    const jfieldID handle_field = (*environment)->GetFieldID(environment, cls, "handle", "J");
+    const jfieldID index_field = (*environment)->GetFieldID(environment, cls, "entryIndex", "I");
+    const jfieldID status_field = (*environment)->GetFieldID(environment, cls, "status", "I");
+    const jfieldID bytes_field =
+        (*environment)->GetFieldID(environment, cls, "bytes", SXML_KOTLIN_BYTES);
+    (*environment)->DeleteLocalRef(environment, cls);
+    if (bytes_field == NULL) {
+        return;
+    }
+    const sxml_host_bundle *bundle =
+        (const sxml_host_bundle *)(uintptr_t)(*environment)->GetLongField(environment, request,
+                                                                          handle_field);
+    const uint32_t entry_index =
+        (uint32_t)(*environment)->GetIntField(environment, request, index_field);
+    sxml_byte_view view = {0};
+    const uint32_t status = sxml_host_bundle_read_entry(bundle, entry_index, &view);
+    (*environment)->SetIntField(environment, request, status_field, (jint)status);
+    if (status == SXML_STATUS_OK) {
+        sxml_kotlin_set_bytes(environment,
+                              (sxml_kotlin_byte_field){.owner = request, .field = bytes_field},
+                              view);
+    }
+}
+
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_processorMountBundle(JNIEnv *environment,
+                                                                            jclass owner,
+                                                                            jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    jclass cls = (*environment)->GetObjectClass(environment, request);
+    const jfieldID bundle_field = (*environment)->GetFieldID(environment, cls, "bundleHandle", "J");
+    const jfieldID status_field = (*environment)->GetFieldID(environment, cls, "status", "I");
+    (*environment)->DeleteLocalRef(environment, cls);
+    if (status_field == NULL) {
+        return;
+    }
+    const sxml_host_bundle *bundle =
+        (const sxml_host_bundle *)(uintptr_t)(*environment)->GetLongField(environment, request,
+                                                                          bundle_field);
+    const uint32_t status = sxml_host_processor_mount_bundle(glue->processor, bundle);
+    (*environment)->SetIntField(environment, request, status_field, (jint)status);
+    if (status != SXML_STATUS_OK) {
+        const sxml_kotlin_call call = {
+            .environment = environment, .glue = glue, .request = request};
+        sxml_kotlin_write_error(&call);
+    }
+}
+
+typedef struct sxml_kotlin_pinned_array {
+    jbyteArray object;
+    jbyte *elements;
+    sxml_byte_view view;
+} sxml_kotlin_pinned_array;
+
+static void sxml_kotlin_pin_bytes(JNIEnv *environment, jbyteArray object,
+                                  sxml_kotlin_pinned_array *pinned) {
+    memset(pinned, 0, sizeof *pinned);
+    if (object == NULL) {
+        return;
+    }
+    const size_t byte_count = (size_t)(*environment)->GetArrayLength(environment, object);
+    pinned->object = object;
+    if (byte_count > 0U) {
+        pinned->elements = (*environment)->GetByteArrayElements(environment, object, NULL);
+        if (pinned->elements != NULL) {
+            pinned->view = (sxml_byte_view){.bytes = (const uint8_t *)pinned->elements,
+                                            .byte_count = byte_count};
+        }
+    }
+}
+
+static void sxml_kotlin_unpin_bytes(JNIEnv *environment, sxml_kotlin_pinned_array *pinned) {
+    if (pinned->object != NULL) {
+        if (pinned->elements != NULL) {
+            (*environment)->ReleaseByteArrayElements(environment, pinned->object, pinned->elements,
+                                                     JNI_ABORT);
+        }
+        (*environment)->DeleteLocalRef(environment, pinned->object);
+    }
+}
+
+JNIEXPORT void JNICALL Java_dev_tinyactors_sxml_Native_bundleWrite(JNIEnv *environment,
+                                                                   jclass owner, jobject request) {
+    (void)owner;
+    sxml_kotlin_processor *glue = sxml_kotlin_glue_of(environment, request);
+    if (glue == NULL) {
+        return;
+    }
+    jclass cls = (*environment)->GetObjectClass(environment, request);
+    const jfieldID comp_field = (*environment)->GetFieldID(environment, cls, "compression", "I");
+    const jfieldID name_field = (*environment)->GetFieldID(environment, cls, "name", SXML_KOTLIN_BYTES);
+    const jfieldID base_field =
+        (*environment)->GetFieldID(environment, cls, "baseUri", SXML_KOTLIN_BYTES);
+    const jfieldID ep_uri_field =
+        (*environment)->GetFieldID(environment, cls, "entrypointUri", SXML_KOTLIN_BYTES);
+    const jfieldID ep_lang_field =
+        (*environment)->GetFieldID(environment, cls, "entrypointLanguage", "I");
+    const jfieldID paths_field =
+        (*environment)->GetFieldID(environment, cls, "entryPaths", "[" SXML_KOTLIN_BYTES);
+    const jfieldID uris_field =
+        (*environment)->GetFieldID(environment, cls, "entryUris", "[" SXML_KOTLIN_BYTES);
+    const jfieldID media_field =
+        (*environment)->GetFieldID(environment, cls, "entryMediaTypes", "[" SXML_KOTLIN_BYTES);
+    const jfieldID phases_field =
+        (*environment)->GetFieldID(environment, cls, "entryPhases", "[" SXML_KOTLIN_BYTES);
+    const jfieldID kinds_field = (*environment)->GetFieldID(environment, cls, "entryKinds", "[I");
+    const jfieldID encodings_field =
+        (*environment)->GetFieldID(environment, cls, "entryEncodings", "[I");
+    const jfieldID contents_field =
+        (*environment)->GetFieldID(environment, cls, "entryContents", "[" SXML_KOTLIN_BYTES);
+    const jfieldID output_field =
+        (*environment)->GetFieldID(environment, cls, "output", SXML_KOTLIN_BYTES);
+    (*environment)->DeleteLocalRef(environment, cls);
+    if (output_field == NULL) {
+        return;
+    }
+
+    sxml_kotlin_pinned_array name_pin;
+    sxml_kotlin_pinned_array base_pin;
+    sxml_kotlin_pinned_array ep_pin;
+    sxml_kotlin_pin_bytes(environment, (*environment)->GetObjectField(environment, request, name_field),
+                          &name_pin);
+    sxml_kotlin_pin_bytes(environment, (*environment)->GetObjectField(environment, request, base_field),
+                          &base_pin);
+    sxml_kotlin_pin_bytes(environment,
+                          (*environment)->GetObjectField(environment, request, ep_uri_field),
+                          &ep_pin);
+
+    jobjectArray paths = (*environment)->GetObjectField(environment, request, paths_field);
+    jobjectArray uris = (*environment)->GetObjectField(environment, request, uris_field);
+    jobjectArray media = (*environment)->GetObjectField(environment, request, media_field);
+    jobjectArray phases = (*environment)->GetObjectField(environment, request, phases_field);
+    jintArray kinds = (*environment)->GetObjectField(environment, request, kinds_field);
+    jintArray encodings = (*environment)->GetObjectField(environment, request, encodings_field);
+    jobjectArray contents = (*environment)->GetObjectField(environment, request, contents_field);
+
+    const size_t entry_count =
+        paths != NULL ? (size_t)(*environment)->GetArrayLength(environment, paths) : 0U;
+    sxml_host_bundle_write_entry *c_entries = NULL;
+    sxml_kotlin_pinned_array *entry_pins = NULL;
+    jint *kind_elements = NULL;
+    jint *encoding_elements = NULL;
+    if (entry_count > 0U) {
+        c_entries = sxml_host_allocate(glue->processor,
+                                       entry_count * sizeof(sxml_host_bundle_write_entry));
+        entry_pins = sxml_host_allocate(glue->processor,
+                                        entry_count * 5U * sizeof(sxml_kotlin_pinned_array));
+        kind_elements = (*environment)->GetIntArrayElements(environment, kinds, NULL);
+        encoding_elements = (*environment)->GetIntArrayElements(environment, encodings, NULL);
+        if (c_entries != NULL && entry_pins != NULL && kind_elements != NULL &&
+            encoding_elements != NULL) {
+            for (size_t index = 0; index < entry_count; index += 1U) {
+                sxml_kotlin_pinned_array *slot = &entry_pins[index * 5U];
+                sxml_kotlin_pin_bytes(
+                    environment, (*environment)->GetObjectArrayElement(environment, paths, (jsize)index),
+                    &slot[0]);
+                sxml_kotlin_pin_bytes(
+                    environment, (*environment)->GetObjectArrayElement(environment, uris, (jsize)index),
+                    &slot[1]);
+                sxml_kotlin_pin_bytes(
+                    environment, (*environment)->GetObjectArrayElement(environment, media, (jsize)index),
+                    &slot[2]);
+                sxml_kotlin_pin_bytes(
+                    environment, (*environment)->GetObjectArrayElement(environment, phases, (jsize)index),
+                    &slot[3]);
+                sxml_kotlin_pin_bytes(
+                    environment,
+                    (*environment)->GetObjectArrayElement(environment, contents, (jsize)index),
+                    &slot[4]);
+                c_entries[index] = (sxml_host_bundle_write_entry){
+                    .path = slot[0].view,
+                    .uri = slot[1].view,
+                    .media_type = slot[2].view,
+                    .phase = slot[3].view,
+                    .kind = (uint32_t)kind_elements[index],
+                    .encoding = (uint32_t)encoding_elements[index],
+                    .content = slot[4].view,
+                };
+            }
+        }
+    }
+
+    const sxml_host_bundle_write_request write_request = {
+        .compression = (uint32_t)(*environment)->GetIntField(environment, request, comp_field),
+        .name = name_pin.view,
+        .base_uri = base_pin.view,
+        .entrypoint_uri = ep_pin.view,
+        .entrypoint_language =
+            (uint32_t)(*environment)->GetIntField(environment, request, ep_lang_field),
+        .entries = c_entries,
+        .entry_count = entry_count,
+    };
+    const uint32_t status = sxml_host_bundle_write(glue->processor, &write_request);
+
+    if (entry_pins != NULL) {
+        for (size_t index = 0; index < entry_count * 5U; index += 1U) {
+            sxml_kotlin_unpin_bytes(environment, &entry_pins[index]);
+        }
+    }
+    if (kind_elements != NULL) {
+        (*environment)->ReleaseIntArrayElements(environment, kinds, kind_elements, JNI_ABORT);
+    }
+    if (encoding_elements != NULL) {
+        (*environment)->ReleaseIntArrayElements(environment, encodings, encoding_elements,
+                                                JNI_ABORT);
+    }
+    sxml_host_release(glue->processor, entry_pins);
+    sxml_host_release(glue->processor, c_entries);
+    if (paths != NULL) {
+        (*environment)->DeleteLocalRef(environment, paths);
+    }
+    if (uris != NULL) {
+        (*environment)->DeleteLocalRef(environment, uris);
+    }
+    if (media != NULL) {
+        (*environment)->DeleteLocalRef(environment, media);
+    }
+    if (phases != NULL) {
+        (*environment)->DeleteLocalRef(environment, phases);
+    }
+    if (kinds != NULL) {
+        (*environment)->DeleteLocalRef(environment, kinds);
+    }
+    if (encodings != NULL) {
+        (*environment)->DeleteLocalRef(environment, encodings);
+    }
+    if (contents != NULL) {
+        (*environment)->DeleteLocalRef(environment, contents);
+    }
+    sxml_kotlin_unpin_bytes(environment, &ep_pin);
+    sxml_kotlin_unpin_bytes(environment, &base_pin);
+    sxml_kotlin_unpin_bytes(environment, &name_pin);
+
+    if (status != SXML_STATUS_OK) {
+        const sxml_kotlin_call call = {
+            .environment = environment, .glue = glue, .request = request};
+        sxml_kotlin_write_error(&call);
+    } else {
+        sxml_kotlin_set_bytes(environment,
+                              (sxml_kotlin_byte_field){.owner = request, .field = output_field},
+                              *sxml_host_output_of(glue->processor));
     }
 }

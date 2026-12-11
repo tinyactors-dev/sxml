@@ -23,7 +23,8 @@ set(sxml_host_full_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/sxml_host_xslt.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sxml_host_schema.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sxml_host_schematron.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/sxml_host_exi.c")
+    "${CMAKE_CURRENT_SOURCE_DIR}/sxml_host_exi.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/sxml_host_bundle.c")
 set(SXML_HOST_FULL_SOURCES ${sxml_host_full_sources} PARENT_SCOPE)
 set(SXML_HOST_INCLUDE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" PARENT_SCOPE)
 

@@ -114,3 +114,34 @@ public enum ProgramDisassemblyFormat: UInt32, Sendable, CaseIterable {
     case xml = 2
 }
 
+/// Logical role of a bundle entry (`sxml_bundle_entry_kind`).
+public enum BundleEntryKind: String, Sendable, CaseIterable {
+    case none = "none"
+    case xpath = "xpath"
+    case xquery = "xquery"
+    case xslt = "xslt"
+    case schematron = "schematron"
+    case xml = "xml"
+    case json = "json"
+    case text = "text"
+    case binary = "binary"
+    case schema = "schema"
+    case ixml = "ixml"
+    case timezoneData = "timezone-data"
+    case collationData = "collation-data"
+    case localeData = "locale-data"
+}
+
+/// Payload encoding of a bundle entry (`sxml_bundle_entry_encoding`).
+public enum BundleEntryEncoding: String, Sendable, CaseIterable {
+    case raw = "raw"
+    case sxmlc = "sxmlc"
+    case exi = "exi"
+}
+
+/// Outer archive compression when writing a bundle (`sxml_bundle_compression`).
+public enum BundleCompression: UInt32, Sendable, CaseIterable {
+    case none = 0
+    case gzip = 1
+}
+

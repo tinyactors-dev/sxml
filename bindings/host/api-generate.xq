@@ -253,7 +253,12 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
     "sxml_host_schematron_description",
     "sxml_host_program_info",
     "sxml_host_disassemble_request",
-    "sxml_host_expression_description"
+    "sxml_host_expression_description",
+    "sxml_host_bundle_open_options",
+    "sxml_host_bundle_info",
+    "sxml_host_bundle_entry_info",
+    "sxml_host_bundle_write_entry",
+    "sxml_host_bundle_write_request"
   )
   let $layout-lines := (
     for $n in $wasm-structs return $layout-entry($host-wasm, $n),
@@ -304,6 +309,18 @@ declare function local:emit-typescript($api as element(api:api)) as xs:string {
     $union-type($enum("sxml_program_disassembly_format"), "ProgramDisassemblyFormat", "Output format of bytecode disassembly (sxml_program_disassembly_format).", ()),
     "",
     $label-array($enum("sxml_program_disassembly_format"), "PROGRAM_DISASSEMBLY_FORMATS", "ProgramDisassemblyFormat", ()),
+    "",
+    $union-type($enum("sxml_bundle_entry_kind"), "BundleEntryKind", "Logical role of a bundle entry (sxml_bundle_entry_kind).", ()),
+    "",
+    $label-array($enum("sxml_bundle_entry_kind"), "BUNDLE_ENTRY_KINDS", "BundleEntryKind", ()),
+    "",
+    $union-type($enum("sxml_bundle_entry_encoding"), "BundleEntryEncoding", "Payload encoding of a bundle entry (sxml_bundle_entry_encoding).", ()),
+    "",
+    $label-array($enum("sxml_bundle_entry_encoding"), "BUNDLE_ENTRY_ENCODINGS", "BundleEntryEncoding", ()),
+    "",
+    $union-type($enum("sxml_bundle_compression"), "BundleCompression", "Outer archive compression when writing a bundle (sxml_bundle_compression).", ()),
+    "",
+    $label-array($enum("sxml_bundle_compression"), "BUNDLE_COMPRESSIONS", "BundleCompression", ()),
     "",
     $const-object($enum("sxml_status"), "SXML_STATUS"),
     "",
@@ -392,6 +409,15 @@ declare function local:emit-kotlin($api as element(api:api)) as xs:string {
     "/** Output format of bytecode disassembly: `sxml_program_disassembly_format` in order. */",
     $kt-enum($enum("sxml_program_disassembly_format"), "ProgramDisassemblyFormat", ()),
     "",
+    "/** Logical role of a bundle entry: `sxml_bundle_entry_kind` in order. */",
+    $kt-enum($enum("sxml_bundle_entry_kind"), "BundleEntryKind", "NONE"),
+    "",
+    "/** Payload encoding of a bundle entry: `sxml_bundle_entry_encoding` in order. */",
+    $kt-enum($enum("sxml_bundle_entry_encoding"), "BundleEntryEncoding", ()),
+    "",
+    "/** Outer archive compression when writing a bundle: `sxml_bundle_compression` in order. */",
+    $kt-enum($enum("sxml_bundle_compression"), "BundleCompression", ()),
+    "",
     "/** Values of `sxml_host_side_result_kind`. */",
     "internal object SideResultKind {",
     $side-consts,
@@ -465,6 +491,27 @@ declare function local:emit-swift($api as element(api:api)) as xs:string {
   let $pdf-cases := string-join(
     for $c in $pdf/api:constant
     let $short := local:strip-prefix(string($c/@name), string($pdf/@strip-prefix))
+    return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
+    $nl
+  )
+  let $bek := $enum("sxml_bundle_entry_kind")
+  let $bek-cases := string-join(
+    for $c in $bek/api:constant
+    let $short := local:strip-prefix(string($c/@name), string($bek/@strip-prefix))
+    return "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
+    $nl
+  )
+  let $bee := $enum("sxml_bundle_entry_encoding")
+  let $bee-cases := string-join(
+    for $c in $bee/api:constant
+    let $short := local:strip-prefix(string($c/@name), string($bee/@strip-prefix))
+    return "    case " || local:camel-case($short, ()) || " = " || local:swift-string(string($c/@label)),
+    $nl
+  )
+  let $bc := $enum("sxml_bundle_compression")
+  let $bc-cases := string-join(
+    for $c in $bc/api:constant
+    let $short := local:strip-prefix(string($c/@name), string($bc/@strip-prefix))
     return "    case " || local:camel-case($short, ()) || " = " || string($c/@value),
     $nl
   )
@@ -542,6 +589,21 @@ declare function local:emit-swift($api as element(api:api)) as xs:string {
     "public enum ProgramDisassemblyFormat: UInt32, Sendable, CaseIterable {",
     $pdf-cases,
     "}",
+    "",
+    "/// Logical role of a bundle entry (`sxml_bundle_entry_kind`).",
+    "public enum BundleEntryKind: String, Sendable, CaseIterable {",
+    $bek-cases,
+    "}",
+    "",
+    "/// Payload encoding of a bundle entry (`sxml_bundle_entry_encoding`).",
+    "public enum BundleEntryEncoding: String, Sendable, CaseIterable {",
+    $bee-cases,
+    "}",
+    "",
+    "/// Outer archive compression when writing a bundle (`sxml_bundle_compression`).",
+    "public enum BundleCompression: UInt32, Sendable, CaseIterable {",
+    $bc-cases,
+    "}",
     ""
   ), $nl)
 };
@@ -554,5 +616,7 @@ return
     case "kotlin" return local:emit-kotlin($api)
     case "swift" return local:emit-swift($api)
     default return error(xs:QName("local:unknown-target"), "unknown api-generate target: " || $target)
+
+
 
 
