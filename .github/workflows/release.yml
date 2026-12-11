@@ -161,31 +161,10 @@ jobs:
     name: Build Apple Swift XCFramework for ${{ needs.find.outputs.version }}
     needs: [find, release]
     if: needs.find.outputs.version != ''
-    runs-on: macos-15
-    env:
-      VERSION: ${{ needs.find.outputs.version }}
-      GH_TOKEN: ${{ github.token }}
-      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.find.outputs.commit }}
-      - name: Install CMake and Ninja
-        run: brew install cmake ninja
-      - name: Build CSxmlHost XCFramework and Apple Swift package
-        run: tools/dist-swift.sh apple
-      - name: Attach Apple Swift archives and update SHA256SUMS
-        run: |
-          gh release upload "v$VERSION" --clobber \
-            build/dist/CSxmlHost-"$VERSION".xcframework.zip \
-            build/dist/CSxmlHost-"$VERSION".xcframework.zip.sha256 \
-            build/dist/sxml-swift-"$VERSION"-apple.zip
-          gh release download "v$VERSION" -p SHA256SUMS -O build/dist/SHA256SUMS.existing
-          (cd build/dist && shasum -a 256 \
-            CSxmlHost-"$VERSION".xcframework.zip \
-            sxml-swift-"$VERSION"-apple.zip) >> build/dist/SHA256SUMS.existing
-          LC_ALL=C sort -u -k2 build/dist/SHA256SUMS.existing > build/dist/SHA256SUMS
-          gh release upload "v$VERSION" --clobber build/dist/SHA256SUMS
+    uses: ./.github/workflows/swift-apple.yml
+    with:
+      version: ${{ needs.find.outputs.version }}
+      ref: ${{ needs.find.outputs.commit }}
 
   site:
     name: Publish the site of ${{ needs.find.outputs.version }}
