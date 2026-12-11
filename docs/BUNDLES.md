@@ -240,9 +240,9 @@ Because both hooks sit inside core's resolver intake, they work identically for
 
 ### CLI (`apps/sxml/`)
 
-- `sxml bundle --entry=URI=FILE... [-o app.fast] [--uncompressed] [--executable] [--exi] [--format=fast|c|c-app|exe] [--embed-sxml] [--sdk=DIR] [--cc=COMPILER] [--symbol=NAME]`
+- `sxml bundle [SOURCE]` — package a directory (reading `fast.xml` if present, or scanning files and deriving `fast://<name>/` and entrypoint `main.*`/`index.*`/lone program), a `fast.xml` manifest, a single source file, or explicit `--entry=URI=FILE` flags. Defaults output to `<name>.fast` (or `<name>.c` / `<name>` for `--format=c|c-app|exe`) when `SOURCE` is given. Supports `[--uncompressed] [--executable] [--exi] [--format=fast|c|c-app|exe] [--embed-sxml] [--sdk=DIR] [--cc=COMPILER] [--symbol=NAME] [-o FILE] [--force]`.
 - `sxml bundle inspect <app.fast> [--format=text|json|xml]`
-- `sxml run <app.fast> [input.xml] [--entry=URI]`
+- `sxml run <app.fast> [--entry=URI] [--param=NAME=VALUE]... [input.xml]`
 - `sxml <app.fast> [input.xml]` (implicit `run` when the first operand is a bundle file; enables `#!/usr/bin/env sxml`)
 
 ## Executable bundles

@@ -16,9 +16,12 @@ written; 4 for an internal error or an exceeded limit.
 
 Commands:
   help       Show help for the program or for one command
+  bundle     Package or inspect a multi-language SXML application bundle (.fast)
   check      Check that XML documents are well-formed
+  compile    Precompile or disassemble XPath, XQuery, XSLT or Schematron programs
   decode     Write an EXI stream as an XML document
   encode     Write an XML document as an EXI stream
+  run        Execute an entrypoint in an SXML application bundle (.fast)
   serialize  Parse an XML document and write it out again
   transform  Transform a document with an XSLT 4.0 stylesheet
   validate   Validate XML documents against an XSD 1.1 schema or Schematron rules

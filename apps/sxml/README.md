@@ -1103,6 +1103,101 @@ errors.sch:5:30: err:XPST0003: The text is not valid XPath 4.0 syntax (XPath 4.0
 ```
 
 
+## sxml compile
+
+Precompile an XPath 4.0 expression, XQuery 4.0 query, XSLT 4.0 stylesheet, or ISO Schematron schema into a portable bytecode image (`.sxmlc`), or disassemble an existing `.sxmlc` image.
+
+```
+sxml compile --language=LANGUAGE [--disassemble] [--format=FORMAT] [--output=FILE] [--force] [FILE]
+```
+
+| Option | Description |
+| --- | --- |
+| `-l`, `--language=LANGUAGE` | Source language: `xpath`, `xquery`, `xslt`, or `schematron` (inferred from file extension when omitted) |
+| `--expression=TEXT` | Compile inline expression/query text instead of reading `FILE` |
+| `--disassemble` | Disassemble a compiled `.sxmlc` image instead of writing bytecode |
+| `--format=FORMAT` | `sxmlc` (default) or `c` when compiling; `text`, `json`, or `xml` when disassembling |
+| `--symbol=NAME` | C identifier name for `--format=c` |
+| `--param=NAME=VALUE` | Declare external variable (XPath) or static parameter (XSLT) |
+| `-o`, `--output=FILE` | Write the compiled image or disassembly to `FILE` |
+| `--force` | Replace an existing output file |
+
+```console
+$ sxml compile report.xq -o report.sxmlc
+$ sxml compile --disassemble report.sxmlc --format=text
+$ sxml xquery --compiled report.sxmlc --context-item=order.xml
+```
+
+## sxml bundle
+
+Package precompiled XPath, XQuery, XSLT, and Schematron programs alongside XML/EXI, JSON, text, and binary data into a self-contained `.fast` application bundle, or inspect an existing `.fast` bundle's manifest.
+
+```
+sxml bundle [OPTIONS] [SOURCE]
+sxml bundle inspect BUNDLE [--format=text|json|xml]
+```
+
+Pass a directory, a `fast.xml` manifest, or a single source file as `SOURCE`:
+
+- **Directory with `fast.xml`:** reads bundle `name`, `base-uri`, `entrypoint`, `exi`, `compression`, and `<entry>` items from `fast.xml`. CLI flags override manifest values.
+- **Directory without `fast.xml`:** recursively scans files (skipping dotfiles and `*.fast`), derives `name` from the directory name and `base-uri` as `fast://<name>/`, compiles programs to `.sxmlc`, stores `.xqm` modules as text, and picks `main.*`, `index.*`, or the single runnable program as the entrypoint.
+- **Single source file:** packages that file as the sole entry and entrypoint, deriving `name` from its stem.
+- **Default output:** writes `<name>.fast` (`--format=fast`), `<name>.c` (`--format=c|c-app`), or `<name>` (`--format=exe`) when `SOURCE` is given and `--output` is omitted (refuses to overwrite without `--force`).
+
+| Option | Description |
+| --- | --- |
+| `--name=NAME` | Bundle name recorded in `fast.xml` |
+| `--base-uri=URI` | Base URI for relative entry URIs (default: `fast://<name>/`) |
+| `--entrypoint=URI` | Default entry URI executed by `sxml run` |
+| `-l`, `--language=LANGUAGE` | Entrypoint language: `xpath`, `xquery`, `xslt`, or `schematron` |
+| `-e`, `--entry=URI=FILE` | Add `FILE` at logical `URI` (repeatable; optional when `SOURCE` is given) |
+| `--exi` | Pre-encode XML data entries as EXI |
+| `--uncompressed` | Store entries uncompressed (for zero-copy `mmap` or C embedding) |
+| `--executable` | Prepend `#!/usr/bin/env sxml` and mark the `.fast` file executable (`0755`) |
+| `--format=FORMAT` | `fast` (default), `c`, `c-app`, `exe` when building; `text`, `json`, `xml` when inspecting |
+| `--embed-sxml` | With `--format=c-app` or `--format=exe`, embed the full SXML engine, compilers, and `SXML_BE_SXML=1` CLI |
+| `--sdk=DIR` | SXML SDK directory (`include/` and `lib/`) for `--format=exe` |
+| `--cc=COMPILER` | C compiler for `--format=exe` (default: `$CC` or `cc`) |
+| `-o`, `--output=FILE` | Output file path |
+| `--force` | Replace an existing output file |
+
+```console
+$ sxml bundle app/
+$ sxml bundle report.xq --executable
+$ ./report.fast --param year=2026
+$ sxml bundle app/ --format=exe -o dist/app
+$ sxml bundle app/ --format=exe --embed-sxml -o dist/app-full
+$ SXML_BE_SXML=1 ./dist/app-full xpath '1 + 1'
+2
+$ sxml bundle inspect app.fast --format=json
+```
+
+## sxml run
+
+Execute an entrypoint inside a `.fast` application bundle directly from precompiled bytecode, with the bundle mounted as the processor's primary resource resolver (`fn:doc`, `fn:transform`, `fn:json-doc`, `fn:unparsed-text`, `fn:uri-collection`).
+
+```
+sxml run [--entry=URI] [--language=LANGUAGE] [--context-item=FILE] [--param=NAME=VALUE]... [--method=METHOD] [--output=FILE] [--force] BUNDLE [INPUT]
+```
+
+Passing a `.fast` file directly as the first argument to `sxml` (`sxml app.fast [INPUT]`) dispatches to `sxml run`, allowing `#!/usr/bin/env sxml` shebang bundles to run without `env -S`.
+
+| Option | Description |
+| --- | --- |
+| `-e`, `--entry=URI` | Logical entry URI to run (defaults to the bundle's declared entrypoint) |
+| `-l`, `--language=LANGUAGE` | Override entrypoint language: `xpath`, `xquery`, `xslt`, or `schematron` |
+| `-c`, `--context-item=FILE` | XML input document bound as the context item |
+| `--param=NAME=VALUE` | Bind external variable or stylesheet parameter `$NAME` to `xs:untypedAtomic(VALUE)` (repeatable) |
+| `--method=METHOD` | Serialization method (`adaptive`, `xml`, `xhtml`, `html`, `text`, `json`, `csv`) |
+| `-o`, `--output=FILE` | Write the result to `FILE` |
+| `--force` | Replace an existing output file |
+
+```console
+$ sxml run app.fast
+$ sxml run app.fast invoice.xml --param currency=EUR
+$ sxml run --entry=fast://app/validate.sch app.fast invoice.xml
+```
+
 ## sxml version
 
 Print the sxml version.

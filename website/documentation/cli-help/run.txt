@@ -1,0 +1,29 @@
+sxml run - Execute an entrypoint in an SXML application bundle (.fast)
+
+Usage: sxml run [--entry=URI] [--language=LANGUAGE] [--context-item=FILE] [--param=NAME=VALUE]... [--method=METHOD] [--allow-file-access] [--code-language=LIBRARY]... [--output=FILE] [--force] BUNDLE [INPUT]
+
+Opens a `.fast` SXML application bundle, mounts its entries as
+the processor's resource resolver, and runs the bundle's entrypoint
+(or --entry=URI) directly from precompiled `.sxmlc` bytecode
+without reparsing source files.
+
+Options:
+  -h, --help                   Show this help and exit
+  -e, --entry=URI              Logical entry URI to execute (defaults to bundle entrypoint)
+  -l, --language=LANGUAGE      Override entrypoint language: xpath, xquery, xslt or schematron (one of: xpath, xquery, xslt, schematron)
+  -c, --context-item=FILE      XML input document bound as context item
+      --param=NAME=VALUE       Bind external variable or stylesheet parameter $NAME to xs:untypedAtomic(VALUE) (repeatable)
+      --method=METHOD          Serialization method for the result (one of: adaptive, xml, xhtml, html, text, json, csv)
+      --allow-file-access      Let the query read and write files (EXPath File functions)
+      --code-language=LIBRARY  Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)
+  -o, --output=FILE            Write the result to FILE instead of standard output
+      --force                  Replace files that exist instead of refusing
+
+Arguments:
+  BUNDLE  Application bundle (.fast, or - for stdin)
+  INPUT   Optional input XML document (or - for stdin)
+
+Examples:
+  sxml run app.fast
+  sxml run app.fast invoice.xml
+  sxml run --entry=urn:app/validate.sch app.fast invoice.xml

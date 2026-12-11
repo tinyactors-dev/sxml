@@ -93,7 +93,7 @@ static const sxml_cli_option sxml_bundle_options[] = {
         .value_kind = SXML_CLI_VALUE_KIND_TEXT,
         .value_name = SXML_BYTE_VIEW_INITIALIZER("URI=FILE"),
         .multiplicity = SXML_CLI_OPTION_REPEATABLE,
-        .summary = SXML_BYTE_VIEW_INITIALIZER("Add FILE to the bundle at logical URI (repeatable)"),
+        .summary = SXML_BYTE_VIEW_INITIALIZER("Add FILE to the bundle at logical URI"),
     },
     {
         .long_name = SXML_BYTE_VIEW_INITIALIZER("uncompressed"),

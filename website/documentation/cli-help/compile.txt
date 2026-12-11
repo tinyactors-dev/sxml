@@ -1,0 +1,54 @@
+sxml compile - Precompile or disassemble XPath, XQuery, XSLT or Schematron programs
+
+Usage: sxml compile [--language=LANGUAGE] [--expression=TEXT] [--format=FORMAT] [--symbol=NAME] [--phase=PHASE] [--param=NAME=VALUE]... [--allow-file-access] [--code-language=LIBRARY]... [--output=FILE] [--force] [INPUT]
+
+Compiles an XPath 4.0 expression, XQuery 4.0 main module, XSLT 4.0
+stylesheet or ISO Schematron schema into a portable .sxmlc binary
+container (the default), a C source file holding a static const
+uint8_t byte array (--format=c), or a bytecode disassembly in text
+(--format=disasm), JSON (--format=json) or XML (--format=xml).
+When INPUT is already a .sxmlc container, sxml compile loads it
+directly without needing the original source.
+
+Compiled images can be loaded directly by sxml xpath --compiled,
+sxml xquery, sxml transform, sxml validate --schematron, or the
+sxml_*_load C APIs without reparsing or re-lowering the source.
+
+--language=xpath|xquery|xslt|schematron (-l) names the source
+language; when omitted, it is inferred from INPUT's extension
+(.xpath, .xp, .xq, .xqy, .xquery, .xsl, .xslt, .sch, .schematron)
+or from an existing .sxmlc header. --expression=TEXT (-e) compiles
+inline text instead of reading a file. --phase=PHASE selects the
+Schematron phase. --symbol=NAME sets the C array name for --format=c
+(default sxml_program_image).
+
+--output=FILE (-o FILE) writes the output to FILE instead of standard
+output, only when compilation succeeds; an existing file is replaced
+only with --force.
+
+Exit status: 0 on success, 1 on a compile error, 2 for a usage error,
+3 when a file cannot be read or written.
+
+Options:
+  -h, --help                   Show this help and exit
+  -l, --language=LANGUAGE      Source language: xpath, xquery, xslt or schematron (inferred when omitted) (one of: xpath, xquery, xslt, schematron)
+  -e, --expression=TEXT        Compile TEXT directly instead of reading INPUT
+      --format=FORMAT          Output format: binary (.sxmlc), c (byte array), disasm, json or xml (one of: binary, c, disasm, json, xml; default: binary)
+      --symbol=NAME            C identifier name for --format=c (default: sxml_program_image)
+      --phase=PHASE            Schematron phase: an id, #ALL, #ANY or #DEFAULT
+      --param=NAME=VALUE       Declare external XPath variable $NAME or bind static XSLT parameter $NAME (repeatable)
+      --allow-file-access      Let the query read and write files (EXPath File functions)
+      --code-language=LIBRARY  Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)
+  -o, --output=FILE            Write the result to FILE instead of standard output
+      --force                  Replace files that exist instead of refusing
+
+Arguments:
+  INPUT  Source or .sxmlc file (.xpath, .xq, .xsl, .sch, .sxmlc); - reads stdin
+
+Examples:
+  sxml compile --output=rules.sxmlc rules.xq
+  sxml compile --output=invoice.sxmlc invoice.xsl
+  sxml compile --output=checks.sxmlc checks.sch
+  sxml compile --language=xpath --expression='count(//order)' --format=disasm
+  sxml compile --format=json rules.sxmlc
+  sxml compile --format=c --symbol=invoice_stylesheet --output=invoice.h invoice.xsl

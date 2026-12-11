@@ -1,0 +1,51 @@
+sxml bundle - Package or inspect a multi-language SXML application bundle (.fast)
+
+Usage: sxml bundle [--name=NAME] [--base-uri=URI] [--entrypoint=URI] [--language=LANGUAGE] [--entry=URI=FILE]... [--uncompressed] [--executable] [--embed-sxml] [--sdk=DIR] [--cc=COMPILER] [--exi] [--inspect] [--format=FORMAT] [--symbol=NAME] [--allow-file-access] [--code-language=LIBRARY]... [--output=FILE] [--force] [SOURCE...]
+
+Packages precompiled XPath, XQuery, XSLT, and Schematron programs
+alongside XML/EXI, JSON, text, and binary data into a self-contained
+.fast application bundle (compressed by default; pass --uncompressed
+for zero-copy mmap or C embedding).
+
+Pass a directory, a fast.xml manifest, or a single source file as
+SOURCE: a directory with fast.xml builds from that manifest, while a
+directory without one scans its files, derives fast://<name>/, picks
+main.*, index.*, or the lone runnable program as the entrypoint, and
+writes <name>.fast (or <name> for --format=exe) unless --output is
+given. Pass --executable for a #!/usr/bin/env sxml bundle, or
+--format=exe (optionally with --embed-sxml) for a native executable.
+
+Use `sxml bundle inspect BUNDLE [--format=text|json|xml]` to read
+only fast.xml from the front of the bundle without loading the rest
+of the payloads.
+
+Options:
+  -h, --help                   Show this help and exit
+      --name=NAME              Bundle name recorded in fast.xml
+      --base-uri=URI           Base URI for relative entry URIs
+      --entrypoint=URI         Default entry URI executed by sxml run
+  -l, --language=LANGUAGE      Entrypoint language: xpath, xquery, xslt or schematron (one of: xpath, xquery, xslt, schematron)
+  -e, --entry=URI=FILE         Add FILE to the bundle at logical URI (repeatable)
+      --uncompressed           Store entries uncompressed (for zero-copy mmap or C embedding)
+      --executable             Prepend #!/usr/bin/env sxml and mark a .fast output executable
+      --embed-sxml             For c-app/exe: embed full SXML engine, compilers, and SXML_BE_SXML=1 CLI
+      --sdk=DIR                SXML SDK directory (include/ and lib/) for --format=exe
+      --cc=COMPILER            C compiler command for --format=exe (default: $CC or cc)
+      --exi                    Pre-encode XML data entries as EXI ($EXI)
+      --inspect                Inspect an existing .fast bundle manifest
+      --format=FORMAT          Output format: fast, c, c-app, exe (build), or text, json, xml (inspect) (one of: fast, c, c-app, exe, text, json, xml)
+      --symbol=NAME            C identifier name for --format=c (default: sxml_bundle_image)
+      --allow-file-access      Let the query read and write files (EXPath File functions)
+      --code-language=LIBRARY  Load a tree-sitter language for tree-sitter:parse from a shared library (repeatable)
+  -o, --output=FILE            Write the result to FILE instead of standard output
+      --force                  Replace files that exist instead of refusing
+
+Arguments:
+  SOURCE  Directory, fast.xml manifest, single source file, or `inspect BUNDLE`
+
+Examples:
+  sxml bundle app/
+  sxml bundle report.xq --executable
+  sxml bundle app/ --format=exe
+  sxml bundle app/ --format=exe --embed-sxml -o app-full
+  sxml bundle inspect app.fast --format=json
