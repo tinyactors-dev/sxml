@@ -1028,6 +1028,317 @@ static void test_schematron_round_trip(sxml_test_state *state) {
     sxml_processor_destroy(compile_processor);
 }
 
+static bool byte_view_contains(sxml_byte_view haystack, sxml_byte_view needle) {
+    if (needle.byte_count == 0) {
+        return true;
+    }
+    if (needle.byte_count > haystack.byte_count) {
+        return false;
+    }
+    for (size_t offset = 0; offset <= haystack.byte_count - needle.byte_count; offset += 1U) {
+        if (memcmp(haystack.bytes + offset, needle.bytes, needle.byte_count) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void verify_disassembly_for_view(sxml_test_state *state, sxml_processor *processor,
+                                        sxml_program_view view, sxml_program_language expected_lang,
+                                        sxml_byte_view expected_lang_name, bool expected_has_ir) {
+    const sxml_allocator allocator = sxml_default_allocator();
+    sxml_program_description description;
+    memset(&description, 0, sizeof(description));
+    SXML_TEST_EXPECT(state, sxml_program_describe(view, &description) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, description.language == expected_lang);
+    SXML_TEST_EXPECT(state, description.function_count >= 1U);
+    SXML_TEST_EXPECT(state, description.instruction_count >= 1U);
+    SXML_TEST_EXPECT(state, description.has_ir == expected_has_ir);
+
+    /* Invalid indices return SXML_STATUS_INVALID_ARGUMENT. */
+    sxml_program_function_description function_description;
+    memset(&function_description, 0, sizeof(function_description));
+    SXML_TEST_EXPECT(state, sxml_program_describe_function(view, 0, &function_description) ==
+                                SXML_STATUS_INVALID_ARGUMENT);
+    SXML_TEST_EXPECT(state, sxml_program_describe_function(view, description.function_count + 1U,
+                                                           &function_description) ==
+                                SXML_STATUS_INVALID_ARGUMENT);
+    SXML_TEST_EXPECT(state, sxml_program_describe_function(view, 1U, &function_description) ==
+                                SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, function_description.is_main);
+    SXML_TEST_EXPECT(state, function_description.instruction_count >= 1U);
+    SXML_TEST_EXPECT(state, function_description.entry_pc >= function_description.first_pc);
+
+    sxml_program_instruction_description instruction_description;
+    memset(&instruction_description, 0, sizeof(instruction_description));
+    SXML_TEST_EXPECT(state, sxml_program_describe_instruction(view, 0, &instruction_description) ==
+                                SXML_STATUS_INVALID_ARGUMENT);
+    SXML_TEST_EXPECT(
+        state, sxml_program_describe_instruction(view, description.instruction_count + 1U,
+                                                 &instruction_description) ==
+                   SXML_STATUS_INVALID_ARGUMENT);
+    SXML_TEST_EXPECT(state,
+                     sxml_program_describe_instruction(view, function_description.entry_pc,
+                                                       &instruction_description) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, instruction_description.mnemonic.byte_count > 0U);
+
+    /* Single-instruction disassembly. */
+    sxml_output_buffer *line_buffer = make_output_buffer(state, allocator);
+    SXML_TEST_EXPECT(state, sxml_program_disassemble_instruction(
+                                view, function_description.entry_pc,
+                                sxml_output_buffer_as_output_stream(line_buffer)) ==
+                                SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, byte_view_contains(sxml_output_buffer_get_bytes(line_buffer),
+                                               instruction_description.mnemonic));
+    sxml_output_buffer_destroy(line_buffer);
+
+    /* TEXT disassembly. */
+    sxml_output_buffer *text_buffer = make_output_buffer(state, allocator);
+    SXML_TEST_EXPECT(
+        state,
+        sxml_program_disassemble(view, NULL, sxml_output_buffer_as_output_stream(text_buffer)) ==
+            SXML_STATUS_OK);
+    const sxml_byte_view text_bytes = sxml_output_buffer_get_bytes(text_buffer);
+    SXML_TEST_EXPECT(state, byte_view_contains(text_bytes, SXML_BYTE_VIEW_FROM_LITERAL("function #1")));
+    SXML_TEST_EXPECT(state, byte_view_contains(text_bytes, expected_lang_name));
+    sxml_output_buffer_destroy(text_buffer);
+
+    /* JSON disassembly: verify it parses cleanly with fn:parse-json(). */
+    sxml_output_buffer *json_buffer = make_output_buffer(state, allocator);
+    SXML_TEST_EXPECT(
+        state,
+        sxml_program_disassemble(
+            view,
+            &(sxml_program_disassembly_options){.format = SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON},
+            sxml_output_buffer_as_output_stream(json_buffer)) == SXML_STATUS_OK);
+    const sxml_byte_view json_bytes = sxml_output_buffer_get_bytes(json_buffer);
+    SXML_TEST_EXPECT(state, json_bytes.byte_count > 2U && json_bytes.bytes[0] == '{');
+
+    sxml_item json_string_item = {0};
+    SXML_TEST_EXPECT(
+        state,
+        sxml_atomic_item_make(
+            sxml_processor_get_item_heap(processor),
+            &(sxml_atomic_item_request){
+                .type = {.index = SXML_TYPE_XS_STRING},
+                .datum = {.datum_kind = SXML_DATUM_KIND_STRING,
+                          .datum_details = {.string = {.utf8 = json_bytes}}}},
+            &json_string_item) == SXML_STATUS_OK);
+    const sxml_sequence json_sequence = sxml_sequence_from_item(json_string_item);
+    sxml_xpath_expression *json_check = NULL;
+    sxml_error_record error_record = {0};
+    SXML_TEST_EXPECT(
+        state,
+        sxml_xpath_expression_create(
+            allocator,
+            &(sxml_xpath_expression_configuration){
+                .processor = processor,
+                .expression_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "let $p := parse-json(.) return "
+                    "($p?language || ':' || string($p?function_count) || ':' || "
+                    "string(count($p?functions?*)))"),
+                .error_record = &error_record},
+            &json_check) == SXML_STATUS_OK);
+    sxml_sequence check_result = {0};
+    SXML_TEST_EXPECT(
+        state,
+        sxml_xpath_expression_evaluate(
+            json_check,
+            &(sxml_xpath_evaluation_request){
+                .dynamic_context = {.has_context_value = true, .context_value = json_sequence},
+                .error_record = &error_record},
+            &check_result) == SXML_STATUS_OK);
+    sxml_item check_item = {0};
+    SXML_TEST_EXPECT(state, sxml_sequence_get_item(check_result, (sxml_item_request){0},
+                                                   &check_item) == SXML_STATUS_OK);
+    sxml_atomic_datum check_datum = {0};
+    SXML_TEST_EXPECT(state, sxml_atomic_item_get_datum(check_item, &check_datum) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state, byte_view_contains(check_datum.datum_details.string.utf8,
+                                               expected_lang_name));
+    sxml_sequence_release(check_result);
+    sxml_xpath_expression_destroy(json_check);
+    sxml_sequence_release(json_sequence);
+    sxml_output_buffer_destroy(json_buffer);
+
+    /* XML disassembly: verify it parses cleanly as well-formed XML and carries counts. */
+    sxml_output_buffer *xml_buffer = make_output_buffer(state, allocator);
+    SXML_TEST_EXPECT(
+        state,
+        sxml_program_disassemble(
+            view,
+            &(sxml_program_disassembly_options){.format = SXML_PROGRAM_DISASSEMBLY_FORMAT_XML},
+            sxml_output_buffer_as_output_stream(xml_buffer)) == SXML_STATUS_OK);
+    const sxml_byte_view xml_bytes = sxml_output_buffer_get_bytes(xml_buffer);
+    sxml_item xml_document = {0};
+    SXML_TEST_EXPECT(
+        state, sxml_processor_parse_document(
+                   processor, &(sxml_xml_parse_request){.input = xml_bytes}, &xml_document) ==
+                   SXML_STATUS_OK);
+    sxml_xpath_expression *xml_check = NULL;
+    SXML_TEST_EXPECT(
+        state,
+        sxml_xpath_expression_create(
+            allocator,
+            &(sxml_xpath_expression_configuration){
+                .processor = processor,
+                .expression_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "string(/sxml-program/@language) || ':' || string(count(//instruction))"),
+                .error_record = &error_record},
+            &xml_check) == SXML_STATUS_OK);
+    sxml_sequence xml_result = {0};
+    SXML_TEST_EXPECT(state,
+                     sxml_xpath_expression_evaluate(
+                         xml_check,
+                         &(sxml_xpath_evaluation_request){
+                             .dynamic_context = {.has_context_value = true,
+                                                 .context_value =
+                                                     sxml_sequence_from_item(xml_document)},
+                             .error_record = &error_record},
+                         &xml_result) == SXML_STATUS_OK);
+    sxml_item xml_item = {0};
+    SXML_TEST_EXPECT(state, sxml_sequence_get_item(xml_result, (sxml_item_request){0},
+                                                   &xml_item) == SXML_STATUS_OK);
+    sxml_atomic_datum xml_datum = {0};
+    SXML_TEST_EXPECT(state, sxml_atomic_item_get_datum(xml_item, &xml_datum) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state,
+                     byte_view_contains(xml_datum.datum_details.string.utf8, expected_lang_name));
+    sxml_sequence_release(xml_result);
+    sxml_xpath_expression_destroy(xml_check);
+    sxml_item_release(xml_document);
+    sxml_output_buffer_destroy(xml_buffer);
+}
+
+static void test_describe_and_disassemble(sxml_test_state *state) {
+    const sxml_allocator allocator = sxml_default_allocator();
+    sxml_processor *processor = make_processor(state, allocator);
+    sxml_error_record error_record = {0};
+
+    /* 1. XPath with special JSON/XML escaping characters in string constants. */
+    sxml_xpath_expression *expression = NULL;
+    SXML_TEST_EXPECT(
+        state,
+        sxml_xpath_expression_create(
+            allocator,
+            &(sxml_xpath_expression_configuration){
+                .processor = processor,
+                .expression_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "concat(\"<tag & 'q'>\\\", 'line1\n\tline2', string(40 + 2))"),
+                .source_name = SXML_BYTE_VIEW_FROM_LITERAL("escape.xp"),
+                .error_record = &error_record},
+            &expression) == SXML_STATUS_OK);
+    verify_disassembly_for_view(state, processor, sxml_xpath_expression_program(expression),
+                                SXML_PROGRAM_LANGUAGE_XPATH,
+                                SXML_BYTE_VIEW_FROM_LITERAL("xpath"), true);
+
+    /* Round-trip through .sxmlc: loaded program has has_ir == false and still disassembles. */
+    sxml_output_buffer *xpath_image = make_output_buffer(state, allocator);
+    SXML_TEST_EXPECT(state, sxml_xpath_expression_save(
+                                expression, sxml_output_buffer_as_output_stream(xpath_image)) ==
+                                SXML_STATUS_OK);
+    sxml_xpath_expression *loaded_expression = NULL;
+    SXML_TEST_EXPECT(
+        state,
+        sxml_xpath_expression_load(
+            allocator,
+            &(sxml_program_load_request){
+                .processor = processor,
+                .image_bytes = sxml_output_buffer_get_bytes(xpath_image)},
+            &loaded_expression) == SXML_STATUS_OK);
+    verify_disassembly_for_view(state, processor, sxml_xpath_expression_program(loaded_expression),
+                                SXML_PROGRAM_LANGUAGE_XPATH,
+                                SXML_BYTE_VIEW_FROM_LITERAL("xpath"), false);
+
+    /* Test omit_constants + omit_source_locations + single-function filter. */
+    sxml_output_buffer *filtered_json = make_output_buffer(state, allocator);
+    SXML_TEST_EXPECT(
+        state,
+        sxml_program_disassemble(
+            sxml_xpath_expression_program(expression),
+            &(sxml_program_disassembly_options){
+                .format = SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON,
+                .omit_constants = true,
+                .omit_source_locations = true,
+                .function_index = 1U},
+            sxml_output_buffer_as_output_stream(filtered_json)) == SXML_STATUS_OK);
+    SXML_TEST_EXPECT(state,
+                     byte_view_contains(sxml_output_buffer_get_bytes(filtered_json),
+                                        SXML_BYTE_VIEW_FROM_LITERAL("\"constants\":[]")));
+    SXML_TEST_EXPECT(state,
+                     !byte_view_contains(sxml_output_buffer_get_bytes(filtered_json),
+                                         SXML_BYTE_VIEW_FROM_LITERAL("\"source\":")));
+    sxml_output_buffer_destroy(filtered_json);
+    sxml_xpath_expression_destroy(loaded_expression);
+    sxml_output_buffer_destroy(xpath_image);
+    sxml_xpath_expression_destroy(expression);
+
+    /* 2. XQuery with user-defined function and external global variable. */
+    sxml_xquery_query *query = NULL;
+    SXML_TEST_EXPECT(
+        state,
+        sxml_xquery_query_create(
+            allocator,
+            &(sxml_xquery_query_configuration){
+                .processor = processor,
+                .expression_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "declare variable $n external := 5;"
+                    "declare function local:double($x as xs:integer) as xs:integer { $x * 2 };"
+                    "<result>{local:double($n)}</result>"),
+                .source_name = SXML_BYTE_VIEW_FROM_LITERAL("double.xq"),
+                .error_record = &error_record},
+            &query) == SXML_STATUS_OK);
+    verify_disassembly_for_view(state, processor, sxml_xquery_query_program(query),
+                                SXML_PROGRAM_LANGUAGE_XQUERY,
+                                SXML_BYTE_VIEW_FROM_LITERAL("xquery"), true);
+    sxml_xquery_query_destroy(query);
+
+    /* 3. XSLT stylesheet. */
+    sxml_xslt_stylesheet *stylesheet = NULL;
+    SXML_TEST_EXPECT(
+        state,
+        sxml_xslt_stylesheet_create(
+            allocator,
+            &(sxml_xslt_stylesheet_configuration){
+                .processor = processor,
+                .principal_module_source = SXML_XSLT_PRINCIPAL_MODULE_SOURCE_TEXT,
+                .principal_module_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "<xsl:stylesheet version='3.0' "
+                    "  xmlns:xsl='http://www.w3.org/1999/XSL/Transform'>"
+                    "  <xsl:template match='/'><ok/></xsl:template>"
+                    "</xsl:stylesheet>"),
+                .source_name = SXML_BYTE_VIEW_FROM_LITERAL("ok.xsl"),
+                .error_record = &error_record},
+            &stylesheet) == SXML_STATUS_OK);
+    verify_disassembly_for_view(state, processor, sxml_xslt_stylesheet_program(stylesheet),
+                                SXML_PROGRAM_LANGUAGE_XSLT,
+                                SXML_BYTE_VIEW_FROM_LITERAL("xslt"), true);
+    sxml_xslt_stylesheet_destroy(stylesheet);
+
+    /* 4. Schematron schema. */
+    sxml_schematron *schematron = NULL;
+    SXML_TEST_EXPECT(
+        state,
+        sxml_schematron_create(
+            allocator,
+            &(sxml_schematron_configuration){
+                .processor = processor,
+                .document_source = SXML_SCHEMATRON_DOCUMENT_SOURCE_TEXT,
+                .document_text = SXML_BYTE_VIEW_FROM_LITERAL(
+                    "<schema xmlns='http://purl.oclc.org/dsdl/schematron' queryBinding='xslt3'>"
+                    "  <pattern><rule context='order'>"
+                    "    <assert test='@total > 0'>positive</assert>"
+                    "  </rule></pattern>"
+                    "</schema>"),
+                .document_uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:check.sch"),
+                .error_record = &error_record},
+            &schematron) == SXML_STATUS_OK);
+    verify_disassembly_for_view(state, processor, sxml_schematron_program(schematron),
+                                SXML_PROGRAM_LANGUAGE_SCHEMATRON,
+                                SXML_BYTE_VIEW_FROM_LITERAL("schematron"), true);
+    sxml_schematron_destroy(schematron);
+
+    sxml_processor_destroy(processor);
+}
+
 int main(int argument_count, char **arguments) {
     static const sxml_test_case tests[] = {
         {.name = "xpath_round_trip", .function = test_xpath_round_trip},
@@ -1035,6 +1346,7 @@ int main(int argument_count, char **arguments) {
         {.name = "full_text_feature_gating", .function = test_full_text_feature_gating},
         {.name = "xslt_round_trip", .function = test_xslt_round_trip},
         {.name = "schematron_round_trip", .function = test_schematron_round_trip},
+        {.name = "describe_and_disassemble", .function = test_describe_and_disassemble},
         {.name = "c_source_and_corrupt_containers", .function = test_c_source_and_corrupt_containers},
     };
     return sxml_test_run_suite(

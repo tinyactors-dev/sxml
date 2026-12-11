@@ -89,6 +89,74 @@ typedef struct sxml_program_c_source_request {
     sxml_byte_view symbol_name;
 } sxml_program_c_source_request;
 
+/* Output format produced by sxml_program_disassemble. */
+typedef enum sxml_program_disassembly_format {
+    /* Human-readable instruction listing with resolved names and constants. */
+    SXML_PROGRAM_DISASSEMBLY_FORMAT_TEXT = 0,
+    /* Structured RFC 8259 JSON document. */
+    SXML_PROGRAM_DISASSEMBLY_FORMAT_JSON = 1,
+    /* Well-formed XML document mirroring the structured JSON model. */
+    SXML_PROGRAM_DISASSEMBLY_FORMAT_XML = 2,
+} sxml_program_disassembly_format;
+
+/* Options for sxml_program_disassemble. Zero-initialized defaults emit
+   human-readable text with source spans and constant previews. */
+typedef struct sxml_program_disassembly_options {
+    sxml_program_disassembly_format format;
+    /* Omit source file/line/column annotations when true. */
+    bool omit_source_locations;
+    /* Omit constant-pool previews and constant table entries when true. */
+    bool omit_constants;
+    /* Optional 1-based function index; 0 disassembles every function. */
+    uint32_t function_index;
+} sxml_program_disassembly_options;
+
+/* High-level summary of a compiled program's bytecode unit. */
+typedef struct sxml_program_description {
+    sxml_program_language language;
+    uint32_t function_count;
+    uint32_t instruction_count;
+    uint32_t constant_count;
+    uint32_t global_count;
+    uint32_t module_count;
+    uint32_t span_count;
+    bool has_ir;
+} sxml_program_description;
+
+/* Summary of one compiled function (1-based index). Byte views borrow from
+   the owning program's processor name pool and unit. */
+typedef struct sxml_program_function_description {
+    uint32_t function_index;
+    sxml_byte_view namespace_uri;
+    sxml_byte_view local_name;
+    uint32_t parameter_count;
+    uint32_t slot_count;
+    uint32_t entry_pc;
+    uint32_t first_pc;
+    uint32_t instruction_count;
+    sxml_byte_view source_name;
+    uint32_t line_number;
+    uint32_t column_number;
+    bool is_main;
+} sxml_program_function_description;
+
+/* Summary of one linear bytecode instruction (1-based PC). Byte views borrow
+   from static mnemonic tables and the owning program's unit. */
+typedef struct sxml_program_instruction_description {
+    uint32_t pc;
+    uint8_t opcode;
+    uint8_t flags;
+    uint16_t destination;
+    uint32_t operand;
+    /* Target PC for direct jump/branch/region instructions; 0 when none. */
+    uint32_t branch_target_pc;
+    /* Static ASCII opcode mnemonic, such as "LOAD_ATOM" or "STATIC_CALL". */
+    sxml_byte_view mnemonic;
+    sxml_byte_view source_name;
+    uint32_t line_number;
+    uint32_t column_number;
+} sxml_program_instruction_description;
+
 /* True when image_bytes begins with the 6-byte container magic "SXMLC\0". */
 SXML_EXPORT bool sxml_program_image_has_magic(sxml_byte_view image_bytes);
 
@@ -174,3 +242,30 @@ SXML_NODISCARD SXML_EXPORT sxml_status sxml_schematron_save(
 SXML_NODISCARD SXML_EXPORT sxml_status sxml_schematron_load(
     sxml_allocator allocator, const sxml_program_load_request *request,
     sxml_schematron **schematron);
+
+/* ------------------------------------ Inspection and disassembly */
+
+/* Writes summary counts for view into *description. */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_describe(
+    sxml_program_view view, sxml_program_description *description);
+
+/* Writes metadata for 1-based function_index into *description. */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_describe_function(
+    sxml_program_view view, uint32_t function_index,
+    sxml_program_function_description *description);
+
+/* Writes metadata for 1-based instruction pc into *description. */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_describe_instruction(
+    sxml_program_view view, uint32_t pc,
+    sxml_program_instruction_description *description);
+
+/* Streams a disassembly of view in TEXT, JSON, or XML format to output_stream.
+   options may be NULL for zero-initialized defaults (TEXT). */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_disassemble(
+    sxml_program_view view, const sxml_program_disassembly_options *options,
+    sxml_output_stream output_stream);
+
+/* Streams the single-line decoded text representation of 1-based instruction
+   pc to output_stream (without trailing newline). */
+SXML_NODISCARD SXML_EXPORT sxml_status sxml_program_disassemble_instruction(
+    sxml_program_view view, uint32_t pc, sxml_output_stream output_stream);
