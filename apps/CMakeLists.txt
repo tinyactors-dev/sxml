@@ -60,10 +60,12 @@ add_custom_command(
 add_library(sxml_program STATIC
     "${SXML_CLDR_DATA_SOURCE}"
     sxml/code_languages.c
+    sxml/command_bundle.c
     sxml/command_check.c
     sxml/command_compile.c
     sxml/command_decode.c
     sxml/command_encode.c
+    sxml/command_run.c
     sxml/command_serialize.c
     sxml/command_transform.c
     sxml/command_validate.c

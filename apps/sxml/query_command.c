@@ -1303,6 +1303,19 @@ sxml_cli_exit_code sxml_query_run_start(sxml_query_run *run) {
        implementation decides; like other processors, to standard error. */
     run->trace_stream = (sxml_output_stream){.state = invocation->standard_error,
                                              .operations = &sxml_query_output_operations};
+    sxml_resource_resolver active_resolver = {.state = &run->resolver,
+                                              .operations = &sxml_query_file_resolver_operations};
+    if (run->bundle != NULL) {
+        const sxml_status resolver_status = sxml_bundle_resolver_create(
+            &(sxml_bundle_resolver_configuration){.allocator = invocation->allocator,
+                                                  .bundle = run->bundle,
+                                                  .fallback = active_resolver},
+            &run->bundle_resolver);
+        if (resolver_status != SXML_STATUS_OK) {
+            return SXML_CLI_EXIT_INTERNAL_ERROR;
+        }
+        active_resolver = sxml_bundle_resolver_as_resource_resolver(run->bundle_resolver);
+    }
     const sxml_status status = sxml_processor_create(
         invocation->allocator,
         &(sxml_processor_configuration){
@@ -1312,8 +1325,7 @@ sxml_cli_exit_code sxml_query_run_start(sxml_query_run *run) {
                                       .maximum_entity_expansion_byte_count =
                                           SXML_QUERY_MAXIMUM_EXPANSION_BYTE_COUNT},
                        .maximum_evaluation_step_count = SXML_QUERY_MAXIMUM_EVALUATION_STEP_COUNT},
-            .resource_resolver = {.state = &run->resolver,
-                                  .operations = &sxml_query_file_resolver_operations},
+            .resource_resolver = active_resolver,
             .clock = sxml_system_clock(),
             .trace_sink = sxml_query_run_trace_sink(run),
             .optional_features = {.optional_features = features,
@@ -1376,6 +1388,8 @@ sxml_cli_exit_code sxml_query_run_finish(sxml_query_run *run, sxml_cli_exit_code
         sxml_processor_destroy(run->processor);
         run->processor = NULL;
     }
+    sxml_bundle_resolver_destroy(run->bundle_resolver);
+    run->bundle_resolver = NULL;
     sxml_code_languages_release(allocator, &run->code_languages);
     return exit_code;
 }

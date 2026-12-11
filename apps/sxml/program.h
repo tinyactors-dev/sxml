@@ -13,6 +13,9 @@
 /* The table of the sxml program. Static data; valid for the whole run. */
 const sxml_cli_program *sxml_program(void);
 
+/* The "bundle" command (command_bundle.c). */
+extern const sxml_cli_command sxml_bundle_command;
+
 /* The "check" command (command_check.c). */
 extern const sxml_cli_command sxml_check_command;
 
@@ -24,6 +27,9 @@ extern const sxml_cli_command sxml_decode_command;
 
 /* The "encode" command (command_encode.c). */
 extern const sxml_cli_command sxml_encode_command;
+
+/* The "run" command (command_run.c). */
+extern const sxml_cli_command sxml_run_command;
 
 /* The "serialize" command (command_serialize.c). */
 extern const sxml_cli_command sxml_serialize_command;

@@ -19,6 +19,9 @@ if(NOT CMAKE_CROSSCOMPILING)
         add_test(NAME cli/compile_round_trip
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/compile-round-trip.py"
                 $<TARGET_FILE:sxml_cli>)
+        add_test(NAME cli/bundle_round_trip
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/bundle-round-trip.py"
+                $<TARGET_FILE:sxml_cli>)
     endif()
 endif()
 

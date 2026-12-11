@@ -6,10 +6,12 @@
 #include "program.h"
 
 static const sxml_cli_command *const sxml_program_commands[] = {
+    &sxml_bundle_command,
     &sxml_check_command,
     &sxml_compile_command,
     &sxml_decode_command,
     &sxml_encode_command,
+    &sxml_run_command,
     &sxml_serialize_command,
     &sxml_transform_command,
     &sxml_validate_command,

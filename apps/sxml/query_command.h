@@ -2,6 +2,7 @@
 
 #include "cli_command.h"
 #include "code_languages.h"
+#include "sxml/bundle.h"
 #include "sxml/exi.h"
 #include "sxml/processor.h"
 #include "sxml/serialize.h"
@@ -298,6 +299,8 @@ typedef struct sxml_query_run {
     /* "xpath" or "xquery", for messages. */
     sxml_byte_view command_name;
     sxml_parameter_binding parameter_binding;
+    const sxml_bundle *bundle;
+    sxml_bundle_resolver *bundle_resolver;
     sxml_query_file_resolver resolver;
     sxml_processor *processor;
     /* One per --param, in allocator memory. */
