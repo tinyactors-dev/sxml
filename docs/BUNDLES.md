@@ -240,9 +240,98 @@ Because both hooks sit inside core's resolver intake, they work identically for
 
 ### CLI (`apps/sxml/`)
 
-- `sxml bundle --entry=URI=FILE... [-o app.fast] [--uncompressed] [--exi] [--format=fast|c] [--symbol=NAME]`
+- `sxml bundle --entry=URI=FILE... [-o app.fast] [--uncompressed] [--executable] [--exi] [--format=fast|c|c-app|exe] [--embed-sxml] [--sdk=DIR] [--cc=COMPILER] [--symbol=NAME]`
 - `sxml bundle inspect <app.fast> [--format=text|json|xml]`
 - `sxml run <app.fast> [input.xml] [--entry=URI]`
+- `sxml <app.fast> [input.xml]` (implicit `run` when the first operand is a bundle file; enables `#!/usr/bin/env sxml`)
+
+## Executable bundles
+
+An SXML application bundle can be executed directly in three ways, trading off
+artifact size, portability, runtime dependencies, and dynamic compilation:
+
+| Mode | Command | Runtime dependency | Portability | Dynamic compilation / CLI |
+|---|---|---|---|---|
+| **Shebang `.fast`** | `sxml bundle --executable -o app.fast` | `sxml` on `PATH` | Cross-OS & cross-arch (one file, ~hundreds of bytes–KB) | Uses installed `sxml` |
+| **VM-only native binary** | `sxml bundle --format=exe -o app` (or `--format=c-app`) | None (libc + libm only) | Native ELF / Mach-O / PE | Precompiled VM + required optional features only (D227 strips unused optional features) |
+| **Full SXML native binary** | `sxml bundle --format=exe --embed-sxml -o app` | None (libc + libm + libdl) | Native ELF / Mach-O / PE | Full SXML compilers & features + `SXML_BE_SXML=1` CLI escape hatch |
+
+### 1. Transparent shebang (`.fast --executable`)
+
+Passing `--executable` with `--format=fast` prepends `#!/usr/bin/env sxml\n`
+before the bundle stream and marks the output file `0755`:
+
+- **Direct kernel execution:** Running `./app.fast invoice.xml` invokes
+  `sxml ./app.fast invoice.xml`. In `apps/sxml/main.c`, when `argv[1]` is not a
+  built-in command or option and probes as a bundle file (leading `#!`, gzip
+  `0x1F 0x8B`, or `sxml-bundle.xml` header), `sxml` prepends `run` before CLI
+  dispatch. This avoids GNU-only `env -S` and works identically on Linux,
+  macOS, and BSD.
+- **Transparent to every reader:** `sxml_bundle_open` and `sxml_bundle_inspect`
+  (`src/bundle.c`) skip an optional leading `#!...\n` line (bounded at 512
+  bytes) on both borrowed `sxml_byte_view` inputs (preserving zero-copy offsets
+  for uncompressed bundles) and streaming `sxml_byte_reader` inputs. Every C
+  caller, `sxml bundle inspect`, `sxml run`, and every language binding
+  (JavaScript/WASM, Swift, Kotlin) opens executable `.fast` files without
+  special-casing.
+
+### 2. Compiled native executables (`--format=c-app` and `--format=exe`)
+
+Instead of appending payloads onto an existing `sxml` binary (which breaks
+Mach-O code signatures on macOS, prevents dead-code stripping, and requires
+platform-specific executable self-seeking), `sxml bundle` emits a short C11
+program embedding the bundle as a `static const uint8_t` array in `.rodata`
+and compiles it with the system C compiler (`--cc`, `$CC`, or `cc`).
+
+The build stages an SDK directory (`cmake --build ... --target sxml_sdk`,
+located automatically at `<dir-of-sxml>/../sdk` or overridden via `--sdk=DIR` /
+`$SXML_SDK`) containing public headers and two merged static archives:
+
+- **`sdk/lib/libsxml_vm.a` (default VM-only mode):**
+  The generated `main.c` (~120 lines) opens the embedded bundle (zero-copy when
+  built with `--uncompressed`), registers only the `sxml_*_feature()`
+  constructors matching the bundle's `required_optional_features_mask`, and
+  calls only `sxml_program_load_{xpath|xquery|xslt|schematron}` — never
+  `sxml_*_compile`. Because `sxml_all_optional_features()` lives in its own
+  translation unit (`src/optional_feature_all.c`, D227) and `src/bundle.c` maps
+  feature names without referencing feature definitions, the linker strips
+  every unused optional feature (`exi`, `source-code` / all 11 Tree-sitter
+  source grammars, `full-text`, `localization` / CLDR, `uca-collation` / DUCET,
+  `timezone-database`, `html`, `invisible-xml`, `xslt-transform`, etc.) cleanly
+  out of the final binary.
+  *(Note: `fn:load-xquery-module` in the standard function library still links
+  the XQuery grammar; gating or splitting dynamic module loading is a separate
+  future optimization.)*
+- **`sdk/lib/libsxml_full.a` (`--embed-sxml` mode):**
+  The generated `main.c` (~15 lines) embeds the bundle bytes and calls
+  `sxml_embedded_bundle_main()` (`sxml/embedded_app.h`,
+  `apps/sxml/embedded_bundle_main.c`). The resulting native executable is both
+  the application and a complete `sxml` runtime:
+  - Normal invocation (`./app [options] [input.xml]`) mounts the embedded bundle
+    on a full-featured SXML processor with every compiler and optional feature
+    available (supporting dynamic `fn:transform`, `xsl:evaluate`, `--entry=URI`,
+    `--method=...`, `--param=...`, `--allow-file-access`, etc.).
+  - Setting `SXML_BE_SXML=1` in the environment (`SXML_BE_SXML=1 ./app ...`)
+    forwards `argv` straight to the embedded `sxml` CLI — mirroring Bun's
+    `BUN_BE_BUN=1` escape hatch.
+
+```sh
+# 1. Portable shebang executable (~hundreds of bytes–KB, needs `sxml` on PATH)
+sxml bundle --name=orders --base-uri=urn:orders/ --entrypoint=main.xq --exi \
+  --executable --entry=main.xq=src/main.xq --entry=fmt.xsl=src/fmt.xsl -o orders.fast
+./orders.fast invoice.xml
+
+# 2. Minimal VM-only native binary (zero runtime deps, unused optional features stripped)
+sxml bundle --name=orders --base-uri=urn:orders/ --entrypoint=main.xq --exi \
+  --uncompressed --format=exe --entry=main.xq=src/main.xq --entry=fmt.xsl=src/fmt.xsl -o orders
+./orders invoice.xml
+
+# 3. Full embedded-SXML native binary (app + full SXML compilers + SXML_BE_SXML=1 CLI)
+sxml bundle --name=orders --base-uri=urn:orders/ --entrypoint=main.xq --exi \
+  --format=exe --embed-sxml --entry=main.xq=src/main.xq --entry=fmt.xsl=src/fmt.xsl -o orders-full
+./orders-full invoice.xml
+SXML_BE_SXML=1 ./orders-full xpath '20 + 22'
+```
 
 ### Host shim & bindings (`bindings/host/`, JS/WASM, Swift, Kotlin)
 

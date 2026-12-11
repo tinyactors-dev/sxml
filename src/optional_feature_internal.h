@@ -288,7 +288,8 @@ extern const sxml_optional_feature_definition sxml_expath_binary_feature_definit
 /* The UCA collation feature (src/collation_uca.c). */
 extern const sxml_optional_feature_definition sxml_uca_collation_feature_definition;
 
-/* The HTML parser feature (src/html.c), for sxml_all_optional_features. */
+/* Every optional feature definition, for src/optional_feature_all.c (D227). */
+extern const sxml_optional_feature_definition sxml_test_feature_definition;
 extern const sxml_optional_feature_definition sxml_html_feature_definition;
 /* src/xslt_transform_function.c. */
 extern const sxml_optional_feature_definition sxml_xslt_transform_feature_definition;

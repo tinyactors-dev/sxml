@@ -210,11 +210,34 @@ static sxml_program_language sxml_bundle_parse_language(sxml_byte_view text) {
 }
 
 static uint32_t sxml_bundle_feature_bit(sxml_byte_view feature_name) {
-    const sxml_optional_feature_view all = sxml_all_optional_features();
-    for (size_t index = 0; index < all.optional_feature_count && index < 32U; index += 1) {
-        if (sxml_bundle_views_equal(
-                feature_name, sxml_optional_feature_get_name(all.optional_features[index]))) {
-            return UINT32_C(1) << (uint32_t)index;
+    /* Pure static name table (D227): never call sxml_all_optional_features()
+       here so VM-only binaries linking sxml_bundle_open do not pull in unused
+       optional features or grammars. Bit positions match sxml_optional_feature_kind. */
+    static const struct {
+        const char *name;
+        sxml_optional_feature_kind kind;
+    } feature_table[] = {
+        {"test", SXML_OPTIONAL_FEATURE_KIND_TEST},
+        {"expath-binary", SXML_OPTIONAL_FEATURE_KIND_EXPATH_BINARY},
+        {"expath-file", SXML_OPTIONAL_FEATURE_KIND_EXPATH_FILE},
+        {"html", SXML_OPTIONAL_FEATURE_KIND_HTML},
+        {"xslt-transform", SXML_OPTIONAL_FEATURE_KIND_XSLT_TRANSFORM},
+        {"timezone-database", SXML_OPTIONAL_FEATURE_KIND_TIMEZONE_DATABASE},
+        {"dtd-validation", SXML_OPTIONAL_FEATURE_KIND_DTD_VALIDATION},
+        {"uca-collation", SXML_OPTIONAL_FEATURE_KIND_UCA_COLLATION},
+        {"full-text", SXML_OPTIONAL_FEATURE_KIND_FULL_TEXT},
+        {"invisible-xml", SXML_OPTIONAL_FEATURE_KIND_INVISIBLE_XML},
+        {"localization", SXML_OPTIONAL_FEATURE_KIND_LOCALIZATION},
+        {"builtin-schemas", SXML_OPTIONAL_FEATURE_KIND_BUILTIN_SCHEMAS},
+        {"source-code", SXML_OPTIONAL_FEATURE_KIND_SOURCE_CODE},
+        {"exi", SXML_OPTIONAL_FEATURE_KIND_EXI},
+        {"graph", SXML_OPTIONAL_FEATURE_KIND_GRAPH},
+        {"lex", SXML_OPTIONAL_FEATURE_KIND_LEX},
+    };
+    for (size_t index = 0U; index < sizeof(feature_table) / sizeof(feature_table[0]); index += 1U) {
+        if (sxml_bundle_views_equal(feature_name,
+                                    sxml_byte_view_from_c_string(feature_table[index].name))) {
+            return UINT32_C(1) << (uint32_t)feature_table[index].kind;
         }
     }
     return 0U;
@@ -670,6 +693,146 @@ typedef struct sxml_bundle_open_mode {
     bool inspect_only;
 } sxml_bundle_open_mode;
 
+enum {
+    SXML_BUNDLE_MAX_SHEBANG_BYTES = 512U,
+};
+
+/*
+ * Skips an optional POSIX shebang line (`#!...\n`, at most
+ * SXML_BUNDLE_MAX_SHEBANG_BYTES bytes) at the start of a borrowed byte view
+ * so executable `.fast` bundles open identically across every API.
+ */
+SXML_NODISCARD static sxml_status sxml_bundle_strip_shebang_view(sxml_byte_view input,
+                                                                 sxml_byte_view *output) {
+    if (input.byte_count >= 2U && input.bytes[0] == '#' && input.bytes[1] == '!') {
+        const size_t limit = input.byte_count < SXML_BUNDLE_MAX_SHEBANG_BYTES
+                                 ? input.byte_count
+                                 : SXML_BUNDLE_MAX_SHEBANG_BYTES;
+        for (size_t index = 2U; index < limit; index += 1U) {
+            if (input.bytes[index] == '\n') {
+                const size_t skip = index + 1U;
+                *output = (sxml_byte_view){.bytes = input.bytes + skip,
+                                           .byte_count = input.byte_count - skip};
+                return SXML_STATUS_OK;
+            }
+        }
+        return SXML_STATUS_MALFORMED_INPUT;
+    }
+    *output = input;
+    return SXML_STATUS_OK;
+}
+
+typedef struct sxml_bundle_shebang_reader {
+    sxml_byte_reader upstream;
+    uint8_t prefix[2];
+    size_t prefix_count;
+    size_t prefix_offset;
+    bool initialized;
+    bool reached_end;
+} sxml_bundle_shebang_reader;
+
+typedef struct sxml_bundle_shebang_byte {
+    uint8_t value;
+    bool is_end;
+} sxml_bundle_shebang_byte;
+
+SXML_NODISCARD static sxml_status sxml_bundle_shebang_read_one(
+    sxml_bundle_shebang_reader *reader, sxml_bundle_shebang_byte *result) {
+    *result = (sxml_bundle_shebang_byte){.value = 0U, .is_end = false};
+    while (!reader->reached_end) {
+        sxml_byte_reading reading = {0};
+        const sxml_status status = reader->upstream.operations->read(
+            reader->upstream.state, (sxml_memory_view){.bytes = &result->value, .byte_count = 1U},
+            &reading);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (reading.byte_count > 0U) {
+            if (reading.is_end) {
+                reader->reached_end = true;
+            }
+            return SXML_STATUS_OK;
+        }
+        if (reading.is_end) {
+            reader->reached_end = true;
+            result->is_end = true;
+            return SXML_STATUS_OK;
+        }
+    }
+    result->is_end = true;
+    return SXML_STATUS_OK;
+}
+
+SXML_NODISCARD static sxml_status sxml_bundle_shebang_initialize(
+    sxml_bundle_shebang_reader *reader) {
+    reader->initialized = true;
+    while (reader->prefix_count < 2U) {
+        sxml_bundle_shebang_byte next_byte = {0};
+        const sxml_status status = sxml_bundle_shebang_read_one(reader, &next_byte);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (next_byte.is_end) {
+            return SXML_STATUS_OK;
+        }
+        reader->prefix[reader->prefix_count] = next_byte.value;
+        reader->prefix_count += 1U;
+    }
+    if (reader->prefix[0] != '#' || reader->prefix[1] != '!') {
+        return SXML_STATUS_OK;
+    }
+    reader->prefix_count = 0U;
+    for (size_t consumed = 2U; consumed < SXML_BUNDLE_MAX_SHEBANG_BYTES; consumed += 1U) {
+        sxml_bundle_shebang_byte next_byte = {0};
+        const sxml_status status = sxml_bundle_shebang_read_one(reader, &next_byte);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+        if (next_byte.is_end) {
+            return SXML_STATUS_MALFORMED_INPUT;
+        }
+        if (next_byte.value == '\n') {
+            return SXML_STATUS_OK;
+        }
+    }
+    return SXML_STATUS_MALFORMED_INPUT;
+}
+
+SXML_NODISCARD static sxml_status sxml_bundle_shebang_reader_read(void *raw_state,
+                                                                  sxml_memory_view target,
+                                                                  sxml_byte_reading *reading) {
+    sxml_bundle_shebang_reader *reader = raw_state;
+    if (!reader->initialized) {
+        const sxml_status status = sxml_bundle_shebang_initialize(reader);
+        if (status != SXML_STATUS_OK) {
+            return status;
+        }
+    }
+    if (reader->prefix_offset < reader->prefix_count) {
+        size_t available = reader->prefix_count - reader->prefix_offset;
+        if (available > target.byte_count) {
+            available = target.byte_count;
+        }
+        if (available > 0U) {
+            memcpy(target.bytes, reader->prefix + reader->prefix_offset, available);
+            reader->prefix_offset += available;
+        }
+        *reading = (sxml_byte_reading){
+            .byte_count = available,
+            .is_end = reader->reached_end && reader->prefix_offset == reader->prefix_count};
+        return SXML_STATUS_OK;
+    }
+    if (reader->reached_end) {
+        *reading = (sxml_byte_reading){.byte_count = 0U, .is_end = true};
+        return SXML_STATUS_OK;
+    }
+    return reader->upstream.operations->read(reader->upstream.state, target, reading);
+}
+
+static const sxml_byte_reader_operations sxml_bundle_shebang_reader_operations = {
+    .read = sxml_bundle_shebang_reader_read,
+};
+
 SXML_NODISCARD static sxml_status sxml_bundle_open_internal(
     const sxml_bundle_open_request *request, sxml_bundle_open_mode mode,
     sxml_bundle **out_bundle) {
@@ -684,6 +847,14 @@ SXML_NODISCARD static sxml_status sxml_bundle_open_internal(
         return SXML_STATUS_INVALID_ARGUMENT;
     }
     *out_bundle = NULL;
+    sxml_byte_view archive_bytes = request->bytes;
+    if (!from_reader) {
+        const sxml_status shebang_status =
+            sxml_bundle_strip_shebang_view(request->bytes, &archive_bytes);
+        if (shebang_status != SXML_STATUS_OK) {
+            return shebang_status;
+        }
+    }
     const size_t max_bytes = request->maximum_uncompressed_byte_count == 0
                                  ? SXML_BUNDLE_DEFAULT_MAX_BYTES
                                  : request->maximum_uncompressed_byte_count;
@@ -700,9 +871,12 @@ SXML_NODISCARD static sxml_status sxml_bundle_open_internal(
     memset(bundle, 0, sizeof *bundle);
     bundle->allocator = request->allocator;
 
-    sxml_byte_view_reader view_reader = {.view = request->bytes, .offset = 0};
+    sxml_byte_view_reader view_reader = {.view = archive_bytes, .offset = 0};
+    sxml_bundle_shebang_reader shebang_reader = {.upstream = request->reader};
     const sxml_byte_reader raw_upstream =
-        from_reader ? request->reader : sxml_byte_view_reader_as_byte_reader(&view_reader);
+        from_reader ? (sxml_byte_reader){.state = &shebang_reader,
+                                         .operations = &sxml_bundle_shebang_reader_operations}
+                    : sxml_byte_view_reader_as_byte_reader(&view_reader);
     sxml_auto_gzip_reader *auto_reader = NULL;
     sxml_tar_reader *tar_reader = NULL;
     status = sxml_auto_gzip_reader_create(
@@ -782,10 +956,10 @@ SXML_NODISCARD static sxml_status sxml_bundle_open_internal(
                 break;
             }
             retained_bytes += next.header.byte_count;
-            if (can_zero_copy && next.header.data_offset <= request->bytes.byte_count &&
-                next.header.byte_count <= request->bytes.byte_count - next.header.data_offset) {
+            if (can_zero_copy && next.header.data_offset <= archive_bytes.byte_count &&
+                next.header.byte_count <= archive_bytes.byte_count - next.header.data_offset) {
                 matched->payload = (sxml_byte_view){
-                    .bytes = request->bytes.bytes + next.header.data_offset,
+                    .bytes = archive_bytes.bytes + next.header.data_offset,
                     .byte_count = next.header.byte_count};
                 matched->owns_payload = false;
                 matched->info.is_loaded = 1U;

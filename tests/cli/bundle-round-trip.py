@@ -2,15 +2,19 @@
 """End-to-end CLI round-trip test for `sxml bundle`, `sxml bundle inspect`, and `sxml run`."""
 
 import json
+import os
 import pathlib
+import stat
 import subprocess
 import sys
 import tarfile
 import tempfile
 
 
-def run(cmd: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(cmd, capture_output=True, text=True)
+def run(
+    cmd: list[str], *, check: bool = True, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if check and result.returncode != 0:
         raise AssertionError(
             f"command failed ({result.returncode}): {cmd}\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
@@ -134,6 +138,113 @@ def main() -> int:
             f"--entry=data/rates.json={root / 'rates.json'}",
         ]).stdout
         assert "static const uint8_t orders_bundle[" in c_out
+
+        # Shebang executable `.fast` (`--executable`): direct OS execution + inspectable!
+        exec_fast = root / "orders-exec.fast"
+        run([
+            sxml, "bundle",
+            "--name=orders",
+            "--base-uri=sxml-bundle://orders/",
+            "--entrypoint=main.xq",
+            "--exi",
+            "--executable",
+            f"--entry=main.xq={root / 'main.xq'}",
+            f"--entry=format.xsl={root / 'format.xsl'}",
+            f"--entry=data/order.xml={order_path}",
+            f"--entry=data/rates.json={root / 'rates.json'}",
+            "--output", str(exec_fast),
+        ])
+        assert exec_fast.read_bytes().startswith(b"#!/usr/bin/env sxml\n")
+        assert bool(exec_fast.stat().st_mode & stat.S_IXUSR)
+        # Inspect and `sxml run` still read shebang-prefixed `.fast` transparently.
+        exec_inspect = run([sxml, "bundle", "inspect", str(exec_fast)]).stdout
+        assert "bundle: orders (compressed)" in exec_inspect
+        # Direct execution via kernel shebang (`#!/usr/bin/env sxml`).
+        sxml_dir = str(pathlib.Path(sxml).resolve().parent)
+        shebang_env = dict(os.environ)
+        shebang_env["PATH"] = f"{sxml_dir}:{shebang_env.get('PATH', '')}"
+        shebang_out = run([str(exec_fast), "--method=text"], env=shebang_env).stdout.strip()
+        assert shebang_out == "ORDER#7:75|TAX=0.21", f"unexpected shebang output: {shebang_out!r}"
+
+        # Standalone C app source (`--format=c-app`, both VM-only and --embed-sxml).
+        c_app_vm = run([
+            sxml, "bundle",
+            "--name=orders",
+            "--base-uri=sxml-bundle://orders/",
+            "--entrypoint=main.xq",
+            "--exi",
+            "--format=c-app",
+            f"--entry=main.xq={root / 'main.xq'}",
+            f"--entry=format.xsl={root / 'format.xsl'}",
+            f"--entry=data/order.xml={order_path}",
+            f"--entry=data/rates.json={root / 'rates.json'}",
+        ]).stdout
+        assert "sxml_xquery_query_load(" in c_app_vm
+        assert "sxml_xquery_query_create(" not in c_app_vm
+        assert "sxml_exi_feature()" in c_app_vm
+        assert "sxml_xslt_transform_feature()" in c_app_vm
+
+        c_app_full = run([
+            sxml, "bundle",
+            "--name=orders",
+            "--base-uri=sxml-bundle://orders/",
+            "--entrypoint=main.xq",
+            "--exi",
+            "--format=c-app",
+            "--embed-sxml",
+            f"--entry=main.xq={root / 'main.xq'}",
+            f"--entry=format.xsl={root / 'format.xsl'}",
+            f"--entry=data/order.xml={order_path}",
+            f"--entry=data/rates.json={root / 'rates.json'}",
+        ]).stdout
+        assert "sxml_embedded_bundle_main(" in c_app_full
+
+        # If the build tree's SDK archive exists beside `sxml`, compile and execute
+        # BOTH a VM-only native binary and a full `--embed-sxml` native binary!
+        sdk_dir = pathlib.Path(sxml).resolve().parent.parent / "sdk"
+        if (sdk_dir / "lib" / "libsxml_vm.a").is_file() and (sdk_dir / "lib" / "libsxml_full.a").is_file():
+            vm_exe = root / "orders-vm"
+            run([
+                sxml, "bundle",
+                "--name=orders",
+                "--base-uri=sxml-bundle://orders/",
+                "--entrypoint=main.xq",
+                "--exi",
+                "--uncompressed",
+                "--format=exe",
+                f"--entry=main.xq={root / 'main.xq'}",
+                f"--entry=format.xsl={root / 'format.xsl'}",
+                f"--entry=data/order.xml={order_path}",
+                f"--entry=data/rates.json={root / 'rates.json'}",
+                "--output", str(vm_exe),
+            ])
+            vm_out = run([str(vm_exe), "--method=text"]).stdout.strip()
+            assert vm_out == "ORDER#7:75|TAX=0.21", f"unexpected vm exe output: {vm_out!r}"
+
+            full_exe = root / "orders-full"
+            run([
+                sxml, "bundle",
+                "--name=orders",
+                "--base-uri=sxml-bundle://orders/",
+                "--entrypoint=main.xq",
+                "--exi",
+                "--format=exe",
+                "--embed-sxml",
+                f"--entry=main.xq={root / 'main.xq'}",
+                f"--entry=format.xsl={root / 'format.xsl'}",
+                f"--entry=validate.sch={root / 'validate.sch'}",
+                f"--entry=data/order.xml={order_path}",
+                f"--entry=data/rates.json={root / 'rates.json'}",
+                "--output", str(full_exe),
+            ])
+            full_out = run([str(full_exe), "--method=text"]).stdout.strip()
+            assert full_out == "ORDER#7:75|TAX=0.21", f"unexpected full exe output: {full_out!r}"
+
+            # Bun-style SXML_BE_SXML=1 escape hatch invokes the full embedded sxml CLI!
+            be_sxml_env = dict(os.environ)
+            be_sxml_env["SXML_BE_SXML"] = "1"
+            cli_out = run([str(full_exe), "xpath", "20 + 22"], env=be_sxml_env).stdout.strip()
+            assert cli_out == "42", f"unexpected SXML_BE_SXML output: {cli_out!r}"
 
     return 0
 

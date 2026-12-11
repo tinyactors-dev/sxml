@@ -268,6 +268,7 @@ static sxml_cli_exit_code sxml_cli_run_command(
                 .working_directory = session->request->working_directory,
                 .file_system = session->request->file_system,
                 .library_loader = session->request->library_loader,
+                .process_runner = session->request->process_runner,
             };
             exit_code = command->run(&invocation);
             break;

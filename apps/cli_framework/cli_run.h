@@ -44,6 +44,9 @@ typedef struct sxml_cli_run_request {
     /* Passed to commands that load shared libraries (sxml
        --code-language, D288); may have no operations. */
     sxml_cli_library_loader library_loader;
+    /* Passed to commands that build executable bundles (--executable,
+       --format=exe); may have no operations. */
+    sxml_cli_process_runner process_runner;
 } sxml_cli_run_request;
 
 /*

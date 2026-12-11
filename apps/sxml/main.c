@@ -23,8 +23,19 @@ int main(int argument_count, char **arguments) {
         return SXML_CLI_EXIT_INPUT_OUTPUT_ERROR;
     }
     const sxml_allocator allocator = sxml_default_allocator();
-    const size_t view_count =
+    const size_t raw_view_count =
         argument_count > 1 ? (size_t)argument_count - 1 : 0;
+    bool implicit_run = false;
+    if (raw_view_count > 0) {
+        const sxml_byte_view first_arg = sxml_byte_view_from_c_string(arguments[1]);
+        const sxml_cli_command *found_command = NULL;
+        if (first_arg.byte_count > 0 && first_arg.bytes[0] != '-' &&
+            !sxml_cli_program_find_command(sxml_program(), first_arg, &found_command) &&
+            sxml_platform_probe_bundle_file(first_arg) != 0U) {
+            implicit_run = true;
+        }
+    }
+    const size_t view_count = raw_view_count + (implicit_run ? 1U : 0U);
     sxml_byte_view *argument_views = NULL;
     if (view_count > 0) {
         size_t byte_count = 0;
@@ -43,8 +54,13 @@ int main(int argument_count, char **arguments) {
             return SXML_CLI_EXIT_INTERNAL_ERROR;
         }
         argument_views = memory;
-        for (size_t view_index = 0; view_index < view_count; view_index += 1) {
-            argument_views[view_index] =
+        size_t target_index = 0;
+        if (implicit_run) {
+            argument_views[target_index] = SXML_BYTE_VIEW_FROM_LITERAL("run");
+            target_index += 1U;
+        }
+        for (size_t view_index = 0; view_index < raw_view_count; view_index += 1) {
+            argument_views[target_index + view_index] =
                 sxml_byte_view_from_c_string(arguments[view_index + 1]);
         }
     }
@@ -85,6 +101,7 @@ int main(int argument_count, char **arguments) {
             .working_directory = working_directory,
             .file_system = file_system,
             .library_loader = sxml_platform_library_loader(&library_loader_state),
+            .process_runner = sxml_platform_process_runner(),
         });
     sxml_allocator_release(allocator, argument_views);
     if (sxml_platform_flush_streams() != SXML_STATUS_OK &&

@@ -81,16 +81,117 @@ target_include_directories(sxml_program PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/sxml
 target_link_libraries(sxml_program PUBLIC sxml_cli_framework)
 sxml_apply_project_flags(sxml_program)
 
-add_executable(sxml_cli
-    sxml/main.c
+add_library(sxml_platform STATIC
     sxml/platform_stdio.c
     sxml/platform_file_system.c
     sxml/platform_file_writer.c
     sxml/platform_library_loader.c
 )
-target_link_libraries(sxml_cli PRIVATE sxml_program ${CMAKE_DL_LIBS})
+target_include_directories(sxml_platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/sxml")
+target_link_libraries(sxml_platform PUBLIC sxml_cli_framework)
+sxml_apply_project_flags(sxml_platform)
+
+add_library(sxml_embedded_app STATIC
+    sxml/embedded_bundle_main.c
+)
+target_include_directories(sxml_embedded_app PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/sxml")
+target_link_libraries(sxml_embedded_app PUBLIC sxml_program sxml_platform)
+sxml_apply_project_flags(sxml_embedded_app)
+
+add_executable(sxml_cli
+    sxml/main.c
+)
+target_link_libraries(sxml_cli PRIVATE sxml_program sxml_platform ${CMAKE_DL_LIBS})
 set_target_properties(sxml_cli PROPERTIES OUTPUT_NAME sxml)
 sxml_apply_project_flags(sxml_cli)
+
+# Standalone C/native executable SDK (`sxml bundle --format=exe`, docs/BUNDLES.md):
+# stages headers plus two merged static archives beside the build tree:
+#   sdk/lib/libsxml_vm.a    minimal VM + optional features (unused features and
+#                           parser grammars are dead-stripped by the linker)
+#   sdk/lib/libsxml_full.a  full SXML engine, compilers, and CLI (--embed-sxml)
+if(NOT CMAKE_CROSSCOMPILING AND NOT WIN32 AND NOT SXML_BUILD_SHARED)
+    function(sxml_merge_static_archive target_name output_file)
+        set(pending ${ARGN})
+        set(archives "")
+        while(pending)
+            list(POP_FRONT pending current_target)
+            if(NOT TARGET "${current_target}" OR current_target IN_LIST archives)
+                continue()
+            endif()
+            get_target_property(target_type "${current_target}" TYPE)
+            if(NOT target_type STREQUAL "STATIC_LIBRARY")
+                continue()
+            endif()
+            list(APPEND archives "${current_target}")
+            foreach(prop LINK_LIBRARIES INTERFACE_LINK_LIBRARIES)
+                get_target_property(links "${current_target}" ${prop})
+                if(links)
+                    foreach(link_item IN LISTS links)
+                        string(REGEX REPLACE "^\\$<LINK_ONLY:(.*)>$" "\\1" link_item "${link_item}")
+                        list(APPEND pending "${link_item}")
+                    endforeach()
+                endif()
+            endforeach()
+        endwhile()
+
+        get_filename_component(output_dir "${output_file}" DIRECTORY)
+        set(archive_files "")
+        foreach(arch IN LISTS archives)
+            list(APPEND archive_files "$<TARGET_FILE:${arch}>")
+        endforeach()
+        if(APPLE)
+            add_custom_command(
+                OUTPUT "${output_file}"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${output_dir}"
+                COMMAND "${CMAKE_COMMAND}" -E rm -f "${output_file}"
+                COMMAND libtool -static -o "${output_file}" ${archive_files}
+                DEPENDS ${archives} ${archive_files}
+                COMMENT "Merging static archive ${output_file}"
+                VERBATIM)
+        else()
+            set(mri_path "${CMAKE_CURRENT_BINARY_DIR}/${target_name}.mri")
+            set(mri_content "create ${output_file}\n")
+            foreach(arch IN LISTS archives)
+                string(APPEND mri_content "addlib $<TARGET_FILE:${arch}>\n")
+            endforeach()
+            string(APPEND mri_content "save\nend\n")
+            file(GENERATE OUTPUT "${mri_path}" CONTENT "${mri_content}")
+            add_custom_command(
+                OUTPUT "${output_file}"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${output_dir}"
+                COMMAND "${CMAKE_COMMAND}" -E rm -f "${output_file}"
+                COMMAND sh -c "\"${CMAKE_AR}\" -M < \"${mri_path}\""
+                DEPENDS ${archives} ${archive_files} "${mri_path}"
+                COMMENT "Merging static archive ${output_file}"
+                VERBATIM)
+        endif()
+        add_custom_target("${target_name}" DEPENDS "${output_file}")
+    endfunction()
+
+    get_property(sxml_sdk_grammars GLOBAL PROPERTY SXML_GRAMMAR_LIBRARIES)
+    set(sxml_sdk_dir "${CMAKE_BINARY_DIR}/sdk")
+    set(sxml_sdk_vm_lib "${sxml_sdk_dir}/lib/libsxml_vm.a")
+    set(sxml_sdk_full_lib "${sxml_sdk_dir}/lib/libsxml_full.a")
+    sxml_merge_static_archive(sxml_sdk_vm "${sxml_sdk_vm_lib}" sxml ${sxml_sdk_grammars})
+    sxml_merge_static_archive(sxml_sdk_full "${sxml_sdk_full_lib}"
+        sxml_embedded_app sxml_program sxml_platform sxml_cli_framework sxml ${sxml_sdk_grammars})
+
+    set(sxml_sdk_flags_content "")
+    if(SXML_ENABLE_SANITIZERS)
+        set(sxml_sdk_flags_content "-fsanitize=address,undefined\n")
+    endif()
+    file(WRITE "${sxml_sdk_dir}/sxml-sdk.flags" "${sxml_sdk_flags_content}")
+
+    add_custom_target(sxml_sdk
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${sxml_sdk_dir}/include/sxml"
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory "${PROJECT_SOURCE_DIR}/include/sxml"
+            "${sxml_sdk_dir}/include/sxml"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "${CMAKE_CURRENT_SOURCE_DIR}/sxml/sxml_embedded_app.h"
+            "${sxml_sdk_dir}/include/sxml/embedded_app.h"
+        DEPENDS sxml_sdk_vm sxml_sdk_full)
+endif()
 
 add_executable(sxml_osm_projection "${PROJECT_SOURCE_DIR}/examples/indexed-pages/osm-projection.c")
 target_link_libraries(sxml_osm_projection PRIVATE sxml)

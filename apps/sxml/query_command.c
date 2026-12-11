@@ -1071,6 +1071,9 @@ static bool sxml_query_command_declares(const sxml_cli_invocation *invocation,
 
 /* Reads --output and --force and begins writing the --output file. */
 static sxml_cli_exit_code sxml_query_read_output(sxml_query_run *run) {
+    if (run->skip_output_option) {
+        return SXML_CLI_EXIT_SUCCESS;
+    }
     const sxml_cli_invocation *invocation = run->invocation;
     run->replaces_existing = sxml_query_has_option(invocation, SXML_TEXT("force"));
     sxml_byte_view path = {.bytes = NULL, .byte_count = 0};

@@ -3,12 +3,17 @@
  * allowed to call stdio functions (tools/ast-grep/rules/
  * input-output-outside-platform-layer.yml).
  */
+#if !defined(_WIN32) && !defined(_XOPEN_SOURCE)
+#define _XOPEN_SOURCE 700 /* NOLINT(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp,readability-identifier-naming) */
+#endif
+
 #include "platform.h"
 
 #include <stdalign.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(_WIN32)
@@ -16,7 +21,15 @@
 #include <fcntl.h>
 #include <io.h>
 #else
+#include <sys/stat.h>
+#include <sys/types.h>
+#if !defined(__wasi__)
+#include <sys/wait.h>
+#endif
 #include <unistd.h>
+#if defined(__APPLE__)
+#include <mach-o/dyld.h>
+#endif
 #endif
 
 sxml_status sxml_platform_prepare_streams(void) {
@@ -261,4 +274,192 @@ void sxml_platform_read_working_directory(sxml_memory_view memory, sxml_byte_vie
         }
     }
     *path = (sxml_byte_view){.bytes = memory.bytes, .byte_count = byte_count};
+}
+
+uint32_t sxml_platform_probe_bundle_file(sxml_byte_view path) {
+    if (path.byte_count == 0U || path.byte_count >= SXML_PLATFORM_PATH_CAPACITY) {
+        return 0U;
+    }
+    char path_text[SXML_PLATFORM_PATH_CAPACITY];
+    memcpy(path_text, path.bytes, path.byte_count);
+    path_text[path.byte_count] = '\0';
+#if !defined(_WIN32)
+    struct stat file_stat;
+    if (stat(path_text, &file_stat) != 0 || !S_ISREG(file_stat.st_mode)) {
+        return 0U;
+    }
+#endif
+    FILE *file = fopen(path_text, "rb");
+    if (file == NULL) {
+        return 0U;
+    }
+    uint8_t header[16];
+    const size_t read_count = fread(header, 1U, sizeof header, file);
+    (void)fclose(file);
+    if (read_count >= 2U && header[0] == '#' && header[1] == '!') {
+        return 1U;
+    }
+    if (read_count >= 2U && header[0] == 0x1FU && header[1] == 0x8BU) {
+        return 1U;
+    }
+    static const char manifest_prefix[] = "sxml-bundle.xml";
+    if (read_count >= 15U && memcmp(header, manifest_prefix, 15U) == 0) {
+        return 1U;
+    }
+    return 0U;
+}
+
+uint32_t sxml_platform_environment_flag(sxml_byte_view name) {
+    if (name.byte_count == 0U || name.byte_count >= 256U) {
+        return 0U;
+    }
+    char name_text[256];
+    memcpy(name_text, name.bytes, name.byte_count);
+    name_text[name.byte_count] = '\0';
+    const char *value = getenv(name_text);
+    if (value == NULL || value[0] == '\0') {
+        return 0U;
+    }
+    if (value[0] == '0' && value[1] == '\0') {
+        return 0U;
+    }
+    return 1U;
+}
+
+static sxml_status sxml_platform_op_make_executable(void *state, sxml_byte_view path) {
+    (void)state;
+    return sxml_platform_make_executable(path);
+}
+
+static sxml_status sxml_platform_op_remove_file(void *state, sxml_byte_view path) {
+    (void)state;
+    return sxml_platform_remove_file(path);
+}
+
+static sxml_status sxml_platform_op_read_environment(void *state,
+                                                     sxml_cli_environment_read *request) {
+    (void)state;
+    request->value = (sxml_byte_view){.bytes = NULL, .byte_count = 0};
+    if (request->name.byte_count == 0U || request->name.byte_count >= 256U) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    char name_text[256];
+    memcpy(name_text, request->name.bytes, request->name.byte_count);
+    name_text[request->name.byte_count] = '\0';
+    const char *found = getenv(name_text);
+    if (found == NULL || found[0] == '\0') {
+        return SXML_STATUS_OK;
+    }
+    const size_t length = strlen(found);
+    if (length > request->memory.byte_count) {
+        return SXML_STATUS_LIMIT_EXCEEDED;
+    }
+    memcpy(request->memory.bytes, found, length);
+    request->value = (sxml_byte_view){.bytes = request->memory.bytes, .byte_count = length};
+    return SXML_STATUS_OK;
+}
+
+static void sxml_platform_op_executable_directory(void *state, sxml_memory_view memory,
+                                                  sxml_byte_view *path) {
+    (void)state;
+    *path = (sxml_byte_view){.bytes = NULL, .byte_count = 0};
+    if (memory.byte_count < 2U) {
+        return;
+    }
+    size_t length = 0U;
+#if defined(__linux__)
+    const ssize_t resolved = readlink("/proc/self/exe", (char *)memory.bytes, memory.byte_count - 1U);
+    if (resolved <= 0) {
+        return;
+    }
+    length = (size_t)resolved;
+#elif defined(__APPLE__)
+    uint32_t capacity = (uint32_t)memory.byte_count;
+    if (_NSGetExecutablePath((char *)memory.bytes, &capacity) != 0) {
+        return;
+    }
+    length = strlen((const char *)memory.bytes);
+#else
+    (void)memory;
+    return;
+#endif
+    while (length > 0U && memory.bytes[length - 1U] != '/') {
+        length -= 1U;
+    }
+    if (length > 1U) {
+        length -= 1U;
+    }
+    *path = (sxml_byte_view){.bytes = memory.bytes, .byte_count = length};
+}
+
+enum {
+    SXML_PLATFORM_MAX_PROCESS_ARGS = 64U,
+    SXML_PLATFORM_PROCESS_POOL_BYTES = 16384U,
+};
+
+static sxml_status sxml_platform_op_run_process(void *state,
+                                                const sxml_cli_process_request *request,
+                                                int *exit_code) {
+    (void)state;
+    *exit_code = -1;
+#if defined(_WIN32) || defined(__wasi__)
+    (void)request;
+    return SXML_STATUS_UNSUPPORTED_FEATURE;
+#else
+    if (request == NULL || request->argument_count == 0U ||
+        request->argument_count >= SXML_PLATFORM_MAX_PROCESS_ARGS) {
+        return SXML_STATUS_INVALID_ARGUMENT;
+    }
+    char argument_pool[SXML_PLATFORM_PROCESS_POOL_BYTES];
+    char *argv_pointers[SXML_PLATFORM_MAX_PROCESS_ARGS + 1U];
+    size_t pool_offset = 0U;
+    for (size_t index = 0U; index < request->argument_count; index += 1U) {
+        const sxml_byte_view arg = request->arguments[index];
+        if (arg.byte_count + 1U > sizeof(argument_pool) - pool_offset) {
+            return SXML_STATUS_LIMIT_EXCEEDED;
+        }
+        argv_pointers[index] = argument_pool + pool_offset;
+        if (arg.byte_count > 0U) {
+            memcpy(argument_pool + pool_offset, arg.bytes, arg.byte_count);
+        }
+        argument_pool[pool_offset + arg.byte_count] = '\0';
+        pool_offset += arg.byte_count + 1U;
+    }
+    argv_pointers[request->argument_count] = NULL;
+    (void)fflush(stdout);
+    (void)fflush(stderr);
+    const pid_t child = fork();
+    if (child < 0) {
+        return SXML_STATUS_INPUT_OUTPUT_FAILED;
+    }
+    if (child == 0) {
+        (void)execvp(argv_pointers[0], argv_pointers);
+        _exit(127);
+    }
+    int wait_status = 0;
+    if (waitpid(child, &wait_status, 0) < 0) {
+        return SXML_STATUS_INPUT_OUTPUT_FAILED;
+    }
+    if (WIFEXITED(wait_status)) {
+        *exit_code = WEXITSTATUS(wait_status);
+    } else {
+        *exit_code = 1;
+    }
+    return SXML_STATUS_OK;
+#endif
+}
+
+static const sxml_cli_process_runner_operations sxml_platform_process_runner_operations = {
+    .make_executable = sxml_platform_op_make_executable,
+    .remove_file = sxml_platform_op_remove_file,
+    .read_environment = sxml_platform_op_read_environment,
+    .executable_directory = sxml_platform_op_executable_directory,
+    .run_process = sxml_platform_op_run_process,
+};
+
+sxml_cli_process_runner sxml_platform_process_runner(void) {
+    return (sxml_cli_process_runner){
+        .state = NULL,
+        .operations = &sxml_platform_process_runner_operations,
+    };
 }

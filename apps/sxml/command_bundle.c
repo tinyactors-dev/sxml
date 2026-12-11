@@ -45,6 +45,8 @@ static const sxml_byte_view sxml_bundle_languages[] = {
 static const sxml_byte_view sxml_bundle_formats[] = {
     SXML_BYTE_VIEW_INITIALIZER("fast"),
     SXML_BYTE_VIEW_INITIALIZER("c"),
+    SXML_BYTE_VIEW_INITIALIZER("c-app"),
+    SXML_BYTE_VIEW_INITIALIZER("exe"),
     SXML_BYTE_VIEW_INITIALIZER("text"),
     SXML_BYTE_VIEW_INITIALIZER("json"),
     SXML_BYTE_VIEW_INITIALIZER("xml"),
@@ -102,6 +104,40 @@ static const sxml_cli_option sxml_bundle_options[] = {
             "Store entries uncompressed (for zero-copy mmap or C embedding)"),
     },
     {
+        .long_name = SXML_BYTE_VIEW_INITIALIZER("executable"),
+        .short_name = 0,
+        .value_kind = SXML_CLI_VALUE_KIND_NONE,
+        .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
+        .summary = SXML_BYTE_VIEW_INITIALIZER(
+            "Prepend #!/usr/bin/env sxml and mark a .fast output executable"),
+    },
+    {
+        .long_name = SXML_BYTE_VIEW_INITIALIZER("embed-sxml"),
+        .short_name = 0,
+        .value_kind = SXML_CLI_VALUE_KIND_NONE,
+        .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
+        .summary = SXML_BYTE_VIEW_INITIALIZER(
+            "For c-app/exe: embed full SXML engine, compilers, and SXML_BE_SXML=1 CLI"),
+    },
+    {
+        .long_name = SXML_BYTE_VIEW_INITIALIZER("sdk"),
+        .short_name = 0,
+        .value_kind = SXML_CLI_VALUE_KIND_TEXT,
+        .value_name = SXML_BYTE_VIEW_INITIALIZER("DIR"),
+        .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
+        .summary = SXML_BYTE_VIEW_INITIALIZER(
+            "SXML SDK directory (include/ and lib/) for --format=exe"),
+    },
+    {
+        .long_name = SXML_BYTE_VIEW_INITIALIZER("cc"),
+        .short_name = 0,
+        .value_kind = SXML_CLI_VALUE_KIND_TEXT,
+        .value_name = SXML_BYTE_VIEW_INITIALIZER("COMPILER"),
+        .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
+        .summary = SXML_BYTE_VIEW_INITIALIZER(
+            "C compiler command for --format=exe (default: $CC or cc)"),
+    },
+    {
         .long_name = SXML_BYTE_VIEW_INITIALIZER("exi"),
         .short_name = 0,
         .value_kind = SXML_CLI_VALUE_KIND_NONE,
@@ -124,7 +160,7 @@ static const sxml_cli_option sxml_bundle_options[] = {
                     .text_count = sizeof sxml_bundle_formats / sizeof sxml_bundle_formats[0]},
         .multiplicity = SXML_CLI_OPTION_AT_MOST_ONCE,
         .summary = SXML_BYTE_VIEW_INITIALIZER(
-            "Output format: fast, c (build), or text, json, xml (inspect)"),
+            "Output format: fast, c, c-app, exe (build), or text, json, xml (inspect)"),
     },
     {
         .long_name = SXML_BYTE_VIEW_INITIALIZER("symbol"),
@@ -153,9 +189,13 @@ static const sxml_cli_positional sxml_bundle_positionals[] = {
 static const sxml_byte_view sxml_bundle_examples[] = {
     SXML_BYTE_VIEW_INITIALIZER(
         "sxml bundle --name=app --base-uri=urn:app/ --entrypoint=main.xq "
-        "--entry=main.xq=src/main.xq --entry=fmt.xsl=src/fmt.xsl -o app.fast"),
+        "--entry=main.xq=src/main.xq --entry=fmt.xsl=src/fmt.xsl --executable -o app.fast"),
     SXML_BYTE_VIEW_INITIALIZER(
-        "sxml bundle --name=app --uncompressed --format=c --entry=main.xq=src/main.xq -o app_bundle.h"),
+        "sxml bundle --name=app --entrypoint=main.xq --entry=main.xq=src/main.xq "
+        "--format=exe -o app"),
+    SXML_BYTE_VIEW_INITIALIZER(
+        "sxml bundle --name=app --entrypoint=main.xq --entry=main.xq=src/main.xq "
+        "--format=exe --embed-sxml -o app-full"),
     SXML_BYTE_VIEW_INITIALIZER("sxml bundle inspect app.fast --format=json"),
 };
 
@@ -910,9 +950,674 @@ static sxml_status compile_entry_payload(sxml_query_run *run, prepared_bundle_en
     return SXML_STATUS_OK;
 }
 
+/* -------------------------------------------------- Standalone C/exe emit */
+
+typedef struct bundle_feature_spec {
+    const char *name;
+    const char *header;
+    const char *constructor;
+} bundle_feature_spec;
+
+/* Bit positions match sxml_optional_feature_kind (0..15). */
+static const bundle_feature_spec bundle_feature_specs[] = {
+    {"test", "sxml/processor.h", "sxml_test_optional_feature()"},
+    {"expath-binary", "sxml/processor.h", "sxml_expath_binary_feature()"},
+    {"expath-file", "sxml/processor.h", "sxml_expath_file_feature()"},
+    {"html", "sxml/processor.h", "sxml_html_parser_feature()"},
+    {"xslt-transform", "sxml/xslt.h", "sxml_xslt_transform_feature()"},
+    {"timezone-database", "sxml/processor.h", "sxml_timezone_database_feature()"},
+    {"dtd-validation", "sxml/schema.h", "sxml_dtd_validation_feature()"},
+    {"uca-collation", "sxml/processor.h", "sxml_uca_collation_feature()"},
+    {"full-text", "sxml/xquery.h", "sxml_full_text_feature()"},
+    {"invisible-xml", "sxml/processor.h", "sxml_invisible_xml_feature()"},
+    {"localization", "sxml/processor.h", "sxml_localization_feature()"},
+    {"builtin-schemas", "sxml/schema.h", "sxml_builtin_schemas_feature()"},
+    {"source-code", "sxml/processor.h", "sxml_source_code_feature()"},
+    {"exi", "sxml/processor.h", "sxml_exi_feature()"},
+    {"graph", "sxml/processor.h", "sxml_graph_feature()"},
+    {"lex", "sxml/processor.h", "sxml_lex_feature()"},
+};
+
+static uint32_t bundle_feature_bit_for_name(sxml_byte_view feature_name) {
+    for (size_t index = 0U;
+         index < sizeof(bundle_feature_specs) / sizeof(bundle_feature_specs[0]); index += 1U) {
+        if (bundle_views_equal(feature_name,
+                               sxml_byte_view_from_c_string(bundle_feature_specs[index].name))) {
+            return UINT32_C(1) << (uint32_t)index;
+        }
+    }
+    return 0U;
+}
+
+static uint32_t bundle_collect_required_features(const prepared_bundle_entry *entries,
+                                                 size_t entry_count) {
+    uint32_t mask = 0U;
+    bool has_xslt = false;
+    bool has_non_xslt_program = false;
+    for (size_t index = 0U; index < entry_count; index += 1U) {
+        const sxml_bundle_write_entry *entry = &entries[index].write_entry;
+        if (entry->encoding == SXML_BUNDLE_ENTRY_ENCODING_EXI) {
+            mask |= bundle_feature_bit_for_name(SXML_TEXT("exi"));
+        }
+        if (entry->kind == SXML_BUNDLE_ENTRY_KIND_XSLT) {
+            has_xslt = true;
+        } else if (entry->kind == SXML_BUNDLE_ENTRY_KIND_XPATH ||
+                   entry->kind == SXML_BUNDLE_ENTRY_KIND_XQUERY ||
+                   entry->kind == SXML_BUNDLE_ENTRY_KIND_SCHEMATRON) {
+            has_non_xslt_program = true;
+        }
+        if (entry->encoding == SXML_BUNDLE_ENTRY_ENCODING_SXMLC) {
+            sxml_program_header_info header_info = {0};
+            if (sxml_program_image_inspect(entry->content, &header_info) == SXML_STATUS_OK) {
+                mask |= header_info.required_optional_features_mask;
+            }
+        }
+    }
+    if (has_xslt && has_non_xslt_program) {
+        mask |= bundle_feature_bit_for_name(SXML_TEXT("xslt-transform"));
+    }
+    return mask;
+}
+
+static sxml_status bundle_write_decimal(sxml_output_stream sink, size_t number) {
+    char digits[24];
+    size_t digit_count = 0U;
+    do {
+        digits[digit_count] = (char)('0' + (number % 10U));
+        digit_count += 1U;
+        number /= 10U;
+    } while (number > 0U);
+    for (size_t reverse_index = 0U; reverse_index < digit_count / 2U; reverse_index += 1U) {
+        const char swap = digits[reverse_index];
+        digits[reverse_index] = digits[digit_count - 1U - reverse_index];
+        digits[digit_count - 1U - reverse_index] = swap;
+    }
+    return sxml_output_stream_write(
+        sink, (sxml_byte_view){.bytes = (const uint8_t *)digits, .byte_count = digit_count});
+}
+
+typedef struct bundle_c_app_request {
+    sxml_byte_view archive_bytes;
+    sxml_byte_view symbol_name;
+    sxml_program_language entrypoint_language;
+    uint32_t required_features_mask;
+    uint32_t embed_sxml;
+} bundle_c_app_request;
+
+static sxml_status write_c_app_full(const bundle_c_app_request *request, sxml_output_stream sink) {
+    sxml_status status = sxml_output_stream_write(
+        sink, SXML_TEXT("/* Generated by `sxml bundle --format=c-app --embed-sxml`. */\n"
+                        "#include <stddef.h>\n"
+                        "#include <stdint.h>\n"
+                        "#include \"sxml/embedded_app.h\"\n\n"));
+    if (status == SXML_STATUS_OK) {
+        status = sxml_program_image_write_c_source(
+            &(sxml_program_c_source_request){.image_bytes = request->archive_bytes,
+                                             .symbol_name = request->symbol_name},
+            sink);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(
+            sink, SXML_TEXT("\nint main(int argument_count, char **arguments) {\n"
+                            "    return sxml_embedded_bundle_main(&(sxml_embedded_bundle_app){\n"
+                            "        .bundle_bytes = {.bytes = "));
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(sink, request->symbol_name);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(sink, SXML_TEXT(", .byte_count = sizeof("));
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(sink, request->symbol_name);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(
+            sink, SXML_TEXT(")},\n"
+                            "        .argument_count = argument_count,\n"
+                            "        .arguments = arguments,\n"
+                            "    });\n"
+                            "}\n"));
+    }
+    return status;
+}
+
+static sxml_status write_c_app_vm(const bundle_c_app_request *request, sxml_output_stream sink) {
+    const bool needs_xquery_header =
+        request->entrypoint_language == SXML_PROGRAM_LANGUAGE_XQUERY ||
+        (request->required_features_mask & bundle_feature_bit_for_name(SXML_TEXT("full-text"))) !=
+            0U;
+    const bool needs_xslt_header =
+        request->entrypoint_language == SXML_PROGRAM_LANGUAGE_XSLT ||
+        (request->required_features_mask &
+         bundle_feature_bit_for_name(SXML_TEXT("xslt-transform"))) != 0U;
+    const bool needs_schema_header =
+        (request->required_features_mask &
+         (bundle_feature_bit_for_name(SXML_TEXT("dtd-validation")) |
+          bundle_feature_bit_for_name(SXML_TEXT("builtin-schemas")))) != 0U;
+
+    sxml_status status = sxml_output_stream_write(
+        sink, SXML_TEXT("/* Generated by `sxml bundle --format=c-app` (VM-only). */\n"
+                        "#include <stdbool.h>\n"
+                        "#include <stddef.h>\n"
+                        "#include <stdint.h>\n"
+                        "#include <stdio.h>\n"
+                        "#include <stdlib.h>\n"
+                        "#include <string.h>\n"
+                        "#include \"sxml/bundle.h\"\n"
+                        "#include \"sxml/memory.h\"\n"
+                        "#include \"sxml/processor.h\"\n"
+                        "#include \"sxml/program.h\"\n"
+                        "#include \"sxml/serialize.h\"\n"
+                        "#include \"sxml/xdm.h\"\n"));
+    if (status == SXML_STATUS_OK &&
+        request->entrypoint_language == SXML_PROGRAM_LANGUAGE_XPATH) {
+        status = sxml_output_stream_write(sink, SXML_TEXT("#include \"sxml/xpath.h\"\n"));
+    }
+    if (status == SXML_STATUS_OK && needs_xquery_header) {
+        status = sxml_output_stream_write(sink, SXML_TEXT("#include \"sxml/xquery.h\"\n"));
+    }
+    if (status == SXML_STATUS_OK && needs_xslt_header) {
+        status = sxml_output_stream_write(sink, SXML_TEXT("#include \"sxml/xslt.h\"\n"));
+    }
+    if (status == SXML_STATUS_OK &&
+        request->entrypoint_language == SXML_PROGRAM_LANGUAGE_SCHEMATRON) {
+        status = sxml_output_stream_write(sink, SXML_TEXT("#include \"sxml/schematron.h\"\n"));
+    }
+    if (status == SXML_STATUS_OK && needs_schema_header) {
+        status = sxml_output_stream_write(sink, SXML_TEXT("#include \"sxml/schema.h\"\n"));
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(sink, SXML_TEXT("\n"));
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_program_image_write_c_source(
+            &(sxml_program_c_source_request){.image_bytes = request->archive_bytes,
+                                             .symbol_name = request->symbol_name},
+            sink);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(
+            sink,
+            SXML_TEXT(
+                "\nstatic sxml_status app_stdout_write(void *state, sxml_byte_view bytes) {\n"
+                "    (void)state;\n"
+                "    if (bytes.byte_count == 0U) { return SXML_STATUS_OK; }\n"
+                "    return fwrite(bytes.bytes, 1U, bytes.byte_count, stdout) == bytes.byte_count\n"
+                "               ? SXML_STATUS_OK : SXML_STATUS_INPUT_OUTPUT_FAILED;\n"
+                "}\n"
+                "static const sxml_output_stream_operations app_stdout_ops = {\n"
+                "    .write = app_stdout_write,\n"
+                "};\n"
+                "static uint8_t *app_read_file(const char *path, size_t *out_size) {\n"
+                "    FILE *file = strcmp(path, \"-\") == 0 ? stdin : fopen(path, \"rb\");\n"
+                "    if (file == NULL) { return NULL; }\n"
+                "    size_t capacity = 4096U, used = 0U;\n"
+                "    uint8_t *buffer = malloc(capacity);\n"
+                "    if (buffer == NULL) { if (file != stdin) { fclose(file); } return NULL; }\n"
+                "    for (;;) {\n"
+                "        if (used == capacity) {\n"
+                "            capacity *= 2U;\n"
+                "            uint8_t *grown = realloc(buffer, capacity);\n"
+                "            if (grown == NULL) { free(buffer); if (file != stdin) { fclose(file); } return NULL; }\n"
+                "            buffer = grown;\n"
+                "        }\n"
+                "        const size_t got = fread(buffer + used, 1U, capacity - used, file);\n"
+                "        used += got;\n"
+                "        if (got == 0U) { break; }\n"
+                "    }\n"
+                "    if (file != stdin) { fclose(file); }\n"
+                "    *out_size = used;\n"
+                "    return buffer;\n"
+                "}\n\n"
+                "int main(int argc, char **argv) {\n"
+                "    const sxml_allocator allocator = sxml_default_allocator();\n"
+                "    sxml_bundle *bundle = NULL;\n"
+                "    if (sxml_bundle_open(&(sxml_bundle_open_request){\n"
+                "            .allocator = allocator,\n"
+                "            .bytes = {.bytes = "));
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(sink, request->symbol_name);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(sink, SXML_TEXT(", .byte_count = sizeof("));
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(sink, request->symbol_name);
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(
+            sink,
+            SXML_TEXT(
+                ")}}, &bundle) != SXML_STATUS_OK) {\n"
+                "        fprintf(stderr, \"error: failed to open embedded bundle\\n\");\n"
+                "        return 4;\n"
+                "    }\n"
+                "    sxml_bundle_info info = {0};\n"
+                "    (void)sxml_bundle_get_info(bundle, &info);\n"
+                "    sxml_byte_view entry_uri = info.entrypoint_uri;\n"
+                "    const char *input_path = NULL;\n"
+                "    sxml_serialization_method method = SXML_SERIALIZATION_METHOD_ADAPTIVE;\n"
+                "    bool has_explicit_method = false;\n"
+                "    for (int i = 1; i < argc; i += 1) {\n"
+                "        if (strncmp(argv[i], \"--entry=\", 8U) == 0) {\n"
+                "            entry_uri = sxml_byte_view_from_c_string(argv[i] + 8U);\n"
+                "        } else if (strcmp(argv[i], \"--method=text\") == 0) {\n"
+                "            method = SXML_SERIALIZATION_METHOD_TEXT; has_explicit_method = true;\n"
+                "        } else if (strcmp(argv[i], \"--method=xml\") == 0) {\n"
+                "            method = SXML_SERIALIZATION_METHOD_XML; has_explicit_method = true;\n"
+                "        } else if (strcmp(argv[i], \"--method=json\") == 0) {\n"
+                "            method = SXML_SERIALIZATION_METHOD_JSON; has_explicit_method = true;\n"
+                "        } else if (input_path == NULL) {\n"
+                "            input_path = argv[i];\n"
+                "        }\n"
+                "    }\n"
+                "    size_t entry_index = 0U;\n"
+                "    sxml_byte_view payload = {0};\n"
+                "    if (entry_uri.byte_count == 0U ||\n"
+                "        sxml_bundle_find_uri(bundle, entry_uri, &entry_index) != SXML_STATUS_OK ||\n"
+                "        sxml_bundle_read_entry(bundle, entry_index, &payload) != SXML_STATUS_OK) {\n"
+                "        fprintf(stderr, \"error: entrypoint not found in bundle\\n\");\n"
+                "        sxml_bundle_destroy(bundle);\n"
+                "        return 1;\n"
+                "    }\n"));
+    }
+
+    size_t feature_emit_count = 0U;
+    if (status == SXML_STATUS_OK) {
+        status =
+            sxml_output_stream_write(sink, SXML_TEXT("    sxml_optional_feature features[16];\n"));
+        for (size_t spec_index = 0U;
+             status == SXML_STATUS_OK &&
+             spec_index < sizeof(bundle_feature_specs) / sizeof(bundle_feature_specs[0]);
+             spec_index += 1U) {
+            const uint32_t bit = UINT32_C(1) << (uint32_t)spec_index;
+            if ((request->required_features_mask & bit) != 0U && feature_emit_count < 16U) {
+                status = sxml_output_stream_write(sink, SXML_TEXT("    features["));
+                if (status == SXML_STATUS_OK) {
+                    status = bundle_write_decimal(sink, feature_emit_count);
+                }
+                if (status == SXML_STATUS_OK) {
+                    status = sxml_output_stream_write(sink, SXML_TEXT("] = "));
+                }
+                if (status == SXML_STATUS_OK) {
+                    status = sxml_output_stream_write(
+                        sink,
+                        sxml_byte_view_from_c_string(bundle_feature_specs[spec_index].constructor));
+                }
+                if (status == SXML_STATUS_OK) {
+                    status = sxml_output_stream_write(sink, SXML_TEXT(";\n"));
+                }
+                feature_emit_count += 1U;
+            }
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(
+            sink,
+            SXML_TEXT(
+                "    sxml_bundle_resolver *bundle_resolver = NULL;\n"
+                "    if (sxml_bundle_resolver_create(&(sxml_bundle_resolver_configuration){\n"
+                "            .allocator = allocator, .bundle = bundle}, &bundle_resolver) != SXML_STATUS_OK) {\n"
+                "        sxml_bundle_destroy(bundle);\n"
+                "        return 4;\n"
+                "    }\n"
+                "    sxml_processor *processor = NULL;\n"
+                "    if (sxml_processor_create(allocator, &(sxml_processor_configuration){\n"
+                "            .allocator = allocator,\n"
+                "            .optional_features = {.optional_features = features, .optional_feature_count = "));
+        if (status == SXML_STATUS_OK) {
+            status = bundle_write_decimal(sink, feature_emit_count);
+        }
+        if (status == SXML_STATUS_OK) {
+            status = sxml_output_stream_write(
+                sink,
+                SXML_TEXT(
+                    "U},\n"
+                    "            .resource_resolver = sxml_bundle_resolver_as_resource_resolver(bundle_resolver),\n"
+                    "        }, &processor) != SXML_STATUS_OK) {\n"
+                    "        sxml_bundle_resolver_destroy(bundle_resolver);\n"
+                    "        sxml_bundle_destroy(bundle);\n"
+                    "        return 4;\n"
+                    "    }\n"
+                    "    bool has_input = false;\n"
+                    "    sxml_item input_doc = {0};\n"
+                    "    if (input_path != NULL) {\n"
+                    "        size_t input_size = 0U;\n"
+                    "        uint8_t *input_bytes = app_read_file(input_path, &input_size);\n"
+                    "        if (input_bytes == NULL) {\n"
+                    "            fprintf(stderr, \"error: cannot read %s\\n\", input_path);\n"
+                    "            sxml_processor_destroy(processor); sxml_bundle_resolver_destroy(bundle_resolver); sxml_bundle_destroy(bundle);\n"
+                    "            return 3;\n"
+                    "        }\n"
+                    "        const sxml_status parse_status = sxml_processor_parse_document(\n"
+                    "            processor, &(sxml_xml_parse_request){\n"
+                    "                .input = {.bytes = input_bytes, .byte_count = input_size}},\n"
+                    "            &input_doc);\n"
+                    "        free(input_bytes);\n"
+                    "        if (parse_status != SXML_STATUS_OK) {\n"
+                    "            fprintf(stderr, \"error: input is not well-formed XML\\n\");\n"
+                    "            sxml_processor_destroy(processor); sxml_bundle_resolver_destroy(bundle_resolver); sxml_bundle_destroy(bundle);\n"
+                    "            return 1;\n"
+                    "        }\n"
+                    "        has_input = true;\n"
+                    "    }\n"
+                    "    const sxml_output_stream stdout_stream = {.state = NULL, .operations = &app_stdout_ops};\n"
+                    "    sxml_error_record error_record = {0};\n"
+                    "    int exit_code = 0;\n"));
+        }
+    }
+
+    if (status == SXML_STATUS_OK) {
+        switch (request->entrypoint_language) {
+        case SXML_PROGRAM_LANGUAGE_XPATH:
+            status = sxml_output_stream_write(
+                sink,
+                SXML_TEXT(
+                    "    sxml_xpath_expression *expr = NULL;\n"
+                    "    sxml_sequence result = {0};\n"
+                    "    sxml_status run_status = sxml_xpath_expression_load(allocator,\n"
+                    "        &(sxml_program_load_request){.processor = processor, .image_bytes = payload}, &expr);\n"
+                    "    if (run_status == SXML_STATUS_OK) {\n"
+                    "        run_status = sxml_xpath_expression_evaluate(expr, &(sxml_xpath_evaluation_request){\n"
+                    "            .dynamic_context = {.has_context_value = has_input,\n"
+                    "                                .context_value = has_input ? sxml_sequence_from_item(input_doc) : (sxml_sequence){0}},\n"
+                    "            .error_record = &error_record}, &result);\n"
+                    "    }\n"
+                    "    if (run_status == SXML_STATUS_OK) {\n"
+                    "        sxml_serialization_parameters sp = {0};\n"
+                    "        sp.serialization_method = has_explicit_method ? method : SXML_SERIALIZATION_METHOD_ADAPTIVE;\n"
+                    "        run_status = sxml_serialize_sequence(sxml_processor_get_item_heap(processor),\n"
+                    "            &(sxml_serialization_request){.value = result, .serialization_parameters = sp, .error_record = &error_record},\n"
+                    "            stdout_stream);\n"
+                    "    }\n"
+                    "    if (run_status != SXML_STATUS_OK) { exit_code = 1; }\n"
+                    "    sxml_sequence_release(result);\n"
+                    "    sxml_xpath_expression_destroy(expr);\n"));
+            break;
+        case SXML_PROGRAM_LANGUAGE_XQUERY:
+            status = sxml_output_stream_write(
+                sink,
+                SXML_TEXT(
+                    "    sxml_xquery_query *query = NULL;\n"
+                    "    sxml_sequence result = {0};\n"
+                    "    sxml_status run_status = sxml_xquery_query_load(allocator,\n"
+                    "        &(sxml_program_load_request){.processor = processor, .image_bytes = payload}, &query);\n"
+                    "    if (run_status == SXML_STATUS_OK) {\n"
+                    "        run_status = sxml_xquery_query_evaluate(query, &(sxml_xquery_evaluation_request){\n"
+                    "            .dynamic_context = {.has_context_value = has_input,\n"
+                    "                                .context_value = has_input ? sxml_sequence_from_item(input_doc) : (sxml_sequence){0}},\n"
+                    "            .error_record = &error_record}, &result);\n"
+                    "    }\n"
+                    "    if (run_status == SXML_STATUS_OK) {\n"
+                    "        sxml_serialization_parameters sp = sxml_xquery_query_get_serialization_parameters(query);\n"
+                    "        if (has_explicit_method) { sp.serialization_method = method; }\n"
+                    "        run_status = sxml_serialize_sequence(sxml_processor_get_item_heap(processor),\n"
+                    "            &(sxml_serialization_request){.value = result, .serialization_parameters = sp, .error_record = &error_record},\n"
+                    "            stdout_stream);\n"
+                    "    }\n"
+                    "    if (run_status != SXML_STATUS_OK) { exit_code = 1; }\n"
+                    "    sxml_sequence_release(result);\n"
+                    "    sxml_xquery_query_destroy(query);\n"));
+            break;
+        case SXML_PROGRAM_LANGUAGE_XSLT:
+            status = sxml_output_stream_write(
+                sink,
+                SXML_TEXT(
+                    "    sxml_xslt_stylesheet *sheet = NULL;\n"
+                    "    sxml_sequence result = {0};\n"
+                    "    sxml_status run_status = sxml_xslt_stylesheet_load(allocator,\n"
+                    "        &(sxml_program_load_request){.processor = processor, .image_bytes = payload}, &sheet);\n"
+                    "    if (run_status == SXML_STATUS_OK) {\n"
+                    "        run_status = sxml_xslt_stylesheet_transform(sheet, &(sxml_xslt_transformation_request){\n"
+                    "            .has_initial_match_selection = has_input,\n"
+                    "            .initial_match_selection = has_input ? sxml_sequence_from_item(input_doc) : (sxml_sequence){0},\n"
+                    "            .error_record = &error_record}, &result);\n"
+                    "    }\n"
+                    "    if (run_status == SXML_STATUS_OK) {\n"
+                    "        sxml_serialization_parameters sp = {0};\n"
+                    "        sp.serialization_method = has_explicit_method ? method : SXML_SERIALIZATION_METHOD_XML;\n"
+                    "        run_status = sxml_serialize_sequence(sxml_processor_get_item_heap(processor),\n"
+                    "            &(sxml_serialization_request){.value = result, .serialization_parameters = sp, .error_record = &error_record},\n"
+                    "            stdout_stream);\n"
+                    "    }\n"
+                    "    if (run_status != SXML_STATUS_OK) { exit_code = 1; }\n"
+                    "    sxml_sequence_release(result);\n"
+                    "    sxml_xslt_stylesheet_destroy(sheet);\n"));
+            break;
+        case SXML_PROGRAM_LANGUAGE_SCHEMATRON:
+            status = sxml_output_stream_write(
+                sink,
+                SXML_TEXT(
+                    "    (void)method; (void)has_explicit_method;\n"
+                    "    sxml_schematron *schematron = NULL;\n"
+                    "    sxml_schematron_outcome outcome = {0};\n"
+                    "    sxml_status run_status = has_input ? sxml_schematron_load(allocator,\n"
+                    "        &(sxml_program_load_request){.processor = processor, .image_bytes = payload}, &schematron)\n"
+                    "        : SXML_STATUS_INVALID_ARGUMENT;\n"
+                    "    if (run_status == SXML_STATUS_OK) {\n"
+                    "        run_status = sxml_schematron_validate_node(schematron, &(sxml_schematron_validation_request){\n"
+                    "            .node = input_doc, .svrl_output_stream = stdout_stream,\n"
+                    "            .error_record = &error_record}, &outcome);\n"
+                    "    }\n"
+                    "    if (run_status != SXML_STATUS_OK || outcome.error_finding_count != 0U) { exit_code = 1; }\n"
+                    "    sxml_schematron_destroy(schematron);\n"));
+            break;
+        case SXML_PROGRAM_LANGUAGE_NONE:
+            return SXML_STATUS_INVALID_ARGUMENT;
+        }
+    }
+    if (status == SXML_STATUS_OK) {
+        status = sxml_output_stream_write(
+            sink, SXML_TEXT("    if (has_input) { sxml_item_release(input_doc); }\n"
+                            "    sxml_processor_destroy(processor);\n"
+                            "    sxml_bundle_resolver_destroy(bundle_resolver);\n"
+                            "    sxml_bundle_destroy(bundle);\n"
+                            "    return exit_code;\n"
+                            "}\n"));
+    }
+    return status;
+}
+
+typedef struct bundle_exe_compile_request {
+    const sxml_cli_invocation *invocation;
+    sxml_byte_view c_source_bytes;
+    sxml_byte_view output_path;
+    uint32_t embed_sxml;
+} bundle_exe_compile_request;
+
+static sxml_byte_view bundle_append_path(sxml_memory_view target, sxml_byte_view base,
+                                         sxml_byte_view suffix) {
+    if (base.byte_count + suffix.byte_count > target.byte_count) {
+        return (sxml_byte_view){.bytes = NULL, .byte_count = 0U};
+    }
+    if (base.byte_count > 0U) {
+        memcpy(target.bytes, base.bytes, base.byte_count);
+    }
+    if (suffix.byte_count > 0U) {
+        memcpy(target.bytes + base.byte_count, suffix.bytes, suffix.byte_count);
+    }
+    return (sxml_byte_view){.bytes = target.bytes,
+                            .byte_count = base.byte_count + suffix.byte_count};
+}
+
+static sxml_cli_exit_code bundle_compile_executable(const bundle_exe_compile_request *request) {
+    const sxml_cli_invocation *invocation = request->invocation;
+    if (invocation->process_runner.operations == NULL ||
+        invocation->process_runner.operations->run_process == NULL ||
+        invocation->file_writer.operations == NULL) {
+        return bundle_report_error(invocation, SXML_TEXT("--format=exe"),
+                                   SXML_TEXT("not supported on this platform"));
+    }
+
+    uint8_t sdk_storage[4096];
+    sxml_byte_view sdk_dir = {0};
+    if (!bundle_find_option(invocation, SXML_TEXT("sdk"), &sdk_dir)) {
+        sxml_cli_environment_read env_read = {
+            .name = SXML_TEXT("SXML_SDK"),
+            .memory = {.bytes = sdk_storage, .byte_count = sizeof sdk_storage},
+        };
+        if (invocation->process_runner.operations->read_environment != NULL &&
+            invocation->process_runner.operations->read_environment(
+                invocation->process_runner.state, &env_read) == SXML_STATUS_OK &&
+            env_read.value.byte_count > 0U) {
+            sdk_dir = env_read.value;
+        } else if (invocation->process_runner.operations->executable_directory != NULL) {
+            uint8_t exe_dir_storage[4096];
+            sxml_byte_view exe_dir = {0};
+            invocation->process_runner.operations->executable_directory(
+                invocation->process_runner.state,
+                (sxml_memory_view){.bytes = exe_dir_storage, .byte_count = sizeof exe_dir_storage},
+                &exe_dir);
+            if (exe_dir.byte_count > 0U) {
+                sdk_dir = bundle_append_path(
+                    (sxml_memory_view){.bytes = sdk_storage, .byte_count = sizeof sdk_storage},
+                    exe_dir, SXML_TEXT("/../sdk"));
+            }
+        }
+    }
+    if (sdk_dir.byte_count == 0U) {
+        return bundle_report_error(invocation, SXML_TEXT("--sdk"),
+                                   SXML_TEXT("cannot locate SXML SDK directory; pass --sdk=DIR"));
+    }
+
+    uint8_t compiler_storage[512];
+    sxml_byte_view compiler = {0};
+    if (!bundle_find_option(invocation, SXML_TEXT("cc"), &compiler)) {
+        sxml_cli_environment_read cc_env = {
+            .name = SXML_TEXT("CC"),
+            .memory = {.bytes = compiler_storage, .byte_count = sizeof compiler_storage},
+        };
+        if (invocation->process_runner.operations->read_environment != NULL &&
+            invocation->process_runner.operations->read_environment(
+                invocation->process_runner.state, &cc_env) == SXML_STATUS_OK &&
+            cc_env.value.byte_count > 0U) {
+            compiler = cc_env.value;
+        } else {
+            compiler = SXML_TEXT("cc");
+        }
+    }
+
+    uint8_t temp_path_storage[4096];
+    const sxml_byte_view temp_c_path = bundle_append_path(
+        (sxml_memory_view){.bytes = temp_path_storage, .byte_count = sizeof temp_path_storage},
+        request->output_path, SXML_TEXT(".sxml_bundle.c"));
+    if (temp_c_path.byte_count == 0U) {
+        return SXML_CLI_EXIT_INTERNAL_ERROR;
+    }
+
+    sxml_cli_file_write temp_write = {0};
+    if (invocation->file_writer.operations->begin(
+            invocation->file_writer.state,
+            &(sxml_cli_file_write_request){.allocator = invocation->allocator,
+                                           .path = temp_c_path,
+                                           .replaces_existing = true},
+            &temp_write) != SXML_STATUS_OK) {
+        return bundle_report_error(invocation, temp_c_path,
+                                   SXML_TEXT("cannot write temporary C source"));
+    }
+    const sxml_status c_write_status = temp_write.stream.operations->write(
+        temp_write.stream.state, request->c_source_bytes);
+    if (c_write_status != SXML_STATUS_OK ||
+        invocation->file_writer.operations->commit(invocation->file_writer.state, &temp_write) !=
+            SXML_STATUS_OK) {
+        invocation->file_writer.operations->abandon(invocation->file_writer.state, &temp_write);
+        return bundle_report_error(invocation, temp_c_path,
+                                   SXML_TEXT("cannot commit temporary C source"));
+    }
+
+    uint8_t include_flag_storage[4096];
+    uint8_t include_flag_full[4096];
+    uint8_t lib_path_storage[4096];
+    uint8_t flags_path_storage[4096];
+    const sxml_byte_view include_prefix = bundle_append_path(
+        (sxml_memory_view){.bytes = include_flag_storage,
+                           .byte_count = sizeof include_flag_storage},
+        SXML_TEXT("-I"), sdk_dir);
+    const sxml_byte_view include_flag = bundle_append_path(
+        (sxml_memory_view){.bytes = include_flag_full, .byte_count = sizeof include_flag_full},
+        include_prefix, SXML_TEXT("/include"));
+    const sxml_byte_view lib_path = bundle_append_path(
+        (sxml_memory_view){.bytes = lib_path_storage, .byte_count = sizeof lib_path_storage},
+        sdk_dir,
+        request->embed_sxml != 0U ? SXML_TEXT("/lib/libsxml_full.a")
+                                  : SXML_TEXT("/lib/libsxml_vm.a"));
+    const sxml_byte_view flags_path = bundle_append_path(
+        (sxml_memory_view){.bytes = flags_path_storage, .byte_count = sizeof flags_path_storage},
+        sdk_dir, SXML_TEXT("/sxml-sdk.flags"));
+
+    sxml_byte_view sdk_flags_text = {0};
+    if (flags_path.byte_count > 0U && invocation->file_reader.operations != NULL) {
+        (void)sxml_cli_file_reader_read(
+            invocation->file_reader,
+            &(sxml_cli_file_read_request){.allocator = invocation->allocator, .path = flags_path},
+            &sdk_flags_text);
+    }
+
+    sxml_byte_view argv_list[32];
+    size_t argc_count = 0U;
+    argv_list[argc_count++] = compiler;
+    argv_list[argc_count++] = SXML_TEXT("-std=c17");
+    argv_list[argc_count++] = SXML_TEXT("-O2");
+#if defined(__APPLE__)
+    argv_list[argc_count++] = SXML_TEXT("-Wl,-dead_strip");
+#else
+    argv_list[argc_count++] = SXML_TEXT("-Wl,--gc-sections");
+#endif
+    argv_list[argc_count++] = include_flag;
+    argv_list[argc_count++] = temp_c_path;
+    argv_list[argc_count++] = lib_path;
+    size_t scan = 0U;
+    while (scan < sdk_flags_text.byte_count && argc_count + 4U < 32U) {
+        while (scan < sdk_flags_text.byte_count &&
+               (sdk_flags_text.bytes[scan] == ' ' || sdk_flags_text.bytes[scan] == '\t' ||
+                sdk_flags_text.bytes[scan] == '\n' || sdk_flags_text.bytes[scan] == '\r')) {
+            scan += 1U;
+        }
+        const size_t start = scan;
+        while (scan < sdk_flags_text.byte_count && sdk_flags_text.bytes[scan] != ' ' &&
+               sdk_flags_text.bytes[scan] != '\t' && sdk_flags_text.bytes[scan] != '\n' &&
+               sdk_flags_text.bytes[scan] != '\r') {
+            scan += 1U;
+        }
+        if (scan > start) {
+            argv_list[argc_count++] = (sxml_byte_view){.bytes = sdk_flags_text.bytes + start,
+                                                       .byte_count = scan - start};
+        }
+    }
+    argv_list[argc_count++] = SXML_TEXT("-lm");
+#if !defined(__APPLE__) && !defined(_WIN32)
+    if (request->embed_sxml != 0U) {
+        argv_list[argc_count++] = SXML_TEXT("-ldl");
+    }
+#endif
+    argv_list[argc_count++] = SXML_TEXT("-o");
+    argv_list[argc_count++] = request->output_path;
+
+    int compiler_exit = -1;
+    const sxml_status spawn_status = invocation->process_runner.operations->run_process(
+        invocation->process_runner.state,
+        &(sxml_cli_process_request){.arguments = argv_list, .argument_count = argc_count},
+        &compiler_exit);
+    if (invocation->process_runner.operations->remove_file != NULL) {
+        (void)invocation->process_runner.operations->remove_file(
+            invocation->process_runner.state, temp_c_path);
+    }
+    sxml_allocator_release(invocation->allocator, (void *)sdk_flags_text.bytes);
+
+    if (spawn_status != SXML_STATUS_OK || compiler_exit != 0) {
+        return bundle_report_error(invocation, compiler,
+                                   SXML_TEXT("C compiler failed while building executable"));
+    }
+    return SXML_CLI_EXIT_SUCCESS;
+}
+
 static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation) {
     const sxml_allocator allocator = invocation->allocator;
     const bool use_exi = sxml_query_has_option(invocation, SXML_TEXT("exi"));
+    const bool make_executable = sxml_query_has_option(invocation, SXML_TEXT("executable"));
+    const bool embed_sxml = sxml_query_has_option(invocation, SXML_TEXT("embed-sxml"));
     sxml_byte_view format = SXML_TEXT("fast");
     sxml_byte_view format_option = {0};
     const bool has_format = bundle_find_option(invocation, SXML_TEXT("format"), &format_option);
@@ -920,10 +1625,20 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
         format = format_option;
     }
     const bool use_gzip = !sxml_query_has_option(invocation, SXML_TEXT("uncompressed"));
+    const bool format_is_fast = bundle_views_equal(format, SXML_TEXT("fast"));
     const bool format_is_c = bundle_views_equal(format, SXML_TEXT("c"));
-    if (!format_is_c && !bundle_views_equal(format, SXML_TEXT("fast"))) {
+    const bool format_is_c_app = bundle_views_equal(format, SXML_TEXT("c-app"));
+    const bool format_is_exe = bundle_views_equal(format, SXML_TEXT("exe"));
+    if (!format_is_fast && !format_is_c && !format_is_c_app && !format_is_exe) {
         return sxml_cli_invocation_report_usage_error(
-            invocation, SXML_TEXT("build supports --format=fast or c"));
+            invocation, SXML_TEXT("build supports --format=fast, c, c-app or exe"));
+    }
+    sxml_byte_view output_path = {0};
+    const bool has_output = bundle_find_option(invocation, SXML_TEXT("output"), &output_path);
+    if (format_is_exe && (!has_output || output_path.byte_count == 0U ||
+                          bundle_views_equal(output_path, SXML_TEXT("-")))) {
+        return sxml_cli_invocation_report_usage_error(
+            invocation, SXML_TEXT("--format=exe requires --output=FILE"));
     }
 
     /* Count --entry=URI=FILE occurrences. */
@@ -1022,6 +1737,7 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
     run.invocation = invocation;
     run.command_name = SXML_TEXT("bundle");
     run.parameter_binding = SXML_PARAMETER_BINDING_NONE;
+    run.skip_output_option = format_is_exe;
     sxml_cli_exit_code exit_code = sxml_query_run_start(&run);
     if (exit_code != SXML_CLI_EXIT_SUCCESS) {
         release_prepared_entries(allocator, entries, filled);
@@ -1077,15 +1793,41 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
         }
     }
 
-    sxml_output_buffer *c_archive = NULL;
+    const uint32_t required_features_mask = bundle_collect_required_features(entries, filled);
+    sxml_byte_view required_feature_names[16];
+    size_t required_feature_count = 0U;
+    for (size_t feat_index = 0U;
+         feat_index < sizeof(bundle_feature_specs) / sizeof(bundle_feature_specs[0]);
+         feat_index += 1U) {
+        if ((required_features_mask & (UINT32_C(1) << (uint32_t)feat_index)) != 0U) {
+            required_feature_names[required_feature_count] =
+                sxml_byte_view_from_c_string(bundle_feature_specs[feat_index].name);
+            required_feature_count += 1U;
+        }
+    }
+
+    if ((format_is_c_app || format_is_exe) && !embed_sxml &&
+        entrypoint_language == SXML_PROGRAM_LANGUAGE_NONE) {
+        sxml_allocator_release(allocator, write_entries);
+        release_prepared_entries(allocator, entries, filled);
+        (void)sxml_query_run_finish(&run, SXML_CLI_EXIT_USAGE_ERROR);
+        return sxml_cli_invocation_report_usage_error(
+            invocation, SXML_TEXT("--format=c-app/exe requires --entrypoint=URI"));
+    }
+
+    const bool needs_archive_buffer = format_is_c || format_is_c_app || format_is_exe;
+    sxml_output_buffer *archive_buffer = NULL;
     sxml_output_stream target_stream = sxml_query_run_output_stream(&run);
     sxml_status write_status = SXML_STATUS_OK;
-    if (format_is_c) {
+    if (needs_archive_buffer) {
         write_status = sxml_output_buffer_create(
-            allocator, &(sxml_output_buffer_configuration){.allocator = allocator}, &c_archive);
+            allocator, &(sxml_output_buffer_configuration){.allocator = allocator},
+            &archive_buffer);
         if (write_status == SXML_STATUS_OK) {
-            target_stream = sxml_output_buffer_as_output_stream(c_archive);
+            target_stream = sxml_output_buffer_as_output_stream(archive_buffer);
         }
+    } else if (make_executable) {
+        write_status = sxml_output_stream_write(target_stream, SXML_TEXT("#!/usr/bin/env sxml\n"));
     }
     if (write_status == SXML_STATUS_OK) {
         write_status = sxml_bundle_write(&(sxml_bundle_write_request){
@@ -1096,25 +1838,75 @@ static sxml_cli_exit_code run_bundle_build(const sxml_cli_invocation *invocation
             .base_uri = base_uri,
             .entrypoint_uri = entrypoint,
             .entrypoint_language = entrypoint_language,
+            .required_features = required_feature_names,
+            .required_feature_count = required_feature_count,
             .entries = write_entries,
             .entry_count = filled});
     }
+
+    sxml_byte_view symbol = SXML_TEXT("sxml_bundle_image");
+    (void)bundle_find_option(invocation, SXML_TEXT("symbol"), &symbol);
+
+    sxml_output_buffer *c_app_buffer = NULL;
     if (write_status == SXML_STATUS_OK && format_is_c) {
-        sxml_byte_view symbol = SXML_TEXT("sxml_bundle_image");
-        (void)bundle_find_option(invocation, SXML_TEXT("symbol"), &symbol);
         write_status = sxml_program_image_write_c_source(
             &(sxml_program_c_source_request){
-                .image_bytes = sxml_output_buffer_get_bytes(c_archive), .symbol_name = symbol},
+                .image_bytes = sxml_output_buffer_get_bytes(archive_buffer),
+                .symbol_name = symbol},
             sxml_query_run_output_stream(&run));
+    } else if (write_status == SXML_STATUS_OK && (format_is_c_app || format_is_exe)) {
+        sxml_output_stream c_sink = sxml_query_run_output_stream(&run);
+        if (format_is_exe) {
+            write_status = sxml_output_buffer_create(
+                allocator, &(sxml_output_buffer_configuration){.allocator = allocator},
+                &c_app_buffer);
+            if (write_status == SXML_STATUS_OK) {
+                c_sink = sxml_output_buffer_as_output_stream(c_app_buffer);
+            }
+        }
+        if (write_status == SXML_STATUS_OK) {
+            const bundle_c_app_request app_request = {
+                .archive_bytes = sxml_output_buffer_get_bytes(archive_buffer),
+                .symbol_name = symbol,
+                .entrypoint_language = entrypoint_language,
+                .required_features_mask = required_features_mask,
+                .embed_sxml = embed_sxml ? 1U : 0U,
+            };
+            write_status = embed_sxml ? write_c_app_full(&app_request, c_sink)
+                                      : write_c_app_vm(&app_request, c_sink);
+        }
     }
-    sxml_output_buffer_destroy(c_archive);
+
+    sxml_cli_exit_code compile_exit = SXML_CLI_EXIT_SUCCESS;
+    if (write_status == SXML_STATUS_OK && format_is_exe) {
+        compile_exit = bundle_compile_executable(&(bundle_exe_compile_request){
+            .invocation = invocation,
+            .c_source_bytes = sxml_output_buffer_get_bytes(c_app_buffer),
+            .output_path = output_path,
+            .embed_sxml = embed_sxml ? 1U : 0U,
+        });
+    }
+    sxml_output_buffer_destroy(c_app_buffer);
+    sxml_output_buffer_destroy(archive_buffer);
     sxml_allocator_release(allocator, write_entries);
     release_prepared_entries(allocator, entries, filled);
 
     if (write_status != SXML_STATUS_OK) {
         exit_code = SXML_CLI_EXIT_INPUT_OUTPUT_ERROR;
+    } else if (compile_exit != SXML_CLI_EXIT_SUCCESS) {
+        exit_code = compile_exit;
     }
-    return sxml_query_run_finish(&run, exit_code);
+    exit_code = sxml_query_run_finish(&run, exit_code);
+    if (exit_code == SXML_CLI_EXIT_SUCCESS && format_is_fast && make_executable && has_output &&
+        !bundle_views_equal(output_path, SXML_TEXT("-")) &&
+        invocation->process_runner.operations != NULL &&
+        invocation->process_runner.operations->make_executable != NULL) {
+        if (invocation->process_runner.operations->make_executable(
+                invocation->process_runner.state, output_path) != SXML_STATUS_OK) {
+            return SXML_CLI_EXIT_INPUT_OUTPUT_ERROR;
+        }
+    }
+    return exit_code;
 }
 
 static sxml_cli_exit_code sxml_run_bundle_command(const sxml_cli_invocation *invocation) {

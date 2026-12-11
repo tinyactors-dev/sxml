@@ -780,12 +780,81 @@ static void test_fail_fast_inspect_and_limits(sxml_test_state *state) {
     sxml_allocator_release(allocator, blob_memory);
 }
 
+static void test_shebang_preamble_view_and_stream(sxml_test_state *state) {
+    const sxml_allocator allocator = sxml_default_allocator();
+    const sxml_bundle_write_entry entries[] = {
+        {.path = SXML_BYTE_VIEW_FROM_LITERAL("data/msg.txt"),
+         .uri = SXML_BYTE_VIEW_FROM_LITERAL("urn:app:data/msg.txt"),
+         .kind = SXML_BUNDLE_ENTRY_KIND_TEXT,
+         .encoding = SXML_BUNDLE_ENTRY_ENCODING_RAW,
+         .content = SXML_BYTE_VIEW_FROM_LITERAL("hello from executable fast")},
+    };
+    const sxml_byte_view shebang = SXML_BYTE_VIEW_FROM_LITERAL("#!/usr/bin/env sxml\n");
+    for (size_t mode = 0; mode < 2U; mode += 1U) {
+        sxml_output_buffer *buffer = make_buffer(state, allocator);
+        SXML_TEST_EXPECT(
+            state, sxml_output_stream_write(sxml_output_buffer_as_output_stream(buffer), shebang) ==
+                       SXML_STATUS_OK);
+        SXML_TEST_EXPECT(
+            state, sxml_bundle_write(&(sxml_bundle_write_request){
+                       .allocator = allocator,
+                       .output_stream = sxml_output_buffer_as_output_stream(buffer),
+                       .compression = mode == 0U ? SXML_BUNDLE_COMPRESSION_NONE
+                                                 : SXML_BUNDLE_COMPRESSION_GZIP,
+                       .name = SXML_BYTE_VIEW_FROM_LITERAL("exec-app"),
+                       .entries = entries,
+                       .entry_count = 1U}) == SXML_STATUS_OK);
+        const sxml_byte_view bytes = sxml_output_buffer_get_bytes(buffer);
+
+        /* Borrowed view open (zero-copy when uncompressed) + inspect. */
+        sxml_bundle *opened = NULL;
+        SXML_TEST_EXPECT(
+            state,
+            sxml_bundle_open(&(sxml_bundle_open_request){.allocator = allocator, .bytes = bytes},
+                             &opened) == SXML_STATUS_OK);
+        sxml_byte_view payload = {0};
+        SXML_TEST_EXPECT(state, sxml_bundle_read_entry(opened, 0U, &payload) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, payload.byte_count == 26U &&
+                                    memcmp(payload.bytes, "hello from executable fast", 26U) == 0);
+        sxml_bundle_destroy(opened);
+
+        /* Streaming 1-byte reader open. */
+        counting_chunk_reader reader_state = {.bytes = bytes, .offset = 0, .max_chunk = 1U};
+        sxml_bundle *streamed = NULL;
+        SXML_TEST_EXPECT(
+            state,
+            sxml_bundle_open(
+                &(sxml_bundle_open_request){
+                    .allocator = allocator,
+                    .reader = {.state = &reader_state, .operations = &counting_chunk_operations}},
+                &streamed) == SXML_STATUS_OK);
+        payload = (sxml_byte_view){0};
+        SXML_TEST_EXPECT(state, sxml_bundle_read_entry(streamed, 0U, &payload) == SXML_STATUS_OK);
+        SXML_TEST_EXPECT(state, payload.byte_count == 26U &&
+                                    memcmp(payload.bytes, "hello from executable fast", 26U) == 0);
+        sxml_bundle_destroy(streamed);
+        sxml_output_buffer_destroy(buffer);
+    }
+
+    /* Unterminated shebang is rejected cleanly. */
+    sxml_bundle *bad = NULL;
+    SXML_TEST_EXPECT(
+        state, sxml_bundle_open(
+                   &(sxml_bundle_open_request){
+                       .allocator = allocator,
+                       .bytes = SXML_BYTE_VIEW_FROM_LITERAL("#!/usr/bin/env sxml-no-newline")},
+                   &bad) == SXML_STATUS_MALFORMED_INPUT);
+    SXML_TEST_EXPECT(state, bad == NULL);
+}
+
 int main(int argument_count, char **arguments) {
     static const sxml_test_case cases[] = {
         {.name = "tar_streaming_and_safety", .function = test_tar_streaming_and_safety},
         {.name = "multilanguage_bundle_tar_and_gzip",
          .function = test_multilanguage_bundle_tar_and_gzip},
         {.name = "fail_fast_inspect_and_limits", .function = test_fail_fast_inspect_and_limits},
+        {.name = "shebang_preamble_view_and_stream",
+         .function = test_shebang_preamble_view_and_stream},
     };
     return sxml_test_run_suite(
         &(sxml_test_suite){.name = "bundle", .cases = cases, .case_count = SXML_TEST_COUNT(cases)},

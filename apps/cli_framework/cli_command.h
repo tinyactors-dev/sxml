@@ -356,6 +356,36 @@ typedef struct sxml_cli_library_loader {
     const sxml_cli_library_loader_operations *operations;
 } sxml_cli_library_loader;
 
+/* --------------------------------------------------------- Process runner */
+
+/* Reads one environment variable into caller memory. */
+typedef struct sxml_cli_environment_read {
+    sxml_byte_view name;
+    sxml_memory_view memory;
+    sxml_byte_view value;
+} sxml_cli_environment_read;
+
+/* Invokes an external program (such as the C compiler for --format=exe)
+   directly without a shell. */
+typedef struct sxml_cli_process_request {
+    const sxml_byte_view *arguments;
+    size_t argument_count;
+} sxml_cli_process_request;
+
+typedef struct sxml_cli_process_runner_operations {
+    sxml_status (*make_executable)(void *state, sxml_byte_view path);
+    sxml_status (*remove_file)(void *state, sxml_byte_view path);
+    sxml_status (*read_environment)(void *state, sxml_cli_environment_read *request);
+    void (*executable_directory)(void *state, sxml_memory_view memory, sxml_byte_view *path);
+    sxml_status (*run_process)(void *state, const sxml_cli_process_request *request,
+                               int *exit_code);
+} sxml_cli_process_runner_operations;
+
+typedef struct sxml_cli_process_runner {
+    void *state;
+    const sxml_cli_process_runner_operations *operations;
+} sxml_cli_process_runner;
+
 /* ----------------------------------------------------------- Invocation */
 
 typedef struct sxml_cli_arguments sxml_cli_arguments;
@@ -388,6 +418,9 @@ struct sxml_cli_invocation {
     sxml_file_system file_system;    /* Loads shared libraries, for --code-language (D288); no operations
        when the platform loads none. */
     sxml_cli_library_loader library_loader;
+    /* Process/filesystem utilities for executable bundles (`--executable`,
+       `--format=exe`); no operations when unavailable. */
+    sxml_cli_process_runner process_runner;
 };
 
 /*

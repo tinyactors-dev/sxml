@@ -246,7 +246,7 @@ static const sxml_test_feature_operations sxml_test_feature_operations_table = {
     .read_data_byte_count = sxml_test_feature_read_data_byte_count,
 };
 
-static const sxml_optional_feature_definition sxml_test_feature_definition = {
+const sxml_optional_feature_definition sxml_test_feature_definition = {
     .feature_kind = SXML_OPTIONAL_FEATURE_KIND_TEST,
     .feature_name = SXML_BYTE_VIEW_INITIALIZER("test"),
     .operations = &sxml_test_feature_operations_table,
@@ -256,33 +256,4 @@ static const sxml_optional_feature_definition sxml_test_feature_definition = {
 
 sxml_optional_feature sxml_test_optional_feature(void) {
     return (sxml_optional_feature){.definition = &sxml_test_feature_definition};
-}
-
-/* ------------------------------------------------------- Every feature */
-
-/* One entry per feature, in kind order; each later feature adds its
-   definition here (src/optional_feature_internal.h). */
-static const sxml_optional_feature sxml_every_optional_feature[] = {
-    {.definition = &sxml_test_feature_definition},
-    {.definition = &sxml_expath_binary_feature_definition},
-    {.definition = &sxml_html_feature_definition},
-    {.definition = &sxml_xslt_transform_feature_definition},
-    {.definition = &sxml_timezone_database_feature_definition},
-    {.definition = &sxml_dtd_validation_feature_definition},
-    {.definition = &sxml_uca_collation_feature_definition},
-    {.definition = &sxml_full_text_feature_definition},
-    {.definition = &sxml_invisible_xml_feature_definition},
-    {.definition = &sxml_localization_feature_definition},
-    {.definition = &sxml_builtin_schemas_feature_definition},
-    {.definition = &sxml_source_code_feature_definition},
-    {.definition = &sxml_exi_feature_definition},
-    {.definition = &sxml_graph_feature_definition},
-    {.definition = &sxml_lex_feature_definition},
-};
-
-sxml_optional_feature_view sxml_all_optional_features(void) {
-    return (sxml_optional_feature_view){
-        .optional_features = sxml_every_optional_feature,
-        .optional_feature_count =
-            sizeof(sxml_every_optional_feature) / sizeof(sxml_every_optional_feature[0])};
 }

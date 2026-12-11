@@ -340,6 +340,9 @@ typedef struct sxml_query_run {
     sxml_exi_options exi_options;
     /* The --schema of the EXI options, compiled; NULL without it. */
     sxml_schema *exi_schema;
+    /* When true, sxml_query_run_start leaves --output untouched (used by
+       `sxml bundle --format=exe`, which passes --output to the C compiler). */
+    bool skip_output_option;
 } sxml_query_run;
 
 /* Makes the processor (with --locations), reads --output and --force
